@@ -18,6 +18,7 @@
 		"stack:reset": "docker compose -p dwaprova -f docker/docker-compose.yml down -v && docker compose -p dwaprova -f docker/docker-compose.yml up -d"
 	},
 	"devDependencies": {
+		"@types/bun": "^1.2.0",
 		"@biomejs/biome": "^2.3.0",
 		"@tsconfig/bun": "^1.0.9",
 		"@types/node": "^24.9.1",
