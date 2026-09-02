@@ -1,0 +1,20 @@
+{
+	"extends": "@tsconfig/bun/tsconfig.json",
+	"compilerOptions": {
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noUncheckedIndexedAccess": true,
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": true,
+		"esModuleInterop": true,
+		"allowSyntheticDefaultImports": true,
+		"resolveJsonModule": true,
+		"noEmit": true,
+		"paths": {
+			"@test/*": ["./tests/*"],
+			"@*": ["./src/*"]
+		}
+	},
+	"include": ["src/**/*.ts", "tests/**/*.ts", "drizzle.config.ts"]
+}

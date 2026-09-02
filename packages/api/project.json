@@ -1,0 +1,35 @@
+{
+	"$schema": "../../node_modules/nx/schemas/project-schema.json",
+	"name": "api",
+	"sourceRoot": "packages/api/src",
+	"projectType": "application",
+	"targets": {
+		"tsc": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"inputs": ["{projectRoot}/src/**/*.ts", "{projectRoot}/tsconfig.json"],
+			"options": { "command": "bun x tsc -p tsconfig.json --noEmit", "cwd": "packages/api" }
+		},
+		"test": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"inputs": ["{projectRoot}/src/**/*", "{projectRoot}/tests/**/*", "sharedGlobals"],
+			"options": { "command": "bun test", "cwd": "packages/api" }
+		},
+		"dev": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": { "command": "bun run --watch ./src", "cwd": "packages/api" }
+		},
+		"migrate:create": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": { "command": "bun x drizzle-kit generate --config=drizzle.config.ts", "cwd": "packages/api" }
+		},
+		"migrate:dev": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": { "command": "bun x drizzle-kit migrate --config=drizzle.config.ts", "cwd": "packages/api" }
+		}
+	}
+}

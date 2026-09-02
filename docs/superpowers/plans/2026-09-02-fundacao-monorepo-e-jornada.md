@@ -15,7 +15,12 @@
 - Bun `>=1.0.0`. Node só onde o Nx exigir.
 - TypeScript `strict: true`, com `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`.
 - Tudo em ESM (`"type": "module"`).
-- Nomes de arquivo, tipo e função em inglês. Conteúdo voltado ao usuário em português do Brasil.
+- **Idioma do código.** O domínio usa a linguagem do negócio, que é português: `Jornada`,
+  `EstadoJornada`, `TipoRenda`, `telaAtual()`, `serasaLiberou()`, `CPF`, `digitoVerificador`.
+  Traduzir isso para inglês afasta o código da conversa com a corretora e com a SEFIN, e é
+  justamente o que o DDD manda não fazer. Infraestrutura e fundação técnica ficam em inglês:
+  `Handler`, `AggregateRoot`, `BaseError`, `TestBed`, `registerAll`, `tables`. Conteúdo
+  voltado ao usuário sempre em português do Brasil.
 - Mensagens de commit em inglês. **Nunca** incluir trailer `Co-Authored-By` — há hook que bloqueia o commit.
 - Path do repositório sem espaços: `~/Desktop/job/dw-aprova`. Githooks quebram com espaço no path.
 - Indentação com tab, aspas simples, sem ponto e vírgula.
@@ -39,7 +44,7 @@
 | `packages/api/src/shared/entities/AggregateRoot.ts` | Raiz de agregado |
 | `packages/api/src/shared/utils/TryCatch.ts` | `tryCatchAsync` usado nos testes |
 | `packages/api/src/shared/db/drizzle/*` | Cliente e config do Drizzle |
-| `packages/api/tests/support/TestBed.ts` | Container de teste e limpeza de tabelas |
+| `packages/api/tests/support/TestBed.ts` | Container de teste e limpeza de tabelas do banco |
 | `packages/api/src/jornada/**` | O agregado da jornada |
 
 ---
@@ -187,12 +192,12 @@ jobs:
           POSTGRES_USER: dwaprova
           POSTGRES_PASSWORD: dwaprova
           POSTGRES_DB: dwaprova
-        ports: ['5435:5432']
+        ports: ['5437:5432']
         options: >-
           --health-cmd pg_isready --health-interval 10s
           --health-timeout 5s --health-retries 5
     env:
-      DATABASE_URL: postgres://dwaprova:dwaprova@localhost:5435/dwaprova
+      DATABASE_URL: postgres://dwaprova:dwaprova@localhost:5437/dwaprova
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -205,7 +210,7 @@ jobs:
       - run: bun x nx run-many -t test --exclude=e2e
 ```
 
-A porta 5435 evita colisão com o Postgres do PIAF (5433) e do meds (5432).
+A porta 5437 evita colisão com o Postgres do PIAF (5433) e do meds (5432).
 
 O passo `migrate:dev` só existe a partir da Task 5. Até lá o CI falha nesse passo — isso é esperado; a Task 2 comenta a linha e a Task 5 a reativa.
 
@@ -251,7 +256,7 @@ services:
       POSTGRES_USER: dwaprova
       POSTGRES_PASSWORD: dwaprova
       POSTGRES_DB: dwaprova
-    ports: ['5435:5432']
+    ports: ['5437:5432']
     volumes: ['dwaprova-pgdata:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U dwaprova']
@@ -267,7 +272,7 @@ volumes:
 
 ```bash
 cat > .env.example <<'EOF'
-DATABASE_URL=postgres://dwaprova:dwaprova@localhost:5435/dwaprova
+DATABASE_URL=postgres://dwaprova:dwaprova@localhost:5437/dwaprova
 PORT=3333
 NODE_ENV=development
 EOF
@@ -352,7 +357,7 @@ preload = ["./tests/setup.ts"]
 import 'reflect-metadata'
 
 process.env.NODE_ENV ??= 'test'
-process.env.DATABASE_URL ??= 'postgres://dwaprova:dwaprova@localhost:5435/dwaprova'
+process.env.DATABASE_URL ??= 'postgres://dwaprova:dwaprova@localhost:5437/dwaprova'
 ```
 
 - [ ] **Step 7: Criar o `project.json` do Nx**
@@ -551,7 +556,7 @@ export default defineConfig({
 	schema: './src/shared/db/drizzle/schema/index.ts',
 	out: './src/shared/db/drizzle/migrations',
 	dbCredentials: {
-		url: process.env.DATABASE_URL ?? 'postgres://dwaprova:dwaprova@localhost:5435/dwaprova',
+		url: process.env.DATABASE_URL ?? 'postgres://dwaprova:dwaprova@localhost:5437/dwaprova',
 	},
 })
 ```
@@ -772,14 +777,14 @@ Expected: PASS, 8 testes
 ```typescript
 import { container as rootContainer, type DependencyContainer } from 'tsyringe-neo'
 import { sql } from 'drizzle-orm'
-import { db, pool } from '@shared/db/drizzle'
+import { db } from '@shared/db/drizzle'
 import { registerAll, type InstanceRegistry } from '@shared/types/Registry'
 
 export type TestMode = 'mock' | 'integration' | 'real'
 
 export interface TestBedOptions {
 	registries: InstanceRegistry[]
-	tabelas?: string[]
+	tables?: string[]
 	testContainer?: DependencyContainer
 }
 
@@ -787,7 +792,7 @@ export class TestBed {
 	private constructor(
 		readonly container: DependencyContainer,
 		private readonly mode: TestMode,
-		private readonly tabelas: string[],
+		private readonly tables: string[],
 	) {}
 
 	static async create(mode: TestMode, options: TestBedOptions): Promise<TestBed> {
@@ -795,7 +800,7 @@ export class TestBed {
 		for (const registry of options.registries) {
 			registerAll(container, registry[mode])
 		}
-		return new TestBed(container, mode, options.tabelas ?? [])
+		return new TestBed(container, mode, options.tables ?? [])
 	}
 
 	// biome-ignore lint/suspicious/noExplicitAny: token pode ser classe abstrata
@@ -805,18 +810,22 @@ export class TestBed {
 
 	async reset(): Promise<void> {
 		if (this.mode === 'mock') return
-		for (const tabela of this.tabelas) {
-			await db.execute(sql.raw(`TRUNCATE TABLE "${tabela}" CASCADE`))
+		for (const table of this.tables) {
+			await db.execute(sql.raw(`TRUNCATE TABLE "${table}" CASCADE`))
 		}
 	}
 
 	async destroy(): Promise<void> {
-		if (this.mode !== 'mock') {
-			await pool.end()
-		}
+		this.container.clearInstances()
 	}
 }
 ```
+
+`destroy()` não encerra o pool. O pool é módulo-global e `bun test` roda os arquivos do
+diretório no mesmo processo: o primeiro `afterAll` derrubaria a conexão de todos os
+arquivos seguintes. O pool morre com o processo.
+
+Com isso, `pool` deixa de ser usado neste arquivo — importar só `db`.
 
 `packages/api/tests/support/index.ts`:
 
@@ -1430,7 +1439,7 @@ git commit -m "feat(jornada): model the onboarding state machine"
   - `INSTANCE_REGISTRY` de `@jornada/registry`
   - Tabela `jornada`
 
-- [ ] **Step 1: Escrever a tabela**
+- [ ] **Step 1: Escrever a table**
 
 `packages/api/src/shared/db/drizzle/schema/jornada.ts`:
 
@@ -1463,7 +1472,7 @@ export * from './jornada'
 - [ ] **Step 2: Gerar e aplicar a migration**
 
 Run: `bun run stack:up && bun x nx run api:migrate:create && bun x nx run api:migrate:dev`
-Expected: um arquivo novo em `src/shared/db/drizzle/migrations/` e a tabela criada.
+Expected: um arquivo novo em `src/shared/db/drizzle/migrations/` e a table criada.
 
 Confirmar: `docker exec dwaprova-postgres psql -U dwaprova -c '\d jornada'`
 
@@ -1492,7 +1501,7 @@ describe('JornadaRepository', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tabelas: ['jornada'],
+			tables: ['jornada'],
 		})
 		repository = testBed.resolve(JornadaRepository)
 	})
@@ -1725,26 +1734,9 @@ git commit -m "feat(jornada): persist the journey with drizzle and an in-memory 
   - `ObterJornada.execute({ clienteId })` → `{ estado, telaAtual, tipoRenda, documentosEnviados, documentosExigidos }`
   - `GET /jornada?clienteId=<uuid>` devolvendo esse objeto em JSON
 
-- [ ] **Step 1: Registrar os usecases no registry**
-
-Em `packages/api/src/jornada/registry.ts`, acrescentar as três linhas de import e as entradas. O arquivo fica:
-
-```typescript
-import type { InstanceRegistry } from '@shared/types/Registry'
-import { JornadaRepository, MockJornadaRepository, DrizzleJornadaRepository } from './repositories'
-import { IniciarJornada, ObterJornada } from './usecases'
-
-const usecases = [
-	{ token: IniciarJornada, instance: IniciarJornada },
-	{ token: ObterJornada, instance: ObterJornada },
-]
-
-export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: JornadaRepository, instance: MockJornadaRepository }, ...usecases],
-	integration: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
-	real: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
-}
-```
+O registro dos usecases no `INSTANCE_REGISTRY` acontece no Step 8A, depois que os dois
+usecases existem. Registrá-los antes faria `registry.ts` importar um módulo inexistente, e
+o primeiro teste falharia por erro de resolução em vez de pela ausência do usecase.
 
 - [ ] **Step 2: Escrever o teste de `IniciarJornada`, que vai falhar**
 
@@ -1770,7 +1762,7 @@ describe('IniciarJornada', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tabelas: ['jornada'],
+			tables: ['jornada'],
 		})
 		repository = testBed.resolve(JornadaRepository)
 		iniciarJornada = testBed.resolve(IniciarJornada)
@@ -1895,7 +1887,7 @@ describe('ObterJornada', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tabelas: ['jornada'],
+			tables: ['jornada'],
 		})
 		repository = testBed.resolve(JornadaRepository)
 		obterJornada = testBed.resolve(ObterJornada)
@@ -2015,6 +2007,27 @@ export * from './ObterJornada'
 ```
 
 Em Zod 4, `z.enum()` aceita enum nativo do TypeScript; em Zod 3 o equivalente é `z.nativeEnum()`. Se o `tsc` reclamar, trocar para `z.nativeEnum`.
+
+- [ ] **Step 8A: Registrar os usecases no registry**
+
+Agora que os dois usecases existem, `packages/api/src/jornada/registry.ts` passa a ser:
+
+```typescript
+import type { InstanceRegistry } from '@shared/types/Registry'
+import { JornadaRepository, MockJornadaRepository, DrizzleJornadaRepository } from './repositories'
+import { IniciarJornada, ObterJornada } from './usecases'
+
+const usecases = [
+	{ token: IniciarJornada, instance: IniciarJornada },
+	{ token: ObterJornada, instance: ObterJornada },
+]
+
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: [{ token: JornadaRepository, instance: MockJornadaRepository }, ...usecases],
+	integration: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
+	real: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
+}
+```
 
 - [ ] **Step 9: Rodar até passar**
 
@@ -2143,7 +2156,7 @@ A API sobe em http://localhost:3333.
 | `bun run tsc` | Checagem de tipos em todos os packages |
 | `bun run test` | Testes de todos os packages |
 | `bun run lint` | Biome em modo erro |
-| `bun run stack:up` | Sobe o Postgres local na porta 5435 |
+| `bun run stack:up` | Sobe o Postgres local na porta 5437 |
 | `bun run stack:reset` | Derruba o Postgres e apaga o volume |
 
 ## Estrutura
@@ -2185,7 +2198,7 @@ registry.ts    wiring mock / integration / real
 
 - Nome de arquivo, tipo e função em inglês. Texto do usuário em português.
 - Commits em inglês. Nunca usar trailer `Co-Authored-By` — há hook que bloqueia.
-- Postgres local na porta 5435. Não usar 5432 nem 5433, que são de outros projetos.
+- Postgres local na porta 5437. Não usar 5432 nem 5433, que são de outros projetos.
 - Teste antes da implementação nas entidades e nos usecases.
 - Nenhum arquivo vem do repositório `Medscall/monorepo`: é de outra empresa.
 

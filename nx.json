@@ -1,0 +1,16 @@
+{
+	"$schema": "./node_modules/nx/schemas/nx-schema.json",
+	"namedInputs": {
+		"default": ["{projectRoot}/**/*", "sharedGlobals"],
+		"production": ["default", "!{projectRoot}/**/*.test.ts", "!{projectRoot}/tests/**/*"],
+		"sharedGlobals": ["{workspaceRoot}/.env"]
+	},
+	"targetDefaults": {
+		"tsc": { "cache": true, "inputs": ["default", "^production"] },
+		"test": { "cache": true, "inputs": ["default", "^production"] }
+	},
+	"parallel": 3,
+	"tui": { "enabled": false },
+	"nxCloudAccessToken": null,
+	"analytics": false
+}
