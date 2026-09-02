@@ -772,7 +772,7 @@ Expected: PASS, 8 testes
 ```typescript
 import { container as rootContainer, type DependencyContainer } from 'tsyringe-neo'
 import { sql } from 'drizzle-orm'
-import { db, pool } from '@shared/db/drizzle'
+import { db } from '@shared/db/drizzle'
 import { registerAll, type InstanceRegistry } from '@shared/types/Registry'
 
 export type TestMode = 'mock' | 'integration' | 'real'
@@ -811,12 +811,16 @@ export class TestBed {
 	}
 
 	async destroy(): Promise<void> {
-		if (this.mode !== 'mock') {
-			await pool.end()
-		}
+		this.container.clearInstances()
 	}
 }
 ```
+
+`destroy()` não encerra o pool. O pool é módulo-global e `bun test` roda os arquivos do
+diretório no mesmo processo: o primeiro `afterAll` derrubaria a conexão de todos os
+arquivos seguintes. O pool morre com o processo.
+
+Com isso, `pool` deixa de ser usado neste arquivo — importar só `db`.
 
 `packages/api/tests/support/index.ts`:
 
@@ -1725,26 +1729,9 @@ git commit -m "feat(jornada): persist the journey with drizzle and an in-memory 
   - `ObterJornada.execute({ clienteId })` → `{ estado, telaAtual, tipoRenda, documentosEnviados, documentosExigidos }`
   - `GET /jornada?clienteId=<uuid>` devolvendo esse objeto em JSON
 
-- [ ] **Step 1: Registrar os usecases no registry**
-
-Em `packages/api/src/jornada/registry.ts`, acrescentar as três linhas de import e as entradas. O arquivo fica:
-
-```typescript
-import type { InstanceRegistry } from '@shared/types/Registry'
-import { JornadaRepository, MockJornadaRepository, DrizzleJornadaRepository } from './repositories'
-import { IniciarJornada, ObterJornada } from './usecases'
-
-const usecases = [
-	{ token: IniciarJornada, instance: IniciarJornada },
-	{ token: ObterJornada, instance: ObterJornada },
-]
-
-export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: JornadaRepository, instance: MockJornadaRepository }, ...usecases],
-	integration: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
-	real: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
-}
-```
+O registro dos usecases no `INSTANCE_REGISTRY` acontece no Step 8A, depois que os dois
+usecases existem. Registrá-los antes faria `registry.ts` importar um módulo inexistente, e
+o primeiro teste falharia por erro de resolução em vez de pela ausência do usecase.
 
 - [ ] **Step 2: Escrever o teste de `IniciarJornada`, que vai falhar**
 
@@ -2015,6 +2002,27 @@ export * from './ObterJornada'
 ```
 
 Em Zod 4, `z.enum()` aceita enum nativo do TypeScript; em Zod 3 o equivalente é `z.nativeEnum()`. Se o `tsc` reclamar, trocar para `z.nativeEnum`.
+
+- [ ] **Step 8A: Registrar os usecases no registry**
+
+Agora que os dois usecases existem, `packages/api/src/jornada/registry.ts` passa a ser:
+
+```typescript
+import type { InstanceRegistry } from '@shared/types/Registry'
+import { JornadaRepository, MockJornadaRepository, DrizzleJornadaRepository } from './repositories'
+import { IniciarJornada, ObterJornada } from './usecases'
+
+const usecases = [
+	{ token: IniciarJornada, instance: IniciarJornada },
+	{ token: ObterJornada, instance: ObterJornada },
+]
+
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: [{ token: JornadaRepository, instance: MockJornadaRepository }, ...usecases],
+	integration: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
+	real: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
+}
+```
 
 - [ ] **Step 9: Rodar até passar**
 
