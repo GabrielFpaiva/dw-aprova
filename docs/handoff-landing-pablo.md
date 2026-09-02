@@ -149,21 +149,34 @@ A logo oficial está em `/Users/g7/Desktop/job/psb/assets/dw-aprova-logo.png`. C
 
 ## Conteúdo
 
-**Isto ainda não foi definido pelo Gabriel.** Não invente as seções sozinho: alinhe com ele
-antes de escrever texto. O que já está decidido sobre o negócio, e que o conteúdo precisa
-respeitar:
+Uma página só, e o trabalho dela é fazer a pessoa baixar o DW Aprova. Cinco seções:
+
+1. **Dobra** — a promessa ("Saia do aluguel") e o botão de baixar o app
+2. **Como funciona** — três passos, linguagem simples
+3. **Prova social** — famílias que já compraram
+4. **Dúvidas frequentes**
+5. **Rodapé** — contato, CNPJ, política de privacidade
+
+**A landing não lista imóveis.** O catálogo vive no aplicativo, que já tem tudo desenhado.
+Isso quer dizer que a landing não tem back-end, não consome API e não depende de nada que
+ainda esteja sendo construído — você pode começar hoje.
+
+Regras de negócio que o texto precisa respeitar:
 
 - A imobiliária vende apartamentos do Minha Casa Minha Vida em João Pessoa.
-- A promessa central é sair do aluguel e comprar o primeiro imóvel.
-- O valor que se comunica é a **parcela mensal estimada**, nunca o preço total.
+- Se citar valor em algum lugar, é sempre a **parcela mensal estimada**, nunca o preço
+  total do imóvel.
 - Não prometer "sem entrada" para todo mundo. As condições variam por cliente e por
-  empreendimento.
-- O aplicativo DW Aprova é o caminho para o cliente: a landing manda para ele.
+  empreendimento, e prometer o que não se cumpre é problema jurídico, não só de copy.
+- Sem jargão financeiro. Quem lê está saindo do aluguel pela primeira vez.
 
-Uma estrutura de partida para discutir com o Gabriel, não para executar direto:
-uma dobra inicial com a promessa e o botão para o app, uma seção de empreendimentos com a
-parcela estimada, uma explicação de como funciona o financiamento em linguagem simples, e
-um rodapé com contato e a política de privacidade.
+**Você escreve os textos e o Gabriel revisa antes de subir.** Escreve como se estivesse
+explicando para alguém da sua família que nunca financiou nada.
+
+## Deploy
+
+Fica para depois. Trabalhe local com `bun x nx run site:dev`. Quando a landing estiver
+pronta, o Gabriel resolve a hospedagem — não perca tempo configurando isso agora.
 
 ## Definição de pronto
 
@@ -191,9 +204,11 @@ Commits em inglês, no formato `feat(site): add hero section`. **Não use o trai
 Abra o PR para `main` e marque o Gabriel. O CI roda tipo, lint e testes sozinho; PR com CI
 vermelho não é revisado.
 
-## Antes de começar, confirme com o Gabriel
+## Já respondido pelo Gabriel
 
-1. O conteúdo e as seções da landing.
-2. Se a landing vai listar empreendimentos de verdade ou só levar para o aplicativo.
-3. Quem escreve os textos — você, ele, ou alguém de fora.
-4. Se existe conta na Vercel para o deploy, ou se isso fica para depois.
+- Uma página, cinco seções, sem back-end.
+- A landing não lista imóveis.
+- Você escreve os textos, ele revisa.
+- Deploy fica para depois.
+
+Nada disso bloqueia você. Se aparecer dúvida nova, fale com ele antes de decidir sozinho.
