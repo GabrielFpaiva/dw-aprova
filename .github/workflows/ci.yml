@@ -1,0 +1,32 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dwaprova
+          POSTGRES_PASSWORD: dwaprova
+          POSTGRES_DB: dwaprova
+        ports: ['5435:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgres://dwaprova:dwaprova@localhost:5435/dwaprova
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - run: bun install --frozen-lockfile
+      - run: bun x biome check --diagnostic-level=error .
+      - run: bun x nx run-many -t tsc
+      # - run: bun x nx run api:migrate:dev
+      - run: bun x nx run-many -t test --exclude=e2e
