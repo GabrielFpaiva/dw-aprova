@@ -187,12 +187,12 @@ jobs:
           POSTGRES_USER: dwaprova
           POSTGRES_PASSWORD: dwaprova
           POSTGRES_DB: dwaprova
-        ports: ['5435:5432']
+        ports: ['5437:5432']
         options: >-
           --health-cmd pg_isready --health-interval 10s
           --health-timeout 5s --health-retries 5
     env:
-      DATABASE_URL: postgres://dwaprova:dwaprova@localhost:5435/dwaprova
+      DATABASE_URL: postgres://dwaprova:dwaprova@localhost:5437/dwaprova
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -205,7 +205,7 @@ jobs:
       - run: bun x nx run-many -t test --exclude=e2e
 ```
 
-A porta 5435 evita colisão com o Postgres do PIAF (5433) e do meds (5432).
+A porta 5437 evita colisão com o Postgres do PIAF (5433) e do meds (5432).
 
 O passo `migrate:dev` só existe a partir da Task 5. Até lá o CI falha nesse passo — isso é esperado; a Task 2 comenta a linha e a Task 5 a reativa.
 
@@ -251,7 +251,7 @@ services:
       POSTGRES_USER: dwaprova
       POSTGRES_PASSWORD: dwaprova
       POSTGRES_DB: dwaprova
-    ports: ['5435:5432']
+    ports: ['5437:5432']
     volumes: ['dwaprova-pgdata:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U dwaprova']
@@ -267,7 +267,7 @@ volumes:
 
 ```bash
 cat > .env.example <<'EOF'
-DATABASE_URL=postgres://dwaprova:dwaprova@localhost:5435/dwaprova
+DATABASE_URL=postgres://dwaprova:dwaprova@localhost:5437/dwaprova
 PORT=3333
 NODE_ENV=development
 EOF
@@ -352,7 +352,7 @@ preload = ["./tests/setup.ts"]
 import 'reflect-metadata'
 
 process.env.NODE_ENV ??= 'test'
-process.env.DATABASE_URL ??= 'postgres://dwaprova:dwaprova@localhost:5435/dwaprova'
+process.env.DATABASE_URL ??= 'postgres://dwaprova:dwaprova@localhost:5437/dwaprova'
 ```
 
 - [ ] **Step 7: Criar o `project.json` do Nx**
@@ -551,7 +551,7 @@ export default defineConfig({
 	schema: './src/shared/db/drizzle/schema/index.ts',
 	out: './src/shared/db/drizzle/migrations',
 	dbCredentials: {
-		url: process.env.DATABASE_URL ?? 'postgres://dwaprova:dwaprova@localhost:5435/dwaprova',
+		url: process.env.DATABASE_URL ?? 'postgres://dwaprova:dwaprova@localhost:5437/dwaprova',
 	},
 })
 ```
@@ -2151,7 +2151,7 @@ A API sobe em http://localhost:3333.
 | `bun run tsc` | Checagem de tipos em todos os packages |
 | `bun run test` | Testes de todos os packages |
 | `bun run lint` | Biome em modo erro |
-| `bun run stack:up` | Sobe o Postgres local na porta 5435 |
+| `bun run stack:up` | Sobe o Postgres local na porta 5437 |
 | `bun run stack:reset` | Derruba o Postgres e apaga o volume |
 
 ## Estrutura
@@ -2193,7 +2193,7 @@ registry.ts    wiring mock / integration / real
 
 - Nome de arquivo, tipo e função em inglês. Texto do usuário em português.
 - Commits em inglês. Nunca usar trailer `Co-Authored-By` — há hook que bloqueia.
-- Postgres local na porta 5435. Não usar 5432 nem 5433, que são de outros projetos.
+- Postgres local na porta 5437. Não usar 5432 nem 5433, que são de outros projetos.
 - Teste antes da implementação nas entidades e nos usecases.
 - Nenhum arquivo vem do repositório `Medscall/monorepo`: é de outra empresa.
 
