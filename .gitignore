@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.local
+.nx/
+*.tsbuildinfo
+.DS_Store
+
+# exports do Pencil (binarios grandes, o design vive no .pen)
+exports/
