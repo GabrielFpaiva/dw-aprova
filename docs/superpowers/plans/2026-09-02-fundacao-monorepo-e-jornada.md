@@ -15,7 +15,12 @@
 - Bun `>=1.0.0`. Node só onde o Nx exigir.
 - TypeScript `strict: true`, com `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`.
 - Tudo em ESM (`"type": "module"`).
-- Nomes de arquivo, tipo e função em inglês. Conteúdo voltado ao usuário em português do Brasil.
+- **Idioma do código.** O domínio usa a linguagem do negócio, que é português: `Jornada`,
+  `EstadoJornada`, `TipoRenda`, `telaAtual()`, `serasaLiberou()`, `CPF`, `digitoVerificador`.
+  Traduzir isso para inglês afasta o código da conversa com a corretora e com a SEFIN, e é
+  justamente o que o DDD manda não fazer. Infraestrutura e fundação técnica ficam em inglês:
+  `Handler`, `AggregateRoot`, `BaseError`, `TestBed`, `registerAll`, `tables`. Conteúdo
+  voltado ao usuário sempre em português do Brasil.
 - Mensagens de commit em inglês. **Nunca** incluir trailer `Co-Authored-By` — há hook que bloqueia o commit.
 - Path do repositório sem espaços: `~/Desktop/job/dw-aprova`. Githooks quebram com espaço no path.
 - Indentação com tab, aspas simples, sem ponto e vírgula.
@@ -39,7 +44,7 @@
 | `packages/api/src/shared/entities/AggregateRoot.ts` | Raiz de agregado |
 | `packages/api/src/shared/utils/TryCatch.ts` | `tryCatchAsync` usado nos testes |
 | `packages/api/src/shared/db/drizzle/*` | Cliente e config do Drizzle |
-| `packages/api/tests/support/TestBed.ts` | Container de teste e limpeza de tabelas |
+| `packages/api/tests/support/TestBed.ts` | Container de teste e limpeza de tabelas do banco |
 | `packages/api/src/jornada/**` | O agregado da jornada |
 
 ---
@@ -779,7 +784,7 @@ export type TestMode = 'mock' | 'integration' | 'real'
 
 export interface TestBedOptions {
 	registries: InstanceRegistry[]
-	tabelas?: string[]
+	tables?: string[]
 	testContainer?: DependencyContainer
 }
 
@@ -787,7 +792,7 @@ export class TestBed {
 	private constructor(
 		readonly container: DependencyContainer,
 		private readonly mode: TestMode,
-		private readonly tabelas: string[],
+		private readonly tables: string[],
 	) {}
 
 	static async create(mode: TestMode, options: TestBedOptions): Promise<TestBed> {
@@ -795,7 +800,7 @@ export class TestBed {
 		for (const registry of options.registries) {
 			registerAll(container, registry[mode])
 		}
-		return new TestBed(container, mode, options.tabelas ?? [])
+		return new TestBed(container, mode, options.tables ?? [])
 	}
 
 	// biome-ignore lint/suspicious/noExplicitAny: token pode ser classe abstrata
@@ -805,8 +810,8 @@ export class TestBed {
 
 	async reset(): Promise<void> {
 		if (this.mode === 'mock') return
-		for (const tabela of this.tabelas) {
-			await db.execute(sql.raw(`TRUNCATE TABLE "${tabela}" CASCADE`))
+		for (const table of this.tables) {
+			await db.execute(sql.raw(`TRUNCATE TABLE "${table}" CASCADE`))
 		}
 	}
 
@@ -1434,7 +1439,7 @@ git commit -m "feat(jornada): model the onboarding state machine"
   - `INSTANCE_REGISTRY` de `@jornada/registry`
   - Tabela `jornada`
 
-- [ ] **Step 1: Escrever a tabela**
+- [ ] **Step 1: Escrever a table**
 
 `packages/api/src/shared/db/drizzle/schema/jornada.ts`:
 
@@ -1467,7 +1472,7 @@ export * from './jornada'
 - [ ] **Step 2: Gerar e aplicar a migration**
 
 Run: `bun run stack:up && bun x nx run api:migrate:create && bun x nx run api:migrate:dev`
-Expected: um arquivo novo em `src/shared/db/drizzle/migrations/` e a tabela criada.
+Expected: um arquivo novo em `src/shared/db/drizzle/migrations/` e a table criada.
 
 Confirmar: `docker exec dwaprova-postgres psql -U dwaprova -c '\d jornada'`
 
@@ -1496,7 +1501,7 @@ describe('JornadaRepository', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tabelas: ['jornada'],
+			tables: ['jornada'],
 		})
 		repository = testBed.resolve(JornadaRepository)
 	})
@@ -1757,7 +1762,7 @@ describe('IniciarJornada', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tabelas: ['jornada'],
+			tables: ['jornada'],
 		})
 		repository = testBed.resolve(JornadaRepository)
 		iniciarJornada = testBed.resolve(IniciarJornada)
@@ -1882,7 +1887,7 @@ describe('ObterJornada', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tabelas: ['jornada'],
+			tables: ['jornada'],
 		})
 		repository = testBed.resolve(JornadaRepository)
 		obterJornada = testBed.resolve(ObterJornada)

@@ -144,8 +144,9 @@ idade. Isso manda no design:
 - Cantos bem arredondados (14 a 18px em botões e cards) e sombra suave.
 - Fotos de apartamento em largura cheia do card, cantos arredondados.
 
-A logo oficial está em `/Users/g7/Desktop/job/psb/assets/dw-aprova-logo.png`. Copie para
-`packages/site/public/` você mesmo — ela não está versionada ainda.
+A logo oficial está versionada em `assets/brand/dw-aprova-logo.png` (1254×1254, PNG).
+Copie para `packages/site/public/` e gere as variações que precisar (favicon, og-image).
+Não redesenhe a marca nem mude as cores dela.
 
 ## Conteúdo
 
@@ -153,7 +154,7 @@ Uma página só, e o trabalho dela é fazer a pessoa baixar o DW Aprova. Cinco s
 
 1. **Dobra** — a promessa ("Saia do aluguel") e o botão de baixar o app
 2. **Como funciona** — três passos, linguagem simples
-3. **Prova social** — famílias que já compraram
+3. **Prova social** — famílias que já compraram, com foto real de cliente
 4. **Dúvidas frequentes**
 5. **Rodapé** — contato, CNPJ, política de privacidade
 
@@ -172,6 +173,14 @@ Regras de negócio que o texto precisa respeitar:
 
 **Você escreve os textos e o Gabriel revisa antes de subir.** Escreve como se estivesse
 explicando para alguém da sua família que nunca financiou nada.
+
+### Fotos da prova social
+
+As fotos são de clientes reais, fornecidas pela DW. **Nenhuma foto de pessoa sobe sem
+autorização de uso de imagem assinada por quem aparece nela.** Isso não é formalidade: é
+material de venda com rosto identificável, e sem o termo assinado a exposição é da empresa
+e sua. Se a autorização de alguma foto não chegar a tempo, monte a seção com placeholder e
+avise o Gabriel — não improvise com banco de imagens fingindo ser cliente.
 
 ## Deploy
 
