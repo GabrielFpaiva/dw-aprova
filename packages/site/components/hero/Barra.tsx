@@ -2,8 +2,11 @@ import Link from 'next/link'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
 
 /**
- * Barra da dobra. A marca do cabeçalho é a imobiliária — DW Aprova é o aplicativo,
- * destino do botão, não dono do site.
+ * Barra da dobra.
+ *
+ * A landing é da imobiliária e só dela. O DW Aprova não aparece em lugar nenhum aqui
+ * enquanto o aplicativo não for lançado, e o botão leva ao WhatsApp dos corretores —
+ * não a download, não a cadastro.
  */
 export function Barra() {
 	return (

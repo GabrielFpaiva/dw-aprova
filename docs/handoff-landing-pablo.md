@@ -102,8 +102,9 @@ bun x nx run site:dev
 
 ## Identidade visual
 
-O aplicativo DW Aprova já tem design pronto no Pencil, e a landing precisa parecer da
-mesma família. Use estes valores, não escolha outros.
+A paleta abaixo é a da casa e já está desenhada no Pencil. Use estes valores, não escolha
+outros — mesmo a landing não falando do aplicativo, as duas coisas são da mesma empresa e
+precisam parecer da mesma família.
 
 ### Cores
 
@@ -150,16 +151,23 @@ Não redesenhe a marca nem mude as cores dela.
 
 ## Conteúdo
 
-Uma página só, e o trabalho dela é fazer a pessoa baixar o DW Aprova. Cinco seções:
+Uma página só, e o trabalho dela é fazer a pessoa falar com um corretor. Cinco seções:
 
-1. **Dobra** — a promessa ("Saia do aluguel") e o botão de baixar o app
+1. **Dobra** — a promessa ("Saia do aluguel") e o botão que abre o WhatsApp
 2. **Como funciona** — três passos, linguagem simples
 3. **Prova social** — famílias que já compraram, com foto real de cliente
 4. **Dúvidas frequentes**
 5. **Rodapé** — contato, CNPJ, política de privacidade
 
-**A landing não lista imóveis.** O catálogo vive no aplicativo, que já tem tudo desenhado.
-Isso quer dizer que a landing não tem back-end, não consome API e não depende de nada que
+**A landing é da imobiliária e só dela.** O DW Aprova não aparece em lugar nenhum: nem
+logo, nem menção, nem link. O aplicativo ainda não foi lançado, e anunciar o que não existe
+gera expectativa que a página não cumpre. Todo caminho de conversão termina no WhatsApp dos
+corretores.
+
+Quando o app for lançado isso muda, e a mudança será pedida por escrito. Até lá, se algum
+texto seu mencionar aplicativo, está errado.
+
+**A landing também não lista imóveis.** Sem back-end, sem API, sem depender de nada que
 ainda esteja sendo construído — você pode começar hoje.
 
 Regras de negócio que o texto precisa respeitar:
