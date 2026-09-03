@@ -246,33 +246,70 @@
 }
 
 /* ---------------- modo animado ---------------- */
+/*
+ * A linha do tempo se preenchendo. Tudo sob [data-mapa="ligado"], que o componente marca
+ * depois de montar e nunca marca com movimento reduzido.
+ */
 @media (prefers-reduced-motion: no-preference) {
 	/* a linha passa a acompanhar o scroll */
 	[data-mapa="ligado"] .mapa-linha::after {
 		height: calc(100% * var(--p-trilha, 0));
 	}
-	/* o marco acende quando a pessoa chega nele */
+
+	/* o marco espera recuado e sobe quando a linha chega nele */
 	[data-mapa="ligado"] .marco {
-		opacity: 0.35;
-		transition: opacity 0.5s ease;
+		opacity: 0;
+		transform: translateY(22px);
+		transition:
+			opacity 0.5s ease,
+			transform 0.55s cubic-bezier(0.22, 0.68, 0.28, 1);
 	}
 	[data-mapa="ligado"] .marco[data-alcancado="true"] {
 		opacity: 1;
+		transform: none;
 	}
+
+	/*
+	 * O ponto nasce pequeno e apagado e cresce com um leve passar do ponto quando a linha
+	 * encosta nele. O overshoot e o que da a sensacao de encaixe, e nao de fade.
+	 */
 	[data-mapa="ligado"] .marco-ponto {
 		background: var(--color-surface-warm);
 		border-color: var(--color-divider);
-		color: var(--color-ink-mute);
+		color: transparent;
+		transform: scale(0.55);
 		transition:
-			background 0.4s ease,
-			border-color 0.4s ease,
-			color 0.4s ease;
+			background 0.3s ease,
+			border-color 0.3s ease,
+			color 0.3s ease 0.1s,
+			transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
 	[data-mapa="ligado"] .marco[data-alcancado="true"] .marco-ponto {
 		background: var(--color-surface);
 		border-color: var(--color-green);
 		color: var(--color-green-dark);
+		transform: scale(1);
 	}
+	/* um halo curto no instante do encaixe, para o olho achar o ponto que acabou de acender */
+	[data-mapa="ligado"] .marco[data-alcancado="true"] .marco-ponto::after {
+		content: "";
+		position: absolute;
+		inset: -6px;
+		border-radius: 999px;
+		border: 2px solid var(--color-lime);
+		animation: marco-halo 0.75s ease-out both;
+	}
+	@keyframes marco-halo {
+		from {
+			opacity: 0.75;
+			transform: scale(0.6);
+		}
+		to {
+			opacity: 0;
+			transform: scale(1.35);
+		}
+	}
+
 	/* a casa se desenha quando o ultimo marco chega. pathLength="1" deixa o offset ser o
 	   proprio progresso, sem medir o path em JS. */
 	[data-mapa="ligado"] .traco-casa path {
