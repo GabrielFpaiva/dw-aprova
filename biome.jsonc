@@ -1,10 +1,24 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-	"files": { "includes": ["**", "!**/node_modules", "!**/dist", "!**/.nx"] },
+	"files": {
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/.nx",
+			"!**/.next",
+			"!**/next-env.d.ts",
+			"!**/.superpowers"
+		]
+	},
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",
 		"lineWidth": 110
+	},
+	// o packages/site usa Tailwind 4, cujas diretivas (@theme, @layer) o parser ignora por padrao
+	"css": {
+		"parser": { "tailwindDirectives": true }
 	},
 	"javascript": {
 		"formatter": {
