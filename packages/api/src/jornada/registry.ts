@@ -1,8 +1,14 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DrizzleJornadaRepository, JornadaRepository, MockJornadaRepository } from './repositories'
+import { IniciarJornada, ObterJornada } from './usecases'
+
+const usecases = [
+	{ token: IniciarJornada, instance: IniciarJornada },
+	{ token: ObterJornada, instance: ObterJornada },
+]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: JornadaRepository, instance: MockJornadaRepository }],
-	integration: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }],
-	real: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }],
+	mock: [{ token: JornadaRepository, instance: MockJornadaRepository }, ...usecases],
+	integration: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
+	real: [{ token: JornadaRepository, instance: DrizzleJornadaRepository }, ...usecases],
 }
