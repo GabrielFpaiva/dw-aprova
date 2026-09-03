@@ -28,5 +28,5 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun x biome check --diagnostic-level=error .
       - run: bun x nx run-many -t tsc
-      # - run: bun x nx run api:migrate:dev
+      - run: bun x nx run api:migrate:dev
       - run: bun x nx run-many -t test --exclude=e2e

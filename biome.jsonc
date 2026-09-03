@@ -1,6 +1,8 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-	"files": { "includes": ["**", "!**/node_modules", "!**/dist", "!**/.nx"] },
+	"files": {
+		"includes": ["**", "!**/node_modules", "!**/dist", "!**/.nx", "!**/src/shared/db/drizzle/migrations"]
+	},
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",
