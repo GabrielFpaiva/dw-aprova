@@ -67,10 +67,21 @@ export const FOTO_CONJUNTA = {
 	iniciais: 'DW',
 }
 
-/** Cena 1, §5. */
+/** DEMO — mesma origem das imagens de /como-funciona. Trocar por foto real da DW. */
+export const MIDIA_COLABORADORES = 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=2200&q=85'
+
+/** Capa, §5. */
 export const ABERTURA_COLABORADORES = {
+	kicker: 'Colaboradores',
+	titulo: 'Dois caminhos. Um mesmo propósito.',
 	frase: 'Por trás de cada conquista, existem pessoas que escutam.',
-	convite: 'Role para conhecer',
+	convite: 'Role para percorrer',
+}
+
+/** A trilha: o titulo da secao que carrega os marcos. */
+export const TRILHA = {
+	kicker: 'A trilha',
+	titulo: 'De onde cada um veio até a chave na sua mão',
 }
 
 /** Cena 4, §5. */

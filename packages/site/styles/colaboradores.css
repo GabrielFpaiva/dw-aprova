@@ -1,494 +1,286 @@
 /*
- * /colaboradores.
+ * /colaboradores — a pagina e um mapa.
  *
- * Este arquivo tem duas camadas. A primeira e o estado estatico: tudo no fluxo normal,
- * tudo visivel, nenhuma cena presa. E o que a pessoa recebe sem JavaScript, com movimento
- * reduzido, e enquanto a hidratacao nao termina.
+ * A trilha verde desce ligando os capitulos; cada corretor e uma parada dela. O resto da
+ * gramatica vem de /como-funciona (.story-*): capa sangrando, kicker, faixa navy de fecho.
  *
- * A segunda camada e o modo cinematografico, e so vale sob [data-narrativa="ligada"], que
- * o componente Narrativa marca depois de montar. Nada de essencial pode viver la dentro.
+ * Duas camadas, como em toda a pagina deste site que tem movimento:
+ *
+ * 1. O estado estatico e o padrao — trilha inteira, marcos todos acesos, tudo no fluxo
+ *    normal. E o que a pessoa recebe sem JavaScript, com movimento reduzido, e enquanto a
+ *    hidratacao nao termina. Nao e uma versao degradada: e a leitura correta.
+ * 2. O modo animado so vale sob [data-mapa="ligado"], que o componente Mapa marca depois de
+ *    montar. Nada de essencial pode viver la dentro.
+ *
+ * ATENCAO — sem `@layer` de proposito. O bloco storytelling do globals.css e escrito fora de
+ * qualquer camada, e regra sem camada vence regra em camada seja qual for a especificidade.
  */
-@layer components {
+
+/* o h1 do /como-funciona e um titulo de duas palavras, com 8ch e 7rem */
+.story-hero-copy h1 {
+	text-wrap: balance;
+}
+
+/* ---------------- retrato: o slot da foto ---------------- */
+.retrato {
+	position: relative;
+	overflow: hidden;
+	border-radius: 1.25rem;
+	background: var(--color-ph-warm);
+	aspect-ratio: 3 / 2;
+	box-shadow: 0 22px 45px -32px rgb(11 27 51 / 0.7);
+}
+.retrato[data-formato="conjunto"] {
+	aspect-ratio: 4 / 3;
+}
+.retrato img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+.retrato-demo {
+	display: grid;
+	place-content: center;
+	gap: 0.6rem;
+	color: var(--color-ink-mute);
+}
+.retrato-iniciais {
+	font-size: clamp(1.8rem, 5vw, 2.8rem);
+	font-weight: 700;
+	letter-spacing: 0.06em;
+}
+/* o selo e visivel de proposito: placeholder discreto vira foto real por engano */
+.retrato-selo {
+	justify-self: center;
+	padding: 0.15rem 0.6rem;
+	border-radius: 999px;
+	background: var(--color-warn-soft);
+	color: var(--color-warn-text);
+	font-size: var(--text-legenda);
+	font-weight: 700;
+}
+
+/* ---------------- a trilha ---------------- */
+.trilha {
+	background: var(--color-surface-warm);
+}
+.mapa-trilha {
+	position: relative;
+	margin-top: 3rem;
+	display: grid;
+	gap: clamp(3rem, 7vw, 5.5rem);
+}
+/* a linha e o caminho. Decorativa: quem nao ve a tela nao perde informacao nenhuma. */
+.mapa-linha {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 11px;
+	width: 2px;
+	border-radius: 2px;
+	background: var(--color-divider);
+}
+.mapa-linha::after {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	width: 100%;
+	border-radius: 2px;
+	background: var(--grad);
+	/* estatico: a trilha ja nasce inteira */
+	height: 100%;
+}
+
+.marco {
+	position: relative;
+	padding-left: 3rem;
+}
+.marco-ponto {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	background: var(--color-surface);
+	border: 2px solid var(--color-green);
+	color: var(--color-green-dark);
+	font-size: 11px;
+	font-weight: 700;
+	display: grid;
+	place-content: center;
+	font-variant-numeric: tabular-nums;
+}
+.marco-corpo h3 {
+	color: var(--color-navy);
+	font-size: clamp(1.5rem, 3.5vw, 2.1rem);
+	margin: 0.4rem 0 1rem;
+}
+.marco .retrato {
+	margin-bottom: 1.2rem;
+}
+.marco .cargo {
+	color: var(--color-ink-soft);
+	font-size: var(--text-apoio);
+}
+.marco .frase-pessoal {
+	color: var(--color-navy);
+	font-size: clamp(1.2rem, 2.6vw, 1.6rem);
+	font-weight: 700;
+	margin: 0.8rem 0;
+	max-width: 26ch;
+	text-wrap: balance;
+}
+.marco .historia {
+	color: var(--color-ink-soft);
+	max-width: 48ch;
+}
+.marco .creci {
+	margin-top: 0.9rem;
+	font-size: var(--text-legenda);
+	color: var(--color-ink-mute);
+}
+.marco .manifesto {
+	color: var(--color-navy);
+	font-size: clamp(1.3rem, 3vw, 1.9rem);
+	font-weight: 700;
+	max-width: 24ch;
+	margin: 1.2rem 0 0.8rem;
+	text-wrap: balance;
+}
+
+/* a casa e traco fino por cima da foto, nao ilustracao: a foto continua dominante */
+.encontro-foto {
+	position: relative;
+}
+.traco-casa {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: min(42%, 220px);
+	height: auto;
+	/* no estatico a casa ja esta desenhada: sem JS ninguem veria o traco acontecer */
+	opacity: 0.95;
+}
+
+/* ---------------- perfis ---------------- */
+.perfis {
+	background: var(--color-bg-warm);
+}
+.perfis-grade {
+	display: grid;
+	gap: 2rem;
+	margin-top: 2.5rem;
+}
+.perfil {
+	position: relative;
+	padding: 1.4rem;
+	border-top: 2px solid var(--color-green);
+	background: rgb(255 255 255 / 0.55);
+}
+.perfil h3 {
+	color: var(--color-navy);
+	font-size: 1.35rem;
+	margin: 0.9rem 0 0.3rem;
+}
+.perfil .cargo,
+.perfil .creci,
+.perfil .frase-pessoal {
+	color: var(--color-ink-soft);
+	font-size: var(--text-apoio);
+}
+.perfil .frase-pessoal {
+	margin-top: 0.7rem;
+	font-size: var(--text-corpo);
+}
+.perfil .btn {
+	margin-top: 1.3rem;
+}
+
+.fechamento-acoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.8rem;
+}
+
+/* ---------------- tablet e desktop ---------------- */
+@media (min-width: 700px) {
+	.perfis-grade {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+
+@media (min-width: 900px) {
 	/*
-	 * A barra sobrepoe a abertura, como ja faz na home sobre o video.
-	 *
-	 * Nao e estetica: o palco da narrativa e sticky com 100svh, e se a barra ocupasse os
-	 * primeiros 84px em fluxo normal o palco comecaria abaixo dela e ultrapassaria a dobra
-	 * na mesma medida — medido, a linha decorativa caia 24px fora em 1440x900.
+	 * No desktop a linha vai ao centro e os marcos alternam os lados. E o que da a leitura
+	 * de mapa: a pessoa ve de onde veio e para onde vai, em vez de uma lista.
 	 */
-	.colaboradores-fundo {
-		position: relative;
-		background: var(--color-navy-deep);
+	.mapa-linha {
+		left: 50%;
+		transform: translateX(-50%);
 	}
-	.colaboradores-fundo > .barra {
-		position: absolute;
-		inset: 0 0 auto;
-		z-index: 10;
+	.marco {
+		width: calc(50% - 3rem);
+		padding-left: 0;
 	}
-	.colaboradores {
-		background: var(--color-navy-deep);
-		color: #fff;
-	}
-	/* a goteira do shell vira padding da propria cena: as cenas sao grids, e envelopar os
-	   filhos numa largura fixa quebraria a composicao dividida da abertura */
-	.cena {
-		position: relative;
-		padding-block: clamp(3rem, 8vw, 6rem);
-		padding-inline: max(1.25rem, calc((100% - 1200px) / 2));
-	}
-
-	/* ---------------- retrato: o slot da foto ---------------- */
-	.retrato {
-		position: relative;
-		overflow: hidden;
-		border-radius: 18px;
-		background: var(--color-ph-warm);
-		aspect-ratio: 2 / 3;
-	}
-	.retrato[data-formato="conjunto"] {
-		aspect-ratio: 4 / 5;
-	}
-	.retrato img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		display: block;
-	}
-	.retrato-demo {
-		display: grid;
-		place-content: center;
-		gap: 0.6rem;
-		color: var(--color-ink-mute);
-	}
-	.retrato-iniciais {
-		font-size: clamp(2rem, 6vw, 3.5rem);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-	}
-	/* o selo e visivel de proposito: placeholder discreto vira foto real por engano */
-	.retrato-selo {
-		justify-self: center;
-		padding: 0.15rem 0.6rem;
-		border-radius: 999px;
-		background: var(--color-warn-soft);
-		color: var(--color-warn-text);
-		font-size: var(--text-legenda);
-		font-weight: 700;
-	}
-
-	/* ---------------- cena 1 ---------------- */
-	.abertura {
-		display: grid;
-		gap: 1.5rem;
-	}
-	/* o retrato da abertura e limitado por ALTURA, nao por largura: com 2:3 livre ele
-	   empurra nome e frase para fora da tela, e o criterio de aceite da §13 exige que a
-	   abertura se entenda sem rolar */
-	.abertura-metade .retrato {
-		aspect-ratio: auto;
-		height: clamp(200px, 34svh, 300px);
-	}
-	.abertura-metade {
-		display: grid;
-		gap: 0.8rem;
-	}
-	.abertura-nome {
-		font-size: clamp(1.75rem, 7vw, 2.5rem);
-		font-weight: 700;
-		line-height: 0.9;
-		letter-spacing: -0.03em;
-	}
-	.abertura-centro h1 {
-		font-size: clamp(1.6rem, 5vw, 2.6rem);
-		max-width: 22ch;
-	}
-	.abertura-convite {
-		margin-top: 1rem;
-		font-size: var(--text-legenda);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: #c9d5e6;
-	}
-	/* no estatico a linha nao cresce: ela e so um traco curto, sem promessa de movimento */
-	.linha-verde {
-		display: block;
-		/* sem isto a auto-colocacao do grid a joga na primeira coluna, sob um dos dois */
-		grid-column: 1 / -1;
-		width: 2px;
-		height: 48px;
-		margin-inline: auto;
-		border-radius: 2px;
-		background: var(--grad);
-	}
-
-	/* ---------------- cenas 2 e 3 ---------------- */
-	.trajetoria {
-		display: grid;
-		gap: 1.5rem;
-	}
-	.capitulo {
-		font-size: var(--text-legenda);
-		font-weight: 700;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--color-lime);
-	}
-	.cargo {
-		color: #c9d5e6;
-		font-size: var(--text-apoio);
-	}
-	.frase-pessoal {
-		margin-top: 1rem;
-		font-size: clamp(1.4rem, 3.5vw, 2.2rem);
-	}
-	.historia {
-		margin-top: 1rem;
-		max-width: 60ch;
-		color: #c9d5e6;
-	}
-	.creci {
-		margin-top: 0.8rem;
-		font-size: var(--text-legenda);
-		color: var(--color-ink-mute);
-	}
-
-	/* ---------------- cena 4 ---------------- */
-	.encontro-foto {
-		position: relative;
-	}
-	.traco-casa {
-		position: absolute;
-		inset: 0;
-		margin: auto;
-		width: min(52%, 320px);
-		height: auto;
-		/* no estatico a casa ja esta desenhada: sem JS ninguem veria o traco acontecer */
-		opacity: 0.9;
-	}
-	.encontro-texto h2 {
-		display: grid;
-		gap: 0.4rem;
-		margin-top: 2rem;
-		font-size: clamp(1.8rem, 5vw, 3.2rem);
-	}
-	.encontro-texto p {
-		margin-top: 1.2rem;
-		max-width: 56ch;
-		color: #c9d5e6;
-	}
-
-	/* ---------------- cena 5 ---------------- */
-	.perfis {
-		background: var(--color-bg-warm);
-		color: var(--color-ink);
-	}
-	.perfis > h2 {
-		font-size: clamp(1.8rem, 4vw, 2.6rem);
-		margin-bottom: 2rem;
-	}
-	.perfis-grade {
-		display: grid;
-		gap: 2.5rem;
-	}
-	.perfil .retrato {
-		margin-bottom: 1.2rem;
-	}
-	.perfil h3 {
-		font-size: clamp(1.3rem, 3vw, 1.7rem);
-	}
-	.perfil .cargo,
-	.perfil .historia {
-		color: var(--color-ink-soft);
-	}
-	.perfil .frase-pessoal {
-		font-size: var(--text-corpo);
-		color: var(--color-ink-soft);
-	}
-	.perfil .btn {
-		margin-top: 1.2rem;
-	}
-
-	/* ---------------- cena 6 ---------------- */
-	.fechamento {
-		text-align: center;
-	}
-	.fechamento h2 {
-		font-size: clamp(1.8rem, 5vw, 3rem);
-		max-width: 20ch;
-		margin-inline: auto;
-	}
-	.fechamento-acoes {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 1rem;
-		margin-top: 2rem;
-	}
-}
-
-/* ---------------- tablet: 768px ---------------- */
-@media (min-width: 768px) {
-	.abertura {
-		grid-template-columns: 1fr 1fr;
-		align-items: end;
-	}
-	.abertura-centro {
-		grid-column: 1 / -1;
-		order: -1;
-	}
-	.trajetoria {
-		grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
-		gap: 2.5rem;
-		align-items: center;
-	}
-	/* a §8 limita o texto a 46% da tela no tablet para o rosto nao ser espremido */
-	.trajetoria-texto {
-		max-width: 46vw;
-	}
-	.perfis-grade {
-		grid-template-columns: 1fr 1fr;
-		gap: 2.5rem;
-	}
-}
-
-/* ---------------- desktop: 1024px ---------------- */
-@media (min-width: 1024px) {
-	.abertura {
-		align-items: center;
-		min-height: 100svh;
-		/* espaco para a barra, que passou a sobrepor */
-		padding-top: var(--altura-barra);
-	}
-	.abertura-metade .retrato {
-		height: clamp(220px, 36svh, 360px);
-	}
-	/* a frase e central: ela se sobrepoe a divisao, em vez de virar uma terceira linha.
-	   Empilhada, ela caia abaixo da dobra — e o criterio da §13 pede que a abertura se
-	   entenda sem rolar. */
-	.abertura-centro {
-		grid-area: 1 / 1 / -1 / -1;
-		align-self: center;
-		justify-self: center;
-		text-align: center;
-		z-index: 2;
-		pointer-events: none;
-		padding: 1.4rem 1.8rem;
-		border-radius: 20px;
-		background: rgb(11 27 51 / 0.72);
-		backdrop-filter: blur(6px);
-	}
-	/* 9rem da §3.2 nao cabe: dois nomes de duas linhas mais a frase central estouram a
-	   dobra, e o criterio da §13 vale mais que o tamanho. O teto desce ate a abertura
-	   inteira caber em 900px de altura, medido. */
-	.abertura-nome {
-		font-size: clamp(2rem, 4vw, 3.5rem);
-		line-height: 0.9;
-	}
-	.abertura-metade[data-lado="esquerda"] .abertura-nome {
-		text-align: left;
-	}
-	.abertura-metade[data-lado="direita"] .abertura-nome {
+	.marco[data-lado="esquerda"] {
 		text-align: right;
+		justify-self: start;
 	}
-	.trajetoria {
-		grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
-		gap: 4rem;
+	.marco[data-lado="direita"] {
+		justify-self: end;
 	}
-	.trajetoria[data-lado="direita"] .trajetoria-retrato {
-		order: 2;
+	.marco-ponto {
+		left: auto;
+		right: -3.75rem;
 	}
-	.trajetoria-texto {
-		max-width: none;
+	.marco[data-lado="direita"] .marco-ponto {
+		right: auto;
+		left: -3.75rem;
 	}
-	.encontro {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 4rem;
-		align-items: center;
-	}
-	.encontro-texto h2 {
-		margin-top: 0;
-	}
-	.encontro-texto h2 {
-		font-size: clamp(2.2rem, 6vw, 5.8rem);
+	.marco[data-lado="esquerda"] .frase-pessoal,
+	.marco[data-lado="esquerda"] .historia {
+		margin-left: auto;
 	}
 }
 
-/* Mobile: a barra do iPhone come o rodape da cena final. */
-@media (max-width: 767px) {
-	.fechamento {
-		padding-bottom: calc(clamp(3rem, 8vw, 6rem) + env(safe-area-inset-bottom));
-	}
-}
-
-/*
- * Modo cinematografico.
- *
- * Tudo aqui depende de [data-narrativa="ligada"], que so existe depois que o componente
- * Narrativa monta. Sem JavaScript e com movimento reduzido nada disto se aplica, e a pagina
- * segue sendo a versao estatica — que ja esta completa.
- */
+/* ---------------- modo animado ---------------- */
 @media (prefers-reduced-motion: no-preference) {
-	/* valores de repouso: se o rAF ainda nao escreveu, o palco nasce no comeco da narrativa */
-	[data-narrativa="ligada"] {
-		--progresso: 0;
-		--p-abertura: 0;
-		--p-diego: 0;
-		--p-transicao: 0;
-		--p-william: 0;
-		--p-encontro: 0;
-		--p-casa: 0;
-		--trilho: 300vh;
-		position: relative;
-		height: var(--trilho);
+	/* a linha passa a acompanhar o scroll */
+	[data-mapa="ligado"] .mapa-linha::after {
+		height: calc(100% * var(--p-trilha, 0));
 	}
-	[data-narrativa="ligada"] .palco {
-		position: sticky;
-		top: 0;
-		height: 100svh;
-		overflow: hidden;
-		display: grid;
+	/* o marco acende quando a pessoa chega nele */
+	[data-mapa="ligado"] .marco {
+		opacity: 0.35;
+		transition: opacity 0.5s ease;
 	}
-	[data-narrativa="ligada"] .palco > .cena {
-		grid-area: 1 / 1;
-		align-self: center;
-		width: 100%;
-		padding-block: 0;
-	}
-
-	/*
-	 * O palco persiste da cena 1 a cena 3.
-	 *
-	 * A composicao dividida da §5 e UMA cena que muda de peso, nao tres cenas empilhadas:
-	 * "William permanece visivel, escurecido e silencioso" enquanto Diego esta em foco. Por
-	 * isso os retratos da abertura ficam, e as trajetorias contribuem so o texto — os
-	 * retratos delas somem aqui. No estatico e o contrario: cada trajetoria carrega o
-	 * proprio retrato, porque ali nao existe palco persistente.
-	 */
-	[data-narrativa="ligada"] .trajetoria-retrato {
-		display: none;
-	}
-
-	/* a linha verde cresce ate 15% da tela e espera o scroll, conforme a cena 1 */
-	[data-narrativa="ligada"] .linha-verde {
-		height: calc(48px + 15vh * var(--p-abertura));
-	}
-
-	/* a divisoria vai a 68% do lado em foco. O peso do William desconta o dobro porque
-	   --p-diego continua em 1 depois da faixa dele: e progresso, nao estado. */
-	[data-narrativa="ligada"] .abertura {
-		--peso: calc(0.5 + 0.18 * var(--p-diego) - 0.36 * var(--p-william));
-		grid-template-columns: calc(var(--peso) * 100%) 1fr;
-		opacity: calc(1 - var(--p-encontro));
-	}
-	[data-narrativa="ligada"] .abertura-centro {
-		opacity: calc(1 - var(--p-diego));
-	}
-
-	/* a cor volta conforme a linha atravessa a cena; a escala fica no teto de 1.08 da §7.2.
-	   Diego perde saturacao parcialmente quando William assume, e nunca some. */
-	[data-narrativa="ligada"] .abertura-metade[data-lado="esquerda"] .retrato {
-		filter: saturate(calc(0.15 + 0.85 * var(--p-diego) - 0.45 * var(--p-william)));
-		transform: scale(calc(1 + 0.08 * var(--p-diego) - 0.05 * var(--p-william)));
-	}
-	[data-narrativa="ligada"] .abertura-metade[data-lado="direita"] .retrato {
-		filter: saturate(calc(0.15 + 0.85 * var(--p-william)));
-		transform: scale(calc(1 + 0.08 * var(--p-william)));
-	}
-
-	/* uma historia por vez, e as duas com o mesmo tempo de tela */
-	[data-narrativa="ligada"] .trajetoria[data-cena="diego-sitonio"] {
-		opacity: calc(var(--p-diego) - var(--p-william));
-	}
-	[data-narrativa="ligada"] .trajetoria[data-cena="william-honorio"] {
-		opacity: calc(var(--p-william) - var(--p-encontro));
-	}
-	[data-narrativa="ligada"] .encontro {
-		opacity: var(--p-encontro);
-	}
-
-	/* os retratos individuais saem por mascara horizontal e a foto conjunta e revelada
-	   do centro para as extremidades, conforme a sequencia da cena 4.
-	   Os retratos em cena sao os do palco da abertura, nao os das trajetorias, que estao
-	   em display:none no modo cinematografico. */
-	[data-narrativa="ligada"] .abertura-metade .retrato {
-		clip-path: inset(0 calc(50% * var(--p-encontro)) 0 calc(50% * var(--p-encontro)));
-	}
-	[data-narrativa="ligada"] .encontro-foto {
-		clip-path: inset(0 calc(50% - 50% * var(--p-encontro)) 0 calc(50% - 50% * var(--p-encontro)));
-	}
-	[data-narrativa="ligada"] .encontro-texto {
-		opacity: var(--p-casa);
-		transform: translateY(calc(16px - 16px * var(--p-casa)));
-	}
-	/* pathLength="1" deixa o offset ser o proprio progresso, sem medir o path em JS */
-	[data-narrativa="ligada"] .traco-casa path {
-		stroke-dasharray: 1;
-		stroke-dashoffset: calc(1 - var(--p-casa));
-	}
-
-	/* will-change so na secao ativa, conforme a §7.2 */
-	[data-narrativa="ligada"][data-ativo="true"] .retrato {
-		will-change: transform, filter;
-	}
-	[data-narrativa="ligada"][data-ativo="true"] .traco-casa path,
-	[data-narrativa="ligada"][data-ativo="true"] .encontro-foto {
-		will-change: stroke-dashoffset, clip-path;
-	}
-
-	/* a §8 reduz os trilhos no tablet e pede cenas curtas no mobile, para nao prender a
-	   pessoa por muitos gestos */
-	@media (min-width: 768px) {
-		[data-narrativa="ligada"] {
-			--trilho: 350vh;
-		}
-	}
-	@media (min-width: 1024px) {
-		[data-narrativa="ligada"] {
-			--trilho: 440vh;
-		}
-	}
-}
-
-/*
- * Microinteracoes dos perfis, §5.
- *
- * Limites da §7.2: escala no teto de 3%, nome desloca no maximo 8px. Tudo isto e hover e
- * ponteiro, entao nada aqui carrega informacao — no toque a pagina fica igual, menos a luz.
- */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-	.perfil {
-		position: relative;
-	}
-	.perfil .retrato,
-	.perfil h3 {
-		transition: transform 180ms cubic-bezier(0.22, 0.68, 0.28, 1);
-	}
-	.perfil:hover .retrato {
-		transform: scale(1.03);
-	}
-	.perfil:hover h3 {
-		transform: translateX(8px);
-	}
-	.perfil:hover .btn-cta {
-		box-shadow: 0 12px 28px -8px rgb(46 157 69 / 0.75);
-	}
-	/* a luz e um pseudo-elemento para nao entrar na arvore de acessibilidade */
-	.perfil::before {
-		content: "";
-		position: absolute;
-		inset: 0;
-		border-radius: 18px;
-		opacity: 0;
-		transition: opacity 180ms;
-		pointer-events: none;
-		background: radial-gradient(
-			240px circle at var(--luz-x, 50%) var(--luz-y, 50%),
-			rgb(151 215 0 / 0.14),
-			transparent 70%
-		);
-	}
-	.perfil[data-luz="acesa"]::before {
+	[data-mapa="ligado"] .marco[data-alcancado="true"] {
 		opacity: 1;
+	}
+	[data-mapa="ligado"] .marco-ponto {
+		background: var(--color-surface-warm);
+		border-color: var(--color-divider);
+		color: var(--color-ink-mute);
+		transition:
+			background 0.4s ease,
+			border-color 0.4s ease,
+			color 0.4s ease;
+	}
+	[data-mapa="ligado"] .marco[data-alcancado="true"] .marco-ponto {
+		background: var(--color-surface);
+		border-color: var(--color-green);
+		color: var(--color-green-dark);
+	}
+	/* a casa se desenha quando o ultimo marco chega. pathLength="1" deixa o offset ser o
+	   proprio progresso, sem medir o path em JS. */
+	[data-mapa="ligado"] .traco-casa path {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+		transition: stroke-dashoffset 1.4s ease 0.2s;
+	}
+	[data-mapa="ligado"] .marco[data-alcancado="true"] .traco-casa path {
+		stroke-dashoffset: 0;
 	}
 }
