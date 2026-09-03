@@ -134,6 +134,10 @@ export const COMO_FUNCIONA = {
 		'A DW vende apartamentos do Minha Casa Minha Vida em João Pessoa e região.',
 		'Os apartamentos são de construtoras parceiras. Quem levanta a obra e entrega a chave é a construtora. Quem acompanha você, do primeiro contato até a assinatura, é a DW.',
 	],
+	titulos: {
+		atendimento: 'Perto de você',
+		passos: 'Os três passos',
+	},
 	atendimento: [
 		{
 			titulo: 'O corretor vai até você',
@@ -145,7 +149,7 @@ export const COMO_FUNCIONA = {
 		},
 		{
 			titulo: 'Escritório',
-			detalhe: 'Se preferir vir até nós, o endereço está no rodapé.',
+			detalhe: 'Se preferir vir até nós, o corretor passa o endereço por mensagem.',
 		},
 		{
 			titulo: 'WhatsApp',
@@ -170,6 +174,7 @@ export const COMO_FUNCIONA = {
 			detalhe: 'A DW acompanha a assinatura do contrato e o que vem depois dela, até a chave.',
 		},
 	],
+	convite: 'Se ficou alguma dúvida, um corretor responde por mensagem, sem compromisso.',
 } as const
 
 export const formatarReais = (valor: number) =>

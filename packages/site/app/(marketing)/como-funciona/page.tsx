@@ -9,15 +9,12 @@ export const metadata: Metadata = {
 
 export default function ComoFunciona() {
 	return (
-		<PaginaSimples
-			titulo="Como funciona"
-			convite="Se ficou alguma dúvida, um corretor responde por mensagem, sem compromisso."
-		>
+		<PaginaSimples titulo="Como funciona" convite={COMO_FUNCIONA.convite}>
 			{COMO_FUNCIONA.vendemos.map(paragrafo => (
 				<p key={paragrafo}>{paragrafo}</p>
 			))}
 
-			<h2>Perto de você</h2>
+			<h2>{COMO_FUNCIONA.titulos.atendimento}</h2>
 			<ul className="atendimento">
 				{COMO_FUNCIONA.atendimento.map(forma => (
 					<li key={forma.titulo}>
@@ -28,7 +25,7 @@ export default function ComoFunciona() {
 			</ul>
 			<p>{COMO_FUNCIONA.correspondente}</p>
 
-			<h2>Os três passos</h2>
+			<h2>{COMO_FUNCIONA.titulos.passos}</h2>
 			<ol className="passos">
 				{COMO_FUNCIONA.passos.map(passo => (
 					<li key={passo.titulo}>

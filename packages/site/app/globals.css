@@ -428,23 +428,12 @@
 	.folha p + p {
 		margin-top: 0.9rem;
 	}
-	/*
-	 * Sem borda e sem cartao: a chamada nao e mais um bloco de conteudo, e o fim da
-	 * pagina. Repetir a moldura da folha aqui faria as duas competirem.
-	 */
-	.chamada {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 1rem 1.6rem;
-		max-width: 62ch;
-	}
-	.chamada p {
-		flex: 1 1 22ch;
-		color: var(--color-ink-soft);
-		font-size: var(--text-apoio);
-	}
 
+	/*
+	 * Literal em vez de --text-secao (30px) de proposito: o h1 desta pagina e
+	 * clamp(2rem, 5vw, 2.7rem), ou seja 32px em 390px de largura. H2 a 30px sob H1 a
+	 * 32px nao le como hierarquia, le como erro.
+	 */
 	.folha h2 {
 		font-size: clamp(1.25rem, 3vw, 1.5rem);
 		color: var(--color-navy);
@@ -477,6 +466,22 @@
 	.folha .passos strong {
 		display: block;
 		color: var(--color-ink);
+	}
+	/*
+	 * Sem borda e sem cartao: a chamada nao e mais um bloco de conteudo, e o fim da
+	 * pagina. Repetir a moldura da folha aqui faria as duas competirem.
+	 */
+	.chamada {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1rem 1.6rem;
+		max-width: 62ch;
+	}
+	.chamada p {
+		flex: 1 1 22ch;
+		color: var(--color-ink-soft);
+		font-size: var(--text-apoio);
 	}
 
 	/* ---------------- pilha de imoveis ---------------- */

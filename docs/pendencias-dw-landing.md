@@ -187,6 +187,8 @@ credenciamento.
 Se o contrato for de um parceiro e não da DW, o texto muda de "somos correspondente" para
 "trabalhamos com um correspondente", e o primeiro dos três passos muda junto.
 
+---
+
 ## 🟡 13. Dados das quatro formas de atendimento
 
 **Hoje na página:** `/como-funciona` diz que há corretor que vai até o cliente, plantão nos
@@ -198,6 +200,10 @@ empreendimentos, escritório e WhatsApp. Nenhum dos quatro tem número.
 - Em quais empreendimentos há plantão, e em que dias
 - Endereço e horário do escritório, que é o mesmo dado do item 7
 - A janela real de atendimento do WhatsApp, incluindo fim de semana
+- Confirmação de que as quatro formas existem mesmo. Se não houver plantão, a página está
+  afirmando uma coisa que não acontece, e a frase sai
+- Onde o endereço vai aparecer: o site ainda não tem rodapé, então hoje não há lugar para
+  exibi-lo. Enquanto não houver, a página diz que o corretor passa o endereço por mensagem
 
 ---
 
@@ -220,4 +226,4 @@ empreendimentos, escritório e WhatsApp. Nenhum dos quatro tem número.
 | 13 | Dados das quatro formas de atendimento | 🟡 |
 
 **Nada aqui impede o desenvolvimento continuar** — a página funciona com os placeholders.
-Mas os seis itens em 🔴 impedem publicar.
+Mas os sete itens em 🔴 impedem publicar.

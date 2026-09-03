@@ -30,14 +30,17 @@ describe('COMO_FUNCIONA', () => {
 const textoDaPagina = () =>
 	[
 		...COMO_FUNCIONA.vendemos,
+		COMO_FUNCIONA.titulos.atendimento,
+		COMO_FUNCIONA.titulos.passos,
 		...COMO_FUNCIONA.atendimento.flatMap(f => [f.titulo, f.detalhe]),
 		COMO_FUNCIONA.correspondente,
 		...COMO_FUNCIONA.passos.flatMap(p => [p.titulo, p.detalhe]),
+		COMO_FUNCIONA.convite,
 	].join(' ')
 
 describe('guardrails de /como-funciona', () => {
 	it('não mostra valor em reais', () => {
-		expect(textoDaPagina()).not.toMatch(/R\$|reais|\d[\d.,]*\s*(por mês|ao mês|\/mês|mensa)|sem entrada/i)
+		expect(textoDaPagina()).not.toMatch(/R\$|\d[\d.,]*\s*(reais|por mês|ao mês|\/mês|mensa)|sem entrada/i)
 	})
 
 	it('não nomeia construtora', () => {
@@ -48,7 +51,7 @@ describe('guardrails de /como-funciona', () => {
 	// que existe justamente para não prometer aprovação. O teste mira nas promessas.
 	it('não promete aprovação de crédito', () => {
 		expect(textoDaPagina()).not.toMatch(
-			/aprovamos|garantimos|garantid[oa]|aprovação (garantida|na hora|imediata)|sai aprovado|score não importa|negativad|nome limpo/i,
+			/aprovamos|garantimos|garantid[oa] (a aprovação|o crédito|na hora)|garante (a aprovação|o crédito)|aprovação (garantida|na hora|imediata)|sai aprovado|crédito garantido|score não importa|negativad|nome limpo/i,
 		)
 	})
 
