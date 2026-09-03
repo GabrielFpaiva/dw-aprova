@@ -1,6 +1,5 @@
 import { Barra } from '@/components/hero/Barra'
 import { Capa } from '@/components/hero/Capa'
-import { FaixaParceiras } from '@/components/hero/FaixaParceiras'
 import { MarcaWhatsApp } from '@/components/hero/icones'
 import { PilhaImoveis } from '@/components/hero/PilhaImoveis'
 import { WHATSAPP } from '@/lib/conteudo'
@@ -12,7 +11,7 @@ import { WHATSAPP } from '@/lib/conteudo'
 export default function Home() {
 	return (
 		<>
-			<Capa barra={<Barra />} pilha={<PilhaImoveis />} rodape={<FaixaParceiras />} />
+			<Capa barra={<Barra />} pilha={<PilhaImoveis />} />
 			<a className="zap" href={WHATSAPP} aria-label="Falar conosco no WhatsApp">
 				<MarcaWhatsApp tamanho={62} />
 			</a>

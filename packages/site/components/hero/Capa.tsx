@@ -14,16 +14,7 @@ type Midia = 'imagem' | 'video' | 'tubo'
  * Três modos, decididos na montagem. Vídeo só onde ele não custa caro — tela larga, sem
  * pedido de menos movimento, sem economia de dados. Nos demais fica a imagem, que é de graça.
  */
-export function Capa({
-	barra,
-	pilha,
-	rodape,
-}: {
-	barra: ReactNode
-	pilha: ReactNode
-	/** fica dentro do herói: precisa do degradê da base para as logos terem contraste */
-	rodape: ReactNode
-}) {
+export function Capa({ barra, pilha }: { barra: ReactNode; pilha: ReactNode }) {
 	const movimento = useMovimento()
 	const [indice, setIndice] = useState(0)
 	const [midia, setMidia] = useState<Midia>('imagem')
@@ -114,8 +105,6 @@ export function Capa({
 
 				{pilha}
 			</div>
-
-			{rodape}
 		</header>
 	)
 }
