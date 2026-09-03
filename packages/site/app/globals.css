@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* CSS das paginas em parciais: globals.css ja estava em 716 linhas antes de /duvidas e
+   /colaboradores somarem outras 400. Ficam fora de app/ porque toda pasta ali e rota em
+   potencial no App Router. */
+@import "../styles/duvidas.css";
 
 /* ============================================================
    Tokens do untitled.pen (paleta warm). Batem com o handoff.
