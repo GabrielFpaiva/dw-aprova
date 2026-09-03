@@ -367,9 +367,33 @@
 		opacity: var(--p-encontro);
 	}
 
+	/* os retratos individuais saem por mascara horizontal e a foto conjunta e revelada
+	   do centro para as extremidades, conforme a sequencia da cena 4.
+	   Os retratos em cena sao os do palco da abertura, nao os das trajetorias, que estao
+	   em display:none no modo cinematografico. */
+	[data-narrativa="ligada"] .abertura-metade .retrato {
+		clip-path: inset(0 calc(50% * var(--p-encontro)) 0 calc(50% * var(--p-encontro)));
+	}
+	[data-narrativa="ligada"] .encontro-foto {
+		clip-path: inset(0 calc(50% - 50% * var(--p-encontro)) 0 calc(50% - 50% * var(--p-encontro)));
+	}
+	[data-narrativa="ligada"] .encontro-texto {
+		opacity: var(--p-casa);
+		transform: translateY(calc(16px - 16px * var(--p-casa)));
+	}
+	/* pathLength="1" deixa o offset ser o proprio progresso, sem medir o path em JS */
+	[data-narrativa="ligada"] .traco-casa path {
+		stroke-dasharray: 1;
+		stroke-dashoffset: calc(1 - var(--p-casa));
+	}
+
 	/* will-change so na secao ativa, conforme a §7.2 */
 	[data-narrativa="ligada"][data-ativo="true"] .retrato {
 		will-change: transform, filter;
+	}
+	[data-narrativa="ligada"][data-ativo="true"] .traco-casa path,
+	[data-narrativa="ligada"][data-ativo="true"] .encontro-foto {
+		will-change: stroke-dashoffset, clip-path;
 	}
 
 	/* a §8 reduz os trilhos no tablet e pede cenas curtas no mobile, para nao prender a

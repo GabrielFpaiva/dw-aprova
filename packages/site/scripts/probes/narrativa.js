@@ -15,6 +15,8 @@
 			william: s.getPropertyValue('--p-william').trim(),
 			encontro: s.getPropertyValue('--p-encontro').trim(),
 			casa: s.getPropertyValue('--p-casa').trim(),
+			dashoffset: getComputedStyle(document.querySelector('.traco-casa path')).strokeDashoffset,
+			fotoConjunta: getComputedStyle(document.querySelector('.encontro-foto')).clipPath,
 		}
 	}
 	const quadro = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))
