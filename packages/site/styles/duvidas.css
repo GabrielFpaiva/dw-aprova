@@ -119,7 +119,7 @@
 /* Desktop: as tres colunas da §8 — numero, pergunta, resposta. */
 @media (min-width: 1024px) {
 	.faq-item {
-		grid-template-columns: 4rem minmax(0, 22ch) minmax(0, 620px);
+		grid-template-columns: 4rem minmax(0, 28ch) minmax(0, 620px);
 		gap: 0 2.5rem;
 		align-items: start;
 	}
