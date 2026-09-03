@@ -1,10 +1,12 @@
 /** A página rola? Quanto do conteúdo é alcançável? */
 ;(() => {
+	const doc = document.documentElement
 	const antes = window.scrollY
-	window.scrollTo(0, 5000)
+	// scrollHeight real, não uma régua fixa — uma página de 9000px passava por "quase tudo
+	// inalcançável" e um FAQ curto de 360px estourava a régua com folga de sobra
+	window.scrollTo(0, doc.scrollHeight)
 	const alcancado = window.scrollY
 	window.scrollTo(0, antes)
-	const doc = document.documentElement
 	return {
 		viewport: `${innerWidth}x${innerHeight}`,
 		conteudo: doc.scrollHeight,
