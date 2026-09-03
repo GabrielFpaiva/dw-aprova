@@ -18,6 +18,12 @@
 			"executor": "nx:run-commands",
 			"cache": true,
 			"options": { "command": "bun x tsc --noEmit", "cwd": "packages/site" }
+		},
+		"test": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"inputs": ["{projectRoot}/lib/**/*", "{projectRoot}/components/**/*", "{projectRoot}/app/**/*"],
+			"options": { "command": "bun test", "cwd": "packages/site" }
 		}
 	}
 }

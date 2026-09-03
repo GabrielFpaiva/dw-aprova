@@ -118,5 +118,59 @@ export const IMOVEIS: Imovel[] = [
 /** DEMO — número de destino do WhatsApp pendente. */
 export const WHATSAPP = 'https://wa.me/5583900000000'
 
+/**
+ * Conteúdo de `/como-funciona`.
+ *
+ * DEMO no `correspondente`: a página afirma credenciamento regulado (Res. CMN 4.935) e a
+ * DW ainda não comprovou o contrato. Ver pendência 12. Se o contrato for de um parceiro e
+ * não da DW, a frase muda para "trabalhamos com um correspondente" e o passo 1 muda junto.
+ *
+ * Os detalhes de `atendimento` estão propositalmente sem número: raio do corretor, dias de
+ * plantão, endereço e janela do WhatsApp são a pendência 13. Nenhuma frase aqui promete
+ * horário que a DW não confirmou.
+ */
+export const COMO_FUNCIONA = {
+	vendemos: [
+		'A DW vende apartamentos do Minha Casa Minha Vida em João Pessoa e região.',
+		'Os apartamentos são de construtoras parceiras. Quem levanta a obra e entrega a chave é a construtora. Quem acompanha você, do primeiro contato até a assinatura, é a DW.',
+	],
+	atendimento: [
+		{
+			titulo: 'O corretor vai até você',
+			detalhe: 'Ele atende onde for combinado, sem você precisar tirar o dia para isso.',
+		},
+		{
+			titulo: 'Plantão nos empreendimentos',
+			detalhe: 'Há corretor no local, para quem prefere ver o apartamento antes de conversar.',
+		},
+		{
+			titulo: 'Escritório',
+			detalhe: 'Se preferir vir até nós, o endereço está no rodapé.',
+		},
+		{
+			titulo: 'WhatsApp',
+			detalhe: 'Dá para começar por mensagem e decidir depois, sem compromisso.',
+		},
+	],
+	correspondente:
+		'Além do corretor, a DW é correspondente da Caixa. Na prática, a papelada do seu financiamento é montada e encaminhada aqui mesmo, sem passar por terceiro.',
+	passos: [
+		{
+			titulo: 'Ver se o seu nome passa',
+			detalhe:
+				'O corretor reúne seus documentos e a DW encaminha para a Caixa analisar. Quem aprova é a Caixa, e a análise dela é que diz quanto você pode financiar.',
+		},
+		{
+			titulo: 'Escolher o apartamento',
+			detalhe:
+				'Com esse limite em mãos, o corretor mostra o que cabe nele entre os empreendimentos das construtoras parceiras.',
+		},
+		{
+			titulo: 'Assinar na Caixa',
+			detalhe: 'A DW acompanha a assinatura do contrato e o que vem depois dela, até a chave.',
+		},
+	],
+} as const
+
 export const formatarReais = (valor: number) =>
 	valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
