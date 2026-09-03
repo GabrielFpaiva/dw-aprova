@@ -11,22 +11,24 @@ import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
 export function Barra() {
 	return (
 		<div className="barra">
-			<span className="marca-dw">
-				<i />
-				dwimoveisjp
-			</span>
+			<div className="barra-conteudo">
+				<span className="marca-dw">
+					<i />
+					dwimoveisjp
+				</span>
 
-			<nav aria-label="Seções" className="hidden gap-[1.85rem] font-semibold text-[#c9d5e6]">
-				{NAVEGACAO.map(item => (
-					<Link key={item.href} href={item.href}>
-						{item.rotulo}
-					</Link>
-				))}
-			</nav>
+				<nav aria-label="Seções" className="hidden gap-[1.85rem] font-semibold text-[#c9d5e6]">
+					{NAVEGACAO.map(item => (
+						<Link key={item.href} href={item.href}>
+							{item.rotulo}
+						</Link>
+					))}
+				</nav>
 
-			<a className="btn btn-cta btn-pill" href={WHATSAPP}>
-				Falar conosco
-			</a>
+				<a className="btn btn-cta btn-pill" href={WHATSAPP}>
+					Falar conosco
+				</a>
+			</div>
 		</div>
 	)
 }

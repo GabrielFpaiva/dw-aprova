@@ -42,7 +42,7 @@ export function PilhaImoveis() {
 	}
 
 	return (
-		<div className="flex flex-col gap-[0.9rem]">
+		<>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: adiantar o giro é conveniência de mouse; o conteúdo aparece sozinho sem ela */}
 			<div className="pilha" onMouseEnter={aoEntrar} onMouseLeave={() => setEntrou(false)}>
 				{IMOVEIS.map((imovel, i) => (
@@ -79,18 +79,6 @@ export function PilhaImoveis() {
 					</article>
 				))}
 			</div>
-
-			{/*
-			 * Indicador de posicao, sem controles: as setas sairam a pedido.
-			 * Quem nao usa mouse depende do giro automatico para ver os tres cards, por isso
-			 * ele nao pode ser desligado — e o unico caminho que sobrou ate o segundo e o
-			 * terceiro empreendimento.
-			 */}
-			<p className="pilha-nav" aria-live="polite">
-				<span className="money min-w-[3.4rem] text-center text-legenda font-bold text-[#c6d2e3]">
-					{giro + 1} / {IMOVEIS.length}
-				</span>
-			</p>
-		</div>
+		</>
 	)
 }

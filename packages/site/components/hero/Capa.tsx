@@ -92,7 +92,7 @@ export function Capa({
 					<p className="kicker" style={{ marginBottom: '1.1rem' }}>
 						Minha Casa Minha Vida · João Pessoa
 					</p>
-					<h1>{FRASES[indice]}</h1>
+					<h1 key={indice}>{FRASES[indice]}</h1>
 					<p className="dobra-sub" style={{ margin: '1.2rem 0 1.7rem' }}>
 						{SUBTITULO}
 					</p>
@@ -112,24 +112,6 @@ export function Capa({
 							</span>
 						))}
 					</p>
-
-					{/* biome-ignore lint/a11y/useSemanticElements: fieldset só cabe em formulário; aqui é um grupo de controles */}
-					<div
-						className="pontos"
-						style={{ marginTop: '1.5rem' }}
-						role="group"
-						aria-label="Trocar a frase da capa"
-					>
-						{FRASES.map((frase, i) => (
-							<button
-								key={frase}
-								type="button"
-								aria-current={i === indice}
-								aria-label={`Mostrar frase ${i + 1} de ${FRASES.length}`}
-								onClick={() => setIndice(i)}
-							/>
-						))}
-					</div>
 				</div>
 
 				{pilha}

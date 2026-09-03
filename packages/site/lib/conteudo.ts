@@ -5,8 +5,13 @@
  * O que falta da DW está em docs/pendencias-dw-landing.md.
  */
 
-/** Frame `02 · Abertura` do .pen: troca imagem e frase a cada ~4s, sem toque do usuário. */
-export const INTERVALO_CAPA = 4000
+/**
+ * Frame `02 · Abertura` do .pen: troca imagem e frase sozinha, sem toque do usuário.
+ *
+ * A frase descansa quase o dobro do card, e o número não é múltiplo do intervalo da pilha
+ * de propósito: em cadência casada as duas trocas caem juntas e a dobra inteira pisca.
+ */
+export const INTERVALO_CAPA = 7200
 export const INTERVALO_IMOVEL = 3800
 export const INTERVALO_PARCEIRA = 3400
 
