@@ -1,5 +1,6 @@
 import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
