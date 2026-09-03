@@ -21,22 +21,43 @@ export function PilhaImoveis() {
 	// troca por cima da intenção de quem acabou de escolher um card.
 	const [pausaAte, setPausaAte] = useState(0)
 
+	// trava o adiantamento de hover em uma troca por entrada do cursor
+	const [entrou, setEntrou] = useState(false)
+
 	useEffect(() => {
 		const id = window.setInterval(() => {
-			if (Date.now() < pausaAte) return
+			// o cursor sobre a pilha segura o avanco por tempo indeterminado; a pausa por
+			// clique e so uma janela. Sem o `entrou`, ficar 8s com o mouse parado em cima
+			// fazia o card trocar sozinho embaixo do cursor.
+			if (entrou || Date.now() < pausaAte) return
 			setGiro(g => (g + 1) % IMOVEIS.length)
 		}, INTERVALO_IMOVEL)
 		return () => window.clearInterval(id)
-	}, [pausaAte])
+	}, [pausaAte, entrou])
 
 	const mover = (passo: number) => {
 		setGiro(g => (g + passo + IMOVEIS.length) % IMOVEIS.length)
 		setPausaAte(Date.now() + PAUSA_APOS_CLIQUE)
 	}
 
+	// O mouse entrando adianta UMA vez e segura o automatico enquanto o cursor estiver ali.
+	// Girar em loop sob o cursor trocaria o card bem na hora de ler, que e o oposto do que
+	// a pilha existe para fazer.
+	const aoEntrar = () => {
+		if (entrou) return
+		setEntrou(true)
+		mover(1)
+	}
+
+	const aoSair = () => {
+		setEntrou(false)
+		setPausaAte(0)
+	}
+
 	return (
 		<div className="flex flex-col gap-[0.9rem]">
-			<div className="pilha">
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: dica visual redundante — as setas abaixo fazem o mesmo por teclado */}
+			<div className="pilha" onMouseEnter={aoEntrar} onMouseLeave={aoSair}>
 				{IMOVEIS.map((imovel, i) => (
 					<article
 						key={imovel.id}

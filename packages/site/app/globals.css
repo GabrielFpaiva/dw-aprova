@@ -142,14 +142,20 @@
 		opacity: 1;
 	}
 
+	/*
+	 * Fechado onde mora o texto, abrindo ate o video aparecer limpo a direita.
+	 * A parada de 0.86 vai ate 34%, que e onde a coluna da frase termina: se ela subir,
+	 * o titulo comeca a disputar contraste com o frame do video.
+	 */
 	.scrim {
 		position: absolute;
 		inset: 0;
 		background: linear-gradient(
 			100deg,
-			rgb(7 17 33 / 0.96) 0%,
-			rgb(7 17 33 / 0.9) 46%,
-			rgb(7 17 33 / 0.62) 100%
+			rgb(7 17 33 / 0.9) 0%,
+			rgb(7 17 33 / 0.86) 34%,
+			rgb(7 17 33 / 0.45) 62%,
+			rgb(7 17 33 / 0.16) 100%
 		);
 	}
 	/* faixa propria sob a barra: a navegacao nunca depende do frame do video */
@@ -333,6 +339,28 @@
 		transform: translate(26px, -26px) scale(0.93) rotate(1.4deg);
 		opacity: 0.92;
 		z-index: 2;
+	}
+	/*
+	 * Passar o mouse adianta o card de tras: ele se aproxima da frente enquanto o de cima
+	 * recua de leve. E so a dica visual — quem troca de verdade e o onMouseEnter do
+	 * componente. Sob prefers-reduced-motion nada disso acontece.
+	 */
+	.pilha:hover .imovel[data-pos="tras"] {
+		transform: translate(16px, -16px) scale(0.96) rotate(0.8deg);
+		opacity: 1;
+	}
+	.pilha:hover .imovel[data-pos="frente"] {
+		transform: translateY(-4px);
+		box-shadow: 0 34px 70px -20px rgb(3 10 22 / 0.8);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.imovel {
+			transition: none;
+		}
+		.pilha:hover .imovel[data-pos="tras"],
+		.pilha:hover .imovel[data-pos="frente"] {
+			transform: none;
+		}
 	}
 	/* z-index alto na saida: sem isso o card sai ATRAS do que veio a frente e some escondido */
 	.imovel[data-pos="fora"] {
