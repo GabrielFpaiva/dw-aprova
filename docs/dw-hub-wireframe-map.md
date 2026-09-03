@@ -1,0 +1,210 @@
+# DW Hub — mapa de wireframes do MVP
+
+**Status:** validado em brainstorm, pronto para desenho  
+**Plataforma:** desktop-first, responsiva  
+**UI:** HeroUI, Nunito Sans, tokens do DW Aprova, acabamento inspirado no design Apple
+
+## Estrutura global
+
+Navbar superior flutuante e arredondada:
+
+`Visão geral · Leads · Clientes · Negociações · Financiamentos · Imóveis`
+
+À direita: busca global, notificações, ação contextual e perfil. `Equipe`, `Auditoria` e
+`Configurações` ficam no menu administrativo do perfil.
+
+No celular, a navbar vira cabeçalho compacto com menu. Tabelas viram cards; nenhuma ação
+do desktop desaparece.
+
+## Perfis
+
+| Perfil | Escopo |
+|---|---|
+| Corretor | Somente seus leads, clientes, interesses e negociações. Atualiza etapas comerciais e envia documentos recebidos por WhatsApp. |
+| Correspondente bancário | Somente processos atribuídos. Atualiza etapas da Caixa, simulações, pendências e documentos bancários. Não fala diretamente com o cliente. |
+| Administrador geral | Acesso total, inclusive ações de corretor e correspondente, equipe, redistribuição e auditoria. |
+| Administrador de imóveis | Empreendimentos, unidades e histórico do estoque. Sem acesso a clientes, CPF, documentos ou financiamento. |
+
+## Mapa de telas
+
+### 01. Acesso
+
+1. Login
+2. Verificação em duas etapas
+3. Recuperar senha
+4. Convite — criar senha e configurar 2FA
+5. Acesso sem permissão
+
+### 02. Visão geral
+
+6. Dashboard do corretor
+7. Dashboard do correspondente
+8. Dashboard do administrador geral
+9. Dashboard do administrador de imóveis
+10. Busca global — resultados agrupados
+11. Central de notificações
+
+Indicadores administrativos: leads, qualificação, conversão por etapa, interesses,
+negociações, cancelamentos, vendas, estoque, tempo médio, desempenho dos corretores e
+carga dos correspondentes. Comissões e exportações ficam fora do MVP.
+
+### 03. Leads para recuperar
+
+12. Fila de leads bloqueados
+13. Detalhe do lead
+14. Registrar contato/status
+15. Liberar continuação manualmente — confirmação e motivo obrigatório
+
+Fluxo: `Novo → Contato pendente → Contato realizado → Em avaliação → Recuperado`, com
+saída `Sem possibilidade no momento`. A liberação manual feita pelo corretor não exige
+aprovação, mas gera auditoria imutável.
+
+### 04. Clientes
+
+16. Lista de clientes
+17. Detalhe — resumo e jornada única
+18. Detalhe — interesses
+19. Detalhe — documentos
+20. Detalhe — negociação ativa
+21. Detalhe — financiamento
+22. Detalhe — visitas
+23. Detalhe — histórico/auditoria
+
+O corretor vê somente sua carteira. O correspondente vê o cliente somente dentro dos
+processos atribuídos. O administrador geral vê todos.
+
+### 05. Interesses e visitas
+
+24. Fila de interesses novos
+25. Interesse — atendimento e mudança de status
+26. Agendar visita
+27. Reagendar/cancelar visita
+
+`Tenho interesse` não bloqueia unidade. Depois da confirmação do cliente, o corretor usa
+`Iniciar negociação`; só então a unidade fica indisponível e os demais interesses são
+encerrados como `Não selecionados`.
+
+A visita abre o Google Agenda com evento preenchido. O cliente recebe confirmação, push
+24 horas antes e push 2 horas antes, além de aviso de alteração/cancelamento.
+
+### 06. Negociações
+
+28. Lista de negociações
+29. Iniciar negociação — escolher unidade e confirmar bloqueio
+30. Detalhe da negociação — visão integrada
+31. Atualizar etapa comercial
+32. Solicitar troca de unidade
+33. Solicitar cancelamento
+34. Fila administrativa de solicitações
+35. Aprovar/recusar troca
+36. Aprovar/recusar cancelamento
+
+Fluxo comercial: `Interesse recebido → Contato realizado → Visita agendada → Cliente
+escolheu a unidade → Negociação iniciada → Financiamento em andamento → Contrato assinado
+→ Imóvel entregue`.
+
+A unidade permanece bloqueada até liberação explícita. Troca e cancelamento após o início
+dependem do administrador. A troca libera a unidade anterior e bloqueia a nova de forma
+atômica. O cliente recebe notificação no app após a decisão.
+
+### 07. Financiamentos Caixa
+
+37. Fila do correspondente
+38. Detalhe do processo Caixa
+39. Checklist de documentos
+40. Criar pendência para o corretor
+41. Registrar envio externo à Caixa
+42. Cadastrar simulação
+43. Histórico de simulações
+44. Registrar retorno/exigência da Caixa
+45. Atualizar etapa bancária
+
+Fluxo bancário: `Documentos recebidos → Simulação Caixa → Documentação enviada → Em
+análise → Pendência → Aprovado → Contrato emitido → Contrato assinado`.
+
+O correspondente troca arquivos com a Caixa fora do Hub e registra protocolo, datas e
+arquivos no processo. A simulação inclui valor da unidade, renda considerada, entrada,
+subsídio, FGTS, valor financiado, prazo e parcela estimada. No app, o cliente vê somente
+status, valor da unidade, entrada quando houver, parcela estimada e última atualização.
+
+### 08. Documentos
+
+46. Fila global de documentos para revisão
+47. Visualizador seguro do documento
+48. Aprovar documento
+49. Solicitar correção — motivo e tarefa para o corretor
+50. Anexar documento recebido pelo WhatsApp
+51. Anexar retorno/arquivo da Caixa
+
+Documentos do onboarding são enviados pelo app. Após o início da negociação, o cliente
+envia documentos pelo WhatsApp ao corretor, que os anexa ao Hub. O correspondente baixa,
+envia à Caixa externamente e registra os retornos.
+
+### 09. Empreendimentos e unidades
+
+52. Lista de empreendimentos
+53. Criar/editar empreendimento
+54. Detalhe do empreendimento
+55. Galeria e características
+56. Lista de unidades
+57. Criar/editar unidade
+58. Detalhe e histórico da unidade
+59. Publicar/ocultar empreendimento ou unidade
+60. Bloquear/liberar unidade administrativamente
+
+Estados: `Disponível → Em negociação → Reservada → Vendida`, além de `Bloqueada`.
+O estoque é individual por unidade: bloco, número, andar, planta, quartos, metragem,
+valores e situação. Somente administradores gerenciam o estoque.
+
+### 10. Equipe e distribuição
+
+61. Lista da equipe
+62. Convidar usuário
+63. Perfil/permissões do usuário
+64. Disponibilidade do correspondente
+65. Carteira e carga atual
+66. Redistribuição individual
+67. Redistribuição em lote
+68. Desativar usuário
+
+Correspondente é atribuído somente após o imóvel entrar em negociação. O sistema escolhe
+o correspondente ativo com menos processos; empate é aleatório. Corretor ou administrador
+pode trocá-lo. Redistribuição de carteira de corretor é exclusiva do administrador.
+
+Cada corretor possui um código permanente. Link com código atribui diretamente; sem
+código, aplica-se a distribuição padrão de corretores.
+
+### 11. Administração
+
+69. Auditoria global
+70. Detalhe de evento da auditoria
+71. Configurações de notificações por e-mail
+72. Configurações gerais e regras operacionais
+
+Alertas por e-mail: documento para revisar, pendência do correspondente, interesse novo,
+solicitação administrativa, processo parado, retorno da Caixa e cliente sem contato.
+Nenhum alerta operacional automático será enviado por WhatsApp.
+
+## Estados transversais a desenhar
+
+Cada área relevante precisa prever: carregando, vazio, sem resultado, erro recuperável,
+sem permissão, confirmação de ação sensível, sucesso e conflito de concorrência. O estado
+de conflito é obrigatório ao bloquear uma unidade que outro corretor acabou de selecionar.
+
+## Tokens visuais
+
+- `navy`: `#12284C`
+- `navy-soft`: `#EAEFF7`
+- `green`: `#1E9E5A`
+- `green-dark`: `#157A45`
+- `green-soft`: `#E4F4EC`
+- `bg`: `#F6F7F9`
+- `surface`: `#FFFFFF`
+- `text-primary`: `#16203A`
+- `text-secondary`: `#5C6679`
+- `border`: `#D7DCE5`
+- CTA: degradê `120deg`, `#97D700 → #2E9D45`
+
+Nunito Sans exclusivamente: títulos 700, corpo 400/600; nada abaixo de 14 px. Áreas de
+toque com pelo menos 48 px. Ícones somente Lucide. Cards e controles entre 14 e 18 px de
+raio; navbar superior com raio maior, sombra suave e transparência discreta.

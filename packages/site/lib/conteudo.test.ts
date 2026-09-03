@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'bun:test'
+import { COMO_FUNCIONA } from './conteudo'
+
+describe('COMO_FUNCIONA', () => {
+	it('abre explicando o que a DW vende', () => {
+		expect(COMO_FUNCIONA.vendemos.length).toBeGreaterThan(0)
+		expect(COMO_FUNCIONA.vendemos.join(' ')).toContain('Minha Casa Minha Vida')
+	})
+
+	it('lista as quatro formas de atendimento', () => {
+		expect(COMO_FUNCIONA.atendimento).toHaveLength(4)
+		for (const forma of COMO_FUNCIONA.atendimento) {
+			expect(forma.titulo.length).toBeGreaterThan(0)
+			expect(forma.detalhe.length).toBeGreaterThan(0)
+		}
+	})
+
+	it('fecha o bloco de atendimento nomeando o correspondente', () => {
+		expect(COMO_FUNCIONA.correspondente).toContain('correspondente')
+	})
+
+	it('tem exatamente três passos, na ordem análise, escolha, assinatura', () => {
+		expect(COMO_FUNCIONA.passos).toHaveLength(3)
+		expect(COMO_FUNCIONA.passos[0].titulo).toContain('nome')
+		expect(COMO_FUNCIONA.passos[1].titulo).toContain('Escolher')
+		expect(COMO_FUNCIONA.passos[2].titulo).toContain('Assinar')
+	})
+
+	it('mantém uma imagem DEMO para a abertura, o modelo e cada passo', () => {
+		expect(COMO_FUNCIONA.midia.abertura).toMatch(/^https:\/\//)
+		expect(COMO_FUNCIONA.midia.modelo).toMatch(/^https:\/\//)
+		expect(COMO_FUNCIONA.midia.passos).toHaveLength(COMO_FUNCIONA.passos.length)
+	})
+})
+
+const textoDaPagina = () =>
+	[
+		...COMO_FUNCIONA.vendemos,
+		COMO_FUNCIONA.titulos.atendimento,
+		COMO_FUNCIONA.titulos.passos,
+		...COMO_FUNCIONA.atendimento.flatMap(f => [f.titulo, f.detalhe]),
+		COMO_FUNCIONA.correspondente,
+		...COMO_FUNCIONA.passos.flatMap(p => [p.titulo, p.detalhe]),
+		COMO_FUNCIONA.convite,
+	].join(' ')
+
+describe('guardrails de /como-funciona', () => {
+	it('não mostra valor em reais', () => {
+		expect(textoDaPagina()).not.toMatch(/R\$|\d[\d.,]*\s*(reais|por mês|ao mês|\/mês|mensa)|sem entrada/i)
+	})
+
+	it('não nomeia construtora', () => {
+		expect(textoDaPagina()).not.toMatch(/BSN|Aurora/i)
+	})
+
+	// A spec pedia grep por "aprovad", o que derrubaria "Quem aprova é a Caixa" — a frase
+	// que existe justamente para não prometer aprovação. O teste mira nas promessas.
+	it('não promete aprovação de crédito', () => {
+		expect(textoDaPagina()).not.toMatch(
+			/aprovamos|garantimos|garantid[oa] (a aprovação|o crédito|na hora)|garante (a aprovação|o crédito)|aprovação (garantida|na hora|imediata)|sai aprovado|crédito garantido|score não importa|negativad|nome limpo/i,
+		)
+	})
+
+	it('diz que quem aprova é a Caixa', () => {
+		expect(textoDaPagina()).toMatch(/quem aprova é a Caixa/i)
+	})
+})

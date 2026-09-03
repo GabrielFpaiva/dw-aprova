@@ -173,6 +173,40 @@ ser indexado, ou o Google passa a mostrar a versão de teste no lugar do site.
 
 ---
 
+## 🔴 12. Comprovação do correspondente Caixa
+
+**Hoje na página:** `/como-funciona` afirma que a DW é correspondente da Caixa.
+
+Correspondente bancário é credenciamento formal sob a Resolução CMN 4.935, não jeito de
+falar. A afirmação é o que sustenta o argumento de que a DW instrui o financiamento sem
+terceirizar o cliente, e é do mesmo peso do CRECI: dita sem contrato, é afirmação falsa de
+credenciamento.
+
+**Precisamos:** o contrato de correspondente com a Caixa, e sob qual CNPJ ele está.
+
+Se o contrato for de um parceiro e não da DW, o texto muda de "somos correspondente" para
+"trabalhamos com um correspondente", e o primeiro dos três passos muda junto.
+
+---
+
+## 🟡 13. Dados das quatro formas de atendimento
+
+**Hoje na página:** `/como-funciona` diz que há corretor que vai até o cliente, plantão nos
+empreendimentos, escritório e WhatsApp. Nenhum dos quatro tem número.
+
+**Precisamos:**
+
+- Até onde o corretor se desloca
+- Em quais empreendimentos há plantão, e em que dias
+- Endereço e horário do escritório, que é o mesmo dado do item 7
+- A janela real de atendimento do WhatsApp, incluindo fim de semana
+- Confirmação de que as quatro formas existem mesmo. Se não houver plantão, a página está
+  afirmando uma coisa que não acontece, e a frase sai
+- Onde o endereço vai aparecer: o site ainda não tem rodapé, então hoje não há lugar para
+  exibi-lo. Enquanto não houver, a página diz que o corretor passa o endereço por mensagem
+
+---
+
 ## Resumo
 
 | # | Item | Bloqueia |
@@ -188,6 +222,8 @@ ser indexado, ou o Google passa a mostrar a versão de teste no lugar do site.
 | 9 | Política de privacidade | 🟡 obrigatória para publicar |
 | 10 | "Construtoras" ou "Parceiras" | 🟡 |
 | 11 | Ligar a indexação no lançamento | 🔴 depende dos itens acima |
+| 12 | Contrato de correspondente Caixa | 🔴 conformidade |
+| 13 | Dados das quatro formas de atendimento | 🟡 |
 
 **Nada aqui impede o desenvolvimento continuar** — a página funciona com os placeholders.
-Mas os seis itens em 🔴 impedem publicar.
+Mas os sete itens em 🔴 impedem publicar.

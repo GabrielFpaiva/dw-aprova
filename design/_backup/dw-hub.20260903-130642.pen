@@ -1,0 +1,138 @@
+{
+  "version": "2.17",
+  "children": [
+    {
+      "type": "frame",
+      "id": "hub01",
+      "x": 0,
+      "y": 0,
+      "name": "DW Hub — Wireframes MVP",
+      "fill": "#E8EEE9",
+      "cornerRadius": 32,
+      "layout": "vertical",
+      "gap": 48,
+      "padding": 64,
+      "children": [
+        {
+          "type": "frame",
+          "id": "intro",
+          "name": "Introdução",
+          "layout": "vertical",
+          "gap": 8,
+          "children": [
+            {"type":"text","id":"title","name":"Título","content":"DW HUB · PAINEL OPERACIONAL","fill":"#102A43","fontFamily":"Inter","fontSize":36,"fontWeight":"800"},
+            {"type":"text","id":"subti","name":"Subtítulo","content":"Wireframes MVP · corretores e administradores · 1440 × 900","fill":"#52606D","fontFamily":"Inter","fontSize":16,"fontWeight":"500"}
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "row01",
+          "name": "Telas",
+          "gap": 48,
+          "children": [
+            {
+              "type":"frame","id":"dash1","name":"01 · Visão geral","width":1440,"height":900,"fill":"#F7F9F8","cornerRadius":24,"clip":true,
+              "children":[
+                {"type":"frame","id":"nav01","name":"Navegação","width":248,"height":"fill_container","fill":"#102A43","layout":"vertical","gap":12,"padding":[28,20],"children":[
+                  {"type":"text","id":"logo1","name":"Marca","content":"DW  HUB","fill":"#FFFFFF","fontFamily":"Inter","fontSize":24,"fontWeight":"800"},
+                  {"type":"text","id":"role1","name":"Perfil","content":"PAINEL DO CORRETOR","fill":"#9FB3C8","fontFamily":"Inter","fontSize":11,"fontWeight":"700"},
+                  {"type":"frame","id":"spc01","name":"Espaço","height":24},
+                  {"type":"frame","id":"menu1","name":"Item ativo","width":"fill_container","height":48,"fill":"#19A974","cornerRadius":12,"padding":[0,16],"alignItems":"center","children":[{"type":"text","id":"mtx01","name":"Texto","content":"Visão geral","fill":"#FFFFFF","fontFamily":"Inter","fontSize":15,"fontWeight":"700"}]},
+                  {"type":"text","id":"men02","name":"Menu","content":"Clientes","fill":"#D9E2EC","fontFamily":"Inter","fontSize":15,"fontWeight":"600"},
+                  {"type":"text","id":"men03","name":"Menu","content":"Documentos","fill":"#D9E2EC","fontFamily":"Inter","fontSize":15,"fontWeight":"600"},
+                  {"type":"text","id":"men04","name":"Menu","content":"Negociações","fill":"#D9E2EC","fontFamily":"Inter","fontSize":15,"fontWeight":"600"},
+                  {"type":"text","id":"men05","name":"Menu","content":"Imóveis","fill":"#D9E2EC","fontFamily":"Inter","fontSize":15,"fontWeight":"600"},
+                  {"type":"frame","id":"grow1","name":"Espaço flexível","height":"fill_container"},
+                  {"type":"text","id":"user1","name":"Usuário","content":"Marina Souza\nCorretora","fill":"#FFFFFF","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}
+                ]},
+                {"type":"frame","id":"main1","name":"Conteúdo","width":"fill_container","height":"fill_container","layout":"vertical","gap":24,"padding":[30,36],"children":[
+                  {"type":"frame","id":"head1","name":"Cabeçalho","width":"fill_container","justifyContent":"space_between","alignItems":"center","children":[
+                    {"type":"frame","id":"hcopy","name":"Copy","layout":"vertical","gap":4,"children":[{"type":"text","id":"h1txt","name":"Título","content":"Bom dia, Marina","fill":"#102A43","fontFamily":"Inter","fontSize":30,"fontWeight":"800"},{"type":"text","id":"hsub1","name":"Subtítulo","content":"O que precisa da sua atenção hoje","fill":"#627D98","fontFamily":"Inter","fontSize":15,"fontWeight":"500"}]},
+                    {"type":"frame","id":"srch1","name":"Busca","width":320,"height":44,"fill":"#FFFFFF","cornerRadius":12,"stroke":"#D9E2EC","strokeWidth":1,"padding":[0,16],"alignItems":"center","children":[{"type":"text","id":"srtx1","name":"Placeholder","content":"Buscar cliente por nome ou CPF","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"400"}]}
+                  ]},
+                  {"type":"frame","id":"stats","name":"Indicadores","width":"fill_container","gap":16,"children":[
+                    {"type":"frame","id":"stat1","name":"Card","width":"fill_container","height":118,"fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":8,"padding":20,"children":[{"type":"text","id":"stl01","name":"Label","content":"AGUARDANDO ANÁLISE","fill":"#627D98","fontFamily":"Inter","fontSize":11,"fontWeight":"700"},{"type":"text","id":"stv01","name":"Valor","content":"12","fill":"#102A43","fontFamily":"Inter","fontSize":34,"fontWeight":"800"},{"type":"text","id":"std01","name":"Detalhe","content":"4 novos hoje","fill":"#19A974","fontFamily":"Inter","fontSize":13,"fontWeight":"600"}]},
+                    {"type":"frame","id":"stat2","name":"Card","width":"fill_container","height":118,"fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":8,"padding":20,"children":[{"type":"text","id":"stl02","name":"Label","content":"DOCUMENTOS PENDENTES","fill":"#627D98","fontFamily":"Inter","fontSize":11,"fontWeight":"700"},{"type":"text","id":"stv02","name":"Valor","content":"8","fill":"#102A43","fontFamily":"Inter","fontSize":34,"fontWeight":"800"},{"type":"text","id":"std02","name":"Detalhe","content":"3 há mais de 48h","fill":"#D97706","fontFamily":"Inter","fontSize":13,"fontWeight":"600"}]},
+                    {"type":"frame","id":"stat3","name":"Card","width":"fill_container","height":118,"fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":8,"padding":20,"children":[{"type":"text","id":"stl03","name":"Label","content":"EM NEGOCIAÇÃO","fill":"#627D98","fontFamily":"Inter","fontSize":11,"fontWeight":"700"},{"type":"text","id":"stv03","name":"Valor","content":"21","fill":"#102A43","fontFamily":"Inter","fontSize":34,"fontWeight":"800"},{"type":"text","id":"std03","name":"Detalhe","content":"6 avançaram na semana","fill":"#19A974","fontFamily":"Inter","fontSize":13,"fontWeight":"600"}]},
+                    {"type":"frame","id":"stat4","name":"Card","width":"fill_container","height":118,"fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":8,"padding":20,"children":[{"type":"text","id":"stl04","name":"Label","content":"CONTRATOS NO MÊS","fill":"#627D98","fontFamily":"Inter","fontSize":11,"fontWeight":"700"},{"type":"text","id":"stv04","name":"Valor","content":"7","fill":"#102A43","fontFamily":"Inter","fontSize":34,"fontWeight":"800"},{"type":"text","id":"std04","name":"Detalhe","content":"Meta: 10","fill":"#627D98","fontFamily":"Inter","fontSize":13,"fontWeight":"600"}]}
+                  ]},
+                  {"type":"frame","id":"work1","name":"Área de trabalho","width":"fill_container","height":"fill_container","gap":20,"children":[
+                    {"type":"frame","id":"queue","name":"Fila prioritária","width":"fill_container","height":"fill_container","fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":14,"padding":22,"children":[
+                      {"type":"text","id":"qtitle","name":"Título","content":"Fila prioritária","fill":"#102A43","fontFamily":"Inter","fontSize":20,"fontWeight":"800"},
+                      {"type":"text","id":"qsubt","name":"Subtítulo","content":"Ordenada por urgência e tempo de espera","fill":"#829AB1","fontFamily":"Inter","fontSize":13,"fontWeight":"500"},
+                      {"type":"frame","id":"qrow1","name":"Cliente 1","width":"fill_container","height":72,"fill":"#FFF8E6","cornerRadius":12,"padding":[12,16],"alignItems":"center","justifyContent":"space_between","children":[{"type":"text","id":"qr1a","name":"Cliente","content":"Ana Paula Santos\nCPF •••.482.•••-••","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},{"type":"text","id":"qr1b","name":"Status","content":"Documento ilegível · 2 dias","fill":"#B45309","fontFamily":"Inter","fontSize":13,"fontWeight":"700"}]},
+                      {"type":"frame","id":"qrow2","name":"Cliente 2","width":"fill_container","height":72,"fill":"#F7F9F8","cornerRadius":12,"padding":[12,16],"alignItems":"center","justifyContent":"space_between","children":[{"type":"text","id":"qr2a","name":"Cliente","content":"Carlos Henrique Lima\nCPF •••.927.•••-••","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},{"type":"text","id":"qr2b","name":"Status","content":"Análise de renda · 5h","fill":"#486581","fontFamily":"Inter","fontSize":13,"fontWeight":"700"}]},
+                      {"type":"frame","id":"qrow3","name":"Cliente 3","width":"fill_container","height":72,"fill":"#F7F9F8","cornerRadius":12,"padding":[12,16],"alignItems":"center","justifyContent":"space_between","children":[{"type":"text","id":"qr3a","name":"Cliente","content":"Jéssica Oliveira\nCPF •••.104.•••-••","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},{"type":"text","id":"qr3b","name":"Status","content":"Definir imóvel ativo · 1h","fill":"#486581","fontFamily":"Inter","fontSize":13,"fontWeight":"700"}]}
+                    ]},
+                    {"type":"frame","id":"funel","name":"Funil","width":350,"height":"fill_container","fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":18,"padding":22,"children":[
+                      {"type":"text","id":"futit","name":"Título","content":"Jornada dos clientes","fill":"#102A43","fontFamily":"Inter","fontSize":20,"fontWeight":"800"},
+                      {"type":"text","id":"fu01a","name":"Etapa","content":"CPF informado                         84","fill":"#334E68","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                      {"type":"text","id":"fu02a","name":"Etapa","content":"Identidade confirmada             46","fill":"#334E68","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                      {"type":"text","id":"fu03a","name":"Etapa","content":"Documentos enviados              31","fill":"#334E68","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                      {"type":"text","id":"fu04a","name":"Etapa","content":"Pré-aprovados                         24","fill":"#19A974","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},
+                      {"type":"text","id":"fu05a","name":"Etapa","content":"Negociação ativa                    21","fill":"#334E68","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}
+                    ]}
+                  ]}
+                ]}
+              ]
+            },
+            {
+              "type":"frame","id":"list1","name":"02 · Clientes","width":1440,"height":900,"fill":"#F7F9F8","cornerRadius":24,"clip":true,"layout":"vertical","gap":24,"padding":[32,40],"children":[
+                {"type":"text","id":"lttl1","name":"Título","content":"Clientes","fill":"#102A43","fontFamily":"Inter","fontSize":30,"fontWeight":"800"},
+                {"type":"text","id":"ldesc","name":"Descrição","content":"Acompanhe todos os leads da entrada à entrega do imóvel","fill":"#627D98","fontFamily":"Inter","fontSize":15,"fontWeight":"500"},
+                {"type":"frame","id":"filtr","name":"Filtros","width":"fill_container","height":52,"gap":12,"children":[
+                  {"type":"frame","id":"busca","name":"Busca","width":"fill_container","height":48,"fill":"#FFFFFF","cornerRadius":12,"stroke":"#D9E2EC","strokeWidth":1,"padding":[0,16],"alignItems":"center","children":[{"type":"text","id":"btxt1","name":"Placeholder","content":"Buscar por nome, CPF ou telefone","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"400"}]},
+                  {"type":"frame","id":"fsta1","name":"Status","width":210,"height":48,"fill":"#FFFFFF","cornerRadius":12,"stroke":"#D9E2EC","strokeWidth":1,"padding":[0,16],"alignItems":"center","children":[{"type":"text","id":"fstxt","name":"Texto","content":"Todos os status","fill":"#334E68","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}]},
+                  {"type":"frame","id":"fown1","name":"Responsável","width":210,"height":48,"fill":"#FFFFFF","cornerRadius":12,"stroke":"#D9E2EC","strokeWidth":1,"padding":[0,16],"alignItems":"center","children":[{"type":"text","id":"fotxt","name":"Texto","content":"Meus clientes","fill":"#334E68","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}]}
+                ]},
+                {"type":"frame","id":"table","name":"Tabela","width":"fill_container","height":"fill_container","fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":0,"clip":true,"children":[
+                  {"type":"frame","id":"thead","name":"Cabeçalho","width":"fill_container","height":54,"fill":"#EEF2F0","padding":[0,20],"alignItems":"center","children":[{"type":"text","id":"thtxt","name":"Colunas","content":"CLIENTE                                  JORNADA                         RESPONSÁVEL                 ÚLTIMA ATIVIDADE              AÇÃO","fill":"#52606D","fontFamily":"Inter","fontSize":12,"fontWeight":"700"}]},
+                  {"type":"frame","id":"tr001","name":"Linha 1","width":"fill_container","height":82,"padding":[0,20],"alignItems":"center","children":[{"type":"text","id":"td001","name":"Dados","content":"Ana Paula Santos                       DOCUMENTO PENDENTE         Marina Souza                 há 2 dias                          Revisar →","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}]},
+                  {"type":"frame","id":"tr002","name":"Linha 2","width":"fill_container","height":82,"fill":"#FAFBFA","padding":[0,20],"alignItems":"center","children":[{"type":"text","id":"td002","name":"Dados","content":"Carlos Henrique Lima                 EM ANÁLISE                     Marina Souza                 há 5 horas                         Abrir →","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}]},
+                  {"type":"frame","id":"tr003","name":"Linha 3","width":"fill_container","height":82,"padding":[0,20],"alignItems":"center","children":[{"type":"text","id":"td003","name":"Dados","content":"Jéssica Oliveira                         PRÉ-APROVADA                 Marina Souza                 há 1 hora                           Negociar →","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}]},
+                  {"type":"frame","id":"tr004","name":"Linha 4","width":"fill_container","height":82,"fill":"#FAFBFA","padding":[0,20],"alignItems":"center","children":[{"type":"text","id":"td004","name":"Dados","content":"Roberto Alves                           NEGOCIAÇÃO ATIVA            Paulo Lima                    há 18 minutos                    Abrir →","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}]}
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          "type":"frame","id":"detal","name":"03 · Cliente / análise","width":1440,"height":900,"fill":"#F7F9F8","cornerRadius":24,"clip":true,"layout":"vertical","gap":22,"padding":[28,38],"children":[
+            {"type":"text","id":"back1","name":"Voltar","content":"← Clientes","fill":"#486581","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},
+            {"type":"frame","id":"dhead","name":"Cabeçalho","width":"fill_container","justifyContent":"space_between","alignItems":"center","children":[
+              {"type":"frame","id":"dname","name":"Cliente","layout":"vertical","gap":5,"children":[{"type":"text","id":"dnm01","name":"Nome","content":"Ana Paula Santos","fill":"#102A43","fontFamily":"Inter","fontSize":30,"fontWeight":"800"},{"type":"text","id":"dmeta","name":"Metadados","content":"CPF •••.482.•••-••  ·  (83) 9 9999-1234  ·  Cliente de Marina Souza","fill":"#627D98","fontFamily":"Inter","fontSize":14,"fontWeight":"500"}]},
+              {"type":"frame","id":"wapp1","name":"WhatsApp","height":46,"fill":"#19A974","cornerRadius":12,"padding":[0,20],"alignItems":"center","children":[{"type":"text","id":"wptxt","name":"Texto","content":"Falar no WhatsApp","fill":"#FFFFFF","fontFamily":"Inter","fontSize":14,"fontWeight":"700"}]}
+            ]},
+            {"type":"frame","id":"dbody","name":"Corpo","width":"fill_container","height":"fill_container","gap":20,"children":[
+              {"type":"frame","id":"jour1","name":"Jornada","width":360,"height":"fill_container","fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":16,"padding":22,"children":[
+                {"type":"text","id":"jrttl","name":"Título","content":"Jornada","fill":"#102A43","fontFamily":"Inter","fontSize":20,"fontWeight":"800"},
+                {"type":"text","id":"jr001","name":"Etapa","content":"✓ CPF e crédito consultados","fill":"#198754","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                {"type":"text","id":"jr002","name":"Etapa","content":"✓ Identidade confirmada","fill":"#198754","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                {"type":"text","id":"jr003","name":"Etapa","content":"● Documentos pendentes","fill":"#D97706","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},
+                {"type":"text","id":"jr004","name":"Etapa","content":"○ Análise de financiamento","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                {"type":"text","id":"jr005","name":"Etapa","content":"○ Aprovado","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                {"type":"text","id":"jr006","name":"Etapa","content":"○ Contrato","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"600"},
+                {"type":"text","id":"jr007","name":"Etapa","content":"○ Imóvel entregue","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"600"}
+              ]},
+              {"type":"frame","id":"docs1","name":"Documentos","width":"fill_container","height":"fill_container","fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":14,"padding":22,"children":[
+                {"type":"text","id":"doctl","name":"Título","content":"Documentos para revisar","fill":"#102A43","fontFamily":"Inter","fontSize":20,"fontWeight":"800"},
+                {"type":"frame","id":"doc01","name":"Documento selecionado","width":"fill_container","height":84,"fill":"#FFF8E6","cornerRadius":12,"padding":16,"justifyContent":"space_between","alignItems":"center","children":[{"type":"text","id":"dc1tx","name":"Documento","content":"Contracheque · agosto/2026\nEnviado há 2 dias · possível imagem ilegível","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},{"type":"text","id":"dc1st","name":"Status","content":"REVISAR","fill":"#B45309","fontFamily":"Inter","fontSize":12,"fontWeight":"800"}]},
+                {"type":"frame","id":"doc02","name":"Documento","width":"fill_container","height":72,"fill":"#F7F9F8","cornerRadius":12,"padding":16,"justifyContent":"space_between","alignItems":"center","children":[{"type":"text","id":"dc2tx","name":"Documento","content":"Contracheque · julho/2026","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},{"type":"text","id":"dc2st","name":"Status","content":"APROVADO","fill":"#198754","fontFamily":"Inter","fontSize":12,"fontWeight":"800"}]},
+                {"type":"frame","id":"doc03","name":"Documento","width":"fill_container","height":72,"fill":"#F7F9F8","cornerRadius":12,"padding":16,"justifyContent":"space_between","alignItems":"center","children":[{"type":"text","id":"dc3tx","name":"Documento","content":"Comprovante de residência","fill":"#102A43","fontFamily":"Inter","fontSize":14,"fontWeight":"700"},{"type":"text","id":"dc3st","name":"Status","content":"APROVADO","fill":"#198754","fontFamily":"Inter","fontSize":12,"fontWeight":"800"}]},
+                {"type":"frame","id":"note1","name":"Observação","width":"fill_container","height":92,"fill":"#FFFFFF","cornerRadius":12,"stroke":"#BCCCDC","strokeWidth":1,"padding":14,"children":[{"type":"text","id":"ntxt1","name":"Placeholder","content":"Explique ao cliente o que precisa ser reenviado...","fill":"#829AB1","fontFamily":"Inter","fontSize":14,"fontWeight":"400"}]},
+                {"type":"frame","id":"acts1","name":"Ações","width":"fill_container","gap":12,"justifyContent":"end","children":[
+                  {"type":"frame","id":"rej01","name":"Solicitar reenvio","height":46,"fill":"#FFFFFF","cornerRadius":12,"stroke":"#D97706","strokeWidth":1,"padding":[0,18],"alignItems":"center","children":[{"type":"text","id":"rejtx","name":"Texto","content":"Solicitar reenvio","fill":"#B45309","fontFamily":"Inter","fontSize":14,"fontWeight":"700"}]},
+                  {"type":"frame","id":"apr01","name":"Aprovar","height":46,"fill":"#19A974","cornerRadius":12,"padding":[0,18],"alignItems":"center","children":[{"type":"text","id":"aprtx","name":"Texto","content":"Aprovar documento","fill":"#FFFFFF","fontFamily":"Inter","fontSize":14,"fontWeight":"700"}]}
+                ]}
+              ]},
+              {"type":"frame","id":"side1","name":"Resumo","width":300,"height":"fill_container","layout":"vertical","gap":16,"children":[
+                {"type":"frame","id":"score","name":"Perfil","width":"fill_container","fill":"#102A43","cornerRadius":16,"layout":"vertical","gap":10,"padding":20,"children":[{"type":"text","id":"sclbl","name":"Label","content":"PERFIL INTERNO","fill":"#9FB3C8","fontFamily":"Inter","fontSize":11,"fontWeight":"700"},{"type":"text","id":"scval","name":"Nível","content":"PRATA","fill":"#FFFFFF","fontFamily":"Inter","fontSize":24,"fontWeight":"800"},{"type":"text","id":"scren","name":"Renda","content":"Renda informada: R$ 2.480","fill":"#D9E2EC","fontFamily":"Inter","fontSize":13,"fontWeight":"500"}]},
+                {"type":"frame","id":"negoc","name":"Negociação","width":"fill_container","fill":"#FFFFFF","cornerRadius":16,"layout":"vertical","gap":12,"padding":20,"children":[{"type":"text","id":"ngttl","name":"Título","content":"Negociação","fill":"#102A43","fontFamily":"Inter","fontSize":18,"fontWeight":"800"},{"type":"text","id":"ngemp","name":"Estado vazio","content":"Nenhum imóvel ativo\n\n2 interesses enviados pelo cliente","fill":"#627D98","fontFamily":"Inter","fontSize":14,"fontWeight":"500"},{"type":"text","id":"ngact","name":"Ação","content":"Definir imóvel ativo →","fill":"#07885D","fontFamily":"Inter","fontSize":14,"fontWeight":"700"}]}
+              ]}
+            ]}
+          ]
+        }
+      ]
+    }
+  ]
+}
