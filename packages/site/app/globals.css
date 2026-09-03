@@ -43,6 +43,8 @@
 	/* mais lenta que a da pilha: a frase e o texto que a pessoa esta lendo */
 	--troca-frase: 0.62s;
 	--shell: min(1200px, 100% - 2.5rem);
+	/* altura da barra, medida. Quem precisa de uma tela cheia ABAIXO dela desconta isto. */
+	--altura-barra: 84px;
 }
 
 /* deixa `height: auto` ser interpolavel, para o titulo mudar de altura sem pulo.

@@ -9,6 +9,22 @@
  * o componente Narrativa marca depois de montar. Nada de essencial pode viver la dentro.
  */
 @layer components {
+	/*
+	 * A barra sobrepoe a abertura, como ja faz na home sobre o video.
+	 *
+	 * Nao e estetica: o palco da narrativa e sticky com 100svh, e se a barra ocupasse os
+	 * primeiros 84px em fluxo normal o palco comecaria abaixo dela e ultrapassaria a dobra
+	 * na mesma medida — medido, a linha decorativa caia 24px fora em 1440x900.
+	 */
+	.colaboradores-fundo {
+		position: relative;
+		background: var(--color-navy-deep);
+	}
+	.colaboradores-fundo > .barra {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 10;
+	}
 	.colaboradores {
 		background: var(--color-navy-deep);
 		color: #fff;
@@ -64,6 +80,13 @@
 	.abertura {
 		display: grid;
 		gap: 1.5rem;
+	}
+	/* o retrato da abertura e limitado por ALTURA, nao por largura: com 2:3 livre ele
+	   empurra nome e frase para fora da tela, e o criterio de aceite da §13 exige que a
+	   abertura se entenda sem rolar */
+	.abertura-metade .retrato {
+		aspect-ratio: auto;
+		height: clamp(200px, 34svh, 300px);
 	}
 	.abertura-metade {
 		display: grid;
@@ -231,12 +254,33 @@
 	.abertura {
 		align-items: center;
 		min-height: 100svh;
+		/* espaco para a barra, que passou a sobrepor */
+		padding-top: var(--altura-barra);
 	}
+	.abertura-metade .retrato {
+		height: clamp(220px, 36svh, 360px);
+	}
+	/* a frase e central: ela se sobrepoe a divisao, em vez de virar uma terceira linha.
+	   Empilhada, ela caia abaixo da dobra — e o criterio da §13 pede que a abertura se
+	   entenda sem rolar. */
 	.abertura-centro {
-		grid-column: 1 / -1;
-		order: 0;
+		grid-area: 1 / 1 / -1 / -1;
+		align-self: center;
 		justify-self: center;
 		text-align: center;
+		z-index: 2;
+		pointer-events: none;
+		padding: 1.4rem 1.8rem;
+		border-radius: 20px;
+		background: rgb(11 27 51 / 0.72);
+		backdrop-filter: blur(6px);
+	}
+	/* 9rem da §3.2 nao cabe: dois nomes de duas linhas mais a frase central estouram a
+	   dobra, e o criterio da §13 vale mais que o tamanho. O teto desce ate a abertura
+	   inteira caber em 900px de altura, medido. */
+	.abertura-nome {
+		font-size: clamp(2rem, 4vw, 3.5rem);
+		line-height: 0.9;
 	}
 	.abertura-metade[data-lado="esquerda"] .abertura-nome {
 		text-align: left;
@@ -262,12 +306,6 @@
 	}
 	.encontro-texto h2 {
 		margin-top: 0;
-	}
-	/* os tamanhos da §3.2 valem a partir daqui; abaixo de 1024 a §8 autoriza reduzir os
-	   nomes para eles nao cobrirem os rostos */
-	.abertura-nome {
-		font-size: clamp(3.5rem, 10vw, 9rem);
-		line-height: 0.86;
 	}
 	.encontro-texto h2 {
 		font-size: clamp(2.2rem, 6vw, 5.8rem);

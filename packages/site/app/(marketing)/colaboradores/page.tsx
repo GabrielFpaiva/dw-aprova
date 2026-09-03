@@ -24,7 +24,9 @@ export const metadata: Metadata = {
  */
 export default function Colaboradores() {
 	return (
-		<>
+		// o fundo escuro precisa subir por tras da barra: o tema escuro dela nao pinta fundo
+		// nenhum, porque na home ele fica sobre o video
+		<div className="colaboradores-fundo">
 			<Barra tema="escuro" />
 			<main className="colaboradores">
 				<Narrativa>
@@ -35,6 +37,6 @@ export default function Colaboradores() {
 				<Perfis />
 				<Fechamento />
 			</main>
-		</>
+		</div>
 	)
 }
