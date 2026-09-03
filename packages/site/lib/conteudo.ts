@@ -13,7 +13,6 @@
  */
 export const INTERVALO_CAPA = 7200
 export const INTERVALO_IMOVEL = 3800
-export const INTERVALO_PARCEIRA = 3400
 
 export const FRASES = [
 	'Saia do aluguel',
@@ -115,14 +114,6 @@ export const IMOVEIS: Imovel[] = [
 		foto: 'https://images.unsplash.com/photo-1580216643062-cf460548a66a?w=760&q=80',
 	},
 ]
-
-export type Parceira = { nome: string; logo: string }
-
-/**
- * Parceiras reais. A troca em laço liga sozinha a partir da segunda —
- * com uma só, a logo fica parada, que é o correto.
- */
-export const PARCEIRAS: Parceira[] = [{ nome: 'BSN Construções', logo: '/parceiros/bsn-construcoes.png' }]
 
 /** DEMO — número de destino do WhatsApp pendente. */
 export const WHATSAPP = 'https://wa.me/5583900000000'
