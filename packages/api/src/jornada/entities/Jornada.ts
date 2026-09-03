@@ -1,0 +1,179 @@
+import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
+import type { DomainErrors } from '@jornada/errors'
+import { AggregateRoot } from '@shared/entities'
+import { Id } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
+
+const DOCUMENTOS_EXIGIDOS = 4
+
+const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
+	[EstadoJornada.CPF_INFORMADO]: [EstadoJornada.PODE_CONTINUAR, EstadoJornada.BLOQUEADO_CORRETOR],
+	[EstadoJornada.PODE_CONTINUAR]: [EstadoJornada.DOCUMENTO_ENVIADO],
+	[EstadoJornada.BLOQUEADO_CORRETOR]: [],
+	[EstadoJornada.DOCUMENTO_ENVIADO]: [EstadoJornada.FACE_CONFIRMADA, EstadoJornada.FACE_FALHOU],
+	[EstadoJornada.FACE_FALHOU]: [EstadoJornada.FACE_CONFIRMADA],
+	[EstadoJornada.FACE_CONFIRMADA]: [EstadoJornada.IDENTIDADE_CONFIRMADA],
+	[EstadoJornada.IDENTIDADE_CONFIRMADA]: [EstadoJornada.TIPO_RENDA_ESCOLHIDO],
+	[EstadoJornada.TIPO_RENDA_ESCOLHIDO]: [EstadoJornada.DOCUMENTOS_PENDENTES],
+	[EstadoJornada.DOCUMENTOS_PENDENTES]: [EstadoJornada.DOCUMENTOS_PENDENTES, EstadoJornada.EM_ANALISE],
+	[EstadoJornada.EM_ANALISE]: [EstadoJornada.APROVADA, EstadoJornada.PENDENTE, EstadoJornada.RECUSADA],
+	[EstadoJornada.APROVADA]: [EstadoJornada.CONTA_LIBERADA],
+	[EstadoJornada.PENDENTE]: [EstadoJornada.DOCUMENTOS_PENDENTES],
+	[EstadoJornada.RECUSADA]: [],
+	[EstadoJornada.CONTA_LIBERADA]: [EstadoJornada.CONTA_CRIADA],
+	[EstadoJornada.CONTA_CRIADA]: [],
+}
+
+// Três estados de transição nunca pousam aqui: FACE_CONFIRMADA, APROVADA, PENDENTE.
+// Os métodos faceConfirmada(), preAprovacaoAprovada() e preAprovacaoPendente() passam
+// por eles sem parar — cada um faz duas transições atômicas em uma chamada.
+// A app mostra as telas (04G, 05H, 05I) como reação local ao seu próprio sucesso,
+// não porque GET /jornada as retorna. A jornada registra onde o cliente parou de verdade,
+// não qual tela pisca agora. Portanto, esses estados ficam em TELAS propositalmente:
+// não remova as telas, nem divida as transições compostas para torná-las alcançáveis.
+const TELAS: Record<EstadoJornada, TelaId> = {
+	[EstadoJornada.CPF_INFORMADO]: TelaId.ANALISANDO,
+	[EstadoJornada.PODE_CONTINUAR]: TelaId.IDENTIDADE_INTRO,
+	[EstadoJornada.BLOQUEADO_CORRETOR]: TelaId.RESULTADO_PRECISA_AVALIAR,
+	[EstadoJornada.DOCUMENTO_ENVIADO]: TelaId.FACE_PREPARANDO,
+	[EstadoJornada.FACE_FALHOU]: TelaId.FACE_NAO_DEU_CERTO,
+	[EstadoJornada.FACE_CONFIRMADA]: TelaId.IDENTIDADE_CONFIRMADA,
+	[EstadoJornada.IDENTIDADE_CONFIRMADA]: TelaId.PREAPROVACAO_INTRO,
+	[EstadoJornada.TIPO_RENDA_ESCOLHIDO]: TelaId.DOCUMENTOS_CLT,
+	[EstadoJornada.DOCUMENTOS_PENDENTES]: TelaId.DOCUMENTOS_CLT,
+	[EstadoJornada.EM_ANALISE]: TelaId.PREAPROVACAO_EM_ANALISE,
+	[EstadoJornada.APROVADA]: TelaId.PREAPROVACAO_APROVADA,
+	[EstadoJornada.PENDENTE]: TelaId.PREAPROVACAO_PENDENTE,
+	[EstadoJornada.RECUSADA]: TelaId.PREAPROVACAO_RECUSADA,
+	[EstadoJornada.CONTA_LIBERADA]: TelaId.CONTA_LIBERADA,
+	[EstadoJornada.CONTA_CRIADA]: TelaId.EXPLORAR,
+}
+
+const TELAS_DE_DOCUMENTO: EstadoJornada[] = [
+	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+	EstadoJornada.DOCUMENTOS_PENDENTES,
+]
+
+export interface JornadaProps {
+	id: string
+	clienteId: string
+	estado: EstadoJornada
+	tipoRenda: TipoRenda | null
+	documentosEnviados: number
+}
+
+export class Jornada extends AggregateRoot {
+	private constructor(
+		id: Id,
+		readonly clienteId: Id,
+		private estadoAtual: EstadoJornada,
+		private rendaEscolhida: TipoRenda | null,
+		private enviados: number,
+	) {
+		super(id)
+	}
+
+	static create({ clienteId }: { clienteId: string }): Jornada {
+		return new Jornada(new Id(), new Id(clienteId), EstadoJornada.CPF_INFORMADO, null, 0)
+	}
+
+	static restore(props: JornadaProps): Jornada {
+		return new Jornada(
+			new Id(props.id),
+			new Id(props.clienteId),
+			props.estado,
+			props.tipoRenda,
+			props.documentosEnviados,
+		)
+	}
+
+	get estado(): EstadoJornada {
+		return this.estadoAtual
+	}
+
+	get tipoRenda(): TipoRenda | null {
+		return this.rendaEscolhida
+	}
+
+	get documentosEnviados(): number {
+		return this.enviados
+	}
+
+	get documentosExigidos(): number {
+		return DOCUMENTOS_EXIGIDOS
+	}
+
+	telaAtual(): TelaId {
+		if (TELAS_DE_DOCUMENTO.includes(this.estadoAtual) && this.rendaEscolhida === TipoRenda.AUTONOMO) {
+			return TelaId.DOCUMENTOS_AUTONOMO
+		}
+		return TELAS[this.estadoAtual]
+	}
+
+	serasaLiberou(): void {
+		this.transicionar(EstadoJornada.PODE_CONTINUAR)
+	}
+
+	serasaBloqueou(): void {
+		this.transicionar(EstadoJornada.BLOQUEADO_CORRETOR)
+	}
+
+	documentoEnviado(): void {
+		this.transicionar(EstadoJornada.DOCUMENTO_ENVIADO)
+	}
+
+	faceFalhou(): void {
+		this.transicionar(EstadoJornada.FACE_FALHOU)
+	}
+
+	faceConfirmada(): void {
+		this.transicionar(EstadoJornada.FACE_CONFIRMADA)
+		this.transicionar(EstadoJornada.IDENTIDADE_CONFIRMADA)
+	}
+
+	escolherTipoRenda(tipo: TipoRenda): void {
+		this.transicionar(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+		this.rendaEscolhida = tipo
+	}
+
+	registrarDocumentoDeRenda(): void {
+		if (this.rendaEscolhida === null) {
+			throw new BaseError<DomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
+		}
+		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
+		this.enviados = Math.min(this.enviados + 1, DOCUMENTOS_EXIGIDOS)
+	}
+
+	enviarParaAnalise(): void {
+		if (this.enviados < DOCUMENTOS_EXIGIDOS) {
+			throw new BaseError<DomainErrors>('DOCUMENTOS_INCOMPLETOS')
+		}
+		this.transicionar(EstadoJornada.EM_ANALISE)
+	}
+
+	preAprovacaoAprovada(): void {
+		this.transicionar(EstadoJornada.APROVADA)
+		this.transicionar(EstadoJornada.CONTA_LIBERADA)
+	}
+
+	preAprovacaoPendente(): void {
+		this.transicionar(EstadoJornada.PENDENTE)
+		this.enviados = Math.max(this.enviados - 1, 0)
+		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
+	}
+
+	preAprovacaoRecusada(): void {
+		this.transicionar(EstadoJornada.RECUSADA)
+	}
+
+	contaCriada(): void {
+		this.transicionar(EstadoJornada.CONTA_CRIADA)
+	}
+
+	private transicionar(destino: EstadoJornada): void {
+		if (!TRANSICOES[this.estadoAtual].includes(destino)) {
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		}
+		this.estadoAtual = destino
+	}
+}

@@ -1,0 +1,17 @@
+export enum TelaId {
+	ANALISANDO = '05-analisando',
+	RESULTADO_PRECISA_AVALIAR = '07-resultado-precisa-avaliar',
+	IDENTIDADE_INTRO = '04A-identidade-por-que-confirmar',
+	FACE_PREPARANDO = '04D-face-preparando',
+	FACE_NAO_DEU_CERTO = '04H-face-nao-deu-certo',
+	IDENTIDADE_CONFIRMADA = '04G-identidade-confirmada',
+	PREAPROVACAO_INTRO = '05A-preaprovacao-introducao',
+	DOCUMENTOS_CLT = '05C-documentos-clt',
+	DOCUMENTOS_AUTONOMO = '05D-documentos-autonomo',
+	PREAPROVACAO_EM_ANALISE = '05G-preaprovacao-em-analise',
+	PREAPROVACAO_APROVADA = '05H-preaprovacao-aprovada',
+	PREAPROVACAO_PENDENTE = '05I-preaprovacao-pendente',
+	PREAPROVACAO_RECUSADA = '05J-preaprovacao-recusada',
+	CONTA_LIBERADA = '05K-conta-liberada',
+	EXPLORAR = '13-explorar',
+}

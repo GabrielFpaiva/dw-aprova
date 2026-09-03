@@ -1,0 +1,52 @@
+# DW Aprova — instruções do projeto
+
+## Padrão de código
+
+Ao criar um agregado novo, espelhar `packages/api/src/jornada/`. A estrutura abaixo é prospectiva — hoje `jornada` tem `entities/ enums/ errors/ repositories/ usecases/ registry.ts`, e as outras pastas aparecem quando o agregado as precisar.
+
+```
+entities/      regra de negócio, com o .test.ts ao lado
+objects/       value objects
+enums/         estados e listas fechadas
+errors/        DomainErrors e ApplicationErrors
+usecases/      um arquivo por caso de uso, estendendo Handler
+repositories/  token abstrato + Mock* + Drizzle*
+controllers/   uma ação por arquivo
+handlers/      external.ts (público) e internal.ts (hub)
+registry.ts    wiring mock / integration / real
+```
+
+## Convenções
+
+- **Idioma do código.** O domínio fala português, que é a língua do negócio: `Jornada`,
+  `EstadoJornada`, `TipoRenda`, `telaAtual()`, `serasaLiberou()`, `CPF`, `digitoVerificador`.
+  Infraestrutura e fundação técnica ficam em inglês: `Handler`, `AggregateRoot`, `BaseError`,
+  `TestBed`, `registerAll`, `tables`. Texto voltado ao usuário sempre em português.
+- Commits em inglês. Nunca usar trailer `Co-Authored-By` — há hook que bloqueia.
+- Postgres local na porta 5437. Não usar 5432 nem 5433, que são de outros projetos.
+- Teste antes da implementação nas entidades e nos usecases.
+- Nenhum arquivo vem do repositório `Medscall/monorepo`: é de outra empresa.
+
+## Armadilha conhecida: `biome check --write` e a injeção de dependência
+
+O `tsyringe-neo` injeta pelo tipo do construtor, o que depende de `emitDecoratorMetadata`
+gerar `design:paramtypes` em runtime. A regra `lint/style/useImportType` do Biome converte
+`import { JornadaRepository }` em `import type { ... }`, o metadata vira `Object`, e a
+injeção quebra com `TypeInfo not known for "Object"`.
+
+Nem o `bun run lint` nem o `tsc` pegam isso: a regra é warning e o lint filtra por
+`--diagnostic-level=error`, e do ponto de vista de tipos o import type-only está correto.
+A quebra só aparece em runtime, dentro do container.
+
+Por isso todo import de token de DI carrega um `// biome-ignore lint/style/useImportType`
+com o motivo. Ao criar um usecase novo, copie esse comentário. Se algum dia o DI quebrar com
+`TypeInfo not known`, é isso.
+
+## Estados de passagem e telas do app
+
+Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`, `preAprovacaoAprovada()`, `preAprovacaoPendente()`), a entidade faz duas transições atômicas em uma chamada e persiste apenas o estado final. O usecase salva uma vez, após a chamada inteira. A responsabilidade de mostrar a tela de celebração (04G identidade confirmada, 05H pre-aprovacao aprovada, 05I pre-aprovacao pendente) é da aplicação cliente — ela reage ao seu próprio sucesso localmente, sem esperar `GET /jornada`. A jornada responde "onde o cliente parou", não "qual tela pisca agora".
+
+## Onde olhar antes de mexer
+
+- `docs/superpowers/specs/` — decisões de arquitetura e o porquê
+- `packages/api/src/jornada/entities/Jornada.ts` — a máquina de estados do onboarding
