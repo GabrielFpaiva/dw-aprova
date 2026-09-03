@@ -5,8 +5,13 @@
  * O que falta da DW está em docs/pendencias-dw-landing.md.
  */
 
-/** Frame `02 · Abertura` do .pen: troca imagem e frase a cada ~4s, sem toque do usuário. */
-export const INTERVALO_CAPA = 4000
+/**
+ * Frame `02 · Abertura` do .pen: troca imagem e frase sozinha, sem toque do usuário.
+ *
+ * A frase descansa quase o dobro do card, e o número não é múltiplo do intervalo da pilha
+ * de propósito: em cadência casada as duas trocas caem juntas e a dobra inteira pisca.
+ */
+export const INTERVALO_CAPA = 7200
 export const INTERVALO_IMOVEL = 3800
 export const INTERVALO_PARCEIRA = 3400
 
@@ -35,6 +40,9 @@ export const VIDEO = {
 }
 
 export const NAVEGACAO = [
+	// a home entra na lista para ser marcavel: sem ela, a dobra e a unica rota do site
+	// onde a navegacao nao diz onde a pessoa esta
+	{ rotulo: 'Início', href: '/' },
 	{ rotulo: 'Como funciona', href: '/como-funciona' },
 	{ rotulo: 'Colaboradores', href: '/colaboradores' },
 	{ rotulo: 'Dúvidas', href: '/duvidas' },
@@ -42,8 +50,8 @@ export const NAVEGACAO = [
 
 /** DEMO no CRECI — número real pendente. Exibir CRECI é exigência legal em anúncio de imóvel. */
 export const CREDENCIAIS = [
-	{ termo: 'MCMV', detalhe: 'credenciada Caixa' },
-	{ termo: 'CRECI-PB 0000-J', detalhe: 'registrada' },
+	{ termo: 'Credenciada Caixa', detalhe: 'para o Minha Casa Minha Vida' },
+	{ termo: 'CRECI-PB 0000-J', detalhe: '' },
 ] as const
 
 export type Imovel = {

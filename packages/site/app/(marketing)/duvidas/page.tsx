@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { PaginaSimples } from '@/components/PaginaSimples'
 
 export const metadata: Metadata = {
 	title: 'Dúvidas frequentes — dwimoveisjp',
@@ -12,12 +12,15 @@ export const metadata: Metadata = {
  */
 export default function Duvidas() {
 	return (
-		<main className="shell py-16">
-			<Link href="/" className="text-apoio font-semibold text-green-dark">
-				← Voltar
-			</Link>
-			<h1 className="mt-6 text-[var(--text-titulo)]">Dúvidas frequentes</h1>
-			<p className="mt-3 max-w-[54ch] text-ink-soft">Esta página está em construção.</p>
-		</main>
+		<PaginaSimples
+			titulo="Dúvidas frequentes"
+			convite="Sua dúvida não pode esperar esta página. Pergunte direto a um corretor."
+		>
+			<p>
+				As perguntas que mais recebemos são sobre entrada, prazo de análise, nome negativado, uso do FGTS e
+				quanto custa o atendimento. Ele é gratuito.
+			</p>
+			<p>As respostas completas entram aqui em breve, escritas sem jargão.</p>
+		</PaginaSimples>
 	)
 }
