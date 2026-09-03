@@ -130,6 +130,15 @@ export const WHATSAPP = 'https://wa.me/5583900000000'
  * horário que a DW não confirmou.
  */
 export const COMO_FUNCIONA = {
+	midia: {
+		abertura: 'https://images.unsplash.com/photo-1560185008-b033106af5c3?w=2200&q=85',
+		modelo: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=1400&q=85',
+		passos: [
+			'https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1400&q=85',
+			'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1400&q=85',
+			'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1400&q=85',
+		],
+	},
 	vendemos: [
 		'A DW vende apartamentos do Minha Casa Minha Vida em João Pessoa e região.',
 		'Os apartamentos são de construtoras parceiras. Quem levanta a obra e entrega a chave é a construtora. Quem acompanha você, do primeiro contato até a assinatura, é a DW.',

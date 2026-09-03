@@ -25,6 +25,12 @@ describe('COMO_FUNCIONA', () => {
 		expect(COMO_FUNCIONA.passos[1].titulo).toContain('Escolher')
 		expect(COMO_FUNCIONA.passos[2].titulo).toContain('Assinar')
 	})
+
+	it('mantém uma imagem DEMO para a abertura, o modelo e cada passo', () => {
+		expect(COMO_FUNCIONA.midia.abertura).toMatch(/^https:\/\//)
+		expect(COMO_FUNCIONA.midia.modelo).toMatch(/^https:\/\//)
+		expect(COMO_FUNCIONA.midia.passos).toHaveLength(COMO_FUNCIONA.passos.length)
+	})
 })
 
 const textoDaPagina = () =>

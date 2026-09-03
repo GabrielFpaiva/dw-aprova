@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import { PaginaSimples } from '@/components/PaginaSimples'
-import { COMO_FUNCIONA } from '@/lib/conteudo'
+import { Storytelling } from '@/components/como-funciona/Storytelling'
 
 export const metadata: Metadata = {
 	title: 'Como funciona — dwimoveisjp',
@@ -8,32 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function ComoFunciona() {
-	return (
-		<PaginaSimples titulo="Como funciona" convite={COMO_FUNCIONA.convite}>
-			{COMO_FUNCIONA.vendemos.map(paragrafo => (
-				<p key={paragrafo}>{paragrafo}</p>
-			))}
-
-			<h2>{COMO_FUNCIONA.titulos.atendimento}</h2>
-			<ul className="atendimento">
-				{COMO_FUNCIONA.atendimento.map(forma => (
-					<li key={forma.titulo}>
-						<strong>{forma.titulo}</strong>
-						{forma.detalhe}
-					</li>
-				))}
-			</ul>
-			<p>{COMO_FUNCIONA.correspondente}</p>
-
-			<h2>{COMO_FUNCIONA.titulos.passos}</h2>
-			<ol className="passos">
-				{COMO_FUNCIONA.passos.map(passo => (
-					<li key={passo.titulo}>
-						<strong>{passo.titulo}</strong>
-						{passo.detalhe}
-					</li>
-				))}
-			</ol>
-		</PaginaSimples>
-	)
+	return <Storytelling />
 }
