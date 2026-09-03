@@ -112,6 +112,8 @@
 	/* no estatico a linha nao cresce: ela e so um traco curto, sem promessa de movimento */
 	.linha-verde {
 		display: block;
+		/* sem isto a auto-colocacao do grid a joga na primeira coluna, sob um dos dois */
+		grid-column: 1 / -1;
 		width: 2px;
 		height: 48px;
 		margin-inline: auto;
