@@ -1,0 +1,99 @@
+import type { Handler } from '@shared/types/Handler'
+import { toHttpResponse } from '@shared/utils/HttpError'
+import type { Context, Hono } from 'hono'
+import { container } from 'tsyringe-neo'
+import type { ZodType } from 'zod'
+import type { HonoEnv } from './HonoEnv'
+
+type HandlerClass = new (
+	// biome-ignore lint/suspicious/noExplicitAny: o container resolve as dependências do construtor
+	...args: any[]
+) => Handler<ZodType, ZodType>
+
+export interface RouteOptions {
+	/**
+	 * Código de domínio para status HTTP. O que não estiver aqui vira 500, de propósito:
+	 * ver a nota em `toHttpResponse`.
+	 */
+	erros?: Record<string, number>
+	/** Sucesso quando o padrão 200 não serve — criação devolve 201. */
+	status?: number
+}
+
+export interface Router {
+	get(caminho: string, handler: HandlerClass, opcoes?: RouteOptions): Router
+	post(caminho: string, handler: HandlerClass, opcoes?: RouteOptions): Router
+	put(caminho: string, handler: HandlerClass, opcoes?: RouteOptions): Router
+	patch(caminho: string, handler: HandlerClass, opcoes?: RouteOptions): Router
+	delete(caminho: string, handler: HandlerClass, opcoes?: RouteOptions): Router
+}
+
+type Metodo = keyof Router
+
+const ERROS_DE_ACESSO: Record<string, number> = {
+	NAO_AUTENTICADO: 401,
+	NAO_AUTORIZADO: 403,
+}
+
+/**
+ * Junta os pedaços de onde a entrada pode vir numa única entrada para o usecase.
+ *
+ * A precedência é body, depois query, depois parâmetro de rota: o `:id` da URL é a
+ * identidade do recurso e não pode ser sobrescrito pelo que o cliente mandou no corpo.
+ */
+async function montarEntrada(c: Context): Promise<Record<string, unknown>> {
+	const query = c.req.query()
+	const params = c.req.param()
+
+	let body: Record<string, unknown> = {}
+	if (c.req.method !== 'GET' && c.req.method !== 'DELETE') {
+		try {
+			const lido = await c.req.json()
+			if (lido && typeof lido === 'object') body = lido as Record<string, unknown>
+		} catch {
+			body = {}
+		}
+	}
+
+	return { ...body, ...query, ...params }
+}
+
+/**
+ * Expõe usecases como endpoints.
+ *
+ * Quem pode chamar está declarado no próprio Handler (`papeis` / `publico`), então o router
+ * não decide permissão — ele entrega o usuário do contexto e traduz o erro em status.
+ */
+export function createRouter(app: Hono<HonoEnv>): Router {
+	function registrar(
+		metodo: Metodo,
+		caminho: string,
+		handler: HandlerClass,
+		opcoes: RouteOptions = {},
+	): Router {
+		app[metodo](caminho, async c => {
+			const usecase = container.resolve(handler)
+			const entrada = await montarEntrada(c)
+
+			try {
+				const saida = await usecase.execute(entrada, { usuario: c.get('usuario') })
+				return c.json(saida, (opcoes.status ?? 200) as 200)
+			} catch (error) {
+				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })
+				return c.json(body, status as 400)
+			}
+		})
+
+		return router
+	}
+
+	const router: Router = {
+		get: (caminho, handler, opcoes) => registrar('get', caminho, handler, opcoes),
+		post: (caminho, handler, opcoes) => registrar('post', caminho, handler, opcoes),
+		put: (caminho, handler, opcoes) => registrar('put', caminho, handler, opcoes),
+		patch: (caminho, handler, opcoes) => registrar('patch', caminho, handler, opcoes),
+		delete: (caminho, handler, opcoes) => registrar('delete', caminho, handler, opcoes),
+	}
+
+	return router
+}
