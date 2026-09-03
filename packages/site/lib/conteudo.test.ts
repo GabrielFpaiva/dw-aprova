@@ -21,6 +21,36 @@ describe('COMO_FUNCIONA', () => {
 
 	it('tem exatamente três passos, na ordem análise, escolha, assinatura', () => {
 		expect(COMO_FUNCIONA.passos).toHaveLength(3)
+		expect(COMO_FUNCIONA.passos[0].titulo).toContain('nome')
+		expect(COMO_FUNCIONA.passos[1].titulo).toContain('Escolher')
 		expect(COMO_FUNCIONA.passos[2].titulo).toContain('Assinar')
+	})
+})
+
+const textoDaPagina = () =>
+	[
+		...COMO_FUNCIONA.vendemos,
+		...COMO_FUNCIONA.atendimento.flatMap((f) => [f.titulo, f.detalhe]),
+		COMO_FUNCIONA.correspondente,
+		...COMO_FUNCIONA.passos.flatMap((p) => [p.titulo, p.detalhe]),
+	].join(' ')
+
+describe('guardrails de /como-funciona', () => {
+	it('não mostra valor em reais', () => {
+		expect(textoDaPagina()).not.toMatch(/R\$|reais/i)
+	})
+
+	it('não nomeia construtora', () => {
+		expect(textoDaPagina()).not.toMatch(/BSN|Aurora/i)
+	})
+
+	// A spec pedia grep por "aprovad", o que derrubaria "Quem aprova é a Caixa" — a frase
+	// que existe justamente para não prometer aprovação. O teste mira nas promessas.
+	it('não promete aprovação de crédito', () => {
+		expect(textoDaPagina()).not.toMatch(/aprovamos|garantimos|aprovação garantida|nome limpo/i)
+	})
+
+	it('diz que quem aprova é a Caixa', () => {
+		expect(textoDaPagina()).toMatch(/quem aprova é a Caixa/i)
 	})
 })
