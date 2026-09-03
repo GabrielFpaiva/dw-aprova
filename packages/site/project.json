@@ -1,0 +1,23 @@
+{
+	"$schema": "../../node_modules/nx/schemas/project-schema.json",
+	"name": "site",
+	"sourceRoot": "packages/site/app",
+	"projectType": "application",
+	"targets": {
+		"dev": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": { "command": "bun x next dev --port 3000", "cwd": "packages/site" }
+		},
+		"build": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"options": { "command": "bun x next build", "cwd": "packages/site" }
+		},
+		"tsc": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"options": { "command": "bun x tsc --noEmit", "cwd": "packages/site" }
+		}
+	}
+}

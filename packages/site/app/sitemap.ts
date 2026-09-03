@@ -1,0 +1,20 @@
+import type { MetadataRoute } from 'next'
+import { ROTAS_PUBLICAS, URL_SITE } from '@/lib/site'
+
+/** A home é o destino da campanha; as outras rotas apoiam. */
+const PRIORIDADE: Record<string, number> = {
+	'/': 1,
+	'/como-funciona': 0.8,
+	'/duvidas': 0.7,
+	'/colaboradores': 0.6,
+}
+
+export default function sitemap(): MetadataRoute.Sitemap {
+	const agora = new Date()
+	return ROTAS_PUBLICAS.map(rota => ({
+		url: rota === '/' ? URL_SITE : `${URL_SITE}${rota}`,
+		lastModified: agora,
+		changeFrequency: 'monthly' as const,
+		priority: PRIORIDADE[rota] ?? 0.5,
+	}))
+}
