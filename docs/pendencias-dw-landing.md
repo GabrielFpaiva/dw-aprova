@@ -104,7 +104,7 @@ segunda.
 
 Três coisas que a filmagem precisa respeitar, e que valem para quem for gravar:
 
-1. O vídeo aparece com **62% do brilho**, para o texto branco por cima manter contraste
+1. O vídeo aparece com **78% do brilho**, para o texto branco por cima manter contraste
    legível. Material escuro vira borrão — céu aberto e fachada clara funcionam melhor.
 2. Movimento **lento**, plano único. Corte rápido atrás de texto atrapalha a leitura, e o
    público inclui pessoas mais velhas.

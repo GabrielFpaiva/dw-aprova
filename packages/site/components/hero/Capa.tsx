@@ -89,9 +89,6 @@ export function Capa({
 
 			<div className="shell dobra">
 				<div>
-					<p className="kicker" style={{ marginBottom: '1.1rem' }}>
-						Minha Casa Minha Vida · João Pessoa
-					</p>
 					<h1 key={indice}>{FRASES[indice]}</h1>
 					<p className="dobra-sub" style={{ margin: '1.2rem 0 1.7rem' }}>
 						{SUBTITULO}
@@ -107,7 +104,8 @@ export function Capa({
 							<span key={c.termo} style={{ display: 'contents' }}>
 								{i > 0 && <i aria-hidden="true" />}
 								<span>
-									<b>{c.termo}</b> · {c.detalhe}
+									<b>{c.termo}</b>
+									{c.detalhe && ` ${c.detalhe}`}
 								</span>
 							</span>
 						))}

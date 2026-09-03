@@ -1,22 +1,23 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { PaginaSimples } from '@/components/PaginaSimples'
 
 export const metadata: Metadata = {
 	title: 'Como funciona — dwimoveisjp',
 	description: 'Do CPF à chave: os três passos para sair do aluguel com o Minha Casa Minha Vida.',
 }
 
-/** Em construção. O conteúdo dos três passos está redigido na spec da landing. */
+/** Em construção. Os três passos ainda não foram redigidos — ver a spec da landing. */
 export default function ComoFunciona() {
 	return (
-		<main className="shell py-16">
-			<Link href="/" className="text-apoio font-semibold text-green-dark">
-				← Voltar
-			</Link>
-			<h1 className="mt-6 text-[var(--text-titulo)]">Como funciona</h1>
-			<p className="mt-3 max-w-[54ch] text-ink-soft">
-				Três passos, e o corretor faz junto. Esta página está em construção.
+		<PaginaSimples
+			titulo="Como funciona"
+			convite="Enquanto esta página não fica pronta, um corretor explica os passos por mensagem, sem compromisso."
+		>
+			<p>
+				São três passos, e o corretor faz cada um junto com você: conferir se o seu nome passa na análise,
+				escolher o apartamento e assinar na Caixa.
 			</p>
-		</main>
+			<p>Estamos escrevendo esta página com calma, porque ela precisa ser entendida de primeira.</p>
+		</PaginaSimples>
 	)
 }

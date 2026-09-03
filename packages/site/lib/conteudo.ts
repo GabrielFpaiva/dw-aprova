@@ -40,6 +40,9 @@ export const VIDEO = {
 }
 
 export const NAVEGACAO = [
+	// a home entra na lista para ser marcavel: sem ela, a dobra e a unica rota do site
+	// onde a navegacao nao diz onde a pessoa esta
+	{ rotulo: 'Início', href: '/' },
 	{ rotulo: 'Como funciona', href: '/como-funciona' },
 	{ rotulo: 'Colaboradores', href: '/colaboradores' },
 	{ rotulo: 'Dúvidas', href: '/duvidas' },
@@ -47,8 +50,8 @@ export const NAVEGACAO = [
 
 /** DEMO no CRECI — número real pendente. Exibir CRECI é exigência legal em anúncio de imóvel. */
 export const CREDENCIAIS = [
-	{ termo: 'MCMV', detalhe: 'credenciada Caixa' },
-	{ termo: 'CRECI-PB 0000-J', detalhe: 'registrada' },
+	{ termo: 'Credenciada Caixa', detalhe: 'para o Minha Casa Minha Vida' },
+	{ termo: 'CRECI-PB 0000-J', detalhe: '' },
 ] as const
 
 export type Imovel = {

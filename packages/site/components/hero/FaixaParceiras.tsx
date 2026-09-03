@@ -41,9 +41,7 @@ export function FaixaParceiras() {
 
 	return (
 		<div className="parceiras">
-			<p className="mb-[0.9rem] text-legenda font-bold uppercase tracking-[0.11em] text-[#8fa1b9]">
-				Construtoras parceiras
-			</p>
+			<p className="mb-[0.9rem] text-apoio font-semibold text-[#9fb0c6]">Construtoras parceiras</p>
 			<div className="logo-parceira" data-estado={estado === 'parado' ? undefined : estado}>
 				{/* next/image exigiria configurar domínio para logo local sem ganho aqui */}
 				{/* eslint-disable-next-line @next/next/no-img-element */}

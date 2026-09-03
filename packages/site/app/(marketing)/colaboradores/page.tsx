@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { PaginaSimples } from '@/components/PaginaSimples'
 
 export const metadata: Metadata = {
 	title: 'Colaboradores — dwimoveisjp',
@@ -12,15 +12,15 @@ export const metadata: Metadata = {
  */
 export default function Colaboradores() {
 	return (
-		<main className="shell py-16">
-			<Link href="/" className="text-apoio font-semibold text-green-dark">
-				← Voltar
-			</Link>
-			<h1 className="mt-6 text-[var(--text-titulo)]">Colaboradores</h1>
-			<p className="mt-3 max-w-[54ch] text-ink-soft">
-				Esta página vai apresentar a equipe da DW Imóveis JP e as construtoras parceiras. Está em construção
-				enquanto reunimos fotos e informações de cada pessoa.
+		<PaginaSimples
+			titulo="Quem atende você"
+			convite="Prefere falar antes de conhecer a equipe? Um corretor responde agora."
+		>
+			<p>
+				Esta página vai apresentar a equipe da DW Imóveis JP e as construtoras com quem trabalhamos em João
+				Pessoa.
 			</p>
-		</main>
+			<p>Ainda estamos reunindo as fotos e as informações de cada pessoa.</p>
+		</PaginaSimples>
 	)
 }

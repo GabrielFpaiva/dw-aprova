@@ -67,9 +67,16 @@ export function PilhaImoveis() {
 							{imovel.bairro}
 						</p>
 						<h3 className="mb-[0.3rem] text-[1.32rem]">{imovel.nome}</h3>
+						{/*
+						 * Metragem e entrega ficam separadas de proposito: uma e o que a unidade e
+						 * hoje, a outra e uma promessa de data. Empilhar as duas na mesma linha de
+						 * pontos apaga essa diferenca justamente para quem esta comprando o primeiro
+						 * imovel e nao sabe que obra atrasa.
+						 */}
 						<p className="text-[16px] text-ink-soft">
-							{imovel.quartos} quartos · {imovel.area} m² · {imovel.situacao}
+							{imovel.quartos} quartos, {imovel.area} m²
 						</p>
+						<p className="mt-[0.15rem] text-apoio font-semibold text-ink-mute">{imovel.situacao}</p>
 
 						{/* regra fixa: parcela mensal estimada, nunca preço total */}
 						<p className="parcela mt-[0.65rem]">
