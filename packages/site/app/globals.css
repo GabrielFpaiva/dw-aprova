@@ -445,6 +445,40 @@
 		font-size: var(--text-apoio);
 	}
 
+	.folha h2 {
+		font-size: clamp(1.25rem, 3vw, 1.5rem);
+		color: var(--color-navy);
+		margin: 2.5rem 0 1rem;
+	}
+
+	.folha .atendimento,
+	.folha .passos {
+		display: grid;
+		gap: 1rem;
+		padding: 0;
+		margin: 0 0 1.5rem;
+	}
+
+	.folha .atendimento {
+		list-style: none;
+	}
+
+	.folha .passos {
+		list-style: decimal;
+		padding-left: 1.5rem;
+	}
+
+	.folha .atendimento li,
+	.folha .passos li {
+		color: var(--color-ink-soft);
+	}
+
+	.folha .atendimento strong,
+	.folha .passos strong {
+		display: block;
+		color: var(--color-ink);
+	}
+
 	/* ---------------- pilha de imoveis ---------------- */
 	.pilha {
 		display: grid;
