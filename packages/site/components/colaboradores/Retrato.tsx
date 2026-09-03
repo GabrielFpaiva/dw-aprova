@@ -1,0 +1,41 @@
+/**
+ * O slot definitivo da foto.
+ *
+ * Decide sozinho o que desenhar: a imagem, quando houver arquivo e autorização; o bloco de
+ * placeholder, quando não. Mesma caixa, mesma proporção, mesmas classes, mesma posição na
+ * árvore — a animação anima o contêiner e nunca o `<img>`, então as faixas da §7.3 seguem
+ * calibradas quando a foto real entrar.
+ *
+ * Quando a DW entregar, o trabalho é preencher `fotoRetrato`, `fotoAlt` e `focoRetrato` em
+ * lib/corretores.ts e pôr o arquivo em public/. Nada aqui muda.
+ */
+export function Retrato({
+	foto,
+	alt,
+	foco,
+	iniciais,
+	formato = 'retrato',
+}: {
+	foto: string | null
+	alt: string
+	/** object-position do recorte */
+	foco: string
+	iniciais: string
+	/** 2:3 nos retratos individuais, 4:5 na foto conjunta */
+	formato?: 'retrato' | 'conjunto'
+}) {
+	if (!foto) {
+		return (
+			// decorativo: o texto alternativo descreveria uma foto que ainda não existe
+			<div className="retrato retrato-demo" data-formato={formato} aria-hidden="true">
+				<span className="retrato-iniciais">{iniciais}</span>
+				<span className="retrato-selo">DEMO</span>
+			</div>
+		)
+	}
+	return (
+		<div className="retrato" data-formato={formato}>
+			<img src={foto} alt={alt} style={{ objectPosition: foco }} />
+		</div>
+	)
+}
