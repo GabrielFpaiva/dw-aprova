@@ -2,7 +2,7 @@
 
 ## Padrão de código
 
-Ao criar um agregado novo, espelhar `packages/api/src/jornada/`:
+Ao criar um agregado novo, espelhar `packages/api/src/jornada/`. A estrutura abaixo é prospectiva — hoje `jornada` tem `entities/ enums/ errors/ repositories/ usecases/ registry.ts`, e as outras pastas aparecem quando o agregado as precisar.
 
 ```
 entities/      regra de negócio, com o .test.ts ao lado
@@ -41,6 +41,10 @@ A quebra só aparece em runtime, dentro do container.
 Por isso todo import de token de DI carrega um `// biome-ignore lint/style/useImportType`
 com o motivo. Ao criar um usecase novo, copie esse comentário. Se algum dia o DI quebrar com
 `TypeInfo not known`, é isso.
+
+## Estados de passagem e telas do app
+
+Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`, `preAprovacaoAprovada()`, `preAprovacaoPendente()`), a entidade faz duas transições atômicas em uma chamada e persiste apenas o estado final. O usecase salva uma vez, após a chamada inteira. A responsabilidade de mostrar a tela de celebração (04G identidade confirmada, 05H pre-aprovacao aprovada, 05I pre-aprovacao pendente) é da aplicação cliente — ela reage ao seu próprio sucesso localmente, sem esperar `GET /jornada`. A jornada responde "onde o cliente parou", não "qual tela pisca agora".
 
 ## Onde olhar antes de mexer
 

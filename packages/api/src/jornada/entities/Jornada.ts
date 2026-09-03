@@ -24,6 +24,13 @@ const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 	[EstadoJornada.CONTA_CRIADA]: [],
 }
 
+// Três estados de transição nunca pousam aqui: FACE_CONFIRMADA, APROVADA, PENDENTE.
+// Os métodos faceConfirmada(), preAprovacaoAprovada() e preAprovacaoPendente() passam
+// por eles sem parar — cada um faz duas transições atômicas em uma chamada.
+// A app mostra as telas (04G, 05H, 05I) como reação local ao seu próprio sucesso,
+// não porque GET /jornada as retorna. A jornada registra onde o cliente parou de verdade,
+// não qual tela pisca agora. Portanto, esses estados ficam em TELAS propositalmente:
+// não remova as telas, nem divida as transições compostas para torná-las alcançáveis.
 const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.CPF_INFORMADO]: TelaId.ANALISANDO,
 	[EstadoJornada.PODE_CONTINUAR]: TelaId.IDENTIDADE_INTRO,
