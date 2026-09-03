@@ -1,0 +1,123 @@
+/**
+ * Conteúdo da landing em um lugar só.
+ *
+ * ATENÇÃO: os itens marcados com DEMO são conteúdo de demonstração e não podem ir ao ar.
+ * O que falta da DW está em docs/pendencias-dw-landing.md.
+ */
+
+/** Frame `02 · Abertura` do .pen: troca imagem e frase a cada ~4s, sem toque do usuário. */
+export const INTERVALO_CAPA = 4000
+export const INTERVALO_IMOVEL = 3800
+export const INTERVALO_PARCEIRA = 3400
+
+export const FRASES = [
+	'Saia do aluguel',
+	'Sua casa começa aqui',
+	'Encontre seu apartamento com apoio do governo',
+] as const
+
+export const SUBTITULO =
+	'Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.'
+
+/** DEMO — banco de imagem. Substituir por fachadas reais de empreendimentos em João Pessoa. */
+export const IMAGENS_CAPA = [
+	'https://images.unsplash.com/photo-1580216643062-cf460548a66a?w=1800&q=80',
+	'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=1800&q=80',
+	'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1800&q=80',
+] as const
+
+/** Fonte do vídeo da dobra. Trocar para 'arquivo' quando o mp4 da DW chegar. */
+export const VIDEO = {
+	fonte: 'youtube' as 'youtube' | 'arquivo',
+	youtubeId: '-BkIoFc62fo',
+	arquivo: { webm: '/video/dobra.webm', mp4: '/video/dobra.mp4' },
+	poster: IMAGENS_CAPA[0],
+}
+
+export const NAVEGACAO = [
+	{ rotulo: 'Como funciona', href: '/como-funciona' },
+	{ rotulo: 'Colaboradores', href: '/colaboradores' },
+	{ rotulo: 'Dúvidas', href: '/duvidas' },
+] as const
+
+/** DEMO no CRECI — número real pendente. Exibir CRECI é exigência legal em anúncio de imóvel. */
+export const CREDENCIAIS = [
+	{ termo: 'MCMV', detalhe: 'credenciada Caixa' },
+	{ termo: 'CRECI-PB 0000-J', detalhe: 'registrada' },
+] as const
+
+export type Imovel = {
+	id: string
+	bairro: string
+	nome: string
+	quartos: number
+	area: number
+	situacao: string
+	parcela: number
+	selos: { rotulo: string; tipo: 'obra' | 'ok' }[]
+	foto: string
+}
+
+/**
+ * DEMO — só `jardim-sul` veio do .pen, e mesmo ele precisa de confirmação.
+ * Os outros dois foram inventados para dar movimento à pilha.
+ * Regra fixa: sempre parcela mensal estimada, nunca preço total.
+ */
+export const IMOVEIS: Imovel[] = [
+	{
+		id: 'jardim-sul',
+		bairro: 'Mangabeira, João Pessoa',
+		nome: 'Residencial Jardim Sul',
+		quartos: 2,
+		area: 45,
+		situacao: 'Entrega em 2027',
+		parcela: 620,
+		selos: [
+			{ rotulo: 'Em obras', tipo: 'obra' },
+			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
+		],
+		foto: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=760&q=80',
+	},
+	{
+		id: 'parque-valentina',
+		bairro: 'Valentina, João Pessoa',
+		nome: 'Residencial Parque Valentina',
+		quartos: 2,
+		area: 42,
+		situacao: 'Entrega em 2026',
+		parcela: 580,
+		selos: [
+			{ rotulo: 'Em obras', tipo: 'obra' },
+			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
+		],
+		foto: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=760&q=80',
+	},
+	{
+		id: 'alto-do-cristo',
+		bairro: 'Cristo Redentor, João Pessoa',
+		nome: 'Residencial Alto do Cristo',
+		quartos: 2,
+		area: 45,
+		situacao: 'Pronto para morar',
+		parcela: 640,
+		selos: [
+			{ rotulo: 'Pronto para morar', tipo: 'ok' },
+			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
+		],
+		foto: 'https://images.unsplash.com/photo-1580216643062-cf460548a66a?w=760&q=80',
+	},
+]
+
+export type Parceira = { nome: string; logo: string }
+
+/**
+ * Parceiras reais. A troca em laço liga sozinha a partir da segunda —
+ * com uma só, a logo fica parada, que é o correto.
+ */
+export const PARCEIRAS: Parceira[] = [{ nome: 'BSN Construções', logo: '/parceiros/bsn-construcoes.png' }]
+
+/** DEMO — número de destino do WhatsApp pendente. */
+export const WHATSAPP = 'https://wa.me/5583900000000'
+
+export const formatarReais = (valor: number) =>
+	valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })

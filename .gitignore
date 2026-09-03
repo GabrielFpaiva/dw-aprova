@@ -8,3 +8,8 @@ dist/
 
 # exports do Pencil (binarios grandes, o design vive no .pen)
 exports/
+
+# companion visual do brainstorming
+.superpowers/
+.next/
+next-env.d.ts

@@ -1,0 +1,16 @@
+# O Biome formata com fim de linha LF. Sem isto, quem clona no Windows com
+# core.autocrlf=true recebe o repositorio inteiro em CRLF e o `bun run lint`
+# reprova em todos os arquivos, mesmo sem ninguem ter mexido em nada.
+* text=auto eol=lf
+
+# binarios nao passam por conversao
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.mp4 binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.pen binary

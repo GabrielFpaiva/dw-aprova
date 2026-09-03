@@ -1,0 +1,48 @@
+import type { Metadata, Viewport } from 'next'
+import { Nunito_Sans } from 'next/font/google'
+import { PODE_INDEXAR, URL_SITE } from '@/lib/site'
+import './globals.css'
+
+/**
+ * Nunito Sans conforme docs/handoff-landing-pablo.md, linha 129.
+ * Pendente de decisão do Gabriel: o untitled.pen define `font: Inter` e 270 nós de texto
+ * usam essa variável. Ver a spec da landing, divergência 1.
+ */
+const nunito = Nunito_Sans({
+	subsets: ['latin'],
+	weight: ['400', '600', '700'],
+	display: 'swap',
+	variable: '--fonte',
+})
+
+const DESCRICAO = 'Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.'
+
+export const metadata: Metadata = {
+	// sem isto as URLs de Open Graph ficam relativas e nao resolvem quando alguem compartilha
+	metadataBase: new URL(URL_SITE),
+	title: 'dwimoveisjp — Saia do aluguel',
+	description: DESCRICAO,
+	alternates: { canonical: '/' },
+	openGraph: {
+		title: 'dwimoveisjp — Saia do aluguel',
+		description: DESCRICAO,
+		url: '/',
+		siteName: 'dwimoveisjp',
+		locale: 'pt_BR',
+		type: 'website',
+	},
+	// o robots.txt bloqueia o rastreio; esta meta e o que de fato mantem fora do indice
+	robots: PODE_INDEXAR ? { index: true, follow: true } : { index: false, follow: false, nocache: true },
+}
+
+export const viewport: Viewport = {
+	themeColor: '#0b1b33',
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+	return (
+		<html lang="pt-BR" className={nunito.variable}>
+			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>{children}</body>
+		</html>
+	)
+}
