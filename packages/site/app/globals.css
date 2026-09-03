@@ -647,10 +647,16 @@
 }
 
 /* Tela unica so onde ha altura. Abaixo disso a pagina rola: espremer quebraria
-   o piso de 14px ou o alvo de toque de 48px, e o publico nao paga essa conta. */
+   o piso de 14px ou o alvo de toque de 48px, e o publico nao paga essa conta.
+
+   E so na home. A regra nasceu para a dobra mas valia para as quatro rotas, o que
+   deixava as paginas internas sem rolagem nenhuma acima de 820x760 — medido em
+   1440x900 e 1920x1080, com scrollTo parando em 0. `.hero` so existe na home
+   (components/hero/Capa.tsx). Sem suporte a :has ninguem trava, que e o
+   comportamento antigo e nao uma pagina quebrada. */
 @media (min-width: 820px) and (min-height: 760px) {
-	html,
-	body {
+	html:has(.hero),
+	html:has(.hero) body {
 		height: 100%;
 		overflow: hidden;
 	}
