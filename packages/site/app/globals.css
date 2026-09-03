@@ -461,6 +461,20 @@
 		max-width: 352px;
 		width: 100%;
 		margin-inline: auto;
+		position: relative;
+	}
+	/*
+	 * Cobre a pilha inteira. O z-index tem que passar do 5 do card que esta saindo,
+	 * senao o alvo do toque some por baixo dele durante a troca.
+	 */
+	.pilha-toque {
+		position: absolute;
+		inset: 0;
+		z-index: 6;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		border-radius: 22px;
 	}
 	.imovel {
 		grid-area: 1 / 1;
