@@ -1,20 +1,35 @@
-/** A página rola? Quanto do conteúdo é alcançável? */
+/**
+ * A PESSOA consegue rolar a pagina? E quanto conteudo ela alcanca?
+ *
+ * `overflow: hidden` no elemento que define a viewport tira a barra, a roda e o teclado,
+ * mas NAO impede `window.scrollTo`. Medir so por scrollTo da falso positivo: foi o que
+ * aconteceu aqui, e a /como-funciona passou como rolavel enquanto o usuario estava preso.
+ * Por isso a resposta vem do overflow computado, e o scrollTo fica so como diagnostico.
+ */
 ;(() => {
 	const doc = document.documentElement
-	const antes = window.scrollY
-	// scrollHeight real, não uma régua fixa — uma página de 9000px passava por "quase tudo
-	// inalcançável" e um FAQ curto de 360px estourava a régua com folga de sobra
+	const rolador = document.scrollingElement || doc
+	const html = getComputedStyle(doc).overflowY
+	const body = getComputedStyle(document.body).overflowY
+	const travadoParaUsuario = html === 'hidden' || body === 'hidden'
+	const transbordo = doc.scrollHeight - doc.clientHeight
+
+	const antes = rolador.scrollTop
 	window.scrollTo(0, doc.scrollHeight)
-	const alcancado = window.scrollY
+	const alcancado = rolador.scrollTop
 	window.scrollTo(0, antes)
+
 	return {
 		viewport: `${innerWidth}x${innerHeight}`,
 		conteudo: doc.scrollHeight,
-		janela: innerHeight,
-		rola: alcancado > 0,
+		janela: doc.clientHeight,
+		/** o que importa: a pessoa alcanca o resto da pagina? */
+		rola: !travadoParaUsuario && transbordo > 1,
+		/** so diagnostico — script rola mesmo com overflow hidden */
+		rolaPorScript: alcancado > 0,
 		alcancado,
-		inalcancavel: Math.max(0, doc.scrollHeight - innerHeight - alcancado),
-		htmlOverflowY: getComputedStyle(doc).overflowY,
-		bodyOverflowY: getComputedStyle(document.body).overflowY,
+		inalcancavel: travadoParaUsuario ? Math.max(0, transbordo) : Math.max(0, transbordo - alcancado),
+		htmlOverflowY: html,
+		bodyOverflowY: body,
 	}
 })()
