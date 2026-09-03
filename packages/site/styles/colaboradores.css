@@ -200,3 +200,83 @@
 		margin-top: 2rem;
 	}
 }
+
+/* ---------------- tablet: 768px ---------------- */
+@media (min-width: 768px) {
+	.abertura {
+		grid-template-columns: 1fr 1fr;
+		align-items: end;
+	}
+	.abertura-centro {
+		grid-column: 1 / -1;
+		order: -1;
+	}
+	.trajetoria {
+		grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+		gap: 2.5rem;
+		align-items: center;
+	}
+	/* a §8 limita o texto a 46% da tela no tablet para o rosto nao ser espremido */
+	.trajetoria-texto {
+		max-width: 46vw;
+	}
+	.perfis-grade {
+		grid-template-columns: 1fr 1fr;
+		gap: 2.5rem;
+	}
+}
+
+/* ---------------- desktop: 1024px ---------------- */
+@media (min-width: 1024px) {
+	.abertura {
+		align-items: center;
+		min-height: 100svh;
+	}
+	.abertura-centro {
+		grid-column: 1 / -1;
+		order: 0;
+		justify-self: center;
+		text-align: center;
+	}
+	.abertura-metade[data-lado="esquerda"] .abertura-nome {
+		text-align: left;
+	}
+	.abertura-metade[data-lado="direita"] .abertura-nome {
+		text-align: right;
+	}
+	.trajetoria {
+		grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+		gap: 4rem;
+	}
+	.trajetoria[data-lado="direita"] .trajetoria-retrato {
+		order: 2;
+	}
+	.trajetoria-texto {
+		max-width: none;
+	}
+	.encontro {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 4rem;
+		align-items: center;
+	}
+	.encontro-texto h2 {
+		margin-top: 0;
+	}
+	/* os tamanhos da §3.2 valem a partir daqui; abaixo de 1024 a §8 autoriza reduzir os
+	   nomes para eles nao cobrirem os rostos */
+	.abertura-nome {
+		font-size: clamp(3.5rem, 10vw, 9rem);
+		line-height: 0.86;
+	}
+	.encontro-texto h2 {
+		font-size: clamp(2.2rem, 6vw, 5.8rem);
+	}
+}
+
+/* Mobile: a barra do iPhone come o rodape da cena final. */
+@media (max-width: 767px) {
+	.fechamento {
+		padding-bottom: calc(clamp(3rem, 8vw, 6rem) + env(safe-area-inset-bottom));
+	}
+}
