@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Barra } from '@/components/hero/Barra'
-import { IconeSeta, IconeZap } from '@/components/hero/icones'
+import { IconeZap } from '@/components/hero/icones'
 import { WHATSAPP } from '@/lib/conteudo'
-import { CONVITE_DUVIDAS, DUVIDAS, TOPO_DUVIDAS } from '@/lib/duvidas'
+import { CONVITE_DUVIDAS, DUVIDAS, MIDIA_DUVIDAS, TOPO_DUVIDAS } from '@/lib/duvidas'
 
 export const metadata: Metadata = {
 	title: 'Dúvidas frequentes sobre seu imóvel — DW Imóveis JP',
@@ -15,50 +14,64 @@ export const metadata: Metadata = {
 /**
  * Server Component puro: o FAQ não tem estado e o CTA é um link comum.
  *
- * As respostas ficam abertas, sem `<details>`. A §5.1 da spec proíbe a sanfona, e o motivo
- * é o público: esconder resposta atrás de clique cobra um gesto de quem só quer saber se
- * precisa dar entrada.
+ * Usa a gramática de cenas de /como-funciona — capa sangrando, kicker, faixa de fecho —
+ * porque as quatro rotas precisam ler como o mesmo site. O que não muda é a regra do
+ * conteúdo: as respostas ficam abertas, sem `<details>`, porque esconder resposta atrás de
+ * clique cobra um gesto de quem só quer saber se precisa dar entrada.
  */
 export default function Duvidas() {
 	const conversa = `${WHATSAPP}?text=${encodeURIComponent(CONVITE_DUVIDAS.mensagem)}`
 
 	return (
-		<>
-			<Barra tema="claro" />
-			<main className="shell faq">
-				<Link href="/" className="voltar">
-					<IconeSeta tamanho={18} lado="esquerda" />
-					Voltar
-				</Link>
+		<div className="story-page">
+			<div className="story-nav">
+				<Barra tema="claro" />
+			</div>
 
-				<header className="faq-topo">
-					<p className="eyebrow">{TOPO_DUVIDAS.eyebrow}</p>
-					<h1>{TOPO_DUVIDAS.titulo}</h1>
-					<p className="faq-apoio">{TOPO_DUVIDAS.apoio}</p>
-				</header>
-
-				<div className="faq-lista">
-					{DUVIDAS.map((duvida, i) => (
-						<section className="faq-item" key={duvida.id}>
-							{/* o numero orienta a leitura, mas ler "zero um" antes de cada pergunta atrapalha */}
-							<p className="faq-numero" aria-hidden="true">
-								{String(i + 1).padStart(2, '0')}
-							</p>
-							<h2>{duvida.pergunta}</h2>
-							<p className="faq-resposta">{duvida.resposta}</p>
-						</section>
-					))}
+			<section className="story-hero faq-hero" aria-labelledby="duvidas-titulo">
+				<div className="story-hero-media" style={{ backgroundImage: `url(${MIDIA_DUVIDAS})` }} />
+				<div className="story-hero-scrim" />
+				<div className="shell story-hero-copy">
+					<p className="story-kicker">{TOPO_DUVIDAS.eyebrow}</p>
+					<h1 id="duvidas-titulo">{TOPO_DUVIDAS.titulo}</h1>
+					<p>{TOPO_DUVIDAS.apoio}</p>
 				</div>
+				<a className="story-scroll-hint" href="#perguntas">
+					Role para as respostas <span aria-hidden>↓</span>
+				</a>
+			</section>
 
-				<aside className="faq-convite">
-					<h2>{CONVITE_DUVIDAS.titulo}</h2>
-					<p>{CONVITE_DUVIDAS.texto}</p>
+			<section id="perguntas" className="story-section story-atendimento" aria-labelledby="perguntas-titulo">
+				<div className="shell">
+					<div className="story-revela">
+						<p className="story-kicker">Sem jargão</p>
+						<h2 id="perguntas-titulo">As dez que mais recebemos</h2>
+					</div>
+
+					<div className="story-atendimento-grid faq-grade">
+						{DUVIDAS.map((duvida, i) => (
+							<article className="story-atendimento-item story-revela faq-item" key={duvida.id}>
+								<span className="story-item-number">{String(i + 1).padStart(2, '0')}</span>
+								<h3>{duvida.pergunta}</h3>
+								<p className="faq-resposta">{duvida.resposta}</p>
+							</article>
+						))}
+					</div>
+				</div>
+			</section>
+
+			<section className="story-final">
+				<div className="shell story-final-inner">
+					<div>
+						<p className="story-kicker">{CONVITE_DUVIDAS.titulo}</p>
+						<h2>{CONVITE_DUVIDAS.texto}</h2>
+					</div>
 					<a className="btn btn-cta" href={conversa}>
 						<IconeZap tamanho={20} />
 						{CONVITE_DUVIDAS.acao}
 					</a>
-				</aside>
-			</main>
-		</>
+				</div>
+			</section>
+		</div>
 	)
 }

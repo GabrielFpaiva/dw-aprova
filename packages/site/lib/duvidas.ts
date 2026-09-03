@@ -77,6 +77,9 @@ export const DUVIDAS: DuvidaFrequente[] = [
 	},
 ]
 
+/** DEMO — mesma origem das imagens de /como-funciona. Trocar por foto real da DW. */
+export const MIDIA_DUVIDAS = 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=2200&q=85'
+
 /** Cabeçalho da página, §4 da spec. */
 export const TOPO_DUVIDAS = {
 	eyebrow: 'Dúvidas frequentes',
