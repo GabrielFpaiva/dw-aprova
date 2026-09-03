@@ -21,9 +21,19 @@
  *
  * Cada etapa de rede/protocolo (abertura do WebSocket, carregamento da página, avaliação da
  * sonda) tem um prazo de 30s — estourar aponta qual etapa travou em vez de pendurar o processo.
- * Antes de avaliar a sonda o arnês confere que a navegação não falhou (Page.navigate.errorText)
- * e que `location.href`/`document.readyState` batem com a URL pedida: sem isso, uma home fora
- * do ar imprimiria um JSON plausível sobre uma página que nunca carregou.
+ * Antes de avaliar a sonda o arnês confere, nessa ordem: que a navegação não falhou
+ * (Page.navigate.errorText), que o documento principal respondeu 2xx/3xx (Network.responseReceived
+ * — sem isso uma rota 404 carrega "com sucesso" e mede um layout que não existe) e que
+ * `location.href`/`document.readyState` batem com a URL pedida. Um redirect real (detectado via
+ * Network.requestWillBeSent com redirectResponse) é aceito e registrado como `redirecionadoDe`
+ * no resultado — mas só esse caso; qualquer outra divergência de URL ainda é erro, porque é
+ * exatamente o sinal que pega uma home fora do ar ou um about:blank.
+ *
+ * Antes de avaliar a sonda o arnês também espera a página assentar: document.fonts.ready, dois
+ * requestAnimationFrame e um atraso fixo adicional (ver ATRASO_ASSENTAMENTO_MS) — hidratação do
+ * React, o primeiro callback de IntersectionObserver e um useEffect que muda estado não estão
+ * amarrados a load nem a frame nenhum. Essa decisão mora aqui, no arnês, porque toda sonda futura
+ * a herda — não é responsabilidade de cada sonda individual redescobrir isso.
  *
  * A sonda é avaliada dentro da página e pode devolver uma promessa. O valor final precisa
  * ser serializável em JSON e sai no stdout.
@@ -35,6 +45,9 @@ import { join } from 'node:path'
 
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const PRAZO_MS = 30000
+// margem sobre os 150ms medidos como pior caso conhecido de mudança de layout pós-load
+// (hidratação, IntersectionObserver, useEffect) — ver o comentário de cabeçalho
+const ATRASO_ASSENTAMENTO_MS = 300
 
 const args = process.argv.slice(2)
 const opcao = (nome, padrao) => {
@@ -93,6 +106,10 @@ const chrome = spawn(
 		'--no-default-browser-check',
 		'--disable-gpu',
 		'--disable-extensions',
+		// sem isso o Chrome sobe um crashpad_handler.exe separado que sobrevive ao chrome.kill()
+		// e segura o perfil temporário travado — a causa real por trás do rmSync falhando
+		'--disable-crash-reporter',
+		'--disable-breakpad',
 		'about:blank',
 	],
 	{ stdio: ['ignore', 'ignore', 'pipe'] },
@@ -103,13 +120,20 @@ chrome.stderr.on('data', chunk => {
 
 let sessao
 let alvoId
+let encerrando = false
 
 /**
  * Fecha a aba, mata o Chrome deste processo e só então apaga o perfil — no Windows o Chrome
  * ainda segura handles do diretório por um instante depois de morto, então rmSync precisa
  * de retry. Se mesmo assim falhar, avisa em vez de engolir o erro.
+ *
+ * Não é reentrante por acidente: o catch final e um SIGINT podem chamar isso ao mesmo tempo,
+ * e dois rmSync/process.exit concorrentes é exatamente o tipo de corrida que essa função existe
+ * para evitar em outro lugar.
  */
 const encerrar = async codigo => {
+	if (encerrando) return
+	encerrando = true
 	if (sessao && alvoId) {
 		await sessao.envia('Target.closeTarget', { targetId: alvoId }).catch(() => {})
 	}
@@ -122,7 +146,7 @@ const encerrar = async codigo => {
 		})
 	}
 	let removido = false
-	for (let tentativa = 0; tentativa < 5 && !removido; tentativa++) {
+	for (let tentativa = 0; tentativa < 15 && !removido; tentativa++) {
 		try {
 			rmSync(perfil, { recursive: true, force: true })
 			removido = true
@@ -157,8 +181,12 @@ const esperarArquivoPorta = async perfilAtual => {
 	for (let i = 0; i < 100; i++) {
 		try {
 			const conteudo = readFileSync(caminho, 'utf8')
-			const porta = Number(conteudo.split('\n')[0].trim())
-			if (Number.isInteger(porta) && porta > 0) return porta
+			const linhas = conteudo.split('\n')
+			const porta = Number(linhas[0]?.trim())
+			// a segunda linha (caminho da aba) só existe depois que o Chrome termina de escrever o
+			// arquivo — sem essa checagem uma leitura no meio da escrita passaria uma porta truncada
+			// mas numericamente válida
+			if (Number.isInteger(porta) && porta > 0 && linhas[1]?.trim()) return porta
 		} catch {}
 		await new Promise(ok => setTimeout(ok, 100))
 	}
@@ -218,6 +246,16 @@ class Sessao {
 			this.ouvintes.push(ouvinte)
 		})
 	}
+	/** Ouvinte que não se desliga sozinho — devolve uma função para parar de escutar. */
+	on(evento, retorno) {
+		const ouvinte = msg => {
+			if (msg.method === evento) retorno(msg.params)
+		}
+		this.ouvintes.push(ouvinte)
+		return () => {
+			this.ouvintes = this.ouvintes.filter(x => x !== ouvinte)
+		}
+	}
 }
 
 try {
@@ -244,6 +282,7 @@ try {
 	sessao = new Sessao(ws)
 
 	await sessao.envia('Page.enable')
+	await sessao.envia('Network.enable')
 	// setDeviceMetricsOverride dá o viewport exato; --window-size erra por causa da moldura
 	await sessao.envia('Emulation.setDeviceMetricsOverride', {
 		width: largura,
@@ -258,13 +297,58 @@ try {
 		features: [{ name: 'prefers-reduced-motion', value: movimento }],
 	})
 
+	// os ouvintes de rede precisam estar registrados antes de mandar Page.navigate — senão a
+	// resposta do documento principal pode chegar (e se perder) antes de sabermos o frameId dela
+	const respostasDocumento = []
+	let notificarResposta = () => {}
+	const pararColetaResposta = sessao.on('Network.responseReceived', params => {
+		if (params.type !== 'Document') return
+		respostasDocumento.push(params)
+		notificarResposta()
+	})
+	const redirecionamentosDocumento = []
+	const pararColetaRedirect = sessao.on('Network.requestWillBeSent', params => {
+		if (params.type === 'Document' && params.redirectResponse) redirecionamentosDocumento.push(params)
+	})
+
 	const carregou = sessao.espera('Page.loadEventFired')
 	const resultadoNavegacao = await sessao.envia('Page.navigate', { url })
 	// Page.navigate devolve o erro no resultado, não como falha de protocolo — sem checar isso,
 	// um servidor fora do ar "prova" com sucesso o layout de uma página que nunca carregou
 	if (resultadoNavegacao.errorText) {
+		pararColetaResposta()
+		pararColetaRedirect()
 		throw new Error(`navegação falhou: ${resultadoNavegacao.errorText} (url: ${url})`)
 	}
+
+	const frameId = resultadoNavegacao.frameId
+	const encontrarRespostaPrincipal = () => respostasDocumento.find(p => p.frameId === frameId)
+	// Page.navigate "ter sucesso" só significa que o navegador aceitou navegar — uma rota 404
+	// navega com sucesso e carrega igual. Só o status HTTP do documento principal diz se a
+	// página que existe do outro lado é a que a rota deveria servir
+	const respostaPrincipal = await comPrazo(
+		new Promise(ok => {
+			const existente = encontrarRespostaPrincipal()
+			if (existente) return ok(existente)
+			notificarResposta = () => {
+				const achada = encontrarRespostaPrincipal()
+				if (achada) ok(achada)
+			}
+		}),
+		'resposta HTTP do documento principal (Network.responseReceived)',
+	)
+	pararColetaResposta()
+
+	const status = respostaPrincipal.response.status
+	// aceitamos 2xx e 3xx: um redirect legítimo (barra final, canonicalização) não é uma medição
+	// inválida — só uma rota que não existe ou que quebrou no servidor é
+	if (status < 200 || status >= 400) {
+		pararColetaRedirect()
+		throw new Error(`a rota respondeu com status ${status} (url: ${url})`)
+	}
+	const houveRedirecionamento = redirecionamentosDocumento.some(p => p.frameId === frameId)
+	pararColetaRedirect()
+
 	await comPrazo(carregou, `carregamento da página (Page.loadEventFired) — ${url}`)
 
 	// confere que carregou a URL pedida e que terminou de carregar, antes de rodar a sonda
@@ -280,8 +364,36 @@ try {
 		throw new Error(`a página não terminou de carregar — readyState: "${readyState}" (url: ${url})`)
 	}
 	const urlEsperada = new URL(url).toString()
+	let redirecionadoDe
 	if (href !== urlEsperada) {
-		throw new Error(`a página carregada não é a esperada — pedido: ${urlEsperada}, carregado: ${href}`)
+		// só aceitamos a divergência quando a própria rede confirmou um redirect HTTP real — daí
+		// pra frente qualquer outra divergência de URL continua sendo erro, porque é exatamente o
+		// sinal que pega uma página que foi parar em about:blank ou noutro lugar qualquer
+		if (!houveRedirecionamento) {
+			throw new Error(`a página carregada não é a esperada — pedido: ${urlEsperada}, carregado: ${href}`)
+		}
+		redirecionadoDe = urlEsperada
+		console.error(`aviso: redirecionado — pedido: ${urlEsperada}, medido: ${href}`)
+	}
+
+	// o assentamento é do arnês, não da sonda, porque toda sonda futura herda a decisão — ver o
+	// comentário de cabeçalho para o raciocínio e ATRASO_ASSENTAMENTO_MS para o número. Com
+	// --sem-js não há o que assentar: setTimeout/requestAnimationFrame nunca disparam quando o
+	// script da página está desligado, então esperar por eles aqui só pendura o processo até o
+	// prazo estourar — sem hidratação nem efeito nenhum rodando, o primeiro paint já é o final
+	if (!marcada('sem-js')) {
+		await comPrazo(
+			sessao.envia('Runtime.evaluate', {
+				expression: `Promise.all([
+					document.fonts.ready,
+					new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))),
+					new Promise(ok => setTimeout(ok, ${ATRASO_ASSENTAMENTO_MS})),
+				])`,
+				returnByValue: true,
+				awaitPromise: true,
+			}),
+			'assentamento pós-carregamento (fontes, frames e atraso fixo)',
+		)
 	}
 
 	const r = await comPrazo(
@@ -296,7 +408,11 @@ try {
 		console.error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
 		await encerrar(1)
 	} else {
-		console.log(JSON.stringify(r.result.value, null, 2))
+		let valor = r.result.value
+		if (redirecionadoDe && valor && typeof valor === 'object' && !Array.isArray(valor)) {
+			valor = { redirecionadoDe, ...valor }
+		}
+		console.log(JSON.stringify(valor, null, 2))
 		await encerrar(0)
 	}
 } catch (erro) {
