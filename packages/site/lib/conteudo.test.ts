@@ -30,14 +30,14 @@ describe('COMO_FUNCIONA', () => {
 const textoDaPagina = () =>
 	[
 		...COMO_FUNCIONA.vendemos,
-		...COMO_FUNCIONA.atendimento.flatMap((f) => [f.titulo, f.detalhe]),
+		...COMO_FUNCIONA.atendimento.flatMap(f => [f.titulo, f.detalhe]),
 		COMO_FUNCIONA.correspondente,
-		...COMO_FUNCIONA.passos.flatMap((p) => [p.titulo, p.detalhe]),
+		...COMO_FUNCIONA.passos.flatMap(p => [p.titulo, p.detalhe]),
 	].join(' ')
 
 describe('guardrails de /como-funciona', () => {
 	it('não mostra valor em reais', () => {
-		expect(textoDaPagina()).not.toMatch(/R\$|reais/i)
+		expect(textoDaPagina()).not.toMatch(/R\$|reais|\d[\d.,]*\s*(por mês|ao mês|\/mês|mensa)|sem entrada/i)
 	})
 
 	it('não nomeia construtora', () => {
@@ -47,7 +47,9 @@ describe('guardrails de /como-funciona', () => {
 	// A spec pedia grep por "aprovad", o que derrubaria "Quem aprova é a Caixa" — a frase
 	// que existe justamente para não prometer aprovação. O teste mira nas promessas.
 	it('não promete aprovação de crédito', () => {
-		expect(textoDaPagina()).not.toMatch(/aprovamos|garantimos|aprovação garantida|nome limpo/i)
+		expect(textoDaPagina()).not.toMatch(
+			/aprovamos|garantimos|garantid[oa]|aprovação (garantida|na hora|imediata)|sai aprovado|score não importa|negativad|nome limpo/i,
+		)
 	})
 
 	it('diz que quem aprova é a Caixa', () => {
