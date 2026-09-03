@@ -73,12 +73,15 @@ parciais importadas logo depois do Tailwind.
 
 ```css
 @import "tailwindcss";
-@import "./paginas/duvidas.css";
-@import "./paginas/colaboradores.css";
+@import "../styles/duvidas.css";
+@import "../styles/colaboradores.css";
 ```
 
 Mantém a convenção do projeto — CSS puro, `@layer components`, sem CSS Modules — e evita um
 arquivo de 1.150 linhas. O `@tailwindcss/postcss` resolve o `@import` na build.
+
+As parciais ficam em `packages/site/styles/`, e não dentro de `app/`: toda pasta sob `app/` é
+rota em potencial no App Router, e uma pasta de CSS ali confunde quem lê a árvore.
 
 Os tokens, o `@theme`, a `@layer base`, a dobra e as molduras existentes continuam em
 `globals.css`. As parciais só carregam o que é exclusivo de cada página.
