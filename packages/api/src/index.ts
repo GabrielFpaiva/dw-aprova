@@ -1,8 +1,8 @@
 import 'reflect-metadata'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { ObterJornada } from '@jornada/usecases'
-import { BaseError } from '@shared/types/BaseError'
 import { registerAll } from '@shared/types/Registry'
+import { toHttpResponse } from '@shared/utils/HttpError'
 import { container } from 'tsyringe-neo'
 
 registerAll(container, INSTANCE_REGISTRY.real)
@@ -29,10 +29,8 @@ const server = Bun.serve({
 			try {
 				return Response.json(await obterJornada.execute({ clienteId }))
 			} catch (error) {
-				if (error instanceof BaseError && error.code === 'JORNADA_NAO_ENCONTRADA') {
-					return Response.json({ error: error.code }, { status: 404 })
-				}
-				return Response.json({ error: 'ERRO_INESPERADO' }, { status: 400 })
+				const { body, status } = toHttpResponse(error, { JORNADA_NAO_ENCONTRADA: 404 })
+				return Response.json(body, { status })
 			}
 		}
 
