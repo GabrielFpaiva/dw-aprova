@@ -2,62 +2,49 @@
 
 import { useEffect, useState } from 'react'
 import { formatarReais, IMOVEIS, INTERVALO_IMOVEL } from '@/lib/conteudo'
-import { IconeCheque, IconeSeta } from './icones'
+import { IconeCheque } from './icones'
 
 const ORDEM = ['frente', 'tras', 'fora'] as const
-/** quanto tempo o avanço automático espera depois de alguém usar as setas */
-const PAUSA_APOS_CLIQUE = 8000
 
 /**
  * Pilha de empreendimentos: o card de trás é o próximo, não decoração.
  *
  * O que sai recebe z-index alto pelo CSS — sem isso ele cai atrás do card branco que veio
  * à frente e a animação acontece escondida, que foi o defeito da primeira versão.
+ *
+ * Sem setas: o giro automático é o único caminho até o segundo e o terceiro card para quem
+ * não usa mouse. Ele para enquanto o cursor está sobre a pilha e volta quando o cursor sai;
+ * desligá-lo de vez esconderia dois terços do conteúdo.
  */
 export function PilhaImoveis() {
 	const [giro, setGiro] = useState(0)
 
-	// Quem clica nas setas ganha uma pausa no avanço automático — sem isso o carrossel
-	// troca por cima da intenção de quem acabou de escolher um card.
-	const [pausaAte, setPausaAte] = useState(0)
-
-	// trava o adiantamento de hover em uma troca por entrada do cursor
+	// segura o giro enquanto o cursor está sobre a pilha, e limita o adiantamento do hover
+	// a uma troca por entrada
 	const [entrou, setEntrou] = useState(false)
 
+	const avancar = () => setGiro(g => (g + 1) % IMOVEIS.length)
+
 	useEffect(() => {
-		const id = window.setInterval(() => {
-			// o cursor sobre a pilha segura o avanco por tempo indeterminado; a pausa por
-			// clique e so uma janela. Sem o `entrou`, ficar 8s com o mouse parado em cima
-			// fazia o card trocar sozinho embaixo do cursor.
-			if (entrou || Date.now() < pausaAte) return
-			setGiro(g => (g + 1) % IMOVEIS.length)
-		}, INTERVALO_IMOVEL)
+		if (entrou) return
+		// inline de proposito: `avancar` nasce de novo a cada render, e coloca-la nas deps
+		// recriaria o intervalo junto, reiniciando a contagem sem parar
+		const id = window.setInterval(() => setGiro(g => (g + 1) % IMOVEIS.length), INTERVALO_IMOVEL)
 		return () => window.clearInterval(id)
-	}, [pausaAte, entrou])
+	}, [entrou])
 
-	const mover = (passo: number) => {
-		setGiro(g => (g + passo + IMOVEIS.length) % IMOVEIS.length)
-		setPausaAte(Date.now() + PAUSA_APOS_CLIQUE)
-	}
-
-	// O mouse entrando adianta UMA vez e segura o automatico enquanto o cursor estiver ali.
-	// Girar em loop sob o cursor trocaria o card bem na hora de ler, que e o oposto do que
-	// a pilha existe para fazer.
+	// O mouse entrando adianta UMA vez. Girar em loop sob o cursor trocaria o card bem na
+	// hora de ler, que é o oposto do que a pilha existe para fazer.
 	const aoEntrar = () => {
 		if (entrou) return
 		setEntrou(true)
-		mover(1)
-	}
-
-	const aoSair = () => {
-		setEntrou(false)
-		setPausaAte(0)
+		avancar()
 	}
 
 	return (
 		<div className="flex flex-col gap-[0.9rem]">
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: dica visual redundante — as setas abaixo fazem o mesmo por teclado */}
-			<div className="pilha" onMouseEnter={aoEntrar} onMouseLeave={aoSair}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: adiantar o giro é conveniência de mouse; o conteúdo aparece sozinho sem ela */}
+			<div className="pilha" onMouseEnter={aoEntrar} onMouseLeave={() => setEntrou(false)}>
 				{IMOVEIS.map((imovel, i) => (
 					<article
 						key={imovel.id}
@@ -93,20 +80,17 @@ export function PilhaImoveis() {
 				))}
 			</div>
 
-			<div className="pilha-nav">
-				<button type="button" aria-label="Empreendimento anterior" onClick={() => mover(-1)}>
-					<IconeSeta lado="esquerda" />
-				</button>
-				<span
-					className="money min-w-[3.4rem] text-center text-legenda font-bold text-[#c6d2e3]"
-					aria-live="polite"
-				>
+			{/*
+			 * Indicador de posicao, sem controles: as setas sairam a pedido.
+			 * Quem nao usa mouse depende do giro automatico para ver os tres cards, por isso
+			 * ele nao pode ser desligado — e o unico caminho que sobrou ate o segundo e o
+			 * terceiro empreendimento.
+			 */}
+			<p className="pilha-nav" aria-live="polite">
+				<span className="money min-w-[3.4rem] text-center text-legenda font-bold text-[#c6d2e3]">
 					{giro + 1} / {IMOVEIS.length}
 				</span>
-				<button type="button" aria-label="Próximo empreendimento" onClick={() => mover(1)}>
-					<IconeSeta />
-				</button>
-			</div>
+			</p>
 		</div>
 	)
 }

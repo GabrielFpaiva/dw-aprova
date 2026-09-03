@@ -152,10 +152,10 @@
 		inset: 0;
 		background: linear-gradient(
 			100deg,
-			rgb(7 17 33 / 0.9) 0%,
-			rgb(7 17 33 / 0.86) 34%,
-			rgb(7 17 33 / 0.45) 62%,
-			rgb(7 17 33 / 0.16) 100%
+			rgb(7 17 33 / 0.84) 0%,
+			rgb(7 17 33 / 0.78) 34%,
+			rgb(7 17 33 / 0.32) 62%,
+			rgb(7 17 33 / 0.06) 100%
 		);
 	}
 	/* faixa propria sob a barra: a navegacao nunca depende do frame do video */
