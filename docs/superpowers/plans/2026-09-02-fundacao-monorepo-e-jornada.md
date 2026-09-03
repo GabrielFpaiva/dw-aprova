@@ -22,7 +22,10 @@
   `Handler`, `AggregateRoot`, `BaseError`, `TestBed`, `registerAll`, `tables`. Conteúdo
   voltado ao usuário sempre em português do Brasil.
 - Mensagens de commit em inglês. **Nunca** incluir trailer `Co-Authored-By` — há hook que bloqueia o commit.
-- Path do repositório sem espaços: `~/Desktop/job/dw-aprova`. Githooks quebram com espaço no path.
+- Path do repositório: `~/Desktop/job/psb/01 - Projects/dw-aprova` (dentro do vault, como
+  todo projeto). O plano original pedia path sem espaços por medo de githook quebrado — o
+  repo não tem githook nenhum, e `nx run-many -t tsc,test` passa daqui. Se um githook for
+  adicionado depois, aspear o path dentro dele.
 - Indentação com tab, aspas simples, sem ponto e vírgula.
 - Estados da jornada em `SCREAMING_SNAKE_CASE`. Ids de tela em `kebab-case` com o prefixo do Pencil.
 - **Nenhum arquivo é copiado do repositório `Medscall/monorepo`.** Ele é de outra empresa. A organização de pastas é padrão de mercado e pode ser seguida; o código é escrito aqui.
