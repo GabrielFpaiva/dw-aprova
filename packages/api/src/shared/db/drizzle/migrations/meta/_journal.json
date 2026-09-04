@@ -8,6 +8,13 @@
       "when": 1788394851900,
       "tag": "0000_curious_electro",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788482388168,
+      "tag": "0001_quick_quentin_quire",
+      "breakpoints": true
     }
   ]
 }
