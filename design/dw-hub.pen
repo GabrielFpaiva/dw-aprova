@@ -411,7 +411,7 @@
               "type": "frame",
               "id": "D6DlQD",
               "name": "Notificações",
-              "width": 44,
+              "width": 48,
               "height": 48,
               "fill": "$bg",
               "cornerRadius": 14,
@@ -3449,7 +3449,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar por nome ou CPF"
@@ -4420,7 +4420,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar por nome ou CPF"
@@ -7430,7 +7430,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar cliente ou unidade"
@@ -10035,10 +10035,10 @@
                   "icon": "triangle-alert"
                 },
                 "ZeCfV": {
-                  "content": "14"
+                  "content": "8"
                 },
                 "kGQFN": {
-                  "content": "6 com o corretor"
+                  "content": "3 com o corretor"
                 }
               }
             },
@@ -10056,10 +10056,10 @@
                   "icon": "badge-check"
                 },
                 "ZeCfV": {
-                  "content": "12"
+                  "content": "6"
                 },
                 "kGQFN": {
-                  "content": "3 contratos emitidos"
+                  "content": "2 contratos emitidos"
                 }
               }
             }
@@ -10070,7 +10070,7 @@
           "id": "JM8kh",
           "name": "Abas",
           "width": "fill_container",
-          "gap": 26,
+          "gap": 20,
           "padding": [
             0,
             4
@@ -10091,14 +10091,27 @@
               }
             },
             {
-              "id": "IDSQd",
+              "id": "W4F3Yi",
               "type": "ref",
               "ref": "f89ylV",
-              "name": "Simulação  9",
+              "name": "Documentos  4",
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Simulação  9",
+                  "content": "Documentos  4",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "IDSQd",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Simulação  7",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Simulação  7",
                   "fill": "$text-secondary"
                 }
               }
@@ -10107,11 +10120,11 @@
               "id": "j2d7bt",
               "type": "ref",
               "ref": "f89ylV",
-              "name": "Enviado  11",
+              "name": "Enviado  9",
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Enviado  11",
+                  "content": "Enviado  9",
                   "fill": "$text-secondary"
                 }
               }
@@ -10133,11 +10146,11 @@
               "id": "ZUSBc",
               "type": "ref",
               "ref": "f89ylV",
-              "name": "Pendência  14",
+              "name": "Pendência  8",
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Pendência  14",
+                  "content": "Pendência  8",
                   "fill": "$text-secondary"
                 }
               }
@@ -10146,11 +10159,11 @@
               "id": "ad467",
               "type": "ref",
               "ref": "f89ylV",
-              "name": "Aprovado  12",
+              "name": "Aprovado  6",
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Aprovado  12",
+                  "content": "Aprovado  6",
                   "fill": "$text-secondary"
                 }
               }
@@ -10167,8 +10180,8 @@
               "type": "ref",
               "ref": "GJprx",
               "name": "Busca",
-              "width": 300,
-              "height": 40,
+              "width": 260,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar cliente ou protocolo"
@@ -14177,7 +14190,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "96 unidades · 41 disponíveis · 18 em negociação · 30 vendidas · 1 bloqueada",
+                  "content": "96 unidades · 40 disponíveis · 18 em negociação · 7 reservadas · 30 vendidas · 1 bloqueada",
                   "fontFamily": "$font",
                   "fontSize": 14,
                   "fontWeight": "normal"
@@ -14252,11 +14265,11 @@
               "id": "q9KEhj",
               "type": "ref",
               "ref": "f89ylV",
-              "name": "Disponível  41",
+              "name": "Disponível  40",
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Disponível  41",
+                  "content": "Disponível  40",
                   "fill": "$text-secondary"
                 }
               }
@@ -14326,7 +14339,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar bloco ou número"
@@ -15670,7 +15683,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar pessoa"
@@ -19242,7 +19255,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar lead"
@@ -20414,7 +20427,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar lead"
@@ -21831,7 +21844,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar por nome ou CPF"
@@ -24668,7 +24681,7 @@
                         {
                           "type": "frame",
                           "id": "z2U0U7",
-                          "name": "Agendar visita",
+                          "name": "Reagendar",
                           "height": 48,
                           "fill": "$surface",
                           "cornerRadius": 12,
@@ -24687,7 +24700,7 @@
                               "id": "WL6wO",
                               "name": "Rótulo",
                               "fill": "$text-primary",
-                              "content": "Agendar visita",
+                              "content": "Reagendar",
                               "fontFamily": "$font",
                               "fontSize": 14,
                               "fontWeight": "700"
@@ -24697,7 +24710,7 @@
                         {
                           "type": "frame",
                           "id": "X5Whia",
-                          "name": "Atender",
+                          "name": "Cancelar",
                           "height": 48,
                           "fill": "$surface",
                           "cornerRadius": 12,
@@ -24715,8 +24728,8 @@
                               "type": "text",
                               "id": "w4ZEm",
                               "name": "Rótulo",
-                              "fill": "$text-primary",
-                              "content": "Atender",
+                              "fill": "$danger",
+                              "content": "Cancelar",
                               "fontFamily": "$font",
                               "fontSize": 14,
                               "fontWeight": "700"
@@ -28904,7 +28917,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "126 unidades disponíveis · consulta apenas, o estoque é do administrador",
+                  "content": "123 unidades disponíveis · consulta apenas, o estoque é do administrador",
                   "fontFamily": "$font",
                   "fontSize": 15,
                   "fontWeight": "normal"
@@ -28978,11 +28991,11 @@
               "id": "T8LY6",
               "type": "ref",
               "ref": "f89ylV",
-              "name": "Disponíveis  41",
+              "name": "Disponíveis  40",
               "stroke": "$navy",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Disponíveis  41",
+                  "content": "Disponíveis  40",
                   "fill": "$navy"
                 }
               }
@@ -29039,7 +29052,7 @@
               "ref": "GJprx",
               "name": "Busca",
               "width": 300,
-              "height": 40,
+              "height": 48,
               "descendants": {
                 "ADwDZ": {
                   "content": "Buscar bloco ou número"
@@ -40375,6 +40388,3248 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ysrnR",
+      "x": 0,
+      "y": 7700,
+      "name": "G01 · Busca global — resultados",
+      "clip": true,
+      "width": 1440,
+      "height": 830,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": 20,
+      "padding": 24,
+      "children": [
+        {
+          "id": "DuLY7",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "$navy-soft"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "VbuHa": {
+              "fill": "#00000000"
+            },
+            "VbuHa/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "#00000000"
+            },
+            "TFdRB/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "fill": "#00000000"
+            },
+            "Lv10o/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel/k8d8NU": {
+              "icon": "plus"
+            },
+            "bvIel/JHnmN": {
+              "content": "Nova ação"
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "NOpO3",
+          "name": "Campo de busca",
+          "width": "fill_container",
+          "height": 60,
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$navy",
+          "strokeWidth": 2,
+          "strokeAlignment": "inner",
+          "gap": 14,
+          "padding": [
+            0,
+            20
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "KJ1wt",
+              "name": "Ícone",
+              "width": 21,
+              "height": 21,
+              "icon": "search",
+              "library": "lucide",
+              "fill": "$navy"
+            },
+            {
+              "type": "text",
+              "id": "Vt3PB",
+              "name": "Termo",
+              "fill": "$text-primary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "ana paula",
+              "fontFamily": "$font",
+              "fontSize": 19,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "gVgpl",
+              "name": "Contagem",
+              "fill": "$text-muted",
+              "content": "11 resultados",
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "pfovL",
+              "name": "Limpar",
+              "width": 48,
+              "height": 48,
+              "fill": "$bg",
+              "cornerRadius": 24,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "n1CVT",
+                  "name": "Símbolo",
+                  "width": 16,
+                  "height": 16,
+                  "icon": "x",
+                  "library": "lucide",
+                  "fill": "$text-secondary"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "zDqQJ",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": 26,
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "EVGEu",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Tudo  11",
+              "stroke": "$navy",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Tudo  11",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "xnQ28",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Clientes  3",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Clientes  3",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "taq3I",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Leads  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Leads  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "u6l0S",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Negociações  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Negociações  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "mij8r",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Imóveis  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Imóveis  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "r64l5",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Documentos  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Documentos  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "f4TyZ",
+              "name": "Espaço",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "text",
+              "id": "RAXoy",
+              "name": "Ordenar",
+              "fill": "$text-secondary",
+              "content": "Mais relevantes primeiro",
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "fzWSL",
+          "name": "Grupos",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "NNUCE",
+              "name": "Clientes",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "wJqiH",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    14,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "TMAHw",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "wsTJU",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Clientes",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "kOHGU",
+                          "name": "Subtítulo",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "3 resultados",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "k7gcln",
+                      "name": "Ação",
+                      "fill": "$green-dark",
+                      "content": "Ver todos",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "mldcu",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "C6rVD",
+                  "name": "Corpo",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "nGAaX",
+                      "name": "Ana Paula Santos",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "padding": [
+                        13,
+                        20
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "I1cqA",
+                          "name": "Ícone",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$info-soft",
+                          "cornerRadius": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Rwz5A",
+                              "name": "Símbolo",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "user",
+                              "library": "lucide",
+                              "fill": "$info"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZamCf",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "y57dP",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Ana Paula Santos",
+                              "fontFamily": "$font",
+                              "fontSize": 15,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "dXd2r",
+                              "name": "Detalhe",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "CPF •••.482.•••-•• · Reserva do Vale · T2 · 704 · Marina Souza",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "h8CQ3",
+                          "name": "Meta",
+                          "fill": "$text-muted",
+                          "content": "há 2 h",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "id": "G7aw1",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Financiamento",
+                          "fill": "$info-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$info"
+                            },
+                            "WKzlG": {
+                              "content": "Financiamento",
+                              "fill": "$info"
+                            }
+                          }
+                        },
+                        {
+                          "type": "icon",
+                          "id": "RCGqJ",
+                          "name": "Seta",
+                          "width": 18,
+                          "height": 18,
+                          "icon": "chevron-right",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "Rs2b1",
+                      "name": "Divisória",
+                      "fill": "$border-soft",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "HSxRU",
+                      "name": "Ana Paula Ribeiro",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "padding": [
+                        13,
+                        20
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "IkRUZ",
+                          "name": "Ícone",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$navy-soft",
+                          "cornerRadius": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "tOaOA",
+                              "name": "Símbolo",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "user",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "yUKVY",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "kyy6c",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Ana Paula Ribeiro",
+                              "fontFamily": "$font",
+                              "fontSize": 15,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "X2GKh4",
+                              "name": "Detalhe",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "CPF •••.037.•••-•• · sem negociação · Diego Barros",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "qGvk8",
+                          "name": "Meta",
+                          "fill": "$text-muted",
+                          "content": "há 3 sem",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "id": "qfVWg",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Sem negociação",
+                          "fill": "$navy-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$text-muted"
+                            },
+                            "WKzlG": {
+                              "content": "Sem negociação",
+                              "fill": "$text-secondary"
+                            }
+                          }
+                        },
+                        {
+                          "type": "icon",
+                          "id": "pg2M0",
+                          "name": "Seta",
+                          "width": 18,
+                          "height": 18,
+                          "icon": "chevron-right",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m6VNgz",
+              "name": "Leads",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "NphzI",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    14,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "UhlkN",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "d9Mq9d",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Leads",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "yZmYl",
+                          "name": "Subtítulo",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "2 resultados",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "zeRje",
+                      "name": "Ação",
+                      "fill": "$green-dark",
+                      "content": "Ver todos",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "i9ub8",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "SBeEz",
+                  "name": "Corpo",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "zJmqc",
+                      "name": "Ana Paula Moreira",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "padding": [
+                        13,
+                        20
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Gedkx",
+                          "name": "Ícone",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$warn-soft",
+                          "cornerRadius": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "X62bws",
+                              "name": "Símbolo",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "user-round-search",
+                              "library": "lucide",
+                              "fill": "$warn"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "cqb7C",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "fDBRq",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Ana Paula Moreira",
+                              "fontFamily": "$font",
+                              "fontSize": 15,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "eLyQw",
+                              "name": "Detalhe",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Bloqueada na simulação · restrição no CPF · Camila Rocha",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "z5sXfP",
+                          "name": "Meta",
+                          "fill": "$text-muted",
+                          "content": "há 2 d",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "id": "PtBu3",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Contato pendente",
+                          "fill": "$danger-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$danger"
+                            },
+                            "WKzlG": {
+                              "content": "Contato pendente",
+                              "fill": "$danger"
+                            }
+                          }
+                        },
+                        {
+                          "type": "icon",
+                          "id": "OLdt0",
+                          "name": "Seta",
+                          "width": 18,
+                          "height": 18,
+                          "icon": "chevron-right",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "HFTEZ",
+              "name": "Imóveis",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "QdJ9N",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "padding": [
+                    14,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "USiuX",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "RUaSX",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Imóveis",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "T2ehwA",
+                          "name": "Subtítulo",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "2 resultados",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "H0zyP4",
+                      "name": "Ação",
+                      "fill": "$green-dark",
+                      "content": "Ver todos",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "B8E0UQ",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "V1YVcm",
+                  "name": "Corpo",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "iIDbV",
+                      "name": "Reserva do Vale · T2 · 704",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "padding": [
+                        13,
+                        20
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "VhVKf",
+                          "name": "Ícone",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$warn-soft",
+                          "cornerRadius": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "TxWzA",
+                              "name": "Símbolo",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "building-2",
+                              "library": "lucide",
+                              "fill": "$warn"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "t9HB0M",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "T0fbX",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Reserva do Vale · T2 · 704",
+                              "fontFamily": "$font",
+                              "fontSize": 15,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "flarA",
+                              "name": "Detalhe",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "3 quartos · 78 m² · R$ 342.000 · vinculado a Ana Paula Santos",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "eHZnw",
+                          "name": "Meta",
+                          "fill": "$text-muted",
+                          "content": "bloco T2",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "id": "P8Jm4",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Em negociação",
+                          "fill": "$warn-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$warn"
+                            },
+                            "WKzlG": {
+                              "content": "Em negociação",
+                              "fill": "$warn"
+                            }
+                          }
+                        },
+                        {
+                          "type": "icon",
+                          "id": "C5yAJf",
+                          "name": "Seta",
+                          "width": 18,
+                          "height": 18,
+                          "icon": "chevron-right",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "qxZIw",
+      "x": 1560,
+      "y": 7700,
+      "name": "G02 · Central de notificações",
+      "clip": true,
+      "width": 1440,
+      "height": 830,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": 20,
+      "padding": 24,
+      "children": [
+        {
+          "id": "HIuFJ",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "$navy-soft"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "VbuHa": {
+              "fill": "#00000000"
+            },
+            "VbuHa/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "#00000000"
+            },
+            "TFdRB/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "fill": "#00000000"
+            },
+            "Lv10o/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel/k8d8NU": {
+              "icon": "plus"
+            },
+            "bvIel/JHnmN": {
+              "content": "Nova ação"
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "J08U0",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": 16,
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "ZhdQW",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "wAkYF",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Notificações",
+                  "fontFamily": "$font",
+                  "fontSize": 26,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "oGOcv",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "6 não lidas · os alertas por e-mail seguem as suas configurações",
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "mPccs",
+              "name": "Marcar todas como lidas",
+              "height": 48,
+              "fill": "$surface",
+              "cornerRadius": "$radius-ctrl",
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "gap": 8,
+              "padding": [
+                0,
+                18
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "tdjto",
+                  "name": "Ícone",
+                  "width": 17,
+                  "height": 17,
+                  "icon": "check-check",
+                  "library": "lucide",
+                  "fill": "$text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "pBJXV",
+                  "name": "Rótulo",
+                  "fill": "$text-primary",
+                  "content": "Marcar todas como lidas",
+                  "fontFamily": "$font",
+                  "fontSize": 14,
+                  "fontWeight": "600"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "yE37P",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": 26,
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "k9P51",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Todas  18",
+              "stroke": "$navy",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Todas  18",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "TveYF",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Não lidas  6",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Não lidas  6",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "xrmwj",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Documentos  4",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Documentos  4",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "blBu0",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Caixa  3",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Caixa  3",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "qnFju",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Solicitações  3",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Solicitações  3",
+                  "fill": "$text-secondary"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Jss1U",
+          "name": "Colunas",
+          "width": "fill_container",
+          "height": "fill_container",
+          "gap": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "E0Plu",
+              "name": "Coluna esquerda",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "XEgIA",
+                  "name": "Hoje",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "$surface",
+                  "cornerRadius": "$radius-card",
+                  "stroke": "$border-soft",
+                  "strokeWidth": 1,
+                  "strokeAlignment": "inner",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "NKrs1",
+                      "name": "Cabeçalho",
+                      "width": "fill_container",
+                      "gap": 12,
+                      "padding": [
+                        14,
+                        20
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "M8AFZ",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "VC6W3",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Hoje",
+                              "fontFamily": "$font",
+                              "fontSize": 16,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "R6XwW",
+                      "name": "Divisória",
+                      "fill": "$border-soft",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "nZnWf",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "uplDO",
+                          "name": "Retorno da Caixa com exigência",
+                          "width": "fill_container",
+                          "fill": "#F4F8FD",
+                          "gap": 14,
+                          "padding": [
+                            14,
+                            20
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "O6nRO",
+                              "name": "Ícone",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$danger-soft",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "pcMEJ",
+                                  "name": "Símbolo",
+                                  "width": 18,
+                                  "height": 18,
+                                  "icon": "triangle-alert",
+                                  "library": "lucide",
+                                  "fill": "$danger"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "iaDkF",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "pWRit",
+                                  "name": "Topo",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "YzJ3b",
+                                      "name": "Título",
+                                      "fill": "$text-primary",
+                                      "content": "Retorno da Caixa com exigência",
+                                      "fontFamily": "$font",
+                                      "fontSize": 15,
+                                      "fontWeight": "700"
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "jUgWN",
+                                      "name": "Não lida",
+                                      "fill": "$info",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "I6xTbu",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Jéssica Oliveira · comprovante de renda mais recente · prazo até 08/09",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "QPm50",
+                              "name": "Quando",
+                              "fill": "$text-muted",
+                              "content": "09:14",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "i7PVgq",
+                          "name": "Divisória",
+                          "fill": "$border-soft",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "LBwGz",
+                          "name": "Documento para revisar",
+                          "width": "fill_container",
+                          "fill": "#F4F8FD",
+                          "gap": 14,
+                          "padding": [
+                            14,
+                            20
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "fH6Sf",
+                              "name": "Ícone",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$warn-soft",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "ZdfA1",
+                                  "name": "Símbolo",
+                                  "width": 18,
+                                  "height": 18,
+                                  "icon": "file-clock",
+                                  "library": "lucide",
+                                  "fill": "$warn"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "B3Y9wU",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ZfLqD",
+                                  "name": "Topo",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "A2iPV",
+                                      "name": "Título",
+                                      "fill": "$text-primary",
+                                      "content": "Documento para revisar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 15,
+                                      "fontWeight": "700"
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "bkNew",
+                                      "name": "Não lida",
+                                      "fill": "$info",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "y3oP6",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Comprovante de residência de Thiago Souza, anexado por Marina Souza",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "LYf4r",
+                              "name": "Quando",
+                              "fill": "$text-muted",
+                              "content": "08:47",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "zRx81",
+                          "name": "Divisória",
+                          "fill": "$border-soft",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "j1yWZ",
+                          "name": "Solicitação administrativa",
+                          "width": "fill_container",
+                          "fill": "#F4F8FD",
+                          "gap": 14,
+                          "padding": [
+                            14,
+                            20
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "GpFvS",
+                              "name": "Ícone",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$warn-soft",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "YmKgs",
+                                  "name": "Símbolo",
+                                  "width": 18,
+                                  "height": 18,
+                                  "icon": "repeat",
+                                  "library": "lucide",
+                                  "fill": "$warn"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "lLFGj",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "OdDuQ",
+                                  "name": "Topo",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "kT4oD",
+                                      "name": "Título",
+                                      "fill": "$text-primary",
+                                      "content": "Solicitação administrativa",
+                                      "fontFamily": "$font",
+                                      "fontSize": 15,
+                                      "fontWeight": "700"
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "oxng2",
+                                      "name": "Não lida",
+                                      "fill": "$info",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "FPlUY",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Marina Souza pediu troca de unidade para Carlos Henrique Lima",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "xKmeZ",
+                              "name": "Quando",
+                              "fill": "$text-muted",
+                              "content": "08:20",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "MkMTC",
+                          "name": "Divisória",
+                          "fill": "$border-soft",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "glCRU",
+                          "name": "Processo parado há 11 dias",
+                          "width": "fill_container",
+                          "fill": "#F4F8FD",
+                          "gap": 14,
+                          "padding": [
+                            14,
+                            20
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "jiCrQ",
+                              "name": "Ícone",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$danger-soft",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "h8R6C",
+                                  "name": "Símbolo",
+                                  "width": 18,
+                                  "height": 18,
+                                  "icon": "timer",
+                                  "library": "lucide",
+                                  "fill": "$danger"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "BnlGH",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "lPcm8",
+                                  "name": "Topo",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "fkibY",
+                                      "name": "Título",
+                                      "fill": "$text-primary",
+                                      "content": "Processo parado há 11 dias",
+                                      "fontFamily": "$font",
+                                      "fontSize": 15,
+                                      "fontWeight": "700"
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "B6CMmm",
+                                      "name": "Não lida",
+                                      "fill": "$info",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "i3VTVs",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Ana Paula Santos · em análise na Caixa desde 23/08",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "jqyKS",
+                              "name": "Quando",
+                              "fill": "$text-muted",
+                              "content": "07:55",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "rcPK7",
+                          "name": "Divisória",
+                          "fill": "$border-soft",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ncwdA",
+                          "name": "Contrato emitido",
+                          "width": "fill_container",
+                          "fill": "$surface",
+                          "gap": 14,
+                          "padding": [
+                            14,
+                            20
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "lK9F6",
+                              "name": "Ícone",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$green-soft",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "KylAM",
+                                  "name": "Símbolo",
+                                  "width": 18,
+                                  "height": 18,
+                                  "icon": "badge-check",
+                                  "library": "lucide",
+                                  "fill": "$green"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "I5vX07",
+                              "name": "Copy",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "D2UxBu",
+                                  "name": "Topo",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "RPrBW",
+                                      "name": "Título",
+                                      "fill": "$text-primary",
+                                      "content": "Contrato emitido",
+                                      "fontFamily": "$font",
+                                      "fontSize": 15,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "jCqS2",
+                                  "name": "Detalhe",
+                                  "fill": "$text-secondary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Bruna Ferraz · Parque das Águas · T4 · 903 · aguarda assinatura",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "tXhuJ",
+                              "name": "Quando",
+                              "fill": "$text-muted",
+                              "content": "ontem",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "k6Rq8",
+              "name": "Coluna direita",
+              "width": 380,
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "P4Pw08",
+                  "name": "Alertas por e-mail",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "$surface",
+                  "cornerRadius": "$radius-card",
+                  "stroke": "$border-soft",
+                  "strokeWidth": 1,
+                  "strokeAlignment": "inner",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "qdVAY",
+                      "name": "Cabeçalho",
+                      "width": "fill_container",
+                      "gap": 12,
+                      "padding": [
+                        14,
+                        20
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "E2msvh",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "o11Ge2",
+                              "name": "Título",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Alertas por e-mail",
+                              "fontFamily": "$font",
+                              "fontSize": 16,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "f0pmMZ",
+                              "name": "Subtítulo",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "O que chega na sua caixa",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "azFYY",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Configurar",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "700"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "Zhog5",
+                      "name": "Divisória",
+                      "fill": "$border-soft",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "eu4JC",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "mgJra",
+                          "name": "Itens",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "YPefN",
+                              "name": "Documento para revisar",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                13,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "sIjan",
+                                  "name": "Rótulo",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Documento para revisar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "UbsFZ",
+                                  "name": "Interruptor",
+                                  "width": 48,
+                                  "height": 28,
+                                  "fill": "$green",
+                                  "cornerRadius": 14,
+                                  "padding": 3,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "lRcmT",
+                                      "name": "Botão",
+                                      "fill": "$surface",
+                                      "width": 22,
+                                      "height": 22
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "mReUz",
+                              "name": "Divisória",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "J4Knzi",
+                              "name": "Retorno da Caixa",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                13,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "M4NpOp",
+                                  "name": "Rótulo",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Retorno da Caixa",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "AkTrL",
+                                  "name": "Interruptor",
+                                  "width": 48,
+                                  "height": 28,
+                                  "fill": "$green",
+                                  "cornerRadius": 14,
+                                  "padding": 3,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "mS0Qt",
+                                      "name": "Botão",
+                                      "fill": "$surface",
+                                      "width": 22,
+                                      "height": 22
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "ZE7X9",
+                              "name": "Divisória",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "B0oPI",
+                              "name": "Solicitação administrativa",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                13,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "DhghT",
+                                  "name": "Rótulo",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Solicitação administrativa",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "QTN7H",
+                                  "name": "Interruptor",
+                                  "width": 48,
+                                  "height": 28,
+                                  "fill": "$green",
+                                  "cornerRadius": 14,
+                                  "padding": 3,
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "q8zoub",
+                                      "name": "Botão",
+                                      "fill": "$surface",
+                                      "width": 22,
+                                      "height": 22
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "l4u4LZ",
+                              "name": "Divisória",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "mURSB",
+                              "name": "Processo parado",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                13,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "IS0eq",
+                                  "name": "Rótulo",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Processo parado",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "g2PqyZ",
+                                  "name": "Interruptor",
+                                  "width": 48,
+                                  "height": 28,
+                                  "fill": "$border",
+                                  "cornerRadius": 14,
+                                  "padding": 3,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "h21zMf",
+                                      "name": "Botão",
+                                      "fill": "$surface",
+                                      "width": 22,
+                                      "height": 22
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "McWmP",
+                              "name": "Divisória",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "a3hj1",
+                              "name": "Cliente sem contato",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                13,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "E3WRy2",
+                                  "name": "Rótulo",
+                                  "fill": "$text-primary",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Cliente sem contato",
+                                  "fontFamily": "$font",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "YEs5a",
+                                  "name": "Interruptor",
+                                  "width": 48,
+                                  "height": 28,
+                                  "fill": "$border",
+                                  "cornerRadius": 14,
+                                  "padding": 3,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "CKCSn",
+                                      "name": "Botão",
+                                      "fill": "$surface",
+                                      "width": 22,
+                                      "height": 22
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "RytHd",
+      "x": 3120,
+      "y": 7700,
+      "name": "G03 · Estados transversais (catálogo)",
+      "clip": true,
+      "width": 1440,
+      "height": 940,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": 20,
+      "padding": 28,
+      "children": [
+        {
+          "type": "frame",
+          "id": "pSIYI",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 5,
+          "children": [
+            {
+              "type": "text",
+              "id": "K9gA4k",
+              "name": "Título",
+              "fill": "$text-primary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Estados transversais",
+              "fontFamily": "$font",
+              "fontSize": 26,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "o8NcK",
+              "name": "Subtítulo",
+              "fill": "$text-secondary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "O mesmo padrão vale para qualquer lista, tabela ou formulário do Hub. Cada bloco abaixo substitui o corpo do painel, mantendo cabeçalho, abas e navegação no lugar.",
+              "lineHeight": 1.5,
+              "fontFamily": "$font",
+              "fontSize": 15,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "bJ9jf",
+          "name": "Linha 1",
+          "width": "fill_container",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "rQ1sr",
+              "name": "Carregando",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "L2d93y",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Z5ELh1",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Carregando",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "cGEpA",
+                      "name": "Quando",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Enquanto a consulta não responde",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "ENvG1",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "P7o5o",
+                  "name": "Exemplo",
+                  "width": "fill_container",
+                  "height": 230,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "A4uZX",
+                      "name": "Esqueleto",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "d3fHq",
+                          "name": "Avatar",
+                          "fill": "$border-soft",
+                          "width": 38,
+                          "height": 38
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hpWMX",
+                          "name": "Linhas",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 7,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 6,
+                              "id": "uXNx5",
+                              "name": "Título",
+                              "fill": "$border-soft",
+                              "width": 180,
+                              "height": 12
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 5,
+                              "id": "A3Cqhs",
+                              "name": "Detalhe",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 10
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "v47BF",
+                      "name": "Esqueleto",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "CXTHD",
+                          "name": "Avatar",
+                          "fill": "$border-soft",
+                          "width": 38,
+                          "height": 38
+                        },
+                        {
+                          "type": "frame",
+                          "id": "F8WKk",
+                          "name": "Linhas",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 7,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 6,
+                              "id": "rhs3m",
+                              "name": "Título",
+                              "fill": "$border-soft",
+                              "width": 220,
+                              "height": 12
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 5,
+                              "id": "vRKcP",
+                              "name": "Detalhe",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 10
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "WS3uc",
+                      "name": "Esqueleto",
+                      "width": "fill_container",
+                      "gap": 14,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "E9WbQ",
+                          "name": "Avatar",
+                          "fill": "$border-soft",
+                          "width": 38,
+                          "height": 38
+                        },
+                        {
+                          "type": "frame",
+                          "id": "W3dNl",
+                          "name": "Linhas",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 7,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 6,
+                              "id": "JVtT4",
+                              "name": "Título",
+                              "fill": "$border-soft",
+                              "width": 260,
+                              "height": 12
+                            },
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 5,
+                              "id": "kOb68",
+                              "name": "Detalhe",
+                              "fill": "$border-soft",
+                              "width": "fill_container",
+                              "height": 10
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "hnBvO",
+              "name": "Lista vazia",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "AEXb7",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "g0LsXR",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Lista vazia",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "gUSgn",
+                      "name": "Quando",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quando ainda não existe nenhum registro",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "K3LikH",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "zFO2F",
+                  "name": "Exemplo",
+                  "width": "fill_container",
+                  "height": 230,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "OfY79",
+                      "name": "Ícone",
+                      "width": 56,
+                      "height": 56,
+                      "fill": "$navy-soft",
+                      "cornerRadius": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "C0fJV",
+                          "name": "Símbolo",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "inbox",
+                          "library": "lucide",
+                          "fill": "$navy"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "hihdx",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Nada por aqui ainda",
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Doa6V",
+                      "name": "Texto",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quando o primeiro lead chegar, ele aparece nesta lista.",
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "a4mdwi",
+                      "name": "Ação",
+                      "width": "fill_container",
+                      "justifyContent": "center",
+                      "children": [
+                        {
+                          "id": "c3K1v4",
+                          "type": "ref",
+                          "ref": "fsoOG",
+                          "name": "Cadastrar lead",
+                          "descendants": {
+                            "k8d8NU": {
+                              "enabled": false
+                            },
+                            "JHnmN": {
+                              "content": "Cadastrar lead"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "pfrx6",
+              "name": "Sem resultado",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "bymj3",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "wYLB8",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sem resultado",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "zF99P",
+                      "name": "Quando",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quando o filtro ou a busca não encontram nada",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "FRZYr",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "emamG",
+                  "name": "Exemplo",
+                  "width": "fill_container",
+                  "height": 230,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "fx8Ea",
+                      "name": "Ícone",
+                      "width": 56,
+                      "height": 56,
+                      "fill": "#000000",
+                      "cornerRadius": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "jn1bU",
+                          "name": "Símbolo",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "search-x",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "SUQBy",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Nenhum resultado para “ana paula”",
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "wKGfg",
+                      "name": "Texto",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Confira a escrita ou tente outro filtro. A busca cobre nome, CPF, unidade e protocolo.",
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "paaoI",
+          "name": "Linha 2",
+          "width": "fill_container",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "hpfnC",
+              "name": "Erro recuperável",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Y3rOg2",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "TIKBV",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Erro recuperável",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "mlPms",
+                      "name": "Quando",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quando a consulta falha e dá para tentar de novo",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "Wg0VU",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "xXDRa",
+                  "name": "Exemplo",
+                  "width": "fill_container",
+                  "height": 230,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "bg21U",
+                      "name": "Ícone",
+                      "width": 56,
+                      "height": 56,
+                      "fill": "$danger-soft",
+                      "cornerRadius": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "XygmN",
+                          "name": "Símbolo",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "wifi-off",
+                          "library": "lucide",
+                          "fill": "$danger"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "APBLU",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Não deu para carregar",
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "dZKFO",
+                      "name": "Texto",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A conexão falhou no meio do caminho. Seus dados estão salvos.",
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Z8Rz2T",
+                      "name": "Ação",
+                      "width": "fill_container",
+                      "justifyContent": "center",
+                      "children": [
+                        {
+                          "id": "kzjVO",
+                          "type": "ref",
+                          "ref": "fsoOG",
+                          "name": "Tentar de novo",
+                          "descendants": {
+                            "k8d8NU": {
+                              "enabled": false
+                            },
+                            "JHnmN": {
+                              "content": "Tentar de novo"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "YC4Rt",
+              "name": "Sem permissão",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "W2qgQ",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "P6Qiss",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sem permissão",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "nHiK1",
+                      "name": "Quando",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quando o perfil não alcança aquela área",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "M3E1cn",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "t9I7F",
+                  "name": "Exemplo",
+                  "width": "fill_container",
+                  "height": 230,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "N0YGO",
+                      "name": "Ícone",
+                      "width": 56,
+                      "height": 56,
+                      "fill": "$warn-soft",
+                      "cornerRadius": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "UUmR3",
+                          "name": "Símbolo",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "shield-alert",
+                          "library": "lucide",
+                          "fill": "$warn"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "pnPhv",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Essa área não faz parte do seu acesso",
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "LJHmh",
+                      "name": "Texto",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Seu perfil é Administrador de imóveis. A tentativa fica registrada na auditoria.",
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "iBbmR",
+                      "name": "Ação",
+                      "width": "fill_container",
+                      "justifyContent": "center",
+                      "children": [
+                        {
+                          "id": "p5BtCs",
+                          "type": "ref",
+                          "ref": "fsoOG",
+                          "name": "Voltar",
+                          "descendants": {
+                            "k8d8NU": {
+                              "enabled": false
+                            },
+                            "JHnmN": {
+                              "content": "Voltar"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ejOic",
+              "name": "Sucesso",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": "$radius-card",
+              "stroke": "$border-soft",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "a2g8f",
+                  "name": "Cabeçalho",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "K9dgnN",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sucesso",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "w31WV",
+                      "name": "Quando",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Depois de uma ação que muda o estado",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "BefQK",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "k3Rt2",
+                  "name": "Exemplo",
+                  "width": "fill_container",
+                  "height": 230,
+                  "fill": "$bg",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 20,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "KsC8m",
+                      "name": "Ícone",
+                      "width": 56,
+                      "height": 56,
+                      "fill": "$green-soft",
+                      "cornerRadius": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "rkbMa",
+                          "name": "Símbolo",
+                          "width": 26,
+                          "height": 26,
+                          "icon": "circle-check",
+                          "library": "lucide",
+                          "fill": "$green"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "K4LWKS",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Negociação iniciada",
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Z2Wlf9",
+                      "name": "Texto",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A unidade T2 · 411 foi bloqueada e o cliente já foi avisado no app.",
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ZAEzv",
+                      "name": "Ação",
+                      "width": "fill_container",
+                      "justifyContent": "center",
+                      "children": [
+                        {
+                          "id": "kmHTa",
+                          "type": "ref",
+                          "ref": "fsoOG",
+                          "name": "Ver negociação",
+                          "descendants": {
+                            "k8d8NU": {
+                              "enabled": false
+                            },
+                            "JHnmN": {
+                              "content": "Ver negociação"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "o3xqt",
+          "name": "Regras",
+          "width": "fill_container",
+          "fill": "$navy-soft",
+          "cornerRadius": "$radius-card",
+          "gap": 14,
+          "padding": 18,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "yITna",
+              "name": "Ícone",
+              "width": 20,
+              "height": 20,
+              "icon": "info",
+              "library": "lucide",
+              "fill": "$navy"
+            },
+            {
+              "type": "text",
+              "id": "mh2v7",
+              "name": "Texto",
+              "fill": "$navy",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Carregando nunca troca a tela inteira: só o corpo do painel vira esqueleto, e cabeçalho, abas e navegação continuam clicáveis. Erro recuperável sempre oferece a ação de repetir e nunca descarta o que a pessoa digitou. Confirmação de ação sensível e conflito de concorrência têm telas próprias: B03, B07 e B12.",
+              "lineHeight": 1.5,
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "normal"
             }
           ]
         }
