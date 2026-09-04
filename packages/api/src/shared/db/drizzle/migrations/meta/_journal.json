@@ -8,6 +8,27 @@
       "when": 1788394851900,
       "tag": "0000_curious_electro",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788482388168,
+      "tag": "0001_quick_quentin_quire",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788482694201,
+      "tag": "0002_gifted_tarantula",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1788482695201,
+      "tag": "0003_tie_usuario_to_auth_users",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,12 @@
 import { index, integer, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 
+/**
+ * Estado do onboarding do cliente no app.
+ *
+ * `enableRLS()` sem policy fecha a tabela para a Data API do Supabase. O acesso é sempre
+ * pela API, com a service role.
+ */
+
 export const jornada = pgTable(
 	'jornada',
 	{
@@ -12,4 +19,4 @@ export const jornada = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [index('jornada_cliente_id_idx').on(table.clienteId)],
-)
+).enableRLS()
