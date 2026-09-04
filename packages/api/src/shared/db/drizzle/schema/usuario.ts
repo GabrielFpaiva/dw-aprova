@@ -9,6 +9,12 @@ import { boolean, index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/p
  *
  * Nome e e-mail ficam repetidos aqui de propósito: a tela da equipe lista pessoas o tempo
  * todo, e cruzar com outro schema em toda consulta não paga o custo.
+ *
+ * `enableRLS()` sem nenhuma policy é o que fecha a tabela para a Data API do Supabase, que
+ * expõe o schema `public` para as roles `anon` e `authenticated` — e a chave `anon` vai no
+ * front. Sem isso, dava para ler nomes e e-mails e escrever `papel` ou `ativo` por fora da
+ * API, contornando a autorização do `Handler`. A API entra com a service role, que passa
+ * por cima da RLS; ninguém mais entra.
  */
 export const usuario = pgTable(
 	'usuario',
@@ -28,4 +34,4 @@ export const usuario = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [index('usuario_papel_idx').on(table.papel)],
-)
+).enableRLS()
