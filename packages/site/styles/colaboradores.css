@@ -81,8 +81,8 @@
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	left: 11px;
-	width: 2px;
+	left: 10px;
+	width: 3px;
 	border-radius: 2px;
 	background: var(--color-divider);
 }
@@ -153,6 +153,53 @@
 	max-width: 24ch;
 	margin: 1.2rem 0 0.8rem;
 	text-wrap: balance;
+}
+
+/* ---------------- veja mais ---------------- */
+/*
+ * Estatico: o bloco esta aberto e nao ha botao. So depois de montar ele vira recolhivel —
+ * por isso a altura fechada mora em [data-recolhivel="true"], e nao aqui.
+ */
+.marco-extra[data-recolhivel="true"] {
+	overflow: hidden;
+	height: 0;
+	opacity: 0;
+	/* interpolate-size esta ligado no :root do globals.css: e o que deixa `height: auto`
+	   ser interpolavel, entao a abertura nao precisa de altura medida em JS */
+	transition:
+		height 0.45s cubic-bezier(0.22, 0.68, 0.28, 1),
+		opacity 0.3s ease;
+}
+.marco-extra[data-recolhivel="true"][data-aberto="true"] {
+	height: auto;
+	opacity: 1;
+}
+.marco-mais {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin-top: 1rem;
+	min-height: 48px;
+	padding-inline: 1rem;
+	border: 1px solid var(--color-green);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--color-green-dark);
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	transition:
+		background 0.2s ease,
+		color 0.2s ease;
+}
+.marco-mais:hover {
+	background: var(--color-green-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+	.marco-extra[data-recolhivel="true"],
+	.marco-mais {
+		transition: none;
+	}
 }
 
 /* a casa e traco fino por cima da foto, nao ilustracao: a foto continua dominante */
@@ -259,6 +306,29 @@
 	/* a linha passa a acompanhar o scroll */
 	[data-mapa="ligado"] .mapa-linha::after {
 		height: calc(100% * var(--p-trilha, 0));
+	}
+	/*
+	 * A cabeca da trilha: o ponto que desce na ponta do traco, como a ponta de um lapis.
+	 * Uma linha de 3px enchendo e discreta demais para a pessoa perceber que ela esta
+	 * seguindo o mapa — e o brilho que conta a historia, nao o preenchimento.
+	 */
+	[data-mapa="ligado"] .mapa-linha::before {
+		content: "";
+		position: absolute;
+		left: 50%;
+		top: calc(100% * var(--p-trilha, 0));
+		width: 11px;
+		height: 11px;
+		transform: translate(-50%, -50%);
+		border-radius: 999px;
+		background: var(--color-lime);
+		box-shadow:
+			0 0 0 6px rgb(151 215 0 / 0.18),
+			0 0 18px 3px rgb(151 215 0 / 0.55);
+	}
+	/* some ao chegar no fim: cabeca parada no ultimo ponto pareceria um defeito */
+	[data-mapa="ligado"][style*="--p-trilha: 1.0000"] .mapa-linha::before {
+		opacity: 0;
 	}
 
 	/* o marco espera recuado e sobe quando a linha chega nele */

@@ -28,15 +28,19 @@ export function Trilha() {
 							titulo={corretor.nome}
 							lado={i % 2 === 0 ? 'esquerda' : 'direita'}
 							key={corretor.slug}
+							resumo={
+								<>
+									<Retrato
+										foto={corretor.fotoRetrato}
+										alt={corretor.fotoAlt}
+										foco={corretor.focoRetrato}
+										iniciais={corretor.iniciais}
+									/>
+									<p className="cargo">{corretor.cargo}</p>
+									<p className="frase-pessoal">{corretor.frase}</p>
+								</>
+							}
 						>
-							<Retrato
-								foto={corretor.fotoRetrato}
-								alt={corretor.fotoAlt}
-								foco={corretor.focoRetrato}
-								iniciais={corretor.iniciais}
-							/>
-							<p className="cargo">{corretor.cargo}</p>
-							<p className="frase-pessoal">{corretor.frase}</p>
 							<p className="historia">{corretor.historia}</p>
 							<p className="creci">{corretor.creci}</p>
 						</Marco>
@@ -47,18 +51,22 @@ export function Trilha() {
 						kicker="Onde os caminhos se encontram"
 						titulo={MANIFESTO.titulo[0]}
 						lado="esquerda"
+						resumo={
+							<>
+								<div className="encontro-foto">
+									<Retrato
+										foto={FOTO_CONJUNTA.foto}
+										alt={FOTO_CONJUNTA.alt}
+										foco={FOTO_CONJUNTA.foco}
+										iniciais={FOTO_CONJUNTA.iniciais}
+										formato="conjunto"
+									/>
+									<TracoCasa />
+								</div>
+								<p className="manifesto">{MANIFESTO.titulo[1]}</p>
+							</>
+						}
 					>
-						<div className="encontro-foto">
-							<Retrato
-								foto={FOTO_CONJUNTA.foto}
-								alt={FOTO_CONJUNTA.alt}
-								foco={FOTO_CONJUNTA.foco}
-								iniciais={FOTO_CONJUNTA.iniciais}
-								formato="conjunto"
-							/>
-							<TracoCasa />
-						</div>
-						<p className="manifesto">{MANIFESTO.titulo[1]}</p>
 						<p className="historia">{MANIFESTO.apoio}</p>
 					</Marco>
 				</Mapa>
