@@ -1,5 +1,5 @@
-import type { Papel } from '@shared/auth/Papel'
 import type { AuthErrors } from '@shared/auth/AuthErrors'
+import type { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import type { infer as Infer, ZodType } from 'zod'
 import { BaseError } from './BaseError'
