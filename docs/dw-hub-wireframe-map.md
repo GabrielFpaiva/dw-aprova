@@ -1,6 +1,7 @@
 # DW Hub — mapa de wireframes do MVP
 
-**Status:** validado em brainstorm, pronto para desenho  
+**Status:** desenhado — 43 telas em `design/dw-hub.pen`  
+**Atualizado:** 2026-09-04, para bater com o que foi desenhado e decidido  
 **Plataforma:** desktop-first, responsiva  
 **UI:** HeroUI, Nunito Sans, tokens do DW Aprova, acabamento inspirado no design Apple
 
@@ -12,6 +13,11 @@ Navbar superior flutuante e arredondada:
 
 À direita: busca global, notificações, ação contextual e perfil. `Equipe`, `Auditoria` e
 `Configurações` ficam no menu administrativo do perfil.
+
+Nem todo perfil vê todos os itens. O corretor não tem `Financiamentos` — vê o resumo do
+financiamento dentro da negociação, com situação e parcela. O correspondente vê apenas
+`Visão geral` e `Financiamentos`, porque alcança o cliente só dentro do processo atribuído.
+O administrador de imóveis fica com `Visão geral` e `Imóveis`.
 
 No celular, a navbar vira cabeçalho compacto com menu. Tabelas viram cards; nenhuma ação
 do desktop desaparece.
@@ -44,9 +50,15 @@ do desktop desaparece.
 10. Busca global — resultados agrupados
 11. Central de notificações
 
-Indicadores administrativos: leads, qualificação, conversão por etapa, interesses,
-negociações, cancelamentos, vendas, estoque, tempo médio, desempenho dos corretores e
-carga dos correspondentes. Comissões e exportações ficam fora do MVP.
+**Densidade:** três indicadores e um painel por tela. A regra veio depois do primeiro
+desenho, que ficou denso demais para ler, e vale para todos os dashboards.
+
+Cada dashboard mostra os três números que mudam a ação de quem está olhando, e um painel
+com o que espera decisão. O resto das métricas — qualificação, conversão por etapa,
+interesses, cancelamentos, tempo médio, desempenho dos corretores, carga dos
+correspondentes — sai nas telas da própria área, não empilhada na visão geral.
+
+Comissões e exportações ficam fora do MVP. Nenhuma tela do Hub tem ação de exportar.
 
 ### 03. Leads para recuperar
 
@@ -140,6 +152,27 @@ Documentos do onboarding são enviados pelo app. Após o início da negociação
 envia documentos pelo WhatsApp ao corretor, que os anexa ao Hub. O correspondente baixa,
 envia à Caixa externamente e registra os retornos.
 
+#### Regras de LGPD, decididas em 03/09/2026
+
+O correspondente precisa baixar o arquivo para mandar à Caixa, então o documento sai do
+ambiente controlado por desenho. O que se pode fazer é registrar essa saída:
+
+- **Baixar exige finalidade declarada** e o PDF sai carimbado com o nome de quem baixou,
+  o CPF mascarado e a data. O evento vai para a auditoria com a finalidade visível ao
+  administrador. Tela `C07`.
+- **O acesso do corretor encerra 30 dias depois** que a negociação é concluída ou
+  cancelada. Enquanto ela estiver aberta, o acesso vale — a data só existe depois do
+  encerramento. Depois disso, só o administrador libera. Tela `B09`.
+- **Toda abertura e todo download vão para a auditoria**, que é append-only.
+- **Nada é apagado automaticamente.** Guarda por tempo indeterminado, decisão consciente
+  até a DW definir política de retenção com quem responde pelo tratamento. Apagar cedo
+  quebra o processo: análise da Caixa passa de dez dias e exigência exige reenviar arquivo.
+- **O arquivo que passou pelo WhatsApp continua no celular do corretor** e o Hub não tem
+  como apagar. Dá para orientar e registrar a origem, não mais que isso.
+
+Fora do escopo por ora, e registrado no backlog: eliminação por prazo de guarda e canal de
+pedidos do titular (acesso, correção e eliminação).
+
 ### 09. Empreendimentos e unidades
 
 52. Lista de empreendimentos
@@ -185,11 +218,48 @@ Alertas por e-mail: documento para revisar, pendência do correspondente, intere
 solicitação administrativa, processo parado, retorno da Caixa e cliente sem contato.
 Nenhum alerta operacional automático será enviado por WhatsApp.
 
+## Telas desenhadas
+
+O mapa acima descreve o MVP por assunto. O arquivo `design/dw-hub.pen` organiza as mesmas
+telas por perfil, que é o que muda entre elas — permissão. São 43, sobre 13 componentes
+reutilizáveis e 21 tokens.
+
+| Bloco | Telas |
+|---|---|
+| Acesso | `01` Login · `02` Duas etapas · `03` Recuperar senha · `04` Convite · `05` Sem permissão |
+| Administrador geral | `A01` a `A12` |
+| Administrador de imóveis | `A13` |
+| Corretor | `B01` a `B13` |
+| Correspondente | `C01` a `C07` |
+| Comuns | `G01` Busca · `G02` Notificações · `G03` Estados · `G04` Alertas por e-mail · `G05` Regras operacionais |
+
+### Telas que nasceram depois deste mapa
+
+Vieram de revisão do desenho, não do brainstorm original:
+
+- **`B12` unidade tomada por outro corretor** — o conflito de concorrência que o mapa exige
+  não tinha tela. Mostra quem bloqueou e quando, diz que nada foi registrado para o cliente
+  e oferece unidades parecidas.
+- **`B13` cancelar visita** — a tela de reagendar oferecia cancelar sem estado próprio, com
+  campos de data que não fazem sentido no cancelamento.
+- **`C07` baixar documento** — o download saía sem controle. Agora exige finalidade
+  declarada, carimba o PDF com o nome de quem baixou e registra na auditoria.
+- **`G03` estados transversais** e **`G05` regras operacionais** — a segunda reúne prazos
+  que estavam espalhados como texto corrido em várias telas, sem lugar para editar.
+
 ## Estados transversais a desenhar
 
-Cada área relevante precisa prever: carregando, vazio, sem resultado, erro recuperável,
-sem permissão, confirmação de ação sensível, sucesso e conflito de concorrência. O estado
-de conflito é obrigatório ao bloquear uma unidade que outro corretor acabou de selecionar.
+Carregando, vazio, sem resultado, erro recuperável, sem permissão, confirmação de ação
+sensível, sucesso e conflito de concorrência.
+
+Os seis primeiros ficam numa tela-catálogo (`G03`), não repetidos em cada área: o padrão é
+o mesmo para qualquer lista, tabela ou formulário, e carregando substitui só o corpo do
+painel, mantendo navegação e abas clicáveis. Erro recuperável sempre oferece repetir e
+nunca descarta o que foi digitado.
+
+Os dois que dependem do contexto têm tela própria: confirmação de ação sensível em `B03`,
+`B07` e `B12`, e o conflito de concorrência em `B12` — obrigatório ao bloquear uma unidade
+que outro corretor acabou de selecionar.
 
 ## Tokens visuais
 
