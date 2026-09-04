@@ -1,29 +1,17 @@
-import { auth } from '@shared/auth/Auth'
-import { isPapel } from '@shared/auth/Papel'
 import { createMiddleware } from 'hono/factory'
 import type { HonoEnv } from '../HonoEnv'
 
 /**
- * Coloca o usuário no contexto quando a requisição trouxer sessão válida.
+ * Coloca o usuário autenticado no contexto.
  *
- * Não barra ninguém: sem sessão a requisição segue anônima e quem recusa é o Handler, que
- * é o único lugar que sabe se aquele usecase é público. Assim o mesmo middleware serve
+ * Ainda não há de onde tirar esse usuário: a autenticação passa a ser do Supabase Auth, e
+ * o verificador de sessão entra junto com o agregado de equipe. Até lá toda requisição
+ * segue anônima, o que na prática significa 401 em tudo que não seja `publico`.
+ *
+ * O middleware nunca barra ninguém por conta própria. Quem recusa é o Handler, que é o
+ * único lugar que sabe se aquele usecase é público — por isso o mesmo middleware serve
  * para as rotas do onboarding e para as do Hub.
- *
- * A sessão é conferida no banco a cada requisição, e não a partir de um token assinado.
- * Custa uma consulta, e em troca desativar alguém pela tela da equipe tem efeito na
- * requisição seguinte, sem esperar token expirar.
  */
-export const authentication = createMiddleware<HonoEnv>(async (c, next) => {
-	const sessao = await auth.api.getSession({ headers: c.req.raw.headers })
-
-	if (sessao?.user && isPapel(sessao.user.papel)) {
-		c.set('usuario', {
-			id: sessao.user.id,
-			email: sessao.user.email,
-			papel: sessao.user.papel,
-		})
-	}
-
+export const authentication = createMiddleware<HonoEnv>(async (_c, next) => {
 	await next()
 })

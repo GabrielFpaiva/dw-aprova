@@ -1,8 +1,8 @@
 # DW Hub — o que falta de infraestrutura para as 33 telas
 
 **Status:** levantamento feito em 2026-09-03, a partir do código em `packages/api`
-**Decisão tomada:** Supabase para banco e arquivos; Better Auth para sessão; `docker-compose` continua
-como banco de desenvolvimento. Ver `superpowers/specs/2026-09-03-supabase-banco-e-storage-design.md`.
+**Decisão tomada:** Supabase para banco, arquivos e autenticação. O ambiente local passa a ser
+o Supabase CLI, no lugar do `docker-compose`. Ver `superpowers/specs/2026-09-03-supabase-banco-e-storage-design.md`.
 **Telas cobertas:** 5 de acesso, 12 do admin, 10 do corretor, 6 do correspondente
 
 ## Onde o backend está hoje
@@ -14,7 +14,7 @@ como banco de desenvolvimento. Ver `superpowers/specs/2026-09-03-supabase-banco-
 | Domínio | Um agregado (`Jornada`), dois usecases (`IniciarJornada`, `ObterJornada`) |
 | HTTP | Hono, com `createRouter` expondo usecase como endpoint |
 | Autorização | `papeis` / `publico` no `Handler`, valendo para HTTP e para job |
-| Autenticação | Middleware lê o JWT; falta o Better Auth emitir |
+| Autenticação | Middleware é passagem; falta o verificador de sessão do Supabase |
 | Storage | Não existe |
 | E-mail | Não existe |
 | Auditoria | Não existe |
@@ -28,8 +28,8 @@ Hub tem persistência hoje.
 |---|---|---|
 | Projeto Supabase, região São Paulo | Dados pessoais de terceiros com CPF e documento | — |
 | `DATABASE_URL` por ambiente | Local segue no container, produção no Supabase | `.env` |
-| Better Auth com TOTP | Telas 01, 02 e 04 exigem segundo fator | Better Auth |
-| Convite por e-mail | Tela 04 · criar senha e ativar 2FA | Better Auth |
+| TOTP no segundo fator | Telas 01, 02 e 04 exigem segundo fator | Supabase Auth |
+| Convite por e-mail | Tela 04 · criar senha e ativar 2FA | Supabase Auth |
 | Bucket privado de documentos | Nenhum arquivo pode ter URL pública | Supabase Storage |
 | URL assinada com prazo | Base do visualizador e do acesso que expira | Supabase Storage |
 | RLS negando tudo para `anon` | Rede de proteção, não autorização | Postgres |
@@ -53,8 +53,9 @@ Antes de qualquer tela, a API precisa deixar de ser um `if/else`:
 4. ~~**Validação de entrada com Zod**~~ — já vinha do `Handler`
 5. ~~**UnitOfWork**~~ — já existia via `Transaction` e `withTransaction`
 
-Falta a implementação do Better Auth em si: tabelas de sessão, CPF como identificador do
-cliente, e-mail para os perfis internos, TOTP e convite.
+Falta ligar o Supabase Auth: verificador de sessão no middleware, a tabela `usuario` com
+papel e situação, TOTP e convite. O login do cliente por CPF fica para quando o agregado
+`cliente` existir — o Hub só tem perfis internos, que entram por e-mail.
 
 ## 3. Agregados que faltam
 
@@ -109,7 +110,7 @@ token do dispositivo por cliente.
 ## 7. Ordem sugerida
 
 1. Projeto Supabase, `DATABASE_URL` por ambiente, bucket privado
-2. ~~Roteador, papéis, Zod, UnitOfWork~~ · falta o Better Auth
+2. ~~Roteador, papéis, Zod, UnitOfWork~~ · falta o Supabase Auth
 3. `Usuario` e as cinco telas de acesso
 4. `Empreendimento` e `Unidade` (todo o resto referencia estoque)
 5. `Cliente`, `Lead`, `Interesse`, `Visita`
