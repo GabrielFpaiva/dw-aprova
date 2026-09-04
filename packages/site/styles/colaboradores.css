@@ -139,9 +139,6 @@
 	height: clamp(260px, 42svh, 420px);
 	width: auto;
 	aspect-ratio: 2 / 3;
-	/* centrada na coluna do capitulo. Encostada num dos lados ela puxava o peso visual
-	   para fora do eixo do texto, e os dois capitulos ficavam desalinhados entre si. */
-	margin-inline: auto;
 }
 .marco .encontro-foto .retrato {
 	height: auto;
@@ -201,11 +198,22 @@
 	gap: 2rem;
 	margin-top: 2.5rem;
 }
+/*
+ * Os cards de contato sao centrados por inteiro, e nao so a foto.
+ *
+ * Aqui a leitura e outra: nos capitulos o texto corre e o alinhamento acompanha o lado da
+ * trilha; nestes dois a pessoa esta comparando, entao simetria entre eles vale mais que
+ * ritmo de leitura.
+ */
 .perfil {
 	position: relative;
 	padding: 1.4rem;
 	border-top: 2px solid var(--color-green);
 	background: rgb(255 255 255 / 0.55);
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 }
 .perfil h3 {
 	color: var(--color-navy);
@@ -221,6 +229,7 @@
 .perfil .frase-pessoal {
 	margin-top: 0.7rem;
 	font-size: var(--text-corpo);
+	max-width: 30ch;
 }
 .perfil .retrato {
 	margin-bottom: 1.1rem;
@@ -325,6 +334,11 @@
 	}
 	.marco[data-lado="esquerda"] .frase-pessoal,
 	.marco[data-lado="esquerda"] .historia {
+		margin-left: auto;
+	}
+	/* o retrato vertical deixou de ocupar a largura toda, entao text-align nao o alcanca:
+	   ele e bloco e precisa da margem para acompanhar o lado do capitulo */
+	.marco[data-lado="esquerda"] .retrato {
 		margin-left: auto;
 	}
 }
