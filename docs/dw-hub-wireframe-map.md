@@ -205,6 +205,10 @@ de conflito é obrigatório ao bloquear uma unidade que outro corretor acabou de
 - `border`: `#D7DCE5`
 - CTA: degradê `120deg`, `#97D700 → #2E9D45`
 
+O `120deg` acima é notação CSS. No Pencil o ângulo é medido no sentido anti-horário, então o
+mesmo degradê é gravado como `rotation: 240` — os dois descrevem a mesma direção, do canto
+superior esquerdo para o inferior direito. Converter é `360 − ângulo CSS`.
+
 Nunito Sans exclusivamente: títulos 700, corpo 400/600; nada abaixo de 14 px. Áreas de
 toque com pelo menos 48 px. Ícones somente Lucide. Cards e controles entre 14 e 18 px de
 raio; navbar superior com raio maior, sombra suave e transparência discreta.
