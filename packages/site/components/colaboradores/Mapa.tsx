@@ -5,17 +5,20 @@ import { type ReactNode, useEffect, useRef } from 'react'
 /**
  * A trilha do mapa.
  *
- * Desenha a linha verde conforme a pessoa desce e acende cada marco no instante em que a
- * linha chega nele — como uma linha do tempo se preenchendo.
+ * Acende cada capítulo no instante em que a linha chega nele — como uma linha do tempo se
+ * preenchendo.
  *
- * A linha e os pontos saem do MESMO número. Um `IntersectionObserver` separado para acender
- * os pontos parece equivalente e não é: são dois mecanismos com limiares diferentes, e o
- * ponto acabava acendendo antes ou depois de a linha encostar nele. Aqui a posição de cada
- * marco vira uma fração da trilha, e ele acende quando o progresso passa dessa fração.
+ * A linha e os capítulos saem do MESMO número. Um `IntersectionObserver` separado para
+ * acender os pontos parece equivalente e não é: são dois mecanismos com limiares
+ * diferentes, e o ponto acabava acendendo antes ou depois de a linha encostar nele. Aqui a
+ * posição de cada marco vira uma fração da trilha, e ele acende quando o progresso passa
+ * dessa fração.
  *
- * É enfeite por cima do estado estático: `data-mapa="ligado"` só aparece depois de montar,
- * então sem JavaScript e com movimento reduzido a trilha já nasce inteira e todos os marcos
- * acesos — que é a leitura correta, não uma versão degradada.
+ * Sobre movimento reduzido: a revelação continua acontecendo, só que por opacidade e sem
+ * deslocamento. A §9 da spec remove parallax, pinagem e desenho progressivo, mas mantém
+ * "transições de opacidade opcionais abaixo de 150ms" — desligar a revelação inteira era
+ * corrigir demais, e deixava quem tem animações desligadas no sistema ver os três capítulos
+ * de uma vez. Quem decide o quê anima é o CSS; aqui só se anota qual é o estado.
  */
 export function Mapa({ children }: { children: ReactNode }) {
 	const trilha = useRef<HTMLDivElement>(null)
@@ -23,7 +26,13 @@ export function Mapa({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		const alvo = trilha.current
 		if (!alvo) return
-		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+		const preferencia = window.matchMedia('(prefers-reduced-motion: reduce)')
+		const anota = () => {
+			alvo.dataset.movimento = preferencia.matches ? 'reduzido' : 'pleno'
+		}
+		anota()
+		preferencia.addEventListener('change', anota)
 
 		alvo.dataset.mapa = 'ligado'
 		const marcos = Array.from(alvo.querySelectorAll<HTMLElement>('[data-marco]'))
@@ -46,7 +55,7 @@ export function Mapa({ children }: { children: ReactNode }) {
 		const escreve = () => {
 			const r = alvo.getBoundingClientRect()
 			// a trilha enche ate a altura do olhar, nao ate o topo da tela: encher no topo
-			// deixaria a linha sempre adiantada em relacao ao marco que a pessoa esta lendo
+			// deixaria a linha sempre adiantada em relacao ao capitulo que a pessoa esta lendo
 			const olhar = window.innerHeight * 0.62
 			const p = Math.min(1, Math.max(0, (olhar - r.top) / r.height))
 			alvo.style.setProperty('--p-trilha', p.toFixed(4))
@@ -67,15 +76,17 @@ export function Mapa({ children }: { children: ReactNode }) {
 		laco.observe(alvo)
 
 		// as fracoes dependem da altura renderizada: fonte que chega tarde ou giro de tela
-		// mudam o layout e deixariam os pontos acendendo no lugar errado
+		// mudam o layout e deixariam os capitulos acendendo no lugar errado
 		const redimensiona = new ResizeObserver(remede)
 		redimensiona.observe(alvo)
 
 		return () => {
 			laco.disconnect()
 			redimensiona.disconnect()
+			preferencia.removeEventListener('change', anota)
 			cancelAnimationFrame(quadro)
 			delete alvo.dataset.mapa
+			delete alvo.dataset.movimento
 			for (const marco of marcos) delete marco.dataset.alcancado
 		}
 	}, [])
