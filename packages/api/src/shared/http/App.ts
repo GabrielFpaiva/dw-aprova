@@ -1,4 +1,3 @@
-import { auth } from '@shared/auth/Auth'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { HonoEnv } from './HonoEnv'
@@ -19,9 +18,6 @@ export function createApp(registrars: RouteRegistrar[], opcoes: AppOptions = {})
 	if (opcoes.origens?.length) {
 		app.use('*', cors({ origin: opcoes.origens, credentials: true }))
 	}
-
-	/** O Better Auth responde por conta própria: login, 2FA, convite, sessão. */
-	app.on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
 
 	app.use('*', authentication)
 

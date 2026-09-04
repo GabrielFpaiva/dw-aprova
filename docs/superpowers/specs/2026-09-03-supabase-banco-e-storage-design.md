@@ -1,4 +1,4 @@
-# DW Aprova — Supabase para banco e arquivos
+# DW Aprova — Supabase para banco, arquivos e autenticação
 
 **Data:** 2026-09-03
 **Status:** aprovado
@@ -17,10 +17,34 @@ do Hub, a conversa reabriu a escolha do banco e chegou ao Supabase.
 |---|---|---|---|
 | Banco | Neon Postgres | Supabase Postgres, região São Paulo | Um fornecedor a menos; Drizzle só troca de `DATABASE_URL` |
 | Arquivos | Cloudflare R2 | Supabase Storage, bucket privado | Mesmo painel e mesma conta do banco |
-| Auth | Better Auth | **Better Auth, sem mudança** | O cliente entra por CPF, e o Supabase Auth gira em torno de e-mail |
+| Auth | Better Auth | Supabase Auth | Ver a seção abaixo |
 
-O que não muda: Drizzle como ORM, migrations como fonte única do schema, `docker-compose`
-como banco de desenvolvimento.
+O que não muda: Drizzle como ORM e as migrations como fonte única do schema.
+
+## Por que a autenticação também mudou
+
+A escolha inicial foi manter o Better Auth, porque o cliente do app entra por CPF e o
+Supabase Auth gira em torno de e-mail. Dois fatos derrubaram isso:
+
+O escopo aprovado para agora é **só os perfis internos** do Hub, que entram por e-mail
+corporativo. O login por CPF só volta a pesar quando o agregado `cliente` existir, e nessa
+hora ele entra como um segundo caminho, qualquer que seja a decisão de hoje.
+
+E o Better Auth se mostrou trabalhoso de manter: o runtime instalado é o 1.7.2, enquanto o
+gerador de schema só publica até 1.4.22. O schema gerado saiu sem a coluna `issuer`, que o
+1.7.2 exige para achar a conta no login — a conta existia, a senha conferia, e o login
+respondia "usuário não encontrado". Manter aquilo significava editar o schema de auth na mão
+a cada atualização da biblioteca.
+
+O usuário da autenticação mora em `auth.users`, do Supabase. A nossa tabela `usuario` guarda
+o que é do negócio: papel, código do corretor e se o acesso segue valendo. Desativar alguém
+ali tira o acesso na requisição seguinte, sem esperar token expirar.
+
+## Ambiente local
+
+O `docker-compose` sai e entra o Supabase CLI: `supabase start` sobe Postgres, Auth, Storage
+e Studio, iguais aos de produção. Custa mais memória na máquina, e em troca o caminho de
+login é exercitado em desenvolvimento, não só depois do deploy.
 
 ## Regras que vêm junto
 
