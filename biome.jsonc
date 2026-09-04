@@ -9,7 +9,11 @@
 			"!**/.next",
 			"!**/next-env.d.ts",
 			"!**/.superpowers",
-			"!**/src/shared/db/drizzle/migrations"
+			"!**/src/shared/db/drizzle/migrations",
+			// escrito pelo `supabase link`. E ignorado pelo git, mas o Biome nao le .gitignore
+			// aninhado, entao sem isto o lint quebra na maquina de quem linkou o projeto — e nao
+			// no CI, que nunca linka.
+			"!**/supabase/.temp"
 		]
 	},
 	"formatter": {
