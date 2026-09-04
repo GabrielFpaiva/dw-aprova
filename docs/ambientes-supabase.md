@@ -58,9 +58,60 @@ qualquer código que rode no navegador.
 O schema é das migrations do Drizzle. **`supabase db push` não serve** — ele aplica
 `supabase/migrations`, que fica vazio de propósito.
 
-```bash
-DATABASE_URL='<string de conexão de produção>' bun x nx run api:migrate:dev
+Duas coisas atrapalham antes de o comando funcionar, e as duas custam tempo para descobrir:
+
+**A conexão direta não serve.** `db.<ref>.supabase.co` resolve só para IPv6, e de rede IPv4
+o erro é `Network is unreachable`, que parece projeto fora do ar. Use o **session pooler**,
+na porta 5432 — não a 6543, que é o pooler de transação e não é para migration:
+
 ```
+aws-0-sa-east-1.pooler.supabase.com:5432   usuário postgres.<ref>
+```
+
+**O certificado do pooler precisa da CA da Supabase.** Sem ela o `pg` recusa com
+`SELF_SIGNED_CERT_IN_CHAIN`, no meio de um `CREATE SCHEMA` — o erro não fala de TLS. Baixe
+uma vez e aponte para ela:
+
+```bash
+curl -sL -o /tmp/supabase-ca.crt \
+  https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+```
+
+A alternativa preguiçosa é `sslmode=no-verify`, que desliga a verificação. Não use: esta
+conexão carrega CPF e documento, e sem verificar o certificado não há como saber com quem
+se está falando.
+
+Com as duas resolvidas:
+
+```bash
+cd packages/api
+DATABASE_URL='postgresql://postgres.<ref>:<senha>@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt' \
+  bun x drizzle-kit migrate --config=drizzle.config.ts
+```
+
+A senha é a do banco, definida na criação do projeto. Ela **não fica neste repositório**:
+está no painel, em Settings → Database, onde também dá para redefinir, e em produção mora no
+cofre de secrets da plataforma de deploy. Credencial commitada não sai mais do histórico do
+git, e esta abre o banco que guarda CPF, documento com foto e imagem facial.
+
+Na máquina de quem já rodou isso ela fica em `.env.production.local`, na raiz do
+repositório, que o `.gitignore` cobre pelo padrão `.env.*.local`. Com esse arquivo no lugar:
+
+```bash
+cd packages/api
+set -a && . ../../.env.production.local && set +a
+bun x drizzle-kit migrate --config=drizzle.config.ts
+```
+
+Estado depois da última execução, conferido no banco de produção:
+
+| O que | Situação |
+|---|---|
+| Tabelas em `public` | `jornada`, `usuario` — nada além |
+| `usuario_id_auth_users_fk` | existe, referencia `auth.users(id)`, `ON DELETE CASCADE` |
+| RLS | ligada em `jornada` e `usuario`, **zero policies** |
+| Grants para `anon` e `authenticated` | nenhum |
+| Migrations registradas | 4 |
 
 Nada de criar ou alterar tabela pelo Studio, nem em produção nem no local: o schema é o que
 está em `packages/api/src/shared/db/drizzle/migrations`.
@@ -85,13 +136,17 @@ cima disso, vale confirmar que o segundo fator é de fato exigido no plano atual
 **Sem ambiente de homologação.** Um projeto só significa que qualquer teste que precise de
 serviço remoto acontece em cima do dado de produção.
 
-**`site_url` ainda é `http://localhost:3000`.** É o endereço para onde o convite e a
-recuperação de senha mandam a pessoa. Enquanto ficar assim, esses e-mails apontam para a
-máquina de quem clicar.
-
-**Senha do banco.** Ninguém aplicou as migrations em produção ainda, porque isso precisa da
-senha definida na criação do projeto. Ela pode ser redefinida no painel, em Settings →
-Database.
+**`site_url` ainda é `http://localhost:3000`, e por enquanto está certo assim.** Nem o Hub
+nem o site estão publicados, então não existe domínio para apontar. É o endereço para onde
+convite e recuperação de senha mandam a pessoa: **enquanto não for trocado, nenhum dos dois
+funciona fora da máquina de quem clicar**. Trocar é o primeiro passo do dia em que o Hub
+subir, junto com `CORS_ORIGINS`.
 
 **E-mail transacional.** O envio padrão do Supabase é limitado e não serve para produção. É
 a task `Infra · E-mail transacional e deploy`.
+
+**RLS é rede de proteção, não autorização.** As duas tabelas estão com RLS ligada e nenhuma
+policy, o que fecha o schema `public` para as roles `anon` e `authenticated` — a chave
+publicável vai no front. Quem autoriza continua sendo o usecase, pelo `papeis` no `Handler`.
+Se algum dia alguém adicionar policy para "resolver permissão", passam a existir duas fontes
+da verdade que ninguém testa juntas.
