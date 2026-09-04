@@ -73,13 +73,13 @@
           "height": 18,
           "icon": "plus",
           "library": "lucide",
-          "fill": "#FFFFFF"
+          "fill": "$text-primary"
         },
         {
           "type": "text",
           "id": "JHnmN",
           "name": "Rótulo",
-          "fill": "#FFFFFF",
+          "fill": "$text-primary",
           "content": "Novo cliente",
           "fontFamily": "$font",
           "fontSize": 15,
@@ -45353,21 +45353,23 @@
                     },
                     "colors": [
                       {
-                        "color": "#E06B5C",
+                        "color": "#C0392B",
                         "position": 0
                       },
                       {
-                        "color": "#C0392B",
+                        "color": "#96271C",
                         "position": 1
                       }
                     ]
                   },
                   "descendants": {
                     "k8d8NU": {
-                      "icon": "circle-x"
+                      "icon": "circle-x",
+                      "fill": "#FFFFFF"
                     },
                     "JHnmN": {
-                      "content": "Cancelar a visita"
+                      "content": "Cancelar a visita",
+                      "fill": "#FFFFFF"
                     }
                   }
                 }

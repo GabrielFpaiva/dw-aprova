@@ -275,6 +275,14 @@ que outro corretor acabou de selecionar.
 - `border`: `#D7DCE5`
 - CTA: degradê `120deg`, `#97D700 → #2E9D45`
 
+**O texto sobre o degradê é escuro, não branco.** Branco sobre o verde-limão do início dá
+1,74:1, contra os 4,5:1 que a WCAG pede — e o rótulo do botão tem 15 a 17 px, que não conta
+como texto grande. Com `text-primary` o pior ponto do degradê fica em 4,63:1 e a cor da
+marca fica intacta. Escurecer o verde resolveria o contraste e custaria a identidade.
+
+A exceção é a ação destrutiva: nenhum tom de texto passa sobre o vermelho claro, então o
+degradê dela é mais escuro (`#C0392B → #96271C`) e o texto é branco, a 5,44:1.
+
 O `120deg` acima é notação CSS. No Pencil o ângulo é medido no sentido anti-horário, então o
 mesmo degradê é gravado como `rotation: 240` — os dois descrevem a mesma direção, do canto
 superior esquerdo para o inferior direito. Converter é `360 − ângulo CSS`.
