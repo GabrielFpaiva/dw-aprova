@@ -139,6 +139,9 @@
 	height: clamp(260px, 42svh, 420px);
 	width: auto;
 	aspect-ratio: 2 / 3;
+	/* centrada na coluna do capitulo. Encostada num dos lados ela puxava o peso visual
+	   para fora do eixo do texto, e os dois capitulos ficavam desalinhados entre si. */
+	margin-inline: auto;
 }
 .marco .encontro-foto .retrato {
 	height: auto;
@@ -223,6 +226,7 @@
 	margin-bottom: 1.1rem;
 	height: clamp(220px, 32svh, 320px);
 	width: auto;
+	margin-inline: auto;
 }
 .perfil .btn {
 	margin-top: 1.3rem;
@@ -321,11 +325,6 @@
 	}
 	.marco[data-lado="esquerda"] .frase-pessoal,
 	.marco[data-lado="esquerda"] .historia {
-		margin-left: auto;
-	}
-	/* o retrato vertical deixou de ocupar a largura toda, entao text-align nao o alcanca:
-	   ele e bloco e precisa da margem para acompanhar o lado do capitulo */
-	.marco[data-lado="esquerda"] .retrato {
 		margin-left: auto;
 	}
 }
