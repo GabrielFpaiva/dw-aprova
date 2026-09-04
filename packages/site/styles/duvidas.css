@@ -1,0 +1,51 @@
+/*
+ * /duvidas.
+ *
+ * A pagina herda a gramatica de cenas de /como-funciona (.story-*): capa sangrando, kicker,
+ * grade de itens numerados com risco verde no topo, faixa navy de fecho. Este arquivo so
+ * carrega o que e proprio do FAQ.
+ *
+ * ATENCAO — sem `@layer` de proposito. O bloco storytelling do globals.css e escrito fora
+ * de qualquer camada, e regra sem camada vence regra em camada seja qual for a
+ * especificidade. Dentro de `@layer components` estes ajustes nao teriam efeito nenhum.
+ *
+ * A §5.1 da spec proibe cartao branco repetido, sombra forte e icone de + ou −, e proibe
+ * sanfona: com dez itens e todas as respostas abertas, a divisoria e mais leve e nao sugere
+ * que ha algo escondido atras de um clique.
+ */
+
+/* o h1 do /como-funciona e um titulo de duas palavras, com 8ch e 7rem. Aqui a manchete e
+   uma frase inteira: nos mesmos valores ela ocupa a capa toda em cinco linhas. */
+.faq-hero .story-hero-copy h1 {
+	font-size: clamp(2.4rem, 5.2vw, 3.8rem);
+	max-width: 17ch;
+	letter-spacing: -0.04em;
+}
+
+/* as respostas sao bem mais longas que o `detalhe` das formas de atendimento, entao a
+   grade respira mais que a do /como-funciona */
+.faq-grade {
+	gap: 1.25rem;
+}
+.faq-item h3 {
+	/* a pergunta e o que a pessoa varre; ela precisa ganhar da resposta */
+	font-size: 1.15rem;
+	text-wrap: balance;
+}
+.faq-resposta {
+	max-width: 46ch;
+}
+
+/* o escalonamento da entrada segue a ordem de leitura e para no quarto item: alem disso a
+   pessoa ja rolou, e atraso vira espera */
+@media (prefers-reduced-motion: no-preference) {
+	.faq-item:nth-child(2) {
+		animation-delay: 60ms;
+	}
+	.faq-item:nth-child(3) {
+		animation-delay: 120ms;
+	}
+	.faq-item:nth-child(4) {
+		animation-delay: 180ms;
+	}
+}

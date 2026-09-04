@@ -1,0 +1,455 @@
+/*
+ * /colaboradores — a pagina e um mapa.
+ *
+ * A trilha verde desce ligando os capitulos; cada corretor e uma parada dela. O resto da
+ * gramatica vem de /como-funciona (.story-*): capa sangrando, kicker, faixa navy de fecho.
+ *
+ * Duas camadas, como em toda a pagina deste site que tem movimento:
+ *
+ * 1. O estado estatico e o padrao — trilha inteira, marcos todos acesos, tudo no fluxo
+ *    normal. E o que a pessoa recebe sem JavaScript, com movimento reduzido, e enquanto a
+ *    hidratacao nao termina. Nao e uma versao degradada: e a leitura correta.
+ * 2. O modo animado so vale sob [data-mapa="ligado"], que o componente Mapa marca depois de
+ *    montar. Nada de essencial pode viver la dentro.
+ *
+ * ATENCAO — sem `@layer` de proposito. O bloco storytelling do globals.css e escrito fora de
+ * qualquer camada, e regra sem camada vence regra em camada seja qual for a especificidade.
+ */
+
+/* o h1 do /como-funciona e um titulo de duas palavras, e por isso vive com 8ch e 7rem.
+   Aqui a manchete e uma frase inteira: nos mesmos valores ela quebra em cinco linhas e come
+   a capa toda. */
+.colab-hero .story-hero-copy h1 {
+	font-size: clamp(2.4rem, 5.2vw, 3.8rem);
+	max-width: 17ch;
+	letter-spacing: -0.04em;
+	text-wrap: balance;
+}
+
+/* ---------------- retrato: o slot da foto ---------------- */
+.retrato {
+	position: relative;
+	overflow: hidden;
+	border-radius: 1.25rem;
+	background: var(--color-ph-warm);
+	/* §3.3: os retratos individuais sao VERTICAIS e a conjunta e horizontal. A caixa segue
+	   a foto que a DW vai tirar, e nao o contrario — com object-fit: cover, um retrato
+	   vertical numa moldura deitada perderia justamente o rosto. */
+	aspect-ratio: 2 / 3;
+	box-shadow: 0 22px 45px -32px rgb(11 27 51 / 0.7);
+}
+.retrato[data-formato="conjunto"] {
+	aspect-ratio: 3 / 2;
+}
+.retrato img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+.retrato-demo {
+	display: grid;
+	place-content: center;
+	gap: 0.6rem;
+	color: var(--color-ink-mute);
+}
+.retrato-iniciais {
+	font-size: clamp(1.8rem, 5vw, 2.8rem);
+	font-weight: 700;
+	letter-spacing: 0.06em;
+}
+/* o selo e visivel de proposito: placeholder discreto vira foto real por engano */
+.retrato-selo {
+	justify-self: center;
+	padding: 0.15rem 0.6rem;
+	border-radius: 999px;
+	background: var(--color-warn-soft);
+	color: var(--color-warn-text);
+	font-size: var(--text-legenda);
+	font-weight: 700;
+}
+
+/* ---------------- a trilha ---------------- */
+.trilha {
+	background: var(--color-surface-warm);
+}
+.mapa-trilha {
+	position: relative;
+	margin-top: 3rem;
+	display: grid;
+	/* o vao entre capitulos e o que faz um sair de cena antes do proximo entrar */
+	gap: clamp(4.5rem, 14vw, 11rem);
+}
+/* a linha e o caminho. Decorativa: quem nao ve a tela nao perde informacao nenhuma. */
+.mapa-linha {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 10px;
+	width: 3px;
+	border-radius: 2px;
+	background: var(--color-divider);
+}
+.mapa-linha::after {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	width: 100%;
+	border-radius: 2px;
+	background: var(--grad);
+	/* estatico: a trilha ja nasce inteira */
+	height: 100%;
+}
+
+.marco {
+	position: relative;
+	padding-left: 3rem;
+	/* Um capitulo por vez tambem no mobile: sem esta altura dois cabem na tela e a
+	   revelacao perde o sentido — a pessoa ve o proximo antes de a linha chegar nele. */
+	min-height: 82svh;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+.marco-ponto {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	background: var(--color-surface);
+	border: 2px solid var(--color-green);
+	color: var(--color-green-dark);
+	font-size: 11px;
+	font-weight: 700;
+	display: grid;
+	place-content: center;
+	font-variant-numeric: tabular-nums;
+}
+.marco-corpo h3 {
+	color: var(--color-navy);
+	font-size: clamp(1.5rem, 3.5vw, 2.1rem);
+	margin: 0.4rem 0 1rem;
+}
+.marco .retrato {
+	margin-bottom: 1.2rem;
+	/* vertical inteiro empurraria o texto do capitulo para fora da tela: a moldura e
+	   limitada pela ALTURA e a largura acompanha */
+	height: clamp(260px, 42svh, 420px);
+	width: auto;
+	aspect-ratio: 2 / 3;
+}
+.marco .encontro-foto .retrato {
+	height: auto;
+	width: 100%;
+	aspect-ratio: 3 / 2;
+}
+.marco .cargo {
+	color: var(--color-ink-soft);
+	font-size: var(--text-apoio);
+}
+.marco .frase-pessoal {
+	color: var(--color-navy);
+	font-size: clamp(1.2rem, 2.6vw, 1.6rem);
+	font-weight: 700;
+	margin: 0.8rem 0;
+	max-width: 26ch;
+	text-wrap: balance;
+}
+.marco .historia {
+	color: var(--color-ink-soft);
+	max-width: 48ch;
+}
+.marco .creci {
+	margin-top: 0.9rem;
+	font-size: var(--text-legenda);
+	color: var(--color-ink-mute);
+}
+.marco .manifesto {
+	color: var(--color-navy);
+	font-size: clamp(1.3rem, 3vw, 1.9rem);
+	font-weight: 700;
+	max-width: 24ch;
+	margin: 1.2rem 0 0.8rem;
+	text-wrap: balance;
+}
+
+/* a casa e traco fino por cima da foto, nao ilustracao: a foto continua dominante */
+.encontro-foto {
+	position: relative;
+}
+.traco-casa {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: min(42%, 220px);
+	height: auto;
+	/* no estatico a casa ja esta desenhada: sem JS ninguem veria o traco acontecer */
+	opacity: 0.95;
+}
+
+/* ---------------- perfis ---------------- */
+.perfis {
+	background: var(--color-bg-warm);
+}
+.perfis-grade {
+	display: grid;
+	gap: 2rem;
+	margin-top: 2.5rem;
+}
+/*
+ * Os cards de contato sao centrados por inteiro, e nao so a foto.
+ *
+ * Aqui a leitura e outra: nos capitulos o texto corre e o alinhamento acompanha o lado da
+ * trilha; nestes dois a pessoa esta comparando, entao simetria entre eles vale mais que
+ * ritmo de leitura.
+ */
+.perfil {
+	position: relative;
+	padding: 1.4rem;
+	border-top: 2px solid var(--color-green);
+	background: rgb(255 255 255 / 0.55);
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+.perfil h3 {
+	color: var(--color-navy);
+	font-size: 1.35rem;
+	margin: 0.9rem 0 0.3rem;
+}
+.perfil .cargo,
+.perfil .creci,
+.perfil .frase-pessoal {
+	color: var(--color-ink-soft);
+	font-size: var(--text-apoio);
+}
+.perfil .frase-pessoal {
+	margin-top: 0.7rem;
+	font-size: var(--text-corpo);
+	max-width: 30ch;
+}
+.perfil .retrato {
+	margin-bottom: 1.1rem;
+	height: clamp(220px, 32svh, 320px);
+	width: auto;
+	margin-inline: auto;
+}
+.perfil .btn {
+	margin-top: 1.3rem;
+}
+
+/*
+ * Microinteracoes dos perfis, §5.
+ *
+ * Limites da §7.2: escala no teto de 3%, nome desloca no maximo 8px. Tudo isto e hover e
+ * ponteiro, entao nada aqui carrega informacao — no toque a pagina fica igual, menos a luz.
+ *
+ * Estas regras consomem --luz-x/--luz-y e [data-luz], que o Perfis escreve a cada movimento
+ * do mouse. Sem elas o componente ficava lendo layout e escrevendo estilo para nada.
+ */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	.perfil .retrato,
+	.perfil h3 {
+		transition: transform 180ms cubic-bezier(0.22, 0.68, 0.28, 1);
+	}
+	.perfil:hover .retrato {
+		transform: scale(1.03);
+	}
+	.perfil:hover h3 {
+		transform: translateX(8px);
+	}
+	.perfil:hover .btn-cta {
+		box-shadow: 0 12px 28px -8px rgb(46 157 69 / 0.75);
+	}
+	/* a luz e um pseudo-elemento para nao entrar na arvore de acessibilidade */
+	.perfil::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		transition: opacity 180ms;
+		pointer-events: none;
+		background: radial-gradient(
+			240px circle at var(--luz-x, 50%) var(--luz-y, 50%),
+			rgb(151 215 0 / 0.14),
+			transparent 70%
+		);
+	}
+	.perfil[data-luz="acesa"]::before {
+		opacity: 1;
+	}
+}
+
+.fechamento-acoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.8rem;
+}
+
+/* ---------------- tablet e desktop ---------------- */
+@media (min-width: 700px) {
+	.perfis-grade {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+
+@media (min-width: 900px) {
+	/*
+	 * No desktop a linha vai ao centro e os marcos alternam os lados. E o que da a leitura
+	 * de mapa: a pessoa ve de onde veio e para onde vai, em vez de uma lista.
+	 */
+	.mapa-linha {
+		left: 50%;
+		transform: translateX(-50%);
+	}
+	.marco {
+		width: calc(50% - 3rem);
+		padding-left: 0;
+		/*
+		 * Um capitulo por vez. Sem esta altura os tres cabem juntos na tela e a revelacao
+		 * perde o sentido: a pessoa ve o proximo antes de a linha chegar nele.
+		 */
+		min-height: 92svh;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+	.marco[data-lado="esquerda"] {
+		text-align: right;
+		justify-self: start;
+	}
+	.marco[data-lado="direita"] {
+		justify-self: end;
+	}
+	.marco-ponto {
+		left: auto;
+		right: -3.75rem;
+	}
+	.marco[data-lado="direita"] .marco-ponto {
+		right: auto;
+		left: -3.75rem;
+	}
+	.marco[data-lado="esquerda"] .frase-pessoal,
+	.marco[data-lado="esquerda"] .historia {
+		margin-left: auto;
+	}
+	/* o retrato vertical deixou de ocupar a largura toda, entao text-align nao o alcanca:
+	   ele e bloco e precisa da margem para acompanhar o lado do capitulo */
+	.marco[data-lado="esquerda"] .retrato {
+		margin-left: auto;
+	}
+}
+
+/* ---------------- a revelacao ---------------- */
+/*
+ * A revelacao acontece nos DOIS estados de movimento. O que muda e o quanto:
+ *
+ *   [data-movimento="pleno"]     opacidade + deslocamento, linha enchendo, casa se desenhando
+ *   [data-movimento="reduzido"]  so opacidade, em 150ms; linha cheia e casa ja desenhada
+ *
+ * A §9 da spec remove parallax, pinagem e desenho progressivo, mas mantem "transicoes de
+ * opacidade opcionais abaixo de 150ms". Desligar a revelacao inteira era corrigir demais:
+ * quem tem animacoes desligadas no sistema via os tres capitulos de uma vez, que e
+ * exatamente o problema que a revelacao existe para resolver.
+ */
+[data-mapa="ligado"] .marco {
+	opacity: 0;
+}
+[data-mapa="ligado"] .marco[data-alcancado="true"] {
+	opacity: 1;
+}
+
+/* ---- movimento pleno ---- */
+[data-movimento="pleno"] .marco {
+	transform: translateY(34px);
+	transition:
+		opacity 0.55s ease,
+		transform 0.65s cubic-bezier(0.22, 0.68, 0.28, 1);
+}
+[data-movimento="pleno"] .marco[data-alcancado="true"] {
+	transform: none;
+}
+
+/* a linha acompanha o scroll */
+[data-movimento="pleno"] .mapa-linha::after {
+	height: calc(100% * var(--p-trilha, 0));
+}
+/*
+ * A cabeca da trilha: o ponto que desce na ponta do traco, como a ponta de um lapis. Uma
+ * linha de 3px enchendo e discreta demais para a pessoa perceber que esta seguindo o mapa —
+ * e o brilho que conta a historia, nao o preenchimento.
+ */
+[data-movimento="pleno"] .mapa-linha::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: calc(100% * var(--p-trilha, 0));
+	width: 11px;
+	height: 11px;
+	transform: translate(-50%, -50%);
+	border-radius: 999px;
+	background: var(--color-lime);
+	box-shadow:
+		0 0 0 6px rgb(151 215 0 / 0.18),
+		0 0 18px 3px rgb(151 215 0 / 0.55);
+}
+
+/* o ponto nasce pequeno e apagado e cresce com um leve passar do ponto quando a linha
+   encosta nele. O overshoot e o que da a sensacao de encaixe, e nao de fade. */
+[data-movimento="pleno"] .marco-ponto {
+	background: var(--color-surface-warm);
+	border-color: var(--color-divider);
+	color: transparent;
+	transform: scale(0.55);
+	transition:
+		background 0.3s ease,
+		border-color 0.3s ease,
+		color 0.3s ease 0.1s,
+		transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-movimento="pleno"] .marco[data-alcancado="true"] .marco-ponto {
+	background: var(--color-surface);
+	border-color: var(--color-green);
+	color: var(--color-green-dark);
+	transform: scale(1);
+}
+/* um halo curto no instante do encaixe, para o olho achar o ponto que acabou de acender */
+[data-movimento="pleno"] .marco[data-alcancado="true"] .marco-ponto::after {
+	content: "";
+	position: absolute;
+	inset: -6px;
+	border-radius: 999px;
+	border: 2px solid var(--color-lime);
+	animation: marco-halo 0.75s ease-out both;
+}
+@keyframes marco-halo {
+	from {
+		opacity: 0.75;
+		transform: scale(0.6);
+	}
+	to {
+		opacity: 0;
+		transform: scale(1.35);
+	}
+}
+
+/* a casa se desenha quando o ultimo capitulo chega. pathLength="1" deixa o offset ser o
+   proprio progresso, sem medir o path em JS. */
+[data-movimento="pleno"] .traco-casa path {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	transition: stroke-dashoffset 1.4s ease 0.2s;
+}
+[data-movimento="pleno"] .marco[data-alcancado="true"] .traco-casa path {
+	stroke-dashoffset: 0;
+}
+
+/* ---- movimento reduzido ---- */
+/* so o esmaecimento, no teto de 150ms da §9. Nada se desloca, a linha ja esta cheia e a
+   casa ja esta desenhada. */
+[data-movimento="reduzido"] .marco {
+	transition: opacity 0.15s ease;
+}

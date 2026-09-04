@@ -1,4 +1,9 @@
 @import "tailwindcss";
+/* CSS das paginas em parciais: globals.css ja estava em 716 linhas antes de /duvidas e
+   /colaboradores somarem outras 400. Ficam fora de app/ porque toda pasta ali e rota em
+   potencial no App Router. */
+@import "../styles/duvidas.css";
+@import "../styles/colaboradores.css";
 
 /* ============================================================
    Tokens do untitled.pen (paleta warm). Batem com o handoff.
@@ -38,6 +43,8 @@
 	/* mais lenta que a da pilha: a frase e o texto que a pessoa esta lendo */
 	--troca-frase: 0.62s;
 	--shell: min(1200px, 100% - 2.5rem);
+	/* altura da barra, medida. Quem precisa de uma tela cheia ABAIXO dela desconta isto. */
+	--altura-barra: 84px;
 }
 
 /* deixa `height: auto` ser interpolavel, para o titulo mudar de altura sem pulo.
@@ -303,9 +310,18 @@
 		border: 0;
 		cursor: pointer;
 	}
+	/*
+	 * Texto escuro, e nao branco, sobre o degrade da marca.
+	 *
+	 * Branco sobre o verde-limao do inicio do degrade da 1,74:1, muito abaixo dos 4,5:1 que
+	 * a WCAG pede para texto desse tamanho — o rotulo tem 17px e negrito nao conta como
+	 * texto grande. Escurecer o degrade resolveria o contraste e custaria a identidade, que
+	 * e justamente esse verde. Com o tom de tinta do sistema, o pior ponto do degrade fica
+	 * em 4,63:1 e a cor da marca fica intacta.
+	 */
 	.btn-cta {
 		background: var(--grad);
-		color: #fff;
+		color: var(--color-ink, #16203a);
 		box-shadow: 0 8px 22px -8px rgb(46 157 69 / 0.65);
 	}
 	.btn-pill {
@@ -647,10 +663,16 @@
 }
 
 /* Tela unica so onde ha altura. Abaixo disso a pagina rola: espremer quebraria
-   o piso de 14px ou o alvo de toque de 48px, e o publico nao paga essa conta. */
+   o piso de 14px ou o alvo de toque de 48px, e o publico nao paga essa conta.
+
+   E so na home. A regra nasceu para a dobra mas valia para as quatro rotas, o que
+   deixava as paginas internas sem rolagem nenhuma acima de 820x760 — medido em
+   1440x900 e 1920x1080, com scrollTo parando em 0. `.hero` so existe na home
+   (components/hero/Capa.tsx). Sem suporte a :has ninguem trava, que e o
+   comportamento antigo e nao uma pagina quebrada. */
 @media (min-width: 820px) and (min-height: 760px) {
-	html,
-	body {
+	html:has(.hero),
+	html:has(.hero) body {
 		height: 100%;
 		overflow: hidden;
 	}
@@ -769,6 +791,13 @@
 	transform: translateX(-50%);
 	color: #fff;
 	font-size: var(--text-apoio);
+	/* e um link, e o piso de 48px do handoff vale para ele: media 32px de altura e caia
+	   abaixo do minimo nas tres paginas que usam a classe */
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	padding-inline: 0.75rem;
+	border-radius: 999px;
 }
 .story-scroll-hint span {
 	margin-left: 0.4rem;
