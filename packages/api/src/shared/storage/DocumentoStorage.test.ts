@@ -1,0 +1,192 @@
+import { afterAll, describe, expect, it } from 'bun:test'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import type { DocumentoStorage } from './DocumentoStorage'
+import { MockDocumentoStorage } from './MockDocumentoStorage'
+import { SupabaseDocumentoStorage } from './SupabaseDocumentoStorage'
+
+const CONTEUDO = 'conteudo do documento'
+
+/** Sem isto o bucket local junta lixo de toda rodada de teste. */
+const criados = new Set<string>()
+
+afterAll(async () => {
+	const storage = new SupabaseDocumentoStorage()
+	await Promise.all([...criados].map(path => tryCatchAsync(() => storage.remove(path))))
+})
+
+function caminhoNovo(sufixo = 'rg.pdf'): string {
+	const path = `teste/${crypto.randomUUID()}/${sufixo}`
+	criados.add(path)
+	return path
+}
+
+function codigo(error: unknown): string {
+	return (error as BaseError).code
+}
+
+/** Sobe o arquivo de verdade pela URL assinada, que é como o app do cliente vai subir. */
+async function enviarDeVerdade(storage: DocumentoStorage, path: string): Promise<void> {
+	const { url } = await storage.signedUploadUrl(path)
+
+	const resposta = await fetch(url, {
+		method: 'PUT',
+		headers: { 'content-type': 'application/pdf' },
+		body: CONTEUDO,
+	})
+
+	expect(resposta.status).toBe(200)
+}
+
+/** No mock, pedir a URL de envio já registra o arquivo — não há para onde subir. */
+async function enviarNoMock(storage: DocumentoStorage, path: string): Promise<void> {
+	await storage.signedUploadUrl(path)
+}
+
+/**
+ * O mesmo contrato rodado nas duas implementações.
+ *
+ * Sem isto o mock vira ficção: ele responderia sucesso onde o Supabase responde erro, e o
+ * usecase passaria no teste sem nunca ter tratado o caso que a tela precisa mostrar.
+ */
+function contrato(
+	nome: string,
+	criar: () => DocumentoStorage,
+	enviar: (storage: DocumentoStorage, path: string) => Promise<void>,
+) {
+	describe(`${nome} · contrato`, () => {
+		it('assina a URL de envio com prazo no futuro', async () => {
+			const storage = criar()
+
+			const { url, expiresAt } = await storage.signedUploadUrl(caminhoNovo())
+
+			expect(url).toContain('token=')
+			expect(expiresAt.getTime()).toBeGreaterThan(Date.now())
+		})
+
+		it('assina leitura de arquivo que existe, com o prazo pedido', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await enviar(storage, path)
+
+			const { url, expiresAt } = await storage.signedDownloadUrl(path, 60)
+
+			expect(url).toContain('token=')
+			expect(expiresAt.getTime()).toBeGreaterThan(Date.now() + 50_000)
+			expect(expiresAt.getTime()).toBeLessThan(Date.now() + 70_000)
+		})
+
+		it('recusa assinar leitura de arquivo que não existe', async () => {
+			const storage = criar()
+
+			const { error } = await tryCatchAsync(() => storage.signedDownloadUrl(caminhoNovo(), 60))
+
+			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
+		})
+
+		it('remove o arquivo', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await enviar(storage, path)
+
+			await storage.remove(path)
+
+			const { error } = await tryCatchAsync(() => storage.signedDownloadUrl(path, 60))
+			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
+		})
+
+		it('erra ao remover o que não está lá', async () => {
+			const storage = criar()
+
+			const { error } = await tryCatchAsync(() => storage.remove(caminhoNovo()))
+
+			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
+		})
+
+		/**
+		 * O Supabase recusa chave fora do ASCII, e num produto brasileiro o cliente manda
+		 * `certidão.pdf` no primeiro dia. A recusa é explícita para o chamador saber que a
+		 * chave do objeto é dele para gerar — o nome original é dado do agregado.
+		 */
+		it('recusa caminho com acento', async () => {
+			const storage = criar()
+
+			const { error } = await tryCatchAsync(() => storage.signedUploadUrl('teste/certidão.pdf'))
+
+			expect(codigo(error)).toBe('CHAVE_INVALIDA')
+		})
+
+		it('recusa caminho vazio', async () => {
+			const storage = criar()
+
+			const { error } = await tryCatchAsync(() => storage.signedUploadUrl(''))
+
+			expect(codigo(error)).toBe('CHAVE_INVALIDA')
+		})
+	})
+}
+
+contrato('MockDocumentoStorage', () => new MockDocumentoStorage(), enviarNoMock)
+contrato('SupabaseDocumentoStorage', () => new SupabaseDocumentoStorage(), enviarDeVerdade)
+
+describe('SupabaseDocumentoStorage · bucket privado', () => {
+	it('sobe pela URL assinada e lê de volta o mesmo conteúdo', async () => {
+		const storage = new SupabaseDocumentoStorage()
+		const path = caminhoNovo()
+		await enviarDeVerdade(storage, path)
+
+		const { url } = await storage.signedDownloadUrl(path, 60)
+		const resposta = await fetch(url)
+
+		expect(resposta.status).toBe(200)
+		expect(await resposta.text()).toBe(CONTEUDO)
+	})
+
+	/**
+	 * A razão de o bucket ser privado. Se isto passar a devolver 200, o documento com CPF e
+	 * foto do cliente virou link aberto, e o acesso que expira das telas B09 e C03 deixou de
+	 * significar coisa alguma.
+	 */
+	it('não entrega o arquivo pela mesma URL sem o token', async () => {
+		const storage = new SupabaseDocumentoStorage()
+		const path = caminhoNovo()
+		await enviarDeVerdade(storage, path)
+
+		const { url } = await storage.signedDownloadUrl(path, 60)
+		const semToken = url.split('?')[0] as string
+
+		expect((await fetch(semToken)).ok).toBe(false)
+	})
+
+	it('não entrega o arquivo pela rota pública do bucket', async () => {
+		const storage = new SupabaseDocumentoStorage()
+		const path = caminhoNovo()
+		await enviarDeVerdade(storage, path)
+
+		const publica = `${process.env.SUPABASE_URL}/storage/v1/object/public/documentos/${path}`
+
+		expect((await fetch(publica)).ok).toBe(false)
+	})
+
+	/** Espaço e parênteses o storage aceita; o que ele recusa é o caractere fora do ASCII. */
+	it('trata caminho com espaço e parênteses', async () => {
+		const storage = new SupabaseDocumentoStorage()
+		const path = caminhoNovo('comprovante de renda (marco).pdf')
+		await enviarDeVerdade(storage, path)
+
+		const { url } = await storage.signedDownloadUrl(path, 60)
+
+		expect((await fetch(url)).status).toBe(200)
+	})
+
+	it('exige a configuração em vez de assinar contra um destino vazio', () => {
+		const url = process.env.SUPABASE_URL
+		delete process.env.SUPABASE_URL
+
+		try {
+			expect(() => new SupabaseDocumentoStorage()).toThrow('SUPABASE_URL')
+		} finally {
+			if (url !== undefined) process.env.SUPABASE_URL = url
+		}
+	})
+})
