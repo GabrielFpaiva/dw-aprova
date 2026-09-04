@@ -74,7 +74,8 @@
 	position: relative;
 	margin-top: 3rem;
 	display: grid;
-	gap: clamp(3rem, 7vw, 5.5rem);
+	/* o vao entre capitulos e o que faz um sair de cena antes do proximo entrar */
+	gap: clamp(4.5rem, 14vw, 11rem);
 }
 /* a linha e o caminho. Decorativa: quem nao ve a tela nao perde informacao nenhuma. */
 .mapa-linha {
@@ -100,6 +101,12 @@
 .marco {
 	position: relative;
 	padding-left: 3rem;
+	/* Um capitulo por vez tambem no mobile: sem esta altura dois cabem na tela e a
+	   revelacao perde o sentido — a pessoa ve o proximo antes de a linha chegar nele. */
+	min-height: 82svh;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
 }
 .marco-ponto {
 	position: absolute;
@@ -153,53 +160,6 @@
 	max-width: 24ch;
 	margin: 1.2rem 0 0.8rem;
 	text-wrap: balance;
-}
-
-/* ---------------- veja mais ---------------- */
-/*
- * Estatico: o bloco esta aberto e nao ha botao. So depois de montar ele vira recolhivel —
- * por isso a altura fechada mora em [data-recolhivel="true"], e nao aqui.
- */
-.marco-extra[data-recolhivel="true"] {
-	overflow: hidden;
-	height: 0;
-	opacity: 0;
-	/* interpolate-size esta ligado no :root do globals.css: e o que deixa `height: auto`
-	   ser interpolavel, entao a abertura nao precisa de altura medida em JS */
-	transition:
-		height 0.45s cubic-bezier(0.22, 0.68, 0.28, 1),
-		opacity 0.3s ease;
-}
-.marco-extra[data-recolhivel="true"][data-aberto="true"] {
-	height: auto;
-	opacity: 1;
-}
-.marco-mais {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.45rem;
-	margin-top: 1rem;
-	min-height: 48px;
-	padding-inline: 1rem;
-	border: 1px solid var(--color-green);
-	border-radius: 999px;
-	background: transparent;
-	color: var(--color-green-dark);
-	font: inherit;
-	font-weight: 700;
-	cursor: pointer;
-	transition:
-		background 0.2s ease,
-		color 0.2s ease;
-}
-.marco-mais:hover {
-	background: var(--color-green-soft);
-}
-@media (prefers-reduced-motion: reduce) {
-	.marco-extra[data-recolhivel="true"],
-	.marco-mais {
-		transition: none;
-	}
 }
 
 /* a casa e traco fino por cima da foto, nao ilustracao: a foto continua dominante */
@@ -275,6 +235,14 @@
 	.marco {
 		width: calc(50% - 3rem);
 		padding-left: 0;
+		/*
+		 * Um capitulo por vez. Sem esta altura os tres cabem juntos na tela e a revelacao
+		 * perde o sentido: a pessoa ve o proximo antes de a linha chegar nele.
+		 */
+		min-height: 92svh;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
 	}
 	.marco[data-lado="esquerda"] {
 		text-align: right;
@@ -334,10 +302,10 @@
 	/* o marco espera recuado e sobe quando a linha chega nele */
 	[data-mapa="ligado"] .marco {
 		opacity: 0;
-		transform: translateY(22px);
+		transform: translateY(34px);
 		transition:
-			opacity 0.5s ease,
-			transform 0.55s cubic-bezier(0.22, 0.68, 0.28, 1);
+			opacity 0.55s ease,
+			transform 0.65s cubic-bezier(0.22, 0.68, 0.28, 1);
 	}
 	[data-mapa="ligado"] .marco[data-alcancado="true"] {
 		opacity: 1;
