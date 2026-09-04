@@ -38,7 +38,13 @@ export function Retrato({
 	}
 	return (
 		<div className="retrato" data-formato={formato}>
-			<img src={foto} alt={alt} style={{ objectPosition: foco }} />
+			{/*
+			 * `lazy` porque a página desenha cinco retratos — os dois corretores aparecem na
+			 * trilha e de novo nos cartões de contato, mais a foto conjunta — e todos nascem
+			 * abaixo da dobra. Sem isso, os cinco disputam banda com a imagem de abertura, que
+			 * é a que conta para o LCP no celular.
+			 */}
+			<img src={foto} alt={alt} style={{ objectPosition: foco }} loading="lazy" decoding="async" />
 		</div>
 	)
 }

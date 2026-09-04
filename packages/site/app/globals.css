@@ -310,9 +310,18 @@
 		border: 0;
 		cursor: pointer;
 	}
+	/*
+	 * Texto escuro, e nao branco, sobre o degrade da marca.
+	 *
+	 * Branco sobre o verde-limao do inicio do degrade da 1,74:1, muito abaixo dos 4,5:1 que
+	 * a WCAG pede para texto desse tamanho — o rotulo tem 17px e negrito nao conta como
+	 * texto grande. Escurecer o degrade resolveria o contraste e custaria a identidade, que
+	 * e justamente esse verde. Com o tom de tinta do sistema, o pior ponto do degrade fica
+	 * em 4,63:1 e a cor da marca fica intacta.
+	 */
 	.btn-cta {
 		background: var(--grad);
-		color: #fff;
+		color: var(--color-ink, #16203a);
 		box-shadow: 0 8px 22px -8px rgb(46 157 69 / 0.65);
 	}
 	.btn-pill {
