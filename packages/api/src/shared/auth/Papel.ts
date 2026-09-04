@@ -14,6 +14,11 @@ export const PAPEIS_INTERNOS = [
 	Papel.ADMIN_GERAL,
 ] as const
 
+/**
+ * `valor in Papel` alcançaria o prototype: `'toString'` e `'constructor'` passariam por
+ * papel. Como isso decide autorização a partir de um claim do token, a checagem é contra a
+ * lista de valores, não contra as chaves do objeto.
+ */
 export function isPapel(valor: unknown): valor is Papel {
-	return typeof valor === 'string' && valor in Papel
+	return typeof valor === 'string' && (Object.values(Papel) as string[]).includes(valor)
 }
