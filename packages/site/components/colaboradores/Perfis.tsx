@@ -40,7 +40,12 @@ export function Perfis() {
 				<div className="perfis-grade">
 					{CORRETORES.map(corretor => (
 						<article className="perfil" key={corretor.slug} onPointerMove={aoMover} onPointerLeave={aoSair}>
-							<span className="story-item-number">{corretor.iniciais}</span>
+							<Retrato
+								foto={corretor.fotoRetrato}
+								alt={corretor.fotoAlt}
+								foco={corretor.focoRetrato}
+								iniciais={corretor.iniciais}
+							/>
 							<h3>{corretor.nome}</h3>
 							<p className="cargo">{corretor.cargo}</p>
 							<p className="creci">{corretor.creci}</p>

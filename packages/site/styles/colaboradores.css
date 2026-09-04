@@ -206,8 +206,53 @@
 	margin-top: 0.7rem;
 	font-size: var(--text-corpo);
 }
+.perfil .retrato {
+	margin-bottom: 1.1rem;
+}
 .perfil .btn {
 	margin-top: 1.3rem;
+}
+
+/*
+ * Microinteracoes dos perfis, §5.
+ *
+ * Limites da §7.2: escala no teto de 3%, nome desloca no maximo 8px. Tudo isto e hover e
+ * ponteiro, entao nada aqui carrega informacao — no toque a pagina fica igual, menos a luz.
+ *
+ * Estas regras consomem --luz-x/--luz-y e [data-luz], que o Perfis escreve a cada movimento
+ * do mouse. Sem elas o componente ficava lendo layout e escrevendo estilo para nada.
+ */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	.perfil .retrato,
+	.perfil h3 {
+		transition: transform 180ms cubic-bezier(0.22, 0.68, 0.28, 1);
+	}
+	.perfil:hover .retrato {
+		transform: scale(1.03);
+	}
+	.perfil:hover h3 {
+		transform: translateX(8px);
+	}
+	.perfil:hover .btn-cta {
+		box-shadow: 0 12px 28px -8px rgb(46 157 69 / 0.75);
+	}
+	/* a luz e um pseudo-elemento para nao entrar na arvore de acessibilidade */
+	.perfil::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		transition: opacity 180ms;
+		pointer-events: none;
+		background: radial-gradient(
+			240px circle at var(--luz-x, 50%) var(--luz-y, 50%),
+			rgb(151 215 0 / 0.14),
+			transparent 70%
+		);
+	}
+	.perfil[data-luz="acesa"]::before {
+		opacity: 1;
+	}
 }
 
 .fechamento-acoes {
