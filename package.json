@@ -13,9 +13,10 @@
 		"test": "nx run-many -t test --exclude=e2e",
 		"lint": "bun x biome check --diagnostic-level=error .",
 		"format": "bun x biome format --write .",
-		"stack:up": "docker compose -p dwaprova -f docker/docker-compose.yml up -d",
-		"stack:down": "docker compose -p dwaprova -f docker/docker-compose.yml down",
-		"stack:reset": "docker compose -p dwaprova -f docker/docker-compose.yml down -v && docker compose -p dwaprova -f docker/docker-compose.yml up -d"
+		"stack:up": "supabase start",
+		"stack:down": "supabase stop",
+		"stack:status": "supabase status",
+		"stack:reset": "supabase db reset && bun x nx run api:migrate:dev"
 	},
 	"devDependencies": {
 		"@types/bun": "^1.2.0",
