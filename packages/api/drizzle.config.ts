@@ -5,6 +5,6 @@ export default defineConfig({
 	schema: './src/shared/db/drizzle/schema/index.ts',
 	out: './src/shared/db/drizzle/migrations',
 	dbCredentials: {
-		url: process.env.DATABASE_URL ?? 'postgres://dwaprova:dwaprova@localhost:5437/dwaprova',
+		url: process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5437/postgres',
 	},
 })
