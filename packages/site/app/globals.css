@@ -782,6 +782,13 @@
 	transform: translateX(-50%);
 	color: #fff;
 	font-size: var(--text-apoio);
+	/* e um link, e o piso de 48px do handoff vale para ele: media 32px de altura e caia
+	   abaixo do minimo nas tres paginas que usam a classe */
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	padding-inline: 0.75rem;
+	border-radius: 999px;
 }
 .story-scroll-hint span {
 	margin-left: 0.4rem;

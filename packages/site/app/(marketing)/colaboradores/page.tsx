@@ -24,7 +24,7 @@ export const metadata: Metadata = {
  */
 export default function Colaboradores() {
 	return (
-		<div className="story-page">
+		<main className="story-page">
 			<div className="story-nav">
 				<Barra tema="escuro" />
 			</div>
@@ -45,6 +45,6 @@ export default function Colaboradores() {
 			<Trilha />
 			<Perfis />
 			<Fechamento />
-		</div>
+		</main>
 	)
 }

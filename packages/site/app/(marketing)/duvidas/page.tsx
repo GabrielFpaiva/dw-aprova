@@ -23,7 +23,7 @@ export default function Duvidas() {
 	const conversa = `${WHATSAPP}?text=${encodeURIComponent(CONVITE_DUVIDAS.mensagem)}`
 
 	return (
-		<div className="story-page">
+		<main className="story-page">
 			<div className="story-nav">
 				<Barra tema="claro" />
 			</div>
@@ -72,6 +72,6 @@ export default function Duvidas() {
 					</a>
 				</div>
 			</section>
-		</div>
+		</main>
 	)
 }
