@@ -120,6 +120,14 @@ enabled = true
 # The maximum file size allowed (e.g. "5MB", "500KB").
 file_size_limit = "50MiB"
 
+# Documento de cliente: RG, comprovante de renda, contrato. Bucket privado, e nenhum
+# arquivo pode ter URL publica — o acesso sai sempre por URL assinada com prazo, que e o
+# mecanismo por tras do acesso que expira e do download registrado das telas B09, C03 e C07.
+[storage.buckets.documentos]
+public = false
+file_size_limit = "50MiB"
+allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/heic"]
+
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]
 # public = false
