@@ -16,8 +16,13 @@
  * qualquer camada, e regra sem camada vence regra em camada seja qual for a especificidade.
  */
 
-/* o h1 do /como-funciona e um titulo de duas palavras, com 8ch e 7rem */
-.story-hero-copy h1 {
+/* o h1 do /como-funciona e um titulo de duas palavras, e por isso vive com 8ch e 7rem.
+   Aqui a manchete e uma frase inteira: nos mesmos valores ela quebra em cinco linhas e come
+   a capa toda. */
+.colab-hero .story-hero-copy h1 {
+	font-size: clamp(2.4rem, 5.2vw, 3.8rem);
+	max-width: 17ch;
+	letter-spacing: -0.04em;
 	text-wrap: balance;
 }
 

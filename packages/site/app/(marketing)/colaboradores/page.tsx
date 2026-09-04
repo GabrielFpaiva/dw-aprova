@@ -29,7 +29,7 @@ export default function Colaboradores() {
 				<Barra tema="escuro" />
 			</div>
 
-			<section className="story-hero" aria-labelledby="colaboradores-titulo">
+			<section className="story-hero colab-hero" aria-labelledby="colaboradores-titulo">
 				<div className="story-hero-media" style={{ backgroundImage: `url(${MIDIA_COLABORADORES})` }} />
 				<div className="story-hero-scrim" />
 				<div className="shell story-hero-copy">
