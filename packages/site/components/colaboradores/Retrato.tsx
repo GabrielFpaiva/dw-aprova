@@ -21,7 +21,10 @@ export function Retrato({
 	/** object-position do recorte */
 	foco: string
 	iniciais: string
-	/** 2:3 nos retratos individuais, 4:5 na foto conjunta */
+	/**
+	 * §3.3 da spec: retrato individual e VERTICAL (2:3), foto conjunta e HORIZONTAL (3:2).
+	 * O comentario antigo dizia 4:5 na conjunta, que e vertical e contraria a spec.
+	 */
 	formato?: 'retrato' | 'conjunto'
 }) {
 	if (!foto) {

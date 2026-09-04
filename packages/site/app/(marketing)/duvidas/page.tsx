@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Barra } from '@/components/hero/Barra'
 import { IconeZap } from '@/components/hero/icones'
-import { WHATSAPP } from '@/lib/conteudo'
+import { conversaNoWhatsapp, WHATSAPP } from '@/lib/conteudo'
 import { CONVITE_DUVIDAS, DUVIDAS, MIDIA_DUVIDAS, TOPO_DUVIDAS } from '@/lib/duvidas'
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
  * clique cobra um gesto de quem só quer saber se precisa dar entrada.
  */
 export default function Duvidas() {
-	const conversa = `${WHATSAPP}?text=${encodeURIComponent(CONVITE_DUVIDAS.mensagem)}`
+	const conversa = conversaNoWhatsapp(WHATSAPP, CONVITE_DUVIDAS.mensagem)
 
 	return (
 		<main className="story-page">

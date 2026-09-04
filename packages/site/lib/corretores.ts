@@ -8,6 +8,8 @@
  * Nenhuma foto de pessoa entra aqui sem autorização de uso de imagem assinada por quem
  * aparece nela. Enquanto não houver, `fotoRetrato` é null e o Retrato desenha o placeholder.
  */
+import { conversaNoWhatsapp } from '@/lib/conteudo'
+
 export type Corretor = {
 	slug: 'diego-sitonio' | 'william-honorio'
 	nome: string
@@ -102,7 +104,7 @@ export const mensagemPara = (primeiroNome: string) =>
 	`Olá, ${primeiroNome}. Vim pelo site da DW Imóveis JP e gostaria de saber mais sobre os imóveis.`
 
 export const conversaCom = (corretor: Corretor) =>
-	`${corretor.whatsapp}?text=${encodeURIComponent(mensagemPara(corretor.primeiroNome))}`
+	conversaNoWhatsapp(corretor.whatsapp, mensagemPara(corretor.primeiroNome))
 
 /**
  * Faixas de progresso da §7.3, em fração de 0 a 1.

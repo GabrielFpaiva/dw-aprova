@@ -119,6 +119,20 @@ export const IMOVEIS: Imovel[] = [
 export const WHATSAPP = 'https://wa.me/5583900000000'
 
 /**
+ * Monta o link do WhatsApp preservando o que já estiver na URL.
+ *
+ * Concatenar `?text=` quebra assim que o número vier com query: `...?ref=ana?text=oi` faz o
+ * parser tratar a mensagem inteira como parte do valor de `ref`, então a mensagem não é
+ * pré-preenchida E o código de atribuição vai corrompido. A §5 da spec de colaboradores
+ * manda preservar o código de atribuição no link, então esse caso é previsto, não hipotético.
+ */
+export const conversaNoWhatsapp = (destino: string, mensagem: string) => {
+	const url = new URL(destino)
+	url.searchParams.set('text', mensagem)
+	return url.toString()
+}
+
+/**
  * Conteúdo de `/como-funciona`.
  *
  * DEMO no `correspondente`: a página afirma credenciamento regulado (Res. CMN 4.935) e a

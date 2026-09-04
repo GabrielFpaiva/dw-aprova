@@ -32,11 +32,14 @@
 	overflow: hidden;
 	border-radius: 1.25rem;
 	background: var(--color-ph-warm);
-	aspect-ratio: 3 / 2;
+	/* §3.3: os retratos individuais sao VERTICAIS e a conjunta e horizontal. A caixa segue
+	   a foto que a DW vai tirar, e nao o contrario — com object-fit: cover, um retrato
+	   vertical numa moldura deitada perderia justamente o rosto. */
+	aspect-ratio: 2 / 3;
 	box-shadow: 0 22px 45px -32px rgb(11 27 51 / 0.7);
 }
 .retrato[data-formato="conjunto"] {
-	aspect-ratio: 4 / 3;
+	aspect-ratio: 3 / 2;
 }
 .retrato img {
 	width: 100%;
@@ -131,6 +134,16 @@
 }
 .marco .retrato {
 	margin-bottom: 1.2rem;
+	/* vertical inteiro empurraria o texto do capitulo para fora da tela: a moldura e
+	   limitada pela ALTURA e a largura acompanha */
+	height: clamp(260px, 42svh, 420px);
+	width: auto;
+	aspect-ratio: 2 / 3;
+}
+.marco .encontro-foto .retrato {
+	height: auto;
+	width: 100%;
+	aspect-ratio: 3 / 2;
 }
 .marco .cargo {
 	color: var(--color-ink-soft);
@@ -208,6 +221,8 @@
 }
 .perfil .retrato {
 	margin-bottom: 1.1rem;
+	height: clamp(220px, 32svh, 320px);
+	width: auto;
 }
 .perfil .btn {
 	margin-top: 1.3rem;
@@ -306,6 +321,11 @@
 	}
 	.marco[data-lado="esquerda"] .frase-pessoal,
 	.marco[data-lado="esquerda"] .historia {
+		margin-left: auto;
+	}
+	/* o retrato vertical deixou de ocupar a largura toda, entao text-align nao o alcanca:
+	   ele e bloco e precisa da margem para acompanhar o lado do capitulo */
+	.marco[data-lado="esquerda"] .retrato {
 		margin-left: auto;
 	}
 }
