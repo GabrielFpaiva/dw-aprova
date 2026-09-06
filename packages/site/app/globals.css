@@ -65,6 +65,8 @@
 		min-height: 100vh;
 		display: flex;
 		flex-direction: column;
+		/* o transbordo da escala da troca de rota nao pode virar rolagem lateral */
+		overflow-x: clip;
 	}
 	h1,
 	h2,
@@ -272,24 +274,6 @@
 		opacity: 0.86;
 	}
 
-	/* tema claro: a mesma barra sobre o bege das paginas internas */
-	.barra[data-tema="claro"] {
-		background: var(--color-surface);
-		border-bottom-color: var(--color-divider);
-	}
-	.barra[data-tema="claro"] .marca-dw {
-		color: var(--color-navy);
-	}
-	.barra[data-tema="claro"] nav a {
-		color: var(--color-ink-soft);
-	}
-	.barra[data-tema="claro"] nav a:hover,
-	.barra[data-tema="claro"] nav a[aria-current="page"] {
-		color: var(--color-ink);
-	}
-	.barra[data-tema="claro"] nav a[aria-current="page"]::after {
-		background: var(--color-green);
-	}
 	@media (prefers-reduced-motion: reduce) {
 		.barra nav a,
 		.barra nav a::after {
@@ -405,101 +389,6 @@
 		display: block;
 		flex: none;
 	}
-	/* ---------------- paginas internas ---------------- */
-	/*
-	 * A dobra e escura e cheia; estas paginas sao o oposto de proposito — fundo bege,
-	 * uma folha branca, uma coluna so. Quem chega aqui veio ler, nao ser convencido.
-	 */
-	.interna {
-		padding-block: clamp(1.6rem, 4vw, 2.6rem) clamp(3rem, 7vw, 4.5rem);
-		display: flex;
-		flex-direction: column;
-		gap: 1.6rem;
-		align-items: flex-start;
-	}
-	.voltar {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-height: 48px;
-		font-weight: 700;
-		color: var(--color-green-dark);
-	}
-	.folha {
-		background: var(--color-surface);
-		border: 1px solid var(--color-divider);
-		border-radius: 20px;
-		padding: clamp(1.5rem, 4vw, 2.6rem);
-		max-width: 62ch;
-	}
-	.folha h1 {
-		font-size: clamp(2rem, 5vw, 2.7rem);
-		margin-bottom: 1.1rem;
-	}
-	.folha p {
-		max-width: 54ch;
-		color: var(--color-ink-soft);
-		font-size: 1.08rem;
-	}
-	.folha p + p {
-		margin-top: 0.9rem;
-	}
-
-	/*
-	 * Literal em vez de --text-secao (30px) de proposito: o h1 desta pagina e
-	 * clamp(2rem, 5vw, 2.7rem), ou seja 32px em 390px de largura. H2 a 30px sob H1 a
-	 * 32px nao le como hierarquia, le como erro.
-	 */
-	.folha h2 {
-		font-size: clamp(1.25rem, 3vw, 1.5rem);
-		color: var(--color-navy);
-		margin: 2.5rem 0 1rem;
-	}
-
-	.folha .atendimento,
-	.folha .passos {
-		display: grid;
-		gap: 1rem;
-		padding: 0;
-		margin: 0 0 1.5rem;
-	}
-
-	.folha .atendimento {
-		list-style: none;
-	}
-
-	.folha .passos {
-		list-style: decimal;
-		padding-left: 1.5rem;
-	}
-
-	.folha .atendimento li,
-	.folha .passos li {
-		color: var(--color-ink-soft);
-	}
-
-	.folha .atendimento strong,
-	.folha .passos strong {
-		display: block;
-		color: var(--color-ink);
-	}
-	/*
-	 * Sem borda e sem cartao: a chamada nao e mais um bloco de conteudo, e o fim da
-	 * pagina. Repetir a moldura da folha aqui faria as duas competirem.
-	 */
-	.chamada {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 1rem 1.6rem;
-		max-width: 62ch;
-	}
-	.chamada p {
-		flex: 1 1 22ch;
-		color: var(--color-ink-soft);
-		font-size: var(--text-apoio);
-	}
-
 	/* ---------------- pilha de imoveis ---------------- */
 	.pilha {
 		display: grid;
@@ -732,10 +621,6 @@
 	inset: 0 0 auto;
 	z-index: 10;
 }
-.story-nav .barra[data-tema="claro"] {
-	background: rgb(255 255 255 / 0.88);
-	backdrop-filter: blur(12px);
-}
 .story-hero {
 	min-height: min(780px, 100svh);
 	position: relative;
@@ -743,6 +628,9 @@
 	align-items: center;
 	isolation: isolate;
 	color: #fff;
+	/* o ken burns escala a capa ate 1.1: sem recorte ela sai por baixo do scrim e a borda
+	   da secao aparece com a foto crua, sem o veu navy */
+	overflow: clip;
 }
 .story-hero-media,
 .story-hero-scrim {
@@ -784,25 +672,55 @@
 .story-hero .story-kicker {
 	color: var(--color-lime);
 }
+.so-leitor {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
 .story-scroll-hint {
+	/* sem texto ao lado, o disco e o alvo: 56px ja passa o piso de 48px do handoff.
+	   centralizado por margem, e nao por translateX, para o transform sobrar
+	   inteiro para a animacao */
 	position: absolute;
 	bottom: 2rem;
-	left: 50%;
-	transform: translateX(-50%);
-	color: #fff;
-	font-size: var(--text-apoio);
-	/* e um link, e o piso de 48px do handoff vale para ele: media 32px de altura e caia
-	   abaixo do minimo nas tres paginas que usam a classe */
-	display: inline-flex;
-	align-items: center;
-	min-height: 48px;
-	padding-inline: 0.75rem;
+	inset-inline: 0;
+	margin-inline: auto;
+	width: 56px;
+	height: 56px;
+	display: grid;
+	place-items: center;
+	border: 2px solid var(--color-lime);
 	border-radius: 999px;
+	background: rgb(11 27 51 / 0.32);
+	backdrop-filter: blur(8px);
+	box-shadow: 0 0 0 6px rgb(151 215 0 / 0.12);
+	animation: story-seta 1.9s ease-in-out infinite;
 }
-.story-scroll-hint span {
-	margin-left: 0.4rem;
+.story-scroll-hint:hover,
+.story-scroll-hint:focus-visible {
+	background: var(--color-lime);
+	box-shadow: 0 0 0 8px rgb(151 215 0 / 0.22);
+}
+.story-scroll-hint span[aria-hidden] {
 	color: var(--color-lime);
-	font-size: 1.3rem;
+	font-size: 1.6rem;
+	line-height: 1;
+}
+.story-scroll-hint:hover span[aria-hidden],
+.story-scroll-hint:focus-visible span[aria-hidden] {
+	color: var(--color-navy-deep);
+}
+@keyframes story-seta {
+	0%,
+	100% {
+		transform: translateY(-0.25rem);
+	}
+	50% {
+		transform: translateY(0.3rem);
+	}
 }
 .story-section {
 	padding-block: clamp(5rem, 11vw, 9rem);
@@ -1003,9 +921,33 @@
 }
 @media (prefers-reduced-motion: reduce) {
 	.story-hero-media,
+	.story-scroll-hint,
 	.story-revela,
 	.story-passo-image {
 		animation: none;
 		transition: none;
 	}
+}
+
+/* ---------------- troca de rota ---------------- */
+/*
+ * Sem animacao no momento. Duas tentativas ficaram piores que a troca seca:
+ *
+ *   deslizar 4% com fade  — a pagina que entra e a unica camada pintada, entao sair do
+ *                           lugar ou baixar a opacidade descobre o bege do body: dava faixa
+ *                           clara na lateral e lavado branco no meio da troca
+ *   escala 1.015          — nao descobre fundo nenhum, mas em foto de tela cheia le como
+ *                           zoom que vai e volta
+ *
+ * O deslize de verdade precisa da pagina que sai continuar pintada, deslizando junto. Isso
+ * sao duas camadas ao mesmo tempo — o que o <ViewTransition> do React faz e o 19.2 estavel
+ * ainda nao exporta.
+ *
+ * A moldura fica porque a corrente de flex depende dela: o body e coluna flex e o .hero
+ * tira a altura da dobra de um `flex: 1`.
+ */
+.troca-rota {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
 }

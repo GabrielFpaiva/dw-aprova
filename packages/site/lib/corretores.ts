@@ -96,7 +96,6 @@ export const MANIFESTO = {
 /** Cenas 5 e 6, §5. */
 export const CONVITE_COLABORADORES = {
 	tituloPerfis: 'Quem vai acompanhar você?',
-	tituloFechamento: 'Seu imóvel começa com uma boa conversa.',
 }
 
 /** A mensagem aprovada na §5. Mudar exige nova aprovação da DW. */

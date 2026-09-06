@@ -51,7 +51,7 @@ export function Storytelling() {
 	return (
 		<div className="story-page">
 			<div className="story-nav">
-				<Barra tema="claro" />
+				<Barra />
 			</div>
 			<section className="story-hero" aria-labelledby="story-titulo">
 				<div
@@ -65,7 +65,8 @@ export function Storytelling() {
 					<p>Do CPF à chave, três passos para sair do aluguel com o Minha Casa Minha Vida.</p>
 				</div>
 				<a className="story-scroll-hint" href="#modelo">
-					Role para entender <span aria-hidden>↓</span>
+					<span className="so-leitor">Role para entender</span>
+					<span aria-hidden>↓</span>
 				</a>
 			</section>
 
