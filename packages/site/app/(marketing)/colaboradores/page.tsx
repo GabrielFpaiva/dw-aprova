@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Fechamento } from '@/components/colaboradores/Fechamento'
 import { Perfis } from '@/components/colaboradores/Perfis'
 import { Trilha } from '@/components/colaboradores/Trilha'
 import { Barra } from '@/components/hero/Barra'
@@ -14,8 +13,10 @@ export const metadata: Metadata = {
 
 /**
  * A página é um mapa: a trilha verde desce ligando os capítulos, e cada corretor é uma
- * parada dela. Mesma gramática de cenas de /como-funciona — capa sangrando, kicker, faixa
- * navy de fecho — porque as quatro rotas precisam ler como o mesmo site.
+ * parada dela. Mesma gramática de cenas de /como-funciona (capa sangrando, kicker) porque
+ * as quatro rotas precisam ler como o mesmo site. O que ela não tem é a faixa navy de
+ * fecho: aqui os dois CTAs já são o corpo da seção `Perfis`, e repeti-los logo abaixo
+ * dizia a mesma coisa duas vezes.
  *
  * A ordem do DOM é a da narrativa (Diego, William, encontro, contatos) qualquer que seja a
  * composição visual, porque é ela que o leitor de tela percorre. O componente `Mapa` é
@@ -26,7 +27,7 @@ export default function Colaboradores() {
 	return (
 		<main className="story-page">
 			<div className="story-nav">
-				<Barra tema="escuro" />
+				<Barra />
 			</div>
 
 			<section className="story-hero colab-hero" aria-labelledby="colaboradores-titulo">
@@ -38,13 +39,13 @@ export default function Colaboradores() {
 					<p>{ABERTURA_COLABORADORES.frase}</p>
 				</div>
 				<a className="story-scroll-hint" href="#trilha-titulo">
-					{ABERTURA_COLABORADORES.convite} <span aria-hidden>↓</span>
+					<span className="so-leitor">{ABERTURA_COLABORADORES.convite}</span>
+					<span aria-hidden>↓</span>
 				</a>
 			</section>
 
 			<Trilha />
 			<Perfis />
-			<Fechamento />
 		</main>
 	)
 }

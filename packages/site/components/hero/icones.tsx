@@ -33,14 +33,6 @@ export function IconeCheque({ tamanho = 14 }: Props) {
 	)
 }
 
-export function IconeSeta({ tamanho = 20, lado = 'direita' }: Props & { lado?: 'esquerda' | 'direita' }) {
-	return (
-		<svg {...traco} width={tamanho} height={tamanho} strokeWidth={2.4} aria-hidden="true">
-			<path d={lado === 'esquerda' ? 'M15 18 9 12l6-6' : 'm9 18 6-6-6-6'} />
-		</svg>
-	)
-}
-
 /**
  * Marca do WhatsApp, do arquivo oficial (svgrepo). Não segue o traço do Lucide de
  * propósito: é logo de terceiro, e redesenhar marca alheia no nosso traço descaracteriza

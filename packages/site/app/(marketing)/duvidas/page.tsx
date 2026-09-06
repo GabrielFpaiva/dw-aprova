@@ -25,7 +25,7 @@ export default function Duvidas() {
 	return (
 		<main className="story-page">
 			<div className="story-nav">
-				<Barra tema="claro" />
+				<Barra />
 			</div>
 
 			<section className="story-hero faq-hero" aria-labelledby="duvidas-titulo">
@@ -37,7 +37,8 @@ export default function Duvidas() {
 					<p>{TOPO_DUVIDAS.apoio}</p>
 				</div>
 				<a className="story-scroll-hint" href="#perguntas">
-					Role para as respostas <span aria-hidden>↓</span>
+					<span className="so-leitor">Role para as respostas</span>
+					<span aria-hidden>↓</span>
 				</a>
 			</section>
 

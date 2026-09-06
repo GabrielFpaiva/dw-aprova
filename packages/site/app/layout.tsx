@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Nunito_Sans } from 'next/font/google'
+import { TrocaDeRota } from '@/components/TrocaDeRota'
 import { PODE_INDEXAR, URL_SITE } from '@/lib/site'
 import './globals.css'
 
@@ -42,7 +43,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang="pt-BR" className={nunito.variable}>
-			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>{children}</body>
+			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>
+				<TrocaDeRota>{children}</TrocaDeRota>
+			</body>
 		</html>
 	)
 }

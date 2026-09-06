@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
+import { sentidoEntre } from '@/lib/transicao'
 
 /**
  * Barra de navegação.
@@ -11,24 +12,39 @@ import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
  * enquanto o aplicativo não for lançado, e o botão leva ao WhatsApp dos corretores —
  * não a download, não a cadastro.
  *
- * Dois temas porque ela vive em dois fundos: sobre o vídeo da dobra e sobre o bege das
- * páginas internas. É o mesmo componente para que a página atual continue marcada onde
- * quer que a pessoa esteja.
+ * Vive sempre sobre imagem escura — o vídeo da dobra e as capas sangrando das rotas
+ * internas —, e por isso tem um desenho só. É o mesmo componente em todas elas para que a
+ * página atual continue marcada onde quer que a pessoa esteja.
+ *
+ * É também o único lugar do site com link interno, e por isso é daqui que sai o sentido da
+ * troca de página: o clique escreve `data-sentido` no `<html>` e a navegação segue normal.
+ * A animação em si é da `TrocaDeRota`. Escrever o atributo é síncrono e acontece antes de o
+ * `Link` navegar, então a rota nova já nasce sabendo de que lado entrar.
  */
-export function Barra({ tema = 'escuro' }: { tema?: 'escuro' | 'claro' }) {
+export function Barra() {
 	const rota = usePathname()
 
+	const marcarSentido = (destino: string) => {
+		const sentido = sentidoEntre(rota, destino)
+		if (sentido) document.documentElement.dataset.sentido = sentido
+	}
+
 	return (
-		<div className="barra" data-tema={tema}>
+		<div className="barra">
 			<div className="barra-conteudo">
-				<Link href="/" className="marca-dw">
+				<Link href="/" className="marca-dw" onClick={() => marcarSentido('/')}>
 					<i />
 					dwimoveisjp
 				</Link>
 
 				<nav aria-label="Seções">
 					{NAVEGACAO.map(item => (
-						<Link key={item.href} href={item.href} aria-current={rota === item.href ? 'page' : undefined}>
+						<Link
+							key={item.href}
+							href={item.href}
+							aria-current={rota === item.href ? 'page' : undefined}
+							onClick={() => marcarSentido(item.href)}
+						>
 							{item.rotulo}
 						</Link>
 					))}

@@ -77,8 +77,9 @@
 	position: relative;
 	margin-top: 3rem;
 	display: grid;
-	/* o vao entre capitulos e o que faz um sair de cena antes do proximo entrar */
-	gap: clamp(4.5rem, 14vw, 11rem);
+	/* o vao entre capitulos. Quem separa um do outro e o `min-height` do .marco, que ja
+	   da uma tela por capitulo; o gap so marca a virada, e em 11rem virava buraco */
+	gap: clamp(2rem, 5vw, 4rem);
 }
 /* a linha e o caminho. Decorativa: quem nao ve a tela nao perde informacao nenhuma. */
 .mapa-linha {
@@ -281,12 +282,6 @@
 	.perfil[data-luz="acesa"]::before {
 		opacity: 1;
 	}
-}
-
-.fechamento-acoes {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.8rem;
 }
 
 /* ---------------- tablet e desktop ---------------- */
