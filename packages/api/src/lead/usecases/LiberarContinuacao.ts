@@ -23,8 +23,9 @@ export const LiberarContinuacaoOutputSchema = z.object({
 
 /**
  * O corretor destrava a continuação na mão. Não pede aprovação a ninguém, mas o motivo é
- * obrigatório e fica gravado com autor e data — é o registro imutável que a regra exige
- * enquanto `EventoAuditoria` não existe.
+ * obrigatório e fica gravado com autor e data — o rastro possível enquanto `EventoAuditoria`
+ * não existe: resistente a adulteração, não à prova dela, porque a própria API regrava a
+ * linha com a service role.
  *
  * Lead e jornada mudam na mesma transação: metade disso é pior que nada. Lead recuperado com
  * jornada travada deixa o cliente olhando uma tela dizendo que ele não pode continuar.

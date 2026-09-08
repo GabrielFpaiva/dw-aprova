@@ -73,15 +73,24 @@ NOVO → CONTATO_PENDENTE → CONTATO_REALIZADO → EM_AVALIACAO
                                                        CONTATO_PENDENTE
 ```
 
-`RECUPERADO` é terminal e alcançável **de qualquer estado não terminal**, mas exclusivamente
-pela `liberar()`, que exige motivo. `registrarContato()` recusa esse destino. São duas regras
-que se sustentam: obrigar o corretor a clicar por três estados antes de poder destravar seria
+`RECUPERADO` é terminal e alcançável **de qualquer etapa do fluxo de contato** — `NOVO`,
+`CONTATO_PENDENTE`, `CONTATO_REALIZADO` e `EM_AVALIACAO` —, mas exclusivamente pela
+`liberar()`, que exige motivo. `registrarContato()` recusa esse destino. São duas regras que
+se sustentam: obrigar o corretor a clicar por três estados antes de poder destravar seria
 burocracia que nenhuma tela pede, e deixar `registrarContato` chegar lá abriria um caminho de
 recuperar sem motivo — que é justamente o rastro de que a regra não abre mão.
 
-`SEM_POSSIBILIDADE` **não** é terminal: a tela chama esse estado de "sem possibilidade *no
-momento*", e a saída é uma decisão do corretor sobre agora, não sobre sempre. Retomar devolve
-o lead para `CONTATO_PENDENTE`.
+`SEM_POSSIBILIDADE` **não** é terminal, mas também não libera direto: a tela chama esse estado
+de "sem possibilidade *no momento*", e a saída é uma decisão do corretor sobre agora, não sobre
+sempre. De lá o lead é **retomado primeiro** — `registrarContato(CONTATO_PENDENTE)` — e
+liberado depois. A ordem é querida: quem declarou o lead inviável e mudou de ideia devolve a
+pessoa à fila antes de destravar a jornada dela, de modo que a liberação sempre sai de um
+estado em que existe contato acontecendo, e a fila da B02 mostra o lead vivo de novo em vez de
+saltar de "sem possibilidade" para "recuperado" sem passo visível. São dois cliques, e o
+segundo é o que já era obrigatório de qualquer forma.
+
+A ordem inversa — liberar de `SEM_POSSIBILIDADE` e só então voltar — não existe: `liberar()`
+recusa, e `Lead.test.ts` fixa isso.
 
 Um lead por cliente. O bloqueio só acontece saindo de `CPF_INFORMADO`, e a jornada não volta
 para lá, então a pessoa não é bloqueada duas vezes.
@@ -92,9 +101,12 @@ O corretor libera a continuação sem pedir aprovação a ninguém, mas **o moti
 a entidade recusa ausência e recusa string vazia. Junto com o motivo ficam gravados quem
 liberou e quando.
 
-Isso é o registro imutável que a regra pede, na ausência de `EventoAuditoria`: o lead nunca
-apaga o motivo de uma liberação, e uma liberação não pode ser desfeita para esconder o
-rastro.
+Na ausência de `EventoAuditoria`, é o rastro possível — resistente a adulteração, não à prova
+dela. A entidade não apaga o motivo de uma liberação e não deixa liberar duas vezes, mas as
+três colunas entram no `set` do `save`, a API fala com o banco pela service role e `liberadoEm`
+é o relógio do servidor de aplicação: quem alcança o código ou o banco reescreve a linha sem
+deixar marca. Quem responde por rastro de verdade — anexo, autor e horário que não se
+reescrevem — é o `EventoAuditoria`, que é de outra task.
 
 ## A transição que falta na `Jornada`
 
@@ -105,10 +117,13 @@ pessoa. E hoje o bloqueio é beco sem saída:
 [EstadoJornada.BLOQUEADO_CORRETOR]: [],
 ```
 
-Entra `BLOQUEADO_CORRETOR → PODE_CONTINUAR` e o método `liberadaPeloCorretor()`. A mudança é
-aditiva: nenhuma transição existente muda, nenhum estado de passagem é dividido, nenhum
-comportamento atual quebra. É o único ponto deste trabalho que toca o agregado `jornada`, e
-o PR sinaliza isso no corpo.
+Entra `BLOQUEADO_CORRETOR → PODE_CONTINUAR` e o método `liberadaPeloCorretor()`. Nenhuma
+transição existente muda e nenhum estado de passagem é dividido, mas a aresta nova não é
+privada de quem a pediu: `serasaLiberou()` também pousa em `PODE_CONTINUAR`, e sem guarda de
+origem passaria a desbloquear pelo Serasa uma jornada que só uma pessoa deveria destravar.
+Por isso `serasaLiberou()` ganha a guarda espelhada — só sai de `CPF_INFORMADO` —, como
+`liberadaPeloCorretor()` só sai de `BLOQUEADO_CORRETOR`. São dois commits tocando o agregado
+`jornada` neste trabalho, ambos sinalizados no corpo.
 
 Sem ela, `LiberarContinuacao` mudaria o estado do lead e não destravaria nada — a
 funcionalidade pela metade, com a tela B03 mentindo para o corretor.
@@ -157,7 +172,7 @@ Migrations pelo Drizzle, como sempre. Nada de criar tabela pelo Studio.
 | `AbrirLead` | `ADMIN_GERAL`, `CORRETOR` | Abre o acompanhamento de um cliente com jornada bloqueada |
 | `ListarClientes` | `ADMIN_GERAL`, `CORRETOR`, `CORRESPONDENTE` | Carteira conforme o escopo acima |
 | `ObterCliente` | idem | Resumo do cliente, respeitando o mesmo escopo |
-| `ListarLeads` | `ADMIN_GERAL`, `CORRETOR` | A fila de bloqueados da tela B02 |
+| `ListarLeads` | `ADMIN_GERAL`, `CORRETOR`, `CORRESPONDENTE` | A fila de bloqueados da tela B02 |
 | `RegistrarContato` | `ADMIN_GERAL`, `CORRETOR` | Move o lead para o estado informado |
 | `LiberarContinuacao` | `ADMIN_GERAL`, `CORRETOR` | Motivo obrigatório; destrava a jornada |
 | `EncerrarSemPossibilidade` | `ADMIN_GERAL`, `CORRETOR` | A saída lateral |
@@ -176,6 +191,13 @@ aqui que o bloqueio desemboca.
 não é uma esteira, e é a entidade que diz se aquele salto é legítimo. É também por ele que um
 lead sai de `SEM_POSSIBILIDADE` de volta para `CONTATO_PENDENTE` — retomar não é um usecase
 próprio, é a mesma transição de sempre.
+
+`ListarLeads` inclui o `CORRESPONDENTE` de propósito, como `ListarClientes`: hoje o escopo
+dele é vazio, e uma lista vazia é resposta melhor que 403 para quem tem a tela e ainda não tem
+processo atribuído. Os quatro usecases que mexem em lead ficam em `ADMIN_GERAL` e `CORRETOR`, e
+carregam o lead **dentro do escopo de quem chamou**: fora da carteira responde
+`LEAD_NAO_ENCONTRADO`, o mesmo que lead inexistente, para o erro não contar a um corretor que
+aquele lead é de outro.
 
 Todo import de token de DI carrega o `// biome-ignore lint/style/useImportType`, pela
 armadilha registrada no `CLAUDE.md`.
