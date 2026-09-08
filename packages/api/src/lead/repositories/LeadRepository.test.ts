@@ -1,0 +1,113 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { Lead } from '@lead/entities'
+import { EstadoLead } from '@lead/enums'
+import { INSTANCE_REGISTRY } from '@lead/registry'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { LeadRepository } from './LeadRepository'
+
+const CPF_A = '52998224725'
+const CPF_B = '15350946056'
+
+describe('LeadRepository', () => {
+	let testBed: TestBed
+	let leads: LeadRepository
+	let clientes: ClienteRepository
+
+	beforeAll(async () => {
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY],
+			tables: TABELAS,
+		})
+		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
+	})
+
+	beforeEach(async () => {
+		await testBed.reset()
+		await semearCorretores()
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	const clienteSalvo = async (cpf: string, corretorId?: string) => {
+		const cliente = Cliente.create({ cpf, corretorId })
+		await clientes.save(cliente)
+		return cliente
+	}
+
+	it('grava e lê pelo id', async () => {
+		const cliente = await clienteSalvo(CPF_A)
+		const lead = Lead.create({ clienteId: cliente.id.value })
+		await leads.save(lead)
+
+		expect((await leads.findById(lead.id.value))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('acha pelo cliente', async () => {
+		const cliente = await clienteSalvo(CPF_A)
+		await leads.save(Lead.create({ clienteId: cliente.id.value }))
+
+		expect((await leads.findByClienteId(cliente.id.value))?.clienteId.value).toBe(cliente.id.value)
+	})
+
+	it('preserva o rastro da liberação na ida e na volta', async () => {
+		const cliente = await clienteSalvo(CPF_A)
+		const lead = Lead.create({ clienteId: cliente.id.value })
+		lead.liberar({ motivo: 'Comprovou renda por fora', usuarioId: CORRETOR_ID })
+		await leads.save(lead)
+
+		const lido = await leads.findById(lead.id.value)
+
+		expect(lido?.estado).toBe(EstadoLead.RECUPERADO)
+		expect(lido?.motivoLiberacao).toBe('Comprovou renda por fora')
+		expect(lido?.liberadoPor?.value).toBe(CORRETOR_ID)
+		expect(lido?.liberadoEm).toBeInstanceOf(Date)
+	})
+
+	it('regrava o mesmo lead sem duplicar', async () => {
+		const cliente = await clienteSalvo(CPF_A)
+		const lead = Lead.create({ clienteId: cliente.id.value })
+		await leads.save(lead)
+
+		lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
+		await leads.save(lead)
+
+		expect((await leads.findById(lead.id.value))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+		expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+	})
+
+	describe('findMany', () => {
+		it('CARTEIRA devolve só os leads dos clientes do corretor', async () => {
+			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const alheio = await clienteSalvo(CPF_B, OUTRO_CORRETOR)
+			await leads.save(Lead.create({ clienteId: meu.id.value }))
+			await leads.save(Lead.create({ clienteId: alheio.id.value }))
+
+			const encontrados = await leads.findMany({ tipo: 'CARTEIRA', corretorId: CORRETOR_ID })
+
+			expect(encontrados).toHaveLength(1)
+			expect(encontrados[0]?.clienteId.value).toBe(meu.id.value)
+		})
+
+		it('TODOS devolve a fila inteira', async () => {
+			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const alheio = await clienteSalvo(CPF_B, OUTRO_CORRETOR)
+			await leads.save(Lead.create({ clienteId: meu.id.value }))
+			await leads.save(Lead.create({ clienteId: alheio.id.value }))
+
+			expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(2)
+		})
+
+		it('NENHUM devolve vazio', async () => {
+			const cliente = await clienteSalvo(CPF_A, CORRETOR_ID)
+			await leads.save(Lead.create({ clienteId: cliente.id.value }))
+
+			expect(await leads.findMany({ tipo: 'NENHUM' })).toEqual([])
+		})
+	})
+})
