@@ -65,6 +65,28 @@ export class MockUnidadeRepository extends UnidadeRepository {
 	async save(u: Unidade): Promise<void> {
 		this.registros.set(u.id.value, copiarUnidade(u))
 	}
+	async updateMetadata(u: Unidade): Promise<void> {
+		const atual = this.registros.get(u.id.value)
+		if (!atual) return
+		this.registros.set(
+			u.id.value,
+			copiarUnidade(
+				Unidade.restore({
+					id: u.id.value,
+					empreendimentoId: u.empreendimentoId.value,
+					bloco: u.bloco,
+					numero: u.numero,
+					andar: u.andar,
+					planta: u.planta,
+					quartos: u.quartos,
+					metragem: u.metragem,
+					valor: u.valor,
+					estado: atual.estado,
+					motivoBloqueio: atual.motivoBloqueio,
+				}),
+			),
+		)
+	}
 	async saveHistorico(h: UnidadeHistorico): Promise<void> {
 		const lista = this.historico.get(h.unidadeId) ?? []
 		lista.push({ ...h })

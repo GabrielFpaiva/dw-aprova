@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Nunito_Sans } from 'next/font/google'
 import { TrocaDeRota } from '@/components/TrocaDeRota'
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 		<html lang="pt-BR" className={nunito.variable}>
 			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>
 				<TrocaDeRota>{children}</TrocaDeRota>
+				<Analytics />
 			</body>
 		</html>
 	)

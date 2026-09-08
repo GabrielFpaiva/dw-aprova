@@ -112,6 +112,7 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 					empreendimentoId: u.empreendimentoId.value,
 					bloco: u.bloco,
 					numero: u.numero,
+					andar: u.andar,
 					estado: u.estado,
 					motivoBloqueio: u.motivoBloqueio,
 					planta: u.planta,
@@ -121,6 +122,22 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 					updatedAt: new Date(),
 				},
 			})
+	}
+	async updateMetadata(u: Unidade, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(unidade)
+			.set({
+				empreendimentoId: u.empreendimentoId.value,
+				bloco: u.bloco,
+				numero: u.numero,
+				andar: u.andar,
+				planta: u.planta,
+				quartos: u.quartos,
+				metragem: String(u.metragem),
+				valor: u.valor,
+				updatedAt: new Date(),
+			})
+			.where(eq(unidade.id, u.id.value))
 	}
 	async saveHistorico(h: UnidadeHistorico, tx?: Transaction): Promise<void> {
 		await (tx ?? db)

@@ -74,6 +74,7 @@ const viewEmpreendimento = async (e: Empreendimento, storage: DocumentoStorage) 
 	galeria: await Promise.all(
 		e.galeria.map(path => storage.signedDownloadUrl(path, 3600).then(result => result.url)),
 	),
+	galeriaChaves: e.galeria,
 	publicado: e.publicado,
 })
 
@@ -176,6 +177,7 @@ const empreendimentoViewSchema = z.object({
 	descricao: z.string(),
 	caracteristicas: z.array(z.string()),
 	galeria: z.array(z.string()),
+	galeriaChaves: z.array(z.string()),
 	publicado: z.boolean(),
 })
 export const ListarEmpreendimentosOutputSchema = z.object({
@@ -288,7 +290,7 @@ export class EditarUnidade extends Handler<
 		if (outra) throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
 		const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
 		try {
-			await this.repo.save(u, ctx.tx)
+			await this.repo.updateMetadata(u, ctx.tx)
 		} catch (e) {
 			if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
 				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
@@ -418,6 +420,7 @@ export class ObterHistoricoDaUnidade extends Handler<
 	readonly name = 'obter_historico_unidade'
 	readonly inputSchema = ObterHistoricoInputSchema
 	readonly outputSchema = ObterHistoricoOutputSchema
+	override readonly papeis = admin
 	constructor(private readonly unidades: UnidadeRepository) {
 		super()
 	}

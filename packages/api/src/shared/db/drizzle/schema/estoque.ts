@@ -1,5 +1,6 @@
 import {
 	boolean,
+	index,
 	integer,
 	jsonb,
 	numeric,
@@ -62,14 +63,18 @@ export const unidade = pgTable(
 	],
 ).enableRLS()
 
-export const unidadeHistorico = pgTable('unidade_historico', {
-	id: uuid('id').defaultRandom().primaryKey(),
-	unidadeId: uuid('unidade_id')
-		.notNull()
-		.references(() => unidade.id),
-	de: estadoUnidade('de').notNull(),
-	para: estadoUnidade('para').notNull(),
-	motivo: text('motivo'),
-	usuarioId: uuid('usuario_id').notNull(),
-	criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
-}).enableRLS()
+export const unidadeHistorico = pgTable(
+	'unidade_historico',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		unidadeId: uuid('unidade_id')
+			.notNull()
+			.references(() => unidade.id),
+		de: estadoUnidade('de').notNull(),
+		para: estadoUnidade('para').notNull(),
+		motivo: text('motivo'),
+		usuarioId: uuid('usuario_id').notNull(),
+		criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+	},
+	table => [index('unidade_historico_unidade_id_idx').on(table.unidadeId)],
+).enableRLS()

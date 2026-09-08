@@ -31,6 +31,7 @@ export abstract class UnidadeRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Unidade | null>
 	abstract list(filtro: FiltroUnidade, tx?: Transaction): Promise<Unidade[]>
 	abstract save(unidade: Unidade, tx?: Transaction): Promise<void>
+	abstract updateMetadata(unidade: Unidade, tx?: Transaction): Promise<void>
 	abstract saveHistorico(historico: UnidadeHistorico, tx?: Transaction): Promise<void>
 	abstract listHistorico(unidadeId: string, tx?: Transaction): Promise<UnidadeHistorico[]>
 }
