@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { Jornada } from '@jornada/entities'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
+import { EstadoLead } from '@lead/enums'
+import { INSTANCE_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { AbrirLead } from './AbrirLead'
+
+const CPF_A = '52998224725'
+
+const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
+	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
+})
+
+describe('AbrirLead', () => {
+	let testBed: TestBed
+	let leads: LeadRepository
+	let clientes: ClienteRepository
+	let jornadas: JornadaRepository
+	let abrirLead: AbrirLead
+	let clienteId: string
+
+	beforeAll(async () => {
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			tables: TABELAS,
+		})
+		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
+		jornadas = testBed.resolve(JornadaRepository)
+		abrirLead = testBed.resolve(AbrirLead)
+	})
+
+	beforeEach(async () => {
+		await testBed.reset()
+		await semearCorretores()
+		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		await clientes.save(cliente)
+		clienteId = cliente.id.value
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	const jornadaBloqueada = async () => {
+		const jornada = Jornada.create({ clienteId })
+		jornada.serasaBloqueou()
+		await jornadas.save(jornada)
+	}
+
+	it('abre o lead em NOVO para quem foi bloqueado', async () => {
+		await jornadaBloqueada()
+
+		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+
+		expect((await leads.findById(leadId))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('recusa cliente que não existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			abrirLead.execute({ clienteId: '00000000-0000-4000-8000-000000000000' }, como(Papel.ADMIN_GERAL)),
+		)
+
+		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+	})
+
+	it('recusa quem não está bloqueado', async () => {
+		const jornada = Jornada.create({ clienteId })
+		jornada.serasaLiberou()
+		await jornadas.save(jornada)
+
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+
+		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+	})
+
+	it('recusa cliente que nem começou a jornada', async () => {
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+
+		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+	})
+
+	it('recusa abrir o segundo lead para o mesmo cliente', async () => {
+		await jornadaBloqueada()
+		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+
+		expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
+	})
+
+	it('o correspondente não abre lead', async () => {
+		await jornadaBloqueada()
+
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRESPONDENTE)))
+
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+})
