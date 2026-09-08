@@ -54,6 +54,23 @@ const TELAS_DE_DOCUMENTO: EstadoJornada[] = [
 	EstadoJornada.DOCUMENTOS_PENDENTES,
 ]
 
+// A renda é escolhida ao entrar em TIPO_RENDA_ESCOLHIDO e nunca é limpa depois. Logo,
+// "tem renda" é exatamente "é alcançável a partir de TIPO_RENDA_ESCOLHIDO". Derivado de
+// TRANSICOES em vez de escrito à mão: uma lista paralela sairia de sincronia na primeira
+// transição nova, e a divergência só apareceria como linha recusada em produção.
+const ESTADOS_COM_RENDA: ReadonlySet<EstadoJornada> = (() => {
+	const alcancados = new Set<EstadoJornada>()
+	const pendentes: EstadoJornada[] = [EstadoJornada.TIPO_RENDA_ESCOLHIDO]
+
+	for (let atual = pendentes.pop(); atual !== undefined; atual = pendentes.pop()) {
+		if (alcancados.has(atual)) continue
+		alcancados.add(atual)
+		pendentes.push(...TRANSICOES[atual])
+	}
+
+	return alcancados
+})()
+
 export interface JornadaProps {
 	id: string
 	clienteId: string
@@ -77,7 +94,42 @@ export class Jornada extends AggregateRoot {
 		return new Jornada(new Id(), new Id(clienteId), EstadoJornada.CPF_INFORMADO, null, 0)
 	}
 
+	/**
+	 * Ressuscita do banco revalidando o que `create` e os métodos de transição garantem.
+	 *
+	 * Sem isto, uma linha corrompida entrava calada e só quebrava numa transição adiante,
+	 * longe da causa — ou pior, não quebrava: renda nula em estado de documento fazia
+	 * `telaAtual()` mandar um autônomo para a lista de contracheques.
+	 */
 	static restore(props: JornadaProps): Jornada {
+		const corromper = (motivo: string, valor: unknown): never => {
+			throw new BaseError<DomainErrors>('JORNADA_CORROMPIDA', { id: props.id, motivo, valor })
+		}
+
+		if (!Object.values(EstadoJornada).includes(props.estado)) {
+			corromper('estado desconhecido', props.estado)
+		}
+
+		if (props.tipoRenda !== null && !Object.values(TipoRenda).includes(props.tipoRenda)) {
+			corromper('tipo de renda desconhecido', props.tipoRenda)
+		}
+
+		if (
+			!Number.isInteger(props.documentosEnviados) ||
+			props.documentosEnviados < 0 ||
+			props.documentosEnviados > DOCUMENTOS_EXIGIDOS
+		) {
+			corromper(`documentos enviados fora de 0..${DOCUMENTOS_EXIGIDOS}`, props.documentosEnviados)
+		}
+
+		const deveTerRenda = ESTADOS_COM_RENDA.has(props.estado)
+		if (deveTerRenda && props.tipoRenda === null) {
+			corromper(`${props.estado} exige tipo de renda`, props.tipoRenda)
+		}
+		if (!deveTerRenda && props.tipoRenda !== null) {
+			corromper(`${props.estado} não admite tipo de renda`, props.tipoRenda)
+		}
+
 		return new Jornada(
 			new Id(props.id),
 			new Id(props.clienteId),

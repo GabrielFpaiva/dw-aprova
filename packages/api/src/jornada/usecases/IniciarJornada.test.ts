@@ -50,4 +50,32 @@ describe('IniciarJornada', () => {
 
 		expect(error).not.toBeNull()
 	})
+
+	// O usecase consultava e só então gravava: duas requisições simultâneas passavam as duas
+	// pelo `if (existente)`. O unique em `cliente_id` salvava o dado, mas o erro do Postgres
+	// não estava mapeado e o cliente levava 500 no primeiro toque do app — onde duplo toque
+	// no botão já reproduz.
+	it('sob corrida, deixa exatamente uma jornada nascer', async () => {
+		const resultados = await Promise.allSettled([
+			iniciarJornada.execute({ clienteId: CLIENTE_ID }),
+			iniciarJornada.execute({ clienteId: CLIENTE_ID }),
+		])
+
+		const vencedoras = resultados.filter(r => r.status === 'fulfilled')
+		const perdedoras = resultados.filter(r => r.status === 'rejected')
+
+		expect(vencedoras).toHaveLength(1)
+		expect(perdedoras).toHaveLength(1)
+	})
+
+	it('sob corrida, a perdedora recebe JORNADA_JA_INICIADA e não erro de banco', async () => {
+		const resultados = await Promise.allSettled([
+			iniciarJornada.execute({ clienteId: CLIENTE_ID }),
+			iniciarJornada.execute({ clienteId: CLIENTE_ID }),
+		])
+
+		const perdedora = resultados.find(r => r.status === 'rejected') as PromiseRejectedResult | undefined
+
+		expect((perdedora?.reason as BaseError | undefined)?.code).toBe('JORNADA_JA_INICIADA')
+	})
 })

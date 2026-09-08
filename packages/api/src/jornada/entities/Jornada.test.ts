@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
 import { BaseError } from '@shared/types/BaseError'
-import { Jornada } from './Jornada'
+import { Jornada, type JornadaProps } from './Jornada'
 
 const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+
+// Escrito à mão de propósito. A entidade deriva o mesmo conjunto percorrendo TRANSICOES;
+// se o teste importasse aquele cálculo, os dois erravam juntos e calados.
+const ESTADOS_COM_RENDA: EstadoJornada[] = [
+	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+	EstadoJornada.DOCUMENTOS_PENDENTES,
+	EstadoJornada.EM_ANALISE,
+	EstadoJornada.APROVADA,
+	EstadoJornada.PENDENTE,
+	EstadoJornada.RECUSADA,
+	EstadoJornada.CONTA_LIBERADA,
+	EstadoJornada.CONTA_CRIADA,
+]
 
 const novaJornada = () => Jornada.create({ clienteId: CLIENTE_ID })
 
@@ -236,7 +249,7 @@ describe('Jornada', () => {
 					id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
 					clienteId: CLIENTE_ID,
 					estado,
-					tipoRenda: TipoRenda.CLT,
+					tipoRenda: ESTADOS_COM_RENDA.includes(estado) ? TipoRenda.CLT : null,
 					documentosEnviados: 0,
 				})
 				expect(Object.values(TelaId)).toContain(j.telaAtual())
@@ -257,6 +270,73 @@ describe('Jornada', () => {
 			expect(j.id.value).toBe('9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60')
 			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
 			expect(j.documentosEnviados).toBe(4)
+		})
+	})
+
+	// Uma linha corrompida no banco ressuscitava sem reclamar e só quebrava numa transição
+	// adiante, longe da causa. `restore` agora valida o que `create` e os métodos garantem.
+	describe('restore recusa linha corrompida', () => {
+		const props = (over: Partial<JornadaProps> = {}): JornadaProps => ({
+			id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
+			clienteId: CLIENTE_ID,
+			estado: EstadoJornada.EM_ANALISE,
+			tipoRenda: TipoRenda.CLT,
+			documentosEnviados: 4,
+			...over,
+		})
+
+		const esperaCorrompida = (over: Partial<JornadaProps>) => {
+			try {
+				Jornada.restore(props(over))
+			} catch (erro) {
+				expect(erro).toBeInstanceOf(BaseError)
+				expect((erro as BaseError).code).toBe('JORNADA_CORROMPIDA')
+				return
+			}
+			throw new Error('restore aceitou props corrompida')
+		}
+
+		it('recusa estado que não existe', () => {
+			esperaCorrompida({ estado: 'ENVIADO_PARA_O_LIMBO' as EstadoJornada })
+		})
+
+		it('recusa tipo de renda que não existe', () => {
+			esperaCorrompida({ tipoRenda: 'PIX' as TipoRenda })
+		})
+
+		it('recusa documentos enviados negativo', () => {
+			esperaCorrompida({ documentosEnviados: -1 })
+		})
+
+		it('recusa documentos enviados acima do exigido', () => {
+			esperaCorrompida({ documentosEnviados: 5 })
+		})
+
+		it('recusa documentos enviados fracionado', () => {
+			esperaCorrompida({ documentosEnviados: 1.5 })
+		})
+
+		// A renda é escolhida ao entrar em TIPO_RENDA_ESCOLHIDO e nunca é limpa depois.
+		// Os dois lados são impossíveis pelos métodos, então os dois são corrupção.
+		it('recusa renda escolhida antes de TIPO_RENDA_ESCOLHIDO', () => {
+			esperaCorrompida({
+				estado: EstadoJornada.CPF_INFORMADO,
+				tipoRenda: TipoRenda.CLT,
+				documentosEnviados: 0,
+			})
+		})
+
+		it('recusa renda ausente em DOCUMENTOS_PENDENTES', () => {
+			esperaCorrompida({ estado: EstadoJornada.DOCUMENTOS_PENDENTES, tipoRenda: null })
+		})
+
+		it('aceita a linha íntegra que o banco escreve de verdade', () => {
+			expect(Jornada.restore(props()).estado).toBe(EstadoJornada.EM_ANALISE)
+			expect(
+				Jornada.restore(
+					props({ estado: EstadoJornada.CPF_INFORMADO, tipoRenda: null, documentosEnviados: 0 }),
+				).estado,
+			).toBe(EstadoJornada.CPF_INFORMADO)
 		})
 	})
 })
