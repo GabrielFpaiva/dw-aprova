@@ -11,11 +11,16 @@ O ambiente local é o Supabase CLI, então precisa de um Docker rodando antes do
 bun install
 cp .env.example .env
 bun run stack:up
+supabase seed buckets --local
 bun x nx run api:migrate:dev
 bun x nx run api:dev
 ```
 
 A API sobe em http://localhost:3333 e o Studio em http://127.0.0.1:54323.
+
+O seed prepara o bucket privado `documentos` declarado em `supabase/config.toml`.
+Rode também em uma stack local já existente: sem o bucket, os testes de Storage
+falham com `ARQUIVO_NAO_ENCONTRADO` ao solicitar a URL de upload.
 
 O `.env.example` já vem com as chaves locais do Supabase CLI, que são fixas e iguais para
 todo mundo. Se alguma divergir, `bun run stack:status` mostra as da sua máquina.
@@ -50,6 +55,7 @@ docs            specs, planos e o handoff da landing
 
 ## Documentos
 
+- Sprint atual e diagnóstico: `docs/sprint-atual.md`
 - Arquitetura: `docs/superpowers/specs/2026-09-02-dw-aprova-arquitetura-design.md`
 - Banco, arquivos e autenticação: `docs/superpowers/specs/2026-09-03-supabase-banco-e-storage-design.md`
 - Plano em execução: `docs/superpowers/plans/2026-09-02-fundacao-monorepo-e-jornada.md`
