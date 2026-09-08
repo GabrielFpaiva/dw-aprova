@@ -29,4 +29,13 @@ export class MockClienteRepository extends ClienteRepository {
 	async save(cliente: Cliente): Promise<void> {
 		this.registros.set(cliente.id.value, cliente)
 	}
+
+	/** Sem concorrência de verdade aqui: o mock só precisa respeitar a mesma regra do CPF. */
+	async insertOrFind(cliente: Cliente): Promise<Cliente> {
+		const existente = await this.findByCpf(cliente.cpf.value)
+		if (existente) return existente
+
+		await this.save(cliente)
+		return cliente
+	}
 }

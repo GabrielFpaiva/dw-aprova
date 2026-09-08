@@ -16,4 +16,10 @@ export abstract class LeadRepository {
 	abstract findByClienteId(clienteId: string, tx?: Transaction): Promise<Lead | null>
 	abstract findMany(escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead[]>
 	abstract save(lead: Lead, tx?: Transaction): Promise<void>
+	/**
+	 * Insere e devolve o lead que ficou na tabela: o recebido, ou o que outra chamada
+	 * simultânea abriu antes para o mesmo cliente. Um lead por cliente é regra do banco —
+	 * `cliente_id` é unique —, e `AbrirLead` compara os ids para saber qual dos dois foi.
+	 */
+	abstract insertOrFind(lead: Lead, tx?: Transaction): Promise<Lead>
 }

@@ -70,6 +70,10 @@ export class DrizzleLeadRepository extends LeadRepository {
 		return rows.map(row => toEntity(row.lead))
 	}
 
+	/**
+	 * Regrava a linha daquele id. O conflito é no id de propósito: aqui é o mesmo lead
+	 * mudando de estado. Abrir lead novo é `insertOrFind`, que trata o `cliente_id`.
+	 */
 	async save(entity: Lead, tx?: Transaction): Promise<void> {
 		const conn = tx ?? db
 		const valores = {
@@ -84,5 +88,34 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.insert(leadTable)
 			.values({ id: entity.id.value, clienteId: entity.clienteId.value, ...valores })
 			.onConflictDoUpdate({ target: leadTable.id, set: valores })
+	}
+
+	/**
+	 * `ON CONFLICT (cliente_id) DO NOTHING` em vez de deixar estourar a violação de
+	 * unicidade: quem perde a corrida não devolve linha, e a releitura — que espera a outra
+	 * transação terminar — acha o lead que ficou. Sem erro, sem transação abortada.
+	 */
+	async insertOrFind(entity: Lead, tx?: Transaction): Promise<Lead> {
+		const conn = tx ?? db
+		const [row] = await conn
+			.insert(leadTable)
+			.values({
+				id: entity.id.value,
+				clienteId: entity.clienteId.value,
+				estado: entity.estado,
+				motivoLiberacao: entity.motivoLiberacao,
+				liberadoPor: entity.liberadoPor?.value ?? null,
+				liberadoEm: entity.liberadoEm,
+			})
+			.onConflictDoNothing({ target: leadTable.clienteId })
+			.returning()
+
+		if (row) return toEntity(row)
+
+		const existente = await this.findByClienteId(entity.clienteId.value, tx)
+		if (!existente) {
+			throw new Error(`lead do cliente ${entity.clienteId.value} não foi inserido nem encontrado`)
+		}
+		return existente
 	}
 }

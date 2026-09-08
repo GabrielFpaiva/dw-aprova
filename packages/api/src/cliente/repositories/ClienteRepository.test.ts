@@ -69,6 +69,39 @@ describe('ClienteRepository', () => {
 		expect((await repository.findById(cliente.id.value))?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 
+	describe('insertOrFind', () => {
+		it('insere quem ainda não existe', async () => {
+			const cliente = Cliente.create({ cpf: CPF_A })
+
+			const persistido = await repository.insertOrFind(cliente)
+
+			expect(persistido.id.value).toBe(cliente.id.value)
+			expect((await repository.findByCpf(CPF_A))?.id.value).toBe(cliente.id.value)
+		})
+
+		it('devolve o cliente que já tem aquele CPF em vez de estourar', async () => {
+			const primeiro = Cliente.create({ cpf: CPF_A })
+			await repository.save(primeiro)
+
+			const persistido = await repository.insertOrFind(Cliente.create({ cpf: CPF_A }))
+
+			expect(persistido.id.value).toBe(primeiro.id.value)
+			expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+		})
+
+		it('não sobrescreve os dados de quem já existe', async () => {
+			const primeiro = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+			primeiro.informarDados({ nome: 'Maria Souza' })
+			await repository.save(primeiro)
+
+			await repository.insertOrFind(Cliente.create({ cpf: CPF_A }))
+
+			const lido = await repository.findByCpf(CPF_A)
+			expect(lido?.nome).toBe('Maria Souza')
+			expect(lido?.corretorId?.value).toBe(CORRETOR_ID)
+		})
+	})
+
 	describe('findMany', () => {
 		it('TODOS devolve a base inteira', async () => {
 			await repository.save(Cliente.create({ cpf: CPF_A }))

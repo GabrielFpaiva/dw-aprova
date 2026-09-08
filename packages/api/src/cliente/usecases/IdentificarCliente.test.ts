@@ -56,6 +56,36 @@ describe('IdentificarCliente', () => {
 		expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
 	})
 
+	/**
+	 * O toque duplo na primeira tela: duas chamadas procuram o CPF, as duas não acham, e a
+	 * segunda insere depois que a primeira já gravou. Uma corrida de verdade depende do
+	 * escalonamento, então aqui a primeira procura é forçada a mentir — é exatamente o que a
+	 * chamada perdedora enxerga —, e o que se testa é o caminho de recuperação.
+	 */
+	it('devolve o cliente que já existe quando o CPF nasce entre a procura e a inserção', async () => {
+		const existente = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+		const original = repository.findByCpf.bind(repository)
+		let primeiraProcura = true
+		repository.findByCpf = async (cpf, tx) => {
+			if (primeiraProcura) {
+				primeiraProcura = false
+				return null
+			}
+			return original(cpf, tx)
+		}
+
+		try {
+			const perdedora = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			expect(perdedora.clienteId).toBe(existente.clienteId)
+		} finally {
+			repository.findByCpf = original
+		}
+
+		expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+	})
+
 	it('recusa CPF inválido', async () => {
 		const { error } = await tryCatchAsync(() => identificarCliente.execute({ cpf: '11111111111' }))
 

@@ -66,8 +66,16 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 				throw new BaseError<ApplicationErrors>('LEAD_JA_ABERTO')
 			}
 
+			/**
+			 * Mesma corrida do `IdentificarCliente`, com menos tráfego: duas chamadas podem
+			 * passar juntas pela checagem acima. Quem perde recebe o lead que já está lá, e
+			 * o id diferente é como se sabe que foi o outro que abriu.
+			 */
 			const lead = Lead.create({ clienteId: input.clienteId })
-			await this.leadRepository.save(lead, transaction)
+			const persistido = await this.leadRepository.insertOrFind(lead, transaction)
+			if (persistido.id.value !== lead.id.value) {
+				throw new BaseError<ApplicationErrors>('LEAD_JA_ABERTO')
+			}
 
 			return { leadId: lead.id.value }
 		})

@@ -118,6 +118,36 @@ describe('AbrirLead', () => {
 		expect(await leads.findByClienteId(clienteId)).toBeNull()
 	})
 
+	/**
+	 * Mesma corrida do `IdentificarCliente`: duas chamadas checam, nenhuma acha, e a segunda
+	 * insere depois. A primeira checagem é forçada a mentir — é o que a chamada perdedora
+	 * enxerga — e o que se testa é a recuperação: LEAD_JA_ABERTO em vez de 23505.
+	 */
+	it('recusa com LEAD_JA_ABERTO quando o lead nasce entre a checagem e a inserção', async () => {
+		await jornadaBloqueada()
+		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+
+		const original = leads.findByClienteId.bind(leads)
+		let primeiraChecagem = true
+		leads.findByClienteId = async (id, tx) => {
+			if (primeiraChecagem) {
+				primeiraChecagem = false
+				return null
+			}
+			return original(id, tx)
+		}
+
+		try {
+			const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+
+			expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
+		} finally {
+			leads.findByClienteId = original
+		}
+
+		expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+	})
+
 	it('o correspondente não abre lead', async () => {
 		await jornadaBloqueada()
 

@@ -81,6 +81,28 @@ describe('LeadRepository', () => {
 		expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
 	})
 
+	describe('insertOrFind', () => {
+		it('abre o lead de quem ainda não tem', async () => {
+			const cliente = await clienteSalvo(CPF_A)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+
+			const persistido = await leads.insertOrFind(lead)
+
+			expect(persistido.id.value).toBe(lead.id.value)
+		})
+
+		it('devolve o lead que o cliente já tem em vez de estourar', async () => {
+			const cliente = await clienteSalvo(CPF_A)
+			const primeiro = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(primeiro)
+
+			const persistido = await leads.insertOrFind(Lead.create({ clienteId: cliente.id.value }))
+
+			expect(persistido.id.value).toBe(primeiro.id.value)
+			expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+		})
+	})
+
 	describe('findById com escopo', () => {
 		it('CARTEIRA acha o lead do cliente do corretor', async () => {
 			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)

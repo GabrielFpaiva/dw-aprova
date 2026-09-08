@@ -56,10 +56,15 @@ export class IdentificarCliente extends Handler<
 			 * é da task de equipe. O campo é aceito para o contrato do app não mudar depois,
 			 * e é aqui que a resolução entra quando `Usuario` existir.
 			 */
+			/**
+			 * `insertOrFind` porque entre a procura acima e a inserção cabe outra chamada:
+			 * toque duplo no botão, retentativa do app. As duas veriam `null`, as duas
+			 * inseririam, e a que perdesse a corrida devolveria 500 na primeira tela.
+			 */
 			const cliente = Cliente.create({ cpf: input.cpf })
-			await this.clienteRepository.save(cliente, transaction)
+			const persistido = await this.clienteRepository.insertOrFind(cliente, transaction)
 
-			return { clienteId: cliente.id.value }
+			return { clienteId: persistido.id.value }
 		})
 	}
 }

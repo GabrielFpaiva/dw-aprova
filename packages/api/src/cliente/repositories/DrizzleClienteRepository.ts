@@ -51,6 +51,12 @@ export class DrizzleClienteRepository extends ClienteRepository {
 		return rows.map(toEntity)
 	}
 
+	/**
+	 * Regrava a linha daquele id. O conflito é no id de propósito: aqui é a mesma pessoa
+	 * sendo atualizada. Criar cliente novo é `insertOrFind`, que trata o CPF — conflitar no
+	 * CPF por aqui sobrescreveria nome, e-mail e telefone de quem já existe com os nulos de
+	 * uma entidade recém-criada.
+	 */
 	async save(entity: Cliente, tx?: Transaction): Promise<void> {
 		const conn = tx ?? db
 		const valores = {
@@ -65,5 +71,34 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			.insert(clienteTable)
 			.values({ id: entity.id.value, cpf: entity.cpf.value, ...valores })
 			.onConflictDoUpdate({ target: clienteTable.id, set: valores })
+	}
+
+	/**
+	 * `ON CONFLICT (cpf) DO NOTHING` em vez de deixar estourar a violação de unicidade: o
+	 * insert que perde a corrida não devolve linha, e a releitura — que espera a outra
+	 * transação terminar — acha o cliente que ficou. Sem erro, sem transação abortada.
+	 */
+	async insertOrFind(entity: Cliente, tx?: Transaction): Promise<Cliente> {
+		const conn = tx ?? db
+		const [row] = await conn
+			.insert(clienteTable)
+			.values({
+				id: entity.id.value,
+				cpf: entity.cpf.value,
+				nome: entity.nome,
+				email: entity.email,
+				telefone: entity.telefone,
+				corretorId: entity.corretorId?.value ?? null,
+			})
+			.onConflictDoNothing({ target: clienteTable.cpf })
+			.returning()
+
+		if (row) return toEntity(row)
+
+		const existente = await this.findByCpf(entity.cpf.value, tx)
+		if (!existente) {
+			throw new Error(`cliente com CPF ${entity.cpf.value} não foi inserido nem encontrado`)
+		}
+		return existente
 	}
 }
