@@ -20,6 +20,12 @@
 - **Postgres local na porta 5437.** Não usar 5432 nem 5433.
 - **Toda tabela nova leva `.enableRLS()` sem policy** — é o que fecha o schema `public` para a Data API do Supabase.
 - **Nenhum arquivo vem do repositório `Medscall/monorepo`.**
+- **O gate de lint é `bun run lint` na raiz do repositório, e ele tem que sair com 0.** Um
+  `biome check` escopado numa subpasta não é o mesmo check. Em particular,
+  `assist/source/organizeImports` é diagnóstico de **erro** e reprova o CI por ordem de
+  import — e os blocos de código deste plano **não estão garantidamente na ordem que o Biome
+  quer**. Rode `bun x biome check --write` nos arquivos que criar e confirme com
+  `bun run lint` antes de commitar; a ordem que o Biome impõe vence a ordem escrita aqui.
 - **Todo teste com `TestBed` roda em `'integration'`, nunca em `'mock'`.** `registerAll` usa
   `container.registerSingleton` e `TestBed.reset()` começa com `if (this.mode === 'mock') return`,
   então em modo mock o repositório é o mesmo objeto em todos os `it` e o `Map` nunca é limpo —
