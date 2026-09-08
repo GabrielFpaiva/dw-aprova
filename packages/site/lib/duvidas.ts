@@ -77,8 +77,8 @@ export const DUVIDAS: DuvidaFrequente[] = [
 	},
 ]
 
-/** Foto real de um empreendimento da BSN, vista de cima. Fica sob o scrim do cabeçalho. */
-export const MIDIA_DUVIDAS = '/empreendimentos/duvidas-vista-aerea-entre-blocos.jpg'
+/** Foto real da área de lazer de um empreendimento da BSN, sob o scrim do cabeçalho. */
+export const MIDIA_DUVIDAS = '/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg'
 
 /** Cabeçalho da página, §4 da spec. */
 export const TOPO_DUVIDAS = {

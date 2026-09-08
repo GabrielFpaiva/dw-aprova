@@ -27,13 +27,14 @@ export const SUBTITULO =
  * Fotos reais dos empreendimentos da BSN, a construtora parceira.
  *
  * Aparecem só quando o vídeo não roda — tela estreita, `prefers-reduced-motion`, economia de
- * dados. Nenhuma delas está no vídeo: as duas mídias nunca disputam a mesma dobra, mas quem
- * atravessa uma para a outra (girando o celular, por exemplo) veria a repetição.
+ * dados. Duas delas também estão no vídeo, o que é de propósito: são as melhores fotos do
+ * lote, e ninguém vê as duas mídias ao mesmo tempo. Quem atravessa de uma para a outra
+ * girando o celular pode reencontrar a mesma foto — é o preço de não gastar foto fraca aqui.
  */
 export const IMAGENS_CAPA = [
+	'/empreendimentos/capa-piscina-e-blocos.jpg',
 	'/empreendimentos/capa-pergolado-e-fachada.jpg',
 	'/empreendimentos/capa-playground-e-fachada.jpg',
-	'/empreendimentos/capa-piscina-infantil.jpg',
 ] as const
 
 /**
@@ -109,7 +110,7 @@ export const IMOVEIS: Imovel[] = [
 			{ rotulo: 'Em obras', tipo: 'obra' },
 			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
 		],
-		foto: '/empreendimentos/imovel-vista-aerea-estrutura.jpg',
+		foto: '/empreendimentos/imovel-fachada.jpg',
 	},
 	{
 		id: 'alto-do-cristo',
@@ -123,7 +124,7 @@ export const IMOVEIS: Imovel[] = [
 			{ rotulo: 'Pronto para morar', tipo: 'ok' },
 			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
 		],
-		foto: '/empreendimentos/imovel-espaco-gourmet.jpg',
+		foto: '/empreendimentos/imovel-vista-aerea-estrutura.jpg',
 	},
 ]
 
@@ -156,15 +157,16 @@ export const conversaNoWhatsapp = (destino: string, mensagem: string) => {
  * horário que a DW não confirmou.
  */
 export const COMO_FUNCIONA = {
-	// Fotos reais da BSN. A abertura é a aérea que mostra o bairro em volta, que é o assunto
-	// da seção seguinte; os três passos vão do apartamento à área comum, na ordem em que o
-	// cliente conhece o empreendimento.
+	// Fotos reais da BSN, todas de área comum pronta. Os quatro interiores do lote são o
+	// mesmo apartamento vazio e sem acabamento — num deles aparece o sifão sob a pia — e
+	// ficaram de fora inteiros. Os três passos usam só fotos horizontais: o cartão é uma
+	// faixa larga e baixa, e foto vertical cortada nela perde justamente o assunto.
 	midia: {
 		abertura: '/empreendimentos/como-funciona-abertura.jpg',
 		modelo: '/empreendimentos/como-funciona-modelo.jpg',
 		passos: [
-			'/empreendimentos/passo-cozinha-e-varanda.jpg',
-			'/empreendimentos/passo-entrada-e-cozinha.jpg',
+			'/empreendimentos/passo-redario-e-playground.jpg',
+			'/empreendimentos/passo-espaco-gourmet.jpg',
 			'/empreendimentos/passo-academia.jpg',
 		],
 	},
