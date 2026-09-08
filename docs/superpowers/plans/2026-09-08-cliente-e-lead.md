@@ -20,6 +20,12 @@
 - **Postgres local na porta 5437.** Não usar 5432 nem 5433.
 - **Toda tabela nova leva `.enableRLS()` sem policy** — é o que fecha o schema `public` para a Data API do Supabase.
 - **Nenhum arquivo vem do repositório `Medscall/monorepo`.**
+- **Todo teste com `TestBed` roda em `'integration'`, nunca em `'mock'`.** `registerAll` usa
+  `container.registerSingleton` e `TestBed.reset()` começa com `if (this.mode === 'mock') return`,
+  então em modo mock o repositório é o mesmo objeto em todos os `it` e o `Map` nunca é limpo —
+  o estado vaza e os testes passam a depender da ordem. `'integration'` é também o único modo
+  usado hoje no repositório (`IniciarJornada`, `ObterJornada`, `JornadaRepository`). Sempre
+  passar `tables: TABELAS` e semear com `semearCorretores()`, ambos de `@test/support`.
 
 ## Antes da Task 1
 
@@ -937,17 +943,71 @@ git commit -m "feat(cliente): add the visibility scope by role"
 ### Task 5: Repositórios do `Cliente`
 
 **Files:**
+- Create: `packages/api/tests/support/semear.ts`
+- Modify: `packages/api/tests/support/index.ts`
 - Create: `packages/api/src/cliente/repositories/ClienteRepository.ts`
 - Create: `packages/api/src/cliente/repositories/MockClienteRepository.ts`
 - Create: `packages/api/src/cliente/repositories/DrizzleClienteRepository.ts`
 - Create: `packages/api/src/cliente/repositories/index.ts`
+- Create: `packages/api/src/cliente/registry.ts`
 - Test: `packages/api/src/cliente/repositories/ClienteRepository.test.ts`
 
 **Interfaces:**
 - Consumes: `Cliente` (Task 2), `EscopoDeClientes` (Task 4), tabela `cliente` (Task 3).
-- Produces: `abstract class ClienteRepository` com `findById(id, tx?)`, `findByCpf(cpf, tx?)`, `findMany(escopo, tx?)`, `save(cliente, tx?)`. Usado pelas Tasks 7, 8 e 10.
+- Produces: `abstract class ClienteRepository` com `findById(id, tx?)`, `findByCpf(cpf, tx?)`, `findMany(escopo, tx?)`, `save(cliente, tx?)`. Usado pelas Tasks 7, 8 e 10. Também `TABELAS`, `CORRETOR_ID`, `OUTRO_CORRETOR` e `semearCorretores()` de `@test/support`, usados por todas as tasks de teste seguintes.
 
-- [ ] **Step 1: Escrever o teste de integração que falha**
+**Modo dos testes.** Todos os testes que tocam repositório ou usecase rodam em
+`'integration'`, que é o único idioma do repositório — ver `IniciarJornada.test.ts`. Modo
+`'mock'` não serve: `registerAll` registra singleton e `TestBed.reset()` retorna cedo quando o
+modo é mock, então o `Map` do repositório nunca é limpo e o estado vaza entre os `it`.
+
+- [ ] **Step 1: Criar o apoio de teste que as próximas tasks reusam**
+
+`packages/api/tests/support/semear.ts`:
+
+```ts
+import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { usuario } from '@shared/db/drizzle/schema'
+
+export const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+export const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+
+/**
+ * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
+ * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
+ */
+export const TABELAS = ['lead', 'jornada', 'cliente', 'usuario']
+
+/**
+ * `cliente.corretor_id` e `lead.liberado_por` têm FK para `usuario`, então todo teste que
+ * grava carteira ou liberação precisa que esses dois existam de verdade.
+ */
+export async function semearCorretores(): Promise<void> {
+	await db.insert(usuario).values([
+		{
+			id: CORRETOR_ID,
+			nome: 'Corretor de Teste',
+			email: 'corretor@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+		},
+		{
+			id: OUTRO_CORRETOR,
+			nome: 'Outro Corretor',
+			email: 'outro@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+		},
+	])
+}
+```
+
+`packages/api/tests/support/index.ts`: acrescentar
+
+```ts
+export * from './semear'
+```
+
+- [ ] **Step 2: Escrever o teste de integração que falha**
 
 `packages/api/src/cliente/repositories/ClienteRepository.test.ts`:
 
@@ -955,12 +1015,11 @@ git commit -m "feat(cliente): add the visibility scope by role"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { ClienteRepository } from './ClienteRepository'
 
 const CPF_A = '52998224725'
 const CPF_B = '15350946056'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 
 describe('ClienteRepository', () => {
 	let testBed: TestBed
@@ -969,13 +1028,14 @@ describe('ClienteRepository', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tables: ['lead', 'jornada', 'cliente'],
+			tables: TABELAS,
 		})
 		repository = testBed.resolve(ClienteRepository)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCorretores()
 	})
 
 	afterAll(async () => {
@@ -995,6 +1055,12 @@ describe('ClienteRepository', () => {
 		expect((await repository.findByCpf(CPF_A))?.cpf.value).toBe(CPF_A)
 	})
 
+	it('acha pelo CPF mesmo quando vem com máscara', async () => {
+		await repository.save(Cliente.create({ cpf: CPF_A }))
+
+		expect((await repository.findByCpf('529.982.247-25'))?.cpf.value).toBe(CPF_A)
+	})
+
 	it('devolve null quando o CPF não tem cliente', async () => {
 		expect(await repository.findByCpf(CPF_B)).toBeNull()
 	})
@@ -1008,6 +1074,13 @@ describe('ClienteRepository', () => {
 
 		expect((await repository.findById(cliente.id.value))?.nome).toBe('Maria Souza')
 		expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+	})
+
+	it('preserva a carteira na ida e na volta', async () => {
+		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		await repository.save(cliente)
+
+		expect((await repository.findById(cliente.id.value))?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 
 	describe('findMany', () => {
@@ -1037,48 +1110,10 @@ describe('ClienteRepository', () => {
 })
 ```
 
-**Nota sobre `tables`:** a ordem importa. `TRUNCATE ... CASCADE` roda tabela a tabela, e
-truncar `cliente` antes de `lead` e `jornada` funciona por causa do CASCADE, mas listar as
-dependentes primeiro deixa a intenção explícita.
-
-**Nota sobre `CORRETOR_ID`:** `cliente.corretor_id` tem FK para `usuario`. Este teste grava
-cliente com corretor, então precisa que exista um `usuario` com esse id. Ver o Step 3.
-
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 3: Rodar e ver falhar**
 
 Run: `cd packages/api && bun test src/cliente/repositories/ClienteRepository.test.ts`
 Expected: FAIL — `./ClienteRepository` e `@cliente/registry` não existem.
-
-- [ ] **Step 3: Semear o usuário que a FK exige**
-
-Acrescentar ao `beforeEach` do teste, depois do `testBed.reset()`, a criação do corretor.
-Sem isso o `save` com `corretorId` viola a FK.
-
-```ts
-	beforeEach(async () => {
-		await testBed.reset()
-		await db.insert(usuario).values({
-			id: CORRETOR_ID,
-			nome: 'Corretor de Teste',
-			email: 'corretor@dwimoveisjp.com.br',
-			papel: Papel.CORRETOR,
-		})
-	})
-```
-
-e no topo do arquivo:
-
-```ts
-import { Papel } from '@shared/auth'
-import { db } from '@shared/db/drizzle'
-import { usuario } from '@shared/db/drizzle/schema'
-```
-
-Acrescentar `'usuario'` ao fim da lista de `tables`, para o reset limpá-lo também:
-
-```ts
-			tables: ['lead', 'jornada', 'cliente', 'usuario'],
-```
 
 - [ ] **Step 4: Escrever o repositório abstrato**
 
@@ -1285,15 +1320,11 @@ import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
-import { Papel } from '@shared/auth'
-import { db } from '@shared/db/drizzle'
-import { usuario } from '@shared/db/drizzle/schema'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { LeadRepository } from './LeadRepository'
 
 const CPF_A = '52998224725'
 const CPF_B = '15350946056'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 
 describe('LeadRepository', () => {
 	let testBed: TestBed
@@ -1303,7 +1334,7 @@ describe('LeadRepository', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY],
-			tables: ['lead', 'jornada', 'cliente', 'usuario'],
+			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)
 		clientes = testBed.resolve(ClienteRepository)
@@ -1311,12 +1342,7 @@ describe('LeadRepository', () => {
 
 	beforeEach(async () => {
 		await testBed.reset()
-		await db.insert(usuario).values({
-			id: CORRETOR_ID,
-			nome: 'Corretor de Teste',
-			email: 'corretor@dwimoveisjp.com.br',
-			papel: Papel.CORRETOR,
-		})
+		await semearCorretores()
 	})
 
 	afterAll(async () => {
@@ -1373,7 +1399,7 @@ describe('LeadRepository', () => {
 	describe('findMany', () => {
 		it('CARTEIRA devolve só os leads dos clientes do corretor', async () => {
 			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)
-			const alheio = await clienteSalvo(CPF_B)
+			const alheio = await clienteSalvo(CPF_B, OUTRO_CORRETOR)
 			await leads.save(Lead.create({ clienteId: meu.id.value }))
 			await leads.save(Lead.create({ clienteId: alheio.id.value }))
 
@@ -1381,6 +1407,15 @@ describe('LeadRepository', () => {
 
 			expect(encontrados).toHaveLength(1)
 			expect(encontrados[0]?.clienteId.value).toBe(meu.id.value)
+		})
+
+		it('TODOS devolve a fila inteira', async () => {
+			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const alheio = await clienteSalvo(CPF_B, OUTRO_CORRETOR)
+			await leads.save(Lead.create({ clienteId: meu.id.value }))
+			await leads.save(Lead.create({ clienteId: alheio.id.value }))
+
+			expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(2)
 		})
 
 		it('NENHUM devolve vazio', async () => {
@@ -1420,25 +1455,24 @@ export abstract class LeadRepository {
 `packages/api/src/lead/repositories/MockLeadRepository.ts`:
 
 ```ts
-import type { ClienteRepository } from '@cliente/repositories'
 import type { EscopoDeClientes } from '@cliente/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import type { Lead } from '@lead/entities'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
 /**
- * O escopo do lead é o escopo do cliente dele, e o mock não tem join. Guardar o corretor
- * do cliente no momento do `save` é o que substitui o join sem duplicar a regra: o filtro
- * continua sendo "de quem é o cliente".
+ * O escopo do lead é o escopo do cliente dele, e o mock não tem join — então ele pergunta ao
+ * repositório de cliente, que é a mesma pergunta que o `INNER JOIN` do Drizzle faz. Guardar
+ * o corretor aqui dentro seria uma segunda cópia da carteira, capaz de discordar da primeira.
  */
 @injectable()
 export class MockLeadRepository extends LeadRepository {
 	private readonly registros = new Map<string, Lead>()
-	private readonly corretorDoCliente = new Map<string, string | null>()
 
-	/** Usado só pelos testes de usecase, para dizer de quem é o cliente. */
-	vincular(clienteId: string, corretorId: string | null): void {
-		this.corretorDoCliente.set(clienteId, corretorId)
+	constructor(private readonly clienteRepository: ClienteRepository) {
+		super()
 	}
 
 	async findById(id: string): Promise<Lead | null> {
@@ -1453,10 +1487,17 @@ export class MockLeadRepository extends LeadRepository {
 	}
 
 	async findMany(escopo: EscopoDeClientes): Promise<Lead[]> {
-		const todos = [...this.registros.values()]
 		if (escopo.tipo === 'NENHUM') return []
+
+		const todos = [...this.registros.values()]
 		if (escopo.tipo === 'TODOS') return todos
-		return todos.filter(lead => this.corretorDoCliente.get(lead.clienteId.value) === escopo.corretorId)
+
+		const daCarteira: Lead[] = []
+		for (const lead of todos) {
+			const cliente = await this.clienteRepository.findById(lead.clienteId.value)
+			if (cliente?.corretorId?.value === escopo.corretorId) daCarteira.push(lead)
+		}
+		return daCarteira
 	}
 
 	async save(lead: Lead): Promise<void> {
@@ -1465,8 +1506,9 @@ export class MockLeadRepository extends LeadRepository {
 }
 ```
 
-Remover o import não usado de `ClienteRepository` se o `noUnusedLocals` reclamar — ele não é
-necessário nesta implementação.
+O `MockLeadRepository` depende do `ClienteRepository`, então o registry do lead sozinho não o
+resolve — quem usar o modo `mock` precisa registrar os dois, como o teste da Task 6 faz ao
+passar os dois registries.
 
 - [ ] **Step 5: Escrever o Drizzle**
 
@@ -1613,9 +1655,8 @@ mudar o contrato do app depois; resolver agora seria implementar a task de outra
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
-import type { BaseError } from '@shared/types/BaseError'
+import { semearCorretores, TABELAS, TestBed } from '@test/support'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
 import { IdentificarCliente } from './IdentificarCliente'
 
 const CPF_VALIDO = '52998224725'
@@ -1626,13 +1667,17 @@ describe('IdentificarCliente', () => {
 	let identificarCliente: IdentificarCliente
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY],
+			tables: TABELAS,
+		})
 		repository = testBed.resolve(ClienteRepository)
 		identificarCliente = testBed.resolve(IdentificarCliente)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCorretores()
 	})
 
 	afterAll(async () => {
@@ -1656,6 +1701,13 @@ describe('IdentificarCliente', () => {
 		const segundo = await identificarCliente.execute({ cpf: CPF_VALIDO })
 
 		expect(segundo.clienteId).toBe(primeiro.clienteId)
+	})
+
+	it('não cria um segundo cliente para o mesmo CPF', async () => {
+		await identificarCliente.execute({ cpf: CPF_VALIDO })
+		await identificarCliente.execute({ cpf: '529.982.247-25' })
+
+		expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
 	})
 
 	it('recusa CPF inválido', async () => {
@@ -1818,13 +1870,11 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { ListarClientes } from './ListarClientes'
 
 const CPF_A = '52998224725'
 const CPF_B = '15350946056'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
-const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 
 const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'pessoa@dwimoveisjp.com.br', papel },
@@ -1836,13 +1886,17 @@ describe('ListarClientes', () => {
 	let listarClientes: ListarClientes
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY],
+			tables: TABELAS,
+		})
 		repository = testBed.resolve(ClienteRepository)
 		listarClientes = testBed.resolve(ListarClientes)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCorretores()
 		await repository.save(Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID }))
 		await repository.save(Cliente.create({ cpf: CPF_B, corretorId: OUTRO_CORRETOR }))
 	})
@@ -1895,12 +1949,10 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { ObterCliente } from './ObterCliente'
 
 const CPF_A = '52998224725'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
-const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 
 const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'pessoa@dwimoveisjp.com.br', papel },
@@ -1913,13 +1965,17 @@ describe('ObterCliente', () => {
 	let clienteId: string
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY],
+			tables: TABELAS,
+		})
 		repository = testBed.resolve(ClienteRepository)
 		obterCliente = testBed.resolve(ObterCliente)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCorretores()
 		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
 		await repository.save(cliente)
 		clienteId = cliente.id.value
@@ -1944,6 +2000,14 @@ describe('ObterCliente', () => {
 	it('o corretor não alcança carteira alheia, e o erro não revela que o cliente existe', async () => {
 		const { error } = await tryCatchAsync(() =>
 			obterCliente.execute({ id: clienteId }, como(Papel.CORRETOR, OUTRO_CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+	})
+
+	it('o correspondente não alcança ninguém, com o mesmo erro', async () => {
+		const { error } = await tryCatchAsync(() =>
+			obterCliente.execute({ id: clienteId }, como(Papel.CORRESPONDENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
@@ -2026,8 +2090,8 @@ export class ListarClientes extends Handler<
 }
 ```
 
-Se o Biome reclamar do `!`, trocar por uma guarda explícita que lança
-`new BaseError<AuthErrors>('NAO_AUTENTICADO')` — o resultado é o mesmo e o lint fica quieto.
+O `ctx.usuario!` foi verificado contra o Biome deste repositório: `noNonNullAssertion` não
+dispara, e `bun run lint` ainda filtra por `--diagnostic-level=error`. Não precisa de guarda.
 
 - [ ] **Step 4: Escrever `ObterCliente`**
 
@@ -2260,15 +2324,14 @@ import { JornadaRepository } from '@jornada/repositories'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
-import { Papel } from '@shared/auth'
 import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { AbrirLead } from './AbrirLead'
 
 const CPF_A = '52998224725'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
@@ -2283,8 +2346,9 @@ describe('AbrirLead', () => {
 	let clienteId: string
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', {
+		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)
 		clientes = testBed.resolve(ClienteRepository)
@@ -2294,6 +2358,7 @@ describe('AbrirLead', () => {
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCorretores()
 		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
 		await clientes.save(cliente)
 		clienteId = cliente.id.value
@@ -2335,6 +2400,12 @@ describe('AbrirLead', () => {
 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
 	})
 
+	it('recusa cliente que nem começou a jornada', async () => {
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+
+		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+	})
+
 	it('recusa abrir o segundo lead para o mesmo cliente', async () => {
 		await jornadaBloqueada()
 		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
@@ -2342,6 +2413,14 @@ describe('AbrirLead', () => {
 		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
 
 		expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
+	})
+
+	it('o correspondente não abre lead', async () => {
+		await jornadaBloqueada()
+
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRESPONDENTE)))
+
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 })
 ```
@@ -2473,10 +2552,16 @@ git commit -m "feat(lead): open a lead for a blocked journey"
 
 - [ ] **Step 1: Escrever os testes que falham**
 
+Os dois testes criam um cliente de verdade antes do lead: `lead.cliente_id` tem FK para
+`cliente`, então um `clienteId` inventado é rejeitado pelo banco.
+
 `packages/api/src/lead/usecases/RegistrarContato.test.ts`:
 
 ```ts
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
@@ -2485,11 +2570,10 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { RegistrarContato } from './RegistrarContato'
 
-const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const CPF_A = '52998224725'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
@@ -2498,18 +2582,26 @@ const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 describe('RegistrarContato', () => {
 	let testBed: TestBed
 	let leads: LeadRepository
+	let clientes: ClienteRepository
 	let registrarContato: RegistrarContato
 	let leadId: string
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY],
+			tables: TABELAS,
+		})
 		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
 		registrarContato = testBed.resolve(RegistrarContato)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
-		const lead = Lead.create({ clienteId: CLIENTE_ID })
+		await semearCorretores()
+		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		await clientes.save(cliente)
+		const lead = Lead.create({ clienteId: cliente.id.value })
 		await leads.save(lead)
 		leadId = lead.id.value
 	})
@@ -2569,6 +2661,9 @@ describe('RegistrarContato', () => {
 
 ```ts
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
@@ -2577,11 +2672,10 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { EncerrarSemPossibilidade } from './EncerrarSemPossibilidade'
 
-const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const CPF_A = '52998224725'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
@@ -2590,18 +2684,26 @@ const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 describe('EncerrarSemPossibilidade', () => {
 	let testBed: TestBed
 	let leads: LeadRepository
+	let clientes: ClienteRepository
 	let encerrar: EncerrarSemPossibilidade
 	let leadId: string
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY],
+			tables: TABELAS,
+		})
 		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
 		encerrar = testBed.resolve(EncerrarSemPossibilidade)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
-		const lead = Lead.create({ clienteId: CLIENTE_ID })
+		await semearCorretores()
+		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		await clientes.save(cliente)
+		const lead = Lead.create({ clienteId: cliente.id.value })
 		await leads.save(lead)
 		leadId = lead.id.value
 	})
@@ -2808,6 +2910,9 @@ olhando uma tela que diz que ele não pode continuar.
 
 ```ts
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
@@ -2820,11 +2925,10 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { LiberarContinuacao } from './LiberarContinuacao'
 
-const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const CPF_A = '52998224725'
 const MOTIVO = 'Cliente quitou a dívida e apresentou o comprovante no escritório'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
@@ -2834,25 +2938,36 @@ const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 describe('LiberarContinuacao', () => {
 	let testBed: TestBed
 	let leads: LeadRepository
+	let clientes: ClienteRepository
 	let jornadas: JornadaRepository
 	let liberar: LiberarContinuacao
 	let leadId: string
+	let clienteId: string
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY, JORNADA_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			tables: TABELAS,
+		})
 		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
 		jornadas = testBed.resolve(JornadaRepository)
 		liberar = testBed.resolve(LiberarContinuacao)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCorretores()
 
-		const lead = Lead.create({ clienteId: CLIENTE_ID })
+		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		await clientes.save(cliente)
+		clienteId = cliente.id.value
+
+		const lead = Lead.create({ clienteId })
 		await leads.save(lead)
 		leadId = lead.id.value
 
-		const jornada = Jornada.create({ clienteId: CLIENTE_ID })
+		const jornada = Jornada.create({ clienteId })
 		jornada.serasaBloqueou()
 		await jornadas.save(jornada)
 	})
@@ -2870,7 +2985,7 @@ describe('LiberarContinuacao', () => {
 	it('destrava a jornada, que é o ponto da liberação', async () => {
 		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
 
-		expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
 	})
 
 	it('grava o rastro: motivo, autor e data', async () => {
@@ -2883,6 +2998,12 @@ describe('LiberarContinuacao', () => {
 		expect(lead?.liberadoEm).toBeInstanceOf(Date)
 	})
 
+	it('guarda o motivo sem espaço sobrando nas pontas', async () => {
+		await liberar.execute({ id: leadId, motivo: `  ${MOTIVO}  ` }, como(Papel.CORRETOR))
+
+		expect((await leads.findById(leadId))?.motivoLiberacao).toBe(MOTIVO)
+	})
+
 	it('recusa motivo vazio, e nada é liberado', async () => {
 		const { error } = await tryCatchAsync(() =>
 			liberar.execute({ id: leadId, motivo: '   ' }, como(Papel.CORRETOR)),
@@ -2890,7 +3011,7 @@ describe('LiberarContinuacao', () => {
 
 		expect((error as BaseError).code).toBe('MOTIVO_OBRIGATORIO')
 		expect((await leads.findById(leadId))?.estado).toBe(EstadoLead.NOVO)
-		expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
 	})
 
 	it('recusa liberar duas vezes', async () => {
@@ -2902,6 +3023,14 @@ describe('LiberarContinuacao', () => {
 
 		expect((error as BaseError).code).toBe('TRANSICAO_INVALIDA')
 		expect((await leads.findById(leadId))?.motivoLiberacao).toBe(MOTIVO)
+	})
+
+	it('recusa lead que não existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: '00000000-0000-4000-8000-000000000000', motivo: MOTIVO }, como(Papel.CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
 	})
 
 	it('o correspondente não libera', async () => {
@@ -3037,7 +3166,7 @@ git commit -m "feat(lead): release a blocked journey with a mandatory reason"
 - Test: `packages/api/src/lead/usecases/ListarLeads.test.ts`
 
 **Interfaces:**
-- Consumes: `LeadRepository`, `escopoDe` (Task 4), `MockLeadRepository.vincular` (Task 6).
+- Consumes: `LeadRepository` (Task 6), `escopoDe` (Task 4), `ClienteRepository` (Task 5) para montar a carteira no teste.
 - Produces: `ListarLeads` — entrada `{}`, saída `{ leads: Array<{ id, clienteId, estado, motivoLiberacao, liberadoPor, liberadoEm }> }`.
 
 - [ ] **Step 1: Escrever o teste que falha**
@@ -3046,20 +3175,21 @@ git commit -m "feat(lead): release a blocked journey with a mandatory reason"
 
 ```ts
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
 import { INSTANCE_REGISTRY } from '@lead/registry'
-import { LeadRepository, MockLeadRepository } from '@lead/repositories'
+import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { ListarLeads } from './ListarLeads'
 
-const MEU_CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
-const CLIENTE_ALHEIO = '5a2b8c73-1d4e-4f60-9a81-3b6c2d7e8f90'
-const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
-const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const CPF_A = '52998224725'
+const CPF_B = '15350946056'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
@@ -3068,20 +3198,32 @@ const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 describe('ListarLeads', () => {
 	let testBed: TestBed
 	let leads: LeadRepository
+	let clientes: ClienteRepository
 	let listarLeads: ListarLeads
+	let meuClienteId: string
 
 	beforeAll(async () => {
-		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY] })
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY],
+			tables: TABELAS,
+		})
 		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
 		listarLeads = testBed.resolve(ListarLeads)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
-		await leads.save(Lead.create({ clienteId: MEU_CLIENTE }))
-		await leads.save(Lead.create({ clienteId: CLIENTE_ALHEIO }))
-		;(leads as MockLeadRepository).vincular(MEU_CLIENTE, CORRETOR_ID)
-		;(leads as MockLeadRepository).vincular(CLIENTE_ALHEIO, OUTRO_CORRETOR)
+		await semearCorretores()
+
+		const meu = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		const alheio = Cliente.create({ cpf: CPF_B, corretorId: OUTRO_CORRETOR })
+		await clientes.save(meu)
+		await clientes.save(alheio)
+		meuClienteId = meu.id.value
+
+		await leads.save(Lead.create({ clienteId: meu.id.value }))
+		await leads.save(Lead.create({ clienteId: alheio.id.value }))
 	})
 
 	afterAll(async () => {
@@ -3098,13 +3240,19 @@ describe('ListarLeads', () => {
 		const resultado = await listarLeads.execute({}, como(Papel.CORRETOR))
 
 		expect(resultado.leads).toHaveLength(1)
-		expect(resultado.leads[0]?.clienteId).toBe(MEU_CLIENTE)
+		expect(resultado.leads[0]?.clienteId).toBe(meuClienteId)
 	})
 
 	it('o correspondente não vê lead', async () => {
 		const resultado = await listarLeads.execute({}, como(Papel.CORRESPONDENTE))
 
 		expect(resultado.leads).toEqual([])
+	})
+
+	it('o administrador de imóveis é barrado', async () => {
+		const { error } = await tryCatchAsync(() => listarLeads.execute({}, como(Papel.ADMIN_IMOVEIS)))
+
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('sem sessão não passa', async () => {
@@ -3114,9 +3262,6 @@ describe('ListarLeads', () => {
 	})
 })
 ```
-
-O `MockLeadRepository` precisa aceitar `Papel.CORRESPONDENTE` no `papeis` do usecase para que
-o quarto caso teste o escopo, e não a autorização. Ver o Step 3.
 
 - [ ] **Step 2: Rodar e ver falhar**
 
