@@ -6,10 +6,11 @@ import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositori
 import { Papel } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoStorage } from '@shared/storage'
+import { DocumentoStorage, validarChave } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -21,22 +22,36 @@ const endereco = z.object({
 	uf: z.string().length(2),
 	cep: z.string().regex(/^\d{5}-?\d{3}$/),
 })
+const galeriaKey = z
+	.string()
+	.min(1)
+	.refine(
+		value => {
+			try {
+				validarChave(value)
+				return true
+			} catch {
+				return false
+			}
+		},
+		{ message: 'chave de galeria inválida' },
+	)
 const empreendimentoInput = {
 	nome: z.string().trim().min(1),
 	endereco,
 	descricao: z.string(),
 	caracteristicas: z.array(z.string()),
-	galeria: z.array(z.string()),
+	galeria: z.array(galeriaKey),
 }
 const unidadeInput = {
 	empreendimentoId: z.uuid(),
-	bloco: z.string().min(1),
-	numero: z.string().min(1),
+	bloco: z.string().min(1).max(32),
+	numero: z.string().min(1).max(32),
 	andar: z.number().int(),
-	planta: z.string(),
+	planta: z.string().min(1).max(120),
 	quartos: z.number().int().nonnegative(),
-	metragem: z.number().positive(),
-	valor: z.string().regex(/^\d+(\.\d{1,2})?$/),
+	metragem: z.number().positive().max(999999.99).multipleOf(0.01),
+	valor: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
 }
 const unidadeView = {
 	id: z.uuid(),
@@ -345,7 +360,7 @@ export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof 
 		action: (u: Unidade) => void,
 		motivo: string | null,
 	): Promise<this['output']> {
-		return this.withTransaction(ctx, async tx => {
+		const operation = async (tx: Transaction): Promise<this['output']> => {
 			const u = await this.repo.findById(input.id, tx)
 			if (!u) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
 			const de = u.estado
@@ -368,7 +383,8 @@ export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof 
 				tx,
 			)
 			return { unidade: view(u) }
-		})
+		}
+		return ctx.tx ? operation(ctx.tx) : this.repo.withTransaction(operation)
 	}
 }
 @injectable()
@@ -381,7 +397,7 @@ export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof B
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.withTransaction(ctx, async tx => {
+		const operation = async (tx: Transaction): Promise<this['output']> => {
 			const u = await this.repo.findById(input.id, tx)
 			if (!u) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
 			const de = u.estado
@@ -404,7 +420,8 @@ export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof B
 				tx,
 			)
 			return { unidade: view(u) }
-		})
+		}
+		return ctx.tx ? operation(ctx.tx) : this.repo.withTransaction(operation)
 	}
 }
 

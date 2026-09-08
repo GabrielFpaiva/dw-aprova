@@ -48,6 +48,7 @@ export abstract class UnidadeRepository {
 		motivoBloqueio: string | null,
 		tx?: Transaction,
 	): Promise<boolean>
+	abstract withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>
 	abstract saveHistorico(historico: UnidadeHistorico, tx?: Transaction): Promise<void>
 	abstract listHistorico(unidadeId: string, tx?: Transaction): Promise<UnidadeHistorico[]>
 }

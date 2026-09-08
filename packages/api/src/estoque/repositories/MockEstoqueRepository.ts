@@ -1,5 +1,6 @@
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import type { FiltroEmpreendimento, FiltroUnidade, UnidadeHistorico } from './EstoqueRepository'
 import { EmpreendimentoRepository, UnidadeRepository } from './EstoqueRepository'
@@ -161,6 +162,9 @@ export class MockUnidadeRepository extends UnidadeRepository {
 			),
 		)
 		return true
+	}
+	async withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+		return fn({} as Transaction)
 	}
 	async saveHistorico(h: UnidadeHistorico): Promise<void> {
 		const lista = this.historico.get(h.unidadeId) ?? []

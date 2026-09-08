@@ -3,7 +3,7 @@ import type { EstadoUnidade } from '@estoque/enums'
 import { db } from '@shared/db/drizzle'
 import { empreendimento, unidade, unidadeHistorico } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import {
 	EmpreendimentoRepository,
@@ -200,8 +200,15 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 			.values({ unidadeId: h.unidadeId, de: h.de, para: h.para, motivo: h.motivo, usuarioId: h.usuarioId })
 	}
 	async listHistorico(id: string, tx?: Transaction): Promise<UnidadeHistorico[]> {
-		return (await (tx ?? db).select().from(unidadeHistorico).where(eq(unidadeHistorico.unidadeId, id))).map(
-			r => ({ ...r, de: r.de as EstadoUnidade, para: r.para as EstadoUnidade, criadoEm: r.criadoEm }),
-		)
+		return (
+			await (tx ?? db)
+				.select()
+				.from(unidadeHistorico)
+				.where(eq(unidadeHistorico.unidadeId, id))
+				.orderBy(asc(unidadeHistorico.criadoEm), asc(unidadeHistorico.id))
+		).map(r => ({ ...r, de: r.de as EstadoUnidade, para: r.para as EstadoUnidade, criadoEm: r.criadoEm }))
+	}
+	async withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+		return db.transaction(fn)
 	}
 }
