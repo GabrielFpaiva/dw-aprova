@@ -70,12 +70,17 @@ export const FOTO_CONJUNTA = {
 }
 
 /**
- * Foto real de uma obra da BSN, sob o scrim do cabeçalho.
+ * Redário e jardim de um empreendimento, sob o scrim do cabeçalho.
  *
- * DEMO no sentido de que a página é sobre o Diego e o William e a foto não mostra nenhum dos
- * dois — a foto deles ainda depende de autorização, igual à `FOTO_CONJUNTA`.
+ * A página fala de pessoas e o lote tem fotos boas de operários, mas são pessoas
+ * identificáveis e não temos autorização de uso de imagem — mesmo motivo pelo qual a
+ * `FOTO_CONJUNTA` do Diego e do William continua nula. Até lá, o fundo é o empreendimento.
+ *
+ * A foto da piscina infantil seria mais bonita aqui e foi descartada por outro motivo: as
+ * boias trazem "BSN" e "Porto Resort" legíveis. O site não nomeia construtora em lugar
+ * nenhum — há teste que proíbe no texto — e uma marca legível no fundo fura a mesma regra.
  */
-export const MIDIA_COLABORADORES = '/empreendimentos/colaboradores-estrutura-e-fachada.jpg'
+export const MIDIA_COLABORADORES = '/empreendimentos/colaboradores-redario.jpg'
 
 /** Capa, §5. */
 export const ABERTURA_COLABORADORES = {
