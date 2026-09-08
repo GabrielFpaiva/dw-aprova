@@ -33,10 +33,17 @@ Um worktree novo é uma cópia limpa e **não tem `node_modules`** — sem isso 
 falha com `Cannot find package 'reflect-metadata'`, que parece erro de código e não é.
 
 ```bash
+export PATH="/Applications/Docker.app/Contents/Resources/bin:$HOME/.bun/bin:$PATH"
 bun install
 bun run stack:up          # Supabase local: Postgres na 5437, Studio na 54323
 bun x nx run api:migrate:dev
 ```
+
+**Nesta máquina, `bun` e `docker` não estão no PATH padrão** — daí o `export` acima. Sem o
+`bun`, o teste falha com `Cannot find package 'reflect-metadata'`; sem o `docker`, o
+`supabase start` falha com `LegacyDockerLifecycleInspectError: docker: command not found`,
+mesmo com o Docker Desktop rodando. Os testes em si só precisam do `bun`: eles falam com o
+Postgres pela porta 5437, não com o CLI do Docker.
 
 Os comandos de teste deste plano rodam de dentro de `packages/api`, na forma
 `cd packages/api && bun test <caminho>` — foi a forma verificada. `bun run test` na raiz roda
