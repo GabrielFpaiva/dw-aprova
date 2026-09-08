@@ -21,6 +21,21 @@
 - **Toda tabela nova leva `.enableRLS()` sem policy** — é o que fecha o schema `public` para a Data API do Supabase.
 - **Nenhum arquivo vem do repositório `Medscall/monorepo`.**
 
+## Antes da Task 1
+
+Um worktree novo é uma cópia limpa e **não tem `node_modules`** — sem isso o `bun test`
+falha com `Cannot find package 'reflect-metadata'`, que parece erro de código e não é.
+
+```bash
+bun install
+bun run stack:up          # Supabase local: Postgres na 5437, Studio na 54323
+bun x nx run api:migrate:dev
+```
+
+Os comandos de teste deste plano rodam de dentro de `packages/api`, na forma
+`cd packages/api && bun test <caminho>` — foi a forma verificada. `bun run test` na raiz roda
+a suíte inteira via Nx.
+
 ## Estrutura de arquivos
 
 ```
@@ -242,7 +257,7 @@ describe('Lead', () => {
 
 - [ ] **Step 2: Rodar o teste e ver falhar**
 
-Run: `bun x nx run api:test -- src/lead/entities/Lead.test.ts`
+Run: `cd packages/api && bun test src/lead/entities/Lead.test.ts`
 Expected: FAIL — não resolve `@lead/enums` nem `./Lead`.
 
 - [ ] **Step 3: Escrever os enums e os erros**
@@ -405,7 +420,7 @@ export * from './Lead'
 
 - [ ] **Step 5: Rodar o teste e ver passar**
 
-Run: `bun x nx run api:test -- src/lead/entities/Lead.test.ts`
+Run: `cd packages/api && bun test src/lead/entities/Lead.test.ts`
 Expected: PASS, todos os casos.
 
 - [ ] **Step 6: Commit**
@@ -509,7 +524,7 @@ describe('Cliente', () => {
 
 - [ ] **Step 2: Rodar o teste e ver falhar**
 
-Run: `bun x nx run api:test -- src/cliente/entities/Cliente.test.ts`
+Run: `cd packages/api && bun test src/cliente/entities/Cliente.test.ts`
 Expected: FAIL — `./Cliente` não existe.
 
 - [ ] **Step 3: Escrever os erros e a entidade**
@@ -617,7 +632,7 @@ export * from './Cliente'
 
 - [ ] **Step 4: Rodar o teste e ver passar**
 
-Run: `bun x nx run api:test -- src/cliente/entities/Cliente.test.ts`
+Run: `cd packages/api && bun test src/cliente/entities/Cliente.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -858,7 +873,7 @@ describe('escopoDe', () => {
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/cliente/objects/EscopoDeClientes.test.ts`
+Run: `cd packages/api && bun test src/cliente/objects/EscopoDeClientes.test.ts`
 Expected: FAIL — `./EscopoDeClientes` não existe.
 
 - [ ] **Step 3: Escrever o escopo**
@@ -907,7 +922,7 @@ export * from './EscopoDeClientes'
 
 - [ ] **Step 4: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/cliente/objects/EscopoDeClientes.test.ts`
+Run: `cd packages/api && bun test src/cliente/objects/EscopoDeClientes.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -1031,7 +1046,7 @@ cliente com corretor, então precisa que exista um `usuario` com esse id. Ver o 
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/cliente/repositories/ClienteRepository.test.ts`
+Run: `cd packages/api && bun test src/cliente/repositories/ClienteRepository.test.ts`
 Expected: FAIL — `./ClienteRepository` e `@cliente/registry` não existem.
 
 - [ ] **Step 3: Semear o usuário que a FK exige**
@@ -1226,7 +1241,7 @@ Os usecases entram nesta lista nas Tasks 7 e 8.
 
 - [ ] **Step 8: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/cliente/repositories/ClienteRepository.test.ts`
+Run: `cd packages/api && bun test src/cliente/repositories/ClienteRepository.test.ts`
 Expected: PASS. Se falhar por conexão, conferir que `bun run stack:up` está de pé e que a
 `DATABASE_URL` aponta para a 5437.
 
@@ -1380,7 +1395,7 @@ describe('LeadRepository', () => {
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/lead/repositories/LeadRepository.test.ts`
+Run: `cd packages/api && bun test src/lead/repositories/LeadRepository.test.ts`
 Expected: FAIL — `./LeadRepository` não existe.
 
 - [ ] **Step 3: Escrever o repositório abstrato**
@@ -1561,7 +1576,7 @@ Os usecases entram nas Tasks 10 a 13.
 
 - [ ] **Step 7: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/lead/repositories/LeadRepository.test.ts`
+Run: `cd packages/api && bun test src/lead/repositories/LeadRepository.test.ts`
 Expected: PASS.
 
 - [ ] **Step 8: Commit**
@@ -1666,13 +1681,12 @@ describe('IdentificarCliente', () => {
 })
 ```
 
-Se `tryCatchAsync` devolver `{ error }` com formato diferente de `null` no caso de sucesso,
-ajustar a asserção do quinto teste ao que `@shared/utils/TryCatch` realmente retorna — ver o
-uso existente em `IniciarJornada.test.ts`.
+`tryCatchAsync` devolve `{ data: T; error: null }` no sucesso e `{ data: null; error: unknown }`
+na falha, então `expect(error).toBeNull()` é a asserção certa para o caso que roda sem sessão.
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/cliente/usecases/IdentificarCliente.test.ts`
+Run: `cd packages/api && bun test src/cliente/usecases/IdentificarCliente.test.ts`
 Expected: FAIL — `./IdentificarCliente` não existe.
 
 - [ ] **Step 3: Escrever o usecase**
@@ -1765,7 +1779,7 @@ const usecases = [{ token: IdentificarCliente, instance: IdentificarCliente }]
 
 - [ ] **Step 5: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/cliente/usecases/IdentificarCliente.test.ts`
+Run: `cd packages/api && bun test src/cliente/usecases/IdentificarCliente.test.ts`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -1947,7 +1961,7 @@ describe('ObterCliente', () => {
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/cliente/usecases`
+Run: `cd packages/api && bun test src/cliente/usecases`
 Expected: FAIL nos dois arquivos novos.
 
 - [ ] **Step 3: Escrever `ListarClientes`**
@@ -2100,7 +2114,7 @@ const usecases = [
 
 - [ ] **Step 6: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/cliente`
+Run: `cd packages/api && bun test src/cliente`
 Expected: PASS em tudo do agregado.
 
 - [ ] **Step 7: Commit**
@@ -2166,7 +2180,7 @@ Acrescentar a `packages/api/src/jornada/entities/Jornada.test.ts`, dentro do `de
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/jornada/entities/Jornada.test.ts`
+Run: `cd packages/api && bun test src/jornada/entities/Jornada.test.ts`
 Expected: FAIL — `liberadaPeloCorretor is not a function`.
 
 - [ ] **Step 3: Abrir a transição**
@@ -2201,7 +2215,7 @@ Logo depois de `serasaBloqueou()`:
 
 - [ ] **Step 5: Rodar a suíte inteira da jornada**
 
-Run: `bun x nx run api:test -- src/jornada`
+Run: `cd packages/api && bun test src/jornada`
 Expected: PASS, inclusive os testes antigos. Se algum teste antigo afirmava que
 `BLOQUEADO_CORRETOR` não sai para lugar nenhum, ele precisa ser atualizado — e a atualização
 precisa aparecer no corpo do commit.
@@ -2334,7 +2348,7 @@ describe('AbrirLead', () => {
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/lead/usecases/AbrirLead.test.ts`
+Run: `cd packages/api && bun test src/lead/usecases/AbrirLead.test.ts`
 Expected: FAIL — `./AbrirLead` não existe.
 
 - [ ] **Step 3: Escrever o usecase**
@@ -2431,7 +2445,7 @@ const usecases = [{ token: AbrirLead, instance: AbrirLead }]
 
 - [ ] **Step 5: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/lead/usecases/AbrirLead.test.ts`
+Run: `cd packages/api && bun test src/lead/usecases/AbrirLead.test.ts`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -2614,7 +2628,7 @@ describe('EncerrarSemPossibilidade', () => {
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/lead/usecases`
+Run: `cd packages/api && bun test src/lead/usecases`
 Expected: FAIL nos dois arquivos novos.
 
 - [ ] **Step 3: Escrever `RegistrarContato`**
@@ -2677,8 +2691,8 @@ export class RegistrarContato extends Handler<
 }
 ```
 
-Se a versão do Zod não aceitar `z.enum(EstadoLead)` com enum do TypeScript, usar
-`z.nativeEnum(EstadoLead)`.
+`z.enum(EstadoLead)` com enum nativo é o idioma do repositório — ver `ObterJornada.ts`, que
+faz o mesmo com `EstadoJornada` e `TelaId`.
 
 - [ ] **Step 4: Escrever `EncerrarSemPossibilidade`**
 
@@ -2759,7 +2773,7 @@ const usecases = [
 
 - [ ] **Step 6: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/lead/usecases`
+Run: `cd packages/api && bun test src/lead/usecases`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
@@ -2902,7 +2916,7 @@ describe('LiberarContinuacao', () => {
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/lead/usecases/LiberarContinuacao.test.ts`
+Run: `cd packages/api && bun test src/lead/usecases/LiberarContinuacao.test.ts`
 Expected: FAIL — `./LiberarContinuacao` não existe.
 
 - [ ] **Step 3: Escrever o usecase**
@@ -3002,7 +3016,7 @@ e ao import de `./usecases`.
 
 - [ ] **Step 5: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/lead/usecases/LiberarContinuacao.test.ts`
+Run: `cd packages/api && bun test src/lead/usecases/LiberarContinuacao.test.ts`
 Expected: PASS, os sete casos.
 
 - [ ] **Step 6: Commit**
@@ -3106,7 +3120,7 @@ o quarto caso teste o escopo, e não a autorização. Ver o Step 3.
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `bun x nx run api:test -- src/lead/usecases/ListarLeads.test.ts`
+Run: `cd packages/api && bun test src/lead/usecases/ListarLeads.test.ts`
 Expected: FAIL — `./ListarLeads` não existe.
 
 - [ ] **Step 3: Escrever o usecase**
@@ -3191,7 +3205,7 @@ Em `packages/api/src/lead/registry.ts`, acrescentar à lista:
 
 - [ ] **Step 5: Rodar e ver passar**
 
-Run: `bun x nx run api:test -- src/lead`
+Run: `cd packages/api && bun test src/lead`
 Expected: PASS em tudo do agregado.
 
 - [ ] **Step 6: Commit**
