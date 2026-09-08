@@ -66,15 +66,22 @@ estados no mesmo molde da `Jornada`, com o `TRANSICOES` explícito e o `transici
 recusando o que não está declarado.
 
 ```
-NOVO → CONTATO_PENDENTE → CONTATO_REALIZADO → EM_AVALIACAO → RECUPERADO
+NOVO → CONTATO_PENDENTE → CONTATO_REALIZADO → EM_AVALIACAO
+ └───────────┴──────────────────┴──────────────────┴──→ RECUPERADO        (só via liberar)
  └───────────┴──────────────────┴──────────────────┴──→ SEM_POSSIBILIDADE
                                                               ↓
                                                        CONTATO_PENDENTE
 ```
 
-`RECUPERADO` é terminal. `SEM_POSSIBILIDADE` **não** é: a tela chama esse estado de "sem
-possibilidade *no momento*", e a saída é uma decisão do corretor sobre agora, não sobre
-sempre. Retomar devolve o lead para `CONTATO_PENDENTE`.
+`RECUPERADO` é terminal e alcançável **de qualquer estado não terminal**, mas exclusivamente
+pela `liberar()`, que exige motivo. `registrarContato()` recusa esse destino. São duas regras
+que se sustentam: obrigar o corretor a clicar por três estados antes de poder destravar seria
+burocracia que nenhuma tela pede, e deixar `registrarContato` chegar lá abriria um caminho de
+recuperar sem motivo — que é justamente o rastro de que a regra não abre mão.
+
+`SEM_POSSIBILIDADE` **não** é terminal: a tela chama esse estado de "sem possibilidade *no
+momento*", e a saída é uma decisão do corretor sobre agora, não sobre sempre. Retomar devolve
+o lead para `CONTATO_PENDENTE`.
 
 Um lead por cliente. O bloqueio só acontece saindo de `CPF_INFORMADO`, e a jornada não volta
 para lá, então a pessoa não é bloqueada duas vezes.
@@ -147,6 +154,7 @@ Migrations pelo Drizzle, como sempre. Nada de criar tabela pelo Studio.
 | Usecase | Papéis | O que faz |
 |---|---|---|
 | `IdentificarCliente` | público | CPF entra, cliente sai — acha ou cria. Aceita código do corretor opcional |
+| `AbrirLead` | `ADMIN_GERAL`, `CORRETOR` | Abre o acompanhamento de um cliente com jornada bloqueada |
 | `ListarClientes` | `ADMIN_GERAL`, `CORRETOR`, `CORRESPONDENTE` | Carteira conforme o escopo acima |
 | `ObterCliente` | idem | Resumo do cliente, respeitando o mesmo escopo |
 | `ListarLeads` | `ADMIN_GERAL`, `CORRETOR` | A fila de bloqueados da tela B02 |
@@ -158,6 +166,11 @@ Migrations pelo Drizzle, como sempre. Nada de criar tabela pelo Studio.
 conta. Quando o CPF já tem cliente, ele devolve o existente sem alterar nada — inclusive o
 código do corretor é ignorado se a pessoa já tem carteira, porque trocar o dono de um cliente
 é redistribuição, que é ação de administrador e não efeito colateral de abrir o app.
+
+`AbrirLead` é o ponto de entrada do agregado. O lead nasce quando a jornada vai para
+`BLOQUEADO_CORRETOR`, e a integração com o Serasa que produz esse bloqueio não existe ainda —
+sem ele o agregado nasceria inalcançável. Hoje quem chama é o Hub; quando o Serasa existir, é
+aqui que o bloqueio desemboca.
 
 `RegistrarContato` recebe o estado de destino em vez de "avançar um passo": a fila da tela B02
 não é uma esteira, e é a entidade que diz se aquele salto é legítimo. É também por ele que um
