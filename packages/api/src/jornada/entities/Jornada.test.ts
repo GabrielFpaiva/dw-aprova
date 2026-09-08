@@ -70,6 +70,21 @@ describe('Jornada', () => {
 			j.serasaBloqueou()
 			expect(() => j.documentoEnviado()).toThrow(BaseError)
 		})
+
+		it('não desbloqueia quem já foi bloqueado: o caminho de volta é o do corretor', () => {
+			const j = novaJornada()
+			j.serasaBloqueou()
+
+			let capturado: unknown
+			try {
+				j.serasaLiberou()
+			} catch (error) {
+				capturado = error
+			}
+
+			expect((capturado as BaseError).code).toBe('TRANSICAO_INVALIDA')
+			expect(j.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
+		})
 	})
 
 	describe('liberação pelo corretor', () => {

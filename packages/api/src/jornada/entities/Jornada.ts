@@ -110,7 +110,18 @@ export class Jornada extends AggregateRoot {
 		return TELAS[this.estadoAtual]
 	}
 
+	/**
+	 * O estado de origem é checado explicitamente, espelhando `liberadaPeloCorretor()`.
+	 *
+	 * Desde que BLOQUEADO_CORRETOR ganhou PODE_CONTINUAR como destino, `transicionar()`
+	 * sozinho deixaria a consulta ao Serasa desbloquear quem já foi bloqueado — um callback
+	 * repetido ou atrasado destravaria a jornada sem lead, sem motivo e sem autor, que é
+	 * exatamente o rastro que a liberação manual existe para garantir.
+	 */
 	serasaLiberou(): void {
+		if (this.estadoAtual !== EstadoJornada.CPF_INFORMADO) {
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		}
 		this.transicionar(EstadoJornada.PODE_CONTINUAR)
 	}
 
