@@ -2,10 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada, TipoRenda } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
-import { TestBed } from '@test/support'
+import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { JornadaRepository } from './JornadaRepository'
-
-const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 describe('JornadaRepository', () => {
 	let testBed: TestBed
@@ -14,13 +12,14 @@ describe('JornadaRepository', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tables: ['jornada'],
+			tables: TABELAS,
 		})
 		repository = testBed.resolve(JornadaRepository)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCliente()
 	})
 
 	afterAll(async () => {

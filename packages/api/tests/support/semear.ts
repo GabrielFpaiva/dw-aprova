@@ -1,10 +1,12 @@
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { usuario } from '@shared/db/drizzle/schema'
+import { cliente, usuario } from '@shared/db/drizzle/schema'
 import { sql } from 'drizzle-orm'
 
 export const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 export const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+
+export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 /**
  * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
@@ -41,4 +43,13 @@ export async function semearCorretores(): Promise<void> {
 			papel: Papel.CORRETOR,
 		},
 	])
+}
+
+/**
+ * Desde a migration 0004, `jornada.cliente_id` referencia `cliente`. Todo teste que grava
+ * jornada precisa que a pessoa exista antes — não dá mais para inventar um uuid.
+ */
+export async function semearCliente(id = CLIENTE_ID, cpf = '52998224725'): Promise<string> {
+	await db.insert(cliente).values({ id, cpf })
+	return id
 }
