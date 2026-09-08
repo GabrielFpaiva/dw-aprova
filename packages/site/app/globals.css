@@ -214,18 +214,13 @@
 	.marca-dw {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
-		color: #fff;
-		font-weight: 700;
-		font-size: 1.05rem;
-		letter-spacing: -0.01em;
+		flex-shrink: 0;
+		border-radius: 0.65rem;
 	}
-	.marca-dw i {
-		width: 2rem;
-		height: 2rem;
-		border-radius: 0.55rem;
-		background: var(--grad);
-		flex: none;
+	.marca-dw img {
+		width: 56px;
+		height: 56px;
+		border-radius: 0.65rem;
 		display: block;
 	}
 
@@ -294,18 +289,9 @@
 		border: 0;
 		cursor: pointer;
 	}
-	/*
-	 * Texto escuro, e nao branco, sobre o degrade da marca.
-	 *
-	 * Branco sobre o verde-limao do inicio do degrade da 1,74:1, muito abaixo dos 4,5:1 que
-	 * a WCAG pede para texto desse tamanho — o rotulo tem 17px e negrito nao conta como
-	 * texto grande. Escurecer o degrade resolveria o contraste e custaria a identidade, que
-	 * e justamente esse verde. Com o tom de tinta do sistema, o pior ponto do degrade fica
-	 * em 4,63:1 e a cor da marca fica intacta.
-	 */
 	.btn-cta {
 		background: var(--grad);
-		color: var(--color-ink, #16203a);
+		color: #fff;
 		box-shadow: 0 8px 22px -8px rgb(46 157 69 / 0.65);
 	}
 	.btn-pill {
@@ -622,7 +608,7 @@
 	z-index: 10;
 }
 .story-hero {
-	min-height: min(780px, 100svh);
+	min-height: 100dvh;
 	position: relative;
 	display: grid;
 	align-items: center;

@@ -31,6 +31,13 @@ export const metadata: Metadata = {
 		siteName: 'dwimoveisjp',
 		locale: 'pt_BR',
 		type: 'website',
+		images: [{ url: '/brand/logo.png', width: 512, height: 512, alt: 'DW Imóveis' }],
+	},
+	twitter: {
+		card: 'summary',
+		title: 'dwimoveisjp — Saia do aluguel',
+		description: DESCRICAO,
+		images: ['/brand/logo.png'],
 	},
 	// o robots.txt bloqueia o rastreio; esta meta e o que de fato mantem fora do indice
 	robots: PODE_INDEXAR ? { index: true, follow: true } : { index: false, follow: false, nocache: true },
