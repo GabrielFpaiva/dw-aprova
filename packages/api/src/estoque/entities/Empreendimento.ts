@@ -30,6 +30,12 @@ function validarEndereco(endereco: Endereco): void {
 	}
 }
 
+function validarNome(nome: string): void {
+	if (!nome.trim()) {
+		throw new BaseError<DomainErrors>('EMPREENDIMENTO_CORROMPIDO', { motivo: 'nome vazio' })
+	}
+}
+
 export class Empreendimento extends AggregateRoot {
 	private constructor(
 		id: Id,
@@ -44,6 +50,7 @@ export class Empreendimento extends AggregateRoot {
 	}
 
 	static criar(props: NovoEmpreendimento): Empreendimento {
+		validarNome(props.nome)
 		validarEndereco(props.endereco)
 		return new Empreendimento(
 			new Id(),

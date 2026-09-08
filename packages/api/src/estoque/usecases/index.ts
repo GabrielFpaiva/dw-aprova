@@ -1,6 +1,6 @@
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
-import type { ApplicationErrors } from '@estoque/errors'
+import type { ApplicationErrors, DomainErrors } from '@estoque/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -22,7 +22,7 @@ const endereco = z.object({
 	cep: z.string().regex(/^\d{5}-?\d{3}$/),
 })
 const empreendimentoInput = {
-	nome: z.string().min(1),
+	nome: z.string().trim().min(1),
 	endereco,
 	descricao: z.string(),
 	caracteristicas: z.array(z.string()),
@@ -127,7 +127,7 @@ export class EditarEmpreendimento extends Handler<
 		const atual = await this.repo.findById(input.id, ctx.tx)
 		if (!atual) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
 		const e = Empreendimento.restore({ ...input, publicado: atual.publicado })
-		await this.repo.save(e, ctx.tx)
+		await this.repo.updateMetadata(e, ctx.tx)
 		return {
 			empreendimento: {
 				id: e.id.value,
@@ -159,9 +159,8 @@ export class PublicarEmpreendimento extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const e = await this.repo.findById(input.id, ctx.tx)
 		if (!e) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		input.publicado ? e.publicar() : e.ocultar()
-		await this.repo.save(e, ctx.tx)
-		return { publicado: e.publicado }
+		await this.repo.updatePublicacao(input.id, input.publicado, ctx.tx)
+		return { publicado: input.publicado }
 	}
 }
 @injectable()
@@ -246,10 +245,10 @@ export class CriarUnidade extends Handler<typeof CriarUnidadeInputSchema, typeof
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		if (!(await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		const duplicada = (await this.repo.list({ empreendimentoId: input.empreendimentoId }, ctx.tx)).some(
-			u => u.bloco === input.bloco && u.numero === input.numero,
+		if (
+			await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, undefined, ctx.tx)
 		)
-		if (duplicada) throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+			throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
 		const u = Unidade.criar(input)
 		try {
 			await this.repo.save(u, ctx.tx)
@@ -284,10 +283,8 @@ export class EditarUnidade extends Handler<
 		if (!atual) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
 		if (!(await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		const outra = (await this.repo.list({ empreendimentoId: input.empreendimentoId }, ctx.tx)).find(
-			u => u.id.value !== input.id && u.bloco === input.bloco && u.numero === input.numero,
-		)
-		if (outra) throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+		if (await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, input.id, ctx.tx))
+			throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
 		const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
 		try {
 			await this.repo.updateMetadata(u, ctx.tx)
@@ -353,7 +350,13 @@ export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof 
 			if (!u) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
 			const de = u.estado
 			action(u)
-			await this.repo.save(u, tx)
+			const atualizada = await this.repo.updateState(u.id.value, de, u.estado, motivo, tx)
+			if (!atualizada) {
+				throw new BaseError<DomainErrors>('TRANSICAO_DE_UNIDADE_INVALIDA', {
+					de,
+					para: u.estado,
+				})
+			}
 			await this.repo.saveHistorico(
 				{
 					unidadeId: u.id.value,
@@ -383,7 +386,13 @@ export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof B
 			if (!u) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
 			const de = u.estado
 			u.liberar()
-			await this.repo.save(u, tx)
+			const atualizada = await this.repo.updateState(u.id.value, de, u.estado, null, tx)
+			if (!atualizada) {
+				throw new BaseError<DomainErrors>('TRANSICAO_DE_UNIDADE_INVALIDA', {
+					de,
+					para: u.estado,
+				})
+			}
 			await this.repo.saveHistorico(
 				{
 					unidadeId: u.id.value,

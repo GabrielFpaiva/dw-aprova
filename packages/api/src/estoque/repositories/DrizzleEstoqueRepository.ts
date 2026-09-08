@@ -3,7 +3,7 @@ import type { EstadoUnidade } from '@estoque/enums'
 import { db } from '@shared/db/drizzle'
 import { empreendimento, unidade, unidadeHistorico } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import {
 	EmpreendimentoRepository,
@@ -76,6 +76,25 @@ export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
 				},
 			})
 	}
+	async updateMetadata(e: Empreendimento, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(empreendimento)
+			.set({
+				nome: e.nome,
+				endereco: e.endereco,
+				descricao: e.descricao,
+				caracteristicas: e.caracteristicas,
+				galeria: e.galeria,
+				updatedAt: new Date(),
+			})
+			.where(eq(empreendimento.id, e.id.value))
+	}
+	async updatePublicacao(id: string, publicado: boolean, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(empreendimento)
+			.set({ publicado, updatedAt: new Date() })
+			.where(eq(empreendimento.id, id))
+	}
 }
 
 @injectable()
@@ -89,6 +108,28 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 			? and(eq(unidade.empreendimentoId, filtro.empreendimentoId), eq(unidade.estado, filtro.estado))
 			: eq(unidade.empreendimentoId, filtro.empreendimentoId)
 		return (await (tx ?? db).select().from(unidade).where(where)).map(toUnidade)
+	}
+	async existsByLocation(
+		empreendimentoId: string,
+		bloco: string,
+		numero: string,
+		excludeId?: string,
+		tx?: Transaction,
+	): Promise<boolean> {
+		const where = excludeId
+			? and(
+					eq(unidade.empreendimentoId, empreendimentoId),
+					eq(unidade.bloco, bloco),
+					eq(unidade.numero, numero),
+					ne(unidade.id, excludeId),
+				)
+			: and(
+					eq(unidade.empreendimentoId, empreendimentoId),
+					eq(unidade.bloco, bloco),
+					eq(unidade.numero, numero),
+				)
+		const [row] = await (tx ?? db).select({ id: unidade.id }).from(unidade).where(where).limit(1)
+		return row !== undefined
 	}
 	async save(u: Unidade, tx?: Transaction): Promise<void> {
 		await (tx ?? db)
@@ -138,6 +179,20 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 				updatedAt: new Date(),
 			})
 			.where(eq(unidade.id, u.id.value))
+	}
+	async updateState(
+		id: string,
+		de: EstadoUnidade,
+		para: EstadoUnidade,
+		motivoBloqueio: string | null,
+		tx?: Transaction,
+	): Promise<boolean> {
+		const rows = await (tx ?? db)
+			.update(unidade)
+			.set({ estado: para, motivoBloqueio, updatedAt: new Date() })
+			.where(and(eq(unidade.id, id), eq(unidade.estado, de)))
+			.returning({ id: unidade.id })
+		return rows.length === 1
 	}
 	async saveHistorico(h: UnidadeHistorico, tx?: Transaction): Promise<void> {
 		await (tx ?? db)

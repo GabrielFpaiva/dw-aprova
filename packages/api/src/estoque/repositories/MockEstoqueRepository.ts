@@ -1,4 +1,5 @@
 import { Empreendimento, Unidade } from '@estoque/entities'
+import { EstadoUnidade } from '@estoque/enums'
 import { injectable } from 'tsyringe-neo'
 import type { FiltroEmpreendimento, FiltroUnidade, UnidadeHistorico } from './EstoqueRepository'
 import { EmpreendimentoRepository, UnidadeRepository } from './EstoqueRepository'
@@ -43,6 +44,38 @@ export class MockEmpreendimentoRepository extends EmpreendimentoRepository {
 	async save(e: Empreendimento): Promise<void> {
 		this.registros.set(e.id.value, copiarEmpreendimento(e))
 	}
+	async updateMetadata(e: Empreendimento): Promise<void> {
+		const atual = this.registros.get(e.id.value)
+		if (!atual) return
+		this.registros.set(
+			e.id.value,
+			Empreendimento.restore({
+				id: e.id.value,
+				nome: e.nome,
+				endereco: e.endereco,
+				descricao: e.descricao,
+				caracteristicas: e.caracteristicas,
+				galeria: e.galeria,
+				publicado: atual.publicado,
+			}),
+		)
+	}
+	async updatePublicacao(id: string, publicado: boolean): Promise<void> {
+		const atual = this.registros.get(id)
+		if (!atual) return
+		this.registros.set(
+			id,
+			Empreendimento.restore({
+				id: atual.id.value,
+				nome: atual.nome,
+				endereco: atual.endereco,
+				descricao: atual.descricao,
+				caracteristicas: atual.caracteristicas,
+				galeria: atual.galeria,
+				publicado,
+			}),
+		)
+	}
 }
 
 @injectable()
@@ -61,6 +94,20 @@ export class MockUnidadeRepository extends UnidadeRepository {
 					(filtro.estado === undefined || u.estado === filtro.estado),
 			)
 			.map(copiarUnidade)
+	}
+	async existsByLocation(
+		empreendimentoId: string,
+		bloco: string,
+		numero: string,
+		excludeId?: string,
+	): Promise<boolean> {
+		return [...this.registros.values()].some(
+			u =>
+				u.empreendimentoId.value === empreendimentoId &&
+				u.bloco === bloco &&
+				u.numero === numero &&
+				u.id.value !== excludeId,
+		)
 	}
 	async save(u: Unidade): Promise<void> {
 		this.registros.set(u.id.value, copiarUnidade(u))
@@ -86,6 +133,34 @@ export class MockUnidadeRepository extends UnidadeRepository {
 				}),
 			),
 		)
+	}
+	async updateState(
+		id: string,
+		de: EstadoUnidade,
+		para: EstadoUnidade,
+		motivoBloqueio: string | null,
+	): Promise<boolean> {
+		const atual = this.registros.get(id)
+		if (!atual || atual.estado !== de) return false
+		this.registros.set(
+			id,
+			copiarUnidade(
+				Unidade.restore({
+					id: atual.id.value,
+					empreendimentoId: atual.empreendimentoId.value,
+					bloco: atual.bloco,
+					numero: atual.numero,
+					andar: atual.andar,
+					planta: atual.planta,
+					quartos: atual.quartos,
+					metragem: atual.metragem,
+					valor: atual.valor,
+					estado: para,
+					motivoBloqueio,
+				}),
+			),
+		)
+		return true
 	}
 	async saveHistorico(h: UnidadeHistorico): Promise<void> {
 		const lista = this.historico.get(h.unidadeId) ?? []
