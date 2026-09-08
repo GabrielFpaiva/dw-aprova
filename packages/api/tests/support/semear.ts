@@ -1,0 +1,44 @@
+import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { usuario } from '@shared/db/drizzle/schema'
+import { sql } from 'drizzle-orm'
+
+export const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+export const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+
+/**
+ * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
+ * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
+ */
+export const TABELAS = ['lead', 'jornada', 'cliente', 'usuario']
+
+/**
+ * `cliente.corretor_id` e `lead.liberado_por` têm FK para `usuario`, então todo teste que
+ * grava carteira ou liberação precisa que esses dois existam de verdade.
+ *
+ * `usuario.id` por sua vez tem FK para `auth.users` (migration 0003) neste ambiente, que
+ * roda o stack completo do Supabase. `auth.users` não está no `TABELAS` — não é truncada a
+ * cada teste — então a linha em `auth.users` é semeada uma vez e ignorada nas chamadas
+ * seguintes, enquanto `usuario` é recriada a cada `reset()`.
+ */
+export async function semearCorretores(): Promise<void> {
+	await db.execute(sql`
+		insert into auth.users (id) values (${CORRETOR_ID}), (${OUTRO_CORRETOR})
+		on conflict (id) do nothing
+	`)
+
+	await db.insert(usuario).values([
+		{
+			id: CORRETOR_ID,
+			nome: 'Corretor de Teste',
+			email: 'corretor@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+		},
+		{
+			id: OUTRO_CORRETOR,
+			nome: 'Outro Corretor',
+			email: 'outro@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+		},
+	])
+}
