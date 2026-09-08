@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { IdentificarCliente } from './IdentificarCliente'
 
 const CPF_VALIDO = '52998224725'
@@ -98,12 +99,20 @@ describe('IdentificarCliente', () => {
 		expect(error).toBeNull()
 	})
 
+	/**
+	 * A carteira é semeada de verdade: sem dono gravado antes, o teste passaria por comparar
+	 * nulo com nulo, e continuaria passando se a regra sumisse.
+	 */
 	it('não troca o dono de quem já tem carteira', async () => {
-		const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
-		const antes = (await repository.findById(clienteId))?.corretorId?.value ?? null
+		const cliente = Cliente.create({ cpf: CPF_VALIDO, corretorId: CORRETOR_ID })
+		await repository.save(cliente)
 
-		await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC123' })
+		const { clienteId } = await identificarCliente.execute({
+			cpf: CPF_VALIDO,
+			codigoCorretor: 'ABC123',
+		})
 
-		expect((await repository.findById(clienteId))?.corretorId?.value ?? null).toBe(antes)
+		expect(clienteId).toBe(cliente.id.value)
+		expect((await repository.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 })

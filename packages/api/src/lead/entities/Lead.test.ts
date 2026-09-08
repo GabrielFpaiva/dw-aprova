@@ -59,6 +59,20 @@ describe('Lead', () => {
 
 			expect((capturado as BaseError).code).toBe('LIBERACAO_EXIGE_MOTIVO')
 		})
+
+		it('de onde não há caminho para RECUPERADO, reclama do salto e não do motivo', () => {
+			const lead = em(EstadoLead.NOVO)
+			lead.encerrarSemPossibilidade()
+
+			let capturado: unknown
+			try {
+				lead.registrarContato(EstadoLead.RECUPERADO)
+			} catch (error) {
+				capturado = error
+			}
+
+			expect((capturado as BaseError).code).toBe('TRANSICAO_INVALIDA')
+		})
 	})
 
 	describe('encerrarSemPossibilidade', () => {

@@ -9,7 +9,10 @@ import type { RouteRegistrar } from '@shared/http/App'
 
 const NAO_ENCONTRADO = { LEAD_NAO_ENCONTRADO: 404 }
 
-/** Rotas que o Hub chama. Nenhuma delas existe para o app do cliente. */
+/**
+ * Rotas que o Hub chama. Moram no mesmo app e na mesma porta das rotas do app do cliente —
+ * o que separa as duas coisas é o `papeis` de cada usecase, não a rede.
+ */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/leads', ListarLeads)
 	rota.post('/leads', AbrirLead, {

@@ -81,7 +81,14 @@ export class Lead extends AggregateRoot {
 		return this.quando
 	}
 
+	/**
+	 * A transição é checada antes da regra do motivo: de RECUPERADO ou SEM_POSSIBILIDADE não
+	 * existe caminho para RECUPERADO, e a resposta honesta ali é TRANSICAO_INVALIDA (409).
+	 * Responder LIBERACAO_EXIGE_MOTIVO (422) prometeria que informar um motivo resolveria.
+	 */
 	registrarContato(destino: EstadoLead): void {
+		this.garantirTransicao(destino)
+
 		if (destino === EstadoLead.RECUPERADO) {
 			throw new BaseError<DomainErrors>('LIBERACAO_EXIGE_MOTIVO')
 		}
@@ -103,10 +110,14 @@ export class Lead extends AggregateRoot {
 		this.quando = new Date()
 	}
 
-	private transicionar(destino: EstadoLead): void {
+	private garantirTransicao(destino: EstadoLead): void {
 		if (!TRANSICOES[this.estadoAtual].includes(destino)) {
 			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
 		}
+	}
+
+	private transicionar(destino: EstadoLead): void {
+		this.garantirTransicao(destino)
 		this.estadoAtual = destino
 	}
 }
