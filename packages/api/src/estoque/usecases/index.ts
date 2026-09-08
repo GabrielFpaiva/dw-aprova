@@ -1,0 +1,429 @@
+import { Empreendimento, Unidade } from '@estoque/entities'
+import { EstadoUnidade } from '@estoque/enums'
+import type { ApplicationErrors } from '@estoque/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoStorage } from '@shared/storage'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+const endereco = z.object({
+	logradouro: z.string().min(1),
+	numero: z.string().min(1),
+	bairro: z.string().min(1),
+	cidade: z.string().min(1),
+	uf: z.string().length(2),
+	cep: z.string().regex(/^\d{5}-?\d{3}$/),
+})
+const empreendimentoInput = {
+	nome: z.string().min(1),
+	endereco,
+	descricao: z.string(),
+	caracteristicas: z.array(z.string()),
+	galeria: z.array(z.string()),
+}
+const unidadeInput = {
+	empreendimentoId: z.uuid(),
+	bloco: z.string().min(1),
+	numero: z.string().min(1),
+	andar: z.number().int(),
+	planta: z.string(),
+	quartos: z.number().int().nonnegative(),
+	metragem: z.number().positive(),
+	valor: z.string().regex(/^\d+(\.\d{1,2})?$/),
+}
+const unidadeView = {
+	id: z.uuid(),
+	empreendimentoId: z.uuid(),
+	bloco: z.string(),
+	numero: z.string(),
+	andar: z.number(),
+	planta: z.string(),
+	quartos: z.number(),
+	metragem: z.number(),
+	valor: z.string(),
+	estado: z.enum(EstadoUnidade),
+	motivoBloqueio: z.string().nullable(),
+}
+const admin = [Papel.ADMIN_GERAL, Papel.ADMIN_IMOVEIS] as const
+const view = (u: Unidade) => ({
+	id: u.id.value,
+	empreendimentoId: u.empreendimentoId.value,
+	bloco: u.bloco,
+	numero: u.numero,
+	andar: u.andar,
+	planta: u.planta,
+	quartos: u.quartos,
+	metragem: u.metragem,
+	valor: u.valor,
+	estado: u.estado,
+	motivoBloqueio: u.motivoBloqueio,
+})
+const viewEmpreendimento = async (e: Empreendimento, storage: DocumentoStorage) => ({
+	id: e.id.value,
+	nome: e.nome,
+	endereco: e.endereco,
+	descricao: e.descricao,
+	caracteristicas: e.caracteristicas,
+	galeria: await Promise.all(
+		e.galeria.map(path => storage.signedDownloadUrl(path, 3600).then(result => result.url)),
+	),
+	publicado: e.publicado,
+})
+
+export const CriarEmpreendimentoInputSchema = z.object(empreendimentoInput)
+export const CriarEmpreendimentoOutputSchema = z.object({ id: z.uuid() })
+@injectable()
+export class CriarEmpreendimento extends Handler<
+	typeof CriarEmpreendimentoInputSchema,
+	typeof CriarEmpreendimentoOutputSchema
+> {
+	readonly name = 'criar_empreendimento'
+	readonly inputSchema = CriarEmpreendimentoInputSchema
+	readonly outputSchema = CriarEmpreendimentoOutputSchema
+	override readonly papeis = admin
+	constructor(private readonly repo: EmpreendimentoRepository) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const e = Empreendimento.criar(input)
+		await this.repo.save(e, ctx.tx)
+		return { id: e.id.value }
+	}
+}
+
+export const EditarEmpreendimentoInputSchema = z.object({ id: z.uuid(), ...empreendimentoInput })
+export const EditarEmpreendimentoOutputSchema = z.object({
+	empreendimento: z.object({
+		id: z.uuid(),
+		nome: z.string(),
+		endereco,
+		descricao: z.string(),
+		caracteristicas: z.array(z.string()),
+		galeria: z.array(z.string()),
+		publicado: z.boolean(),
+	}),
+})
+@injectable()
+export class EditarEmpreendimento extends Handler<
+	typeof EditarEmpreendimentoInputSchema,
+	typeof EditarEmpreendimentoOutputSchema
+> {
+	readonly name = 'editar_empreendimento'
+	readonly inputSchema = EditarEmpreendimentoInputSchema
+	readonly outputSchema = EditarEmpreendimentoOutputSchema
+	override readonly papeis = admin
+	constructor(private readonly repo: EmpreendimentoRepository) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const atual = await this.repo.findById(input.id, ctx.tx)
+		if (!atual) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+		const e = Empreendimento.restore({ ...input, publicado: atual.publicado })
+		await this.repo.save(e, ctx.tx)
+		return {
+			empreendimento: {
+				id: e.id.value,
+				nome: e.nome,
+				endereco: e.endereco,
+				descricao: e.descricao,
+				caracteristicas: e.caracteristicas,
+				galeria: e.galeria,
+				publicado: e.publicado,
+			},
+		}
+	}
+}
+
+export const PublicacaoInputSchema = z.object({ id: z.uuid(), publicado: z.boolean() })
+export const PublicacaoOutputSchema = z.object({ publicado: z.boolean() })
+@injectable()
+export class PublicarEmpreendimento extends Handler<
+	typeof PublicacaoInputSchema,
+	typeof PublicacaoOutputSchema
+> {
+	readonly name: string = 'publicar_empreendimento'
+	readonly inputSchema = PublicacaoInputSchema
+	readonly outputSchema = PublicacaoOutputSchema
+	override readonly papeis = admin
+	constructor(private readonly repo: EmpreendimentoRepository) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const e = await this.repo.findById(input.id, ctx.tx)
+		if (!e) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+		input.publicado ? e.publicar() : e.ocultar()
+		await this.repo.save(e, ctx.tx)
+		return { publicado: e.publicado }
+	}
+}
+@injectable()
+export class OcultarEmpreendimento extends PublicarEmpreendimento {
+	override readonly name = 'ocultar_empreendimento'
+}
+
+export const ListarEmpreendimentosInputSchema = z.object({})
+const empreendimentoViewSchema = z.object({
+	id: z.uuid(),
+	nome: z.string(),
+	endereco,
+	descricao: z.string(),
+	caracteristicas: z.array(z.string()),
+	galeria: z.array(z.string()),
+	publicado: z.boolean(),
+})
+export const ListarEmpreendimentosOutputSchema = z.object({
+	empreendimentos: z.array(empreendimentoViewSchema),
+})
+@injectable()
+export class ListarEmpreendimentos extends Handler<
+	typeof ListarEmpreendimentosInputSchema,
+	typeof ListarEmpreendimentosOutputSchema
+> {
+	readonly name = 'listar_empreendimentos'
+	readonly inputSchema = ListarEmpreendimentosInputSchema
+	readonly outputSchema = ListarEmpreendimentosOutputSchema
+	constructor(
+		private readonly storage: DocumentoStorage,
+		private readonly repo: EmpreendimentoRepository,
+	) {
+		super()
+	}
+	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const rows = await this.repo.list(
+			{ publicado: ctx.usuario?.papel === Papel.CLIENTE ? true : undefined },
+			ctx.tx,
+		)
+		return { empreendimentos: await Promise.all(rows.map(e => viewEmpreendimento(e, this.storage))) }
+	}
+}
+export const ObterEmpreendimentoInputSchema = z.object({ id: z.uuid() })
+export const ObterEmpreendimentoOutputSchema = z.object({ empreendimento: empreendimentoViewSchema })
+@injectable()
+export class ObterEmpreendimento extends Handler<
+	typeof ObterEmpreendimentoInputSchema,
+	typeof ObterEmpreendimentoOutputSchema
+> {
+	readonly name = 'obter_empreendimento'
+	readonly inputSchema = ObterEmpreendimentoInputSchema
+	readonly outputSchema = ObterEmpreendimentoOutputSchema
+	constructor(
+		private readonly storage: DocumentoStorage,
+		private readonly repo: EmpreendimentoRepository,
+	) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const e = await this.repo.findById(input.id, ctx.tx)
+		if (!e || (ctx.usuario?.papel === Papel.CLIENTE && !e.publicado))
+			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+		return { empreendimento: await viewEmpreendimento(e, this.storage) }
+	}
+}
+
+export const CriarUnidadeInputSchema = z.object(unidadeInput)
+export const CriarUnidadeOutputSchema = z.object({ unidade: z.object(unidadeView) })
+@injectable()
+export class CriarUnidade extends Handler<typeof CriarUnidadeInputSchema, typeof CriarUnidadeOutputSchema> {
+	readonly name = 'criar_unidade'
+	readonly inputSchema = CriarUnidadeInputSchema
+	readonly outputSchema = CriarUnidadeOutputSchema
+	override readonly papeis = admin
+	constructor(
+		private readonly empreendimentos: EmpreendimentoRepository,
+		private readonly repo: UnidadeRepository,
+	) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (!(await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)))
+			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+		const duplicada = (await this.repo.list({ empreendimentoId: input.empreendimentoId }, ctx.tx)).some(
+			u => u.bloco === input.bloco && u.numero === input.numero,
+		)
+		if (duplicada) throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+		const u = Unidade.criar(input)
+		try {
+			await this.repo.save(u, ctx.tx)
+		} catch (e) {
+			if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
+				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+			throw e
+		}
+		return { unidade: view(u) }
+	}
+}
+
+export const EditarUnidadeInputSchema = z.object({ id: z.uuid(), ...unidadeInput })
+export const EditarUnidadeOutputSchema = z.object({ unidade: z.object(unidadeView) })
+@injectable()
+export class EditarUnidade extends Handler<
+	typeof EditarUnidadeInputSchema,
+	typeof EditarUnidadeOutputSchema
+> {
+	readonly name = 'editar_unidade'
+	readonly inputSchema = EditarUnidadeInputSchema
+	readonly outputSchema = EditarUnidadeOutputSchema
+	override readonly papeis = admin
+	constructor(
+		private readonly repo: UnidadeRepository,
+		private readonly empreendimentos: EmpreendimentoRepository,
+	) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const atual = await this.repo.findById(input.id, ctx.tx)
+		if (!atual) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
+		if (!(await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)))
+			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+		const outra = (await this.repo.list({ empreendimentoId: input.empreendimentoId }, ctx.tx)).find(
+			u => u.id.value !== input.id && u.bloco === input.bloco && u.numero === input.numero,
+		)
+		if (outra) throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+		const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
+		try {
+			await this.repo.save(u, ctx.tx)
+		} catch (e) {
+			if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
+				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+			throw e
+		}
+		return { unidade: view(u) }
+	}
+}
+
+export const ListarUnidadesInputSchema = z.object({ empreendimentoId: z.uuid() })
+export const ListarUnidadesOutputSchema = z.object({ unidades: z.array(z.object(unidadeView)) })
+@injectable()
+export class ListarUnidades extends Handler<
+	typeof ListarUnidadesInputSchema,
+	typeof ListarUnidadesOutputSchema
+> {
+	readonly name = 'listar_unidades'
+	readonly inputSchema = ListarUnidadesInputSchema
+	readonly outputSchema = ListarUnidadesOutputSchema
+	constructor(
+		private readonly empreendimentos: EmpreendimentoRepository,
+		private readonly repo: UnidadeRepository,
+	) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const e = await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)
+		if (!e || (ctx.usuario?.papel === Papel.CLIENTE && !e.publicado))
+			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+		const filtro = {
+			empreendimentoId: input.empreendimentoId,
+			...(ctx.usuario?.papel === Papel.CLIENTE ? { estado: EstadoUnidade.DISPONIVEL } : {}),
+		}
+		return { unidades: (await this.repo.list(filtro, ctx.tx)).map(view) }
+	}
+}
+
+export const BloqueioInputSchema = z.object({ id: z.uuid(), motivo: z.string().optional() })
+export const BloqueioOutputSchema = z.object({ unidade: z.object(unidadeView) })
+@injectable()
+export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof BloqueioOutputSchema> {
+	readonly name = 'bloquear_unidade'
+	readonly inputSchema = BloqueioInputSchema
+	readonly outputSchema = BloqueioOutputSchema
+	override readonly papeis = admin
+	constructor(private readonly repo: UnidadeRepository) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.mudar(input, ctx, u => u.bloquear(input.motivo ?? ''), input.motivo ?? null)
+	}
+	private async mudar(
+		input: this['input'],
+		ctx: ExecutionContext,
+		action: (u: Unidade) => void,
+		motivo: string | null,
+	): Promise<this['output']> {
+		return this.withTransaction(ctx, async tx => {
+			const u = await this.repo.findById(input.id, tx)
+			if (!u) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
+			const de = u.estado
+			action(u)
+			await this.repo.save(u, tx)
+			await this.repo.saveHistorico(
+				{
+					unidadeId: u.id.value,
+					de,
+					para: u.estado,
+					motivo,
+					usuarioId: ctx.usuario?.id ?? '00000000-0000-0000-0000-000000000000',
+				},
+				tx,
+			)
+			return { unidade: view(u) }
+		})
+	}
+}
+@injectable()
+export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof BloqueioOutputSchema> {
+	readonly name = 'liberar_unidade'
+	readonly inputSchema = BloqueioInputSchema
+	readonly outputSchema = BloqueioOutputSchema
+	override readonly papeis = admin
+	constructor(private readonly repo: UnidadeRepository) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.withTransaction(ctx, async tx => {
+			const u = await this.repo.findById(input.id, tx)
+			if (!u) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
+			const de = u.estado
+			u.liberar()
+			await this.repo.save(u, tx)
+			await this.repo.saveHistorico(
+				{
+					unidadeId: u.id.value,
+					de,
+					para: u.estado,
+					motivo: null,
+					usuarioId: ctx.usuario?.id ?? '00000000-0000-0000-0000-000000000000',
+				},
+				tx,
+			)
+			return { unidade: view(u) }
+		})
+	}
+}
+
+export const ObterHistoricoInputSchema = z.object({ id: z.uuid() })
+export const ObterHistoricoOutputSchema = z.object({
+	historico: z.array(
+		z.object({
+			unidadeId: z.uuid(),
+			de: z.enum(EstadoUnidade),
+			para: z.enum(EstadoUnidade),
+			motivo: z.string().nullable(),
+			usuarioId: z.uuid(),
+			criadoEm: z.date().optional(),
+		}),
+	),
+})
+@injectable()
+export class ObterHistoricoDaUnidade extends Handler<
+	typeof ObterHistoricoInputSchema,
+	typeof ObterHistoricoOutputSchema
+> {
+	readonly name = 'obter_historico_unidade'
+	readonly inputSchema = ObterHistoricoInputSchema
+	readonly outputSchema = ObterHistoricoOutputSchema
+	constructor(private readonly unidades: UnidadeRepository) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (!(await this.unidades.findById(input.id, ctx.tx)))
+			throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
+		return { historico: await this.unidades.listHistorico(input.id, ctx.tx) }
+	}
+}

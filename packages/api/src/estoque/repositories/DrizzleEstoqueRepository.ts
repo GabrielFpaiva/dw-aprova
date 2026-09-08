@@ -1,0 +1,135 @@
+import { Empreendimento, Unidade } from '@estoque/entities'
+import type { EstadoUnidade } from '@estoque/enums'
+import { db } from '@shared/db/drizzle'
+import { empreendimento, unidade, unidadeHistorico } from '@shared/db/drizzle/schema'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, eq } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import {
+	EmpreendimentoRepository,
+	type FiltroEmpreendimento,
+	type FiltroUnidade,
+	type UnidadeHistorico,
+	UnidadeRepository,
+} from './EstoqueRepository'
+
+const toEmpreendimento = (r: typeof empreendimento.$inferSelect) =>
+	Empreendimento.restore({
+		id: r.id,
+		nome: r.nome,
+		endereco: r.endereco,
+		descricao: r.descricao,
+		caracteristicas: r.caracteristicas,
+		galeria: r.galeria,
+		publicado: r.publicado,
+	})
+const toUnidade = (r: typeof unidade.$inferSelect) =>
+	Unidade.restore({
+		id: r.id,
+		empreendimentoId: r.empreendimentoId,
+		bloco: r.bloco,
+		numero: r.numero,
+		andar: r.andar,
+		planta: r.planta,
+		quartos: r.quartos,
+		metragem: Number(r.metragem),
+		valor: r.valor,
+		estado: r.estado as EstadoUnidade,
+		motivoBloqueio: r.motivoBloqueio,
+	})
+
+@injectable()
+export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
+	async findById(id: string, tx?: Transaction): Promise<Empreendimento | null> {
+		const [r] = await (tx ?? db).select().from(empreendimento).where(eq(empreendimento.id, id)).limit(1)
+		return r ? toEmpreendimento(r) : null
+	}
+	async list(filtro: FiltroEmpreendimento = {}, tx?: Transaction): Promise<Empreendimento[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(empreendimento)
+			.where(filtro.publicado === undefined ? undefined : eq(empreendimento.publicado, filtro.publicado))
+		return rows.map(toEmpreendimento)
+	}
+	async save(e: Empreendimento, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.insert(empreendimento)
+			.values({
+				id: e.id.value,
+				nome: e.nome,
+				endereco: e.endereco,
+				descricao: e.descricao,
+				caracteristicas: e.caracteristicas,
+				galeria: e.galeria,
+				publicado: e.publicado,
+			})
+			.onConflictDoUpdate({
+				target: empreendimento.id,
+				set: {
+					nome: e.nome,
+					endereco: e.endereco,
+					descricao: e.descricao,
+					caracteristicas: e.caracteristicas,
+					galeria: e.galeria,
+					publicado: e.publicado,
+					updatedAt: new Date(),
+				},
+			})
+	}
+}
+
+@injectable()
+export class DrizzleUnidadeRepository extends UnidadeRepository {
+	async findById(id: string, tx?: Transaction): Promise<Unidade | null> {
+		const [r] = await (tx ?? db).select().from(unidade).where(eq(unidade.id, id)).limit(1)
+		return r ? toUnidade(r) : null
+	}
+	async list(filtro: FiltroUnidade, tx?: Transaction): Promise<Unidade[]> {
+		const where = filtro.estado
+			? and(eq(unidade.empreendimentoId, filtro.empreendimentoId), eq(unidade.estado, filtro.estado))
+			: eq(unidade.empreendimentoId, filtro.empreendimentoId)
+		return (await (tx ?? db).select().from(unidade).where(where)).map(toUnidade)
+	}
+	async save(u: Unidade, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.insert(unidade)
+			.values({
+				id: u.id.value,
+				empreendimentoId: u.empreendimentoId.value,
+				bloco: u.bloco,
+				numero: u.numero,
+				andar: u.andar,
+				planta: u.planta,
+				quartos: u.quartos,
+				metragem: String(u.metragem),
+				valor: u.valor,
+				estado: u.estado,
+				motivoBloqueio: u.motivoBloqueio,
+			})
+			.onConflictDoUpdate({
+				target: unidade.id,
+				set: {
+					empreendimentoId: u.empreendimentoId.value,
+					bloco: u.bloco,
+					numero: u.numero,
+					estado: u.estado,
+					motivoBloqueio: u.motivoBloqueio,
+					planta: u.planta,
+					quartos: u.quartos,
+					metragem: String(u.metragem),
+					valor: u.valor,
+					updatedAt: new Date(),
+				},
+			})
+	}
+	async saveHistorico(h: UnidadeHistorico, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.insert(unidadeHistorico)
+			.values({ unidadeId: h.unidadeId, de: h.de, para: h.para, motivo: h.motivo, usuarioId: h.usuarioId })
+	}
+	async listHistorico(id: string, tx?: Transaction): Promise<UnidadeHistorico[]> {
+		return (await (tx ?? db).select().from(unidadeHistorico).where(eq(unidadeHistorico.unidadeId, id))).map(
+			r => ({ ...r, de: r.de as EstadoUnidade, para: r.para as EstadoUnidade, criadoEm: r.criadoEm }),
+		)
+	}
+}
