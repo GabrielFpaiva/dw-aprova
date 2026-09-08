@@ -12,13 +12,13 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { AbrirLead } from './AbrirLead'
 
 const CPF_A = '52998224725'
 
-const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
-	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
+const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
+	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
 describe('AbrirLead', () => {
@@ -63,7 +63,7 @@ describe('AbrirLead', () => {
 
 		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
 
-		expect((await leads.findById(leadId))?.estado).toBe(EstadoLead.NOVO)
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 	})
 
 	it('recusa cliente que não existe', async () => {
@@ -97,6 +97,25 @@ describe('AbrirLead', () => {
 		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
 
 		expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
+	})
+
+	it('abre o lead da própria carteira', async () => {
+		await jornadaBloqueada()
+
+		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('o corretor não abre lead em carteira alheia, e o erro não revela que o cliente existe', async () => {
+		await jornadaBloqueada()
+
+		const { error } = await tryCatchAsync(() =>
+			abrirLead.execute({ clienteId }, como(Papel.CORRETOR, OUTRO_CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+		expect(await leads.findByClienteId(clienteId)).toBeNull()
 	})
 
 	it('o correspondente não abre lead', async () => {

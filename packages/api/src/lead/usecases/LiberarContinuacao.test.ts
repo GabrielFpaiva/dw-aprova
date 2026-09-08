@@ -14,14 +14,14 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { LiberarContinuacao } from './LiberarContinuacao'
 
 const CPF_A = '52998224725'
 const MOTIVO = 'Cliente quitou a dívida e apresentou o comprovante no escritório'
 
-const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
-	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
+const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
+	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
 describe('LiberarContinuacao', () => {
@@ -80,7 +80,7 @@ describe('LiberarContinuacao', () => {
 	it('grava o rastro: motivo, autor e data', async () => {
 		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
 
-		const lead = await leads.findById(leadId)
+		const lead = await leads.findByIdNoEscopo(leadId)
 
 		expect(lead?.motivoLiberacao).toBe(MOTIVO)
 		expect(lead?.liberadoPor?.value).toBe(CORRETOR_ID)
@@ -90,7 +90,7 @@ describe('LiberarContinuacao', () => {
 	it('guarda o motivo sem espaço sobrando nas pontas', async () => {
 		await liberar.execute({ id: leadId, motivo: `  ${MOTIVO}  ` }, como(Papel.CORRETOR))
 
-		expect((await leads.findById(leadId))?.motivoLiberacao).toBe(MOTIVO)
+		expect((await leads.findByIdNoEscopo(leadId))?.motivoLiberacao).toBe(MOTIVO)
 	})
 
 	it('recusa motivo vazio, e nada é liberado', async () => {
@@ -99,7 +99,7 @@ describe('LiberarContinuacao', () => {
 		)
 
 		expect((error as BaseError).code).toBe('MOTIVO_OBRIGATORIO')
-		expect((await leads.findById(leadId))?.estado).toBe(EstadoLead.NOVO)
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
 	})
 
@@ -111,7 +111,7 @@ describe('LiberarContinuacao', () => {
 		)
 
 		expect((error as BaseError).code).toBe('TRANSICAO_INVALIDA')
-		expect((await leads.findById(leadId))?.motivoLiberacao).toBe(MOTIVO)
+		expect((await leads.findByIdNoEscopo(leadId))?.motivoLiberacao).toBe(MOTIVO)
 	})
 
 	it('recusa lead que não existe', async () => {
@@ -120,6 +120,17 @@ describe('LiberarContinuacao', () => {
 		)
 
 		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+	})
+
+	it('o corretor não libera lead de carteira alheia, e o erro não revela que ele existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR, OUTRO_CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+		expect((await leads.findByIdNoEscopo(leadId))?.liberadoPor).toBeNull()
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
 	})
 
 	it('o correspondente não libera', async () => {

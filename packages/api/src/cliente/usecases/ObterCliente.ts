@@ -1,5 +1,5 @@
 import type { ApplicationErrors } from '@cliente/errors'
-import { escopoDe } from '@cliente/objects'
+import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { Papel } from '@shared/auth'
@@ -33,12 +33,7 @@ export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof
 		 * Fora do escopo responde o mesmo que não existe. Distinguir os dois casos contaria a
 		 * um corretor que aquele CPF é cliente de outro — vazamento por mensagem de erro.
 		 */
-		const alcanca =
-			cliente !== null &&
-			(escopo.tipo === 'TODOS' ||
-				(escopo.tipo === 'CARTEIRA' && cliente.corretorId?.value === escopo.corretorId))
-
-		if (!alcanca) {
+		if (!cliente || !alcanca(escopo, cliente.corretorId?.value ?? null)) {
 			throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
 		}
 

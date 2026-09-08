@@ -3,7 +3,16 @@ import type { Lead } from '@lead/entities'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
 export abstract class LeadRepository {
-	abstract findById(id: string, tx?: Transaction): Promise<Lead | null>
+	/**
+	 * A busca por id pede o escopo, como `findMany` já pedia. O lead não tem carteira própria
+	 * — a carteira é a do cliente dele —, e quem carrega um lead para mudar de estado precisa
+	 * da mesma pergunta que a listagem faz. Fora do escopo devolve `null`: para o usecase é
+	 * indistinguível de não existir, que é o que impede o erro de contar a um corretor que
+	 * aquele lead é de outro.
+	 */
+	abstract findById(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead | null>
+	/** Sem escopo, para quem já provou o alcance por outro caminho — e para os testes. */
+	abstract findByIdNoEscopo(id: string, tx?: Transaction): Promise<Lead | null>
 	abstract findByClienteId(clienteId: string, tx?: Transaction): Promise<Lead | null>
 	abstract findMany(escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead[]>
 	abstract save(lead: Lead, tx?: Transaction): Promise<void>

@@ -29,3 +29,20 @@ export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 			return { tipo: 'NENHUM' }
 	}
 }
+
+/**
+ * O escopo alcança um cliente com essa carteira?
+ *
+ * Mora junto do escopo para que `ObterCliente` e `AbrirLead` façam a mesma pergunta com o
+ * mesmo código: dois `if` escritos à mão é como um deles acaba mais permissivo que o outro.
+ */
+export function alcanca(escopo: EscopoDeClientes, corretorId: string | null): boolean {
+	switch (escopo.tipo) {
+		case 'TODOS':
+			return true
+		case 'CARTEIRA':
+			return corretorId !== null && corretorId === escopo.corretorId
+		default:
+			return false
+	}
+}

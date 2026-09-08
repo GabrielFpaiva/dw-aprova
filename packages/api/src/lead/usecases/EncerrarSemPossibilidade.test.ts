@@ -10,13 +10,13 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { EncerrarSemPossibilidade } from './EncerrarSemPossibilidade'
 
 const CPF_A = '52998224725'
 
-const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
-	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
+const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
+	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
 describe('EncerrarSemPossibilidade', () => {
@@ -62,5 +62,20 @@ describe('EncerrarSemPossibilidade', () => {
 		)
 
 		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+	})
+
+	it('o corretor não encerra lead de carteira alheia, e o erro não revela que ele existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			encerrar.execute({ id: leadId }, como(Papel.CORRETOR, OUTRO_CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('o correspondente não encerra lead', async () => {
+		const { error } = await tryCatchAsync(() => encerrar.execute({ id: leadId }, como(Papel.CORRESPONDENTE)))
+
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 })

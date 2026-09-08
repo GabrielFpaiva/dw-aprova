@@ -4,7 +4,7 @@ import type { EstadoLead } from '@lead/enums'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -22,7 +22,23 @@ const toEntity = (row: Row): Lead =>
 
 @injectable()
 export class DrizzleLeadRepository extends LeadRepository {
-	async findById(id: string, tx?: Transaction): Promise<Lead | null> {
+	async findById(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead | null> {
+		if (escopo.tipo === 'NENHUM') return null
+		if (escopo.tipo === 'TODOS') return this.findByIdNoEscopo(id, tx)
+
+		/** Mesmo join do `findMany`: a carteira mora no cliente, não no lead. */
+		const conn = tx ?? db
+		const [row] = await conn
+			.select({ lead: leadTable })
+			.from(leadTable)
+			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(and(eq(leadTable.id, id), eq(clienteTable.corretorId, escopo.corretorId)))
+			.limit(1)
+
+		return row ? toEntity(row.lead) : null
+	}
+
+	async findByIdNoEscopo(id: string, tx?: Transaction): Promise<Lead | null> {
 		const conn = tx ?? db
 		const [row] = await conn.select().from(leadTable).where(eq(leadTable.id, id)).limit(1)
 		return row ? toEntity(row) : null

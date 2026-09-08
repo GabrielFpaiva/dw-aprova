@@ -10,13 +10,13 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { RegistrarContato } from './RegistrarContato'
 
 const CPF_A = '52998224725'
 
-const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
-	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
+const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
+	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
 describe('RegistrarContato', () => {
@@ -57,7 +57,7 @@ describe('RegistrarContato', () => {
 		)
 
 		expect(estado).toBe(EstadoLead.CONTATO_PENDENTE)
-		expect((await leads.findById(leadId))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
 	})
 
 	it('recusa salto inválido', async () => {
@@ -85,6 +85,18 @@ describe('RegistrarContato', () => {
 		)
 
 		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+	})
+
+	it('o corretor não mexe em lead de carteira alheia, e o erro não revela que ele existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			registrarContato.execute(
+				{ id: leadId, estado: EstadoLead.CONTATO_PENDENTE },
+				como(Papel.CORRETOR, OUTRO_CORRETOR),
+			),
+		)
+
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 	})
 
 	it('o correspondente não mexe em lead', async () => {

@@ -1,3 +1,4 @@
+import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import { EstadoLead } from '@lead/enums'
@@ -47,7 +48,12 @@ export class LiberarContinuacao extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const lead = await this.leadRepository.findById(input.id, transaction)
+			/**
+			 * O escopo entra na busca, e não num `if` depois dela: o corretor libera lead da
+			 * própria carteira, e lead de outro responde o mesmo que lead que não existe.
+			 * Carimbar `liberadoPor` no cliente alheio é justamente o rastro que mentiria.
+			 */
+			const lead = await this.leadRepository.findById(input.id, escopoDe(ctx.usuario!), transaction)
 			if (!lead) {
 				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
 			}

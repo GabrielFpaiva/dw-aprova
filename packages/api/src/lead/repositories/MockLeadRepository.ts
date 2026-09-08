@@ -1,4 +1,4 @@
-import type { EscopoDeClientes } from '@cliente/objects'
+import { alcanca, type EscopoDeClientes } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { Lead } from '@lead/entities'
@@ -18,7 +18,15 @@ export class MockLeadRepository extends LeadRepository {
 		super()
 	}
 
-	async findById(id: string): Promise<Lead | null> {
+	async findById(id: string, escopo: EscopoDeClientes): Promise<Lead | null> {
+		const lead = this.registros.get(id)
+		if (!lead) return null
+
+		const cliente = await this.clienteRepository.findById(lead.clienteId.value)
+		return alcanca(escopo, cliente?.corretorId?.value ?? null) ? lead : null
+	}
+
+	async findByIdNoEscopo(id: string): Promise<Lead | null> {
 		return this.registros.get(id) ?? null
 	}
 

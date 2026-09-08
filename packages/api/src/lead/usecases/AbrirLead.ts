@@ -1,3 +1,4 @@
+import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada } from '@jornada/enums'
@@ -45,8 +46,13 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
+			/**
+			 * O lead nasce dentro da carteira: aqui o escopo é o do cliente, porque lead
+			 * ainda não existe para ter escopo próprio. Cliente de outro corretor responde o
+			 * mesmo que cliente inexistente, como em `ObterCliente`.
+			 */
 			const cliente = await this.clienteRepository.findById(input.clienteId, transaction)
-			if (!cliente) {
+			if (!cliente || !alcanca(escopoDe(ctx.usuario!), cliente.corretorId?.value ?? null)) {
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
 			}
 

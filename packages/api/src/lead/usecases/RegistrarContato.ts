@@ -1,3 +1,4 @@
+import { escopoDe } from '@cliente/objects'
 import { EstadoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -39,7 +40,8 @@ export class RegistrarContato extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const lead = await this.leadRepository.findById(input.id, transaction)
+			/** O escopo do lead é o do cliente dele: fora da carteira responde "não encontrado". */
+			const lead = await this.leadRepository.findById(input.id, escopoDe(ctx.usuario!), transaction)
 			if (!lead) {
 				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
 			}

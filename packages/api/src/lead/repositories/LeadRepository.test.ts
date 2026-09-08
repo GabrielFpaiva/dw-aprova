@@ -45,7 +45,7 @@ describe('LeadRepository', () => {
 		const lead = Lead.create({ clienteId: cliente.id.value })
 		await leads.save(lead)
 
-		expect((await leads.findById(lead.id.value))?.estado).toBe(EstadoLead.NOVO)
+		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.NOVO)
 	})
 
 	it('acha pelo cliente', async () => {
@@ -61,7 +61,7 @@ describe('LeadRepository', () => {
 		lead.liberar({ motivo: 'Comprovou renda por fora', usuarioId: CORRETOR_ID })
 		await leads.save(lead)
 
-		const lido = await leads.findById(lead.id.value)
+		const lido = await leads.findByIdNoEscopo(lead.id.value)
 
 		expect(lido?.estado).toBe(EstadoLead.RECUPERADO)
 		expect(lido?.motivoLiberacao).toBe('Comprovou renda por fora')
@@ -77,8 +77,45 @@ describe('LeadRepository', () => {
 		lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
 		await leads.save(lead)
 
-		expect((await leads.findById(lead.id.value))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
 		expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+	})
+
+	describe('findById com escopo', () => {
+		it('CARTEIRA acha o lead do cliente do corretor', async () => {
+			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const lead = Lead.create({ clienteId: meu.id.value })
+			await leads.save(lead)
+
+			const achado = await leads.findById(lead.id.value, { tipo: 'CARTEIRA', corretorId: CORRETOR_ID })
+
+			expect(achado?.id.value).toBe(lead.id.value)
+		})
+
+		it('CARTEIRA não acha o lead de carteira alheia', async () => {
+			const alheio = await clienteSalvo(CPF_B, OUTRO_CORRETOR)
+			const lead = Lead.create({ clienteId: alheio.id.value })
+			await leads.save(lead)
+
+			expect(await leads.findById(lead.id.value, { tipo: 'CARTEIRA', corretorId: CORRETOR_ID })).toBeNull()
+		})
+
+		it('TODOS acha qualquer um, e NENHUM não acha nenhum', async () => {
+			const alheio = await clienteSalvo(CPF_B, OUTRO_CORRETOR)
+			const lead = Lead.create({ clienteId: alheio.id.value })
+			await leads.save(lead)
+
+			expect((await leads.findById(lead.id.value, { tipo: 'TODOS' }))?.id.value).toBe(lead.id.value)
+			expect(await leads.findById(lead.id.value, { tipo: 'NENHUM' })).toBeNull()
+		})
+
+		it('cliente sem carteira não é de ninguém', async () => {
+			const semDono = await clienteSalvo(CPF_A)
+			const lead = Lead.create({ clienteId: semDono.id.value })
+			await leads.save(lead)
+
+			expect(await leads.findById(lead.id.value, { tipo: 'CARTEIRA', corretorId: CORRETOR_ID })).toBeNull()
+		})
 	})
 
 	describe('findMany', () => {
