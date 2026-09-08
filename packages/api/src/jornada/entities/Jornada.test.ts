@@ -72,6 +72,39 @@ describe('Jornada', () => {
 		})
 	})
 
+	describe('liberação pelo corretor', () => {
+		it('devolve o bloqueado para a confirmação de identidade', () => {
+			const j = novaJornada()
+			j.serasaBloqueou()
+
+			j.liberadaPeloCorretor()
+
+			expect(j.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+		})
+
+		it('a tela volta a ser a da identidade', () => {
+			const j = novaJornada()
+			j.serasaBloqueou()
+			j.liberadaPeloCorretor()
+
+			expect(j.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)
+		})
+
+		it('não libera quem não está bloqueado', () => {
+			const j = novaJornada()
+
+			expect(() => j.liberadaPeloCorretor()).toThrow(BaseError)
+		})
+
+		it('não libera duas vezes', () => {
+			const j = novaJornada()
+			j.serasaBloqueou()
+			j.liberadaPeloCorretor()
+
+			expect(() => j.liberadaPeloCorretor()).toThrow(BaseError)
+		})
+	})
+
 	describe('confirmação de identidade', () => {
 		it('vai de PODE_CONTINUAR para DOCUMENTO_ENVIADO', () => {
 			const j = novaJornada()

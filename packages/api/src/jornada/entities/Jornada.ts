@@ -9,7 +9,7 @@ const DOCUMENTOS_EXIGIDOS = 4
 const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 	[EstadoJornada.CPF_INFORMADO]: [EstadoJornada.PODE_CONTINUAR, EstadoJornada.BLOQUEADO_CORRETOR],
 	[EstadoJornada.PODE_CONTINUAR]: [EstadoJornada.DOCUMENTO_ENVIADO],
-	[EstadoJornada.BLOQUEADO_CORRETOR]: [],
+	[EstadoJornada.BLOQUEADO_CORRETOR]: [EstadoJornada.PODE_CONTINUAR],
 	[EstadoJornada.DOCUMENTO_ENVIADO]: [EstadoJornada.FACE_CONFIRMADA, EstadoJornada.FACE_FALHOU],
 	[EstadoJornada.FACE_FALHOU]: [EstadoJornada.FACE_CONFIRMADA],
 	[EstadoJornada.FACE_CONFIRMADA]: [EstadoJornada.IDENTIDADE_CONFIRMADA],
@@ -116,6 +116,23 @@ export class Jornada extends AggregateRoot {
 
 	serasaBloqueou(): void {
 		this.transicionar(EstadoJornada.BLOQUEADO_CORRETOR)
+	}
+
+	/**
+	 * O corretor destravou a continuação na mão, com motivo obrigatório registrado no lead.
+	 *
+	 * Não existe caminho automático de volta do bloqueio: o Serasa não é consultado de novo.
+	 * A decisão é de uma pessoa, e o rastro dela mora no agregado `Lead`.
+	 *
+	 * O estado de origem é checado explicitamente porque PODE_CONTINUAR também é destino
+	 * de CPF_INFORMADO (via serasaLiberou()); sem essa checagem, transicionar() liberaria
+	 * uma jornada que nunca foi bloqueada.
+	 */
+	liberadaPeloCorretor(): void {
+		if (this.estadoAtual !== EstadoJornada.BLOQUEADO_CORRETOR) {
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		}
+		this.transicionar(EstadoJornada.PODE_CONTINUAR)
 	}
 
 	documentoEnviado(): void {
