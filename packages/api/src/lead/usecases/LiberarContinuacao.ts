@@ -1,0 +1,69 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
+import { EstadoLead } from '@lead/enums'
+import type { ApplicationErrors } from '@lead/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const LiberarContinuacaoInputSchema = z.object({
+	id: z.uuid(),
+	motivo: z.string().min(1),
+})
+
+export const LiberarContinuacaoOutputSchema = z.object({
+	estado: z.enum(EstadoLead),
+})
+
+/**
+ * O corretor destrava a continuação na mão. Não pede aprovação a ninguém, mas o motivo é
+ * obrigatório e fica gravado com autor e data — é o registro imutável que a regra exige
+ * enquanto `EventoAuditoria` não existe.
+ *
+ * Lead e jornada mudam na mesma transação: metade disso é pior que nada. Lead recuperado com
+ * jornada travada deixa o cliente olhando uma tela dizendo que ele não pode continuar.
+ */
+@injectable()
+export class LiberarContinuacao extends Handler<
+	typeof LiberarContinuacaoInputSchema,
+	typeof LiberarContinuacaoOutputSchema
+> {
+	readonly name = 'liberar_continuacao'
+	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
+	readonly inputSchema = LiberarContinuacaoInputSchema
+	readonly outputSchema = LiberarContinuacaoOutputSchema
+
+	constructor(
+		private readonly leadRepository: LeadRepository,
+		private readonly jornadaRepository: JornadaRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.withTransaction(ctx, async transaction => {
+			const lead = await this.leadRepository.findById(input.id, transaction)
+			if (!lead) {
+				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			}
+
+			/** `autorizar` já garantiu a sessão; o id do autor vem dela, nunca da entrada. */
+			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })
+
+			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
+			if (jornada) {
+				jornada.liberadaPeloCorretor()
+				await this.jornadaRepository.save(jornada, transaction)
+			}
+
+			await this.leadRepository.save(lead, transaction)
+
+			return { estado: lead.estado }
+		})
+	}
+}

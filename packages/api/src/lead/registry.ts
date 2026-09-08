@@ -1,10 +1,11 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DrizzleLeadRepository, LeadRepository, MockLeadRepository } from './repositories'
-import { AbrirLead, EncerrarSemPossibilidade, RegistrarContato } from './usecases'
+import { AbrirLead, EncerrarSemPossibilidade, LiberarContinuacao, RegistrarContato } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirLead, instance: AbrirLead },
 	{ token: EncerrarSemPossibilidade, instance: EncerrarSemPossibilidade },
+	{ token: LiberarContinuacao, instance: LiberarContinuacao },
 	{ token: RegistrarContato, instance: RegistrarContato },
 ]
 
