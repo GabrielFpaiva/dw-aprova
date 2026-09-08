@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
@@ -33,8 +34,7 @@ export function Barra() {
 		<div className="barra">
 			<div className="barra-conteudo">
 				<Link href="/" className="marca-dw" onClick={() => marcarSentido('/')}>
-					<i />
-					dwimoveisjp
+					<Image src="/brand/logo.png" alt="DW Imóveis — Início" width={56} height={56} priority />
 				</Link>
 
 				<nav aria-label="Seções">

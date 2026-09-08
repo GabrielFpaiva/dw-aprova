@@ -6,12 +6,12 @@ import { CREDENCIAIS, FRASES, IMAGENS_CAPA, INTERVALO_CAPA, SUBTITULO, VIDEO, WH
 import { useIntervalo, useMovimento } from '@/lib/useMovimento'
 import { IconeZap } from './icones'
 
-type Midia = 'imagem' | 'video' | 'tubo'
+type Midia = 'imagem' | 'video'
 
 /**
  * Capa da dobra: mídia de fundo e a frase que gira com ela.
  *
- * Três modos, decididos na montagem. Vídeo só onde ele não custa caro — tela larga, sem
+ * Dois modos, decididos na montagem. Vídeo só onde ele não custa caro — tela larga, sem
  * pedido de menos movimento, sem economia de dados. Nos demais fica a imagem, que é de graça.
  */
 export function Capa({ barra, pilha }: { barra: ReactNode; pilha: ReactNode }) {
@@ -29,13 +29,6 @@ export function Capa({ barra, pilha }: { barra: ReactNode; pilha: ReactNode }) {
 		const economica = con?.saveData === true || /(^|-)(2g|slow-2g)$/.test(con?.effectiveType ?? '')
 		if (!largo || economica) return
 
-		if (VIDEO.fonte === 'youtube') {
-			// o YouTube recusa embed sem origem HTTP; em file:// ficamos nas imagens
-			if (window.location.protocol === 'file:') return
-			setMidia('tubo')
-			return
-		}
-
 		const el = video.current
 		if (!el) return
 		el.load()
@@ -47,23 +40,18 @@ export function Capa({ barra, pilha }: { barra: ReactNode; pilha: ReactNode }) {
 	const avancar = useCallback(() => setIndice(i => (i + 1) % FRASES.length), [])
 	useIntervalo(avancar, INTERVALO_CAPA, true)
 
-	const tubo = `https://www.youtube-nocookie.com/embed/${VIDEO.youtubeId}?autoplay=1&mute=1&loop=1&playlist=${VIDEO.youtubeId}&controls=0&disablekb=1&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3`
-
 	return (
 		<header className="hero" data-midia={midia}>
-			{midia === 'video' && (
-				// biome-ignore lint/a11y/useMediaCaption: vídeo decorativo, mudo e sem fala
-				<video ref={video} className="video" muted playsInline loop preload="none" poster={VIDEO.poster}>
-					<source src={VIDEO.arquivo.webm} type="video/webm" />
-					<source src={VIDEO.arquivo.mp4} type="video/mp4" />
-				</video>
-			)}
-
-			{midia === 'tubo' && (
-				<div className="tubo" aria-hidden="true">
-					<iframe src={tubo} title="Vídeo de fundo" allow="autoplay; encrypted-media" />
-				</div>
-			)}
+			{/*
+			 * O vídeo fica montado desde a primeira pintura, mesmo no modo imagem: quem decide
+			 * se a mídia vira vídeo é o `play()`, que precisa do ref — montar o elemento só
+			 * depois de `midia === 'video'` deixa o ref nulo e o vídeo nunca começa. Com
+			 * `preload="none"` estar montado não baixa nada; o CSS o esconde até ele tocar.
+			 */}
+			<video ref={video} className="video" muted playsInline loop preload="none" poster={VIDEO.poster}>
+				<source src={VIDEO.arquivo.webm} type="video/webm" />
+				<source src={VIDEO.arquivo.mp4} type="video/mp4" />
+			</video>
 
 			{midia === 'imagem' &&
 				IMAGENS_CAPA.map((url, i) => (

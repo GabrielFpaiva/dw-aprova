@@ -26,10 +26,17 @@ describe('COMO_FUNCIONA', () => {
 		expect(COMO_FUNCIONA.passos[2].titulo).toContain('Assinar')
 	})
 
-	it('mantém uma imagem DEMO para a abertura, o modelo e cada passo', () => {
-		expect(COMO_FUNCIONA.midia.abertura).toMatch(/^https:\/\//)
-		expect(COMO_FUNCIONA.midia.modelo).toMatch(/^https:\/\//)
+	it('serve a abertura, o modelo e cada passo do próprio domínio', () => {
+		const todas = [COMO_FUNCIONA.midia.abertura, COMO_FUNCIONA.midia.modelo, ...COMO_FUNCIONA.midia.passos]
+		for (const caminho of todas) expect(caminho).toMatch(/^\/empreendimentos\/[\w-]+\.jpg$/)
 		expect(COMO_FUNCIONA.midia.passos).toHaveLength(COMO_FUNCIONA.passos.length)
+	})
+
+	// As fotos vieram de um lote unico e a repeticao passa despercebida na revisao:
+	// abertura e passo caem em secoes distantes uma da outra na mesma pagina.
+	it('não repete a mesma foto em dois pontos da página', () => {
+		const todas = [COMO_FUNCIONA.midia.abertura, COMO_FUNCIONA.midia.modelo, ...COMO_FUNCIONA.midia.passos]
+		expect(new Set(todas).size).toBe(todas.length)
 	})
 })
 

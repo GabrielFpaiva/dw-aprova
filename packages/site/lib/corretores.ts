@@ -69,8 +69,13 @@ export const FOTO_CONJUNTA = {
 	iniciais: 'DW',
 }
 
-/** DEMO — mesma origem das imagens de /como-funciona. Trocar por foto real da DW. */
-export const MIDIA_COLABORADORES = 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=2200&q=85'
+/**
+ * Foto real de uma obra da BSN, sob o scrim do cabeçalho.
+ *
+ * DEMO no sentido de que a página é sobre o Diego e o William e a foto não mostra nenhum dos
+ * dois — a foto deles ainda depende de autorização, igual à `FOTO_CONJUNTA`.
+ */
+export const MIDIA_COLABORADORES = '/empreendimentos/colaboradores-estrutura-e-fachada.jpg'
 
 /** Capa, §5. */
 export const ABERTURA_COLABORADORES = {
