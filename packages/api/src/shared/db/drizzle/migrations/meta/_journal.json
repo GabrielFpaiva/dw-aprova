@@ -29,6 +29,13 @@
       "when": 1788482695201,
       "tag": "0003_tie_usuario_to_auth_users",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788900908800,
+      "tag": "0004_melodic_wild_child",
+      "breakpoints": true
     }
   ]
 }

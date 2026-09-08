@@ -1,0 +1,31 @@
+import { index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { usuario } from './usuario'
+
+/**
+ * A pessoa, do CPF em diante. É a mesma linha desde a primeira tela do app até virar
+ * cliente com conta — não existe migração de "lead" para "cliente".
+ *
+ * `cpf` é unique porque é a identidade da pessoa no sistema, e é o que `IdentificarCliente`
+ * usa para decidir entre achar e criar.
+ *
+ * `corretor_id` é anulável: o link com código atribui na hora, e o link sem código depende
+ * da distribuição padrão, que é de outra task. Cliente sem corretor é estado legítimo e a
+ * lista do administrador precisa mostrá-lo.
+ *
+ * `enableRLS()` sem policy fecha a tabela para a Data API do Supabase, como em `usuario` e
+ * `jornada`. O acesso é sempre pela API, com a service role.
+ */
+export const cliente = pgTable(
+	'cliente',
+	{
+		id: uuid('id').primaryKey(),
+		cpf: varchar('cpf', { length: 11 }).notNull().unique(),
+		nome: varchar('nome', { length: 120 }),
+		email: varchar('email', { length: 160 }),
+		telefone: varchar('telefone', { length: 20 }),
+		corretorId: uuid('corretor_id').references(() => usuario.id),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	table => [index('cliente_corretor_id_idx').on(table.corretorId)],
+).enableRLS()
