@@ -57,6 +57,13 @@
       "when": 1788916938945,
       "tag": "0007_outstanding_spirit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1788989427828,
+      "tag": "0008_square_stark_industries",
+      "breakpoints": true
     }
   ]
 }

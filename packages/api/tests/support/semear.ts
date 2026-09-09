@@ -12,7 +12,7 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
  * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
  */
-export const TABELAS = ['lead', 'jornada', 'cliente', 'usuario']
+export const TABELAS = ['redistribuicao', 'convite', 'lead', 'jornada', 'cliente', 'usuario']
 
 /**
  * `cliente.corretor_id` e `lead.liberado_por` têm FK para `usuario`, então todo teste que
@@ -60,3 +60,13 @@ export async function semearCliente(id = CLIENTE_ID, cpf = '52998224725'): Promi
  * schema — se o default mudar, os testes que só querem "a lista toda" não mudam junto.
  */
 export const PAGINA_INTEIRA = { limite: 200, offset: 0 } as const
+
+/**
+ * `usuario.id` referencia `auth.users` (migration 0003). Todo teste que insere alguém na
+ * equipe precisa da conta do outro lado — `auth.users` não está em `TABELAS`, então a linha
+ * sobrevive ao `reset()` e o `on conflict` cobre a reinserção.
+ */
+export async function semearContaDeAcesso(id: string): Promise<string> {
+	await db.execute(sql`insert into auth.users (id) values (${id}) on conflict (id) do nothing`)
+	return id
+}
