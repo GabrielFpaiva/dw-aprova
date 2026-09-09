@@ -1,0 +1,93 @@
+import type { ApplicationErrors } from '@equipe/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import {
+	ProcessosDoCorrespondente,
+	RedistribuicaoRepository,
+	UsuarioRepository,
+} from '@equipe/repositories'
+import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+/**
+ * Individual é lote de um. Um endpoint só, porque a diferença entre a tela 66 e a 67 é
+ * quantas linhas o administrador marcou — não o que acontece com elas.
+ */
+export const RedistribuirProcessosInputSchema = z.object({
+	processoIds: z.array(z.string().min(1)).min(1).max(200),
+	destinoId: z.uuid(),
+})
+
+export const RedistribuirProcessosOutputSchema = z.object({
+	movidos: z.number(),
+})
+
+/**
+ * Passa processos de financiamento para outro correspondente.
+ *
+ * **Uma transação só, auditoria inclusive.** Lote parcial deixa a carga inconsistente e sem
+ * como reconstruir quem estava com o quê; e auditoria gravada fora da transação sobrevive ao
+ * rollback, passando a afirmar um movimento que não aconteceu — pior que não ter auditoria,
+ * porque parece confiável.
+ *
+ * O destino precisa ser correspondente ativo. Indisponível é aceito de propósito: sair do
+ * rodízio automático é dizer "não me mande processo novo sozinho", e não "não posso receber
+ * nada" — o administrador que atribui na mão sabe o que está fazendo.
+ */
+@injectable()
+export class RedistribuirProcessos extends Handler<
+	typeof RedistribuirProcessosInputSchema,
+	typeof RedistribuirProcessosOutputSchema
+> {
+	readonly name = 'redistribuir_processos'
+	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	readonly inputSchema = RedistribuirProcessosInputSchema
+	readonly outputSchema = RedistribuirProcessosOutputSchema
+
+	constructor(
+		private readonly usuarioRepository: UsuarioRepository,
+		private readonly processos: ProcessosDoCorrespondente,
+		private readonly redistribuicaoRepository: RedistribuicaoRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.withTransaction(ctx, async transaction => {
+			const destino = await this.usuarioRepository.findById(input.destinoId, transaction)
+			if (!destino) {
+				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
+			}
+
+			if (destino.papel !== Papel.CORRESPONDENTE || !destino.ativo) {
+				throw new BaseError<ApplicationErrors>('DESTINO_INVALIDO', {
+					papel: destino.papel,
+					ativo: destino.ativo,
+				})
+			}
+
+			/** Falha com `PROCESSO_NAO_ENCONTRADO` sem mover nada se algum id não serve. */
+			const movimentos = await this.processos.transferir(
+				input.processoIds,
+				destino.id.value,
+				transaction,
+			)
+
+			await this.redistribuicaoRepository.registrar(
+				movimentos.map(movimento => ({
+					processoId: movimento.processoId,
+					origemId: movimento.origemId,
+					destinoId: destino.id.value,
+					/** O autor vem da sessão, nunca da entrada: é o rastro que mentiria. */
+					movidoPor: ctx.usuario!.id,
+				})),
+				transaction,
+			)
+
+			return { movidos: movimentos.length }
+		})
+	}
+}
