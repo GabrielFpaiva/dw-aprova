@@ -5,6 +5,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
+import { db } from '@shared/db/drizzle'
 import {
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
@@ -13,6 +14,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { sql } from 'drizzle-orm'
 import { LeadRepository } from './LeadRepository'
 
 const CPF_A = '52998224725'
@@ -144,6 +146,70 @@ describe('LeadRepository', () => {
 			await leads.save(lead)
 
 			expect(await leads.findById(lead.id.value, { tipo: 'CARTEIRA', corretorId: CORRETOR_ID })).toBeNull()
+		})
+	})
+
+	/**
+	 * A trava é o que impede duas transições simultâneas de se sobrescreverem. Provar isso
+	 * com duas promessas soltas não vale: elas podem se serializar por acaso e o teste
+	 * passaria contra o código sem trava. Aqui a prova é o próprio Postgres — a transação B
+	 * só é liberada depois que o banco confirma, em `pg_blocking_pids`, que alguém está
+	 * esperando uma trava. Sem `FOR UPDATE` ninguém espera, e a espera estoura.
+	 */
+	describe('findById trava a linha para quem vai gravar', () => {
+		const ESCOPO = { tipo: 'CARTEIRA', corretorId: CORRETOR_ID } as const
+
+		/** Espera o banco relatar uma sessão bloqueada por outra. Devolve se chegou a ver. */
+		const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
+			const limite = Date.now() + timeoutMs
+			while (Date.now() < limite) {
+				const { rows } = await db.execute<{ bloqueados: number }>(sql`
+					select count(*)::int as bloqueados
+					from pg_stat_activity
+					where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+				`)
+				if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+				await new Promise(resolve => setTimeout(resolve, 25))
+			}
+			return false
+		}
+
+		it('a segunda transição espera a primeira commitar e relê o estado novo', async () => {
+			const cliente = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+
+			let avisarQueEscreveu = () => {}
+			const escreveu = new Promise<void>(resolve => {
+				avisarQueEscreveu = resolve
+			})
+			let liberarCommit = () => {}
+			const podeCommitar = new Promise<void>(resolve => {
+				liberarCommit = resolve
+			})
+
+			const transacaoA = db.transaction(async tx => {
+				const carregado = await leads.findById(lead.id.value, ESCOPO, tx)
+				carregado?.registrarContato(EstadoLead.CONTATO_PENDENTE)
+				if (carregado) await leads.save(carregado, tx)
+				avisarQueEscreveu()
+				await podeCommitar
+			})
+
+			await escreveu
+
+			let estadoVistoPorB: EstadoLead | undefined
+			const transacaoB = db.transaction(async tx => {
+				estadoVistoPorB = (await leads.findById(lead.id.value, ESCOPO, tx))?.estado
+			})
+
+			const esperou = await alguemEsperandoTrava()
+			liberarCommit()
+			await transacaoA
+			await transacaoB
+
+			expect(esperou).toBe(true)
+			expect(estadoVistoPorB).toBe(EstadoLead.CONTATO_PENDENTE)
 		})
 	})
 

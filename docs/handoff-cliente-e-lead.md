@@ -132,6 +132,12 @@ Estavam abertas no corpo do PR; ficam registradas aqui como resolvidas.
 - **`escopoDe` enumera os cinco papéis** e cai num guard `never`. Papel novo agora quebra a
   compilação em vez de estrear com a lista vazia.
 - **`LiberarContinuacao` avisa** quando libera lead cujo cliente não tem jornada.
+- **`FOR UPDATE` no `findById` com escopo** — a leitura de quem vai gravar trava a linha do
+  lead. Sem ela, em READ COMMITTED, duas transições simultâneas liam o mesmo estado velho e a
+  segunda gravação apagava a primeira: um `RegistrarContato` atrasado sobrescrevia o
+  `RECUPERADO` com `CONTATO_PENDENTE` e zerava motivo, autor e data — a jornada destravada, o
+  lead não recuperado, e o rastro perdido. O `CHECK` não pega isso, porque só vale para linha
+  que *está* em `RECUPERADO`. `findByIdNoEscopo`, que é leitura pura, continua sem travar.
 - **Comentário de `Lead.ts`** alinhado com o que a entidade faz.
 - **Fallback de `insertOrFind`** lança `BaseError`, não `Error` cru com o CPF na mensagem.
 

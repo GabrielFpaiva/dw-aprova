@@ -23,18 +23,41 @@ const toEntity = (row: Row): Lead =>
 
 @injectable()
 export class DrizzleLeadRepository extends LeadRepository {
+	/**
+	 * `FOR UPDATE` de propósito: esta é a leitura de quem vai mudar o estado do lead, e os
+	 * três usecases que a usam fazem ler → transicionar → gravar dentro de uma transação.
+	 * Em READ COMMITTED, sem a trava, duas chamadas simultâneas leem o mesmo estado velho,
+	 * as duas passam pela transição da entidade, e a segunda gravação apaga a primeira —
+	 * inclusive o rastro da liberação, que é o único registro de auditoria que existe hoje.
+	 *
+	 * Com a trava, a segunda espera a primeira commitar e relê a linha já atualizada, então
+	 * quem chegou depois bate na transição inválida em vez de sobrescrever em silêncio.
+	 *
+	 * A leitura sem intenção de escrever é `findByIdNoEscopo`, que não trava nada. Por isso
+	 * o ramo `TODOS` repete a consulta aqui em vez de delegar para ela.
+	 */
 	async findById(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead | null> {
 		if (escopo.tipo === 'NENHUM') return null
-		if (escopo.tipo === 'TODOS') return this.findByIdNoEscopo(id, tx)
 
-		/** Mesmo join do `findMany`: a carteira mora no cliente, não no lead. */
 		const conn = tx ?? db
+
+		if (escopo.tipo === 'TODOS') {
+			const [row] = await conn.select().from(leadTable).where(eq(leadTable.id, id)).limit(1).for('update')
+			return row ? toEntity(row) : null
+		}
+
+		/**
+		 * Mesmo join do `findMany`: a carteira mora no cliente, não no lead. O `of` restringe
+		 * a trava às linhas de `lead` — sem ele o Postgres travaria também a linha do cliente,
+		 * que ninguém está mudando aqui.
+		 */
 		const [row] = await conn
 			.select({ lead: leadTable })
 			.from(leadTable)
 			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
 			.where(and(eq(leadTable.id, id), eq(clienteTable.corretorId, escopo.corretorId)))
 			.limit(1)
+			.for('update', { of: leadTable })
 
 		return row ? toEntity(row.lead) : null
 	}

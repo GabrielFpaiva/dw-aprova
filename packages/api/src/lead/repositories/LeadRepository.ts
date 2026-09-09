@@ -10,6 +10,10 @@ export abstract class LeadRepository {
 	 * da mesma pergunta que a listagem faz. Fora do escopo devolve `null`: para o usecase é
 	 * indistinguível de não existir, que é o que impede o erro de contar a um corretor que
 	 * aquele lead é de outro.
+	 *
+	 * É também a leitura de quem vai gravar: a implementação Drizzle trava a linha
+	 * (`FOR UPDATE`), então transições concorrentes sobre o mesmo lead se enfileiram em vez
+	 * de uma apagar a outra. Quem só quer ler usa `findByIdNoEscopo`.
 	 */
 	abstract findById(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead | null>
 	/** Sem escopo, para quem já provou o alcance por outro caminho — e para os testes. */
