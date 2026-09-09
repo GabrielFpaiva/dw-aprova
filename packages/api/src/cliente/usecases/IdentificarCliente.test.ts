@@ -2,8 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { verificarTokenDeCliente } from '@shared/auth'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, PAGINA_INTEIRA, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { IdentificarCliente } from './IdentificarCliente'
 
 const CPF_VALIDO = '52998224725'
@@ -37,6 +38,30 @@ describe('IdentificarCliente', () => {
 		expect((await repository.findById(clienteId))?.cpf.value).toBe(CPF_VALIDO)
 	})
 
+	/**
+	 * O `clienteId` sozinho não abre a jornada de ninguém — é o token que o app carrega
+	 * daqui em diante. Ver `ObterJornada`.
+	 */
+	it('emite um token que aponta para o cliente identificado', async () => {
+		const { clienteId, token } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+		expect(await verificarTokenDeCliente(token)).toBe(clienteId)
+	})
+
+	it('o token vem com a data de expiração, que o app usa para reidentificar', async () => {
+		const { expiraEm } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+		expect(expiraEm.getTime()).toBeGreaterThan(Date.now())
+	})
+
+	/** Resposta diferente para CPF conhecido diria de fora quem já é cliente. */
+	it('emite token também quando o CPF já existe', async () => {
+		const primeiro = await identificarCliente.execute({ cpf: CPF_VALIDO })
+		const segundo = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+		expect(await verificarTokenDeCliente(segundo.token)).toBe(primeiro.clienteId)
+	})
+
 	it('aceita CPF com máscara', async () => {
 		const { clienteId } = await identificarCliente.execute({ cpf: '529.982.247-25' })
 
@@ -54,7 +79,7 @@ describe('IdentificarCliente', () => {
 		await identificarCliente.execute({ cpf: CPF_VALIDO })
 		await identificarCliente.execute({ cpf: '529.982.247-25' })
 
-		expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+		expect(await repository.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
 	})
 
 	/**
@@ -84,7 +109,7 @@ describe('IdentificarCliente', () => {
 			repository.findByCpf = original
 		}
 
-		expect(await repository.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+		expect(await repository.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
 	})
 
 	it('recusa CPF inválido', async () => {

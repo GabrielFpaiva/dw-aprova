@@ -1,6 +1,7 @@
 import { Cliente } from '@cliente/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+import { emitirTokenDeCliente } from '@shared/auth'
 import { CPFSchema } from '@shared/objects'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -15,6 +16,12 @@ export const IdentificarClienteInputSchema = z.object({
 
 export const IdentificarClienteOutputSchema = z.object({
 	clienteId: z.string(),
+	/**
+	 * O que o app manda em `Authorization: Bearer` no resto da jornada. Sem ele, `clienteId`
+	 * sozinho seria a chave da jornada de qualquer um que soubesse um CPF.
+	 */
+	token: z.string(),
+	expiraEm: z.date(),
 })
 
 /**
@@ -27,6 +34,9 @@ export const IdentificarClienteOutputSchema = z.object({
  * Quando o CPF já tem cliente, devolve o existente sem alterar nada — inclusive o código do
  * corretor é ignorado se a pessoa já tem carteira, porque trocar o dono de um cliente é
  * redistribuição, ação de administrador, e não efeito colateral de abrir o app.
+ *
+ * É também a única porta que emite o token do app. Achar e criar devolvem o mesmo formato de
+ * propósito: resposta diferente para CPF conhecido diria de fora quem já é cliente.
  */
 @injectable()
 export class IdentificarCliente extends Handler<
@@ -48,7 +58,7 @@ export class IdentificarCliente extends Handler<
 			const existente = await this.clienteRepository.findByCpf(input.cpf, transaction)
 
 			if (existente) {
-				return { clienteId: existente.id.value }
+				return this.comToken(existente.id.value)
 			}
 
 			/**
@@ -64,7 +74,12 @@ export class IdentificarCliente extends Handler<
 			const cliente = Cliente.create({ cpf: input.cpf })
 			const persistido = await this.clienteRepository.insertOrFind(cliente, transaction)
 
-			return { clienteId: persistido.id.value }
+			return this.comToken(persistido.id.value)
 		})
+	}
+
+	private async comToken(clienteId: string): Promise<this['output']> {
+		const { token, expiraEm } = await emitirTokenDeCliente(clienteId)
+		return { clienteId, token, expiraEm }
 	}
 }

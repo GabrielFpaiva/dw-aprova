@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -21,6 +21,22 @@ class Eco extends Handler<typeof EcoInput, typeof EcoOutput> {
 
 	protected async handle(input: this['input']): Promise<this['output']> {
 		return { id: input.id, nome: input.nome, origem: input.origem ?? null }
+	}
+}
+
+const QuemInput = z.object({})
+const QuemOutput = z.object({ clienteId: z.string().nullable() })
+
+/** Prova que o `clienteId` do contexto HTTP chega ao usecase — é o que `ObterJornada` lê. */
+@injectable()
+class QuemSouEu extends Handler<typeof QuemInput, typeof QuemOutput> {
+	readonly name = 'quem_sou_eu'
+	readonly inputSchema = QuemInput
+	readonly outputSchema = QuemOutput
+	override readonly publico = true
+
+	protected async handle(_input: this['input'], ctx: { clienteId?: string }): Promise<this['output']> {
+		return { clienteId: ctx.clienteId ?? null }
 	}
 }
 
@@ -65,11 +81,13 @@ class Explode extends Handler<typeof NadaInput, typeof NadaOutput> {
 
 let app: Hono<HonoEnv>
 let usuarioAtual: AuthenticatedUser | undefined
+let clienteAtual: string | undefined
 
 beforeAll(() => {
 	app = new Hono<HonoEnv>()
 	app.use('*', async (c, next) => {
 		if (usuarioAtual) c.set('usuario', usuarioAtual)
+		if (clienteAtual) c.set('clienteId', clienteAtual)
 		await next()
 	})
 
@@ -80,11 +98,13 @@ beforeAll(() => {
 		.post('/admin/:id', SoAdmin)
 		.post('/quebra', Quebra, { erros: { UNIDADE_INDISPONIVEL: 409 } })
 		.post('/explode', Explode)
+		.get('/quem', QuemSouEu)
 
 	container.register(Eco, { useClass: Eco })
 	container.register(SoAdmin, { useClass: SoAdmin })
 	container.register(Quebra, { useClass: Quebra })
 	container.register(Explode, { useClass: Explode })
+	container.register(QuemSouEu, { useClass: QuemSouEu })
 })
 
 async function chamar(caminho: string, init?: RequestInit) {
@@ -96,10 +116,13 @@ function json(body: unknown): RequestInit {
 	return { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
 }
 
+beforeEach(() => {
+	usuarioAtual = undefined
+	clienteAtual = undefined
+})
+
 describe('createRouter', () => {
 	it('junta body, query e parâmetro de rota numa entrada só', async () => {
-		usuarioAtual = undefined
-
 		const { status, body } = await chamar('/eco/42?origem=whatsapp', json({ nome: 'Ana' }))
 
 		expect(status).toBe(201)
@@ -107,16 +130,12 @@ describe('createRouter', () => {
 	})
 
 	it('não deixa o corpo sobrescrever o id da URL', async () => {
-		usuarioAtual = undefined
-
 		const { body } = await chamar('/eco/42', json({ id: '99', nome: 'Ana' }))
 
 		expect((body as { id: string }).id).toBe('42')
 	})
 
 	it('responde 400 quando a entrada não bate com o schema', async () => {
-		usuarioAtual = undefined
-
 		const { status, body } = await chamar('/eco/42', json({}))
 
 		expect(status).toBe(400)
@@ -124,8 +143,6 @@ describe('createRouter', () => {
 	})
 
 	it('responde 401 sem sessão em rota que exige papel', async () => {
-		usuarioAtual = undefined
-
 		const { status, body } = await chamar('/admin/1', json({ nome: 'Ana' }))
 
 		expect(status).toBe(401)
@@ -151,8 +168,6 @@ describe('createRouter', () => {
 	})
 
 	it('traduz o código de domínio mapeado', async () => {
-		usuarioAtual = undefined
-
 		const { status, body } = await chamar('/quebra', json({}))
 
 		expect(status).toBe(409)
@@ -160,17 +175,28 @@ describe('createRouter', () => {
 	})
 
 	it('devolve 500 para falha não mapeada, sem vazar a mensagem', async () => {
-		usuarioAtual = undefined
-
 		const { status, body } = await chamar('/explode', json({}))
 
 		expect(status).toBe(500)
 		expect(body).toEqual({ error: 'ERRO_INESPERADO' })
 	})
 
-	it('aceita GET sem corpo', async () => {
+	it('entrega ao usecase o cliente que o middleware identificou', async () => {
 		usuarioAtual = undefined
+		clienteAtual = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
+		const { body } = await chamar('/quem')
+
+		expect(body).toEqual({ clienteId: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731' })
+	})
+
+	it('entrega null quando não há cliente identificado', async () => {
+		const { body } = await chamar('/quem')
+
+		expect(body).toEqual({ clienteId: null })
+	})
+
+	it('aceita GET sem corpo', async () => {
 		const { status, body } = await chamar('/eco/7?nome=Bruna')
 
 		expect(status).toBe(200)

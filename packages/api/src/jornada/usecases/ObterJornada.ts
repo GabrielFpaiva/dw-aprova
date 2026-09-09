@@ -2,15 +2,21 @@ import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+import type { AuthErrors } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const ObterJornadaInputSchema = z.object({
-	clienteId: z.uuid(),
-})
+/**
+ * Sem entrada: de quem é a jornada vem do token, nunca do corpo nem da query.
+ *
+ * Era `{ clienteId }`, e a rota é pública. Como `IdentificarCliente` troca CPF por
+ * `clienteId` e CPF no Brasil é dado praticamente público, aceitar o id na entrada fazia do
+ * CPF de qualquer pessoa a chave da jornada dela.
+ */
+export const ObterJornadaInputSchema = z.object({})
 
 export const ObterJornadaOutputSchema = z.object({
 	estado: z.enum(EstadoJornada),
@@ -23,7 +29,11 @@ export const ObterJornadaOutputSchema = z.object({
 @injectable()
 export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof ObterJornadaOutputSchema> {
 	readonly name = 'obter_jornada'
-	/** Roda antes de existir conta: o cliente só informa o CPF no app. */
+	/**
+	 * Público no sentido de não exigir conta — o cliente não tem uma. Exige, sim, o token
+	 * curto que a identificação emitiu, e quem cobra isso é o `handle`: o `Handler` só sabe
+	 * de sessão de funcionário.
+	 */
 	override readonly publico = true
 	readonly inputSchema = ObterJornadaInputSchema
 	readonly outputSchema = ObterJornadaOutputSchema
@@ -32,8 +42,12 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 		super()
 	}
 
-	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const jornada = await this.jornadaRepository.findByClienteId(input.clienteId, ctx.tx)
+	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (!ctx.clienteId) {
+			throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem token de cliente' })
+		}
+
+		const jornada = await this.jornadaRepository.findByClienteId(ctx.clienteId, ctx.tx)
 
 		if (!jornada) {
 			throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')

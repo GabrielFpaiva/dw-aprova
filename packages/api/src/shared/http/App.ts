@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { HonoEnv } from './HonoEnv'
 import { authentication } from './middlewares/Authentication'
+import { identidadeDeCliente } from './middlewares/IdentidadeDeCliente'
 import { createRouter, type Router } from './Router'
 
 /** Cada agregado expõe uma função dessas, em `handlers/external.ts` ou `handlers/internal.ts`. */
@@ -20,6 +21,7 @@ export function createApp(registrars: RouteRegistrar[], opcoes: AppOptions = {})
 	}
 
 	app.use('*', authentication)
+	app.use('*', identidadeDeCliente)
 
 	app.get('/health', c => c.json({ status: 'ok' }))
 

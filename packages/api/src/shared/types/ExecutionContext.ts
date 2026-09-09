@@ -7,8 +7,14 @@ import type { Transaction } from './UnitOfWork'
  * `usuario` é quem está executando: o Handler usa para autorizar e o domínio usa para
  * limitar escopo (o corretor só enxerga a própria carteira). `tx` permite encadear
  * usecases dentro da mesma transação.
+ *
+ * `clienteId` é a outra identidade possível, a do app: não tem papel nem conta, só diz de
+ * quem é a jornada. Vem do token curto que `IdentificarCliente` emite, e nunca da entrada —
+ * `clienteId` no corpo da requisição seria o CPF de qualquer um virando chave da jornada
+ * dos outros.
  */
 export interface ExecutionContext {
 	readonly usuario?: AuthenticatedUser
 	readonly tx?: Transaction
+	readonly clienteId?: string
 }

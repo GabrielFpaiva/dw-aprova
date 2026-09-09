@@ -76,7 +76,10 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 			const entrada = await montarEntrada(c)
 
 			try {
-				const saida = await usecase.execute(entrada, { usuario: c.get('usuario') })
+				const saida = await usecase.execute(entrada, {
+					usuario: c.get('usuario'),
+					clienteId: c.get('clienteId'),
+				})
 				return c.json(saida, (opcoes.status ?? 200) as 200)
 			} catch (error) {
 				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })
