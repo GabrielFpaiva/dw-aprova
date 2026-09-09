@@ -1,4 +1,5 @@
-import { index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { check, index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { usuario } from './usuario'
 
@@ -11,6 +12,11 @@ import { usuario } from './usuario'
  * `motivo_liberacao`, `liberado_por` e `liberado_em` são o rastro que a regra de auditoria
  * exige enquanto `EventoAuditoria` não existe. `text` no motivo porque é texto livre que o
  * corretor escreve, e cortar em 255 seria arbitrário.
+ *
+ * As três colunas seguem nuláveis porque lead que nunca foi liberado não tem o que gravar
+ * nelas; o `CHECK` é que amarra as duas coisas — RECUPERADO sem rastro não entra na tabela.
+ * A entidade já garante isso pela `liberar()`, mas ela não é o único caminho até a linha: a
+ * API fala com o banco pela service role, e um `UPDATE` fora do domínio passaria batido.
  */
 export const lead = pgTable(
 	'lead',
@@ -27,5 +33,11 @@ export const lead = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('lead_estado_idx').on(table.estado)],
+	table => [
+		index('lead_estado_idx').on(table.estado),
+		check(
+			'lead_recuperado_exige_rastro',
+			sql`${table.estado} <> 'RECUPERADO' or (${table.motivoLiberacao} is not null and ${table.liberadoPor} is not null and ${table.liberadoEm} is not null)`,
+		),
+	],
 ).enableRLS()

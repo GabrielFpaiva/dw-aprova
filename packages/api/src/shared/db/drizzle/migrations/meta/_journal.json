@@ -43,6 +43,13 @@
       "when": 1788915171050,
       "tag": "0005_futuristic_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788916111725,
+      "tag": "0006_fluffy_typhoid_mary",
+      "breakpoints": true
     }
   ]
 }
