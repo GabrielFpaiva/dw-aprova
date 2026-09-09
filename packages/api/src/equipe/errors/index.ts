@@ -1,0 +1,30 @@
+
+/**
+ * O que a entidade recusa sozinha, sem consultar nada.
+ *
+ * `DISPONIBILIDADE_NAO_SE_APLICA` não está no mapa de erros da spec, e é adição consciente:
+ * marcar disponibilidade de quem não é correspondente é engano de quem chamou, e aceitar em
+ * silêncio esconderia o engano na tela — o administrador acharia que ajustou o rodízio.
+ */
+export type DomainErrors =
+	| 'CODIGO_CORRETOR_INVALIDO'
+	| 'CONVITE_EXPIRADO'
+	| 'CONVITE_JA_UTILIZADO'
+	| 'DISPONIBILIDADE_NAO_SE_APLICA'
+
+/**
+ * O que só se descobre consultando o banco ou outro serviço.
+ *
+ * `DESTINO_INVALIDO` também é adição à spec: redistribuir para quem não é correspondente
+ * ativo produziria carga que a escolha automática nunca alcança.
+ */
+export type ApplicationErrors =
+	| 'USUARIO_NAO_ENCONTRADO'
+	| 'CONVITE_NAO_ENCONTRADO'
+	| 'EMAIL_JA_CONVIDADO'
+	| 'EMAIL_JA_CADASTRADO'
+	| 'SEM_CORRESPONDENTE_DISPONIVEL'
+	| 'ULTIMO_ADMIN_GERAL'
+	| 'NAO_PODE_DESATIVAR_A_SI_MESMO'
+	| 'PROCESSO_NAO_ENCONTRADO'
+	| 'DESTINO_INVALIDO'
