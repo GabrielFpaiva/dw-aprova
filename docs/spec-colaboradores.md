@@ -459,3 +459,11 @@ mensagem ou qualquer dado digitado pelo usuário.
 8. testar em Safari iOS e Chrome Android reais;
 9. medir performance e ajustar imagens/animações;
 10. revisar texto, contatos, CRECI e atribuição antes de liberar indexação.
+
+
+### Configuração do Vercel Analytics
+
+A instalação foi autorizada por Gabriel. A coleta fica desativada por padrão e só é
+renderizada quando `VERCEL_ENV=production` e `ANALYTICS_APROVADO=true` no build.
+Ativar essa configuração após concluir a divulgação de privacidade e definir a
+política de consentimento aplicável. Previews não iniciam coleta.

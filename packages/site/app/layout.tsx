@@ -53,7 +53,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 		<html lang="pt-BR" className={nunito.variable}>
 			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>
 				<TrocaDeRota>{children}</TrocaDeRota>
-				<Analytics />
+				{process.env.VERCEL_ENV === 'production' && process.env.ANALYTICS_APROVADO === 'true' && (
+					<Analytics />
+				)}
 			</body>
 		</html>
 	)

@@ -1,18 +1,29 @@
 import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
+import { Empreendimento } from '@estoque/entities'
+import { EstadoUnidade } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { MockDocumentoStorage } from '@shared/storage/MockDocumentoStorage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CriarEmpreendimento, CriarUnidade, ListarUnidades } from './index'
+import {
+	BloquearUnidade,
+	CriarEmpreendimento,
+	CriarEmpreendimentoInputSchema,
+	CriarUnidade,
+	EditarEmpreendimentoInputSchema,
+	LiberarUnidade,
+	ListarEmpreendimentos,
+	ListarUnidades,
+	ObterEmpreendimento,
+} from './index'
 
 const admin = {
 	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'admin@dw.com', papel: Papel.ADMIN_IMOVEIS },
-	tx: {} as never,
 }
 const cliente = {
 	usuario: { id: '22222222-2222-4222-8222-222222222222', email: 'cliente@dw.com', papel: Papel.CLIENTE },
-	tx: {} as never,
 }
 const dadosEmpreendimento = {
 	nome: 'Parque das Flores',
@@ -104,5 +115,93 @@ describe('estoque · usecases', () => {
 			new CriarUnidade(empreendimentos, unidades).execute(input, admin),
 		)
 		expect((error as BaseError).code).toBe('UNIDADE_DUPLICADA')
+	})
+})
+
+describe('regressões da revisão de estoque', () => {
+	it('limita nomes em criação e edição', () => {
+		for (const schema of [CriarEmpreendimentoInputSchema, EditarEmpreendimentoInputSchema]) {
+			expect(
+				schema.safeParse({ ...dadosEmpreendimento, id: admin.usuario.id, nome: 'a'.repeat(160) }).success,
+			).toBe(true)
+			expect(
+				schema.safeParse({ ...dadosEmpreendimento, id: admin.usuario.id, nome: 'a'.repeat(161) }).success,
+			).toBe(false)
+		}
+	})
+	it('recusa documentos privados e caminhos relativos na galeria', () => {
+		for (const path of [
+			'negociacao/123/rg.pdf',
+			'galeria/../rg.png',
+			'galeria/rg.pdf',
+			'galeria/sub/rg.png',
+		]) {
+			expect(
+				CriarEmpreendimentoInputSchema.safeParse({ ...dadosEmpreendimento, galeria: [path] }).success,
+			).toBe(false)
+		}
+	})
+	it('omite imagens ausentes e nunca assina documentos de registros antigos', async () => {
+		const repo = new MockEmpreendimentoRepository()
+		const storage = new MockDocumentoStorage()
+		const e = Empreendimento.criar({
+			...dadosEmpreendimento,
+			galeria: ['galeria/ausente.jpg', 'negociacao/123/rg.pdf', 'galeria/ok.png'],
+		})
+		e.publicar()
+		await repo.save(e)
+		storage.enviados.add('galeria/ok.png')
+		storage.enviados.add('negociacao/123/rg.pdf')
+		const lista = await new ListarEmpreendimentos(storage, repo).execute({}, cliente)
+		const detalhe = await new ObterEmpreendimento(storage, repo).execute({ id: e.id.value }, cliente)
+		expect(lista.empreendimentos).toHaveLength(1)
+		expect(detalhe.empreendimento).toEqual(lista.empreendimentos[0]!)
+		expect(detalhe.empreendimento.galeria).toHaveLength(1)
+		expect(detalhe.empreendimento.galeria[0]).toContain('/galeria/ok.png')
+		expect(detalhe.empreendimento.galeriaChaves).toEqual(['galeria/ausente.jpg', 'galeria/ok.png'])
+	})
+	it('restaura estado e histórico se a gravação falhar, sem PostgreSQL', async () => {
+		const empreendimentos = new MockEmpreendimentoRepository()
+		const unidades = new MockUnidadeRepository()
+		const e = await new CriarEmpreendimento(empreendimentos).execute(dadosEmpreendimento, admin)
+		await new CriarUnidade(empreendimentos, unidades).execute(
+			{
+				empreendimentoId: e.id,
+				bloco: 'A',
+				numero: '1',
+				andar: 1,
+				planta: '2Q',
+				quartos: 2,
+				metragem: 48,
+				valor: '100.00',
+			},
+			admin,
+		)
+		const u = (await unidades.list({ empreendimentoId: e.id }))[0]!
+		const salvar = unidades.saveHistorico.bind(unidades)
+		unidades.saveHistorico = async h => {
+			await salvar(h)
+			throw new Error('falha audit')
+		}
+		await expect(
+			new BloquearUnidade(unidades).execute({ id: u.id.value, motivo: 'manutenção' }, admin),
+		).rejects.toThrow('falha audit')
+		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+		expect(await unidades.listHistorico(u.id.value)).toHaveLength(0)
+		unidades.saveHistorico = salvar
+		await new BloquearUnidade(unidades).execute({ id: u.id.value, motivo: 'manutenção' }, admin)
+		unidades.saveHistorico = async h => {
+			await salvar(h)
+			throw new Error('falha audit')
+		}
+		await expect(new LiberarUnidade(unidades).execute({ id: u.id.value }, admin)).rejects.toThrow(
+			'falha audit',
+		)
+		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.BLOQUEADA)
+		expect(await unidades.listHistorico(u.id.value)).toHaveLength(1)
+		unidades.saveHistorico = salvar
+		await new LiberarUnidade(unidades).execute({ id: u.id.value }, admin)
+		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+		expect(await unidades.listHistorico(u.id.value)).toHaveLength(2)
 	})
 })

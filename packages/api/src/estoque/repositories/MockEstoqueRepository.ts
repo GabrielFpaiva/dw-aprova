@@ -83,6 +83,7 @@ export class MockEmpreendimentoRepository extends EmpreendimentoRepository {
 export class MockUnidadeRepository extends UnidadeRepository {
 	private readonly registros = new Map<string, Unidade>()
 	private readonly historico = new Map<string, UnidadeHistorico[]>()
+	private transacaoPendente: Promise<void> = Promise.resolve()
 	async findById(id: string): Promise<Unidade | null> {
 		const u = this.registros.get(id)
 		return u ? copiarUnidade(u) : null
@@ -164,7 +165,25 @@ export class MockUnidadeRepository extends UnidadeRepository {
 		return true
 	}
 	async withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
-		return fn({} as Transaction)
+		const anterior = this.transacaoPendente
+		let liberar!: () => void
+		this.transacaoPendente = new Promise<void>(resolve => {
+			liberar = resolve
+		})
+		await anterior
+		const registros = new Map([...this.registros].map(([id, u]) => [id, copiarUnidade(u)]))
+		const historico = structuredClone(this.historico)
+		try {
+			return await fn({} as Transaction)
+		} catch (error) {
+			this.registros.clear()
+			for (const [id, u] of registros) this.registros.set(id, u)
+			this.historico.clear()
+			for (const [id, linhas] of historico) this.historico.set(id, linhas)
+			throw error
+		} finally {
+			liberar()
+		}
 	}
 	async saveHistorico(h: UnidadeHistorico): Promise<void> {
 		const lista = this.historico.get(h.unidadeId) ?? []

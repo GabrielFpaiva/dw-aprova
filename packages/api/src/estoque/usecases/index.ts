@@ -25,6 +25,7 @@ const endereco = z.object({
 const galeriaKey = z
 	.string()
 	.min(1)
+	.regex(/^galeria\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$/)
 	.refine(
 		value => {
 			try {
@@ -37,7 +38,7 @@ const galeriaKey = z
 		{ message: 'chave de galeria inválida' },
 	)
 const empreendimentoInput = {
-	nome: z.string().trim().min(1),
+	nome: z.string().trim().min(1).max(160),
 	endereco,
 	descricao: z.string(),
 	caracteristicas: z.array(z.string()),
@@ -86,10 +87,21 @@ const viewEmpreendimento = async (e: Empreendimento, storage: DocumentoStorage) 
 	endereco: e.endereco,
 	descricao: e.descricao,
 	caracteristicas: e.caracteristicas,
-	galeria: await Promise.all(
-		e.galeria.map(path => storage.signedDownloadUrl(path, 3600).then(result => result.url)),
-	),
-	galeriaChaves: e.galeria,
+	galeria: (
+		await Promise.all(
+			e.galeria
+				.filter(path => galeriaKey.safeParse(path).success)
+				.map(async path => {
+					try {
+						return (await storage.signedDownloadUrl(path, 3600)).url
+					} catch (error) {
+						if (error instanceof BaseError && error.code === 'ARQUIVO_NAO_ENCONTRADO') return null
+						throw error
+					}
+				}),
+		)
+	).filter((url): url is string => url !== null),
+	galeriaChaves: e.galeria.filter(path => galeriaKey.safeParse(path).success),
 	publicado: e.publicado,
 })
 
