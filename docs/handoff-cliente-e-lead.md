@@ -141,8 +141,12 @@ nenhum dava para encher a tabela `cliente` de fora. O produto decidiu limitar po
   saltos confiáveis. Lista curta demais para a topologia cai para o endereço do socket,
   **nunca** para o item da esquerda, que é o que o próprio chamador escreve.
 - **Configuração:** `RATE_LIMIT_MAX_REQUISICOES` (10), `RATE_LIMIT_JANELA_SEGUNDOS` (60),
-  `RATE_LIMIT_PROXIES_CONFIAVEIS` (1), `RATE_LIMIT_MAX_CHAVES` (10000) — todas no
-  `.env.example`. Recusa com `429` e `Retry-After`.
+  `RATE_LIMIT_PROXIES_CONFIAVEIS` (default 1 no código, **0** no `.env.example`, porque em
+  desenvolvimento o `bun run dev` é um `Bun.serve` sem proxy nenhum na frente),
+  `RATE_LIMIT_MAX_CHAVES` (10000). Recusa com `429` e `Retry-After`.
+- **Como conferir a topologia:** no boot a API registra no log a configuração resolvida, e na
+  primeira requisição registra o `x-forwarded-for` cru com a chave que ele virou. Duas linhas
+  de log respondem "quantos proxies estão na frente?" sem ninguém precisar adivinhar.
 - **O que ele segura:** uma origem só martelando a rota.
 - **O que ele não segura:** atacante distribuído — botnet, pool de proxies residenciais, um
   `/64` de IPv6 — que troca de endereço a cada chamada. Limite por IP é atrito, não
@@ -154,10 +158,25 @@ Duas limitações a declarar, e não a esconder:
 - **O contador vive no processo.** Duas instâncias da API são dois orçamentos independentes,
   e reinício zera todo mundo: o limite efetivo é `limite × instâncias`. Aceitável no tamanho
   de hoje; só some com contador compartilhado. Redis não entrou de propósito.
-- **`RATE_LIMIT_PROXIES_CONFIAVEIS` erra para um lado só.** Maior que a topologia real, a API
-  passa a contar um endereço que o cliente escreveu e o limite vira enfeite; menor, todo
-  mundo cai no mesmo balde e o 429 aparece cedo demais — barulhento, mas seguro. **Quem faz o
-  deploy no Render tem que conferir quantos proxies ficam na frente da API.**
+- **`RATE_LIMIT_PROXIES_CONFIAVEIS` maior que a topologia real INVERTE o limite.** Uma versão
+  anterior desta seção dizia que ele "vira enfeite". Estava errado, e errado na direção que
+  importa: não é que ele pare de proteger, é que ele passa a proteger o atacante e a punir o
+  usuário. Reproduzido com topologia real de 1 proxy, `n = 2` e limite 2:
+
+  ```
+  ATACANTE (manda x-forwarded-for próprio, rotaciona o prefixo):
+    req 1..5 → 200 200 200 200 200      (nenhum limite)
+  USUÁRIOS LEGÍTIMOS DISTINTOS (não mandam xff; o proxy anexa o IP real de cada um):
+    usuário 1..5 → 200 200 429 429 429  (cinco IPs distintos num balde só)
+  ```
+
+  Os dois ramos disparam ao mesmo tempo, em populações opostas: quem manda o próprio
+  `x-forwarded-for` alonga a lista e é lido pelo que escreveu; quem não manda deixa a lista
+  curta, cai no endereço do socket, que atrás de um proxy é o mesmo para todos. Errar para
+  baixo é o oposto e é seguro: todo mundo num balde só, 429 cedo demais, ninguém solto.
+
+  **Quem faz o deploy no Render tem que conferir quantos proxies ficam na frente da API** — e
+  agora dá para conferir pelas duas linhas de log acima, em vez de lembrar.
 
 ## Decisões de modelagem — fechadas na revisão
 

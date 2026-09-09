@@ -17,8 +17,14 @@ import type { HonoEnv } from '../HonoEnv'
  * durável por anônimo é prova de posse antes de a linha existir (código por SMS ou e-mail),
  * que é requisito do onboarding do app do cliente, não desta camada.
  *
- * Também não defende nada se o `RATE_LIMIT_PROXIES_CONFIAVEIS` estiver errado para cima —
- * ver a nota em `enderecoEncaminhado`.
+ * E, com `RATE_LIMIT_PROXIES_CONFIAVEIS` maior que a topologia real, ele **se inverte**:
+ * solta quem manda o próprio `x-forwarded-for` e junta os usuários legítimos num balde só.
+ * A reprodução está em `enderecoEncaminhado`, e é o motivo de a configuração resolvida ir
+ * para o log no boot.
+ *
+ * Não cobre, também, o caminho de autenticação: este middleware é da rota, e roda depois dos
+ * dois `app.use('*')` globais (`authentication` e `identidadeDeCliente`). Verificar assinatura
+ * de token não passa por aqui e não tem limite próprio — fica anotado, e não é desta rodada.
  *
  * ## Estado em memória, e o que isso custa
  *
@@ -122,6 +128,8 @@ export interface RateLimitOptions {
 	agora?: () => number
 	/** Trocável no teste, e é o que sobra quando não há `x-forwarded-for` confiável. */
 	enderecoDaConexao?: (c: Context) => string | null
+	/** Trocável no teste, para o log de boot não sujar a saída. Default: `console.info`. */
+	log?: (mensagem: string, dados: Record<string, unknown>) => void
 }
 
 function numeroDoAmbiente(nome: string, padrao: number, minimo: number): number {
@@ -140,13 +148,33 @@ function numeroDoAmbiente(nome: string, padrao: number, minimo: number): number 
  *
  * Com `n` proxies nossos na frente, o cliente é `lista[lista.length - n]`.
  *
- * **A configuração erra para um lado só.** `n` maior que a topologia real faz a gente ler um
- * item que o atacante escreveu, e aí o limite vira enfeite. `n` menor faz a gente ler o
- * endereço fixo de um proxy, jogar todo mundo no mesmo balde e limitar demais — barulhento,
- * mas seguro. Por isso o default é 1 e quem faz o deploy tem que conferir a topologia.
- *
  * Lista curta demais para o `n` configurado devolve `null`, e o chamador cai para o endereço
  * do socket. Nunca para o item da esquerda.
+ *
+ * ## `n` maior que a topologia real não desliga o limite: ele o inverte
+ *
+ * Já escrevemos aqui que errar `n` para cima "faz o limite virar enfeite". **Estava errado, e
+ * errado na direção que importa.** Os dois ramos desta função disparam ao mesmo tempo, em
+ * populações opostas. Reprodução com topologia real de 1 proxy, `n = 2` e limite 2:
+ *
+ * ```
+ * ATACANTE (manda x-forwarded-for próprio, rotaciona o prefixo):
+ *   req 1..5 → 200 200 200 200 200      (nenhum limite)
+ * USUÁRIOS LEGÍTIMOS DISTINTOS (não mandam xff; o proxy anexa o IP real de cada um):
+ *   usuário 1..5 → 200 200 429 429 429  (cinco IPs distintos num balde só)
+ * ```
+ *
+ * Quem **manda** o próprio `x-forwarded-for` alonga a lista o bastante para `length - n`
+ * cair no texto dele, e ganha um balde novo a cada chamada. Quem **não manda** deixa a lista
+ * curta, cai no `indice < 0`, e vai para o endereço do socket — que atrás de um proxy é o
+ * endereço único do proxy, igual para todo mundo. O atacante fica livre e os usuários de
+ * verdade se atropelam num balde só.
+ *
+ * Errar `n` para baixo é o oposto: lê-se o endereço fixo de um proxy, todo mundo cai no mesmo
+ * balde e o limite aperta demais — barulhento, mas sem soltar ninguém.
+ *
+ * Por isso o default é 1, o `.env.example` de desenvolvimento traz 0, e a configuração
+ * resolvida é registrada no log no boot: ver `criarRateLimit`.
  */
 function enderecoEncaminhado(header: string | undefined, proxiesConfiaveis: number): string | null {
 	if (!header || proxiesConfiaveis < 1) return null
@@ -208,12 +236,40 @@ export function criarRateLimit(opcoes: RateLimitOptions = {}) {
 	const maxChaves = opcoes.maxChaves ?? numeroDoAmbiente('RATE_LIMIT_MAX_CHAVES', MAX_CHAVES_PADRAO, 1)
 	const agora = opcoes.agora ?? Date.now
 	const enderecoDaConexao = opcoes.enderecoDaConexao ?? enderecoDoSocket
+	const log = opcoes.log ?? ((mensagem, dados) => console.info(mensagem, dados))
 
 	const contador = new ContadorDeJanelas(janelaMs, maxChaves)
+
+	/**
+	 * O `proxiesConfiaveis` é o parâmetro cujo erro é silencioso: errado para cima, o sintoma
+	 * é "alguns usuários tomam 429 cedo", que é indistinguível de um limite apenas apertado,
+	 * enquanto o atacante passa livre. Anunciar a configuração resolvida no boot, e o primeiro
+	 * `x-forwarded-for` que de fato chegou, transforma "alguém precisa conferir a topologia"
+	 * numa conta que duas linhas de log fecham: quantos itens a lista tem, e qual deles virou
+	 * chave.
+	 */
+	log('rate limit configurado', {
+		limite,
+		janelaSegundos: janelaMs / 1000,
+		proxiesConfiaveis,
+		maxChaves,
+	})
+
+	let primeira = true
 
 	return createMiddleware<HonoEnv>(async (c, next) => {
 		const momento = agora()
 		const chave = chaveDoChamador(c, proxiesConfiaveis, enderecoDaConexao)
+
+		if (primeira) {
+			primeira = false
+			log('rate limit: primeiro x-forwarded-for recebido', {
+				xForwardedFor: c.req.header('x-forwarded-for') ?? null,
+				chave,
+				proxiesConfiaveis,
+			})
+		}
+
 		const janela = contador.registrar(chave, momento)
 
 		if (janela.contagem > limite) {

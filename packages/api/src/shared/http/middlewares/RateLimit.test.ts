@@ -33,6 +33,7 @@ function app(opcoes: RateLimitOptions = {}) {
 			proxiesConfiaveis: 1,
 			maxChaves: 1000,
 			enderecoDaConexao: c => c.req.header('x-socket-de-teste') ?? null,
+			log: () => {},
 			...opcoes,
 		}),
 		c => c.json({ ok: true }),
@@ -132,6 +133,48 @@ describe('rate limit da rota pública de escrita', () => {
 		expect((await chamar(hono, { encaminhado: '9.9.9.2', socket: '203.0.113.5' })).status).toBe(429)
 	})
 
+	/**
+	 * A topologia com dois proxies, lida certo — que é a configuração que o time vai rodar se
+	 * o Render tiver mais de um salto na frente da API, e que nenhum teste cobria.
+	 *
+	 * `evil, <cliente>, <proxy1>`: o atacante escreveu `evil`, o proxy de fora anexou o
+	 * endereço real dele, e o nosso anexou o do proxy de fora. Com `n = 2`, a chave é o item
+	 * do meio. As três asserções fecham as três leituras erradas possíveis: a da esquerda
+	 * (`evil`), a da direita (`proxy1`, que jogaria todo mundo num balde só) e a certa.
+	 */
+	it('com dois proxies confiáveis, conta o item do meio', async () => {
+		const hono = app({ limite: 1, proxiesConfiaveis: 2 })
+
+		expect((await chamar(hono, { encaminhado: 'evil-1, 203.0.113.5, 10.0.0.1' })).status).toBe(200)
+		// Mesmo cliente, prefixo trocado: continua o mesmo balde.
+		expect((await chamar(hono, { encaminhado: 'evil-2, 203.0.113.5, 10.0.0.1' })).status).toBe(429)
+		// Outro cliente atrás do mesmo proxy: balde próprio, e não o do proxy.
+		expect((await chamar(hono, { encaminhado: 'evil-1, 203.0.113.6, 10.0.0.1' })).status).toBe(200)
+	})
+
+	/**
+	 * O contrário do teste acima, e a razão de o comentário do módulo ter sido reescrito:
+	 * `n` maior que a topologia real **inverte** o limite, em vez de só afrouxá-lo. Aqui a
+	 * topologia real é 1 proxy e a configuração diz 2.
+	 *
+	 * Este teste existe para o dia em que alguém "consertar" o fallback do `indice < 0` para
+	 * cair no item da esquerda: as duas metades mudariam juntas e o texto do módulo ficaria
+	 * mentindo de novo.
+	 */
+	it('com n maior que a topologia real, solta quem manda xff e junta quem não manda', async () => {
+		const hono = app({ limite: 2, proxiesConfiaveis: 2, enderecoDaConexao: () => '10.0.0.1' })
+
+		// Manda o próprio xff: o proxy real anexa um item só, e a leitura cai no texto dele.
+		for (const prefixo of ['evil-1', 'evil-2', 'evil-3', 'evil-4']) {
+			expect((await chamar(hono, { encaminhado: `${prefixo}, 198.51.100.66` })).status).toBe(200)
+		}
+
+		// Não manda: lista de um item, `indice < 0`, e todos caem no socket do proxy.
+		expect((await chamar(hono, { encaminhado: '203.0.113.1' })).status).toBe(200)
+		expect((await chamar(hono, { encaminhado: '203.0.113.2' })).status).toBe(200)
+		expect((await chamar(hono, { encaminhado: '203.0.113.3' })).status).toBe(429)
+	})
+
 	it('ignora o x-forwarded-for inteiro quando não há proxy nosso na frente', async () => {
 		const hono = app({ limite: 1, proxiesConfiaveis: 0 })
 
@@ -149,6 +192,59 @@ describe('rate limit da rota pública de escrita', () => {
 
 		expect((await chamar(hono)).status).toBe(200)
 		expect((await chamar(hono)).status).toBe(429)
+	})
+})
+
+/**
+ * `proxiesConfiaveis` errado é a falha silenciosa deste middleware: o sintoma é 429 cedo
+ * demais para alguns, que é igualzinho a um limite apertado, enquanto o atacante passa. As
+ * duas linhas de log são o que torna isso conferível sem ninguém precisar lembrar.
+ */
+describe('log de diagnóstico do rate limit', () => {
+	function coletor() {
+		const linhas: Array<{ mensagem: string; dados: Record<string, unknown> }> = []
+		return {
+			linhas,
+			log: (mensagem: string, dados: Record<string, unknown>) => linhas.push({ mensagem, dados }),
+		}
+	}
+
+	it('anuncia a configuração resolvida ao ser construído', () => {
+		const { linhas, log } = coletor()
+
+		criarRateLimit({ limite: 3, janelaMs: 30_000, proxiesConfiaveis: 2, maxChaves: 50, log })
+
+		expect(linhas).toHaveLength(1)
+		expect(linhas[0]?.dados).toEqual({
+			limite: 3,
+			janelaSegundos: 30,
+			proxiesConfiaveis: 2,
+			maxChaves: 50,
+		})
+	})
+
+	it('registra o primeiro x-forwarded-for recebido, com a chave que ele virou', async () => {
+		const { linhas, log } = coletor()
+		const hono = app({ proxiesConfiaveis: 1, log })
+
+		await chamar(hono, { encaminhado: 'evil-1, 203.0.113.5' })
+
+		expect(linhas[1]?.dados).toEqual({
+			xForwardedFor: 'evil-1, 203.0.113.5',
+			chave: '203.0.113.5',
+			proxiesConfiaveis: 1,
+		})
+	})
+
+	it('não repete o log a cada requisição', async () => {
+		const { linhas, log } = coletor()
+		const hono = app({ log })
+
+		await chamar(hono, { encaminhado: '203.0.113.5' })
+		await chamar(hono, { encaminhado: '203.0.113.6' })
+		await chamar(hono, { encaminhado: '203.0.113.7' })
+
+		expect(linhas).toHaveLength(2)
 	})
 })
 
