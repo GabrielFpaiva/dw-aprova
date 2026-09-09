@@ -3,8 +3,9 @@ import { Lead } from '@lead/entities'
 import type { EstadoLead } from '@lead/enums'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
+import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -50,13 +51,19 @@ export class DrizzleLeadRepository extends LeadRepository {
 		return row ? toEntity(row) : null
 	}
 
-	async findMany(escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead[]> {
+	/** Mesma ordem e mesmo desempate de `ClienteRepository.findMany`, pelo mesmo motivo. */
+	async findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Lead[]> {
 		if (escopo.tipo === 'NENHUM') return []
 
 		const conn = tx ?? db
 
 		if (escopo.tipo === 'TODOS') {
-			const rows = await conn.select().from(leadTable)
+			const rows = await conn
+				.select()
+				.from(leadTable)
+				.orderBy(desc(leadTable.createdAt), asc(leadTable.id))
+				.limit(pagina.limite)
+				.offset(pagina.offset)
 			return rows.map(toEntity)
 		}
 
@@ -66,6 +73,9 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.from(leadTable)
 			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
 			.where(eq(clienteTable.corretorId, escopo.corretorId))
+			.orderBy(desc(leadTable.createdAt), asc(leadTable.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
 
 		return rows.map(row => toEntity(row.lead))
 	}

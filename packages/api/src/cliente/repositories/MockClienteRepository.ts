@@ -1,5 +1,6 @@
 import type { Cliente } from '@cliente/entities'
 import type { EscopoDeClientes } from '@cliente/objects'
+import type { Pagina } from '@shared/objects'
 import { injectable } from 'tsyringe-neo'
 import { ClienteRepository } from './ClienteRepository'
 
@@ -19,11 +20,21 @@ export class MockClienteRepository extends ClienteRepository {
 		return null
 	}
 
-	async findMany(escopo: EscopoDeClientes): Promise<Cliente[]> {
-		const todos = [...this.registros.values()]
+	/**
+	 * A entidade não carrega `createdAt`, então o mais novo primeiro aqui é a ordem de
+	 * inserção invertida — que é o que o `Map` preserva e o mais perto do `ORDER BY
+	 * created_at DESC` do Drizzle sem inventar um relógio.
+	 */
+	async findMany(escopo: EscopoDeClientes, pagina: Pagina): Promise<Cliente[]> {
 		if (escopo.tipo === 'NENHUM') return []
-		if (escopo.tipo === 'TODOS') return todos
-		return todos.filter(cliente => cliente.corretorId?.value === escopo.corretorId)
+
+		const todos = [...this.registros.values()].reverse()
+		const noEscopo =
+			escopo.tipo === 'TODOS'
+				? todos
+				: todos.filter(cliente => cliente.corretorId?.value === escopo.corretorId)
+
+		return noEscopo.slice(pagina.offset, pagina.offset + pagina.limite)
 	}
 
 	async save(cliente: Cliente): Promise<void> {

@@ -5,7 +5,14 @@ import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	PAGINA_INTEIRA,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { LeadRepository } from './LeadRepository'
 
 const CPF_A = '52998224725'
@@ -78,7 +85,7 @@ describe('LeadRepository', () => {
 		await leads.save(lead)
 
 		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
-		expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+		expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
 	})
 
 	describe('insertOrFind', () => {
@@ -99,7 +106,7 @@ describe('LeadRepository', () => {
 			const persistido = await leads.insertOrFind(Lead.create({ clienteId: cliente.id.value }))
 
 			expect(persistido.id.value).toBe(primeiro.id.value)
-			expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+			expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
 		})
 	})
 
@@ -147,7 +154,7 @@ describe('LeadRepository', () => {
 			await leads.save(Lead.create({ clienteId: meu.id.value }))
 			await leads.save(Lead.create({ clienteId: alheio.id.value }))
 
-			const encontrados = await leads.findMany({ tipo: 'CARTEIRA', corretorId: CORRETOR_ID })
+			const encontrados = await leads.findMany({ tipo: 'CARTEIRA', corretorId: CORRETOR_ID }, PAGINA_INTEIRA)
 
 			expect(encontrados).toHaveLength(1)
 			expect(encontrados[0]?.clienteId.value).toBe(meu.id.value)
@@ -159,14 +166,14 @@ describe('LeadRepository', () => {
 			await leads.save(Lead.create({ clienteId: meu.id.value }))
 			await leads.save(Lead.create({ clienteId: alheio.id.value }))
 
-			expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(2)
+			expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(2)
 		})
 
 		it('NENHUM devolve vazio', async () => {
 			const cliente = await clienteSalvo(CPF_A, CORRETOR_ID)
 			await leads.save(Lead.create({ clienteId: cliente.id.value }))
 
-			expect(await leads.findMany({ tipo: 'NENHUM' })).toEqual([])
+			expect(await leads.findMany({ tipo: 'NENHUM' }, PAGINA_INTEIRA)).toEqual([])
 		})
 	})
 })

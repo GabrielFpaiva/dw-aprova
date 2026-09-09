@@ -1,9 +1,12 @@
 import { Cliente } from '@cliente/entities'
+import type { ApplicationErrors } from '@cliente/errors'
 import type { EscopoDeClientes } from '@cliente/objects'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable } from '@shared/db/drizzle/schema'
+import type { Pagina } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ClienteRepository } from './ClienteRepository'
 
@@ -37,12 +40,22 @@ export class DrizzleClienteRepository extends ClienteRepository {
 		return row ? toEntity(row) : null
 	}
 
-	async findMany(escopo: EscopoDeClientes, tx?: Transaction): Promise<Cliente[]> {
+	/**
+	 * O `id` entra no `ORDER BY` como desempate porque `created_at` empata: dois clientes
+	 * criados no mesmo instante ficariam em ordem arbitrária, e ordem arbitrária entre
+	 * páginas é o que faz a página 2 repetir ou pular quem estava na 1.
+	 */
+	async findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Cliente[]> {
 		/** Sem consulta: o banco não tem o que responder para quem não alcança ninguém. */
 		if (escopo.tipo === 'NENHUM') return []
 
 		const conn = tx ?? db
-		const query = conn.select().from(clienteTable)
+		const query = conn
+			.select()
+			.from(clienteTable)
+			.orderBy(desc(clienteTable.createdAt), asc(clienteTable.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
 		const rows =
 			escopo.tipo === 'CARTEIRA'
 				? await query.where(eq(clienteTable.corretorId, escopo.corretorId))
@@ -97,7 +110,13 @@ export class DrizzleClienteRepository extends ClienteRepository {
 
 		const existente = await this.findByCpf(entity.cpf.value, tx)
 		if (!existente) {
-			throw new Error(`cliente com CPF ${entity.cpf.value} não foi inserido nem encontrado`)
+			/**
+			 * Inalcançável em READ COMMITTED: a releitura espera a outra transação terminar e
+			 * enxerga a linha dela. Em REPEATABLE READ o snapshot é anterior, e aí este
+			 * caminho existe — como `BaseError`, para o Router traduzir em vez de virar
+			 * `Error` cru com o CPF de alguém na mensagem.
+			 */
+			throw new BaseError<ApplicationErrors>('CLIENTE_NAO_INSERIDO_NEM_ENCONTRADO')
 		}
 		return existente
 	}

@@ -12,7 +12,14 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	PAGINA_INTEIRA,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { AbrirLead } from './AbrirLead'
 
 const CPF_A = '52998224725'
@@ -145,7 +152,7 @@ describe('AbrirLead', () => {
 			leads.findByClienteId = original
 		}
 
-		expect(await leads.findMany({ tipo: 'TODOS' })).toHaveLength(1)
+		expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
 	})
 
 	it('o correspondente não abre lead', async () => {

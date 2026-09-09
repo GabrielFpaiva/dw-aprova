@@ -7,6 +7,7 @@ import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { LIMITE_PADRAO } from '@shared/objects'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
@@ -65,6 +66,22 @@ describe('ListarLeads', () => {
 
 		expect(resultado.leads).toHaveLength(1)
 		expect(resultado.leads[0]?.clienteId).toBe(meuClienteId)
+	})
+
+	it('aplica o limite padrão quando ninguém pede página', async () => {
+		const { limite, offset } = await listarLeads.execute({}, como(Papel.ADMIN_GERAL))
+
+		expect(limite).toBe(LIMITE_PADRAO)
+		expect(offset).toBe(0)
+	})
+
+	it('respeita o limite pedido, e a segunda página traz o resto', async () => {
+		const primeira = await listarLeads.execute({ limite: 1 }, como(Papel.ADMIN_GERAL))
+		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, como(Papel.ADMIN_GERAL))
+
+		expect(primeira.leads).toHaveLength(1)
+		expect(segunda.leads).toHaveLength(1)
+		expect(segunda.leads[0]?.id).not.toBe(primeira.leads[0]?.id)
 	})
 
 	it('o correspondente não vê lead', async () => {

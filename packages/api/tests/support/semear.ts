@@ -46,10 +46,17 @@ export async function semearCorretores(): Promise<void> {
 }
 
 /**
- * Desde a migration 0004, `jornada.cliente_id` referencia `cliente`. Todo teste que grava
+ * Desde a migration 0005, `jornada.cliente_id` referencia `cliente`. Todo teste que grava
  * jornada precisa que a pessoa exista antes — não dá mais para inventar um uuid.
  */
 export async function semearCliente(id = CLIENTE_ID, cpf = '52998224725'): Promise<string> {
 	await db.insert(cliente).values({ id, cpf })
 	return id
 }
+
+/**
+ * A página que os testes usam quando o assunto não é paginação: grande o bastante para
+ * caber tudo que a suíte insere, e explícita para o teste não depender do default do
+ * schema — se o default mudar, os testes que só querem "a lista toda" não mudam junto.
+ */
+export const PAGINA_INTEIRA = { limite: 200, offset: 0 } as const

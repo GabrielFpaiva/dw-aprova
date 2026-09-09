@@ -3,12 +3,14 @@ import { EstadoLead } from '@lead/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
+import { PaginaSchema } from '@shared/objects'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const ListarLeadsInputSchema = z.object({})
+/** Mesma paginação de `ListarClientes`, com os mesmos defaults. */
+export const ListarLeadsInputSchema = PaginaSchema
 
 export const LeadResumoSchema = z.object({
 	id: z.string(),
@@ -21,6 +23,8 @@ export const LeadResumoSchema = z.object({
 
 export const ListarLeadsOutputSchema = z.object({
 	leads: z.array(LeadResumoSchema),
+	limite: z.number(),
+	offset: z.number(),
 })
 
 /**
@@ -41,11 +45,13 @@ export class ListarLeads extends Handler<typeof ListarLeadsInputSchema, typeof L
 		super()
 	}
 
-	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const escopo = escopoDe(ctx.usuario!)
-		const leads = await this.leadRepository.findMany(escopo, ctx.tx)
+		const leads = await this.leadRepository.findMany(escopo, input, ctx.tx)
 
 		return {
+			limite: input.limite,
+			offset: input.offset,
 			leads: leads.map(lead => ({
 				id: lead.id.value,
 				clienteId: lead.clienteId.value,

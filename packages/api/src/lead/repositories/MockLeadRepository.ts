@@ -2,6 +2,7 @@ import { alcanca, type EscopoDeClientes } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { Lead } from '@lead/entities'
+import type { Pagina } from '@shared/objects'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -37,18 +38,24 @@ export class MockLeadRepository extends LeadRepository {
 		return null
 	}
 
-	async findMany(escopo: EscopoDeClientes): Promise<Lead[]> {
+	/** Mais novo primeiro pela ordem de inserção, como no `MockClienteRepository`. */
+	async findMany(escopo: EscopoDeClientes, pagina: Pagina): Promise<Lead[]> {
 		if (escopo.tipo === 'NENHUM') return []
 
-		const todos = [...this.registros.values()]
-		if (escopo.tipo === 'TODOS') return todos
+		const todos = [...this.registros.values()].reverse()
 
-		const daCarteira: Lead[] = []
+		const noEscopo: Lead[] = []
 		for (const lead of todos) {
+			if (escopo.tipo === 'TODOS') {
+				noEscopo.push(lead)
+				continue
+			}
+
 			const cliente = await this.clienteRepository.findById(lead.clienteId.value)
-			if (cliente?.corretorId?.value === escopo.corretorId) daCarteira.push(lead)
+			if (cliente?.corretorId?.value === escopo.corretorId) noEscopo.push(lead)
 		}
-		return daCarteira
+
+		return noEscopo.slice(pagina.offset, pagina.offset + pagina.limite)
 	}
 
 	async save(lead: Lead): Promise<void> {
