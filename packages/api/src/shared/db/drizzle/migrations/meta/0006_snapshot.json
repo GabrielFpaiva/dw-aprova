@@ -1,11 +1,11 @@
 {
-  "id": "ef998a53-d15e-4225-bda3-f5762f16b8ec",
-  "prevId": "f11a3ae9-3449-43a6-b30d-1c08bb7a9dae",
+  "id": "7850d36c-7ca8-4255-b711-001a30411534",
+  "prevId": "fd6ef368-4a39-4f8f-9907-170c190710d9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.cliente": {
-      "name": "cliente",
+    "public.empreendimento": {
+      "name": "empreendimento",
       "schema": "",
       "columns": {
         "id": {
@@ -14,33 +14,135 @@
           "primaryKey": true,
           "notNull": true
         },
-        "cpf": {
-          "name": "cpf",
-          "type": "varchar(11)",
+        "nome": {
+          "name": "nome",
+          "type": "varchar(160)",
           "primaryKey": false,
           "notNull": true
         },
-        "nome": {
-          "name": "nome",
+        "endereco": {
+          "name": "endereco",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caracteristicas": {
+          "name": "caracteristicas",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "galeria": {
+          "name": "galeria",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "publicado": {
+          "name": "publicado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.unidade": {
+      "name": "unidade",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "empreendimento_id": {
+          "name": "empreendimento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bloco": {
+          "name": "bloco",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numero": {
+          "name": "numero",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "andar": {
+          "name": "andar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "planta": {
+          "name": "planta",
           "type": "varchar(120)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "email": {
-          "name": "email",
-          "type": "varchar(160)",
+        "quartos": {
+          "name": "quartos",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "telefone": {
-          "name": "telefone",
-          "type": "varchar(20)",
+        "metragem": {
+          "name": "metragem",
+          "type": "numeric(8, 2)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "corretor_id": {
-          "name": "corretor_id",
-          "type": "uuid",
+        "valor": {
+          "name": "valor",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_unidade",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'DISPONIVEL'"
+        },
+        "motivo_bloqueio": {
+          "name": "motivo_bloqueio",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -59,12 +161,95 @@
           "default": "now()"
         }
       },
+      "indexes": {},
+      "foreignKeys": {
+        "unidade_empreendimento_id_empreendimento_id_fk": {
+          "name": "unidade_empreendimento_id_empreendimento_id_fk",
+          "tableFrom": "unidade",
+          "tableTo": "empreendimento",
+          "columnsFrom": [
+            "empreendimento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "unidade_empreendimento_bloco_numero_unique": {
+          "name": "unidade_empreendimento_bloco_numero_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "empreendimento_id",
+            "bloco",
+            "numero"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.unidade_historico": {
+      "name": "unidade_historico",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "unidade_id": {
+          "name": "unidade_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "de": {
+          "name": "de",
+          "type": "estado_unidade",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "para": {
+          "name": "para",
+          "type": "estado_unidade",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
       "indexes": {
-        "cliente_corretor_id_idx": {
-          "name": "cliente_corretor_id_idx",
+        "unidade_historico_unidade_id_idx": {
+          "name": "unidade_historico_unidade_id_idx",
           "columns": [
             {
-              "expression": "corretor_id",
+              "expression": "unidade_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -77,12 +262,12 @@
         }
       },
       "foreignKeys": {
-        "cliente_corretor_id_usuario_id_fk": {
-          "name": "cliente_corretor_id_usuario_id_fk",
-          "tableFrom": "cliente",
-          "tableTo": "usuario",
+        "unidade_historico_unidade_id_unidade_id_fk": {
+          "name": "unidade_historico_unidade_id_unidade_id_fk",
+          "tableFrom": "unidade_historico",
+          "tableTo": "unidade",
           "columnsFrom": [
-            "corretor_id"
+            "unidade_id"
           ],
           "columnsTo": [
             "id"
@@ -92,15 +277,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "cliente_cpf_unique": {
-          "name": "cliente_cpf_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "cpf"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": true
@@ -156,21 +333,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "jornada_cliente_id_cliente_id_fk": {
-          "name": "jornada_cliente_id_cliente_id_fk",
-          "tableFrom": "jornada",
-          "tableTo": "cliente",
-          "columnsFrom": [
-            "cliente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "jornada_cliente_id_unique": {
@@ -183,125 +346,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.lead": {
-      "name": "lead",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "cliente_id": {
-          "name": "cliente_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "estado": {
-          "name": "estado",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "motivo_liberacao": {
-          "name": "motivo_liberacao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "liberado_por": {
-          "name": "liberado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "liberado_em": {
-          "name": "liberado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "lead_estado_idx": {
-          "name": "lead_estado_idx",
-          "columns": [
-            {
-              "expression": "estado",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "lead_cliente_id_cliente_id_fk": {
-          "name": "lead_cliente_id_cliente_id_fk",
-          "tableFrom": "lead",
-          "tableTo": "cliente",
-          "columnsFrom": [
-            "cliente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "lead_liberado_por_usuario_id_fk": {
-          "name": "lead_liberado_por_usuario_id_fk",
-          "tableFrom": "lead",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "liberado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "lead_cliente_id_unique": {
-          "name": "lead_cliente_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "cliente_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "lead_recuperado_exige_rastro": {
-          "name": "lead_recuperado_exige_rastro",
-          "value": "\"lead\".\"estado\" <> 'RECUPERADO' or (\"lead\".\"motivo_liberacao\" is not null and \"lead\".\"liberado_por\" is not null and \"lead\".\"liberado_em\" is not null)"
-        }
-      },
       "isRLSEnabled": true
     },
     "public.usuario": {
@@ -400,7 +444,19 @@
       "isRLSEnabled": true
     }
   },
-  "enums": {},
+  "enums": {
+    "public.estado_unidade": {
+      "name": "estado_unidade",
+      "schema": "public",
+      "values": [
+        "DISPONIVEL",
+        "EM_NEGOCIACAO",
+        "RESERVADA",
+        "VENDIDA",
+        "BLOQUEADA"
+      ]
+    }
+  },
   "schemas": {},
   "sequences": {},
   "roles": {},

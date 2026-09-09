@@ -16,7 +16,7 @@ gerava. Agora existe `IdentificarCliente`, que troca CPF por cliente, e a FK exi
 
 277 testes passando, todos em modo `integration` contra Postgres de verdade.
 
-## ⚠️ Antes de subir a migration `0005` em produção
+## ⚠️ Antes de subir a migration `0007` em produção
 
 **A migration não aplica se `jornada` tiver linha, e não existe backfill possível.** A
 tabela `cliente` nasce vazia na mesma migration, então toda jornada existente vira órfã. E
@@ -121,9 +121,10 @@ Estavam abertas no corpo do PR; ficam registradas aqui como resolvidas.
 
 ### Consertados depois da primeira revisão
 
-- **`CHECK` de rastro em `RECUPERADO`** — migration `0006`, constraint
-  `lead_recuperado_exige_rastro`. A entidade já garantia; o banco passou a garantir também,
-  porque a API fala com ele pela service role e um `UPDATE` fora do domínio passava batido.
+- **`CHECK` de rastro em `RECUPERADO`** — constraint `lead_recuperado_exige_rastro`, que
+  nasce junto com a tabela `lead` na `0007`. A entidade já garantia; o banco passou a
+  garantir também, porque a API fala com ele pela service role e um `UPDATE` fora do domínio
+  passava batido.
 - **Paginação em `ListarClientes` e `ListarLeads`** — `limite` (default 50, teto 200) e
   `offset`, com `ORDER BY created_at DESC, id ASC` nos dois repositórios. A ordem é parte do
   conserto: sem `ORDER BY` o Postgres não promete ordem nenhuma, e a página 2 podia repetir
@@ -152,7 +153,7 @@ porque inseriam jornada com `clienteId` inventado. Nenhuma asserção foi enfraq
 
 Enquanto `EventoAuditoria` não existe, motivo, autor e data da liberação moram na própria
 linha do `lead`. Continua **resistente a adulteração, não à prova dela** — o `CHECK` da
-migration `0006` garante que `RECUPERADO` tenha as três colunas preenchidas, e é isso: ele
+`CHECK` da `0007` garante que `RECUPERADO` tenha as três colunas preenchidas, e é isso: ele
 não impede regravar o motivo, e `liberadoEm` segue sendo o relógio do servidor. O que ele
 fecha é o buraco de virar `RECUPERADO` **sem** rastro nenhum, que era alcançável por
 `UPDATE` fora do domínio. Rastro de verdade é o `EventoAuditoria`, que é de outra task.

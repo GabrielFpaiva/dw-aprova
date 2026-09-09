@@ -1,1 +1,0 @@
-ALTER TABLE "lead" ADD CONSTRAINT "lead_recuperado_exige_rastro" CHECK ("lead"."estado" <> 'RECUPERADO' or ("lead"."motivo_liberacao" is not null and "lead"."liberado_por" is not null and "lead"."liberado_em" is not null));

@@ -20,7 +20,8 @@ CREATE TABLE "lead" (
 	"liberado_em" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "lead_cliente_id_unique" UNIQUE("cliente_id")
+	CONSTRAINT "lead_cliente_id_unique" UNIQUE("cliente_id"),
+	CONSTRAINT "lead_recuperado_exige_rastro" CHECK ("lead"."estado" <> 'RECUPERADO' or ("lead"."motivo_liberacao" is not null and "lead"."liberado_por" is not null and "lead"."liberado_em" is not null))
 );
 --> statement-breakpoint
 ALTER TABLE "lead" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

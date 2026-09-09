@@ -46,7 +46,7 @@ export async function semearCorretores(): Promise<void> {
 }
 
 /**
- * Desde a migration 0005, `jornada.cliente_id` referencia `cliente`. Todo teste que grava
+ * Desde a migration 0007, `jornada.cliente_id` referencia `cliente`. Todo teste que grava
  * jornada precisa que a pessoa exista antes — não dá mais para inventar um uuid.
  */
 export async function semearCliente(id = CLIENTE_ID, cpf = '52998224725'): Promise<string> {

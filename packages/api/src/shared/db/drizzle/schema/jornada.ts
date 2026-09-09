@@ -7,7 +7,7 @@ import { cliente } from './cliente'
  * `enableRLS()` sem policy fecha a tabela para a Data API do Supabase. O acesso é sempre
  * pela API, com a service role.
  *
- * `cliente_id` aponta para `cliente` desde a migration 0005. Antes disso era uuid solto,
+ * `cliente_id` aponta para `cliente` desde a migration 0007. Antes disso era uuid solto,
  * porque o agregado `Cliente` ainda não existia.
  */
 export const jornada = pgTable('jornada', {
