@@ -1,6 +1,6 @@
 # Cliente e Lead — handoff
 
-**Branch:** `worktree-feat+cliente-e-lead` · **Task:** `API · Cliente e Lead` (86e34a8t5)
+**Branch:** `feat/cliente-e-lead` · **Task:** `API · Cliente e Lead` (86e34a8t5)
 **Spec:** `docs/superpowers/specs/2026-09-08-cliente-e-lead-design.md`
 **Plano:** `docs/superpowers/plans/2026-09-08-cliente-e-lead.md`
 
@@ -14,9 +14,9 @@ rotas HTTP e as tabelas. Mais o conserto de uma dívida: `jornada.cliente_id` er
 solto, sem tabela por trás, e `IniciarJornada` recebia um `clienteId` que nada no sistema
 gerava. Agora existe `IdentificarCliente`, que troca CPF por cliente, e a FK existe.
 
-224 testes passando, todos em modo `integration` contra Postgres de verdade.
+277 testes passando, todos em modo `integration` contra Postgres de verdade.
 
-## ⚠️ Antes de subir a migration `0004` em produção
+## ⚠️ Antes de subir a migration `0005` em produção
 
 **A migration não aplica se `jornada` tiver linha, e não existe backfill possível.** A
 tabela `cliente` nasce vazia na mesma migration, então toda jornada existente vira órfã. E
@@ -62,34 +62,77 @@ dependência de lançamento do papel de corretor**, não um detalhe.
 Documente `codigoCorretor` como *aceito e hoje ignorado* para quem for construir o app, ou
 o time vai integrar contra um campo que não faz nada.
 
-## 🟡 Duas decisões que não são minhas
+## 🔑 O token do app, que mudou o contrato de `GET /jornada`
+
+**Resolvido nesta branch.** `IdentificarCliente` era público e devolvia um `clienteId`
+estável, e `ObterJornada` — público desde antes — aceitava `clienteId` na query. Como CPF no
+Brasil é dado praticamente público, isso fazia do CPF de qualquer pessoa a chave da jornada
+dela.
+
+`POST /clientes/identificacao` agora devolve `{ clienteId, token, expiraEm }`, e
+`GET /jornada` não aceita mais `clienteId` na entrada: lê quem é do
+`Authorization: Bearer <token>`. Chamada sem token responde `NAO_AUTENTICADO`.
+
+Para quem for construir o app:
+
+| Coisa | Valor |
+|---|---|
+| Onde o token viaja | `Authorization: Bearer`, o mesmo header da sessão do Hub |
+| Validade | 30 min, ajustável em `CLIENTE_TOKEN_TTL_SEGUNDOS` |
+| Como renovar | chamando `POST /clientes/identificacao` de novo com o CPF |
+| O que ele **não** é | sessão: não tem papel e não abre rota nenhuma do Hub |
+
+Duas coisas seguram a troca de identidade nos dois sentidos: o `aud` do JWT (`cliente`), e o
+segredo próprio `CLIENTE_TOKEN_SECRET` — não o `AUTH_JWT_SECRET`, que também assina a chave
+`anon` do Supabase, e essa vai no front. **Em produção o `CLIENTE_TOKEN_SECRET` precisa ser
+gerado; sem ele a identificação sobe 500,** de propósito: falhar calado aqui seria emitir
+token sem assinatura de verdade.
+
+## 🟡 Uma decisão que continua não sendo minha
 
 **Rate limit na rota pública de escrita.** `POST /clientes/identificacao` é a primeira rota
-pública de escrita da API. CPFs válidos se geram trivialmente, e não há rate limit nem
-paginação — dá para encher a tabela `cliente` de fora, e ela cai sem paginação na lista do
-administrador. Decidir: limitar por IP, e/ou identificar sem criar linha até o primeiro
-passo real da jornada.
+pública de escrita da API. CPFs válidos se geram trivialmente e não há limite por IP — dá
+para encher a tabela `cliente` de fora. O token fechou a leitura da jornada alheia; **não
+fechou isto**, que é o outro lado do mesmo endereço. A listagem do administrador já não cai
+junto, porque agora é paginada. Decidir: limitar por IP, e/ou identificar sem criar linha
+até o primeiro passo real da jornada.
 
-**CPF virando autenticador.** `IdentificarCliente` é público e devolve um `clienteId`
-estável. `ObterJornada` — que já era público antes desta branch — aceita `clienteId` sem
-sessão. Antes, ninguém conseguia obter um `clienteId` válido; agora qualquer um com um CPF
-consegue, e no Brasil CPF é dado praticamente público. O raio hoje é pequeno porque não há
-rota que crie jornada, mas isso é cronologia, não desenho. Nenhuma das duas metades é culpa
-desta branch; a composição é. Decidir antes do app existir: amarrar `clienteId` a uma sessão
-ou a um token curto emitido pela identificação.
+## Decisões de modelagem — fechadas na revisão
+
+Estavam abertas no corpo do PR; ficam registradas aqui como resolvidas.
+
+- **Uma pessoa só.** Mantido. `cliente` nasce no CPF e nunca troca de registro; `lead` é o
+  acompanhamento comercial de um bloqueio, apontando para ele. Tabelas separadas duplicariam
+  CPF e nome, e fariam "recuperar um lead" virar cópia de dado entre tabelas.
+- **`IdentificarCliente` segue separado do `IniciarJornada`.** O app faz duas chamadas:
+  identifica, guarda o token, e só então inicia a jornada. Juntar mudaria o contrato do
+  agregado `jornada`, e a ida-e-volta a mais não paga isso.
+- **`RECUPERADO` só pela `liberar()`.** Mantido, e agora com o `CHECK` do banco por baixo.
+- **O rastro na linha do `lead`** até `EventoAuditoria` existir. Mantido.
 
 ## Achados reais que ficaram sem conserto, de propósito
 
 | O quê | Por que ficou |
 |---|---|
-| Sem `CHECK` no banco garantindo que `RECUPERADO` tenha motivo, autor e data | Exigiria migration nova; a entidade já garante, e a decisão de endurecer o banco é sua |
-| Sem paginação em `findMany` de nenhum dos dois agregados | Fora do escopo da task; vira problema junto com o rate limit |
+| Sem rate limit em `POST /clientes/identificacao` | Decisão de operação, não de domínio: depende de onde a API vai rodar |
 | `lead_estado_idx` não serve consulta nenhuma do código | Inofensivo, só não é o índice de que o código precisa |
-| `escopoDe` usa `default:` em vez de enumerar os papéis | Falha fechada — papel novo cai em `NENHUM`; um guard `never` faria falhar em compilação |
-| `LiberarContinuacao` completa só a metade do lead, em silêncio, se o cliente não tiver jornada | Estado praticamente inalcançável; falta só um log |
-| Comentário em `Lead.ts` ainda diz "RECUPERADO sai de qualquer etapa não terminal" | A spec foi corrigida, o comentário da entidade não; uma linha |
-| Fallback de `insertOrFind` lança `Error` cru, não `BaseError` | Inalcançável em READ COMMITTED; só importa se alguém abrir transação em REPEATABLE READ |
 | Todas as suítes truncam as mesmas quatro tabelas | Só é seguro porque o `bun test` roda os arquivos em série |
+| `ObterJornada` só atende o cliente, nunca o Hub | Não existe rota do Hub para ler jornada; quando existir, o escopo do corretor entra ali |
+
+### Consertados depois da primeira revisão
+
+- **`CHECK` de rastro em `RECUPERADO`** — migration `0006`, constraint
+  `lead_recuperado_exige_rastro`. A entidade já garantia; o banco passou a garantir também,
+  porque a API fala com ele pela service role e um `UPDATE` fora do domínio passava batido.
+- **Paginação em `ListarClientes` e `ListarLeads`** — `limite` (default 50, teto 200) e
+  `offset`, com `ORDER BY created_at DESC, id ASC` nos dois repositórios. A ordem é parte do
+  conserto: sem `ORDER BY` o Postgres não promete ordem nenhuma, e a página 2 podia repetir
+  ou pular quem estava na 1.
+- **`escopoDe` enumera os cinco papéis** e cai num guard `never`. Papel novo agora quebra a
+  compilação em vez de estrear com a lista vazia.
+- **`LiberarContinuacao` avisa** quando libera lead cujo cliente não tem jornada.
+- **Comentário de `Lead.ts`** alinhado com o que a entidade faz.
+- **Fallback de `insertOrFind`** lança `BaseError`, não `Error` cru com o CPF na mensagem.
 
 ## Duas mudanças no agregado `jornada`, que é de outra pessoa
 
@@ -108,8 +151,8 @@ porque inseriam jornada com `clienteId` inventado. Nenhuma asserção foi enfraq
 ## Sobre o rastro de auditoria
 
 Enquanto `EventoAuditoria` não existe, motivo, autor e data da liberação moram na própria
-linha do `lead`. É **resistente a adulteração, não à prova dela**: a entidade não deixa
-liberar duas vezes nem apaga o motivo, mas as três colunas entram no `set` do `save`, a API
-fala com o banco pela service role, e `liberadoEm` é o relógio do servidor. Rastro de
-verdade é o `EventoAuditoria`, que é de outra task. A spec já foi corrigida para não
-prometer mais do que entrega.
+linha do `lead`. Continua **resistente a adulteração, não à prova dela** — o `CHECK` da
+migration `0006` garante que `RECUPERADO` tenha as três colunas preenchidas, e é isso: ele
+não impede regravar o motivo, e `liberadoEm` segue sendo o relógio do servidor. O que ele
+fecha é o buraco de virar `RECUPERADO` **sem** rastro nenhum, que era alcançável por
+`UPDATE` fora do domínio. Rastro de verdade é o `EventoAuditoria`, que é de outra task.
