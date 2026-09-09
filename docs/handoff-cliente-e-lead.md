@@ -5,7 +5,11 @@
 **Plano:** `docs/superpowers/plans/2026-09-08-cliente-e-lead.md`
 
 O que este documento tem que a spec e o plano não têm: as decisões tomadas durante a
-execução, o que ficou de fora de propósito, e as três perguntas que não são de código.
+execução, o que ficou de fora de propósito, e as três perguntas que não eram de código — as
+três já respondidas pelo produto, e registradas aqui com a resposta no lugar da pergunta.
+
+**Se você vai construir o app do cliente, leia antes de tudo a seção "REQUISITO DA TASK DO
+APP".** É a única coisa aqui que é trabalho seu e ainda não está feita.
 
 ## O que entrou
 
@@ -14,28 +18,31 @@ rotas HTTP e as tabelas. Mais o conserto de uma dívida: `jornada.cliente_id` er
 solto, sem tabela por trás, e `IniciarJornada` recebia um `clienteId` que nada no sistema
 gerava. Agora existe `IdentificarCliente`, que troca CPF por cliente, e a FK existe.
 
-277 testes passando, todos em modo `integration` contra Postgres de verdade.
+336 testes passando. Os de entidade, repositório e usecase rodam em modo `integration`
+contra Postgres de verdade; os de middleware HTTP não tocam banco.
 
-## ⚠️ Antes de subir a migration `0007` em produção
+## ✅ A migration `0007` em produção — precondição verificada, pode subir
 
-**A migration não aplica se `jornada` tiver linha, e não existe backfill possível.** A
-tabela `cliente` nasce vazia na mesma migration, então toda jornada existente vira órfã. E
-não dá para inventar os pais a partir dos filhos: `cliente.cpf` é `NOT NULL UNIQUE` e
-`jornada` não carrega CPF.
+**A migration não aplicaria se `jornada` tivesse linha, e não existe backfill possível.** A
+tabela `cliente` nasce vazia na mesma migration, então toda jornada existente viraria órfã.
+E não daria para inventar os pais a partir dos filhos: `cliente.cpf` é `NOT NULL UNIQUE` e
+`jornada` não carrega CPF. Inventar CPF placeholder também não seria saída: envenenaria a
+chave única de que o `IdentificarCliente` depende.
 
-Rode isto antes:
+A pergunta foi respondida pelo produto, e a resposta é a boa: **o banco de produção não tem
+nenhuma linha em `jornada`.** A FK aplica sem incidente e não há decisão pendente aqui.
+
+Fica registrado assim, e não apagado, porque isto é uma **precondição** e não uma verdade
+permanente. Se a `0007` for aplicada depois de tráfego real ter entrado, a conta muda e a
+consulta volta a valer:
 
 ```sql
 select count(*) from jornada;
 ```
 
-- **Zero** — não é evento, pode subir.
-- **Diferente de zero** — só há duas saídas honestas: truncar `jornada` (se for dado de
-  teste), ou decidir conscientemente o que fazer. Inventar CPF placeholder **não** é opção:
-  envenena a chave única de que o `IdentificarCliente` depende.
-
-Deliberadamente **não** conectei no banco de produção para responder isso. Localmente
-`jornada` está com zero linhas e a FK sobe limpa.
+Diferente de zero, só há duas saídas honestas: truncar `jornada`, se for dado de teste, ou
+decidir conscientemente o que fazer com cada linha. O ponto é que isso foi **conferido**, e
+não presumido.
 
 Dois detalhes para quem faz o deploy: o `ALTER TABLE ... ADD CONSTRAINT` final pega
 `ACCESS EXCLUSIVE` em `jornada` enquanto valida — irrelevante no tamanho de hoje, não
@@ -64,10 +71,10 @@ o time vai integrar contra um campo que não faz nada.
 
 ## 🔑 O token do app, que mudou o contrato de `GET /jornada`
 
-**Resolvido nesta branch.** `IdentificarCliente` era público e devolvia um `clienteId`
-estável, e `ObterJornada` — público desde antes — aceitava `clienteId` na query. Como CPF no
-Brasil é dado praticamente público, isso fazia do CPF de qualquer pessoa a chave da jornada
-dela.
+**Metade resolvida nesta branch — leia a outra metade logo abaixo.** `IdentificarCliente`
+era público e devolvia um `clienteId` estável, e `ObterJornada` — público desde antes —
+aceitava `clienteId` na query. Como CPF no Brasil é dado praticamente público, isso fazia do
+CPF de qualquer pessoa a chave da jornada dela.
 
 `POST /clientes/identificacao` agora devolve `{ clienteId, token, expiraEm }`, e
 `GET /jornada` não aceita mais `clienteId` na entrada: lê quem é do
@@ -88,14 +95,69 @@ segredo próprio `CLIENTE_TOKEN_SECRET` — não o `AUTH_JWT_SECRET`, que també
 gerado; sem ele a identificação sobe 500,** de propósito: falhar calado aqui seria emitir
 token sem assinatura de verdade.
 
-## 🟡 Uma decisão que continua não sendo minha
+## 🔴 REQUISITO DA TASK DO APP: hoje o CPF sozinho abre a jornada de qualquer um
 
-**Rate limit na rota pública de escrita.** `POST /clientes/identificacao` é a primeira rota
-pública de escrita da API. CPFs válidos se geram trivialmente e não há limite por IP — dá
-para encher a tabela `cliente` de fora. O token fechou a leitura da jornada alheia; **não
-fechou isto**, que é o outro lado do mesmo endereço. A listagem do administrador já não cai
-junto, porque agora é paginada. Decidir: limitar por IP, e/ou identificar sem criar linha
-até o primeiro passo real da jornada.
+**Prova de identidade além do CPF é requisito do onboarding do app do cliente, não desta
+branch.** Decidido pelo produto: o token curto fica exatamente como está aqui, e a prova de
+verdade — **um código enviado por SMS ou e-mail antes de o token ser emitido** — pertence à
+task `App do cliente · Onboarding até criar a conta`, porque quem constrói o app é quem
+desenha essa primeira tela.
+
+Dito sem suavizar, porque é o que a task precisa saber: **saber o CPF de uma pessoa hoje é
+suficiente** para chamar `POST /clientes/identificacao`, receber um token e ler a jornada
+dela em `GET /jornada`. O que isso entrega a quem tem só o CPF:
+
+- o **`estado`** da jornada — incluindo `BLOQUEADO_CORRETOR`, que significa que a análise de
+  crédito barrou a pessoa, e `RECUSADA`, que significa que a pré-aprovação foi negada;
+- o **`tipoRenda`**;
+- **quantos documentos** ela enviou.
+
+O token não fecha isso, e não deveria: ele prova que quem chama passou pela porta da
+identificação, e a porta abre com CPF. O que fechou foi o `clienteId` na URL — a metade
+"qualquer um lê a jornada de qualquer um sabendo o id dela". A metade "CPF não é segredo"
+continua aberta.
+
+**Face-ID e documento não cobrem este buraco.** As duas etapas são reais, mas são *estados
+dentro* da jornada: elas barram **avançar**, não **ler**, e o token é emitido antes de
+qualquer uma delas. Contar com elas aqui é ler errado a máquina de estados.
+
+A exposição é limitada, e vale dizer o tamanho dela: não dá para ler documento, ver a foto,
+nem avançar a jornada de ninguém. E **ninguém está em risco hoje**, porque `packages/app`
+ainda não existe e nada trafega por aqui. Mas **isto tem que estar fechado antes de o app
+subir**, e quem fecha é quem constrói o app — não é dívida que a API resolve sozinha depois.
+
+## 🟢 Rate limit na rota pública de escrita — decidido e implementado
+
+`POST /clientes/identificacao` é a única rota pública de **escrita** da API. CPFs válidos se
+geram trivialmente, pelo algoritmo publicado dos dígitos verificadores, então sem limite
+nenhum dava para encher a tabela `cliente` de fora. O produto decidiu limitar por IP agora.
+
+- **Onde:** `criarRateLimit`, em `packages/api/src/shared/http/middlewares/RateLimit.ts`,
+  aplicado **só nessa rota** pela opção `middlewares` do `Router`. `GET /jornada` também é
+  pública, mas já exige o token curto, e o resto do Hub exige sessão — um limite global
+  castigaria o corretor trabalhando pelo que um anônimo fez.
+- **Como identifica o chamador:** o endereço que o **nosso** proxy anexou no
+  `x-forwarded-for`, lido da direita para a esquerda, com `RATE_LIMIT_PROXIES_CONFIAVEIS`
+  saltos confiáveis. Lista curta demais para a topologia cai para o endereço do socket,
+  **nunca** para o item da esquerda, que é o que o próprio chamador escreve.
+- **Configuração:** `RATE_LIMIT_MAX_REQUISICOES` (10), `RATE_LIMIT_JANELA_SEGUNDOS` (60),
+  `RATE_LIMIT_PROXIES_CONFIAVEIS` (1), `RATE_LIMIT_MAX_CHAVES` (10000) — todas no
+  `.env.example`. Recusa com `429` e `Retry-After`.
+- **O que ele segura:** uma origem só martelando a rota.
+- **O que ele não segura:** atacante distribuído — botnet, pool de proxies residenciais, um
+  `/64` de IPv6 — que troca de endereço a cada chamada. Limite por IP é atrito, não
+  autenticação. O que fecha de verdade a criação de linha durável por anônimo é a prova de
+  posse da seção acima.
+
+Duas limitações a declarar, e não a esconder:
+
+- **O contador vive no processo.** Duas instâncias da API são dois orçamentos independentes,
+  e reinício zera todo mundo: o limite efetivo é `limite × instâncias`. Aceitável no tamanho
+  de hoje; só some com contador compartilhado. Redis não entrou de propósito.
+- **`RATE_LIMIT_PROXIES_CONFIAVEIS` erra para um lado só.** Maior que a topologia real, a API
+  passa a contar um endereço que o cliente escreveu e o limite vira enfeite; menor, todo
+  mundo cai no mesmo balde e o 429 aparece cedo demais — barulhento, mas seguro. **Quem faz o
+  deploy no Render tem que conferir quantos proxies ficam na frente da API.**
 
 ## Decisões de modelagem — fechadas na revisão
 
@@ -114,13 +176,14 @@ Estavam abertas no corpo do PR; ficam registradas aqui como resolvidas.
 
 | O quê | Por que ficou |
 |---|---|
-| Sem rate limit em `POST /clientes/identificacao` | Decisão de operação, não de domínio: depende de onde a API vai rodar |
 | `lead_estado_idx` não serve consulta nenhuma do código | Inofensivo, só não é o índice de que o código precisa |
 | Todas as suítes truncam as mesmas quatro tabelas | Só é seguro porque o `bun test` roda os arquivos em série |
 | `ObterJornada` só atende o cliente, nunca o Hub | Não existe rota do Hub para ler jornada; quando existir, o escopo do corretor entra ali |
 
 ### Consertados depois da primeira revisão
 
+- **Rate limit em `POST /clientes/identificacao`** — saiu da lista acima e virou a seção
+  "Rate limit na rota pública de escrita", que diz o que ele segura e o que não segura.
 - **`CHECK` de rastro em `RECUPERADO`** — constraint `lead_recuperado_exige_rastro`, que
   nasce junto com a tabela `lead` na `0007`. A entidade já garantia; o banco passou a
   garantir também, porque a API fala com ele pela service role e um `UPDATE` fora do domínio
