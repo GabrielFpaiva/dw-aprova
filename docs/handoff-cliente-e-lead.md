@@ -191,6 +191,51 @@ Estavam abertas no corpo do PR; ficam registradas aqui como resolvidas.
 - **`RECUPERADO` só pela `liberar()`.** Mantido, e agora com o `CHECK` do banco por baixo.
 - **O rastro na linha do `lead`** até `EventoAuditoria` existir. Mantido.
 
+## 🟡 Decisões em aberto — ninguém decidiu ainda
+
+Três coisas ficaram sem dono depois do merge do PR #24. Nenhuma trava nada hoje. Estão aqui
+como observação, não como recomendação: quem tem o contexto para decidir é o time, não quem
+escreveu isto.
+
+### 1. `lock_timeout` no pool do banco — exposição criada por um conserto desta branch
+
+O review encontrou um bug real: duas ações simultâneas no mesmo lead apagavam o rastro da
+liberação — motivo, autor e data. O conserto foi travar a linha do lead na leitura, com
+`FOR UPDATE` (commit `55ec3e5`).
+
+O efeito colateral é que `packages/api/src/shared/db/drizzle/client.ts` não define
+`lock_timeout` nem `statement_timeout`. Com o lock no caminho quente, uma transação que
+travar segurando o lock faz as outras transições daquele lead esperarem indefinidamente, em
+vez de falharem rápido.
+
+As transações são curtas, então a janela é estreita. Mas a exposição é **nova**, criada por
+esse conserto, e não existia antes dele.
+
+O que pesa dos dois lados: definir um timeout global afeta todo o app, inclusive o
+`empreendimento`/`unidade` que entrou pela `main` de outra pessoa — por isso não foi mexido
+aqui. Quem for mexer em configuração de banco decide se vale, e com qual valor.
+
+### 2. Prova de posse antes de emitir o token do app
+
+Já está descrita em detalhe na seção **"REQUISITO DA TASK DO APP"** acima. Repetida aqui só
+para a lista de decisões abertas ficar completa: a decisão é da task
+`App do cliente · Onboarding até criar a conta` (ClickUp `86e34a903`), porque quem desenha a
+primeira tela é quem tem o contexto.
+
+**Pendente de registrar no ClickUp:** o comentário nessa task não foi postado porque a cota
+diária de escrita da API do ClickUp estourou em 2026-09-09 (o bloqueio é global no token e
+dura cerca de 24 h). Quem for postar pode partir do texto da seção acima.
+
+### 3. Vercel — `Deployment was blocked` no PR #24
+
+Registrado só para ninguém reinvestigar do zero. O check da Vercel ficou vermelho com
+`Deployment was blocked`, que **não é erro de build**. Evidência de que não vem deste
+trabalho: a rodada não tocou nenhum arquivo de `packages/site`, que é o que a Vercel publica
+(`rootDirectory: packages/site`), e no commit anterior o mesmo check estava verde com
+`Deployment has completed`.
+
+É questão de plano/acesso da conta, e está sendo tratada fora do repositório.
+
 ## Achados reais que ficaram sem conserto, de propósito
 
 | O quê | Por que ficou |
