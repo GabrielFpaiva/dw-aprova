@@ -22,8 +22,18 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.patch('/leads/:id/contato', RegistrarContato, {
 		erros: { ...NAO_ENCONTRADO, TRANSICAO_INVALIDA: 409, LIBERACAO_EXIGE_MOTIVO: 422 },
 	})
+	/**
+	 * `JORNADA_NAO_ENCONTRADA` é 409, e não 404: o recurso pedido — o lead — existe, e quem
+	 * chamou não errou nada. O que conflita é o estado do servidor, um cliente com lead e sem
+	 * jornada. Nada foi gravado; a chamada vale a pena de novo depois que o dado for corrigido.
+	 */
 	rota.post('/leads/:id/liberacao', LiberarContinuacao, {
-		erros: { ...NAO_ENCONTRADO, MOTIVO_OBRIGATORIO: 422, TRANSICAO_INVALIDA: 409 },
+		erros: {
+			...NAO_ENCONTRADO,
+			MOTIVO_OBRIGATORIO: 422,
+			TRANSICAO_INVALIDA: 409,
+			JORNADA_NAO_ENCONTRADA: 409,
+		},
 	})
 	rota.post('/leads/:id/encerramento', EncerrarSemPossibilidade, {
 		erros: { ...NAO_ENCONTRADO, TRANSICAO_INVALIDA: 409 },

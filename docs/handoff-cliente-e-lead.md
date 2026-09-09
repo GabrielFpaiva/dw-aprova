@@ -131,7 +131,13 @@ Estavam abertas no corpo do PR; ficam registradas aqui como resolvidas.
   ou pular quem estava na 1.
 - **`escopoDe` enumera os cinco papéis** e cai num guard `never`. Papel novo agora quebra a
   compilação em vez de estrear com a lista vazia.
-- **`LiberarContinuacao` avisa** quando libera lead cujo cliente não tem jornada.
+- **`LiberarContinuacao` falha** quando o cliente não tem jornada para destravar:
+  `JORNADA_NAO_ENCONTRADA`, 409, e a transação inteira volta atrás. A primeira revisão tinha
+  decidido o contrário — só logar um aviso e liberar o lead assim mesmo, para não deixar o
+  corretor sem saída. Estava errado: `RECUPERADO` é terminal, então o lead liberado no vazio
+  nunca mais poderia ser liberado, e o cliente ficava travado para sempre sem volta possível.
+  Falhar não grava nada, e a operação pode ser repetida depois que a inconsistência de dados
+  for corrigida.
 - **`FOR UPDATE` no `findById` com escopo** — a leitura de quem vai gravar trava a linha do
   lead. Sem ela, em READ COMMITTED, duas transições simultâneas liam o mesmo estado velho e a
   segunda gravação apagava a primeira: um `RegistrarContato` atrasado sobrescrevia o
