@@ -41,4 +41,6 @@ export function ehViolacaoDeUnicidade(erro: unknown, constraint: string): boolea
 export const CONSTRAINT = {
 	JORNADA_CLIENTE_UNICO: 'jornada_cliente_id_unique',
 	UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO: 'unidade_empreendimento_bloco_numero_unique',
+	USUARIO_EMAIL_UNICO: 'usuario_email_unique',
+	CONVITE_EMAIL_PENDENTE_UNICO: 'convite_email_pendente_unico',
 } as const

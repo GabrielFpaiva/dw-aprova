@@ -1,0 +1,131 @@
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { Usuario } from '@equipe/entities'
+import { INSTANCE_REGISTRY } from '@equipe/registry'
+import {
+	type MockProcessosDoCorrespondente,
+	ProcessosDoCorrespondente,
+	UsuarioRepository,
+} from '@equipe/repositories'
+import { ListarEquipe } from '@equipe/usecases'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { TABELAS, TestBed } from '@test/support'
+
+const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
+	usuario: { id: randomUUID(), email: 'quem@dwimoveisjp.com.br', papel },
+})
+
+/** Modo `mock`: a carga só existe contra o `MockProcessosDoCorrespondente`. */
+describe('ListarEquipe', () => {
+	let testBed: TestBed
+	let usuarios: UsuarioRepository
+	let processos: MockProcessosDoCorrespondente
+	let listar: ListarEquipe
+
+	const criar = async (papel: Papel, sufixo: string): Promise<Usuario> => {
+		const pessoa = Usuario.create({
+			id: randomUUID(),
+			nome: `Pessoa ${sufixo}`,
+			email: `${sufixo}@dwimoveisjp.com.br`,
+			papel,
+		})
+		await usuarios.insert(pessoa)
+		return pessoa
+	}
+
+	beforeEach(async () => {
+		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		usuarios = testBed.resolve(UsuarioRepository)
+		processos = testBed.resolve(ProcessosDoCorrespondente) as MockProcessosDoCorrespondente
+		listar = testBed.resolve(ListarEquipe)
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	it('lista a equipe com papel e código', async () => {
+		const corretor = await criar(Papel.CORRETOR, 'a')
+
+		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+
+		expect(equipe).toHaveLength(1)
+		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
+		expect(equipe[0]?.codigoCorretor).toBe(corretor.codigoCorretor?.value ?? null)
+	})
+
+	it('a carga listada é a contagem real de processos abertos', async () => {
+		const correspondente = await criar(Papel.CORRESPONDENTE, 'b')
+		processos.semear('p1', correspondente.id.value)
+		processos.semear('p2', correspondente.id.value)
+		processos.semear('p3', correspondente.id.value, false)
+
+		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+
+		expect(equipe[0]?.carga).toBe(2)
+	})
+
+	it('quem não é correspondente tem carga zero, não nula', async () => {
+		await criar(Papel.CORRETOR, 'c')
+
+		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+
+		expect(equipe[0]?.carga).toBe(0)
+	})
+
+	it('só o administrador geral vê a equipe', async () => {
+		for (const papel of [Papel.ADMIN_IMOVEIS, Papel.CORRETOR, Papel.CORRESPONDENTE]) {
+			const { error } = await tryCatchAsync(() => listar.execute({}, como(papel)))
+
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		}
+	})
+})
+
+/**
+ * `papel` é `varchar`, e `buscarPerfilNoBanco` já avisa que o valor pode ter vindo por fora.
+ * Uma linha com `CLIENTE` fazia o schema de saída recusar a resposta inteira: a tela A11
+ * quebrava com `ENTRADA_INVALIDA` por causa de uma linha, e não escondia só aquela.
+ */
+describe('ListarEquipe com papel que não é do Hub', () => {
+	let testBed: TestBed
+	let usuarios: UsuarioRepository
+	let listar: ListarEquipe
+
+	beforeEach(async () => {
+		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		usuarios = testBed.resolve(UsuarioRepository)
+		listar = testBed.resolve(ListarEquipe)
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	it('a listagem não quebra, e omite quem não opera o Hub', async () => {
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Corretor',
+				email: `c-${randomUUID()}@dw.com`,
+				papel: Papel.CORRETOR,
+			}),
+		)
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Cliente',
+				email: `x-${randomUUID()}@dw.com`,
+				papel: Papel.CLIENTE,
+			}),
+		)
+
+		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+
+		expect(equipe).toHaveLength(1)
+		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
+	})
+})

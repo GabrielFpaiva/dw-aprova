@@ -38,7 +38,7 @@ Também corrigido:
 |---|---|---|
 | Gabriel | [API · Dívida técnica da Jornada](https://app.clickup.com/t/86e35yk9g) | na própria task |
 | Gabriel | [API · Empreendimento e Unidade](https://app.clickup.com/t/86e34a8r2) | `docs/specs/api-empreendimento-e-unidade.md` |
-| PABLO ROCHA | [API · Usuario e equipe](https://app.clickup.com/t/86e34a8rj) | `docs/specs/api-usuario-e-equipe.md` |
+| Gabriel *(era PABLO ROCHA)* | [API · Usuario e equipe](https://app.clickup.com/t/86e34a8rj) — **implementada**, branch `feat/usuario-e-equipe` | `docs/specs/api-usuario-e-equipe.md` · design em `docs/superpowers/specs/2026-09-09-usuario-e-equipe-design.md` |
 | Cauet nunes | [API · Cliente e Lead](https://app.clickup.com/t/86e34a8t5) | `docs/specs/api-cliente-e-lead.md` |
 
 Três agregados de fundação, um por pessoa, mais a dívida técnica. `Usuario e equipe` não
@@ -59,6 +59,42 @@ branch inspecionada. Confirmar com ele antes de recomeçar do zero.
    ativa por unidade e troca atômica antes de integrar corretor e correspondente.
 4. **Contratos e testes de permissão antes das telas.** Esta sprint entrega fundação;
    notificações, auditoria consultável e push seguem o plano original.
+
+## Usuario e equipe, em 09/09
+
+Passou para o Gabriel: estava com o Pablo desde 08/09 e não avançou.
+
+Entregue na branch `feat/usuario-e-equipe`, que **sai de `feat/cliente-e-lead`** e por isso só
+mescla depois do PR #24. Migration **0008**.
+
+**145 testes novos**, e a suíte inteira em 447 (era 441 antes de subir a `feat/cliente-e-lead`).
+`bun run tsc`, `bun run lint` e `bun test` limpos, e a API sobe sem `TypeInfo not known`.
+
+Três decisões que a spec não tomava estão em
+`docs/superpowers/specs/2026-09-09-usuario-e-equipe-design.md`:
+
+1. **O convite é nosso, a conta é do Auth.** Tabela `convite` com token hasheado; a conta no
+   Supabase Auth nasce no aceite, por um port `ContasDeAcesso`. Delegar ao `inviteUserByEmail`
+   perderia a distinção entre convite expirado e convite já usado, que a tela precisa fazer.
+2. **A carga do correspondente entra por port.** `ProcessosDoCorrespondente` — o agregado de
+   financiamento é da próxima sprint. A implementação Drizzle responde carga zero e recusa
+   transferir, e é trocada sem tocar em usecase nenhum.
+3. **A auditoria da redistribuição ganhou tabela própria**, `redistribuicao`, append-only,
+   até `EventoAuditoria` existir.
+
+**O que fica em aberto, e precisa entrar na task de Negociação/Financiamento:**
+
+- A atomicidade do lote está provada **contra o mock**, não contra o Postgres. Quando a tabela
+  de processos existir, aquele teste precisa ser refeito em modo `integration`.
+- `ListarEquipe` mostra carga zero para todo mundo enquanto o port não tiver tabela.
+- `AceitarConvite` tem uma janela documentada: a conta no Auth é criada antes do `COMMIT`
+  porque a FK exige, então um commit que falhe depois deixa conta órfã. Fechar exigiria
+  transação distribuída entre Postgres e Auth.
+
+Também corrigido de caminho: o `.env` da raiz estava sem `SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_BUCKET_DOCUMENTOS`, que o `.env.example` já traz.
+Sem elas, toda rota que resolve um serviço do Supabase responde 500 — inclusive as de
+storage, que já existiam.
 
 ## Estado real do projeto
 

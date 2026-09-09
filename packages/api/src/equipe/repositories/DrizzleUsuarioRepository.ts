@@ -1,0 +1,116 @@
+import { Usuario } from '@equipe/entities'
+import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { usuario as usuarioTable } from '@shared/db/drizzle/schema'
+import type { Pagina } from '@shared/objects'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { UsuarioRepository } from './UsuarioRepository'
+
+type Row = typeof usuarioTable.$inferSelect
+
+const toEntity = (row: Row): Usuario =>
+	Usuario.restore({
+		id: row.id,
+		nome: row.nome,
+		email: row.email,
+		papel: row.papel as Papel,
+		codigoCorretor: row.codigoCorretor,
+		ativo: row.ativo,
+		disponivel: row.disponivel,
+	})
+
+@injectable()
+export class DrizzleUsuarioRepository extends UsuarioRepository {
+	async findById(id: string, tx?: Transaction): Promise<Usuario | null> {
+		const [row] = await (tx ?? db).select().from(usuarioTable).where(eq(usuarioTable.id, id)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	async findByEmail(email: string, tx?: Transaction): Promise<Usuario | null> {
+		const [row] = await (tx ?? db).select().from(usuarioTable).where(eq(usuarioTable.email, email)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	async findByCodigoCorretor(codigo: string, tx?: Transaction): Promise<Usuario | null> {
+		const [row] = await (tx ?? db)
+			.select()
+			.from(usuarioTable)
+			.where(eq(usuarioTable.codigoCorretor, codigo))
+			.limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	/** Ordenada por nome: é uma lista de gente, e quem procura alguém procura pelo nome. */
+	async findMany(pagina: Pagina, tx?: Transaction): Promise<Usuario[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(usuarioTable)
+			.where(inArray(usuarioTable.papel, [...PAPEIS_INTERNOS]))
+			.orderBy(asc(usuarioTable.nome), asc(usuarioTable.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
+		return rows.map(toEntity)
+	}
+
+	async findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(usuarioTable)
+			.where(
+				and(
+					eq(usuarioTable.papel, Papel.CORRESPONDENTE),
+					eq(usuarioTable.ativo, true),
+					eq(usuarioTable.disponivel, true),
+				),
+			)
+			.orderBy(asc(usuarioTable.id))
+		return rows.map(toEntity)
+	}
+
+	/**
+	 * `for update` nas linhas dos administradores ativos. A segunda transação que pedir a
+	 * mesma contagem espera esta terminar, e então lê o número já com a saída aplicada — que
+	 * é a diferença entre recusar a desativação do último e ficar sem nenhum.
+	 */
+	async travarAdminsGeraisAtivos(tx: Transaction): Promise<string[]> {
+		const rows = await tx
+			.select({ id: usuarioTable.id })
+			.from(usuarioTable)
+			.where(and(eq(usuarioTable.papel, Papel.ADMIN_GERAL), eq(usuarioTable.ativo, true)))
+			.orderBy(asc(usuarioTable.id))
+			.for('update')
+		return rows.map(row => row.id)
+	}
+
+	async insert(entity: Usuario, tx?: Transaction): Promise<void> {
+		await (tx ?? db).insert(usuarioTable).values({
+			id: entity.id.value,
+			nome: entity.nome,
+			email: entity.email,
+			papel: entity.papel,
+			codigoCorretor: entity.codigoCorretor?.value ?? null,
+			ativo: entity.ativo,
+			disponivel: entity.disponivel,
+		})
+	}
+
+	/**
+	 * `codigo_corretor` fica de fora do `set` de propósito: o código é permanente, e um
+	 * `save` que o reescrevesse quebraria todo link já enviado — inclusive por engano, se
+	 * uma entidade mal restaurada chegasse aqui com ele nulo.
+	 */
+	async save(entity: Usuario, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(usuarioTable)
+			.set({
+				nome: entity.nome,
+				papel: entity.papel,
+				ativo: entity.ativo,
+				disponivel: entity.disponivel,
+				updatedAt: new Date(),
+			})
+			.where(eq(usuarioTable.id, entity.id.value))
+	}
+}

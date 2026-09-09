@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { rotasInternas as equipeInterno } from '@equipe/handlers'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import {
 	rotasExternas as rotasEstoqueExternas,
 	rotasInternas as rotasEstoqueInternas,
@@ -20,10 +22,19 @@ registerAll(container, INSTANCE_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
+registerAll(container, EQUIPE_REGISTRY.real)
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
-	[rotasJornada, clienteExterno, clienteInterno, leadInterno, rotasEstoqueExternas, rotasEstoqueInternas],
+	[
+		rotasJornada,
+		clienteExterno,
+		clienteInterno,
+		leadInterno,
+		rotasEstoqueExternas,
+		rotasEstoqueInternas,
+		equipeInterno,
+	],
 	{ origens },
 )
 const port = Number(process.env.PORT ?? 3333)

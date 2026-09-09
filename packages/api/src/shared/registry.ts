@@ -1,3 +1,4 @@
+import { ContasDeAcesso, MockContasDeAcesso, SupabaseContasDeAcesso } from '@shared/auth'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from './storage'
 
@@ -8,7 +9,16 @@ import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from
  * modo existe justamente para exercitar o serviço de verdade.
  */
 export const SHARED_REGISTRY: InstanceRegistry = {
-	mock: [{ token: DocumentoStorage, instance: MockDocumentoStorage }],
-	integration: [{ token: DocumentoStorage, instance: SupabaseDocumentoStorage }],
-	real: [{ token: DocumentoStorage, instance: SupabaseDocumentoStorage }],
+	mock: [
+		{ token: DocumentoStorage, instance: MockDocumentoStorage },
+		{ token: ContasDeAcesso, instance: MockContasDeAcesso },
+	],
+	integration: [
+		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
+	],
+	real: [
+		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
+	],
 }

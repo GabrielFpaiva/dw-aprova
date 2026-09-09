@@ -40,6 +40,19 @@ export const usuario = pgTable(
 		 * É o que a tela A11 faz ao desativar alguém da equipe.
 		 */
 		ativo: boolean('ativo').notNull().default(true),
+		/**
+		 * Quem entra no rodízio do correspondente. Só significa algo para `CORRESPONDENTE`;
+		 * nos outros papéis a coluna existe e não é consultada, porque a escolha filtra por
+		 * papel antes de olhar para cá.
+		 *
+		 * Nasce `true` para o correspondente convidado entrar na distribuição sem depender de
+		 * um segundo passo que ninguém lembraria de fazer.
+		 *
+		 * Sem `CHECK` amarrando ao papel: o papel muda (`EditarPermissoes`) e o valor antigo
+		 * fica sem efeito, o que é inofensivo e mais barato que reescrever a coluna a cada
+		 * troca.
+		 */
+		disponivel: boolean('disponivel').notNull().default(true),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

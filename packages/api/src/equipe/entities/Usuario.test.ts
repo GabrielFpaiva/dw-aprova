@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'bun:test'
+import { Papel } from '@shared/auth'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { Usuario } from './Usuario'
+
+const ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+
+const novo = (papel: Papel) =>
+	Usuario.create({ id: ID, nome: 'Fulano', email: 'fulano@dwimoveisjp.com.br', papel })
+
+describe('Usuario', () => {
+	it('nasce ativo', () => {
+		expect(novo(Papel.CORRETOR).ativo).toBe(true)
+	})
+
+	it('emite código só para o corretor', () => {
+		expect(novo(Papel.CORRETOR).codigoCorretor).not.toBeNull()
+		expect(novo(Papel.CORRESPONDENTE).codigoCorretor).toBeNull()
+		expect(novo(Papel.ADMIN_GERAL).codigoCorretor).toBeNull()
+	})
+
+	it('o código sobrevive a desativar: desativar não libera o código para outra pessoa', () => {
+		const corretor = novo(Papel.CORRETOR)
+		const emitido = corretor.codigoCorretor?.value
+
+		corretor.desativar()
+
+		expect(corretor.ativo).toBe(false)
+		expect(corretor.codigoCorretor?.value).toBe(emitido)
+	})
+
+	it('o código sobrevive a trocar de papel: link impresso não pode quebrar', () => {
+		const corretor = novo(Papel.CORRETOR)
+		const emitido = corretor.codigoCorretor?.value
+
+		corretor.trocarPapel(Papel.ADMIN_GERAL)
+
+		expect(corretor.papel).toBe(Papel.ADMIN_GERAL)
+		expect(corretor.codigoCorretor?.value).toBe(emitido)
+	})
+
+	it('não emite código para quem virou corretor depois, e o histórico não inventa um', () => {
+		const correspondente = novo(Papel.CORRESPONDENTE)
+
+		correspondente.trocarPapel(Papel.CORRETOR)
+
+		expect(correspondente.codigoCorretor).toBeNull()
+	})
+
+	it('reativar devolve o acesso sem tocar no resto', () => {
+		const corretor = novo(Papel.CORRETOR)
+		corretor.desativar()
+
+		corretor.reativar()
+
+		expect(corretor.ativo).toBe(true)
+	})
+
+	it('o correspondente entra no rodízio ao nascer', () => {
+		expect(novo(Papel.CORRESPONDENTE).disponivel).toBe(true)
+	})
+
+	it('o correspondente sai e volta do rodízio', () => {
+		const correspondente = novo(Papel.CORRESPONDENTE)
+
+		correspondente.definirDisponibilidade(false)
+		expect(correspondente.disponivel).toBe(false)
+
+		correspondente.definirDisponibilidade(true)
+		expect(correspondente.disponivel).toBe(true)
+	})
+
+	it('disponibilidade de quem não é correspondente é engano, e recusar mostra o engano', async () => {
+		const corretor = novo(Papel.CORRETOR)
+
+		const { error } = await tryCatchAsync(async () => corretor.definirDisponibilidade(false))
+
+		expect((error as BaseError).code).toBe('DISPONIBILIDADE_NAO_SE_APLICA')
+	})
+
+	it('restore revalida o que vem do banco em vez de confiar na linha', async () => {
+		const { error } = await tryCatchAsync(async () =>
+			Usuario.restore({
+				id: ID,
+				nome: 'Fulano',
+				email: 'fulano@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				codigoCorretor: 'A0B3C4',
+				ativo: true,
+				disponivel: true,
+			}),
+		)
+
+		expect((error as BaseError).code).toBe('CODIGO_CORRETOR_INVALIDO')
+	})
+})

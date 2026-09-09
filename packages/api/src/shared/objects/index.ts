@@ -1,4 +1,6 @@
 export * from './BaseValueObject'
+export * from './Booleano'
 export * from './CPF'
+export * from './Email'
 export * from './Id'
 export * from './Pagina'
