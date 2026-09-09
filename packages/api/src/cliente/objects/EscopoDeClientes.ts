@@ -25,9 +25,24 @@ export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 		 * existem. Até lá alcança ninguém, em vez de a gente inventar a regra de outra task.
 		 * É aqui que a mudança entra quando eles nascerem.
 		 */
-		default:
+		case Papel.CORRESPONDENTE:
 			return { tipo: 'NENHUM' }
+		/** Nenhum dos dois opera carteira: o de imóveis cuida do estoque, o cliente usa o app. */
+		case Papel.ADMIN_IMOVEIS:
+		case Papel.CLIENTE:
+			return { tipo: 'NENHUM' }
+		/**
+		 * Cada papel enumerado, e nada de `default`: papel novo passa a quebrar a compilação
+		 * aqui. Com `default`, ele cairia calado em NENHUM — e um papel que deveria enxergar
+		 * a carteira estrearia com a lista vazia, que é falha difícil de ler como bug.
+		 */
+		default:
+			return papelDesconhecido(usuario.papel)
 	}
+}
+
+function papelDesconhecido(papel: never): never {
+	throw new Error(`papel sem escopo definido: ${papel}`)
 }
 
 /**
@@ -42,7 +57,8 @@ export function alcanca(escopo: EscopoDeClientes, corretorId: string | null): bo
 			return true
 		case 'CARTEIRA':
 			return corretorId !== null && corretorId === escopo.corretorId
-		default:
+		/** Enumerado pelo mesmo motivo de `escopoDe`: escopo novo tem que quebrar aqui. */
+		case 'NENHUM':
 			return false
 	}
 }

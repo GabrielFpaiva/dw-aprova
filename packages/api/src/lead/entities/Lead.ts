@@ -5,9 +5,10 @@ import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
 /**
- * RECUPERADO sai de qualquer etapa não terminal, e apenas pela `liberar()`, que exige
- * motivo. `registrarContato()` recusa esse destino de propósito: recuperar sem motivo é
- * exatamente o rastro que a regra de auditoria não abre mão.
+ * RECUPERADO é destino de toda etapa não terminal, e só se alcança pela `liberar()`, que
+ * exige motivo — `registrarContato()` recusa esse destino de propósito. Recuperar sem motivo
+ * é exatamente o rastro de que a regra de auditoria não abre mão, e desde a migration 0006 o
+ * banco também recusa: ver o CHECK `lead_recuperado_exige_rastro`.
  *
  * SEM_POSSIBILIDADE volta para CONTATO_PENDENTE porque a tela chama esse estado de "sem
  * possibilidade no momento" — é decisão sobre agora, não sobre sempre.

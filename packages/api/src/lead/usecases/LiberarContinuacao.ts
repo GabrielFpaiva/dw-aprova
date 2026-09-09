@@ -66,6 +66,16 @@ export class LiberarContinuacao extends Handler<
 			if (jornada) {
 				jornada.liberadaPeloCorretor()
 				await this.jornadaRepository.save(jornada, transaction)
+			} else {
+				/**
+				 * Estado praticamente inalcançável: o lead nasce de uma jornada bloqueada, e
+				 * jornada não é apagada. Se acontecer, o lead fica RECUPERADO sem nada para
+				 * destravar — o corretor vê "liberado" e o cliente continua parado. Sem este
+				 * log, a metade que faltou não deixaria rastro nenhum.
+				 */
+				console.warn(
+					`lead ${lead.id.value} liberado sem jornada para destravar (cliente ${lead.clienteId.value})`,
+				)
 			}
 
 			await this.leadRepository.save(lead, transaction)
