@@ -18,6 +18,7 @@ import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from 
 import { LiberarContinuacao } from './LiberarContinuacao'
 
 const CPF_A = '52998224725'
+const CPF_B = '15350946056'
 const MOTIVO = 'Cliente quitou a dívida e apresentou o comprovante no escritório'
 
 const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
@@ -131,6 +132,29 @@ describe('LiberarContinuacao', () => {
 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 		expect((await leads.findByIdNoEscopo(leadId))?.liberadoPor).toBeNull()
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
+	})
+
+	/**
+	 * Liberar sem jornada não tem metade certa: o lead iria para `RECUPERADO`, que é terminal,
+	 * e o cliente ficaria travado sem ninguém poder liberá-lo de novo. Falhar desfaz tudo.
+	 */
+	it('recusa liberar lead cujo cliente não tem jornada, e nada é gravado', async () => {
+		const semJornada = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID })
+		await clientes.save(semJornada)
+		const lead = Lead.create({ clienteId: semJornada.id.value })
+		await leads.save(lead)
+
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: lead.id.value, motivo: MOTIVO }, como(Papel.CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('JORNADA_NAO_ENCONTRADA')
+
+		const relido = await leads.findByIdNoEscopo(lead.id.value)
+		expect(relido?.estado).toBe(EstadoLead.NOVO)
+		expect(relido?.motivoLiberacao).toBeNull()
+		expect(relido?.liberadoPor).toBeNull()
+		expect(relido?.liberadoEm).toBeNull()
 	})
 
 	it('o correspondente não libera', async () => {

@@ -63,20 +63,26 @@ export class LiberarContinuacao extends Handler<
 			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })
 
 			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
-			if (jornada) {
-				jornada.liberadaPeloCorretor()
-				await this.jornadaRepository.save(jornada, transaction)
-			} else {
+			if (!jornada) {
 				/**
 				 * Estado praticamente inalcançável: o lead nasce de uma jornada bloqueada, e
-				 * jornada não é apagada. Se acontecer, o lead fica RECUPERADO sem nada para
-				 * destravar — o corretor vê "liberado" e o cliente continua parado. Sem este
-				 * log, a metade que faltou não deixaria rastro nenhum.
+				 * jornada não é apagada. Se acontecer, é inconsistência de dados do lado do
+				 * servidor, e a saída é desfazer tudo.
+				 *
+				 * Gravar o lead assim mesmo — o que este código fazia antes — parece gentil com
+				 * o corretor e é o pior dos dois: `RECUPERADO` é terminal, então aquele lead
+				 * nunca mais pode ser liberado e o cliente fica travado para sempre, sem volta.
+				 * Falhar mantém o lead no estado anterior: alguém investiga a inconsistência,
+				 * conserta o dado, e a operação é repetida.
 				 */
-				console.warn(
-					`lead ${lead.id.value} liberado sem jornada para destravar (cliente ${lead.clienteId.value})`,
-				)
+				throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA', {
+					leadId: lead.id.value,
+					clienteId: lead.clienteId.value,
+				})
 			}
+
+			jornada.liberadaPeloCorretor()
+			await this.jornadaRepository.save(jornada, transaction)
 
 			await this.leadRepository.save(lead, transaction)
 

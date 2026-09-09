@@ -4,6 +4,7 @@ import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
 import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import { container, injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import type { HonoEnv } from './HonoEnv'
@@ -83,6 +84,14 @@ let app: Hono<HonoEnv>
 let usuarioAtual: AuthenticatedUser | undefined
 let clienteAtual: string | undefined
 
+/** Prova que `middlewares` roda, e que roda só na rota que o declarou. */
+let passagensNaGuarda = 0
+const guarda = createMiddleware<HonoEnv>(async (c, next) => {
+	passagensNaGuarda += 1
+	if (passagensNaGuarda > 1) return c.json({ error: 'BARRADO' }, 429)
+	return next()
+})
+
 beforeAll(() => {
 	app = new Hono<HonoEnv>()
 	app.use('*', async (c, next) => {
@@ -99,6 +108,8 @@ beforeAll(() => {
 		.post('/quebra', Quebra, { erros: { UNIDADE_INDISPONIVEL: 409 } })
 		.post('/explode', Explode)
 		.get('/quem', QuemSouEu)
+		.post('/guardado/:id', Eco, { middlewares: [guarda] })
+		.get('/guardado/:id', Eco)
 
 	container.register(Eco, { useClass: Eco })
 	container.register(SoAdmin, { useClass: SoAdmin })
@@ -119,6 +130,7 @@ function json(body: unknown): RequestInit {
 beforeEach(() => {
 	usuarioAtual = undefined
 	clienteAtual = undefined
+	passagensNaGuarda = 0
 })
 
 describe('createRouter', () => {
@@ -194,6 +206,26 @@ describe('createRouter', () => {
 		const { body } = await chamar('/quem')
 
 		expect(body).toEqual({ clienteId: null })
+	})
+
+	it('roda o middleware declarado na rota, antes do usecase', async () => {
+		expect((await chamar('/guardado/1', json({ nome: 'Ana' }))).status).toBe(200)
+
+		const { status, body } = await chamar('/guardado/1', json({ nome: 'Ana' }))
+
+		expect(status).toBe(429)
+		expect(body).toEqual({ error: 'BARRADO' })
+	})
+
+	/**
+	 * O middleware da rota é da rota, e não do caminho: `POST /clientes/identificacao` ter
+	 * limite não pode fazer um `GET` no mesmo caminho gastar orçamento.
+	 */
+	it('não roda o middleware de uma rota nas outras', async () => {
+		const { status } = await chamar('/guardado/1?nome=Ana')
+
+		expect(status).toBe(200)
+		expect(passagensNaGuarda).toBe(0)
 	})
 
 	it('aceita GET sem corpo', async () => {

@@ -5,3 +5,4 @@ export type ApplicationErrors =
 	| 'LEAD_JA_ABERTO'
 	| 'CLIENTE_NAO_ENCONTRADO'
 	| 'JORNADA_NAO_BLOQUEADA'
+	| 'JORNADA_NAO_ENCONTRADA'
