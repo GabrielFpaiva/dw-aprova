@@ -1,6 +1,6 @@
 import type { Handler } from '@shared/types/Handler'
 import { toHttpResponse } from '@shared/utils/HttpError'
-import type { Context, Hono } from 'hono'
+import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { container } from 'tsyringe-neo'
 import type { ZodType } from 'zod'
 import type { HonoEnv } from './HonoEnv'
@@ -18,6 +18,14 @@ export interface RouteOptions {
 	erros?: Record<string, number>
 	/** Sucesso quando o padrão 200 não serve — criação devolve 201. */
 	status?: number
+	/**
+	 * Middlewares que rodam só nesta rota, antes do usecase.
+	 *
+	 * Fica aqui, e não no `createApp`, porque o que é específico de uma rota tem que estar
+	 * declarado ao lado dela: o rate limit da identificação não pode virar comportamento
+	 * global sem alguém decidir isso de propósito.
+	 */
+	middlewares?: MiddlewareHandler<HonoEnv>[]
 }
 
 export interface Router {
@@ -71,7 +79,7 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 		handler: HandlerClass,
 		opcoes: RouteOptions = {},
 	): Router {
-		app[metodo](caminho, async c => {
+		const executar = async (c: Context<HonoEnv>) => {
 			const usecase = container.resolve(handler)
 			const entrada = await montarEntrada(c)
 
@@ -85,7 +93,14 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })
 				return c.json(body, status as 400)
 			}
-		})
+		}
+
+		// Um `app.on` por middleware, e não um spread no `app[metodo]`, porque a sobrecarga
+		// variádica do Hono lê o primeiro argumento espalhado como handler e perde o caminho.
+		for (const middleware of opcoes.middlewares ?? []) {
+			app.on(metodo.toUpperCase(), caminho, middleware)
+		}
+		app[metodo](caminho, executar)
 
 		return router
 	}
