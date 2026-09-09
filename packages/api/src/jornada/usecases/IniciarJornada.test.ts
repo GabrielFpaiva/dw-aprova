@@ -4,10 +4,8 @@ import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TestBed } from '@test/support'
+import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { IniciarJornada } from './IniciarJornada'
-
-const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 describe('IniciarJornada', () => {
 	let testBed: TestBed
@@ -17,7 +15,7 @@ describe('IniciarJornada', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [INSTANCE_REGISTRY],
-			tables: ['jornada'],
+			tables: TABELAS,
 		})
 		repository = testBed.resolve(JornadaRepository)
 		iniciarJornada = testBed.resolve(IniciarJornada)
@@ -25,6 +23,7 @@ describe('IniciarJornada', () => {
 
 	beforeEach(async () => {
 		await testBed.reset()
+		await semearCliente()
 	})
 
 	afterAll(async () => {

@@ -1,0 +1,167 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { Jornada } from '@jornada/entities'
+import { EstadoJornada } from '@jornada/enums'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
+import { EstadoLead } from '@lead/enums'
+import { INSTANCE_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { LiberarContinuacao } from './LiberarContinuacao'
+
+const CPF_A = '52998224725'
+const CPF_B = '15350946056'
+const MOTIVO = 'Cliente quitou a dívida e apresentou o comprovante no escritório'
+
+const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
+	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
+})
+
+describe('LiberarContinuacao', () => {
+	let testBed: TestBed
+	let leads: LeadRepository
+	let clientes: ClienteRepository
+	let jornadas: JornadaRepository
+	let liberar: LiberarContinuacao
+	let leadId: string
+	let clienteId: string
+
+	beforeAll(async () => {
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			tables: TABELAS,
+		})
+		leads = testBed.resolve(LeadRepository)
+		clientes = testBed.resolve(ClienteRepository)
+		jornadas = testBed.resolve(JornadaRepository)
+		liberar = testBed.resolve(LiberarContinuacao)
+	})
+
+	beforeEach(async () => {
+		await testBed.reset()
+		await semearCorretores()
+
+		const cliente = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+		await clientes.save(cliente)
+		clienteId = cliente.id.value
+
+		const lead = Lead.create({ clienteId })
+		await leads.save(lead)
+		leadId = lead.id.value
+
+		const jornada = Jornada.create({ clienteId })
+		jornada.serasaBloqueou()
+		await jornadas.save(jornada)
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	it('recupera o lead', async () => {
+		const { estado } = await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+		expect(estado).toBe(EstadoLead.RECUPERADO)
+	})
+
+	it('destrava a jornada, que é o ponto da liberação', async () => {
+		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+	})
+
+	it('grava o rastro: motivo, autor e data', async () => {
+		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+		const lead = await leads.findByIdNoEscopo(leadId)
+
+		expect(lead?.motivoLiberacao).toBe(MOTIVO)
+		expect(lead?.liberadoPor?.value).toBe(CORRETOR_ID)
+		expect(lead?.liberadoEm).toBeInstanceOf(Date)
+	})
+
+	it('guarda o motivo sem espaço sobrando nas pontas', async () => {
+		await liberar.execute({ id: leadId, motivo: `  ${MOTIVO}  ` }, como(Papel.CORRETOR))
+
+		expect((await leads.findByIdNoEscopo(leadId))?.motivoLiberacao).toBe(MOTIVO)
+	})
+
+	it('recusa motivo vazio, e nada é liberado', async () => {
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: leadId, motivo: '   ' }, como(Papel.CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('MOTIVO_OBRIGATORIO')
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
+	})
+
+	it('recusa liberar duas vezes', async () => {
+		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: leadId, motivo: 'Outro motivo' }, como(Papel.CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('TRANSICAO_INVALIDA')
+		expect((await leads.findByIdNoEscopo(leadId))?.motivoLiberacao).toBe(MOTIVO)
+	})
+
+	it('recusa lead que não existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: '00000000-0000-4000-8000-000000000000', motivo: MOTIVO }, como(Papel.CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+	})
+
+	it('o corretor não libera lead de carteira alheia, e o erro não revela que ele existe', async () => {
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR, OUTRO_CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+		expect((await leads.findByIdNoEscopo(leadId))?.liberadoPor).toBeNull()
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
+	})
+
+	/**
+	 * Liberar sem jornada não tem metade certa: o lead iria para `RECUPERADO`, que é terminal,
+	 * e o cliente ficaria travado sem ninguém poder liberá-lo de novo. Falhar desfaz tudo.
+	 */
+	it('recusa liberar lead cujo cliente não tem jornada, e nada é gravado', async () => {
+		const semJornada = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID })
+		await clientes.save(semJornada)
+		const lead = Lead.create({ clienteId: semJornada.id.value })
+		await leads.save(lead)
+
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: lead.id.value, motivo: MOTIVO }, como(Papel.CORRETOR)),
+		)
+
+		expect((error as BaseError).code).toBe('JORNADA_NAO_ENCONTRADA')
+
+		const relido = await leads.findByIdNoEscopo(lead.id.value)
+		expect(relido?.estado).toBe(EstadoLead.NOVO)
+		expect(relido?.motivoLiberacao).toBeNull()
+		expect(relido?.liberadoPor).toBeNull()
+		expect(relido?.liberadoEm).toBeNull()
+	})
+
+	it('o correspondente não libera', async () => {
+		const { error } = await tryCatchAsync(() =>
+			liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRESPONDENTE)),
+		)
+
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+})

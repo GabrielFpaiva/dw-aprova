@@ -1,0 +1,49 @@
+import type { ApplicationErrors } from '@cliente/errors'
+import { alcanca, escopoDe } from '@cliente/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
+import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+import { ClienteResumoSchema } from './ListarClientes'
+
+export const ObterClienteInputSchema = z.object({
+	id: z.uuid(),
+})
+
+@injectable()
+export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof ClienteResumoSchema> {
+	readonly name = 'obter_cliente'
+	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	readonly inputSchema = ObterClienteInputSchema
+	readonly outputSchema = ClienteResumoSchema
+
+	constructor(private readonly clienteRepository: ClienteRepository) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const escopo = escopoDe(ctx.usuario!)
+		const cliente = await this.clienteRepository.findById(input.id, ctx.tx)
+
+		/**
+		 * Fora do escopo responde o mesmo que não existe. Distinguir os dois casos contaria a
+		 * um corretor que aquele CPF é cliente de outro — vazamento por mensagem de erro.
+		 */
+		if (!cliente || !alcanca(escopo, cliente.corretorId?.value ?? null)) {
+			throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
+		}
+
+		return {
+			id: cliente.id.value,
+			cpf: cliente.cpf.value,
+			nome: cliente.nome,
+			email: cliente.email,
+			telefone: cliente.telefone,
+			corretorId: cliente.corretorId?.value ?? null,
+		}
+	}
+}

@@ -1,0 +1,92 @@
+import { escopoDe } from '@cliente/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
+import { EstadoLead } from '@lead/enums'
+import type { ApplicationErrors } from '@lead/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const LiberarContinuacaoInputSchema = z.object({
+	id: z.uuid(),
+	motivo: z.string().min(1),
+})
+
+export const LiberarContinuacaoOutputSchema = z.object({
+	estado: z.enum(EstadoLead),
+})
+
+/**
+ * O corretor destrava a continuação na mão. Não pede aprovação a ninguém, mas o motivo é
+ * obrigatório e fica gravado com autor e data — o rastro possível enquanto `EventoAuditoria`
+ * não existe: resistente a adulteração, não à prova dela, porque a própria API regrava a
+ * linha com a service role.
+ *
+ * Lead e jornada mudam na mesma transação: metade disso é pior que nada. Lead recuperado com
+ * jornada travada deixa o cliente olhando uma tela dizendo que ele não pode continuar.
+ */
+@injectable()
+export class LiberarContinuacao extends Handler<
+	typeof LiberarContinuacaoInputSchema,
+	typeof LiberarContinuacaoOutputSchema
+> {
+	readonly name = 'liberar_continuacao'
+	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
+	readonly inputSchema = LiberarContinuacaoInputSchema
+	readonly outputSchema = LiberarContinuacaoOutputSchema
+
+	constructor(
+		private readonly leadRepository: LeadRepository,
+		private readonly jornadaRepository: JornadaRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.withTransaction(ctx, async transaction => {
+			/**
+			 * O escopo entra na busca, e não num `if` depois dela: o corretor libera lead da
+			 * própria carteira, e lead de outro responde o mesmo que lead que não existe.
+			 * Carimbar `liberadoPor` no cliente alheio é justamente o rastro que mentiria.
+			 */
+			const lead = await this.leadRepository.findById(input.id, escopoDe(ctx.usuario!), transaction)
+			if (!lead) {
+				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			}
+
+			/** `autorizar` já garantiu a sessão; o id do autor vem dela, nunca da entrada. */
+			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })
+
+			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
+			if (!jornada) {
+				/**
+				 * Estado praticamente inalcançável: o lead nasce de uma jornada bloqueada, e
+				 * jornada não é apagada. Se acontecer, é inconsistência de dados do lado do
+				 * servidor, e a saída é desfazer tudo.
+				 *
+				 * Gravar o lead assim mesmo — o que este código fazia antes — parece gentil com
+				 * o corretor e é o pior dos dois: `RECUPERADO` é terminal, então aquele lead
+				 * nunca mais pode ser liberado e o cliente fica travado para sempre, sem volta.
+				 * Falhar mantém o lead no estado anterior: alguém investiga a inconsistência,
+				 * conserta o dado, e a operação é repetida.
+				 */
+				throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA', {
+					leadId: lead.id.value,
+					clienteId: lead.clienteId.value,
+				})
+			}
+
+			jornada.liberadaPeloCorretor()
+			await this.jornadaRepository.save(jornada, transaction)
+
+			await this.leadRepository.save(lead, transaction)
+
+			return { estado: lead.estado }
+		})
+	}
+}

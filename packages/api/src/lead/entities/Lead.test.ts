@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'bun:test'
+import { EstadoLead } from '@lead/enums'
+import { BaseError } from '@shared/types/BaseError'
+import { Lead } from './Lead'
+
+const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+
+const novoLead = () => Lead.create({ clienteId: CLIENTE_ID })
+
+const em = (estado: EstadoLead) => {
+	const lead = novoLead()
+	if (estado === EstadoLead.NOVO) return lead
+	lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
+	if (estado === EstadoLead.CONTATO_PENDENTE) return lead
+	lead.registrarContato(EstadoLead.CONTATO_REALIZADO)
+	if (estado === EstadoLead.CONTATO_REALIZADO) return lead
+	lead.registrarContato(EstadoLead.EM_AVALIACAO)
+	return lead
+}
+
+describe('Lead', () => {
+	describe('create', () => {
+		it('nasce em NOVO', () => {
+			expect(novoLead().estado).toBe(EstadoLead.NOVO)
+		})
+
+		it('guarda o cliente', () => {
+			expect(novoLead().clienteId.value).toBe(CLIENTE_ID)
+		})
+
+		it('nasce sem rastro de liberação', () => {
+			const lead = novoLead()
+			expect(lead.motivoLiberacao).toBeNull()
+			expect(lead.liberadoPor).toBeNull()
+			expect(lead.liberadoEm).toBeNull()
+		})
+	})
+
+	describe('registrarContato', () => {
+		it('percorre o fluxo até EM_AVALIACAO', () => {
+			expect(em(EstadoLead.EM_AVALIACAO).estado).toBe(EstadoLead.EM_AVALIACAO)
+		})
+
+		it('recusa pular etapa', () => {
+			const lead = novoLead()
+			expect(() => lead.registrarContato(EstadoLead.EM_AVALIACAO)).toThrow(BaseError)
+		})
+
+		it('recusa levar a RECUPERADO, que exige motivo', () => {
+			const lead = em(EstadoLead.EM_AVALIACAO)
+
+			let capturado: unknown
+			try {
+				lead.registrarContato(EstadoLead.RECUPERADO)
+			} catch (error) {
+				capturado = error
+			}
+
+			expect((capturado as BaseError).code).toBe('LIBERACAO_EXIGE_MOTIVO')
+		})
+
+		it('de onde não há caminho para RECUPERADO, reclama do salto e não do motivo', () => {
+			const lead = em(EstadoLead.NOVO)
+			lead.encerrarSemPossibilidade()
+
+			let capturado: unknown
+			try {
+				lead.registrarContato(EstadoLead.RECUPERADO)
+			} catch (error) {
+				capturado = error
+			}
+
+			expect((capturado as BaseError).code).toBe('TRANSICAO_INVALIDA')
+		})
+	})
+
+	describe('encerrarSemPossibilidade', () => {
+		it('sai de qualquer etapa do fluxo', () => {
+			for (const estado of [
+				EstadoLead.NOVO,
+				EstadoLead.CONTATO_PENDENTE,
+				EstadoLead.CONTATO_REALIZADO,
+				EstadoLead.EM_AVALIACAO,
+			]) {
+				const lead = em(estado)
+				lead.encerrarSemPossibilidade()
+				expect(lead.estado).toBe(EstadoLead.SEM_POSSIBILIDADE)
+			}
+		})
+
+		it('é retomável, porque a decisão é sobre agora e não sobre sempre', () => {
+			const lead = em(EstadoLead.CONTATO_REALIZADO)
+			lead.encerrarSemPossibilidade()
+
+			lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
+
+			expect(lead.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+		})
+	})
+
+	describe('liberar', () => {
+		it('recupera o lead a partir de qualquer etapa', () => {
+			const lead = em(EstadoLead.NOVO)
+			lead.liberar({ motivo: 'Cliente quitou a dívida e apresentou comprovante', usuarioId: CORRETOR_ID })
+			expect(lead.estado).toBe(EstadoLead.RECUPERADO)
+		})
+
+		it('guarda motivo, autor e data', () => {
+			const lead = em(EstadoLead.EM_AVALIACAO)
+			lead.liberar({ motivo: 'Renda comprovada por fora', usuarioId: CORRETOR_ID })
+
+			expect(lead.motivoLiberacao).toBe('Renda comprovada por fora')
+			expect(lead.liberadoPor?.value).toBe(CORRETOR_ID)
+			expect(lead.liberadoEm).toBeInstanceOf(Date)
+		})
+
+		it('recusa motivo vazio', () => {
+			const lead = em(EstadoLead.EM_AVALIACAO)
+
+			let capturado: unknown
+			try {
+				lead.liberar({ motivo: '   ', usuarioId: CORRETOR_ID })
+			} catch (error) {
+				capturado = error
+			}
+
+			expect((capturado as BaseError).code).toBe('MOTIVO_OBRIGATORIO')
+		})
+
+		it('não deixa liberar duas vezes, para o rastro não ser reescrito', () => {
+			const lead = em(EstadoLead.EM_AVALIACAO)
+			lead.liberar({ motivo: 'Primeiro motivo', usuarioId: CORRETOR_ID })
+
+			expect(() => lead.liberar({ motivo: 'Segundo motivo', usuarioId: CORRETOR_ID })).toThrow(BaseError)
+			expect(lead.motivoLiberacao).toBe('Primeiro motivo')
+		})
+
+		it('não recupera quem foi encerrado sem passar por contato de novo', () => {
+			const lead = em(EstadoLead.NOVO)
+			lead.encerrarSemPossibilidade()
+
+			expect(() => lead.liberar({ motivo: 'Mudou de ideia', usuarioId: CORRETOR_ID })).toThrow(BaseError)
+		})
+	})
+
+	describe('restore', () => {
+		it('volta com o rastro que estava gravado', () => {
+			const liberadoEm = new Date('2026-09-08T12:00:00Z')
+			const lead = Lead.restore({
+				id: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
+				clienteId: CLIENTE_ID,
+				estado: EstadoLead.RECUPERADO,
+				motivoLiberacao: 'Motivo gravado',
+				liberadoPor: CORRETOR_ID,
+				liberadoEm,
+			})
+
+			expect(lead.estado).toBe(EstadoLead.RECUPERADO)
+			expect(lead.motivoLiberacao).toBe('Motivo gravado')
+			expect(lead.liberadoEm).toEqual(liberadoEm)
+		})
+	})
+})

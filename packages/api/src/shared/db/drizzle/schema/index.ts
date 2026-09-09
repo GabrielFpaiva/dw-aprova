@@ -1,3 +1,5 @@
+export * from './cliente'
 export * from './estoque'
 export * from './jornada'
+export * from './lead'
 export * from './usuario'

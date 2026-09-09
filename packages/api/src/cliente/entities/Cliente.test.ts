@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'bun:test'
+import { BaseError } from '@shared/types/BaseError'
+import { Cliente } from './Cliente'
+
+const CPF_VALIDO = '52998224725'
+const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+
+describe('Cliente', () => {
+	describe('create', () => {
+		it('nasce só com o CPF, porque é só isso que o app sabe na primeira tela', () => {
+			const cliente = Cliente.create({ cpf: CPF_VALIDO })
+
+			expect(cliente.cpf.value).toBe(CPF_VALIDO)
+			expect(cliente.nome).toBeNull()
+			expect(cliente.email).toBeNull()
+			expect(cliente.telefone).toBeNull()
+		})
+
+		it('aceita CPF com máscara e guarda só os dígitos', () => {
+			expect(Cliente.create({ cpf: '529.982.247-25' }).cpf.value).toBe(CPF_VALIDO)
+		})
+
+		it('recusa CPF inválido', () => {
+			expect(() => Cliente.create({ cpf: '11111111111' })).toThrow(BaseError)
+		})
+
+		it('nasce sem corretor quando o link não traz código', () => {
+			expect(Cliente.create({ cpf: CPF_VALIDO }).corretorId).toBeNull()
+		})
+
+		it('nasce na carteira do corretor quando o link traz código', () => {
+			expect(Cliente.create({ cpf: CPF_VALIDO, corretorId: CORRETOR_ID }).corretorId?.value).toBe(CORRETOR_ID)
+		})
+	})
+
+	describe('informarDados', () => {
+		it('preenche o que chegou e preserva o que não chegou', () => {
+			const cliente = Cliente.create({ cpf: CPF_VALIDO })
+
+			cliente.informarDados({ nome: 'Maria Souza' })
+			cliente.informarDados({ telefone: '83999990000' })
+
+			expect(cliente.nome).toBe('Maria Souza')
+			expect(cliente.telefone).toBe('83999990000')
+			expect(cliente.email).toBeNull()
+		})
+	})
+
+	describe('atribuirCorretor', () => {
+		it('atribui quando a carteira está vazia', () => {
+			const cliente = Cliente.create({ cpf: CPF_VALIDO })
+			cliente.atribuirCorretor(CORRETOR_ID)
+			expect(cliente.corretorId?.value).toBe(CORRETOR_ID)
+		})
+
+		it('recusa trocar o dono, porque isso é redistribuição e é ação de administrador', () => {
+			const cliente = Cliente.create({ cpf: CPF_VALIDO, corretorId: CORRETOR_ID })
+
+			let capturado: unknown
+			try {
+				cliente.atribuirCorretor(OUTRO_CORRETOR)
+			} catch (error) {
+				capturado = error
+			}
+
+			expect((capturado as BaseError).code).toBe('CLIENTE_JA_TEM_CORRETOR')
+			expect(cliente.corretorId?.value).toBe(CORRETOR_ID)
+		})
+	})
+})

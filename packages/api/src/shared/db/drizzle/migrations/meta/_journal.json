@@ -50,6 +50,13 @@
       "when": 1788904614704,
       "tag": "0006_fantastic_fallen_one",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1788916938945,
+      "tag": "0007_outstanding_spirit",
+      "breakpoints": true
     }
   ]
 }
