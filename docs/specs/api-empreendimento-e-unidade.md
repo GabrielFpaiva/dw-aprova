@@ -143,3 +143,14 @@ O que não estiver mapeado vira 500 de propósito.
 
 `bun run tsc`, `bun run lint` e `bun run test` limpos com a stack local no ar, rotas
 exercitadas por teste de handler, e o número de testes novos anotado num comentário da task.
+
+
+### Chaves de galeria
+
+A galeria aceita exclusivamente `galeria/<identificador>.<extensão>`, com identificador
+ASCII alfanumérico, hífen ou underscore e extensão jpg, jpeg, png, webp ou avif.
+Esse namespace é reservado a imagens de imóveis administradas pelos papéis de estoque;
+arquivos pessoais devem permanecer nos namespaces de documentos. O provisionamento
+das imagens deve verificar o conteúdo e usar identificadores únicos. Chaves antigas
+fora desse formato não são assinadas nem devolvidas nas leituras. Imagens ausentes
+são omitidas das URLs; as chaves válidas permanecem disponíveis para correção.

@@ -1,0 +1,1 @@
+CREATE INDEX "unidade_historico_unidade_id_idx" ON "unidade_historico" USING btree ("unidade_id");

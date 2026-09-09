@@ -40,4 +40,5 @@ export function ehViolacaoDeUnicidade(erro: unknown, constraint: string): boolea
 /** Constraints que o domínio traduz. Ficam aqui para não espalhar string solta de schema. */
 export const CONSTRAINT = {
 	JORNADA_CLIENTE_UNICO: 'jornada_cliente_id_unique',
+	UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO: 'unidade_empreendimento_bloco_numero_unique',
 } as const

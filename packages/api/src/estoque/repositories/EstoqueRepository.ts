@@ -1,0 +1,56 @@
+import type { Empreendimento, Endereco, Unidade } from '@estoque/entities'
+import type { EstadoUnidade } from '@estoque/enums'
+import type { Transaction } from '@shared/types/UnitOfWork'
+
+export interface UnidadeHistorico {
+	readonly id?: string
+	readonly unidadeId: string
+	readonly de: EstadoUnidade
+	readonly para: EstadoUnidade
+	readonly motivo: string | null
+	readonly usuarioId: string
+	readonly criadoEm?: Date
+}
+
+export interface FiltroEmpreendimento {
+	publicado?: boolean
+}
+
+export interface FiltroUnidade {
+	empreendimentoId: string
+	estado?: EstadoUnidade
+}
+
+export abstract class EmpreendimentoRepository {
+	abstract findById(id: string, tx?: Transaction): Promise<Empreendimento | null>
+	abstract list(filtro?: FiltroEmpreendimento, tx?: Transaction): Promise<Empreendimento[]>
+	abstract save(empreendimento: Empreendimento, tx?: Transaction): Promise<void>
+	abstract updateMetadata(empreendimento: Empreendimento, tx?: Transaction): Promise<void>
+	abstract updatePublicacao(id: string, publicado: boolean, tx?: Transaction): Promise<void>
+}
+
+export abstract class UnidadeRepository {
+	abstract findById(id: string, tx?: Transaction): Promise<Unidade | null>
+	abstract list(filtro: FiltroUnidade, tx?: Transaction): Promise<Unidade[]>
+	abstract existsByLocation(
+		empreeendimentoId: string,
+		bloco: string,
+		numero: string,
+		excludeId?: string,
+		tx?: Transaction,
+	): Promise<boolean>
+	abstract save(unidade: Unidade, tx?: Transaction): Promise<void>
+	abstract updateMetadata(unidade: Unidade, tx?: Transaction): Promise<void>
+	abstract updateState(
+		unidadeId: string,
+		de: EstadoUnidade,
+		para: EstadoUnidade,
+		motivoBloqueio: string | null,
+		tx?: Transaction,
+	): Promise<boolean>
+	abstract withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>
+	abstract saveHistorico(historico: UnidadeHistorico, tx?: Transaction): Promise<void>
+	abstract listHistorico(unidadeId: string, tx?: Transaction): Promise<UnidadeHistorico[]>
+}
+
+export type { Endereco }
