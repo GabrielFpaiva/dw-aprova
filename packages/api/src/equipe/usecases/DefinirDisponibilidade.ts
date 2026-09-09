@@ -3,6 +3,7 @@ import type { ApplicationErrors } from '@equipe/errors'
 import { UsuarioRepository } from '@equipe/repositories'
 import type { AuthErrors } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { BooleanoSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -11,7 +12,7 @@ import { z } from 'zod'
 
 export const DefinirDisponibilidadeInputSchema = z.object({
 	id: z.uuid(),
-	disponivel: z.coerce.boolean(),
+	disponivel: BooleanoSchema,
 })
 
 export const DefinirDisponibilidadeOutputSchema = z.object({

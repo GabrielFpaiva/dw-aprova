@@ -4,9 +4,11 @@ import type { ApplicationErrors } from '@equipe/errors'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ContasDeAcesso, PAPEIS_INTERNOS, type PapelInterno } from '@shared/auth'
+import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -93,7 +95,18 @@ export class AceitarConvite extends Handler<
 			 * dentro da transação exigiria. E o desfecho já é correto — o convite volta a ficar
 			 * pendente e a segunda tentativa sorteia outro código.
 			 */
-			await this.usuarioRepository.insert(usuario, transaction)
+			const inserido = await tryCatchAsync(() => this.usuarioRepository.insert(usuario, transaction))
+			if (inserido.error) {
+				/**
+				 * Dois aceites do mesmo endereço por caminhos diferentes: a checagem acima leu
+				 * "não existe" nas duas transações. O unique do banco arbitra, e a derrota vira
+				 * a mesma resposta de negócio — sem isto, 500 numa resposta que é esperada.
+				 */
+				if (ehViolacaoDeUnicidade(inserido.error, CONSTRAINT.USUARIO_EMAIL_UNICO)) {
+					throw new BaseError<ApplicationErrors>('EMAIL_JA_CADASTRADO')
+				}
+				throw inserido.error
+			}
 			await this.conviteRepository.save(convite, transaction)
 
 			/** `Usuario.papel` é `Papel`; quem recusa um papel não-interno aqui é o parse da saída. */

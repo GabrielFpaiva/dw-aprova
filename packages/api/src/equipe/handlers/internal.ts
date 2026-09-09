@@ -8,8 +8,18 @@ import {
 	RedistribuirProcessos,
 } from '@equipe/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
+import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
 
 const NAO_ENCONTRADO = { USUARIO_NAO_ENCONTRADO: 404 }
+
+/**
+ * Instância própria, só para o aceite — mesma decisão de `cliente/handlers/external.ts`.
+ *
+ * É a única rota de escrita do módulo sem sessão, e o que a protege é um token de 32 bytes.
+ * Sem limite, um anônimo tem orçamento ilimitado para chutar token e uma consulta ao banco
+ * por chute. O limite não substitui a entropia do token; ele tira o martelo da mão.
+ */
+const limiteDoAceite = criarRateLimit()
 
 /**
  * As telas A11 e C06 do Hub.
@@ -27,6 +37,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { EMAIL_JA_CADASTRADO: 409, EMAIL_JA_CONVIDADO: 409 },
 	})
 	rota.post('/equipe/convites/:token/aceitar', AceitarConvite, {
+		middlewares: [limiteDoAceite],
 		erros: {
 			CONVITE_NAO_ENCONTRADO: 404,
 			CONVITE_EXPIRADO: 410,

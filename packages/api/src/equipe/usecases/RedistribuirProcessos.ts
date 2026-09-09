@@ -13,7 +13,21 @@ import { z } from 'zod'
  * quantas linhas o administrador marcou — não o que acontece com elas.
  */
 export const RedistribuirProcessosInputSchema = z.object({
-	processoIds: z.array(z.string().min(1)).min(1).max(200),
+	/**
+	 * `uuid` porque `redistribuicao.processo_id` é `uuid NOT NULL`: um id de outro formato
+	 * atravessaria o usecase e só falharia no INSERT da auditoria, como um `22P02` sem
+	 * tradução — ou seja, 500 no meio de uma transação que já moveu processo.
+	 *
+	 * A lista é deduplicada aqui e não mais adiante: id repetido geraria dois movimentos para
+	 * o mesmo processo, duas linhas de auditoria para um único ato, e um `movidos: 2` que
+	 * conta errado. A tabela de auditoria existe justamente para não afirmar movimento que
+	 * não houve.
+	 */
+	processoIds: z
+		.array(z.uuid())
+		.min(1)
+		.max(200)
+		.transform(ids => [...new Set(ids)]),
 	destinoId: z.uuid(),
 })
 

@@ -84,3 +84,48 @@ describe('ListarEquipe', () => {
 		}
 	})
 })
+
+/**
+ * `papel` é `varchar`, e `buscarPerfilNoBanco` já avisa que o valor pode ter vindo por fora.
+ * Uma linha com `CLIENTE` fazia o schema de saída recusar a resposta inteira: a tela A11
+ * quebrava com `ENTRADA_INVALIDA` por causa de uma linha, e não escondia só aquela.
+ */
+describe('ListarEquipe com papel que não é do Hub', () => {
+	let testBed: TestBed
+	let usuarios: UsuarioRepository
+	let listar: ListarEquipe
+
+	beforeEach(async () => {
+		testBed = await TestBed.create('mock', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		usuarios = testBed.resolve(UsuarioRepository)
+		listar = testBed.resolve(ListarEquipe)
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	it('a listagem não quebra, e omite quem não opera o Hub', async () => {
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Corretor',
+				email: `c-${randomUUID()}@dw.com`,
+				papel: Papel.CORRETOR,
+			}),
+		)
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Cliente',
+				email: `x-${randomUUID()}@dw.com`,
+				papel: Papel.CLIENTE,
+			}),
+		)
+
+		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+
+		expect(equipe).toHaveLength(1)
+		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
+	})
+})

@@ -1,10 +1,10 @@
 import { Usuario } from '@equipe/entities'
-import { Papel } from '@shared/auth'
+import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { usuario as usuarioTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { UsuarioRepository } from './UsuarioRepository'
 
@@ -47,6 +47,7 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		const rows = await (tx ?? db)
 			.select()
 			.from(usuarioTable)
+			.where(inArray(usuarioTable.papel, [...PAPEIS_INTERNOS]))
 			.orderBy(asc(usuarioTable.nome), asc(usuarioTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)

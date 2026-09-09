@@ -4,6 +4,7 @@ import type { ApplicationErrors } from '@equipe/errors'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import { EmailSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -17,7 +18,7 @@ import { z } from 'zod'
  */
 export const ConvidarUsuarioInputSchema = z.object({
 	nome: z.string().min(1).max(120),
-	email: z.email().max(160),
+	email: EmailSchema,
 	papel: z.enum(PAPEIS_INTERNOS),
 })
 

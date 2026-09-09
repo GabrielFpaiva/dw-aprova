@@ -1,5 +1,5 @@
 import { Usuario } from '@equipe/entities'
-import { Papel } from '@shared/auth'
+import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import type { Pagina } from '@shared/objects'
 import { injectable } from 'tsyringe-neo'
 import { UsuarioRepository } from './UsuarioRepository'
@@ -44,7 +44,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 	}
 
 	async findMany(pagina: Pagina): Promise<Usuario[]> {
-		return [...this.registros.values()].slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+		return [...this.registros.values()]
+			.filter(p => (PAPEIS_INTERNOS as readonly Papel[]).includes(p.papel))
+			.slice(pagina.offset, pagina.offset + pagina.limite)
+			.map(copiar)
 	}
 
 	async findCorrespondentesDisponiveis(): Promise<Usuario[]> {

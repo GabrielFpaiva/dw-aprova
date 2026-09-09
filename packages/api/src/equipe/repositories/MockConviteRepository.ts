@@ -26,6 +26,11 @@ export class MockConviteRepository extends ConviteRepository {
 		return null
 	}
 
+	/** Sem lock a que se agarrar no mock; o contrato é o mesmo da busca comum. */
+	async findByTokenHashParaAtualizar(tokenHash: string): Promise<Convite | null> {
+		return this.findByTokenHash(tokenHash)
+	}
+
 	async findPendentePorEmail(email: string): Promise<Convite | null> {
 		for (const convite of this.registros.values()) {
 			if (convite.email === email && convite.aceitoEm === null) return copiar(convite)

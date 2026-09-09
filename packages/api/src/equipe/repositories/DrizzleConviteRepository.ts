@@ -32,6 +32,16 @@ export class DrizzleConviteRepository extends ConviteRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async findByTokenHashParaAtualizar(tokenHash: string, tx: Transaction): Promise<Convite | null> {
+		const [row] = await tx
+			.select()
+			.from(conviteTable)
+			.where(eq(conviteTable.tokenHash, tokenHash))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
 	async findPendentePorEmail(email: string, tx?: Transaction): Promise<Convite | null> {
 		const [row] = await (tx ?? db)
 			.select()

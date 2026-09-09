@@ -3,6 +3,7 @@ import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
+import { BooleanoSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -13,7 +14,7 @@ import { z } from 'zod'
 export const DesativarUsuarioInputSchema = z.object({
 	id: z.uuid(),
 	/** Um endpoint só para os dois sentidos: a tela A11 tem um interruptor, não dois botões. */
-	ativo: z.coerce.boolean(),
+	ativo: BooleanoSchema,
 })
 
 export const DesativarUsuarioOutputSchema = z.object({

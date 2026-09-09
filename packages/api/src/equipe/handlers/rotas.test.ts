@@ -78,3 +78,31 @@ describe('rotas da equipe', () => {
 		}
 	})
 })
+
+/**
+ * O aceite é a única rota de escrita do módulo sem sessão. O repositório já decidiu, no
+ * commit que limitou `POST /clientes/identificacao`, que rota assim leva limite próprio.
+ */
+describe('limite da rota pública de aceite', () => {
+	let app: ReturnType<typeof createApp>
+
+	beforeEach(() => {
+		registerAll(container, INSTANCE_REGISTRY.mock)
+		app = createApp([rotasInternas])
+	})
+
+	it('recusa a rajada, e o que passa não é o erro do limite', async () => {
+		const chamar = () =>
+			app.request('/equipe/convites/naoexiste/aceitar', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+				body: JSON.stringify({ senha: 'uma-senha-bem-comprida-1234' }),
+			})
+
+		const status: number[] = []
+		for (let i = 0; i < 40; i++) status.push((await chamar()).status)
+
+		expect(status).toContain(429)
+		expect(status.filter(s => s === 404).length).toBeGreaterThan(0)
+	})
+})

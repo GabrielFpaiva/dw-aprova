@@ -55,27 +55,35 @@ describe('RedistribuirProcessos', () => {
 	it('move um processo e registra origem, destino e autor', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
-		processos.semear('p1', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
 
 		const { movidos } = await redistribuir.execute(
-			{ processoIds: ['p1'], destinoId: destino.id.value },
+			{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: destino.id.value },
 			como(Papel.ADMIN_GERAL),
 		)
 
 		expect(movidos).toBe(1)
-		expect(await auditoria.listarPorProcesso('p1')).toEqual([
-			{ processoId: 'p1', origemId: origem.id.value, destinoId: destino.id.value, movidoPor: ADMIN },
+		expect(await auditoria.listarPorProcesso('11111111-1111-4111-8111-000000000001')).toEqual([
+			{
+				processoId: '11111111-1111-4111-8111-000000000001',
+				origemId: origem.id.value,
+				destinoId: destino.id.value,
+				movidoPor: ADMIN,
+			},
 		])
 	})
 
 	it('move em lote e a carga acompanha', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
-		processos.semear('p1', origem.id.value)
-		processos.semear('p2', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000002', origem.id.value)
 
 		await redistribuir.execute(
-			{ processoIds: ['p1', 'p2'], destinoId: destino.id.value },
+			{
+				processoIds: ['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000002'],
+				destinoId: destino.id.value,
+			},
 			como(Papel.ADMIN_GERAL),
 		)
 
@@ -87,11 +95,14 @@ describe('RedistribuirProcessos', () => {
 	it('um processo inválido no meio do lote não move nenhum, e não audita nada', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
-		processos.semear('p1', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
 
 		const { error } = await tryCatchAsync(() =>
 			redistribuir.execute(
-				{ processoIds: ['p1', 'inexistente'], destinoId: destino.id.value },
+				{
+					processoIds: ['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-00000000dead'],
+					destinoId: destino.id.value,
+				},
 				como(Papel.ADMIN_GERAL),
 			),
 		)
@@ -101,18 +112,21 @@ describe('RedistribuirProcessos', () => {
 		const carga = await processos.contarAbertosPorCorrespondente([origem.id.value, destino.id.value])
 		expect(carga.get(origem.id.value)).toBe(1)
 		expect(carga.get(destino.id.value)).toBe(0)
-		expect(await auditoria.listarPorProcesso('p1')).toEqual([])
+		expect(await auditoria.listarPorProcesso('11111111-1111-4111-8111-000000000001')).toEqual([])
 	})
 
 	it('a carga listada bate com a contagem real depois de redistribuir', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
-		processos.semear('p1', origem.id.value)
-		processos.semear('p2', origem.id.value)
-		processos.semear('p3', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000002', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000003', origem.id.value)
 
 		await redistribuir.execute(
-			{ processoIds: ['p1', 'p2'], destinoId: destino.id.value },
+			{
+				processoIds: ['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000002'],
+				destinoId: destino.id.value,
+			},
 			como(Papel.ADMIN_GERAL),
 		)
 
@@ -123,10 +137,13 @@ describe('RedistribuirProcessos', () => {
 
 	it('recusa destino que não existe', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
-		processos.semear('p1', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
 
 		const { error } = await tryCatchAsync(() =>
-			redistribuir.execute({ processoIds: ['p1'], destinoId: randomUUID() }, como(Papel.ADMIN_GERAL)),
+			redistribuir.execute(
+				{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: randomUUID() },
+				como(Papel.ADMIN_GERAL),
+			),
 		)
 
 		expect((error as BaseError).code).toBe('USUARIO_NAO_ENCONTRADO')
@@ -136,11 +153,14 @@ describe('RedistribuirProcessos', () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 		const inativo = await criar(Papel.CORRESPONDENTE, 'inativo', u => u.desativar())
-		processos.semear('p1', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
 
 		for (const destino of [corretor, inativo]) {
 			const { error } = await tryCatchAsync(() =>
-				redistribuir.execute({ processoIds: ['p1'], destinoId: destino.id.value }, como(Papel.ADMIN_GERAL)),
+				redistribuir.execute(
+					{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: destino.id.value },
+					como(Papel.ADMIN_GERAL),
+				),
 			)
 
 			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
@@ -151,10 +171,10 @@ describe('RedistribuirProcessos', () => {
 	it('aceita destino indisponível: sair do rodízio não é sair da equipe', async () => {
 		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
 		const ferias = await criar(Papel.CORRESPONDENTE, 'ferias', u => u.definirDisponibilidade(false))
-		processos.semear('p1', origem.id.value)
+		processos.semear('11111111-1111-4111-8111-000000000001', origem.id.value)
 
 		const { movidos } = await redistribuir.execute(
-			{ processoIds: ['p1'], destinoId: ferias.id.value },
+			{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: ferias.id.value },
 			como(Papel.ADMIN_GERAL),
 		)
 
@@ -166,11 +186,39 @@ describe('RedistribuirProcessos', () => {
 
 		for (const papel of [Papel.ADMIN_IMOVEIS, Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() =>
-				redistribuir.execute({ processoIds: ['p1'], destinoId: destino.id.value }, como(papel)),
+				redistribuir.execute(
+					{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: destino.id.value },
+					como(papel),
+				),
 			)
 
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 		}
+	})
+
+	it('id repetido no lote vira um movimento só, e uma linha de auditoria só', async () => {
+		const origem = await criar(Papel.CORRESPONDENTE, 'origem')
+		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
+		const P1 = '11111111-1111-4111-8111-000000000001'
+		processos.semear(P1, origem.id.value)
+
+		const { movidos } = await redistribuir.execute(
+			{ processoIds: [P1, P1], destinoId: destino.id.value },
+			como(Papel.ADMIN_GERAL),
+		)
+
+		expect(movidos).toBe(1)
+		expect(await auditoria.listarPorProcesso(P1)).toHaveLength(1)
+	})
+
+	it('recusa id de processo que não é uuid, porque a auditoria exige uuid', async () => {
+		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
+
+		const { error } = await tryCatchAsync(() =>
+			redistribuir.execute({ processoIds: ['p1'], destinoId: destino.id.value }, como(Papel.ADMIN_GERAL)),
+		)
+
+		expect((error as Error).name).toBe('ZodError')
 	})
 
 	it('recusa lote vazio antes de abrir transação', async () => {

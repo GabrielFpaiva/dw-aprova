@@ -71,7 +71,12 @@ export class SupabaseContasDeAcesso extends ContasDeAcesso {
 			})
 		}
 
-		const criada = (await resposta.data.json()) as { id?: string }
+		/**
+		 * Guardado como o caminho de erro já era: 200 com corpo que não é JSON — proxy, gateway
+		 * — lançaria `SyntaxError` cru, que vira 500 em vez do 502 mapeado. E lançaria **depois**
+		 * de a conta existir no Auth, dentro da janela de conta órfã descrita em `AceitarConvite`.
+		 */
+		const criada = (await resposta.data.json().catch(() => ({}))) as { id?: string }
 		if (!criada.id) {
 			throw new BaseError<ContaErrors>('FALHA_NA_CONTA_DE_ACESSO', { motivo: 'conta criada sem id' })
 		}
