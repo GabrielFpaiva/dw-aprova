@@ -1,0 +1,1 @@
+DROP INDEX "jornada_cliente_id_idx";

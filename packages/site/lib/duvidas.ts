@@ -77,8 +77,8 @@ export const DUVIDAS: DuvidaFrequente[] = [
 	},
 ]
 
-/** DEMO — mesma origem das imagens de /como-funciona. Trocar por foto real da DW. */
-export const MIDIA_DUVIDAS = 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=2200&q=85'
+/** Foto real da área de lazer de um empreendimento da BSN, sob o scrim do cabeçalho. */
+export const MIDIA_DUVIDAS = '/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg'
 
 /** Cabeçalho da página, §4 da spec. */
 export const TOPO_DUVIDAS = {

@@ -23,19 +23,30 @@ export const FRASES = [
 export const SUBTITULO =
 	'Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.'
 
-/** DEMO — banco de imagem. Substituir por fachadas reais de empreendimentos em João Pessoa. */
+/**
+ * Fotos reais dos empreendimentos da BSN, a construtora parceira.
+ *
+ * Aparecem só quando o vídeo não roda — tela estreita, `prefers-reduced-motion`, economia de
+ * dados. Duas delas também estão no vídeo, o que é de propósito: são as melhores fotos do
+ * lote, e ninguém vê as duas mídias ao mesmo tempo. Quem atravessa de uma para a outra
+ * girando o celular pode reencontrar a mesma foto — é o preço de não gastar foto fraca aqui.
+ */
 export const IMAGENS_CAPA = [
-	'https://images.unsplash.com/photo-1580216643062-cf460548a66a?w=1800&q=80',
-	'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=1800&q=80',
-	'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1800&q=80',
+	'/empreendimentos/capa-piscina-e-blocos.jpg',
+	'/empreendimentos/capa-pergolado-e-fachada.jpg',
+	'/empreendimentos/capa-playground-e-fachada.jpg',
 ] as const
 
-/** Fonte do vídeo da dobra. Trocar para 'arquivo' quando o mp4 da DW chegar. */
+/**
+ * Vídeo da dobra: 19 segundos das fotos da BSN, mudo e em loop.
+ *
+ * O poster é um quadro do próprio vídeo, e não a primeira imagem da capa: o `<video>` mostra
+ * o poster até o primeiro quadro chegar, então usar outra foto faz a dobra piscar duas vezes
+ * na abertura.
+ */
 export const VIDEO = {
-	fonte: 'youtube' as 'youtube' | 'arquivo',
-	youtubeId: '-BkIoFc62fo',
 	arquivo: { webm: '/video/dobra.webm', mp4: '/video/dobra.mp4' },
-	poster: IMAGENS_CAPA[0],
+	poster: '/video/dobra-poster.jpg',
 }
 
 export const NAVEGACAO = [
@@ -66,8 +77,10 @@ export type Imovel = {
 }
 
 /**
- * DEMO — só `jardim-sul` veio do .pen, e mesmo ele precisa de confirmação.
- * Os outros dois foram inventados para dar movimento à pilha.
+ * DEMO E NÃO PODE IR AO AR. As fotos são empreendimentos reais da BSN, mas o nome, o bairro,
+ * a metragem e a parcela de todos os três são inventados — só `jardim-sul` veio do .pen, e
+ * mesmo ele precisa de confirmação. Foto de banco de imagem se denunciava sozinha; foto real
+ * sob nome inventado, não: publicar assim é anunciar um imóvel que não existe.
  * Regra fixa: sempre parcela mensal estimada, nunca preço total.
  */
 export const IMOVEIS: Imovel[] = [
@@ -83,7 +96,7 @@ export const IMOVEIS: Imovel[] = [
 			{ rotulo: 'Em obras', tipo: 'obra' },
 			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
 		],
-		foto: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=760&q=80',
+		foto: '/empreendimentos/imovel-vista-aerea-blocos.jpg',
 	},
 	{
 		id: 'parque-valentina',
@@ -97,7 +110,7 @@ export const IMOVEIS: Imovel[] = [
 			{ rotulo: 'Em obras', tipo: 'obra' },
 			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
 		],
-		foto: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=760&q=80',
+		foto: '/empreendimentos/imovel-fachada.jpg',
 	},
 	{
 		id: 'alto-do-cristo',
@@ -111,7 +124,7 @@ export const IMOVEIS: Imovel[] = [
 			{ rotulo: 'Pronto para morar', tipo: 'ok' },
 			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
 		],
-		foto: 'https://images.unsplash.com/photo-1580216643062-cf460548a66a?w=760&q=80',
+		foto: '/empreendimentos/imovel-vista-aerea-estrutura.jpg',
 	},
 ]
 
@@ -144,13 +157,17 @@ export const conversaNoWhatsapp = (destino: string, mensagem: string) => {
  * horário que a DW não confirmou.
  */
 export const COMO_FUNCIONA = {
+	// Fotos reais da BSN, todas de área comum pronta. Os quatro interiores do lote são o
+	// mesmo apartamento vazio e sem acabamento — num deles aparece o sifão sob a pia — e
+	// ficaram de fora inteiros. Os três passos usam só fotos horizontais: o cartão é uma
+	// faixa larga e baixa, e foto vertical cortada nela perde justamente o assunto.
 	midia: {
-		abertura: 'https://images.unsplash.com/photo-1560185008-b033106af5c3?w=2200&q=85',
-		modelo: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=1400&q=85',
+		abertura: '/empreendimentos/como-funciona-abertura.jpg',
+		modelo: '/empreendimentos/como-funciona-modelo.jpg',
 		passos: [
-			'https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1400&q=85',
-			'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1400&q=85',
-			'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1400&q=85',
+			'/empreendimentos/passo-redario-e-playground.jpg',
+			'/empreendimentos/passo-espaco-gourmet.jpg',
+			'/empreendimentos/passo-academia.jpg',
 		],
 	},
 	vendemos: [
