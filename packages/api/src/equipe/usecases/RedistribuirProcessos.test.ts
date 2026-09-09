@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import {
@@ -140,10 +140,7 @@ describe('RedistribuirProcessos', () => {
 
 		for (const destino of [corretor, inativo]) {
 			const { error } = await tryCatchAsync(() =>
-				redistribuir.execute(
-					{ processoIds: ['p1'], destinoId: destino.id.value },
-					como(Papel.ADMIN_GERAL),
-				),
+				redistribuir.execute({ processoIds: ['p1'], destinoId: destino.id.value }, como(Papel.ADMIN_GERAL)),
 			)
 
 			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')

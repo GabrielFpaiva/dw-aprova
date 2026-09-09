@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import {

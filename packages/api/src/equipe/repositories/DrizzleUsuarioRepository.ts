@@ -29,11 +29,7 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 	}
 
 	async findByEmail(email: string, tx?: Transaction): Promise<Usuario | null> {
-		const [row] = await (tx ?? db)
-			.select()
-			.from(usuarioTable)
-			.where(eq(usuarioTable.email, email))
-			.limit(1)
+		const [row] = await (tx ?? db).select().from(usuarioTable).where(eq(usuarioTable.email, email)).limit(1)
 		return row ? toEntity(row) : null
 	}
 

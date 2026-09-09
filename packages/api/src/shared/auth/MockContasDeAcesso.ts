@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
-import { ContasDeAcesso, type ContaErrors } from './ContasDeAcesso'
+import { type ContaErrors, ContasDeAcesso } from './ContasDeAcesso'
 
 /**
  * Cria conta de mentira e lembra o que criou.

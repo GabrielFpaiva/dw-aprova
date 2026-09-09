@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
@@ -52,10 +52,7 @@ describe('administração da equipe', () => {
 		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
-		await desativar.execute(
-			{ id: corretor.id.value, ativo: false },
-			como(admin.id.value, Papel.ADMIN_GERAL),
-		)
+		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
 	})
@@ -63,15 +60,9 @@ describe('administração da equipe', () => {
 	it('e reativa', async () => {
 		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
-		await desativar.execute(
-			{ id: corretor.id.value, ativo: false },
-			como(admin.id.value, Papel.ADMIN_GERAL),
-		)
+		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
 
-		await desativar.execute(
-			{ id: corretor.id.value, ativo: true },
-			como(admin.id.value, Papel.ADMIN_GERAL),
-		)
+		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.ADMIN_GERAL))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
 	})
@@ -97,10 +88,7 @@ describe('administração da equipe', () => {
 	it('o último administrador ativo não consegue sair, e a equipe não fica sem administração', async () => {
 		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
 		const unico = await criar(Papel.ADMIN_GERAL, 'unico')
-		await desativar.execute(
-			{ id: unico.id.value, ativo: false },
-			como(admin.id.value, Papel.ADMIN_GERAL),
-		)
+		await desativar.execute({ id: unico.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
 
 		const { error } = await tryCatchAsync(() =>
 			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL)),
@@ -123,10 +111,7 @@ describe('administração da equipe', () => {
 		const unico = await criar(Papel.ADMIN_GERAL, 'unico')
 
 		const { error } = await tryCatchAsync(() =>
-			editar.execute(
-				{ id: unico.id.value, papel: Papel.CORRETOR },
-				como(unico.id.value, Papel.ADMIN_GERAL),
-			),
+			editar.execute({ id: unico.id.value, papel: Papel.CORRETOR }, como(unico.id.value, Papel.ADMIN_GERAL)),
 		)
 
 		expect((error as BaseError).code).toBe('ULTIMO_ADMIN_GERAL')

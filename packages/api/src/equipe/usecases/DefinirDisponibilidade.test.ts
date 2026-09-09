@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
@@ -83,10 +83,7 @@ describe('DefinirDisponibilidade', () => {
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
 		const { error } = await tryCatchAsync(() =>
-			definir.execute(
-				{ id: corretor.id.value, disponivel: false },
-				como(admin.id.value, Papel.ADMIN_GERAL),
-			),
+			definir.execute({ id: corretor.id.value, disponivel: false }, como(admin.id.value, Papel.ADMIN_GERAL)),
 		)
 
 		expect((error as BaseError).code).toBe('DISPONIBILIDADE_NAO_SE_APLICA')

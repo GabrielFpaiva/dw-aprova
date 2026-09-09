@@ -37,9 +37,7 @@ export const convite = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [
-		uniqueIndex('convite_email_pendente_unico')
-			.on(table.email)
-			.where(sql`${table.aceitoEm} is null`),
+		uniqueIndex('convite_email_pendente_unico').on(table.email).where(sql`${table.aceitoEm} is null`),
 	],
 ).enableRLS()
 

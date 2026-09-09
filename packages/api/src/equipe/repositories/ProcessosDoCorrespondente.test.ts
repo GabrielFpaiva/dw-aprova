@@ -71,9 +71,7 @@ describe('DrizzleProcessosDoCorrespondente', () => {
 
 	/** Não silencia: pedir para mover o que não existe é engano, e engano calado vira bug de tela. */
 	it('recusa transferir enquanto não existe processo nenhum', async () => {
-		const { error } = await tryCatchAsync(() =>
-			new DrizzleProcessosDoCorrespondente().transferir(['p1'], B),
-		)
+		const { error } = await tryCatchAsync(() => new DrizzleProcessosDoCorrespondente().transferir(['p1'], B))
 
 		expect((error as BaseError).code).toBe('PROCESSO_NAO_ENCONTRADO')
 	})

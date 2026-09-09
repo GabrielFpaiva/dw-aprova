@@ -39,10 +39,7 @@ export const ListarEquipeOutputSchema = z.object({
  * abertura.
  */
 @injectable()
-export class ListarEquipe extends Handler<
-	typeof ListarEquipeInputSchema,
-	typeof ListarEquipeOutputSchema
-> {
+export class ListarEquipe extends Handler<typeof ListarEquipeInputSchema, typeof ListarEquipeOutputSchema> {
 	readonly name = 'listar_equipe'
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ListarEquipeInputSchema

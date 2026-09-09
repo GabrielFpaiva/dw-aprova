@@ -1,18 +1,12 @@
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import {
-	PAGINA_INTEIRA,
-	semearContaDeAcesso,
-	TABELAS,
-	TestBed,
-	type TestMode,
-} from '@test/support'
+import { PAGINA_INTEIRA, semearContaDeAcesso, TABELAS, TestBed, type TestMode } from '@test/support'
 
 const criar = async (papel: Papel, sufixo: string): Promise<Usuario> => {
 	const id = randomUUID()

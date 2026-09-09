@@ -3,8 +3,7 @@ import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ContasDeAcesso } from '@shared/auth'
-import { PAPEIS_INTERNOS, type PapelInterno } from '@shared/auth'
+import { ContasDeAcesso, PAPEIS_INTERNOS, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -66,10 +65,7 @@ export class AceitarConvite extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const convite = await this.conviteRepository.findByTokenHash(
-				hashDeToken(input.token),
-				transaction,
-			)
+			const convite = await this.conviteRepository.findByTokenHash(hashDeToken(input.token), transaction)
 			if (!convite) {
 				throw new BaseError<ApplicationErrors>('CONVITE_NAO_ENCONTRADO')
 			}

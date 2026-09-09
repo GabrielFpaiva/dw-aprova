@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import { convite } from '@shared/db/drizzle/schema'
 import { tryCatchAsync } from '@shared/utils/TryCatch'

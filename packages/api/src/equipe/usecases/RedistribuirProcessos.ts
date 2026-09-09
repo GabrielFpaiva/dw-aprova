@@ -1,10 +1,6 @@
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import {
-	ProcessosDoCorrespondente,
-	RedistribuicaoRepository,
-	UsuarioRepository,
-} from '@equipe/repositories'
+import { ProcessosDoCorrespondente, RedistribuicaoRepository, UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -70,11 +66,7 @@ export class RedistribuirProcessos extends Handler<
 			}
 
 			/** Falha com `PROCESSO_NAO_ENCONTRADO` sem mover nada se algum id não serve. */
-			const movimentos = await this.processos.transferir(
-				input.processoIds,
-				destino.id.value,
-				transaction,
-			)
+			const movimentos = await this.processos.transferir(input.processoIds, destino.id.value, transaction)
 
 			await this.redistribuicaoRepository.registrar(
 				movimentos.map(movimento => ({

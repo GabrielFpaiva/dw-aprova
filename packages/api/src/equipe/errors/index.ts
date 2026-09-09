@@ -1,4 +1,3 @@
-
 /**
  * O que a entidade recusa sozinha, sem consultar nada.
  *

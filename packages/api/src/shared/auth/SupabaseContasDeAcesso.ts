@@ -1,7 +1,7 @@
 import { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
-import { ContasDeAcesso, type ContaErrors } from './ContasDeAcesso'
+import { type ContaErrors, ContasDeAcesso } from './ContasDeAcesso'
 
 interface RespostaDeErro {
 	error_code?: string
