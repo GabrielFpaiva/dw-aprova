@@ -48,9 +48,9 @@ const unidadeInput = {
 	empreendimentoId: z.uuid(),
 	bloco: z.string().min(1).max(32),
 	numero: z.string().min(1).max(32),
-	andar: z.number().int(),
+	andar: z.number().int().min(-2147483648).max(2147483647),
 	planta: z.string().min(1).max(120),
-	quartos: z.number().int().nonnegative(),
+	quartos: z.number().int().nonnegative().max(2147483647),
 	metragem: z.number().positive().max(999999.99).multipleOf(0.01),
 	valor: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
 }

@@ -12,7 +12,9 @@ import {
 	CriarEmpreendimento,
 	CriarEmpreendimentoInputSchema,
 	CriarUnidade,
+	CriarUnidadeInputSchema,
 	EditarEmpreendimentoInputSchema,
+	EditarUnidadeInputSchema,
 	LiberarUnidade,
 	ListarEmpreendimentos,
 	ListarUnidades,
@@ -204,4 +206,32 @@ describe('regressões da revisão de estoque', () => {
 		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		expect(await unidades.listHistorico(u.id.value)).toHaveLength(2)
 	})
+})
+
+it('valida limites int4 na criação e edição de unidades', () => {
+	const input = {
+		id: admin.usuario.id,
+		empreendimentoId: admin.usuario.id,
+		bloco: 'A',
+		numero: '101',
+		andar: 1,
+		planta: '2Q',
+		quartos: 2,
+		metragem: 48,
+		valor: '210000.00',
+	}
+	for (const schema of [CriarUnidadeInputSchema, EditarUnidadeInputSchema]) {
+		for (const andar of [-2147483648, -1, 0, 2147483647]) {
+			expect(schema.safeParse({ ...input, andar }).success).toBe(true)
+		}
+		for (const andar of [-2147483649, 2147483648, 1.5]) {
+			expect(schema.safeParse({ ...input, andar }).success).toBe(false)
+		}
+		for (const quartos of [0, 2147483647]) {
+			expect(schema.safeParse({ ...input, quartos }).success).toBe(true)
+		}
+		for (const quartos of [-1, 2147483648, 1.5]) {
+			expect(schema.safeParse({ ...input, quartos }).success).toBe(false)
+		}
+	}
 })
