@@ -43,4 +43,9 @@ export const CONSTRAINT = {
 	UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO: 'unidade_empreendimento_bloco_numero_unique',
 	USUARIO_EMAIL_UNICO: 'usuario_email_unique',
 	CONVITE_EMAIL_PENDENTE_UNICO: 'convite_email_pendente_unico',
+	INTERESSE_CLIENTE_UNIDADE_ATIVO_UNICO: 'interesse_cliente_unidade_ativo_unico',
+	NEGOCIACAO_UNIDADE_ATIVA_UNICA: 'negociacao_unidade_ativa_unica',
+	NEGOCIACAO_CLIENTE_ATIVA_UNICA: 'negociacao_cliente_ativa_unica',
+	SOLICITACAO_NEGOCIACAO_PENDENTE_UNICA: 'solicitacao_negociacao_pendente_unica',
+	SOLICITACAO_UNIDADE_NOVA_PENDENTE_UNICA: 'solicitacao_unidade_nova_pendente_unica',
 } as const
