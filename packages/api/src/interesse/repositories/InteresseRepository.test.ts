@@ -1,0 +1,105 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { Interesse } from '@interesse/entities'
+import { INSTANCE_REGISTRY } from '@interesse/registry'
+import {
+	CLIENTE_ID,
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	PAGINA_INTEIRA,
+	semearCliente,
+	semearCorretores,
+	semearUnidade,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { InteresseRepository } from './InteresseRepository'
+
+const UNIDADE_A = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const UNIDADE_B = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
+
+describe('InteresseRepository', () => {
+	let testBed: TestBed
+	let repository: InteresseRepository
+
+	beforeAll(async () => {
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY],
+			tables: TABELAS,
+		})
+		repository = testBed.resolve(InteresseRepository)
+	})
+
+	beforeEach(async () => {
+		await testBed.reset()
+		await semearCorretores()
+		await semearCliente()
+		await semearUnidade(UNIDADE_A, { numero: '101' })
+		await semearUnidade(UNIDADE_B, { numero: '102' })
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	const novo = (unidadeId = UNIDADE_A, clienteId = CLIENTE_ID, corretorId: string | null = CORRETOR_ID) =>
+		Interesse.criar({ clienteId, unidadeId, corretorId })
+
+	it('grava e lê pelo id', async () => {
+		const interesse = novo()
+		await repository.save(interesse)
+
+		expect((await repository.findById(interesse.id.value))?.unidadeId.value).toBe(UNIDADE_A)
+	})
+
+	it('regrava o mesmo interesse sem duplicar, preservando a etapa', async () => {
+		const interesse = novo()
+		await repository.save(interesse)
+		interesse.avancar()
+		await repository.save(interesse)
+
+		const lido = await repository.findById(interesse.id.value)
+		expect(lido?.estado).toBe(interesse.estado)
+	})
+
+	it('lista os vivos do cliente e ignora os encerrados', async () => {
+		const vivo = novo(UNIDADE_A)
+		const morto = novo(UNIDADE_B)
+		morto.encerrar()
+		await repository.save(vivo)
+		await repository.save(morto)
+
+		const vivos = await repository.findVivosDoCliente(CLIENTE_ID)
+
+		expect(vivos).toHaveLength(1)
+		expect(vivos[0]?.unidadeId.value).toBe(UNIDADE_A)
+	})
+
+	it('lista os vivos da unidade, de clientes diferentes', async () => {
+		const outro = await semearCliente(randomUUID(), '15350946056')
+		await repository.save(novo(UNIDADE_A, CLIENTE_ID))
+		await repository.save(novo(UNIDADE_A, outro))
+
+		expect(await repository.findVivosDaUnidade(UNIDADE_A)).toHaveLength(2)
+	})
+
+	it('o corretor só enxerga a própria fila', async () => {
+		const outro = await semearCliente(randomUUID(), '15350946056')
+		await repository.save(novo(UNIDADE_A, CLIENTE_ID, CORRETOR_ID))
+		await repository.save(novo(UNIDADE_B, outro, OUTRO_CORRETOR))
+
+		const daCarteira = await repository.findMany(
+			{ tipo: 'CARTEIRA', corretorId: CORRETOR_ID },
+			PAGINA_INTEIRA,
+		)
+
+		expect(daCarteira).toHaveLength(1)
+		expect(daCarteira[0]?.corretorId?.value).toBe(CORRETOR_ID)
+	})
+
+	it('quem não alcança ninguém não consulta o banco', async () => {
+		await repository.save(novo())
+
+		expect(await repository.findMany({ tipo: 'NENHUM' }, PAGINA_INTEIRA)).toEqual([])
+	})
+})
