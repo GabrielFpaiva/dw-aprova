@@ -97,6 +97,36 @@ describe('InteresseRepository', () => {
 		expect(daCarteira[0]?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 
+	it('TODOS alcança clientes de corretores diferentes', async () => {
+		const outro = await semearCliente(randomUUID(), '15350946056')
+		await repository.save(novo(UNIDADE_A, CLIENTE_ID, CORRETOR_ID))
+		await repository.save(novo(UNIDADE_B, outro, OUTRO_CORRETOR))
+
+		expect(await repository.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(2)
+	})
+
+	/**
+	 * Um por vez, e não em lote: `created_at` é `now()`, que numa transação só devolve o
+	 * mesmo instante para todas as linhas — e aí o teste mediria o desempate por `id`, não
+	 * a data.
+	 */
+	it('devolve o mais novo primeiro, dentro da carteira', async () => {
+		const outro = await semearCliente(randomUUID(), '15350946056')
+		const a = novo(UNIDADE_A, CLIENTE_ID, CORRETOR_ID)
+		await repository.save(a)
+		const b = novo(UNIDADE_B, CLIENTE_ID, CORRETOR_ID)
+		await repository.save(b)
+		const c = novo(UNIDADE_A, outro, CORRETOR_ID)
+		await repository.save(c)
+
+		const pagina = await repository.findMany(
+			{ tipo: 'CARTEIRA', corretorId: CORRETOR_ID },
+			{ limite: 2, offset: 0 },
+		)
+
+		expect(pagina.map(interesse => interesse.id.value)).toEqual([c.id.value, b.id.value])
+	})
+
 	it('quem não alcança ninguém não consulta o banco', async () => {
 		await repository.save(novo())
 

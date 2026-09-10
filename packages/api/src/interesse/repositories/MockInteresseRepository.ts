@@ -38,14 +38,21 @@ export class MockInteresseRepository extends InteresseRepository {
 		return this.vivos(i => i.unidadeId.value === unidadeId)
 	}
 
+	/**
+	 * A entidade não carrega `createdAt`, então o mais novo primeiro aqui é a ordem de
+	 * inserção invertida — que é o que o `Map` preserva e o mais perto do `ORDER BY
+	 * created_at DESC` do Drizzle sem inventar um relógio.
+	 */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina): Promise<Interesse[]> {
 		if (escopo.tipo === 'NENHUM') return []
 
-		const todos = [...this.registros.values()].filter(interesse =>
-			escopo.tipo === 'CARTEIRA' ? interesse.corretorId?.value === escopo.corretorId : true,
-		)
+		const todos = [...this.registros.values()].reverse()
+		const noEscopo =
+			escopo.tipo === 'TODOS'
+				? todos
+				: todos.filter(interesse => interesse.corretorId?.value === escopo.corretorId)
 
-		return todos.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+		return noEscopo.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
 	}
 
 	async save(interesse: Interesse): Promise<void> {

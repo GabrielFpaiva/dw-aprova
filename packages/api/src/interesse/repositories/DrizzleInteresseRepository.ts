@@ -1,6 +1,6 @@
 import type { EscopoDeClientes } from '@cliente/objects'
 import { Interesse } from '@interesse/entities'
-import { EstadoInteresse } from '@interesse/enums'
+import { ESTADOS_TERMINAIS, type EstadoInteresse } from '@interesse/enums'
 import { db } from '@shared/db/drizzle'
 import { interesse as interesseTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
@@ -22,8 +22,12 @@ const toEntity = (row: Row): Interesse =>
 		encerradoEm: row.encerradoEm,
 	})
 
-/** Os dois estados que o índice único parcial também exclui. Uma lista só, um significado só. */
-const TERMINAIS = [EstadoInteresse.CONVERTIDO, EstadoInteresse.NAO_SELECIONADO]
+/**
+ * Vem de `ESTADOS_TERMINAIS`, o mesmo conjunto que `Interesse.estaVivo` consulta — um
+ * estado terminal novo na entidade passa a valer aqui sem precisar lembrar de atualizar
+ * uma segunda lista.
+ */
+const TERMINAIS = [...ESTADOS_TERMINAIS]
 
 @injectable()
 export class DrizzleInteresseRepository extends InteresseRepository {
