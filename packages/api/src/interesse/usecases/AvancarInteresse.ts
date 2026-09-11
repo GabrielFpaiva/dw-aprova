@@ -39,6 +39,11 @@ export async function carregarNoAlcance(
 		throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ENCONTRADO', { id })
 	}
 
+	/** O correspondente entra depois que a venda começa: fila de interesse não é dele. */
+	if (escopo.tipo === 'ATRIBUIDOS') {
+		throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ENCONTRADO', { id })
+	}
+
 	if (escopo.tipo === 'CARTEIRA') {
 		/**
 		 * O dono é o corretor gravado no interesse. Reler a carteira do cliente daria outra

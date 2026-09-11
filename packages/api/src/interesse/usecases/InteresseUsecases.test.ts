@@ -9,10 +9,17 @@ import { MockInteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { AvancarInteresse, EncerrarInteresse, ListarInteresses, RegistrarInteresse } from './index'
+import {
+	AvancarInteresse,
+	carregarNoAlcance,
+	EncerrarInteresse,
+	ListarInteresses,
+	RegistrarInteresse,
+} from './index'
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const CORRESPONDENTE = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
 const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -113,6 +120,26 @@ describe('interesse · usecases', () => {
 		const { estado } = await new AvancarInteresse(interesses).execute({ id }, admin)
 
 		expect(estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
+	})
+
+	/**
+	 * Chamada direta na função, e não pelo `Handler`: hoje os três chamadores declaram
+	 * `papeis` sem CORRESPONDENTE e a rota barra antes, então um teste que passe pela rota
+	 * provaria a guarda de fora, não esta. A de dentro é a que sobra no dia em que o papel
+	 * entrar num desses `papeis`, ou em que alguém chamar `carregarNoAlcance` de outro módulo.
+	 */
+	it('o correspondente não alcança interesse nenhum por id', async () => {
+		const { id } = await registrar()
+
+		const { error } = await tryCatchAsync(() =>
+			carregarNoAlcance(interesses, id, {
+				id: CORRESPONDENTE,
+				email: 'correspondente@dw.com',
+				papel: Papel.CORRESPONDENTE,
+			}),
+		)
+
+		expect((error as BaseError).code).toBe('INTERESSE_NAO_ENCONTRADO')
 	})
 
 	it('encerrar marca NAO_SELECIONADO', async () => {
