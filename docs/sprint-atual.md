@@ -84,9 +84,12 @@ Três decisões que a spec não tomava estão em
 
 **O que fica em aberto, e precisa entrar na task de Negociação/Financiamento:**
 
-- A atomicidade do lote está provada **contra o mock**, não contra o Postgres. Quando a tabela
-  de processos existir, aquele teste precisa ser refeito em modo `integration`.
-- `ListarEquipe` mostra carga zero para todo mundo enquanto o port não tiver tabela.
+- ~~A atomicidade do lote está provada **contra o mock**, não contra o Postgres. Quando a
+  tabela de processos existir, aquele teste precisa ser refeito em modo `integration`.~~
+  **Resolvido**: com `negociacao` existindo, `DrizzleProcessosDoCorrespondente` tem sua
+  própria suíte de integração e o teste do lote parcial roda contra o Postgres.
+- ~~`ListarEquipe` mostra carga zero para todo mundo enquanto o port não tiver tabela.~~
+  **Resolvido**: a carga agora é contagem real de negociações ativas por correspondente.
 - `AceitarConvite` tem uma janela documentada: a conta no Auth é criada antes do `COMMIT`
   porque a FK exige, então um commit que falhe depois deixa conta órfã. Fechar exigiria
   transação distribuída entre Postgres e Auth.

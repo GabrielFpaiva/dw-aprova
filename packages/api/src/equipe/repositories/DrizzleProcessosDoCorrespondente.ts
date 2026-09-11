@@ -1,27 +1,78 @@
 import type { ApplicationErrors } from '@equipe/errors'
+import { ETAPAS_TERMINAIS } from '@negociacao/enums'
+import { db } from '@shared/db/drizzle'
+import { negociacao } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, count, inArray, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type MovimentoDeProcesso, ProcessosDoCorrespondente } from './ProcessosDoCorrespondente'
 
 /**
- * A implementação que responde a verdade de hoje: não existe tabela de processo.
+ * O processo do correspondente, hoje, é a negociação atribuída a ele.
  *
- * Carga zero para todo mundo e transferência que recusa. Não é stub esquecido — é o que o
- * banco responderia se a tabela existisse e estivesse vazia. Quando `ProcessoCaixa` nascer,
- * as duas consultas entram aqui e nenhum usecase muda.
+ * Até a sprint passada isto respondia carga zero, porque nenhuma tabela guardava processo.
+ * Com `negociacao` existindo, a contagem passa a sair daqui — e continua sendo **contagem
+ * derivada**, nunca coluna: contador denormalizado em `usuario` divergiria da fonte no
+ * primeiro erro de transação, e a divergência apareceria como distribuição injusta.
  *
- * Recusar em vez de devolver lista vazia é deliberado: `RedistribuirProcessos` chamado com
- * ids que não existem é engano de quem chamou, e responder "movi zero processos, tudo certo"
- * faria a tela mostrar sucesso para uma redistribuição que não aconteceu.
+ * Quando `ProcessoCaixa` nascer, é este arquivo que troca de tabela. A interface e os
+ * usecases seguem iguais — foi para isso que o port existiu antes da tabela.
  */
+const TERMINAIS = [...ETAPAS_TERMINAIS]
+
 @injectable()
 export class DrizzleProcessosDoCorrespondente extends ProcessosDoCorrespondente {
-	async contarAbertosPorCorrespondente(ids: string[]): Promise<Map<string, number>> {
-		return new Map(ids.map(id => [id, 0]))
+	async contarAbertosPorCorrespondente(ids: string[], tx?: Transaction): Promise<Map<string, number>> {
+		/** Todo id pedido volta no mapa, com zero quando não tem nenhuma. */
+		const carga = new Map(ids.map(id => [id, 0]))
+		if (ids.length === 0) return carga
+
+		const conn = tx ?? db
+		const linhas = await conn
+			.select({ correspondenteId: negociacao.correspondenteId, total: count() })
+			.from(negociacao)
+			.where(and(inArray(negociacao.correspondenteId, ids), notInArray(negociacao.etapa, TERMINAIS)))
+			.groupBy(negociacao.correspondenteId)
+
+		for (const linha of linhas) {
+			if (linha.correspondenteId) carga.set(linha.correspondenteId, linha.total)
+		}
+
+		return carga
 	}
 
-	async transferir(processoIds: string[], _destinoId: string): Promise<MovimentoDeProcesso[]> {
-		const [primeiro] = processoIds
-		throw new BaseError<ApplicationErrors>('PROCESSO_NAO_ENCONTRADO', { processoId: primeiro })
+	/**
+	 * Valida o lote inteiro antes de mover qualquer coisa, e move tudo num `UPDATE` só. Lote
+	 * parcial deixaria a carga inconsistente sem como reconstruir quem estava com o quê.
+	 */
+	async transferir(
+		processoIds: string[],
+		destinoId: string,
+		tx?: Transaction,
+	): Promise<MovimentoDeProcesso[]> {
+		if (processoIds.length === 0) return []
+
+		const conn = tx ?? db
+		const encontradas = await conn
+			.select({ id: negociacao.id, correspondenteId: negociacao.correspondenteId })
+			.from(negociacao)
+			.where(and(inArray(negociacao.id, processoIds), notInArray(negociacao.etapa, TERMINAIS)))
+
+		if (encontradas.length !== processoIds.length) {
+			const achados = new Set(encontradas.map(linha => linha.id))
+			const faltando = processoIds.find(id => !achados.has(id))
+			throw new BaseError<ApplicationErrors>('PROCESSO_NAO_ENCONTRADO', { processoId: faltando })
+		}
+
+		await conn
+			.update(negociacao)
+			.set({ correspondenteId: destinoId, updatedAt: new Date() })
+			.where(inArray(negociacao.id, processoIds))
+
+		return encontradas.map(linha => ({
+			processoId: linha.id,
+			origemId: linha.correspondenteId,
+		}))
 	}
 }
