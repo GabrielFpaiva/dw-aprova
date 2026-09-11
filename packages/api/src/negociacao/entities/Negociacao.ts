@@ -93,7 +93,7 @@ export class Negociacao extends AggregateRoot {
 			new Id(props.unidadeId),
 			new Id(props.corretorId),
 			new Id(props.interesseId),
-			props.correspondenteId ? new Id(props.correspondenteId) : null,
+			props.correspondenteId !== null ? new Id(props.correspondenteId) : null,
 			props.etapa,
 			props.encerradaEm,
 			props.motivoEncerramento,

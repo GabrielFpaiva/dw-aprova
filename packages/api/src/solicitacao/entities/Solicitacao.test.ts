@@ -108,6 +108,9 @@ describe('Solicitacao', () => {
 		const solicitacao = troca()
 		solicitacao.aprovar(ADMIN)
 
+		const aProvarDeNovo = tryCatch(() => solicitacao.aprovar(ADMIN))
+		expect((aProvarDeNovo.error as BaseError).code).toBe('SOLICITACAO_JA_DECIDIDA')
+
 		const deNovo = tryCatch(() => solicitacao.recusar(ADMIN, 'mudei de ideia'))
 		expect((deNovo.error as BaseError).code).toBe('SOLICITACAO_JA_DECIDIDA')
 
@@ -145,5 +148,90 @@ describe('Solicitacao', () => {
 			}),
 		)
 		expect((decididaSemDecisor.error as BaseError).code).toBe('SOLICITACAO_CORROMPIDA')
+	})
+
+	it('restore recusa tipo e estado desconhecidos', () => {
+		const base = {
+			id: '22222222-2222-4222-8222-222222222222',
+			negociacaoId: NEGOCIACAO,
+			solicitanteId: CORRETOR,
+			motivo: 'cliente perdeu a renda',
+			unidadeNovaId: null,
+			decisorId: null,
+			motivoDecisao: null,
+			decididaEm: null,
+			estado: EstadoSolicitacao.PENDENTE,
+		}
+
+		const tipoDesconhecido = tryCatch(() =>
+			Solicitacao.restore({
+				...base,
+				tipo: 'TIPO_INEXISTENTE' as TipoSolicitacao,
+			}),
+		)
+		expect((tipoDesconhecido.error as BaseError).code).toBe('SOLICITACAO_CORROMPIDA')
+
+		const estadoDesconhecido = tryCatch(() =>
+			Solicitacao.restore({
+				...base,
+				tipo: TipoSolicitacao.CANCELAMENTO,
+				estado: 'ESTADO_INEXISTENTE' as EstadoSolicitacao,
+			}),
+		)
+		expect((estadoDesconhecido.error as BaseError).code).toBe('SOLICITACAO_CORROMPIDA')
+	})
+
+	it('restore recusa RECUSADA sem motivo da decisão', () => {
+		const { error } = tryCatch(() =>
+			Solicitacao.restore({
+				id: '33333333-3333-4333-8333-333333333333',
+				negociacaoId: NEGOCIACAO,
+				tipo: TipoSolicitacao.CANCELAMENTO,
+				solicitanteId: CORRETOR,
+				motivo: 'cliente perdeu a renda',
+				unidadeNovaId: null,
+				estado: EstadoSolicitacao.RECUSADA,
+				decisorId: ADMIN,
+				motivoDecisao: null,
+				decididaEm: new Date(),
+			}),
+		)
+		expect((error as BaseError).code).toBe('SOLICITACAO_CORROMPIDA')
+	})
+
+	it('restore recusa unidadeNovaId string vazia (coerção por truthiness)', () => {
+		const { error } = tryCatch(() =>
+			Solicitacao.restore({
+				id: '44444444-4444-4444-8444-444444444444',
+				negociacaoId: NEGOCIACAO,
+				tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
+				solicitanteId: CORRETOR,
+				motivo: 'trocar',
+				unidadeNovaId: '' as unknown as string,
+				estado: EstadoSolicitacao.PENDENTE,
+				decisorId: null,
+				motivoDecisao: null,
+				decididaEm: null,
+			}),
+		)
+		expect((error as BaseError).code).toBe('ID_INVALIDO')
+	})
+
+	it('restore recusa decisorId string vazia (coerção por truthiness)', () => {
+		const { error } = tryCatch(() =>
+			Solicitacao.restore({
+				id: '55555555-5555-4555-8555-555555555555',
+				negociacaoId: NEGOCIACAO,
+				tipo: TipoSolicitacao.CANCELAMENTO,
+				solicitanteId: CORRETOR,
+				motivo: 'cancelar',
+				unidadeNovaId: null,
+				estado: EstadoSolicitacao.APROVADA,
+				decisorId: '' as unknown as string,
+				motivoDecisao: null,
+				decididaEm: new Date(),
+			}),
+		)
+		expect((error as BaseError).code).toBe('ID_INVALIDO')
 	})
 })

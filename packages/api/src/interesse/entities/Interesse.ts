@@ -74,7 +74,7 @@ export class Interesse extends AggregateRoot {
 			new Id(props.id),
 			new Id(props.clienteId),
 			new Id(props.unidadeId),
-			props.corretorId ? new Id(props.corretorId) : null,
+			props.corretorId !== null ? new Id(props.corretorId) : null,
 			props.estado,
 			props.observacao,
 			props.encerradoEm,

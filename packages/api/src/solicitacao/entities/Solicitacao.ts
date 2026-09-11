@@ -104,9 +104,9 @@ export class Solicitacao extends AggregateRoot {
 			props.tipo,
 			new Id(props.solicitanteId),
 			props.motivo,
-			props.unidadeNovaId ? new Id(props.unidadeNovaId) : null,
+			props.unidadeNovaId !== null ? new Id(props.unidadeNovaId) : null,
 			props.estado,
-			props.decisorId ? new Id(props.decisorId) : null,
+			props.decisorId !== null ? new Id(props.decisorId) : null,
 			props.motivoDecisao,
 			props.decididaEm,
 		)
