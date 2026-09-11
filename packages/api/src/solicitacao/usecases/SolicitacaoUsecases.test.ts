@@ -11,6 +11,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import { MockSolicitacaoRepository } from '@solicitacao/repositories'
+import { ZodError } from 'zod'
 import {
 	AbrirSolicitacao,
 	AprovarSolicitacao,
@@ -86,6 +87,14 @@ describe('solicitacao · usecases', () => {
 			},
 			ctx,
 		)
+
+	/** Avança a negociação `vezes` etapas, direto na entidade — sem passar por `AvancarEtapa`. */
+	const avancarNegociacao = async (vezes: number) => {
+		const negociacao = await negociacoes.findById(negociacaoId)
+		if (!negociacao) throw new Error('negociação não encontrada no teste')
+		for (let i = 0; i < vezes; i++) negociacao.avancar()
+		await negociacoes.save(negociacao)
+	}
 
 	it('a troca pré-bloqueia a unidade nova', async () => {
 		await abrir()
@@ -194,5 +203,126 @@ describe('solicitacao · usecases', () => {
 
 		const doOutro = await new ListarSolicitacoes(solicitacoes).execute({}, outroCorretor)
 		expect(doOutro.solicitacoes).toHaveLength(0)
+	})
+
+	it('a listagem devolve quando a solicitação nasceu', async () => {
+		await abrir()
+
+		const { solicitacoes: lista } = await new ListarSolicitacoes(solicitacoes).execute({}, admin)
+
+		expect(lista[0]?.criadaEm).toBeInstanceOf(Date)
+		expect(lista[0]?.decididaEm).toBeNull()
+	})
+
+	it('não abre troca depois do contrato assinado', async () => {
+		await avancarNegociacao(2) // INICIADA -> FINANCIAMENTO_EM_ANDAMENTO -> CONTRATO_ASSINADO
+
+		const { error } = await tryCatchAsync(() => abrir())
+
+		expect((error as BaseError).code).toBe('ETAPA_NAO_ADMITE_TROCA')
+		expect((await unidades.findById(unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	it('aprovar recusa a troca se a etapa avançou depois da abertura', async () => {
+		const { id } = await abrir()
+
+		await avancarNegociacao(2) // a negociação foi longe demais enquanto o admin não decidia
+
+		const { error } = await tryCatchAsync(() =>
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin),
+		)
+
+		expect((error as BaseError).code).toBe('ETAPA_NAO_ADMITE_TROCA')
+	})
+
+	it('aprovar sobre negociação já encerrada não quebra em silêncio', async () => {
+		const { id } = await abrir(corretor, null)
+
+		await avancarNegociacao(3) // INICIADA -> FINANCIAMENTO -> CONTRATO_ASSINADO -> IMOVEL_ENTREGUE
+
+		const { error } = await tryCatchAsync(() =>
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin),
+		)
+
+		expect((error as BaseError).code).toBe('NEGOCIACAO_ENCERRADA')
+	})
+
+	it('recusar quando a unidade nova já foi devolvida por outra decisão dá erro de negócio, não 500', async () => {
+		const { id } = await abrir()
+
+		/**
+		 * Simula o perdedor de uma corrida: outra decisão (ex.: o corretor cancelando no
+		 * mesmo instante) já devolveu a unidade nova ao estoque antes desta recusa rodar.
+		 * Contra o mock, a unidade já não está mais em `EM_NEGOCIACAO`/`RESERVADA`, e
+		 * `cancelarNegociacao()` recusa a transição — o mesmo `TRANSICAO_DE_UNIDADE_INVALIDA`
+		 * que o compare-and-set do Postgres devolveria como `UNIDADE_INDISPONIVEL` se a
+		 * corrida acontecesse no meio da chamada em vez de antes dela. As duas rotas mapeiam
+		 * os dois códigos, então o que importa aqui é que não vira 500.
+		 */
+		const nova = await unidades.findById(unidadeNova)
+		nova?.cancelarNegociacao()
+		if (nova) await unidades.save(nova)
+
+		const { error } = await tryCatchAsync(() =>
+			new RecusarSolicitacao(solicitacoes, unidades).execute(
+				{ id, motivo: 'a unidade nova é de outro empreendimento' },
+				admin,
+			),
+		)
+
+		expect(['UNIDADE_INDISPONIVEL', 'TRANSICAO_DE_UNIDADE_INVALIDA']).toContain((error as BaseError).code)
+	})
+
+	it('recusar um cancelamento não mexe no estoque', async () => {
+		const { id } = await abrir(corretor, null)
+
+		const resultado = await new RecusarSolicitacao(solicitacoes, unidades).execute(
+			{ id, motivo: 'cliente convenceu o corretor a manter a venda' },
+			admin,
+		)
+
+		expect(resultado.estado).toBe(EstadoSolicitacao.RECUSADA)
+		expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+
+	it('cancelar um cancelamento não mexe no estoque', async () => {
+		const { id } = await abrir(corretor, null)
+
+		const resultado = await new CancelarSolicitacao(solicitacoes, unidades).execute({ id }, corretor)
+
+		expect(resultado.estado).toBe(EstadoSolicitacao.CANCELADA)
+		expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+
+	it('cancelamento com unidadeNovaId preenchido é rejeitado na entrada', async () => {
+		const { error } = await tryCatchAsync(() =>
+			new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+				{
+					negociacaoId,
+					tipo: TipoSolicitacao.CANCELAMENTO,
+					motivo: 'cliente desistiu',
+					unidadeNovaId: unidadeNova,
+				},
+				corretor,
+			),
+		)
+
+		expect(error).toBeInstanceOf(ZodError)
+	})
+
+	it('troca sem unidadeNovaId é rejeitada na entrada, não como erro de estoque', async () => {
+		const { error } = await tryCatchAsync(() =>
+			new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+				{
+					negociacaoId,
+					tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
+					motivo: 'cliente preferiu o andar mais alto',
+					unidadeNovaId: null,
+				},
+				corretor,
+			),
+		)
+
+		expect(error).toBeInstanceOf(ZodError)
 	})
 })

@@ -15,6 +15,12 @@ export interface SolicitacaoProps {
 	decisorId: string | null
 	motivoDecisao: string | null
 	decididaEm: Date | null
+	/**
+	 * Opcional de propósito: `criar()` sempre preenche com `now()`, e o Drizzle sempre lê de
+	 * `created_at`. Só falta em `restore()` chamado direto por teste de entidade — que não
+	 * fala da idade da solicitação — e aí cai no `now()` do momento do restore.
+	 */
+	criadaEm?: Date
 }
 
 export type NovaSolicitacao = Pick<
@@ -40,6 +46,7 @@ export class Solicitacao extends AggregateRoot {
 		private decisor: Id | null,
 		private motivoDaDecisao: string | null,
 		private decidida: Date | null,
+		readonly criadaEm: Date,
 	) {
 		super(id)
 	}
@@ -56,6 +63,7 @@ export class Solicitacao extends AggregateRoot {
 			decisorId: null,
 			motivoDecisao: null,
 			decididaEm: null,
+			criadaEm: new Date(),
 		})
 	}
 
@@ -109,6 +117,7 @@ export class Solicitacao extends AggregateRoot {
 			props.decisorId !== null ? new Id(props.decisorId) : null,
 			props.motivoDecisao,
 			props.decididaEm,
+			props.criadaEm ?? new Date(),
 		)
 	}
 

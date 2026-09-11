@@ -14,7 +14,7 @@ import { carregarSolicitacao, devolverUnidadeNova } from './AprovarSolicitacao'
 export const RecusarSolicitacaoInputSchema = z.object({
 	id: z.uuid(),
 	/** Obrigatório: fila de recusas sem motivo é lista que ninguém explica depois. */
-	motivo: z.string().min(1).max(500),
+	motivo: z.string().trim().min(1).max(500),
 })
 export const RecusarSolicitacaoOutputSchema = z.object({ estado: z.enum(EstadoSolicitacao) })
 

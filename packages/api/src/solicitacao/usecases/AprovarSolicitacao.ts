@@ -12,7 +12,7 @@ import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import type { Solicitacao } from '@solicitacao/entities'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
-import type { ApplicationErrors } from '@solicitacao/errors'
+import type { ApplicationErrors, DomainErrors } from '@solicitacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -23,6 +23,28 @@ export const AprovarSolicitacaoOutputSchema = z.object({
 	estado: z.enum(EstadoSolicitacao),
 	etapa: z.enum(EtapaNegociacao),
 })
+
+/**
+ * Depois de `CONTRATO_ASSINADO`, o contrato é de um imóvel específico: trocar deixa de ser
+ * "mudar de ideia antes de assinar" e vira, na prática, cancelar um contrato e abrir outra
+ * negociação — decisão do Gabriel, 11/09.
+ */
+const ETAPAS_QUE_ADMITEM_TROCA: ReadonlySet<EtapaNegociacao> = new Set([
+	EtapaNegociacao.INICIADA,
+	EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+])
+
+/**
+ * Chamada tanto na abertura quanto na aprovação: a etapa pode avançar entre as duas, e sem
+ * checar de novo aqui a aprovação levaria `atual.vender()`/`reservar()` a recusar a transição
+ * depois de a unidade nova já estar reapontada — a venda ficaria travada, sem rota nenhuma
+ * para destravar além de cancelar.
+ */
+export function exigirEtapaQueAdmiteTroca(etapa: EtapaNegociacao): void {
+	if (!ETAPAS_QUE_ADMITEM_TROCA.has(etapa)) {
+		throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_TROCA', { etapa })
+	}
+}
 
 /**
  * A solicitação daquele id, ou 404.
@@ -49,6 +71,10 @@ export async function carregarSolicitacao(
  * Recusa e cancelamento fazem exatamente isto; aprovar não faz, porque lá a unidade nova é
  * justamente a que fica. Esquecer esta chamada num dos dois caminhos deixaria apartamento
  * preso por uma solicitação já morta — que é o risco assumido ao pré-bloquear.
+ *
+ * A unidade referenciada não existir é corrupção, não um caminho normal: há FK para
+ * `unidade`. Devolver em silêncio aqui seria exatamente o "apartamento preso sem erro
+ * nenhum" que este helper existe para evitar — então levanta, não engole.
  */
 export async function devolverUnidadeNova(
 	unidades: UnidadeRepository,
@@ -59,7 +85,12 @@ export async function devolverUnidadeNova(
 	if (!solicitacao.unidadeNovaId) return
 
 	const nova = await unidades.findById(solicitacao.unidadeNovaId.value, tx)
-	if (!nova) return
+	if (!nova) {
+		throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
+			unidadeId: solicitacao.unidadeNovaId.value,
+			motivo: 'unidade da troca não encontrada ao devolver',
+		})
+	}
 
 	await moverUnidade(
 		unidades,
@@ -113,7 +144,22 @@ export class AprovarSolicitacao extends Handler<
 				})
 			}
 
-			/** A decisão primeiro: se já foi decidida, nenhuma unidade se move. */
+			/**
+			 * Uma negociação encerrada (entregue ou já cancelada) não tem mais onde mover
+			 * unidade nenhuma: a atual já saiu do fluxo normal (`VENDIDA`, ou devolvida por um
+			 * cancelamento anterior), e `cancelarNegociacao()` recusaria a transição — sem esta
+			 * checagem isso vira 500 em vez do 409 que é.
+			 */
+			if (!negociacao.estaAtiva) {
+				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
+			}
+
+			/** A etapa pode ter avançado entre a abertura e esta decisão — checa de novo. */
+			if (solicitacao.tipo === TipoSolicitacao.TROCA_DE_UNIDADE) {
+				exigirEtapaQueAdmiteTroca(negociacao.etapa)
+			}
+
+			/** A decisão depois das checagens acima: se já foi decidida, nenhuma unidade se move. */
 			solicitacao.aprovar(usuario.id)
 
 			const atual = await this.unidades.findById(negociacao.unidadeId.value, transaction)
@@ -124,6 +170,13 @@ export class AprovarSolicitacao extends Handler<
 			}
 
 			if (solicitacao.tipo === TipoSolicitacao.TROCA_DE_UNIDADE) {
+				if (!solicitacao.unidadeNovaId) {
+					throw new BaseError<DomainErrors>('SOLICITACAO_CORROMPIDA', {
+						id: solicitacao.id.value,
+						motivo: 'troca aprovada sem unidade nova',
+					})
+				}
+
 				await moverUnidade(
 					this.unidades,
 					atual,
@@ -131,7 +184,7 @@ export class AprovarSolicitacao extends Handler<
 					{ usuarioId: usuario.id, motivo: 'troca aprovada' },
 					transaction,
 				)
-				negociacao.trocarUnidade((solicitacao.unidadeNovaId as { value: string }).value)
+				negociacao.trocarUnidade(solicitacao.unidadeNovaId.value)
 			} else {
 				/** O motivo do cancelamento é o que o corretor escreveu ao pedir. */
 				negociacao.cancelar(solicitacao.motivo)

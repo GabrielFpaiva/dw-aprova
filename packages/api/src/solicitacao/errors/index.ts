@@ -8,3 +8,9 @@ export type ApplicationErrors =
 	| 'TROCA_PELA_MESMA_UNIDADE'
 	| 'UNIDADE_INDISPONIVEL'
 	| 'UNIDADE_JA_EM_NEGOCIACAO'
+	/**
+	 * Depois de `CONTRATO_ASSINADO`, o contrato é de um imóvel específico — trocar vira
+	 * cancelar e abrir outra negociação. Vale tanto na abertura quanto na aprovação, porque
+	 * a etapa pode avançar entre as duas.
+	 */
+	| 'ETAPA_NAO_ADMITE_TROCA'

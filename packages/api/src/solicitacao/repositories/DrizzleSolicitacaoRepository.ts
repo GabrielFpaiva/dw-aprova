@@ -22,6 +22,7 @@ const toEntity = (row: Row): Solicitacao =>
 		decisorId: row.decisorId,
 		motivoDecisao: row.motivoDecisao,
 		decididaEm: row.decididaEm,
+		criadaEm: row.createdAt,
 	})
 
 @injectable()

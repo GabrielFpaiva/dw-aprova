@@ -17,6 +17,7 @@ const copiar = (solicitacao: Solicitacao): Solicitacao =>
 		decisorId: solicitacao.decisorId?.value ?? null,
 		motivoDecisao: solicitacao.motivoDecisao,
 		decididaEm: solicitacao.decididaEm,
+		criadaEm: solicitacao.criadaEm,
 	})
 
 @injectable()

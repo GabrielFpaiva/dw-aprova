@@ -25,6 +25,8 @@ export const ListarSolicitacoesOutputSchema = z.object({
 			solicitanteId: z.string(),
 			decisorId: z.string().nullable(),
 			motivoDecisao: z.string().nullable(),
+			criadaEm: z.date(),
+			decididaEm: z.date().nullable(),
 		}),
 	),
 })
@@ -66,6 +68,8 @@ export class ListarSolicitacoes extends Handler<
 				solicitanteId: solicitacao.solicitanteId.value,
 				decisorId: solicitacao.decisorId?.value ?? null,
 				motivoDecisao: solicitacao.motivoDecisao,
+				criadaEm: solicitacao.criadaEm,
+				decididaEm: solicitacao.decididaEm,
 			})),
 		}
 	}

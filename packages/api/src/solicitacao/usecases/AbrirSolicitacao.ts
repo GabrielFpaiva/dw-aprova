@@ -18,13 +18,37 @@ import type { ApplicationErrors } from '@solicitacao/errors'
 import { SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { exigirEtapaQueAdmiteTroca } from './AprovarSolicitacao'
 
-export const AbrirSolicitacaoInputSchema = z.object({
-	negociacaoId: z.uuid(),
-	tipo: z.enum(TipoSolicitacao),
-	motivo: z.string().min(1).max(500),
-	unidadeNovaId: z.uuid().nullish(),
-})
+export const AbrirSolicitacaoInputSchema = z
+	.object({
+		negociacaoId: z.uuid(),
+		tipo: z.enum(TipoSolicitacao),
+		motivo: z.string().trim().min(1).max(500),
+		unidadeNovaId: z.uuid().nullish(),
+	})
+	/**
+	 * As duas metades de uma regra só: `unidadeNovaId` só faz sentido junto de
+	 * `TROCA_DE_UNIDADE`. Sem isto, troca sem unidade nova respondia `UNIDADE_INDISPONIVEL`
+	 * — erro de estoque para o que é, na verdade, entrada incompleta — e cancelamento com
+	 * `unidadeNovaId` preenchido era descartado calado em vez de rejeitado.
+	 */
+	.superRefine((data, ctx) => {
+		if (data.tipo === TipoSolicitacao.TROCA_DE_UNIDADE && !data.unidadeNovaId) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['unidadeNovaId'],
+				message: 'troca exige unidadeNovaId',
+			})
+		}
+		if (data.tipo === TipoSolicitacao.CANCELAMENTO && data.unidadeNovaId) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['unidadeNovaId'],
+				message: 'cancelamento não admite unidadeNovaId',
+			})
+		}
+	})
 
 export const AbrirSolicitacaoOutputSchema = z.object({ id: z.string() })
 
@@ -84,6 +108,13 @@ export class AbrirSolicitacao extends Handler<
 			const unidadeNovaId = ehTroca ? (input.unidadeNovaId ?? null) : null
 
 			if (ehTroca) {
+				/**
+				 * Falha cedo, antes de tocar no estoque: prender a unidade nova por uma troca
+				 * que nunca poderia ser aprovada é o mesmo problema que o pré-bloqueio existe
+				 * para evitar, só que causado por nós.
+				 */
+				exigirEtapaQueAdmiteTroca(negociacao.etapa)
+
 				if (!unidadeNovaId) {
 					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
 						motivo: 'troca sem unidade nova',
