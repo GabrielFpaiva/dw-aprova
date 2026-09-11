@@ -16,11 +16,12 @@ export interface SolicitacaoProps {
 	motivoDecisao: string | null
 	decididaEm: Date | null
 	/**
-	 * Opcional de propósito: `criar()` sempre preenche com `now()`, e o Drizzle sempre lê de
-	 * `created_at`. Só falta em `restore()` chamado direto por teste de entidade — que não
-	 * fala da idade da solicitação — e aí cai no `now()` do momento do restore.
+	 * Obrigatório, sem fallback: é o que a fila do administrador usa para mostrar a idade da
+	 * solicitação enquanto a expiração automática não existe (adiada para o `pg_cron`). Um
+	 * `?? new Date()` aqui inventaria "criada agora" para uma linha sem data — a mais velha
+	 * pareceria a mais nova, o oposto do que este campo existe para fazer.
 	 */
-	criadaEm?: Date
+	criadaEm: Date
 }
 
 export type NovaSolicitacao = Pick<
@@ -117,7 +118,7 @@ export class Solicitacao extends AggregateRoot {
 			props.decisorId !== null ? new Id(props.decisorId) : null,
 			props.motivoDecisao,
 			props.decididaEm,
-			props.criadaEm ?? new Date(),
+			props.criadaEm,
 		)
 	}
 

@@ -127,6 +127,7 @@ describe('Solicitacao', () => {
 			motivo: 'cliente perdeu a renda',
 			unidadeNovaId: null,
 			motivoDecisao: null,
+			criadaEm: new Date(),
 		}
 
 		const pendenteComDecisor = tryCatch(() =>
@@ -161,6 +162,7 @@ describe('Solicitacao', () => {
 			motivoDecisao: null,
 			decididaEm: null,
 			estado: EstadoSolicitacao.PENDENTE,
+			criadaEm: new Date(),
 		}
 
 		const tipoDesconhecido = tryCatch(() =>
@@ -194,6 +196,7 @@ describe('Solicitacao', () => {
 				decisorId: ADMIN,
 				motivoDecisao: null,
 				decididaEm: new Date(),
+				criadaEm: new Date(),
 			}),
 		)
 		expect((error as BaseError).code).toBe('SOLICITACAO_CORROMPIDA')
@@ -212,6 +215,7 @@ describe('Solicitacao', () => {
 				decisorId: null,
 				motivoDecisao: null,
 				decididaEm: null,
+				criadaEm: new Date(),
 			}),
 		)
 		expect((error as BaseError).code).toBe('ID_INVALIDO')
@@ -230,6 +234,7 @@ describe('Solicitacao', () => {
 				decisorId: '' as unknown as string,
 				motivoDecisao: null,
 				decididaEm: new Date(),
+				criadaEm: new Date(),
 			}),
 		)
 		expect((error as BaseError).code).toBe('ID_INVALIDO')
