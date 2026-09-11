@@ -62,6 +62,8 @@ export class DrizzleInteresseRepository extends InteresseRepository {
 	 */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Interesse[]> {
 		if (escopo.tipo === 'NENHUM') return []
+		/** O correspondente entra depois que a venda começa: fila de interesse não é dele. */
+		if (escopo.tipo === 'ATRIBUIDOS') return []
 
 		const conn = tx ?? db
 		const query = conn

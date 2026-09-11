@@ -14,6 +14,24 @@ export const etapaNegociacao = pgEnum('etapa_negociacao', [
 ])
 
 /**
+ * As duas etapas que encerram a negociação. "Negociação ativa" é a negação desta lista —
+ * nos índices únicos parciais abaixo e em toda consulta que filtra por ativas.
+ *
+ * Mora aqui, junto da tabela, e não só em `ETAPAS_TERMINAIS` do domínio, porque quem
+ * consulta esta tabela de fora do módulo `negociacao` — o `cliente`, que alcança o
+ * correspondente através dela — não importa `@negociacao/*`: a dependência entre módulos
+ * aponta num sentido só. O teste `EtapaNegociacao.test.ts` prova que as duas listas não
+ * divergiram.
+ */
+export const ETAPAS_ENCERRADAS = [
+	'IMOVEL_ENTREGUE',
+	'CANCELADA',
+] as const satisfies readonly (typeof etapaNegociacao.enumValues)[number][]
+
+/** O mesmo texto que os índices parciais carregam no snapshot da migration. */
+const ETAPAS_ENCERRADAS_SQL = ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', ')
+
+/**
  * A venda, do bloqueio da unidade à entrega das chaves.
  *
  * **Dois índices únicos parciais, e cada um responde a uma pergunta diferente.** O de
@@ -56,10 +74,10 @@ export const negociacao = pgTable(
 	table => [
 		uniqueIndex('negociacao_unidade_ativa_unica')
 			.on(table.unidadeId)
-			.where(sql`${table.etapa} not in ('IMOVEL_ENTREGUE', 'CANCELADA')`),
+			.where(sql`${table.etapa} not in (${sql.raw(ETAPAS_ENCERRADAS_SQL)})`),
 		uniqueIndex('negociacao_cliente_ativa_unica')
 			.on(table.clienteId)
-			.where(sql`${table.etapa} not in ('IMOVEL_ENTREGUE', 'CANCELADA')`),
+			.where(sql`${table.etapa} not in (${sql.raw(ETAPAS_ENCERRADAS_SQL)})`),
 		/** A carga do correspondente é `count(*)` por este id, e é lida a cada distribuição. */
 		index('negociacao_correspondente_idx').on(table.correspondenteId),
 		index('negociacao_corretor_idx').on(table.corretorId),

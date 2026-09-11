@@ -45,6 +45,8 @@ export class MockInteresseRepository extends InteresseRepository {
 	 */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina): Promise<Interesse[]> {
 		if (escopo.tipo === 'NENHUM') return []
+		/** O correspondente entra depois que a venda começa: fila de interesse não é dele. */
+		if (escopo.tipo === 'ATRIBUIDOS') return []
 
 		const todos = [...this.registros.values()].reverse()
 		const noEscopo =

@@ -1,11 +1,29 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
-import { CORRETOR_ID, PAGINA_INTEIRA, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { interesse, negociacao, usuario } from '@shared/db/drizzle/schema'
+import {
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	PAGINA_INTEIRA,
+	semearContaDeAcesso,
+	semearCorretores,
+	semearUnidade,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { ClienteRepository } from './ClienteRepository'
 
 const CPF_A = '52998224725'
 const CPF_B = '15350946056'
+
+const CORRESPONDENTE_ID = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
+const OUTRO_CORRESPONDENTE = '7e2d3c4b-5a69-4877-8869-5b4c3d2e1f0a'
+const UNIDADE_A = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const UNIDADE_B = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
 
 describe('ClienteRepository', () => {
 	let testBed: TestBed
@@ -191,6 +209,146 @@ describe('ClienteRepository', () => {
 
 			expect(encontrados).toHaveLength(1)
 			expect(encontrados[0]?.cpf.value).toBe(CPF_A)
+		})
+	})
+	/**
+	 * O alcance do correspondente não é carteira: é a negociação atribuída a ele. Como o
+	 * `cliente` não fala com o módulo `negociacao`, a semeadura aqui grava as linhas direto —
+	 * o que importa para a consulta é a tabela, não o agregado.
+	 */
+	describe('escopo ATRIBUIDOS', () => {
+		beforeEach(async () => {
+			for (const [id, nome] of [
+				[CORRESPONDENTE_ID, 'Correspondente'],
+				[OUTRO_CORRESPONDENTE, 'Outro Correspondente'],
+			] as const) {
+				await semearContaDeAcesso(id)
+				await db.insert(usuario).values({
+					id,
+					nome,
+					email: `${nome.toLowerCase().replace(/ /g, '.')}@dwimoveisjp.com.br`,
+					papel: Papel.CORRESPONDENTE,
+				})
+			}
+			await semearUnidade(UNIDADE_A, { numero: '101' })
+			await semearUnidade(UNIDADE_B, { numero: '102' })
+		})
+
+		const clienteSalvo = async (cpf: string, corretorId = CORRETOR_ID) => {
+			const cliente = Cliente.create({ cpf, corretorId })
+			await repository.save(cliente)
+			return cliente.id.value
+		}
+
+		/** Uma negociação daquele cliente, atribuída (ou não) a um correspondente. */
+		const negociacaoDe = async (
+			clienteId: string,
+			unidadeId: string,
+			correspondenteId: string | null,
+			etapa: 'INICIADA' | 'CANCELADA' = 'INICIADA',
+		) => {
+			const [base] = await db
+				.insert(interesse)
+				.values({ id: randomUUID(), clienteId, unidadeId, corretorId: CORRETOR_ID })
+				.returning({ id: interesse.id })
+
+			await db.insert(negociacao).values({
+				id: randomUUID(),
+				clienteId,
+				unidadeId,
+				corretorId: CORRETOR_ID,
+				interesseId: base?.id as string,
+				correspondenteId,
+				etapa,
+				encerradaEm: etapa === 'CANCELADA' ? new Date() : null,
+				motivoEncerramento: etapa === 'CANCELADA' ? 'Cliente desistiu' : null,
+			})
+		}
+
+		const doCorrespondente = { tipo: 'ATRIBUIDOS', correspondenteId: CORRESPONDENTE_ID } as const
+
+		it('findMany devolve só os clientes das negociações atribuídas a ele', async () => {
+			const meu = await clienteSalvo(CPF_A)
+			await negociacaoDe(meu, UNIDADE_A, CORRESPONDENTE_ID)
+			await negociacaoDe(await clienteSalvo(CPF_B), UNIDADE_B, OUTRO_CORRESPONDENTE)
+
+			const encontrados = await repository.findMany(doCorrespondente, PAGINA_INTEIRA)
+
+			expect(encontrados.map(cliente => cliente.id.value)).toEqual([meu])
+		})
+
+		it('findMany não alcança o cliente sem negociação nenhuma', async () => {
+			await clienteSalvo(CPF_A)
+
+			expect(await repository.findMany(doCorrespondente, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		/** Entregue e cancelada não são atribuição viva — as mesmas duas que os índices excluem. */
+		it('findMany solta o cliente quando a negociação encerra', async () => {
+			const meu = await clienteSalvo(CPF_A)
+			await negociacaoDe(meu, UNIDADE_A, CORRESPONDENTE_ID, 'CANCELADA')
+
+			expect(await repository.findMany(doCorrespondente, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		/** `IN` e não `JOIN`: duas negociações do mesmo cliente duplicariam a linha na página. */
+		it('findMany não repete o cliente que já teve outra negociação', async () => {
+			const meu = await clienteSalvo(CPF_A)
+			await negociacaoDe(meu, UNIDADE_A, CORRESPONDENTE_ID, 'CANCELADA')
+			await negociacaoDe(meu, UNIDADE_B, CORRESPONDENTE_ID)
+
+			expect(await repository.findMany(doCorrespondente, PAGINA_INTEIRA)).toHaveLength(1)
+		})
+
+		it('findNoEscopo acha o cliente da negociação atribuída a ele', async () => {
+			const meu = await clienteSalvo(CPF_A)
+			await negociacaoDe(meu, UNIDADE_A, CORRESPONDENTE_ID)
+
+			expect((await repository.findNoEscopo(meu, doCorrespondente))?.id.value).toBe(meu)
+		})
+
+		it('findNoEscopo não acha o cliente de outro correspondente, nem o sem atribuição', async () => {
+			const alheio = await clienteSalvo(CPF_A)
+			await negociacaoDe(alheio, UNIDADE_A, OUTRO_CORRESPONDENTE)
+			const semDono = await clienteSalvo(CPF_B)
+			await negociacaoDe(semDono, UNIDADE_B, null)
+
+			expect(await repository.findNoEscopo(alheio, doCorrespondente)).toBeNull()
+			expect(await repository.findNoEscopo(semDono, doCorrespondente)).toBeNull()
+		})
+
+		it('findNoEscopo solta o cliente quando a negociação encerra', async () => {
+			const meu = await clienteSalvo(CPF_A)
+			await negociacaoDe(meu, UNIDADE_A, CORRESPONDENTE_ID, 'CANCELADA')
+
+			expect(await repository.findNoEscopo(meu, doCorrespondente)).toBeNull()
+		})
+	})
+
+	describe('findNoEscopo nos outros escopos', () => {
+		it('TODOS acha qualquer um, NENHUM não acha ninguém', async () => {
+			const cliente = Cliente.create({ cpf: CPF_A })
+			await repository.save(cliente)
+
+			expect((await repository.findNoEscopo(cliente.id.value, { tipo: 'TODOS' }))?.cpf.value).toBe(CPF_A)
+			expect(await repository.findNoEscopo(cliente.id.value, { tipo: 'NENHUM' })).toBeNull()
+		})
+
+		it('CARTEIRA acha o da própria e não o alheio', async () => {
+			const meu = Cliente.create({ cpf: CPF_A, corretorId: CORRETOR_ID })
+			const alheio = Cliente.create({ cpf: CPF_B, corretorId: OUTRO_CORRETOR })
+			await repository.save(meu)
+			await repository.save(alheio)
+			const escopo = { tipo: 'CARTEIRA', corretorId: CORRETOR_ID } as const
+
+			expect((await repository.findNoEscopo(meu.id.value, escopo))?.id.value).toBe(meu.id.value)
+			expect(await repository.findNoEscopo(alheio.id.value, escopo)).toBeNull()
+		})
+
+		it('id que não existe é null mesmo para quem alcança todos', async () => {
+			const inexistente = '00000000-0000-4000-8000-000000000000'
+
+			expect(await repository.findNoEscopo(inexistente, { tipo: 'TODOS' })).toBeNull()
 		})
 	})
 })

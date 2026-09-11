@@ -88,7 +88,12 @@ describe('ListarClientes', () => {
 		expect(error).toBeInstanceOf(ZodError)
 	})
 
-	it('o correspondente vê vazio enquanto Negociacao não existe', async () => {
+	/**
+	 * Agora é vazio por não haver negociação atribuída a ele, e não por regra de papel: o
+	 * correspondente alcança cliente, mas só os das negociações que são dele. O alcance com
+	 * atribuição de verdade está provado em `ClienteRepository.test.ts` e `ObterCliente.test.ts`.
+	 */
+	it('o correspondente vê vazio enquanto nada lhe foi atribuído', async () => {
 		const { clientes } = await listarClientes.execute({}, como(Papel.CORRESPONDENTE))
 
 		expect(clientes).toEqual([])

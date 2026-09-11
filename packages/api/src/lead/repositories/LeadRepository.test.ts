@@ -20,6 +20,8 @@ import { LeadRepository } from './LeadRepository'
 const CPF_A = '52998224725'
 const CPF_B = '15350946056'
 
+const CORRESPONDENTE_ID = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
+
 describe('LeadRepository', () => {
 	let testBed: TestBed
 	let leads: LeadRepository
@@ -140,6 +142,15 @@ describe('LeadRepository', () => {
 			expect(await leads.findById(lead.id.value, { tipo: 'NENHUM' })).toBeNull()
 		})
 
+		it('ATRIBUIDOS não acha lead nenhum, nem o do cliente sem carteira', async () => {
+			const meu = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const lead = Lead.create({ clienteId: meu.id.value })
+			await leads.save(lead)
+
+			const escopo = { tipo: 'ATRIBUIDOS', correspondenteId: CORRESPONDENTE_ID } as const
+			expect(await leads.findById(lead.id.value, escopo)).toBeNull()
+		})
+
 		it('cliente sem carteira não é de ninguém', async () => {
 			const semDono = await clienteSalvo(CPF_A)
 			const lead = Lead.create({ clienteId: semDono.id.value })
@@ -240,6 +251,23 @@ describe('LeadRepository', () => {
 			await leads.save(Lead.create({ clienteId: cliente.id.value }))
 
 			expect(await leads.findMany({ tipo: 'NENHUM' }, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		/**
+		 * O correspondente entra depois que a venda começa: a fila de lead não é dele. Sem
+		 * este caso tratado, ele cairia no ramo de quem alcança tudo e leria a fila inteira —
+		 * uma falha de permissão que não quebra compilação nenhuma.
+		 */
+		it('ATRIBUIDOS devolve vazio: lead não é do correspondente', async () => {
+			const cliente = await clienteSalvo(CPF_A, CORRETOR_ID)
+			await leads.save(Lead.create({ clienteId: cliente.id.value }))
+
+			const fila = await leads.findMany(
+				{ tipo: 'ATRIBUIDOS', correspondenteId: CORRESPONDENTE_ID },
+				PAGINA_INTEIRA,
+			)
+
+			expect(fila).toEqual([])
 		})
 	})
 })

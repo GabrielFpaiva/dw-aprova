@@ -15,6 +15,7 @@ import {
 } from '@test/support'
 import { InteresseRepository } from './InteresseRepository'
 
+const CORRESPONDENTE_ID = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
 const UNIDADE_A = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
 const UNIDADE_B = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
 
@@ -131,5 +132,21 @@ describe('InteresseRepository', () => {
 		await repository.save(novo())
 
 		expect(await repository.findMany({ tipo: 'NENHUM' }, PAGINA_INTEIRA)).toEqual([])
+	})
+
+	/**
+	 * O correspondente entra depois que a venda começa: a fila de interesse não é dele. Sem
+	 * este caso tratado, ele cairia no ramo de quem alcança tudo e leria a fila inteira — uma
+	 * falha de permissão que não quebra compilação nenhuma.
+	 */
+	it('o correspondente não alcança fila de interesse', async () => {
+		await repository.save(novo())
+
+		const fila = await repository.findMany(
+			{ tipo: 'ATRIBUIDOS', correspondenteId: CORRESPONDENTE_ID },
+			PAGINA_INTEIRA,
+		)
+
+		expect(fila).toEqual([])
 	})
 })

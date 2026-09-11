@@ -11,6 +11,8 @@ import { Papel } from '@shared/auth'
 export type EscopoDeClientes =
 	| { tipo: 'TODOS' }
 	| { tipo: 'CARTEIRA'; corretorId: string }
+	/** O correspondente alcança o cliente **através** da negociação atribuída a ele. */
+	| { tipo: 'ATRIBUIDOS'; correspondenteId: string }
 	| { tipo: 'NENHUM' }
 
 export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
@@ -20,13 +22,12 @@ export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 		case Papel.CORRETOR:
 			return { tipo: 'CARTEIRA', corretorId: usuario.id }
 		/**
-		 * O correspondente deveria enxergar o cliente dentro dos processos atribuídos, e os
-		 * agregados que definem "atribuído" — Negociacao e ProcessoCaixa — ainda não
-		 * existem. Até lá alcança ninguém, em vez de a gente inventar a regra de outra task.
-		 * É aqui que a mudança entra quando eles nascerem.
+		 * O correspondente enxerga o cliente dentro dos processos atribuídos a ele, e quem
+		 * define "atribuído" é a negociação. Quem responde a pergunta é o repositório, que
+		 * sabe consultar a tabela — aqui o escopo só carrega de quem é o processo.
 		 */
 		case Papel.CORRESPONDENTE:
-			return { tipo: 'NENHUM' }
+			return { tipo: 'ATRIBUIDOS', correspondenteId: usuario.id }
 		/** Nenhum dos dois opera carteira: o de imóveis cuida do estoque, o cliente usa o app. */
 		case Papel.ADMIN_IMOVEIS:
 		case Papel.CLIENTE:
@@ -57,6 +58,13 @@ export function alcanca(escopo: EscopoDeClientes, corretorId: string | null): bo
 			return true
 		case 'CARTEIRA':
 			return corretorId !== null && corretorId === escopo.corretorId
+		/**
+		 * A pergunta desta função é sobre carteira, e o correspondente não alcança por
+		 * carteira: quem responde por ele é o repositório, que sabe consultar a negociação.
+		 * Responder `true` aqui abriria todo cliente a todo correspondente.
+		 */
+		case 'ATRIBUIDOS':
+			return false
 		/** Enumerado pelo mesmo motivo de `escopoDe`: escopo novo tem que quebrar aqui. */
 		case 'NENHUM':
 			return false
