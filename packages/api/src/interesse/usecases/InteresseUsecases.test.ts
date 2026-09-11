@@ -1,0 +1,147 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
+import { Unidade } from '@estoque/entities'
+import { MockUnidadeRepository } from '@estoque/repositories'
+import { EstadoInteresse } from '@interesse/enums'
+import { MockInteresseRepository } from '@interesse/repositories'
+import { Papel } from '@shared/auth/Papel'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { AvancarInteresse, EncerrarInteresse, ListarInteresses, RegistrarInteresse } from './index'
+
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+
+const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = {
+	usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
+}
+const admin = { usuario: { id: CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+const novaUnidade = () =>
+	Unidade.criar({
+		empreendimentoId: EMPREENDIMENTO,
+		bloco: 'A',
+		numero: '101',
+		andar: 1,
+		planta: '2Q',
+		quartos: 2,
+		metragem: 48,
+		valor: '180000.00',
+	})
+
+describe('interesse · usecases', () => {
+	let interesses: MockInteresseRepository
+	let clientes: MockClienteRepository
+	let unidades: MockUnidadeRepository
+	let clienteId: string
+	let unidadeId: string
+
+	beforeEach(async () => {
+		interesses = new MockInteresseRepository()
+		clientes = new MockClienteRepository()
+		unidades = new MockUnidadeRepository()
+
+		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
+		await clientes.save(cliente)
+		clienteId = cliente.id.value
+
+		const unidade = novaUnidade()
+		await unidades.save(unidade)
+		unidadeId = unidade.id.value
+	})
+
+	const registrar = () =>
+		new RegistrarInteresse(interesses, clientes, unidades).execute({ unidadeId }, { clienteId })
+
+	it('o app registra o interesse e ele nasce RECEBIDO', async () => {
+		const { id } = await registrar()
+
+		expect((await interesses.findById(id))?.estado).toBe(EstadoInteresse.RECEBIDO)
+	})
+
+	/** O `clienteId` sai do token. Aceitá-lo no corpo deixaria qualquer um falar pelo outro. */
+	it('sem token de cliente, ninguém registra interesse', async () => {
+		const { error } = await tryCatchAsync(() =>
+			new RegistrarInteresse(interesses, clientes, unidades).execute({ unidadeId }, {}),
+		)
+
+		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')
+	})
+
+	it('copia o corretor da carteira no nascimento', async () => {
+		const { id } = await registrar()
+
+		expect((await interesses.findById(id))?.corretorId?.value).toBe(CORRETOR)
+	})
+
+	it('não registra interesse em unidade que já saiu do estoque', async () => {
+		const unidade = await unidades.findById(unidadeId)
+		if (!unidade) throw new Error('unidade não semeada')
+		unidade.entrarEmNegociacao()
+		await unidades.save(unidade)
+
+		const { error } = await tryCatchAsync(registrar)
+
+		expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
+	})
+
+	it('o corretor avança a própria fila', async () => {
+		const { id } = await registrar()
+
+		const { estado } = await new AvancarInteresse(interesses).execute({ id }, corretor)
+
+		expect(estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
+	})
+
+	it('o corretor não mexe no interesse de outra carteira', async () => {
+		const { id } = await registrar()
+
+		const { error } = await tryCatchAsync(() =>
+			new AvancarInteresse(interesses).execute({ id }, outroCorretor),
+		)
+
+		expect((error as BaseError).code).toBe('INTERESSE_NAO_ENCONTRADO')
+	})
+
+	it('o administrador geral alcança qualquer interesse', async () => {
+		const { id } = await registrar()
+
+		const { estado } = await new AvancarInteresse(interesses).execute({ id }, admin)
+
+		expect(estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
+	})
+
+	it('encerrar marca NAO_SELECIONADO', async () => {
+		const { id } = await registrar()
+
+		const { estado } = await new EncerrarInteresse(interesses).execute({ id }, corretor)
+
+		expect(estado).toBe(EstadoInteresse.NAO_SELECIONADO)
+	})
+
+	it('o cliente não opera o Hub', async () => {
+		await registrar()
+
+		const { error } = await tryCatchAsync(() =>
+			new ListarInteresses(interesses).execute(
+				{},
+				{ usuario: { id: clienteId, email: 'c@dw.com', papel: Papel.CLIENTE } },
+			),
+		)
+
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+
+	it('a fila do corretor traz o que é dele', async () => {
+		await registrar()
+
+		const { interesses: fila } = await new ListarInteresses(interesses).execute({}, corretor)
+
+		expect(fila).toHaveLength(1)
+		expect(fila[0]?.unidadeId).toBe(unidadeId)
+	})
+})
