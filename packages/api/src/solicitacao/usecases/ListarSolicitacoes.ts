@@ -51,14 +51,9 @@ export class ListarSolicitacoes extends Handler<
 		 * O `solicitanteId` do corretor vem do contexto, nunca da entrada: aceitar filtro de
 		 * solicitante no query string deixaria um corretor ler a fila do outro.
 		 */
-		const escopo =
-			usuario.papel === Papel.ADMIN_GERAL ? {} : { solicitanteId: usuario.id }
+		const escopo = usuario.papel === Papel.ADMIN_GERAL ? {} : { solicitanteId: usuario.id }
 
-		const encontradas = await this.solicitacoes.findMany(
-			{ ...escopo, estado: input.estado },
-			input,
-			ctx.tx,
-		)
+		const encontradas = await this.solicitacoes.findMany({ ...escopo, estado: input.estado }, input, ctx.tx)
 
 		return {
 			solicitacoes: encontradas.map(solicitacao => ({
