@@ -22,7 +22,10 @@ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const CORRESPONDENTE = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
+const ADMIN = '3f6a1c85-2b9d-4e70-8a12-6d4f8b3c9e05'
+
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
 
 describe('IniciarNegociacao', () => {
 	let negociacoes: MockNegociacaoRepository
@@ -190,6 +193,19 @@ describe('IniciarNegociacao', () => {
 
 		expect((await interesses.findById(doMesmoCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
 		expect((await interesses.findById(deOutroCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
+	})
+
+	/**
+	 * O admin tem escopo TODOS e não passa pela checagem de carteira do `carregarNoAlcance` —
+	 * a negociação tem que nascer com o dono do interesse, não com quem apertou o botão, senão
+	 * o corretor que atendeu o cliente some da própria lista de negociações.
+	 */
+	it('o admin inicia negociação da fila de outro corretor e o dono continua sendo o corretor', async () => {
+		const interesseId = await cenario()
+
+		const { id } = await usecase().execute({ interesseId }, admin)
+
+		expect((await negociacoes.findById(id))?.corretorId.value).toBe(CORRETOR)
 	})
 
 	it('o corretor não inicia negociação a partir da fila de outro', async () => {
