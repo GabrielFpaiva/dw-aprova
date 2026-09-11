@@ -14,6 +14,8 @@ import { rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno } from '@negociacao/handlers'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { createApp } from '@shared/http/App'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
@@ -26,6 +28,7 @@ registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
 registerAll(container, EQUIPE_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
+registerAll(container, NEGOCIACAO_REGISTRY.real)
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
@@ -39,6 +42,8 @@ const app = createApp(
 		equipeInterno,
 		interesseExterno,
 		interesseInterno,
+		negociacaoExterno,
+		negociacaoInterno,
 	],
 	{ origens },
 )

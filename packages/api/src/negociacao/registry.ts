@@ -1,9 +1,26 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DrizzleNegociacaoRepository, MockNegociacaoRepository, NegociacaoRepository } from './repositories'
-import { IniciarNegociacao } from './usecases'
+import {
+	AvancarEtapa,
+	IniciarNegociacao,
+	ListarNegociacoes,
+	ObterMinhaNegociacao,
+	ObterNegociacao,
+} from './usecases'
 
-const usecases: InstanceRegistry['mock'] = [{ token: IniciarNegociacao, instance: IniciarNegociacao }]
+const usecases: InstanceRegistry['mock'] = [
+	{ token: AvancarEtapa, instance: AvancarEtapa },
+	{ token: IniciarNegociacao, instance: IniciarNegociacao },
+	{ token: ListarNegociacoes, instance: ListarNegociacoes },
+	{ token: ObterMinhaNegociacao, instance: ObterMinhaNegociacao },
+	{ token: ObterNegociacao, instance: ObterNegociacao },
+]
 
+/**
+ * Só os tokens deste módulo. `InteresseRepository`, `UnidadeRepository` e
+ * `EscolherCorrespondente` vêm dos registries de origem — no teste, passando todos ao
+ * `TestBed`; em produção, pelo `src/index.ts`.
+ */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [{ token: NegociacaoRepository, instance: MockNegociacaoRepository }, ...usecases],
 	integration: [{ token: NegociacaoRepository, instance: DrizzleNegociacaoRepository }, ...usecases],

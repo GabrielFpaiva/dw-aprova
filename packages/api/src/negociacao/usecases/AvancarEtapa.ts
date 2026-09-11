@@ -1,0 +1,101 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UnidadeRepository } from '@estoque/repositories'
+import type { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao, MOVIMENTO_DE_UNIDADE } from '@negociacao/enums'
+import type { ApplicationErrors } from '@negociacao/errors'
+import { escopoDeNegociacoes, moverUnidade } from '@negociacao/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const AvancarEtapaInputSchema = z.object({ id: z.uuid() })
+export const AvancarEtapaOutputSchema = z.object({ etapa: z.enum(EtapaNegociacao) })
+
+/**
+ * Carrega a negociação já filtrada pelo alcance de quem pediu.
+ *
+ * Fora do alcance responde `NEGOCIACAO_NAO_ENCONTRADA`, e não 403, pelo mesmo motivo do
+ * interesse: 403 confirmaria a existência daquele id para quem não devia enxergá-lo.
+ *
+ * Exportada porque `ObterNegociacao` e os usecases de solicitação fazem a mesma pergunta.
+ */
+export async function carregarNegociacaoNoAlcance(
+	negociacoes: NegociacaoRepository,
+	id: string,
+	usuario: AuthenticatedUser,
+	tx?: Transaction,
+): Promise<Negociacao> {
+	const negociacao = await negociacoes.findById(id, tx)
+	const escopo = escopoDeNegociacoes(usuario)
+
+	const alcanca =
+		negociacao !== null &&
+		(escopo.tipo === 'TODAS' ||
+			(escopo.tipo === 'DO_CORRETOR' && negociacao.corretorId.value === escopo.corretorId) ||
+			(escopo.tipo === 'DO_CORRESPONDENTE' && negociacao.correspondenteId?.value === escopo.correspondenteId))
+
+	if (!negociacao || !alcanca) {
+		throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCONTRADA', { id })
+	}
+
+	return negociacao
+}
+
+/**
+ * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
+ *
+ * Não produz `CANCELADA`: cancelar depois de iniciada passa pelo administrador, que é a
+ * decisão que a DW quis fora da mão do corretor.
+ */
+@injectable()
+export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof AvancarEtapaOutputSchema> {
+	readonly name = 'avancar_etapa'
+	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	readonly inputSchema = AvancarEtapaInputSchema
+	readonly outputSchema = AvancarEtapaOutputSchema
+
+	constructor(
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly unidades: UnidadeRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const usuario = ctx.usuario as AuthenticatedUser
+
+		return this.withTransaction(ctx, async transaction => {
+			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, transaction)
+
+			negociacao.avancar()
+			await this.negociacoes.save(negociacao, transaction)
+
+			const movimento = MOVIMENTO_DE_UNIDADE[negociacao.etapa]
+			if (movimento) {
+				const unidade = await this.unidades.findById(negociacao.unidadeId.value, transaction)
+				if (!unidade) {
+					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
+						unidadeId: negociacao.unidadeId.value,
+					})
+				}
+
+				await moverUnidade(
+					this.unidades,
+					unidade,
+					u => (movimento === 'RESERVAR' ? u.reservar() : u.vender()),
+					{ usuarioId: usuario.id, motivo: `negociação em ${negociacao.etapa}` },
+					transaction,
+				)
+			}
+
+			return { etapa: negociacao.etapa }
+		})
+	}
+}
