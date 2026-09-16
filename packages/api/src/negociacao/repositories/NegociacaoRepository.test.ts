@@ -1,0 +1,141 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { Interesse } from '@interesse/entities'
+import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
+import { InteresseRepository } from '@interesse/repositories'
+import { Negociacao } from '@negociacao/entities'
+import { INSTANCE_REGISTRY } from '@negociacao/registry'
+import {
+	CLIENTE_ID,
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	PAGINA_INTEIRA,
+	semearCliente,
+	semearCorretores,
+	semearUnidade,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { NegociacaoRepository } from './NegociacaoRepository'
+
+const UNIDADE_A = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const UNIDADE_B = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
+
+describe('NegociacaoRepository', () => {
+	let testBed: TestBed
+	let repository: NegociacaoRepository
+	let interesses: InteresseRepository
+
+	beforeAll(async () => {
+		testBed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, INTERESSE_REGISTRY],
+			tables: TABELAS,
+		})
+		repository = testBed.resolve(NegociacaoRepository)
+		interesses = testBed.resolve(InteresseRepository)
+	})
+
+	beforeEach(async () => {
+		await testBed.reset()
+		await semearCorretores()
+		await semearCliente()
+		await semearUnidade(UNIDADE_A, { numero: '101' })
+		await semearUnidade(UNIDADE_B, { numero: '102' })
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	/** A FK exige o interesse antes: negociação nasce sempre de um. */
+	const comInteresse = async (unidadeId: string, clienteId = CLIENTE_ID) => {
+		const interesse = Interesse.criar({ clienteId, unidadeId, corretorId: CORRETOR_ID })
+		await interesses.save(interesse)
+		return interesse.id.value
+	}
+
+	const nova = async (unidadeId: string, clienteId = CLIENTE_ID, corretorId = CORRETOR_ID) =>
+		Negociacao.criar({
+			clienteId,
+			unidadeId,
+			corretorId,
+			interesseId: await comInteresse(unidadeId, clienteId),
+			correspondenteId: null,
+		})
+
+	it('grava e lê pelo id', async () => {
+		const negociacao = await nova(UNIDADE_A)
+		await repository.save(negociacao)
+
+		expect((await repository.findById(negociacao.id.value))?.unidadeId.value).toBe(UNIDADE_A)
+	})
+
+	it('acha a ativa do cliente e da unidade', async () => {
+		const negociacao = await nova(UNIDADE_A)
+		await repository.save(negociacao)
+
+		expect((await repository.findAtivaDoCliente(CLIENTE_ID))?.id.value).toBe(negociacao.id.value)
+		expect((await repository.findAtivaDaUnidade(UNIDADE_A))?.id.value).toBe(negociacao.id.value)
+	})
+
+	it('a cancelada some das buscas por ativa, e a unidade fica livre para outra', async () => {
+		const negociacao = await nova(UNIDADE_A)
+		await repository.save(negociacao)
+		negociacao.cancelar('cliente desistiu')
+		await repository.save(negociacao)
+
+		expect(await repository.findAtivaDaUnidade(UNIDADE_A)).toBeNull()
+
+		const outroCliente = await semearCliente(randomUUID(), '15350946056')
+		const outra = await nova(UNIDADE_A, outroCliente)
+		await repository.save(outra)
+
+		expect((await repository.findAtivaDaUnidade(UNIDADE_A))?.id.value).toBe(outra.id.value)
+	})
+
+	it('a troca de unidade sobrevive à regravação', async () => {
+		const negociacao = await nova(UNIDADE_A)
+		await repository.save(negociacao)
+		negociacao.trocarUnidade(UNIDADE_B)
+		await repository.save(negociacao)
+
+		expect((await repository.findById(negociacao.id.value))?.unidadeId.value).toBe(UNIDADE_B)
+	})
+
+	it('o corretor só enxerga as suas', async () => {
+		const outroCliente = await semearCliente(randomUUID(), '15350946056')
+		await repository.save(await nova(UNIDADE_A, CLIENTE_ID, CORRETOR_ID))
+		await repository.save(await nova(UNIDADE_B, outroCliente, OUTRO_CORRETOR))
+
+		const doCorretor = await repository.findMany(
+			{ tipo: 'DO_CORRETOR', corretorId: CORRETOR_ID },
+			PAGINA_INTEIRA,
+		)
+
+		expect(doCorretor).toHaveLength(1)
+		expect(doCorretor[0]?.corretorId.value).toBe(CORRETOR_ID)
+	})
+
+	/**
+	 * Um por vez, e não em lote: `created_at` é `now()`, que numa transação só devolve o
+	 * mesmo instante para todas as linhas — e aí o teste mediria o desempate por `id`, não
+	 * a data. Ver o mesmo teste em `InteresseRepository.test.ts`.
+	 */
+	it('devolve a mais nova primeiro, dentro do corretor', async () => {
+		const outroCliente = await semearCliente(randomUUID(), '15350946056')
+		const a = await nova(UNIDADE_A, CLIENTE_ID, CORRETOR_ID)
+		await repository.save(a)
+		const b = await nova(UNIDADE_B, outroCliente, CORRETOR_ID)
+		await repository.save(b)
+
+		const pagina = await repository.findMany({ tipo: 'DO_CORRETOR', corretorId: CORRETOR_ID }, PAGINA_INTEIRA)
+
+		expect(pagina.map(negociacao => negociacao.id.value)).toEqual([b.id.value, a.id.value])
+	})
+
+	it('quem não alcança nenhuma não consulta o banco', async () => {
+		await repository.save(await nova(UNIDADE_A))
+
+		expect(await repository.findMany({ tipo: 'NENHUMA' }, PAGINA_INTEIRA)).toEqual([])
+	})
+})

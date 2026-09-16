@@ -1,128 +1,133 @@
-# Sprint atual — Fundação do domínio comercial
+# Sprint atual — Financiamento, documento e a porta do Hub
 
-Reescrita em **08/09/2026**, depois da auditoria do board. A versão anterior descrevia nove
-tarefas que **foram deletadas**; ver "O que mudou no board" abaixo.
+Reescrita em **11/09/2026**, depois de a fundação do domínio comercial fechar. A versão
+anterior (08/09) descrevia a sprint dos três agregados de fundação; o que ela registrou de
+histórico está resumido em "Sprints anteriores".
 
 - [Sprint Atual](https://app.clickup.com/90171414705/v/li/901716835791)
 - [Plano das três sprints](https://app.clickup.com/90171414705/v/dc/2kza565h-877/2kza565h-57)
-- Specs de implementação em `docs/specs/`
-
-## O que mudou no board em 08/09
-
-O folder tinha **duas taxonomias sobre o mesmo trabalho**. As 25 tarefas de 03/09 recortam
-por agregado e entrega (`API · Empreendimento e Unidade`, `Hub · Visão do administrador`);
-as 30 subtarefas de 04/09 recortavam por persona, cinco por área
-(`Definir regras / Implementar backend / Construir telas / Testar / Integrar`), sem spec.
-
-`Implementar backend da visão do administrador` era, sozinha, `Usuario e equipe` +
-`Empreendimento e Unidade` + `Cliente e Lead` + `Negociação` + `Financiamento Caixa` +
-`Auditoria`. A versão anterior deste documento avisava "não implementar os mesmos agregados
-novamente nas tasks de cada visão" — o aviso era necessário porque o board induzia o erro.
-
-**As 30 foram deletadas.** O recorte por agregado ficou como o único.
-
-Também corrigido:
-
-- `API · Fundação HTTP` estava `pendente` e sem responsável, com a própria descrição dizendo
-  "Feito em 03/09/2026". Marcada concluída e movida para `Concluídos`.
-- O agregado `Jornada` (PR #3) **não tinha tarefa nenhuma**. Criada retroativamente como
-  concluída: [86e35yjzr](https://app.clickup.com/t/86e35yjzr).
-- As 4 tarefas de Infra e as 2 de Landing concluídas estavam em `Backlog` e em
-  `Próxima Sprint`. Movidas para `Concluídos`, que estava vazia.
-- Os 4 defeitos conhecidos da `Jornada` não tinham tarefa. Criada
-  [86e35yk9g](https://app.clickup.com/t/86e35yk9g), com os quatro confirmados no código.
+- Specs de implementação em `docs/specs/` e `docs/superpowers/specs/`
 
 ## Sprint Atual
 
-| Responsável | Tarefa | Spec |
+| Responsável | Tarefa | Estado |
 |---|---|---|
-| Gabriel | [API · Dívida técnica da Jornada](https://app.clickup.com/t/86e35yk9g) | na própria task |
-| Gabriel | [API · Empreendimento e Unidade](https://app.clickup.com/t/86e34a8r2) | `docs/specs/api-empreendimento-e-unidade.md` |
-| Gabriel *(era PABLO ROCHA)* | [API · Usuario e equipe](https://app.clickup.com/t/86e34a8rj) — **implementada**, branch `feat/usuario-e-equipe` | `docs/specs/api-usuario-e-equipe.md` · design em `docs/superpowers/specs/2026-09-09-usuario-e-equipe-design.md` |
-| Cauet nunes | [API · Cliente e Lead](https://app.clickup.com/t/86e34a8t5) | `docs/specs/api-cliente-e-lead.md` |
+| Gabriel | [API · Interesse, negociação e solicitações administrativas](https://app.clickup.com/t/86e34a8u0) | **concluída** — PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) |
+| Cauet nunes | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | entra agora |
+| Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | entra agora |
+| Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
 
-Três agregados de fundação, um por pessoa, mais a dívida técnica. `Usuario e equipe` não
-depende de ninguém e pode começar já. `Cliente e Lead` referencia unidade e o código do
-corretor, então o `Lead` vem primeiro e o `Cliente` depois das outras duas.
+### Ordem, e por quê
 
-`API · Cliente e Lead` está `em progresso` com o Cauet desde 04/09 sem código em nenhuma
-branch inspecionada. Confirmar com ele antes de recomeçar do zero.
+1. ~~**Mergear a `feat/negociacao` antes de tudo.**~~ Feito em 16/09, pela PR #28.
+   Financiamento e documento apontam para a negociação; documento conta o prazo de 30 dias a
+   partir dela. Trabalhar em cima de uma branch não mesclada repetiria o problema que a
+   `feat/usuario-e-equipe` teve ao sair de `feat/cliente-e-lead`.
+2. **Financiamento Caixa** é o que tira o port `ProcessosDoCorrespondente` do improviso.
+   Hoje ele conta negociações ativas porque não havia processo; quando `ProcessoCaixa`
+   existir, decidir se a carga passa a contar processos — e se passar, muda a implementação
+   Drizzle, não os usecases de equipe.
+3. **Documento** depende do storage privado (pronto) e da negociação. `EventoAuditoria` é da
+   task 86e34a8w1 e ainda não existe: seguir o precedente de `redistribuicao` — tabela
+   append-only própria, trocada depois sem mexer em usecase.
+4. **Telas de acesso** destravam as outras 29 telas do Hub — nenhuma roda sem login. O
+   Supabase Auth e o fluxo de convite já existem na API; a tela 04 consome o aceite de
+   convite, e precisa distinguir convite expirado de convite já usado, que a API separa.
 
-## Ordem, e por quê
+## Entrega da sprint anterior — 11/09
 
-1. **Dívida técnica da Jornada primeiro.** A `Jornada` é o molde que os três agregados novos
-   vão copiar. `restore()` sem revalidação e mock guardando por referência viram três cópias
-   do mesmo defeito se não forem consertados antes.
-2. **Empreendimento e Unidade.** Cliente, interesse, negociação e financiamento apontam para
-   uma unidade. É a raiz.
-3. **Negociação antes de financiamento e acompanhamento** (próxima sprint). Uma negociação
-   ativa por unidade e troca atômica antes de integrar corretor e correspondente.
-4. **Contratos e testes de permissão antes das telas.** Esta sprint entrega fundação;
-   notificações, auditoria consultável e push seguem o plano original.
+`API · Interesse, negociação e solicitações administrativas` fechou tudo que a task listava
+como "a concluir". Verificado no código, não só no relato:
 
-## Usuario e equipe, em 09/09
+- Migration **0009** com as três tabelas e as cinco constraints (índices únicos parciais),
+  todas com RLS ligada.
+- `interesse`, `negociacao` e `solicitacao`: entidade, repositório Mock e Drizzle, usecases
+  e handlers, no molde de `jornada`.
+- As duas pendências herdadas de `Usuario e equipe` fecharam: `DrizzleProcessosDoCorrespondente`
+  conta negociações ativas de verdade e ganhou suíte de integração própria; `ListarEquipe`
+  parou de responder carga zero.
+- O correspondente passou a alcançar os clientes atribuídos a ele por negociação.
+- Concorrência provada **contra o Postgres**: `IniciarNegociacao.corrida.test.ts`,
+  `AbrirSolicitacao.corrida.test.ts`, `RegistrarInteresse.integracao.test.ts`.
 
-Passou para o Gabriel: estava com o Pablo desde 08/09 e não avançou.
+Duas regras entraram depois da validação de 11/09, no que era trabalho ainda não commitado
+em `src/solicitacao` — hoje os commits `db3e410`, `820e941` e `e64d9f0`:
 
-Entregue na branch `feat/usuario-e-equipe`, que **sai de `feat/cliente-e-lead`** e por isso só
-mescla depois do PR #24. Migration **0008**.
+- Regra nova `ETAPA_NAO_ADMITE_TROCA`. Depois de `CONTRATO_ASSINADO` o contrato é de um
+  imóvel específico, então trocar vira cancelar o contrato e abrir outra negociação. A
+  checagem roda na abertura **e de novo na aprovação**, porque a etapa pode avançar entre as
+  duas — sem a segunda, a aprovação reaponta a unidade nova e só então `vender()` recusa a
+  transição, deixando a venda travada sem rota de saída além de cancelar.
+- `devolverUnidadeNova` parou de retornar em silêncio quando a unidade não é encontrada. Há
+  FK para `unidade`, então isso é corrupção, e engolir produzia exatamente o apartamento
+  preso sem erro nenhum que o helper existe para evitar.
 
-**145 testes novos**, e a suíte inteira em 447 (era 441 antes de subir a `feat/cliente-e-lead`).
-`bun run tsc`, `bun run lint` e `bun test` limpos, e a API sobe sem `TypeInfo not known`.
+Validação refeita em **16/09**, sobre os 25 commits, com o Postgres da 5437 de pé:
 
-Três decisões que a spec não tomava estão em
-`docs/superpowers/specs/2026-09-09-usuario-e-equipe-design.md`:
+- `bun run tsc`: passou nos dois projetos.
+- `bun run lint`: 334 arquivos, zero diagnóstico.
+- `bun run test`: **631 testes, zero falhas** — 621 na API em 70 arquivos, 10 no site.
 
-1. **O convite é nosso, a conta é do Auth.** Tabela `convite` com token hasheado; a conta no
-   Supabase Auth nasce no aceite, por um port `ContasDeAcesso`. Delegar ao `inviteUserByEmail`
-   perderia a distinção entre convite expirado e convite já usado, que a tela precisa fazer.
-2. **A carga do correspondente entra por port.** `ProcessosDoCorrespondente` — o agregado de
-   financiamento é da próxima sprint. A implementação Drizzle responde carga zero e recusa
-   transferir, e é trocada sem tocar em usecase nenhum.
-3. **A auditoria da redistribuição ganhou tabela própria**, `redistribuicao`, append-only,
-   até `EventoAuditoria` existir.
+Com isso a branch virou a PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) e a
+task foi para `Concluídos`.
 
-**O que fica em aberto, e precisa entrar na task de Negociação/Financiamento:**
+## O board, em 11/09
 
-- A atomicidade do lote está provada **contra o mock**, não contra o Postgres. Quando a tabela
-  de processos existir, aquele teste precisa ser refeito em modo `integration`.
-- `ListarEquipe` mostra carga zero para todo mundo enquanto o port não tiver tabela.
-- `AceitarConvite` tem uma janela documentada: a conta no Auth é criada antes do `COMMIT`
-  porque a FK exige, então um commit que falhe depois deixa conta órfã. Fechar exigiria
-  transação distribuída entre Postgres e Auth.
+As quatro movimentações foram feitas: `86e35yk9g` (dívida técnica da Jornada) saiu de
+`Sprint Atual` para `Concluídos`, e `86e34a8ug`, `86e34a8v1` e `86e34a8x3` saíram do
+`Backlog` para `Sprint Atual`. Conferido relendo as três listas.
 
-Também corrigido de caminho: o `.env` da raiz estava sem `SUPABASE_URL`,
-`SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_BUCKET_DOCUMENTOS`, que o `.env.example` já traz.
-Sem elas, toda rota que resolve um serviço do Supabase responde 500 — inclusive as de
-storage, que já existiam.
+`Backlog` ficou com 11, `Sprint Atual` com 4 e `Concluídos` com 12. `Próxima Sprint` segue
+vazia de propósito — a proposta para ela é `API · Auditoria, notificações e rotinas
+periódicas` (Pablo), `Hub · Visão do administrador` (Gabriel) e `Hub · Visão do corretor`
+(Cauet), a decidir quando esta sprint fechar.
+
+Nota de ferramenta: mover task entre Lists **não passa pela API v2** — `PUT /task/{id}` com
+`list_id` devolve 200 e não move nada, e `POST /list/{id}/task/{task_id}` devolve
+`403 TIML_001`, porque o plano não tem *Tasks in Multiple Lists*. Quem move é o
+`clickup_move_task` do MCP, que usa outro caminho.
+
+## Sprints anteriores
+
+**08/09 — fundação do domínio comercial.** Entregues e em `Concluídos`: `Empreendimento e
+Unidade` (PR #23), `Cliente e Lead` (PR #24), `Usuario e equipe` (PR #26, passou do Pablo
+para o Gabriel em 09/09, 145 testes novos) e a dívida técnica da `Jornada`.
+
+Na mesma data o board foi auditado: o folder tinha **duas taxonomias sobre o mesmo trabalho**
+— 25 tarefas por agregado e entrega, e 30 subtarefas por persona sem spec, em que
+`Implementar backend da visão do administrador` era sozinha seis agregados. **As 30 foram
+deletadas**; o recorte por agregado ficou como o único. Também nessa auditoria: `API ·
+Fundação HTTP` estava `pendente` com a própria descrição dizendo que estava feita; o agregado
+`Jornada` não tinha tarefa nenhuma e ganhou uma retroativa ([86e35yjzr](https://app.clickup.com/t/86e35yjzr));
+os 4 defeitos conhecidos da `Jornada` viraram a [86e35yk9g](https://app.clickup.com/t/86e35yk9g).
+
+Decisões de design que a implementação tomou e a spec não tinha estão em
+`docs/superpowers/specs/` — em especial `2026-09-09-usuario-e-equipe-design.md` (o convite é
+nosso, a conta é do Auth; a carga do correspondente entra por port; a auditoria da
+redistribuição ganhou tabela própria) e `2026-09-10-negociacao-design.md`.
+
+Uma janela segue documentada e aberta: `AceitarConvite` cria a conta no Auth antes do
+`COMMIT`, porque a FK exige. Um commit que falhe depois deixa conta órfã, e fechar isso
+exigiria transação distribuída entre Postgres e Auth.
 
 ## Estado real do projeto
 
 | Frente | Evidência no repositório local |
 |---|---|
 | Fundação | Bun + Nx, Hono, Zod, DI, transações e CI configurados |
-| Jornada | Agregado com 15 estados, `IniciarJornada`, `ObterJornada`; só `GET /jornada` exposto |
-| Auth | JWT/JWKS, perfil ativo e papel consultado em `usuario`, autorização no `Handler` |
-| Banco | Quatro migrations Drizzle; tabelas `jornada` e `usuario`; Supabase local na 5437 |
-| Storage | Implementação real e mock; bucket privado e URLs assinadas, contrato testado |
+| Jornada | 15 estados, `GET /jornada`; os 4 defeitos conhecidos, corrigidos |
+| Auth | JWT/JWKS, perfil ativo e papel em `usuario`, autorização no `Handler`; convite com token hasheado |
+| Banco | Nove migrations Drizzle; Supabase local na 5437 |
+| Storage | Implementação real e mock; bucket privado e URLs assinadas |
+| Estoque | `Empreendimento` e `Unidade` com estados e histórico |
+| Cliente e Lead | Carteira, fila de leads e alcance por papel |
+| Equipe | Convite, papéis, código do corretor, redistribuição individual e em lote |
+| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — em `feat/negociacao`, ainda não na `main` |
+| Financiamento | Nada além do port `ProcessosDoCorrespondente` |
+| Documento | Nada além da infra de storage |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
 | App | `packages/app` ainda não existe |
 | Hub | Rotas e telas `/dwhub` ainda não existem; há wireframes e especificações |
-| Domínio comercial | Nenhum agregado de estoque, cliente/lead, negociação, documento ou financiamento |
-
-## Validação em 08/09
-
-- `bun run tsc`: passou para API e site.
-- `bun run lint`: passou após excluir `exports/` do Biome.
-- `bun run test`: **125 passaram, zero falhas** — 115 na API, 10 no site.
-- Os 4 defeitos da `Jornada` foram reconfirmados no código na branch
-  `fix/video-e-fotos-revisados`.
-
-## Nota sobre o ClickUp
-
-Em 08/09 a conta bateu o limite de requisições da API — bloqueio de 24h, leitura inclusive.
-As três specs de `docs/specs/` **ainda não foram coladas nas tasks**. Fazer isso quando o
-limite liberar.
 
 ## Critério de pronto
 

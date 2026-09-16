@@ -1,0 +1,128 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Unidade } from '@estoque/entities'
+import { EstadoUnidade } from '@estoque/enums'
+import { MockUnidadeRepository } from '@estoque/repositories'
+import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { Papel } from '@shared/auth/Papel'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { AvancarEtapa, ListarNegociacoes, ObterMinhaNegociacao, ObterNegociacao } from './index'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const CORRESPONDENTE = '2e5d9c83-4f6a-4b7c-8d19-3a6b2c4d5e70'
+const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+
+const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
+}
+
+describe('negociacao · usecases', () => {
+	let negociacoes: MockNegociacaoRepository
+	let unidades: MockUnidadeRepository
+	let negociacaoId: string
+	let unidadeId: string
+
+	beforeEach(async () => {
+		negociacoes = new MockNegociacaoRepository()
+		unidades = new MockUnidadeRepository()
+
+		const unidade = Unidade.criar({
+			empreendimentoId: EMPREENDIMENTO,
+			bloco: 'A',
+			numero: '101',
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: 48,
+			valor: '180000.00',
+		})
+		unidade.entrarEmNegociacao()
+		await unidades.save(unidade)
+		unidadeId = unidade.id.value
+
+		const negociacao = Negociacao.criar({
+			clienteId: CLIENTE,
+			unidadeId,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: CORRESPONDENTE,
+		})
+		await negociacoes.save(negociacao)
+		negociacaoId = negociacao.id.value
+	})
+
+	const avancar = (ctx = corretor) =>
+		new AvancarEtapa(negociacoes, unidades).execute({ id: negociacaoId }, ctx)
+
+	it('avança para o financiamento sem mexer na unidade', async () => {
+		const { etapa } = await avancar()
+
+		expect(etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+
+	it('o contrato assinado reserva a unidade, e a entrega vende', async () => {
+		await avancar()
+		await avancar()
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.RESERVADA)
+
+		await avancar()
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.VENDIDA)
+	})
+
+	it('não avança depois de entregue', async () => {
+		await avancar()
+		await avancar()
+		await avancar()
+
+		const { error } = await tryCatchAsync(() => avancar())
+
+		expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+	})
+
+	it('o corretor de outra carteira não avança etapa alheia', async () => {
+		const { error } = await tryCatchAsync(() => avancar(outroCorretor))
+
+		expect((error as BaseError).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
+	})
+
+	/** O correspondente enxerga a negociação atribuída a ele, mas não conduz a venda. */
+	it('o correspondente lê, e não avança', async () => {
+		const { negociacoes: lista } = await new ListarNegociacoes(negociacoes).execute({}, correspondente)
+		expect(lista).toHaveLength(1)
+
+		const { error } = await tryCatchAsync(() => avancar(correspondente))
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+
+	it('o Hub lê a negociação pelo id', async () => {
+		const vista = await new ObterNegociacao(negociacoes).execute({ id: negociacaoId }, corretor)
+
+		expect(vista.unidadeId).toBe(unidadeId)
+		expect(vista.correspondenteId).toBe(CORRESPONDENTE)
+	})
+
+	it('o app lê a do próprio cliente, sem o correspondente', async () => {
+		const vista = await new ObterMinhaNegociacao(negociacoes, unidades).execute({}, { clienteId: CLIENTE })
+
+		expect(vista.etapa).toBe(EtapaNegociacao.INICIADA)
+		expect(vista.valor).toBe('180000.00')
+		expect('correspondenteId' in vista).toBe(false)
+	})
+
+	it('o app sem token de cliente não lê nada', async () => {
+		const { error } = await tryCatchAsync(() =>
+			new ObterMinhaNegociacao(negociacoes, unidades).execute({}, {}),
+		)
+
+		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')
+	})
+})

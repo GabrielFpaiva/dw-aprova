@@ -12,6 +12,14 @@ export abstract class ClienteRepository {
 	 * não promete ordem nenhuma, e a página 2 pode repetir ou pular quem estava na 1.
 	 */
 	abstract findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Cliente[]>
+	/**
+	 * O cliente daquele id, **se** o escopo alcança. Existe porque o correspondente não
+	 * alcança por carteira: a resposta dele depende de uma consulta à negociação, e um
+	 * `alcanca()` fora do repositório não teria como fazê-la.
+	 *
+	 * Mesmo formato do `findById` do `LeadRepository`, que já resolvia assim.
+	 */
+	abstract findNoEscopo(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Cliente | null>
 	abstract save(cliente: Cliente, tx?: Transaction): Promise<void>
 	/**
 	 * Insere e devolve quem ficou na tabela: o cliente recebido, ou o que outra chamada

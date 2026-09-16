@@ -1,0 +1,90 @@
+import { escopoDe } from '@cliente/objects'
+import type { Interesse } from '@interesse/entities'
+import { EstadoInteresse } from '@interesse/enums'
+import type { ApplicationErrors } from '@interesse/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { InteresseRepository } from '@interesse/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const AvancarInteresseInputSchema = z.object({ id: z.uuid() })
+export const AvancarInteresseOutputSchema = z.object({ estado: z.enum(EstadoInteresse) })
+
+/**
+ * Carrega o interesse **já filtrado pelo alcance de quem pediu**.
+ *
+ * Fora do alcance responde `INTERESSE_NAO_ENCONTRADO`, e não `NAO_AUTORIZADO`, de propósito:
+ * 403 confirmaria a existência daquele id para quem não devia enxergá-lo, e a fila de um
+ * corretor não é assunto de outro.
+ *
+ * Exportada porque `EncerrarInteresse` faz exatamente a mesma pergunta — copiar o `if`
+ * garantiria que os dois divergissem na primeira mudança de regra.
+ */
+export async function carregarNoAlcance(
+	interesses: InteresseRepository,
+	id: string,
+	usuario: AuthenticatedUser,
+	tx?: Transaction,
+): Promise<Interesse> {
+	const interesse = await interesses.findById(id, tx)
+	const escopo = escopoDe(usuario)
+
+	if (!interesse || escopo.tipo === 'NENHUM') {
+		throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ENCONTRADO', { id })
+	}
+
+	/** O correspondente entra depois que a venda começa: fila de interesse não é dele. */
+	if (escopo.tipo === 'ATRIBUIDOS') {
+		throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ENCONTRADO', { id })
+	}
+
+	if (escopo.tipo === 'CARTEIRA') {
+		/**
+		 * O dono é o corretor gravado no interesse. Reler a carteira do cliente daria outra
+		 * resposta depois de uma redistribuição, e quem atendeu perderia acesso ao próprio
+		 * histórico no meio do atendimento.
+		 */
+		if (interesse.corretorId?.value !== escopo.corretorId) {
+			throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ENCONTRADO', { id })
+		}
+	}
+
+	return interesse
+}
+
+@injectable()
+export class AvancarInteresse extends Handler<
+	typeof AvancarInteresseInputSchema,
+	typeof AvancarInteresseOutputSchema
+> {
+	readonly name = 'avancar_interesse'
+	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	readonly inputSchema = AvancarInteresseInputSchema
+	readonly outputSchema = AvancarInteresseOutputSchema
+
+	constructor(private readonly interesses: InteresseRepository) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.withTransaction(ctx, async transaction => {
+			const interesse = await carregarNoAlcance(
+				this.interesses,
+				input.id,
+				ctx.usuario as AuthenticatedUser,
+				transaction,
+			)
+
+			interesse.avancar()
+			await this.interesses.save(interesse, transaction)
+
+			return { estado: interesse.estado }
+		})
+	}
+}

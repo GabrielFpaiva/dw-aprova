@@ -1,0 +1,180 @@
+import { ETAPAS_TERMINAIS, EtapaNegociacao, ORDEM } from '@negociacao/enums'
+import type { DomainErrors } from '@negociacao/errors'
+import { AggregateRoot } from '@shared/entities'
+import { Id } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
+
+export interface NegociacaoProps {
+	id: string
+	clienteId: string
+	unidadeId: string
+	corretorId: string
+	interesseId: string
+	correspondenteId: string | null
+	etapa: EtapaNegociacao
+	encerradaEm: Date | null
+	motivoEncerramento: string | null
+}
+
+export interface NovaNegociacao {
+	clienteId: string
+	unidadeId: string
+	corretorId: string
+	interesseId: string
+	correspondenteId: string | null
+}
+
+/**
+ * A venda, do bloqueio da unidade à entrega das chaves.
+ *
+ * A entidade decide **quando** a unidade se move; quem diz se a transição é legal é a
+ * entidade `Unidade`. Por isso nada aqui toca no estoque diretamente — o usecase lê o mapa
+ * `MOVIMENTO_DE_UNIDADE` e chama o método correspondente lá.
+ */
+export class Negociacao extends AggregateRoot {
+	private constructor(
+		id: Id,
+		readonly clienteId: Id,
+		private unidade: Id,
+		readonly corretorId: Id,
+		readonly interesseId: Id,
+		private correspondente: Id | null,
+		private etapaAtual: EtapaNegociacao,
+		private encerrada: Date | null,
+		private motivo: string | null,
+	) {
+		super(id)
+	}
+
+	static criar(props: NovaNegociacao): Negociacao {
+		return new Negociacao(
+			new Id(),
+			new Id(props.clienteId),
+			new Id(props.unidadeId),
+			new Id(props.corretorId),
+			new Id(props.interesseId),
+			props.correspondenteId ? new Id(props.correspondenteId) : null,
+			EtapaNegociacao.INICIADA,
+			null,
+			null,
+		)
+	}
+
+	/** Ressuscita do banco revalidando o que `criar` e as transições garantem. */
+	static restore(props: NegociacaoProps): Negociacao {
+		const corromper = (motivo: string, valor: unknown): never => {
+			throw new BaseError<DomainErrors>('NEGOCIACAO_CORROMPIDA', { id: props.id, motivo, valor })
+		}
+
+		if (!Object.values(EtapaNegociacao).includes(props.etapa)) {
+			corromper('etapa desconhecida', props.etapa)
+		}
+
+		const terminal = ETAPAS_TERMINAIS.has(props.etapa)
+		if (terminal && props.encerradaEm === null) {
+			corromper(`${props.etapa} exige data de encerramento`, props.encerradaEm)
+		}
+		if (!terminal && props.encerradaEm !== null) {
+			corromper(`${props.etapa} não admite data de encerramento`, props.encerradaEm)
+		}
+
+		const cancelada = props.etapa === EtapaNegociacao.CANCELADA
+		const temMotivo = props.motivoEncerramento !== null && props.motivoEncerramento.trim() !== ''
+		if (cancelada && !temMotivo) {
+			corromper('negociação cancelada exige motivo', props.motivoEncerramento)
+		}
+		if (!cancelada && props.motivoEncerramento !== null) {
+			corromper(`${props.etapa} não admite motivo de encerramento`, props.motivoEncerramento)
+		}
+
+		return new Negociacao(
+			new Id(props.id),
+			new Id(props.clienteId),
+			new Id(props.unidadeId),
+			new Id(props.corretorId),
+			new Id(props.interesseId),
+			props.correspondenteId !== null ? new Id(props.correspondenteId) : null,
+			props.etapa,
+			props.encerradaEm,
+			props.motivoEncerramento,
+		)
+	}
+
+	get unidadeId(): Id {
+		return this.unidade
+	}
+
+	get correspondenteId(): Id | null {
+		return this.correspondente
+	}
+
+	get etapa(): EtapaNegociacao {
+		return this.etapaAtual
+	}
+
+	get encerradaEm(): Date | null {
+		return this.encerrada
+	}
+
+	get motivoEncerramento(): string | null {
+		return this.motivo
+	}
+
+	get estaAtiva(): boolean {
+		return !ETAPAS_TERMINAIS.has(this.etapaAtual)
+	}
+
+	/** Um passo na `ORDEM`. A entrega é a última, e encerra. */
+	avancar(): void {
+		this.exigirAtiva(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+
+		const posicao = ORDEM.indexOf(this.etapaAtual)
+		const proxima = posicao >= 0 ? ORDEM[posicao + 1] : undefined
+
+		if (!proxima) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {
+				de: this.etapaAtual,
+				motivo: 'não há próxima etapa',
+			})
+		}
+
+		this.etapaAtual = proxima
+		if (ETAPAS_TERMINAIS.has(proxima)) this.encerrada = new Date()
+	}
+
+	/** Chamado por `AprovarSolicitacao`, nunca direto pelo corretor. */
+	cancelar(motivo: string): void {
+		this.exigirAtiva(EtapaNegociacao.CANCELADA)
+
+		if (motivo.trim() === '') {
+			throw new BaseError<DomainErrors>('MOTIVO_OBRIGATORIO', { negociacaoId: this.id.value })
+		}
+
+		this.etapaAtual = EtapaNegociacao.CANCELADA
+		this.encerrada = new Date()
+		this.motivo = motivo
+	}
+
+	/**
+	 * A troca aprovada. Libera a anterior e bloqueia a nova é trabalho do usecase, na mesma
+	 * transação; aqui só muda para onde a negociação aponta.
+	 */
+	trocarUnidade(unidadeId: string): void {
+		this.exigirAtiva(this.etapaAtual)
+		this.unidade = new Id(unidadeId)
+	}
+
+	atribuirCorrespondente(correspondenteId: string): void {
+		this.exigirAtiva(this.etapaAtual)
+		this.correspondente = new Id(correspondenteId)
+	}
+
+	private exigirAtiva(destino: EtapaNegociacao): void {
+		if (!this.estaAtiva) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {
+				de: this.etapaAtual,
+				para: destino,
+			})
+		}
+	}
+}

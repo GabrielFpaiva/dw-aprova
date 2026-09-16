@@ -27,6 +27,12 @@ export class MockClienteRepository extends ClienteRepository {
 	 */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina): Promise<Cliente[]> {
 		if (escopo.tipo === 'NENHUM') return []
+		/**
+		 * O mock não conhece negociação, então o correspondente não alcança ninguém por aqui.
+		 * Quem prova o alcance dele é o teste de integração do `DrizzleClienteRepository` — este
+		 * mock existe para os testes de usecase, onde o assunto é permissão, não SQL.
+		 */
+		if (escopo.tipo === 'ATRIBUIDOS') return []
 
 		const todos = [...this.registros.values()].reverse()
 		const noEscopo =
@@ -35,6 +41,23 @@ export class MockClienteRepository extends ClienteRepository {
 				: todos.filter(cliente => cliente.corretorId?.value === escopo.corretorId)
 
 		return noEscopo.slice(pagina.offset, pagina.offset + pagina.limite)
+	}
+
+	/** Mesmo contrato do Drizzle, com a mesma limitação do `findMany`: sem negociação, sem alcance. */
+	async findNoEscopo(id: string, escopo: EscopoDeClientes): Promise<Cliente | null> {
+		const cliente = await this.findById(id)
+		if (!cliente) return null
+
+		switch (escopo.tipo) {
+			case 'TODOS':
+				return cliente
+			case 'CARTEIRA':
+				return cliente.corretorId?.value === escopo.corretorId ? cliente : null
+			case 'ATRIBUIDOS':
+				return null
+			case 'NENHUM':
+				return null
+		}
 	}
 
 	async save(cliente: Cliente): Promise<void> {

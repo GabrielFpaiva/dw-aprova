@@ -38,6 +38,8 @@ export class DrizzleLeadRepository extends LeadRepository {
 	 */
 	async findById(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Lead | null> {
 		if (escopo.tipo === 'NENHUM') return null
+		/** O correspondente entra depois que a venda começa: lead não é dele. */
+		if (escopo.tipo === 'ATRIBUIDOS') return null
 
 		const conn = tx ?? db
 
@@ -77,6 +79,8 @@ export class DrizzleLeadRepository extends LeadRepository {
 	/** Mesma ordem e mesmo desempate de `ClienteRepository.findMany`, pelo mesmo motivo. */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Lead[]> {
 		if (escopo.tipo === 'NENHUM') return []
+		/** O correspondente entra depois que a venda começa: lead não é dele. */
+		if (escopo.tipo === 'ATRIBUIDOS') return []
 
 		const conn = tx ?? db
 

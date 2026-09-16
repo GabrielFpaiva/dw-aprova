@@ -20,6 +20,9 @@ export class MockLeadRepository extends LeadRepository {
 	}
 
 	async findById(id: string, escopo: EscopoDeClientes): Promise<Lead | null> {
+		/** O correspondente entra depois que a venda começa: lead não é dele. */
+		if (escopo.tipo === 'ATRIBUIDOS') return null
+
 		const lead = this.registros.get(id)
 		if (!lead) return null
 
@@ -41,6 +44,8 @@ export class MockLeadRepository extends LeadRepository {
 	/** Mais novo primeiro pela ordem de inserção, como no `MockClienteRepository`. */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina): Promise<Lead[]> {
 		if (escopo.tipo === 'NENHUM') return []
+		/** O correspondente entra depois que a venda começa: lead não é dele. */
+		if (escopo.tipo === 'ATRIBUIDOS') return []
 
 		const todos = [...this.registros.values()].reverse()
 

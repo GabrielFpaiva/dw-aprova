@@ -8,13 +8,19 @@ import {
 	rotasInternas as rotasEstoqueInternas,
 } from '@estoque/handlers'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
+import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno } from '@negociacao/handlers'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { createApp } from '@shared/http/App'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
+import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
+import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
 import { container } from 'tsyringe-neo'
 
 registerAll(container, SHARED_REGISTRY.real)
@@ -23,6 +29,9 @@ registerAll(container, CLIENTE_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
 registerAll(container, EQUIPE_REGISTRY.real)
+registerAll(container, INTERESSE_REGISTRY.real)
+registerAll(container, NEGOCIACAO_REGISTRY.real)
+registerAll(container, SOLICITACAO_REGISTRY.real)
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
@@ -34,6 +43,11 @@ const app = createApp(
 		rotasEstoqueExternas,
 		rotasEstoqueInternas,
 		equipeInterno,
+		interesseExterno,
+		interesseInterno,
+		negociacaoExterno,
+		negociacaoInterno,
+		solicitacaoInterno,
 	],
 	{ origens },
 )

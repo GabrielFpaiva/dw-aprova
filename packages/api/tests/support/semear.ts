@@ -1,6 +1,6 @@
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, usuario } from '@shared/db/drizzle/schema'
+import { cliente, empreendimento, unidade, usuario } from '@shared/db/drizzle/schema'
 import { sql } from 'drizzle-orm'
 
 export const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -12,7 +12,19 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
  * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
  */
-export const TABELAS = ['redistribuicao', 'convite', 'lead', 'jornada', 'cliente', 'usuario']
+export const TABELAS = [
+	'solicitacao',
+	'negociacao',
+	'interesse',
+	'redistribuicao',
+	'convite',
+	'lead',
+	'jornada',
+	'cliente',
+	'unidade',
+	'empreendimento',
+	'usuario',
+]
 
 /**
  * `cliente.corretor_id` e `lead.liberado_por` têm FK para `usuario`, então todo teste que
@@ -51,6 +63,52 @@ export async function semearCorretores(): Promise<void> {
  */
 export async function semearCliente(id = CLIENTE_ID, cpf = '52998224725'): Promise<string> {
 	await db.insert(cliente).values({ id, cpf })
+	return id
+}
+
+export const EMPREENDIMENTO_ID = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+
+/**
+ * Uma unidade `DISPONIVEL` num empreendimento publicado, que é o estado de onde toda
+ * negociação parte. `bloco` e `numero` entram por parâmetro porque a tabela tem único
+ * composto em `(empreendimento, bloco, numero)` — dois `semearUnidade()` iguais no mesmo
+ * teste violariam ele antes de o teste chegar onde queria.
+ */
+export async function semearUnidade(
+	id: string,
+	{ bloco = 'A', numero = '101' }: { bloco?: string; numero?: string } = {},
+): Promise<string> {
+	await db
+		.insert(empreendimento)
+		.values({
+			id: EMPREENDIMENTO_ID,
+			nome: 'Parque das Flores',
+			endereco: {
+				logradouro: 'Rua das Flores',
+				numero: '10',
+				bairro: 'Centro',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000-000',
+			},
+			descricao: 'Apartamentos do MCMV',
+			caracteristicas: [],
+			galeria: [],
+			publicado: true,
+		})
+		.onConflictDoNothing()
+
+	await db.insert(unidade).values({
+		id,
+		empreendimentoId: EMPREENDIMENTO_ID,
+		bloco,
+		numero,
+		andar: 1,
+		planta: '2Q',
+		quartos: 2,
+		metragem: '48.00',
+		valor: '180000.00',
+	})
 	return id
 }
 

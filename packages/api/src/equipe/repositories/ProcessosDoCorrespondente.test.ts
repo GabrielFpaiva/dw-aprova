@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { DrizzleProcessosDoCorrespondente } from './DrizzleProcessosDoCorrespondente'
 import { MockProcessosDoCorrespondente } from './MockProcessosDoCorrespondente'
 
 const A = '11111111-1111-4111-8111-111111111111'
@@ -62,17 +61,9 @@ describe('MockProcessosDoCorrespondente', () => {
 	})
 })
 
-describe('DrizzleProcessosDoCorrespondente', () => {
-	it('conta zero enquanto não existe processo nenhum', async () => {
-		const carga = await new DrizzleProcessosDoCorrespondente().contarAbertosPorCorrespondente([A])
-
-		expect(carga.get(A)).toBe(0)
-	})
-
-	/** Não silencia: pedir para mover o que não existe é engano, e engano calado vira bug de tela. */
-	it('recusa transferir enquanto não existe processo nenhum', async () => {
-		const { error } = await tryCatchAsync(() => new DrizzleProcessosDoCorrespondente().transferir(['p1'], B))
-
-		expect((error as BaseError).code).toBe('PROCESSO_NAO_ENCONTRADO')
-	})
-})
+/**
+ * O `DrizzleProcessosDoCorrespondente` tinha um describe aqui que provava a carga zero de
+ * propósito — verdade só enquanto nenhuma tabela de processo existia. Com `negociacao`
+ * fazendo esse papel, o comportamento real (e o caso de erro contra um id que não é UUID
+ * válido, que essa dupla nunca cobriu) está em `DrizzleProcessosDoCorrespondente.test.ts`.
+ */

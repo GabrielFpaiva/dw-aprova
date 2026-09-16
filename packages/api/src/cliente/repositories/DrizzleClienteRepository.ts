@@ -2,15 +2,23 @@ import { Cliente } from '@cliente/entities'
 import type { ApplicationErrors } from '@cliente/errors'
 import type { EscopoDeClientes } from '@cliente/objects'
 import { db } from '@shared/db/drizzle'
-import { cliente as clienteTable } from '@shared/db/drizzle/schema'
+import { cliente as clienteTable, ETAPAS_ENCERRADAS, negociacao } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ClienteRepository } from './ClienteRepository'
 
 type Row = typeof clienteTable.$inferSelect
+
+/**
+ * "Negociação ativa" é a negação destas duas etapas — a mesma definição dos índices únicos
+ * parciais da tabela, e a única que o módulo `cliente` precisa conhecer de negociação. Vem
+ * do schema compartilhado, e não de `@negociacao/enums`: aqui é referência à tabela, não ao
+ * módulo, e a dependência entre módulos continua apontando num sentido só.
+ */
+const TERMINAIS = [...ETAPAS_ENCERRADAS]
 
 const toEntity = (row: Row): Cliente =>
 	Cliente.restore({
@@ -56,12 +64,65 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			.orderBy(desc(clienteTable.createdAt), asc(clienteTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
-		const rows =
-			escopo.tipo === 'CARTEIRA'
-				? await query.where(eq(clienteTable.corretorId, escopo.corretorId))
-				: await query
 
-		return rows.map(toEntity)
+		if (escopo.tipo === 'CARTEIRA') {
+			return (await query.where(eq(clienteTable.corretorId, escopo.corretorId))).map(toEntity)
+		}
+
+		/**
+		 * `IN` sobre as negociações ativas dele, e não `JOIN`: o cliente com duas negociações
+		 * ao longo do tempo apareceria duas vezes num join, e a página 2 pularia alguém.
+		 */
+		if (escopo.tipo === 'ATRIBUIDOS') {
+			return (
+				await query.where(
+					inArray(
+						clienteTable.id,
+						conn
+							.select({ id: negociacao.clienteId })
+							.from(negociacao)
+							.where(
+								and(
+									eq(negociacao.correspondenteId, escopo.correspondenteId),
+									notInArray(negociacao.etapa, TERMINAIS),
+								),
+							),
+					),
+				)
+			).map(toEntity)
+		}
+
+		return (await query).map(toEntity)
+	}
+
+	async findNoEscopo(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Cliente | null> {
+		const cliente = await this.findById(id, tx)
+		if (!cliente) return null
+
+		switch (escopo.tipo) {
+			case 'TODOS':
+				return cliente
+			case 'CARTEIRA':
+				return cliente.corretorId?.value === escopo.corretorId ? cliente : null
+			/** Alcança pela atribuição viva, não pela carteira: quem responde é a negociação. */
+			case 'ATRIBUIDOS': {
+				const conn = tx ?? db
+				const [linha] = await conn
+					.select({ id: negociacao.id })
+					.from(negociacao)
+					.where(
+						and(
+							eq(negociacao.clienteId, id),
+							eq(negociacao.correspondenteId, escopo.correspondenteId),
+							notInArray(negociacao.etapa, TERMINAIS),
+						),
+					)
+					.limit(1)
+				return linha ? cliente : null
+			}
+			case 'NENHUM':
+				return null
+		}
 	}
 
 	/**

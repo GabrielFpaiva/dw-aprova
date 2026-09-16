@@ -1,5 +1,5 @@
 import type { ApplicationErrors } from '@cliente/errors'
-import { alcanca, escopoDe } from '@cliente/objects'
+import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { Papel } from '@shared/auth'
@@ -26,14 +26,17 @@ export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const escopo = escopoDe(ctx.usuario!)
-		const cliente = await this.clienteRepository.findById(input.id, ctx.tx)
+		/**
+		 * Quem decide o alcance é o repositório, e não um `alcanca()` aqui: o correspondente
+		 * alcança pela negociação atribuída a ele, que é consulta ao banco.
+		 */
+		const cliente = await this.clienteRepository.findNoEscopo(input.id, escopoDe(ctx.usuario!), ctx.tx)
 
 		/**
 		 * Fora do escopo responde o mesmo que não existe. Distinguir os dois casos contaria a
 		 * um corretor que aquele CPF é cliente de outro — vazamento por mensagem de erro.
 		 */
-		if (!cliente || !alcanca(escopo, cliente.corretorId?.value ?? null)) {
+		if (!cliente) {
 			throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
 		}
 
