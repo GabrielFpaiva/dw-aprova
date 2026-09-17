@@ -36,19 +36,28 @@ describe('AcessoAoDocumento', () => {
 	})
 
 	it('o correspondente alcança os documentos das negociações atribuídas a ele', () => {
-		expect(alcanca(como(CORRESPONDENTE, Papel.CORRESPONDENTE), contexto(), AGORA).alcanca).toBe(true)
+		expect(alcanca(como(CORRESPONDENTE, Papel.CORRESPONDENTE), contexto(), AGORA)).toEqual({
+			alcanca: true,
+			porque: 'ATRIBUIDO',
+		})
 		expect(
 			alcanca(
 				como(CORRESPONDENTE, Papel.CORRESPONDENTE),
 				contexto({ correspondenteDaNegociacaoId: null }),
 				AGORA,
-			).alcanca,
-		).toBe(false)
+			),
+		).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
 	})
 
 	it('o cliente alcança os seus, e só os seus', () => {
-		expect(alcanca(como(CLIENTE, Papel.CLIENTE), contexto(), AGORA).alcanca).toBe(true)
-		expect(alcanca(como(ADMIN, Papel.CLIENTE), contexto(), AGORA).alcanca).toBe(false)
+		expect(alcanca(como(CLIENTE, Papel.CLIENTE), contexto(), AGORA)).toEqual({
+			alcanca: true,
+			porque: 'PROPRIO',
+		})
+		expect(alcanca(como(ADMIN, Papel.CLIENTE), contexto(), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
 	})
 
 	it('o corretor alcança enquanto a negociação estiver aberta', () => {
@@ -57,7 +66,17 @@ describe('AcessoAoDocumento', () => {
 	})
 
 	it('corretor de outra negociação não alcança, aberta ou não', () => {
-		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), contexto(), AGORA).alcanca).toBe(false)
+		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), contexto(), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+		expect(
+			alcanca(
+				como(OUTRO_CORRETOR, Papel.CORRETOR),
+				contexto({ negociacaoEncerradaEm: diasAtras(90) }),
+				AGORA,
+			),
+		).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
 	})
 
 	/**
@@ -106,6 +125,9 @@ describe('AcessoAoDocumento', () => {
 			alcanca: true,
 			porque: 'CARTEIRA',
 		})
-		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), semNegociacao, AGORA).alcanca).toBe(false)
+		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), semNegociacao, AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
 	})
 })
