@@ -128,6 +128,10 @@ export const documento = pgTable(
  * linha de auditoria; quem não deve mais alcançar espera a concessão expirar, e o prazo é
  * escolhido por quem concede.
  *
+ * Quem barra a escrita é o trigger `acesso_documento_append_only` da migration — inclusive
+ * para `postgres`, o dono da tabela e a role que a própria API usa em todo ambiente. Um
+ * `REVOKE` sozinho não alcançaria o dono; ver o comentário do `REVOKE` na migration 0010.
+ *
  * A concessão é **por negociação**, não por documento: liberar arquivo por arquivo faria o
  * administrador despachar nove pedidos do mesmo cliente para responder a uma pergunta só.
  */
@@ -162,9 +166,14 @@ export const acessoDocumento = pgTable(
  * da tela C07. A regra é imposta pelo `CHECK` abaixo, além da entidade: é dado de auditoria,
  * e auditoria não depende de o código estar certo.
  *
- * Append-only de verdade — o `REVOKE UPDATE, DELETE` está na migration. `EventoAuditoria`, o
- * agregado consultável da tela A12, é da task 86e34a8w1; isto é o mesmo caminho que
- * `redistribuicao` e `lead.motivo_liberacao` tomaram: rastro concreto agora, migrado depois.
+ * Append-only de verdade — mas não por causa do `REVOKE UPDATE, DELETE` da migration: essa
+ * role (`postgres`) é dona das duas tabelas de auditoria, e dono ignora `GRANT`/`REVOKE`.
+ * Quem de fato barra `UPDATE` e `DELETE`, dono incluído, é o trigger
+ * `evento_documento_append_only`, também na migration — o `REVOKE` fica como defesa em
+ * profundidade contra a Data API (PostgREST/Studio) e como documentação de intenção, não
+ * como o mecanismo. `EventoAuditoria`, o agregado consultável da tela A12, é da task
+ * 86e34a8w1; isto é o mesmo caminho que `redistribuicao` e `lead.motivo_liberacao` tomaram:
+ * rastro concreto agora, migrado depois.
  */
 export const eventoDocumento = pgTable(
 	'evento_documento',

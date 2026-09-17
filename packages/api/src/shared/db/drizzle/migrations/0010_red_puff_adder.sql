@@ -63,6 +63,31 @@ CREATE INDEX "documento_cliente_idx" ON "documento" USING btree ("cliente_id");-
 CREATE INDEX "documento_negociacao_idx" ON "documento" USING btree ("negociacao_id");--> statement-breakpoint
 CREATE INDEX "documento_situacao_idx" ON "documento" USING btree ("situacao");--> statement-breakpoint
 CREATE INDEX "evento_documento_documento_idx" ON "evento_documento" USING btree ("documento_id","em");--> statement-breakpoint
--- Auditoria não aceita UPDATE nem DELETE. O port não os expõe; isto garante o resto.
+-- Nem posse de tabela nem REVOKE bastam contra a própria role da API: "postgres" é dona de
+-- "evento_documento" e "acesso_documento" em todo ambiente (local e produção, ver
+-- docs/ambientes-supabase.md), e o dono de uma tabela ignora GRANT/REVOKE sobre ela. Um
+-- trigger é a única coisa que barra também o dono. ERRCODE 'DW001' é escolhido à mão — não
+-- colide com nenhuma classe padrão do Postgres — para que um teste afirme esta falha
+-- específica, e não "algo estourou".
+CREATE FUNCTION "public"."bloquear_alteracao_append_only"() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'tabela "%" é append-only: % não é permitido', TG_TABLE_NAME, TG_OP
+		USING ERRCODE = 'DW001';
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "evento_documento_append_only"
+	BEFORE UPDATE OR DELETE ON "evento_documento"
+	FOR EACH ROW EXECUTE FUNCTION "public"."bloquear_alteracao_append_only"();--> statement-breakpoint
+CREATE TRIGGER "acesso_documento_append_only"
+	BEFORE UPDATE OR DELETE ON "acesso_documento"
+	FOR EACH ROW EXECUTE FUNCTION "public"."bloquear_alteracao_append_only"();--> statement-breakpoint
+-- Nenhuma role de Data API (anon, authenticated, service_role) tem UPDATE/DELETE nestas duas
+-- tabelas por padrão — a ACL default do schema já nega, e nunca concedeu (conferido em
+-- negociacao, tabela pré-existente com a mesma ausência). Este REVOKE não muda esse fato;
+-- ele é defesa em profundidade contra um GRANT futuro que reabra a ACL default, e documenta
+-- a intenção. O que ele NÃO cobre — e nunca cobriria — é "postgres", a role dona das tabelas
+-- e a mesma que a API usa para conectar em todo ambiente: dono ignora REVOKE. Quem barra a
+-- escrita, dono incluído, é o trigger acima.
 REVOKE UPDATE, DELETE ON TABLE "evento_documento" FROM authenticated, anon, service_role;
 REVOKE UPDATE, DELETE ON TABLE "acesso_documento" FROM authenticated, anon, service_role;

@@ -1,14 +1,15 @@
 import 'reflect-metadata'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
-import { db, pool } from '@shared/db/drizzle'
-import { documento, eventoDocumento } from '@shared/db/drizzle/schema'
+import { db } from '@shared/db/drizzle'
+import { acessoDocumento, documento, eventoDocumento } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	NEGOCIACAO_ID,
+	OUTRO_CORRETOR,
 	semearCliente,
 	semearCorretores,
 	semearNegociacao,
@@ -16,6 +17,9 @@ import {
 	TABELAS,
 	truncar,
 } from '@test/support'
+
+/** O ERRCODE que o trigger `bloquear_alteracao_append_only` levanta (migration 0010). */
+const APPEND_ONLY = 'DW001'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
 
@@ -96,18 +100,14 @@ describe('documento · constraints', () => {
 	})
 
 	/**
-	 * Append-only não é promessa de comentário: o port não tem `atualizar` nem `apagar`, e o
-	 * `REVOKE` da migration 0010 recusa os dois para `authenticated`, `anon` e `service_role`
-	 * — as roles que o PostgREST/Studio usam por trás da chave publicável e da service role
-	 * key, o caminho que contorna o usecase.
-	 *
-	 * A conexão de teste (como a da própria API) autentica como `postgres`, dono do schema, e
-	 * o dono nunca é atingido por um `REVOKE` que não o nomeia — por isso o teste troca de
-	 * role dentro da mesma sessão, com `SET ROLE`, para exercer a mesma restrição que o
-	 * PostgREST teria. A troca fica isolada numa conexão dedicada, revertida e devolvida ao
-	 * pool antes de terminar.
+	 * Append-only não é promessa de comentário, nem só do `REVOKE` — esse alcança apenas as
+	 * roles do PostgREST (`authenticated`, `anon`, `service_role`), e a conexão de teste,
+	 * como a da própria API, autentica como `postgres`, dona da tabela. Dono ignora
+	 * `GRANT`/`REVOKE`. Quem barra a escrita, dono incluído, é o trigger
+	 * `evento_documento_append_only` da migration 0010 — por isso o teste usa a conexão comum
+	 * `db`, sem trocar de role, e ainda assim vê a recusa.
 	 */
-	it('evento_documento recusa UPDATE e DELETE para as roles do PostgREST', async () => {
+	it('evento_documento recusa UPDATE e DELETE mesmo para o dono da tabela', async () => {
 		const documentoId = randomUUID()
 		await db.insert(documento).values(linha({ id: documentoId }))
 		await db.insert(eventoDocumento).values({
@@ -117,24 +117,32 @@ describe('documento · constraints', () => {
 			acao: 'ABERTURA',
 		})
 
-		const client = await pool.connect()
-		try {
-			await client.query('set role service_role')
+		const { error: aoAtualizar } = await tryCatchAsync(() =>
+			db.update(eventoDocumento).set({ acao: 'DOWNLOAD' }),
+		)
+		const { error: aoApagar } = await tryCatchAsync(() => db.delete(eventoDocumento))
 
-			const aoAtualizar = await client
-				.query(`update evento_documento set acao = 'DOWNLOAD'`)
-				.then(() => null)
-				.catch((e: unknown) => e)
-			const aoApagar = await client
-				.query('delete from evento_documento')
-				.then(() => null)
-				.catch((e: unknown) => e)
+		expect(codigoPostgres(aoAtualizar)).toBe(APPEND_ONLY)
+		expect(codigoPostgres(aoApagar)).toBe(APPEND_ONLY)
+	})
 
-			expect(codigoPostgres(aoAtualizar)).toBe('42501')
-			expect(codigoPostgres(aoApagar)).toBe('42501')
-		} finally {
-			await client.query('reset role')
-			client.release()
-		}
+	/** O mesmo trigger, na mesma migration, sobre `acesso_documento`. */
+	it('acesso_documento recusa UPDATE e DELETE mesmo para o dono da tabela', async () => {
+		await db.insert(acessoDocumento).values({
+			id: randomUUID(),
+			negociacaoId: NEGOCIACAO_ID,
+			concedidoA: OUTRO_CORRETOR,
+			concedidoPor: CORRETOR_ID,
+			motivo: 'prazo de 30 dias já vencido, corretor precisa revisar de novo',
+			expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000),
+		})
+
+		const { error: aoAtualizar } = await tryCatchAsync(() =>
+			db.update(acessoDocumento).set({ motivo: 'outro motivo' }),
+		)
+		const { error: aoApagar } = await tryCatchAsync(() => db.delete(acessoDocumento))
+
+		expect(codigoPostgres(aoAtualizar)).toBe(APPEND_ONLY)
+		expect(codigoPostgres(aoApagar)).toBe(APPEND_ONLY)
 	})
 })
