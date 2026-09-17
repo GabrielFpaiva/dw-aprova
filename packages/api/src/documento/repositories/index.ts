@@ -1,3 +1,6 @@
 export * from './DocumentoRepository'
 export * from './DrizzleDocumentoRepository'
+export * from './DrizzleEventoDocumentoRepository'
+export * from './EventoDocumentoRepository'
 export * from './MockDocumentoRepository'
+export * from './MockEventoDocumentoRepository'
