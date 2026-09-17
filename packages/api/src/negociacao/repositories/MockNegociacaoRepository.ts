@@ -60,6 +60,10 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 		return todas.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
 	}
 
+	async findIdsDoCorretor(corretorId: string): Promise<string[]> {
+		return [...this.registros.values()].filter(n => n.corretorId.value === corretorId).map(n => n.id.value)
+	}
+
 	async save(negociacao: Negociacao): Promise<void> {
 		this.registros.set(negociacao.id.value, copiar(negociacao))
 	}

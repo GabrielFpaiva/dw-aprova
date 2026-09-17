@@ -4,7 +4,7 @@ import { DocumentoRepository } from '@documento/repositories'
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
-import { LIMITE_MAXIMO, PaginaSchema } from '@shared/objects'
+import { PaginaSchema } from '@shared/objects'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -28,8 +28,13 @@ export const ListarDevolvidosDoCorretorOutputSchema = z.object({
  *
  * `DocumentoRepository.findDevolvidosDasNegociacoes` recebe uma lista de ids de propósito:
  * o repositório de documento não conhece a tabela de negociação. Por isso este usecase
- * pergunta primeiro ao `NegociacaoRepository` quais são as negociações do corretor, e só
- * depois passa os ids adiante.
+ * pergunta primeiro a `NegociacaoRepository.findIdsDoCorretor` quais são as negociações do
+ * corretor, e só depois passa os ids adiante.
+ *
+ * `findIdsDoCorretor` não pagina — a fila é a promessa de que nada some em silêncio: um
+ * corretor com muitas negociações na história não pode perder devolvido de fila sem erro
+ * nenhum. O que pagina é `input`, na chamada a `findDevolvidosDasNegociacoes` — a fila de
+ * devolvidos, não a lista de negociações, que só serve para filtrar.
  */
 @injectable()
 export class ListarDevolvidosDoCorretor extends Handler<
@@ -51,17 +56,7 @@ export class ListarDevolvidosDoCorretor extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		/**
-		 * Teto máximo, e não a página do pedido: o que se pagina aqui é a fila de devolvidos,
-		 * não a lista de negociações do corretor — ela só serve para filtrar.
-		 */
-		const negociacoesDoCorretor = await this.negociacoes.findMany(
-			{ tipo: 'DO_CORRETOR', corretorId: usuario.id },
-			{ limite: LIMITE_MAXIMO, offset: 0 },
-			ctx.tx,
-		)
-		const negociacaoIds = negociacoesDoCorretor.map(negociacao => negociacao.id.value)
-
+		const negociacaoIds = await this.negociacoes.findIdsDoCorretor(usuario.id, ctx.tx)
 		const devolvidos = await this.documentos.findDevolvidosDasNegociacoes(negociacaoIds, input, ctx.tx)
 
 		return { documentos: devolvidos.map(paraResumo), limite: input.limite, offset: input.offset }

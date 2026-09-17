@@ -39,27 +39,15 @@ export async function carregarNoAlcance(
 		throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id })
 	}
 
-	const negociacao = documento.negociacaoId
-		? await negociacoes.findById(documento.negociacaoId.value, tx)
-		: null
-
 	/**
 	 * Sem negociação, o documento é do onboarding — do cliente que ainda não fechou negócio —
 	 * e quem manda é o dono da carteira dele, não o corretor de coisa nenhuma. `cliente.
 	 * corretorId` já é essa carteira; não existe uma segunda tabela para isso.
 	 */
-	const cliente = negociacao === null ? await clientes.findById(documento.clienteId.value, tx) : null
+	const cliente =
+		documento.negociacaoId === null ? await clientes.findById(documento.clienteId.value, tx) : null
 
-	const contexto: ContextoDoDocumento = {
-		clienteId: documento.clienteId.value,
-		negociacaoEncerradaEm: negociacao?.encerradaEm ?? null,
-		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
-		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
-		corretorDaCarteiraId: cliente?.corretorId?.value ?? null,
-		// Fixo em `false` até a task da concessão construir o repositório de concessões.
-		temConcessaoViva: false,
-	}
-
+	const contexto = await contextoDoDocumento(negociacoes, documento, cliente?.corretorId?.value ?? null, tx)
 	const motivo = alcanca(usuario, contexto)
 
 	if (!motivo.alcanca && motivo.porque === 'FORA_DE_ESCOPO') {
@@ -67,4 +55,34 @@ export async function carregarNoAlcance(
 	}
 
 	return { documento, motivo }
+}
+
+/**
+ * Monta o `ContextoDoDocumento` a partir do documento, buscando a negociação dele quando
+ * houver. Existe para `carregarNoAlcance` e `ListarDocumentosDoCliente` pararem de montar o
+ * mesmo contexto cada um do seu jeito — a mesma razão por trás de `carregarNoAlcance` existir
+ * como função só. `corretorDaCarteiraId` entra pronto, e não é resolvido aqui dentro, porque
+ * só quem chama sabe *se* e *como* buscar o cliente: `carregarNoAlcance` busca um só, e só
+ * quando não há negociação; `ListarDocumentosDoCliente` já tem o cliente carregado de antes,
+ * uma vez para a tela inteira, não uma vez por documento.
+ */
+export async function contextoDoDocumento(
+	negociacoes: NegociacaoRepository,
+	documento: Documento,
+	corretorDaCarteiraId: string | null,
+	tx?: Transaction,
+): Promise<ContextoDoDocumento> {
+	const negociacao = documento.negociacaoId
+		? await negociacoes.findById(documento.negociacaoId.value, tx)
+		: null
+
+	return {
+		clienteId: documento.clienteId.value,
+		negociacaoEncerradaEm: negociacao?.encerradaEm ?? null,
+		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
+		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
+		corretorDaCarteiraId,
+		// Fixo em `false` até a task da concessão construir o repositório de concessões.
+		temConcessaoViva: false,
+	}
 }

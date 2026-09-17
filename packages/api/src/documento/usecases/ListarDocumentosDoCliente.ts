@@ -4,7 +4,7 @@ import { escopoDe } from '@cliente/objects'
 import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
 import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { alcanca, type ContextoDoDocumento, montarChecklist } from '@documento/objects'
+import { alcanca, montarChecklist } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -14,9 +14,9 @@ import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { contextoDoDocumento } from './carregarNoAlcance'
 
 export const ListarDocumentosDoClienteInputSchema = z.object({ id: z.uuid() })
 
@@ -142,13 +142,19 @@ export class ListarDocumentosDoCliente extends Handler<
 			checklist.map(async item => {
 				if (!item.documento) return { tipo: item.tipo, documento: null, acesso: null }
 
-				const motivo = await motivoDeAcesso(
+				/**
+				 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
+				 * `carregarNoAlcance`: o cliente já passou pelo gate acima, e a lista dele pode
+				 * legitimamente cruzar documento de outra negociação — é exatamente essa linha,
+				 * com o motivo explícito, que a nota 2 do desenho da B09 pede.
+				 */
+				const contexto = await contextoDoDocumento(
+					this.negociacoes,
 					item.documento,
 					cliente.corretorId?.value ?? null,
-					usuario,
-					this.negociacoes,
 					ctx.tx,
 				)
+				const motivo = alcanca(usuario, contexto)
 				return { tipo: item.tipo, documento: paraResumo(item.documento), acesso: motivo }
 			}),
 		)
@@ -160,36 +166,4 @@ export class ListarDocumentosDoCliente extends Handler<
 
 		return { itens, aprovados, exigidos: EXIGIDOS_NO_PROCESSO.length }
 	}
-}
-
-/**
- * A mesma pergunta de `carregarNoAlcance`, sem o desvio dela: aqui `FORA_DE_ESCOPO` é um
- * item da lista, não uma exceção. `carregarNoAlcance` faz a pergunta para *um* documento
- * pedido pelo id, e responde "não existe" para quem está fora — certo lá, porque confirmar
- * a existência a um estranho seria o vazamento. Aqui o cliente já passou pelo gate acima, e
- * a lista dele pode legitimamente cruzar documentos de outra negociação: é exatamente essa
- * linha, com o motivo explícito, que a nota 2 do desenho da B09 pede.
- */
-async function motivoDeAcesso(
-	documento: Documento,
-	corretorDaCarteiraId: string | null,
-	usuario: AuthenticatedUser,
-	negociacoes: NegociacaoRepository,
-	tx?: Transaction,
-) {
-	const negociacao = documento.negociacaoId
-		? await negociacoes.findById(documento.negociacaoId.value, tx)
-		: null
-
-	const contexto: ContextoDoDocumento = {
-		clienteId: documento.clienteId.value,
-		negociacaoEncerradaEm: negociacao?.encerradaEm ?? null,
-		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
-		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
-		corretorDaCarteiraId,
-		// Fixo em `false` até a task da concessão construir o repositório de concessões.
-		temConcessaoViva: false,
-	}
-
-	return alcanca(usuario, contexto)
 }
