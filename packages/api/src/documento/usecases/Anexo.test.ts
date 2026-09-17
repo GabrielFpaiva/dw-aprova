@@ -5,6 +5,7 @@ import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
@@ -112,6 +113,36 @@ describe('anexo de documento', () => {
 	it('recusa tipo fora do checklist do processo', async () => {
 		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.CONTRACHEQUE))
 		expect((error as BaseError).code).toBe('TIPO_NAO_EXIGIDO')
+	})
+
+	/**
+	 * Falha fechado, de propósito: anexar não tem o "Pedir ao admin" que a tela B09 oferece
+	 * para documento já enviado, então `PRAZO_EXPIRADO` some dentro do mesmo
+	 * `DOCUMENTO_NAO_ENCONTRADO` que `FORA_DE_ESCOPO` já usa — sem vazar a diferença.
+	 */
+	it('negociação encerrada há muito mais que o prazo de acesso: DOCUMENTO_NAO_ENCONTRADO, não "prazo expirado"', async () => {
+		const noventaDiasAtras = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
+		const negociacaoAntiga = Negociacao.restore({
+			id: '6e2f8a71-4c9d-4b83-9a02-7d1e6f4c8b30',
+			clienteId: CLIENTE,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: null,
+			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+			encerradaEm: noventaDiasAtras,
+			motivoEncerramento: null,
+		})
+		await negociacoes.save(negociacaoAntiga)
+
+		const { error } = await tryCatchAsync(() =>
+			new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+				{ negociacaoId: negociacaoAntiga.id.value, ...entrada() },
+				corretor,
+			),
+		)
+
+		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
 	it('o reenvio depois da devolução nasce na tentativa 2', async () => {

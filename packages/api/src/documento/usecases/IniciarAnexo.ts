@@ -57,7 +57,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		return this.withTransaction(ctx, async transaction => {
+		const documento = await this.withTransaction(ctx, async transaction => {
 			/**
 			 * Ainda não existe documento — o que existe é a negociação. É a mesma pergunta que
 			 * `carregarNoAlcance` faz para um documento já existente, feita aqui direto pela
@@ -92,6 +92,12 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * `DOCUMENTO_NAO_ENCONTRADO`, não 403 — mesmo raciocínio do `carregarNoAlcance` de
 			 * `interesse`: responder "não autorizado" confirmaria a um corretor estranho que
 			 * aquela negociação existe.
+			 *
+			 * E também `DOCUMENTO_NAO_ENCONTRADO` para `PRAZO_EXPIRADO`, sem distinguir os dois
+			 * — de propósito, não por descuido. Anexar é escrita, não leitura: não existe aqui
+			 * o "Pedir ao admin" que a tela B09 oferece para documento já enviado, e uma
+			 * negociação encerrada há mais de 30 dias não deveria ganhar anexo novo. Falhar
+			 * fechado é a escolha certa neste caminho.
 			 */
 			if (!alcanca(usuario, contexto).alcanca) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', {
@@ -137,9 +143,23 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				throw erro
 			}
 
-			const { url, expiresAt } = await this.storage.signedUploadUrl(documento.chave)
-
-			return { documentoId: documento.id.value, uploadUrl: url, expiresAt }
+			return documento
 		})
+
+		/**
+		 * Fora da transação, de propósito: assinar a URL é uma chamada HTTP ao Supabase
+		 * Storage, e seria prender uma conexão do Postgres pela duração de uma rede externa —
+		 * no caminho de escrita mais quente deste módulo, num padrão que mais cinco usecases
+		 * vão copiar. Se o storage soluçar, o pool de conexões esvazia e derruba endpoint que
+		 * não tem nada a ver com anexo.
+		 *
+		 * Se a assinatura falhar depois do commit, a linha fica em `ENVIANDO` — o mesmo estado
+		 * que um upload abandonado no navegador já deixa, e que a varredura (task futura, fora
+		 * do prazo de duas horas da assinatura) já sabe limpar. Isso é mais barato do que
+		 * acoplar a duração da transação a um serviço externo.
+		 */
+		const { url, expiresAt } = await this.storage.signedUploadUrl(documento.chave)
+
+		return { documentoId: documento.id.value, uploadUrl: url, expiresAt }
 	}
 }

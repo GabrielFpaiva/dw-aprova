@@ -53,43 +53,57 @@ export class ConfirmarAnexo extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
+		/**
+		 * `carregarNoAlcance` e a sondagem do storage ficam fora da transação, de propósito:
+		 * a primeira é só leitura, e a segunda é uma chamada HTTP ao Supabase Storage — presa
+		 * a uma transação, ela mantém uma conexão do Postgres reservada pela duração de uma
+		 * rede externa. Se o storage soluçar, o pool esvazia e derruba endpoint que não tem
+		 * nada a ver com anexo. Uma sondagem que falha não deveria escrever nada de qualquer
+		 * jeito, então tirar isso da transação não muda o resultado — só o quanto tempo a
+		 * conexão fica presa esperando.
+		 *
+		 * `motivo` não interessa aqui: `carregarNoAlcance` já lança em `FORA_DE_ESCOPO`, e
+		 * `PRAZO_EXPIRADO` não se aplica — quem confirma é a mesma sessão que acabou de
+		 * chamar `IniciarAnexo` com a negociação aberta, não um acesso posterior.
+		 */
+		const { documento } = await carregarNoAlcance(
+			this.documentos,
+			this.negociacoes,
+			this.clientes,
+			input.id,
+			usuario,
+		)
+
+		const resultado = await tryCatchAsync(() => this.storage.signedDownloadUrl(documento.chave, 60))
+
+		/**
+		 * Narrow por `data`, não por `error`: o discriminante `null` de `TryCatchResult`
+		 * fica no lado de `data` no caminho feliz, e `error: unknown` não é literal o
+		 * bastante para o TypeScript eliminar o outro ramo checando o `error`.
+		 */
+		if (resultado.data === null) {
+			const erro = resultado.error
+			if (erro instanceof BaseError && (erro as BaseError<StorageErrors>).code === 'ARQUIVO_NAO_ENCONTRADO') {
+				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENVIADO', { id: documento.id.value })
+			}
+			throw erro
+		}
+
 		return this.withTransaction(ctx, async transaction => {
 			/**
-			 * `motivo` não interessa aqui: `carregarNoAlcance` já lança em `FORA_DE_ESCOPO`, e
-			 * `PRAZO_EXPIRADO` não se aplica — quem confirma é a mesma sessão que acabou de
-			 * chamar `IniciarAnexo` com a negociação aberta, não um acesso posterior.
+			 * Recarrega dentro da transação: o documento acima foi lido fora dela, e a sondagem
+			 * do storage pode ter levado tempo — reler evita gravar em cima de um estado que já
+			 * mudou entre a sondagem e o commit.
 			 */
-			const { documento } = await carregarNoAlcance(
-				this.documentos,
-				this.negociacoes,
-				this.clientes,
-				input.id,
-				usuario,
-				transaction,
-			)
-
-			const resultado = await tryCatchAsync(() => this.storage.signedDownloadUrl(documento.chave, 60))
-
-			/**
-			 * Narrow por `data`, não por `error`: o discriminante `null` de `TryCatchResult`
-			 * fica no lado de `data` no caminho feliz, e `error: unknown` não é literal o
-			 * bastante para o TypeScript eliminar o outro ramo checando o `error`.
-			 */
-			if (resultado.data === null) {
-				const erro = resultado.error
-				if (
-					erro instanceof BaseError &&
-					(erro as BaseError<StorageErrors>).code === 'ARQUIVO_NAO_ENCONTRADO'
-				) {
-					throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENVIADO', { id: documento.id.value })
-				}
-				throw erro
+			const atual = await this.documentos.findById(documento.id.value, transaction)
+			if (!atual) {
+				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: documento.id.value })
 			}
 
-			documento.confirmarEnvio()
-			await this.documentos.save(documento, transaction)
+			atual.confirmarEnvio()
+			await this.documentos.save(atual, transaction)
 
-			return { situacao: documento.situacao }
+			return { situacao: atual.situacao }
 		})
 	}
 }
