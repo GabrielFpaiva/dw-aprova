@@ -1,9 +1,11 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DocumentoRepository, DrizzleDocumentoRepository, MockDocumentoRepository } from './repositories'
-import { ConfirmarAnexo, IniciarAnexo } from './usecases'
+import { AprovarDocumento, ConfirmarAnexo, DevolverDocumento, IniciarAnexo } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
+	{ token: AprovarDocumento, instance: AprovarDocumento },
 	{ token: ConfirmarAnexo, instance: ConfirmarAnexo },
+	{ token: DevolverDocumento, instance: DevolverDocumento },
 	{ token: IniciarAnexo, instance: IniciarAnexo },
 ]
 

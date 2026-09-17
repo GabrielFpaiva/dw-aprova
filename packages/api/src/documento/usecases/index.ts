@@ -1,3 +1,5 @@
+export * from './AprovarDocumento'
 export * from './ConfirmarAnexo'
 export * from './carregarNoAlcance'
+export * from './DevolverDocumento'
 export * from './IniciarAnexo'
