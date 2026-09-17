@@ -1,0 +1,94 @@
+import type { StorageErrors } from '@shared/storage/StorageErrors'
+import { BaseError } from '@shared/types/BaseError'
+import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib'
+import { injectable } from 'tsyringe-neo'
+import { Carimbador, type Marca } from './Carimbador'
+
+/** Folha A4 em pontos — o teto de tamanho de página para a foto de celular que chega grande demais. */
+const A4_LARGURA = 595
+const A4_ALTURA = 842
+
+const TAMANHO_DA_FONTE = 8
+const DISTANCIA_DA_BASE = 24
+const CINZA = rgb(0.45, 0.45, 0.45)
+
+const FORMATADOR_DE_DATA = new Intl.DateTimeFormat('pt-BR', {
+	timeZone: 'UTC',
+	dateStyle: 'short',
+	timeStyle: 'short',
+})
+
+function textoDoRodape(marca: Marca): string {
+	const data = FORMATADOR_DE_DATA.format(marca.em)
+	return `Baixado por ${marca.nome} (${marca.papel}) · ${data} · DW Hub · registro ${marca.registroId}`
+}
+
+function desenharRodape(pagina: PDFPage, fonte: PDFFont, marca: Marca): void {
+	pagina.drawText(textoDoRodape(marca), {
+		x: 10,
+		y: DISTANCIA_DA_BASE,
+		size: TAMANHO_DA_FONTE,
+		font: fonte,
+		color: CINZA,
+	})
+}
+
+/** Encolhe para caber no teto de A4, nunca amplia — foto pequena continua do tamanho que chegou. */
+function dimensoesDaPagina(
+	larguraOriginal: number,
+	alturaOriginal: number,
+): { largura: number; altura: number } {
+	const fator = Math.min(1, A4_LARGURA / larguraOriginal, A4_ALTURA / alturaOriginal)
+	return { largura: larguraOriginal * fator, altura: alturaOriginal * fator }
+}
+
+/**
+ * Carimba com `pdf-lib`: PDF ganha o rodapé em cada página; imagem vira PDF de uma página só,
+ * carimbada do mesmo jeito.
+ *
+ * Tipo que não sabemos carimbar não passa em branco — recusar é o que impede a tela de
+ * prometer um carimbo que não existe.
+ */
+@injectable()
+export class PdfLibCarimbador extends Carimbador {
+	async carimbar(bytes: Uint8Array, contentType: string, marca: Marca): Promise<Uint8Array> {
+		if (contentType === 'application/pdf') return this.carimbarPdf(bytes, marca)
+		if (contentType === 'image/png' || contentType === 'image/jpeg') {
+			return this.carimbarImagem(bytes, contentType, marca)
+		}
+
+		throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
+			motivo: 'tipo não carimbável',
+			contentType,
+		})
+	}
+
+	private async carimbarPdf(bytes: Uint8Array, marca: Marca): Promise<Uint8Array> {
+		const documento = await PDFDocument.load(bytes)
+		const fonte = await documento.embedFont(StandardFonts.Helvetica)
+
+		for (const pagina of documento.getPages()) {
+			desenharRodape(pagina, fonte, marca)
+		}
+
+		return documento.save()
+	}
+
+	private async carimbarImagem(
+		bytes: Uint8Array,
+		contentType: 'image/png' | 'image/jpeg',
+		marca: Marca,
+	): Promise<Uint8Array> {
+		const documento = await PDFDocument.create()
+		const imagem =
+			contentType === 'image/png' ? await documento.embedPng(bytes) : await documento.embedJpg(bytes)
+		const fonte = await documento.embedFont(StandardFonts.Helvetica)
+
+		const { largura, altura } = dimensoesDaPagina(imagem.width, imagem.height)
+		const pagina = documento.addPage([largura, altura])
+		pagina.drawImage(imagem, { x: 0, y: 0, width: largura, height: altura })
+		desenharRodape(pagina, fonte, marca)
+
+		return documento.save()
+	}
+}
