@@ -23,6 +23,14 @@ const PNG_1X1 = Uint8Array.from(
 	c => c.charCodeAt(0),
 )
 
+/** 1x1 JPEG, para o teste do apelido `image/jpg` que navegador de celular manda. */
+const JPEG_1X1 = Uint8Array.from(
+	atob(
+		'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=',
+	),
+	c => c.charCodeAt(0),
+)
+
 describe('PdfLibCarimbador', () => {
 	it('carimba o PDF sem destruir o que já estava nele', async () => {
 		const original = await pdfDeUmaPagina('Comprovante de residência')
@@ -49,6 +57,18 @@ describe('PdfLibCarimbador', () => {
 	 */
 	it('imagem vira PDF de uma página, carimbada', async () => {
 		const carimbado = await new PdfLibCarimbador().carimbar(PNG_1X1, 'image/png', MARCA)
+
+		const lido = await PDFDocument.load(carimbado)
+		expect(lido.getPageCount()).toBe(1)
+	})
+
+	/**
+	 * `image/jpg` não é o MIME type correto — mas navegador de celular e cliente de upload
+	 * antigo mandam assim, e recusar no download um tipo que já foi aceito no upload pareceria
+	 * arquivo corrompido para o correspondente.
+	 */
+	it('trata image/jpg como apelido de image/jpeg em vez de recusar', async () => {
+		const carimbado = await new PdfLibCarimbador().carimbar(JPEG_1X1, 'image/jpg', MARCA)
 
 		const lido = await PDFDocument.load(carimbado)
 		expect(lido.getPageCount()).toBe(1)

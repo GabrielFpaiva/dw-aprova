@@ -12,8 +12,11 @@ const TAMANHO_DA_FONTE = 8
 const DISTANCIA_DA_BASE = 24
 const CINZA = rgb(0.45, 0.45, 0.45)
 
+/** DW Imóveis opera em João Pessoa; sem horário de verão desde 2019, é um offset estável. */
+const FUSO_DO_NEGOCIO = 'America/Fortaleza'
+
 const FORMATADOR_DE_DATA = new Intl.DateTimeFormat('pt-BR', {
-	timeZone: 'UTC',
+	timeZone: FUSO_DO_NEGOCIO,
 	dateStyle: 'short',
 	timeStyle: 'short',
 })
@@ -53,8 +56,12 @@ function dimensoesDaPagina(
 export class PdfLibCarimbador extends Carimbador {
 	async carimbar(bytes: Uint8Array, contentType: string, marca: Marca): Promise<Uint8Array> {
 		if (contentType === 'application/pdf') return this.carimbarPdf(bytes, marca)
-		if (contentType === 'image/png' || contentType === 'image/jpeg') {
-			return this.carimbarImagem(bytes, contentType, marca)
+		if (contentType === 'image/png') return this.carimbarImagem(bytes, 'image/png', marca)
+		// `image/jpg` não é o MIME type correto, mas navegador de celular e cliente de upload
+		// antigo mandam assim. É o formato mais comum vindo de foto de documento por WhatsApp —
+		// recusar aqui, depois de já ter sido aceito no upload, pareceria arquivo corrompido.
+		if (contentType === 'image/jpeg' || contentType === 'image/jpg') {
+			return this.carimbarImagem(bytes, 'image/jpeg', marca)
 		}
 
 		throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
