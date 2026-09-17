@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { rotasInternas as documentoInterno } from '@documento/handlers'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { rotasInternas as equipeInterno } from '@equipe/handlers'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import {
@@ -26,6 +28,7 @@ import { container } from 'tsyringe-neo'
 registerAll(container, SHARED_REGISTRY.real)
 registerAll(container, INSTANCE_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
+registerAll(container, DOCUMENTO_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
 registerAll(container, EQUIPE_REGISTRY.real)
@@ -39,6 +42,7 @@ const app = createApp(
 		rotasJornada,
 		clienteExterno,
 		clienteInterno,
+		documentoInterno,
 		leadInterno,
 		rotasEstoqueExternas,
 		rotasEstoqueInternas,
