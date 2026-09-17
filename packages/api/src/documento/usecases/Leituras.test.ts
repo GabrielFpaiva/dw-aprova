@@ -1,0 +1,315 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
+import { Documento } from '@documento/entities'
+import { AcaoDocumento, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { MockDocumentoRepository, MockEventoDocumentoRepository } from '@documento/repositories'
+import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { MockDocumentoStorage } from '@shared/storage'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	AprovarDocumento,
+	ConfirmarAnexo,
+	DevolverDocumento,
+	IniciarAnexo,
+	ListarDevolvidosDoCorretor,
+	ListarDocumentosDoCliente,
+	ListarParaRevisao,
+	ObterDocumento,
+} from './index'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const CORRESPONDENTE = '6c4e8b21-2a5d-4f9c-9e37-1b6a3c5d7e42'
+const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+
+const OUTRO_CLIENTE = '7e2a4c81-3f5d-4b96-8c02-1a7e5f3d9b64'
+const UNIDADE_2 = '2b6d8a13-5c9e-4f27-8a41-3d6b9c2e5f80'
+const INTERESSE_2 = '8c3e5a92-4d7f-4b16-9e38-2c5a8f1d3e64'
+const NEGOCIACAO_ANTIGA_ID = '6e2f8a71-4c9d-4b83-9a02-7d1e6f4c8b30'
+
+const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+
+const entrada = (tipo: TipoDocumento) => ({
+	tipo,
+	nomeArquivo: 'comprovante.pdf',
+	contentType: 'application/pdf',
+	tamanhoBytes: 1_000,
+})
+
+describe('as leituras — B09, fila de revisão e fila de correções', () => {
+	let documentos: MockDocumentoRepository
+	let negociacoes: MockNegociacaoRepository
+	let clientes: MockClienteRepository
+	let eventos: MockEventoDocumentoRepository
+	let storage: MockDocumentoStorage
+	let negociacaoId: string
+
+	beforeEach(async () => {
+		documentos = new MockDocumentoRepository()
+		negociacoes = new MockNegociacaoRepository()
+		clientes = new MockClienteRepository()
+		eventos = new MockEventoDocumentoRepository()
+		storage = new MockDocumentoStorage()
+
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: CORRETOR,
+			}),
+		)
+
+		const negociacao = Negociacao.criar({
+			clienteId: CLIENTE,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: CORRESPONDENTE,
+		})
+		await negociacoes.save(negociacao)
+		negociacaoId = negociacao.id.value
+	})
+
+	/** Anexa e confirma pelo caminho normal — o mesmo par que `Anexo.test.ts` usa. */
+	const anexarEConfirmar = async (tipo: TipoDocumento, negId = negociacaoId, ctx = corretor) => {
+		const { documentoId } = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId: negId, ...entrada(tipo) },
+			ctx,
+		)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id: documentoId }, ctx)
+		return documentoId
+	}
+
+	const aprovar = (id: string, ctx = correspondente) =>
+		new AprovarDocumento(documentos, negociacoes, clientes).execute({ id }, ctx)
+
+	const devolver = (id: string, motivo: string, ctx = correspondente) =>
+		new DevolverDocumento(documentos, negociacoes, clientes).execute({ id, motivo }, ctx)
+
+	const listarDoCliente = (ctx = corretor, clienteId = CLIENTE) =>
+		new ListarDocumentosDoCliente(documentos, negociacoes, clientes).execute({ id: clienteId }, ctx)
+
+	const obter = (id: string, ctx = correspondente) =>
+		new ObterDocumento(documentos, negociacoes, clientes, eventos).execute({ id }, ctx)
+
+	const listarParaRevisao = (ctx = correspondente) => new ListarParaRevisao(documentos).execute({}, ctx)
+
+	const listarDevolvidos = (ctx = corretor) =>
+		new ListarDevolvidosDoCorretor(documentos, negociacoes).execute({}, ctx)
+
+	describe('ListarDocumentosDoCliente — B09', () => {
+		it('a B09 devolve o motivo do acesso por documento, não um booleano', async () => {
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+
+			const { itens } = await listarDoCliente(corretor)
+			const rg = itens.find(i => i.tipo === TipoDocumento.RG_CPF)
+
+			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'NEGOCIACAO_ABERTA' })
+		})
+
+		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {
+			const { itens } = await listarDoCliente(corretor)
+			const extrato = itens.find(i => i.tipo === TipoDocumento.EXTRATO_BANCARIO)
+
+			expect(extrato?.documento).toBeNull()
+			expect(extrato?.acesso).toBeNull()
+		})
+
+		it('conta os aprovados entre os exigidos', async () => {
+			const rg = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await aprovar(rg)
+			await anexarEConfirmar(TipoDocumento.COMPROVANTE_RENDA)
+
+			const { aprovados, exigidos } = await listarDoCliente(corretor)
+
+			expect(aprovados).toBe(1)
+			expect(exigidos).toBe(9)
+		})
+
+		/**
+		 * Nota 2 do brief: a tela precisa da diferença entre "acesso expirou, dá pra pedir ao
+		 * admin" e "você não tem nada a ver com este cliente". Um documento de negociação
+		 * antiga do mesmo corretor cai no primeiro caso; um documento de negociação de outro
+		 * corretor cai no segundo — e os dois continuam na lista, sem colapsar num booleano.
+		 */
+		it('distingue prazo expirado de fora de escopo, sem colapsar num booleano', async () => {
+			const noventaDiasAtras = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000)
+			const negociacaoAntiga = Negociacao.restore({
+				id: NEGOCIACAO_ANTIGA_ID,
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+				encerradaEm: noventaDiasAtras,
+				motivoEncerramento: null,
+			})
+			await negociacoes.save(negociacaoAntiga)
+
+			const documentoExpirado = Documento.criar({
+				clienteId: CLIENTE,
+				negociacaoId: negociacaoAntiga.id.value,
+				tipo: TipoDocumento.CERTIDAO_NASCIMENTO,
+				origem: OrigemDocumento.WHATSAPP,
+				nomeArquivo: 'certidao.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 1_000,
+				anexadoPor: CORRETOR,
+				tentativa: 1,
+			})
+			documentoExpirado.confirmarEnvio()
+			await documentos.save(documentoExpirado)
+
+			const negociacaoDeOutro = Negociacao.criar({
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE_2,
+				corretorId: OUTRO_CORRETOR,
+				interesseId: INTERESSE_2,
+				correspondenteId: CORRESPONDENTE,
+			})
+			await negociacoes.save(negociacaoDeOutro)
+
+			const documentoAlheio = Documento.criar({
+				clienteId: CLIENTE,
+				negociacaoId: negociacaoDeOutro.id.value,
+				tipo: TipoDocumento.IMPOSTO_RENDA,
+				origem: OrigemDocumento.WHATSAPP,
+				nomeArquivo: 'imposto.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 1_000,
+				anexadoPor: OUTRO_CORRETOR,
+				tentativa: 1,
+			})
+			documentoAlheio.confirmarEnvio()
+			await documentos.save(documentoAlheio)
+
+			const { itens } = await listarDoCliente(corretor)
+
+			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acesso).toEqual({
+				alcanca: false,
+				porque: 'PRAZO_EXPIRADO',
+			})
+			expect(itens.find(i => i.tipo === TipoDocumento.IMPOSTO_RENDA)?.acesso).toEqual({
+				alcanca: false,
+				porque: 'FORA_DE_ESCOPO',
+			})
+		})
+
+		it('corretor de outra carteira não vê a lista do cliente', async () => {
+			const { error } = await tryCatchAsync(() => listarDoCliente(outroCorretor))
+			expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+		})
+	})
+
+	describe('ObterDocumento', () => {
+		/** "Toda abertura e todo download vão para a auditoria" — a abertura é esta. */
+		it('obter o documento grava um evento de ABERTURA', async () => {
+			const documentoId = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+
+			await obter(documentoId, correspondente)
+
+			const [evento] = await eventos.listarPorDocumento(documentoId)
+			expect(evento?.acao).toBe(AcaoDocumento.ABERTURA)
+			expect(evento?.finalidade).toBeNull()
+		})
+
+		it('acesso expirado responde ACESSO_AO_DOCUMENTO_EXPIRADO, não um 403 seco', async () => {
+			const documentoId = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			const encerrada = Negociacao.restore({
+				id: negociacaoId,
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: CORRESPONDENTE,
+				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+				encerradaEm: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: null,
+			})
+			await negociacoes.save(encerrada)
+
+			const { error } = await tryCatchAsync(() => obter(documentoId, corretor))
+			expect((error as BaseError).code).toBe('ACESSO_AO_DOCUMENTO_EXPIRADO')
+
+			expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
+		})
+
+		it('documento fora do alcance responde DOCUMENTO_NAO_ENCONTRADO', async () => {
+			const documentoId = await anexarEConfirmar(TipoDocumento.RG_CPF)
+
+			const { error } = await tryCatchAsync(() => obter(documentoId, outroCorretor))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		})
+	})
+
+	describe('ListarParaRevisao', () => {
+		it('a fila de revisão só traz o que aguarda revisão', async () => {
+			const aguardando = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			const aprovado = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RENDA)
+			await aprovar(aprovado)
+			const devolvido = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+			await devolver(devolvido, 'ilegível')
+
+			const { documentos: fila } = await listarParaRevisao(correspondente)
+
+			expect(fila).toHaveLength(1)
+			expect(fila[0]?.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+			expect(fila[0]?.id).toBe(aguardando)
+		})
+	})
+
+	describe('ListarDevolvidosDoCorretor', () => {
+		it('a fila de correções do corretor só traz os devolvidos das negociações dele', async () => {
+			const doCorretor = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await devolver(doCorretor, 'ilegível')
+
+			await clientes.save(
+				Cliente.restore({
+					id: OUTRO_CLIENTE,
+					cpf: '12345678909',
+					nome: null,
+					email: null,
+					telefone: null,
+					corretorId: OUTRO_CORRETOR,
+				}),
+			)
+			const negociacaoDeOutro = Negociacao.criar({
+				clienteId: OUTRO_CLIENTE,
+				unidadeId: UNIDADE_2,
+				corretorId: OUTRO_CORRETOR,
+				interesseId: INTERESSE_2,
+				correspondenteId: CORRESPONDENTE,
+			})
+			await negociacoes.save(negociacaoDeOutro)
+			const doOutro = await anexarEConfirmar(TipoDocumento.RG_CPF, negociacaoDeOutro.id.value, outroCorretor)
+			await devolver(doOutro, 'ilegível', correspondente)
+
+			const { documentos: fila } = await listarDevolvidos(corretor)
+
+			expect(fila).toHaveLength(1)
+			expect(fila[0]?.negociacaoId).toBe(negociacaoId)
+			expect(fila[0]?.id).toBe(doCorretor)
+		})
+
+		it('corretor sem devolvidos recebe fila vazia, não erro', async () => {
+			const { documentos: fila } = await listarDevolvidos(corretor)
+			expect(fila).toEqual([])
+		})
+	})
+})

@@ -1,4 +1,13 @@
-import { AprovarDocumento, ConfirmarAnexo, DevolverDocumento, IniciarAnexo } from '@documento/usecases'
+import {
+	AprovarDocumento,
+	ConfirmarAnexo,
+	DevolverDocumento,
+	IniciarAnexo,
+	ListarDevolvidosDoCorretor,
+	ListarDocumentosDoCliente,
+	ListarParaRevisao,
+	ObterDocumento,
+} from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /** Rotas que o Hub chama. */
@@ -9,6 +18,23 @@ export const rotasInternas: RouteRegistrar = rota => {
 			DOCUMENTO_NAO_ENCONTRADO: 404,
 			DOCUMENTO_JA_ANEXADO: 409,
 			TIPO_NAO_EXIGIDO: 409,
+		},
+	})
+
+	/**
+	 * `/documentos/revisao` e `/documentos/devolvidos` entram antes de `/documentos/:id` de
+	 * propósito. O Hono casa a primeira rota que bate com o caminho, na ordem em que foram
+	 * registradas — invertido, `:id` bateria primeiro com "revisao" e "devolvidos", e a fila
+	 * do correspondente responderia `DOCUMENTO_NAO_ENCONTRADO` para o "uuid" `revisao`. O
+	 * teste de rota em `handlers/rotas.test.ts` prova a ordem certa.
+	 */
+	rota.get('/documentos/revisao', ListarParaRevisao)
+	rota.get('/documentos/devolvidos', ListarDevolvidosDoCorretor)
+
+	rota.get('/documentos/:id', ObterDocumento, {
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			ACESSO_AO_DOCUMENTO_EXPIRADO: 403,
 		},
 	})
 	rota.post('/documentos/:id/confirmar', ConfirmarAnexo, {
@@ -29,5 +55,14 @@ export const rotasInternas: RouteRegistrar = rota => {
 			TRANSICAO_DE_DOCUMENTO_INVALIDA: 409,
 			MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 400,
 		},
+	})
+
+	/**
+	 * `GET /clientes/:id/documentos`, e não `/documentos?clienteId=`: a B09 é a ficha de um
+	 * cliente, e mora aqui — não em `cliente/handlers` — porque o usecase e o schema de saída
+	 * são deste módulo. Caminho de três segmentos, não colide com nenhuma rota acima.
+	 */
+	rota.get('/clientes/:id/documentos', ListarDocumentosDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
 }
