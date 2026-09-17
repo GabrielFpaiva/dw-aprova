@@ -4,7 +4,20 @@ import { unidade } from './estoque'
 import { negociacao } from './negociacao'
 import { usuario } from './usuario'
 
-export const tipoSolicitacao = pgEnum('tipo_solicitacao', ['TROCA_DE_UNIDADE', 'CANCELAMENTO'])
+export const tipoSolicitacao = pgEnum('tipo_solicitacao', [
+	'TROCA_DE_UNIDADE',
+	'CANCELAMENTO',
+	/**
+	 * O "Pedir ao admin" da tela B09: o acesso do corretor àquele processo já expirou e ele
+	 * precisa dele de volta. Reusa esta fila em vez de abrir uma segunda — a auditoria do
+	 * board em 08/09 desfez exatamente esse tipo de taxonomia dupla.
+	 *
+	 * O único parcial de `negociacao_id` onde `PENDENTE` não atrapalha: troca e cancelamento
+	 * só existem em negociação aberta, liberação só em negociação encerrada há mais de 30
+	 * dias. Os domínios não se cruzam.
+	 */
+	'LIBERACAO_DE_ACESSO',
+])
 export const estadoSolicitacao = pgEnum('estado_solicitacao', [
 	'PENDENTE',
 	'APROVADA',
