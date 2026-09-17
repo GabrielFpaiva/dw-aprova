@@ -85,7 +85,9 @@ aprovação, mas gera auditoria imutável.
 
 O cadastro manual abre pelo botão `Novo cliente` nas telas de clientes. O formulário coleta
 nome completo, CPF, telefone, e-mail e corretor responsável. O Hub valida CPF duplicado antes
-de salvar e, após a criação, permite abrir um lead para acompanhamento comercial.
+de salvar e, após a criação, permite abrir um lead para acompanhamento comercial. O fluxo tem
+estados desenhados para CPF já cadastrado, erro de validação, criação em andamento e cliente
+criado.
 
 O corretor vê somente sua carteira. O correspondente vê o cliente somente dentro dos
 processos atribuídos. O administrador geral vê todos.
