@@ -120,6 +120,9 @@ export class Documento extends AggregateRoot {
 		if (revisado && (props.revisadoPor === null || props.revisadoEm === null)) {
 			corromper(`${props.situacao} exige revisor e data`, props.revisadoPor)
 		}
+		if (!revisado && (props.revisadoPor !== null || props.revisadoEm !== null)) {
+			corromper(`${props.situacao} não admite revisor e data`, props.revisadoPor)
+		}
 
 		if (!Number.isInteger(props.tentativa) || props.tentativa < 1) {
 			corromper('tentativa fora de 1..n', props.tentativa)

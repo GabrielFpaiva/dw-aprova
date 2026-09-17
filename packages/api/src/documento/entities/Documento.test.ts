@@ -113,4 +113,26 @@ describe('Documento', () => {
 			}),
 		).toThrow()
 	})
+
+	it('restore recusa enviando com revisor, que é linha corrompida', () => {
+		expect(() =>
+			Documento.restore({
+				id: '4a8b1e30-7c2d-4f95-9e10-6b3c8a2d4f01',
+				clienteId: CLIENTE,
+				negociacaoId: NEGOCIACAO,
+				tipo: TipoDocumento.RG_CPF,
+				origem: OrigemDocumento.APP,
+				situacao: SituacaoDocumento.ENVIANDO,
+				nomeArquivo: 'rg.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 100,
+				tentativa: 1,
+				anexadoPor: null,
+				revisadoPor: REVISOR,
+				revisadoEm: null,
+				motivoDevolucao: null,
+				enviadoEm: new Date(),
+			}),
+		).toThrow()
+	})
 })
