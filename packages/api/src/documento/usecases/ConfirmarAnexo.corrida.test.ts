@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
@@ -38,7 +39,7 @@ describe('IniciarAnexo · corrida', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [DOCUMENTO_REGISTRY, NEGOCIACAO_REGISTRY, SHARED_REGISTRY],
+			registries: [DOCUMENTO_REGISTRY, NEGOCIACAO_REGISTRY, CLIENTE_REGISTRY, SHARED_REGISTRY],
 			tables: TABELAS,
 		})
 		usecase = testBed.resolve(IniciarAnexo)

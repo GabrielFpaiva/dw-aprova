@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -7,6 +9,7 @@ import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ConfirmarAnexo, IniciarAnexo } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -28,13 +31,27 @@ const entrada = (tipo = TipoDocumento.COMPROVANTE_RESIDENCIA) => ({
 describe('anexo de documento', () => {
 	let documentos: MockDocumentoRepository
 	let negociacoes: MockNegociacaoRepository
+	let clientes: MockClienteRepository
 	let storage: MockDocumentoStorage
 	let negociacaoId: string
 
 	beforeEach(async () => {
 		documentos = new MockDocumentoRepository()
 		negociacoes = new MockNegociacaoRepository()
+		clientes = new MockClienteRepository()
 		storage = new MockDocumentoStorage()
+
+		/** `restore`, e não `create`, porque o cliente precisa nascer com o id fixo `CLIENTE`. */
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: CORRETOR,
+			}),
+		)
 
 		const negociacao = Negociacao.criar({
 			clienteId: CLIENTE,
@@ -48,10 +65,13 @@ describe('anexo de documento', () => {
 	})
 
 	const iniciar = (ctx = corretor, tipo?: TipoDocumento) =>
-		new IniciarAnexo(documentos, negociacoes, storage).execute({ negociacaoId, ...entrada(tipo) }, ctx)
+		new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId, ...entrada(tipo) },
+			ctx,
+		)
 
 	const confirmar = (id: string, ctx = corretor) =>
-		new ConfirmarAnexo(documentos, negociacoes, storage).execute({ id }, ctx)
+		new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id }, ctx)
 
 	it('devolve a URL de envio e deixa o documento ENVIANDO', async () => {
 		const { documentoId, uploadUrl } = await iniciar()
@@ -80,20 +100,18 @@ describe('anexo de documento', () => {
 		const documento = await documentos.findById(documentoId)
 		storage.enviados.delete(documento?.chave ?? '')
 
-		const erro = await confirmar(documentoId).catch((e: unknown) => e as BaseError<string>)
-		expect(erro.code).toBe('DOCUMENTO_NAO_ENVIADO')
+		const { error } = await tryCatchAsync(() => confirmar(documentoId))
+		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENVIADO')
 	})
 
 	it('corretor de outra negociação não anexa', async () => {
-		const erro = await iniciar(intruso).catch((e: unknown) => e as BaseError<string>)
-		expect(erro.code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		const { error } = await tryCatchAsync(() => iniciar(intruso))
+		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
 	it('recusa tipo fora do checklist do processo', async () => {
-		const erro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE).catch(
-			(e: unknown) => e as BaseError<string>,
-		)
-		expect(erro.code).toBe('TIPO_NAO_EXIGIDO')
+		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.CONTRACHEQUE))
+		expect((error as BaseError).code).toBe('TIPO_NAO_EXIGIDO')
 	})
 
 	it('o reenvio depois da devolução nasce na tentativa 2', async () => {

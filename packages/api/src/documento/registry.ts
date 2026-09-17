@@ -8,9 +8,9 @@ const usecases: InstanceRegistry['mock'] = [
 ]
 
 /**
- * Só os tokens deste módulo. `NegociacaoRepository` vem do registry de negociação e
- * `DocumentoStorage` do `SHARED_REGISTRY` — no teste, passando todos ao `TestBed`; em
- * produção, pelo `src/index.ts`.
+ * Só os tokens deste módulo. `NegociacaoRepository` vem do registry de negociação,
+ * `ClienteRepository` do registry de cliente e `DocumentoStorage` do `SHARED_REGISTRY` — no
+ * teste, passando todos ao `TestBed`; em produção, pelo `src/index.ts`.
  */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [{ token: DocumentoRepository, instance: MockDocumentoRepository }, ...usecases],

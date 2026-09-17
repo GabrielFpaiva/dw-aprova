@@ -1,3 +1,5 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
@@ -46,6 +48,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 	constructor(
 		private readonly documentos: DocumentoRepository,
 		private readonly negociacoes: NegociacaoRepository,
+		private readonly clientes: ClienteRepository,
 		private readonly storage: DocumentoStorage,
 	) {
 		super()
@@ -67,13 +70,20 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				})
 			}
 
+			/**
+			 * `alcanca` só olha `corretorDaCarteiraId` quando não há negociação, e aqui sempre
+			 * há — `Negociacao.corretorId` não é nulável. Resolvemos mesmo assim, pelo mesmo
+			 * caminho de `carregarNoAlcance` (`cliente.corretorId`), para os dois nunca lerem a
+			 * carteira de dois jeitos diferentes se essa regra mudar.
+			 */
+			const cliente = await this.clientes.findById(negociacao.clienteId.value, transaction)
+
 			const contexto: ContextoDoDocumento = {
 				clienteId: negociacao.clienteId.value,
 				negociacaoEncerradaEm: negociacao.encerradaEm,
 				corretorDaNegociacaoId: negociacao.corretorId.value,
 				correspondenteDaNegociacaoId: negociacao.correspondenteId?.value ?? null,
-				// A negociação existe: `alcanca` nunca consulta este campo neste caminho.
-				corretorDaCarteiraId: null,
+				corretorDaCarteiraId: cliente?.corretorId?.value ?? null,
 				// Fixo em `false` até a task da concessão construir o repositório de concessões.
 				temConcessaoViva: false,
 			}

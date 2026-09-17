@@ -1,3 +1,5 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -42,6 +44,7 @@ export class ConfirmarAnexo extends Handler<
 	constructor(
 		private readonly documentos: DocumentoRepository,
 		private readonly negociacoes: NegociacaoRepository,
+		private readonly clientes: ClienteRepository,
 		private readonly storage: DocumentoStorage,
 	) {
 		super()
@@ -59,6 +62,7 @@ export class ConfirmarAnexo extends Handler<
 			const { documento } = await carregarNoAlcance(
 				this.documentos,
 				this.negociacoes,
+				this.clientes,
 				input.id,
 				usuario,
 				transaction,

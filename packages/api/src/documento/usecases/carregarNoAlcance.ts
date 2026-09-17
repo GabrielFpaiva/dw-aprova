@@ -1,3 +1,5 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
 import type { ApplicationErrors } from '@documento/errors'
 import { alcanca, type ContextoDoDocumento, type MotivoDeAcesso } from '@documento/objects'
@@ -27,6 +29,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 export async function carregarNoAlcance(
 	documentos: DocumentoRepository,
 	negociacoes: NegociacaoRepository,
+	clientes: ClienteRepository,
 	id: string,
 	usuario: AuthenticatedUser,
 	tx?: Transaction,
@@ -40,18 +43,19 @@ export async function carregarNoAlcance(
 		? await negociacoes.findById(documento.negociacaoId.value, tx)
 		: null
 
+	/**
+	 * Sem negociação, o documento é do onboarding — do cliente que ainda não fechou negócio —
+	 * e quem manda é o dono da carteira dele, não o corretor de coisa nenhuma. `cliente.
+	 * corretorId` já é essa carteira; não existe uma segunda tabela para isso.
+	 */
+	const cliente = negociacao === null ? await clientes.findById(documento.clienteId.value, tx) : null
+
 	const contexto: ContextoDoDocumento = {
 		clienteId: documento.clienteId.value,
 		negociacaoEncerradaEm: negociacao?.encerradaEm ?? null,
 		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
 		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
-		/**
-		 * TODO: sem negociação (documento do onboarding), quem manda é o dono da carteira do
-		 * cliente — falta injetar `ClienteRepository` para resolver isso. Nenhum dos dois
-		 * usecases desta task lida com documento sem negociação; quando um lidar, resolver
-		 * aqui em vez de inventar um segundo caminho de acesso.
-		 */
-		corretorDaCarteiraId: null,
+		corretorDaCarteiraId: cliente?.corretorId?.value ?? null,
 		// Fixo em `false` até a task da concessão construir o repositório de concessões.
 		temConcessaoViva: false,
 	}
