@@ -1,0 +1,106 @@
+import { Documento } from '@documento/entities'
+import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
+import type { Pagina } from '@shared/objects'
+import { injectable } from 'tsyringe-neo'
+import { DocumentoRepository } from './DocumentoRepository'
+
+/**
+ * Copia na escrita e na leitura, pelo caminho do `restore` — o mesmo que o Drizzle percorre
+ * para virar linha e voltar. Guardar o objeto vivo faria o mock afirmar uma persistência que
+ * o banco não daria: mutação sem `save()` apareceria na leitura seguinte, e o teste passaria
+ * por acidente.
+ */
+const copiar = (documento: Documento): Documento =>
+	Documento.restore({
+		id: documento.id.value,
+		clienteId: documento.clienteId.value,
+		negociacaoId: documento.negociacaoId?.value ?? null,
+		tipo: documento.tipo,
+		origem: documento.origem,
+		situacao: documento.situacao,
+		nomeArquivo: documento.nomeArquivo,
+		contentType: documento.contentType,
+		tamanhoBytes: documento.tamanhoBytes,
+		tentativa: documento.tentativa,
+		anexadoPor: documento.anexadoPor?.value ?? null,
+		revisadoPor: documento.revisadoPor?.value ?? null,
+		revisadoEm: documento.revisadoEm,
+		motivoDevolucao: documento.motivoDevolucao,
+		enviadoEm: documento.enviadoEm,
+	})
+
+/** `null` é o onboarding, e é um valor de igualdade como outro qualquer aqui. */
+const mesmaNegociacao = (documento: Documento, negociacaoId: string | null): boolean =>
+	(documento.negociacaoId?.value ?? null) === negociacaoId
+
+@injectable()
+export class MockDocumentoRepository extends DocumentoRepository {
+	private readonly registros = new Map<string, Documento>()
+
+	async findById(id: string): Promise<Documento | null> {
+		const guardado = this.registros.get(id)
+		return guardado ? copiar(guardado) : null
+	}
+
+	/** Vivo é a negação de `DEVOLVIDO` — a mesma pergunta que `estaVivo` responde na entidade. */
+	async findVivoDoTipo(
+		clienteId: string,
+		tipo: TipoDocumento,
+		negociacaoId: string | null,
+	): Promise<Documento | null> {
+		const achado = [...this.registros.values()]
+			.reverse()
+			.find(
+				d =>
+					d.clienteId.value === clienteId &&
+					d.tipo === tipo &&
+					mesmaNegociacao(d, negociacaoId) &&
+					d.estaVivo,
+			)
+
+		return achado ? copiar(achado) : null
+	}
+
+	async findDoCliente(clienteId: string): Promise<Documento[]> {
+		return [...this.registros.values()]
+			.reverse()
+			.filter(d => d.clienteId.value === clienteId)
+			.map(copiar)
+	}
+
+	async findPorSituacao(situacoes: SituacaoDocumento[], pagina: Pagina): Promise<Documento[]> {
+		const filtrados = [...this.registros.values()].reverse().filter(d => situacoes.includes(d.situacao))
+
+		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+	}
+
+	async findDevolvidosDasNegociacoes(negociacaoIds: string[], pagina: Pagina): Promise<Documento[]> {
+		const filtrados = [...this.registros.values()]
+			.reverse()
+			.filter(
+				d =>
+					d.situacao === SituacaoDocumento.DEVOLVIDO &&
+					d.negociacaoId !== null &&
+					negociacaoIds.includes(d.negociacaoId.value),
+			)
+
+		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+	}
+
+	/** `max(tentativa)` sobre o par, devolvidos inclusive — é o que o reenvio incrementa. */
+	async ultimaTentativa(
+		clienteId: string,
+		tipo: TipoDocumento,
+		negociacaoId: string | null,
+	): Promise<number> {
+		const doPar = [...this.registros.values()].filter(
+			d => d.clienteId.value === clienteId && d.tipo === tipo && mesmaNegociacao(d, negociacaoId),
+		)
+
+		return doPar.reduce((maior, d) => Math.max(maior, d.tentativa), 0)
+	}
+
+	async save(documento: Documento): Promise<void> {
+		this.registros.set(documento.id.value, copiar(documento))
+	}
+}
