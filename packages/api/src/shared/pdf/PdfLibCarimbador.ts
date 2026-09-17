@@ -10,7 +10,22 @@ const A4_ALTURA = 842
 
 const TAMANHO_DA_FONTE = 8
 const DISTANCIA_DA_BASE = 24
+const X_DO_RODAPE = 10
 const CINZA = rgb(0.45, 0.45, 0.45)
+
+/**
+ * Faixa clara e translúcida atrás do texto, para o carimbo continuar legível em cima do que
+ * é mais comum chegar por WhatsApp: foto de celular escura, cheia ou rente à borda de baixo.
+ * Texto cinza sem nada atrás nessa borda seria um carimbo que existe no PDF mas some no olho
+ * — a mesma mentira que recusar o tipo não carimbável evita do outro lado.
+ */
+const COR_DO_FUNDO = rgb(1, 1, 1)
+const OPACIDADE_DO_FUNDO = 0.7
+const RESPIRO_DO_FUNDO = 3
+
+/** Métricas AFM da Helvetica (ascent/descent como fração do tamanho da fonte) — única fonte usada aqui. */
+const HELVETICA_ASCENT = 0.718
+const HELVETICA_DESCENT = 0.207
 
 /** DW Imóveis opera em João Pessoa; sem horário de verão desde 2019, é um offset estável. */
 const FUSO_DO_NEGOCIO = 'America/Fortaleza'
@@ -27,8 +42,23 @@ function textoDoRodape(marca: Marca): string {
 }
 
 function desenharRodape(pagina: PDFPage, fonte: PDFFont, marca: Marca): void {
-	pagina.drawText(textoDoRodape(marca), {
-		x: 10,
+	const texto = textoDoRodape(marca)
+	const largura = fonte.widthOfTextAtSize(texto, TAMANHO_DA_FONTE)
+	const acima = TAMANHO_DA_FONTE * HELVETICA_ASCENT
+	const abaixo = TAMANHO_DA_FONTE * HELVETICA_DESCENT
+
+	// A faixa vai primeiro: o texto é desenhado por cima dela, não o contrário.
+	pagina.drawRectangle({
+		x: X_DO_RODAPE - RESPIRO_DO_FUNDO,
+		y: DISTANCIA_DA_BASE - abaixo - RESPIRO_DO_FUNDO,
+		width: largura + RESPIRO_DO_FUNDO * 2,
+		height: acima + abaixo + RESPIRO_DO_FUNDO * 2,
+		color: COR_DO_FUNDO,
+		opacity: OPACIDADE_DO_FUNDO,
+	})
+
+	pagina.drawText(texto, {
+		x: X_DO_RODAPE,
 		y: DISTANCIA_DA_BASE,
 		size: TAMANHO_DA_FONTE,
 		font: fonte,

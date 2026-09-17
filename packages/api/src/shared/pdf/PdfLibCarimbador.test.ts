@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { inflateSync } from 'node:zlib'
+import { PDFArray, PDFDocument, type PDFPage, StandardFonts } from 'pdf-lib'
 import { PdfLibCarimbador } from './PdfLibCarimbador'
 
 const MARCA = {
@@ -9,12 +10,63 @@ const MARCA = {
 	registroId: '8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f',
 }
 
+/**
+ * O texto exato que a tela promete, calculado à mão — e não importado de `PdfLibCarimbador`.
+ * Se o rodapé usasse o campo errado, o separador errado, ou não aplicasse o fuso de
+ * `America/Fortaleza` (12:51 UTC vira 09:51 em João Pessoa, que não tem horário de verão
+ * desde 2019), essa string fixa deixaria de bater e o teste cairia — importar a função do
+ * próprio arquivo testado faria um bug nela produzir a mesma resposta errada dos dois lados.
+ */
+const RODAPE_ESPERADO =
+	'Baixado por Rodrigo Caldas (CORRESPONDENTE) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f'
+
 async function pdfDeUmaPagina(texto: string): Promise<Uint8Array> {
 	const doc = await PDFDocument.create()
 	const pagina = doc.addPage([595, 842])
 	const fonte = await doc.embedFont(StandardFonts.Helvetica)
 	pagina.drawText(texto, { x: 50, y: 700, size: 12, font: fonte })
 	return doc.save()
+}
+
+/**
+ * O `pdf-lib` guarda o conteúdo de cada página como stream comprimido (FlateDecode) — não dá
+ * pra simplesmente procurar o texto nos bytes crus do PDF. Isto infla cada stream de conteúdo
+ * da página e devolve o operador PDF como texto, pronto pra procurar dentro.
+ */
+function streamDaPagina(pagina: PDFPage): string {
+	const contents = pagina.node.Contents()
+	if (!contents) return ''
+	const refs = contents instanceof PDFArray ? contents.asArray() : [contents]
+
+	return refs
+		.map(ref => {
+			const stream = pagina.doc.context.lookup(ref)
+			// biome-ignore lint/suspicious/noExplicitAny: PDFRawStream não tem tipo público exportado para o retorno de lookup
+			const bruto = (stream as any).getContents() as Uint8Array
+			return inflateSync(Buffer.from(bruto)).toString('latin1')
+		})
+		.join('\n')
+}
+
+/**
+ * `pdf-lib` escreve texto no content stream como string hex (`<...> Tj`), codificada byte a
+ * byte na WinAnsiEncoding da fonte padrão — que, na faixa usada aqui (ASCII e o "·" do
+ * rodapé), coincide com Latin-1. Decodificar cada string hex e concatenar reconstrói o texto
+ * exatamente como foi desenhado.
+ */
+function textoVisivelDaPagina(pagina: PDFPage): string {
+	const stream = streamDaPagina(pagina)
+	const hexStrings = [...stream.matchAll(/<([0-9A-Fa-f]+)>/g)].map(m => m[1] ?? '')
+	return hexStrings.map(hex => Buffer.from(hex, 'hex').toString('latin1')).join('')
+}
+
+/**
+ * A faixa de fundo é um retângulo branco translúcido: translucidez em PDF sempre passa por
+ * um `ExtGState` (`/GS... gs`), e nada mais que desenhamos usa opacidade — só a faixa. Ver o
+ * operador é evidência de que ela foi desenhada, sem precisar decodificar geometria.
+ */
+function temFaixaDeFundo(pagina: PDFPage): boolean {
+	return /\/GS[\w-]*\s+gs/.test(streamDaPagina(pagina))
 }
 
 /** 1x1 PNG transparente, o menor arquivo de imagem válido que existe. */
@@ -39,15 +91,20 @@ describe('PdfLibCarimbador', () => {
 		const lido = await PDFDocument.load(carimbado)
 		expect(lido.getPageCount()).toBe(1)
 		expect(carimbado.byteLength).toBeGreaterThan(original.byteLength)
+		expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(RODAPE_ESPERADO)
 	})
 
-	it('carimba todas as páginas, não só a primeira', async () => {
+	it('carimba todas as páginas, não só a primeira, com o texto certo em cada uma', async () => {
 		const doc = await PDFDocument.create()
 		doc.addPage([595, 842])
 		doc.addPage([595, 842])
 		const carimbado = await new PdfLibCarimbador().carimbar(await doc.save(), 'application/pdf', MARCA)
 
-		expect((await PDFDocument.load(carimbado)).getPageCount()).toBe(2)
+		const paginas = (await PDFDocument.load(carimbado)).getPages()
+		expect(paginas).toHaveLength(2)
+		for (const pagina of paginas) {
+			expect(textoVisivelDaPagina(pagina)).toContain(RODAPE_ESPERADO)
+		}
 	})
 
 	/**
@@ -55,11 +112,14 @@ describe('PdfLibCarimbador', () => {
 	 * sair crua abriria o buraco exatamente onde ele mais acontece — e o correspondente manda
 	 * PDF à Caixa de qualquer jeito.
 	 */
-	it('imagem vira PDF de uma página, carimbada', async () => {
+	it('imagem vira PDF de uma página, carimbada com o texto do rodapé e a faixa de fundo', async () => {
 		const carimbado = await new PdfLibCarimbador().carimbar(PNG_1X1, 'image/png', MARCA)
 
 		const lido = await PDFDocument.load(carimbado)
+		const pagina = lido.getPages()[0] as PDFPage
 		expect(lido.getPageCount()).toBe(1)
+		expect(textoVisivelDaPagina(pagina)).toContain(RODAPE_ESPERADO)
+		expect(temFaixaDeFundo(pagina)).toBe(true)
 	})
 
 	/**
