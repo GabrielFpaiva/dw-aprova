@@ -13,6 +13,9 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
  */
 export const TABELAS = [
+	'visita_lembrete',
+	'visita_historico',
+	'visita',
 	'solicitacao',
 	'negociacao',
 	'interesse',
