@@ -1,0 +1,209 @@
+/*
+ * Tela 03 (Recuperar senha) — cores, tipografia e medidas de
+ * docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md (secoes 1, 2, 3 e 6).
+ *
+ * O design so desenha o estado "pedir o link" (secao 4, nota do doc). Os estados
+ * "link enviado" e "definir nova senha" sao compostos aqui com a mesma linguagem visual
+ * (mesmos tokens, mesmo Campo, mesmo Botao) — nao existe frame de referencia para eles.
+ */
+
+.rs-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 26px;
+}
+
+.rs-copy h1 {
+	margin: 0;
+	color: #16203a; /* $text-primary */
+	font-size: 30px;
+	font-weight: 700;
+}
+
+.rs-copy p {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.rs-form {
+	display: flex;
+	flex-direction: column;
+	gap: 26px;
+}
+
+.rs-campo {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.rs-campo label {
+	color: #16203a; /* $text-primary */
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.rs-campo-caixa {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 52px;
+	padding: 0 16px;
+	border: 1px solid #d7dce5; /* $border */
+	border-radius: 14px; /* $radius-ctrl */
+	background: #ffffff; /* $surface */
+}
+
+.rs-campo-caixa:focus-within {
+	border-color: #12284c; /* $navy */
+}
+
+.rs-campo-caixa svg {
+	color: #8a93a5; /* $text-muted */
+	flex-shrink: 0;
+}
+
+.rs-campo-caixa input {
+	flex: 1;
+	min-width: 0;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: #16203a; /* $text-primary */
+	font-size: 15px;
+	font-family: inherit;
+}
+
+.rs-campo-caixa input::placeholder {
+	color: #8a93a5; /* $text-muted */
+}
+
+.rs-campo-ajuda {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 14px;
+	font-weight: 400;
+}
+
+.rs-botao {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	height: 52px;
+	border: none;
+	border-radius: 14px; /* $radius-ctrl */
+	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%);
+	color: #16203a; /* $text-primary — texto escuro, nao branco */
+	font-size: 15px;
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.rs-botao:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.rs-botao-secundario {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	height: 52px;
+	border: 1px solid #d7dce5; /* $border */
+	border-radius: 14px;
+	background: #ffffff; /* $surface */
+	color: #16203a; /* $text-primary */
+	font-size: 15px;
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.rs-botao-secundario:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.rs-link {
+	align-self: center;
+	background: none;
+	border: none;
+	padding: 0;
+	color: #157a45; /* $green-dark */
+	font-size: 15px;
+	font-weight: 700;
+	font-family: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+/* Cartao de erro recuperavel — mesmo padrao do catalogo G03 (secao 6 do doc visual):
+   nunca descarta o que a pessoa digitou, sempre oferece "tentar de novo". */
+.rs-erro {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	padding: 14px 16px;
+	border-radius: 16px; /* $radius-card */
+	background: #fbeae7; /* $danger-soft */
+	color: #c0392b; /* $danger */
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.rs-erro svg {
+	flex-shrink: 0;
+	margin-top: 1px;
+}
+
+/* Cartao de aviso — padrao "sem permissao / atencao" do catalogo G03. Usado aqui para o
+   link de recuperacao expirado, que nao e bem um erro recuperavel de digitacao. */
+.rs-aviso {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	padding: 14px 16px;
+	border-radius: 16px;
+	background: #fdf1df; /* $warn-soft */
+	color: #c77700; /* $warn */
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.rs-aviso svg {
+	flex-shrink: 0;
+	margin-top: 1px;
+}
+
+.rs-sucesso {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.rs-sucesso-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 16px;
+	background: #e8f6ee; /* $green-soft aproximado */
+	color: #1e9e5a; /* $green */
+}
+
+.rs-sucesso strong {
+	color: #16203a;
+}
+
+.rs-carregando {
+	color: #5c6679;
+	font-size: 15px;
+}
