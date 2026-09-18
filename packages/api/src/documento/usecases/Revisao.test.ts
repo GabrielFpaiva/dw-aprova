@@ -79,6 +79,7 @@ describe('revisão de documento', () => {
 			corretor,
 		)
 		documentoId = iniciado.documentoId
+		storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1_400_000), contentType: 'application/pdf' })
 		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
 			{ id: documentoId },
 			corretor,

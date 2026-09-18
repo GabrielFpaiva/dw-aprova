@@ -32,6 +32,11 @@ export class DrizzleJornadaRepository extends JornadaRepository {
 		return row ? toEntity(row) : null
 	}
 
+	override async findByClienteIdForUpdate(clienteId: string, tx: Transaction): Promise<Jornada | null> {
+		const [row] = await tx.select().from(jornadaTable).where(eq(jornadaTable.clienteId, clienteId)).limit(1).for('update')
+		return row ? toEntity(row) : null
+	}
+
 	async save(entity: Jornada, tx?: Transaction): Promise<void> {
 		const conn = tx ?? db
 		await conn

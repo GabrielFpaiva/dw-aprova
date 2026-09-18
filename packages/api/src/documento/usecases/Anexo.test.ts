@@ -93,6 +93,7 @@ describe('anexo de documento', () => {
 
 	it('confirmar abre para revisão', async () => {
 		const { documentoId } = await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1_400_000), contentType: 'application/pdf' })
 		const { situacao } = await confirmar(documentoId)
 
 		expect(situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
@@ -105,6 +106,21 @@ describe('anexo de documento', () => {
 
 		const { error } = await tryCatchAsync(() => confirmar(documentoId))
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENVIADO')
+	})
+
+	it('retoma o mesmo upload abandonado sem criar outra tentativa', async () => {
+		const primeiro = await iniciar()
+		const segundo = await iniciar()
+		expect(segundo.documentoId).toBe(primeiro.documentoId)
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
+	})
+
+	it('recusa MIME não carimbável e arquivo acima de 10 MiB antes de gravar', async () => {
+		const handler = new IniciarAnexo(documentos, negociacoes, clientes, storage)
+		for (const invalido of [{ contentType: 'image/heic' }, { contentType: 'text/html' }, { tamanhoBytes: 10 * 1024 * 1024 + 1 }]) {
+			await expect(handler.execute({ negociacaoId, ...entrada(), ...invalido }, corretor)).rejects.toThrow()
+		}
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
 	})
 
 	it('corretor de outra negociação não anexa', async () => {
@@ -149,6 +165,7 @@ describe('anexo de documento', () => {
 
 	it('o reenvio depois da devolução nasce na tentativa 2', async () => {
 		const { documentoId } = await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1_400_000), contentType: 'application/pdf' })
 		await confirmar(documentoId)
 		const primeiro = await documentos.findById(documentoId)
 		primeiro?.devolver(CORRETOR, 'ilegível')

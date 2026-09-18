@@ -62,6 +62,8 @@ export abstract class DocumentoStorage {
 	 * têm que passar por aqui antes de virar resposta HTTP — uma URL assinada não serve
 	 * porque não há como carimbar o que o cliente baixa direto do storage.
 	 */
+	abstract metadados(path: string): Promise<{ tamanhoBytes: number; contentType: string }>
+
 	abstract baixar(path: string): Promise<{ bytes: Uint8Array; contentType: string }>
 
 	abstract remove(path: string): Promise<void>

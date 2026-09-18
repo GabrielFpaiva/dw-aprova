@@ -1,4 +1,4 @@
-import { EnviarDocumentoDoOnboarding } from '@documento/usecases'
+import { EnviarDocumentoDoOnboarding, ConfirmarDocumentoDoOnboarding } from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /** Rotas que o app do cliente chama. */
@@ -24,6 +24,17 @@ export const rotasExternas: RouteRegistrar = rota => {
 		erros: {
 			JORNADA_NAO_ENCONTRADA: 404,
 			TIPO_RENDA_NAO_ESCOLHIDO: 409,
+			TRANSICAO_INVALIDA: 409,
+		},
+	})
+	rota.post('/documentos/onboarding/:id/confirmar', ConfirmarDocumentoDoOnboarding, {
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			JORNADA_NAO_ENCONTRADA: 404,
+			DOCUMENTO_NAO_ENVIADO: 409,
+			ARQUIVO_DO_DOCUMENTO_INVALIDO: 422,
+			TIPO_RENDA_NAO_ESCOLHIDO: 409,
+			TRANSICAO_INVALIDA: 409,
 		},
 	})
 }

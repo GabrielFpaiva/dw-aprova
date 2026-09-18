@@ -78,6 +78,7 @@ describe('ListarEventos — a auditoria da C07', () => {
 			},
 			corretor,
 		)
+		storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
 		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
 		documentoId = id
 	})

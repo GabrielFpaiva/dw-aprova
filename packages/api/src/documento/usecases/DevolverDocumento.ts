@@ -59,6 +59,7 @@ export class DevolverDocumento extends Handler<
 				input.id,
 				usuario,
 				transaction,
+				true,
 			)
 
 			documento.devolver(usuario.id, input.motivo)

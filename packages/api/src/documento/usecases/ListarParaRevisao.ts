@@ -1,3 +1,5 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
@@ -16,14 +18,7 @@ export const ListarParaRevisaoOutputSchema = z.object({
 	offset: z.number(),
 })
 
-/**
- * A fila global do correspondente: documentos em `AGUARDANDO_REVISAO`, de qualquer
- * negociação.
- *
- * Global, e não filtrada por "atribuído a mim": a `C03` é a fila de trabalho de quem revisa,
- * não uma caixa de entrada por pessoa — o mesmo motivo de `findPorSituacao` não receber
- * escopo nenhum.
- */
+/** A fila do correspondente contém apenas as negociações atribuídas a ele. */
 @injectable()
 export class ListarParaRevisao extends Handler<
 	typeof ListarParaRevisaoInputSchema,
@@ -34,15 +29,17 @@ export class ListarParaRevisao extends Handler<
 	readonly inputSchema = ListarParaRevisaoInputSchema
 	readonly outputSchema = ListarParaRevisaoOutputSchema
 
-	constructor(private readonly documentos: DocumentoRepository) {
+	constructor(private readonly documentos: DocumentoRepository, private readonly negociacoes: NegociacaoRepository) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const ids = ctx.usuario?.papel === Papel.ADMIN_GERAL ? undefined : await this.negociacoes.findIdsDoCorrespondente(ctx.usuario!.id, ctx.tx)
 		const encontrados = await this.documentos.findPorSituacao(
 			[SituacaoDocumento.AGUARDANDO_REVISAO],
 			input,
 			ctx.tx,
+			ids,
 		)
 
 		return { documentos: encontrados.map(paraResumo), limite: input.limite, offset: input.offset }

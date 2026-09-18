@@ -6,6 +6,11 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 export abstract class DocumentoRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Documento | null>
 
+	/** Serializa decisões sobre o mesmo agregado até o commit. */
+	findByIdForUpdate(id: string, tx: Transaction): Promise<Documento | null> {
+		return this.findById(id, tx)
+	}
+
 	abstract findVivoDoTipo(
 		clienteId: string,
 		tipo: TipoDocumento,
@@ -19,6 +24,7 @@ export abstract class DocumentoRepository {
 		situacoes: SituacaoDocumento[],
 		pagina: Pagina,
 		tx?: Transaction,
+		negociacaoIds?: string[],
 	): Promise<Documento[]>
 
 	/** A fila de correções. Ver a nota abaixo sobre por que recebe ids e não um corretor. */

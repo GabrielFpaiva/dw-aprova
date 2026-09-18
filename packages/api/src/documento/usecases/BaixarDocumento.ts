@@ -31,7 +31,7 @@ import { carregarNoAlcance } from './carregarNoAlcance'
 export const BaixarDocumentoInputSchema = z.object({
 	id: z.uuid(),
 	finalidade: z.enum(FinalidadeDownload),
-	descricao: z.string().optional(),
+	descricao: z.string().trim().optional(),
 })
 
 export const BaixarDocumentoOutputSchema = z.object({

@@ -23,5 +23,7 @@ export abstract class NegociacaoRepository {
 	 */
 	abstract findIdsDoCorretor(corretorId: string, tx?: Transaction): Promise<string[]>
 
+	abstract findIdsDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<string[]>
+
 	abstract save(negociacao: Negociacao, tx?: Transaction): Promise<void>
 }

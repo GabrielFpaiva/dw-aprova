@@ -134,6 +134,31 @@ describe('PdfLibCarimbador', () => {
 		expect(lido.getPageCount()).toBe(1)
 	})
 
+	it('o rodapé inteiro fica dentro da página com nome longo e página estreita', async () => {
+		const fonte = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica)
+		const marca = { ...MARCA, nome: 'W'.repeat(120) }
+		const original = await PDFDocument.create()
+		original.addPage([120, 80])
+		for (const [bytes, tipo] of [[await original.save(), 'application/pdf'], [PNG_1X1, 'image/png']] as const) {
+			const resultado = await new PdfLibCarimbador().carimbar(bytes, tipo, marca)
+			const pagina = (await PDFDocument.load(resultado)).getPages()[0] as PDFPage
+			const crop = pagina.getCropBox()
+			const stream = streamDaPagina(pagina)
+			const textos = [...stream.matchAll(/1 0 0 1 ([\d.-]+) ([\d.-]+) Tm\s*<([A-Fa-f0-9]+)> Tj/g)]
+			expect(textos.length).toBeGreaterThan(0)
+			for (const texto of textos) {
+				const x = Number(texto[1]); const y = Number(texto[2])
+				const linha = Buffer.from(texto[3] ?? '', 'hex').toString('latin1')
+				expect(x).toBeGreaterThanOrEqual(crop.x)
+				expect(x + fonte.widthOfTextAtSize(linha, 8)).toBeLessThanOrEqual(crop.x + crop.width)
+				expect(y - 2).toBeGreaterThanOrEqual(crop.y)
+				expect(y + 8).toBeLessThanOrEqual(crop.y + crop.height)
+			}
+			expect(textoVisivelDaPagina(pagina)).toContain(marca.registroId)
+			expect(textoVisivelDaPagina(pagina)).toContain(marca.nome)
+		}
+	})
+
 	it('recusa o que não sabe carimbar em vez de devolver o arquivo cru', async () => {
 		const promessa = new PdfLibCarimbador().carimbar(PNG_1X1, 'application/zip', MARCA)
 		await expect(promessa).rejects.toThrow()

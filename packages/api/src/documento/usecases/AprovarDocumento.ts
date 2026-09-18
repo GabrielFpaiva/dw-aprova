@@ -60,6 +60,7 @@ export class AprovarDocumento extends Handler<
 				input.id,
 				usuario,
 				transaction,
+				true,
 			)
 
 			documento.aprovar(usuario.id)

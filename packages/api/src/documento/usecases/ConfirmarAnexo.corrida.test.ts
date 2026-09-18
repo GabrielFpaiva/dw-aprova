@@ -57,7 +57,7 @@ describe('IniciarAnexo · corrida', () => {
 		await testBed.destroy()
 	})
 
-	it('dois anexos simultâneos do mesmo tipo: um vence, o outro recebe DOCUMENTO_JA_ANEXADO', async () => {
+	it('dois anexos simultâneos mantêm uma só intenção, e o pedido pode ser retomado', async () => {
 		const resultados = await Promise.allSettled([
 			usecase.execute({ negociacaoId, ...entrada() }, corretor),
 			usecase.execute({ negociacaoId, ...entrada() }, corretor),
@@ -66,8 +66,9 @@ describe('IniciarAnexo · corrida', () => {
 		const ganhos = resultados.filter(r => r.status === 'fulfilled')
 		const perdas = resultados.filter(r => r.status === 'rejected')
 
-		expect(ganhos).toHaveLength(1)
-		expect(perdas).toHaveLength(1)
-		expect((perdas[0] as PromiseRejectedResult).reason.code).toBe('DOCUMENTO_JA_ANEXADO')
+		expect(ganhos.length).toBeGreaterThanOrEqual(1)
+		for (const perda of perdas) expect(perda.reason.code).toBe('DOCUMENTO_JA_ANEXADO')
+		const retomado = await usecase.execute({ negociacaoId, ...entrada() }, corretor)
+		for (const ganho of ganhos) expect(ganho.value.documentoId).toBe(retomado.documentoId)
 	})
 })

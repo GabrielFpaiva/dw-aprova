@@ -79,6 +79,16 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 		return rows.map(row => row.id)
 	}
 
+	async findIdsDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<string[]> {
+		const conn = tx ?? db
+		const rows = await conn
+			.select({ id: negociacaoTable.id })
+			.from(negociacaoTable)
+			.where(eq(negociacaoTable.correspondenteId, correspondenteId))
+
+		return rows.map(row => row.id)
+	}
+
 	async save(entity: Negociacao, tx?: Transaction): Promise<void> {
 		const conn = tx ?? db
 		const valores = {

@@ -3,6 +3,7 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { decodeJwt } from 'jose'
 import { injectable } from 'tsyringe-neo'
 import { DocumentoStorage, type SignedUrl, validarChave } from './DocumentoStorage'
+import { TAMANHO_MAXIMO_DOCUMENTO } from './LimitesDocumento'
 import type { StorageErrors } from './StorageErrors'
 
 interface RespostaDeErro {
@@ -99,7 +100,7 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 		const corpo = await tryCatchAsync(() => resposta.json() as Promise<RespostaDeErro>)
 		const detalhe = corpo.data ?? {}
 
-		if (detalhe.code === 'NoSuchKey' || detalhe.statusCode === '404') {
+		if (resposta.status === 404 || detalhe.code === 'NoSuchKey' || detalhe.statusCode === '404') {
 			return new BaseError<StorageErrors>('ARQUIVO_NAO_ENCONTRADO', { path })
 		}
 
@@ -162,6 +163,19 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 	 * buscar por fora. `BaixarDocumento` carimba os bytes no servidor antes de responder, e
 	 * não há como carimbar o que o cliente baixa direto do storage.
 	 */
+	async metadados(path: string): Promise<{ tamanhoBytes: number; contentType: string }> {
+		validarChave(path)
+		const resposta = await this.pedir(`/object/info/authenticated/${this.bucket}/${encodePath(path)}`, { method: 'GET' })
+		if (!resposta.ok) throw await this.erroDe(resposta, path)
+		const info = await resposta.json() as { size?: number; content_type?: string }
+		const tamanhoBytes = info.size
+		const contentType = info.content_type?.split(';')[0]?.trim()
+		if (typeof tamanhoBytes !== 'number' || !Number.isSafeInteger(tamanhoBytes) || tamanhoBytes < 0 || !contentType) {
+			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { path, motivo: 'metadados inválidos' })
+		}
+		return { tamanhoBytes, contentType }
+	}
+
 	async baixar(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
 		validarChave(path)
 
@@ -171,7 +185,26 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 
 		if (!resposta.ok) throw await this.erroDe(resposta, path)
 
-		const bytes = new Uint8Array(await resposta.arrayBuffer())
+		// Limita também a leitura de objetos antigos, mesmo se o bucket ainda não foi atualizado.
+		const reader = resposta.body?.getReader()
+		if (!reader) throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { path })
+		const partes: Uint8Array[] = []
+		let total = 0
+		try {
+			while (true) {
+				const { done, value } = await reader.read()
+				if (done) break
+				total += value.byteLength
+				if (total > TAMANHO_MAXIMO_DOCUMENTO) {
+					await reader.cancel()
+					throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { path, motivo: 'arquivo acima de 10 MiB' })
+				}
+				partes.push(value)
+			}
+		} finally { reader.releaseLock() }
+		const bytes = new Uint8Array(total)
+		let offset = 0
+		for (const parte of partes) { bytes.set(parte, offset); offset += parte.byteLength }
 		const contentType = resposta.headers.get('content-type') ?? 'application/octet-stream'
 
 		return { bytes, contentType }

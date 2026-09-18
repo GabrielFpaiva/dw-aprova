@@ -58,7 +58,7 @@ export async function carregarSolicitacao(
 	id: string,
 	tx: Transaction,
 ): Promise<Solicitacao> {
-	const solicitacao = await solicitacoes.findById(id, tx)
+	const solicitacao = await solicitacoes.findByIdForUpdate(id, tx)
 	if (!solicitacao) {
 		throw new BaseError<ApplicationErrors>('SOLICITACAO_NAO_ENCONTRADA', { id })
 	}

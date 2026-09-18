@@ -44,6 +44,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			DOCUMENTO_NAO_ENCONTRADO: 404,
 			DOCUMENTO_NAO_ENVIADO: 409,
+			ARQUIVO_DO_DOCUMENTO_INVALIDO: 422,
 		},
 	})
 	rota.post('/documentos/:id/aprovar', AprovarDocumento, {

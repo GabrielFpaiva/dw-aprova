@@ -17,6 +17,7 @@ import {
 	AprovarDocumento,
 	BaixarDocumento,
 	ConfirmarAnexo,
+	ConfirmarDocumentoDoOnboarding,
 	DevolverDocumento,
 	EnviarDocumentoDoOnboarding,
 	IniciarAnexo,
@@ -31,6 +32,7 @@ import {
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AprovarDocumento, instance: AprovarDocumento },
 	{ token: BaixarDocumento, instance: BaixarDocumento },
+	{ token: ConfirmarDocumentoDoOnboarding, instance: ConfirmarDocumentoDoOnboarding },
 	{ token: ConfirmarAnexo, instance: ConfirmarAnexo },
 	{ token: DevolverDocumento, instance: DevolverDocumento },
 	{ token: EnviarDocumentoDoOnboarding, instance: EnviarDocumentoDoOnboarding },

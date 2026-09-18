@@ -49,6 +49,17 @@ describe('montarChecklist', () => {
 		expect(itens[1]?.documento?.id.value).toBe(contracheque.id.value)
 	})
 
+	it('preserva o documento mais recente quando há vivos do mesmo tipo', () => {
+		const criar = () => Documento.criar({ clienteId: CLIENTE, negociacaoId: NEGOCIACAO,
+			tipo: TipoDocumento.RG_CPF, origem: OrigemDocumento.WHATSAPP,
+			nomeArquivo: 'rg.pdf', contentType: 'application/pdf', tamanhoBytes: 1000,
+			anexadoPor: CORRETOR, tentativa: 1 })
+		const antigo = criar()
+		const recente = criar()
+		const [item] = montarChecklist([TipoDocumento.RG_CPF], [recente, antigo])
+		expect(item?.documento?.id.value).toBe(recente.id.value)
+	})
+
 	it('o devolvido não ocupa a vaga do tipo — o item fica aguardando de novo', () => {
 		const devolvido = Documento.criar({
 			clienteId: CLIENTE,

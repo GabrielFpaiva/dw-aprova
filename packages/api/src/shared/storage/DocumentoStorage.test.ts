@@ -38,11 +38,7 @@ async function enviarDeVerdade(storage: DocumentoStorage, path: string): Promise
 	expect(resposta.status).toBe(200)
 }
 
-/**
- * No mock, pedir a URL de envio já registra o arquivo — não há para onde subir. Grava o
- * mesmo conteúdo que `enviarDeVerdade` sobe de verdade, para `baixar` ter algo real para
- * devolver dos dois lados do contrato.
- */
+/** Simula o PUT que conclui o envio, separado da assinatura. */
 async function enviarNoMock(storage: DocumentoStorage, path: string): Promise<void> {
 	await storage.signedUploadUrl(path)
 	;(storage as MockDocumentoStorage).enviados.set(path, {
@@ -70,6 +66,20 @@ function contrato(
 
 			expect(url).toContain('token=')
 			expect(expiresAt.getTime()).toBeGreaterThan(Date.now())
+		})
+
+		it('assinar upload não cria arquivo nem metadados', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await storage.signedUploadUrl(path)
+			await expect(storage.metadados(path)).rejects.toMatchObject({ code: 'ARQUIVO_NAO_ENCONTRADO' })
+		})
+
+		it('lê o tamanho e MIME reais sem baixar o corpo', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await enviar(storage, path)
+			expect(await storage.metadados(path)).toEqual({ tamanhoBytes: new TextEncoder().encode(CONTEUDO).byteLength, contentType: 'application/pdf' })
 		})
 
 		it('assina leitura de arquivo que existe, com o prazo pedido', async () => {

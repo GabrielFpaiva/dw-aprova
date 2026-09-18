@@ -1,3 +1,5 @@
+import { MockDocumentoStorage } from '@shared/storage'
+import { ConfirmarDocumentoDoOnboarding } from './ConfirmarDocumentoDoOnboarding'
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
@@ -23,6 +25,7 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 	let documentos: DocumentoRepository
 	let jornadas: JornadaRepository
 	let usecase: EnviarDocumentoDoOnboarding
+	let storage: MockDocumentoStorage
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
@@ -31,7 +34,8 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 		})
 		documentos = testBed.resolve(DocumentoRepository)
 		jornadas = testBed.resolve(JornadaRepository)
-		usecase = testBed.resolve(EnviarDocumentoDoOnboarding)
+		storage = new MockDocumentoStorage()
+		usecase = new EnviarDocumentoDoOnboarding(documentos, jornadas, storage)
 	})
 
 	beforeEach(async () => {
@@ -59,6 +63,19 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 		}
 
 		expect(await documentos.findDoCliente(CLIENTE_ID)).toHaveLength(4)
-		expect((await jornadas.findByClienteId(CLIENTE_ID))?.documentosEnviados).toBe(4)
+		expect((await jornadas.findByClienteId(CLIENTE_ID))?.documentosEnviados).toBe(0)
 	})
+	it('confirmações concorrentes de quatro arquivos não perdem incrementos nem contam repetição', async () => {
+		const ids: string[] = []
+		for (let i = 0; i < 4; i++) {
+			const { documentoId } = await usecase.execute({ nomeArquivo: `renda-${i}.pdf`, contentType: 'application/pdf', tamanhoBytes: 1000 }, { clienteId: CLIENTE_ID })
+			ids.push(documentoId)
+			storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
+		}
+		const confirmar = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage)
+		await Promise.all([...ids, ...ids].map(id => confirmar.execute({ id }, { clienteId: CLIENTE_ID })))
+		expect((await jornadas.findByClienteId(CLIENTE_ID))?.documentosEnviados).toBe(4)
+		expect((await documentos.findDoCliente(CLIENTE_ID)).every(d => d.situacao === 'AGUARDANDO_REVISAO')).toBe(true)
+	})
+
 })

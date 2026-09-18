@@ -216,10 +216,17 @@ export class Jornada extends AggregateRoot {
 		this.rendaEscolhida = tipo
 	}
 
-	registrarDocumentoDeRenda(): void {
+	validarEnvioDeDocumentoDeRenda(): void {
 		if (this.rendaEscolhida === null) {
 			throw new BaseError<DomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
 		}
+		if (!TRANSICOES[this.estadoAtual].includes(EstadoJornada.DOCUMENTOS_PENDENTES)) {
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		}
+	}
+
+	registrarDocumentoDeRenda(): void {
+		this.validarEnvioDeDocumentoDeRenda()
 		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
 		this.enviados = Math.min(this.enviados + 1, DOCUMENTOS_EXIGIDOS)
 	}

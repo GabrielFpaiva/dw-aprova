@@ -28,7 +28,7 @@ export function montarChecklist(
 ): ItemDoChecklist[] {
 	const vivoPorTipo = new Map<TipoDocumento, Documento>()
 	for (const documento of documentos) {
-		if (documento.estaVivo) vivoPorTipo.set(documento.tipo, documento)
+		if (documento.estaVivo && !vivoPorTipo.has(documento.tipo)) vivoPorTipo.set(documento.tipo, documento)
 	}
 
 	const tiposExigidos = new Set(exigidos)

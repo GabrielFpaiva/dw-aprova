@@ -77,12 +77,12 @@ describe('envio de documento do onboarding', () => {
 	})
 
 	/** Este é o contador que nunca foi alimentado. Antes desta task, `ObterJornada` devolvia 0 para sempre. */
-	it('incrementa o contador da jornada', async () => {
+	it('não incrementa o contador antes da confirmação do upload', async () => {
 		await semear(TipoRenda.CLT)
 
 		await enviar()
 
-		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(1)
+		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 	})
 
 	/**
@@ -96,7 +96,7 @@ describe('envio de documento do onboarding', () => {
 		for (let i = 0; i < 4; i++) await enviar()
 
 		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(4)
-		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(4)
+		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 	})
 
 	it('o cliente não envia no nome de outro — o id sai do ctx', async () => {

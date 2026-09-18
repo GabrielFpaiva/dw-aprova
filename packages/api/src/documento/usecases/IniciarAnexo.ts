@@ -1,7 +1,8 @@
+import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
-import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, TipoDocumento } from '@documento/enums'
+import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 import { alcanca, type ContextoDoDocumento } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -19,12 +20,9 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const IniciarAnexoInputSchema = z.object({
+export const IniciarAnexoInputSchema = ArquivoDocumentoSchema.extend({
 	negociacaoId: z.uuid(),
 	tipo: z.enum(TipoDocumento),
-	nomeArquivo: z.string().min(1),
-	contentType: z.string().min(1),
-	tamanhoBytes: z.number().int().positive(),
 })
 export const IniciarAnexoOutputSchema = z.object({
 	documentoId: z.string(),
@@ -109,6 +107,15 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: input.tipo })
 			}
 
+			const existente = await this.documentos.findVivoDoTipo(negociacao.clienteId.value, input.tipo, negociacao.id.value, transaction)
+			if (existente) {
+				// Retoma a mesma intenção. A URL não permite sobrescrever objeto já enviado.
+				if (existente.situacao !== SituacaoDocumento.ENVIANDO || existente.nomeArquivo !== input.nomeArquivo || existente.contentType !== input.contentType || existente.tamanhoBytes !== input.tamanhoBytes) {
+					throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', { tipo: input.tipo, documentoId: existente.id.value })
+				}
+				return existente
+			}
+
 			const tentativa =
 				(await this.documentos.ultimaTentativa(
 					negociacao.clienteId.value,
@@ -146,18 +153,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			return documento
 		})
 
-		/**
-		 * Fora da transação, de propósito: assinar a URL é uma chamada HTTP ao Supabase
-		 * Storage, e seria prender uma conexão do Postgres pela duração de uma rede externa —
-		 * no caminho de escrita mais quente deste módulo, num padrão que mais cinco usecases
-		 * vão copiar. Se o storage soluçar, o pool de conexões esvazia e derruba endpoint que
-		 * não tem nada a ver com anexo.
-		 *
-		 * Se a assinatura falhar depois do commit, a linha fica em `ENVIANDO` — o mesmo estado
-		 * que um upload abandonado no navegador já deixa, e que a varredura (task futura, fora
-		 * do prazo de duas horas da assinatura) já sabe limpar. Isso é mais barato do que
-		 * acoplar a duração da transação a um serviço externo.
-		 */
+		// Assinar fora da transação; uma falha pode ser retomada pelo mesmo pedido.
 		const { url, expiresAt } = await this.storage.signedUploadUrl(documento.chave)
 
 		return { documentoId: documento.id.value, uploadUrl: url, expiresAt }

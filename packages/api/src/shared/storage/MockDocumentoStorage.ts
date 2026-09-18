@@ -27,9 +27,6 @@ export class MockDocumentoStorage extends DocumentoStorage {
 	async signedUploadUrl(path: string): Promise<SignedUrl> {
 		validarChave(path)
 
-		if (!this.enviados.has(path)) {
-			this.enviados.set(path, { bytes: new Uint8Array(), contentType: 'application/octet-stream' })
-		}
 
 		return {
 			url: `https://storage.local/upload/${path}?token=falso`,
@@ -48,6 +45,11 @@ export class MockDocumentoStorage extends DocumentoStorage {
 			url: `https://storage.local/download/${path}?token=falso`,
 			expiresAt: new Date(Date.now() + expiresInSeconds * 1000),
 		}
+	}
+
+	async metadados(path: string): Promise<{ tamanhoBytes: number; contentType: string }> {
+		const arquivo = await this.baixar(path)
+		return { tamanhoBytes: arquivo.bytes.byteLength, contentType: arquivo.contentType }
 	}
 
 	async baixar(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {

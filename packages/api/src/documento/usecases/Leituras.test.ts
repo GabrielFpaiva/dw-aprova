@@ -97,6 +97,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			{ negociacaoId: negId, ...entrada(tipo) },
 			ctx,
 		)
+		storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
 		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
 			{ id: documentoId },
 			ctx,
@@ -116,10 +117,23 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	const obter = (id: string, ctx = correspondente) =>
 		new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
 
-	const listarParaRevisao = (ctx = correspondente) => new ListarParaRevisao(documentos).execute({}, ctx)
+	const listarParaRevisao = (ctx = correspondente) => new ListarParaRevisao(documentos, negociacoes).execute({}, ctx)
 
 	const listarDevolvidos = (ctx = corretor) =>
 		new ListarDevolvidosDoCorretor(documentos, negociacoes).execute({}, ctx)
+
+	it('filtra o correspondente antes da paginação e mantém a visão global do admin', async () => {
+		const proprio = await anexarEConfirmar(TipoDocumento.RG_CPF)
+		const outra = Negociacao.criar({ clienteId: OUTRO_CLIENTE, unidadeId: UNIDADE_2, corretorId: CORRETOR, interesseId: INTERESSE_2, correspondenteId: OUTRO_CORRETOR })
+		await negociacoes.save(outra)
+		const alheio = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RENDA, outra.id.value)
+		const handler = new ListarParaRevisao(documentos, negociacoes)
+		const fila = await handler.execute({ limite: 1, offset: 0 }, correspondente)
+		expect(fila.documentos.map(d => d.id)).toEqual([proprio])
+		const global = await handler.execute({}, { usuario: { ...correspondente.usuario, papel: Papel.ADMIN_GERAL } })
+		expect(global.documentos.map(d => d.id)).toContain(alheio)
+		expect(global.documentos).toHaveLength(2)
+	})
 
 	describe('ListarDocumentosDoCliente — B09', () => {
 		it('a B09 devolve o motivo do acesso por documento, não um booleano', async () => {

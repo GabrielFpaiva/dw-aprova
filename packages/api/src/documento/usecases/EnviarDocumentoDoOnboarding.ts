@@ -1,3 +1,4 @@
+import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 import { Documento } from '@documento/entities'
 import { exigidosNoOnboarding, OrigemDocumento, type TipoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -15,11 +16,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const EnviarDocumentoDoOnboardingInputSchema = z.object({
-	nomeArquivo: z.string().min(1),
-	contentType: z.string().min(1),
-	tamanhoBytes: z.number().int().positive(),
-})
+export const EnviarDocumentoDoOnboardingInputSchema = ArquivoDocumentoSchema
 export const EnviarDocumentoDoOnboardingOutputSchema = z.object({
 	documentoId: z.string(),
 	uploadUrl: z.string(),
@@ -27,25 +24,7 @@ export const EnviarDocumentoDoOnboardingOutputSchema = z.object({
 	documentosEnviados: z.number(),
 })
 
-/**
- * O upload de documento de renda do onboarding do app — antes de existir negociação.
- *
- * Espelha `RegistrarInteresse`, não `IniciarAnexo`: o cliente aqui ainda não tem conta, só o
- * token curto que `IdentificarCliente` emitiu — sem `papel`, então `publico = true` e a
- * identidade sai de `ctx.clienteId`, nunca do corpo. Aceitar o id no corpo deixaria qualquer
- * cliente autenticado enviar documento no nome de outro.
- *
- * O tipo também não vem do cliente: é derivado do `tipoRenda` que a `Jornada` já escolheu,
- * por `exigidosNoOnboarding`. `TIPO_RENDA_NAO_ESCOLHIDO` é a própria entidade quem lança, em
- * `registrarDocumentoDeRenda()` — não reimplementamos a checagem aqui.
- *
- * `negociacaoId` é sempre nulo: é o achado que motiva esta task. `Jornada.registrarDocumentoDeRenda()`
- * já existia, incrementava o contador e validava a renda, e nenhum usecase o chamava —
- * `documentosEnviados` sempre respondeu zero. Este é o primeiro caminho de escrita que
- * também é o primeiro a criar documento sem negociação: é por isso que o índice único
- * parcial `documento_tipo_vivo_unico` carrega `negociacao_id is not null` — o onboarding
- * pede quatro documentos do mesmo tipo, e a unicidade não pode valer aqui.
- */
+/** Cria uma intenção de upload; só a confirmação autenticada alimenta a jornada. */
 @injectable()
 export class EnviarDocumentoDoOnboarding extends Handler<
 	typeof EnviarDocumentoDoOnboardingInputSchema,
@@ -77,18 +56,8 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 				throw new BaseError<JornadaApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 			}
 
-			/**
-			 * A própria entidade valida a renda escolhida, transiciona e incrementa o contador —
-			 * `TIPO_RENDA_NAO_ESCOLHIDO` sobe dela se `tipoRenda` ainda for nulo. Mutação em
-			 * memória: só vira persistência lá embaixo, em `this.jornadas.save`.
-			 */
-			jornada.registrarDocumentoDeRenda()
+			jornada.validarEnvioDeDocumentoDeRenda()
 
-			/**
-			 * `registrarDocumentoDeRenda()` não lançou: `tipoRenda` está garantidamente escolhido.
-			 * O cast só descreve para o TypeScript o que a entidade já garantiu — não reimplementa
-			 * a checagem.
-			 */
 			const tipoRenda = jornada.tipoRenda as TipoRenda
 			/** Sempre um elemento só — ver `exigidosNoOnboarding`. */
 			const tipo = exigidosNoOnboarding(tipoRenda)[0] as TipoDocumento
@@ -107,13 +76,7 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 				tentativa,
 			})
 
-			/**
-			 * Nesta ordem, de propósito: se `save` do documento falhar, a função lança antes de
-			 * `this.jornadas.save` ser chamado — o contador em memória já subiu, mas nunca é
-			 * persistido. Documento e contador sobem juntos ou não sobem.
-			 */
 			await this.documentos.save(documento, transaction)
-			await this.jornadas.save(jornada, transaction)
 
 			return { documento, documentosEnviados: jornada.documentosEnviados }
 		})

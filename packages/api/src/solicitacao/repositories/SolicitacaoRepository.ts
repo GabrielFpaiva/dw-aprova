@@ -12,6 +12,11 @@ export interface FiltroSolicitacao {
 export abstract class SolicitacaoRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Solicitacao | null>
 
+	/** Serializa decisões sobre o mesmo agregado até o commit. */
+	findByIdForUpdate(id: string, tx: Transaction): Promise<Solicitacao | null> {
+		return this.findById(id, tx)
+	}
+
 	/** Uma por negociação, e é o índice único parcial que garante. */
 	abstract findPendenteDaNegociacao(negociacaoId: string, tx?: Transaction): Promise<Solicitacao | null>
 

@@ -112,6 +112,7 @@ describe('BaixarDocumento — C07', () => {
 			clientes,
 			storage,
 		).execute({ negociacaoId, ...entrada(TipoDocumento.RG_CPF, 'rg.pdf', 'application/pdf') }, corretor)
+		storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
 		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
 		documentoId = id
 	})
@@ -183,8 +184,13 @@ describe('BaixarDocumento — C07', () => {
 		expect((error as BaseError).code).toBe('FINALIDADE_EXIGE_DESCRICAO')
 	})
 
+	it('OUTRO com somente espaços não grava evento', async () => {
+		await expect(baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: '  \n\t ' })).rejects.toMatchObject({ code: 'FINALIDADE_EXIGE_DESCRICAO' })
+		expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
+	})
+
 	it('OUTRO com descrição é aceito e a descrição vai para o evento', async () => {
-		await baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: 'conferir o endereço' })
+		await baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: '  conferir o endereço  ' })
 
 		const [evento] = await eventos.listarPorDocumento(documentoId)
 		expect(evento?.descricao).toBe('conferir o endereço')
@@ -195,6 +201,7 @@ describe('BaixarDocumento — C07', () => {
 			{ negociacaoId, ...entrada(TipoDocumento.COMPROVANTE_RESIDENCIA, 'foto.jpg', 'image/jpeg') },
 			corretor,
 		)
+		storage.enviados.set(`documento/${idJpg}`, { bytes: new Uint8Array(1000), contentType: 'image/jpeg' })
 		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
 			{ id: idJpg },
 			corretor,
