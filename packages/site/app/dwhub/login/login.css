@@ -1,0 +1,174 @@
+/*
+ * Tela 01 · Login — valores exatos de
+ * docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md (secoes 1, 2, 3, 6).
+ * Nao alterar cores/medidas aqui sem conferir esse doc primeiro.
+ */
+
+.dwhub-login-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 26px;
+}
+
+.dwhub-login-copy h1 {
+	margin: 0;
+	color: #16203a; /* $text-primary */
+	font-size: 30px;
+	font-weight: 700;
+}
+
+.dwhub-login-copy p {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-login-form {
+	display: flex;
+	flex-direction: column;
+	gap: 26px;
+}
+
+.dwhub-login-campo {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.dwhub-login-campo label {
+	color: #16203a; /* $text-primary */
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-login-input-group {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 52px;
+	padding: 0 16px;
+	border: 1px solid #d7dce5 !important; /* $border */
+	border-radius: 14px !important; /* $radius-ctrl */
+	background: #ffffff !important; /* $surface */
+	transition: border-color 0.15s ease;
+}
+
+.dwhub-login-input-group:focus-within {
+	border-color: #12284c !important; /* $navy */
+}
+
+.dwhub-login-input-group[data-invalido="true"] {
+	border-color: #c0392b !important; /* $danger */
+}
+
+.dwhub-login-input-icone {
+	display: flex;
+	align-items: center;
+	color: #8a93a5; /* $text-muted */
+	flex-shrink: 0;
+}
+
+.dwhub-login-input-group input {
+	flex: 1;
+	min-width: 0;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: #16203a; /* $text-primary */
+	font-size: 15px;
+	font-family: inherit;
+}
+
+.dwhub-login-input-group input::placeholder {
+	color: #8a93a5; /* $text-muted */
+}
+
+.dwhub-login-ajuda {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 14px;
+	font-weight: 400;
+}
+
+.dwhub-login-esqueci {
+	align-self: flex-end;
+	margin-top: -12px;
+	color: #157a45; /* $green-dark */
+	font-size: 15px;
+	font-weight: 700;
+	text-decoration: none;
+	background: none;
+	border: none;
+	cursor: pointer;
+	padding: 0;
+	font-family: inherit;
+}
+
+.dwhub-login-esqueci:hover {
+	text-decoration: underline;
+}
+
+.dwhub-login-erro {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	background: #fbeae7; /* $danger-soft */
+}
+
+.dwhub-login-erro-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 22px;
+	height: 22px;
+	color: #c0392b; /* $danger */
+}
+
+.dwhub-login-erro p {
+	margin: 0;
+	color: #c0392b; /* $danger */
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.4;
+}
+
+.dwhub-login-botao {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	height: 52px !important;
+	width: 100%;
+	border: none !important;
+	border-radius: 14px !important; /* $radius-ctrl */
+	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%) !important;
+	color: #16203a !important; /* $text-primary, nao branco */
+	font-size: 15px;
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+	transition: opacity 0.15s ease;
+}
+
+.dwhub-login-botao:hover:not(:disabled) {
+	opacity: 0.92;
+}
+
+.dwhub-login-botao:disabled {
+	cursor: not-allowed;
+	opacity: 0.7;
+}
+
+.dwhub-login-rodape {
+	margin: 26px 0 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 14px;
+	font-weight: 400;
+	text-align: center;
+}

@@ -1,0 +1,140 @@
+'use client'
+
+import { Button, InputGroup } from '@heroui/react'
+import { AlertCircle, Lock, LogIn, Mail } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { type FormEvent, useState } from 'react'
+import { type AuthErrors, entrar } from '@/lib/auth'
+import { AuthLayout } from '../components/AuthLayout'
+import './login.css'
+
+/**
+ * Tela 01 · Login (docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md,
+ * secao "01 · Login"). Textos, cores e medidas exatos vem desse doc; a lateral usa os
+ * textos padrao do componente (secao "Lateral" do doc).
+ *
+ * Auth 100% client-side contra o Supabase via `entrar()` — ver packages/site/lib/auth.
+ * O contrato de navegacao pos-login (precisaMfa -> /dwhub/duas-etapas, senao -> /dwhub) e
+ * responsabilidade desta tela mesmo que as rotas de destino ainda nao existam.
+ */
+
+const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const MENSAGENS_ERRO: Partial<Record<AuthErrors, string>> = {
+	CREDENCIAIS_INVALIDAS: 'E-mail ou senha incorretos.',
+	EMAIL_NAO_CONFIRMADO: 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.',
+	MUITAS_TENTATIVAS: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
+	ERRO_DESCONHECIDO: 'Não foi possível entrar agora. Tente novamente em instantes.',
+}
+
+function mensagemDeErro(erro: AuthErrors): string {
+	return MENSAGENS_ERRO[erro] ?? MENSAGENS_ERRO.ERRO_DESCONHECIDO ?? 'Não foi possível entrar agora.'
+}
+
+export default function LoginPage() {
+	const router = useRouter()
+	const [email, setEmail] = useState('')
+	const [senha, setSenha] = useState('')
+	const [carregando, setCarregando] = useState(false)
+	const [erro, setErro] = useState<string | null>(null)
+	const [emailInvalido, setEmailInvalido] = useState(false)
+
+	async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
+		evento.preventDefault()
+		setErro(null)
+
+		if (!REGEX_EMAIL.test(email.trim())) {
+			setEmailInvalido(true)
+			setErro('Informe um e-mail válido.')
+			return
+		}
+		setEmailInvalido(false)
+
+		setCarregando(true)
+		const resultado = await entrar({ email: email.trim(), senha })
+		setCarregando(false)
+
+		if (!resultado.sucesso) {
+			setErro(mensagemDeErro(resultado.erro))
+			return
+		}
+
+		router.push(resultado.precisaMfa ? '/dwhub/duas-etapas' : '/dwhub')
+	}
+
+	return (
+		<AuthLayout
+			tituloLateral="O painel de quem toca a venda do começo ao fim."
+			subtituloLateral="Leads, clientes, negociações, financiamento e estoque no mesmo lugar."
+		>
+			<div>
+				<div className="dwhub-login-copy">
+					<h1>Entrar no DW Hub</h1>
+					<p>Use o e-mail corporativo cadastrado pela administração.</p>
+				</div>
+
+				<form className="dwhub-login-form" onSubmit={aoSubmeter} noValidate>
+					{erro ? (
+						<div className="dwhub-login-erro" role="alert">
+							<span className="dwhub-login-erro-icone">
+								<AlertCircle size={18} />
+							</span>
+							<p>{erro}</p>
+						</div>
+					) : null}
+
+					<div className="dwhub-login-campo">
+						<label htmlFor="login-email">E-mail</label>
+						<InputGroup className="dwhub-login-input-group" data-invalido={emailInvalido}>
+							<InputGroup.Prefix className="dwhub-login-input-icone">
+								<Mail size={18} />
+							</InputGroup.Prefix>
+							<InputGroup.Input
+								id="login-email"
+								type="email"
+								autoComplete="email"
+								placeholder="marina.souza@dwaprova.com.br"
+								value={email}
+								onChange={evento => {
+									setEmail(evento.target.value)
+									if (emailInvalido) setEmailInvalido(false)
+								}}
+								required
+							/>
+						</InputGroup>
+					</div>
+
+					<div className="dwhub-login-campo">
+						<label htmlFor="login-senha">Senha</label>
+						<InputGroup className="dwhub-login-input-group">
+							<InputGroup.Prefix className="dwhub-login-input-icone">
+								<Lock size={18} />
+							</InputGroup.Prefix>
+							<InputGroup.Input
+								id="login-senha"
+								type="password"
+								autoComplete="current-password"
+								placeholder="••••••••••"
+								value={senha}
+								onChange={evento => setSenha(evento.target.value)}
+								required
+							/>
+						</InputGroup>
+						<a className="dwhub-login-esqueci" href="/dwhub/recuperar-senha">
+							Esqueci minha senha
+						</a>
+					</div>
+
+					<Button className="dwhub-login-botao" type="submit" isDisabled={carregando}>
+						<LogIn size={18} />
+						{carregando ? 'Entrando...' : 'Entrar'}
+					</Button>
+				</form>
+
+				<p className="dwhub-login-rodape">
+					Não tem acesso? Peça um convite ao administrador da sua imobiliária.
+				</p>
+			</div>
+		</AuthLayout>
+	)
+}
