@@ -1,6 +1,5 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { AcessoDocumentoRepository, MockAcessoDocumentoRepository } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
@@ -9,7 +8,11 @@ import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { TipoSolicitacao } from '@solicitacao/enums'
-import { MockSolicitacaoRepository } from '@solicitacao/repositories'
+import {
+	ConcessoesDeAcesso,
+	MockConcessoesDeAcesso,
+	MockSolicitacaoRepository,
+} from '@solicitacao/repositories'
 import { AbrirSolicitacao, AprovarSolicitacao, RecusarSolicitacao } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -27,23 +30,30 @@ const DIA = 24 * 60 * 60 * 1000
  * `AbrirSolicitacao`/`AprovarSolicitacao`/`RecusarSolicitacao` para `LIBERACAO_DE_ACESSO` —
  * o "Pedir ao admin" da B09. Não abre uma fila nova: é a mesma `Solicitacao` das telas 32/33,
  * com um tipo a mais.
+ *
+ * Usa `MockConcessoesDeAcesso`, o fake deste módulo para o port de `documento` — não a conta
+ * real dos 30 dias, que mora do outro lado da porta (`ConcessoesDeAcessoAoDocumento`, com
+ * contrato próprio em `documento/usecases/PedirLiberacaoDeAcesso.test.ts`, incluindo o
+ * round-trip completo até um usecase de leitura de documento). Este arquivo prova a regra de
+ * `solicitacao`: quando o pedido é aceito e quando não é, e o que aprovar/recusar fazem com a
+ * concessão — sem depender de `documento` para isso.
  */
 describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 	let solicitacoes: MockSolicitacaoRepository
 	let negociacoes: MockNegociacaoRepository
 	let unidades: MockUnidadeRepository
-	let acessos: AcessoDocumentoRepository
+	let concessoes: MockConcessoesDeAcesso
 	let negociacaoId: string
 
 	beforeEach(() => {
 		solicitacoes = new MockSolicitacaoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
-		acessos = new MockAcessoDocumentoRepository()
+		concessoes = new MockConcessoesDeAcesso()
 		negociacaoId = ''
 	})
 
-	/** Negociação ainda em curso — `alcanca` responde `NEGOCIACAO_ABERTA`. */
+	/** Negociação ainda em curso — o prazo comum nunca expira enquanto ela está aberta. */
 	const negociacaoAberta = async () => {
 		const negociacao = Negociacao.criar({
 			clienteId: CLIENTE,
@@ -56,8 +66,11 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		negociacaoId = negociacao.id.value
 	}
 
-	/** Negociação encerrada há `dias` dias — o mesmo relógio que `AcessoAoDocumento` lê. */
-	const negociacaoEncerradaHa = async (dias: number) => {
+	/**
+	 * Negociação encerrada, com o prazo marcado como expirado ou não no fake — quem decide
+	 * *se* o prazo expirou é `documento`, do outro lado do port; aqui só se simula a resposta.
+	 */
+	const negociacaoEncerrada = async ({ prazoExpirado }: { prazoExpirado: boolean }) => {
 		const negociacao = Negociacao.restore({
 			id: crypto.randomUUID(),
 			clienteId: CLIENTE,
@@ -66,15 +79,16 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 			interesseId: INTERESSE,
 			correspondenteId: null,
 			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
-			encerradaEm: new Date(Date.now() - dias * DIA),
+			encerradaEm: new Date(Date.now() - 40 * DIA),
 			motivoEncerramento: null,
 		})
 		await negociacoes.save(negociacao)
 		negociacaoId = negociacao.id.value
+		if (prazoExpirado) concessoes.marcarExpirado(negociacaoId, CORRETOR)
 	}
 
 	const pedir = (ctx = corretor) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute(
 			{
 				negociacaoId,
 				tipo: TipoSolicitacao.LIBERACAO_DE_ACESSO,
@@ -85,7 +99,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		)
 
 	const abrirTroca = (unidadeNovaId: string) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute(
 			{
 				negociacaoId,
 				tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
@@ -96,7 +110,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		)
 
 	const aprovar = (id: string) =>
-		new AprovarSolicitacao(solicitacoes, negociacoes, unidades, acessos).execute({ id }, admin)
+		new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute({ id }, admin)
 
 	const recusar = (id: string, motivo: string) =>
 		new RecusarSolicitacao(solicitacoes, unidades).execute({ id, motivo }, admin)
@@ -110,29 +124,36 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 	})
 
 	it('pedir liberação com o prazo ainda correndo é recusado — o acesso não expirou', async () => {
-		await negociacaoEncerradaHa(10)
+		await negociacaoEncerrada({ prazoExpirado: false })
 
 		const erro = await tryCatchAsync(() => pedir()).then(r => r.error as BaseError)
 
 		expect(erro.code).toBe('NEGOCIACAO_NAO_ENCERRADA')
 	})
 
-	it('aprovar grava a concessão, e o corretor volta a alcançar', async () => {
-		await negociacaoEncerradaHa(90)
+	it('aprovar grava a concessão através do port de documento', async () => {
+		await negociacaoEncerrada({ prazoExpirado: true })
 
 		const { id: solicitacaoId } = await pedir()
 		await aprovar(solicitacaoId)
 
-		expect(await acessos.temConcessaoViva(negociacaoId, CORRETOR, new Date())).toBe(true)
+		expect(concessoes.concedidas).toEqual([
+			{
+				negociacaoId,
+				concedidoA: CORRETOR,
+				concedidoPor: ADMIN,
+				motivo: 'preciso conferir um dado com a Caixa',
+			},
+		])
 	})
 
 	it('recusar não concede nada', async () => {
-		await negociacaoEncerradaHa(90)
+		await negociacaoEncerrada({ prazoExpirado: true })
 
 		const { id: solicitacaoId } = await pedir()
 		await recusar(solicitacaoId, 'processo já encerrado, não há o que conferir')
 
-		expect(await acessos.temConcessaoViva(negociacaoId, CORRETOR, new Date())).toBe(false)
+		expect(concessoes.concedidas).toEqual([])
 	})
 
 	/**
@@ -142,7 +163,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 	 * legítimo — quem recusa a troca aqui é a etapa, não o índice.
 	 */
 	it('troca e liberação nunca competem pelo índice: a troca é recusada pela etapa', async () => {
-		await negociacaoEncerradaHa(90)
+		await negociacaoEncerrada({ prazoExpirado: true })
 		await pedir()
 
 		const erro = await tryCatchAsync(() => abrirTroca(crypto.randomUUID())).then(r => r.error as BaseError)
@@ -150,8 +171,8 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		expect(erro.code).not.toBe('SOLICITACAO_PENDENTE_EXISTE')
 	})
 
-	it('a concessão não pode ser revogada pela porta', () => {
-		const metodos = Object.getOwnPropertyNames(AcessoDocumentoRepository.prototype)
+	it('o port de concessões não oferece jeito de revogar', () => {
+		const metodos = Object.getOwnPropertyNames(ConcessoesDeAcesso.prototype)
 
 		expect(metodos).not.toContain('revogar')
 	})

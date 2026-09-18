@@ -1,6 +1,3 @@
-import { DIAS_DE_ACESSO_APOS_ENCERRAMENTO, MS_POR_DIA } from '@documento/objects'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { AcessoDocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
@@ -17,7 +14,7 @@ import type { Solicitacao } from '@solicitacao/entities'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import type { ApplicationErrors, DomainErrors } from '@solicitacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
+import { ConcessoesDeAcesso, SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -126,7 +123,7 @@ export class AprovarSolicitacao extends Handler<
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
-		private readonly acessos: AcessoDocumentoRepository,
+		private readonly concessoes: ConcessoesDeAcesso,
 	) {
 		super()
 	}
@@ -178,13 +175,12 @@ export class AprovarSolicitacao extends Handler<
 			 * continuaria sem alcançar nada.
 			 */
 			if (ehLiberacao) {
-				await this.acessos.conceder(
+				await this.concessoes.conceder(
 					{
 						negociacaoId: solicitacao.negociacaoId.value,
 						concedidoA: solicitacao.solicitanteId.value,
 						concedidoPor: usuario.id,
 						motivo: solicitacao.motivo,
-						expiraEm: new Date(Date.now() + DIAS_DE_ACESSO_APOS_ENCERRAMENTO * MS_POR_DIA),
 					},
 					transaction,
 				)

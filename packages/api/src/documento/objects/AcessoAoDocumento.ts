@@ -10,7 +10,7 @@ import { Papel } from '@shared/auth'
  */
 export const DIAS_DE_ACESSO_APOS_ENCERRAMENTO = 30
 
-/** Exportada para `AprovarSolicitacao` calcular `expiraEm` da concessão com a mesma unidade. */
+/** Exportada para `ConcessoesDeAcessoAoDocumento` calcular `expiraEm` com a mesma unidade. */
 export const MS_POR_DIA = 24 * 60 * 60 * 1000
 
 export interface ContextoDoDocumento {

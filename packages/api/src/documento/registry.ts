@@ -1,6 +1,9 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConcessoesDeAcesso } from '@solicitacao/repositories'
 import {
 	AcessoDocumentoRepository,
+	ConcessoesDeAcessoAoDocumento,
 	DocumentoRepository,
 	DrizzleAcessoDocumentoRepository,
 	DrizzleDocumentoRepository,
@@ -48,23 +51,32 @@ const usecases: InstanceRegistry['mock'] = [
  * e `Carimbador` do `SHARED_REGISTRY` — no teste, passando todos ao `TestBed`; em produção,
  * pelo `src/index.ts`.
  */
+/**
+ * `ConcessoesDeAcesso` é o token de `solicitacao` (a inversão descrita em
+ * `solicitacao/repositories/ConcessoesDeAcesso.ts`): a mesma implementação nos três
+ * ambientes, porque ela só delega para `AcessoDocumentoRepository`, que já varia por
+ * ambiente logo acima.
+ */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: DocumentoRepository, instance: MockDocumentoRepository },
 		{ token: EventoDocumentoRepository, instance: MockEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: MockAcessoDocumentoRepository },
+		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
 		...usecases,
 	],
 	integration: [
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
+		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
 		...usecases,
 	],
 	real: [
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
+		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
 		...usecases,
 	],
 }

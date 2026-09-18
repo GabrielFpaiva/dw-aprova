@@ -1,4 +1,3 @@
-import { alcanca, type ContextoDoDocumento } from '@documento/objects'
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
@@ -17,7 +16,7 @@ import { Solicitacao } from '@solicitacao/entities'
 import { TipoSolicitacao } from '@solicitacao/enums'
 import type { ApplicationErrors } from '@solicitacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
+import { ConcessoesDeAcesso, SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { exigirEtapaQueAdmiteTroca } from './AprovarSolicitacao'
@@ -56,26 +55,20 @@ export const AbrirSolicitacaoOutputSchema = z.object({ id: z.string() })
 
 /**
  * A liberação só é legítima quando o acesso já expirou de verdade: negociação aberta, ou
- * encerrada há menos de `DIAS_DE_ACESSO_APOS_ENCERRAMENTO`, são a mesma recusa.
+ * encerrada há menos que o prazo comum, são a mesma recusa.
  *
- * Chama `alcanca` em vez de reescrever a conta dos 30 dias — é a pergunta que a leitura já
- * responde, e duas contas iguais escritas em dois lugares são como elas divergem na primeira
- * mudança de regra. O contexto aqui é o mínimo que `doCorretor` precisa: sem negociação
- * fechada não há concessão para checar, e `temConcessaoViva: false` é de propósito — este
- * usecase pergunta "o prazo comum já venceu?", não "existe uma exceção viva?".
+ * Pergunta a `ConcessoesDeAcesso`, o port que `documento` implementa, em vez de recomputar a
+ * conta dos 30 dias aqui — é a mesma pergunta que a leitura de documento já responde
+ * (`alcanca`, do lado de `documento`), e duas contas iguais escritas em dois módulos são
+ * como elas divergem na primeira mudança de regra.
  */
-function exigirAcessoJaExpirado(usuario: AuthenticatedUser, negociacao: Negociacao): void {
-	const contexto: ContextoDoDocumento = {
-		clienteId: negociacao.clienteId.value,
-		negociacaoEncerradaEm: negociacao.encerradaEm,
-		corretorDaNegociacaoId: negociacao.corretorId.value,
-		correspondenteDaNegociacaoId: negociacao.correspondenteId?.value ?? null,
-		corretorDaCarteiraId: null,
-		temConcessaoViva: false,
-	}
-
-	const motivo = alcanca(usuario, contexto)
-	if (motivo.alcanca || motivo.porque !== 'PRAZO_EXPIRADO') {
+async function exigirAcessoJaExpirado(
+	concessoes: ConcessoesDeAcesso,
+	negociacao: Negociacao,
+	usuarioId: string,
+): Promise<void> {
+	const expirou = await concessoes.prazoComumExpirou(negociacao, usuarioId)
+	if (!expirou) {
 		throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCERRADA', { etapa: negociacao.etapa })
 	}
 }
@@ -104,6 +97,7 @@ export class AbrirSolicitacao extends Handler<
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly concessoes: ConcessoesDeAcesso,
 	) {
 		super()
 	}
@@ -123,7 +117,7 @@ export class AbrirSolicitacao extends Handler<
 
 			if (ehLiberacao) {
 				/** A negociação aberta, ou dentro do prazo, é o oposto do que este pedido existe para consertar. */
-				exigirAcessoJaExpirado(usuario, negociacao)
+				await exigirAcessoJaExpirado(this.concessoes, negociacao, usuario.id)
 			} else if (!negociacao.estaAtiva) {
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
 			}

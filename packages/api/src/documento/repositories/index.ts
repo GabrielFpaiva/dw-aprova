@@ -1,4 +1,5 @@
 export * from './AcessoDocumentoRepository'
+export * from './ConcessoesDeAcessoAoDocumento'
 export * from './DocumentoRepository'
 export * from './DrizzleAcessoDocumentoRepository'
 export * from './DrizzleDocumentoRepository'
