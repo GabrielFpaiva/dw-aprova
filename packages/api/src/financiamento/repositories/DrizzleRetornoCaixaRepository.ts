@@ -1,9 +1,14 @@
 import { db } from '@shared/db/drizzle'
-import { negociacao, processoCaixa, retornoCaixa as tabela } from '@shared/db/drizzle/schema'
+import {
+	ETAPAS_ENCERRADAS,
+	negociacao,
+	processoCaixa,
+	retornoCaixa as tabela,
+} from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { RetornoCaixa } from '../entities'
 import { TipoRetorno } from '../enums'
@@ -43,6 +48,13 @@ export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
 			.returning({ id: tabela.id })
 		if (!rows.length) throw new BaseError('PENDENCIA_JA_RESOLVIDA')
 	}
+	/**
+	 * `PENDENCIA → APROVADO` e `PENDENCIA → RECUSADO` são transições legítimas: a Caixa
+	 * responde por cima da exigência em vez de esperar a resposta, e as linhas antigas ficam
+	 * abertas no histórico. Sem o filtro pela etapa do processo elas seguiriam para sempre na
+	 * fila do corretor, com cara de tarefa que ainda dá para fazer. Mesma coisa com a
+	 * negociação encerrada: ninguém vai atrás de exigência de venda cancelada.
+	 */
 	async listarExigenciasAbertasDoCorretor(corretorId: string | undefined, pagina: Pagina, tx?: Transaction) {
 		const rows = await (tx ?? db)
 			.select({ retorno: tabela })
@@ -53,6 +65,8 @@ export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
 				and(
 					eq(tabela.tipo, 'EXIGENCIA'),
 					isNull(tabela.resolvidoEm),
+					eq(processoCaixa.etapa, 'PENDENCIA'),
+					notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS]),
 					corretorId ? eq(negociacao.corretorId, corretorId) : undefined,
 				),
 			)

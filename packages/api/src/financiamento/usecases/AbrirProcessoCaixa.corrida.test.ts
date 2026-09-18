@@ -2,6 +2,8 @@ import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { EstadoUnidade } from '@estoque/enums'
 import { EtapaNegociacao } from '@negociacao/enums'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { NegociacaoRepository } from '@negociacao/repositories'
 import { db } from '@shared/db/drizzle'
 import { retornoCaixa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
@@ -51,6 +53,51 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(falhas).toHaveLength(1)
 		expect((falhas[0]?.reason as BaseError | undefined)?.code).toBe('PROCESSO_JA_ABERTO')
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
+	/**
+	 * A corrida entre abrir o processo e aprovar um cancelamento.
+	 *
+	 * O portão solta a gravação da negociação no exato ponto em que o cancelamento paralelo
+	 * tem chance de entrar. Sem a trava, as duas transações leem `INICIADA`, o cancelamento
+	 * grava `CANCELADA` e a abertura regrava `FINANCIAMENTO_EM_ANDAMENTO` por cima — sobra
+	 * negociação viva com processo aberto e unidade já devolvida.
+	 */
+	it('cancelamento paralelo não é sobrescrito pela abertura do processo', async () => {
+		const ns = env.bed.resolve<NegociacaoRepository>(NegociacaoRepository)
+		const gravar = ns.save.bind(ns)
+		let chegouNoPortao: () => void = () => {}
+		const noPortao = new Promise<void>(resolve => {
+			chegouNoPortao = resolve
+		})
+		let soltar: () => void = () => {}
+		const portao = new Promise<void>(resolve => {
+			soltar = resolve
+		})
+		ns.save = async (negociacao, tx) => {
+			ns.save = gravar
+			chegouNoPortao()
+			await portao
+			return gravar(negociacao, tx)
+		}
+
+		try {
+			const abertura = abrir()
+			await noPortao
+
+			const cancelamento = db.transaction(async tx => {
+				const n = (await ns.findById(env.n.id.value, tx))!
+				n.cancelar('cliente desistiu')
+				await gravar(n, tx)
+			})
+
+			await Bun.sleep(200)
+			soltar()
+			await Promise.allSettled([abertura, cancelamento])
+		} finally {
+			ns.save = gravar
+		}
+
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CANCELADA)
 	})
 	it('assinar o contrato reserva a unidade pela regra comercial', async () => {
 		const id = await analisar()

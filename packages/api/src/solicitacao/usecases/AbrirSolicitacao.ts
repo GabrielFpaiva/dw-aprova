@@ -1,6 +1,8 @@
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -18,7 +20,7 @@ import type { ApplicationErrors } from '@solicitacao/errors'
 import { SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { exigirEtapaQueAdmiteTroca } from './AprovarSolicitacao'
+import { exigirEtapaQueAdmiteTroca, exigirSemFinanciamentoVivo } from './AprovarSolicitacao'
 
 export const AbrirSolicitacaoInputSchema = z
 	.object({
@@ -76,6 +78,7 @@ export class AbrirSolicitacao extends Handler<
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly processos: ProcessoCaixaRepository,
 	) {
 		super()
 	}
@@ -114,6 +117,7 @@ export class AbrirSolicitacao extends Handler<
 				 * para evitar, só que causado por nós.
 				 */
 				exigirEtapaQueAdmiteTroca(negociacao.etapa)
+				await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 
 				if (!unidadeNovaId) {
 					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {

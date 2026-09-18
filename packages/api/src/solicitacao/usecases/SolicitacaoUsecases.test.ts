@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { ProcessoCaixa } from '@financiamento/entities'
+import { EtapaProcesso } from '@financiamento/enums'
+import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -35,6 +38,7 @@ describe('solicitacao · usecases', () => {
 	let solicitacoes: MockSolicitacaoRepository
 	let negociacoes: MockNegociacaoRepository
 	let unidades: MockUnidadeRepository
+	let processos: MockProcessoCaixaRepository
 	let negociacaoId: string
 	let unidadeAtual: string
 	let unidadeNova: string
@@ -58,6 +62,7 @@ describe('solicitacao · usecases', () => {
 		solicitacoes = new MockSolicitacaoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
+		processos = new MockProcessoCaixaRepository(negociacoes)
 
 		const atual = await criarUnidade('101')
 		atual.entrarEmNegociacao()
@@ -78,7 +83,7 @@ describe('solicitacao · usecases', () => {
 	})
 
 	const abrir = (ctx = corretor, unidadeNovaId: string | null = unidadeNova) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, processos).execute(
 			{
 				negociacaoId,
 				tipo: unidadeNovaId ? TipoSolicitacao.TROCA_DE_UNIDADE : TipoSolicitacao.CANCELAMENTO,
@@ -132,7 +137,7 @@ describe('solicitacao · usecases', () => {
 	it('aprovar a troca reaponta a negociação e devolve a antiga ao estoque', async () => {
 		const { id } = await abrir()
 
-		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin)
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin)
 
 		expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeNova)
 		expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
@@ -142,7 +147,7 @@ describe('solicitacao · usecases', () => {
 	it('aprovar o cancelamento encerra a venda e libera a unidade', async () => {
 		const { id } = await abrir(corretor, null)
 
-		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin)
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin)
 
 		const negociacao = await negociacoes.findById(negociacaoId)
 		expect(negociacao?.etapa).toBe(EtapaNegociacao.CANCELADA)
@@ -184,7 +189,7 @@ describe('solicitacao · usecases', () => {
 		const { id } = await abrir()
 
 		const decidindo = await tryCatchAsync(() =>
-			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, corretor),
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, corretor),
 		)
 		expect((decidindo.error as BaseError).code).toBe('NAO_AUTORIZADO')
 
@@ -229,7 +234,7 @@ describe('solicitacao · usecases', () => {
 		await avancarNegociacao(2) // a negociação foi longe demais enquanto o admin não decidia
 
 		const { error } = await tryCatchAsync(() =>
-			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin),
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin),
 		)
 
 		expect((error as BaseError).code).toBe('ETAPA_NAO_ADMITE_TROCA')
@@ -241,7 +246,7 @@ describe('solicitacao · usecases', () => {
 		await avancarNegociacao(3) // INICIADA -> FINANCIAMENTO -> CONTRATO_ASSINADO -> IMOVEL_ENTREGUE
 
 		const { error } = await tryCatchAsync(() =>
-			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin),
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin),
 		)
 
 		expect((error as BaseError).code).toBe('NEGOCIACAO_ENCERRADA')
@@ -296,7 +301,7 @@ describe('solicitacao · usecases', () => {
 
 	it('cancelamento com unidadeNovaId preenchido é rejeitado na entrada', async () => {
 		const { error } = await tryCatchAsync(() =>
-			new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+			new AbrirSolicitacao(solicitacoes, negociacoes, unidades, processos).execute(
 				{
 					negociacaoId,
 					tipo: TipoSolicitacao.CANCELAMENTO,
@@ -312,7 +317,7 @@ describe('solicitacao · usecases', () => {
 
 	it('troca sem unidadeNovaId é rejeitada na entrada, não como erro de estoque', async () => {
 		const { error } = await tryCatchAsync(() =>
-			new AbrirSolicitacao(solicitacoes, negociacoes, unidades).execute(
+			new AbrirSolicitacao(solicitacoes, negociacoes, unidades, processos).execute(
 				{
 					negociacaoId,
 					tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
@@ -324,5 +329,58 @@ describe('solicitacao · usecases', () => {
 		)
 
 		expect(error).toBeInstanceOf(ZodError)
+	})
+	/**
+	 * Trocar de apartamento com processo da Caixa vivo deixaria protocolo, simulação e
+	 * contrato emitido apontando para o imóvel antigo — e o índice único do processo vivo
+	 * ainda impediria abrir um limpo para o novo. Enquanto o financiamento estiver de pé, a
+	 * troca não passa: a saída é a recusa da Caixa ou o cancelamento da negociação.
+	 */
+	const abrirProcesso = async () => {
+		await avancarNegociacao(1)
+		await processos.salvar(ProcessoCaixa.criar({ negociacaoId, abertoPor: CORRETOR }))
+	}
+
+	it('não abre troca com processo da Caixa vivo', async () => {
+		await abrirProcesso()
+
+		const { error } = await tryCatchAsync(() => abrir())
+
+		expect((error as BaseError).code).toBe('TROCA_COM_FINANCIAMENTO_VIVO')
+		expect((await unidades.findById(unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	it('o cancelamento continua passando com processo vivo', async () => {
+		await abrirProcesso()
+
+		const { id } = await abrir(corretor, null)
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin)
+
+		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.CANCELADA)
+	})
+
+	it('processo aberto depois do pedido barra a troca na aprovação', async () => {
+		const { id } = await abrir()
+		await abrirProcesso()
+
+		const { error } = await tryCatchAsync(() =>
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin),
+		)
+
+		expect((error as BaseError).code).toBe('TROCA_COM_FINANCIAMENTO_VIVO')
+		expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeAtual)
+	})
+
+	it('processo recusado libera a troca de novo', async () => {
+		await avancarNegociacao(1)
+		const processo = ProcessoCaixa.criar({ negociacaoId, abertoPor: CORRETOR })
+		for (const etapa of ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'RECUSADO'] as const)
+			processo.avancar(EtapaProcesso[etapa])
+		await processos.salvar(processo)
+
+		const { id } = await abrir()
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, processos).execute({ id }, admin)
+
+		expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeNova)
 	})
 })

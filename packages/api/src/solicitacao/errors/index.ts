@@ -14,3 +14,9 @@ export type ApplicationErrors =
 	 * a etapa pode avançar entre as duas.
 	 */
 	| 'ETAPA_NAO_ADMITE_TROCA'
+	/**
+	 * Processo da Caixa vivo prende a negociação ao apartamento dele: protocolo, simulação e
+	 * contrato emitido são daquele imóvel, e o índice único do processo vivo ainda impediria
+	 * abrir um limpo para o novo. A saída é a recusa da Caixa ou o cancelamento da venda.
+	 */
+	| 'TROCA_COM_FINANCIAMENTO_VIVO'

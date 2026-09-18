@@ -6,6 +6,7 @@ import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { EstadoUnidade } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
@@ -46,6 +47,7 @@ describe('AbrirSolicitacao · corrida', () => {
 				ESTOQUE_REGISTRY,
 				CLIENTE_REGISTRY,
 				EQUIPE_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
 			],
 			tables: TABELAS,
 		})

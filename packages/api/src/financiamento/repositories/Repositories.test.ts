@@ -22,6 +22,11 @@ for (const mode of ['mock', 'integration'] as const)
 			await ps.salvar(p)
 		})
 		afterEach(async () => env.bed.destroy())
+		/** A fila do corretor só olha processo parado em `PENDENCIA`; leva `p` até lá. */
+		const emPendencia = async () => {
+			for (const etapa of [E.SIMULACAO, E.DOCUMENTACAO_ENVIADA, E.EM_ANALISE, E.PENDENCIA]) p.avancar(etapa)
+			await ps.salvar(p)
+		}
 		const retorno = (tipo = TipoRetorno.EXIGENCIA, recebidoEm = new Date()) =>
 			RetornoCaixa.criar({
 				processoId: p.id.value,
@@ -96,6 +101,7 @@ for (const mode of ['mock', 'integration'] as const)
 			expect(await ss.listarDoProcesso(crypto.randomUUID())).toHaveLength(0)
 		})
 		it('retornos em ordem, pendências por corretor, resolução sem mudar o histórico', async () => {
+			await emPendencia()
 			const a = retorno(TipoRetorno.EXIGENCIA, new Date('2026-09-01'))
 			const b = retorno(TipoRetorno.APROVACAO, new Date('2026-09-02'))
 			await rs.anexar(b)
@@ -113,5 +119,36 @@ for (const mode of ['mock', 'integration'] as const)
 			await expect(rs.marcarResolvido(a)).rejects.toThrow('PENDENCIA_JA_RESOLVIDA')
 			await expect(rs.marcarResolvido(b)).rejects.toThrow('RETORNO_NAO_ADMITE_RESOLUCAO')
 			await expect(rs.anexar(b)).rejects.toThrow()
+		})
+		/**
+		 * `PENDENCIA → APROVADO` e `PENDENCIA → RECUSADO` são transições legítimas: a Caixa
+		 * responde por cima da exigência em vez de esperar a resposta. A exigência continua
+		 * aberta no histórico, que é a verdade, mas deixa de ser trabalho — e sem este filtro
+		 * ficaria para sempre na fila do corretor, com cara de tarefa que dá para fazer.
+		 *
+		 * Vale também para a negociação encerrada: cancelada, ninguém vai atrás de exigência
+		 * de um financiamento que não vai acontecer.
+		 */
+		it('exigência aberta some da fila quando o processo sai de PENDENCIA', async () => {
+			await emPendencia()
+			await rs.anexar(retorno())
+			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(1)
+
+			p.avancar(E.APROVADO)
+			await ps.salvar(p)
+
+			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(0)
+			expect(await rs.listarExigenciasAbertasDoCorretor(undefined, PAGINA_INTEIRA)).toHaveLength(0)
+		})
+
+		it('exigência aberta some da fila quando a negociação é cancelada', async () => {
+			await emPendencia()
+			await rs.anexar(retorno())
+			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(1)
+
+			env.n.cancelar('cliente desistiu')
+			await env.ns.save(env.n)
+
+			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(0)
 		})
 	})

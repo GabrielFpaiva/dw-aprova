@@ -25,14 +25,21 @@ export const AvancarEtapaOutputSchema = z.object({ etapa: z.enum(EtapaNegociacao
  * interesse: 403 confirmaria a existência daquele id para quem não devia enxergá-lo.
  *
  * Exportada porque `ObterNegociacao` e os usecases de solicitação fazem a mesma pergunta.
+ *
+ * `travar` é para quem vai gravar a negociação em seguida: a leitura sai por
+ * `findByIdTravada` e segura a linha até o commit. Sem transação não há o que travar, e a
+ * trava é ignorada — fora de uma transação ela seria solta no instante seguinte de qualquer
+ * jeito.
  */
 export async function carregarNegociacaoNoAlcance(
 	negociacoes: NegociacaoRepository,
 	id: string,
 	usuario: AuthenticatedUser,
 	tx?: Transaction,
+	travar = false,
 ): Promise<Negociacao> {
-	const negociacao = await negociacoes.findById(id, tx)
+	const negociacao =
+		travar && tx ? await negociacoes.findByIdTravada(id, tx) : await negociacoes.findById(id, tx)
 	const escopo = escopoDeNegociacoes(usuario)
 
 	const alcanca =
@@ -91,7 +98,7 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 	): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 		return this.withTransaction(ctx, async transaction => {
-			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, id, usuario, transaction)
+			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, id, usuario, transaction, true)
 
 			if (!destino && negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
 				throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {

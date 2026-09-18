@@ -168,6 +168,21 @@ Cancelar automaticamente daria ao correspondente o poder de encerrar uma venda, 
 tirou dele de propósito, e um retorno registrado por engano soltaria o apartamento para outro
 corretor antes de qualquer um perceber.
 
+### E a troca de unidade espera o processo morrer
+
+A troca é uma das duas saídas acima, mas só depois que o processo encerra. Com processo vivo,
+`AbrirSolicitacao` e `AprovarSolicitacao` recusam `TROCA_DE_UNIDADE` com
+`TROCA_COM_FINANCIAMENTO_VIVO`.
+
+O protocolo, a simulação e o contrato emitido são do imóvel antigo: reapontar
+`negociacao.unidade_id` por baixo deixaria `RegistrarContratoAssinado` reservando o apartamento
+novo como se o contrato da Caixa fosse dele — e o índice único do processo vivo ainda impediria
+abrir um limpo para o novo. Depois da recusa da Caixa o processo está encerrado, sai do índice, e
+a troca volta a passar: é o caminho que a seção acima descreve.
+
+A checagem é cobrada duas vezes pelo mesmo motivo de `exigirEtapaQueAdmiteTroca` — o processo
+pode nascer entre o pedido do corretor e a decisão do administrador.
+
 ## 5. A carga do correspondente continua sendo a negociação
 
 A task pede para decidir se `ProcessosDoCorrespondente` passa a contar processos agora que

@@ -4,7 +4,7 @@ import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
 import { RetornoCaixa } from '../entities'
-import { TipoRetorno } from '../enums'
+import { EtapaProcesso, TipoRetorno } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from './ProcessoCaixaRepository'
 import { RetornoCaixaRepository } from './RetornoCaixaRepository'
@@ -54,13 +54,15 @@ export class MockRetornoCaixaRepository extends RetornoCaixaRepository {
 			}),
 		)
 	}
+	/** Mesmo recorte do Drizzle: só processo parado em `PENDENCIA`, de negociação viva. */
 	async listarExigenciasAbertasDoCorretor(corretorId: string | undefined, pagina: Pagina) {
 		const lista: RetornoCaixa[] = []
 		for (const r of this.ordenados()) {
 			if (r.toProps().tipo !== TipoRetorno.EXIGENCIA || r.resolvidoEm) continue
 			const p = await this.processos.findById(r.toProps().processoId)
-			const n = p ? await this.negociacoes.findById(p.negociacaoId.value) : null
-			if (!n || (corretorId && n.corretorId.value !== corretorId)) continue
+			if (!p || p.etapa !== EtapaProcesso.PENDENCIA) continue
+			const n = await this.negociacoes.findById(p.negociacaoId.value)
+			if (!n || !n.estaAtiva || (corretorId && n.corretorId.value !== corretorId)) continue
 			lista.push(RetornoCaixa.restore(r.toProps()))
 		}
 		return lista.slice(pagina.offset, pagina.offset + pagina.limite)

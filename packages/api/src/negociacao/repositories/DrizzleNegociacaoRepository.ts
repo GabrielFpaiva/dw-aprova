@@ -40,6 +40,17 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 		return row ? toEntity(row) : null
 	}
 
+	/** `for update` na linha da negociação. O porquê está no repositório abstrato. */
+	async findByIdTravada(id: string, tx: Transaction): Promise<Negociacao | null> {
+		const [row] = await tx
+			.select()
+			.from(negociacaoTable)
+			.where(eq(negociacaoTable.id, id))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
 	async findAtivaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null> {
 		return this.ativa(eq(negociacaoTable.clienteId, clienteId), tx)
 	}

@@ -41,6 +41,11 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 		return guardada ? copiar(guardada) : null
 	}
 
+	/** O mock roda numa thread só: não há corrida para travar, e a leitura é a mesma. */
+	async findByIdTravada(id: string): Promise<Negociacao | null> {
+		return this.findById(id)
+	}
+
 	async findAtivaDoCliente(clienteId: string): Promise<Negociacao | null> {
 		return this.ativa(n => n.clienteId.value === clienteId)
 	}
