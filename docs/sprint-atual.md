@@ -13,7 +13,7 @@ histórico está resumido em "Sprints anteriores".
 | Responsável | Tarefa | Estado |
 |---|---|---|
 | Gabriel | [API · Interesse, negociação e solicitações administrativas](https://app.clickup.com/t/86e34a8u0) | **concluída** — PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) |
-| Cauet nunes | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | entra agora |
+| Gabriel | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | **implementada e validada localmente** — `feat/financiamento-caixa` |
 | Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | entra agora |
 | Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
 
@@ -23,16 +23,55 @@ histórico está resumido em "Sprints anteriores".
    Financiamento e documento apontam para a negociação; documento conta o prazo de 30 dias a
    partir dela. Trabalhar em cima de uma branch não mesclada repetiria o problema que a
    `feat/usuario-e-equipe` teve ao sair de `feat/cliente-e-lead`.
-2. **Financiamento Caixa** é o que tira o port `ProcessosDoCorrespondente` do improviso.
-   Hoje ele conta negociações ativas porque não havia processo; quando `ProcessoCaixa`
-   existir, decidir se a carga passa a contar processos — e se passar, muda a implementação
-   Drizzle, não os usecases de equipe.
+2. **Financiamento Caixa** implementado. A carga do `ProcessosDoCorrespondente` continua
+   contando negociações ativas: a atribuição cria trabalho antes da abertura bancária. A
+   decisão está na seção 5 da spec; redistribuição e contagem seguem usando a mesma fonte.
 3. **Documento** depende do storage privado (pronto) e da negociação. `EventoAuditoria` é da
    task 86e34a8w1 e ainda não existe: seguir o precedente de `redistribuicao` — tabela
    append-only própria, trocada depois sem mexer em usecase.
 4. **Telas de acesso** destravam as outras 29 telas do Hub — nenhuma roda sem login. O
    Supabase Auth e o fluxo de convite já existem na API; a tela 04 consome o aceite de
    convite, e precisa distinguir convite expirado de convite já usado, que a API separa.
+
+## Entrega de Financiamento Caixa — 18/09
+
+Implementação local na `feat/financiamento-caixa`, criada da `main`, conforme a
+[spec](superpowers/specs/2026-09-17-financiamento-caixa-design.md). A implementação e a
+validação estão registradas nesta branch; o board não foi alterado nesta execução.
+
+- `ProcessoCaixa`, `Simulacao` e `RetornoCaixa`, com máquina de estados, validações,
+  repositórios Mock/Drizzle e contratos executados contra ambos.
+- Dez casos de uso internos sob `/processos-caixa`, com permissões e alcance por negociação,
+  e `GET /financiamento` com os cinco campos públicos e identidade do contexto.
+- A abertura avança a negociação; a assinatura chama a regra comercial que reserva a
+  unidade. A rota comercial não pode mais produzir `CONTRATO_ASSINADO` diretamente.
+- Migration **0010_curved_lord_tyger**: três tabelas com RLS, unicidade parcial do processo
+  vivo e do protocolo, checks de resolução, encerramento, envio e valores da simulação.
+  É a próxima livre da `main`. A `feat/documento` também tem uma 0010: quem integrar depois
+  precisa renumerar/regenerar a migration e seu snapshot no rebase.
+
+Decisões que detalham os pontos abertos da spec:
+
+- Várias exigências podem ser registradas enquanto o processo está em `PENDENCIA`. Resolver
+  só devolve a `EM_ANALISE` quando não resta nenhuma aberta. Resolver após aprovação não
+  retrocede a etapa. Leituras para alteração bloqueiam a raiz com `FOR UPDATE`, de modo que
+  gravações e resoluções concorrentes no mesmo processo se serializam.
+- A fila, sem filtro de etapa, mostra processos vivos. O app prioriza o vivo da negociação
+  ativa; na ausência dele, mostra o último encerrado, para que `RECUSADO` e o contrato
+  assinado continuem visíveis. Sem simulação, vale o estado sem números definido na spec.
+- As simulações são ordenadas por `registradaEm` decrescente e os retornos por `recebidoEm`
+  crescente, com desempate por id. Os portos dos filhos não permitem edição nem remoção;
+  a única atualização é o carimbo de resolução da exigência.
+
+Validação em **18/09**, com Postgres local na porta 5437:
+
+- `NX_SKIP_NX_CACHE=true bun run tsc`: passou na API e no site.
+- `bun run lint`: 376 arquivos, zero diagnósticos de erro.
+- `NX_SKIP_NX_CACHE=true bun run test`: **803 testes, zero falhas** — 793 na API, 10 no site.
+- Corridas de abertura e resolução, rollback após inserção de filho e falha ao reservar
+  unidade, constraints reais, contratos dos repositórios e rotas HTTP/permissões cobertos.
+
+Documento, auditoria, notificações e telas permanecem nas tasks próprias da spec.
 
 ## Entrega da sprint anterior — 11/09
 
@@ -117,13 +156,13 @@ exigiria transação distribuída entre Postgres e Auth.
 | Fundação | Bun + Nx, Hono, Zod, DI, transações e CI configurados |
 | Jornada | 15 estados, `GET /jornada`; os 4 defeitos conhecidos, corrigidos |
 | Auth | JWT/JWKS, perfil ativo e papel em `usuario`, autorização no `Handler`; convite com token hasheado |
-| Banco | Nove migrations Drizzle; Supabase local na 5437 |
+| Banco | Migrations até 0010 nesta branch; Supabase local na 5437 |
 | Storage | Implementação real e mock; bucket privado e URLs assinadas |
 | Estoque | `Empreendimento` e `Unidade` com estados e histórico |
 | Cliente e Lead | Carteira, fila de leads e alcance por papel |
 | Equipe | Convite, papéis, código do corretor, redistribuição individual e em lote |
 | Comercial | `Interesse`, `Negociacao` e `Solicitacao` — em `feat/negociacao`, ainda não na `main` |
-| Financiamento | Nada além do port `ProcessosDoCorrespondente` |
+| Financiamento | Processo, simulação, retorno e rotas da API implementados e validados em `feat/financiamento-caixa` |
 | Documento | Nada além da infra de storage |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
 | App | `packages/app` ainda não existe |

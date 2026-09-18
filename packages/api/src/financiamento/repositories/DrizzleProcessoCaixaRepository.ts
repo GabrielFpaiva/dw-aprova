@@ -1,0 +1,87 @@
+import { db } from '@shared/db/drizzle'
+import { ETAPAS_ENCERRADAS, negociacao, processoCaixa as tabela } from '@shared/db/drizzle/schema'
+import { ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import type { Pagina } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { ProcessoCaixa } from '../entities'
+import { ETAPAS_ENCERRADAS_PROCESSO, type EtapaProcesso } from '../enums'
+import { type FiltroProcessos, ProcessoCaixaRepository } from './ProcessoCaixaRepository'
+
+const entidade = (p: typeof tabela.$inferSelect) =>
+	ProcessoCaixa.restore({ ...p, etapa: p.etapa as EtapaProcesso })
+@injectable()
+export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
+	async findById(id: string, tx?: Transaction) {
+		const query = (tx ?? db).select().from(tabela).where(eq(tabela.id, id)).limit(1)
+		// Serializa alterações da raiz e dos filhos do mesmo processo.
+		const [row] = await (tx ? query.for('update') : query)
+		return row ? entidade(row) : null
+	}
+	async findVivoDaNegociacao(id: string, tx?: Transaction) {
+		const [row] = await (tx ?? db)
+			.select()
+			.from(tabela)
+			.where(and(eq(tabela.negociacaoId, id), notInArray(tabela.etapa, [...ETAPAS_ENCERRADAS_PROCESSO])))
+			.limit(1)
+		return row ? entidade(row) : null
+	}
+	async findAtivoDoCliente(id: string, tx?: Transaction) {
+		const [row] = await (tx ?? db)
+			.select({ processo: tabela })
+			.from(tabela)
+			.innerJoin(negociacao, eq(tabela.negociacaoId, negociacao.id))
+			.where(and(eq(negociacao.clienteId, id), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])))
+			.orderBy(
+				sql`case when ${tabela.etapa} in ('CONTRATO_ASSINADO', 'RECUSADO') then 1 else 0 end`,
+				desc(tabela.criadoEm),
+				desc(tabela.id),
+			)
+			.limit(1)
+		return row ? entidade(row.processo) : null
+	}
+	async listar(filtro: FiltroProcessos, pagina: Pagina, tx?: Transaction) {
+		const rows = await (tx ?? db)
+			.select({ processo: tabela })
+			.from(tabela)
+			.innerJoin(negociacao, eq(tabela.negociacaoId, negociacao.id))
+			.where(
+				and(
+					filtro.etapa
+						? eq(tabela.etapa, filtro.etapa)
+						: notInArray(tabela.etapa, [...ETAPAS_ENCERRADAS_PROCESSO]),
+					filtro.correspondenteId ? eq(negociacao.correspondenteId, filtro.correspondenteId) : undefined,
+				),
+			)
+			.orderBy(desc(tabela.criadoEm), desc(tabela.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
+		return rows.map(r => entidade(r.processo))
+	}
+	async salvar(p: ProcessoCaixa, tx?: Transaction) {
+		const props = p.toProps()
+		try {
+			await (tx ?? db)
+				.insert(tabela)
+				.values(props)
+				.onConflictDoUpdate({
+					target: tabela.id,
+					set: {
+						etapa: props.etapa,
+						protocolo: props.protocolo,
+						enviadoEm: props.enviadoEm,
+						atualizadoEm: props.atualizadoEm,
+						encerradoEm: props.encerradoEm,
+					},
+				})
+		} catch (erro) {
+			if (ehViolacaoDeUnicidade(erro, 'processo_caixa_negociacao_vivo_unico'))
+				throw new BaseError('PROCESSO_JA_ABERTO')
+			if (ehViolacaoDeUnicidade(erro, 'processo_caixa_protocolo_unico'))
+				throw new BaseError('PROTOCOLO_JA_USADO')
+			throw erro
+		}
+	}
+}

@@ -1,6 +1,7 @@
 export * from './cliente'
 export * from './equipe'
 export * from './estoque'
+export * from './financiamento'
 export * from './interesse'
 export * from './jornada'
 export * from './lead'

@@ -1,0 +1,130 @@
+import 'reflect-metadata'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { EstadoUnidade } from '@estoque/enums'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { db } from '@shared/db/drizzle'
+import { retornoCaixa } from '@shared/db/drizzle/schema'
+import type { BaseError } from '@shared/types/BaseError'
+import { admin, correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
+import { eq } from 'drizzle-orm'
+import { EtapaProcesso } from '../enums'
+import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
+import {
+	AbrirProcessoCaixa,
+	AvancarEtapaBancaria,
+	RegistrarContratoAssinado,
+	RegistrarEnvioACaixa,
+	RegistrarRetorno,
+	RegistrarSimulacao,
+	ResolverPendencia,
+} from './index'
+
+describe('financiamento · transações e corrida no Postgres 5437', () => {
+	let env: Awaited<ReturnType<typeof prepararFinanciamento>>
+	beforeEach(async () => {
+		env = await prepararFinanciamento()
+	})
+	afterEach(async () => env.bed.destroy())
+	const abrir = () =>
+		env.bed
+			.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa)
+			.execute({ negociacaoId: env.n.id.value }, correspondente)
+	const processos = () => env.bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository)
+	const retornos = () => env.bed.resolve<RetornoCaixaRepository>(RetornoCaixaRepository)
+	const retorno = (id: string, tipo: string) =>
+		env.bed
+			.resolve<RegistrarRetorno>(RegistrarRetorno)
+			.execute({ id, tipo, descricao: 'Resposta Caixa', recebidoEm: new Date() }, correspondente)
+	const analisar = async () => {
+		const { id } = await abrir()
+		await env.bed.resolve<RegistrarSimulacao>(RegistrarSimulacao).execute({ id, ...valores }, correspondente)
+		await env.bed
+			.resolve<RegistrarEnvioACaixa>(RegistrarEnvioACaixa)
+			.execute({ id, protocolo: 'protocolo-' + id, enviadoEm: new Date() }, correspondente)
+		await env.bed.resolve<AvancarEtapaBancaria>(AvancarEtapaBancaria).execute({ id }, correspondente)
+		return id
+	}
+	it('duas aberturas simultâneas: uma vence, a outra recebe PROCESSO_JA_ABERTO', async () => {
+		const results = await Promise.allSettled([abrir(), abrir()])
+		expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+		const falhas = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+		expect(falhas).toHaveLength(1)
+		expect((falhas[0]?.reason as BaseError | undefined)?.code).toBe('PROCESSO_JA_ABERTO')
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
+	it('assinar o contrato reserva a unidade pela regra comercial', async () => {
+		const id = await analisar()
+		await retorno(id, 'APROVACAO')
+		await retorno(id, 'CONTRATO_EMITIDO')
+		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, admin)
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_ASSINADO)
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
+		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.RESERVADA)
+	})
+	it('falha ao reservar reverte processo e negociação', async () => {
+		const id = await analisar()
+		await retorno(id, 'APROVACAO')
+		await retorno(id, 'CONTRATO_EMITIDO')
+		const u = (await env.us.findById(env.n.unidadeId.value))!
+		u.reservar()
+		await env.us.save(u)
+		await expect(
+			env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, correspondente),
+		).rejects.toThrow('TRANSICAO_DE_UNIDADE_INVALIDA')
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
+	it('retorno inválido não grava o filho; falha após INSERT reverte filho e raiz', async () => {
+		const { id } = await abrir()
+		await expect(retorno(id, 'APROVACAO')).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
+		const ps = processos()
+		const original = ps.salvar.bind(ps)
+		ps.salvar = async () => {
+			throw new Error('falha de persistência')
+		}
+		try {
+			await expect(
+				env.bed.resolve<RegistrarSimulacao>(RegistrarSimulacao).execute({ id, ...valores }, correspondente),
+			).rejects.toThrow('falha de persistência')
+		} finally {
+			ps.salvar = original
+		}
+		expect(await env.bed.resolve<SimulacaoRepository>(SimulacaoRepository).listarDoProcesso(id)).toHaveLength(
+			0,
+		)
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
+	})
+	it('duas resoluções da mesma exigência não sobrescrevem autor e data', async () => {
+		const id = await analisar()
+		const r = await retorno(id, 'EXIGENCIA')
+		const resolver = env.bed.resolve<ResolverPendencia>(ResolverPendencia)
+		const results = await Promise.allSettled([
+			resolver.execute({ id, retornoId: r.id }, correspondente),
+			resolver.execute({ id, retornoId: r.id }, correspondente),
+		])
+		expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+		expect(results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')[0]?.reason.code).toBe(
+			'PENDENCIA_JA_RESOLVIDA',
+		)
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
+	})
+	it('exigências simultâneas não se perdem, nem resoluções diferentes deixam PENDENCIA vazia', async () => {
+		const id = await analisar()
+		const rs = await Promise.all([retorno(id, 'EXIGENCIA'), retorno(id, 'EXIGENCIA')])
+		const resolver = env.bed.resolve<ResolverPendencia>(ResolverPendencia)
+		await Promise.all(rs.map(r => resolver.execute({ id, retornoId: r.id }, correspondente)))
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
+		const rows = await db.select().from(retornoCaixa).where(eq(retornoCaixa.processoId, id))
+		expect(rows).toHaveLength(2)
+		expect(rows.every(r => r.resolvidoEm !== null)).toBe(true)
+	})
+	it('recusa preserva o bloqueio e permite abrir outra tentativa', async () => {
+		const id = await analisar()
+		await retorno(id, 'RECUSA')
+		const segunda = await abrir()
+		expect(segunda.id).not.toBe(id)
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+})

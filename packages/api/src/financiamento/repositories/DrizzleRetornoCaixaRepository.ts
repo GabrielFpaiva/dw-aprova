@@ -1,0 +1,64 @@
+import { db } from '@shared/db/drizzle'
+import { negociacao, processoCaixa, retornoCaixa as tabela } from '@shared/db/drizzle/schema'
+import type { Pagina } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, asc, eq, isNull } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { RetornoCaixa } from '../entities'
+import { TipoRetorno } from '../enums'
+import { RetornoCaixaRepository } from './RetornoCaixaRepository'
+
+const entidade = (r: typeof tabela.$inferSelect) =>
+	RetornoCaixa.restore({ ...r, tipo: r.tipo as TipoRetorno })
+@injectable()
+export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
+	async anexar(r: RetornoCaixa, tx?: Transaction) {
+		await (tx ?? db).insert(tabela).values(r.toProps())
+	}
+	async listarDoProcesso(id: string, tx?: Transaction) {
+		return (
+			await (tx ?? db)
+				.select()
+				.from(tabela)
+				.where(eq(tabela.processoId, id))
+				.orderBy(asc(tabela.recebidoEm), asc(tabela.id))
+		).map(entidade)
+	}
+	async marcarResolvido(r: RetornoCaixa, tx?: Transaction) {
+		const props = r.toProps()
+		if (props.tipo !== TipoRetorno.EXIGENCIA || !props.resolvidoEm || !props.resolvidoPor)
+			throw new BaseError('RETORNO_NAO_ADMITE_RESOLUCAO')
+		const rows = await (tx ?? db)
+			.update(tabela)
+			.set({ resolvidoEm: props.resolvidoEm, resolvidoPor: props.resolvidoPor })
+			.where(
+				and(
+					eq(tabela.id, props.id),
+					eq(tabela.processoId, props.processoId),
+					eq(tabela.tipo, 'EXIGENCIA'),
+					isNull(tabela.resolvidoEm),
+				),
+			)
+			.returning({ id: tabela.id })
+		if (!rows.length) throw new BaseError('PENDENCIA_JA_RESOLVIDA')
+	}
+	async listarExigenciasAbertasDoCorretor(corretorId: string | undefined, pagina: Pagina, tx?: Transaction) {
+		const rows = await (tx ?? db)
+			.select({ retorno: tabela })
+			.from(tabela)
+			.innerJoin(processoCaixa, eq(tabela.processoId, processoCaixa.id))
+			.innerJoin(negociacao, eq(processoCaixa.negociacaoId, negociacao.id))
+			.where(
+				and(
+					eq(tabela.tipo, 'EXIGENCIA'),
+					isNull(tabela.resolvidoEm),
+					corretorId ? eq(negociacao.corretorId, corretorId) : undefined,
+				),
+			)
+			.orderBy(asc(tabela.recebidoEm), asc(tabela.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
+		return rows.map(r => entidade(r.retorno))
+	}
+}

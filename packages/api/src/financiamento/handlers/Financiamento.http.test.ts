@@ -1,0 +1,179 @@
+import 'reflect-metadata'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth'
+import type { HonoEnv } from '@shared/http/HonoEnv'
+import { createRouter } from '@shared/http/Router'
+import { registerAll } from '@shared/types/Registry'
+import { CLIENTE_ID } from '@test/support'
+import { admin, correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
+import { Hono } from 'hono'
+import { container } from 'tsyringe-neo'
+import { INSTANCE_REGISTRY } from '../registry'
+import { rotasExternas, rotasInternas } from './index'
+
+// Usa os handlers e o Router reais; só a identidade já autenticada é fornecida pelo teste.
+describe('financiamento · HTTP e permissões', () => {
+	let env: Awaited<ReturnType<typeof prepararFinanciamento>>,
+		app: Hono<HonoEnv>,
+		usuario: AuthenticatedUser | undefined,
+		clienteId: string | undefined
+	beforeEach(async () => {
+		env = await prepararFinanciamento('mock')
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		for (const entry of INSTANCE_REGISTRY.mock)
+			container.registerInstance(entry.token as any, env.bed.resolve(entry.token))
+		app = new Hono<HonoEnv>()
+		usuario = correspondente.usuario
+		clienteId = undefined
+		app.use('*', async (c, next) => {
+			if (usuario) c.set('usuario', usuario)
+			if (clienteId) c.set('clienteId', clienteId)
+			await next()
+		})
+		const router = createRouter(app)
+		rotasInternas(router)
+		rotasExternas(router)
+	})
+	afterEach(async () => {
+		await env.bed.destroy()
+		registerAll(container, INSTANCE_REGISTRY.mock)
+		container.clearInstances()
+	})
+	const chamar = async (path: string, body?: unknown, method = 'POST') => {
+		const response = await app.request(
+			path,
+			body === undefined
+				? undefined
+				: { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+		)
+		return { status: response.status, body: await response.json() }
+	}
+	const abrir = async () => {
+		const res = await chamar('/processos-caixa', { negociacaoId: env.n.id.value })
+		expect(res.status).toBe(201)
+		return (res.body as { id: string }).id
+	}
+	it('wiring completo, histórico e os cinco campos públicos', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, valores)).status).toBe(201)
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/envio`, {
+					protocolo: 'CX-123',
+					enviadoEm: '2026-09-18T12:00:00Z',
+				})
+			).status,
+		).toBe(200)
+		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(200)
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/retornos`, {
+					tipo: 'APROVACAO',
+					descricao: 'Aprovado',
+					recebidoEm: '2026-09-18T12:00:00Z',
+				})
+			).status,
+		).toBe(201)
+		const detalhe = await chamar(`/processos-caixa/${id}`)
+		expect(detalhe.status).toBe(200)
+		expect(detalhe.body).toMatchObject({
+			processo: { etapa: 'APROVADO' },
+			simulacaoVigente: { entrada: '10000.00' },
+		})
+		usuario = undefined
+		clienteId = CLIENTE_ID
+		const publico = await chamar('/financiamento')
+		expect(publico.status).toBe(200)
+		expect(Object.keys(publico.body as object).sort()).toEqual(
+			['situacao', 'valorUnidade', 'entrada', 'parcelaEstimada', 'atualizadoEm'].sort(),
+		)
+		expect(publico.body).toMatchObject({ situacao: 'APROVADO', entrada: '10000.00' })
+	})
+	it('401/403/404/409/422 mapeiam falhas do fluxo', async () => {
+		usuario = undefined
+		expect((await chamar('/processos-caixa')).status).toBe(401)
+		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
+		usuario = corretor.usuario
+		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
+		usuario = correspondente.usuario
+		const id = await abrir()
+		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(409)
+		expect((await chamar(`/processos-caixa/${crypto.randomUUID()}`)).status).toBe(404)
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, { ...valores, entrada: '-1.00' })).status).toBe(
+			422,
+		)
+		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(422)
+	})
+	it('a query não amplia a fila do correspondente; outro dono não lê o detalhe', async () => {
+		const id = await abrir()
+		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
+		expect((await chamar('/processos-caixa?correspondenteId=' + correspondente.usuario.id)).body).toEqual({
+			processos: [],
+		})
+		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(404)
+		usuario = admin.usuario
+		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(200)
+		expect((await chamar('/processos-caixa')).body).toMatchObject({ processos: [{ id }] })
+	})
+	it('rota de pendências não é capturada por :id; admin lê mas não resolve', async () => {
+		const id = await abrir()
+		await chamar(`/processos-caixa/${id}/simulacoes`, valores)
+		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
+		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
+		const r = await chamar(`/processos-caixa/${id}/retornos`, {
+			tipo: 'EXIGENCIA',
+			descricao: 'Comprovante',
+			recebidoEm: new Date(),
+		})
+		const retornoId = (r.body as { id: string }).id
+		usuario = admin.usuario
+		expect((await chamar('/processos-caixa/pendencias')).body).toMatchObject({
+			pendencias: [{ id: retornoId }],
+		})
+		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+			403,
+		)
+		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		expect((await chamar('/processos-caixa/pendencias')).body).toEqual({ pendencias: [] })
+		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+			404,
+		)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+			200,
+		)
+		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+			409,
+		)
+	})
+	it('todos os usecases internos exigem os papéis literais da spec', async () => {
+		const permitidos: Record<string, readonly Papel[]> = {
+			AbrirProcessoCaixa: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			RegistrarSimulacao: [Papel.CORRESPONDENTE],
+			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE],
+			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
+			RegistrarRetorno: [Papel.CORRESPONDENTE],
+			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
+			RegistrarContratoAssinado: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			ListarPendencias: [Papel.CORRETOR, Papel.ADMIN_GERAL],
+		}
+		for (const entry of INSTANCE_REGISTRY.mock) {
+			if (!('name' in entry.instance)) continue
+			const nome = entry.instance.name
+			if (!(nome in permitidos)) continue
+			const uc = env.bed.resolve<{
+				papeis: readonly Papel[]
+				execute: (input: unknown, ctx: unknown) => Promise<unknown>
+			}>(entry.token)
+			expect(uc.papeis).toEqual(permitidos[nome]!)
+			for (const papel of Object.values(Papel))
+				if (!permitidos[nome]!.includes(papel))
+					await expect(uc.execute({}, { usuario: { ...corretor.usuario, papel } })).rejects.toThrow(
+						'NAO_AUTORIZADO',
+					)
+		}
+	})
+})

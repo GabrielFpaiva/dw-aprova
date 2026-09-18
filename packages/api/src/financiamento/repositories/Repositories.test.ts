@@ -1,0 +1,117 @@
+import 'reflect-metadata'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { CLIENTE_ID, CORRETOR_ID, PAGINA_INTEIRA } from '@test/support'
+import { correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
+import { ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
+import { EtapaProcesso as E, TipoRetorno } from '../enums'
+import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from './index'
+
+for (const mode of ['mock', 'integration'] as const)
+	describe(`financiamento · contrato dos repositórios · ${mode}`, () => {
+		let env: Awaited<ReturnType<typeof prepararFinanciamento>>,
+			ps: ProcessoCaixaRepository,
+			ss: SimulacaoRepository,
+			rs: RetornoCaixaRepository,
+			p: ProcessoCaixa
+		beforeEach(async () => {
+			env = await prepararFinanciamento(mode)
+			ps = env.bed.resolve(ProcessoCaixaRepository)
+			ss = env.bed.resolve(SimulacaoRepository)
+			rs = env.bed.resolve(RetornoCaixaRepository)
+			p = ProcessoCaixa.criar({ negociacaoId: env.n.id.value, abertoPor: correspondente.usuario.id })
+			await ps.salvar(p)
+		})
+		afterEach(async () => env.bed.destroy())
+		const retorno = (tipo = TipoRetorno.EXIGENCIA, recebidoEm = new Date()) =>
+			RetornoCaixa.criar({
+				processoId: p.id.value,
+				tipo,
+				descricao: 'Resposta Caixa',
+				recebidoEm,
+				registradoPor: correspondente.usuario.id,
+			})
+		it('restaura, isola mutações, atualiza e filtra a fila', async () => {
+			const lido = await ps.findById(p.id.value)
+			lido!.avancar(E.SIMULACAO)
+			expect((await ps.findById(p.id.value))?.etapa).toBe(E.DOCUMENTOS_RECEBIDOS)
+			await ps.salvar(lido!)
+			expect((await ps.findVivoDaNegociacao(env.n.id.value))?.etapa).toBe(E.SIMULACAO)
+			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.id.value).toBe(p.id.value)
+			expect(await ps.findById(crypto.randomUUID())).toBeNull()
+			expect(await ps.listar({ etapa: E.EM_ANALISE }, PAGINA_INTEIRA)).toHaveLength(0)
+			expect(await ps.listar({ correspondenteId: correspondente.usuario.id }, PAGINA_INTEIRA)).toHaveLength(1)
+			expect(await ps.listar({}, { limite: 1, offset: 1 })).toHaveLength(0)
+		})
+		it('a redistribuição da negociação muda a fila sem alterar o processo', async () => {
+			env.n.atribuirCorrespondente(CORRETOR_ID)
+			await env.ns.save(env.n)
+			expect(await ps.listar({ correspondenteId: correspondente.usuario.id }, PAGINA_INTEIRA)).toHaveLength(0)
+			expect(await ps.listar({ correspondenteId: CORRETOR_ID }, PAGINA_INTEIRA)).toHaveLength(1)
+		})
+		it('unicidade do vivo e protocolo, encerramento e nova tentativa', async () => {
+			const novo = ProcessoCaixa.criar({ negociacaoId: env.n.id.value, abertoPor: correspondente.usuario.id })
+			await expect(ps.salvar(novo)).rejects.toThrow('PROCESSO_JA_ABERTO')
+			p.registrarSimulacao()
+			p.registrarEnvio('protocolo-unico', new Date())
+			p.avancar(E.EM_ANALISE)
+			p.avancar(E.RECUSADO)
+			await ps.salvar(p)
+			expect(await ps.findVivoDaNegociacao(env.n.id.value)).toBeNull()
+			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.etapa).toBe(E.RECUSADO)
+			await ps.salvar(novo)
+			novo.registrarSimulacao()
+			novo.registrarEnvio('protocolo-unico', new Date())
+			await expect(ps.salvar(novo)).rejects.toThrow('PROTOCOLO_JA_USADO')
+			expect(await ps.listar({}, PAGINA_INTEIRA)).toHaveLength(1)
+			expect(await ps.listar({ etapa: E.RECUSADO }, PAGINA_INTEIRA)).toHaveLength(1)
+			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.id.value).toBe(novo.id.value)
+		})
+		it('não mostra processo de negociação cancelada ao app', async () => {
+			env.n.cancelar('cancelada')
+			await env.ns.save(env.n)
+			expect(await ps.findAtivoDoCliente(CLIENTE_ID)).toBeNull()
+		})
+		it('simulações são anexadas e a vigente independe da ordem de inserção', async () => {
+			expect(await ss.vigenteDoProcesso(p.id.value)).toBeNull()
+			const base = Simulacao.criar({
+				...valores,
+				processoId: p.id.value,
+				registradaPor: correspondente.usuario.id,
+			}).toProps()
+			const antiga = Simulacao.restore({ ...base, registradaEm: new Date('2026-09-01') })
+			const nova = Simulacao.restore({
+				...base,
+				id: crypto.randomUUID(),
+				registradaEm: new Date('2026-09-02'),
+				entrada: '25000.00',
+			})
+			await ss.anexar(nova)
+			await ss.anexar(antiga)
+			expect((await ss.vigenteDoProcesso(p.id.value))?.toProps().entrada).toBe('25000.00')
+			expect((await ss.listarDoProcesso(p.id.value)).map(s => s.id.value)).toEqual([
+				nova.id.value,
+				antiga.id.value,
+			])
+			await expect(ss.anexar(antiga)).rejects.toThrow()
+			expect(await ss.listarDoProcesso(crypto.randomUUID())).toHaveLength(0)
+		})
+		it('retornos em ordem, pendências por corretor, resolução sem mudar o histórico', async () => {
+			const a = retorno(TipoRetorno.EXIGENCIA, new Date('2026-09-01'))
+			const b = retorno(TipoRetorno.APROVACAO, new Date('2026-09-02'))
+			await rs.anexar(b)
+			await rs.anexar(a)
+			expect((await rs.listarDoProcesso(p.id.value)).map(r => r.id.value)).toEqual([a.id.value, b.id.value])
+			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(1)
+			expect(
+				await rs.listarExigenciasAbertasDoCorretor(correspondente.usuario.id, PAGINA_INTEIRA),
+			).toHaveLength(0)
+			expect(await rs.listarExigenciasAbertasDoCorretor(undefined, PAGINA_INTEIRA)).toHaveLength(1)
+			a.resolver(CORRETOR_ID)
+			await rs.marcarResolvido(a)
+			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(0)
+			expect((await rs.listarDoProcesso(p.id.value))[0]?.toProps()).toEqual(a.toProps())
+			await expect(rs.marcarResolvido(a)).rejects.toThrow('PENDENCIA_JA_RESOLVIDA')
+			await expect(rs.marcarResolvido(b)).rejects.toThrow('RETORNO_NAO_ADMITE_RESOLUCAO')
+			await expect(rs.anexar(b)).rejects.toThrow()
+		})
+	})
