@@ -50,10 +50,18 @@ describe('montarChecklist', () => {
 	})
 
 	it('preserva o documento mais recente quando há vivos do mesmo tipo', () => {
-		const criar = () => Documento.criar({ clienteId: CLIENTE, negociacaoId: NEGOCIACAO,
-			tipo: TipoDocumento.RG_CPF, origem: OrigemDocumento.WHATSAPP,
-			nomeArquivo: 'rg.pdf', contentType: 'application/pdf', tamanhoBytes: 1000,
-			anexadoPor: CORRETOR, tentativa: 1 })
+		const criar = () =>
+			Documento.criar({
+				clienteId: CLIENTE,
+				negociacaoId: NEGOCIACAO,
+				tipo: TipoDocumento.RG_CPF,
+				origem: OrigemDocumento.WHATSAPP,
+				nomeArquivo: 'rg.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 1000,
+				anexadoPor: CORRETOR,
+				tentativa: 1,
+			})
 		const antigo = criar()
 		const recente = criar()
 		const [item] = montarChecklist([TipoDocumento.RG_CPF], [recente, antigo])

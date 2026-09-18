@@ -68,14 +68,21 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 	it('confirmações concorrentes de quatro arquivos não perdem incrementos nem contam repetição', async () => {
 		const ids: string[] = []
 		for (let i = 0; i < 4; i++) {
-			const { documentoId } = await usecase.execute({ nomeArquivo: `renda-${i}.pdf`, contentType: 'application/pdf', tamanhoBytes: 1000 }, { clienteId: CLIENTE_ID })
+			const { documentoId } = await usecase.execute(
+				{ nomeArquivo: `renda-${i}.pdf`, contentType: 'application/pdf', tamanhoBytes: 1000 },
+				{ clienteId: CLIENTE_ID },
+			)
 			ids.push(documentoId)
-			storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
+			storage.enviados.set(`documento/${documentoId}`, {
+				bytes: new Uint8Array(1000),
+				contentType: 'application/pdf',
+			})
 		}
 		const confirmar = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage)
 		await Promise.all([...ids, ...ids].map(id => confirmar.execute({ id }, { clienteId: CLIENTE_ID })))
 		expect((await jornadas.findByClienteId(CLIENTE_ID))?.documentosEnviados).toBe(4)
-		expect((await documentos.findDoCliente(CLIENTE_ID)).every(d => d.situacao === 'AGUARDANDO_REVISAO')).toBe(true)
+		expect((await documentos.findDoCliente(CLIENTE_ID)).every(d => d.situacao === 'AGUARDANDO_REVISAO')).toBe(
+			true,
+		)
 	})
-
 })

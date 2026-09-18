@@ -1,4 +1,4 @@
-import { EnviarDocumentoDoOnboarding, ConfirmarDocumentoDoOnboarding } from '@documento/usecases'
+import { ConfirmarDocumentoDoOnboarding, EnviarDocumentoDoOnboarding } from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /** Rotas que o app do cliente chama. */

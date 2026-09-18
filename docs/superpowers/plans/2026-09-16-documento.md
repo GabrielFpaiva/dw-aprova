@@ -1,3 +1,5 @@
+> Atualização de 18/09/2026: o contrato final de upload, confirmação, concorrência e limites está na seção “Revisão da PR #30” da spec `2026-09-16-documento-design.md`. Os exemplos abaixo registram o plano original.
+
 # Documento, acesso que expira e download registrado — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

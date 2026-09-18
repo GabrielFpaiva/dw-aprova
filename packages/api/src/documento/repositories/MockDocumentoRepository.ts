@@ -1,7 +1,7 @@
 import { Documento } from '@documento/entities'
 import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
-import type { Transaction } from '@shared/types/UnitOfWork'
 import type { Pagina } from '@shared/objects'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { DocumentoRepository } from './DocumentoRepository'
 
@@ -69,8 +69,20 @@ export class MockDocumentoRepository extends DocumentoRepository {
 			.map(copiar)
 	}
 
-	async findPorSituacao(situacoes: SituacaoDocumento[], pagina: Pagina, _tx?: Transaction, negociacaoIds?: string[]): Promise<Documento[]> {
-		const filtrados = [...this.registros.values()].reverse().filter(d => situacoes.includes(d.situacao) && (negociacaoIds === undefined || (d.negociacaoId !== null && negociacaoIds.includes(d.negociacaoId.value))))
+	async findPorSituacao(
+		situacoes: SituacaoDocumento[],
+		pagina: Pagina,
+		_tx?: Transaction,
+		negociacaoIds?: string[],
+	): Promise<Documento[]> {
+		const filtrados = [...this.registros.values()]
+			.reverse()
+			.filter(
+				d =>
+					situacoes.includes(d.situacao) &&
+					(negociacaoIds === undefined ||
+						(d.negociacaoId !== null && negociacaoIds.includes(d.negociacaoId.value))),
+			)
 
 		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
 	}

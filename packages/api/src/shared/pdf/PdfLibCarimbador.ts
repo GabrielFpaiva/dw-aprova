@@ -51,7 +51,14 @@ function linhasDoRodape(texto: string, fonte: PDFFont, largura: number): string[
 			if (espaco >= 0) {
 				linhas.push(linha.slice(0, espaco + 1))
 				linha = linha.slice(espaco + 1)
-			} else { linhas.push(linha); linha = '' }
+				if (fonte.widthOfTextAtSize(linha + caractere, TAMANHO_DA_FONTE) > largura) {
+					linhas.push(linha)
+					linha = ''
+				}
+			} else {
+				linhas.push(linha)
+				linha = ''
+			}
 		}
 		linha += caractere
 	}
@@ -68,8 +75,14 @@ function desenharRodape(pagina: PDFPage, fonte: PDFFont, marca: Marca): void {
 	// PDFs minúsculos ganham espaço visível. O conteúdo original mantém suas coordenadas.
 	if (largura !== crop.width || altura !== crop.height) {
 		const media = pagina.getMediaBox()
-		const x = Math.min(media.x, crop.x); const y = Math.min(media.y, crop.y)
-		pagina.setMediaBox(x, y, Math.max(media.x + media.width, crop.x + largura) - x, Math.max(media.y + media.height, crop.y + altura) - y)
+		const x = Math.min(media.x, crop.x)
+		const y = Math.min(media.y, crop.y)
+		pagina.setMediaBox(
+			x,
+			y,
+			Math.max(media.x + media.width, crop.x + largura) - x,
+			Math.max(media.y + media.height, crop.y + altura) - y,
+		)
 		pagina.setCropBox(crop.x, crop.y, largura, altura)
 	}
 	const acima = TAMANHO_DA_FONTE * HELVETICA_ASCENT
@@ -79,13 +92,16 @@ function desenharRodape(pagina: PDFPage, fonte: PDFFont, marca: Marca): void {
 		y: crop.y + DISTANCIA_DA_BASE - abaixo - RESPIRO_DO_FUNDO,
 		width: largura - X_DO_RODAPE * 2 + RESPIRO_DO_FUNDO * 2,
 		height: (linhas.length - 1) * entrelinha + acima + abaixo + RESPIRO_DO_FUNDO * 2,
-		color: COR_DO_FUNDO, opacity: OPACIDADE_DO_FUNDO,
+		color: COR_DO_FUNDO,
+		opacity: OPACIDADE_DO_FUNDO,
 	})
 	for (const [indice, linha] of linhas.entries()) {
 		pagina.drawText(linha, {
 			x: crop.x + X_DO_RODAPE,
 			y: crop.y + DISTANCIA_DA_BASE + (linhas.length - indice - 1) * entrelinha,
-			size: TAMANHO_DA_FONTE, font: fonte, color: CINZA,
+			size: TAMANHO_DA_FONTE,
+			font: fonte,
+			color: CINZA,
 		})
 	}
 }
@@ -147,7 +163,12 @@ export class PdfLibCarimbador extends Carimbador {
 
 		const { largura, altura } = dimensoesDaPagina(imagem.width, imagem.height)
 		const pagina = documento.addPage([A4_LARGURA, A4_ALTURA])
-		pagina.drawImage(imagem, { x: (A4_LARGURA - largura) / 2, y: (A4_ALTURA - altura) / 2, width: largura, height: altura })
+		pagina.drawImage(imagem, {
+			x: (A4_LARGURA - largura) / 2,
+			y: (A4_ALTURA - altura) / 2,
+			width: largura,
+			height: altura,
+		})
 		desenharRodape(pagina, fonte, marca)
 
 		return documento.save()

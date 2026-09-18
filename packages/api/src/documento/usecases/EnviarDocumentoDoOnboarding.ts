@@ -1,4 +1,3 @@
-import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 import { Documento } from '@documento/entities'
 import { exigidosNoOnboarding, OrigemDocumento, type TipoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -10,6 +9,7 @@ import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
+import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'

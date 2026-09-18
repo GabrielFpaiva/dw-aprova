@@ -1,4 +1,3 @@
-import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
@@ -14,6 +13,7 @@ import { Papel } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
+import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -107,11 +107,24 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: input.tipo })
 			}
 
-			const existente = await this.documentos.findVivoDoTipo(negociacao.clienteId.value, input.tipo, negociacao.id.value, transaction)
+			const existente = await this.documentos.findVivoDoTipo(
+				negociacao.clienteId.value,
+				input.tipo,
+				negociacao.id.value,
+				transaction,
+			)
 			if (existente) {
 				// Retoma a mesma intenção. A URL não permite sobrescrever objeto já enviado.
-				if (existente.situacao !== SituacaoDocumento.ENVIANDO || existente.nomeArquivo !== input.nomeArquivo || existente.contentType !== input.contentType || existente.tamanhoBytes !== input.tamanhoBytes) {
-					throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', { tipo: input.tipo, documentoId: existente.id.value })
+				if (
+					existente.situacao !== SituacaoDocumento.ENVIANDO ||
+					existente.nomeArquivo !== input.nomeArquivo ||
+					existente.contentType !== input.contentType ||
+					existente.tamanhoBytes !== input.tamanhoBytes
+				) {
+					throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', {
+						tipo: input.tipo,
+						documentoId: existente.id.value,
+					})
 				}
 				return existente
 			}

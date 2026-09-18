@@ -34,7 +34,12 @@ export class DrizzleSolicitacaoRepository extends SolicitacaoRepository {
 	}
 
 	override async findByIdForUpdate(id: string, tx: Transaction): Promise<Solicitacao | null> {
-		const [row] = await tx.select().from(solicitacaoTable).where(eq(solicitacaoTable.id, id)).limit(1).for('update')
+		const [row] = await tx
+			.select()
+			.from(solicitacaoTable)
+			.where(eq(solicitacaoTable.id, id))
+			.limit(1)
+			.for('update')
 		return row ? toEntity(row) : null
 	}
 

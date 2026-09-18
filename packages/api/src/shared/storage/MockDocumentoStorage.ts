@@ -27,7 +27,6 @@ export class MockDocumentoStorage extends DocumentoStorage {
 	async signedUploadUrl(path: string): Promise<SignedUrl> {
 		validarChave(path)
 
-
 		return {
 			url: `https://storage.local/upload/${path}?token=falso`,
 			expiresAt: new Date(Date.now() + VALIDADE_DO_ENVIO_EM_SEGUNDOS * 1000),

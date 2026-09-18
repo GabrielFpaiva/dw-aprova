@@ -93,7 +93,10 @@ describe('anexo de documento', () => {
 
 	it('confirmar abre para revisão', async () => {
 		const { documentoId } = await iniciar()
-		storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1_400_000), contentType: 'application/pdf' })
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
 		const { situacao } = await confirmar(documentoId)
 
 		expect(situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
@@ -115,9 +118,36 @@ describe('anexo de documento', () => {
 		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
 	})
 
+	it('uma falha ao assinar não bloqueia uma nova tentativa do mesmo pedido', async () => {
+		const assinar = storage.signedUploadUrl.bind(storage)
+		storage.signedUploadUrl = async () => {
+			throw new Error('storage indisponível')
+		}
+		await expect(iniciar()).rejects.toThrow('storage indisponível')
+		const [pendente] = await documentos.findDoCliente(CLIENTE)
+		storage.signedUploadUrl = assinar
+		const retomado = await iniciar()
+		expect(pendente?.id.value).toBe(retomado.documentoId)
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
+	})
+
+	it('a confirmação rejeita metadados reais diferentes do pedido', async () => {
+		const { documentoId } = await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'image/heic',
+		})
+		await expect(confirmar(documentoId)).rejects.toMatchObject({ code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO' })
+		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
 	it('recusa MIME não carimbável e arquivo acima de 10 MiB antes de gravar', async () => {
 		const handler = new IniciarAnexo(documentos, negociacoes, clientes, storage)
-		for (const invalido of [{ contentType: 'image/heic' }, { contentType: 'text/html' }, { tamanhoBytes: 10 * 1024 * 1024 + 1 }]) {
+		for (const invalido of [
+			{ contentType: 'image/heic' },
+			{ contentType: 'text/html' },
+			{ tamanhoBytes: 10 * 1024 * 1024 + 1 },
+		]) {
 			await expect(handler.execute({ negociacaoId, ...entrada(), ...invalido }, corretor)).rejects.toThrow()
 		}
 		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
@@ -165,7 +195,10 @@ describe('anexo de documento', () => {
 
 	it('o reenvio depois da devolução nasce na tentativa 2', async () => {
 		const { documentoId } = await iniciar()
-		storage.enviados.set(`documento/${documentoId}`, { bytes: new Uint8Array(1_400_000), contentType: 'application/pdf' })
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
 		await confirmar(documentoId)
 		const primeiro = await documentos.findById(documentoId)
 		primeiro?.devolver(CORRETOR, 'ilegível')

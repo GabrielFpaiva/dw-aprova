@@ -139,7 +139,10 @@ describe('PdfLibCarimbador', () => {
 		const marca = { ...MARCA, nome: 'W'.repeat(120) }
 		const original = await PDFDocument.create()
 		original.addPage([120, 80])
-		for (const [bytes, tipo] of [[await original.save(), 'application/pdf'], [PNG_1X1, 'image/png']] as const) {
+		for (const [bytes, tipo] of [
+			[await original.save(), 'application/pdf'],
+			[PNG_1X1, 'image/png'],
+		] as const) {
 			const resultado = await new PdfLibCarimbador().carimbar(bytes, tipo, marca)
 			const pagina = (await PDFDocument.load(resultado)).getPages()[0] as PDFPage
 			const crop = pagina.getCropBox()
@@ -147,7 +150,8 @@ describe('PdfLibCarimbador', () => {
 			const textos = [...stream.matchAll(/1 0 0 1 ([\d.-]+) ([\d.-]+) Tm\s*<([A-Fa-f0-9]+)> Tj/g)]
 			expect(textos.length).toBeGreaterThan(0)
 			for (const texto of textos) {
-				const x = Number(texto[1]); const y = Number(texto[2])
+				const x = Number(texto[1])
+				const y = Number(texto[2])
 				const linha = Buffer.from(texto[3] ?? '', 'hex').toString('latin1')
 				expect(x).toBeGreaterThanOrEqual(crop.x)
 				expect(x + fonte.widthOfTextAtSize(linha, 8)).toBeLessThanOrEqual(crop.x + crop.width)

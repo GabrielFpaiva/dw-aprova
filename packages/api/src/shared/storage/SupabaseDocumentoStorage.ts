@@ -165,12 +165,19 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 	 */
 	async metadados(path: string): Promise<{ tamanhoBytes: number; contentType: string }> {
 		validarChave(path)
-		const resposta = await this.pedir(`/object/info/authenticated/${this.bucket}/${encodePath(path)}`, { method: 'GET' })
+		const resposta = await this.pedir(`/object/info/authenticated/${this.bucket}/${encodePath(path)}`, {
+			method: 'GET',
+		})
 		if (!resposta.ok) throw await this.erroDe(resposta, path)
-		const info = await resposta.json() as { size?: number; content_type?: string }
+		const info = (await resposta.json()) as { size?: number; content_type?: string }
 		const tamanhoBytes = info.size
 		const contentType = info.content_type?.split(';')[0]?.trim()
-		if (typeof tamanhoBytes !== 'number' || !Number.isSafeInteger(tamanhoBytes) || tamanhoBytes < 0 || !contentType) {
+		if (
+			typeof tamanhoBytes !== 'number' ||
+			!Number.isSafeInteger(tamanhoBytes) ||
+			tamanhoBytes < 0 ||
+			!contentType
+		) {
 			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { path, motivo: 'metadados inválidos' })
 		}
 		return { tamanhoBytes, contentType }
@@ -197,14 +204,22 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 				total += value.byteLength
 				if (total > TAMANHO_MAXIMO_DOCUMENTO) {
 					await reader.cancel()
-					throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { path, motivo: 'arquivo acima de 10 MiB' })
+					throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
+						path,
+						motivo: 'arquivo acima de 10 MiB',
+					})
 				}
 				partes.push(value)
 			}
-		} finally { reader.releaseLock() }
+		} finally {
+			reader.releaseLock()
+		}
 		const bytes = new Uint8Array(total)
 		let offset = 0
-		for (const parte of partes) { bytes.set(parte, offset); offset += parte.byteLength }
+		for (const parte of partes) {
+			bytes.set(parte, offset)
+			offset += parte.byteLength
+		}
 		const contentType = resposta.headers.get('content-type') ?? 'application/octet-stream'
 
 		return { bytes, contentType }

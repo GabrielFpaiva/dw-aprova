@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { MockDocumentoRepository } from '@documento/repositories'
 import { SituacaoDocumento } from '@documento/enums'
+import { MockDocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
 import { TipoRenda } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
@@ -23,15 +23,22 @@ describe('confirmação do onboarding', () => {
 		jornadas = new MockJornadaRepository()
 		storage = new MockDocumentoStorage()
 		const jornada = Jornada.create({ clienteId: CLIENTE })
-		jornada.serasaLiberou(); jornada.documentoEnviado(); jornada.faceConfirmada(); jornada.escolherTipoRenda(TipoRenda.CLT)
+		jornada.serasaLiberou()
+		jornada.documentoEnviado()
+		jornada.faceConfirmada()
+		jornada.escolherTipoRenda(TipoRenda.CLT)
 		await jornadas.save(jornada)
 		const inicio = await new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
-			{ nomeArquivo: 'renda.pdf', contentType: 'application/pdf', tamanhoBytes: 1000 }, { clienteId: CLIENTE })
+			{ nomeArquivo: 'renda.pdf', contentType: 'application/pdf', tamanhoBytes: 1000 },
+			{ clienteId: CLIENTE },
+		)
 		id = inicio.documentoId
 		handler = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage)
 	})
 	it('não conta URL assinada sem arquivo', async () => {
-		await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({ code: 'DOCUMENTO_NAO_ENVIADO' })
+		await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({
+			code: 'DOCUMENTO_NAO_ENVIADO',
+		})
 		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 	})
 	it('conta uma única vez, mesmo repetindo a confirmação', async () => {
@@ -43,7 +50,9 @@ describe('confirmação do onboarding', () => {
 	})
 	it('usa somente o cliente autenticado e esconde documento de outro cliente', async () => {
 		await expect(handler.execute({ id }, {})).rejects.toMatchObject({ code: 'NAO_AUTENTICADO' })
-		await expect(handler.execute({ id, clienteId: CLIENTE }, { clienteId: OUTRO })).rejects.toMatchObject({ code: 'DOCUMENTO_NAO_ENCONTRADO' })
+		await expect(handler.execute({ id, clienteId: CLIENTE }, { clienteId: OUTRO })).rejects.toMatchObject({
+			code: 'DOCUMENTO_NAO_ENCONTRADO',
+		})
 	})
 	it('recusa tamanho real diferente, excesso de tamanho e MIME não carimbável', async () => {
 		for (const arquivo of [
@@ -52,7 +61,9 @@ describe('confirmação do onboarding', () => {
 			{ bytes: new Uint8Array(1000), contentType: 'image/heic' },
 		]) {
 			storage.enviados.set(`documento/${id}`, arquivo)
-			await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({ code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO' })
+			await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({
+				code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO',
+			})
 		}
 		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 		expect((await documentos.findById(id))?.situacao).toBe(SituacaoDocumento.ENVIANDO)

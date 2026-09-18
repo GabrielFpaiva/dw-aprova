@@ -20,7 +20,12 @@ const InputSchema = z.object({ id: z.uuid() })
 const OutputSchema = z.object({ situacao: z.enum(SituacaoDocumento), documentosEnviados: z.number() })
 
 function doCliente(documento: Documento | null, clienteId: string): Documento {
-	if (!documento || documento.clienteId.value !== clienteId || documento.negociacaoId !== null || documento.origem !== OrigemDocumento.APP) {
+	if (
+		!documento ||
+		documento.clienteId.value !== clienteId ||
+		documento.negociacaoId !== null ||
+		documento.origem !== OrigemDocumento.APP
+	) {
 		throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO')
 	}
 	return documento
@@ -32,7 +37,13 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 	override readonly publico = true
 	readonly inputSchema = InputSchema
 	readonly outputSchema = OutputSchema
-	constructor(private readonly documentos: DocumentoRepository, private readonly jornadas: JornadaRepository, private readonly storage: DocumentoStorage) { super() }
+	constructor(
+		private readonly documentos: DocumentoRepository,
+		private readonly jornadas: JornadaRepository,
+		private readonly storage: DocumentoStorage,
+	) {
+		super()
+	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const clienteId = ctx.clienteId

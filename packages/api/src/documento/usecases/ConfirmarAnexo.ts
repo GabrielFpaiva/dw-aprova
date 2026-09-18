@@ -13,10 +13,10 @@ import { DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import { verificarArquivoEnviado } from './verificarArquivoEnviado'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarNoAlcance } from './carregarNoAlcance'
+import { verificarArquivoEnviado } from './verificarArquivoEnviado'
 
 export const ConfirmarAnexoInputSchema = z.object({ id: z.uuid() })
 export const ConfirmarAnexoOutputSchema = z.object({ situacao: z.enum(SituacaoDocumento) })
@@ -62,14 +62,23 @@ export class ConfirmarAnexo extends Handler<
 			usuario,
 		)
 
-		if (!motivo.alcanca) throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
+		if (!motivo.alcanca || documento.negociacaoId === null)
+			throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 		await verificarArquivoEnviado(this.storage, documento)
 
 		return this.withTransaction(ctx, async transaction => {
 			const { documento: atual, motivo: acessoAtual } = await carregarNoAlcance(
-				this.documentos, this.negociacoes, this.clientes, this.acessos, input.id, usuario, transaction, true,
+				this.documentos,
+				this.negociacoes,
+				this.clientes,
+				this.acessos,
+				input.id,
+				usuario,
+				transaction,
+				true,
 			)
-			if (!acessoAtual.alcanca) throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
+			if (!acessoAtual.alcanca)
+				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 
 			atual.confirmarEnvio()
 			await this.documentos.save(atual, transaction)

@@ -185,7 +185,9 @@ describe('BaixarDocumento — C07', () => {
 	})
 
 	it('OUTRO com somente espaços não grava evento', async () => {
-		await expect(baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: '  \n\t ' })).rejects.toMatchObject({ code: 'FINALIDADE_EXIGE_DESCRICAO' })
+		await expect(
+			baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: '  \n\t ' }),
+		).rejects.toMatchObject({ code: 'FINALIDADE_EXIGE_DESCRICAO' })
 		expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
 	})
 

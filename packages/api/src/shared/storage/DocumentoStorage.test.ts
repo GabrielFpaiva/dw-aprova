@@ -79,7 +79,10 @@ function contrato(
 			const storage = criar()
 			const path = caminhoNovo()
 			await enviar(storage, path)
-			expect(await storage.metadados(path)).toEqual({ tamanhoBytes: new TextEncoder().encode(CONTEUDO).byteLength, contentType: 'application/pdf' })
+			expect(await storage.metadados(path)).toEqual({
+				tamanhoBytes: new TextEncoder().encode(CONTEUDO).byteLength,
+				contentType: 'application/pdf',
+			})
 		})
 
 		it('assina leitura de arquivo que existe, com o prazo pedido', async () => {

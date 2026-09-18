@@ -52,7 +52,12 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 	}
 
 	override async findByIdForUpdate(id: string, tx: Transaction): Promise<Documento | null> {
-		const [row] = await tx.select().from(documentoTable).where(eq(documentoTable.id, id)).limit(1).for('update')
+		const [row] = await tx
+			.select()
+			.from(documentoTable)
+			.where(eq(documentoTable.id, id))
+			.limit(1)
+			.for('update')
 		return row ? toEntity(row) : null
 	}
 
@@ -103,7 +108,12 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		const rows = await conn
 			.select()
 			.from(documentoTable)
-			.where(and(inArray(documentoTable.situacao, situacoes), negociacaoIds === undefined ? undefined : inArray(documentoTable.negociacaoId, negociacaoIds)))
+			.where(
+				and(
+					inArray(documentoTable.situacao, situacoes),
+					negociacaoIds === undefined ? undefined : inArray(documentoTable.negociacaoId, negociacaoIds),
+				),
+			)
 			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)

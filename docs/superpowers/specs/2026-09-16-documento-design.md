@@ -436,3 +436,40 @@ nenhuma.
   faz, e orientar, que a `C07` faz com *"Apague o arquivo do seu computador depois de enviar à
   Caixa"*. Não é uma pendência técnica: é o limite do que o produto alcança, e está escrito aqui
   para não ser confundido com esquecimento.
+
+
+## Revisão da PR #30 — 18/09/2026
+
+Os onze apontamentos da revisão foram confirmados e corrigidos:
+
+- **Upload em duas etapas no onboarding:** `POST /documentos/onboarding` cria `ENVIANDO` e
+  retorna a URL, sem alterar o contador. Depois do PUT, o cliente chama
+  `POST /documentos/onboarding/:id/confirmar`, usando seu token de cliente. A confirmação
+  verifica dono, origem, tamanho e MIME reais; grava `AGUARDANDO_REVISAO` e incrementa a
+  jornada na mesma transação. Repetir a confirmação não conta duas vezes. O endpoint interno
+  de confirmação fica restrito aos anexos de negociação.
+- **Concorrência:** confirmação trava documento e jornada com `SELECT FOR UPDATE`.
+  Aprovar/devolver trava o documento; aprovar/recusar/cancelar trava a solicitação antes de
+  qualquer concessão ou efeito no estoque. Testes contra PostgreSQL verificam um único
+  vencedor e ausência de concessões duplicadas.
+- **Fila de revisão:** correspondente recebe somente documentos das negociações atribuídas
+  a ele; o filtro antecede a paginação. Administrador geral mantém a visão global.
+- **Checklist:** recebe os documentos do mais recente para o mais antigo e preserva o primeiro
+  documento vivo de cada tipo.
+- **Arquivos:** PDF, PNG e JPEG (`image/jpeg` ou `image/jpg`), até 10 MiB. Ambos os schemas de
+  início validam a declaração; a confirmação consulta os metadados do objeto real, incluindo
+  correspondência com o tamanho declarado. Download limita a leitura a 10 MiB também para
+  objetos antigos. A migration `0011` atualiza o bucket `documentos` de instalações Supabase
+  existentes; `supabase/config.toml` configura instalações novas. Se o ambiente usa outro
+  nome em `SUPABASE_BUCKET_DOCUMENTOS`, aplicar os mesmos limites naquele bucket.
+- **Retomada:** repetir o pedido com os mesmos metadados reutiliza a intenção `ENVIANDO`
+  e assina outra URL. A URL não permite sobrescrever arquivo já enviado. Documento confirmado
+  ou metadados diferentes respondem `DOCUMENTO_JA_ANEXADO`; não criam outra tentativa.
+- **Auditoria:** finalidade `OUTRO` exige descrição após remover espaços nas pontas; texto
+  em branco é recusado e a descrição gravada já vem normalizada.
+- **Carimbo:** quebra linhas conforme a largura visível, preservando nome e id do registro.
+  Imagens são centralizadas em A4; PDFs pequenos ganham espaço para o rodapé. Testes verificam
+  as coordenadas do texto, além de sua presença nos bytes.
+
+A varredura de intenções órfãs continua no backlog de infraestrutura; a retomada de um
+pedido abandonado já funciona sem depender dela.

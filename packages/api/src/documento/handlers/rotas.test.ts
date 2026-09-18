@@ -113,6 +113,17 @@ describe('rotas do documento', () => {
 		expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
 	})
 
+	it('a confirmação externa exige token de cliente e usa o id da rota', async () => {
+		const app = montarAppComExternaEInterna()
+		const url = `/documentos/onboarding/${randomUUID()}/confirmar`
+		const anonimo = await app.request(url, { method: 'POST' })
+		expect(anonimo.status).toBe(401)
+		clienteIdAtual = CLIENTE
+		const autenticado = await app.request(url, { method: 'POST' })
+		expect(autenticado.status).toBe(404)
+		expect(await autenticado.json()).toMatchObject({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
+	})
+
 	it('sem sessão, a rota de revisão responde 401 e não 500', async () => {
 		expect((await app.request('/documentos/revisao')).status).toBe(401)
 	})

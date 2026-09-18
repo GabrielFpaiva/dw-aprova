@@ -65,7 +65,9 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 	}
 
 	async findIdsDoCorrespondente(correspondenteId: string): Promise<string[]> {
-		return [...this.registros.values()].filter(n => n.correspondenteId?.value === correspondenteId).map(n => n.id.value)
+		return [...this.registros.values()]
+			.filter(n => n.correspondenteId?.value === correspondenteId)
+			.map(n => n.id.value)
 	}
 
 	async save(negociacao: Negociacao): Promise<void> {
