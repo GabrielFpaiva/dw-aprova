@@ -11,6 +11,7 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const OUTRO_CLIENTE = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 
 const entrada = () => ({
 	nomeArquivo: 'contracheque-agosto.pdf',
@@ -104,6 +105,25 @@ describe('envio de documento do onboarding', () => {
 		const { documentoId } = await enviar()
 
 		expect((await documentos.findById(documentoId))?.clienteId.value).toBe(CLIENTE)
+	})
+
+	/**
+	 * O schema de entrada não tem campo `clienteId`, e o Zod descarta chave desconhecida por
+	 * padrão — a proteção já é estrutural. Este teste declara isso: um `clienteId` estranho
+	 * no corpo não muda de quem é o documento, porque `handle()` nunca olha o corpo para
+	 * isso, só `ctx.clienteId`. Sem este teste, a proteção fica implícita — uma mudança
+	 * futura no schema (um `.passthrough()`, por exemplo) não acusaria nada aqui.
+	 */
+	it('um clienteId estranho no corpo não muda o dono do documento', async () => {
+		await semear(TipoRenda.CLT)
+
+		const { documentoId } = await new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
+			{ ...entrada(), clienteId: OUTRO_CLIENTE },
+			{ clienteId: CLIENTE },
+		)
+
+		expect((await documentos.findById(documentoId))?.clienteId.value).toBe(CLIENTE)
+		expect((await documentos.findById(documentoId))?.clienteId.value).not.toBe(OUTRO_CLIENTE)
 	})
 
 	it('sem tipo de renda escolhido, recusa', async () => {

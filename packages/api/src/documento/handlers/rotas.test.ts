@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
-import { rotasInternas } from '@documento/handlers'
+import { rotasExternas, rotasInternas } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { Papel } from '@shared/auth/Papel'
@@ -15,8 +16,10 @@ import { container } from 'tsyringe-neo'
 
 const CORRESPONDENTE = '6c4e8b21-2a5d-4f9c-9e37-1b6a3c5d7e42'
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 let usuarioAtual: AuthenticatedUser | undefined
+let clienteIdAtual: string | undefined
 
 /**
  * Um `Hono` só com `createRouter` + `rotasInternas`, e não `createApp`: `createApp` amarra a
@@ -28,9 +31,29 @@ function montarApp(): Hono<HonoEnv> {
 	const app = new Hono<HonoEnv>()
 	app.use('*', async (c, next) => {
 		if (usuarioAtual) c.set('usuario', usuarioAtual)
+		if (clienteIdAtual) c.set('clienteId', clienteIdAtual)
 		await next()
 	})
 	rotasInternas(createRouter(app))
+	return app
+}
+
+/**
+ * A prova de verdade da task 12: `rotasExternas` e `rotasInternas` montadas juntas, na mesma
+ * ordem de `src/index.ts` (externa antes da interna). É a única configuração em que a
+ * sombra do Hono aparece — `montarApp()` acima só monta a interna, e nunca pegaria uma
+ * rota externa que voltasse a disputar `/documentos`.
+ */
+function montarAppComExternaEInterna(): Hono<HonoEnv> {
+	const app = new Hono<HonoEnv>()
+	app.use('*', async (c, next) => {
+		if (usuarioAtual) c.set('usuario', usuarioAtual)
+		if (clienteIdAtual) c.set('clienteId', clienteIdAtual)
+		await next()
+	})
+	const rota = createRouter(app)
+	rotasExternas(rota)
+	rotasInternas(rota)
 	return app
 }
 
@@ -41,12 +64,14 @@ describe('rotas do documento', () => {
 		registerAll(container, DOCUMENTO_REGISTRY.mock)
 		registerAll(container, CLIENTE_REGISTRY.mock)
 		registerAll(container, NEGOCIACAO_REGISTRY.mock)
+		registerAll(container, JORNADA_REGISTRY.mock)
 		registerAll(container, SHARED_REGISTRY.mock)
 		app = montarApp()
 	})
 
 	beforeEach(() => {
 		usuarioAtual = undefined
+		clienteIdAtual = undefined
 	})
 
 	afterAll(() => {
@@ -90,5 +115,72 @@ describe('rotas do documento', () => {
 
 	it('sem sessão, a rota de revisão responde 401 e não 500', async () => {
 		expect((await app.request('/documentos/revisao')).status).toBe(401)
+	})
+
+	/**
+	 * A prova de verdade da task 12, e não só um comentário em `handlers/external.ts`:
+	 * `rotasExternas` e `rotasInternas` montadas juntas, na mesma ordem de `src/index.ts`
+	 * (externa antes da interna) — a única configuração em que a sombra do Hono apareceria.
+	 * `beforeAll`/`afterAll` do describe de fora já registraram tudo que os dois usecases
+	 * precisam, `EnviarDocumentoDoOnboarding` incluído (`JornadaRepository`).
+	 */
+	describe('externa e interna montadas juntas', () => {
+		let appCombinado: Hono<HonoEnv>
+
+		beforeAll(() => {
+			appCombinado = montarAppComExternaEInterna()
+		})
+
+		/**
+		 * Se `handlers/external.ts` voltasse a registrar `POST /documentos` em vez de
+		 * `POST /documentos/onboarding`, o Hono passaria a dar a rota inteira para
+		 * `EnviarDocumentoDoOnboarding` (registrado primeiro, como em `src/index.ts`) — que é
+		 * `publico` e nunca olha `ctx.usuario`. Esta chamada, autenticada como corretor com um
+		 * corpo válido de `IniciarAnexo`, só devolve `DOCUMENTO_NAO_ENCONTRADO` (a negociação
+		 * não existe) se realmente chegou em `IniciarAnexo` — `EnviarDocumentoDoOnboarding`
+		 * nunca lança esse código.
+		 */
+		it('POST /documentos ainda alcança IniciarAnexo com a rota externa montada junto', async () => {
+			usuarioAtual = { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR }
+
+			const resposta = await appCombinado.request('/documentos', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					negociacaoId: randomUUID(),
+					tipo: 'COMPROVANTE_RESIDENCIA',
+					nomeArquivo: 'comprovante.pdf',
+					contentType: 'application/pdf',
+					tamanhoBytes: 1000,
+				}),
+			})
+
+			expect(resposta.status).toBe(404)
+			expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
+		})
+
+		/**
+		 * O espelho do teste acima: prova que a rota externa chega em
+		 * `EnviarDocumentoDoOnboarding`, e não que ela simplesmente existe.
+		 * `JORNADA_NAO_ENCONTRADA` só esse usecase lança — se a chamada caísse em
+		 * `IniciarAnexo` (que exige sessão de corretor) a resposta seria 401, e se a rota não
+		 * existisse seria `ROTA_NAO_ENCONTRADA`.
+		 */
+		it('POST /documentos/onboarding alcança EnviarDocumentoDoOnboarding, não IniciarAnexo', async () => {
+			clienteIdAtual = CLIENTE
+
+			const resposta = await appCombinado.request('/documentos/onboarding', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					nomeArquivo: 'contracheque.pdf',
+					contentType: 'application/pdf',
+					tamanhoBytes: 1000,
+				}),
+			})
+
+			expect(resposta.status).toBe(404)
+			expect(await resposta.json()).toEqual({ error: 'JORNADA_NAO_ENCONTRADA' })
+		})
 	})
 })
