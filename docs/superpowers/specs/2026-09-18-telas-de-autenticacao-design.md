@@ -1,7 +1,8 @@
 # Telas de autenticação — design
 
-**Task:** as 5 telas que destravam o Hub (01 Login, 02 Duas etapas, 03 Recuperar senha,
-04 Convite, 05 Sem permissão) · **Escrito em:** 2026-09-18 · **Branch:** `claude/stoic-tesla-u6tcug`
+**Task:** Hub · Telas de acesso (5) — 01 Login, 02 Duas etapas, 03 Recuperar senha,
+04 Convite, 05 Sem permissão · **Responsável:** Pablo Rocha · **Escrito em:** 2026-09-18 ·
+**Branch:** `claude/stoic-tesla-u6tcug`
 
 Pré-requisitos já prontos: Supabase Auth ligado, fluxo de convite (`AceitarConvite`) e,
 desta sessão, o registro de auditoria de `NAO_AUTORIZADO`. O que falta está listado abaixo.
