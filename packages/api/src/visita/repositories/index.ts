@@ -1,3 +1,6 @@
+export * from './DrizzleLembreteRepository'
 export * from './DrizzleVisitaRepository'
+export * from './LembreteRepository'
+export * from './MockLembreteRepository'
 export * from './MockVisitaRepository'
 export * from './VisitaRepository'
