@@ -2,7 +2,11 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { AcaoDocumento, FinalidadeDownload } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoRepository, EventoDocumentoRepository } from '@documento/repositories'
+import {
+	AcessoDocumentoRepository,
+	DocumentoRepository,
+	EventoDocumentoRepository,
+} from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -51,6 +55,7 @@ export class ListarEventos extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly eventos: EventoDocumentoRepository,
+		private readonly acessos: AcessoDocumentoRepository,
 	) {
 		super()
 	}
@@ -62,6 +67,7 @@ export class ListarEventos extends Handler<
 			this.documentos,
 			this.negociacoes,
 			this.clientes,
+			this.acessos,
 			input.id,
 			usuario,
 			ctx.tx,

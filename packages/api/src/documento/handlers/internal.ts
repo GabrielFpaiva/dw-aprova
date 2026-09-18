@@ -9,6 +9,7 @@ import {
 	ListarEventos,
 	ListarParaRevisao,
 	ObterDocumento,
+	PedirLiberacaoDeAcesso,
 } from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
@@ -82,5 +83,20 @@ export const rotasInternas: RouteRegistrar = rota => {
 	 */
 	rota.get('/clientes/:id/documentos', ListarDocumentosDoCliente, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+
+	/**
+	 * O "Pedir ao admin" da B09: `PedirLiberacaoDeAcesso` é `AbrirSolicitacao` com o tipo
+	 * fixo. A aprovação e a recusa continuam nas rotas de `solicitacao` que já existem —
+	 * quem decide é o administrador, na fila dele, e não há por que ter uma segunda porta
+	 * para a mesma decisão.
+	 */
+	rota.post('/negociacoes/:negociacaoId/liberacao-de-acesso', PedirLiberacaoDeAcesso, {
+		status: 201,
+		erros: {
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			NEGOCIACAO_NAO_ENCERRADA: 409,
+			SOLICITACAO_PENDENTE_EXISTE: 409,
+		},
 	})
 }

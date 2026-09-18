@@ -4,7 +4,7 @@ import type { Documento } from '@documento/entities'
 import type { ApplicationErrors } from '@documento/errors'
 import { alcanca, type ContextoDoDocumento, type MotivoDeAcesso } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoRepository } from '@documento/repositories'
+import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -30,6 +30,7 @@ export async function carregarNoAlcance(
 	documentos: DocumentoRepository,
 	negociacoes: NegociacaoRepository,
 	clientes: ClienteRepository,
+	acessos: AcessoDocumentoRepository,
 	id: string,
 	usuario: AuthenticatedUser,
 	tx?: Transaction,
@@ -47,7 +48,14 @@ export async function carregarNoAlcance(
 	const cliente =
 		documento.negociacaoId === null ? await clientes.findById(documento.clienteId.value, tx) : null
 
-	const contexto = await contextoDoDocumento(negociacoes, documento, cliente?.corretorId?.value ?? null, tx)
+	const contexto = await contextoDoDocumento(
+		negociacoes,
+		acessos,
+		documento,
+		cliente?.corretorId?.value ?? null,
+		usuario.id,
+		tx,
+	)
 	const motivo = alcanca(usuario, contexto)
 
 	if (!motivo.alcanca && motivo.porque === 'FORA_DE_ESCOPO') {
@@ -65,16 +73,27 @@ export async function carregarNoAlcance(
  * só quem chama sabe *se* e *como* buscar o cliente: `carregarNoAlcance` busca um só, e só
  * quando não há negociação; `ListarDocumentosDoCliente` já tem o cliente carregado de antes,
  * uma vez para a tela inteira, não uma vez por documento.
+ *
+ * `usuarioId` é de quem está lendo, não do documento: `temConcessaoViva` é a concessão
+ * daquele leitor para aquela negociação — o único papel que a lê é o corretor, em
+ * `doCorretor`, mas perguntar aqui é mais barato do que espalhar o `if` de papel para dentro
+ * de quem monta o contexto.
  */
 export async function contextoDoDocumento(
 	negociacoes: NegociacaoRepository,
+	acessos: AcessoDocumentoRepository,
 	documento: Documento,
 	corretorDaCarteiraId: string | null,
+	usuarioId: string,
 	tx?: Transaction,
 ): Promise<ContextoDoDocumento> {
 	const negociacao = documento.negociacaoId
 		? await negociacoes.findById(documento.negociacaoId.value, tx)
 		: null
+
+	const temConcessaoViva = negociacao
+		? await acessos.temConcessaoViva(negociacao.id.value, usuarioId, new Date(), tx)
+		: false
 
 	return {
 		clienteId: documento.clienteId.value,
@@ -82,7 +101,6 @@ export async function contextoDoDocumento(
 		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
 		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
 		corretorDaCarteiraId,
-		// Fixo em `false` até a task da concessão construir o repositório de concessões.
-		temConcessaoViva: false,
+		temConcessaoViva,
 	}
 }

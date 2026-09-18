@@ -14,6 +14,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			NEGOCIACAO_NAO_ENCONTRADA: 404,
 			NEGOCIACAO_ENCERRADA: 409,
+			/** O ramo de `LIBERACAO_DE_ACESSO`: negociação aberta, ou ainda dentro do prazo. */
+			NEGOCIACAO_NAO_ENCERRADA: 409,
 			SOLICITACAO_PENDENTE_EXISTE: 409,
 			TROCA_PELA_MESMA_UNIDADE: 409,
 			ETAPA_NAO_ADMITE_TROCA: 409,

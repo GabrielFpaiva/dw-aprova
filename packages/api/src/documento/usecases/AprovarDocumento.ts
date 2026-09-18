@@ -2,7 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoRepository } from '@documento/repositories'
+import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -39,6 +39,7 @@ export class AprovarDocumento extends Handler<
 		private readonly documentos: DocumentoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly clientes: ClienteRepository,
+		private readonly acessos: AcessoDocumentoRepository,
 	) {
 		super()
 	}
@@ -55,6 +56,7 @@ export class AprovarDocumento extends Handler<
 				this.documentos,
 				this.negociacoes,
 				this.clientes,
+				this.acessos,
 				input.id,
 				usuario,
 				transaction,

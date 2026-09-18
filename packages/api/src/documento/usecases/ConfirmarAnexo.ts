@@ -3,7 +3,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoRepository } from '@documento/repositories'
+import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -46,6 +46,7 @@ export class ConfirmarAnexo extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly storage: DocumentoStorage,
+		private readonly acessos: AcessoDocumentoRepository,
 	) {
 		super()
 	}
@@ -70,6 +71,7 @@ export class ConfirmarAnexo extends Handler<
 			this.documentos,
 			this.negociacoes,
 			this.clientes,
+			this.acessos,
 			input.id,
 			usuario,
 		)

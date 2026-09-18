@@ -6,7 +6,7 @@ import type { Documento } from '@documento/entities'
 import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { alcanca, montarChecklist } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoRepository } from '@documento/repositories'
+import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -118,6 +118,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		private readonly documentos: DocumentoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly clientes: ClienteRepository,
+		private readonly acessos: AcessoDocumentoRepository,
 	) {
 		super()
 	}
@@ -150,8 +151,10 @@ export class ListarDocumentosDoCliente extends Handler<
 				 */
 				const contexto = await contextoDoDocumento(
 					this.negociacoes,
+					this.acessos,
 					item.documento,
 					cliente.corretorId?.value ?? null,
+					usuario.id,
 					ctx.tx,
 				)
 				const motivo = alcanca(usuario, contexto)

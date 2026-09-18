@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockAcessoDocumentoRepository } from '@documento/repositories'
 import { Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
 import { MockUnidadeRepository } from '@estoque/repositories'
@@ -35,6 +36,7 @@ describe('solicitacao · usecases', () => {
 	let solicitacoes: MockSolicitacaoRepository
 	let negociacoes: MockNegociacaoRepository
 	let unidades: MockUnidadeRepository
+	let acessos: MockAcessoDocumentoRepository
 	let negociacaoId: string
 	let unidadeAtual: string
 	let unidadeNova: string
@@ -58,6 +60,7 @@ describe('solicitacao · usecases', () => {
 		solicitacoes = new MockSolicitacaoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
+		acessos = new MockAcessoDocumentoRepository()
 
 		const atual = await criarUnidade('101')
 		atual.entrarEmNegociacao()
@@ -132,7 +135,7 @@ describe('solicitacao · usecases', () => {
 	it('aprovar a troca reaponta a negociação e devolve a antiga ao estoque', async () => {
 		const { id } = await abrir()
 
-		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin)
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, acessos).execute({ id }, admin)
 
 		expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeNova)
 		expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
@@ -142,7 +145,7 @@ describe('solicitacao · usecases', () => {
 	it('aprovar o cancelamento encerra a venda e libera a unidade', async () => {
 		const { id } = await abrir(corretor, null)
 
-		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin)
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, acessos).execute({ id }, admin)
 
 		const negociacao = await negociacoes.findById(negociacaoId)
 		expect(negociacao?.etapa).toBe(EtapaNegociacao.CANCELADA)
@@ -184,7 +187,7 @@ describe('solicitacao · usecases', () => {
 		const { id } = await abrir()
 
 		const decidindo = await tryCatchAsync(() =>
-			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, corretor),
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, acessos).execute({ id }, corretor),
 		)
 		expect((decidindo.error as BaseError).code).toBe('NAO_AUTORIZADO')
 
@@ -229,7 +232,7 @@ describe('solicitacao · usecases', () => {
 		await avancarNegociacao(2) // a negociação foi longe demais enquanto o admin não decidia
 
 		const { error } = await tryCatchAsync(() =>
-			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin),
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, acessos).execute({ id }, admin),
 		)
 
 		expect((error as BaseError).code).toBe('ETAPA_NAO_ADMITE_TROCA')
@@ -241,7 +244,7 @@ describe('solicitacao · usecases', () => {
 		await avancarNegociacao(3) // INICIADA -> FINANCIAMENTO -> CONTRATO_ASSINADO -> IMOVEL_ENTREGUE
 
 		const { error } = await tryCatchAsync(() =>
-			new AprovarSolicitacao(solicitacoes, negociacoes, unidades).execute({ id }, admin),
+			new AprovarSolicitacao(solicitacoes, negociacoes, unidades, acessos).execute({ id }, admin),
 		)
 
 		expect((error as BaseError).code).toBe('NEGOCIACAO_ENCERRADA')

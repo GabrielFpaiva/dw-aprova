@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { MockDocumentoRepository } from '@documento/repositories'
+import { MockAcessoDocumentoRepository, MockDocumentoRepository } from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -34,6 +34,7 @@ describe('anexo de documento', () => {
 	let negociacoes: MockNegociacaoRepository
 	let clientes: MockClienteRepository
 	let storage: MockDocumentoStorage
+	let acessos: MockAcessoDocumentoRepository
 	let negociacaoId: string
 
 	beforeEach(async () => {
@@ -41,6 +42,7 @@ describe('anexo de documento', () => {
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
 		storage = new MockDocumentoStorage()
+		acessos = new MockAcessoDocumentoRepository()
 
 		/** `restore`, e não `create`, porque o cliente precisa nascer com o id fixo `CLIENTE`. */
 		await clientes.save(
@@ -72,7 +74,7 @@ describe('anexo de documento', () => {
 		)
 
 	const confirmar = (id: string, ctx = corretor) =>
-		new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id }, ctx)
+		new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, ctx)
 
 	it('devolve a URL de envio e deixa o documento ENVIANDO', async () => {
 		const { documentoId, uploadUrl } = await iniciar()

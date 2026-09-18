@@ -4,7 +4,11 @@ import { randomUUID } from 'node:crypto'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { AcaoDocumento, FinalidadeDownload, TipoDocumento } from '@documento/enums'
-import { MockDocumentoRepository, MockEventoDocumentoRepository } from '@documento/repositories'
+import {
+	MockAcessoDocumentoRepository,
+	MockDocumentoRepository,
+	MockEventoDocumentoRepository,
+} from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -33,6 +37,7 @@ describe('ListarEventos — a auditoria da C07', () => {
 	let clientes: MockClienteRepository
 	let eventos: MockEventoDocumentoRepository
 	let storage: MockDocumentoStorage
+	let acessos: MockAcessoDocumentoRepository
 	let documentoId: string
 
 	beforeEach(async () => {
@@ -41,6 +46,7 @@ describe('ListarEventos — a auditoria da C07', () => {
 		clientes = new MockClienteRepository()
 		eventos = new MockEventoDocumentoRepository()
 		storage = new MockDocumentoStorage()
+		acessos = new MockAcessoDocumentoRepository()
 
 		await clientes.save(
 			Cliente.restore({
@@ -72,15 +78,15 @@ describe('ListarEventos — a auditoria da C07', () => {
 			},
 			corretor,
 		)
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id }, corretor)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
 		documentoId = id
 	})
 
 	const listar = (id = documentoId, ctx = admin) =>
-		new ListarEventos(documentos, negociacoes, clientes, eventos).execute({ id }, ctx)
+		new ListarEventos(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
 
 	it('lista abertura e download, com a finalidade declarada visível', async () => {
-		await new ObterDocumento(documentos, negociacoes, clientes, eventos).execute(
+		await new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute(
 			{ id: documentoId },
 			correspondente,
 		)

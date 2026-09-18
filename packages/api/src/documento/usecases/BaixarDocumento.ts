@@ -3,7 +3,11 @@ import { ClienteRepository } from '@cliente/repositories'
 import { AcaoDocumento, FinalidadeDownload } from '@documento/enums'
 import type { ApplicationErrors, DomainErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoRepository, EventoDocumentoRepository } from '@documento/repositories'
+import {
+	AcessoDocumentoRepository,
+	DocumentoRepository,
+	EventoDocumentoRepository,
+} from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -87,6 +91,7 @@ export class BaixarDocumento extends Handler<
 		private readonly eventos: EventoDocumentoRepository,
 		private readonly storage: DocumentoStorage,
 		private readonly carimbador: Carimbador,
+		private readonly acessos: AcessoDocumentoRepository,
 	) {
 		super()
 	}
@@ -99,6 +104,7 @@ export class BaixarDocumento extends Handler<
 			this.documentos,
 			this.negociacoes,
 			this.clientes,
+			this.acessos,
 			input.id,
 			usuario,
 			ctx.tx,

@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { AcaoDocumento, FinalidadeDownload, TipoDocumento } from '@documento/enums'
-import { MockDocumentoRepository, MockEventoDocumentoRepository } from '@documento/repositories'
+import {
+	MockAcessoDocumentoRepository,
+	MockDocumentoRepository,
+	MockEventoDocumentoRepository,
+} from '@documento/repositories'
 import { Usuario } from '@equipe/entities'
 import { MockUsuarioRepository } from '@equipe/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -43,6 +47,7 @@ describe('BaixarDocumento — C07', () => {
 	let eventos: MockEventoDocumentoRepository
 	let storage: MockDocumentoStorage
 	let carimbador: MockCarimbador
+	let acessos: MockAcessoDocumentoRepository
 	let negociacaoId: string
 	let documentoId: string
 
@@ -54,6 +59,7 @@ describe('BaixarDocumento — C07', () => {
 		eventos = new MockEventoDocumentoRepository()
 		storage = new MockDocumentoStorage()
 		carimbador = new MockCarimbador()
+		acessos = new MockAcessoDocumentoRepository()
 
 		await clientes.save(
 			Cliente.restore({
@@ -106,7 +112,7 @@ describe('BaixarDocumento — C07', () => {
 			clientes,
 			storage,
 		).execute({ negociacaoId, ...entrada(TipoDocumento.RG_CPF, 'rg.pdf', 'application/pdf') }, corretor)
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id }, corretor)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
 		documentoId = id
 	})
 
@@ -115,10 +121,16 @@ describe('BaixarDocumento — C07', () => {
 		ctx = corretor,
 		id = documentoId,
 	) =>
-		new BaixarDocumento(documentos, negociacoes, clientes, usuarios, eventos, storage, carimbador).execute(
-			{ id, ...input },
-			ctx,
-		)
+		new BaixarDocumento(
+			documentos,
+			negociacoes,
+			clientes,
+			usuarios,
+			eventos,
+			storage,
+			carimbador,
+			acessos,
+		).execute({ id, ...input }, ctx)
 
 	/** Negociação encerrada há mais de 30 dias — o corretor perdeu o acesso. */
 	const encerrarHaMuitoTempo = async () => {
@@ -183,7 +195,10 @@ describe('BaixarDocumento — C07', () => {
 			{ negociacaoId, ...entrada(TipoDocumento.COMPROVANTE_RESIDENCIA, 'foto.jpg', 'image/jpeg') },
 			corretor,
 		)
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id: idJpg }, corretor)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
+			{ id: idJpg },
+			corretor,
+		)
 
 		const { contentType, nomeArquivo } = await baixar(
 			{ finalidade: FinalidadeDownload.ENVIAR_CAIXA },
@@ -202,6 +217,26 @@ describe('BaixarDocumento — C07', () => {
 		const { error } = await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }))
 
 		expect((error as BaseError).code).toBe('ACESSO_AO_DOCUMENTO_EXPIRADO')
+	})
+
+	/**
+	 * O round trip do "Pedir ao admin" no download, e não só na leitura: concede depois do
+	 * prazo vencido, e o correspondente/corretor volta a baixar de verdade.
+	 */
+	it('com a concessão viva depois do prazo, o corretor volta a baixar', async () => {
+		await encerrarHaMuitoTempo()
+
+		await acessos.conceder({
+			negociacaoId,
+			concedidoA: CORRETOR,
+			concedidoPor: CORRESPONDENTE,
+			motivo: 'processo em conferência com a Caixa',
+			expiraEm: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+		})
+
+		const { contentType } = await baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA })
+
+		expect(contentType).toBe('application/pdf')
 	})
 
 	it('nada é registrado quando o acesso é recusado', async () => {

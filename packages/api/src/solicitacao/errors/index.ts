@@ -14,3 +14,9 @@ export type ApplicationErrors =
 	 * a etapa pode avançar entre as duas.
 	 */
 	| 'ETAPA_NAO_ADMITE_TROCA'
+	/**
+	 * O "Pedir ao admin" só é legítimo depois que o acesso de fato expirou: negociação
+	 * aberta, ou encerrada há menos de `DIAS_DE_ACESSO_APOS_ENCERRAMENTO`, caem aqui — o
+	 * mesmo código, porque as duas telas de erro (409) dizem a mesma coisa ao corretor.
+	 */
+	| 'NEGOCIACAO_NAO_ENCERRADA'

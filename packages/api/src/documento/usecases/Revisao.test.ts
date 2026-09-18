@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { MockDocumentoRepository } from '@documento/repositories'
+import { MockAcessoDocumentoRepository, MockDocumentoRepository } from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -39,6 +39,7 @@ describe('revisão de documento', () => {
 	let negociacoes: MockNegociacaoRepository
 	let clientes: MockClienteRepository
 	let storage: MockDocumentoStorage
+	let acessos: MockAcessoDocumentoRepository
 	let negociacaoId: string
 	let documentoId: string
 	let enviandoId: string
@@ -48,6 +49,7 @@ describe('revisão de documento', () => {
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
 		storage = new MockDocumentoStorage()
+		acessos = new MockAcessoDocumentoRepository()
 
 		/** `restore`, e não `create`, porque o cliente precisa nascer com o id fixo `CLIENTE`. */
 		await clientes.save(
@@ -77,7 +79,7 @@ describe('revisão de documento', () => {
 			corretor,
 		)
 		documentoId = iniciado.documentoId
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute(
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
 			{ id: documentoId },
 			corretor,
 		)
@@ -91,13 +93,16 @@ describe('revisão de documento', () => {
 	})
 
 	const aprovar = (ctx = correspondente) =>
-		new AprovarDocumento(documentos, negociacoes, clientes).execute({ id: documentoId }, ctx)
+		new AprovarDocumento(documentos, negociacoes, clientes, acessos).execute({ id: documentoId }, ctx)
 
 	const aprovarOId = (id: string, ctx = correspondente) =>
-		new AprovarDocumento(documentos, negociacoes, clientes).execute({ id }, ctx)
+		new AprovarDocumento(documentos, negociacoes, clientes, acessos).execute({ id }, ctx)
 
 	const devolver = (motivo: string, ctx = correspondente) =>
-		new DevolverDocumento(documentos, negociacoes, clientes).execute({ id: documentoId, motivo }, ctx)
+		new DevolverDocumento(documentos, negociacoes, clientes, acessos).execute(
+			{ id: documentoId, motivo },
+			ctx,
+		)
 
 	it('o correspondente aprova e fica registrado quem revisou', async () => {
 		const { situacao } = await aprovar()

@@ -1,9 +1,12 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
+	AcessoDocumentoRepository,
 	DocumentoRepository,
+	DrizzleAcessoDocumentoRepository,
 	DrizzleDocumentoRepository,
 	DrizzleEventoDocumentoRepository,
 	EventoDocumentoRepository,
+	MockAcessoDocumentoRepository,
 	MockDocumentoRepository,
 	MockEventoDocumentoRepository,
 } from './repositories'
@@ -19,6 +22,7 @@ import {
 	ListarEventos,
 	ListarParaRevisao,
 	ObterDocumento,
+	PedirLiberacaoDeAcesso,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
@@ -33,6 +37,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: ListarEventos, instance: ListarEventos },
 	{ token: ListarParaRevisao, instance: ListarParaRevisao },
 	{ token: ObterDocumento, instance: ObterDocumento },
+	{ token: PedirLiberacaoDeAcesso, instance: PedirLiberacaoDeAcesso },
 ]
 
 /**
@@ -47,16 +52,19 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: DocumentoRepository, instance: MockDocumentoRepository },
 		{ token: EventoDocumentoRepository, instance: MockEventoDocumentoRepository },
+		{ token: AcessoDocumentoRepository, instance: MockAcessoDocumentoRepository },
 		...usecases,
 	],
 	integration: [
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
+		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
 		...usecases,
 	],
 	real: [
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
+		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
 		...usecases,
 	],
 }

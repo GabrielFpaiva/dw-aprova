@@ -4,7 +4,11 @@ import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { AcaoDocumento, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { MockDocumentoRepository, MockEventoDocumentoRepository } from '@documento/repositories'
+import {
+	MockAcessoDocumentoRepository,
+	MockDocumentoRepository,
+	MockEventoDocumentoRepository,
+} from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -54,6 +58,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	let clientes: MockClienteRepository
 	let eventos: MockEventoDocumentoRepository
 	let storage: MockDocumentoStorage
+	let acessos: MockAcessoDocumentoRepository
 	let negociacaoId: string
 
 	beforeEach(async () => {
@@ -62,6 +67,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		clientes = new MockClienteRepository()
 		eventos = new MockEventoDocumentoRepository()
 		storage = new MockDocumentoStorage()
+		acessos = new MockAcessoDocumentoRepository()
 
 		await clientes.save(
 			Cliente.restore({
@@ -91,21 +97,24 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			{ negociacaoId: negId, ...entrada(tipo) },
 			ctx,
 		)
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id: documentoId }, ctx)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
+			{ id: documentoId },
+			ctx,
+		)
 		return documentoId
 	}
 
 	const aprovar = (id: string, ctx = correspondente) =>
-		new AprovarDocumento(documentos, negociacoes, clientes).execute({ id }, ctx)
+		new AprovarDocumento(documentos, negociacoes, clientes, acessos).execute({ id }, ctx)
 
 	const devolver = (id: string, motivo: string, ctx = correspondente) =>
-		new DevolverDocumento(documentos, negociacoes, clientes).execute({ id, motivo }, ctx)
+		new DevolverDocumento(documentos, negociacoes, clientes, acessos).execute({ id, motivo }, ctx)
 
 	const listarDoCliente = (ctx = corretor, clienteId = CLIENTE) =>
-		new ListarDocumentosDoCliente(documentos, negociacoes, clientes).execute({ id: clienteId }, ctx)
+		new ListarDocumentosDoCliente(documentos, negociacoes, clientes, acessos).execute({ id: clienteId }, ctx)
 
 	const obter = (id: string, ctx = correspondente) =>
-		new ObterDocumento(documentos, negociacoes, clientes, eventos).execute({ id }, ctx)
+		new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
 
 	const listarParaRevisao = (ctx = correspondente) => new ListarParaRevisao(documentos).execute({}, ctx)
 
@@ -248,6 +257,43 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect((error as BaseError).code).toBe('ACESSO_AO_DOCUMENTO_EXPIRADO')
 
 			expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
+		})
+
+		/**
+		 * O round trip inteiro do "Pedir ao admin": prazo expirado, concessão gravada, e o
+		 * corretor volta a alcançar o documento de verdade — não só o `temConcessaoViva` do
+		 * repositório isolado. É a prova de que `contextoDoDocumento` lê a mesma concessão que
+		 * `AprovarSolicitacao` grava, e não apenas que os dois compilam separados.
+		 */
+		it('concessão viva depois do prazo expirado: o corretor volta a alcançar', async () => {
+			const documentoId = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			const encerrada = Negociacao.restore({
+				id: negociacaoId,
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: CORRESPONDENTE,
+				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+				encerradaEm: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: null,
+			})
+			await negociacoes.save(encerrada)
+
+			const semConcessao = await tryCatchAsync(() => obter(documentoId, corretor))
+			expect((semConcessao.error as BaseError).code).toBe('ACESSO_AO_DOCUMENTO_EXPIRADO')
+
+			/** O que `AprovarSolicitacao` grava na mesma transação da decisão. */
+			await acessos.conceder({
+				negociacaoId,
+				concedidoA: CORRETOR,
+				concedidoPor: CORRESPONDENTE,
+				motivo: 'processo em conferência com a Caixa',
+				expiraEm: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+			})
+
+			const resumo = await obter(documentoId, corretor)
+			expect(resumo.id).toBe(documentoId)
 		})
 
 		it('documento fora do alcance responde DOCUMENTO_NAO_ENCONTRADO', async () => {
