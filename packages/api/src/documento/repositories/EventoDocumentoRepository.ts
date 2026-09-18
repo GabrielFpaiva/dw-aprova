@@ -28,6 +28,11 @@ export interface EventoRegistrado extends RegistroDeEvento {
  * mesmo caminho que `redistribuicao` e `lead.motivo_liberacao` tomaram.
  */
 export abstract class EventoDocumentoRepository {
-	abstract registrar(evento: RegistroDeEvento, tx?: Transaction): Promise<void>
+	/**
+	 * Devolve a linha gravada, com o `id` que o carimbo do download precisa: `Marca.
+	 * registroId` aponta para este evento, e só existe depois que ele é gravado — ver a
+	 * ordem de operações em `BaixarDocumento`.
+	 */
+	abstract registrar(evento: RegistroDeEvento, tx?: Transaction): Promise<EventoRegistrado>
 	abstract listarPorDocumento(documentoId: string, tx?: Transaction): Promise<EventoRegistrado[]>
 }

@@ -9,22 +9,26 @@ import {
 } from './repositories'
 import {
 	AprovarDocumento,
+	BaixarDocumento,
 	ConfirmarAnexo,
 	DevolverDocumento,
 	IniciarAnexo,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
+	ListarEventos,
 	ListarParaRevisao,
 	ObterDocumento,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AprovarDocumento, instance: AprovarDocumento },
+	{ token: BaixarDocumento, instance: BaixarDocumento },
 	{ token: ConfirmarAnexo, instance: ConfirmarAnexo },
 	{ token: DevolverDocumento, instance: DevolverDocumento },
 	{ token: IniciarAnexo, instance: IniciarAnexo },
 	{ token: ListarDevolvidosDoCorretor, instance: ListarDevolvidosDoCorretor },
 	{ token: ListarDocumentosDoCliente, instance: ListarDocumentosDoCliente },
+	{ token: ListarEventos, instance: ListarEventos },
 	{ token: ListarParaRevisao, instance: ListarParaRevisao },
 	{ token: ObterDocumento, instance: ObterDocumento },
 ]

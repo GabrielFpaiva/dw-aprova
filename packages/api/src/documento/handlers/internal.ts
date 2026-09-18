@@ -1,10 +1,12 @@
 import {
 	AprovarDocumento,
+	BaixarDocumento,
 	ConfirmarAnexo,
 	DevolverDocumento,
 	IniciarAnexo,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
+	ListarEventos,
 	ListarParaRevisao,
 	ObterDocumento,
 } from '@documento/usecases'
@@ -55,6 +57,21 @@ export const rotasInternas: RouteRegistrar = rota => {
 			TRANSICAO_DE_DOCUMENTO_INVALIDA: 409,
 			MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 400,
 		},
+	})
+
+	/** C07: o correspondente baixa o arquivo carimbado para mandar à Caixa. */
+	rota.post('/documentos/:id/download', BaixarDocumento, {
+		resposta: 'arquivo',
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			ACESSO_AO_DOCUMENTO_EXPIRADO: 403,
+			FINALIDADE_EXIGE_DESCRICAO: 400,
+		},
+	})
+
+	/** A auditoria da C07 — só o administrador lê a finalidade declarada em cada download. */
+	rota.get('/documentos/:id/eventos', ListarEventos, {
+		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
 	})
 
 	/**

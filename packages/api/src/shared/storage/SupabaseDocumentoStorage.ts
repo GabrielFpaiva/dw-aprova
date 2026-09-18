@@ -157,6 +157,26 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 		return this.assinada('/object/sign', path, signedURL)
 	}
 
+	/**
+	 * Busca o objeto direto, com a service role — e não uma URL assinada para o chamador
+	 * buscar por fora. `BaixarDocumento` carimba os bytes no servidor antes de responder, e
+	 * não há como carimbar o que o cliente baixa direto do storage.
+	 */
+	async baixar(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+		validarChave(path)
+
+		const resposta = await this.pedir(`/object/${this.bucket}/${encodePath(path)}`, {
+			method: 'GET',
+		})
+
+		if (!resposta.ok) throw await this.erroDe(resposta, path)
+
+		const bytes = new Uint8Array(await resposta.arrayBuffer())
+		const contentType = resposta.headers.get('content-type') ?? 'application/octet-stream'
+
+		return { bytes, contentType }
+	}
+
 	async remove(path: string): Promise<void> {
 		validarChave(path)
 

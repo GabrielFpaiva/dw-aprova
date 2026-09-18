@@ -10,8 +10,10 @@ import {
 export class MockEventoDocumentoRepository extends EventoDocumentoRepository {
 	private readonly eventos: EventoRegistrado[] = []
 
-	async registrar(evento: RegistroDeEvento): Promise<void> {
-		this.eventos.push({ ...evento, id: randomUUID(), em: new Date() })
+	async registrar(evento: RegistroDeEvento): Promise<EventoRegistrado> {
+		const registrado: EventoRegistrado = { ...evento, id: randomUUID(), em: new Date() }
+		this.eventos.push(registrado)
+		return registrado
 	}
 
 	async listarPorDocumento(documentoId: string): Promise<EventoRegistrado[]> {

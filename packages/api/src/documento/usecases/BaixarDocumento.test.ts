@@ -1,0 +1,200 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
+import { AcaoDocumento, FinalidadeDownload, TipoDocumento } from '@documento/enums'
+import { MockDocumentoRepository, MockEventoDocumentoRepository } from '@documento/repositories'
+import { Usuario } from '@equipe/entities'
+import { MockUsuarioRepository } from '@equipe/repositories'
+import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { MockCarimbador } from '@shared/pdf'
+import { MockDocumentoStorage } from '@shared/storage'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { BaixarDocumento } from './BaixarDocumento'
+import { ConfirmarAnexo, IniciarAnexo } from './index'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const CORRESPONDENTE = '6c4e8b21-2a5d-4f9c-9e37-1b6a3c5d7e42'
+const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+
+const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+
+const entrada = (tipo: TipoDocumento, nomeArquivo: string, contentType: string) => ({
+	tipo,
+	nomeArquivo,
+	contentType,
+	tamanhoBytes: 1_000,
+})
+
+describe('BaixarDocumento — C07', () => {
+	let documentos: MockDocumentoRepository
+	let negociacoes: MockNegociacaoRepository
+	let clientes: MockClienteRepository
+	let usuarios: MockUsuarioRepository
+	let eventos: MockEventoDocumentoRepository
+	let storage: MockDocumentoStorage
+	let carimbador: MockCarimbador
+	let negociacaoId: string
+	let documentoId: string
+
+	beforeEach(async () => {
+		documentos = new MockDocumentoRepository()
+		negociacoes = new MockNegociacaoRepository()
+		clientes = new MockClienteRepository()
+		usuarios = new MockUsuarioRepository()
+		eventos = new MockEventoDocumentoRepository()
+		storage = new MockDocumentoStorage()
+		carimbador = new MockCarimbador()
+
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: CORRETOR,
+			}),
+		)
+
+		await usuarios.insert(
+			Usuario.restore({
+				id: CORRETOR,
+				nome: 'Rodrigo Caldas',
+				email: 'corretor@dw.com',
+				papel: Papel.CORRETOR,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}),
+		)
+
+		const negociacao = Negociacao.criar({
+			clienteId: CLIENTE,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: CORRESPONDENTE,
+		})
+		await negociacoes.save(negociacao)
+		negociacaoId = negociacao.id.value
+
+		const { documentoId: id, uploadUrl: _uploadUrl } = await new IniciarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+		).execute({ negociacaoId, ...entrada(TipoDocumento.RG_CPF, 'rg.pdf', 'application/pdf') }, corretor)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id }, corretor)
+		documentoId = id
+	})
+
+	const baixar = (
+		input: { finalidade: FinalidadeDownload; descricao?: string },
+		ctx = corretor,
+		id = documentoId,
+	) =>
+		new BaixarDocumento(documentos, negociacoes, clientes, usuarios, eventos, storage, carimbador).execute(
+			{ id, ...input },
+			ctx,
+		)
+
+	/** Negociação encerrada há mais de 30 dias — o corretor perdeu o acesso. */
+	const encerrarHaMuitoTempo = async () => {
+		const encerrada = Negociacao.restore({
+			id: negociacaoId,
+			clienteId: CLIENTE,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: CORRESPONDENTE,
+			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+			encerradaEm: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
+			motivoEncerramento: null,
+		})
+		await negociacoes.save(encerrada)
+	}
+
+	it('carimba com o nome e o papel de quem baixou, e aponta para o registro da auditoria', async () => {
+		await baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA })
+
+		const [evento] = await eventos.listarPorDocumento(documentoId)
+		expect(carimbador.ultimaMarca?.nome).toBe('Rodrigo Caldas')
+		expect(carimbador.ultimaMarca?.papel).toBe(Papel.CORRETOR)
+		expect(carimbador.ultimaMarca?.registroId).toBe(evento?.id)
+	})
+
+	it('registra o download com a finalidade declarada', async () => {
+		await baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA })
+
+		const [evento] = await eventos.listarPorDocumento(documentoId)
+		expect(evento?.acao).toBe(AcaoDocumento.DOWNLOAD)
+		expect(evento?.finalidade).toBe(FinalidadeDownload.ENVIAR_CAIXA)
+	})
+
+	it('OUTRO sem descrição é recusado — a auditoria ficaria sem o que ler', async () => {
+		const { error } = await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.OUTRO }))
+
+		expect((error as BaseError).code).toBe('FINALIDADE_EXIGE_DESCRICAO')
+	})
+
+	it('OUTRO com descrição é aceito e a descrição vai para o evento', async () => {
+		await baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: 'conferir o endereço' })
+
+		const [evento] = await eventos.listarPorDocumento(documentoId)
+		expect(evento?.descricao).toBe('conferir o endereço')
+	})
+
+	it('sempre devolve PDF, mesmo quando o original é JPG', async () => {
+		const { documentoId: idJpg } = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId, ...entrada(TipoDocumento.COMPROVANTE_RESIDENCIA, 'foto.jpg', 'image/jpeg') },
+			corretor,
+		)
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage).execute({ id: idJpg }, corretor)
+
+		const { contentType, nomeArquivo } = await baixar(
+			{ finalidade: FinalidadeDownload.ENVIAR_CAIXA },
+			corretor,
+			idJpg,
+		)
+
+		expect(contentType).toBe('application/pdf')
+		expect(nomeArquivo).toEndWith('.pdf')
+	})
+
+	/** O corretor cujo prazo acabou não baixa, e o erro é o que a B09 sabe tratar. */
+	it('acesso expirado responde ACESSO_AO_DOCUMENTO_EXPIRADO, não NAO_AUTORIZADO', async () => {
+		await encerrarHaMuitoTempo()
+
+		const { error } = await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }))
+
+		expect((error as BaseError).code).toBe('ACESSO_AO_DOCUMENTO_EXPIRADO')
+	})
+
+	it('nada é registrado quando o acesso é recusado', async () => {
+		await encerrarHaMuitoTempo()
+
+		await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }))
+
+		expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
+	})
+
+	/**
+	 * Fecha a ordem das operações: buscar os bytes vem antes de registrar. Se o storage
+	 * falhar, a tentativa não pode aparecer como download na tela do administrador.
+	 */
+	it('nada é registrado quando o arquivo não está mais no storage', async () => {
+		const documento = await documentos.findById(documentoId)
+		storage.enviados.delete(documento?.chave ?? '')
+
+		await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }))
+
+		expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
+	})
+})
