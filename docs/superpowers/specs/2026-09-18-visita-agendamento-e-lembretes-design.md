@@ -239,13 +239,17 @@ Teste antes da implementação na entidade e nos usecases, como o CLAUDE.md exig
 - **Lembretes:** os três casos de nascimento (visita distante gera dois lembretes, visita em
   menos de 24 h gera um, visita em menos de 2 h gera nenhum), e o cancelamento dos pendentes
   no reagendamento e no cancelamento.
-- **Contrato do repositório** rodado contra `MockVisitaRepository` e
-  `DrizzleVisitaRepository`, como `InteresseRepository.test.ts`.
+- **Contrato do repositório** rodado contra o Drizzle, como `InteresseRepository.test.ts` —
+  o `TestBed` em modo `integration` resolve a implementação real. O `Mock` é exercitado
+  pelos testes de usecase, que é onde ele de fato vive; rodar o mesmo arquivo nos dois modos
+  provaria contra o mock justamente o que só o banco decide (FK e índice parcial).
 - **Contra o Postgres da 5437:** dois agendamentos simultâneos no mesmo interesse, provando
   que o índice parcial arbitra e que o segundo sai como `VISITA_JA_AGENDADA`; e o rollback
   da transação deixando visita, histórico e lembretes todos ausentes.
-- **Rotas e permissões:** corretor de fora da carteira não enxerga nem altera; correspondente
-  recusado em todas as cinco.
+- **Rotas e permissões:** as cinco rotas existem, montam seus usecases e respondem 401 sem
+  sessão; corretor de fora da carteira não enxerga nem altera; correspondente recusado no
+  agendamento e na listagem — os cinco usecases declaram a mesma lista de papéis, então
+  repetir o caso nos outros três testaria o `Handler`, não a visita.
 
 Validação final com `bun run tsc`, `bun run lint` e `bun run test`, com o Postgres de pé, e
 os números registrados na task — o critério de pronto da sprint pede evidência.
