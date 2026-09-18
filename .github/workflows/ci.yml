@@ -26,4 +26,4 @@ jobs:
       - run: bun x biome check --diagnostic-level=error .
       - run: bun x nx run-many -t tsc
       - run: bun x nx run api:migrate:dev
-      - run: bun x nx run-many -t test --exclude=e2e
+      - run: bun x nx run-many -t test --exclude=e2e --parallel=1 --outputStyle=stream
