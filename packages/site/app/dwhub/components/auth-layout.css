@@ -1,0 +1,122 @@
+/*
+ * AuthLayout — valores exatos de docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md
+ * (secao 1 "Paleta de cores" e secao 3 "Layout"). Nao alterar cores/medidas aqui sem
+ * conferir esse doc primeiro.
+ *
+ * Responsividade: o design (Penpot, frames fixos 1440x900) nao desenha nenhum breakpoint —
+ * decisao de implementacao (ver comentario no AuthLayout.tsx).
+ */
+
+.dwhub-auth-layout {
+	display: flex;
+	min-height: 100vh;
+	background: #ffffff; /* $surface */
+	font-family: var(--fonte, 'Nunito Sans'), system-ui, sans-serif;
+}
+
+.dwhub-auth-lateral {
+	width: 560px;
+	flex-shrink: 0;
+	background: #12284c; /* $navy, fundo solido, sem gradiente */
+	padding: 56px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+.dwhub-auth-marca {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: #ffffff;
+	font-size: 19px;
+	font-weight: 700;
+	letter-spacing: 0.8px;
+}
+
+.dwhub-auth-marca-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: #ffffff1f; /* ~12% de opacidade */
+	color: #ffffff;
+}
+
+.dwhub-auth-mensagem h1 {
+	margin: 0 0 12px;
+	color: #ffffff;
+	font-size: 34px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.dwhub-auth-mensagem p {
+	margin: 0;
+	color: #ffffffb8; /* ~72% de opacidade */
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-auth-rodape {
+	margin: 0;
+	color: #ffffff80; /* ~50% de opacidade */
+	font-size: 14px;
+	font-weight: 400;
+}
+
+.dwhub-auth-formulario {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	padding: 0 120px;
+	min-width: 0;
+}
+
+.dwhub-auth-formulario > * {
+	width: 100%;
+}
+
+/* --- Breakpoints (decisao de implementacao — ver AuthLayout.tsx) --- */
+
+@media (max-width: 960px) {
+	.dwhub-auth-layout {
+		flex-direction: column;
+		min-height: auto;
+	}
+
+	.dwhub-auth-lateral {
+		width: 100%;
+		padding: 32px;
+		gap: 20px;
+	}
+
+	.dwhub-auth-mensagem h1 {
+		font-size: 26px;
+	}
+
+	.dwhub-auth-mensagem p {
+		font-size: 15px;
+	}
+
+	.dwhub-auth-formulario {
+		padding: 48px 32px;
+	}
+}
+
+@media (max-width: 560px) {
+	.dwhub-auth-lateral {
+		padding: 24px;
+	}
+
+	.dwhub-auth-rodape {
+		display: none;
+	}
+
+	.dwhub-auth-formulario {
+		padding: 32px 20px;
+	}
+}
