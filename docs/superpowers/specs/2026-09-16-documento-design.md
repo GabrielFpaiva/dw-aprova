@@ -171,8 +171,9 @@ Tabela `acesso_documento`: `id`, `negociacao_id`, `concedido_a`, `concedido_por`
 (não nulo), `expira_em`, `created_at`.
 
 Append-only, como a `redistribuicao`: sem `atualizar` e sem `apagar`. Revogar seria editar
-linha de auditoria; quem não deve mais alcançar espera a concessão expirar, e o prazo é
-escolhido por quem concede. A leitura pega a concessão viva de maior `expira_em`.
+linha de auditoria; quem não deve mais alcançar espera a concessão expirar. Nesta entrega, o
+prazo da concessão é fixo em 30 dias a partir da aprovação. A leitura pega a concessão viva
+de maior `expira_em`.
 
 ### A concessão é por negociação, não por documento
 
@@ -208,6 +209,10 @@ exige negociação encerrada e acesso já expirado em vez de unidade disponível
 `AprovarSolicitacao` ganha o ramo que grava a concessão. `unidade_nova_id` continua nulo fora
 da troca, como já está.
 
+Na implementação, `solicitacao` declara o port `ConcessoesDeAcesso` e `documento` o implementa.
+Assim a decisão da solicitação usa a regra dos 30 dias e grava a concessão sem importar a
+entidade, o repositório ou o objeto de acesso do módulo `documento`.
+
 ## 3. DownloadDocumento
 
 ### Uma tabela, duas ações
@@ -223,9 +228,10 @@ e `descricao` é obrigatória quando a finalidade é `OUTRO` — as três opçõ
 `ENVIAR_CAIXA`, `ANEXAR_EXIGENCIA` e `OUTRO`.
 
 Port `EventoDocumentoRepository` com `registrar()` e `listarPorDocumento()`, sem `atualizar` e
-sem `apagar`, palavra por palavra o precedente do `RedistribuicaoRepository`. E, como o
-`dw-hub-infra-backlog.md` exige, `REVOKE UPDATE, DELETE` na role da API para esta tabela, na
-própria migration — o port impede o descuido, o `REVOKE` impede o resto.
+sem `apagar`, palavra por palavra o precedente do `RedistribuicaoRepository`. A migration
+instala `REVOKE UPDATE, DELETE` para as roles de Data API e triggers em `evento_documento` e
+`acesso_documento`. Os triggers também barram a role `postgres`, dona das tabelas e usada
+pela API, que não é limitada pelo próprio `REVOKE`.
 
 ### O carimbo obriga a API a servir os bytes
 
@@ -287,7 +293,11 @@ Externa, do app:
 
 | Usecase | `papeis` | Rota |
 |---|---|---|
-| `EnviarDocumentoDoOnboarding` | `CLIENTE` | `POST /documentos` (externa) |
+| `EnviarDocumentoDoOnboarding` | `CLIENTE` | `POST /documentos/onboarding` (externa) |
+
+O app e o Hub compartilham a mesma instância Hono. Se ambos registrassem `POST /documentos`,
+o primeiro handler responderia sempre e o segundo não seria alcançado; por isso o onboarding
+tem caminho próprio.
 
 `ListarDocumentosDoCliente` é a `B09` inteira: os documentos vivos, o checklist derivado dos
 tipos exigidos, a contagem de aprovados e, por documento, se o leitor ainda alcança e por quê.
@@ -390,8 +400,9 @@ Os que merecem ser nomeados:
 7. **Troca e liberação na mesma negociação**, provando que o único parcial de `solicitacao`
    nunca recusa um pedido legítimo — a segunda é recusada pela etapa, não pelo índice.
 
-Migration `0010`: três tabelas, o índice único parcial, o `REVOKE` em `evento_documento`, o
-valor novo em `tipo_solicitacao` e RLS ligada em todas, como as anteriores.
+Migration `0010`: três tabelas, o índice único parcial, `REVOKE` e triggers append-only em
+`evento_documento` e `acesso_documento`, o valor novo em `tipo_solicitacao` e RLS ligada em
+todas, como as anteriores.
 
 ## 8. Ordem de implementação
 
