@@ -35,8 +35,10 @@ const usecases: InstanceRegistry['mock'] = [
 
 /**
  * Só os tokens deste módulo. `NegociacaoRepository` vem do registry de negociação,
- * `ClienteRepository` do registry de cliente e `DocumentoStorage` do `SHARED_REGISTRY` — no
- * teste, passando todos ao `TestBed`; em produção, pelo `src/index.ts`.
+ * `ClienteRepository` do registry de cliente, `UsuarioRepository` do registry de equipe
+ * (o nome de quem baixou, para `BaixarDocumento` carimbar) e `DocumentoStorage` e
+ * `Carimbador` do `SHARED_REGISTRY` — no teste, passando todos ao `TestBed`; em produção,
+ * pelo `src/index.ts`.
  */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [

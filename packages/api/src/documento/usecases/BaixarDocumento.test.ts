@@ -24,6 +24,9 @@ const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
 const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
 
 const entrada = (tipo: TipoDocumento, nomeArquivo: string, contentType: string) => ({
 	tipo,
@@ -69,6 +72,18 @@ describe('BaixarDocumento — C07', () => {
 				nome: 'Rodrigo Caldas',
 				email: 'corretor@dw.com',
 				papel: Papel.CORRETOR,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}),
+		)
+
+		await usuarios.insert(
+			Usuario.restore({
+				id: CORRESPONDENTE,
+				nome: 'Fernanda Lima',
+				email: 'correspondente@dw.com',
+				papel: Papel.CORRESPONDENTE,
 				codigoCorretor: null,
 				ativo: true,
 				disponivel: true,
@@ -130,6 +145,18 @@ describe('BaixarDocumento — C07', () => {
 		expect(carimbador.ultimaMarca?.registroId).toBe(evento?.id)
 	})
 
+	/**
+	 * C07 é a tela do correspondente bancário — é ele quem manda o arquivo à Caixa, não o
+	 * corretor. Os outros casos deste arquivo cobrem `papeis`/autorização como corretor;
+	 * este cobre o ator principal da tela de verdade.
+	 */
+	it('o correspondente atribuído à negociação baixa, e o carimbo é dele', async () => {
+		await baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }, correspondente)
+
+		expect(carimbador.ultimaMarca?.nome).toBe('Fernanda Lima')
+		expect(carimbador.ultimaMarca?.papel).toBe(Papel.CORRESPONDENTE)
+	})
+
 	it('registra o download com a finalidade declarada', async () => {
 		await baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA })
 
@@ -187,14 +214,17 @@ describe('BaixarDocumento — C07', () => {
 
 	/**
 	 * Fecha a ordem das operações: buscar os bytes vem antes de registrar. Se o storage
-	 * falhar, a tentativa não pode aparecer como download na tela do administrador.
+	 * falhar, a tentativa não pode aparecer como download na tela do administrador. E o
+	 * erro chega nomeado pelo que aconteceu do lado de quem chamou — não `ERRO_INESPERADO`,
+	 * que deixaria o correspondente sem saber se deve tentar de novo ou chamar alguém.
 	 */
-	it('nada é registrado quando o arquivo não está mais no storage', async () => {
+	it('arquivo sumiu do storage responde ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO, e nada é registrado', async () => {
 		const documento = await documentos.findById(documentoId)
 		storage.enviados.delete(documento?.chave ?? '')
 
-		await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }))
+		const { error } = await tryCatchAsync(() => baixar({ finalidade: FinalidadeDownload.ENVIAR_CAIXA }))
 
+		expect((error as BaseError).code).toBe('ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO')
 		expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
 	})
 })

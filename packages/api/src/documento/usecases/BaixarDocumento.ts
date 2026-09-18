@@ -13,11 +13,13 @@ import { Papel } from '@shared/auth/Papel'
 import type { Marca } from '@shared/pdf'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Carimbador } from '@shared/pdf'
+import type { StorageErrors } from '@shared/storage'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarNoAlcance } from './carregarNoAlcance'
@@ -50,7 +52,8 @@ function trocarExtensaoParaPdf(nomeArquivo: string): string {
  * 2. valida a finalidade — `OUTRO` sem `descricao` deixaria a auditoria sem o que ler;
  * 3. busca os bytes no storage, fora de transação: é uma chamada HTTP, e presa a uma
  *    transação ela prenderia uma conexão do Postgres pela duração de uma rede externa —
- *    ver a nota igual em `ConfirmarAnexo`;
+ *    ver a nota igual em `ConfirmarAnexo`. `ARQUIVO_NAO_ENCONTRADO` do storage vira
+ *    `ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO` daqui, em vez de estourar como 500;
  * 4. registra o evento numa transação curta — só o insert de auditoria mora nela — e guarda
  *    o `id` gerado;
  * 5. carimba em memória, usando esse `id` como `Marca.registroId`;
@@ -110,7 +113,27 @@ export class BaixarDocumento extends Handler<
 		}
 
 		// 3. busca os bytes — chamada de rede ao storage, fora de qualquer transação
-		const { bytes, contentType } = await this.storage.baixar(documento.chave)
+		const resultado = await tryCatchAsync(() => this.storage.baixar(documento.chave))
+
+		/**
+		 * `ARQUIVO_NAO_ENCONTRADO` do storage vira erro deste módulo, e não `ERRO_INESPERADO`:
+		 * `SupabaseDocumentoStorage.erroDe` mantém esse código separado de
+		 * `FALHA_NO_ARMAZENAMENTO` exatamente para o chamador poder dizer "o documento não
+		 * está mais aqui" em vez de "falha ao abrir" — o mesmo raciocínio, e o mesmo idioma,
+		 * de `ConfirmarAnexo`. Nomeado pelo que aconteceu do lado de quem chamou (o arquivo do
+		 * documento sumiu), não pelo mecanismo de armazenamento.
+		 */
+		if (resultado.data === null) {
+			const erro = resultado.error
+			if (erro instanceof BaseError && (erro as BaseError<StorageErrors>).code === 'ARQUIVO_NAO_ENCONTRADO') {
+				throw new BaseError<ApplicationErrors>('ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO', {
+					id: documento.id.value,
+				})
+			}
+			throw erro
+		}
+
+		const { bytes, contentType } = resultado.data
 
 		// 4. registra numa transação curta, e guarda o id que o carimbo vai usar
 		const evento = await this.withTransaction(ctx, transaction =>

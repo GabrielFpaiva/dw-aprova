@@ -11,3 +11,5 @@ export type ApplicationErrors =
 	| 'ACESSO_AO_DOCUMENTO_EXPIRADO'
 	| 'TIPO_NAO_EXIGIDO'
 	| 'NEGOCIACAO_NAO_ENCERRADA'
+	/** O documento existe e foi aprovado, mas o arquivo sumiu do storage entre a aprovação e o download. */
+	| 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO'
