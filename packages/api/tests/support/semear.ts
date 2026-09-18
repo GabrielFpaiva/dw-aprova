@@ -1,18 +1,26 @@
+import { randomUUID } from 'node:crypto'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, empreendimento, unidade, usuario } from '@shared/db/drizzle/schema'
+import { cliente, empreendimento, interesse, negociacao, unidade, usuario } from '@shared/db/drizzle/schema'
 import { sql } from 'drizzle-orm'
 
 export const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 export const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+export const CORRESPONDENTE_ID = '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71'
+export const ADMIN_ID = '2a6c9e14-8b3f-4d75-9e02-6c1a8f4d3b59'
 
 export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 /**
  * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
  * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
+ *
+ * As três de `documento` entram no topo: dependem de `negociacao`, `cliente` e `usuario`.
  */
 export const TABELAS = [
+	'evento_documento',
+	'acesso_documento',
+	'documento',
 	'solicitacao',
 	'negociacao',
 	'interesse',
@@ -25,6 +33,17 @@ export const TABELAS = [
 	'empreendimento',
 	'usuario',
 ]
+
+/**
+ * O `TRUNCATE ... CASCADE` que `TestBed.reset()` já fazia, extraído para ser chamado por um
+ * teste de schema que não monta `TestBed` — os testes de constraint não resolvem repositório
+ * nenhum, então não têm por que existir dentro de um container de DI.
+ */
+export async function truncar(tabelas: readonly string[]): Promise<void> {
+	for (const tabela of tabelas) {
+		await db.execute(sql.raw(`TRUNCATE TABLE "${tabela}" CASCADE`))
+	}
+}
 
 /**
  * `cliente.corretor_id` e `lead.liberado_por` têm FK para `usuario`, então todo teste que
@@ -53,6 +72,49 @@ export async function semearCorretores(): Promise<void> {
 			nome: 'Outro Corretor',
 			email: 'outro@dwimoveisjp.com.br',
 			papel: Papel.CORRETOR,
+		},
+	])
+}
+
+/**
+ * A carteira completa do Hub: dois corretores (já em `semearCorretores()`), um
+ * correspondente e um administrador geral. Tasks depois desta precisam de alguém que revisa
+ * e baixa documento (`CORRESPONDENTE`) e de alguém que concede acesso de volta
+ * (`ADMIN_GERAL`), e nenhum dos dois existia em `semear.ts`.
+ *
+ * Segue a mesma forma de `semearCorretores()` — inclusive o `on conflict do nothing` em
+ * `auth.users`, que não é truncada entre testes.
+ */
+export async function semearEquipeCompleta(): Promise<void> {
+	await db.execute(sql`
+		insert into auth.users (id) values (${CORRETOR_ID}), (${OUTRO_CORRETOR}), (${CORRESPONDENTE_ID}), (${ADMIN_ID})
+		on conflict (id) do nothing
+	`)
+
+	await db.insert(usuario).values([
+		{
+			id: CORRETOR_ID,
+			nome: 'Corretor de Teste',
+			email: 'corretor@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+		},
+		{
+			id: OUTRO_CORRETOR,
+			nome: 'Outro Corretor',
+			email: 'outro@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+		},
+		{
+			id: CORRESPONDENTE_ID,
+			nome: 'Correspondente de Teste',
+			email: 'correspondente@dwimoveisjp.com.br',
+			papel: Papel.CORRESPONDENTE,
+		},
+		{
+			id: ADMIN_ID,
+			nome: 'Admin Geral de Teste',
+			email: 'admin@dwimoveisjp.com.br',
+			papel: Papel.ADMIN_GERAL,
 		},
 	])
 }
@@ -110,6 +172,31 @@ export async function semearUnidade(
 		valor: '180000.00',
 	})
 	return id
+}
+
+export const NEGOCIACAO_ID = '8d4f2a61-3c7e-4b95-8a02-1e6d9f3c5b84'
+
+/**
+ * A negociação que os testes de `documento` precisam como relógio dos 30 dias — passa por
+ * um `interesse` porque `negociacao.interesse_id` não é nulável, no mesmo molde de
+ * `comercial.constraints.test.ts`. Usa sempre `CLIENTE_ID` e `CORRETOR_ID`, e sempre o mesmo
+ * `NEGOCIACAO_ID`: quem chama já semeou cliente e unidade antes.
+ */
+export async function semearNegociacao(unidadeId: string): Promise<string> {
+	const linhas = await db
+		.insert(interesse)
+		.values({ id: randomUUID(), clienteId: CLIENTE_ID, unidadeId, corretorId: CORRETOR_ID })
+		.returning({ id: interesse.id })
+
+	await db.insert(negociacao).values({
+		id: NEGOCIACAO_ID,
+		clienteId: CLIENTE_ID,
+		unidadeId,
+		corretorId: CORRETOR_ID,
+		interesseId: linhas[0]?.id as string,
+	})
+
+	return NEGOCIACAO_ID
 }
 
 /**

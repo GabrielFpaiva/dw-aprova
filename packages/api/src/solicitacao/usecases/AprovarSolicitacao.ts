@@ -14,7 +14,7 @@ import type { Solicitacao } from '@solicitacao/entities'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import type { ApplicationErrors, DomainErrors } from '@solicitacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
+import { ConcessoesDeAcesso, SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -58,7 +58,7 @@ export async function carregarSolicitacao(
 	id: string,
 	tx: Transaction,
 ): Promise<Solicitacao> {
-	const solicitacao = await solicitacoes.findById(id, tx)
+	const solicitacao = await solicitacoes.findByIdForUpdate(id, tx)
 	if (!solicitacao) {
 		throw new BaseError<ApplicationErrors>('SOLICITACAO_NAO_ENCONTRADA', { id })
 	}
@@ -123,6 +123,7 @@ export class AprovarSolicitacao extends Handler<
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly concessoes: ConcessoesDeAcesso,
 	) {
 		super()
 	}
@@ -144,13 +145,18 @@ export class AprovarSolicitacao extends Handler<
 				})
 			}
 
+			const ehLiberacao = solicitacao.tipo === TipoSolicitacao.LIBERACAO_DE_ACESSO
+
 			/**
 			 * Uma negociação encerrada (entregue ou já cancelada) não tem mais onde mover
 			 * unidade nenhuma: a atual já saiu do fluxo normal (`VENDIDA`, ou devolvida por um
 			 * cancelamento anterior), e `cancelarNegociacao()` recusaria a transição — sem esta
-			 * checagem isso vira 500 em vez do 409 que é.
+			 * checagem isso vira 500 em vez do 409 que é. A liberação é o oposto: só existe
+			 * porque a negociação está encerrada, então esta checagem não vale para ela — e
+			 * não há como ela deixar de valer entre a abertura e agora, já que `AbrirSolicitacao`
+			 * já exigiu o encerramento antes de criar a linha.
 			 */
-			if (!negociacao.estaAtiva) {
+			if (!ehLiberacao && !negociacao.estaAtiva) {
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
 			}
 
@@ -161,6 +167,27 @@ export class AprovarSolicitacao extends Handler<
 
 			/** A decisão depois das checagens acima: se já foi decidida, nenhuma unidade se move. */
 			solicitacao.aprovar(usuario.id)
+
+			/**
+			 * A liberação não mexe em unidade nenhuma — ela existe justamente porque a venda já
+			 * terminou. O que ela grava é a concessão, na mesma transação da decisão: é o que
+			 * fecha o "escreveu e nunca leu" — sem isto a liberação seria aprovada e o corretor
+			 * continuaria sem alcançar nada.
+			 */
+			if (ehLiberacao) {
+				await this.concessoes.conceder(
+					{
+						negociacaoId: solicitacao.negociacaoId.value,
+						concedidoA: solicitacao.solicitanteId.value,
+						concedidoPor: usuario.id,
+						motivo: solicitacao.motivo,
+					},
+					transaction,
+				)
+				await this.solicitacoes.save(solicitacao, transaction)
+
+				return { estado: solicitacao.estado, etapa: negociacao.etapa }
+			}
 
 			const atual = await this.unidades.findById(negociacao.unidadeId.value, transaction)
 			if (!atual) {

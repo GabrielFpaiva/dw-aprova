@@ -1,0 +1,71 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { SituacaoDocumento } from '@documento/enums'
+import { MockDocumentoRepository } from '@documento/repositories'
+import { Jornada } from '@jornada/entities'
+import { TipoRenda } from '@jornada/enums'
+import { MockJornadaRepository } from '@jornada/repositories'
+import { MockDocumentoStorage } from '@shared/storage'
+import { ConfirmarDocumentoDoOnboarding } from './ConfirmarDocumentoDoOnboarding'
+import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const OUTRO = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+
+describe('confirmação do onboarding', () => {
+	let documentos: MockDocumentoRepository
+	let jornadas: MockJornadaRepository
+	let storage: MockDocumentoStorage
+	let handler: ConfirmarDocumentoDoOnboarding
+	let id: string
+	beforeEach(async () => {
+		documentos = new MockDocumentoRepository()
+		jornadas = new MockJornadaRepository()
+		storage = new MockDocumentoStorage()
+		const jornada = Jornada.create({ clienteId: CLIENTE })
+		jornada.serasaLiberou()
+		jornada.documentoEnviado()
+		jornada.faceConfirmada()
+		jornada.escolherTipoRenda(TipoRenda.CLT)
+		await jornadas.save(jornada)
+		const inicio = await new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
+			{ nomeArquivo: 'renda.pdf', contentType: 'application/pdf', tamanhoBytes: 1000 },
+			{ clienteId: CLIENTE },
+		)
+		id = inicio.documentoId
+		handler = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage)
+	})
+	it('não conta URL assinada sem arquivo', async () => {
+		await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({
+			code: 'DOCUMENTO_NAO_ENVIADO',
+		})
+		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
+	})
+	it('conta uma única vez, mesmo repetindo a confirmação', async () => {
+		storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
+		await handler.execute({ id }, { clienteId: CLIENTE })
+		const resposta = await handler.execute({ id }, { clienteId: CLIENTE })
+		expect(resposta.documentosEnviados).toBe(1)
+		expect(resposta.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+	})
+	it('usa somente o cliente autenticado e esconde documento de outro cliente', async () => {
+		await expect(handler.execute({ id }, {})).rejects.toMatchObject({ code: 'NAO_AUTENTICADO' })
+		await expect(handler.execute({ id, clienteId: CLIENTE }, { clienteId: OUTRO })).rejects.toMatchObject({
+			code: 'DOCUMENTO_NAO_ENCONTRADO',
+		})
+	})
+	it('recusa tamanho real diferente, excesso de tamanho e MIME não carimbável', async () => {
+		for (const arquivo of [
+			{ bytes: new Uint8Array(999), contentType: 'application/pdf' },
+			{ bytes: new Uint8Array(10 * 1024 * 1024 + 1), contentType: 'application/pdf' },
+			{ bytes: new Uint8Array(1000), contentType: 'image/heic' },
+		]) {
+			storage.enviados.set(`documento/${id}`, arquivo)
+			await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({
+				code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO',
+			})
+		}
+		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
+		expect((await documentos.findById(id))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+})

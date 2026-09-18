@@ -26,6 +26,21 @@ export interface RouteOptions {
 	 * global sem alguém decidir isso de propósito.
 	 */
 	middlewares?: MiddlewareHandler<HonoEnv>[]
+	/**
+	 * A saída do usecase é `ArquivoDeSaida`, e a resposta é o binário, não JSON.
+	 *
+	 * O usecase continua puro e validado por Zod — só o `Router` decide, aqui, que aquele
+	 * `Uint8Array` vira corpo da resposta em vez de um campo dentro de um objeto JSON. O
+	 * caminho de erro não muda: erro de domínio nesta rota responde JSON do mesmo jeito.
+	 */
+	resposta?: 'arquivo'
+}
+
+/** A saída de um usecase montado numa rota de arquivo. Ver `RouteOptions.resposta`. */
+export interface ArquivoDeSaida {
+	readonly bytes: Uint8Array
+	readonly nomeArquivo: string
+	readonly contentType: string
 }
 
 export interface Router {
@@ -88,6 +103,18 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 					usuario: c.get('usuario'),
 					clienteId: c.get('clienteId'),
 				})
+
+				if (opcoes.resposta === 'arquivo') {
+					const { bytes, nomeArquivo, contentType } = saida as ArquivoDeSaida
+					c.header('content-type', contentType)
+					// `filename*=UTF-8''...`, e não `filename="..."` cru: o nome guarda o acento do
+					// arquivo do usuário, e um byte fora do ASCII cru tornaria o header inválido.
+					c.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nomeArquivo)}`)
+					// Hono tipa `body` para não aceitar `Uint8Array` direto nesta sobrecarga, mas
+					// aceita em runtime — é o corpo binário de verdade que ele espera escrever.
+					return c.body(bytes as unknown as ArrayBuffer, (opcoes.status ?? 200) as 200)
+				}
+
 				return c.json(saida, (opcoes.status ?? 200) as 200)
 			} catch (error) {
 				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })

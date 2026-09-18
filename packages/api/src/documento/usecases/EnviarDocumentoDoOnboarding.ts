@@ -1,0 +1,94 @@
+import { Documento } from '@documento/entities'
+import { exigidosNoOnboarding, OrigemDocumento, type TipoDocumento } from '@documento/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoRepository } from '@documento/repositories'
+import type { TipoRenda } from '@jornada/enums'
+import type { ApplicationErrors as JornadaApplicationErrors } from '@jornada/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
+import type { AuthErrors } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoStorage } from '@shared/storage'
+import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const EnviarDocumentoDoOnboardingInputSchema = ArquivoDocumentoSchema
+export const EnviarDocumentoDoOnboardingOutputSchema = z.object({
+	documentoId: z.string(),
+	uploadUrl: z.string(),
+	expiresAt: z.date(),
+	documentosEnviados: z.number(),
+})
+
+/** Cria uma intenção de upload; só a confirmação autenticada alimenta a jornada. */
+@injectable()
+export class EnviarDocumentoDoOnboarding extends Handler<
+	typeof EnviarDocumentoDoOnboardingInputSchema,
+	typeof EnviarDocumentoDoOnboardingOutputSchema
+> {
+	readonly name = 'enviar_documento_do_onboarding'
+	override readonly publico = true
+	readonly inputSchema = EnviarDocumentoDoOnboardingInputSchema
+	readonly outputSchema = EnviarDocumentoDoOnboardingOutputSchema
+
+	constructor(
+		private readonly documentos: DocumentoRepository,
+		private readonly jornadas: JornadaRepository,
+		private readonly storage: DocumentoStorage,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (!ctx.clienteId) {
+			throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem token de cliente' })
+		}
+
+		const { documento, documentosEnviados } = await this.withTransaction(ctx, async transaction => {
+			const clienteId = ctx.clienteId as string
+
+			const jornada = await this.jornadas.findByClienteId(clienteId, transaction)
+			if (!jornada) {
+				throw new BaseError<JornadaApplicationErrors>('JORNADA_NAO_ENCONTRADA')
+			}
+
+			jornada.validarEnvioDeDocumentoDeRenda()
+
+			const tipoRenda = jornada.tipoRenda as TipoRenda
+			/** Sempre um elemento só — ver `exigidosNoOnboarding`. */
+			const tipo = exigidosNoOnboarding(tipoRenda)[0] as TipoDocumento
+
+			const tentativa = (await this.documentos.ultimaTentativa(clienteId, tipo, null, transaction)) + 1
+
+			const documento = Documento.criar({
+				clienteId,
+				negociacaoId: null,
+				tipo,
+				origem: OrigemDocumento.APP,
+				nomeArquivo: input.nomeArquivo,
+				contentType: input.contentType,
+				tamanhoBytes: input.tamanhoBytes,
+				anexadoPor: null,
+				tentativa,
+			})
+
+			await this.documentos.save(documento, transaction)
+
+			return { documento, documentosEnviados: jornada.documentosEnviados }
+		})
+
+		/**
+		 * Fora da transação, de propósito — mesmo raciocínio de `IniciarAnexo`: assinar a URL é
+		 * uma chamada HTTP ao Supabase Storage, e prenderia uma conexão do Postgres pela duração
+		 * de uma rede externa. Se a assinatura falhar depois do commit, a linha fica em
+		 * `ENVIANDO`, o mesmo estado de um upload abandonado no navegador.
+		 */
+		const { url, expiresAt } = await this.storage.signedUploadUrl(documento.chave)
+
+		return { documentoId: documento.id.value, uploadUrl: url, expiresAt, documentosEnviados }
+	}
+}

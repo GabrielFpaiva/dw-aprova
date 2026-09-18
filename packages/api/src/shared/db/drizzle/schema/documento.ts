@@ -1,0 +1,200 @@
+import { sql } from 'drizzle-orm'
+import {
+	check,
+	index,
+	integer,
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from 'drizzle-orm/pg-core'
+import { cliente } from './cliente'
+import { negociacao } from './negociacao'
+import { usuario } from './usuario'
+
+export const tipoDocumento = pgEnum('tipo_documento', [
+	'RG_CPF',
+	'COMPROVANTE_RENDA',
+	'COMPROVANTE_RESIDENCIA',
+	'CERTIDAO_ESTADO_CIVIL',
+	'CERTIDAO_NASCIMENTO',
+	'EXTRATO_BANCARIO',
+	'CONTRACHEQUE',
+	'CARTEIRA_TRABALHO',
+	'IMPOSTO_RENDA',
+	'FGTS',
+])
+
+export const origemDocumento = pgEnum('origem_documento', ['APP', 'WHATSAPP'])
+
+export const situacaoDocumento = pgEnum('situacao_documento', [
+	'ENVIANDO',
+	'AGUARDANDO_REVISAO',
+	'APROVADO',
+	'DEVOLVIDO',
+])
+
+/**
+ * As situações que não ocupam a vaga do índice único de tipo — a negação de
+ * `SITUACOES_VIVAS` do domínio (`documento/enums/SituacaoDocumento.ts`).
+ *
+ * Mora aqui, e não só no domínio, pelo mesmo motivo de `ETAPAS_ENCERRADAS` em
+ * `negociacao.ts`: o predicado do índice parcial abaixo é montado a partir desta lista, não
+ * de um literal `'DEVOLVIDO'` escrito duas vezes. `SituacaoDocumento.test.ts` prova que as
+ * duas listas não divergiram.
+ */
+export const SITUACOES_NAO_VIVAS = [
+	'DEVOLVIDO',
+] as const satisfies readonly (typeof situacaoDocumento.enumValues)[number][]
+
+/** O mesmo texto que o índice parcial carrega no snapshot da migration. */
+const SITUACOES_NAO_VIVAS_SQL = SITUACOES_NAO_VIVAS.map(situacao => `'${situacao}'`).join(', ')
+
+export const acaoDocumento = pgEnum('acao_documento', ['ABERTURA', 'DOWNLOAD'])
+
+export const finalidadeDownload = pgEnum('finalidade_download', ['ENVIAR_CAIXA', 'ANEXAR_EXIGENCIA', 'OUTRO'])
+
+/**
+ * O arquivo do cliente, e o que aconteceu com ele.
+ *
+ * `cliente_id` é o dono; `negociacao_id` é **o relógio**, e é nulo no onboarding, que
+ * acontece antes de existir negociação. A tela B09 lista, para um mesmo cliente, documento
+ * de negociação anterior com acesso já expirado — então quem é dono é o cliente.
+ *
+ * `nome_arquivo` guarda o nome do usuário, com acento; a chave no storage é o id. O Supabase
+ * Storage recusa chave fora do ASCII, e a nota em `shared/storage/DocumentoStorage.ts`
+ * explica por que higienizar por baixo do pano seria pior.
+ */
+export const documento = pgTable(
+	'documento',
+	{
+		id: uuid('id').primaryKey(),
+		clienteId: uuid('cliente_id')
+			.notNull()
+			.references(() => cliente.id),
+		negociacaoId: uuid('negociacao_id').references(() => negociacao.id),
+		tipo: tipoDocumento('tipo').notNull(),
+		origem: origemDocumento('origem').notNull(),
+		situacao: situacaoDocumento('situacao').notNull().default('ENVIANDO'),
+		nomeArquivo: text('nome_arquivo').notNull(),
+		contentType: text('content_type').notNull(),
+		tamanhoBytes: integer('tamanho_bytes').notNull(),
+		tentativa: integer('tentativa').notNull().default(1),
+		/** Nulo quando veio do app: quem enviou foi o próprio cliente. */
+		anexadoPor: uuid('anexado_por').references(() => usuario.id),
+		revisadoPor: uuid('revisado_por').references(() => usuario.id),
+		revisadoEm: timestamp('revisado_em', { withTimezone: true }),
+		motivoDevolucao: text('motivo_devolucao'),
+		enviadoEm: timestamp('enviado_em', { withTimezone: true }).notNull().defaultNow(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	table => [
+		/**
+		 * Um documento vivo por tipo, por negociação. Duplo clique no botão anexar reproduz
+		 * isso no primeiro dia de uso.
+		 *
+		 * **`negociacao_id is not null` não é detalhe.** O onboarding exige QUATRO documentos
+		 * do mesmo tipo — quatro contracheques para CLT, quatro extratos para autônomo, que é
+		 * o que `DOCUMENTOS_EXIGIDOS = 4` da Jornada conta. Sem este recorte, o segundo
+		 * contracheque de todo cliente seria recusado. Onde não há negociação não há checklist
+		 * de tipos distintos, e sim uma sequência.
+		 *
+		 * De quebra, o índice nunca vê nulo em `negociacao_id`, então não precisa de
+		 * `nulls not distinct`.
+		 */
+		uniqueIndex('documento_tipo_vivo_unico')
+			.on(table.clienteId, table.tipo, table.negociacaoId)
+			.where(
+				sql`${table.situacao} not in (${sql.raw(SITUACOES_NAO_VIVAS_SQL)}) and ${table.negociacaoId} is not null`,
+			),
+		index('documento_cliente_idx').on(table.clienteId),
+		index('documento_negociacao_idx').on(table.negociacaoId),
+		/** A fila da tela 46 filtra por situação. */
+		index('documento_situacao_idx').on(table.situacao),
+	],
+).enableRLS()
+
+/**
+ * A liberação de acesso concedida pelo administrador, e **só ela**.
+ *
+ * A regra dos 30 dias não mora aqui: ela é calculada de `negociacao.encerrada_em` na leitura,
+ * em `documento/objects/AcessoAoDocumento.ts`. O que esta tabela guarda é a exceção — o
+ * administrador devolveu o acesso a alguém, depois do prazo, por um motivo escrito.
+ *
+ * Append-only, como a `redistribuicao`: sem `UPDATE` e sem `DELETE`. Revogar seria editar
+ * linha de auditoria; quem não deve mais alcançar espera a concessão expirar, e o prazo é
+ * escolhido por quem concede.
+ *
+ * Quem barra a escrita é o trigger `acesso_documento_append_only` da migration — inclusive
+ * para `postgres`, o dono da tabela e a role que a própria API usa em todo ambiente. Um
+ * `REVOKE` sozinho não alcançaria o dono; ver o comentário do `REVOKE` na migration 0010.
+ *
+ * A concessão é **por negociação**, não por documento: liberar arquivo por arquivo faria o
+ * administrador despachar nove pedidos do mesmo cliente para responder a uma pergunta só.
+ */
+export const acessoDocumento = pgTable(
+	'acesso_documento',
+	{
+		id: uuid('id').primaryKey(),
+		negociacaoId: uuid('negociacao_id')
+			.notNull()
+			.references(() => negociacao.id),
+		concedidoA: uuid('concedido_a')
+			.notNull()
+			.references(() => usuario.id),
+		concedidoPor: uuid('concedido_por')
+			.notNull()
+			.references(() => usuario.id),
+		motivo: text('motivo').notNull(),
+		expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	table => [index('acesso_documento_busca_idx').on(table.negociacaoId, table.concedidoA)],
+).enableRLS()
+
+/**
+ * Toda abertura e todo download.
+ *
+ * Uma tabela com `acao`, e não duas tabelas: as telas B09 e C03 dizem "toda abertura **e**
+ * todo download vão para a auditoria" — dois eventos sobre o mesmo objeto.
+ *
+ * `finalidade` e `descricao` são nulos em `ABERTURA`. Em `DOWNLOAD` a finalidade é
+ * obrigatória, e a descrição é obrigatória quando a finalidade é `OUTRO` — as três opções
+ * da tela C07. A regra é imposta pelo `CHECK` abaixo, além da entidade: é dado de auditoria,
+ * e auditoria não depende de o código estar certo.
+ *
+ * Append-only de verdade — mas não por causa do `REVOKE UPDATE, DELETE` da migration: essa
+ * role (`postgres`) é dona das duas tabelas de auditoria, e dono ignora `GRANT`/`REVOKE`.
+ * Quem de fato barra `UPDATE` e `DELETE`, dono incluído, é o trigger
+ * `evento_documento_append_only`, também na migration — o `REVOKE` fica como defesa em
+ * profundidade contra a Data API (PostgREST/Studio) e como documentação de intenção, não
+ * como o mecanismo. `EventoAuditoria`, o agregado consultável da tela A12, é da task
+ * 86e34a8w1; isto é o mesmo caminho que `redistribuicao` e `lead.motivo_liberacao` tomaram:
+ * rastro concreto agora, migrado depois.
+ */
+export const eventoDocumento = pgTable(
+	'evento_documento',
+	{
+		id: uuid('id').primaryKey(),
+		documentoId: uuid('documento_id')
+			.notNull()
+			.references(() => documento.id),
+		usuarioId: uuid('usuario_id')
+			.notNull()
+			.references(() => usuario.id),
+		acao: acaoDocumento('acao').notNull(),
+		finalidade: finalidadeDownload('finalidade'),
+		descricao: text('descricao'),
+		em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
+	},
+	table => [
+		index('evento_documento_documento_idx').on(table.documentoId, table.em),
+		check(
+			'evento_documento_finalidade_consistente',
+			sql`(${table.acao} = 'ABERTURA' and ${table.finalidade} is null and ${table.descricao} is null) or (${table.acao} = 'DOWNLOAD' and ${table.finalidade} is not null and (${table.finalidade} <> 'OUTRO' or ${table.descricao} is not null))`,
+		),
+	],
+).enableRLS()

@@ -1,0 +1,89 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
+import { SituacaoDocumento } from '@documento/enums'
+import type { ApplicationErrors } from '@documento/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoStorage } from '@shared/storage'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+import { carregarNoAlcance } from './carregarNoAlcance'
+import { verificarArquivoEnviado } from './verificarArquivoEnviado'
+
+export const ConfirmarAnexoInputSchema = z.object({ id: z.uuid() })
+export const ConfirmarAnexoOutputSchema = z.object({ situacao: z.enum(SituacaoDocumento) })
+
+/**
+ * Segundo dos dois passos do anexo, e por que são dois: o arquivo vai direto ao storage, sem
+ * passar pela API — `IniciarAnexo` só grava a linha em `ENVIANDO` e devolve a URL assinada de
+ * envio. Quando o Hub confirma que o upload terminou, aqui é onde se confere que o objeto
+ * está mesmo lá antes de abrir o documento para revisão.
+ *
+ * Uma linha presa em `ENVIANDO` é upload que o navegador não terminou — a mesma janela que o
+ * `AceitarConvite` documenta para convite, e menos danosa aqui: o corretor tenta de novo.
+ */
+@injectable()
+export class ConfirmarAnexo extends Handler<
+	typeof ConfirmarAnexoInputSchema,
+	typeof ConfirmarAnexoOutputSchema
+> {
+	readonly name = 'confirmar_anexo'
+	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	readonly inputSchema = ConfirmarAnexoInputSchema
+	readonly outputSchema = ConfirmarAnexoOutputSchema
+
+	constructor(
+		private readonly documentos: DocumentoRepository,
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly clientes: ClienteRepository,
+		private readonly storage: DocumentoStorage,
+		private readonly acessos: AcessoDocumentoRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const usuario = ctx.usuario as AuthenticatedUser
+
+		const { documento, motivo } = await carregarNoAlcance(
+			this.documentos,
+			this.negociacoes,
+			this.clientes,
+			this.acessos,
+			input.id,
+			usuario,
+		)
+
+		if (!motivo.alcanca || documento.negociacaoId === null)
+			throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
+		await verificarArquivoEnviado(this.storage, documento)
+
+		return this.withTransaction(ctx, async transaction => {
+			const { documento: atual, motivo: acessoAtual } = await carregarNoAlcance(
+				this.documentos,
+				this.negociacoes,
+				this.clientes,
+				this.acessos,
+				input.id,
+				usuario,
+				transaction,
+				true,
+			)
+			if (!acessoAtual.alcanca)
+				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
+
+			atual.confirmarEnvio()
+			await this.documentos.save(atual, transaction)
+
+			return { situacao: atual.situacao }
+		})
+	}
+}

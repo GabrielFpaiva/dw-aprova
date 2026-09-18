@@ -14,7 +14,7 @@ histórico está resumido em "Sprints anteriores".
 |---|---|---|
 | Gabriel | [API · Interesse, negociação e solicitações administrativas](https://app.clickup.com/t/86e34a8u0) | **concluída** — PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) |
 | Cauet nunes | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | entra agora |
-| Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | entra agora |
+| Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | **concluída na branch** — PR [#30](https://github.com/GabrielFpaiva/dw-aprova/pull/30) |
 | Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
 
 ### Ordem, e por quê
@@ -33,6 +33,35 @@ histórico está resumido em "Sprints anteriores".
 4. **Telas de acesso** destravam as outras 29 telas do Hub — nenhuma roda sem login. O
    Supabase Auth e o fluxo de convite já existem na API; a tela 04 consome o aceite de
    convite, e precisa distinguir convite expirado de convite já usado, que a API separa.
+
+## Entrega de Documento — 18/09
+
+`API · Documento, acesso que expira e download registrado` está na PR
+[#30](https://github.com/GabrielFpaiva/dw-aprova/pull/30). A migration **0010** cria
+`documento`, `evento_documento` e `acesso_documento`, com RLS, índice único parcial para
+documentos vivos e triggers que impedem alteração dos registros append-only até pela role
+proprietária das tabelas.
+
+O módulo entrega upload em duas etapas, revisão, devolução, checklist, fila de correções,
+acesso que expira 30 dias após o encerramento da negociação e concessão posterior pelo admin
+na fila existente de solicitações. O onboarding alimenta o contador da `Jornada`. O download
+passa pela API, gera PDF carimbado e registra a finalidade declarada.
+
+Três decisões da implementação complementam a spec:
+
+- O app envia por `POST /documentos/onboarding`; o Hub usa `POST /documentos`. Rotas iguais
+  no mesmo Hono fariam só a primeira funcionar.
+- `solicitacao` declara o port `ConcessoesDeAcesso`, implementado por `documento`, para manter
+  a regra dos 30 dias e a persistência no módulo que as possui.
+- `REVOKE` sozinho não protege uma tabela contra a própria role dona; a migration também
+  instala triggers para barrar `UPDATE` e `DELETE`.
+
+Validação em **18/09**, com Postgres local na porta 5437:
+
+- `NX_SKIP_NX_CACHE=true bun run tsc`: passou nos dois projetos.
+- `bun run lint`: 402 arquivos, zero diagnósticos.
+- `bun run test`: **779 testes, zero falhas** — 769 na API em 92 arquivos, 10 no site.
+- API iniciou em `localhost:3334` sem erro de injeção de dependência.
 
 ## Entrega da sprint anterior — 11/09
 
@@ -117,14 +146,14 @@ exigiria transação distribuída entre Postgres e Auth.
 | Fundação | Bun + Nx, Hono, Zod, DI, transações e CI configurados |
 | Jornada | 15 estados, `GET /jornada`; os 4 defeitos conhecidos, corrigidos |
 | Auth | JWT/JWKS, perfil ativo e papel em `usuario`, autorização no `Handler`; convite com token hasheado |
-| Banco | Nove migrations Drizzle; Supabase local na 5437 |
+| Banco | Dez migrations Drizzle; Supabase local na 5437 |
 | Storage | Implementação real e mock; bucket privado e URLs assinadas |
 | Estoque | `Empreendimento` e `Unidade` com estados e histórico |
 | Cliente e Lead | Carteira, fila de leads e alcance por papel |
 | Equipe | Convite, papéis, código do corretor, redistribuição individual e em lote |
-| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — em `feat/negociacao`, ainda não na `main` |
+| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — na `main` desde a PR #28 |
 | Financiamento | Nada além do port `ProcessosDoCorrespondente` |
-| Documento | Nada além da infra de storage |
+| Documento | Agregado, regras de acesso, upload, revisão, download carimbado e auditoria — PR #30 aberta |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
 | App | `packages/app` ainda não existe |
 | Hub | Rotas e telas `/dwhub` ainda não existem; há wireframes e especificações |

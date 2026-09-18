@@ -1,0 +1,103 @@
+import {
+	AprovarDocumento,
+	BaixarDocumento,
+	ConfirmarAnexo,
+	DevolverDocumento,
+	IniciarAnexo,
+	ListarDevolvidosDoCorretor,
+	ListarDocumentosDoCliente,
+	ListarEventos,
+	ListarParaRevisao,
+	ObterDocumento,
+	PedirLiberacaoDeAcesso,
+} from '@documento/usecases'
+import type { RouteRegistrar } from '@shared/http/App'
+
+/** Rotas que o Hub chama. */
+export const rotasInternas: RouteRegistrar = rota => {
+	rota.post('/documentos', IniciarAnexo, {
+		status: 201,
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			DOCUMENTO_JA_ANEXADO: 409,
+			TIPO_NAO_EXIGIDO: 409,
+		},
+	})
+
+	/**
+	 * `/documentos/revisao` e `/documentos/devolvidos` entram antes de `/documentos/:id` de
+	 * propósito. O Hono casa a primeira rota que bate com o caminho, na ordem em que foram
+	 * registradas — invertido, `:id` bateria primeiro com "revisao" e "devolvidos", e a fila
+	 * do correspondente responderia `DOCUMENTO_NAO_ENCONTRADO` para o "uuid" `revisao`. O
+	 * teste de rota em `handlers/rotas.test.ts` prova a ordem certa.
+	 */
+	rota.get('/documentos/revisao', ListarParaRevisao)
+	rota.get('/documentos/devolvidos', ListarDevolvidosDoCorretor)
+
+	rota.get('/documentos/:id', ObterDocumento, {
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			ACESSO_AO_DOCUMENTO_EXPIRADO: 403,
+		},
+	})
+	rota.post('/documentos/:id/confirmar', ConfirmarAnexo, {
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			DOCUMENTO_NAO_ENVIADO: 409,
+			ARQUIVO_DO_DOCUMENTO_INVALIDO: 422,
+		},
+	})
+	rota.post('/documentos/:id/aprovar', AprovarDocumento, {
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			TRANSICAO_DE_DOCUMENTO_INVALIDA: 409,
+		},
+	})
+	rota.post('/documentos/:id/devolver', DevolverDocumento, {
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			TRANSICAO_DE_DOCUMENTO_INVALIDA: 409,
+			MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 400,
+		},
+	})
+
+	/** C07: o correspondente baixa o arquivo carimbado para mandar à Caixa. */
+	rota.post('/documentos/:id/download', BaixarDocumento, {
+		resposta: 'arquivo',
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			ACESSO_AO_DOCUMENTO_EXPIRADO: 403,
+			FINALIDADE_EXIGE_DESCRICAO: 400,
+			ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO: 409,
+		},
+	})
+
+	/** A auditoria da C07 — só o administrador lê a finalidade declarada em cada download. */
+	rota.get('/documentos/:id/eventos', ListarEventos, {
+		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
+	})
+
+	/**
+	 * `GET /clientes/:id/documentos`, e não `/documentos?clienteId=`: a B09 é a ficha de um
+	 * cliente, e mora aqui — não em `cliente/handlers` — porque o usecase e o schema de saída
+	 * são deste módulo. Caminho de três segmentos, não colide com nenhuma rota acima.
+	 */
+	rota.get('/clientes/:id/documentos', ListarDocumentosDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+
+	/**
+	 * O "Pedir ao admin" da B09: `PedirLiberacaoDeAcesso` é `AbrirSolicitacao` com o tipo
+	 * fixo. A aprovação e a recusa continuam nas rotas de `solicitacao` que já existem —
+	 * quem decide é o administrador, na fila dele, e não há por que ter uma segunda porta
+	 * para a mesma decisão.
+	 */
+	rota.post('/negociacoes/:negociacaoId/liberacao-de-acesso', PedirLiberacaoDeAcesso, {
+		status: 201,
+		erros: {
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			NEGOCIACAO_NAO_ENCERRADA: 409,
+			SOLICITACAO_PENDENTE_EXISTE: 409,
+		},
+	})
+}
