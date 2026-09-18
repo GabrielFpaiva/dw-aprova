@@ -1,4 +1,5 @@
 export * from './cliente'
+export * from './documento'
 export * from './equipe'
 export * from './estoque'
 export * from './financiamento'

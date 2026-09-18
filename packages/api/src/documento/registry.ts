@@ -1,0 +1,84 @@
+import type { InstanceRegistry } from '@shared/types/Registry'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConcessoesDeAcesso } from '@solicitacao/repositories'
+import {
+	AcessoDocumentoRepository,
+	ConcessoesDeAcessoAoDocumento,
+	DocumentoRepository,
+	DrizzleAcessoDocumentoRepository,
+	DrizzleDocumentoRepository,
+	DrizzleEventoDocumentoRepository,
+	EventoDocumentoRepository,
+	MockAcessoDocumentoRepository,
+	MockDocumentoRepository,
+	MockEventoDocumentoRepository,
+} from './repositories'
+import {
+	AprovarDocumento,
+	BaixarDocumento,
+	ConfirmarAnexo,
+	ConfirmarDocumentoDoOnboarding,
+	DevolverDocumento,
+	EnviarDocumentoDoOnboarding,
+	IniciarAnexo,
+	ListarDevolvidosDoCorretor,
+	ListarDocumentosDoCliente,
+	ListarEventos,
+	ListarParaRevisao,
+	ObterDocumento,
+	PedirLiberacaoDeAcesso,
+} from './usecases'
+
+const usecases: InstanceRegistry['mock'] = [
+	{ token: AprovarDocumento, instance: AprovarDocumento },
+	{ token: BaixarDocumento, instance: BaixarDocumento },
+	{ token: ConfirmarDocumentoDoOnboarding, instance: ConfirmarDocumentoDoOnboarding },
+	{ token: ConfirmarAnexo, instance: ConfirmarAnexo },
+	{ token: DevolverDocumento, instance: DevolverDocumento },
+	{ token: EnviarDocumentoDoOnboarding, instance: EnviarDocumentoDoOnboarding },
+	{ token: IniciarAnexo, instance: IniciarAnexo },
+	{ token: ListarDevolvidosDoCorretor, instance: ListarDevolvidosDoCorretor },
+	{ token: ListarDocumentosDoCliente, instance: ListarDocumentosDoCliente },
+	{ token: ListarEventos, instance: ListarEventos },
+	{ token: ListarParaRevisao, instance: ListarParaRevisao },
+	{ token: ObterDocumento, instance: ObterDocumento },
+	{ token: PedirLiberacaoDeAcesso, instance: PedirLiberacaoDeAcesso },
+]
+
+/**
+ * Só os tokens deste módulo. `NegociacaoRepository` vem do registry de negociação,
+ * `ClienteRepository` do registry de cliente, `UsuarioRepository` do registry de equipe
+ * (o nome de quem baixou, para `BaixarDocumento` carimbar), `JornadaRepository` do registry
+ * de jornada (para `EnviarDocumentoDoOnboarding` alimentar o contador) e `DocumentoStorage`
+ * e `Carimbador` do `SHARED_REGISTRY` — no teste, passando todos ao `TestBed`; em produção,
+ * pelo `src/index.ts`.
+ */
+/**
+ * `ConcessoesDeAcesso` é o token de `solicitacao` (a inversão descrita em
+ * `solicitacao/repositories/ConcessoesDeAcesso.ts`): a mesma implementação nos três
+ * ambientes, porque ela só delega para `AcessoDocumentoRepository`, que já varia por
+ * ambiente logo acima.
+ */
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: [
+		{ token: DocumentoRepository, instance: MockDocumentoRepository },
+		{ token: EventoDocumentoRepository, instance: MockEventoDocumentoRepository },
+		{ token: AcessoDocumentoRepository, instance: MockAcessoDocumentoRepository },
+		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
+		...usecases,
+	],
+	integration: [
+		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
+		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
+		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
+		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
+		...usecases,
+	],
+	real: [
+		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
+		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
+		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
+		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
+		...usecases,
+	],
+}

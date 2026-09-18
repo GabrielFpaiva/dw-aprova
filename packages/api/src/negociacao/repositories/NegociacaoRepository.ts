@@ -29,5 +29,16 @@ export abstract class NegociacaoRepository {
 
 	abstract findMany(escopo: EscopoDeNegociacoes, pagina: Pagina, tx?: Transaction): Promise<Negociacao[]>
 
+	/**
+	 * Todos os ids de negociação do corretor, sem paginação e sem filtro de etapa — aberta ou
+	 * encerrada, todas contam. Existe para `ListarDevolvidosDoCorretor`: a fila de correções
+	 * do corretor não pode truncar em silêncio um corretor com muitas negociações na história,
+	 * então ela pede ids, não entidades — o mesmo raciocínio que já deu a
+	 * `DocumentoRepository.findDevolvidosDasNegociacoes` um parâmetro de lista de ids.
+	 */
+	abstract findIdsDoCorretor(corretorId: string, tx?: Transaction): Promise<string[]>
+
+	abstract findIdsDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<string[]>
+
 	abstract save(negociacao: Negociacao, tx?: Transaction): Promise<void>
 }

@@ -15,8 +15,10 @@ import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
+import type { InstanceRegistry } from '@shared/types/Registry'
 import { TipoSolicitacao } from '@solicitacao/enums'
 import { INSTANCE_REGISTRY } from '@solicitacao/registry'
+import { ConcessoesDeAcesso, MockConcessoesDeAcesso } from '@solicitacao/repositories'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -29,6 +31,18 @@ import {
 import { AbrirSolicitacao } from './AbrirSolicitacao'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+
+/**
+ * `AbrirSolicitacao` depende de `ConcessoesDeAcesso`, o port que este módulo declara e
+ * `documento` implementa (`ConcessoesDeAcessoAoDocumento`). Este teste não exercita
+ * `LIBERACAO_DE_ACESSO` — só a corrida de troca —, então o fake deste módulo resolve o
+ * token sem puxar `documento` para dentro de um teste de `solicitacao`.
+ */
+const CONCESSOES_DE_ACESSO_REGISTRY: InstanceRegistry = {
+	mock: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
+	integration: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
+	real: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
+}
 
 describe('AbrirSolicitacao · corrida', () => {
 	let testBed: TestBed
@@ -48,6 +62,7 @@ describe('AbrirSolicitacao · corrida', () => {
 				CLIENTE_REGISTRY,
 				EQUIPE_REGISTRY,
 				FINANCIAMENTO_REGISTRY,
+				CONCESSOES_DE_ACESSO_REGISTRY,
 			],
 			tables: TABELAS,
 		})

@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "bun run --watch ./src",
+		"start": "bun run ./src/index.ts",
 		"tsc": "bun x tsc -p tsconfig.json --noEmit",
 		"test": "bun test",
 		"migrate:create": "bun x drizzle-kit generate --config=drizzle.config.ts",
@@ -14,6 +15,7 @@
 		"drizzle-orm": "^0.45.2",
 		"hono": "^4.13.5",
 		"jose": "^6.2.10",
+		"pdf-lib": "^1.17.1",
 		"pg": "^8.13.1",
 		"reflect-metadata": "^0.2.2",
 		"tsyringe-neo": "^5.1.0",

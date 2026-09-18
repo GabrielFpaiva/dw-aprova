@@ -1,5 +1,5 @@
 {
-  "id": "69fc9ed0-56fe-4c8d-b332-f0a2fa40d0c9",
+  "id": "fca8b5ba-6a16-4475-b7e9-79cb0f7a3172",
   "prevId": "add55b5a-da3e-4864-b729-52636149e30d",
   "version": "7",
   "dialect": "postgresql",
@@ -103,6 +103,486 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.acesso_documento": {
+      "name": "acesso_documento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "negociacao_id": {
+          "name": "negociacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concedido_a": {
+          "name": "concedido_a",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concedido_por": {
+          "name": "concedido_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "acesso_documento_busca_idx": {
+          "name": "acesso_documento_busca_idx",
+          "columns": [
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "concedido_a",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "acesso_documento_negociacao_id_negociacao_id_fk": {
+          "name": "acesso_documento_negociacao_id_negociacao_id_fk",
+          "tableFrom": "acesso_documento",
+          "tableTo": "negociacao",
+          "columnsFrom": [
+            "negociacao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "acesso_documento_concedido_a_usuario_id_fk": {
+          "name": "acesso_documento_concedido_a_usuario_id_fk",
+          "tableFrom": "acesso_documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "concedido_a"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "acesso_documento_concedido_por_usuario_id_fk": {
+          "name": "acesso_documento_concedido_por_usuario_id_fk",
+          "tableFrom": "acesso_documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "concedido_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.documento": {
+      "name": "documento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "cliente_id": {
+          "name": "cliente_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "negociacao_id": {
+          "name": "negociacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origem": {
+          "name": "origem",
+          "type": "origem_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "situacao_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ENVIANDO'"
+        },
+        "nome_arquivo": {
+          "name": "nome_arquivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tamanho_bytes": {
+          "name": "tamanho_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tentativa": {
+          "name": "tentativa",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "anexado_por": {
+          "name": "anexado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revisado_por": {
+          "name": "revisado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revisado_em": {
+          "name": "revisado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo_devolucao": {
+          "name": "motivo_devolucao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enviado_em": {
+          "name": "enviado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "documento_tipo_vivo_unico": {
+          "name": "documento_tipo_vivo_unico",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tipo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"documento\".\"situacao\" not in ('DEVOLVIDO') and \"documento\".\"negociacao_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documento_cliente_idx": {
+          "name": "documento_cliente_idx",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documento_negociacao_idx": {
+          "name": "documento_negociacao_idx",
+          "columns": [
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documento_situacao_idx": {
+          "name": "documento_situacao_idx",
+          "columns": [
+            {
+              "expression": "situacao",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "documento_cliente_id_cliente_id_fk": {
+          "name": "documento_cliente_id_cliente_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "cliente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documento_negociacao_id_negociacao_id_fk": {
+          "name": "documento_negociacao_id_negociacao_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "negociacao",
+          "columnsFrom": [
+            "negociacao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documento_anexado_por_usuario_id_fk": {
+          "name": "documento_anexado_por_usuario_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "anexado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documento_revisado_por_usuario_id_fk": {
+          "name": "documento_revisado_por_usuario_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "revisado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.evento_documento": {
+      "name": "evento_documento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "documento_id": {
+          "name": "documento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "acao": {
+          "name": "acao",
+          "type": "acao_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finalidade": {
+          "name": "finalidade",
+          "type": "finalidade_download",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "em": {
+          "name": "em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "evento_documento_documento_idx": {
+          "name": "evento_documento_documento_idx",
+          "columns": [
+            {
+              "expression": "documento_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "evento_documento_documento_id_documento_id_fk": {
+          "name": "evento_documento_documento_id_documento_id_fk",
+          "tableFrom": "evento_documento",
+          "tableTo": "documento",
+          "columnsFrom": [
+            "documento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "evento_documento_usuario_id_usuario_id_fk": {
+          "name": "evento_documento_usuario_id_usuario_id_fk",
+          "tableFrom": "evento_documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "evento_documento_finalidade_consistente": {
+          "name": "evento_documento_finalidade_consistente",
+          "value": "(\"evento_documento\".\"acao\" = 'ABERTURA' and \"evento_documento\".\"finalidade\" is null and \"evento_documento\".\"descricao\" is null) or (\"evento_documento\".\"acao\" = 'DOWNLOAD' and \"evento_documento\".\"finalidade\" is not null and (\"evento_documento\".\"finalidade\" <> 'OUTRO' or \"evento_documento\".\"descricao\" is not null))"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.convite": {
@@ -1455,417 +1935,60 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": true
-    },
-    "public.processo_caixa": {
-      "name": "processo_caixa",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "negociacao_id": {
-          "name": "negociacao_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "etapa": {
-          "name": "etapa",
-          "type": "etapa_processo_caixa",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "protocolo": {
-          "name": "protocolo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "enviado_em": {
-          "name": "enviado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aberto_por": {
-          "name": "aberto_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "encerrado_em": {
-          "name": "encerrado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "processo_caixa_negociacao_vivo_unico": {
-          "name": "processo_caixa_negociacao_vivo_unico",
-          "columns": [
-            {
-              "expression": "negociacao_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"processo_caixa\".\"etapa\" not in ('CONTRATO_ASSINADO', 'RECUSADO')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "processo_caixa_protocolo_unico": {
-          "name": "processo_caixa_protocolo_unico",
-          "columns": [
-            {
-              "expression": "protocolo",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"processo_caixa\".\"protocolo\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "processo_caixa_negociacao_id_negociacao_id_fk": {
-          "name": "processo_caixa_negociacao_id_negociacao_id_fk",
-          "tableFrom": "processo_caixa",
-          "tableTo": "negociacao",
-          "columnsFrom": [
-            "negociacao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "processo_caixa_aberto_por_usuario_id_fk": {
-          "name": "processo_caixa_aberto_por_usuario_id_fk",
-          "tableFrom": "processo_caixa",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "aberto_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "processo_caixa_encerramento_check": {
-          "name": "processo_caixa_encerramento_check",
-          "value": "(\"processo_caixa\".\"etapa\" in ('CONTRATO_ASSINADO', 'RECUSADO')) = (\"processo_caixa\".\"encerrado_em\" is not null)"
-        },
-        "processo_caixa_envio_check": {
-          "name": "processo_caixa_envio_check",
-          "value": "(\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"protocolo\" is not null) and (\"processo_caixa\".\"protocolo\" is null or length(trim(\"processo_caixa\".\"protocolo\")) > 0)"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.retorno_caixa": {
-      "name": "retorno_caixa",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "processo_id": {
-          "name": "processo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tipo": {
-          "name": "tipo",
-          "type": "tipo_retorno_caixa",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "descricao": {
-          "name": "descricao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recebido_em": {
-          "name": "recebido_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registrado_por": {
-          "name": "registrado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "resolvido_em": {
-          "name": "resolvido_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolvido_por": {
-          "name": "resolvido_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "retorno_caixa_processo_idx": {
-          "name": "retorno_caixa_processo_idx",
-          "columns": [
-            {
-              "expression": "processo_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "recebido_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "retorno_caixa_processo_id_processo_caixa_id_fk": {
-          "name": "retorno_caixa_processo_id_processo_caixa_id_fk",
-          "tableFrom": "retorno_caixa",
-          "tableTo": "processo_caixa",
-          "columnsFrom": [
-            "processo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "retorno_caixa_registrado_por_usuario_id_fk": {
-          "name": "retorno_caixa_registrado_por_usuario_id_fk",
-          "tableFrom": "retorno_caixa",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "registrado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "retorno_caixa_resolvido_por_usuario_id_fk": {
-          "name": "retorno_caixa_resolvido_por_usuario_id_fk",
-          "tableFrom": "retorno_caixa",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "resolvido_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "retorno_caixa_resolucao_check": {
-          "name": "retorno_caixa_resolucao_check",
-          "value": "(\"retorno_caixa\".\"resolvido_em\" is null and \"retorno_caixa\".\"resolvido_por\" is null) or (\"retorno_caixa\".\"tipo\" = 'EXIGENCIA' and \"retorno_caixa\".\"resolvido_em\" is not null and \"retorno_caixa\".\"resolvido_por\" is not null)"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.simulacao": {
-      "name": "simulacao",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "processo_id": {
-          "name": "processo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valor_unidade": {
-          "name": "valor_unidade",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "renda_considerada": {
-          "name": "renda_considerada",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entrada": {
-          "name": "entrada",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subsidio": {
-          "name": "subsidio",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fgts": {
-          "name": "fgts",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valor_financiado": {
-          "name": "valor_financiado",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prazo_meses": {
-          "name": "prazo_meses",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parcela_estimada": {
-          "name": "parcela_estimada",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registrada_por": {
-          "name": "registrada_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registrada_em": {
-          "name": "registrada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "simulacao_processo_idx": {
-          "name": "simulacao_processo_idx",
-          "columns": [
-            {
-              "expression": "processo_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "registrada_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "simulacao_processo_id_processo_caixa_id_fk": {
-          "name": "simulacao_processo_id_processo_caixa_id_fk",
-          "tableFrom": "simulacao",
-          "tableTo": "processo_caixa",
-          "columnsFrom": [
-            "processo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "simulacao_registrada_por_usuario_id_fk": {
-          "name": "simulacao_registrada_por_usuario_id_fk",
-          "tableFrom": "simulacao",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "registrada_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "simulacao_valores_check": {
-          "name": "simulacao_valores_check",
-          "value": "\"simulacao\".\"valor_unidade\" >= 0 and \"simulacao\".\"renda_considerada\" >= 0 and \"simulacao\".\"entrada\" >= 0 and \"simulacao\".\"subsidio\" >= 0 and \"simulacao\".\"fgts\" >= 0 and \"simulacao\".\"valor_financiado\" > 0 and \"simulacao\".\"parcela_estimada\" > 0 and \"simulacao\".\"prazo_meses\" between 1 and 420"
-        }
-      },
-      "isRLSEnabled": true
     }
   },
   "enums": {
+    "public.acao_documento": {
+      "name": "acao_documento",
+      "schema": "public",
+      "values": [
+        "ABERTURA",
+        "DOWNLOAD"
+      ]
+    },
+    "public.finalidade_download": {
+      "name": "finalidade_download",
+      "schema": "public",
+      "values": [
+        "ENVIAR_CAIXA",
+        "ANEXAR_EXIGENCIA",
+        "OUTRO"
+      ]
+    },
+    "public.origem_documento": {
+      "name": "origem_documento",
+      "schema": "public",
+      "values": [
+        "APP",
+        "WHATSAPP"
+      ]
+    },
+    "public.situacao_documento": {
+      "name": "situacao_documento",
+      "schema": "public",
+      "values": [
+        "ENVIANDO",
+        "AGUARDANDO_REVISAO",
+        "APROVADO",
+        "DEVOLVIDO"
+      ]
+    },
+    "public.tipo_documento": {
+      "name": "tipo_documento",
+      "schema": "public",
+      "values": [
+        "RG_CPF",
+        "COMPROVANTE_RENDA",
+        "COMPROVANTE_RESIDENCIA",
+        "CERTIDAO_ESTADO_CIVIL",
+        "CERTIDAO_NASCIMENTO",
+        "EXTRATO_BANCARIO",
+        "CONTRACHEQUE",
+        "CARTEIRA_TRABALHO",
+        "IMPOSTO_RENDA",
+        "FGTS"
+      ]
+    },
     "public.estado_unidade": {
       "name": "estado_unidade",
       "schema": "public",
@@ -1915,32 +2038,8 @@
       "schema": "public",
       "values": [
         "TROCA_DE_UNIDADE",
-        "CANCELAMENTO"
-      ]
-    },
-    "public.etapa_processo_caixa": {
-      "name": "etapa_processo_caixa",
-      "schema": "public",
-      "values": [
-        "DOCUMENTOS_RECEBIDOS",
-        "SIMULACAO",
-        "DOCUMENTACAO_ENVIADA",
-        "EM_ANALISE",
-        "PENDENCIA",
-        "APROVADO",
-        "CONTRATO_EMITIDO",
-        "CONTRATO_ASSINADO",
-        "RECUSADO"
-      ]
-    },
-    "public.tipo_retorno_caixa": {
-      "name": "tipo_retorno_caixa",
-      "schema": "public",
-      "values": [
-        "EXIGENCIA",
-        "APROVACAO",
-        "RECUSA",
-        "CONTRATO_EMITIDO"
+        "CANCELAMENTO",
+        "LIBERACAO_DE_ACESSO"
       ]
     }
   },

@@ -55,5 +55,16 @@ export abstract class DocumentoStorage {
 	/** URL de leitura com prazo em segundos. */
 	abstract signedDownloadUrl(path: string, expiresInSeconds: number): Promise<SignedUrl>
 
+	/**
+	 * Traz o arquivo para dentro da API, em vez de assinar uma URL para outro lado buscar.
+	 *
+	 * É o que `BaixarDocumento` precisa: o carimbo é desenhado no servidor, então os bytes
+	 * têm que passar por aqui antes de virar resposta HTTP — uma URL assinada não serve
+	 * porque não há como carimbar o que o cliente baixa direto do storage.
+	 */
+	abstract metadados(path: string): Promise<{ tamanhoBytes: number; contentType: string }>
+
+	abstract baixar(path: string): Promise<{ bytes: Uint8Array; contentType: string }>
+
 	abstract remove(path: string): Promise<void>
 }

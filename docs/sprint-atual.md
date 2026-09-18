@@ -13,8 +13,8 @@ histórico está resumido em "Sprints anteriores".
 | Responsável | Tarefa | Estado |
 |---|---|---|
 | Gabriel | [API · Interesse, negociação e solicitações administrativas](https://app.clickup.com/t/86e34a8u0) | **concluída** — PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) |
-| Gabriel | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | **implementada e validada localmente** — `feat/financiamento-caixa` |
-| Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | entra agora |
+| Gabriel | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | **em revisão** — PR [#32](https://github.com/GabrielFpaiva/dw-aprova/pull/32) |
+| Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | **concluída na branch** — PR [#30](https://github.com/GabrielFpaiva/dw-aprova/pull/30) |
 | Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
 
 ### Ordem, e por quê
@@ -45,10 +45,11 @@ validação estão registradas nesta branch; o board não foi alterado nesta exe
   e `GET /financiamento` com os cinco campos públicos e identidade do contexto.
 - A abertura avança a negociação; a assinatura chama a regra comercial que reserva a
   unidade. A rota comercial não pode mais produzir `CONTRATO_ASSINADO` diretamente.
-- Migration **0010_curved_lord_tyger**: três tabelas com RLS, unicidade parcial do processo
+- Migration **0012_rare_wilson_fisk**: três tabelas com RLS, unicidade parcial do processo
   vivo e do protocolo, checks de resolução, encerramento, envio e valores da simulação.
-  É a próxima livre da `main`. A `feat/documento` também tem uma 0010: quem integrar depois
-  precisa renumerar/regenerar a migration e seu snapshot no rebase.
+  Nasceu como 0010 e foi regerada como 0012 ao integrar a `main`, que trouxe a 0010 e a 0011
+  de documento. O SQL saiu idêntico ao original — a renumeração mexeu só no journal e no
+  snapshot.
 
 Decisões que detalham os pontos abertos da spec:
 
@@ -72,6 +73,35 @@ Validação em **18/09**, com Postgres local na porta 5437:
   unidade, constraints reais, contratos dos repositórios e rotas HTTP/permissões cobertos.
 
 Documento, auditoria, notificações e telas permanecem nas tasks próprias da spec.
+
+## Entrega de Documento — 18/09
+
+`API · Documento, acesso que expira e download registrado` está na PR
+[#30](https://github.com/GabrielFpaiva/dw-aprova/pull/30). A migration **0010** cria
+`documento`, `evento_documento` e `acesso_documento`, com RLS, índice único parcial para
+documentos vivos e triggers que impedem alteração dos registros append-only até pela role
+proprietária das tabelas.
+
+O módulo entrega upload em duas etapas, revisão, devolução, checklist, fila de correções,
+acesso que expira 30 dias após o encerramento da negociação e concessão posterior pelo admin
+na fila existente de solicitações. O onboarding alimenta o contador da `Jornada`. O download
+passa pela API, gera PDF carimbado e registra a finalidade declarada.
+
+Três decisões da implementação complementam a spec:
+
+- O app envia por `POST /documentos/onboarding`; o Hub usa `POST /documentos`. Rotas iguais
+  no mesmo Hono fariam só a primeira funcionar.
+- `solicitacao` declara o port `ConcessoesDeAcesso`, implementado por `documento`, para manter
+  a regra dos 30 dias e a persistência no módulo que as possui.
+- `REVOKE` sozinho não protege uma tabela contra a própria role dona; a migration também
+  instala triggers para barrar `UPDATE` e `DELETE`.
+
+Validação em **18/09**, com Postgres local na porta 5437:
+
+- `NX_SKIP_NX_CACHE=true bun run tsc`: passou nos dois projetos.
+- `bun run lint`: 402 arquivos, zero diagnósticos.
+- `bun run test`: **779 testes, zero falhas** — 769 na API em 92 arquivos, 10 no site.
+- API iniciou em `localhost:3334` sem erro de injeção de dependência.
 
 ## Entrega da sprint anterior — 11/09
 
@@ -156,14 +186,14 @@ exigiria transação distribuída entre Postgres e Auth.
 | Fundação | Bun + Nx, Hono, Zod, DI, transações e CI configurados |
 | Jornada | 15 estados, `GET /jornada`; os 4 defeitos conhecidos, corrigidos |
 | Auth | JWT/JWKS, perfil ativo e papel em `usuario`, autorização no `Handler`; convite com token hasheado |
-| Banco | Migrations até 0010 nesta branch; Supabase local na 5437 |
+| Banco | Treze migrations Drizzle; Supabase local na 5437 |
 | Storage | Implementação real e mock; bucket privado e URLs assinadas |
 | Estoque | `Empreendimento` e `Unidade` com estados e histórico |
 | Cliente e Lead | Carteira, fila de leads e alcance por papel |
 | Equipe | Convite, papéis, código do corretor, redistribuição individual e em lote |
-| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — em `feat/negociacao`, ainda não na `main` |
-| Financiamento | Processo, simulação, retorno e rotas da API implementados e validados em `feat/financiamento-caixa` |
-| Documento | Nada além da infra de storage |
+| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — na `main` desde a PR #28 |
+| Financiamento | Processo, simulação, retorno e rotas da API — PR #32 aberta |
+| Documento | Agregado, regras de acesso, upload, revisão, download carimbado e auditoria — PR #30 aberta |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
 | App | `packages/app` ainda não existe |
 | Hub | Rotas e telas `/dwhub` ainda não existem; há wireframes e especificações |

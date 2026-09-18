@@ -1,7 +1,6 @@
-import { db } from '@shared/db/drizzle'
 import { type InstanceRegistry, registerAll } from '@shared/types/Registry'
-import { sql } from 'drizzle-orm'
 import { type DependencyContainer, container as rootContainer } from 'tsyringe-neo'
+import { truncar } from './semear'
 
 export type TestMode = 'mock' | 'integration' | 'real'
 
@@ -33,9 +32,7 @@ export class TestBed {
 
 	async reset(): Promise<void> {
 		if (this.mode === 'mock') return
-		for (const table of this.tables) {
-			await db.execute(sql.raw(`TRUNCATE TABLE "${table}" CASCADE`))
-		}
+		await truncar(this.tables)
 	}
 
 	async destroy(): Promise<void> {
