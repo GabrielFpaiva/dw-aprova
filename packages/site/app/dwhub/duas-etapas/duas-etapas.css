@@ -1,0 +1,148 @@
+/*
+ * Tela 02 — Verificação em duas etapas. Valores exatos de
+ * docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md (secoes 1, 2 e 3).
+ * Não alterar cores/medidas aqui sem conferir esse doc primeiro.
+ */
+
+.dwhub-mfa-copy h1 {
+	margin: 0 0 8px;
+	color: #16203a; /* $text-primary */
+	font-size: 30px;
+	font-weight: 700;
+}
+
+.dwhub-mfa-copy p {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-mfa-form {
+	display: flex;
+	flex-direction: column;
+	gap: 26px;
+}
+
+.dwhub-mfa-digitos {
+	display: flex;
+	gap: 12px;
+}
+
+.dwhub-mfa-digito {
+	flex: 1 1 0;
+	height: 64px;
+	min-width: 0;
+	border-radius: 14px; /* $radius-ctrl */
+	border: 1px solid #d7dce5; /* $border */
+	background: #ffffff; /* $surface */
+	color: #16203a; /* $text-primary */
+	font-family: inherit;
+	font-size: 24px;
+	font-weight: 700;
+	text-align: center;
+	outline: none;
+	transition: border-color 0.15s ease;
+}
+
+.dwhub-mfa-digito:focus {
+	border-color: #12284c; /* $navy — foco */
+}
+
+.dwhub-mfa-digito:disabled {
+	opacity: 0.6;
+}
+
+.dwhub-mfa-ajuda {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-mfa-erro {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 14px 16px;
+	border-radius: 16px; /* $radius-card */
+	background: #fbeae7; /* $danger-soft */
+	color: #c0392b; /* $danger */
+}
+
+.dwhub-mfa-erro-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 28px;
+	height: 28px;
+	border-radius: 999px;
+	background: #c0392b; /* $danger */
+	color: #ffffff;
+}
+
+.dwhub-mfa-erro-texto {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.dwhub-mfa-botao {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 52px;
+	border-radius: 14px; /* $radius-ctrl */
+	border: none;
+	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%);
+	color: #16203a; /* $text-primary — texto escuro sobre o gradiente, nao branco */
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.dwhub-mfa-botao:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.dwhub-mfa-rodape {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	text-align: center;
+}
+
+.dwhub-mfa-reenviar {
+	background: none;
+	border: none;
+	padding: 0;
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	color: #157a45; /* $green-dark */
+	cursor: pointer;
+}
+
+.dwhub-mfa-reenviar:disabled {
+	color: #8a93a5; /* $text-muted */
+	cursor: not-allowed;
+}
+
+.dwhub-mfa-recuperacao {
+	background: none;
+	border: none;
+	padding: 0;
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	color: #8a93a5; /* $text-muted — link desabilitado, sem fluxo de recuperacao nesta spec */
+	text-decoration: none;
+	cursor: not-allowed;
+}
