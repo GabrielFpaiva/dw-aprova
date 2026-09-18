@@ -52,6 +52,18 @@ describe('ConvidarUsuario', () => {
 		expect(email.enviados[0]?.html).toContain(token)
 	})
 
+	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
+		const { token } = await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			como(Papel.ADMIN_GERAL),
+		)
+
+		const html = email.enviados[0]?.html ?? ''
+		expect(html).toContain(`/dwhub/convite/${token}?`)
+		expect(html).toContain(encodeURIComponent(EMAIL))
+		expect(html).toContain('nome=Novato')
+	})
+
 	it('devolve o token uma vez, e guarda só o hash', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },

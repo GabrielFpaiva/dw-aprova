@@ -15,14 +15,24 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
 /**
- * Sem link: a tela que consome o token (`AceitarConvite`) ainda não tem rota decidida no
- * Hub. O e-mail entrega o que hoje só existia na resposta da API — o administrador copiava
- * e repassava; agora o convidado recebe direto.
+ * `HUB_URL` é a mesma app Next do site, sob `/dwhub`. A rota `/dwhub/convite/[token]` (tela
+ * 04) já existe e documenta o contrato `?email=&nome=`: sem eles a conta ainda nasce
+ * normalmente, só o enroll de MFA não consegue abrir sessão sozinho depois — ver o
+ * comentário no topo de `packages/site/app/dwhub/convite/[token]/page.tsx`.
  */
-function corpoDoConvite(nome: string, token: string, expiraEm: Date): string {
+function linkDoConvite(token: string, email: string, nome: string): string {
+	const base = process.env.HUB_URL ?? 'http://localhost:3000'
+	const query = new URLSearchParams({ email, nome })
+	return `${base}/dwhub/convite/${token}?${query.toString()}`
+}
+
+/** O e-mail entrega o que hoje só existia na resposta da API — o administrador copiava e
+ * repassava; agora o convidado recebe o link direto, pronto para abrir. */
+function corpoDoConvite(nome: string, token: string, email: string, expiraEm: Date): string {
+	const link = linkDoConvite(token, email, nome)
 	return `<p>Olá, ${nome}.</p>
-<p>Você foi convidado para a equipe do DW Aprova. Use este código para criar sua senha:</p>
-<p><strong>${token}</strong></p>
+<p>Você foi convidado para a equipe do DW Aprova. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
+<p><a href="${link}">${link}</a></p>
 <p>Válido até ${expiraEm.toLocaleString('pt-BR')}.</p>`
 }
 
@@ -106,7 +116,7 @@ export class ConvidarUsuario extends Handler<
 		await this.emailProvider.enviar({
 			para: convite.email,
 			assunto: 'Você foi convidado para o DW Aprova',
-			html: corpoDoConvite(convite.nome, token, convite.expiraEm),
+			html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
 		})
 
 		return { id: convite.id.value, token, expiraEm: convite.expiraEm }
