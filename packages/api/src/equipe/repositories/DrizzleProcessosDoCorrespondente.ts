@@ -16,8 +16,8 @@ import { type MovimentoDeProcesso, ProcessosDoCorrespondente } from './Processos
  * derivada**, nunca coluna: contador denormalizado em `usuario` divergiria da fonte no
  * primeiro erro de transação, e a divergência apareceria como distribuição injusta.
  *
- * Quando `ProcessoCaixa` nascer, é este arquivo que troca de tabela. A interface e os
- * usecases seguem iguais — foi para isso que o port existiu antes da tabela.
+ * A carga continua sendo a negociação: a atribuição já cria trabalho antes de abrir
+ * processo bancário. Ver seção 5 de docs/superpowers/specs/2026-09-17-financiamento-caixa-design.md.
  */
 const TERMINAIS = [...ETAPAS_TERMINAIS]
 

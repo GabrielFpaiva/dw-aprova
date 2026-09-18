@@ -1,0 +1,42 @@
+import type { RouteRegistrar } from '@shared/http/App'
+import {
+	AbrirProcessoCaixa,
+	AvancarEtapaBancaria,
+	ListarPendencias,
+	ListarProcessos,
+	ObterProcesso,
+	RegistrarContratoAssinado,
+	RegistrarEnvioACaixa,
+	RegistrarRetorno,
+	RegistrarSimulacao,
+	ResolverPendencia,
+} from '../usecases'
+export const ERROS_FINANCIAMENTO = {
+	PROCESSO_NAO_ENCONTRADO: 404,
+	NEGOCIACAO_NAO_ENCONTRADA: 404,
+	RETORNO_NAO_ENCONTRADO: 404,
+	PROCESSO_JA_ABERTO: 409,
+	PROTOCOLO_JA_USADO: 409,
+	PENDENCIA_JA_RESOLVIDA: 409,
+	NEGOCIACAO_ENCERRADA: 409,
+	TRANSICAO_DE_PROCESSO_INVALIDA: 422,
+	PROCESSO_CORROMPIDO: 422,
+	SIMULACAO_INVALIDA: 422,
+	RETORNO_NAO_ADMITE_RESOLUCAO: 422,
+	TRANSICAO_DE_NEGOCIACAO_INVALIDA: 422,
+	TRANSICAO_DE_UNIDADE_INVALIDA: 422,
+	UNIDADE_INDISPONIVEL: 409,
+}
+export const rotasInternas: RouteRegistrar = rota => {
+	const opcoes = { erros: ERROS_FINANCIAMENTO }
+	rota.post('/processos-caixa', AbrirProcessoCaixa, { ...opcoes, status: 201 })
+	rota.get('/processos-caixa', ListarProcessos, opcoes)
+	rota.get('/processos-caixa/pendencias', ListarPendencias, opcoes)
+	rota.get('/processos-caixa/:id', ObterProcesso, opcoes)
+	rota.post('/processos-caixa/:id/simulacoes', RegistrarSimulacao, { ...opcoes, status: 201 })
+	rota.post('/processos-caixa/:id/envio', RegistrarEnvioACaixa, opcoes)
+	rota.patch('/processos-caixa/:id/etapa', AvancarEtapaBancaria, opcoes)
+	rota.post('/processos-caixa/:id/retornos', RegistrarRetorno, { ...opcoes, status: 201 })
+	rota.patch('/processos-caixa/:id/retornos/:retornoId/resolucao', ResolverPendencia, opcoes)
+	rota.post('/processos-caixa/:id/contrato-assinado', RegistrarContratoAssinado, opcoes)
+}

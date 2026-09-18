@@ -1,5 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -43,6 +45,28 @@ const ETAPAS_QUE_ADMITEM_TROCA: ReadonlySet<EtapaNegociacao> = new Set([
 export function exigirEtapaQueAdmiteTroca(etapa: EtapaNegociacao): void {
 	if (!ETAPAS_QUE_ADMITEM_TROCA.has(etapa)) {
 		throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_TROCA', { etapa })
+	}
+}
+
+/**
+ * A troca não passa por cima de um financiamento de pé.
+ *
+ * `TROCA_DE_UNIDADE` é permitida em `FINANCIAMENTO_EM_ANDAMENTO`, e a etapa sozinha não diz
+ * se existe processo aberto: depois de uma recusa da Caixa a negociação continua ali, e a
+ * troca é justamente a saída prevista. O que não pode é trocar com o processo vivo — o
+ * protocolo, a simulação e o contrato emitido são do imóvel antigo, e a assinatura bancária
+ * reservaria o novo como se o contrato fosse dele.
+ *
+ * Cobrada na abertura, para não prender a unidade nova por um pedido que não vai ser
+ * aprovado, e de novo na aprovação, porque o processo pode nascer entre as duas.
+ */
+export async function exigirSemFinanciamentoVivo(
+	processos: ProcessoCaixaRepository,
+	negociacaoId: string,
+	tx: Transaction,
+): Promise<void> {
+	if (await processos.findVivoDaNegociacao(negociacaoId, tx)) {
+		throw new BaseError<ApplicationErrors>('TROCA_COM_FINANCIAMENTO_VIVO', { negociacaoId })
 	}
 }
 
@@ -124,6 +148,7 @@ export class AprovarSolicitacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
 		private readonly concessoes: ConcessoesDeAcesso,
+		private readonly processos: ProcessoCaixaRepository,
 	) {
 		super()
 	}
@@ -135,10 +160,14 @@ export class AprovarSolicitacao extends Handler<
 			const solicitacao = await carregarSolicitacao(this.solicitacoes, input.id, transaction)
 
 			/**
-			 * O administrador geral alcança tudo, então aqui é `findById` e não o alcance por
-			 * carteira — a fila desta tela não é de ninguém em particular.
+			 * O administrador geral alcança tudo, então aqui não é o alcance por carteira — a
+			 * fila desta tela não é de ninguém em particular. Mas é leitura travada: a troca e o
+			 * cancelamento gravam a negociação logo abaixo, e sem a trava decidiriam em cima de
+			 * uma etapa que o financiamento pode ter mudado no meio do caminho. A liberação não
+			 * grava a negociação e paga a trava à toa — é uma linha, e uma leitura só é mais
+			 * simples do que dois caminhos de leitura nesta tela.
 			 */
-			const negociacao = await this.negociacoes.findById(solicitacao.negociacaoId.value, transaction)
+			const negociacao = await this.negociacoes.findByIdTravada(solicitacao.negociacaoId.value, transaction)
 			if (!negociacao) {
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCONTRADA', {
 					id: solicitacao.negociacaoId.value,
@@ -163,6 +192,7 @@ export class AprovarSolicitacao extends Handler<
 			/** A etapa pode ter avançado entre a abertura e esta decisão — checa de novo. */
 			if (solicitacao.tipo === TipoSolicitacao.TROCA_DE_UNIDADE) {
 				exigirEtapaQueAdmiteTroca(negociacao.etapa)
+				await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 			}
 
 			/** A decisão depois das checagens acima: se já foi decidida, nenhuma unidade se move. */

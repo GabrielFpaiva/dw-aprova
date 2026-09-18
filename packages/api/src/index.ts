@@ -10,6 +10,11 @@ import {
 	rotasInternas as rotasEstoqueInternas,
 } from '@estoque/handlers'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import {
+	rotasExternas as financiamentoExterno,
+	rotasInternas as financiamentoInterno,
+} from '@financiamento/handlers'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as rotasJornada } from '@jornada/handlers'
@@ -35,6 +40,7 @@ registerAll(container, EQUIPE_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
+registerAll(container, FINANCIAMENTO_REGISTRY.real)
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
@@ -53,6 +59,8 @@ const app = createApp(
 		negociacaoExterno,
 		negociacaoInterno,
 		solicitacaoInterno,
+		financiamentoInterno,
+		financiamentoExterno,
 	],
 	{ origens },
 )

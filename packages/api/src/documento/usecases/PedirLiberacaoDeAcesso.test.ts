@@ -11,6 +11,7 @@ import {
 	MockEventoDocumentoRepository,
 } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -50,6 +51,7 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 	let unidades: MockUnidadeRepository
 	let acessos: MockAcessoDocumentoRepository
 	let concessoes: ConcessoesDeAcessoAoDocumento
+	let processos: MockProcessoCaixaRepository
 	let abrirSolicitacao: AbrirSolicitacao
 	let pedirLiberacaoDeAcesso: PedirLiberacaoDeAcesso
 
@@ -59,7 +61,8 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 		unidades = new MockUnidadeRepository()
 		acessos = new MockAcessoDocumentoRepository()
 		concessoes = new ConcessoesDeAcessoAoDocumento(acessos)
-		abrirSolicitacao = new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes)
+		processos = new MockProcessoCaixaRepository(negociacoes)
+		abrirSolicitacao = new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos)
 		pedirLiberacaoDeAcesso = new PedirLiberacaoDeAcesso(abrirSolicitacao)
 	})
 
@@ -192,7 +195,7 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 			{ negociacaoId, motivo: 'preciso conferir um dado com a Caixa' },
 			corretor,
 		)
-		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute(
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
 			{ id: solicitacaoId },
 			admin,
 		)

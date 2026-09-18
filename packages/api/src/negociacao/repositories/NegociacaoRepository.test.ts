@@ -4,7 +4,10 @@ import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
+import { db } from '@shared/db/drizzle'
+import { negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -16,6 +19,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { MockNegociacaoRepository } from './MockNegociacaoRepository'
 import { NegociacaoRepository } from './NegociacaoRepository'
 
@@ -138,6 +142,43 @@ describe('NegociacaoRepository', () => {
 		await repository.save(await nova(UNIDADE_A))
 
 		expect(await repository.findMany({ tipo: 'NENHUMA' }, PAGINA_INTEIRA)).toEqual([])
+	})
+
+	/**
+	 * A garantia que `AvancarEtapa`, `AprovarSolicitacao` e `AbrirProcessoCaixa` compram: a
+	 * segunda transação a mexer na mesma negociação espera a primeira commitar, em vez de
+	 * decidir em cima de uma etapa que já mudou e regravar por cima.
+	 */
+	it('findByIdTravada segura a linha até o fim da transação', async () => {
+		const negociacao = await nova(UNIDADE_A)
+		await repository.save(negociacao)
+
+		let concorrenteTerminou = false
+		let concorrente: Promise<unknown> = Promise.resolve()
+
+		await db.transaction(async tx => {
+			expect((await repository.findByIdTravada(negociacao.id.value, tx))?.id.value).toBe(negociacao.id.value)
+
+			concorrente = db
+				.update(negociacaoTable)
+				.set({ etapa: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO })
+				.where(eq(negociacaoTable.id, negociacao.id.value))
+				.then(() => {
+					concorrenteTerminou = true
+				})
+
+			await Bun.sleep(200)
+			expect(concorrenteTerminou).toBe(false)
+		})
+
+		await concorrente
+		expect(concorrenteTerminou).toBe(true)
+	})
+
+	it('findByIdTravada devolve null para id que não existe', async () => {
+		await db.transaction(async tx => {
+			expect(await repository.findByIdTravada(randomUUID(), tx)).toBeNull()
+		})
 	})
 
 	/**

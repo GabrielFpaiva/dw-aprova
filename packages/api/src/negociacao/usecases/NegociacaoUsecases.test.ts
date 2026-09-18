@@ -69,9 +69,13 @@ describe('negociacao · usecases', () => {
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 	})
 
-	it('o contrato assinado reserva a unidade, e a entrega vende', async () => {
+	it('o contrato assinado pelo financiamento reserva a unidade, e a entrega vende', async () => {
 		await avancar()
-		await avancar()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.RESERVADA)
 
 		await avancar()
@@ -80,12 +84,26 @@ describe('negociacao · usecases', () => {
 
 	it('não avança depois de entregue', async () => {
 		await avancar()
-		await avancar()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
 		await avancar()
 
 		const { error } = await tryCatchAsync(() => avancar())
 
 		expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+	})
+
+	it('a rota comercial não assina o contrato nem aceitando um campo de origem', async () => {
+		await avancar()
+		await expect(
+			new AvancarEtapa(negociacoes, unidades).execute(
+				{ id: negociacaoId, origem: 'financiamento' },
+				corretor,
+			),
+		).rejects.toThrow('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 	})
 
 	it('o corretor de outra carteira não avança etapa alheia', async () => {
