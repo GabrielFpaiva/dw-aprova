@@ -4,7 +4,6 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { MockEmailProvider } from './MockEmailProvider'
 import { ResendEmailProvider } from './ResendEmailProvider'
 
-
 function codigo(error: unknown): string {
 	return (error as BaseError).code
 }
