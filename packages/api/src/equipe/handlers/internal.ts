@@ -5,6 +5,7 @@ import {
 	DesativarUsuario,
 	EditarPermissoes,
 	ListarEquipe,
+	MeuPerfil,
 	RedistribuirProcessos,
 } from '@equipe/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
@@ -47,6 +48,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.get('/equipe', ListarEquipe)
+	rota.get('/equipe/me', MeuPerfil, { erros: { USUARIO_NAO_ENCONTRADO: 404 } })
 	rota.patch('/equipe/:id/ativo', DesativarUsuario, {
 		erros: { ...NAO_ENCONTRADO, ULTIMO_ADMIN_GERAL: 409, NAO_PODE_DESATIVAR_A_SI_MESMO: 422 },
 	})
