@@ -17,6 +17,13 @@ import { defineConfig, devices } from '@playwright/test'
  * `page.route()` nos próprios testes (`e2e/helpers/supabase-mock.ts`) ou, quando reproduzir
  * o formato exato da resposta do Supabase seria frágil demais, deliberadamente não
  * cobertos — ver `e2e/*.spec.ts` para a decisão caso a caso.
+ *
+ * `baseURL`/`webServer.url` usam `localhost`, não `127.0.0.1`: o Next 16 com Turbopack
+ * bloqueia recursos de dev (`/_next/hmr` e, na prática, a hidratação inteira do client) para
+ * origens fora de `allowedDevOrigins`, e `127.0.0.1` não bate com `localhost` para esse
+ * efeito — a página carrega (SSR), mas nenhum componente cliente chega a hidratar (nenhum
+ * `useEffect` roda). Confirmado depurando com um script Playwright avulso comparando
+ * `http://127.0.0.1:3100` (quebrado) com `http://localhost:3100` (funciona).
  */
 export default defineConfig({
 	testDir: './e2e',
@@ -28,7 +35,7 @@ export default defineConfig({
 	timeout: 30_000,
 
 	use: {
-		baseURL: 'http://127.0.0.1:3100',
+		baseURL: 'http://localhost:3100',
 		trace: 'retain-on-failure',
 	},
 
@@ -41,14 +48,14 @@ export default defineConfig({
 
 	webServer: {
 		command: 'bun x next dev --port 3100',
-		url: 'http://127.0.0.1:3100',
+		url: 'http://localhost:3100',
 		reuseExistingServer: !process.env.CI,
 		timeout: 120_000,
 		env: {
 			NEXT_PUBLIC_SUPABASE_URL: 'https://fake-project.supabase.co',
 			NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fake-anon-key-para-e2e',
-			NEXT_PUBLIC_API_URL: 'http://127.0.0.1:3101',
-			NEXT_PUBLIC_SITE_URL: 'http://127.0.0.1:3100',
+			NEXT_PUBLIC_API_URL: 'http://localhost:3101',
+			NEXT_PUBLIC_SITE_URL: 'http://localhost:3100',
 		},
 	},
 })
