@@ -1,0 +1,45 @@
+# Blueprint do Render para a API. Servidor contínuo (plan starter, sem sleep) porque upload
+# de documento e chamadas externas (Resend, Supabase Storage) não cabem em função serverless.
+#
+# Variáveis marcadas com `sync: false` não têm valor aqui: preencha no painel do Render,
+# em Environment. Os valores de referência estão em `.env.example`.
+services:
+  - type: web
+    name: dw-aprova-api
+    runtime: docker
+    dockerfilePath: ./packages/api/Dockerfile
+    dockerContext: .
+    region: virginia
+    plan: starter
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    # Roda a migration antes de trocar para a nova versão, contra o mesmo DATABASE_URL da API.
+    preDeployCommand: bun x drizzle-kit migrate --config=packages/api/drizzle.config.ts
+    envVars:
+      - key: PORT
+        value: 3333
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_JWKS_URL
+        sync: false
+      - key: AUTH_JWT_SECRET
+        sync: false
+      - key: CLIENTE_TOKEN_SECRET
+        sync: false
+      - key: CLIENTE_TOKEN_TTL_SEGUNDOS
+        value: "1800"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET_DOCUMENTOS
+        value: documentos
+      - key: CORS_ORIGINS
+        sync: false
+      # Render fica na frente da API com o próprio proxy: um salto confiável.
+      - key: RATE_LIMIT_PROXIES_CONFIAVEIS
+        value: "1"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
