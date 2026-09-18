@@ -1,0 +1,29 @@
+import { EnviarDocumentoDoOnboarding } from '@documento/usecases'
+import type { RouteRegistrar } from '@shared/http/App'
+
+/** Rotas que o app do cliente chama. */
+export const rotasExternas: RouteRegistrar = rota => {
+	/**
+	 * `/documentos/onboarding`, e não `/documentos` como `handlers/internal.ts` já usa para
+	 * `IniciarAnexo`: caminho deliberadamente distinto do Hub, não reordenação.
+	 *
+	 * As duas rotas moram no mesmo `Hono` (`src/index.ts` registra `rotasExternas` e
+	 * `rotasInternas` no mesmo app, sem prefixo). Testado empiricamente: quando dois
+	 * `app.post()` registram o mesmo método e caminho exatos, o Hono dá controle exclusivo ao
+	 * primeiro handler registrado — o segundo nunca é alcançado, porque `Router.ts` responde
+	 * direto, sem `next()`, e não há fallthrough. Se este POST disputasse `/documentos` com o
+	 * Hub, a ordem de registro em `src/index.ts` decidiria para sempre qual dos dois usecases
+	 * responde — e o outro pararia de funcionar em silêncio, sem teste nenhum acusando.
+	 *
+	 * Por isso um caminho próprio, o mesmo padrão de `/negociacao` (singular, externo) vs.
+	 * `/negociacoes` (interno) e de `/empreendimentos` vs. `/empreendimentos-admin`. Não
+	 * "arrume" isto voltando as duas para `/documentos`.
+	 */
+	rota.post('/documentos/onboarding', EnviarDocumentoDoOnboarding, {
+		status: 201,
+		erros: {
+			JORNADA_NAO_ENCONTRADA: 404,
+			TIPO_RENDA_NAO_ESCOLHIDO: 409,
+		},
+	})
+}

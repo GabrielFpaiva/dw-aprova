@@ -12,6 +12,7 @@ import {
 	BaixarDocumento,
 	ConfirmarAnexo,
 	DevolverDocumento,
+	EnviarDocumentoDoOnboarding,
 	IniciarAnexo,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
@@ -25,6 +26,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: BaixarDocumento, instance: BaixarDocumento },
 	{ token: ConfirmarAnexo, instance: ConfirmarAnexo },
 	{ token: DevolverDocumento, instance: DevolverDocumento },
+	{ token: EnviarDocumentoDoOnboarding, instance: EnviarDocumentoDoOnboarding },
 	{ token: IniciarAnexo, instance: IniciarAnexo },
 	{ token: ListarDevolvidosDoCorretor, instance: ListarDevolvidosDoCorretor },
 	{ token: ListarDocumentosDoCliente, instance: ListarDocumentosDoCliente },
@@ -36,8 +38,9 @@ const usecases: InstanceRegistry['mock'] = [
 /**
  * Só os tokens deste módulo. `NegociacaoRepository` vem do registry de negociação,
  * `ClienteRepository` do registry de cliente, `UsuarioRepository` do registry de equipe
- * (o nome de quem baixou, para `BaixarDocumento` carimbar) e `DocumentoStorage` e
- * `Carimbador` do `SHARED_REGISTRY` — no teste, passando todos ao `TestBed`; em produção,
+ * (o nome de quem baixou, para `BaixarDocumento` carimbar), `JornadaRepository` do registry
+ * de jornada (para `EnviarDocumentoDoOnboarding` alimentar o contador) e `DocumentoStorage`
+ * e `Carimbador` do `SHARED_REGISTRY` — no teste, passando todos ao `TestBed`; em produção,
  * pelo `src/index.ts`.
  */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
