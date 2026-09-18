@@ -1,3 +1,4 @@
+export * from './auditoria'
 export * from './cliente'
 export * from './documento'
 export * from './equipe'

@@ -1,6 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
+import { MockRegistroDeAcessoNegado } from '@shared/auth/MockRegistroDeAcessoNegado'
 import { Papel } from '@shared/auth/Papel'
+import { RegistroDeAcessoNegado } from '@shared/auth/RegistroDeAcessoNegado'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
 import { Hono } from 'hono'
@@ -116,6 +118,8 @@ beforeAll(() => {
 	container.register(Quebra, { useClass: Quebra })
 	container.register(Explode, { useClass: Explode })
 	container.register(QuemSouEu, { useClass: QuemSouEu })
+	// biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
+	container.registerSingleton(RegistroDeAcessoNegado as any, MockRegistroDeAcessoNegado)
 })
 
 async function chamar(caminho: string, init?: RequestInit) {
@@ -168,6 +172,29 @@ describe('createRouter', () => {
 
 		expect(status).toBe(403)
 		expect(body).toEqual({ error: 'NAO_AUTORIZADO' })
+	})
+
+	// biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
+	const registroDeAcessoNegado = () =>
+		container.resolve(RegistroDeAcessoNegado as any) as MockRegistroDeAcessoNegado
+
+	it('registra a recusa em auditoria, para o aviso da tela 05', async () => {
+		usuarioAtual = { id: 'u1', email: 'corretor@dwaprova.com.br', papel: Papel.CORRETOR }
+		const registro = registroDeAcessoNegado()
+
+		await chamar('/admin/1', json({ nome: 'Ana' }))
+
+		expect(registro.registros).toContainEqual({ usuarioId: 'u1', papel: Papel.CORRETOR, usecase: 'so_admin' })
+	})
+
+	it('não registra em auditoria quando o papel é aceito', async () => {
+		usuarioAtual = { id: 'u2', email: 'admin@dwaprova.com.br', papel: Papel.ADMIN_GERAL }
+		const registro = registroDeAcessoNegado()
+		const antes = registro.registros.length
+
+		await chamar('/admin/1', json({ nome: 'Ana' }))
+
+		expect(registro.registros.length).toBe(antes)
 	})
 
 	it('deixa passar o papel certo', async () => {
