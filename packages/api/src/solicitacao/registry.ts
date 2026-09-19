@@ -20,7 +20,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: RecusarSolicitacao, instance: RecusarSolicitacao },
 ]
 
-/** Só os tokens deste módulo; negociação e estoque vêm dos registries de origem. */
+/** Só os tokens deste módulo; negociação, estoque e financiamento vêm dos registries de origem. */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [{ token: SolicitacaoRepository, instance: MockSolicitacaoRepository }, ...usecases],
 	integration: [{ token: SolicitacaoRepository, instance: DrizzleSolicitacaoRepository }, ...usecases],

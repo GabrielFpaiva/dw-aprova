@@ -15,6 +15,12 @@ export type ApplicationErrors =
 	 */
 	| 'ETAPA_NAO_ADMITE_TROCA'
 	/**
+	 * Processo da Caixa vivo prende a negociação ao apartamento dele: protocolo, simulação e
+	 * contrato emitido são daquele imóvel, e o índice único do processo vivo ainda impediria
+	 * abrir um limpo para o novo. A saída é a recusa da Caixa ou o cancelamento da venda.
+	 */
+	| 'TROCA_COM_FINANCIAMENTO_VIVO'
+	/**
 	 * O "Pedir ao admin" só é legítimo depois que o acesso de fato expirou: negociação
 	 * aberta, ou encerrada há menos de `DIAS_DE_ACESSO_APOS_ENCERRAMENTO`, caem aqui — o
 	 * mesmo código, porque as duas telas de erro (409) dizem a mesma coisa ao corretor.

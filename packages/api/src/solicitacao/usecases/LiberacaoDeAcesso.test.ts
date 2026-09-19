@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -43,6 +44,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 	let negociacoes: MockNegociacaoRepository
 	let unidades: MockUnidadeRepository
 	let concessoes: MockConcessoesDeAcesso
+	let processos: MockProcessoCaixaRepository
 	let negociacaoId: string
 
 	beforeEach(() => {
@@ -50,6 +52,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
 		concessoes = new MockConcessoesDeAcesso()
+		processos = new MockProcessoCaixaRepository(negociacoes)
 		negociacaoId = ''
 	})
 
@@ -88,7 +91,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 	}
 
 	const pedir = (ctx = corretor) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute(
+		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
 			{
 				negociacaoId,
 				tipo: TipoSolicitacao.LIBERACAO_DE_ACESSO,
@@ -99,7 +102,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		)
 
 	const abrirTroca = (unidadeNovaId: string) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute(
+		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
 			{
 				negociacaoId,
 				tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
@@ -110,7 +113,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		)
 
 	const aprovar = (id: string) =>
-		new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes).execute({ id }, admin)
+		new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute({ id }, admin)
 
 	const recusar = (id: string, motivo: string) =>
 		new RecusarSolicitacao(solicitacoes, unidades).execute({ id, motivo }, admin)

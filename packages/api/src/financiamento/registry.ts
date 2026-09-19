@@ -1,0 +1,59 @@
+import type { InstanceRegistry } from '@shared/types/Registry'
+import {
+	DrizzleProcessoCaixaRepository,
+	DrizzleRetornoCaixaRepository,
+	DrizzleSimulacaoRepository,
+	MockProcessoCaixaRepository,
+	MockRetornoCaixaRepository,
+	MockSimulacaoRepository,
+	ProcessoCaixaRepository,
+	RetornoCaixaRepository,
+	SimulacaoRepository,
+} from './repositories'
+import {
+	AbrirProcessoCaixa,
+	AvancarEtapaBancaria,
+	ListarPendencias,
+	ListarProcessos,
+	ObterMeuFinanciamento,
+	ObterProcesso,
+	RegistrarContratoAssinado,
+	RegistrarEnvioACaixa,
+	RegistrarRetorno,
+	RegistrarSimulacao,
+	ResolverPendencia,
+} from './usecases'
+
+const usecases: InstanceRegistry['mock'] = [
+	{ token: AbrirProcessoCaixa, instance: AbrirProcessoCaixa },
+	{ token: RegistrarSimulacao, instance: RegistrarSimulacao },
+	{ token: RegistrarEnvioACaixa, instance: RegistrarEnvioACaixa },
+	{ token: AvancarEtapaBancaria, instance: AvancarEtapaBancaria },
+	{ token: RegistrarRetorno, instance: RegistrarRetorno },
+	{ token: ResolverPendencia, instance: ResolverPendencia },
+	{ token: RegistrarContratoAssinado, instance: RegistrarContratoAssinado },
+	{ token: ListarProcessos, instance: ListarProcessos },
+	{ token: ObterProcesso, instance: ObterProcesso },
+	{ token: ListarPendencias, instance: ListarPendencias },
+	{ token: ObterMeuFinanciamento, instance: ObterMeuFinanciamento },
+]
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: [
+		{ token: ProcessoCaixaRepository, instance: MockProcessoCaixaRepository },
+		{ token: SimulacaoRepository, instance: MockSimulacaoRepository },
+		{ token: RetornoCaixaRepository, instance: MockRetornoCaixaRepository },
+		...usecases,
+	],
+	integration: [
+		{ token: ProcessoCaixaRepository, instance: DrizzleProcessoCaixaRepository },
+		{ token: SimulacaoRepository, instance: DrizzleSimulacaoRepository },
+		{ token: RetornoCaixaRepository, instance: DrizzleRetornoCaixaRepository },
+		...usecases,
+	],
+	real: [
+		{ token: ProcessoCaixaRepository, instance: DrizzleProcessoCaixaRepository },
+		{ token: SimulacaoRepository, instance: DrizzleSimulacaoRepository },
+		{ token: RetornoCaixaRepository, instance: DrizzleRetornoCaixaRepository },
+		...usecases,
+	],
+}
