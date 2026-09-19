@@ -3,7 +3,7 @@ import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { TipoLembrete } from '@visita/enums'
-import { lembretesDevidos, linkDoGoogleAgenda, TITULO_DO_EVENTO } from '@visita/objects'
+import { lembretesDevidos, linkDaAgendaDaVisita } from '@visita/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LembreteRepository, VisitaRepository } from '@visita/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -80,13 +80,7 @@ export class ReagendarVisita extends Handler<
 			return {
 				inicioEm: visita.inicioEm,
 				fimEm: visita.fimEm,
-				linkDaAgenda: linkDoGoogleAgenda({
-					titulo: TITULO_DO_EVENTO,
-					inicioEm: visita.inicioEm,
-					fimEm: visita.fimEm,
-					local: visita.local,
-					descricao: visita.observacao,
-				}),
+				linkDaAgenda: linkDaAgendaDaVisita(visita),
 			}
 		})
 	}

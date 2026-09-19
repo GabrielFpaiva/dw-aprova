@@ -5,7 +5,7 @@ import { PaginaSchema } from '@shared/objects'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { EstadoVisita } from '@visita/enums'
-import { linkDoGoogleAgenda, TITULO_DO_EVENTO } from '@visita/objects'
+import { linkDaAgendaDaVisita } from '@visita/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { VisitaRepository } from '@visita/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -70,13 +70,7 @@ export class ListarVisitas extends Handler<
 				fimEm: visita.fimEm,
 				local: visita.local,
 				observacao: visita.observacao,
-				linkDaAgenda: linkDoGoogleAgenda({
-					titulo: TITULO_DO_EVENTO,
-					inicioEm: visita.inicioEm,
-					fimEm: visita.fimEm,
-					local: visita.local,
-					descricao: visita.observacao,
-				}),
+				linkDaAgenda: linkDaAgendaDaVisita(visita),
 			})),
 		}
 	}

@@ -37,3 +37,33 @@ export function linkDoGoogleAgenda(evento: EventoDaAgenda): string {
 
 	return `https://calendar.google.com/calendar/render?${parametros.toString()}`
 }
+
+/**
+ * O que `linkDoGoogleAgenda` precisa de uma visita — tipo estrutural, não a entidade
+ * `Visita`: `objects/` fica abaixo de `entities/` na dependência do agregado, e importar a
+ * classe aqui inverteria essa direção só para pegar quatro campos que ela já expõe por getter.
+ */
+export interface VisitaParaAgenda {
+	inicioEm: Date
+	fimEm: Date
+	local: string
+	observacao: string | null
+}
+
+/**
+ * Monta o link a partir da visita, com o título fixo de `TITULO_DO_EVENTO`.
+ *
+ * Existe porque `AgendarVisita`, `ReagendarVisita` e `ListarVisitas` extraíam os mesmos
+ * quatro campos da visita para montar o mesmo `EventoDaAgenda` — regra reescrita em três
+ * lugares diverge num deles, e pôr o rótulo da unidade no título exigiria lembrar de editar
+ * os três.
+ */
+export function linkDaAgendaDaVisita(visita: VisitaParaAgenda): string {
+	return linkDoGoogleAgenda({
+		titulo: TITULO_DO_EVENTO,
+		inicioEm: visita.inicioEm,
+		fimEm: visita.fimEm,
+		local: visita.local,
+		descricao: visita.observacao,
+	})
+}
