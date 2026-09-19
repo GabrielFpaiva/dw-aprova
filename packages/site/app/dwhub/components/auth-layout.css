@@ -11,7 +11,7 @@
 	display: flex;
 	min-height: 100vh;
 	background: #ffffff; /* $surface */
-	font-family: var(--fonte, 'Nunito Sans'), system-ui, sans-serif;
+	font-family: var(--fonte, "Nunito Sans"), system-ui, sans-serif;
 }
 
 .dwhub-auth-lateral {
@@ -71,7 +71,8 @@
 .dwhub-auth-formulario {
 	flex: 1;
 	display: flex;
-	align-items: center;
+	flex-direction: column;
+	justify-content: center;
 	padding: 0 120px;
 	min-width: 0;
 }
