@@ -21,6 +21,8 @@ import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
 import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
+import { rotasInternas as visitaInterno } from '@visita/handlers'
+import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
 import { container } from 'tsyringe-neo'
 
 registerAll(container, SHARED_REGISTRY.real)
@@ -32,6 +34,7 @@ registerAll(container, EQUIPE_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
+registerAll(container, VISITA_REGISTRY.real)
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
@@ -48,6 +51,7 @@ const app = createApp(
 		negociacaoExterno,
 		negociacaoInterno,
 		solicitacaoInterno,
+		visitaInterno,
 	],
 	{ origens },
 )
