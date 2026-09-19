@@ -23,7 +23,12 @@
 			"executor": "nx:run-commands",
 			"cache": true,
 			"inputs": ["{projectRoot}/lib/**/*", "{projectRoot}/components/**/*", "{projectRoot}/app/**/*"],
-			"options": { "command": "bun test", "cwd": "packages/site" }
+			"options": { "command": "bun test app lib", "cwd": "packages/site" }
+		},
+		"test-e2e": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": { "command": "bun run test:e2e", "cwd": "packages/site" }
 		}
 	}
 }
