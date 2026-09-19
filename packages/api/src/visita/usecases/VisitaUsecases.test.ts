@@ -46,6 +46,16 @@ describe('visita · usecases', () => {
 		return interesse
 	}
 
+	/** Um interesse que já passou da visita e escolheu a unidade. */
+	const comUnidadeEscolhida = async (corretorId: string | null = CORRETOR) => {
+		const interesse = Interesse.criar({ clienteId, unidadeId: randomUUID(), corretorId })
+		interesse.avancar()
+		interesse.avancar()
+		interesse.avancar()
+		await interesses.save(interesse)
+		return interesse
+	}
+
 	const entrada = (interesseId: string, inicioEm = daquiA(72)) => ({
 		interesseId,
 		inicioEm,
@@ -130,6 +140,14 @@ describe('visita · usecases', () => {
 
 		expect(segunda.id).not.toBe(primeira.id)
 		expect((await interesses.findById(interesse.id.value))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
+	})
+
+	it('agenda com o interesse em UNIDADE_ESCOLHIDA sem mexer na etapa', async () => {
+		const interesse = await comUnidadeEscolhida()
+
+		await agendar.execute(entrada(interesse.id.value), corretor)
+
+		expect((await interesses.findById(interesse.id.value))?.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
 	})
 
 	it('o interesse de outro corretor não existe para quem pergunta', async () => {

@@ -92,7 +92,7 @@ no código, não só no relato:
 - Concorrência provada **contra o Postgres**: `AgendarVisita.corrida.test.ts` — duas
   requisições simultâneas no mesmo interesse, uma vence e a outra recebe
   `VISITA_JA_AGENDADA`; e a transação perdedora não deixa lembrete órfão nem etapa avançada
-  para trás (visita, histórico e fila são um `withTransaction` só).
+  para trás (visita e fila são um `withTransaction` só).
 
 Duas decisões que o plano deixou em aberto e a implementação fechou, achadas no pre-flight
 scan antes de escrever código (`.superpowers/sdd/2026-09-18-visita/progress.md`):
@@ -139,8 +139,8 @@ http://localhost:3399` sem o erro `TypeInfo not known for "Object"`.
 - `NX_SKIP_NX_CACHE=true bun run tsc`: passou nos dois projetos (`site` e `api`), sem
   diagnóstico.
 - `bun run lint`: 369 arquivos, **zero erro**.
-- `NX_SKIP_NX_CACHE=true bun run test`: **686 testes no total** (676 na API em 78 arquivos,
-  10 no site), **685 passam, 1 falha** — `SupabaseDocumentoStorage · contrato > assina
+- `NX_SKIP_NX_CACHE=true bun run test`: **687 testes no total** (677 na API em 78 arquivos,
+  10 no site), **686 passam, 1 falha** — `SupabaseDocumentoStorage · contrato > assina
   leitura de arquivo que existe, com o prazo pedido`, em
   `src/shared/storage/DocumentoStorage.test.ts`. Pré-existente e sem relação com `Visita`: o
   `expiresAt` que o container Supabase devolve fica cerca de 9,9 h à frente do relógio do

@@ -14,6 +14,7 @@ import {
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/visitas', ListarVisitas)
 	rota.post('/visitas', AgendarVisita, {
+		status: 201,
 		erros: {
 			INTERESSE_NAO_ENCONTRADO: 404,
 			INTERESSE_ENCERRADO: 409,

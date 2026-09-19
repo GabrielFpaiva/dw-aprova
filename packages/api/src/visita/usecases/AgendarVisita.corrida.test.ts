@@ -8,6 +8,8 @@ import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { visitaLembrete as visitaLembreteTable, visita as visitaTable } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -20,7 +22,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { INSTANCE_REGISTRY } from '@visita/registry'
-import { LembreteRepository, VisitaRepository } from '@visita/repositories'
+import { VisitaRepository } from '@visita/repositories'
 import { AgendarVisita } from './AgendarVisita'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
@@ -32,7 +34,6 @@ describe('AgendarVisita · corrida', () => {
 	let usecase: AgendarVisita
 	let interesses: InteresseRepository
 	let visitas: VisitaRepository
-	let lembretes: LembreteRepository
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
@@ -48,7 +49,6 @@ describe('AgendarVisita · corrida', () => {
 		usecase = testBed.resolve(AgendarVisita)
 		interesses = testBed.resolve(InteresseRepository)
 		visitas = testBed.resolve(VisitaRepository)
-		lembretes = testBed.resolve(LembreteRepository)
 	})
 
 	beforeEach(async () => {
@@ -110,8 +110,15 @@ describe('AgendarVisita · corrida', () => {
 		const viva = await visitas.findVivaDoInteresse(interesseId)
 		expect(viva).not.toBeNull()
 
-		/** Só a fila da visita que venceu existe: três lembretes, nenhum órfão. */
-		expect(await lembretes.pendentesDaVisita(viva?.id.value as string)).toHaveLength(3)
+		/**
+		 * Contagem global, não só a fila da vencedora: se a transação perdedora tivesse
+		 * vazado uma visita e lembretes sob outro id, a asserção anterior passaria igual.
+		 * Só existe uma visita e uma fila de três lembretes no banco inteiro — nenhum órfão.
+		 */
+		const todas = await db.select().from(visitaTable)
+		expect(todas).toHaveLength(1)
+		const fila = await db.select().from(visitaLembreteTable)
+		expect(fila).toHaveLength(3)
 		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
 	})
 })

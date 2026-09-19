@@ -183,6 +183,11 @@ progresso da tela 25 mentir.
 Interesse já em `VISITA_AGENDADA` (remarcando depois de um cancelamento) agenda sem avançar:
 não há etapa para onde ir, e a etapa correta já é a atual.
 
+Interesse já em `UNIDADE_ESCOLHIDA` também agenda sem avançar, pela mesma razão. Esta spec
+não previu esse estado, mas previu o porquê da regra — recusar quem ninguém contatou ainda —
+e esse porquê não alcança quem já passou do contato e escolheu a unidade: visitar de novo
+antes de fechar é coisa que acontece no mundo real.
+
 **A visita não toca no estoque.** A unidade segue `DISPONIVEL`; quem a bloqueia é
 `IniciarNegociacao`. Duas visitas de clientes diferentes à mesma unidade convivem, como os
 interesses convivem.
@@ -245,7 +250,7 @@ Teste antes da implementação na entidade e nos usecases, como o CLAUDE.md exig
   provaria contra o mock justamente o que só o banco decide (FK e índice parcial).
 - **Contra o Postgres da 5437:** dois agendamentos simultâneos no mesmo interesse, provando
   que o índice parcial arbitra e que o segundo sai como `VISITA_JA_AGENDADA`; e o rollback
-  da transação deixando visita, histórico e lembretes todos ausentes.
+  da transação deixando visita e lembretes todos ausentes.
 - **Rotas e permissões:** as cinco rotas existem, montam seus usecases e respondem 401 sem
   sessão; corretor de fora da carteira não enxerga nem altera; correspondente recusado no
   agendamento e na listagem — os cinco usecases declaram a mesma lista de papéis, então

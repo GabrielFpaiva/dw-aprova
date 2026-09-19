@@ -31,7 +31,7 @@ export class MockLembreteRepository extends LembreteRepository {
 	async pendentesDaVisita(visitaId: string): Promise<Lembrete[]> {
 		return this.fila
 			.filter(l => l.visitaId === visitaId && l.estado === EstadoLembrete.PENDENTE)
-			.sort((a, b) => a.enviarEm.getTime() - b.enviarEm.getTime())
+			.sort((a, b) => a.enviarEm.getTime() - b.enviarEm.getTime() || a.id.localeCompare(b.id))
 			.map(l => ({ ...l }))
 	}
 }

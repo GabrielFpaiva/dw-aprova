@@ -77,12 +77,17 @@ export class AgendarVisita extends Handler<
 			}
 
 			/**
-			 * `VISITA_AGENDADA` também entra: é a remarcação depois de um cancelamento, e
-			 * nesse caso não há etapa para onde ir — a etapa correta já é a atual.
+			 * `VISITA_AGENDADA` e `UNIDADE_ESCOLHIDA` também agendam sem avançar etapa.
+			 * `VISITA_AGENDADA` é a remarcação depois de um cancelamento, e `UNIDADE_ESCOLHIDA`
+			 * é o cliente que já escolheu a unidade e volta para visitar de novo antes de
+			 * fechar — em ambos não há etapa para onde ir, a etapa correta já é a atual. O
+			 * porquê da regra é recusar quem ninguém contatou ainda, e isso não alcança quem
+			 * já passou do contato.
 			 */
 			if (
 				interesse.estado !== EstadoInteresse.CONTATO_REALIZADO &&
-				interesse.estado !== EstadoInteresse.VISITA_AGENDADA
+				interesse.estado !== EstadoInteresse.VISITA_AGENDADA &&
+				interesse.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA
 			) {
 				throw new BaseError<ApplicationErrors>('INTERESSE_SEM_CONTATO', {
 					id: interesse.id.value,
