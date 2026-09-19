@@ -16,6 +16,7 @@ histórico está resumido em "Sprints anteriores".
 | Cauet nunes | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | entra agora |
 | Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | entra agora |
 | Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
+| Gabriel | [API · Visita: agendamento e lembretes](https://app.clickup.com/t/86e34a8tf) | **concluída** — branch `feat/visita`, PR a abrir |
 
 ### Ordem, e por quê
 
@@ -71,6 +72,74 @@ Validação refeita em **16/09**, sobre os 25 commits, com o Postgres da 5437 de
 Com isso a branch virou a PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) e a
 task foi para `Concluídos`.
 
+## Entrega de Visita — 19/09
+
+`API · Visita: agendamento e lembretes` fechou as nove tasks do plano
+(`docs/superpowers/plans/2026-09-18-visita.md`), da entidade até as rotas do Hub. Verificado
+no código, não só no relato:
+
+- Migration **0010** com `visita`, `visita_historico` e `visita_lembrete`, RLS ligada, e o
+  índice único parcial `visita_interesse_viva_unica` (`unique (interesse_id) where estado =
+  'AGENDADA'`) — é ele, e não um `SELECT` no usecase, quem arbitra dois corretores agendando
+  no mesmo interesse ao mesmo tempo.
+- `Visita`: entidade com máquina de estados (`AGENDADA → REALIZADA | NAO_COMPARECEU |
+  CANCELADA`), repositório Mock e Drizzle com contrato testado contra o Postgres, fila de
+  lembretes (`visita_lembrete`, gravada e cancelada nas transições, nunca enviada), cinco
+  usecases (`AgendarVisita`, `ReagendarVisita`, `CancelarVisita`, `RegistrarDesfecho`,
+  `ListarVisitas`) e as cinco rotas internas do Hub, no molde de `interesse`.
+- `LinkDoGoogleAgenda`: URL do Google Agenda montada na API (sem chamada externa), para não
+  duplicar a regra de fuso horário em cada front.
+- Concorrência provada **contra o Postgres**: `AgendarVisita.corrida.test.ts` — duas
+  requisições simultâneas no mesmo interesse, uma vence e a outra recebe
+  `VISITA_JA_AGENDADA`; e a transação perdedora não deixa lembrete órfão nem etapa avançada
+  para trás (visita, histórico e fila são um `withTransaction` só).
+
+Duas decisões que o plano deixou em aberto e a implementação fechou, achadas no pre-flight
+scan antes de escrever código (`.superpowers/sdd/2026-09-18-visita/progress.md`):
+
+- Os helpers de teste `comInteresse()` e `comVisita()` reusavam sempre o mesmo cliente e a
+  mesma unidade; três testes que precisavam de dois interesses estouravam o índice único
+  `interesse_cliente_unidade_ativo_unico` antes de chegar onde queriam. Fechado: os testes
+  que criam dois interesses semeiam uma segunda unidade, como
+  `InteresseRepository.test.ts` já fazia — defeito do plano, não do desenho; o índice é da
+  `main` e está certo.
+- O plano descrevia o `beforeEach` com as quatro instâncias novas (`reagendar`, `cancelar`,
+  `desfecho`, `listar`) em comentário, sem dizer explicitamente que era para declarar e
+  instanciar ali. Fechado seguindo o `VisitaUsecases.test.ts` existente.
+
+Duas coisas que a spec (`docs/superpowers/specs/2026-09-18-visita-agendamento-e-lembretes-design.md`)
+já registrava e valem repetir aqui, porque afetam quem mexer na branch depois:
+
+- Esta é a terceira migration `0010` em aberto — `feat/documento` e
+  `feat/financiamento-caixa` também têm uma. É esperado: as três saíram da `main` em paralelo
+  porque nenhuma depende das outras duas. Quem integrar por último renumera a migration e
+  regenera o snapshot no rebase.
+- A fila de lembretes (`visita_lembrete`) é gravada nas transições — agendar, reagendar,
+  cancelar — mas **nada a lê nem a envia**. Disparo, `pg_cron` e o agregado `Notificacao` são
+  de `API · Auditoria, notificações e rotinas periódicas`
+  ([86e34a8w1](https://app.clickup.com/t/86e34a8w1), do Pablo); esta task só deixa a fila
+  pronta para ele.
+
+Validação final em **19/09**, sobre a branch `feat/visita` inteira, da raiz do repositório,
+com o Postgres da 5437 de pé:
+
+- `NX_SKIP_NX_CACHE=true bun run tsc`: passou nos dois projetos (`site` e `api`), sem
+  diagnóstico.
+- `bun run lint`: 369 arquivos, **8 erros** — todos pré-existentes em arquivos de tasks
+  anteriores desta mesma branch (`schema/visita.ts`, `Visita.test.ts`, `objects/Lembretes.ts`,
+  `objects/LinkDoGoogleAgenda.ts`, `visita/registry.ts`,
+  `repositories/DrizzleLembreteRepository.ts`, `repositories/DrizzleVisitaRepository.ts`,
+  `repositories/MockLembreteRepository.ts`), todos de formatação/ordenação de import. Não
+  foram corrigidos nesta task porque a task 9 é só prova de concorrência e a instrução da
+  branch proíbe `biome check --write` sem reler os imports de DI um por um — mexer nos oito
+  fica para quem tocar de novo em cada arquivo. Fica registrado como débito.
+- `NX_SKIP_NX_CACHE=true bun run test`: **686 testes no total** (676 na API em 78 arquivos,
+  10 no site), **685 passam, 1 falha** — `SupabaseDocumentoStorage · contrato > assina
+  leitura de arquivo que existe, com o prazo pedido`, em
+  `src/shared/storage/DocumentoStorage.test.ts`. Pré-existente e sem relação com `Visita`: o
+  `expiresAt` que o container Supabase devolve fica cerca de 9,9 h à frente do relógio do
+  host. Não investigada nem tocada nesta task.
+
 ## O board, em 11/09
 
 As quatro movimentações foram feitas: `86e35yk9g` (dívida técnica da Jornada) saiu de
@@ -123,6 +192,7 @@ exigiria transação distribuída entre Postgres e Auth.
 | Cliente e Lead | Carteira, fila de leads e alcance por papel |
 | Equipe | Convite, papéis, código do corretor, redistribuição individual e em lote |
 | Comercial | `Interesse`, `Negociacao` e `Solicitacao` — em `feat/negociacao`, ainda não na `main` |
+| Visita | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes (não disparada) — em `feat/visita`, ainda não na `main` |
 | Financiamento | Nada além do port `ProcessosDoCorrespondente` |
 | Documento | Nada além da infra de storage |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
