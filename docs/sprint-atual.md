@@ -121,18 +121,24 @@ já registrava e valem repetir aqui, porque afetam quem mexer na branch depois:
   pronta para ele.
 
 Validação final em **19/09**, sobre a branch `feat/visita` inteira, da raiz do repositório,
-com o Postgres da 5437 de pé:
+com o Postgres da 5437 de pé. A primeira rodada fechou com 8 erros de lint (formatação e
+ordenação de import) em oito arquivos do próprio módulo `visita`
+(`schema/visita.ts`, `Visita.test.ts`, `objects/Lembretes.ts`, `objects/LinkDoGoogleAgenda.ts`,
+`visita/registry.ts`, `repositories/DrizzleLembreteRepository.ts`,
+`repositories/DrizzleVisitaRepository.ts`, `repositories/MockLembreteRepository.ts`) — a
+validação final é o portão da branch inteira, e esses oito arquivos nasceram nela, então não
+são débito de outra task. Corrigidos com dois comandos estreitos em vez de
+`biome check --write` amplo, para não disparar `lint/style/useImportType` sobre os imports de
+token de DI (a armadilha registrada no `CLAUDE.md` do projeto): `biome format --write` nos
+cinco arquivos de formatação e `biome check --write --only=assist/source/organizeImports` nos
+três de ordenação. Conferido depois: nenhum `// biome-ignore lint/style/useImportType` sumiu
+(mesmas 7 ocorrências antes e depois), nenhum import de token de DI virou `import type`, e o
+boot em runtime (`bun run src/index.ts` contra o Postgres real) respondeu `api ouvindo em
+http://localhost:3399` sem o erro `TypeInfo not known for "Object"`.
 
 - `NX_SKIP_NX_CACHE=true bun run tsc`: passou nos dois projetos (`site` e `api`), sem
   diagnóstico.
-- `bun run lint`: 369 arquivos, **8 erros** — todos pré-existentes em arquivos de tasks
-  anteriores desta mesma branch (`schema/visita.ts`, `Visita.test.ts`, `objects/Lembretes.ts`,
-  `objects/LinkDoGoogleAgenda.ts`, `visita/registry.ts`,
-  `repositories/DrizzleLembreteRepository.ts`, `repositories/DrizzleVisitaRepository.ts`,
-  `repositories/MockLembreteRepository.ts`), todos de formatação/ordenação de import. Não
-  foram corrigidos nesta task porque a task 9 é só prova de concorrência e a instrução da
-  branch proíbe `biome check --write` sem reler os imports de DI um por um — mexer nos oito
-  fica para quem tocar de novo em cada arquivo. Fica registrado como débito.
+- `bun run lint`: 369 arquivos, **zero erro**.
 - `NX_SKIP_NX_CACHE=true bun run test`: **686 testes no total** (676 na API em 78 arquivos,
   10 no site), **685 passam, 1 falha** — `SupabaseDocumentoStorage · contrato > assina
   leitura de arquivo que existe, com o prazo pedido`, em
