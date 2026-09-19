@@ -1,2 +1,6 @@
 export * from './AgendarVisita'
+export * from './CancelarVisita'
 export * from './carregarNoAlcance'
+export * from './ListarVisitas'
+export * from './ReagendarVisita'
+export * from './RegistrarDesfecho'

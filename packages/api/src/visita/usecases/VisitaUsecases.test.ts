@@ -10,12 +10,17 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { TipoLembrete } from '@visita/enums'
 import { MockLembreteRepository, MockVisitaRepository } from '@visita/repositories'
 import { AgendarVisita } from './AgendarVisita'
+import { CancelarVisita } from './CancelarVisita'
+import { ListarVisitas } from './ListarVisitas'
+import { ReagendarVisita } from './ReagendarVisita'
+import { RegistrarDesfecho } from './RegistrarDesfecho'
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 const CORRESPONDENTE = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
 }
@@ -27,6 +32,10 @@ describe('visita · usecases', () => {
 	let lembretes: MockLembreteRepository
 	let interesses: MockInteresseRepository
 	let agendar: AgendarVisita
+	let reagendar: ReagendarVisita
+	let cancelar: CancelarVisita
+	let desfecho: RegistrarDesfecho
+	let listar: ListarVisitas
 	let clienteId: string
 
 	/** Um interesse em `CONTATO_REALIZADO`, que é o único estado de onde se agenda. */
@@ -48,6 +57,10 @@ describe('visita · usecases', () => {
 		lembretes = new MockLembreteRepository()
 		interesses = new MockInteresseRepository()
 		agendar = new AgendarVisita(visitas, lembretes, interesses)
+		reagendar = new ReagendarVisita(visitas, lembretes)
+		cancelar = new CancelarVisita(visitas, lembretes)
+		desfecho = new RegistrarDesfecho(visitas)
+		listar = new ListarVisitas(visitas)
 		clienteId = randomUUID()
 	})
 
@@ -152,5 +165,97 @@ describe('visita · usecases', () => {
 		const saida = await agendar.execute(entrada(interesse.id.value), admin)
 
 		expect((await visitas.findById(saida.id))?.corretorId?.value).toBe(OUTRO_CORRETOR)
+	})
+
+	it('reagendar move a visita, grava o histórico e troca a fila', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+
+		const saida = await reagendar.execute(
+			{ id, inicioEm: daquiA(96), motivo: 'cliente pediu outro dia' },
+			corretor,
+		)
+
+		expect(saida.inicioEm.getTime()).toBeGreaterThan(daquiA(90).getTime())
+		expect(await visitas.historicoDaVisita(id)).toHaveLength(1)
+
+		const fila = await lembretes.pendentesDaVisita(id)
+		expect(fila.map(l => l.tipo)).toEqual([
+			TipoLembrete.AVISO_ALTERACAO,
+			TipoLembrete.LEMBRETE_24H,
+			TipoLembrete.LEMBRETE_2H,
+		])
+	})
+
+	it('cancelar esvazia os pendentes e deixa só o aviso de cancelamento', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+
+		await cancelar.execute({ id, motivo: 'cliente desmarcou' }, corretor)
+
+		expect((await lembretes.pendentesDaVisita(id)).map(l => l.tipo)).toEqual([
+			TipoLembrete.AVISO_CANCELAMENTO,
+		])
+		expect((await visitas.findById(id))?.motivoEncerramento).toBe('cliente desmarcou')
+	})
+
+	it('cancelar visita já encerrada recusa', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+		await cancelar.execute({ id, motivo: 'cliente desmarcou' }, corretor)
+
+		const { error } = await tryCatchAsync(() => cancelar.execute({ id, motivo: 'de novo' }, corretor))
+
+		expect((error as BaseError<string>).code).toBe('TRANSICAO_DE_VISITA_INVALIDA')
+	})
+
+	it('o desfecho não vale antes da hora marcada', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+
+		const { error } = await tryCatchAsync(() => desfecho.execute({ id, compareceu: true }, corretor))
+
+		expect((error as BaseError<string>).code).toBe('TRANSICAO_DE_VISITA_INVALIDA')
+	})
+
+	it('a visita de outro corretor não existe para quem pergunta', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+
+		const { error } = await tryCatchAsync(() => cancelar.execute({ id, motivo: 'qualquer' }, outroCorretor))
+
+		expect((error as BaseError<string>).code).toBe('VISITA_NAO_ENCONTRADA')
+	})
+
+	it('listar devolve a agenda ordenada, com o link montado', async () => {
+		const primeiro = await comContato()
+		const segundo = await comContato()
+		const distante = await agendar.execute(entrada(segundo.id.value, daquiA(120)), corretor)
+		const proxima = await agendar.execute(entrada(primeiro.id.value, daquiA(72)), corretor)
+
+		const saida = await listar.execute({}, corretor)
+
+		expect(saida.visitas.map(v => v.id)).toEqual([proxima.id, distante.id])
+		expect(saida.visitas[0]?.linkDaAgenda).toContain('calendar.google.com')
+	})
+
+	it('listar filtra por interesse', async () => {
+		const primeiro = await comContato()
+		const segundo = await comContato()
+		const alvo = await agendar.execute(entrada(primeiro.id.value), corretor)
+		await agendar.execute(entrada(segundo.id.value, daquiA(96)), corretor)
+
+		const saida = await listar.execute({ interesseId: primeiro.id.value }, corretor)
+
+		expect(saida.visitas.map(v => v.id)).toEqual([alvo.id])
+	})
+
+	it('o correspondente não lista visita nenhuma', async () => {
+		const interesse = await comContato()
+		await agendar.execute(entrada(interesse.id.value), corretor)
+
+		const { error } = await tryCatchAsync(() => listar.execute({}, correspondente))
+
+		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
 	})
 })
