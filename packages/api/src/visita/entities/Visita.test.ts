@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
-import { EstadoVisita } from '@visita/enums'
 import type { BaseError } from '@shared/types/BaseError'
+import { EstadoVisita } from '@visita/enums'
 import { Visita } from './Visita'
 
 const AGORA = new Date('2026-10-01T12:00:00.000Z')

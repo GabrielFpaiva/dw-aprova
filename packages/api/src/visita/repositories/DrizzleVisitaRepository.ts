@@ -1,6 +1,6 @@
 import type { EscopoDeClientes } from '@cliente/objects'
 import { db } from '@shared/db/drizzle'
-import { visita as visitaTable, visitaHistorico } from '@shared/db/drizzle/schema'
+import { visitaHistorico, visita as visitaTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { Visita } from '@visita/entities'

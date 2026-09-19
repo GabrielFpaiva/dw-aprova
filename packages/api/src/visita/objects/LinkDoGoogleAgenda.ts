@@ -14,7 +14,11 @@ export interface EventoDaAgenda {
 export const TITULO_DO_EVENTO = 'Visita ao imóvel — DW Imóveis'
 
 /** `20261004T140000Z`, que é o formato que o Google aceita no `dates`. */
-const carimbo = (data: Date): string => data.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const carimbo = (data: Date): string =>
+	data
+		.toISOString()
+		.replace(/[-:]/g, '')
+		.replace(/\.\d{3}/, '')
 
 /**
  * Monta a URL do evento. Não há chamada de API ao Google — o backlog de infra já registrou

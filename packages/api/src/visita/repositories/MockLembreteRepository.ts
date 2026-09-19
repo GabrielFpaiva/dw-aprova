@@ -1,6 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { EstadoLembrete } from '@visita/enums'
 import type { Lembrete, LembreteDevido } from '@visita/objects'
-import { randomUUID } from 'node:crypto'
 import { injectable } from 'tsyringe-neo'
 import { LembreteRepository } from './LembreteRepository'
 

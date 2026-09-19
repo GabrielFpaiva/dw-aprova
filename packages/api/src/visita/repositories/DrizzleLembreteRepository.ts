@@ -21,18 +21,14 @@ export class DrizzleLembreteRepository extends LembreteRepository {
 		await (tx ?? db)
 			.update(visitaLembrete)
 			.set({ estado: EstadoLembrete.CANCELADO })
-			.where(
-				and(eq(visitaLembrete.visitaId, visitaId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)),
-			)
+			.where(and(eq(visitaLembrete.visitaId, visitaId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)))
 	}
 
 	async pendentesDaVisita(visitaId: string, tx?: Transaction): Promise<Lembrete[]> {
 		const rows = await (tx ?? db)
 			.select()
 			.from(visitaLembrete)
-			.where(
-				and(eq(visitaLembrete.visitaId, visitaId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)),
-			)
+			.where(and(eq(visitaLembrete.visitaId, visitaId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)))
 			.orderBy(asc(visitaLembrete.enviarEm), asc(visitaLembrete.id))
 
 		return rows.map(row => ({

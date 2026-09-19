@@ -36,7 +36,11 @@ const antecedencias = (inicioEm: Date, agora: Date): LembreteDevido[] =>
  * Esta task grava e para aqui. Quem lê a fila e envia é `API · Auditoria, notificações e
  * rotinas periódicas` — o envio, o `pg_cron` e a escolha entre Expo Push e FCM são dela.
  */
-export function lembretesDevidos(gatilho: Gatilho, inicioEm: Date, agora: Date = new Date()): LembreteDevido[] {
+export function lembretesDevidos(
+	gatilho: Gatilho,
+	inicioEm: Date,
+	agora: Date = new Date(),
+): LembreteDevido[] {
 	return [{ tipo: gatilho, enviarEm: agora }, ...antecedencias(inicioEm, agora)]
 }
 

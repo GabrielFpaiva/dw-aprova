@@ -5,12 +5,7 @@ import { unidade } from './estoque'
 import { interesse } from './interesse'
 import { usuario } from './usuario'
 
-export const estadoVisita = pgEnum('estado_visita', [
-	'AGENDADA',
-	'REALIZADA',
-	'NAO_COMPARECEU',
-	'CANCELADA',
-])
+export const estadoVisita = pgEnum('estado_visita', ['AGENDADA', 'REALIZADA', 'NAO_COMPARECEU', 'CANCELADA'])
 
 export const tipoLembrete = pgEnum('tipo_lembrete', [
 	'CONFIRMACAO',
@@ -59,9 +54,7 @@ export const visita = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [
-		uniqueIndex('visita_interesse_viva_unica')
-			.on(table.interesseId)
-			.where(sql`${table.estado} = 'AGENDADA'`),
+		uniqueIndex('visita_interesse_viva_unica').on(table.interesseId).where(sql`${table.estado} = 'AGENDADA'`),
 		index('visita_cliente_idx').on(table.clienteId),
 		index('visita_corretor_inicio_idx').on(table.corretorId, table.inicioEm),
 	],

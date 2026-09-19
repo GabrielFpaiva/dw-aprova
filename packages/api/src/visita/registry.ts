@@ -7,13 +7,7 @@ import {
 	MockVisitaRepository,
 	VisitaRepository,
 } from './repositories'
-import {
-	AgendarVisita,
-	CancelarVisita,
-	ListarVisitas,
-	ReagendarVisita,
-	RegistrarDesfecho,
-} from './usecases'
+import { AgendarVisita, CancelarVisita, ListarVisitas, ReagendarVisita, RegistrarDesfecho } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AgendarVisita, instance: AgendarVisita },
