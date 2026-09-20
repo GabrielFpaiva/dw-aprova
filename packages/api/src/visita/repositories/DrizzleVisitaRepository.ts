@@ -36,9 +36,25 @@ const TERMINAIS = [...ESTADOS_TERMINAIS]
 
 @injectable()
 export class DrizzleVisitaRepository extends VisitaRepository {
+	/**
+	 * `FOR UPDATE` de propósito: esta é a leitura de quem vai mudar o estado da visita.
+	 * `carregarVisitaNoAlcance` chama este método, e é por ela que passam reagendar,
+	 * cancelar e desfecho — os três usecases que fazem ler → transicionar → gravar em cima
+	 * de uma visita já existente. (`AgendarVisita` não relê: nasce a linha do zero.)
+	 *
+	 * Em READ COMMITTED, sem a trava, `PATCH /visitas/:id` concorrendo com `/cancelar` ou
+	 * `/desfecho` leem a mesma linha `AGENDADA`, as duas passam por `exigirViva`, e a segunda
+	 * gravação apaga a primeira — um reagendamento chegando depois de um cancelamento pode
+	 * ressuscitar a visita para `AGENDADA` e deixar um `AVISO_CANCELAMENTO` órfão na fila.
+	 *
+	 * Com a trava, a segunda espera a primeira commitar e relê o estado já atualizado, então
+	 * quem chegou depois bate na transição inválida em vez de sobrescrever em silêncio.
+	 *
+	 * `findVivaDoInteresse` e `findMany` continuam sem trava: são leitura de quem não grava.
+	 */
 	async findById(id: string, tx?: Transaction): Promise<Visita | null> {
 		const conn = tx ?? db
-		const [row] = await conn.select().from(visitaTable).where(eq(visitaTable.id, id)).limit(1)
+		const [row] = await conn.select().from(visitaTable).where(eq(visitaTable.id, id)).limit(1).for('update')
 		return row ? toEntity(row) : null
 	}
 

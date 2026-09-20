@@ -22,6 +22,12 @@ export interface Remarcacao {
 }
 
 export abstract class VisitaRepository {
+	/**
+	 * É a leitura de quem vai gravar: a implementação Drizzle trava a linha (`FOR UPDATE`),
+	 * então transições concorrentes sobre a mesma visita se enfileiram em vez de uma apagar
+	 * a outra. Passa por aqui `carregarVisitaNoAlcance`, usado por reagendar, cancelar e
+	 * desfecho.
+	 */
 	abstract findById(id: string, tx?: Transaction): Promise<Visita | null>
 
 	/**

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
+import { db } from '@shared/db/drizzle'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -14,7 +15,9 @@ import {
 	TestBed,
 } from '@test/support'
 import { Visita } from '@visita/entities'
+import { EstadoVisita } from '@visita/enums'
 import { INSTANCE_REGISTRY } from '@visita/registry'
+import { sql } from 'drizzle-orm'
 import { VisitaRepository } from './VisitaRepository'
 
 /**
@@ -154,6 +157,67 @@ describe('VisitaRepository', () => {
 			PAGINA_INTEIRA,
 		)
 		expect(janela.map(v => v.id.value)).toEqual([primeira.id.value])
+	})
+
+	/**
+	 * A trava é o que impede duas transições simultâneas de se sobrescreverem. Provar isso
+	 * com duas promessas soltas não vale: elas podem se serializar por acaso e o teste
+	 * passaria contra o código sem trava. Aqui a prova é o próprio Postgres — a transação B
+	 * só é liberada depois que o banco confirma, em `pg_blocking_pids`, que alguém está
+	 * esperando uma trava. Sem `FOR UPDATE` ninguém espera, e a espera estoura.
+	 */
+	describe('findById trava a linha para quem vai gravar', () => {
+		/** Espera o banco relatar uma sessão bloqueada por outra. Devolve se chegou a ver. */
+		const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
+			const limite = Date.now() + timeoutMs
+			while (Date.now() < limite) {
+				const { rows } = await db.execute<{ bloqueados: number }>(sql`
+					select count(*)::int as bloqueados
+					from pg_stat_activity
+					where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+				`)
+				if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+				await new Promise(resolve => setTimeout(resolve, 25))
+			}
+			return false
+		}
+
+		it('a segunda transição espera a primeira commitar e relê o estado novo', async () => {
+			const visita = nova(await comInteresse())
+			await repository.save(visita)
+
+			let avisarQueEscreveu = () => {}
+			const escreveu = new Promise<void>(resolve => {
+				avisarQueEscreveu = resolve
+			})
+			let liberarCommit = () => {}
+			const podeCommitar = new Promise<void>(resolve => {
+				liberarCommit = resolve
+			})
+
+			const transacaoA = db.transaction(async tx => {
+				const carregada = await repository.findById(visita.id.value, tx)
+				carregada?.cancelar('cliente desmarcou')
+				if (carregada) await repository.save(carregada, tx)
+				avisarQueEscreveu()
+				await podeCommitar
+			})
+
+			await escreveu
+
+			let estadoVistoPorB: EstadoVisita | undefined
+			const transacaoB = db.transaction(async tx => {
+				estadoVistoPorB = (await repository.findById(visita.id.value, tx))?.estado
+			})
+
+			const esperou = await alguemEsperandoTrava()
+			liberarCommit()
+			await transacaoA
+			await transacaoB
+
+			expect(esperou).toBe(true)
+			expect(estadoVistoPorB).toBe(EstadoVisita.CANCELADA)
+		})
 	})
 
 	it('o histórico guarda o par de datas de cada remarcação', async () => {
