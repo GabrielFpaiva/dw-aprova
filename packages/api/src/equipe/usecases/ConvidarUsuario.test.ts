@@ -5,6 +5,7 @@ import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 import { ConvidarUsuario } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { EmailProvider, MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -21,6 +22,7 @@ describe('ConvidarUsuario', () => {
 	let convidar: ConvidarUsuario
 	let convites: ConviteRepository
 	let usuarios: UsuarioRepository
+	let email: MockEmailProvider
 
 	beforeEach(async () => {
 		testBed = await TestBed.create('integration', {
@@ -32,10 +34,34 @@ describe('ConvidarUsuario', () => {
 		convidar = testBed.resolve(ConvidarUsuario)
 		convites = testBed.resolve(ConviteRepository)
 		usuarios = testBed.resolve(UsuarioRepository)
+		email = testBed.resolve<MockEmailProvider>(EmailProvider)
 	})
 
 	afterAll(async () => {
 		await testBed.destroy()
+	})
+
+	it('envia o convite por e-mail para o endereço convidado', async () => {
+		const { token } = await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			como(Papel.ADMIN_GERAL),
+		)
+
+		expect(email.enviados).toHaveLength(1)
+		expect(email.enviados[0]?.para).toBe(EMAIL)
+		expect(email.enviados[0]?.html).toContain(token)
+	})
+
+	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
+		const { token } = await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			como(Papel.ADMIN_GERAL),
+		)
+
+		const html = email.enviados[0]?.html ?? ''
+		expect(html).toContain(`/dwhub/convite/${token}?`)
+		expect(html).toContain(encodeURIComponent(EMAIL))
+		expect(html).toContain('nome=Novato')
 	})
 
 	it('devolve o token uma vez, e guarda só o hash', async () => {
