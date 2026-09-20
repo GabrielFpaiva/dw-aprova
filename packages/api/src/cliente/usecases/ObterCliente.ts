@@ -17,6 +17,7 @@ export const ObterClienteInputSchema = z.object({
 @injectable()
 export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof ClienteResumoSchema> {
 	readonly name = 'obter_cliente'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ObterClienteInputSchema
 	readonly outputSchema = ClienteResumoSchema

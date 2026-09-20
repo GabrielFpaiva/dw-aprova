@@ -4,7 +4,7 @@ import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, PAGINA_INTEIRA, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, eventosDe, PAGINA_INTEIRA, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { IdentificarCliente } from './IdentificarCliente'
 
 const CPF_VALIDO = '52998224725'
@@ -60,6 +60,16 @@ describe('IdentificarCliente', () => {
 		const segundo = await identificarCliente.execute({ cpf: CPF_VALIDO })
 
 		expect(await verificarTokenDeCliente(segundo.token)).toBe(primeiro.clienteId)
+	})
+
+	it('deixa um evento por identificação, dizendo se o cliente era novo — e sem o CPF', async () => {
+		const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+		await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+		const eventos = await eventosDe('identificar_cliente')
+		expect(eventos.map(e => e.dados)).toEqual([{ novo: true }, { novo: false }])
+		expect(eventos.every(e => e.clienteId === clienteId && e.autorTipo === 'CLIENTE')).toBe(true)
+		expect(JSON.stringify(eventos)).not.toContain(CPF_VALIDO)
 	})
 
 	it('aceita CPF com máscara', async () => {

@@ -16,6 +16,7 @@ import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import { IniciarNegociacao } from './IniciarNegociacao'
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -58,6 +59,8 @@ describe('IniciarNegociacao', () => {
 		new IniciarNegociacao(negociacoes, interesses, unidades, new EscolherCorrespondente(usuarios, processos))
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
+		await truncar(['evento_auditoria'])
 		negociacoes = new MockNegociacaoRepository()
 		interesses = new MockInteresseRepository()
 		unidades = new MockUnidadeRepository()
@@ -118,6 +121,21 @@ describe('IniciarNegociacao', () => {
 		const { correspondenteId } = await usecase().execute({ interesseId }, corretor)
 
 		expect(correspondenteId).toBe(CORRESPONDENTE)
+	})
+
+	it('deixa o evento de auditoria com a unidade e o correspondente atribuído', async () => {
+		const interesseId = await cenario()
+
+		const { id } = await usecase().execute({ interesseId }, corretor)
+
+		const [evento] = await eventosDe('iniciar_negociacao')
+		expect(evento).toMatchObject({
+			entidade: 'negociacao',
+			entidadeId: id,
+			dados: { unidadeId, correspondenteId: CORRESPONDENTE },
+		})
+		// O sorteio do correspondente é leitura: não deixa evento próprio.
+		expect(await eventosDe('escolher_correspondente')).toHaveLength(0)
 	})
 
 	/** A venda não para porque a equipe interna está incompleta: vai para a fila do admin. */

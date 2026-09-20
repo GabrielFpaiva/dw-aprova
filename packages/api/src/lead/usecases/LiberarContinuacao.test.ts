@@ -14,7 +14,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { LiberarContinuacao } from './LiberarContinuacao'
 
 const CPF_A = '52998224725'
@@ -86,6 +86,20 @@ describe('LiberarContinuacao', () => {
 		expect(lead?.motivoLiberacao).toBe(MOTIVO)
 		expect(lead?.liberadoPor?.value).toBe(CORRETOR_ID)
 		expect(lead?.liberadoEm).toBeInstanceOf(Date)
+	})
+
+	it('deixa o evento de auditoria com o motivo, além do rastro do próprio lead', async () => {
+		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+		const [evento] = await eventosDe('liberar_continuacao')
+		expect(evento).toMatchObject({
+			entidade: 'lead',
+			entidadeId: leadId,
+			clienteId,
+			autorTipo: 'USUARIO',
+			autorId: CORRETOR_ID,
+			dados: { motivo: MOTIVO },
+		})
 	})
 
 	it('guarda o motivo sem espaço sobrando nas pontas', async () => {

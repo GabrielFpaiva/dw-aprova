@@ -27,6 +27,8 @@ export abstract class EmpreendimentoRepository {
 	abstract save(empreendimento: Empreendimento, tx?: Transaction): Promise<void>
 	abstract updateMetadata(empreendimento: Empreendimento, tx?: Transaction): Promise<void>
 	abstract updatePublicacao(id: string, publicado: boolean, tx?: Transaction): Promise<void>
+	/** A transação da ação, onde o evento de auditoria também é gravado. */
+	abstract withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>
 }
 
 export abstract class UnidadeRepository {

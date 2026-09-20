@@ -23,6 +23,7 @@ export class IniciarJornada extends Handler<
 	typeof IniciarJornadaOutputSchema
 > {
 	readonly name = 'iniciar_jornada'
+	readonly auditoria = 'registra'
 	/** Roda antes de existir conta: o cliente só informa o CPF no app. */
 	override readonly publico = true
 	readonly inputSchema = IniciarJornadaInputSchema
@@ -55,6 +56,13 @@ export class IniciarJornada extends Handler<
 				}
 				throw erro
 			}
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'jornada',
+				entidadeId: jornada.id.value,
+				clienteId: input.clienteId,
+				dados: {},
+			})
 
 			return { jornadaId: jornada.id.value }
 		})

@@ -40,6 +40,9 @@ const toUnidade = (r: typeof unidade.$inferSelect) =>
 
 @injectable()
 export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
+	async withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+		return db.transaction(fn)
+	}
 	async findById(id: string, tx?: Transaction): Promise<Empreendimento | null> {
 		const [r] = await (tx ?? db).select().from(empreendimento).where(eq(empreendimento.id, id)).limit(1)
 		return r ? toEmpreendimento(r) : null

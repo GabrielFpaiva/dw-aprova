@@ -34,6 +34,7 @@ export class ObterMinhaNegociacao extends Handler<
 	typeof ObterMinhaNegociacaoOutputSchema
 > {
 	readonly name = 'obter_minha_negociacao'
+	readonly auditoria = 'somente-leitura'
 	/** Público no sentido de não exigir conta: quem chega aqui traz o token curto do app. */
 	override readonly publico = true
 	readonly inputSchema = ObterMinhaNegociacaoInputSchema

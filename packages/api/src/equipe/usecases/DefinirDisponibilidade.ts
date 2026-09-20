@@ -34,6 +34,7 @@ export class DefinirDisponibilidade extends Handler<
 	typeof DefinirDisponibilidadeOutputSchema
 > {
 	readonly name = 'definir_disponibilidade'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = DefinirDisponibilidadeInputSchema
 	readonly outputSchema = DefinirDisponibilidadeOutputSchema
@@ -57,6 +58,13 @@ export class DefinirDisponibilidade extends Handler<
 			/** Recusa quando o papel não é correspondente — ver a nota na entidade. */
 			alvo.definirDisponibilidade(input.disponivel)
 			await this.usuarioRepository.save(alvo, transaction)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'usuario',
+				entidadeId: alvo.id.value,
+				clienteId: null,
+				dados: { disponivel: alvo.disponivel },
+			})
 
 			return { id: alvo.id.value, disponivel: alvo.disponivel }
 		})

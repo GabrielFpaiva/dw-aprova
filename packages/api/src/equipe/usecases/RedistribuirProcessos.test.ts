@@ -13,7 +13,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TABELAS, TestBed } from '@test/support'
+import { eventosDe, TABELAS, TestBed } from '@test/support'
 
 const ADMIN = randomUUID()
 
@@ -71,6 +71,10 @@ describe('RedistribuirProcessos', () => {
 				movidoPor: ADMIN,
 			},
 		])
+		expect((await eventosDe('redistribuir_processos'))[0]).toMatchObject({
+			entidadeId: destino.id.value,
+			dados: { processoIds: ['11111111-1111-4111-8111-000000000001'] },
+		})
 	})
 
 	it('move em lote e a carga acompanha', async () => {

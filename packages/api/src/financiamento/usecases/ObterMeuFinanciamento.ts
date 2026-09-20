@@ -17,7 +17,8 @@ const Output = z.object({
 })
 @injectable()
 export class ObterMeuFinanciamento extends Handler<typeof Input, typeof Output> {
-	readonly name = 'ObterMeuFinanciamento'
+	readonly name = 'obter_meu_financiamento'
+	readonly auditoria = 'somente-leitura'
 	override readonly publico = true
 	readonly inputSchema = Input
 	readonly outputSchema = Output

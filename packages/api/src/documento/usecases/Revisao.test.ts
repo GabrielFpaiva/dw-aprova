@@ -10,6 +10,7 @@ import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import { AprovarDocumento, ConfirmarAnexo, DevolverDocumento, IniciarAnexo } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -45,6 +46,8 @@ describe('revisão de documento', () => {
 	let enviandoId: string
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		documentos = new MockDocumentoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
@@ -112,6 +115,10 @@ describe('revisão de documento', () => {
 		const { situacao } = await aprovar()
 		expect(situacao).toBe(SituacaoDocumento.APROVADO)
 		expect((await documentos.findById(documentoId))?.revisadoPor?.value).toBe(CORRESPONDENTE)
+		expect((await eventosDe('aprovar_documento'))[0]).toMatchObject({
+			entidadeId: documentoId,
+			autorId: CORRESPONDENTE,
+		})
 	})
 
 	it('devolver sem motivo é recusado — a B09 precisa dizer o que pedir ao cliente', async () => {
@@ -122,6 +129,9 @@ describe('revisão de documento', () => {
 	it('devolver guarda o motivo, que é o que vira tarefa para o corretor', async () => {
 		const { motivo } = await devolver('Documento ilegível na parte do endereço.')
 		expect(motivo).toBe('Documento ilegível na parte do endereço.')
+		expect((await eventosDe('devolver_documento'))[0]?.dados).toMatchObject({
+			motivo: 'Documento ilegível na parte do endereço.',
+		})
 	})
 
 	it('correspondente de outra negociação não revisa', async () => {

@@ -14,6 +14,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CORRETOR_ID,
+	eventosDe,
 	OUTRO_CORRETOR,
 	PAGINA_INTEIRA,
 	semearCorretores,
@@ -71,6 +72,20 @@ describe('AbrirLead', () => {
 		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
 
 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('deixa o evento de auditoria no cliente do lead', async () => {
+		await jornadaBloqueada()
+
+		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+
+		const [evento] = await eventosDe('abrir_lead')
+		expect(evento).toMatchObject({
+			entidade: 'lead',
+			entidadeId: leadId,
+			clienteId,
+			dados: { estado: EstadoLead.NOVO },
+		})
 	})
 
 	it('recusa cliente que não existe', async () => {

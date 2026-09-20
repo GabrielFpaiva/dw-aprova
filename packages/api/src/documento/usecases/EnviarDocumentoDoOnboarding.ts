@@ -31,6 +31,7 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 	typeof EnviarDocumentoDoOnboardingOutputSchema
 > {
 	readonly name = 'enviar_documento_do_onboarding'
+	readonly auditoria = 'registra'
 	override readonly publico = true
 	readonly inputSchema = EnviarDocumentoDoOnboardingInputSchema
 	readonly outputSchema = EnviarDocumentoDoOnboardingOutputSchema
@@ -77,6 +78,12 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 			})
 
 			await this.documentos.save(documento, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: documento.id.value,
+				clienteId: clienteId,
+				dados: { tipo: documento.tipo, situacao: documento.situacao },
+			})
 
 			return { documento, documentosEnviados: jornada.documentosEnviados }
 		})

@@ -16,6 +16,7 @@ import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import {
 	AprovarDocumento,
 	ConfirmarAnexo,
@@ -62,6 +63,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	let negociacaoId: string
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		documentos = new MockDocumentoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
@@ -263,6 +266,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			const [evento] = await eventos.listarPorDocumento(documentoId)
 			expect(evento?.acao).toBe(AcaoDocumento.ABERTURA)
 			expect(evento?.finalidade).toBeNull()
+			expect((await eventosDe('obter_documento'))[0]).toMatchObject({
+				entidadeId: documentoId,
+				clienteId: CLIENTE,
+			})
 		})
 
 		it('acesso expirado responde ACESSO_AO_DOCUMENTO_EXPIRADO, não um 403 seco', async () => {

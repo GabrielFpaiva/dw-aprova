@@ -14,6 +14,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import { MockConcessoesDeAcesso, MockSolicitacaoRepository } from '@solicitacao/repositories'
+import { eventosDe, truncar } from '@test/support'
 import { ZodError } from 'zod'
 import {
 	AbrirSolicitacao,
@@ -60,6 +61,8 @@ describe('solicitacao · usecases', () => {
 	}
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
+		await truncar(['evento_auditoria'])
 		solicitacoes = new MockSolicitacaoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
@@ -165,7 +168,7 @@ describe('solicitacao · usecases', () => {
 	it('recusar a troca devolve a unidade nova ao estoque', async () => {
 		const { id } = await abrir()
 
-		await new RecusarSolicitacao(solicitacoes, unidades).execute(
+		await new RecusarSolicitacao(solicitacoes, unidades, negociacoes).execute(
 			{ id, motivo: 'a unidade nova é de outro empreendimento' },
 			admin,
 		)
@@ -174,10 +177,40 @@ describe('solicitacao · usecases', () => {
 		expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeAtual)
 	})
 
+	it('abrir, aprovar, recusar e cancelar deixam evento no cliente da negociação', async () => {
+		const aprovada = await abrir()
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
+			{ id: aprovada.id },
+			admin,
+		)
+		const recusada = await abrir(corretor, null)
+		await new RecusarSolicitacao(solicitacoes, unidades, negociacoes).execute(
+			{ id: recusada.id, motivo: 'fora do prazo' },
+			admin,
+		)
+		const cancelada = await abrir(corretor, null)
+		await new CancelarSolicitacao(solicitacoes, unidades, negociacoes).execute({ id: cancelada.id }, corretor)
+
+		expect(await eventosDe('abrir_solicitacao')).toHaveLength(3)
+		expect((await eventosDe('aprovar_solicitacao'))[0]).toMatchObject({
+			entidadeId: aprovada.id,
+			clienteId: CLIENTE,
+			dados: { tipo: TipoSolicitacao.TROCA_DE_UNIDADE, estado: EstadoSolicitacao.APROVADA },
+		})
+		expect((await eventosDe('recusar_solicitacao'))[0]).toMatchObject({
+			clienteId: CLIENTE,
+			dados: { motivo: 'fora do prazo' },
+		})
+		expect((await eventosDe('cancelar_solicitacao'))[0]).toMatchObject({
+			entidadeId: cancelada.id,
+			clienteId: CLIENTE,
+		})
+	})
+
 	it('o solicitante cancela a própria, e a unidade nova volta', async () => {
 		const { id } = await abrir()
 
-		await new CancelarSolicitacao(solicitacoes, unidades).execute({ id }, corretor)
+		await new CancelarSolicitacao(solicitacoes, unidades, negociacoes).execute({ id }, corretor)
 
 		expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.CANCELADA)
 		expect((await unidades.findById(unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
@@ -187,7 +220,7 @@ describe('solicitacao · usecases', () => {
 		const { id } = await abrir()
 
 		const { error } = await tryCatchAsync(() =>
-			new CancelarSolicitacao(solicitacoes, unidades).execute({ id }, outroCorretor),
+			new CancelarSolicitacao(solicitacoes, unidades, negociacoes).execute({ id }, outroCorretor),
 		)
 
 		expect((error as BaseError).code).toBe('SOLICITACAO_NAO_ENCONTRADA')
@@ -286,7 +319,7 @@ describe('solicitacao · usecases', () => {
 		if (nova) await unidades.save(nova)
 
 		const { error } = await tryCatchAsync(() =>
-			new RecusarSolicitacao(solicitacoes, unidades).execute(
+			new RecusarSolicitacao(solicitacoes, unidades, negociacoes).execute(
 				{ id, motivo: 'a unidade nova é de outro empreendimento' },
 				admin,
 			),
@@ -298,7 +331,7 @@ describe('solicitacao · usecases', () => {
 	it('recusar um cancelamento não mexe no estoque', async () => {
 		const { id } = await abrir(corretor, null)
 
-		const resultado = await new RecusarSolicitacao(solicitacoes, unidades).execute(
+		const resultado = await new RecusarSolicitacao(solicitacoes, unidades, negociacoes).execute(
 			{ id, motivo: 'cliente convenceu o corretor a manter a venda' },
 			admin,
 		)
@@ -310,7 +343,10 @@ describe('solicitacao · usecases', () => {
 	it('cancelar um cancelamento não mexe no estoque', async () => {
 		const { id } = await abrir(corretor, null)
 
-		const resultado = await new CancelarSolicitacao(solicitacoes, unidades).execute({ id }, corretor)
+		const resultado = await new CancelarSolicitacao(solicitacoes, unidades, negociacoes).execute(
+			{ id },
+			corretor,
+		)
 
 		expect(resultado.estado).toBe(EstadoSolicitacao.CANCELADA)
 		expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)

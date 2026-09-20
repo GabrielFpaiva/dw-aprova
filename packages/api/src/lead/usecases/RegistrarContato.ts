@@ -30,6 +30,7 @@ export class RegistrarContato extends Handler<
 	typeof RegistrarContatoOutputSchema
 > {
 	readonly name = 'registrar_contato'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
 	readonly inputSchema = RegistrarContatoInputSchema
 	readonly outputSchema = RegistrarContatoOutputSchema
@@ -48,6 +49,12 @@ export class RegistrarContato extends Handler<
 
 			lead.registrarContato(input.estado)
 			await this.leadRepository.save(lead, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'lead',
+				entidadeId: lead.id.value,
+				clienteId: lead.clienteId.value,
+				dados: { estado: lead.estado },
+			})
 
 			return { estado: lead.estado }
 		})

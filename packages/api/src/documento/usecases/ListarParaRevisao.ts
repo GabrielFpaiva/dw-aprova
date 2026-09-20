@@ -26,6 +26,7 @@ export class ListarParaRevisao extends Handler<
 	typeof ListarParaRevisaoOutputSchema
 > {
 	readonly name = 'listar_para_revisao'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ListarParaRevisaoInputSchema
 	readonly outputSchema = ListarParaRevisaoOutputSchema

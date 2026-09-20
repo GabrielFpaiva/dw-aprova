@@ -79,6 +79,7 @@ export class BaixarDocumento extends Handler<
 	typeof BaixarDocumentoOutputSchema
 > {
 	readonly name = 'baixar_documento'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = BaixarDocumentoInputSchema
 	readonly outputSchema = BaixarDocumentoOutputSchema
@@ -142,8 +143,8 @@ export class BaixarDocumento extends Handler<
 		const { bytes, contentType } = resultado.data
 
 		// 4. registra numa transação curta, e guarda o id que o carimbo vai usar
-		const evento = await this.withTransaction(ctx, transaction =>
-			this.eventos.registrar(
+		const evento = await this.withTransaction(ctx, async transaction => {
+			const registrado = await this.eventos.registrar(
 				{
 					documentoId: documento.id.value,
 					usuarioId: usuario.id,
@@ -152,8 +153,19 @@ export class BaixarDocumento extends Handler<
 					descricao: input.descricao ?? null,
 				},
 				transaction,
-			),
-		)
+			)
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: documento.id.value,
+				clienteId: documento.clienteId.value,
+				dados: {
+					tipo: documento.tipo,
+					finalidade: input.finalidade,
+					descricao: input.descricao ?? null,
+				},
+			})
+			return registrado
+		})
 
 		// 5. carimba em memória — o nome vem de `usuario`, que o token não carrega
 		const quemBaixou = await this.usuarios.findById(usuario.id, ctx.tx)

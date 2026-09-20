@@ -42,6 +42,7 @@ export class ConvidarUsuario extends Handler<
 	typeof ConvidarUsuarioOutputSchema
 > {
 	readonly name = 'convidar_usuario'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ConvidarUsuarioInputSchema
 	readonly outputSchema = ConvidarUsuarioOutputSchema
@@ -83,6 +84,14 @@ export class ConvidarUsuario extends Handler<
 				}
 				throw gravado.error
 			}
+
+			// O token não entra: é credencial. O e-mail e o nome já estão no convite apontado.
+			await this.auditar(transaction, ctx, {
+				entidade: 'convite',
+				entidadeId: convite.id.value,
+				clienteId: null,
+				dados: { papel: input.papel },
+			})
 
 			return { id: convite.id.value, token, expiraEm: convite.expiraEm }
 		})

@@ -44,6 +44,7 @@ export class IdentificarCliente extends Handler<
 	typeof IdentificarClienteOutputSchema
 > {
 	readonly name = 'identificar_cliente'
+	readonly auditoria = 'registra'
 	/** Roda antes de existir conta: o cliente só informa o CPF no app. */
 	override readonly publico = true
 	readonly inputSchema = IdentificarClienteInputSchema
@@ -58,6 +59,12 @@ export class IdentificarCliente extends Handler<
 			const existente = await this.clienteRepository.findByCpf(input.cpf, transaction)
 
 			if (existente) {
+				await this.auditar(transaction, ctx, {
+					entidade: 'cliente',
+					entidadeId: existente.id.value,
+					clienteId: existente.id.value,
+					dados: { novo: false },
+				})
 				return this.comToken(existente.id.value)
 			}
 
@@ -74,6 +81,13 @@ export class IdentificarCliente extends Handler<
 			const cliente = Cliente.create({ cpf: input.cpf })
 			const persistido = await this.clienteRepository.insertOrFind(cliente, transaction)
 
+			// Na corrida, `persistido` é o cliente que a outra chamada criou: para esta, não é novo.
+			await this.auditar(transaction, ctx, {
+				entidade: 'cliente',
+				entidadeId: persistido.id.value,
+				clienteId: persistido.id.value,
+				dados: { novo: persistido.id.value === cliente.id.value },
+			})
 			return this.comToken(persistido.id.value)
 		})
 	}
