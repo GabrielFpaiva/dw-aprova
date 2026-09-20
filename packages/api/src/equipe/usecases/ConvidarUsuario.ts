@@ -4,6 +4,8 @@ import type { ApplicationErrors } from '@equipe/errors'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EmailProvider } from '@shared/email'
 import { EmailSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -11,6 +13,28 @@ import { Handler } from '@shared/types/Handler'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+
+/**
+ * `HUB_URL` é a mesma app Next do site, sob `/dwhub`. A rota `/dwhub/convite/[token]` (tela
+ * 04) já existe e documenta o contrato `?email=&nome=`: sem eles a conta ainda nasce
+ * normalmente, só o enroll de MFA não consegue abrir sessão sozinho depois — ver o
+ * comentário no topo de `packages/site/app/dwhub/convite/[token]/page.tsx`.
+ */
+function linkDoConvite(token: string, email: string, nome: string): string {
+	const base = process.env.HUB_URL ?? 'http://localhost:3000'
+	const query = new URLSearchParams({ email, nome })
+	return `${base}/dwhub/convite/${token}?${query.toString()}`
+}
+
+/** O e-mail entrega o que hoje só existia na resposta da API — o administrador copiava e
+ * repassava; agora o convidado recebe o link direto, pronto para abrir. */
+function corpoDoConvite(nome: string, token: string, email: string, expiraEm: Date): string {
+	const link = linkDoConvite(token, email, nome)
+	return `<p>Olá, ${nome}.</p>
+<p>Você foi convidado para a equipe do DW Aprova. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
+<p><a href="${link}">${link}</a></p>
+<p>Válido até ${expiraEm.toLocaleString('pt-BR')}.</p>`
+}
 
 /**
  * `PAPEIS_INTERNOS` e não `Papel`: `CLIENTE` não opera o Hub, e convidar alguém para ser
@@ -33,8 +57,8 @@ export const ConvidarUsuarioOutputSchema = z.object({
  * Abre a vaga na equipe. A conta de acesso não nasce aqui — nasce no aceite, para que
  * convite ignorado não deixe conta órfã ocupando o e-mail no reconvite.
  *
- * Quem entrega o token é assunto de notificação, que ainda não existe. Por ora ele volta na
- * resposta e o administrador o repassa; quando houver envio de e-mail, é aqui que ele entra.
+ * O token também volta na resposta, então falha no envio não deixa o administrador sem
+ * saída — mas em uso normal é o e-mail que entrega o convite.
  */
 @injectable()
 export class ConvidarUsuario extends Handler<
@@ -49,12 +73,13 @@ export class ConvidarUsuario extends Handler<
 	constructor(
 		private readonly conviteRepository: ConviteRepository,
 		private readonly usuarioRepository: UsuarioRepository,
+		private readonly emailProvider: EmailProvider,
 	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.withTransaction(ctx, async transaction => {
+		const { convite, token } = await this.withTransaction(ctx, async transaction => {
 			if (await this.usuarioRepository.findByEmail(input.email, transaction)) {
 				throw new BaseError<ApplicationErrors>('EMAIL_JA_CADASTRADO')
 			}
@@ -84,7 +109,16 @@ export class ConvidarUsuario extends Handler<
 				throw gravado.error
 			}
 
-			return { id: convite.id.value, token, expiraEm: convite.expiraEm }
+			return { convite, token }
 		})
+
+		/** Depois do commit: envio é efeito externo, e não deve fazer o convite já gravado desfazer transação. */
+		await this.emailProvider.enviar({
+			para: convite.email,
+			assunto: 'Você foi convidado para o DW Aprova',
+			html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
+		})
+
+		return { id: convite.id.value, token, expiraEm: convite.expiraEm }
 	}
 }
