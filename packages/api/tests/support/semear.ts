@@ -15,9 +15,13 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * As tabelas que o `reset()` trunca, na ordem das dependentes para as dependências. O
  * TRUNCATE é CASCADE, então a ordem não é obrigatória — está explícita para quem lê.
  *
- * As três de `documento` entram no topo: dependem de `negociacao`, `cliente` e `usuario`.
+ * As de `visita` e as de `documento` entram no topo: dependem de `interesse`, `negociacao`,
+ * `cliente` e `usuario`.
  */
 export const TABELAS = [
+	'visita_lembrete',
+	'visita_historico',
+	'visita',
 	'evento_documento',
 	'acesso_documento',
 	'documento',
