@@ -37,6 +37,7 @@ export class ReagendarVisita extends Handler<
 	typeof ReagendarVisitaOutputSchema
 > {
 	readonly name = 'reagendar_visita'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ReagendarVisitaInputSchema
 	readonly outputSchema = ReagendarVisitaOutputSchema
@@ -76,6 +77,18 @@ export class ReagendarVisita extends Handler<
 				lembretesDevidos(TipoLembrete.AVISO_ALTERACAO, visita.inicioEm),
 				transaction,
 			)
+
+			// A `visita_historico` continua com a remarcação completa; o evento é o que a auditoria lê.
+			await this.auditar(transaction, ctx, {
+				entidade: 'visita',
+				entidadeId: visita.id.value,
+				clienteId: visita.clienteId.value,
+				dados: {
+					inicioAnterior: anterior.inicioEm.toISOString(),
+					inicioNovo: visita.inicioEm.toISOString(),
+					motivo: input.motivo ?? null,
+				},
+			})
 
 			return {
 				inicioEm: visita.inicioEm,

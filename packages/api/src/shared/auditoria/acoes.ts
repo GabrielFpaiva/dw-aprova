@@ -69,6 +69,15 @@ export const DADOS_POR_ACAO = {
 	editar_unidade: z.object({ empreendimentoId: z.string(), bloco: z.string(), numero: z.string() }),
 	bloquear_unidade: z.object({ de: z.string(), para: z.string(), motivo: z.string().nullable() }),
 	liberar_unidade: z.object({ de: z.string(), para: z.string() }),
+	// visita — datas em ISO; o histórico completo da remarcação fica em `visita_historico`
+	agendar_visita: z.object({ interesseId: z.string(), unidadeId: z.string(), inicioEm: z.string() }),
+	reagendar_visita: z.object({
+		inicioAnterior: z.string(),
+		inicioNovo: z.string(),
+		motivo: z.string().nullable(),
+	}),
+	cancelar_visita: z.object({ estado: z.string(), motivo: z.string() }),
+	registrar_desfecho_da_visita: z.object({ compareceu: z.boolean(), estado: z.string() }),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO

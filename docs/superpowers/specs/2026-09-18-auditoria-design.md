@@ -8,7 +8,7 @@
 
 ## O problema
 
-A API mudava estado em 44 ações e só quatro deixavam rastro: `redistribuicao`,
+A API mudava estado em 48 ações e só quatro deixavam rastro: `redistribuicao`,
 `lead.motivo_liberacao`, `evento_documento` e `acesso_documento` — cada um num formato, criados
 "enquanto `EventoAuditoria` não existe". O resto não registrava nada. Evento não gravado não se
 recupera: quando a tela A12 existir, o passado que ela não mostra está perdido.
@@ -24,7 +24,7 @@ recupera: quando a tela A12 existir, o passado que ela não mostra está perdido
 Descartados: chamada sem nenhuma garantia (o próximo usecase esquece) e trigger por tabela (o
 banco não sabe quem agiu nem qual ação — "liberou continuação" vira "UPDATE em lead").
 
-## A tabela `evento_auditoria` (migration 0013)
+## A tabela `evento_auditoria` (migration 0014)
 
 | Coluna | Tipo | Para quê |
 |---|---|---|
@@ -93,6 +93,7 @@ O formato exato de cada `dados` está em `shared/auditoria/acoes.ts`, que é a f
 | documento | `iniciar_anexo`, `confirmar_anexo`, `enviar_`/`confirmar_documento_do_onboarding`, `aprovar_`/`devolver_documento`, `obter_documento` (abertura), `baixar_documento` | documento |
 | financiamento | `abrir_processo_caixa`, `avancar_etapa_bancaria`, `registrar_envio_a_caixa`, `registrar_simulacao`, `registrar_retorno`, `resolver_pendencia`, `registrar_contrato_assinado` | processo_caixa |
 | estoque | `criar_`/`editar_`/`publicar_`/`ocultar_empreendimento`, `criar_`/`editar_`/`bloquear_`/`liberar_unidade` | empreendimento / unidade |
+| visita | `agendar_`, `reagendar_`, `cancelar_visita`, `registrar_desfecho_da_visita` | visita |
 
 **Regras e ajustes que a implementação fixou:**
 
@@ -100,7 +101,7 @@ O formato exato de cada `dados` está em `shared/auditoria/acoes.ts`, que é a f
   também não entra — fica no próprio retorno.
 - **Pedido repetido que não muda estado é auditado com `retomada: true`:** `iniciar_anexo` e
   `confirmar_documento_do_onboarding` são idempotentes, e a repetição é um pedido que aconteceu.
-- **Três usecases são `'somente-leitura'`, apesar do nome:** `escolher_correspondente` (só sorteia;
+- **Dois usecases são `'somente-leitura'`, apesar do nome:** `escolher_correspondente` (só sorteia;
   quem grava a atribuição é `iniciar_negociacao`) e `pedir_liberacao_de_acesso` (só chama
   `AbrirSolicitacao`, que já audita — auditar os dois duplicaria a linha na A12).
 - **`recusar_` e `cancelar_solicitacao`** ganharam `NegociacaoRepository` para achar o cliente;
@@ -134,3 +135,6 @@ O formato exato de cada `dados` está em `shared/auditoria/acoes.ts`, que é a f
 ## Fora desta task
 
 A tela A12 e o repositório de leitura; as notificações (parte 2) e as rotinas (parte 3).
+
+O módulo `visita` entrou na `main` durante esta task e foi auditado no mesmo PR: a guarda de
+cobertura não deixaria o merge compilar sem isso.
