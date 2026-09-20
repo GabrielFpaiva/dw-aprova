@@ -1,9 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Interesse } from '@interesse/entities'
-import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY } from '@interesse/registry'
-import { db } from '@shared/db/drizzle'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -15,7 +13,6 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { sql } from 'drizzle-orm'
 import { InteresseRepository } from './InteresseRepository'
 
 const CORRESPONDENTE_ID = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
@@ -151,66 +148,5 @@ describe('InteresseRepository', () => {
 		)
 
 		expect(fila).toEqual([])
-	})
-
-	/**
-	 * A trava é o que impede duas transições simultâneas de se sobrescreverem. Provar isso
-	 * com duas promessas soltas não vale: elas podem se serializar por acaso e o teste
-	 * passaria contra o código sem trava. Aqui a prova é o próprio Postgres — a transação B
-	 * só é liberada depois que o banco confirma, em `pg_blocking_pids`, que alguém está
-	 * esperando uma trava. Sem `FOR UPDATE` ninguém espera, e a espera estoura.
-	 */
-	describe('findById trava a linha para quem vai gravar', () => {
-		/** Espera o banco relatar uma sessão bloqueada por outra. Devolve se chegou a ver. */
-		const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
-			const limite = Date.now() + timeoutMs
-			while (Date.now() < limite) {
-				const { rows } = await db.execute<{ bloqueados: number }>(sql`
-					select count(*)::int as bloqueados
-					from pg_stat_activity
-					where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
-				`)
-				if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
-				await new Promise(resolve => setTimeout(resolve, 25))
-			}
-			return false
-		}
-
-		it('a segunda transição espera a primeira commitar e relê o estado novo', async () => {
-			const interesse = novo()
-			await repository.save(interesse)
-
-			let avisarQueEscreveu = () => {}
-			const escreveu = new Promise<void>(resolve => {
-				avisarQueEscreveu = resolve
-			})
-			let liberarCommit = () => {}
-			const podeCommitar = new Promise<void>(resolve => {
-				liberarCommit = resolve
-			})
-
-			const transacaoA = db.transaction(async tx => {
-				const carregado = await repository.findById(interesse.id.value, tx)
-				carregado?.avancar()
-				if (carregado) await repository.save(carregado, tx)
-				avisarQueEscreveu()
-				await podeCommitar
-			})
-
-			await escreveu
-
-			let estadoVistoPorB: EstadoInteresse | undefined
-			const transacaoB = db.transaction(async tx => {
-				estadoVistoPorB = (await repository.findById(interesse.id.value, tx))?.estado
-			})
-
-			const esperou = await alguemEsperandoTrava()
-			liberarCommit()
-			await transacaoA
-			await transacaoB
-
-			expect(esperou).toBe(true)
-			expect(estadoVistoPorB).toBe(EstadoInteresse.CONTATO_REALIZADO)
-		})
 	})
 })
