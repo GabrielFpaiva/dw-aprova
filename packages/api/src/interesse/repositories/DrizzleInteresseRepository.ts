@@ -31,9 +31,30 @@ const TERMINAIS = [...ESTADOS_TERMINAIS]
 
 @injectable()
 export class DrizzleInteresseRepository extends InteresseRepository {
+	/**
+	 * `FOR UPDATE` de propósito: esta é a leitura de quem vai mudar o estado do interesse.
+	 * `carregarNoAlcance` chama este método, e é por ela que passam os quatro usecases que
+	 * gravam no interesse: `AvancarInteresse`, `EncerrarInteresse`, `IniciarNegociacao` e
+	 * `AgendarVisita`. Em READ COMMITTED, sem a trava, `POST /visitas` concorrendo com
+	 * `EncerrarInteresse` leem o mesmo interesse vivo, o encerramento commita primeiro, e o
+	 * agendamento grava por cima o interesse como `VISITA_AGENDADA` — o encerramento some em
+	 * silêncio e a regra de "interesse encerrado não agenda" é violada.
+	 *
+	 * Travar só um dos quatro não resolveria nada: a trava só funciona porque os dois lados
+	 * de qualquer corrida entre eles passam por aqui. Com ela, quem chega depois espera o
+	 * primeiro commitar e relê o estado novo, em vez de sobrescrever em silêncio.
+	 *
+	 * `findVivosDoCliente` e `findVivosDaUnidade` continuam sem trava — corrida mais larga,
+	 * anterior a esta mudança, fora de escopo aqui.
+	 */
 	async findById(id: string, tx?: Transaction): Promise<Interesse | null> {
 		const conn = tx ?? db
-		const [row] = await conn.select().from(interesseTable).where(eq(interesseTable.id, id)).limit(1)
+		const [row] = await conn
+			.select()
+			.from(interesseTable)
+			.where(eq(interesseTable.id, id))
+			.limit(1)
+			.for('update')
 		return row ? toEntity(row) : null
 	}
 

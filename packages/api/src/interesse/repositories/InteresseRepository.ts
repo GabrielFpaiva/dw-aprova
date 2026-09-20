@@ -4,6 +4,12 @@ import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
 export abstract class InteresseRepository {
+	/**
+	 * É a leitura de quem vai gravar: a implementação Drizzle trava a linha (`FOR UPDATE`),
+	 * então transições concorrentes sobre o mesmo interesse se enfileiram em vez de uma
+	 * apagar a outra. Passa por aqui `carregarNoAlcance`, usado por `AvancarInteresse`,
+	 * `EncerrarInteresse`, `IniciarNegociacao` e `AgendarVisita`.
+	 */
 	abstract findById(id: string, tx?: Transaction): Promise<Interesse | null>
 
 	/**
