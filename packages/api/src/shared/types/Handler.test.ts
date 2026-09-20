@@ -12,6 +12,7 @@ const OutputSchema = z.object({ eco: z.string(), executadoPor: z.string().nullab
 
 class Restrito extends Handler<typeof InputSchema, typeof OutputSchema> {
 	readonly name = 'restrito'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = InputSchema
 	readonly outputSchema = OutputSchema
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
@@ -23,6 +24,7 @@ class Restrito extends Handler<typeof InputSchema, typeof OutputSchema> {
 
 class QualquerAutenticado extends Handler<typeof InputSchema, typeof OutputSchema> {
 	readonly name = 'qualquer_autenticado'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = InputSchema
 	readonly outputSchema = OutputSchema
 
@@ -33,6 +35,7 @@ class QualquerAutenticado extends Handler<typeof InputSchema, typeof OutputSchem
 
 class Publico extends Handler<typeof InputSchema, typeof OutputSchema> {
 	readonly name = 'publico'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = InputSchema
 	readonly outputSchema = OutputSchema
 	override readonly publico = true

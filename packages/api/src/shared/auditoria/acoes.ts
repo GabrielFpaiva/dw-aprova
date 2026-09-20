@@ -1,0 +1,80 @@
+import { z } from 'zod'
+
+/**
+ * O formato de `dados` de cada ação auditada, pelo `name` do usecase.
+ *
+ * É a fonte do catálogo da spec `2026-09-18-auditoria-design.md`: o `Handler.auditar` só
+ * aceita, em tipo, o formato da ação do próprio usecase, e a gravação confere de novo em
+ * runtime — dado de auditoria não depende de o tipo ter sido respeitado.
+ *
+ * `dados` guarda o que a ação decide e a linha da entidade não conta sozinha. **Nada
+ * sensível**: nem senha, nem token, nem CPF — o cliente já está em `cliente_id`. Um teste
+ * percorre este mapa e falha se aparecer campo com esses nomes.
+ */
+export const DADOS_POR_ACAO = {
+	// cliente e jornada
+	identificar_cliente: z.object({ novo: z.boolean() }),
+	iniciar_jornada: z.object({}),
+	// lead
+	abrir_lead: z.object({ estado: z.string() }),
+	registrar_contato: z.object({ estado: z.string() }),
+	liberar_continuacao: z.object({ motivo: z.string() }),
+	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	// interesse
+	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
+	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
+	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
+	// negociação
+	iniciar_negociacao: z.object({ unidadeId: z.string(), correspondenteId: z.string().nullable() }),
+	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	// solicitação
+	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
+	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
+	recusar_solicitacao: z.object({ tipo: z.string(), estado: z.string(), motivo: z.string() }),
+	cancelar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
+	// equipe — nenhuma tem cliente
+	convidar_usuario: z.object({ papel: z.string() }),
+	aceitar_convite: z.object({ papel: z.string() }),
+	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
+	desativar_usuario: z.object({ ativo: z.boolean() }),
+	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
+	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
+	// documento — `retomada` marca o pedido repetido que não mudou estado
+	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
+	confirmar_anexo: z.object({ tipo: z.string(), situacao: z.string() }),
+	enviar_documento_do_onboarding: z.object({ tipo: z.string(), situacao: z.string() }),
+	confirmar_documento_do_onboarding: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		retomada: z.boolean(),
+	}),
+	aprovar_documento: z.object({ tipo: z.string(), situacao: z.string() }),
+	devolver_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
+	obter_documento: z.object({ tipo: z.string() }),
+	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),
+	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui
+	abrir_processo_caixa: z.object({ etapa: z.string() }),
+	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
+	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
+	registrar_simulacao: z.object({ etapa: z.string() }),
+	registrar_retorno: z.object({ tipoRetorno: z.string(), etapa: z.string() }),
+	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
+	registrar_contrato_assinado: z.object({ etapa: z.string() }),
+	// estoque — nenhuma tem cliente
+	criar_empreendimento: z.object({ nome: z.string() }),
+	editar_empreendimento: z.object({ nome: z.string() }),
+	publicar_empreendimento: z.object({ publicado: z.boolean() }),
+	ocultar_empreendimento: z.object({ publicado: z.boolean() }),
+	criar_unidade: z.object({ empreendimentoId: z.string(), bloco: z.string(), numero: z.string() }),
+	editar_unidade: z.object({ empreendimentoId: z.string(), bloco: z.string(), numero: z.string() }),
+	bloquear_unidade: z.object({ de: z.string(), para: z.string(), motivo: z.string().nullable() }),
+	liberar_unidade: z.object({ de: z.string(), para: z.string() }),
+} as const
+
+export type AcaoAuditada = keyof typeof DADOS_POR_ACAO
+
+export type DadosDe<A extends AcaoAuditada> = z.infer<(typeof DADOS_POR_ACAO)[A]>
+
+export function ehAcaoAuditada(acao: string): acao is AcaoAuditada {
+	return Object.hasOwn(DADOS_POR_ACAO, acao)
+}

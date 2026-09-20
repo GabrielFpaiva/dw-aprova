@@ -18,6 +18,7 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * As três de `documento` entram no topo: dependem de `negociacao`, `cliente` e `usuario`.
  */
 export const TABELAS = [
+	'evento_auditoria',
 	'evento_documento',
 	'acesso_documento',
 	'documento',
