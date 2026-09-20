@@ -12,7 +12,7 @@ import { carregarVisitaNoAlcance } from './carregarNoAlcance'
 
 export const CancelarVisitaInputSchema = z.object({
 	id: z.uuid(),
-	motivo: z.string().min(3).max(500),
+	motivo: z.string().trim().min(3).max(500),
 })
 
 export const CancelarVisitaOutputSchema = z.object({ estado: z.enum(EstadoVisita) })

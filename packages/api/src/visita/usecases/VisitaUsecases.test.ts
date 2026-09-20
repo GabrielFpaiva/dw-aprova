@@ -217,6 +217,15 @@ describe('visita · usecases', () => {
 		expect((await visitas.findById(id))?.motivoEncerramento).toBe('cliente desmarcou')
 	})
 
+	it('cancelar com motivo só de espaço em branco recusa: não é um motivo de verdade', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+
+		const { error } = await tryCatchAsync(() => cancelar.execute({ id, motivo: '   ' }, corretor))
+
+		expect((error as Error).name).toBe('ZodError')
+	})
+
 	it('cancelar visita já encerrada recusa', async () => {
 		const interesse = await comContato()
 		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
