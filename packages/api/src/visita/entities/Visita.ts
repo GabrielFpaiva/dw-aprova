@@ -171,9 +171,24 @@ export class Visita extends AggregateRoot {
 		const duracao = duracaoMinutos ?? (this.fim.getTime() - this.inicio.getTime()) / MINUTO
 		Visita.exigirDuracao(duracao)
 
+		const novoFim = new Date(inicioEm.getTime() + duracao * MINUTO)
+
+		/**
+		 * Início e fim iguais aos atuais não é remarcação — é o mesmo horário de novo. Deixar
+		 * passar gravaria histórico com data igual à antiga e mandaria `AVISO_ALTERACAO`
+		 * dizendo ao cliente que a visita mudou quando ela não mudou. Recusar é mais honesto
+		 * que sair em silêncio: a API não responderia sucesso sem o aviso ter saído de fato.
+		 */
+		if (inicioEm.getTime() === this.inicio.getTime() && novoFim.getTime() === this.fim.getTime()) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_VISITA_INVALIDA', {
+				motivo: 'reagendar para o mesmo horário não muda nada',
+				inicioEm,
+			})
+		}
+
 		const anterior = { inicioEm: this.inicio, fimEm: this.fim }
 		this.inicio = inicioEm
-		this.fim = new Date(inicioEm.getTime() + duracao * MINUTO)
+		this.fim = novoFim
 		return anterior
 	}
 

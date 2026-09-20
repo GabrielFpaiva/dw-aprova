@@ -58,6 +58,24 @@ describe('Visita', () => {
 		expect(visita.estado).toBe(EstadoVisita.AGENDADA)
 	})
 
+	it('reagendar para o mesmo início e fim recusa: não é remarcação', () => {
+		const visita = nova()
+
+		expect(erro(() => visita.reagendar(DAQUI_A_TRES_DIAS, undefined, AGORA))).toBe(
+			'TRANSICAO_DE_VISITA_INVALIDA',
+		)
+		expect(visita.inicioEm.toISOString()).toBe(DAQUI_A_TRES_DIAS.toISOString())
+	})
+
+	it('reagendar para o mesmo início mas com duração diferente vale: o fim muda de verdade', () => {
+		const visita = nova()
+
+		const anterior = visita.reagendar(DAQUI_A_TRES_DIAS, 90, AGORA)
+
+		expect(anterior.fimEm.toISOString()).not.toBe(visita.fimEm.toISOString())
+		expect(visita.fimEm.toISOString()).toBe('2026-10-04T15:30:00.000Z')
+	})
+
 	it('não reagenda para o passado nem depois de encerrada', () => {
 		const visita = nova()
 		expect(erro(() => visita.reagendar(new Date('2026-09-01T09:00:00.000Z'), undefined, AGORA))).toBe(

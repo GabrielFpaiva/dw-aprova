@@ -205,6 +205,21 @@ describe('visita · usecases', () => {
 		])
 	})
 
+	it('reagendar para o mesmo horário recusa e não deixa rastro nenhum', async () => {
+		const interesse = await comContato()
+		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+		const visitaAntes = await visitas.findById(id)
+		const filaAntes = await lembretes.pendentesDaVisita(id)
+
+		const { error } = await tryCatchAsync(() =>
+			reagendar.execute({ id, inicioEm: visitaAntes?.inicioEm }, corretor),
+		)
+
+		expect((error as BaseError<string>).code).toBe('TRANSICAO_DE_VISITA_INVALIDA')
+		expect(await visitas.historicoDaVisita(id)).toHaveLength(0)
+		expect(await lembretes.pendentesDaVisita(id)).toEqual(filaAntes)
+	})
+
 	it('cancelar esvazia os pendentes e deixa só o aviso de cancelamento', async () => {
 		const interesse = await comContato()
 		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
