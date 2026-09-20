@@ -125,8 +125,8 @@ file_size_limit = "50MiB"
 # mecanismo por tras do acesso que expira e do download registrado das telas B09, C03 e C07.
 [storage.buckets.documentos]
 public = false
-file_size_limit = "50MiB"
-allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/heic"]
+file_size_limit = "10MiB"
+allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/jpg"]
 
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]

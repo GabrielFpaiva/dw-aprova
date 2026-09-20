@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'bun:test'
+import { Papel } from '@shared/auth/Papel'
+import { alcanca, type ContextoDoDocumento, DIAS_DE_ACESSO_APOS_ENCERRAMENTO } from './AcessoAoDocumento'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const CORRESPONDENTE = '2e5d9c83-4f6a-4b7c-8d19-3a6b2c4d5e70'
+const ADMIN = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+
+const AGORA = new Date('2026-09-16T12:00:00Z')
+const diasAtras = (dias: number) => new Date(AGORA.getTime() - dias * 24 * 60 * 60 * 1000)
+
+const como = (id: string, papel: Papel) => ({ id, email: `${papel.toLowerCase()}@dw.com`, papel })
+
+const contexto = (parcial: Partial<ContextoDoDocumento> = {}): ContextoDoDocumento => ({
+	clienteId: CLIENTE,
+	negociacaoEncerradaEm: null,
+	corretorDaNegociacaoId: CORRETOR,
+	correspondenteDaNegociacaoId: CORRESPONDENTE,
+	corretorDaCarteiraId: CORRETOR,
+	temConcessaoViva: false,
+	...parcial,
+})
+
+describe('AcessoAoDocumento', () => {
+	it('o administrador geral sempre alcança', () => {
+		const r = alcanca(como(ADMIN, Papel.ADMIN_GERAL), contexto(), AGORA)
+		expect(r).toEqual({ alcanca: true, porque: 'ADMIN' })
+	})
+
+	/** O infra backlog é explícito: "sem acesso a clientes, CPF, documentos ou financiamento". */
+	it('o administrador de imóveis NUNCA alcança — ele cuida de estoque', () => {
+		const r = alcanca(como(ADMIN, Papel.ADMIN_IMOVEIS), contexto(), AGORA)
+		expect(r).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
+	})
+
+	it('o correspondente alcança os documentos das negociações atribuídas a ele', () => {
+		expect(alcanca(como(CORRESPONDENTE, Papel.CORRESPONDENTE), contexto(), AGORA)).toEqual({
+			alcanca: true,
+			porque: 'ATRIBUIDO',
+		})
+		expect(
+			alcanca(
+				como(CORRESPONDENTE, Papel.CORRESPONDENTE),
+				contexto({ correspondenteDaNegociacaoId: null }),
+				AGORA,
+			),
+		).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
+	})
+
+	it('o cliente alcança os seus, e só os seus', () => {
+		expect(alcanca(como(CLIENTE, Papel.CLIENTE), contexto(), AGORA)).toEqual({
+			alcanca: true,
+			porque: 'PROPRIO',
+		})
+		expect(alcanca(como(ADMIN, Papel.CLIENTE), contexto(), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+	})
+
+	it('o corretor alcança enquanto a negociação estiver aberta', () => {
+		const r = alcanca(como(CORRETOR, Papel.CORRETOR), contexto(), AGORA)
+		expect(r).toEqual({ alcanca: true, porque: 'NEGOCIACAO_ABERTA' })
+	})
+
+	it('corretor de outra negociação não alcança, aberta ou não', () => {
+		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), contexto(), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+		expect(
+			alcanca(
+				como(OUTRO_CORRETOR, Papel.CORRETOR),
+				contexto({ negociacaoEncerradaEm: diasAtras(90) }),
+				AGORA,
+			),
+		).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
+	})
+
+	/**
+	 * A fronteira. Dia 30 alcança, dia 31 não. Se esta linha mudar sem a DW pedir, o produto
+	 * passou a guardar acesso a documento por mais tempo do que prometeu na tela B09.
+	 */
+	it('dia 30 depois do encerramento ainda alcança', () => {
+		const r = alcanca(
+			como(CORRETOR, Papel.CORRETOR),
+			contexto({ negociacaoEncerradaEm: diasAtras(DIAS_DE_ACESSO_APOS_ENCERRAMENTO) }),
+			AGORA,
+		)
+		expect(r).toEqual({ alcanca: true, porque: 'DENTRO_DO_PRAZO' })
+	})
+
+	it('dia 31 não alcança mais', () => {
+		const r = alcanca(
+			como(CORRETOR, Papel.CORRETOR),
+			contexto({ negociacaoEncerradaEm: diasAtras(DIAS_DE_ACESSO_APOS_ENCERRAMENTO + 1) }),
+			AGORA,
+		)
+		expect(r).toEqual({ alcanca: false, porque: 'PRAZO_EXPIRADO' })
+	})
+
+	it('a concessão do administrador devolve o acesso depois do prazo', () => {
+		const r = alcanca(
+			como(CORRETOR, Papel.CORRETOR),
+			contexto({ negociacaoEncerradaEm: diasAtras(90), temConcessaoViva: true }),
+			AGORA,
+		)
+		expect(r).toEqual({ alcanca: true, porque: 'CONCESSAO' })
+	})
+
+	/**
+	 * Documento do onboarding: não existe `encerradaEm` de onde contar. Contar 30 dias do
+	 * upload fecharia o acesso no meio de uma análise da Caixa, que passa de dez dias.
+	 */
+	it('sem negociação, o corretor alcança enquanto for dono da carteira', () => {
+		const semNegociacao = contexto({
+			corretorDaNegociacaoId: null,
+			correspondenteDaNegociacaoId: null,
+			corretorDaCarteiraId: CORRETOR,
+		})
+
+		expect(alcanca(como(CORRETOR, Papel.CORRETOR), semNegociacao, AGORA)).toEqual({
+			alcanca: true,
+			porque: 'CARTEIRA',
+		})
+		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), semNegociacao, AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+	})
+})

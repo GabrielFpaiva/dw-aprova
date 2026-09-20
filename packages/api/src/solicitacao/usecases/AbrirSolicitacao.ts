@@ -1,6 +1,9 @@
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
+import type { Negociacao } from '@negociacao/entities'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -15,10 +18,10 @@ import { Solicitacao } from '@solicitacao/entities'
 import { TipoSolicitacao } from '@solicitacao/enums'
 import type { ApplicationErrors } from '@solicitacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
+import { ConcessoesDeAcesso, SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { exigirEtapaQueAdmiteTroca } from './AprovarSolicitacao'
+import { exigirEtapaQueAdmiteTroca, exigirSemFinanciamentoVivo } from './AprovarSolicitacao'
 
 export const AbrirSolicitacaoInputSchema = z
 	.object({
@@ -30,8 +33,8 @@ export const AbrirSolicitacaoInputSchema = z
 	/**
 	 * As duas metades de uma regra só: `unidadeNovaId` só faz sentido junto de
 	 * `TROCA_DE_UNIDADE`. Sem isto, troca sem unidade nova respondia `UNIDADE_INDISPONIVEL`
-	 * — erro de estoque para o que é, na verdade, entrada incompleta — e cancelamento com
-	 * `unidadeNovaId` preenchido era descartado calado em vez de rejeitado.
+	 * — erro de estoque para o que é, na verdade, entrada incompleta — e cancelamento (ou
+	 * liberação) com `unidadeNovaId` preenchido era descartado calado em vez de rejeitado.
 	 */
 	.superRefine((data, ctx) => {
 		if (data.tipo === TipoSolicitacao.TROCA_DE_UNIDADE && !data.unidadeNovaId) {
@@ -41,16 +44,36 @@ export const AbrirSolicitacaoInputSchema = z
 				message: 'troca exige unidadeNovaId',
 			})
 		}
-		if (data.tipo === TipoSolicitacao.CANCELAMENTO && data.unidadeNovaId) {
+		if (data.tipo !== TipoSolicitacao.TROCA_DE_UNIDADE && data.unidadeNovaId) {
 			ctx.addIssue({
 				code: 'custom',
 				path: ['unidadeNovaId'],
-				message: 'cancelamento não admite unidadeNovaId',
+				message: `${data.tipo} não admite unidadeNovaId`,
 			})
 		}
 	})
 
 export const AbrirSolicitacaoOutputSchema = z.object({ id: z.string() })
+
+/**
+ * A liberação só é legítima quando o acesso já expirou de verdade: negociação aberta, ou
+ * encerrada há menos que o prazo comum, são a mesma recusa.
+ *
+ * Pergunta a `ConcessoesDeAcesso`, o port que `documento` implementa, em vez de recomputar a
+ * conta dos 30 dias aqui — é a mesma pergunta que a leitura de documento já responde
+ * (`alcanca`, do lado de `documento`), e duas contas iguais escritas em dois módulos são
+ * como elas divergem na primeira mudança de regra.
+ */
+async function exigirAcessoJaExpirado(
+	concessoes: ConcessoesDeAcesso,
+	negociacao: Negociacao,
+	usuarioId: string,
+): Promise<void> {
+	const expirou = await concessoes.prazoComumExpirou(negociacao, usuarioId)
+	if (!expirou) {
+		throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCERRADA', { etapa: negociacao.etapa })
+	}
+}
 
 /**
  * O pedido do corretor, das telas 32 e 33.
@@ -76,6 +99,8 @@ export class AbrirSolicitacao extends Handler<
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly concessoes: ConcessoesDeAcesso,
+		private readonly processos: ProcessoCaixaRepository,
 	) {
 		super()
 	}
@@ -91,7 +116,12 @@ export class AbrirSolicitacao extends Handler<
 				transaction,
 			)
 
-			if (!negociacao.estaAtiva) {
+			const ehLiberacao = input.tipo === TipoSolicitacao.LIBERACAO_DE_ACESSO
+
+			if (ehLiberacao) {
+				/** A negociação aberta, ou dentro do prazo, é o oposto do que este pedido existe para consertar. */
+				await exigirAcessoJaExpirado(this.concessoes, negociacao, usuario.id)
+			} else if (!negociacao.estaAtiva) {
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
 			}
 
@@ -114,6 +144,7 @@ export class AbrirSolicitacao extends Handler<
 				 * para evitar, só que causado por nós.
 				 */
 				exigirEtapaQueAdmiteTroca(negociacao.etapa)
+				await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 
 				if (!unidadeNovaId) {
 					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {

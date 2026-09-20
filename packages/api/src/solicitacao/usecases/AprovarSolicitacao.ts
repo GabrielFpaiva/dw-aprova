@@ -1,5 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -14,7 +16,7 @@ import type { Solicitacao } from '@solicitacao/entities'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import type { ApplicationErrors, DomainErrors } from '@solicitacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
+import { ConcessoesDeAcesso, SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -47,6 +49,28 @@ export function exigirEtapaQueAdmiteTroca(etapa: EtapaNegociacao): void {
 }
 
 /**
+ * A troca não passa por cima de um financiamento de pé.
+ *
+ * `TROCA_DE_UNIDADE` é permitida em `FINANCIAMENTO_EM_ANDAMENTO`, e a etapa sozinha não diz
+ * se existe processo aberto: depois de uma recusa da Caixa a negociação continua ali, e a
+ * troca é justamente a saída prevista. O que não pode é trocar com o processo vivo — o
+ * protocolo, a simulação e o contrato emitido são do imóvel antigo, e a assinatura bancária
+ * reservaria o novo como se o contrato fosse dele.
+ *
+ * Cobrada na abertura, para não prender a unidade nova por um pedido que não vai ser
+ * aprovado, e de novo na aprovação, porque o processo pode nascer entre as duas.
+ */
+export async function exigirSemFinanciamentoVivo(
+	processos: ProcessoCaixaRepository,
+	negociacaoId: string,
+	tx: Transaction,
+): Promise<void> {
+	if (await processos.findVivoDaNegociacao(negociacaoId, tx)) {
+		throw new BaseError<ApplicationErrors>('TROCA_COM_FINANCIAMENTO_VIVO', { negociacaoId })
+	}
+}
+
+/**
  * A solicitação daquele id, ou 404.
  *
  * Não filtra por pendente: quem recusa uma solicitação já decidida precisa ouvir
@@ -58,7 +82,7 @@ export async function carregarSolicitacao(
 	id: string,
 	tx: Transaction,
 ): Promise<Solicitacao> {
-	const solicitacao = await solicitacoes.findById(id, tx)
+	const solicitacao = await solicitacoes.findByIdForUpdate(id, tx)
 	if (!solicitacao) {
 		throw new BaseError<ApplicationErrors>('SOLICITACAO_NAO_ENCONTRADA', { id })
 	}
@@ -123,6 +147,8 @@ export class AprovarSolicitacao extends Handler<
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly concessoes: ConcessoesDeAcesso,
+		private readonly processos: ProcessoCaixaRepository,
 	) {
 		super()
 	}
@@ -134,33 +160,64 @@ export class AprovarSolicitacao extends Handler<
 			const solicitacao = await carregarSolicitacao(this.solicitacoes, input.id, transaction)
 
 			/**
-			 * O administrador geral alcança tudo, então aqui é `findById` e não o alcance por
-			 * carteira — a fila desta tela não é de ninguém em particular.
+			 * O administrador geral alcança tudo, então aqui não é o alcance por carteira — a
+			 * fila desta tela não é de ninguém em particular. Mas é leitura travada: a troca e o
+			 * cancelamento gravam a negociação logo abaixo, e sem a trava decidiriam em cima de
+			 * uma etapa que o financiamento pode ter mudado no meio do caminho. A liberação não
+			 * grava a negociação e paga a trava à toa — é uma linha, e uma leitura só é mais
+			 * simples do que dois caminhos de leitura nesta tela.
 			 */
-			const negociacao = await this.negociacoes.findById(solicitacao.negociacaoId.value, transaction)
+			const negociacao = await this.negociacoes.findByIdTravada(solicitacao.negociacaoId.value, transaction)
 			if (!negociacao) {
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCONTRADA', {
 					id: solicitacao.negociacaoId.value,
 				})
 			}
 
+			const ehLiberacao = solicitacao.tipo === TipoSolicitacao.LIBERACAO_DE_ACESSO
+
 			/**
 			 * Uma negociação encerrada (entregue ou já cancelada) não tem mais onde mover
 			 * unidade nenhuma: a atual já saiu do fluxo normal (`VENDIDA`, ou devolvida por um
 			 * cancelamento anterior), e `cancelarNegociacao()` recusaria a transição — sem esta
-			 * checagem isso vira 500 em vez do 409 que é.
+			 * checagem isso vira 500 em vez do 409 que é. A liberação é o oposto: só existe
+			 * porque a negociação está encerrada, então esta checagem não vale para ela — e
+			 * não há como ela deixar de valer entre a abertura e agora, já que `AbrirSolicitacao`
+			 * já exigiu o encerramento antes de criar a linha.
 			 */
-			if (!negociacao.estaAtiva) {
+			if (!ehLiberacao && !negociacao.estaAtiva) {
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
 			}
 
 			/** A etapa pode ter avançado entre a abertura e esta decisão — checa de novo. */
 			if (solicitacao.tipo === TipoSolicitacao.TROCA_DE_UNIDADE) {
 				exigirEtapaQueAdmiteTroca(negociacao.etapa)
+				await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 			}
 
 			/** A decisão depois das checagens acima: se já foi decidida, nenhuma unidade se move. */
 			solicitacao.aprovar(usuario.id)
+
+			/**
+			 * A liberação não mexe em unidade nenhuma — ela existe justamente porque a venda já
+			 * terminou. O que ela grava é a concessão, na mesma transação da decisão: é o que
+			 * fecha o "escreveu e nunca leu" — sem isto a liberação seria aprovada e o corretor
+			 * continuaria sem alcançar nada.
+			 */
+			if (ehLiberacao) {
+				await this.concessoes.conceder(
+					{
+						negociacaoId: solicitacao.negociacaoId.value,
+						concedidoA: solicitacao.solicitanteId.value,
+						concedidoPor: usuario.id,
+						motivo: solicitacao.motivo,
+					},
+					transaction,
+				)
+				await this.solicitacoes.save(solicitacao, transaction)
+
+				return { estado: solicitacao.estado, etapa: negociacao.etapa }
+			}
 
 			const atual = await this.unidades.findById(negociacao.unidadeId.value, transaction)
 			if (!atual) {

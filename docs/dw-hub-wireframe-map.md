@@ -74,13 +74,20 @@ aprovação, mas gera auditoria imutável.
 ### 04. Clientes
 
 16. Lista de clientes
-17. Detalhe — resumo e jornada única
-18. Detalhe — interesses
-19. Detalhe — documentos
-20. Detalhe — negociação ativa
-21. Detalhe — financiamento
-22. Detalhe — visitas
-23. Detalhe — histórico/auditoria
+17. Criar novo cliente
+18. Detalhe — resumo e jornada única
+19. Detalhe — interesses
+20. Detalhe — documentos
+21. Detalhe — negociação ativa
+22. Detalhe — financiamento
+23. Detalhe — visitas
+24. Detalhe — histórico/auditoria
+
+O cadastro manual abre pelo botão `Novo cliente` nas telas de clientes. O formulário coleta
+nome completo, CPF, telefone, e-mail e corretor responsável. O Hub valida CPF duplicado antes
+de salvar e, após a criação, permite abrir um lead para acompanhamento comercial. O fluxo tem
+estados desenhados para CPF já cadastrado, erro de validação, criação em andamento e cliente
+criado.
 
 O corretor vê somente sua carteira. O correspondente vê o cliente somente dentro dos
 processos atribuídos. O administrador geral vê todos.

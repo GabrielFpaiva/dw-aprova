@@ -38,9 +38,13 @@ async function enviarDeVerdade(storage: DocumentoStorage, path: string): Promise
 	expect(resposta.status).toBe(200)
 }
 
-/** No mock, pedir a URL de envio já registra o arquivo — não há para onde subir. */
+/** Simula o PUT que conclui o envio, separado da assinatura. */
 async function enviarNoMock(storage: DocumentoStorage, path: string): Promise<void> {
 	await storage.signedUploadUrl(path)
+	;(storage as MockDocumentoStorage).enviados.set(path, {
+		bytes: new TextEncoder().encode(CONTEUDO),
+		contentType: 'application/pdf',
+	})
 }
 
 /**
@@ -64,6 +68,23 @@ function contrato(
 			expect(expiresAt.getTime()).toBeGreaterThan(Date.now())
 		})
 
+		it('assinar upload não cria arquivo nem metadados', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await storage.signedUploadUrl(path)
+			await expect(storage.metadados(path)).rejects.toMatchObject({ code: 'ARQUIVO_NAO_ENCONTRADO' })
+		})
+
+		it('lê o tamanho e MIME reais sem baixar o corpo', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await enviar(storage, path)
+			expect(await storage.metadados(path)).toEqual({
+				tamanhoBytes: new TextEncoder().encode(CONTEUDO).byteLength,
+				contentType: 'application/pdf',
+			})
+		})
+
 		it('assina leitura de arquivo que existe, com o prazo pedido', async () => {
 			const storage = criar()
 			const path = caminhoNovo()
@@ -82,6 +103,33 @@ function contrato(
 			const { error } = await tryCatchAsync(() => storage.signedDownloadUrl(caminhoNovo(), 60))
 
 			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
+		})
+
+		it('baixa os bytes e o content-type do que foi enviado', async () => {
+			const storage = criar()
+			const path = caminhoNovo()
+			await enviar(storage, path)
+
+			const { bytes, contentType } = await storage.baixar(path)
+
+			expect(new TextDecoder().decode(bytes)).toBe(CONTEUDO)
+			expect(contentType).toBe('application/pdf')
+		})
+
+		it('recusa baixar chave que não existe', async () => {
+			const storage = criar()
+
+			const { error } = await tryCatchAsync(() => storage.baixar(caminhoNovo()))
+
+			expect(codigo(error)).toBe('ARQUIVO_NAO_ENCONTRADO')
+		})
+
+		it('recusa baixar chave inválida', async () => {
+			const storage = criar()
+
+			const { error } = await tryCatchAsync(() => storage.baixar('teste/certidão.pdf'))
+
+			expect(codigo(error)).toBe('CHAVE_INVALIDA')
 		})
 
 		it('remove o arquivo', async () => {

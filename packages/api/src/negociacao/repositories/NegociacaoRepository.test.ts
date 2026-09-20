@@ -4,7 +4,10 @@ import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
+import { db } from '@shared/db/drizzle'
+import { negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -16,6 +19,8 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
+import { MockNegociacaoRepository } from './MockNegociacaoRepository'
 import { NegociacaoRepository } from './NegociacaoRepository'
 
 const UNIDADE_A = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
@@ -137,5 +142,107 @@ describe('NegociacaoRepository', () => {
 		await repository.save(await nova(UNIDADE_A))
 
 		expect(await repository.findMany({ tipo: 'NENHUMA' }, PAGINA_INTEIRA)).toEqual([])
+	})
+
+	/**
+	 * A garantia que `AvancarEtapa`, `AprovarSolicitacao` e `AbrirProcessoCaixa` compram: a
+	 * segunda transação a mexer na mesma negociação espera a primeira commitar, em vez de
+	 * decidir em cima de uma etapa que já mudou e regravar por cima.
+	 */
+	it('findByIdTravada segura a linha até o fim da transação', async () => {
+		const negociacao = await nova(UNIDADE_A)
+		await repository.save(negociacao)
+
+		let concorrenteTerminou = false
+		let concorrente: Promise<unknown> = Promise.resolve()
+
+		await db.transaction(async tx => {
+			expect((await repository.findByIdTravada(negociacao.id.value, tx))?.id.value).toBe(negociacao.id.value)
+
+			concorrente = db
+				.update(negociacaoTable)
+				.set({ etapa: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO })
+				.where(eq(negociacaoTable.id, negociacao.id.value))
+				.then(() => {
+					concorrenteTerminou = true
+				})
+
+			await Bun.sleep(200)
+			expect(concorrenteTerminou).toBe(false)
+		})
+
+		await concorrente
+		expect(concorrenteTerminou).toBe(true)
+	})
+
+	it('findByIdTravada devolve null para id que não existe', async () => {
+		await db.transaction(async tx => {
+			expect(await repository.findByIdTravada(randomUUID(), tx)).toBeNull()
+		})
+	})
+
+	/**
+	 * `findIdsDoCorretor` existe para `ListarDevolvidosDoCorretor` não truncar a fila de um
+	 * corretor com muita história — por isso sem paginação e sem filtro de etapa: aberta e
+	 * encerrada contam as duas, porque um documento devolvido de uma negociação já encerrada
+	 * continua sendo tarefa do corretor.
+	 */
+	it('lista todos os ids do corretor, aberta e encerrada, sem paginação', async () => {
+		const outroCliente = await semearCliente(randomUUID(), '15350946056')
+		const aberta = await nova(UNIDADE_A, CLIENTE_ID, CORRETOR_ID)
+		await repository.save(aberta)
+
+		const encerrada = await nova(UNIDADE_B, outroCliente, CORRETOR_ID)
+		await repository.save(encerrada)
+		encerrada.cancelar('cliente desistiu')
+		await repository.save(encerrada)
+
+		// Unidade livre de novo depois do cancelamento — usada aqui pela negociação de outro corretor.
+		const terceiroCliente = await semearCliente(randomUUID(), '11144477735')
+		await repository.save(await nova(UNIDADE_B, terceiroCliente, OUTRO_CORRETOR))
+
+		const ids = await repository.findIdsDoCorretor(CORRETOR_ID)
+
+		expect(ids.sort()).toEqual([aberta.id.value, encerrada.id.value].sort())
+	})
+})
+
+/**
+ * O mesmo contrato de `findIdsDoCorretor`, agora contra o `MockNegociacaoRepository` — sem
+ * banco, sem `TestBed`. O mock que nunca prova o próprio contrato é ficção: um usecase
+ * passaria no teste de mock sem nunca exercitar a mesma regra que o Drizzle acima prova
+ * contra o Postgres de verdade, e as duas implementações podiam divergir sem que nada
+ * denunciasse.
+ */
+describe('MockNegociacaoRepository · findIdsDoCorretor', () => {
+	const criar = (corretorId: string, encerrar = false) => {
+		const negociacao = Negociacao.criar({
+			clienteId: randomUUID(),
+			unidadeId: randomUUID(),
+			corretorId,
+			interesseId: randomUUID(),
+			correspondenteId: null,
+		})
+		if (encerrar) negociacao.cancelar('cliente desistiu')
+		return negociacao
+	}
+
+	it('lista todos os ids do corretor, aberta e encerrada, sem paginação', async () => {
+		const repo = new MockNegociacaoRepository()
+		const aberta = criar(CORRETOR_ID)
+		const encerrada = criar(CORRETOR_ID, true)
+		await repo.save(aberta)
+		await repo.save(encerrada)
+		await repo.save(criar(OUTRO_CORRETOR))
+
+		const ids = await repo.findIdsDoCorretor(CORRETOR_ID)
+
+		expect(ids.sort()).toEqual([aberta.id.value, encerrada.id.value].sort())
+	})
+
+	it('corretor sem negociação nenhuma recebe lista vazia', async () => {
+		const repo = new MockNegociacaoRepository()
+
+		expect(await repo.findIdsDoCorretor(CORRETOR_ID)).toEqual([])
 	})
 })

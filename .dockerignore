@@ -1,0 +1,13 @@
+node_modules
+.git
+.nx
+dist
+docs
+design
+assets
+supabase
+.superpowers
+**/*.test.ts
+packages/site/app
+packages/site/components
+packages/site/public

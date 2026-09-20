@@ -41,6 +41,11 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 		return guardada ? copiar(guardada) : null
 	}
 
+	/** O mock roda numa thread só: não há corrida para travar, e a leitura é a mesma. */
+	async findByIdTravada(id: string): Promise<Negociacao | null> {
+		return this.findById(id)
+	}
+
 	async findAtivaDoCliente(clienteId: string): Promise<Negociacao | null> {
 		return this.ativa(n => n.clienteId.value === clienteId)
 	}
@@ -58,6 +63,16 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 		const todas = [...this.registros.values()].reverse().filter(n => alcancaNegociacao(escopo, n))
 
 		return todas.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+	}
+
+	async findIdsDoCorretor(corretorId: string): Promise<string[]> {
+		return [...this.registros.values()].filter(n => n.corretorId.value === corretorId).map(n => n.id.value)
+	}
+
+	async findIdsDoCorrespondente(correspondenteId: string): Promise<string[]> {
+		return [...this.registros.values()]
+			.filter(n => n.correspondenteId?.value === correspondenteId)
+			.map(n => n.id.value)
 	}
 
 	async save(negociacao: Negociacao): Promise<void> {

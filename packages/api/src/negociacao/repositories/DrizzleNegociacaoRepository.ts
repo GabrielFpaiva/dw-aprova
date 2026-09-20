@@ -40,6 +40,17 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 		return row ? toEntity(row) : null
 	}
 
+	/** `for update` na linha da negociação. O porquê está no repositório abstrato. */
+	async findByIdTravada(id: string, tx: Transaction): Promise<Negociacao | null> {
+		const [row] = await tx
+			.select()
+			.from(negociacaoTable)
+			.where(eq(negociacaoTable.id, id))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
 	async findAtivaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null> {
 		return this.ativa(eq(negociacaoTable.clienteId, clienteId), tx)
 	}
@@ -67,6 +78,26 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 					: await query
 
 		return rows.map(toEntity)
+	}
+
+	async findIdsDoCorretor(corretorId: string, tx?: Transaction): Promise<string[]> {
+		const conn = tx ?? db
+		const rows = await conn
+			.select({ id: negociacaoTable.id })
+			.from(negociacaoTable)
+			.where(eq(negociacaoTable.corretorId, corretorId))
+
+		return rows.map(row => row.id)
+	}
+
+	async findIdsDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<string[]> {
+		const conn = tx ?? db
+		const rows = await conn
+			.select({ id: negociacaoTable.id })
+			.from(negociacaoTable)
+			.where(eq(negociacaoTable.correspondenteId, correspondenteId))
+
+		return rows.map(row => row.id)
 	}
 
 	async save(entity: Negociacao, tx?: Transaction): Promise<void> {

@@ -1,3 +1,5 @@
+export * from './ConcessoesDeAcesso'
 export * from './DrizzleSolicitacaoRepository'
+export * from './MockConcessoesDeAcesso'
 export * from './MockSolicitacaoRepository'
 export * from './SolicitacaoRepository'

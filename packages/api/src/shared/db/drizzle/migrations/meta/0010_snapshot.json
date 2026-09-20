@@ -1,5 +1,5 @@
 {
-  "id": "040a4f6a-5f5d-44f3-955b-9fdbcfbb7e05",
+  "id": "fca8b5ba-6a16-4475-b7e9-79cb0f7a3172",
   "prevId": "add55b5a-da3e-4864-b729-52636149e30d",
   "version": "7",
   "dialect": "postgresql",
@@ -103,6 +103,486 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.acesso_documento": {
+      "name": "acesso_documento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "negociacao_id": {
+          "name": "negociacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concedido_a": {
+          "name": "concedido_a",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "concedido_por": {
+          "name": "concedido_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "acesso_documento_busca_idx": {
+          "name": "acesso_documento_busca_idx",
+          "columns": [
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "concedido_a",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "acesso_documento_negociacao_id_negociacao_id_fk": {
+          "name": "acesso_documento_negociacao_id_negociacao_id_fk",
+          "tableFrom": "acesso_documento",
+          "tableTo": "negociacao",
+          "columnsFrom": [
+            "negociacao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "acesso_documento_concedido_a_usuario_id_fk": {
+          "name": "acesso_documento_concedido_a_usuario_id_fk",
+          "tableFrom": "acesso_documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "concedido_a"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "acesso_documento_concedido_por_usuario_id_fk": {
+          "name": "acesso_documento_concedido_por_usuario_id_fk",
+          "tableFrom": "acesso_documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "concedido_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.documento": {
+      "name": "documento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "cliente_id": {
+          "name": "cliente_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "negociacao_id": {
+          "name": "negociacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origem": {
+          "name": "origem",
+          "type": "origem_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "situacao_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ENVIANDO'"
+        },
+        "nome_arquivo": {
+          "name": "nome_arquivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tamanho_bytes": {
+          "name": "tamanho_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tentativa": {
+          "name": "tentativa",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "anexado_por": {
+          "name": "anexado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revisado_por": {
+          "name": "revisado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revisado_em": {
+          "name": "revisado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo_devolucao": {
+          "name": "motivo_devolucao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enviado_em": {
+          "name": "enviado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "documento_tipo_vivo_unico": {
+          "name": "documento_tipo_vivo_unico",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tipo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"documento\".\"situacao\" not in ('DEVOLVIDO') and \"documento\".\"negociacao_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documento_cliente_idx": {
+          "name": "documento_cliente_idx",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documento_negociacao_idx": {
+          "name": "documento_negociacao_idx",
+          "columns": [
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "documento_situacao_idx": {
+          "name": "documento_situacao_idx",
+          "columns": [
+            {
+              "expression": "situacao",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "documento_cliente_id_cliente_id_fk": {
+          "name": "documento_cliente_id_cliente_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "cliente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documento_negociacao_id_negociacao_id_fk": {
+          "name": "documento_negociacao_id_negociacao_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "negociacao",
+          "columnsFrom": [
+            "negociacao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documento_anexado_por_usuario_id_fk": {
+          "name": "documento_anexado_por_usuario_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "anexado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documento_revisado_por_usuario_id_fk": {
+          "name": "documento_revisado_por_usuario_id_fk",
+          "tableFrom": "documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "revisado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.evento_documento": {
+      "name": "evento_documento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "documento_id": {
+          "name": "documento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "acao": {
+          "name": "acao",
+          "type": "acao_documento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finalidade": {
+          "name": "finalidade",
+          "type": "finalidade_download",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "em": {
+          "name": "em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "evento_documento_documento_idx": {
+          "name": "evento_documento_documento_idx",
+          "columns": [
+            {
+              "expression": "documento_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "evento_documento_documento_id_documento_id_fk": {
+          "name": "evento_documento_documento_id_documento_id_fk",
+          "tableFrom": "evento_documento",
+          "tableTo": "documento",
+          "columnsFrom": [
+            "documento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "evento_documento_usuario_id_usuario_id_fk": {
+          "name": "evento_documento_usuario_id_usuario_id_fk",
+          "tableFrom": "evento_documento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "evento_documento_finalidade_consistente": {
+          "name": "evento_documento_finalidade_consistente",
+          "value": "(\"evento_documento\".\"acao\" = 'ABERTURA' and \"evento_documento\".\"finalidade\" is null and \"evento_documento\".\"descricao\" is null) or (\"evento_documento\".\"acao\" = 'DOWNLOAD' and \"evento_documento\".\"finalidade\" is not null and (\"evento_documento\".\"finalidade\" <> 'OUTRO' or \"evento_documento\".\"descricao\" is not null))"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.convite": {
@@ -1455,418 +1935,60 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": true
-    },
-    "public.visita": {
-      "name": "visita",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "interesse_id": {
-          "name": "interesse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cliente_id": {
-          "name": "cliente_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unidade_id": {
-          "name": "unidade_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "corretor_id": {
-          "name": "corretor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "estado": {
-          "name": "estado",
-          "type": "estado_visita",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'AGENDADA'"
-        },
-        "inicio_em": {
-          "name": "inicio_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fim_em": {
-          "name": "fim_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "local": {
-          "name": "local",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "observacao": {
-          "name": "observacao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "encerrada_em": {
-          "name": "encerrada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "motivo_encerramento": {
-          "name": "motivo_encerramento",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "visita_interesse_viva_unica": {
-          "name": "visita_interesse_viva_unica",
-          "columns": [
-            {
-              "expression": "interesse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"visita\".\"estado\" = 'AGENDADA'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "visita_cliente_idx": {
-          "name": "visita_cliente_idx",
-          "columns": [
-            {
-              "expression": "cliente_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "visita_corretor_inicio_idx": {
-          "name": "visita_corretor_inicio_idx",
-          "columns": [
-            {
-              "expression": "corretor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "inicio_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "visita_interesse_id_interesse_id_fk": {
-          "name": "visita_interesse_id_interesse_id_fk",
-          "tableFrom": "visita",
-          "tableTo": "interesse",
-          "columnsFrom": [
-            "interesse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "visita_cliente_id_cliente_id_fk": {
-          "name": "visita_cliente_id_cliente_id_fk",
-          "tableFrom": "visita",
-          "tableTo": "cliente",
-          "columnsFrom": [
-            "cliente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "visita_unidade_id_unidade_id_fk": {
-          "name": "visita_unidade_id_unidade_id_fk",
-          "tableFrom": "visita",
-          "tableTo": "unidade",
-          "columnsFrom": [
-            "unidade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "visita_corretor_id_usuario_id_fk": {
-          "name": "visita_corretor_id_usuario_id_fk",
-          "tableFrom": "visita",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "corretor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.visita_historico": {
-      "name": "visita_historico",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "visita_id": {
-          "name": "visita_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "inicio_anterior": {
-          "name": "inicio_anterior",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fim_anterior": {
-          "name": "fim_anterior",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "inicio_novo": {
-          "name": "inicio_novo",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fim_novo": {
-          "name": "fim_novo",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "motivo": {
-          "name": "motivo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "remarcado_por": {
-          "name": "remarcado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "remarcado_em": {
-          "name": "remarcado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "visita_historico_visita_idx": {
-          "name": "visita_historico_visita_idx",
-          "columns": [
-            {
-              "expression": "visita_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "visita_historico_visita_id_visita_id_fk": {
-          "name": "visita_historico_visita_id_visita_id_fk",
-          "tableFrom": "visita_historico",
-          "tableTo": "visita",
-          "columnsFrom": [
-            "visita_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "visita_historico_remarcado_por_usuario_id_fk": {
-          "name": "visita_historico_remarcado_por_usuario_id_fk",
-          "tableFrom": "visita_historico",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "remarcado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.visita_lembrete": {
-      "name": "visita_lembrete",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "visita_id": {
-          "name": "visita_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tipo": {
-          "name": "tipo",
-          "type": "tipo_lembrete",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enviar_em": {
-          "name": "enviar_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "estado": {
-          "name": "estado",
-          "type": "estado_lembrete",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'PENDENTE'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "visita_lembrete_fila_idx": {
-          "name": "visita_lembrete_fila_idx",
-          "columns": [
-            {
-              "expression": "estado",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "enviar_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "visita_lembrete_visita_id_visita_id_fk": {
-          "name": "visita_lembrete_visita_id_visita_id_fk",
-          "tableFrom": "visita_lembrete",
-          "tableTo": "visita",
-          "columnsFrom": [
-            "visita_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": true
     }
   },
   "enums": {
+    "public.acao_documento": {
+      "name": "acao_documento",
+      "schema": "public",
+      "values": [
+        "ABERTURA",
+        "DOWNLOAD"
+      ]
+    },
+    "public.finalidade_download": {
+      "name": "finalidade_download",
+      "schema": "public",
+      "values": [
+        "ENVIAR_CAIXA",
+        "ANEXAR_EXIGENCIA",
+        "OUTRO"
+      ]
+    },
+    "public.origem_documento": {
+      "name": "origem_documento",
+      "schema": "public",
+      "values": [
+        "APP",
+        "WHATSAPP"
+      ]
+    },
+    "public.situacao_documento": {
+      "name": "situacao_documento",
+      "schema": "public",
+      "values": [
+        "ENVIANDO",
+        "AGUARDANDO_REVISAO",
+        "APROVADO",
+        "DEVOLVIDO"
+      ]
+    },
+    "public.tipo_documento": {
+      "name": "tipo_documento",
+      "schema": "public",
+      "values": [
+        "RG_CPF",
+        "COMPROVANTE_RENDA",
+        "COMPROVANTE_RESIDENCIA",
+        "CERTIDAO_ESTADO_CIVIL",
+        "CERTIDAO_NASCIMENTO",
+        "EXTRATO_BANCARIO",
+        "CONTRACHEQUE",
+        "CARTEIRA_TRABALHO",
+        "IMPOSTO_RENDA",
+        "FGTS"
+      ]
+    },
     "public.estado_unidade": {
       "name": "estado_unidade",
       "schema": "public",
@@ -1916,36 +2038,8 @@
       "schema": "public",
       "values": [
         "TROCA_DE_UNIDADE",
-        "CANCELAMENTO"
-      ]
-    },
-    "public.estado_lembrete": {
-      "name": "estado_lembrete",
-      "schema": "public",
-      "values": [
-        "PENDENTE",
-        "CANCELADO"
-      ]
-    },
-    "public.estado_visita": {
-      "name": "estado_visita",
-      "schema": "public",
-      "values": [
-        "AGENDADA",
-        "REALIZADA",
-        "NAO_COMPARECEU",
-        "CANCELADA"
-      ]
-    },
-    "public.tipo_lembrete": {
-      "name": "tipo_lembrete",
-      "schema": "public",
-      "values": [
-        "CONFIRMACAO",
-        "LEMBRETE_24H",
-        "LEMBRETE_2H",
-        "AVISO_ALTERACAO",
-        "AVISO_CANCELAMENTO"
+        "CANCELAMENTO",
+        "LIBERACAO_DE_ACESSO"
       ]
     }
   },

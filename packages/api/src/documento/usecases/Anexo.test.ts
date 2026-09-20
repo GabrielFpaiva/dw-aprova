@@ -1,0 +1,210 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
+import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { MockAcessoDocumentoRepository, MockDocumentoRepository } from '@documento/repositories'
+import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { MockDocumentoStorage } from '@shared/storage'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { ConfirmarAnexo, IniciarAnexo } from './index'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+
+const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const intruso = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+
+const entrada = (tipo = TipoDocumento.COMPROVANTE_RESIDENCIA) => ({
+	tipo,
+	nomeArquivo: 'comprovante de residência (março).pdf',
+	contentType: 'application/pdf',
+	tamanhoBytes: 1_400_000,
+})
+
+describe('anexo de documento', () => {
+	let documentos: MockDocumentoRepository
+	let negociacoes: MockNegociacaoRepository
+	let clientes: MockClienteRepository
+	let storage: MockDocumentoStorage
+	let acessos: MockAcessoDocumentoRepository
+	let negociacaoId: string
+
+	beforeEach(async () => {
+		documentos = new MockDocumentoRepository()
+		negociacoes = new MockNegociacaoRepository()
+		clientes = new MockClienteRepository()
+		storage = new MockDocumentoStorage()
+		acessos = new MockAcessoDocumentoRepository()
+
+		/** `restore`, e não `create`, porque o cliente precisa nascer com o id fixo `CLIENTE`. */
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: CORRETOR,
+			}),
+		)
+
+		const negociacao = Negociacao.criar({
+			clienteId: CLIENTE,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: null,
+		})
+		await negociacoes.save(negociacao)
+		negociacaoId = negociacao.id.value
+	})
+
+	const iniciar = (ctx = corretor, tipo?: TipoDocumento) =>
+		new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId, ...entrada(tipo) },
+			ctx,
+		)
+
+	const confirmar = (id: string, ctx = corretor) =>
+		new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, ctx)
+
+	it('devolve a URL de envio e deixa o documento ENVIANDO', async () => {
+		const { documentoId, uploadUrl } = await iniciar()
+
+		expect(uploadUrl).toContain('/upload/')
+		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
+	/** A chave é o id, não o nome: `março.pdf` volta como `InvalidKey` do Supabase. */
+	it('assina pela chave do documento, não pelo nome do arquivo', async () => {
+		const { documentoId, uploadUrl } = await iniciar()
+
+		expect(uploadUrl).toContain(`documento/${documentoId}`)
+		expect(uploadUrl).not.toContain('março')
+	})
+
+	it('confirmar abre para revisão', async () => {
+		const { documentoId } = await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
+		const { situacao } = await confirmar(documentoId)
+
+		expect(situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+	})
+
+	it('confirmar sem o arquivo no storage responde DOCUMENTO_NAO_ENVIADO', async () => {
+		const { documentoId } = await iniciar()
+		const documento = await documentos.findById(documentoId)
+		storage.enviados.delete(documento?.chave ?? '')
+
+		const { error } = await tryCatchAsync(() => confirmar(documentoId))
+		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENVIADO')
+	})
+
+	it('retoma o mesmo upload abandonado sem criar outra tentativa', async () => {
+		const primeiro = await iniciar()
+		const segundo = await iniciar()
+		expect(segundo.documentoId).toBe(primeiro.documentoId)
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
+	})
+
+	it('uma falha ao assinar não bloqueia uma nova tentativa do mesmo pedido', async () => {
+		const assinar = storage.signedUploadUrl.bind(storage)
+		storage.signedUploadUrl = async () => {
+			throw new Error('storage indisponível')
+		}
+		await expect(iniciar()).rejects.toThrow('storage indisponível')
+		const [pendente] = await documentos.findDoCliente(CLIENTE)
+		storage.signedUploadUrl = assinar
+		const retomado = await iniciar()
+		expect(pendente?.id.value).toBe(retomado.documentoId)
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
+	})
+
+	it('a confirmação rejeita metadados reais diferentes do pedido', async () => {
+		const { documentoId } = await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'image/heic',
+		})
+		await expect(confirmar(documentoId)).rejects.toMatchObject({ code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO' })
+		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
+	it('recusa MIME não carimbável e arquivo acima de 10 MiB antes de gravar', async () => {
+		const handler = new IniciarAnexo(documentos, negociacoes, clientes, storage)
+		for (const invalido of [
+			{ contentType: 'image/heic' },
+			{ contentType: 'text/html' },
+			{ tamanhoBytes: 10 * 1024 * 1024 + 1 },
+		]) {
+			await expect(handler.execute({ negociacaoId, ...entrada(), ...invalido }, corretor)).rejects.toThrow()
+		}
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
+	})
+
+	it('corretor de outra negociação não anexa', async () => {
+		const { error } = await tryCatchAsync(() => iniciar(intruso))
+		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+	})
+
+	it('recusa tipo fora do checklist do processo', async () => {
+		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.CONTRACHEQUE))
+		expect((error as BaseError).code).toBe('TIPO_NAO_EXIGIDO')
+	})
+
+	/**
+	 * Falha fechado, de propósito: anexar não tem o "Pedir ao admin" que a tela B09 oferece
+	 * para documento já enviado, então `PRAZO_EXPIRADO` some dentro do mesmo
+	 * `DOCUMENTO_NAO_ENCONTRADO` que `FORA_DE_ESCOPO` já usa — sem vazar a diferença.
+	 */
+	it('negociação encerrada há muito mais que o prazo de acesso: DOCUMENTO_NAO_ENCONTRADO, não "prazo expirado"', async () => {
+		const noventaDiasAtras = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
+		const negociacaoAntiga = Negociacao.restore({
+			id: '6e2f8a71-4c9d-4b83-9a02-7d1e6f4c8b30',
+			clienteId: CLIENTE,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: null,
+			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+			encerradaEm: noventaDiasAtras,
+			motivoEncerramento: null,
+		})
+		await negociacoes.save(negociacaoAntiga)
+
+		const { error } = await tryCatchAsync(() =>
+			new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+				{ negociacaoId: negociacaoAntiga.id.value, ...entrada() },
+				corretor,
+			),
+		)
+
+		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+	})
+
+	it('o reenvio depois da devolução nasce na tentativa 2', async () => {
+		const { documentoId } = await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
+		await confirmar(documentoId)
+		const primeiro = await documentos.findById(documentoId)
+		primeiro?.devolver(CORRETOR, 'ilegível')
+		if (primeiro) await documentos.save(primeiro)
+
+		const { documentoId: segundo } = await iniciar()
+		expect((await documentos.findById(segundo))?.tentativa).toBe(2)
+	})
+})

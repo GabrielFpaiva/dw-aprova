@@ -1,0 +1,199 @@
+import { Documento } from '@documento/entities'
+import type { OrigemDocumento, TipoDocumento } from '@documento/enums'
+import { SituacaoDocumento } from '@documento/enums'
+import { db } from '@shared/db/drizzle'
+import { documento as documentoTable, SITUACOES_NAO_VIVAS } from '@shared/db/drizzle/schema'
+import type { Pagina } from '@shared/objects'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { DocumentoRepository } from './DocumentoRepository'
+
+type Row = typeof documentoTable.$inferSelect
+
+const toEntity = (row: Row): Documento =>
+	Documento.restore({
+		id: row.id,
+		clienteId: row.clienteId,
+		negociacaoId: row.negociacaoId,
+		tipo: row.tipo as TipoDocumento,
+		origem: row.origem as OrigemDocumento,
+		situacao: row.situacao as SituacaoDocumento,
+		nomeArquivo: row.nomeArquivo,
+		contentType: row.contentType,
+		tamanhoBytes: row.tamanhoBytes,
+		tentativa: row.tentativa,
+		anexadoPor: row.anexadoPor,
+		revisadoPor: row.revisadoPor,
+		revisadoEm: row.revisadoEm,
+		motivoDevolucao: row.motivoDevolucao,
+		enviadoEm: row.enviadoEm,
+	})
+
+/**
+ * Vem de `SITUACOES_NAO_VIVAS`, o mesmo conjunto que monta o índice único parcial. Uma
+ * lista, um significado — ver o comentário em `schema/documento.ts`.
+ */
+const NAO_VIVAS = [...SITUACOES_NAO_VIVAS]
+
+/**
+ * `eq(coluna, null)` não vira `is null` no Drizzle — vira `= null`, sempre falso. `null` é o
+ * caso real do onboarding, não uma borda: precisa do seu próprio ramo.
+ */
+const daNegociacao = (negociacaoId: string | null) =>
+	negociacaoId === null ? isNull(documentoTable.negociacaoId) : eq(documentoTable.negociacaoId, negociacaoId)
+
+@injectable()
+export class DrizzleDocumentoRepository extends DocumentoRepository {
+	async findById(id: string, tx?: Transaction): Promise<Documento | null> {
+		const conn = tx ?? db
+		const [row] = await conn.select().from(documentoTable).where(eq(documentoTable.id, id)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	override async findByIdForUpdate(id: string, tx: Transaction): Promise<Documento | null> {
+		const [row] = await tx
+			.select()
+			.from(documentoTable)
+			.where(eq(documentoTable.id, id))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
+	async findVivoDoTipo(
+		clienteId: string,
+		tipo: TipoDocumento,
+		negociacaoId: string | null,
+		tx?: Transaction,
+	): Promise<Documento | null> {
+		const conn = tx ?? db
+		const [row] = await conn
+			.select()
+			.from(documentoTable)
+			.where(
+				and(
+					eq(documentoTable.clienteId, clienteId),
+					eq(documentoTable.tipo, tipo),
+					daNegociacao(negociacaoId),
+					notInArray(documentoTable.situacao, NAO_VIVAS),
+				),
+			)
+			.limit(1)
+
+		return row ? toEntity(row) : null
+	}
+
+	async findDoCliente(clienteId: string, tx?: Transaction): Promise<Documento[]> {
+		const conn = tx ?? db
+		const rows = await conn
+			.select()
+			.from(documentoTable)
+			.where(eq(documentoTable.clienteId, clienteId))
+			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
+
+		return rows.map(toEntity)
+	}
+
+	/** A fila da tela 46. */
+	async findPorSituacao(
+		situacoes: SituacaoDocumento[],
+		pagina: Pagina,
+		tx?: Transaction,
+		negociacaoIds?: string[],
+	): Promise<Documento[]> {
+		if (situacoes.length === 0 || negociacaoIds?.length === 0) return []
+
+		const conn = tx ?? db
+		const rows = await conn
+			.select()
+			.from(documentoTable)
+			.where(
+				and(
+					inArray(documentoTable.situacao, situacoes),
+					negociacaoIds === undefined ? undefined : inArray(documentoTable.negociacaoId, negociacaoIds),
+				),
+			)
+			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
+
+		return rows.map(toEntity)
+	}
+
+	/** A fila de correções do Hub. Recebe a lista de negociações do corretor pronta — ver a nota em `DocumentoRepository.ts`. */
+	async findDevolvidosDasNegociacoes(
+		negociacaoIds: string[],
+		pagina: Pagina,
+		tx?: Transaction,
+	): Promise<Documento[]> {
+		if (negociacaoIds.length === 0) return []
+
+		const conn = tx ?? db
+		const rows = await conn
+			.select()
+			.from(documentoTable)
+			.where(
+				and(
+					eq(documentoTable.situacao, SituacaoDocumento.DEVOLVIDO),
+					inArray(documentoTable.negociacaoId, negociacaoIds),
+				),
+			)
+			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
+			.limit(pagina.limite)
+			.offset(pagina.offset)
+
+		return rows.map(toEntity)
+	}
+
+	/** `max(tentativa)` sobre o par inteiro, devolvidos inclusive, e `0` quando não há nenhum. */
+	async ultimaTentativa(
+		clienteId: string,
+		tipo: TipoDocumento,
+		negociacaoId: string | null,
+		tx?: Transaction,
+	): Promise<number> {
+		const conn = tx ?? db
+		const [linha] = await conn
+			.select({ maior: max(documentoTable.tentativa) })
+			.from(documentoTable)
+			.where(
+				and(
+					eq(documentoTable.clienteId, clienteId),
+					eq(documentoTable.tipo, tipo),
+					daNegociacao(negociacaoId),
+				),
+			)
+
+		return linha?.maior ?? 0
+	}
+
+	async save(entity: Documento, tx?: Transaction): Promise<void> {
+		const conn = tx ?? db
+		const valores = {
+			situacao: entity.situacao,
+			revisadoPor: entity.revisadoPor?.value ?? null,
+			revisadoEm: entity.revisadoEm,
+			motivoDevolucao: entity.motivoDevolucao,
+			updatedAt: new Date(),
+		}
+
+		await conn
+			.insert(documentoTable)
+			.values({
+				id: entity.id.value,
+				clienteId: entity.clienteId.value,
+				negociacaoId: entity.negociacaoId?.value ?? null,
+				tipo: entity.tipo,
+				origem: entity.origem,
+				nomeArquivo: entity.nomeArquivo,
+				contentType: entity.contentType,
+				tamanhoBytes: entity.tamanhoBytes,
+				tentativa: entity.tentativa,
+				anexadoPor: entity.anexadoPor?.value ?? null,
+				enviadoEm: entity.enviadoEm,
+				...valores,
+			})
+			.onConflictDoUpdate({ target: documentoTable.id, set: valores })
+	}
+}
