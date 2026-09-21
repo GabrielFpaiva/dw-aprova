@@ -1,7 +1,7 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { Relogio, RelogioDoSistema } from './objects'
 import { DrizzleLeiturasDoHub, LeiturasDoHub } from './repositories'
-import { FilaDeLeads, VisaoGeralAdmin } from './usecases'
+import { CarteiraDeClientes, DetalheDoCliente, FilaDeLeads, VisaoGeralAdmin } from './usecases'
 
 const instancias: InstanceRegistry['mock'] = [
 	// O lado de leitura é a consulta: Drizzle nos três modos (ver LeiturasDoHub).
@@ -9,6 +9,8 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: Relogio, instance: RelogioDoSistema },
 	{ token: VisaoGeralAdmin, instance: VisaoGeralAdmin },
 	{ token: FilaDeLeads, instance: FilaDeLeads },
+	{ token: CarteiraDeClientes, instance: CarteiraDeClientes },
+	{ token: DetalheDoCliente, instance: DetalheDoCliente },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { rotasInternas } from '@hub/handlers'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { createApp } from '@shared/http/App'
@@ -20,7 +21,12 @@ describe('rotas de leitura do Hub', () => {
 
 	/** 401 prova que a rota existe e monta o usecase: ausente seria 404, dependência faltando 500. */
 	it('toda leitura do administrador existe e exige sessão', async () => {
-		const rotas = ['/hub/admin/visao-geral', '/hub/admin/leads']
+		const rotas = [
+			'/hub/admin/visao-geral',
+			'/hub/admin/leads',
+			'/hub/admin/clientes',
+			`/hub/admin/clientes/${randomUUID()}`,
+		]
 
 		for (const caminho of rotas) {
 			const resposta = await app.request(caminho)

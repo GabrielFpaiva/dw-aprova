@@ -65,8 +65,10 @@ recente. Atualizado = o maior `updated_at` entre cliente, interesse e negociaç�
 ### A04 · Cliente — `GET /hub/admin/clientes/:id`
 Cabeçalho (nome, CPF mascarado, telefone mascarado, cliente desde), a mesma etapa comercial,
 contagens das abas (interesses, documentos, visitas, eventos de auditoria do cliente), a
-jornada em oito passos com data de cada um que já aconteceu, corretor e correspondente, e a
-unidade da negociação ativa.
+jornada em oito passos, corretor e correspondente, e a unidade da negociação ativa. Cada passo
+alcançado traz a data (da trilha de auditoria quando é transição) e o complemento em texto, sem a
+data; o último alcançado é o "atual", o resto é "futuro". Passo anterior ao atual sem rastro
+(ex.: negociação sem visita registrada) conta como feito, sem data.
 
 ### A05 · Negociações — `GET /hub/admin/negociacoes?aba=`
 Abas: ativas (`encerrada_em` nulo), aguardando decisão (com solicitação `PENDENTE`),

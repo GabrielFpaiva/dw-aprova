@@ -57,7 +57,92 @@ export interface FilaDeLeadsLida {
 	}[]
 }
 
+export const ETAPAS_COMERCIAIS = [
+	'SEM_NEGOCIACAO',
+	'INTERESSE_RECEBIDO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+	'NEGOCIACAO_INICIADA',
+	'FINANCIAMENTO',
+	'PENDENCIA',
+	'CONTRATO_ASSINADO',
+] as const
+export type EtapaComercial = (typeof ETAPAS_COMERCIAIS)[number]
+
+/** As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. */
+export const ABAS_DA_CARTEIRA = {
+	EM_NEGOCIACAO: ['NEGOCIACAO_INICIADA'],
+	FINANCIAMENTO: ['FINANCIAMENTO', 'PENDENCIA'],
+	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO'],
+	SEM_NEGOCIACAO: ['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'],
+} as const satisfies Record<string, readonly EtapaComercial[]>
+export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
+
+export interface ClienteNaCarteiraLido {
+	id: string
+	nome: string
+	cpf: string
+	unidade: string | null
+	corretor: string | null
+	correspondente: string | null
+	atualizadoEm: Date
+	etapa: EtapaComercial
+}
+
+export interface CarteiraLida {
+	contagem: Record<'TODOS' | AbaDaCarteira, number>
+	clientes: ClienteNaCarteiraLido[]
+}
+
+export const PASSOS_DA_JORNADA = [
+	'INTERESSE_RECEBIDO',
+	'CONTATO_REALIZADO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+	'NEGOCIACAO_INICIADA',
+	'FINANCIAMENTO',
+	'CONTRATO_ASSINADO',
+	'IMOVEL_ENTREGUE',
+] as const
+
+export interface PassoLido {
+	passo: (typeof PASSOS_DA_JORNADA)[number]
+	estado: 'feito' | 'atual' | 'futuro'
+	/** Quando o passo aconteceu; null se não aconteceu ou se não há rastro dele. */
+	em: Date | null
+	/** O complemento do passo, sem a data ("Reserva do Vale · T2 · 704"). */
+	detalhe: string | null
+}
+
+export interface DetalheDoClienteLido {
+	cliente: {
+		id: string
+		nome: string
+		cpf: string
+		telefone: string | null
+		desdeEm: Date
+		etapa: EtapaComercial
+	}
+	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
+	jornada: PassoLido[]
+	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
+	unidade: {
+		empreendimentoId: string
+		empreendimento: string
+		bloco: string
+		numero: string
+		andar: number
+		quartos: number
+		metragem: string
+		valor: string
+		estado: string
+	} | null
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
+	abstract carteira(aba?: AbaDaCarteira): Promise<CarteiraLida>
+	/** null quando o cliente não existe. */
+	abstract detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null>
 }

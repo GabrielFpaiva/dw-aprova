@@ -1,0 +1,160 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Relogio } from '@hub/objects'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarEmpreendimento,
+	criarInteresse,
+	criarNegociacao,
+	criarProcesso,
+	criarUnidade,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import type { InjectionToken } from 'tsyringe-neo'
+import { CarteiraDeClientes } from './CarteiraDeClientes'
+
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+describe('hub · A03 carteira de clientes', () => {
+	let bed: TestBed
+	const ler = (input: object = {}) =>
+		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, admin)
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
+			useValue: { agora: () => new Date() },
+		})
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+	afterAll(() => bed.destroy())
+
+	/** Um cliente em cada ponto do caminho, do nada ao contrato. */
+	async function semearCaminho() {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const cli = (nome: string) => criarCliente({ nome, corretorId: CORRETOR_ID })
+		const uni = (numero: string) => criarUnidade(emp.id, { bloco: 'T2', numero })
+
+		await cli('Sem nada')
+		const recebido = await cli('Interesse recebido')
+		await criarInteresse({ clienteId: recebido.id, unidadeId: (await uni('101')).id, estado: 'RECEBIDO' })
+		const visita = await cli('Visita agendada')
+		await criarInteresse({
+			clienteId: visita.id,
+			unidadeId: (await uni('102')).id,
+			estado: 'VISITA_AGENDADA',
+		})
+		const escolheu = await cli('Escolheu')
+		await criarInteresse({
+			clienteId: escolheu.id,
+			unidadeId: (await uni('103')).id,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+		const iniciada = await cli('Negociação iniciada')
+		await criarNegociacao({
+			clienteId: iniciada.id,
+			unidadeId: (await uni('104')).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const financ = await cli('Financiamento')
+		const nf = await criarNegociacao({
+			clienteId: financ.id,
+			unidadeId: (await uni('704')).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+		await criarProcesso({ negociacaoId: nf.id, abertoPor: CORRESPONDENTE_ID, etapa: 'EM_ANALISE' })
+		const pend = await cli('Pendência')
+		const np = await criarNegociacao({
+			clienteId: pend.id,
+			unidadeId: (await uni('105')).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+		await criarProcesso({ negociacaoId: np.id, abertoPor: CORRESPONDENTE_ID, etapa: 'PENDENCIA' })
+		const contrato = await cli('Contrato')
+		await criarNegociacao({
+			clienteId: contrato.id,
+			unidadeId: (await uni('106')).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'CONTRATO_ASSINADO',
+		})
+		const cancelou = await cli('Cancelou')
+		await criarNegociacao({
+			clienteId: cancelou.id,
+			unidadeId: (await uni('107')).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'CANCELADA',
+		})
+	}
+
+	it('a etapa comercial é o passo mais avançado de cada cliente, reduzida aqui e não no front', async () => {
+		await semearCaminho()
+
+		const { clientes } = await ler()
+		const etapa = Object.fromEntries(clientes.map(c => [c.nome, c.etapa]))
+
+		expect(etapa).toEqual({
+			'Sem nada': 'SEM_NEGOCIACAO',
+			'Interesse recebido': 'INTERESSE_RECEBIDO',
+			'Visita agendada': 'VISITA_AGENDADA',
+			Escolheu: 'UNIDADE_ESCOLHIDA',
+			'Negociação iniciada': 'NEGOCIACAO_INICIADA',
+			Financiamento: 'FINANCIAMENTO',
+			Pendência: 'PENDENCIA',
+			Contrato: 'CONTRATO_ASSINADO',
+			Cancelou: 'SEM_NEGOCIACAO',
+		})
+	})
+
+	it('as abas repartem a carteira sem sobra nem duplicata, e filtram a lista', async () => {
+		await semearCaminho()
+
+		const tela = await ler({ aba: 'FINANCIAMENTO' })
+
+		expect(tela.contagem).toEqual({
+			TODOS: 9,
+			EM_NEGOCIACAO: 1,
+			FINANCIAMENTO: 2,
+			CONTRATO_ASSINADO: 1,
+			SEM_NEGOCIACAO: 5,
+		})
+		expect(tela.clientes.map(c => c.nome).sort()).toEqual(['Financiamento', 'Pendência'])
+	})
+
+	it('a linha traz CPF mascarado, unidade por extenso, corretor e correspondente pelo nome', async () => {
+		await semearCaminho()
+
+		const { clientes } = await ler({ aba: 'EM_NEGOCIACAO' })
+
+		expect(clientes[0]).toMatchObject({
+			nome: 'Negociação iniciada',
+			unidade: 'Reserva do Vale · T2 · 104',
+			corretor: 'Corretor de Teste',
+			correspondente: 'Correspondente de Teste',
+		})
+		expect(clientes[0]?.cpf).toMatch(/^•••\.\d{3}\.•••-••$/)
+		expect(clientes[0]?.atualizadoEm).toBeInstanceOf(Date)
+	})
+
+	it('sem negociação, a unidade vem do interesse; sem nada, é nula', async () => {
+		await semearCaminho()
+
+		const { clientes } = await ler({ aba: 'SEM_NEGOCIACAO' })
+		const unidade = Object.fromEntries(clientes.map(c => [c.nome, c.unidade]))
+
+		expect(unidade['Interesse recebido']).toBe('Reserva do Vale · T2 · 101')
+		expect(unidade['Sem nada']).toBeNull()
+	})
+})

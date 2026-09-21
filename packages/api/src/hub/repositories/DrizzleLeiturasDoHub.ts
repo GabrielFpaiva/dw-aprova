@@ -1,4 +1,4 @@
-import { mascararCpf, mesCivil } from '@hub/objects'
+import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import {
 	cliente,
@@ -15,10 +15,17 @@ import { and, asc, count, eq, gte, inArray, lt, notInArray, type SQL, sql } from
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import {
+	ABAS_DA_CARTEIRA,
+	type AbaDaCarteira,
+	type CarteiraLida,
+	type ClienteNaCarteiraLido,
+	type DetalheDoClienteLido,
 	ESTADOS_DA_FILA,
 	type EstadoNaFila,
 	type FilaDeLeadsLida,
 	LeiturasDoHub,
+	PASSOS_DA_JORNADA,
+	type PassoLido,
 	type VisaoGeralLida,
 } from './LeiturasDoHub'
 
@@ -32,6 +39,113 @@ const contar = (condicao: SQL) => sql<number>`count(*) filter (where ${condicao}
 /** "Vista Norte · T1 · 302" — o jeito como toda tela do Hub nomeia uma unidade. */
 const nomeDaUnidade = (emp: { nome: AnyPgColumn }, uni: { bloco: AnyPgColumn; numero: AnyPgColumn }) =>
 	sql<string>`${emp.nome} || ' · ' || ${uni.bloco} || ' · ' || ${uni.numero}`
+
+/**
+ * Uma linha por cliente, com a etapa comercial já reduzida. A redução, do mais avançado para
+ * o menos: contrato assinado (ou entregue) > pendência na Caixa > financiamento (processo
+ * aberto ou etapa de financiamento) > negociação viva > o estado do interesse vivo mais recente
+ * > sem negociação. Unidade e correspondente vêm da negociação que decide a etapa; sem ela, do
+ * interesse. É compartilhada pela carteira (A03) e pelo detalhe do cliente (A04).
+ */
+const CARTEIRA = sql`
+	with neg as (
+		select distinct on (n.cliente_id)
+			n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
+			p.etapa as processo_etapa
+		from negociacao n
+		left join processo_caixa p on p.negociacao_id = n.id and p.encerrado_em is null
+		where n.etapa <> 'CANCELADA'
+		order by n.cliente_id, n.created_at desc
+	),
+	int as (
+		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
+		from interesse i
+		where i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+		order by i.cliente_id, i.updated_at desc
+	),
+	carteira as (
+		select
+			c.id,
+			coalesce(c.nome, 'Cliente sem nome') as nome,
+			c.cpf,
+			c.created_at,
+			c.telefone,
+			c.corretor_id,
+			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
+			neg.correspondente_id,
+			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
+			case
+				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA'
+				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
+				when neg.etapa is not null then 'NEGOCIACAO_INICIADA'
+				when int.estado = 'UNIDADE_ESCOLHIDA' then 'UNIDADE_ESCOLHIDA'
+				when int.estado = 'VISITA_AGENDADA' then 'VISITA_AGENDADA'
+				when int.estado is not null then 'INTERESSE_RECEBIDO'
+				else 'SEM_NEGOCIACAO'
+			end as etapa
+		from cliente c
+		left join neg on neg.cliente_id = c.id
+		left join int on int.cliente_id = c.id
+	)
+`
+
+const LINHA_DA_CARTEIRA = sql`
+	select
+		carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em,
+		case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
+		corretor.nome as corretor,
+		correspondente.nome as correspondente
+	from carteira
+	left join unidade u on u.id = carteira.unidade_id
+	left join empreendimento e on e.id = u.empreendimento_id
+	left join usuario corretor on corretor.id = carteira.corretor_id
+	left join usuario correspondente on correspondente.id = carteira.correspondente_id
+`
+
+type LinhaCarteira = {
+	id: string
+	nome: string
+	cpf: string
+	etapa: ClienteNaCarteiraLido['etapa']
+	atualizado_em: Date
+	unidade: string | null
+	corretor: string | null
+	correspondente: string | null
+}
+
+const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
+	id: l.id,
+	nome: l.nome,
+	cpf: mascararCpf(l.cpf),
+	unidade: l.unidade,
+	corretor: l.corretor,
+	correspondente: l.correspondente,
+	atualizadoEm: new Date(l.atualizado_em),
+	etapa: l.etapa,
+})
+
+/** `db.execute` cru devolve timestamp como texto; o builder do Drizzle devolveria Date. */
+const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
+
+/** O complemento que a jornada dá a cada etapa do processo Caixa. */
+const TEXTO_DA_ETAPA_BANCARIA: Record<string, string> = {
+	DOCUMENTOS_RECEBIDOS: 'documentos recebidos',
+	SIMULACAO: 'simulação na Caixa',
+	DOCUMENTACAO_ENVIADA: 'enviado à Caixa',
+	EM_ANALISE: 'em análise na Caixa',
+	PENDENCIA: 'pendência na Caixa',
+	APROVADO: 'aprovado pela Caixa',
+	CONTRATO_EMITIDO: 'contrato emitido',
+	CONTRATO_ASSINADO: 'contrato assinado',
+	RECUSADO: 'recusado pela Caixa',
+}
+
+const lista = (etapas: readonly string[]) =>
+	sql.join(
+		etapas.map(e => sql`${e}`),
+		sql`, `,
+	)
 
 @injectable()
 export class DrizzleLeiturasDoHub extends LeiturasDoHub {
@@ -183,6 +297,242 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				motivo: null,
 				estado: l.estado as EstadoNaFila,
 			})),
+		}
+	}
+
+	async carteira(aba?: AbaDaCarteira): Promise<CarteiraLida> {
+		const abas = Object.entries(ABAS_DA_CARTEIRA) as [AbaDaCarteira, readonly string[]][]
+		const contagens = await db.execute<Record<string, number>>(sql`
+			${CARTEIRA}
+			select count(*)::int as "TODOS",
+			${sql.join(
+				abas.map(
+					([nome, etapas]) =>
+						sql`count(*) filter (where etapa in (${lista(etapas)}))::int as ${sql.identifier(nome)}`,
+				),
+				sql`, `,
+			)}
+			from carteira
+		`)
+		const filtro = aba ? sql`where carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})` : sql``
+		const linhas = await db.execute<LinhaCarteira>(sql`
+			${CARTEIRA}
+			${LINHA_DA_CARTEIRA}
+			${filtro}
+			order by carteira.atualizado_em desc
+			limit 50
+		`)
+		return {
+			contagem: contagens.rows[0] as CarteiraLida['contagem'],
+			clientes: linhas.rows.map(paraCliente),
+		}
+	}
+
+	async detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null> {
+		const [base] = (
+			await db.execute<{
+				id: string
+				nome: string
+				cpf: string
+				telefone: string | null
+				created_at: Date
+				etapa: string
+			}>(sql`
+				${CARTEIRA}
+				select id, nome, cpf, telefone, created_at, etapa from carteira where id = ${id}
+			`)
+		).rows
+		if (!base) return null
+
+		const [contagem] = (
+			await db.execute<DetalheDoClienteLido['contagem']>(sql`
+				select
+					(select count(*) from interesse where cliente_id = ${id})::int as interesses,
+					(select count(*) from documento where cliente_id = ${id})::int as documentos,
+					(select count(*) from visita where cliente_id = ${id})::int as visitas,
+					(select count(*) from evento_auditoria where cliente_id = ${id})::int as historico
+			`)
+		).rows
+
+		// A negociação que conta: a mais recente que não foi cancelada.
+		const [neg] = (
+			await db.execute<{
+				id: string
+				created_at: Date
+				etapa: string
+				unidade_id: string
+				correspondente: string | null
+				processo_em: Date | null
+				processo_etapa: string | null
+			}>(sql`
+				select n.id, n.created_at, n.etapa, n.unidade_id, cor.nome as correspondente,
+					p.criado_em as processo_em, p.etapa as processo_etapa
+				from negociacao n
+				left join usuario cor on cor.id = n.correspondente_id
+				left join lateral (
+					select criado_em, etapa from processo_caixa where negociacao_id = n.id order by criado_em desc limit 1
+				) p on true
+				where n.cliente_id = ${id} and n.etapa <> 'CANCELADA'
+				order by n.created_at desc
+				limit 1
+			`)
+		).rows
+
+		const [marcos] = (
+			await db.execute<{
+				interesse_em: Date | null
+				interesse_unidade: string | null
+				contato_em: Date | null
+				contato_autor: string | null
+				visita_em: Date | null
+				visita_estado: string | null
+				visita_dia: string | null
+				escolha_em: Date | null
+				escolha_unidade: string | null
+				contrato_em: Date | null
+				entrega_em: Date | null
+			}>(sql`
+				with primeiro_interesse as (
+					select i.created_at, e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade
+					from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
+					where i.cliente_id = ${id} order by i.created_at limit 1
+				),
+				contato as (
+					select em, autor_nome from evento_auditoria
+					where cliente_id = ${id} and acao = 'avancar_interesse' and dados ->> 'estado' = 'CONTATO_REALIZADO'
+					order by em limit 1
+				),
+				primeira_visita as (
+					select created_at, estado, to_char(inicio_em at time zone 'America/Fortaleza', 'DD/MM') as dia
+					from visita where cliente_id = ${id} order by created_at limit 1
+				),
+				escolha as (
+					select ev.em, u.bloco || ' · ' || u.numero as unidade
+					from evento_auditoria ev left join unidade u on u.id::text = ev.dados ->> 'unidadeId'
+					where ev.cliente_id = ${id} and ev.acao = 'avancar_interesse' and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
+					order by ev.em limit 1
+				),
+				etapa as (
+					select dados ->> 'para' as para, min(em) as em from evento_auditoria
+					where cliente_id = ${id} and acao = 'avancar_etapa' group by dados ->> 'para'
+				)
+				select
+					(select created_at from primeiro_interesse) as interesse_em,
+					(select unidade from primeiro_interesse) as interesse_unidade,
+					(select em from contato) as contato_em,
+					(select autor_nome from contato) as contato_autor,
+					(select created_at from primeira_visita) as visita_em,
+					(select estado from primeira_visita) as visita_estado,
+					(select dia from primeira_visita) as visita_dia,
+					(select em from escolha) as escolha_em,
+					(select unidade from escolha) as escolha_unidade,
+					(select em from etapa where para = 'CONTRATO_ASSINADO') as contrato_em,
+					(select em from etapa where para = 'IMOVEL_ENTREGUE') as entrega_em
+			`)
+		).rows
+		const bruto = marcos as NonNullable<typeof marcos>
+		const m = {
+			...bruto,
+			interesse_em: data(bruto.interesse_em),
+			contato_em: data(bruto.contato_em),
+			visita_em: data(bruto.visita_em),
+			escolha_em: data(bruto.escolha_em),
+			contrato_em: data(bruto.contrato_em),
+			entrega_em: data(bruto.entrega_em),
+		}
+
+		const alcancado: Record<
+			(typeof PASSOS_DA_JORNADA)[number],
+			{ em: Date | null; detalhe: string | null; alcancou: boolean }
+		> = {
+			INTERESSE_RECEBIDO: {
+				em: m.interesse_em,
+				detalhe: m.interesse_unidade,
+				alcancou: m.interesse_em !== null,
+			},
+			CONTATO_REALIZADO: { em: m.contato_em, detalhe: m.contato_autor, alcancou: m.contato_em !== null },
+			VISITA_AGENDADA: {
+				em: m.visita_em,
+				detalhe: m.visita_dia
+					? m.visita_estado === 'REALIZADA'
+						? `visita realizada em ${m.visita_dia}`
+						: `visita em ${m.visita_dia}`
+					: null,
+				alcancou: m.visita_em !== null,
+			},
+			UNIDADE_ESCOLHIDA: {
+				em: m.escolha_em,
+				detalhe: m.escolha_unidade ? `${m.escolha_unidade} confirmada` : null,
+				alcancou: m.escolha_em !== null,
+			},
+			NEGOCIACAO_INICIADA: {
+				em: data(neg?.created_at),
+				detalhe: neg ? 'unidade bloqueada para os demais' : null,
+				alcancou: !!neg,
+			},
+			FINANCIAMENTO: {
+				em: data(neg?.processo_em),
+				detalhe: neg?.processo_etapa
+					? [TEXTO_DA_ETAPA_BANCARIA[neg.processo_etapa] ?? neg.processo_etapa, neg.correspondente]
+							.filter(Boolean)
+							.join(' · ')
+					: null,
+				alcancou: !!neg?.processo_em || neg?.etapa === 'FINANCIAMENTO_EM_ANDAMENTO',
+			},
+			CONTRATO_ASSINADO: {
+				em: m.contrato_em,
+				detalhe: null,
+				alcancou: m.contrato_em !== null || neg?.etapa === 'CONTRATO_ASSINADO',
+			},
+			IMOVEL_ENTREGUE: {
+				em: m.entrega_em,
+				detalhe: null,
+				alcancou: m.entrega_em !== null || neg?.etapa === 'IMOVEL_ENTREGUE',
+			},
+		}
+		const ultimo = PASSOS_DA_JORNADA.reduce((acc, passo, i) => (alcancado[passo].alcancou ? i : acc), -1)
+		const fim = PASSOS_DA_JORNADA.length - 1
+		const jornada: PassoLido[] = PASSOS_DA_JORNADA.map((passo, i) => ({
+			passo,
+			estado: i < ultimo || (i === ultimo && i === fim) ? 'feito' : i === ultimo ? 'atual' : 'futuro',
+			em: i <= ultimo ? alcancado[passo].em : null,
+			detalhe: i <= ultimo ? alcancado[passo].detalhe : null,
+		}))
+
+		const responsaveis = (
+			await db.execute<{ papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }>(sql`
+				select 'CORRETOR' as papel, u.nome from cliente c join usuario u on u.id = c.corretor_id where c.id = ${id}
+				union all
+				select 'CORRESPONDENTE', u.nome from usuario u where u.id = (
+					select correspondente_id from negociacao where cliente_id = ${id} and etapa <> 'CANCELADA'
+					order by created_at desc limit 1
+				)
+			`)
+		).rows
+
+		const [uni] = neg
+			? (
+					await db.execute<NonNullable<DetalheDoClienteLido['unidade']>>(sql`
+						select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos,
+							u.metragem::text as metragem, u.valor::text as valor, u.estado
+						from unidade u join empreendimento e on e.id = u.empreendimento_id where u.id = ${neg.unidade_id}
+					`)
+				).rows
+			: []
+
+		return {
+			cliente: {
+				id: base.id,
+				nome: base.nome,
+				cpf: mascararCpf(base.cpf),
+				telefone: mascararTelefone(base.telefone),
+				desdeEm: new Date(base.created_at),
+				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
+			},
+			contagem: contagem as DetalheDoClienteLido['contagem'],
+			jornada,
+			responsaveis,
+			unidade: uni ?? null,
 		}
 	}
 }

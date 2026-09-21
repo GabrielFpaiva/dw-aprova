@@ -10,6 +10,7 @@ import {
 	processoCaixa,
 	solicitacao,
 	unidade,
+	visita,
 } from '@shared/db/drizzle/schema'
 
 /**
@@ -156,3 +157,23 @@ export async function criarEvento(dados: Partial<typeof eventoAuditoria.$inferIn
 
 /** `n` dias antes de `base`. */
 export const diasAtras = (n: number, base = new Date()) => new Date(base.getTime() - n * 24 * 60 * 60 * 1000)
+
+export async function criarVisita(
+	dados: Partial<typeof visita.$inferInsert> & {
+		interesseId: string
+		clienteId: string
+		unidadeId: string
+		inicioEm: Date
+	},
+) {
+	const [linha] = await db
+		.insert(visita)
+		.values({
+			id: randomUUID(),
+			fimEm: new Date(dados.inicioEm.getTime() + 60 * 60 * 1000),
+			local: 'Stand de vendas',
+			...dados,
+		})
+		.returning()
+	return linha as typeof visita.$inferSelect
+}
