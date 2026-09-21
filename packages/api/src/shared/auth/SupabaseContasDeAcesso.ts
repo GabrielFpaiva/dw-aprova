@@ -2,6 +2,7 @@ import { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { type ContaErrors, ContasDeAcesso } from './ContasDeAcesso'
+import type { Papel } from './Papel'
 
 interface RespostaDeErro {
 	error_code?: string
@@ -15,6 +16,10 @@ interface RespostaDeErro {
  * `email_confirm: true` porque quem chega aqui já provou o endereço: o token do convite foi
  * entregue naquele e-mail e voltou. Pedir uma segunda confirmação faria a pessoa clicar em
  * dois links para o mesmo fim, e o segundo poderia nunca chegar.
+ *
+ * `app_metadata: { papel }` porque `verifyToken` (`shared/auth/verifyToken.ts`) lê o papel do
+ * token antes de qualquer consulta ao banco: sem ele no Auth, o primeiro login da conta recém
+ * criada cai anônimo em toda rota protegida, mesmo com a linha certa já em `usuario`.
  */
 @injectable()
 export class SupabaseContasDeAcesso extends ContasDeAcesso {
@@ -35,7 +40,7 @@ export class SupabaseContasDeAcesso extends ContasDeAcesso {
 		this.serviceRoleKey = serviceRoleKey
 	}
 
-	async criar({ email, senha }: { email: string; senha: string }): Promise<string> {
+	async criar({ email, senha, papel }: { email: string; senha: string; papel: Papel }): Promise<string> {
 		const resposta = await tryCatchAsync(() =>
 			fetch(`${this.baseUrl}/admin/users`, {
 				method: 'POST',
@@ -44,7 +49,12 @@ export class SupabaseContasDeAcesso extends ContasDeAcesso {
 					authorization: `Bearer ${this.serviceRoleKey}`,
 					'content-type': 'application/json',
 				},
-				body: JSON.stringify({ email, password: senha, email_confirm: true }),
+				body: JSON.stringify({
+					email,
+					password: senha,
+					email_confirm: true,
+					app_metadata: { papel },
+				}),
 			}),
 		)
 

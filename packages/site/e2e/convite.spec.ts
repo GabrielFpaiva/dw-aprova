@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test'
+
+/**
+ * Tela 04 — Convite (criar senha + ativar 2FA). Task 14.
+ *
+ * `POST /equipe/convites/:token/aceitar` é a nossa própria API (`packages/api`) — mockar a
+ * resposta HTTP é direto, como a task sugeriu. Testado com o token da URL sem `?email=`, o
+ * que faz o passo 1 cair no estado "conta criada, sem sessão automática" em vez de tentar
+ * abrir sessão no Supabase — evita depender de um mock de login para chegar ao passo 2 (QR
+ * do 2FA), que por isso fica fora desta suíte (ver `login.spec.ts` para onde o login é
+ * mockado, e a nota lá sobre até onde isso foi considerado razoável).
+ */
+
+const TOKEN = 'token-convite-e2e-123'
+
+test.describe('Tela 04 · Convite', () => {
+	test('renderiza o formulário de criar senha com o nome da query string', async ({ page }) => {
+		await page.goto(`/dwhub/convite/${TOKEN}?nome=Marina`)
+
+		await expect(page.getByRole('heading', { name: 'Bem-vindo(a), Marina' })).toBeVisible()
+		await expect(page.getByLabel('Nova senha')).toBeVisible()
+		await expect(page.getByLabel('Confirmar senha')).toBeVisible()
+		await expect(page.getByRole('button', { name: /Criar acesso/ })).toBeVisible()
+	})
+
+	test('sem nome na query string usa o título genérico', async ({ page }) => {
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await expect(page.getByRole('heading', { name: 'Crie sua senha' })).toBeVisible()
+	})
+
+	test('valida senha curta no client, sem chamar a API', async ({ page }) => {
+		let chamouApi = false
+		await page.route('**/equipe/convites/**', async route => {
+			chamouApi = true
+			await route.abort()
+		})
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('Nova senha').fill('curta1')
+		await page.getByLabel('Confirmar senha').fill('curta1')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(page.getByText('A senha precisa ter pelo menos 12 caracteres.')).toBeVisible()
+		expect(chamouApi).toBe(false)
+	})
+
+	test('valida senhas diferentes no client, sem chamar a API', async ({ page }) => {
+		let chamouApi = false
+		await page.route('**/equipe/convites/**', async route => {
+			chamouApi = true
+			await route.abort()
+		})
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('Nova senha').fill('senha-valida-123')
+		await page.getByLabel('Confirmar senha').fill('senha-diferente-123')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(page.getByText('As senhas digitadas são diferentes.')).toBeVisible()
+		expect(chamouApi).toBe(false)
+	})
+
+	test('aceite com sucesso, sem e-mail na URL, orienta a fazer login manual', async ({ page }) => {
+		await page.route(`**/equipe/convites/${TOKEN}/aceitar`, async route => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ usuarioId: 'usuario-e2e', papel: 'CORRETOR' }),
+			})
+		})
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('Nova senha').fill('senha-valida-123')
+		await page.getByLabel('Confirmar senha').fill('senha-valida-123')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(page.getByText('Sua conta foi criada com sucesso.')).toBeVisible()
+		await expect(page.getByRole('link', { name: 'Ir para o login' })).toHaveAttribute('href', '/dwhub/login')
+	})
+
+	test.describe('erros conhecidos de aceitar convite', () => {
+		const casos: Array<{ codigo: string; mensagem: string }> = [
+			{ codigo: 'CONVITE_EXPIRADO', mensagem: 'Este convite expirou.' },
+			{ codigo: 'CONVITE_JA_UTILIZADO', mensagem: 'Este convite já foi utilizado.' },
+			{ codigo: 'CONVITE_NAO_ENCONTRADO', mensagem: 'Este convite não existe' },
+			{ codigo: 'EMAIL_JA_CADASTRADO', mensagem: 'Já existe uma conta com este e-mail.' },
+		]
+
+		for (const caso of casos) {
+			test(`${caso.codigo} mostra a mensagem correta`, async ({ page }) => {
+				await page.route(`**/equipe/convites/${TOKEN}/aceitar`, async route => {
+					await route.fulfill({
+						status: 400,
+						contentType: 'application/json',
+						body: JSON.stringify({ error: caso.codigo }),
+					})
+				})
+
+				await page.goto(`/dwhub/convite/${TOKEN}`)
+				await page.getByLabel('Nova senha').fill('senha-valida-123')
+				await page.getByLabel('Confirmar senha').fill('senha-valida-123')
+				await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+				await expect(page.getByText(caso.mensagem)).toBeVisible()
+			})
+		}
+	})
+
+	test('falha de rede mostra mensagem de conexão', async ({ page }) => {
+		await page.route(`**/equipe/convites/${TOKEN}/aceitar`, async route => {
+			await route.abort('connectionfailed')
+		})
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('Nova senha').fill('senha-valida-123')
+		await page.getByLabel('Confirmar senha').fill('senha-valida-123')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(page.getByText('Não foi possível conectar ao servidor.')).toBeVisible()
+	})
+})

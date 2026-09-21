@@ -1,5 +1,8 @@
+import { RegistroDeAcessoNegado } from '@shared/auth/RegistroDeAcessoNegado'
+import { BaseError } from '@shared/types/BaseError'
 import type { Handler } from '@shared/types/Handler'
 import { toHttpResponse } from '@shared/utils/HttpError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { container } from 'tsyringe-neo'
 import type { ZodType } from 'zod'
@@ -82,6 +85,28 @@ async function montarEntrada(c: Context): Promise<Record<string, unknown>> {
 }
 
 /**
+ * Grava a tentativa barrada, para o aviso da tela 05 ("Sem permissão") de que ela fica
+ * registrada em auditoria.
+ *
+ * Melhor esforço, de propósito: se `RegistroDeAcessoNegado` não estiver registrado no
+ * container raiz — como em suites que testam o Router isolado e não montam o
+ * `SHARED_REGISTRY` — ou se a escrita falhar, a resposta 403 segue normalmente. Auditoria
+ * indisponível não pode virar 500 numa recusa que já era esperada.
+ */
+async function registrarAcessoNegado(usecase: string, usuario: { id: string; papel: string } | undefined) {
+	if (!usuario) return
+
+	await tryCatchAsync(() =>
+		// biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
+		(container.resolve(RegistroDeAcessoNegado as any) as RegistroDeAcessoNegado).registrar({
+			usuarioId: usuario.id,
+			papel: usuario.papel,
+			usecase,
+		}),
+	)
+}
+
+/**
  * Expõe usecases como endpoints.
  *
  * Quem pode chamar está declarado no próprio Handler (`papeis` / `publico`), então o router
@@ -117,6 +142,10 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 
 				return c.json(saida, (opcoes.status ?? 200) as 200)
 			} catch (error) {
+				if (error instanceof BaseError && error.code === 'NAO_AUTORIZADO') {
+					await registrarAcessoNegado(usecase.name, c.get('usuario'))
+				}
+
 				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })
 				return c.json(body, status as 400)
 			}

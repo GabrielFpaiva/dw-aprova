@@ -1,0 +1,11 @@
+/*
+ * CSS-first do Tailwind v4 (sem tailwind.config.js) + estilos do HeroUI v3.
+ * Escopado a app/dwhub/: este arquivo so e importado pelo layout.tsx daqui, entao a
+ * dobra de utilitarios do HeroUI (base/theme/components) nunca entra no bundle das
+ * paginas de marketing nem do layout raiz.
+ *
+ * "@heroui/styles" ja inclui "@import 'tailwindcss'" por dentro — ter o app/globals.css
+ * importando tailwindcss tambem, em outro entry point, nao conflita: sao dois pontos de
+ * entrada CSS separados que o Next empacota por segmento de rota.
+ */
+@import "@heroui/styles";

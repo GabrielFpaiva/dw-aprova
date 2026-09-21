@@ -1,0 +1,184 @@
+/*
+ * Home pós-login do Hub (task 13). Não é mais uma "tela de autenticação" de duas colunas
+ * (AuthLayout) — é a casca que vai envolver as 29 telas futuras do Hub. Mesmo assim, reusa a
+ * paleta e a tipografia de docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md
+ * (seções 1 e 2), para não introduzir uma segunda linguagem visual: $navy para a sidebar,
+ * $surface/$text-primary/$text-secondary/$border para o conteúdo, $font (Nunito Sans) em
+ * tudo, $radius-ctrl (14px) nos controles.
+ */
+
+.hub-shell {
+	display: flex;
+	min-height: 100vh;
+	background: #f6f7f9; /* $bg */
+	font-family: var(--fonte, "Nunito Sans"), system-ui, sans-serif;
+}
+
+.hub-sidebar {
+	width: 260px;
+	flex-shrink: 0;
+	background: #12284c; /* $navy */
+	color: #ffffff;
+	display: flex;
+	flex-direction: column;
+	padding: 32px 24px;
+}
+
+.hub-marca {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 16px;
+	font-weight: 700;
+	letter-spacing: 0.6px;
+	margin-bottom: 40px;
+}
+
+.hub-marca-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 10px;
+	background: #ffffff1f;
+}
+
+.hub-perfil {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding-bottom: 24px;
+	margin-bottom: 24px;
+	border-bottom: 1px solid #ffffff1f;
+}
+
+.hub-perfil-nome {
+	font-size: 16px;
+	font-weight: 700;
+	color: #ffffff;
+}
+
+.hub-perfil-papel {
+	font-size: 14px;
+	color: #ffffffb8;
+}
+
+.hub-perfil-carregando {
+	font-size: 14px;
+	color: #ffffffb8;
+}
+
+.hub-nav {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 15px;
+	color: #ffffffb8;
+}
+
+.hub-nav-item-atual {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: #ffffff1f;
+	color: #ffffff;
+	font-weight: 700;
+}
+
+.hub-sair {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 44px;
+	border-radius: 14px; /* $radius-ctrl */
+	border: 1px solid #ffffff33;
+	background: transparent;
+	color: #ffffff;
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.hub-sair:hover {
+	background: #ffffff1f;
+}
+
+.hub-sair:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.hub-conteudo {
+	flex: 1;
+	padding: 48px 56px;
+	min-width: 0;
+}
+
+.hub-conteudo h1 {
+	margin: 0 0 8px;
+	color: #16203a; /* $text-primary */
+	font-size: 30px;
+	font-weight: 700;
+}
+
+.hub-conteudo p {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+.hub-placeholder {
+	margin-top: 32px;
+	padding: 24px;
+	border-radius: 16px; /* $radius-card */
+	background: #ffffff; /* $surface */
+	border: 1px solid #d7dce5; /* $border */
+	color: #5c6679;
+	font-size: 15px;
+}
+
+@media (max-width: 780px) {
+	.hub-shell {
+		flex-direction: column;
+	}
+
+	.hub-sidebar {
+		width: 100%;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		padding: 20px 24px;
+		gap: 16px;
+	}
+
+	.hub-marca {
+		margin-bottom: 0;
+	}
+
+	.hub-perfil {
+		border-bottom: none;
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
+
+	.hub-nav {
+		display: none;
+	}
+
+	.hub-sair {
+		margin-left: auto;
+		width: auto;
+		padding: 0 16px;
+	}
+
+	.hub-conteudo {
+		padding: 32px 20px;
+	}
+}

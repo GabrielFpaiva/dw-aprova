@@ -1,0 +1,61 @@
+import { defineConfig, devices } from '@playwright/test'
+
+/**
+ * Config Playwright — task 14 de
+ * docs/superpowers/specs/2026-09-18-telas-de-autenticacao-design.md.
+ *
+ * Só `chromium`: é o único browser pré-instalado neste ambiente
+ * (`PLAYWRIGHT_BROWSERS_PATH`/`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`) — firefox e webkit não
+ * estão disponíveis, e a task pediu explicitamente para não rodar `playwright install`.
+ *
+ * `webServer` sobe `next dev` com variáveis de ambiente fixas para o Supabase/API, porque
+ * este ambiente não tem um projeto Supabase real nem `packages/api` rodando (ver nota no
+ * topo de `e2e/README` / resumo da task). `NEXT_PUBLIC_SUPABASE_URL` aponta para um domínio
+ * inexistente de propósito — `obterClienteAuth()` só lança erro se a variável estiver
+ * ausente, e o SDK do Supabase não faz nenhuma chamada de rede sozinho ao montar; os poucos
+ * fluxos que fazem uma chamada de rede real (login, MFA) são interceptados por
+ * `page.route()` nos próprios testes (`e2e/helpers/supabase-mock.ts`) ou, quando reproduzir
+ * o formato exato da resposta do Supabase seria frágil demais, deliberadamente não
+ * cobertos — ver `e2e/*.spec.ts` para a decisão caso a caso.
+ *
+ * `baseURL`/`webServer.url` usam `localhost`, não `127.0.0.1`: o Next 16 com Turbopack
+ * bloqueia recursos de dev (`/_next/hmr` e, na prática, a hidratação inteira do client) para
+ * origens fora de `allowedDevOrigins`, e `127.0.0.1` não bate com `localhost` para esse
+ * efeito — a página carrega (SSR), mas nenhum componente cliente chega a hidratar (nenhum
+ * `useEffect` roda). Confirmado depurando com um script Playwright avulso comparando
+ * `http://127.0.0.1:3100` (quebrado) com `http://localhost:3100` (funciona).
+ */
+export default defineConfig({
+	testDir: './e2e',
+	fullyParallel: true,
+	forbidOnly: !!process.env.CI,
+	retries: process.env.CI ? 1 : 0,
+	workers: process.env.CI ? 1 : undefined,
+	reporter: [['list']],
+	timeout: 30_000,
+
+	use: {
+		baseURL: 'http://localhost:3100',
+		trace: 'retain-on-failure',
+	},
+
+	projects: [
+		{
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'] },
+		},
+	],
+
+	webServer: {
+		command: 'bun x next dev --port 3100',
+		url: 'http://localhost:3100',
+		reuseExistingServer: !process.env.CI,
+		timeout: 120_000,
+		env: {
+			NEXT_PUBLIC_SUPABASE_URL: 'https://fake-project.supabase.co',
+			NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fake-anon-key-para-e2e',
+			NEXT_PUBLIC_API_URL: 'http://localhost:3101',
+			NEXT_PUBLIC_SITE_URL: 'http://localhost:3100',
+		},
+	},
+})

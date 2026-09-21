@@ -1,0 +1,276 @@
+/*
+ * Tela 04 · Convite — criar senha e 2FA. Valores exatos de
+ * docs/superpowers/specs/2026-09-18-telas-de-autenticacao-visual.md (secoes 1, 2, 3, 4, 6).
+ * Nao alterar cores/medidas aqui sem conferir esse doc primeiro.
+ *
+ * O design (frame 16 do .pen) desenha isso como UMA tela so (senha + QR juntos). Aqui vira
+ * um fluxo de 2 passos dentro da mesma rota — ver nota no page.tsx.
+ */
+
+.dwhub-convite-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 26px;
+}
+
+.dwhub-convite-copy h1 {
+	margin: 0;
+	color: #16203a; /* $text-primary */
+	font-size: 30px;
+	font-weight: 700;
+}
+
+.dwhub-convite-copy p {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-convite-form {
+	display: flex;
+	flex-direction: column;
+	gap: 26px;
+}
+
+.dwhub-convite-campo {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.dwhub-convite-campo label {
+	color: #16203a; /* $text-primary */
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-convite-input-group {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 52px;
+	padding: 0 16px;
+	border: 1px solid #d7dce5; /* $border */
+	border-radius: 14px; /* $radius-ctrl */
+	background: #ffffff; /* $surface */
+	transition: border-color 0.15s ease;
+}
+
+.dwhub-convite-input-group:focus-within {
+	border-color: #12284c; /* $navy */
+}
+
+.dwhub-convite-input-group[data-invalido="true"] {
+	border-color: #c0392b; /* $danger */
+}
+
+.dwhub-convite-input-icone {
+	display: flex;
+	align-items: center;
+	color: #8a93a5; /* $text-muted */
+	flex-shrink: 0;
+}
+
+.dwhub-convite-input-group input {
+	flex: 1;
+	min-width: 0;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: #16203a; /* $text-primary */
+	font-size: 15px;
+	font-family: inherit;
+}
+
+.dwhub-convite-input-group input::placeholder {
+	color: #8a93a5; /* $text-muted */
+}
+
+.dwhub-convite-ajuda {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 14px;
+	font-weight: 400;
+}
+
+/* --- Cartao "Duas etapas" (QR) --- */
+
+.dwhub-convite-cartao {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 18px;
+	border-radius: 16px; /* $radius-card */
+	border: 1px solid #e8ecf2; /* $border-soft */
+	background: #f6f7f9; /* $bg */
+}
+
+.dwhub-convite-cartao-cabecalho {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.dwhub-convite-cartao-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 32px;
+	height: 32px;
+	border-radius: 10px;
+	background: #ffffff;
+	color: #12284c; /* $navy */
+}
+
+.dwhub-convite-cartao-titulo {
+	margin: 0 0 4px;
+	color: #16203a; /* $text-primary */
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.dwhub-convite-cartao-detalhe {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-convite-qr {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: #ffffff;
+	border-radius: 14px; /* $radius-ctrl */
+	border: 1px solid #e8ecf2; /* $border-soft */
+}
+
+.dwhub-convite-qr svg {
+	width: 176px;
+	height: 176px;
+}
+
+/* --- Digitos do codigo de 6 (mesma ideia visual da tela 02, reimplementada aqui) --- */
+
+.dwhub-convite-digitos {
+	display: flex;
+	gap: 12px;
+}
+
+.dwhub-convite-digito {
+	flex: 1 1 0;
+	height: 64px;
+	min-width: 0;
+	border-radius: 14px; /* $radius-ctrl */
+	border: 1px solid #d7dce5; /* $border */
+	background: #ffffff; /* $surface */
+	color: #16203a; /* $text-primary */
+	font-family: inherit;
+	font-size: 24px;
+	font-weight: 700;
+	text-align: center;
+	outline: none;
+	transition: border-color 0.15s ease;
+}
+
+.dwhub-convite-digito:focus {
+	border-color: #12284c; /* $navy */
+}
+
+.dwhub-convite-digito:disabled {
+	opacity: 0.6;
+}
+
+/* --- Erro (padrao G03: icone sobre fundo $danger/$danger-soft) --- */
+
+.dwhub-convite-erro {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 14px 16px;
+	border-radius: 16px; /* $radius-card */
+	background: #fbeae7; /* $danger-soft */
+}
+
+.dwhub-convite-erro-icone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 28px;
+	height: 28px;
+	border-radius: 999px;
+	background: #c0392b; /* $danger */
+	color: #ffffff;
+}
+
+.dwhub-convite-erro-texto {
+	margin: 0;
+	color: #c0392b; /* $danger */
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.dwhub-convite-tentar-novamente {
+	margin-top: 6px;
+	padding: 0;
+	border: none;
+	background: none;
+	color: #c0392b; /* $danger */
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.dwhub-convite-tentar-novamente:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.dwhub-convite-botao {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	height: 52px;
+	width: 100%;
+	border: none;
+	border-radius: 14px; /* $radius-ctrl */
+	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%);
+	color: #16203a; /* $text-primary, nao branco */
+	font-size: 15px;
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+	transition: opacity 0.15s ease;
+}
+
+.dwhub-convite-botao:hover:not(:disabled) {
+	opacity: 0.92;
+}
+
+.dwhub-convite-botao:disabled {
+	cursor: not-allowed;
+	opacity: 0.7;
+}
+
+.dwhub-convite-estado-vazio {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.dwhub-convite-estado-vazio p {
+	margin: 0;
+	color: #5c6679; /* $text-secondary */
+	font-size: 15px;
+	line-height: 1.5;
+}

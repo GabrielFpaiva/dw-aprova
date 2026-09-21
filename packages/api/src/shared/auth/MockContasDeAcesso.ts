@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
 import { type ContaErrors, ContasDeAcesso } from './ContasDeAcesso'
+import type { Papel } from './Papel'
 
 /**
  * Cria conta de mentira e lembra o que criou.
@@ -14,7 +15,7 @@ import { type ContaErrors, ContasDeAcesso } from './ContasDeAcesso'
 export class MockContasDeAcesso extends ContasDeAcesso {
 	readonly criadas = new Map<string, string>()
 
-	async criar({ email }: { email: string; senha: string }): Promise<string> {
+	async criar({ email }: { email: string; senha: string; papel: Papel }): Promise<string> {
 		if (this.criadas.has(email)) {
 			throw new BaseError<ContaErrors>('EMAIL_JA_CADASTRADO', { email })
 		}

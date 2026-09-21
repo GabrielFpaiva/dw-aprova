@@ -1,0 +1,133 @@
+import { expect, test } from '@playwright/test'
+import { mockDesafioMfaDisponivel, mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * Tela 02 — Verificação em duas etapas (MFA/TOTP). Task 14.
+ *
+ * Sem sessão nenhuma no browser, `enviarCodigoMfa()` falha imediatamente e localmente (o
+ * SDK do Supabase nunca chega a fazer uma chamada de rede: `listFactors()` chama
+ * `getUser()`, que devolve `AuthSessionMissingError` só de checar que não há sessão local —
+ * ver `GoTrueClient._getUser`). Isso deixa a tela sempre no estado "código inválido/fator
+ * não encontrado" de forma determinística, sem mock de rede — ótimo para testar a mecânica
+ * das 6 caixas de dígito (foco automático, paste, backspace), que não depende do resultado
+ * da chamada. É o que o primeiro `describe` abaixo cobre.
+ *
+ * O segundo `describe` cobre o que só existe com um desafio de verdade aberto (botão habilita
+ * com os 6 dígitos, reenvio mostra contagem regressiva): faz um login mockado (mesma técnica
+ * de `login.spec.ts`) para chegar aqui com uma sessão real, e mocka as duas chamadas que só
+ * acontecem havendo sessão (`GET .../auth/v1/user` via `listFactors()`, e
+ * `POST .../auth/v1/factors/:id/challenge`). Confirmar o código
+ * (`POST .../auth/v1/factors/:id/verify`) fica de fora — mais um endpoint na cadeia, sem
+ * ganho proporcional para esta task.
+ */
+
+test.describe('Tela 02 · Duas etapas', () => {
+	test.beforeEach(async ({ page }) => {
+		await page.goto('/dwhub/duas-etapas')
+		// Espera o estado inicial (sem fator MFA encontrado, sem sessão) resolver.
+		await expect(page.locator('.dwhub-mfa-erro')).toBeVisible()
+	})
+
+	test('renderiza título, 6 caixas de dígito e ações', async ({ page }) => {
+		await expect(page.getByRole('heading', { name: 'Confirme que é você' })).toBeVisible()
+		await expect(page.locator('.dwhub-mfa-digito')).toHaveCount(6)
+		await expect(page.getByRole('button', { name: /Confirmar e entrar/ })).toBeVisible()
+		await expect(page.getByRole('button', { name: /Usar um código de recuperação/ })).toBeDisabled()
+	})
+
+	test('digitar avança o foco automaticamente para a próxima caixa', async ({ page }) => {
+		const caixas = page.locator('.dwhub-mfa-digito')
+
+		await caixas.nth(0).pressSequentially('1')
+		await expect(caixas.nth(1)).toBeFocused()
+
+		await caixas.nth(1).pressSequentially('2')
+		await expect(caixas.nth(2)).toBeFocused()
+
+		await expect(caixas.nth(0)).toHaveValue('1')
+		await expect(caixas.nth(1)).toHaveValue('2')
+	})
+
+	test('backspace em caixa vazia volta o foco e limpa a caixa anterior', async ({ page }) => {
+		const caixas = page.locator('.dwhub-mfa-digito')
+
+		await caixas.nth(0).pressSequentially('1')
+		await caixas.nth(1).pressSequentially('2')
+		// Foco está na caixa 2 (índice 2), vazia — backspace deve voltar para a caixa 1 e limpá-la.
+		await caixas.nth(2).press('Backspace')
+
+		await expect(caixas.nth(1)).toBeFocused()
+		await expect(caixas.nth(1)).toHaveValue('')
+	})
+
+	test('colar 6 dígitos preenche todas as caixas', async ({ page }) => {
+		const caixas = page.locator('.dwhub-mfa-digito')
+		await caixas.nth(0).focus()
+
+		await page.evaluate(() => {
+			const input = document.querySelectorAll<HTMLInputElement>('.dwhub-mfa-digito')[0]
+			const evento = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true })
+			evento.clipboardData?.setData('text', '654321')
+			input.dispatchEvent(evento)
+		})
+
+		for (const [indice, digito] of ['6', '5', '4', '3', '2', '1'].entries()) {
+			await expect(caixas.nth(indice)).toHaveValue(digito)
+		}
+	})
+
+	test('botão "Confirmar e entrar" fica desabilitado enquanto faltar dígito', async ({ page }) => {
+		const caixas = page.locator('.dwhub-mfa-digito')
+		const botao = page.getByRole('button', { name: /Confirmar e entrar/ })
+
+		await expect(botao).toBeDisabled()
+
+		for (let i = 0; i < 5; i++) {
+			await caixas.nth(i).pressSequentially(String(i + 1))
+			await expect(botao).toBeDisabled()
+		}
+
+		// Os 6 dígitos preenchidos são necessários, mas não suficientes: sem sessão/desafio
+		// nenhum aberto, o botão continua desabilitado por `!desafio` — o caso "habilita de
+		// verdade" está no describe de baixo, com uma sessão mockada.
+		await caixas.nth(5).pressSequentially('6')
+		await expect(botao).toBeDisabled()
+	})
+})
+
+test.describe('Tela 02 · Duas etapas — com desafio de MFA aberto (login mockado)', () => {
+	test.beforeEach(async ({ page }) => {
+		await mockLoginComSucesso(page, { comFatorMfaVerificado: true })
+		await mockDesafioMfaDisponivel(page, { factorId: 'fator-totp-e2e' })
+
+		await page.goto('/dwhub/login')
+		await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+
+		await expect(page).toHaveURL(/\/dwhub\/duas-etapas/)
+		// Desafio aberto: as caixas de dígito destravam.
+		await expect(page.locator('.dwhub-mfa-digito').first()).toBeEnabled()
+	})
+
+	test('botão "Confirmar e entrar" habilita com os 6 dígitos preenchidos', async ({ page }) => {
+		const caixas = page.locator('.dwhub-mfa-digito')
+		const botao = page.getByRole('button', { name: /Confirmar e entrar/ })
+
+		for (let i = 0; i < 5; i++) {
+			await caixas.nth(i).pressSequentially(String(i + 1))
+		}
+		await expect(botao).toBeDisabled()
+
+		await caixas.nth(5).pressSequentially('6')
+		await expect(botao).toBeEnabled()
+	})
+
+	test('desafio aberto com sucesso já mostra a contagem regressiva do reenvio, desabilitada', async ({
+		page,
+	}) => {
+		// O desafio inicial (mount) já teve sucesso neste describe (`mockDesafioMfaDisponivel`),
+		// então a contagem de 30s começa imediatamente — não precisa clicar em nada.
+		await expect(page.getByRole('button', { name: /Reenviar código \(\d+s\)/ })).toBeDisabled()
+	})
+})

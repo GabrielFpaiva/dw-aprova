@@ -30,6 +30,7 @@ export const TABELAS = [
 	'negociacao',
 	'interesse',
 	'redistribuicao',
+	'acesso_negado',
 	'convite',
 	'lead',
 	'jornada',

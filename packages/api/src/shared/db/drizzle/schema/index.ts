@@ -1,3 +1,4 @@
+export * from './acessoNegado'
 export * from './auditoria'
 export * from './cliente'
 export * from './documento'
