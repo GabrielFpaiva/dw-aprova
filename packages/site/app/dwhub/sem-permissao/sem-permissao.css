@@ -34,7 +34,7 @@
 	gap: 26px;
 }
 
-/* Cartao "Tentativa registrada na auditoria" — padrao $warn / $warn-soft do catalogo G03. */
+/* Cartao "Tentativas de acesso ficam registradas" — padrao $warn / $warn-soft do catalogo G03. */
 .sp-aviso {
 	display: flex;
 	gap: 12px;

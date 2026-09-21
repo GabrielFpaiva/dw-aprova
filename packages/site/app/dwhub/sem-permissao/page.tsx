@@ -43,11 +43,15 @@ import { papelLegivel } from './mapaPapeis'
  *
  * ## Auditoria
  *
- * O backend já grava toda recusa 403 em `acesso_negado` (`packages/api/src/shared/http/Router.ts`),
- * o que sustenta o aviso "Tentativa registrada na auditoria". Não existe endpoint de leitura
- * dessa tabela, então o cartão é informativo quanto ao texto fixo; a página citada no
- * detalhe vem do parâmetro `pagina` da própria URL (o mesmo dado que originou o registro), e
- * a data/hora é o momento em que esta tela foi aberta — não uma consulta à auditoria.
+ * O backend grava toda recusa 403 em `acesso_negado`
+ * (`packages/api/src/shared/http/Router.ts`) — mas essa recusa acontece do lado do backend,
+ * numa chamada que esta tela não fez e não vê. Chegar aqui prova só que a navegação decidiu
+ * mandar para `/dwhub/sem-permissao`, nunca que uma requisição 403 de verdade aconteceu
+ * (a tela pode ser aberta direto pela URL, por exemplo). Sem endpoint de leitura dessa
+ * tabela, não há como confirmar daqui — por isso o aviso fala da política em geral
+ * ("tentativas ficam registradas"), nunca afirma que ESTA tentativa específica foi
+ * registrada. `agora`/`pagina` são só o contexto da própria URL, não uma consulta à
+ * auditoria.
  */
 function SemPermissaoConteudo() {
 	const searchParams = useSearchParams()
@@ -124,9 +128,11 @@ function SemPermissaoConteudo() {
 						<ShieldAlert size={18} />
 					</span>
 					<div className="sp-aviso-texto">
-						<strong>Tentativa registrada na auditoria</strong>
+						<strong>Tentativas de acesso ficam registradas</strong>
 						<p>
-							{agora} · página {pagina ?? 'atual'} · registro visível ao administrador geral.
+							Acessos negados a rotas protegidas do Hub são registrados e ficam visíveis ao administrador
+							geral. {agora}
+							{pagina ? ` · página ${pagina}` : ''}.
 						</p>
 					</div>
 				</div>
