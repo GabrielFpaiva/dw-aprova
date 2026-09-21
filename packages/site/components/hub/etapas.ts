@@ -48,3 +48,32 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
 }
+
+/**
+ * A etapa bancária de um processo (A07): a `EtapaProcesso` da API, mais `AGUARDANDO_TROCA`, que
+ * não é etapa da Caixa — é o processo parado porque a negociação tem uma troca pendente.
+ */
+export type EtapaBancaria =
+	| 'DOCUMENTOS_RECEBIDOS'
+	| 'SIMULACAO'
+	| 'DOCUMENTACAO_ENVIADA'
+	| 'EM_ANALISE'
+	| 'PENDENCIA'
+	| 'APROVADO'
+	| 'CONTRATO_EMITIDO'
+	| 'CONTRATO_ASSINADO'
+	| 'RECUSADO'
+	| 'AGUARDANDO_TROCA'
+
+export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSelo }> = {
+	DOCUMENTOS_RECEBIDOS: { rotulo: 'Documentos', tom: 'neutro' },
+	SIMULACAO: { rotulo: 'Simulação Caixa', tom: 'info' },
+	DOCUMENTACAO_ENVIADA: { rotulo: 'Enviado', tom: 'info' },
+	EM_ANALISE: { rotulo: 'Em análise', tom: 'info' },
+	PENDENCIA: { rotulo: 'Pendência', tom: 'danger' },
+	APROVADO: { rotulo: 'Aprovado', tom: 'green' },
+	CONTRATO_EMITIDO: { rotulo: 'Contrato emitido', tom: 'green' },
+	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
+	RECUSADO: { rotulo: 'Recusado', tom: 'danger' },
+	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
+}

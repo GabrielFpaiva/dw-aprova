@@ -13,13 +13,15 @@ export interface AbasProps {
 	aoTrocar?: (id: string) => void
 	/** O que fica à direita da linha de abas (busca, filtro). */
 	children?: ReactNode
+	/** Espaço entre abas: 26 no pen, 16 quando são muitas (A07). */
+	gap?: 16 | 26
 }
 
 /** Linha de abas com C · Aba (f89ylV): sublinhado navy de 3px na ativa. */
-export function Abas({ abas, ativa, aoTrocar, children }: AbasProps) {
+export function Abas({ abas, ativa, aoTrocar, children, gap = 26 }: AbasProps) {
 	return (
-		<div className="dwhub-abas">
-			<div className="dwhub-abas-lista" role="tablist" data-slot="abas">
+		<div className="dwhub-abas" style={{ gap }}>
+			<div className="dwhub-abas-lista" role="tablist" data-slot="abas" style={{ gap }}>
 				{abas.map(aba => (
 					<button
 						key={aba.id}

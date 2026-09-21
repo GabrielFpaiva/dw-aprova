@@ -1,0 +1,87 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { Financiamentos } from './Financiamentos'
+
+const meta: Meta<typeof Financiamentos> = {
+	title: 'Hub/Admin/A07 Financiamentos',
+	component: Financiamentos,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+export const Padrao: StoryObj<typeof Financiamentos> = {
+	parameters: { fidelity: { pen: 's1u8HC', kind: 'screens' } },
+	args: {
+		iniciais: 'GF',
+		filtroCorrespondente: 'Todos os correspondentes',
+		ativos: { valor: 51, detalhe: 'Média de 19 dias em análise' },
+		pendencias: { valor: 8, detalhe: '3 com o corretor' },
+		aprovadosNoMes: { valor: 6, detalhe: '2 contratos emitidos' },
+		contagem: {
+			TODOS: 51,
+			DOCUMENTOS: 4,
+			SIMULACAO: 7,
+			ENVIADO: 9,
+			EM_ANALISE: 15,
+			PENDENCIA: 8,
+			APROVADO: 6,
+			CONTRATO: 2,
+		},
+		abaAtiva: 'TODOS',
+		processos: [
+			{
+				id: '1',
+				cliente: 'Ana Paula Santos',
+				unidade: 'Reserva do Vale · T2 · 704',
+				correspondente: 'Rodrigo Caldas',
+				protocolo: '2026-0841',
+				paradoHa: '11 d',
+				etapa: 'EM_ANALISE',
+			},
+			{
+				id: '2',
+				cliente: 'Jéssica Oliveira',
+				unidade: 'Reserva do Vale · T3 · 1201',
+				correspondente: 'Fernanda Melo',
+				protocolo: '2026-0798',
+				paradoHa: '2 d',
+				etapa: 'PENDENCIA',
+			},
+			{
+				id: '3',
+				cliente: 'Rafael Menezes',
+				unidade: 'Vista Norte · T1 · 508',
+				correspondente: 'Luiz Tavares',
+				protocolo: null,
+				paradoHa: '6 h',
+				etapa: 'DOCUMENTOS_RECEBIDOS',
+			},
+			{
+				id: '4',
+				cliente: 'Bruna Ferraz',
+				unidade: 'Parque das Águas · T4 · 903',
+				correspondente: 'Fernanda Melo',
+				protocolo: '2026-0712',
+				paradoHa: '1 d',
+				etapa: 'CONTRATO_EMITIDO',
+			},
+			{
+				id: '5',
+				cliente: 'Juliana Prado',
+				unidade: 'Parque das Águas · T4 · 210',
+				correspondente: 'Luiz Tavares',
+				protocolo: '2026-0855',
+				paradoHa: '2 d',
+				etapa: 'SIMULACAO',
+			},
+			{
+				id: '6',
+				cliente: 'Carlos Henrique Lima',
+				unidade: 'Vista Norte · T1 · 302',
+				correspondente: 'Rodrigo Caldas',
+				protocolo: null,
+				paradoHa: '5 h',
+				etapa: 'AGUARDANDO_TROCA',
+			},
+		],
+	},
+}
