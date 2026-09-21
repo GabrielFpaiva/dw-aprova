@@ -436,7 +436,12 @@
 
 .dwhub-icone-tonal[data-tom="green"] {
 	background: var(--green-soft);
-	color: var(--green-dark);
+	color: var(--green);
+}
+
+.dwhub-icone-tonal[data-tom="neutro"] {
+	background: var(--navy-soft);
+	color: var(--text-muted);
 }
 
 .dwhub-icone-tonal[data-tom="info"] {
@@ -1030,4 +1035,78 @@
 .dwhub-celula-pessoa strong {
 	color: var(--text-primary);
 	font-weight: 700;
+}
+
+.dwhub-seletor[data-variante="chip"] {
+	padding: 0 14px;
+	border-radius: 12px;
+	color: var(--text-secondary);
+}
+
+.dwhub-seletor[data-variante="chip"] .dwhub-seletor-icone {
+	color: var(--text-muted);
+}
+
+.dwhub-icone-tonal[data-tamanho="34"] {
+	width: 34px;
+	height: 34px;
+	border-radius: 11px;
+}
+
+/* Barra de filtros da auditoria (A12 · Filtros, VyoRs) */
+.dwhub-filtros {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+.dwhub-filtros-contagem {
+	color: var(--text-muted);
+	font-size: 14px;
+}
+
+/* Evento de auditoria (A12 · Corpo, MtQl8) */
+.dwhub-evento {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 12px 20px;
+	font-size: 14px;
+}
+
+.dwhub-evento-hora {
+	flex-shrink: 0;
+	width: 60px;
+	color: var(--text-muted);
+	font-weight: 700;
+}
+
+.dwhub-evento-copy,
+.dwhub-evento-quem {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.dwhub-evento-copy {
+	flex: 1;
+	color: var(--text-secondary);
+}
+
+.dwhub-evento-copy strong {
+	color: var(--text-primary);
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.dwhub-evento-quem {
+	flex-shrink: 0;
+	width: 200px;
+	color: var(--text-muted);
+}
+
+.dwhub-evento-quem strong {
+	color: var(--text-primary);
+	font-weight: 600;
 }
