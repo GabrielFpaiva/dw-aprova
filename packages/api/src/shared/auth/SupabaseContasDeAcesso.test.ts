@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { Papel } from './Papel'
 import { SupabaseContasDeAcesso } from './SupabaseContasDeAcesso'
 
 /**
@@ -20,7 +21,7 @@ describe('SupabaseContasDeAcesso', () => {
 	it('cria a conta e devolve o id que vira o id do usuário', async () => {
 		const contas = new SupabaseContasDeAcesso()
 
-		const id = await contas.criar({ email: emailNovo(), senha: SENHA })
+		const id = await contas.criar({ email: emailNovo(), senha: SENHA, papel: Papel.CORRETOR })
 
 		expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 	})
@@ -28,7 +29,7 @@ describe('SupabaseContasDeAcesso', () => {
 	/** A conta criada tem que servir de FK para `usuario`, senão o aceite do convite quebra. */
 	it('a conta criada existe em auth.users', async () => {
 		const contas = new SupabaseContasDeAcesso()
-		const id = await contas.criar({ email: emailNovo(), senha: SENHA })
+		const id = await contas.criar({ email: emailNovo(), senha: SENHA, papel: Papel.CORRETOR })
 
 		const { db } = await import('@shared/db/drizzle')
 		const { sql } = await import('drizzle-orm')
@@ -37,12 +38,29 @@ describe('SupabaseContasDeAcesso', () => {
 		expect(linhas.rows).toHaveLength(1)
 	})
 
+	/**
+	 * `verifyToken` lê o papel de `app_metadata` (não da tabela `usuario`) — sem isto gravado
+	 * no Auth, o primeiro login da conta recém-criada cai anônimo em qualquer rota protegida.
+	 */
+	it('grava o papel em app_metadata, de onde verifyToken lê', async () => {
+		const contas = new SupabaseContasDeAcesso()
+		const id = await contas.criar({ email: emailNovo(), senha: SENHA, papel: Papel.ADMIN_GERAL })
+
+		const { db } = await import('@shared/db/drizzle')
+		const { sql } = await import('drizzle-orm')
+		const linhas = await db.execute(sql`select raw_app_meta_data from auth.users where id = ${id}`)
+
+		expect((linhas.rows[0] as { raw_app_meta_data: { papel?: string } }).raw_app_meta_data.papel).toBe(
+			Papel.ADMIN_GERAL,
+		)
+	})
+
 	it('e-mail repetido vira erro de negócio, não 500', async () => {
 		const contas = new SupabaseContasDeAcesso()
 		const email = emailNovo()
-		await contas.criar({ email, senha: SENHA })
+		await contas.criar({ email, senha: SENHA, papel: Papel.CORRETOR })
 
-		const { error } = await tryCatchAsync(() => contas.criar({ email, senha: SENHA }))
+		const { error } = await tryCatchAsync(() => contas.criar({ email, senha: SENHA, papel: Papel.CORRETOR }))
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CADASTRADO')
 	})

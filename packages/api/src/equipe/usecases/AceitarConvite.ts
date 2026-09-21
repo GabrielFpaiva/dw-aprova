@@ -80,7 +80,11 @@ export class AceitarConvite extends Handler<
 				throw new BaseError<ApplicationErrors>('EMAIL_JA_CADASTRADO')
 			}
 
-			const contaId = await this.contasDeAcesso.criar({ email: convite.email, senha: input.senha })
+			const contaId = await this.contasDeAcesso.criar({
+				email: convite.email,
+				senha: input.senha,
+				papel: convite.papel,
+			})
 
 			const usuario = Usuario.create({
 				id: contaId,

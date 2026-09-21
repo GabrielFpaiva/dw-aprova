@@ -1,3 +1,5 @@
+import type { Papel } from './Papel'
+
 export type ContaErrors = 'EMAIL_JA_CADASTRADO' | 'FALHA_NA_CONTA_DE_ACESSO'
 
 /**
@@ -15,6 +17,13 @@ export type ContaErrors = 'EMAIL_JA_CADASTRADO' | 'FALHA_NA_CONTA_DE_ACESSO'
  * equipe — o mesmo motivo que põe `buscarPerfilNoBanco` aqui.
  */
 export abstract class ContasDeAcesso {
-	/** Devolve o id da conta criada, que vira o `id` do `Usuario`. */
-	abstract criar(input: { email: string; senha: string }): Promise<string>
+	/**
+	 * Devolve o id da conta criada, que vira o `id` do `Usuario`.
+	 *
+	 * `papel` grava em `app_metadata` no Auth — é o que `verifyToken` (`shared/auth/
+	 * verifyToken.ts`) lê do token antes mesmo de a requisição chegar ao banco. Sem ele, toda
+	 * conta nascida daqui teria token sem papel conhecido e cairia anônima em qualquer rota
+	 * protegida, mesmo com a linha certa em `usuario`.
+	 */
+	abstract criar(input: { email: string; senha: string; papel: Papel }): Promise<string>
 }
