@@ -264,6 +264,55 @@ export interface DetalheDoProcessoLido {
 	documentos: { tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }[]
 }
 
+export const ESTADOS_DE_UNIDADE = [
+	'DISPONIVEL',
+	'EM_NEGOCIACAO',
+	'RESERVADA',
+	'VENDIDA',
+	'BLOQUEADA',
+] as const
+export type EstadoDeUnidade = (typeof ESTADOS_DE_UNIDADE)[number]
+
+export interface EstoqueLido {
+	indicadores: {
+		unidades: number
+		disponiveis: number
+		emNegociacao: number
+		reservadas: number
+		vendidasNoMes: number
+		vendidasNoTotal: number
+	}
+	empreendimentos: {
+		id: string
+		nome: string
+		unidades: number
+		disponiveis: number
+		emNegociacao: number
+		reservadas: number
+		vendidas: number
+		bloqueadas: number
+		publicado: boolean
+	}[]
+	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
+}
+
+export interface UnidadesLidas {
+	empreendimento: { id: string; nome: string; publicado: boolean }
+	contagem: Record<'TODAS' | EstadoDeUnidade, number>
+	unidades: {
+		id: string
+		bloco: string
+		numero: string
+		andar: number
+		quartos: number
+		metragem: string
+		valor: string
+		estado: EstadoDeUnidade
+		/** Decidido aqui: bloqueada libera, vendida não admite nada, o resto bloqueia. */
+		acao: 'BLOQUEAR' | 'LIBERAR' | null
+	}[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
@@ -276,4 +325,7 @@ export abstract class LeiturasDoHub {
 	abstract filaDeProcessos(agora: Date, aba?: AbaDeFinanciamento): Promise<FilaDeProcessosLida>
 	/** null quando o processo não existe. */
 	abstract detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null>
+	abstract estoque(agora: Date): Promise<EstoqueLido>
+	/** null quando o empreendimento não existe. */
+	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 }

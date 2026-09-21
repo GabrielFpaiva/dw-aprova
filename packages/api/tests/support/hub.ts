@@ -13,6 +13,7 @@ import {
 	simulacao,
 	solicitacao,
 	unidade,
+	unidadeHistorico,
 	visita,
 } from '@shared/db/drizzle/schema'
 
@@ -231,4 +232,16 @@ export async function criarDocumento(
 		})
 		.returning()
 	return linha as typeof documento.$inferSelect
+}
+
+export async function criarHistoricoDeUnidade(
+	dados: Partial<typeof unidadeHistorico.$inferInsert> & {
+		unidadeId: string
+		usuarioId: string
+		de: (typeof unidadeHistorico.$inferInsert)['de']
+		para: (typeof unidadeHistorico.$inferInsert)['para']
+	},
+) {
+	const [linha] = await db.insert(unidadeHistorico).values(dados).returning()
+	return linha as typeof unidadeHistorico.$inferSelect
 }

@@ -27,7 +27,10 @@ import {
 	type DetalheDoClienteLido,
 	type DetalheDoProcessoLido,
 	ESTADOS_DA_FILA,
+	ESTADOS_DE_UNIDADE,
+	type EstadoDeUnidade,
 	type EstadoNaFila,
+	type EstoqueLido,
 	ETAPAS_DO_PROCESSO,
 	type FilaDeLeadsLida,
 	type FilaDeProcessosLida,
@@ -36,6 +39,7 @@ import {
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
+	type UnidadesLidas,
 	type VisaoGeralLida,
 } from './LeiturasDoHub'
 
@@ -868,6 +872,97 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					}
 				: null,
 			documentos,
+		}
+	}
+
+	async estoque(agora: Date): Promise<EstoqueLido> {
+		const mes = mesCivil(agora)
+		const empreendimentos = (
+			await db.execute<EstoqueLido['empreendimentos'][number]>(sql`
+				select e.id, e.nome, e.publicado,
+					count(u.id)::int as unidades,
+					count(u.id) filter (where u.estado = 'DISPONIVEL')::int as disponiveis,
+					count(u.id) filter (where u.estado = 'EM_NEGOCIACAO')::int as "emNegociacao",
+					count(u.id) filter (where u.estado = 'RESERVADA')::int as reservadas,
+					count(u.id) filter (where u.estado = 'VENDIDA')::int as vendidas,
+					count(u.id) filter (where u.estado = 'BLOQUEADA')::int as bloqueadas
+				from empreendimento e left join unidade u on u.empreendimento_id = e.id
+				group by e.id order by e.nome
+			`)
+		).rows
+		const [vendidasNoMes] = (
+			await db.execute<{ total: number }>(sql`
+				select count(distinct unidade_id)::int as total from unidade_historico
+				where para = 'VENDIDA' and criado_em >= ${mes.inicio} and criado_em < ${mes.fim}
+			`)
+		).rows
+		const bloqueadas = (
+			await db.execute<{ id: string; unidade: string; motivo: string | null; desde: string | Date }>(sql`
+				select u.id, e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade, u.motivo_bloqueio as motivo,
+					coalesce(
+						(select max(h.criado_em) from unidade_historico h where h.unidade_id = u.id and h.para = 'BLOQUEADA'),
+						u.updated_at
+					) as desde
+				from unidade u join empreendimento e on e.id = u.empreendimento_id
+				where u.estado = 'BLOQUEADA'
+				order by desde
+			`)
+		).rows
+		const soma = (campo: keyof EstoqueLido['empreendimentos'][number]) =>
+			empreendimentos.reduce((total, e) => total + Number(e[campo]), 0)
+		return {
+			indicadores: {
+				unidades: soma('unidades'),
+				disponiveis: soma('disponiveis'),
+				emNegociacao: soma('emNegociacao'),
+				reservadas: soma('reservadas'),
+				vendidasNoMes: vendidasNoMes?.total ?? 0,
+				vendidasNoTotal: soma('vendidas'),
+			},
+			empreendimentos,
+			bloqueadas: bloqueadas.map(b => ({
+				id: b.id,
+				unidade: b.unidade,
+				motivo: b.motivo,
+				desdeEm: data(b.desde) as Date,
+			})),
+		}
+	}
+
+	async unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null> {
+		const [emp] = (
+			await db.execute<UnidadesLidas['empreendimento']>(sql`
+				select id, nome, publicado from empreendimento where id = ${empreendimentoId}
+			`)
+		).rows
+		if (!emp) return null
+		const [contagem] = (
+			await db.execute<UnidadesLidas['contagem']>(sql`
+				select count(*)::int as "TODAS",
+				${sql.join(
+					ESTADOS_DE_UNIDADE.map(
+						e => sql`count(*) filter (where estado = ${e})::int as ${sql.identifier(e)}`,
+					),
+					sql`, `,
+				)}
+				from unidade where empreendimento_id = ${empreendimentoId}
+			`)
+		).rows
+		const linhas = (
+			await db.execute<Omit<UnidadesLidas['unidades'][number], 'acao'>>(sql`
+				select id, bloco, numero, andar, quartos, metragem::text as metragem, valor::text as valor, estado
+				from unidade
+				where empreendimento_id = ${empreendimentoId} ${estado ? sql`and estado = ${estado}` : sql``}
+				order by bloco, length(numero), numero
+			`)
+		).rows
+		return {
+			empreendimento: emp,
+			contagem: contagem as UnidadesLidas['contagem'],
+			unidades: linhas.map(u => ({
+				...u,
+				acao: u.estado === 'BLOQUEADA' ? 'LIBERAR' : u.estado === 'VENDIDA' ? null : 'BLOQUEAR',
+			})),
 		}
 	}
 }
