@@ -1,8 +1,11 @@
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Avatar } from './Avatar'
 
 export interface CabecalhoEntidadeProps {
-	iniciais: string
+	/** Pessoa: avatar com iniciais. Coisa (empreendimento): ícone em caixa navy (A10). */
+	iniciais?: string
+	icone?: LucideIcon
 	nome: string
 	/** O selo ao lado do nome. */
 	selo?: ReactNode
@@ -13,10 +16,23 @@ export interface CabecalhoEntidadeProps {
 }
 
 /** Cartão de topo de um detalhe (A04 · Cabeçalho do cliente, faKoF). */
-export function CabecalhoEntidade({ iniciais, nome, selo, dados, children }: CabecalhoEntidadeProps) {
+export function CabecalhoEntidade({
+	iniciais,
+	icone: Icone,
+	nome,
+	selo,
+	dados,
+	children,
+}: CabecalhoEntidadeProps) {
 	return (
 		<header className="dwhub-entidade">
-			<Avatar iniciais={iniciais} tamanho={56} />
+			{Icone ? (
+				<span className="dwhub-entidade-icone">
+					<Icone size={26} />
+				</span>
+			) : (
+				<Avatar iniciais={iniciais ?? ''} tamanho={56} />
+			)}
 			<div className="dwhub-entidade-copy">
 				<div className="dwhub-entidade-linha">
 					<h1>{nome}</h1>

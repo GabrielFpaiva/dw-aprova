@@ -989,3 +989,24 @@
 	color: var(--text-primary);
 	font-weight: 700;
 }
+
+.dwhub-entidade-icone {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 56px;
+	height: 56px;
+	background: var(--navy-soft);
+	border-radius: 16px;
+	color: var(--navy);
+}
+
+.dwhub-link[data-tom="danger"] {
+	color: var(--danger);
+}
+
+.dwhub-acoes-linha {
+	display: flex;
+	gap: 14px;
+}
