@@ -20,7 +20,7 @@ describe('rotas de leitura do Hub', () => {
 
 	/** 401 prova que a rota existe e monta o usecase: ausente seria 404, dependência faltando 500. */
 	it('toda leitura do administrador existe e exige sessão', async () => {
-		const rotas = ['/hub/admin/visao-geral']
+		const rotas = ['/hub/admin/visao-geral', '/hub/admin/leads']
 
 		for (const caminho of rotas) {
 			const resposta = await app.request(caminho)

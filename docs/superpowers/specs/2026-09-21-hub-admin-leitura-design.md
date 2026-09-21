@@ -50,8 +50,9 @@ fuso `America/Fortaleza`.
 ### A02 · Leads para recuperar — `GET /hub/admin/leads?estado=`
 Fila: `lead` fora de `SEM_POSSIBILIDADE`, mais antigo primeiro. Linha: nome e CPF mascarado do
 cliente, corretor da carteira (`cliente.corretor_id`), espera desde `lead.created_at`, estado.
-Indicadores: leads na fila (+ criados na semana); `CONTATO_PENDENTE` (+ os com mais de 2 dias,
-o "vencendo o prazo"); `RECUPERADO` com `updated_at` no mês. Contagem por estado.
+Indicadores: leads na fila (+ criados na semana); `CONTATO_PENDENTE` (+ os parados nele há mais
+de 2 dias, o "vencendo o prazo"); `RECUPERADO` com `liberado_em` no mês (+ % de recuperados entre
+os que já passaram do contato). Contagem por estado.
 **Motivo do bloqueio: sem fonte** — sai `null`, a tela mostra travessão.
 
 ### A03 · Clientes — `GET /hub/admin/clientes?aba=`
