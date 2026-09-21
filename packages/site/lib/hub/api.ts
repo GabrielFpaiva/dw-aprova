@@ -1,0 +1,82 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { obterClienteAuth } from '../auth'
+
+/**
+ * O cliente HTTP do Hub para a API (`packages/api`): `NEXT_PUBLIC_API_URL` + o token da sessão
+ * Supabase em `Authorization: Bearer` — o mesmo contrato que a tela 05 e a raiz do Hub já
+ * usavam, agora num lugar só.
+ */
+export class ErroDaApi extends Error {
+	constructor(
+		readonly status: number,
+		readonly codigo: string | null,
+	) {
+		super(`API respondeu ${status}${codigo ? ` (${codigo})` : ''}`)
+	}
+}
+
+/** Campos que a API manda como data ISO. JSON não tem data: sem isto, `criadaEm` chega string. */
+const CAMPO_DE_DATA = /(Em|Desde|Acesso)$/
+
+function reviverDatas(_chave: string, valor: unknown): unknown {
+	if (
+		typeof valor === 'string' &&
+		/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor) &&
+		CAMPO_DE_DATA.test(_chave)
+	) {
+		return new Date(valor)
+	}
+	return valor
+}
+
+export async function chamarApi<T>(
+	caminho: string,
+	init: { metodo?: 'GET' | 'POST' | 'PATCH'; corpo?: unknown } = {},
+): Promise<T> {
+	const base = process.env.NEXT_PUBLIC_API_URL
+	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
+	const { data } = await obterClienteAuth().auth.getSession()
+	const token = data.session?.access_token
+	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+
+	const resposta = await fetch(`${base}${caminho}`, {
+		method: init.metodo ?? 'GET',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			...(init.corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+		},
+		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
+	})
+	const texto = await resposta.text()
+	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
+	if (!resposta.ok) throw new ErroDaApi(resposta.status, (corpo as { code?: string } | null)?.code ?? null)
+	return corpo as T
+}
+
+export type Leitura<T> =
+	| { estado: 'carregando' }
+	| { estado: 'erro'; erro: Error }
+	| { estado: 'pronta'; dados: T }
+
+/** Lê uma rota do Hub e devolve o estado da leitura, com `recarregar` para depois de uma ação. */
+export function useLeitura<T>(caminho: string): Leitura<T> & { recarregar: () => void } {
+	const [leitura, setLeitura] = useState<Leitura<T>>({ estado: 'carregando' })
+	const [versao, setVersao] = useState(0)
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `versao` é o gatilho do `recarregar` — mudar ela é o que refaz a leitura
+	useEffect(() => {
+		let cancelado = false
+		setLeitura(anterior => (anterior.estado === 'pronta' ? anterior : { estado: 'carregando' }))
+		chamarApi<T>(caminho)
+			.then(dados => !cancelado && setLeitura({ estado: 'pronta', dados }))
+			.catch(erro => !cancelado && setLeitura({ estado: 'erro', erro }))
+		return () => {
+			cancelado = true
+		}
+	}, [caminho, versao])
+
+	const recarregar = useCallback(() => setVersao(v => v + 1), [])
+	return { ...leitura, recarregar }
+}

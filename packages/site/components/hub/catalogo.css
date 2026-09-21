@@ -1110,3 +1110,9 @@
 	color: var(--text-primary);
 	font-weight: 600;
 }
+
+.dwhub-estado {
+	padding: 40px 4px;
+	color: var(--text-secondary);
+	font-size: 15px;
+}
