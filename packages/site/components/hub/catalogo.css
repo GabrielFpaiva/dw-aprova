@@ -468,8 +468,9 @@
 }
 
 .dwhub-selo[data-tom="neutro"] {
+	--selo-ponto: var(--text-muted);
 	background: var(--navy-soft);
-	color: var(--navy);
+	color: var(--text-secondary);
 }
 
 /* Linha de decisão (A01 · Corpo, a1d5K) */
@@ -570,7 +571,8 @@
 	display: flex;
 	gap: 12px;
 	align-items: center;
-	padding: 13px 20px;
+	/* o pen usa 13 na fila de leads e 12 nas carteiras; a tabela recebe o valor do nó */
+	padding: var(--tabela-respiro, 13px) 20px;
 	color: var(--text-secondary);
 	font-size: 14px;
 }

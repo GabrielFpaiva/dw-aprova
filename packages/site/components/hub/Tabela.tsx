@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 export interface Coluna {
 	rotulo: string
@@ -12,14 +12,20 @@ export interface Coluna {
 export interface TabelaProps {
 	colunas: Coluna[]
 	linhas: { id: string; celulas: ReactNode[] }[]
+	/** Padding vertical da linha, como está no nó: 13 (A02) ou 12 (A03). */
+	respiro?: 12 | 13
 }
 
 /** Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). */
-export function Tabela({ colunas, linhas }: TabelaProps) {
+export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
 	const estilo = (coluna: Coluna) =>
 		coluna.largura === undefined ? { flex: 1, minWidth: 0 } : { width: coluna.largura, flexShrink: 0 }
 	return (
-		<div className="dwhub-tabela" role="table">
+		<div
+			className="dwhub-tabela"
+			role="table"
+			style={{ '--tabela-respiro': `${respiro}px` } as CSSProperties}
+		>
 			<div className="dwhub-tabela-colunas" role="row">
 				{colunas.map(coluna => (
 					<span
