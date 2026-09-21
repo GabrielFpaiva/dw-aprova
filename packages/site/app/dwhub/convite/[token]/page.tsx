@@ -275,7 +275,7 @@ export default function ConvitePage({ params }: PageProps) {
 									required
 								/>
 							</div>
-							<p className="dwhub-convite-ajuda">Mínimo de 10 caracteres, com letra e número.</p>
+							<p className="dwhub-convite-ajuda">Mínimo de 12 caracteres.</p>
 						</div>
 
 						<div className="dwhub-convite-campo">
