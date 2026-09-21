@@ -52,3 +52,22 @@ export function iniciais(nome: string): string {
 	if (partes.length === 1) return (partes[0] as string).slice(0, 2).toUpperCase()
 	return `${(partes[0] as string)[0]}${(partes[partes.length - 1] as string)[0]}`.toUpperCase()
 }
+
+const FORTALEZA = 'America/Fortaleza'
+
+/** "12/08", no dia civil de Fortaleza. */
+export function diaMes(instante: Date): string {
+	return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: FORTALEZA }).format(
+		instante,
+	)
+}
+
+/** "12/08/2026", no dia civil de Fortaleza. */
+export function data(instante: Date): string {
+	return new Intl.DateTimeFormat('pt-BR', {
+		day: '2-digit',
+		month: '2-digit',
+		year: 'numeric',
+		timeZone: FORTALEZA,
+	}).format(instante)
+}

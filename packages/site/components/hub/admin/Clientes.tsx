@@ -22,6 +22,8 @@ const ABAS: { id: AbaClientes; rotulo: string }[] = [
 export interface ClienteNaCarteira {
 	id: string
 	nome: string
+	/** Para onde o nome leva (o detalhe, A04); sem ele o nome é só texto, como na story. */
+	href?: string
 	/** Já mascarado. */
 	cpf: string
 	/** "Reserva do Vale · T2 · 704"; null vira travessão. */
@@ -81,7 +83,13 @@ export function Clientes(props: ClientesProps) {
 					linhas={props.clientes.map(cliente => ({
 						id: cliente.id,
 						celulas: [
-							cliente.nome,
+							cliente.href ? (
+								<a key="nome" className="dwhub-celula-link" href={cliente.href}>
+									{cliente.nome}
+								</a>
+							) : (
+								cliente.nome
+							),
 							cliente.cpf,
 							cliente.unidade ?? '—',
 							cliente.corretor,

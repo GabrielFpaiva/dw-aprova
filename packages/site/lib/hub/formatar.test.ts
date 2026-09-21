@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { dinheiro, iniciais, mesPorExtenso, tempoDesde } from './formatar'
+import { data, diaMes, dinheiro, iniciais, mesPorExtenso, tempoDesde } from './formatar'
 
 const agora = new Date('2026-09-21T15:00:00-03:00')
 const antes = (ms: number) => new Date(agora.getTime() - ms)
@@ -33,5 +33,11 @@ describe('hub · formatar', () => {
 		expect(iniciais('Gabriel Fernandes Paiva')).toBe('GP')
 		expect(iniciais('Marina')).toBe('MA')
 		expect(iniciais('')).toBe('?')
+	})
+
+	it('dia/mês e data completa no fuso de Fortaleza', () => {
+		const madrugadaUtc = new Date('2026-08-13T02:00:00Z')
+		expect(diaMes(madrugadaUtc)).toBe('12/08')
+		expect(data(madrugadaUtc)).toBe('12/08/2026')
 	})
 })
