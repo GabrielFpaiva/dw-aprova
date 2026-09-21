@@ -89,6 +89,15 @@
 
 .dwhub-navbar-espaco {
 	flex: 1;
+	min-width: 0;
+}
+
+/* Como no pen, nada na navbar encolhe. Com uma ação longa ("Iniciar negociação", A05) o conteúdo
+ * passa do padding direito — achado contra o pen, registrado na PR, não disfarçado aqui. */
+.dwhub-navbar > *,
+.dwhub-navbar-menu > *,
+.dwhub-navbar-acoes > * {
+	flex-shrink: 0;
 }
 
 .dwhub-navbar-acoes {
