@@ -50,3 +50,12 @@ Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`
 
 - `docs/superpowers/specs/` — decisões de arquitetura e o porquê
 - `packages/api/src/jornada/entities/Jornada.ts` — a máquina de estados do onboarding
+
+## Telas com desenho no pen: régua de fidelidade
+
+Tela ou componente que existe no `design/dw-hub.pen` segue a skill `fidelity`: ler o nó
+(`bun fidelity:pen node <id> --depth 3`), exportar o alvo (`bun fidelity:pen export <id>`, com o
+app Pen aberto no `.pen`), escrever a story com dado fixo e `parameters.fidelity = { pen }`, e medir
+com `bun fidelity --pen <id>`. A entrega de uma task de telas fecha com `bun fidelity --group <g>`
+saindo com código 0 — os grupos estão em `fidelity.config.json`. Divergência se resolve com token,
+nunca com valor arbitrário do Tailwind (`p-[18px]`); valor fora da escala no pen é achado contra o pen.
