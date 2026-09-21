@@ -105,11 +105,13 @@ export default function ConvitePage({ params }: PageProps) {
 	const [carregandoMfa, setCarregandoMfa] = useState(false)
 	const [erroMfa, setErroMfa] = useState<string | null>(null)
 	const refsDigitos = useRef<Array<HTMLInputElement | null>>([])
+	// Guarda se o enroll já foi tentado neste passo — não `carregandoQr` nem `factorId`, que
+	// voltam a um valor "de novo tentável" quando a chamada falha e reentrariam no efeito a
+	// cada falha, sem intervenção nenhuma da pessoa (loop de retry infinito contra o Supabase,
+	// que limita a 10 fatores por conta — cada tentativa cria um fator `unverified` novo).
+	const jaTentouEnrollRef = useRef(false)
 
-	// Assim que entra no passo 2, abre o enroll de MFA e busca o QR — uma vez só.
-	useEffect(() => {
-		if (passo !== 'mfa' || factorId || carregandoQr) return
-
+	function tentarEnrollMfa() {
 		setCarregandoQr(true)
 		setErroQr(null)
 		iniciarEnrollMfa()
@@ -122,7 +124,16 @@ export default function ConvitePage({ params }: PageProps) {
 				setQrCodeSvg(resultado.qrCodeSvg)
 			})
 			.finally(() => setCarregandoQr(false))
-	}, [passo, factorId, carregandoQr])
+	}
+
+	// Assim que entra no passo 2, abre o enroll de MFA e busca o QR — uma vez só. Nova
+	// tentativa só acontece se a pessoa clicar em "Tentar novamente" (abaixo), nunca sozinha.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: tentarEnrollMfa recriada a cada render entraria em loop com o próprio efeito se entrasse nas deps.
+	useEffect(() => {
+		if (passo !== 'mfa' || jaTentouEnrollRef.current) return
+		jaTentouEnrollRef.current = true
+		tentarEnrollMfa()
+	}, [passo])
 
 	async function aoSubmeterSenha(evento: FormEvent) {
 		evento.preventDefault()
@@ -367,7 +378,17 @@ export default function ConvitePage({ params }: PageProps) {
 						<span className="dwhub-convite-erro-icone">
 							<QrCode size={14} />
 						</span>
-						<p className="dwhub-convite-erro-texto">{erroQr}</p>
+						<div>
+							<p className="dwhub-convite-erro-texto">{erroQr}</p>
+							<button
+								type="button"
+								className="dwhub-convite-tentar-novamente"
+								disabled={carregandoQr}
+								onClick={tentarEnrollMfa}
+							>
+								{carregandoQr ? 'Tentando…' : 'Tentar novamente'}
+							</button>
+						</div>
 					</div>
 				) : null}
 

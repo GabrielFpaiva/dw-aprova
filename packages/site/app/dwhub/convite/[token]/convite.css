@@ -218,6 +218,23 @@
 	line-height: 1.5;
 }
 
+.dwhub-convite-tentar-novamente {
+	margin-top: 6px;
+	padding: 0;
+	border: none;
+	background: none;
+	color: #c0392b; /* $danger */
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.dwhub-convite-tentar-novamente:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
 .dwhub-convite-botao {
 	display: flex;
 	align-items: center;
