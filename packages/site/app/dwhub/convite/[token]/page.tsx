@@ -339,8 +339,17 @@ export default function ConvitePage({ params }: PageProps) {
 
 					<div className="dwhub-convite-qr">
 						{qrCodeSvg ? (
-							// biome-ignore lint/security/noDangerouslySetInnerHtml: SVG do proprio Supabase (auth.mfa.enroll), nunca entrada do usuario.
-							<div dangerouslySetInnerHTML={{ __html: qrCodeSvg }} />
+							// `data.totp.qr_code` é uma data URI (data:image/svg+xml;...) pronta para
+							// `src`, não markup de SVG solto — é o próprio exemplo da doc do supabase-js
+							// (GoTrueMFAApi.enroll). Injetar com dangerouslySetInnerHTML renderizava a
+							// URI como texto em vez do QR code escaneável.
+							// biome-ignore lint/performance/noImgElement: data URI local, sem CDN do Next para otimizar.
+							<img
+								src={qrCodeSvg}
+								alt="QR code para configurar o aplicativo autenticador"
+								width={200}
+								height={200}
+							/>
 						) : (
 							<p className="dwhub-convite-ajuda">
 								{carregandoQr ? 'Gerando o código…' : 'Não foi possível carregar o QR code.'}
