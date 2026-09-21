@@ -59,6 +59,12 @@ describe('fidelity — storyId', () => {
 	})
 })
 
+describe('fidelity — storyId com acento', () => {
+	test('letra acentuada fica no id, como no toId do Storybook 10 (medido: hub-admin-a01-visão-geral--padrao)', () => {
+		expect(storyId('Hub/Admin/A01 Visão geral', 'Padrao')).toBe('hub-admin-a01-visão-geral--padrao')
+	})
+})
+
 describe('fidelity — computeScore', () => {
 	test('identical 2x2 PNGs score 1 (no diff pixels)', () => {
 		const tmpRoot = mkdtempSync(join(tmpdir(), 'fidelity-score-'))

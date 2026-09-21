@@ -1,0 +1,99 @@
+import { UserPlus, Users } from 'lucide-react'
+import { Abas } from '../Abas'
+import { Busca } from '../Busca'
+import { Cabecalho } from '../Cabecalho'
+import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
+import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
+import { Selo } from '../Selo'
+import { Tabela } from '../Tabela'
+import { TelaHub } from '../TelaHub'
+
+export type AbaClientes = 'TODOS' | 'EM_NEGOCIACAO' | 'FINANCIAMENTO' | 'CONTRATO_ASSINADO' | 'SEM_NEGOCIACAO'
+
+const ABAS: { id: AbaClientes; rotulo: string }[] = [
+	{ id: 'TODOS', rotulo: 'Todos' },
+	{ id: 'EM_NEGOCIACAO', rotulo: 'Em negociação' },
+	{ id: 'FINANCIAMENTO', rotulo: 'Financiamento' },
+	{ id: 'CONTRATO_ASSINADO', rotulo: 'Contrato assinado' },
+	{ id: 'SEM_NEGOCIACAO', rotulo: 'Sem negociação' },
+]
+
+export interface ClienteNaCarteira {
+	id: string
+	nome: string
+	/** Já mascarado. */
+	cpf: string
+	/** "Reserva do Vale · T2 · 704"; null vira travessão. */
+	unidade: string | null
+	corretor: string
+	correspondente: string | null
+	/** "há 2 h" */
+	atualizado: string
+	etapa: EtapaCliente
+}
+
+export interface ClientesProps {
+	iniciais: string
+	filtroCorretor: string
+	contagem: Record<AbaClientes, number>
+	abaAtiva: AbaClientes
+	clientes: ClienteNaCarteira[]
+	aoTrocarAba?: (aba: AbaClientes) => void
+}
+
+/** A03 · Admin — clientes (pfG6f). */
+export function Clientes(props: ClientesProps) {
+	return (
+		<TelaHub
+			navbar={{
+				ativa: 'clientes',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Novo cliente', icone: UserPlus },
+			}}
+		>
+			<Cabecalho
+				titulo="Clientes"
+				subtitulo={`${props.contagem.TODOS} clientes · carteira de todos os corretores`}
+			>
+				<Seletor icone={Users} rotulo={props.filtroCorretor} />
+			</Cabecalho>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaClientes)}
+				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+			>
+				<Busca placeholder="Buscar por nome ou CPF" largura={300} />
+			</Abas>
+			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
+				<Tabela
+					respiro={12}
+					colunas={[
+						{ rotulo: 'CLIENTE', destaque: true },
+						{ rotulo: 'CPF', largura: 140 },
+						{ rotulo: 'UNIDADE', largura: 210 },
+						{ rotulo: 'CORRETOR', largura: 140 },
+						{ rotulo: 'CORRESPONDENTE', largura: 150 },
+						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
+						{ rotulo: 'ETAPA', largura: 190 },
+					]}
+					linhas={props.clientes.map(cliente => ({
+						id: cliente.id,
+						celulas: [
+							cliente.nome,
+							cliente.cpf,
+							cliente.unidade ?? '—',
+							cliente.corretor,
+							cliente.correspondente ?? '—',
+							cliente.atualizado,
+							<Selo key="etapa" tom={ETAPA_CLIENTE[cliente.etapa].tom}>
+								{ETAPA_CLIENTE[cliente.etapa].rotulo}
+							</Selo>,
+						],
+					}))}
+				/>
+			</Painel>
+		</TelaHub>
+	)
+}

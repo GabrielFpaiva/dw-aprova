@@ -1,0 +1,148 @@
+import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
+import { Abas } from '../Abas'
+import { Avatar } from '../Avatar'
+import { Busca } from '../Busca'
+import { Cabecalho } from '../Cabecalho'
+import { Indicador } from '../Indicador'
+import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
+import { Selo, type TomSelo } from '../Selo'
+import { Tabela } from '../Tabela'
+import { TelaHub } from '../TelaHub'
+
+export type AbaEquipe = 'TODOS' | 'CORRETORES' | 'CORRESPONDENTES' | 'ADMINISTRADORES' | 'DESATIVADOS'
+
+const ABAS: { id: AbaEquipe; rotulo: string }[] = [
+	{ id: 'TODOS', rotulo: 'Todos' },
+	{ id: 'CORRETORES', rotulo: 'Corretores' },
+	{ id: 'CORRESPONDENTES', rotulo: 'Correspondentes' },
+	{ id: 'ADMINISTRADORES', rotulo: 'Administradores' },
+	{ id: 'DESATIVADOS', rotulo: 'Desativados' },
+]
+
+export interface PessoaDaEquipe {
+	id: string
+	nome: string
+	iniciais: string
+	email: string
+	/** "Corretora", "Administrador de imóveis" */
+	perfil: string
+	/** "32 clientes", "23 processos"; null vira travessão. */
+	carga: string | null
+	ultimoAcesso: string | null
+	situacao: { rotulo: string; tom: TomSelo }
+	/** As ações que a API libera para esta pessoa, na ordem em que aparecem. */
+	acoes: { id: string; rotulo: string; perigosa?: boolean }[]
+}
+
+export interface EquipeProps {
+	iniciais: string
+	filtroPerfil: string
+	corretores: { valor: number; detalhe: string }
+	correspondentes: { valor: number; detalhe: string }
+	convites: { valor: number; detalhe: string }
+	contagem: Record<AbaEquipe, number>
+	abaAtiva: AbaEquipe
+	pessoas: PessoaDaEquipe[]
+	aoTrocarAba?: (aba: AbaEquipe) => void
+	aoAgir?: (pessoaId: string, acaoId: string) => void
+}
+
+/** A11 · Admin — equipe (JK41B). */
+export function Equipe(props: EquipeProps) {
+	return (
+		// O pen destaca "Visão geral" nesta tela, que não é item do menu — achado contra o pen,
+		// espelhado até o desenho decidir.
+		<TelaHub
+			navbar={{
+				ativa: 'visao-geral',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Convidar usuário', icone: UserPlus },
+			}}
+		>
+			<Cabecalho
+				titulo="Equipe"
+				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra só quando o imóvel vai para negociação`}
+			>
+				<Seletor icone={Users} rotulo={props.filtroPerfil} />
+			</Cabecalho>
+			<div className="dwhub-indicadores">
+				<Indicador
+					rotulo="CORRETORES ATIVOS"
+					icone={BriefcaseBusiness}
+					valor={String(props.corretores.valor)}
+					detalhe={props.corretores.detalhe}
+				/>
+				<Indicador
+					rotulo="CORRESPONDENTES ATIVOS"
+					icone={Landmark}
+					valor={String(props.correspondentes.valor)}
+					detalhe={props.correspondentes.detalhe}
+				/>
+				<Indicador
+					rotulo="CONVITES PENDENTES"
+					icone={Mail}
+					valor={String(props.convites.valor)}
+					detalhe={props.convites.detalhe}
+				/>
+			</div>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaEquipe)}
+				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+			>
+				<Busca placeholder="Buscar pessoa" largura={300} />
+			</Abas>
+			<Painel
+				titulo="Pessoas"
+				subtitulo="Perfil, carga atual e situação do acesso"
+				acao={{ rotulo: 'Convidar', href: '#convidar' }}
+			>
+				<Tabela
+					respiro={10}
+					colunas={[
+						{ rotulo: 'PESSOA' },
+						{ rotulo: 'PERFIL', largura: 200 },
+						{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
+						{ rotulo: 'ÚLTIMO ACESSO', largura: 140, alinhar: 'right' },
+						{ rotulo: 'SITUAÇÃO', largura: 175 },
+						{ rotulo: 'AÇÕES', largura: 190 },
+					]}
+					linhas={props.pessoas.map(p => ({
+						id: p.id,
+						celulas: [
+							<span key="pessoa" className="dwhub-celula-pessoa">
+								<Avatar iniciais={p.iniciais} tamanho={34} />
+								<span>
+									<strong>{p.nome}</strong>
+									{p.email}
+								</span>
+							</span>,
+							p.perfil,
+							p.carga ?? '—',
+							p.ultimoAcesso ?? '—',
+							<Selo key="situacao" tom={p.situacao.tom}>
+								{p.situacao.rotulo}
+							</Selo>,
+							<span key="acoes" className="dwhub-acoes-linha">
+								{p.acoes.map(acao => (
+									<button
+										key={acao.id}
+										type="button"
+										className="dwhub-link"
+										data-slot="link"
+										data-tom={acao.perigosa ? 'danger' : undefined}
+										onClick={() => props.aoAgir?.(p.id, acao.id)}
+									>
+										{acao.rotulo}
+									</button>
+								))}
+							</span>,
+						],
+					}))}
+				/>
+			</Painel>
+		</TelaHub>
+	)
+}

@@ -1,0 +1,98 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { Equipe } from './Equipe'
+
+const meta: Meta<typeof Equipe> = {
+	title: 'Hub/Admin/A11 Equipe',
+	component: Equipe,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+const redistribuir = [
+	{ id: 'redistribuir', rotulo: 'Redistribuir' },
+	{ id: 'desativar', rotulo: 'Desativar', perigosa: true },
+]
+
+export const Padrao: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'JK41B', kind: 'screens' } },
+	args: {
+		iniciais: 'GF',
+		filtroPerfil: 'Todos os perfis',
+		corretores: { valor: 8, detalhe: '2 sem lead novo há 7 dias' },
+		correspondentes: { valor: 3, detalhe: 'carga média de 17 processos' },
+		convites: { valor: 2, detalhe: 'enviados há 3 dias' },
+		contagem: { TODOS: 14, CORRETORES: 8, CORRESPONDENTES: 3, ADMINISTRADORES: 2, DESATIVADOS: 1 },
+		abaAtiva: 'TODOS',
+		pessoas: [
+			{
+				id: '1',
+				nome: 'Marina Souza',
+				iniciais: 'MS',
+				email: 'marina.souza@dwaprova.com.br',
+				perfil: 'Corretora',
+				carga: '32 clientes',
+				ultimoAcesso: 'hoje, 08:12',
+				situacao: { rotulo: 'Ativa', tom: 'green' },
+				acoes: redistribuir,
+			},
+			{
+				id: '2',
+				nome: 'Diego Barros',
+				iniciais: 'DB',
+				email: 'diego.barros@dwaprova.com.br',
+				perfil: 'Corretor',
+				carga: '27 clientes',
+				ultimoAcesso: 'hoje, 07:40',
+				situacao: { rotulo: 'Ativo', tom: 'green' },
+				acoes: redistribuir,
+			},
+			{
+				id: '3',
+				nome: 'Rodrigo Caldas',
+				iniciais: 'RC',
+				email: 'rodrigo.caldas@dwaprova.com.br',
+				perfil: 'Correspondente',
+				carga: '23 processos',
+				ultimoAcesso: 'hoje, 09:02',
+				situacao: { rotulo: 'Sobrecarregado', tom: 'warn' },
+				acoes: redistribuir,
+			},
+			{
+				id: '4',
+				nome: 'Fernanda Melo',
+				iniciais: 'FM',
+				email: 'fernanda.melo@dwaprova.com.br',
+				perfil: 'Correspondente',
+				carga: '19 processos',
+				ultimoAcesso: 'ontem, 18:20',
+				situacao: { rotulo: 'Ativa', tom: 'green' },
+				acoes: redistribuir,
+			},
+			{
+				id: '5',
+				nome: 'Sérgio Prado',
+				iniciais: 'SP',
+				email: 'sergio.prado@dwaprova.com.br',
+				perfil: 'Administrador de imóveis',
+				carga: null,
+				ultimoAcesso: 'ontem, 16:55',
+				situacao: { rotulo: 'Ativo', tom: 'green' },
+				acoes: [
+					{ id: 'permissoes', rotulo: 'Permissões' },
+					{ id: 'desativar', rotulo: 'Desativar', perigosa: true },
+				],
+			},
+			{
+				id: '6',
+				nome: 'Paulo Nunes',
+				iniciais: 'PN',
+				email: 'paulo.nunes@dwaprova.com.br',
+				perfil: 'Corretor',
+				carga: '0 clientes',
+				ultimoAcesso: null,
+				situacao: { rotulo: 'Convite pendente', tom: 'info' },
+				acoes: [{ id: 'reenviar', rotulo: 'Reenviar convite' }],
+			},
+		],
+	},
+}

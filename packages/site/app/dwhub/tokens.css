@@ -1,0 +1,30 @@
+/*
+ * Tokens do Hub — as `variables` do design/dw-hub.pen, uma a uma, com o mesmo nome.
+ * Cor e raio das telas do Hub saem daqui, nunca de hex solto: é o que deixa a régua de
+ * fidelidade (bun fidelity) apontar "token errado" em vez de "pixel errado".
+ * Mudou uma variável no pen? Mude aqui junto.
+ */
+:root {
+	--navy: #12284c;
+	--navy-soft: #eaeff7;
+	--green: #1e9e5a;
+	--green-dark: #157a45;
+	--green-soft: #e4f4ec;
+	--bg: #f6f7f9;
+	--surface: #ffffff;
+	--text-primary: #16203a;
+	--text-secondary: #5c6679;
+	--text-muted: #8a93a5;
+	--border: #d7dce5;
+	--border-soft: #e8ecf2;
+	--warn: #c77700;
+	--warn-soft: #fdf1df;
+	--danger: #c0392b;
+	--danger-soft: #fbeae7;
+	--info: #2563a8;
+	--info-soft: #e6eff9;
+	--radius-card: 16px;
+	--radius-ctrl: 14px;
+	/* o gradiente do C · Botão: no PNG exportado o #97D700 cai no canto de cima à esquerda e o #2E9D45 no de baixo à direita */
+	--gradiente-acao: linear-gradient(to bottom right, #97d700, #2e9d45);
+}
