@@ -24,11 +24,15 @@ import './recuperar-senha.css'
  *   3. "nova-senha"   — campos de senha, mostrados quando a pessoa chega pelo link (sessao
  *                       de recuperacao ja aberta pelo Supabase) (nao desenhada, idem).
  *
- * A deteccao de "cheguei pelo link" e feita no mount, checando `auth.getSession()" via
- * `obterClienteAuth()` — se ja existe sessao (o Supabase a cria ao abrir a URL do e-mail,
- * antes mesmo do React montar), pula direto para "nova-senha". Enquanto essa checagem roda,
- * mostra um estado de carregamento simples (o catalogo G03 pede "nunca trocar a tela
- * inteira", mas aqui ainda nao ha tela nenhuma renderizada — e o primeiro paint).
+ * A deteccao de "cheguei pelo link" usa `auth.onAuthStateChange`, no evento `PASSWORD_RECOVERY`
+ * que o Supabase dispara so quando a sessao nasceu do link de recuperacao — nao
+ * `auth.getSession()` generico, que devolveria a mesma coisa para uma sessao comum do Hub ja
+ * aberta no navegador (maquina compartilhada, sessao anterior) e deixaria qualquer pessoa
+ * logada trocar a propria senha sem confirmar a atual, so por abrir esta URL direto. O
+ * primeiro evento a chegar e sempre `INITIAL_SESSION` (com ou sem sessao) quando nao e
+ * recuperacao — e o sinal de que pode ir para "pedir-link". Enquanto isso, mostra um estado
+ * de carregamento simples (o catalogo G03 pede "nunca trocar a tela inteira", mas aqui ainda
+ * nao ha tela nenhuma renderizada — e o primeiro paint).
  *
  * `LINK_RECUPERACAO_EXPIRADO` devolvido por `redefinirSenha` joga de volta para
  * "pedir-link" com um aviso — e assim que a tela reage a sessao de recuperacao ter
@@ -45,20 +49,21 @@ export default function RecuperarSenhaPage() {
 	const [emailEnviado, setEmailEnviado] = useState('')
 
 	useEffect(() => {
-		let cancelado = false
+		const supabase = obterClienteAuth()
 
-		async function verificarSessaoDeRecuperacao() {
-			const supabase = obterClienteAuth()
-			const { data } = await supabase.auth.getSession()
-			if (cancelado) return
-			setEtapa(data.session ? 'nova-senha' : 'pedir-link')
-		}
+		const {
+			data: { subscription },
+		} = supabase.auth.onAuthStateChange(evento => {
+			if (evento === 'PASSWORD_RECOVERY') {
+				setEtapa('nova-senha')
+				return
+			}
+			if (evento === 'INITIAL_SESSION') {
+				setEtapa(atual => (atual === 'nova-senha' ? atual : 'pedir-link'))
+			}
+		})
 
-		verificarSessaoDeRecuperacao()
-
-		return () => {
-			cancelado = true
-		}
+		return () => subscription.unsubscribe()
 	}, [])
 
 	if (etapa === 'verificando') {

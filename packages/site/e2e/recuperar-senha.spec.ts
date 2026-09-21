@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mockRecuperacaoSenha } from './helpers/supabase-mock'
+import { mockLoginComSucesso, mockRecuperacaoSenha } from './helpers/supabase-mock'
 
 /**
  * Tela 03 — Recuperar senha. Task 14.
@@ -52,5 +52,24 @@ test.describe('Tela 03 · Recuperar senha', () => {
 		await page.goto('/dwhub/recuperar-senha')
 		await page.getByRole('button', { name: 'Voltar para o login' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/login/)
+	})
+
+	/**
+	 * A checagem certa de "cheguei pelo link" é o evento `PASSWORD_RECOVERY` do
+	 * `onAuthStateChange`, não `getSession()` genérico — uma sessão comum (máquina
+	 * compartilhada, aba esquecida logada) não pode abrir a tela de trocar a própria senha
+	 * sem confirmar a atual, só por a pessoa abrir esta URL direto.
+	 */
+	test('sessão comum (sem vir do link) não pula para definir nova senha', async ({ page }) => {
+		await mockLoginComSucesso(page, { comFatorMfaVerificado: true })
+		await page.goto('/dwhub/login')
+		await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+
+		await page.goto('/dwhub/recuperar-senha')
+
+		await expect(page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Definir nova senha' })).not.toBeVisible()
 	})
 })
