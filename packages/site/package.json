@@ -7,7 +7,9 @@
 		"build": "next build",
 		"start": "next start --port 3000",
 		"tsc": "bun x tsc --noEmit",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"storybook": "storybook dev -p 6006",
+		"storybook:build": "storybook build -o ../../design/fidelity/storybook-static --quiet"
 	},
 	"dependencies": {
 		"@heroui/react": "^3.2.6",
@@ -21,12 +23,15 @@
 	},
 	"devDependencies": {
 		"@playwright/test": "1.56.1",
+		"@storybook/nextjs-vite": "10.6.0",
 		"@tailwindcss/postcss": "^4",
 		"@types/node": "^20",
 		"@types/react": "^19",
 		"@types/react-dom": "^19",
+		"storybook": "10.6.0",
 		"tailwindcss": "^4",
-		"typescript": "^5"
+		"typescript": "^5",
+		"vite": "^8.3.0"
 	},
 	"trustedDependencies": [
 		"sharp",

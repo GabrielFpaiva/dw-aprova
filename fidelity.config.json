@@ -1,0 +1,85 @@
+{
+	"pen": "design/dw-hub.pen",
+	"targetsDir": "design/telas",
+	"outDir": "design/fidelity",
+	"storyRoots": ["packages/site/app", "packages/site/components"],
+	"storybook": {
+		"build": ["bun", "run", "--cwd", "packages/site", "storybook:build"],
+		"static": "design/fidelity/storybook-static"
+	},
+	"catalogSelector": "[data-slot]",
+	"groups": {
+		"acesso": [
+			{
+				"node": "K7gs1h",
+				"label": "01 · Login"
+			},
+			{
+				"node": "P8NSy",
+				"label": "02 · Verificação em duas etapas"
+			},
+			{
+				"node": "QYFf1",
+				"label": "03 · Recuperar senha"
+			},
+			{
+				"node": "NtoS4",
+				"label": "04 · Convite — criar senha e 2FA"
+			},
+			{
+				"node": "GHKRH",
+				"label": "05 · Acesso sem permissão"
+			}
+		],
+		"admin": [
+			{
+				"node": "MiSwS",
+				"label": "A01 · Visão geral"
+			},
+			{
+				"node": "lQNyh",
+				"label": "A02 · Leads para recuperar"
+			},
+			{
+				"node": "pfG6f",
+				"label": "A03 · Clientes"
+			},
+			{
+				"node": "M6Ly8",
+				"label": "A04 · Cliente (jornada única)"
+			},
+			{
+				"node": "X7RdJC",
+				"label": "A05 · Negociações"
+			},
+			{
+				"node": "BPjFE",
+				"label": "A06 · Negociação (detalhe)"
+			},
+			{
+				"node": "s1u8HC",
+				"label": "A07 · Financiamentos"
+			},
+			{
+				"node": "wv05h",
+				"label": "A08 · Processo Caixa (detalhe)"
+			},
+			{
+				"node": "P3K8d",
+				"label": "A09 · Imóveis"
+			},
+			{
+				"node": "E7L41C",
+				"label": "A10 · Unidades do empreendimento"
+			},
+			{
+				"node": "JK41B",
+				"label": "A11 · Equipe"
+			},
+			{
+				"node": "s8Vq40",
+				"label": "A12 · Auditoria"
+			}
+		]
+	}
+}
