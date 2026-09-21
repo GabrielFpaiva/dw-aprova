@@ -557,13 +557,38 @@
 }
 
 /* Tabela (A02 · Corpo, KWGJ8) */
+/* <table> de verdade, com as linhas em flex para valer a largura fixa das colunas do pen */
 .dwhub-tabela {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.dwhub-tabela thead,
+.dwhub-tabela tbody {
 	display: flex;
 	flex-direction: column;
 }
 
-.dwhub-tabela > * + * {
+.dwhub-tabela tbody tr,
+.dwhub-tabela thead tr {
 	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-tabela thead tr {
+	border-top: 0;
+	border-bottom: 1px solid var(--border-soft);
+}
+
+.dwhub-tabela tbody tr:first-child {
+	border-top: 0;
+}
+
+.dwhub-tabela th,
+.dwhub-tabela td {
+	padding: 0;
+	font-weight: inherit;
 }
 
 .dwhub-tabela-colunas {

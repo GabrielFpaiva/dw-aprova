@@ -21,39 +21,34 @@ export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
 	const estilo = (coluna: Coluna) =>
 		coluna.largura === undefined ? { flex: 1, minWidth: 0 } : { width: coluna.largura, flexShrink: 0 }
 	return (
-		<div
-			className="dwhub-tabela"
-			role="table"
-			style={{ '--tabela-respiro': `${respiro}px` } as CSSProperties}
-		>
-			<div className="dwhub-tabela-colunas" role="row">
-				{colunas.map(coluna => (
-					<span
-						key={coluna.rotulo}
-						role="columnheader"
-						style={{ ...estilo(coluna), textAlign: coluna.alinhar }}
-					>
-						{coluna.rotulo}
-					</span>
+		<table className="dwhub-tabela" style={{ '--tabela-respiro': `${respiro}px` } as CSSProperties}>
+			<thead>
+				<tr className="dwhub-tabela-colunas">
+					{colunas.map(coluna => (
+						<th key={coluna.rotulo} style={{ ...estilo(coluna), textAlign: coluna.alinhar ?? 'left' }}>
+							{coluna.rotulo}
+						</th>
+					))}
+				</tr>
+			</thead>
+			<tbody>
+				{linhas.map(linha => (
+					<tr key={linha.id} className="dwhub-tabela-linha">
+						{linha.celulas.map((celula, i) => {
+							const coluna = colunas[i] as Coluna
+							return (
+								<td
+									key={coluna.rotulo}
+									data-destaque={coluna.destaque || undefined}
+									style={{ ...estilo(coluna), textAlign: coluna.alinhar }}
+								>
+									{celula}
+								</td>
+							)
+						})}
+					</tr>
 				))}
-			</div>
-			{linhas.map(linha => (
-				<div key={linha.id} className="dwhub-tabela-linha" role="row">
-					{linha.celulas.map((celula, i) => {
-						const coluna = colunas[i] as Coluna
-						return (
-							<span
-								key={coluna.rotulo}
-								role="cell"
-								data-destaque={coluna.destaque || undefined}
-								style={{ ...estilo(coluna), textAlign: coluna.alinhar }}
-							>
-								{celula}
-							</span>
-						)
-					})}
-				</div>
-			))}
-		</div>
+			</tbody>
+		</table>
 	)
 }
