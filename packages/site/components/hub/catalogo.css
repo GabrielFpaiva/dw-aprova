@@ -660,7 +660,8 @@
 }
 
 .dwhub-coluna[data-lateral] {
-	flex: 0 0 400px;
+	/* o pen usa 400 (A04) e 420 (A06); a tela passa a largura do nó */
+	flex: 0 0 var(--coluna-lateral, 400px);
 }
 
 /* Cabeçalho de entidade (A04 · faKoF) */
@@ -851,4 +852,48 @@
 
 .dwhub-tela .dwhub-busca input:focus-visible {
 	outline: 0;
+}
+
+.dwhub-painel[data-destaque="warn"] {
+	outline-color: var(--warn);
+}
+
+/* Aviso tonal (A06 · Aviso, l5O52k) */
+.dwhub-aviso {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 14px;
+	background: var(--warn-soft);
+	border-radius: 12px;
+	color: var(--warn);
+	font-size: 14px;
+}
+
+.dwhub-aviso svg {
+	flex-shrink: 0;
+}
+
+/* Bloco de decisão de uma solicitação (A06 · Conteúdo, zr89d) */
+.dwhub-solicitacao {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 20px;
+}
+
+.dwhub-solicitacao h3 {
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.dwhub-solicitacao > p:not(.dwhub-aviso) {
+	color: var(--text-secondary);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.dwhub-solicitacao-acoes {
+	display: flex;
+	gap: 10px;
 }

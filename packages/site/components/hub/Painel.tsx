@@ -6,13 +6,20 @@ export interface PainelProps {
 	acao?: { rotulo: string; href: string }
 	/** Painel que ocupa a altura que sobra da coluna (fill_container no pen). */
 	preencher?: boolean
+	/** Contorno de destaque: a solicitação aberta do A06 usa $warn no lugar de $border-soft. */
+	destaque?: 'warn'
 	children: ReactNode
 }
 
 /** Cartão com cabeçalho e divisória entre linhas (A01 · Precisa da sua decisão, SKyvM). */
-export function Painel({ titulo, subtitulo, acao, preencher, children }: PainelProps) {
+export function Painel({ titulo, subtitulo, acao, preencher, destaque, children }: PainelProps) {
 	return (
-		<section className="dwhub-painel" aria-label={titulo} data-preencher={preencher || undefined}>
+		<section
+			className="dwhub-painel"
+			aria-label={titulo}
+			data-preencher={preencher || undefined}
+			data-destaque={destaque}
+		>
 			<header className="dwhub-painel-cabecalho">
 				<div className="dwhub-painel-copy">
 					<h2>{titulo}</h2>

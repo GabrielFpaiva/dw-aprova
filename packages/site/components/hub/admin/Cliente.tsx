@@ -2,6 +2,7 @@ import { Handshake, Plus, UserRoundCog } from 'lucide-react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
+import { Colunas } from '../Colunas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { ListaPessoas, type PessoaResponsavel } from '../ListaPessoas'
@@ -73,23 +74,27 @@ export function Cliente(props: ClienteProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaCliente)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
 			/>
-			<div className="dwhub-colunas">
-				<div className="dwhub-coluna">
-					<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
-						<LinhaDoTempo passos={props.jornada} />
-					</Painel>
-				</div>
-				<div className="dwhub-coluna" data-lateral>
-					<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
-						<ListaPessoas pessoas={props.responsaveis} />
-					</Painel>
-					{props.unidade ? (
-						<Painel titulo="Unidade em negociação" acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}>
-							<ListaDados dados={props.unidade.dados} />
+			<Colunas
+				lateral={
+					<>
+						<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
+							<ListaPessoas pessoas={props.responsaveis} />
 						</Painel>
-					) : null}
-				</div>
-			</div>
+						{props.unidade ? (
+							<Painel
+								titulo="Unidade em negociação"
+								acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+							>
+								<ListaDados dados={props.unidade.dados} />
+							</Painel>
+						) : null}
+					</>
+				}
+			>
+				<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
+					<LinhaDoTempo passos={props.jornada} />
+				</Painel>
+			</Colunas>
 		</TelaHub>
 	)
 }
