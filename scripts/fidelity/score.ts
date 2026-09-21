@@ -14,11 +14,16 @@ import { PNG } from 'pngjs'
 
 // ─── Identidade de story (espelha o `toId` do Storybook) ─────────────────────────────────────────
 
+/** Cópia literal do `sanitize` do Storybook 10 (`storybook/dist/csf`). Ele troca por hífen só
+ *  pontuação e espaço, e MANTÉM letra acentuada: "Visão" vira `visão`, não `vis-o`. Medido: a
+ *  versão antiga (`[^a-z0-9]`) gerava um id que não existia no index.json. */
 function sanitize(part: string): string {
 	return part
 		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
+		.replace(/[ ’–—―′¿'`~!@#$%^&*()_|+\-=?;:'",.<>{}[\]\\/]/gi, '-')
+		.replace(/-+/g, '-')
+		.replace(/^-+/, '')
+		.replace(/-+$/, '')
 }
 
 /**
