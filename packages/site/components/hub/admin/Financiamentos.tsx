@@ -100,7 +100,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaFinanciamentos)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
 			>
-				<Busca placeholder="Buscar cliente ou protocolo" largura={220} />
+				<Busca placeholder="Buscar cliente ou protocolo" largura={250} />
 			</Abas>
 			<Painel titulo="Processos" subtitulo="Situação bancária de cada cliente">
 				<Tabela

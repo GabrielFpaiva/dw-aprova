@@ -202,7 +202,7 @@
           "id": "ADwDZ",
           "name": "Placeholder",
           "fill": "$text-muted",
-          "content": "Buscar cliente, CPF, unidade…",
+          "content": "Buscar cliente, CPF…",
           "fontFamily": "$font",
           "fontSize": 15,
           "fontWeight": "normal"
@@ -407,7 +407,7 @@
               "type": "ref",
               "ref": "GJprx",
               "name": "Busca global",
-              "width": 280
+              "width": 230
             },
             {
               "type": "frame",
@@ -10205,7 +10205,7 @@
               "type": "ref",
               "ref": "GJprx",
               "name": "Busca",
-              "width": 220,
+              "width": 250,
               "height": 48,
               "descendants": {
                 "ADwDZ": {
@@ -13183,7 +13183,7 @@
                       "name": "EM NEGOCIAÇÃO",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 120,
+                      "width": 132,
                       "content": "EM NEGOCIAÇÃO",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -13310,7 +13310,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 120,
+                      "width": 132,
                       "content": "18",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -13441,7 +13441,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 120,
+                      "width": 132,
                       "content": "12",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -13572,7 +13572,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 120,
+                      "width": 132,
                       "content": "9",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -13703,7 +13703,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 120,
+                      "width": 132,
                       "content": "3",
                       "textAlign": "right",
                       "fontFamily": "$font",
