@@ -24,6 +24,8 @@ const MENSAGENS_ERRO: Partial<Record<AuthErrors, string>> = {
 	CREDENCIAIS_INVALIDAS: 'E-mail ou senha incorretos.',
 	EMAIL_NAO_CONFIRMADO: 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.',
 	MUITAS_TENTATIVAS: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
+	MFA_NAO_CONFIGURADO:
+		'Sua conta ainda não concluiu a verificação em duas etapas. Abra o link de convite que você recebeu por e-mail para terminar a configuração, ou peça ajuda ao administrador.',
 	ERRO_DESCONHECIDO: 'Não foi possível entrar agora. Tente novamente em instantes.',
 }
 

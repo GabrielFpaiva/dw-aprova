@@ -62,6 +62,7 @@ const MENSAGENS_AUTH: Record<AuthErrors, string> = {
 	CODIGO_MFA_EXPIRADO: 'O código expirou. Veja o código atual no aplicativo autenticador e tente de novo.',
 	FATOR_MFA_NAO_ENCONTRADO:
 		'Não encontramos a verificação em duas etapas para a sua conta. Recarregue a página.',
+	MFA_NAO_CONFIGURADO: 'Não foi possível concluir a entrada. Tente novamente.',
 	MUITAS_TENTATIVAS: 'Muitas tentativas seguidas. Aguarde um instante antes de tentar de novo.',
 	LINK_RECUPERACAO_EXPIRADO: 'Sua sessão expirou. Volte a abrir o link do convite recebido por e-mail.',
 	SENHA_FRACA: 'Essa senha não atende aos requisitos mínimos. Tente uma senha diferente.',
@@ -152,7 +153,10 @@ export default function ConvitePage({ params }: PageProps) {
 				return
 			}
 
-			const resultadoEntrar = await entrar({ email, senha })
+			// `permitirSemMfa`: a conta acabou de nascer, sem fator TOTP nenhum ainda — é o
+			// próprio propósito deste login, abrir sessão para o passo 2 fazer o enroll. Sem a
+			// exceção, `entrar()` recusaria com MFA_NAO_CONFIGURADO exatamente aqui.
+			const resultadoEntrar = await entrar({ email, senha }, { permitirSemMfa: true })
 			if (!resultadoEntrar.sucesso) {
 				// A conta existe, só o login automático falhou — não descarta o que foi criado,
 				// só orienta a pessoa a entrar manualmente.

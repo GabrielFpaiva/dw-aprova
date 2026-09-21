@@ -26,6 +26,7 @@ const MENSAGENS_ERRO: Record<AuthErrors, string> = {
 	CODIGO_MFA_EXPIRADO: 'O código expirou. Peça um novo código com "Reenviar" e tente de novo.',
 	FATOR_MFA_NAO_ENCONTRADO:
 		'Não encontramos a verificação em duas etapas da sua conta. Fale com o administrador.',
+	MFA_NAO_CONFIGURADO: 'Não foi possível confirmar o código. Tente de novo.',
 	MUITAS_TENTATIVAS: 'Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar de novo.',
 	CREDENCIAIS_INVALIDAS: 'Não foi possível confirmar o código. Tente de novo.',
 	EMAIL_NAO_CONFIRMADO: 'Não foi possível confirmar o código. Tente de novo.',

@@ -35,8 +35,13 @@ import { obterClienteAuth } from '../../../lib/auth'
  * ## Regras de redirecionamento
  *
  * - Sem sessão nenhuma → `/dwhub/login`.
- * - Sessão existe mas MFA pendente (`currentLevel: 'aal1'`, `nextLevel: 'aal2'`, o mesmo
- *   par que `lib/auth/login.ts` usa para decidir `precisaMfa`) → `/dwhub/duas-etapas`.
+ * - Sessão existe, mas `nextLevel !== 'aal2'`: **sem fator TOTP nenhum** — convite abandonado
+ *   antes da tela 04b. `nextLevel` é o teto que a sessão alcança, não o nível atual: só chega
+ *   a `aal2` quando existe fator verificado, então essa checagem tem que vir antes da de MFA
+ *   pendente, não depois — encerra a sessão (`signOut`) e manda para `/dwhub/login`, que
+ *   devolve `MFA_NAO_CONFIGURADO` (ver `lib/auth/login.ts`) da próxima vez que a pessoa
+ *   tentar entrar, em vez de liberar o Hub sem o segundo fator obrigatório.
+ * - MFA pendente (`currentLevel: 'aal1'`, `nextLevel: 'aal2'`) → `/dwhub/duas-etapas`.
  * - Sessão completa (`aal2`) → libera `children`.
  *
  * ## O que este guard NÃO faz: checagem de papel por rota
@@ -80,7 +85,13 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 				return
 			}
 
-			const mfaPendente = aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2'
+			if (aalData.nextLevel !== 'aal2') {
+				await supabase.auth.signOut()
+				if (!cancelado) router.replace('/dwhub/login')
+				return
+			}
+
+			const mfaPendente = aalData.currentLevel === 'aal1'
 			if (mfaPendente) {
 				if (!cancelado) router.replace('/dwhub/duas-etapas')
 				return

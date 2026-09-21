@@ -58,7 +58,7 @@ test.describe('Tela 01 · Login', () => {
 		await expect(page.locator('.dwhub-login-erro')).toContainText('Muitas tentativas. Aguarde alguns minutos')
 	})
 
-	test('login sem 2FA cadastrado vai direto para o Hub', async ({ page }) => {
+	test('login sem 2FA cadastrado é recusado — convite abandonado antes da tela 04b', async ({ page }) => {
 		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 
 		await page.goto('/dwhub/login')
@@ -66,8 +66,10 @@ test.describe('Tela 01 · Login', () => {
 		await page.getByLabel('Senha').fill('senha-correta-123')
 		await page.getByRole('button', { name: /^Entrar$/ }).click()
 
-		await expect(page).toHaveURL(/\/dwhub$/)
-		await expect(page.getByRole('heading', { name: 'Bem-vindo(a) ao DW Hub' })).toBeVisible()
+		await expect(page.locator('.dwhub-login-erro')).toContainText(
+			'Sua conta ainda não concluiu a verificação em duas etapas.',
+		)
+		await expect(page).toHaveURL(/\/dwhub\/login/)
 	})
 
 	test('login com 2FA ativo vai para a tela de verificação em duas etapas', async ({ page }) => {

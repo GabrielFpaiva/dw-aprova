@@ -18,6 +18,9 @@ export type AuthErrors =
 	| 'CODIGO_MFA_EXPIRADO'
 	/** Usuário não tem fator TOTP verificado para abrir o challenge (tela 02). */
 	| 'FATOR_MFA_NAO_ENCONTRADO'
+	/** Conta sem 2FA configurado tentando entrar (tela 01) — convite abandonado antes da
+	 * tela 04b. Nunca libera o Hub sem o segundo fator; ver nota em `lib/auth/login.ts`. */
+	| 'MFA_NAO_CONFIGURADO'
 	/** Rate limit do Supabase (login, envio de e-mail ou tentativas de MFA). */
 	| 'MUITAS_TENTATIVAS'
 	/** Sessão de recuperação ausente ao tentar trocar a senha — link vencido, já usado, ou
