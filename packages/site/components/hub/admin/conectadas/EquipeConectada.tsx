@@ -1,0 +1,127 @@
+'use client'
+
+import { UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { duracaoDesde } from '@/lib/hub/formatar'
+import { papelLegivel } from '@/lib/papeis'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { TomSelo } from '../../Selo'
+import { type AbaEquipe, Equipe } from '../Equipe'
+
+type AcaoDaEquipe = 'REDISTRIBUIR' | 'PERMISSOES' | 'DESATIVAR' | 'REATIVAR' | 'REENVIAR_CONVITE'
+type SituacaoPessoa = 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
+
+/** O que `GET /hub/admin/equipe` devolve (EquipeComCargaOutputSchema, na API). */
+interface EquipeLida {
+	indicadores: {
+		corretoresAtivos: number
+		corretoresSemLeadNaSemana: number
+		correspondentesAtivos: number
+		cargaMediaDoCorrespondente: number
+		convitesPendentes: number
+		conviteMaisAntigoEm: Date | null
+	}
+	contagem: Record<AbaEquipe, number>
+	pessoas: {
+		id: string
+		nome: string
+		email: string
+		papel: string
+		carga: number | null
+		ultimoAcessoEm: Date | null
+		situacao: SituacaoPessoa
+		acoes: AcaoDaEquipe[]
+	}[]
+}
+
+const SITUACAO: Record<SituacaoPessoa, { rotulo: string; tom: TomSelo }> = {
+	ATIVO: { rotulo: 'Ativo', tom: 'green' },
+	SOBRECARREGADO: { rotulo: 'Sobrecarregado', tom: 'warn' },
+	DESATIVADO: { rotulo: 'Desativado', tom: 'neutro' },
+	CONVITE_PENDENTE: { rotulo: 'Convite pendente', tom: 'info' },
+}
+
+const ROTULO_DA_ACAO: Record<AcaoDaEquipe, string> = {
+	REDISTRIBUIR: 'Redistribuir',
+	PERMISSOES: 'Permissões',
+	DESATIVAR: 'Desativar',
+	REATIVAR: 'Reativar',
+	REENVIAR_CONVITE: 'Reenviar convite',
+}
+
+/** A carga se lê conforme o papel: carteira para o corretor, processos para o correspondente. */
+function carga(papel: string, valor: number | null): string | null {
+	if (valor === null) return null
+	if (papel === 'CORRESPONDENTE') return `${valor} ${valor === 1 ? 'processo' : 'processos'}`
+	return `${valor} ${valor === 1 ? 'cliente' : 'clientes'}`
+}
+
+/**
+ * A11 ligada à API. Redistribuir, permissões e reenviar convite pedem dados que o pen não
+ * desenha (destino, papel novo): só ativar e desativar têm ação.
+ */
+export function EquipeConectada({ iniciais }: { iniciais: string }) {
+	const [aba, setAba] = useState<AbaEquipe>('TODOS')
+	const leitura = useLeitura<EquipeLida>(
+		aba === 'TODOS' ? '/hub/admin/equipe' : `/hub/admin/equipe?aba=${aba}`,
+	)
+	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Convidar usuário', icone: UserPlus } }
+	if (leitura.estado !== 'pronta')
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+
+	const { indicadores: i, contagem, pessoas } = leitura.dados
+	const agora = new Date()
+
+	async function agir(pessoaId: string, acaoId: string) {
+		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
+		await chamarApi(`/equipe/${pessoaId}/ativo`, { metodo: 'PATCH', corpo: { ativo: acaoId === 'REATIVAR' } })
+		leitura.recarregar()
+	}
+
+	return (
+		<Equipe
+			iniciais={iniciais}
+			filtroPerfil="Todos os perfis"
+			corretores={{
+				valor: i.corretoresAtivos,
+				detalhe: `${i.corretoresSemLeadNaSemana} sem cliente novo há 7 dias`,
+			}}
+			correspondentes={{
+				valor: i.correspondentesAtivos,
+				detalhe: `carga média de ${i.cargaMediaDoCorrespondente} ${i.cargaMediaDoCorrespondente === 1 ? 'processo' : 'processos'}`,
+			}}
+			convites={{
+				valor: i.convitesPendentes,
+				detalhe: i.conviteMaisAntigoEm
+					? `o mais antigo ${duracaoDesde(i.conviteMaisAntigoEm, agora)}`
+					: 'nenhum esperando',
+			}}
+			contagem={contagem}
+			abaAtiva={aba}
+			aoTrocarAba={setAba}
+			aoAgir={agir}
+			pessoas={pessoas.map(p => ({
+				id: p.id,
+				nome: p.nome,
+				iniciais: p.nome
+					.split(/\s+/)
+					.filter(Boolean)
+					.map(parte => parte[0])
+					.slice(0, 2)
+					.join('')
+					.toUpperCase(),
+				email: p.email,
+				perfil: papelLegivel(p.papel),
+				carga: carga(p.papel, p.carga),
+				ultimoAcesso: p.ultimoAcessoEm ? duracaoDesde(p.ultimoAcessoEm, agora) : null,
+				situacao: SITUACAO[p.situacao],
+				acoes: p.acoes.map(acao => ({
+					id: acao,
+					rotulo: ROTULO_DA_ACAO[acao],
+					perigosa: acao === 'DESATIVAR',
+				})),
+			}))}
+		/>
+	)
+}
