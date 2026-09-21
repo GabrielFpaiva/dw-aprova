@@ -960,3 +960,32 @@
 .dwhub-documento[data-tom="danger"] strong {
 	color: var(--danger);
 }
+
+.dwhub-icone-tonal[data-tamanho="32"] {
+	width: 32px;
+	height: 32px;
+	border-radius: 10px;
+}
+
+/* Linha com ação (A09 · Unidades bloqueadas, d3BDyX) */
+.dwhub-linha-acao {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 12px 20px;
+}
+
+.dwhub-linha-acao-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-linha-acao-copy strong {
+	color: var(--text-primary);
+	font-weight: 700;
+}
