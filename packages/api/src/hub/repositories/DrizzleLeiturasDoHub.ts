@@ -18,6 +18,7 @@ import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
 	type AbaDaCarteira,
+	type AbaDaEquipe,
 	type AbaDeFinanciamento,
 	type AbaDeNegociacoes,
 	type CarteiraLida,
@@ -26,6 +27,7 @@ import {
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoProcessoLido,
+	type EquipeLida,
 	ESTADOS_DA_FILA,
 	ESTADOS_DE_UNIDADE,
 	type EstadoDeUnidade,
@@ -34,11 +36,13 @@ import {
 	ETAPAS_DO_PROCESSO,
 	type FilaDeLeadsLida,
 	type FilaDeProcessosLida,
+	type FiltroDaTrilha,
 	LeiturasDoHub,
 	type ListaDeNegociacoesLida,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
+	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralLida,
 } from './LeiturasDoHub'
@@ -962,6 +966,191 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			unidades: linhas.map(u => ({
 				...u,
 				acao: u.estado === 'BLOQUEADA' ? 'LIBERAR' : u.estado === 'VENDIDA' ? null : 'BLOQUEAR',
+			})),
+		}
+	}
+
+	async equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida> {
+		const semana = new Date(agora.getTime() - SEMANA_MS)
+		// Carga: carteira para o corretor, processos abertos para o correspondente.
+		const PESSOAS = sql`
+			with carga as (
+				select u.id,
+					case
+						when u.papel = 'CORRETOR' then (select count(*) from cliente c where c.corretor_id = u.id)
+						when u.papel = 'CORRESPONDENTE' then (
+							select count(*) from processo_caixa p
+							join negociacao n on n.id = p.negociacao_id
+							where n.correspondente_id = u.id and p.encerrado_em is null
+						)
+					end::int as carga
+				from usuario u
+			),
+			pessoas as (
+				select u.id, u.nome, u.email, u.papel::text as papel, u.ativo, carga.carga,
+					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultimo_acesso
+				from usuario u join carga on carga.id = u.id
+			)
+		`
+		const [numeros] = (
+			await db.execute<Record<string, number | string | null>>(sql`
+				${PESSOAS}
+				select
+					count(*) filter (where ativo and papel = 'CORRETOR')::int as "corretoresAtivos",
+					count(*) filter (
+						where ativo and papel = 'CORRETOR'
+						and not exists (select 1 from cliente c where c.corretor_id = pessoas.id and c.created_at >= ${semana})
+					)::int as "corretoresSemLeadNaSemana",
+					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "correspondentesAtivos",
+					coalesce(round(avg(carga) filter (where ativo and papel = 'CORRESPONDENTE')), 0)::int as "cargaMedia",
+					(select count(*) from convite where aceito_em is null)::int as "convitesPendentes",
+					(select min(created_at) from convite where aceito_em is null) as "conviteMaisAntigo",
+					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
+					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
+					count(*) filter (where ativo and papel in ('ADMIN_GERAL', 'ADMIN_IMOVEIS'))::int as "ADMINISTRADORES",
+					count(*) filter (where not ativo)::int as "DESATIVADOS"
+				from pessoas
+			`)
+		).rows
+		const n = numeros as Record<string, number>
+		const cargaMedia = Number(n.cargaMedia ?? 0)
+
+		const filtro = {
+			CORRETORES: sql`ativo and papel = 'CORRETOR'`,
+			CORRESPONDENTES: sql`ativo and papel = 'CORRESPONDENTE'`,
+			ADMINISTRADORES: sql`ativo and papel in ('ADMIN_GERAL', 'ADMIN_IMOVEIS')`,
+			DESATIVADOS: sql`not ativo`,
+		}
+		const linhas = (
+			await db.execute<{
+				id: string
+				nome: string
+				email: string
+				papel: string
+				ativo: boolean
+				carga: number | null
+				ultimo_acesso: string | Date | null
+			}>(sql`
+				${PESSOAS}
+				select * from pessoas ${aba ? sql`where ${filtro[aba]}` : sql``} order by nome
+			`)
+		).rows
+
+		const convites =
+			aba && aba !== 'CORRETORES' && aba !== 'CORRESPONDENTES' && aba !== 'ADMINISTRADORES'
+				? []
+				: (
+						await db.execute<{ id: string; nome: string; email: string; papel: string }>(sql`
+							select id, nome, email, papel from convite
+							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'ADMIN_GERAL'}` : sql``}
+							order by nome
+						`)
+					).rows
+
+		const pessoas: EquipeLida['pessoas'] = [
+			...linhas.map(l => {
+				const sobrecarregado = l.ativo && l.papel === 'CORRESPONDENTE' && (l.carga ?? 0) > cargaMedia
+				return {
+					id: l.id,
+					nome: l.nome,
+					email: l.email,
+					papel: l.papel,
+					carga: l.carga ?? null,
+					ultimoAcessoEm: data(l.ultimo_acesso),
+					situacao: (!l.ativo
+						? 'DESATIVADO'
+						: sobrecarregado
+							? 'SOBRECARREGADO'
+							: 'ATIVO') as EquipeLida['pessoas'][number]['situacao'],
+					acoes: !l.ativo
+						? (['REATIVAR'] as const)
+						: l.papel === 'CORRETOR' || l.papel === 'CORRESPONDENTE'
+							? (['REDISTRIBUIR', 'DESATIVAR'] as const)
+							: (['PERMISSOES', 'DESATIVAR'] as const),
+				}
+			}),
+			...convites.map(c => ({
+				id: c.id,
+				nome: c.nome,
+				email: c.email,
+				papel: c.papel,
+				carga: null,
+				ultimoAcessoEm: null,
+				situacao: 'CONVITE_PENDENTE' as const,
+				acoes: ['REENVIAR_CONVITE' as const],
+			})),
+		].map(p => ({ ...p, acoes: [...p.acoes] }))
+
+		const convitesPendentes = Number(n.convitesPendentes ?? 0)
+		return {
+			indicadores: {
+				corretoresAtivos: Number(n.corretoresAtivos ?? 0),
+				corretoresSemLeadNaSemana: Number(n.corretoresSemLeadNaSemana ?? 0),
+				correspondentesAtivos: Number(n.correspondentesAtivos ?? 0),
+				cargaMediaDoCorrespondente: cargaMedia,
+				convitesPendentes,
+				conviteMaisAntigoEm: data(numeros?.conviteMaisAntigo as string | null),
+			},
+			contagem: {
+				TODOS:
+					Number(n.CORRETORES ?? 0) +
+					Number(n.CORRESPONDENTES ?? 0) +
+					Number(n.ADMINISTRADORES ?? 0) +
+					Number(n.DESATIVADOS ?? 0) +
+					convitesPendentes,
+				CORRETORES: Number(n.CORRETORES ?? 0),
+				CORRESPONDENTES: Number(n.CORRESPONDENTES ?? 0),
+				ADMINISTRADORES: Number(n.ADMINISTRADORES ?? 0),
+				DESATIVADOS: Number(n.DESATIVADOS ?? 0),
+			},
+			pessoas,
+		}
+	}
+
+	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
+		const onde = sql`
+			e.em >= ${filtro.de} and e.em < ${filtro.ate}
+			${filtro.autorId ? sql`and e.autor_id = ${filtro.autorId}` : sql``}
+			${filtro.papel ? sql`and e.autor_papel = ${filtro.papel}` : sql``}
+		`
+		const [total] = (
+			await db.execute<{ total: number }>(
+				sql`select count(*)::int as total from evento_auditoria e where ${onde}`,
+			)
+		).rows
+		const eventos = (
+			await db.execute<{
+				id: string
+				em: string | Date
+				acao: string
+				entidade: string
+				entidade_id: string
+				autor: string | null
+				papel: string | null
+				cliente: string | null
+				dados: Record<string, unknown>
+			}>(sql`
+				select e.id, e.em, e.acao, e.entidade, e.entidade_id, e.autor_nome as autor, e.autor_papel as papel,
+					c.nome as cliente, e.dados
+				from evento_auditoria e
+				left join cliente c on c.id = e.cliente_id
+				where ${onde}
+				order by e.em desc
+				limit 50
+			`)
+		).rows
+		return {
+			total: total?.total ?? 0,
+			eventos: eventos.map(e => ({
+				id: e.id,
+				em: data(e.em) as Date,
+				acao: e.acao,
+				entidade: e.entidade,
+				entidadeId: e.entidade_id,
+				autor: e.autor,
+				papel: e.papel,
+				cliente: e.cliente,
+				dados: e.dados,
 			})),
 		}
 	}

@@ -313,6 +313,62 @@ export interface UnidadesLidas {
 	}[]
 }
 
+export const ABAS_DA_EQUIPE = ['CORRETORES', 'CORRESPONDENTES', 'ADMINISTRADORES', 'DESATIVADOS'] as const
+export type AbaDaEquipe = (typeof ABAS_DA_EQUIPE)[number]
+
+export const ACOES_DA_EQUIPE = [
+	'REDISTRIBUIR',
+	'PERMISSOES',
+	'DESATIVAR',
+	'REATIVAR',
+	'REENVIAR_CONVITE',
+] as const
+
+export interface EquipeLida {
+	indicadores: {
+		corretoresAtivos: number
+		corretoresSemLeadNaSemana: number
+		correspondentesAtivos: number
+		cargaMediaDoCorrespondente: number
+		convitesPendentes: number
+		conviteMaisAntigoEm: Date | null
+	}
+	contagem: Record<'TODOS' | AbaDaEquipe, number>
+	pessoas: {
+		id: string
+		nome: string
+		email: string
+		papel: string
+		/** Clientes na carteira (corretor) ou processos abertos (correspondente); null para os demais. */
+		carga: number | null
+		ultimoAcessoEm: Date | null
+		situacao: 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
+		acoes: (typeof ACOES_DA_EQUIPE)[number][]
+	}[]
+}
+
+export interface TrilhaLida {
+	total: number
+	eventos: {
+		id: string
+		em: Date
+		acao: string
+		entidade: string
+		entidadeId: string
+		autor: string | null
+		papel: string | null
+		cliente: string | null
+		dados: Record<string, unknown>
+	}[]
+}
+
+export interface FiltroDaTrilha {
+	de: Date
+	ate: Date
+	autorId?: string
+	papel?: string
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
@@ -328,4 +384,6 @@ export abstract class LeiturasDoHub {
 	abstract estoque(agora: Date): Promise<EstoqueLido>
 	/** null quando o empreendimento não existe. */
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
+	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
+	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
 	cliente,
+	convite,
 	documento,
 	empreendimento,
 	eventoAuditoria,
@@ -244,4 +245,21 @@ export async function criarHistoricoDeUnidade(
 ) {
 	const [linha] = await db.insert(unidadeHistorico).values(dados).returning()
 	return linha as typeof unidadeHistorico.$inferSelect
+}
+
+export async function criarConvite(dados: Partial<typeof convite.$inferInsert> & { criadoPor: string }) {
+	const n = proximo()
+	const [linha] = await db
+		.insert(convite)
+		.values({
+			id: randomUUID(),
+			nome: `Convidado ${n}`,
+			email: `convidado${n}@dwaprova.com.br`,
+			papel: 'CORRETOR',
+			tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '0'),
+			expiraEm: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+			...dados,
+		})
+		.returning()
+	return linha as typeof convite.$inferSelect
 }

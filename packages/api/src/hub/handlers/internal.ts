@@ -19,4 +19,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/admin/imoveis/:empreendimentoId', leituras.UnidadesDoEmpreendimento, {
 		erros: { EMPREENDIMENTO_NAO_ENCONTRADO: 404 },
 	})
+	rota.get('/hub/admin/equipe', leituras.EquipeComCarga)
+	rota.get('/hub/admin/auditoria', leituras.TrilhaDeAuditoria)
 }

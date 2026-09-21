@@ -105,8 +105,10 @@ Unidades do empreendimento, contagem por estado. Ação por linha, decidida aqui
 
 ### A11 · Equipe — `GET /hub/admin/equipe?aba=`
 Usuários com papel, carga (clientes na carteira para corretor, processos abertos para
-correspondente), último acesso (último `evento_auditoria` do autor) e situação. Convites
-pendentes entram como linha própria. Ações por linha, decididas aqui.
+correspondente), último acesso (último `evento_auditoria` do autor) e situação. **Sobrecarregado**
+= correspondente com carga acima da média dos correspondentes ativos. Convites pendentes entram
+como linha própria. Ações por linha, decididas aqui: quem tem carga redistribui, admin edita
+permissões, desativado reativa, convite reenvia.
 
 ### A12 · Auditoria — `GET /hub/admin/auditoria?de=&ate=&autor=&papel=`
 `evento_auditoria` no período, mais recente primeiro, com o nome e o papel do autor que a
