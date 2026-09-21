@@ -1,0 +1,52 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { Cliente } from './Cliente'
+
+const meta: Meta<typeof Cliente> = {
+	title: 'Hub/Admin/A04 Cliente',
+	component: Cliente,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+export const Padrao: StoryObj<typeof Cliente> = {
+	parameters: { fidelity: { pen: 'M6Ly8', kind: 'screens' } },
+	args: {
+		iniciaisUsuario: 'GF',
+		cliente: {
+			nome: 'Ana Paula Santos',
+			iniciais: 'AS',
+			dados: 'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  cliente desde 12/08/2026',
+			etapa: { rotulo: 'Financiamento em andamento', tom: 'info' },
+		},
+		contagem: { INTERESSES: 3, DOCUMENTOS: 7, VISITAS: 2, HISTORICO: 41 },
+		abaAtiva: 'RESUMO',
+		jornada: [
+			{ titulo: 'Interesse recebido', detalhe: '12/08 · Reserva do Vale · T2 · 704', estado: 'feito' },
+			{ titulo: 'Contato realizado', detalhe: '12/08 · Marina Souza', estado: 'feito' },
+			{ titulo: 'Visita agendada', detalhe: '15/08 · visita realizada em 16/08', estado: 'feito' },
+			{ titulo: 'Cliente escolheu a unidade', detalhe: '18/08 · T2 · 704 confirmada', estado: 'feito' },
+			{ titulo: 'Negociação iniciada', detalhe: '18/08 · unidade bloqueada para os demais', estado: 'feito' },
+			{
+				titulo: 'Financiamento em andamento',
+				detalhe: '23/08 · em análise na Caixa · Rodrigo Caldas',
+				estado: 'atual',
+			},
+			{ titulo: 'Contrato assinado', detalhe: '—', estado: 'futuro' },
+			{ titulo: 'Imóvel entregue', detalhe: '—', estado: 'futuro' },
+		],
+		responsaveis: [
+			{ papel: 'Corretora', nome: 'Marina Souza', iniciais: 'MS' },
+			{ papel: 'Correspondente', nome: 'Rodrigo Caldas', iniciais: 'RC' },
+		],
+		unidade: {
+			href: '/dwhub/imoveis',
+			dados: [
+				{ rotulo: 'Empreendimento', valor: 'Reserva do Vale' },
+				{ rotulo: 'Unidade', valor: 'T2 · 704 · 7º andar' },
+				{ rotulo: 'Metragem', valor: '78 m² · 3 quartos' },
+				{ rotulo: 'Valor', valor: 'R$ 342.000' },
+				{ rotulo: 'Situação', valor: 'Bloqueada para este cliente' },
+			],
+		},
+	},
+}

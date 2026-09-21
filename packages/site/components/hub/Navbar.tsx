@@ -1,4 +1,5 @@
 import { Bell, Building2, ChevronDown, type LucideIcon } from 'lucide-react'
+import { Avatar } from './Avatar'
 import { Botao } from './Botao'
 import { Busca } from './Busca'
 
@@ -61,7 +62,7 @@ export function Navbar({ ativa, iniciais, temNotificacao = false, acao }: Navbar
 					{acao.rotulo}
 				</Botao>
 				<button type="button" className="dwhub-perfil" data-slot="perfil" aria-label="Perfil">
-					<span className="dwhub-avatar">{iniciais}</span>
+					<Avatar iniciais={iniciais} />
 					<ChevronDown size={16} />
 				</button>
 			</div>

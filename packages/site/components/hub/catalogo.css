@@ -1,4 +1,8 @@
 /*
+ * Traço: o pen desenha todo contorno com `strokeAlignment: inner`, que NÃO soma ao tamanho da
+ * caixa e fica por cima do conteúdo recortado. `border` somaria 2px a cada cartão de altura
+ * automática; o equivalente é `outline` com `outline-offset: -1px`.
+ *
  * Catálogo do Hub — um bloco por componente reutilizável do design/dw-hub.pen (os frames
  * "C · …"). Medidas copiadas do nó (`bun fidelity:pen node <id>`); cor e raio vêm de
  * app/dwhub/tokens.css. Todo controle do catálogo carrega `data-slot`, que é como a régua de
@@ -49,7 +53,8 @@
 	height: 68px;
 	padding: 0 18px;
 	background: #fffffff2;
-	border: 1px solid var(--border-soft);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
 	border-radius: 24px;
 	box-shadow: 0 6px 24px -4px #12284c26;
 }
@@ -121,7 +126,8 @@
 	height: 48px;
 	padding: 0 16px;
 	background: var(--surface);
-	border: 1px solid var(--border);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
 	border-radius: var(--radius-ctrl);
 	color: var(--text-muted);
 }
@@ -205,7 +211,7 @@
 	justify-content: center;
 	height: 48px;
 	padding: 0 22px;
-	border: 1px solid transparent;
+	border: 0;
 	border-radius: var(--radius-ctrl);
 	font: inherit;
 	font-size: 15px;
@@ -223,7 +229,8 @@
 .dwhub-botao[data-variante="secundario"] {
 	padding: 0 20px;
 	background: var(--surface);
-	border-color: var(--border);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
 	color: var(--text-primary);
 	font-weight: 600;
 }
@@ -258,7 +265,8 @@
 	height: 48px;
 	padding: 0 16px;
 	background: var(--surface);
-	border: 1px solid var(--border);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
 	border-radius: var(--radius-ctrl);
 	color: var(--text-primary);
 	font: inherit;
@@ -313,7 +321,8 @@
 	gap: 6px;
 	padding: 20px;
 	background: var(--surface);
-	border: 1px solid var(--border-soft);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
 	border-radius: var(--radius-card);
 }
 
@@ -349,7 +358,8 @@
 	flex-direction: column;
 	overflow: hidden;
 	background: var(--surface);
-	border: 1px solid var(--border-soft);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
 	border-radius: var(--radius-card);
 }
 
@@ -580,4 +590,231 @@
 .dwhub-tabela-linha [data-destaque] {
 	color: var(--text-primary);
 	font-weight: 700;
+}
+
+.dwhub-painel[data-preencher] {
+	flex: 1;
+}
+
+/* Link de ação em texto verde ("Trocar", "Ver imóvel") */
+.dwhub-link {
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: var(--green-dark);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+/* Colunas de um detalhe: esquerda fill, direita 400 (A04 · Colunas, lre2h) */
+.dwhub-colunas {
+	display: flex;
+	flex: 1;
+	gap: 16px;
+	min-height: 0;
+}
+
+.dwhub-coluna {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+.dwhub-coluna[data-lateral] {
+	flex: 0 0 400px;
+}
+
+/* Cabeçalho de entidade (A04 · faKoF) */
+.dwhub-entidade {
+	display: flex;
+	gap: 18px;
+	align-items: center;
+	padding: 20px;
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-entidade-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 5px;
+	min-width: 0;
+}
+
+.dwhub-entidade-linha {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+.dwhub-entidade-linha h1 {
+	font-size: 23px;
+	font-weight: 700;
+}
+
+.dwhub-entidade-copy p {
+	color: var(--text-secondary);
+	font-size: 14px;
+	white-space: pre;
+}
+
+.dwhub-entidade-acoes {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+/* Linha do tempo (A04 · I3V4Ll) */
+.dwhub-linha-tempo {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 18px 20px;
+	list-style: none;
+}
+
+.dwhub-passo {
+	display: flex;
+	gap: 14px;
+}
+
+.dwhub-passo-trilho {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	align-items: center;
+	width: 24px;
+}
+
+.dwhub-passo-marcador {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border-radius: 9px;
+	background: var(--border);
+	color: #ffffff;
+}
+
+.dwhub-passo[data-estado="feito"] .dwhub-passo-marcador {
+	background: var(--green);
+}
+
+.dwhub-passo[data-estado="atual"] .dwhub-passo-marcador {
+	width: 18px;
+	height: 18px;
+	background: var(--navy);
+}
+
+.dwhub-passo-linha {
+	width: 2px;
+	height: 34px;
+	background: var(--border-soft);
+}
+
+.dwhub-passo[data-estado="feito"] .dwhub-passo-linha {
+	background: var(--green-soft);
+}
+
+.dwhub-passo-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	padding-bottom: 16px;
+}
+
+.dwhub-passo:last-child .dwhub-passo-copy {
+	padding-bottom: 0;
+}
+
+.dwhub-passo-copy strong {
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.dwhub-passo[data-estado="atual"] .dwhub-passo-copy strong {
+	font-weight: 700;
+}
+
+.dwhub-passo-copy span {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-passo[data-estado="futuro"] .dwhub-passo-copy strong,
+.dwhub-passo[data-estado="futuro"] .dwhub-passo-copy span {
+	color: var(--text-muted);
+}
+
+/* Listas com divisória: pessoas e dados (A04 · f80A16, yrRIK) */
+.dwhub-lista {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+}
+
+.dwhub-lista > * + * {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-pessoa {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 13px 20px;
+}
+
+.dwhub-pessoa-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1px;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-pessoa-copy strong {
+	color: var(--text-primary);
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.dwhub-dado {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 11px 20px;
+	font-size: 14px;
+}
+
+.dwhub-dado dt {
+	flex: 1;
+	color: var(--text-secondary);
+}
+
+.dwhub-dado dd {
+	margin: 0;
+	color: var(--text-primary);
+	font-weight: 700;
+}
+
+/* Foco: o traço dos controles usa `outline`, então o anel de foco precisa vencê-lo — fica por último. */
+.dwhub-tela :focus-visible,
+.dwhub-tela .dwhub-busca:focus-within {
+	outline: 2px solid var(--navy);
+	outline-offset: 2px;
+}
+
+.dwhub-tela .dwhub-busca input:focus-visible {
+	outline: 0;
 }

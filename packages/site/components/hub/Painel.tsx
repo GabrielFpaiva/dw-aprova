@@ -4,13 +4,15 @@ export interface PainelProps {
 	titulo: string
 	subtitulo?: string
 	acao?: { rotulo: string; href: string }
+	/** Painel que ocupa a altura que sobra da coluna (fill_container no pen). */
+	preencher?: boolean
 	children: ReactNode
 }
 
 /** Cartão com cabeçalho e divisória entre linhas (A01 · Precisa da sua decisão, SKyvM). */
-export function Painel({ titulo, subtitulo, acao, children }: PainelProps) {
+export function Painel({ titulo, subtitulo, acao, preencher, children }: PainelProps) {
 	return (
-		<section className="dwhub-painel" aria-label={titulo}>
+		<section className="dwhub-painel" aria-label={titulo} data-preencher={preencher || undefined}>
 			<header className="dwhub-painel-cabecalho">
 				<div className="dwhub-painel-copy">
 					<h2>{titulo}</h2>

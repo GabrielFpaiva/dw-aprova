@@ -1,0 +1,95 @@
+import { Handshake, Plus, UserRoundCog } from 'lucide-react'
+import { Abas } from '../Abas'
+import { Botao } from '../Botao'
+import { CabecalhoEntidade } from '../CabecalhoEntidade'
+import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
+import { ListaDados } from '../ListaDados'
+import { ListaPessoas, type PessoaResponsavel } from '../ListaPessoas'
+import { Painel } from '../Painel'
+import { Selo, type TomSelo } from '../Selo'
+import { TelaHub } from '../TelaHub'
+
+export type AbaCliente =
+	| 'RESUMO'
+	| 'INTERESSES'
+	| 'DOCUMENTOS'
+	| 'NEGOCIACAO'
+	| 'FINANCIAMENTO'
+	| 'VISITAS'
+	| 'HISTORICO'
+
+const ABAS: { id: AbaCliente; rotulo: string }[] = [
+	{ id: 'RESUMO', rotulo: 'Resumo' },
+	{ id: 'INTERESSES', rotulo: 'Interesses' },
+	{ id: 'DOCUMENTOS', rotulo: 'Documentos' },
+	{ id: 'NEGOCIACAO', rotulo: 'Negociação' },
+	{ id: 'FINANCIAMENTO', rotulo: 'Financiamento' },
+	{ id: 'VISITAS', rotulo: 'Visitas' },
+	{ id: 'HISTORICO', rotulo: 'Histórico' },
+]
+
+export interface ClienteProps {
+	iniciaisUsuario: string
+	cliente: { nome: string; iniciais: string; dados: string; etapa: { rotulo: string; tom: TomSelo } }
+	/** Contagem por aba; aba sem número não entra. */
+	contagem: Partial<Record<AbaCliente, number>>
+	abaAtiva: AbaCliente
+	jornada: PassoLinhaDoTempo[]
+	responsaveis: PessoaResponsavel[]
+	/** null quando o cliente não tem unidade em negociação: o painel some. */
+	unidade: { href: string; dados: { rotulo: string; valor: string }[] } | null
+	aoTrocarAba?: (aba: AbaCliente) => void
+	aoTrocarCorretor?: () => void
+	aoAbrirNegociacao?: () => void
+}
+
+/** A04 · Admin — cliente, jornada única (M6Ly8). */
+export function Cliente(props: ClienteProps) {
+	const { cliente } = props
+	return (
+		<TelaHub
+			navbar={{
+				ativa: 'clientes',
+				iniciais: props.iniciaisUsuario,
+				temNotificacao: true,
+				acao: { rotulo: 'Nova ação', icone: Plus },
+			}}
+		>
+			<CabecalhoEntidade
+				iniciais={cliente.iniciais}
+				nome={cliente.nome}
+				dados={cliente.dados}
+				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
+			>
+				<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
+					Trocar corretor
+				</Botao>
+				<Botao variante="primario" icone={Handshake} aoClicar={props.aoAbrirNegociacao}>
+					Abrir negociação
+				</Botao>
+			</CabecalhoEntidade>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaCliente)}
+				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+			/>
+			<div className="dwhub-colunas">
+				<div className="dwhub-coluna">
+					<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
+						<LinhaDoTempo passos={props.jornada} />
+					</Painel>
+				</div>
+				<div className="dwhub-coluna" data-lateral>
+					<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
+						<ListaPessoas pessoas={props.responsaveis} />
+					</Painel>
+					{props.unidade ? (
+						<Painel titulo="Unidade em negociação" acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}>
+							<ListaDados dados={props.unidade.dados} />
+						</Painel>
+					) : null}
+				</div>
+			</div>
+		</TelaHub>
+	)
+}
