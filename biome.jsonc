@@ -11,6 +11,8 @@
 			"!**/.superpowers",
 			// Exports gerados pelo Pencil; o codigo mantido fica em packages/.
 			"!**/exports",
+			// placar, capturas e Storybook estático da régua de fidelidade: tudo gerado
+			"!**/design/fidelity",
 			"!**/src/shared/db/drizzle/migrations",
 			// escrito pelo `supabase link`. E ignorado pelo git, mas o Biome nao le .gitignore
 			// aninhado, entao sem isto o lint quebra na maquina de quem linkou o projeto — e nao
