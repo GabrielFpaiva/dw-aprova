@@ -1,5 +1,6 @@
-import { Bell, Building2, ChevronDown, type LucideIcon, Search } from 'lucide-react'
+import { Bell, Building2, ChevronDown, type LucideIcon } from 'lucide-react'
 import { Botao } from './Botao'
+import { Busca } from './Busca'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
 export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'negociacoes' | 'financiamentos' | 'imoveis'
@@ -46,10 +47,7 @@ export function Navbar({ ativa, iniciais, temNotificacao = false, acao }: Navbar
 			</div>
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes">
-				<label className="dwhub-busca" data-slot="busca" style={{ width: 280 }}>
-					<Search size={18} />
-					<input type="search" placeholder="Buscar cliente, CPF, unidade…" aria-label="Busca global" />
-				</label>
+				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} />
 				<button
 					type="button"
 					className="dwhub-notificacoes"

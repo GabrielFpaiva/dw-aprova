@@ -509,3 +509,73 @@
 	gap: 8px;
 	align-items: center;
 }
+
+/* Linha de abas com C · Aba (f89ylV) */
+.dwhub-abas {
+	display: flex;
+	gap: 26px;
+	align-items: center;
+	padding: 0 4px;
+}
+
+.dwhub-abas-lista {
+	display: flex;
+	gap: 26px;
+	align-items: center;
+}
+
+.dwhub-aba {
+	display: flex;
+	align-items: center;
+	height: 48px;
+	padding: 0 4px;
+	background: transparent;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	white-space: pre;
+	cursor: pointer;
+}
+
+.dwhub-aba[aria-selected="true"] {
+	border-bottom-color: var(--navy);
+	color: var(--navy);
+}
+
+/* Tabela (A02 · Corpo, KWGJ8) */
+.dwhub-tabela {
+	display: flex;
+	flex-direction: column;
+}
+
+.dwhub-tabela > * + * {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-tabela-colunas {
+	display: flex;
+	gap: 12px;
+	padding: 10px 20px;
+	background: var(--bg);
+	color: var(--text-secondary);
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.4px;
+}
+
+.dwhub-tabela-linha {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 13px 20px;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-tabela-linha [data-destaque] {
+	color: var(--text-primary);
+	font-weight: 700;
+}
