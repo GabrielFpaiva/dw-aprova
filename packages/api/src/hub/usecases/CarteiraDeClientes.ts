@@ -1,0 +1,53 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ABAS_DA_CARTEIRA, ETAPAS_COMERCIAIS, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+const ABAS = Object.keys(ABAS_DA_CARTEIRA) as (keyof typeof ABAS_DA_CARTEIRA)[]
+
+export const CarteiraDeClientesInputSchema = z.object({ aba: z.enum(ABAS).optional() })
+
+export const CarteiraDeClientesOutputSchema = z.object({
+	contagem: z.object({
+		TODOS: z.number(),
+		EM_NEGOCIACAO: z.number(),
+		FINANCIAMENTO: z.number(),
+		CONTRATO_ASSINADO: z.number(),
+		SEM_NEGOCIACAO: z.number(),
+	}),
+	clientes: z.array(
+		z.object({
+			id: z.string(),
+			nome: z.string(),
+			cpf: z.string(),
+			unidade: z.string().nullable(),
+			corretor: z.string().nullable(),
+			correspondente: z.string().nullable(),
+			atualizadoEm: z.date(),
+			etapa: z.enum(ETAPAS_COMERCIAIS),
+		}),
+	),
+})
+
+/** A03 · Clientes: a carteira de todos os corretores. */
+@injectable()
+export class CarteiraDeClientes extends Handler<
+	typeof CarteiraDeClientesInputSchema,
+	typeof CarteiraDeClientesOutputSchema
+> {
+	readonly name = 'hub_carteira_de_clientes'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	readonly inputSchema = CarteiraDeClientesInputSchema
+	readonly outputSchema = CarteiraDeClientesOutputSchema
+
+	constructor(private readonly leituras: LeiturasDoHub) {
+		super()
+	}
+
+	protected handle(input: this['input']): Promise<this['output']> {
+		return this.leituras.carteira(input.aba)
+	}
+}

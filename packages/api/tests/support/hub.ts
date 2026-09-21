@@ -1,0 +1,265 @@
+import { randomUUID } from 'node:crypto'
+import { db } from '@shared/db/drizzle'
+import {
+	cliente,
+	convite,
+	documento,
+	empreendimento,
+	eventoAuditoria,
+	interesse,
+	lead,
+	negociacao,
+	processoCaixa,
+	retornoCaixa,
+	simulacao,
+	solicitacao,
+	unidade,
+	unidadeHistorico,
+	visita,
+} from '@shared/db/drizzle/schema'
+
+/**
+ * Construtores de linha para os testes do lado de leitura (`hub/`). Inserem direto na tabela,
+ * sem passar por entidade: o que se testa ali é a consulta, e o dado precisa estar exatamente
+ * no estado que o teste descreve — inclusive datas no passado, que nenhuma entidade deixa
+ * escrever.
+ */
+
+let sequencia = 0
+const proximo = () => ++sequencia
+
+export async function criarEmpreendimento(dados: Partial<typeof empreendimento.$inferInsert> = {}) {
+	const [linha] = await db
+		.insert(empreendimento)
+		.values({
+			id: randomUUID(),
+			nome: `Empreendimento ${proximo()}`,
+			endereco: {
+				logradouro: 'Rua A',
+				numero: '1',
+				bairro: 'Centro',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000000',
+			},
+			descricao: 'descrição',
+			caracteristicas: [],
+			galeria: [],
+			publicado: true,
+			...dados,
+		})
+		.returning()
+	return linha as typeof empreendimento.$inferSelect
+}
+
+export async function criarUnidade(
+	empreendimentoId: string,
+	dados: Partial<typeof unidade.$inferInsert> = {},
+) {
+	const [linha] = await db
+		.insert(unidade)
+		.values({
+			id: randomUUID(),
+			empreendimentoId,
+			bloco: 'T1',
+			numero: String(100 + proximo()),
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: '48.00',
+			valor: '180000.00',
+			...dados,
+		})
+		.returning()
+	return linha as typeof unidade.$inferSelect
+}
+
+export async function criarCliente(dados: Partial<typeof cliente.$inferInsert> = {}) {
+	const n = proximo()
+	const [linha] = await db
+		.insert(cliente)
+		.values({ id: randomUUID(), cpf: String(10000000000 + n).slice(0, 11), nome: `Cliente ${n}`, ...dados })
+		.returning()
+	return linha as typeof cliente.$inferSelect
+}
+
+export async function criarInteresse(
+	dados: typeof interesse.$inferInsert extends infer T
+		? Partial<T> & { clienteId: string; unidadeId: string }
+		: never,
+) {
+	const [linha] = await db
+		.insert(interesse)
+		.values({ id: randomUUID(), ...dados })
+		.returning()
+	return linha as typeof interesse.$inferSelect
+}
+
+export async function criarNegociacao(
+	dados: Partial<typeof negociacao.$inferInsert> & {
+		clienteId: string
+		unidadeId: string
+		corretorId: string
+	},
+) {
+	const interesseId =
+		dados.interesseId ??
+		(await criarInteresse({ clienteId: dados.clienteId, unidadeId: dados.unidadeId, estado: 'CONVERTIDO' }))
+			.id
+	const [linha] = await db
+		.insert(negociacao)
+		.values({ id: randomUUID(), ...dados, interesseId })
+		.returning()
+	return linha as typeof negociacao.$inferSelect
+}
+
+export async function criarSolicitacao(
+	dados: Partial<typeof solicitacao.$inferInsert> & {
+		negociacaoId: string
+		solicitanteId: string
+		tipo: 'TROCA_DE_UNIDADE' | 'CANCELAMENTO' | 'LIBERACAO_DE_ACESSO'
+	},
+) {
+	const [linha] = await db
+		.insert(solicitacao)
+		.values({ id: randomUUID(), motivo: 'motivo', ...dados })
+		.returning()
+	return linha as typeof solicitacao.$inferSelect
+}
+
+export async function criarProcesso(
+	dados: Partial<typeof processoCaixa.$inferInsert> & { negociacaoId: string; abertoPor: string },
+) {
+	const [linha] = await db
+		.insert(processoCaixa)
+		.values({ id: randomUUID(), etapa: 'DOCUMENTOS_RECEBIDOS', ...dados })
+		.returning()
+	return linha as typeof processoCaixa.$inferSelect
+}
+
+export async function criarLead(dados: Partial<typeof lead.$inferInsert> & { clienteId: string }) {
+	const [linha] = await db
+		.insert(lead)
+		.values({ id: randomUUID(), estado: 'NOVO', ...dados })
+		.returning()
+	return linha as typeof lead.$inferSelect
+}
+
+export async function criarEvento(dados: Partial<typeof eventoAuditoria.$inferInsert> & { acao: string }) {
+	const [linha] = await db
+		.insert(eventoAuditoria)
+		.values({
+			id: randomUUID(),
+			autorTipo: 'SISTEMA',
+			entidade: 'teste',
+			entidadeId: randomUUID(),
+			dados: {},
+			...dados,
+		})
+		.returning()
+	return linha as typeof eventoAuditoria.$inferSelect
+}
+
+/** `n` dias antes de `base`. */
+export const diasAtras = (n: number, base = new Date()) => new Date(base.getTime() - n * 24 * 60 * 60 * 1000)
+
+export async function criarVisita(
+	dados: Partial<typeof visita.$inferInsert> & {
+		interesseId: string
+		clienteId: string
+		unidadeId: string
+		inicioEm: Date
+	},
+) {
+	const [linha] = await db
+		.insert(visita)
+		.values({
+			id: randomUUID(),
+			fimEm: new Date(dados.inicioEm.getTime() + 60 * 60 * 1000),
+			local: 'Stand de vendas',
+			...dados,
+		})
+		.returning()
+	return linha as typeof visita.$inferSelect
+}
+
+export async function criarSimulacao(
+	dados: Partial<typeof simulacao.$inferInsert> & { processoId: string; registradaPor: string },
+) {
+	const [linha] = await db
+		.insert(simulacao)
+		.values({
+			id: randomUUID(),
+			valorUnidade: '342000.00',
+			rendaConsiderada: '6400.00',
+			entrada: '42000.00',
+			subsidio: '18500.00',
+			fgts: '21300.00',
+			valorFinanciado: '260200.00',
+			prazoMeses: 360,
+			parcelaEstimada: '1847.00',
+			...dados,
+		})
+		.returning()
+	return linha as typeof simulacao.$inferSelect
+}
+
+export async function criarRetorno(
+	dados: Partial<typeof retornoCaixa.$inferInsert> & { processoId: string; registradoPor: string },
+) {
+	const [linha] = await db
+		.insert(retornoCaixa)
+		.values({ id: randomUUID(), tipo: 'EXIGENCIA', descricao: 'exigência', recebidoEm: new Date(), ...dados })
+		.returning()
+	return linha as typeof retornoCaixa.$inferSelect
+}
+
+export async function criarDocumento(
+	dados: Partial<typeof documento.$inferInsert> & {
+		clienteId: string
+		tipo: (typeof documento.$inferInsert)['tipo']
+		situacao: (typeof documento.$inferInsert)['situacao']
+	},
+) {
+	const [linha] = await db
+		.insert(documento)
+		.values({
+			id: randomUUID(),
+			origem: 'APP',
+			nomeArquivo: 'arquivo.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1000,
+			...dados,
+		})
+		.returning()
+	return linha as typeof documento.$inferSelect
+}
+
+export async function criarHistoricoDeUnidade(
+	dados: Partial<typeof unidadeHistorico.$inferInsert> & {
+		unidadeId: string
+		usuarioId: string
+		de: (typeof unidadeHistorico.$inferInsert)['de']
+		para: (typeof unidadeHistorico.$inferInsert)['para']
+	},
+) {
+	const [linha] = await db.insert(unidadeHistorico).values(dados).returning()
+	return linha as typeof unidadeHistorico.$inferSelect
+}
+
+export async function criarConvite(dados: Partial<typeof convite.$inferInsert> & { criadoPor: string }) {
+	const n = proximo()
+	const [linha] = await db
+		.insert(convite)
+		.values({
+			id: randomUUID(),
+			nome: `Convidado ${n}`,
+			email: `convidado${n}@dwaprova.com.br`,
+			papel: 'CORRETOR',
+			tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '0'),
+			expiraEm: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+			...dados,
+		})
+		.returning()
+	return linha as typeof convite.$inferSelect
+}

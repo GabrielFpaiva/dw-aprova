@@ -34,6 +34,8 @@ const ABAS: { id: AbaFinanciamentos; rotulo: string }[] = [
 export interface ProcessoNaFila {
 	id: string
 	cliente: string
+	/** Para onde o nome leva (o detalhe, A08). */
+	href?: string
 	unidade: string
 	correspondente: string
 	/** null enquanto a Caixa não deu protocolo: vira travessão. */
@@ -98,7 +100,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaFinanciamentos)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
 			>
-				<Busca placeholder="Buscar cliente ou protocolo" largura={220} />
+				<Busca placeholder="Buscar cliente ou protocolo" largura={250} />
 			</Abas>
 			<Painel titulo="Processos" subtitulo="Situação bancária de cada cliente">
 				<Tabela
@@ -114,7 +116,13 @@ export function Financiamentos(props: FinanciamentosProps) {
 					linhas={props.processos.map(p => ({
 						id: p.id,
 						celulas: [
-							p.cliente,
+							p.href ? (
+								<a key="cliente" className="dwhub-celula-link" href={p.href}>
+									{p.cliente}
+								</a>
+							) : (
+								p.cliente
+							),
 							p.unidade,
 							p.correspondente,
 							p.protocolo ?? '—',

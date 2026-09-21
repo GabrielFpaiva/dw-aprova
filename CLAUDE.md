@@ -27,6 +27,21 @@ registry.ts    wiring mock / integration / real
 - Teste antes da implementação nas entidades e nos usecases.
 - Nenhum arquivo vem do repositório `Medscall/monorepo`: é de outra empresa.
 
+## ⚠️ O `.env` da raiz aponta para o REMOTO, e o nx injeta ele nas tasks
+
+`DATABASE_URL` e `SUPABASE_URL` no `.env` da raiz são do projeto Supabase remoto. O `nx` carrega
+esse `.env` em toda task, então `bun run test` e `bun x nx run api:migrate:dev` rodam contra o
+**remoto** — e a bateria começa cada teste com `TRUNCATE ... CASCADE`. Em 21/09/2026 foi o que
+aconteceu: o banco remoto foi truncado por um `bun run test` da raiz.
+
+- **Testes:** rode de dentro de `packages/api` (`bun test`), onde o `.env` da raiz não é lido.
+  `tests/setup.ts` agora recusa `DATABASE_URL`/`SUPABASE_URL` que não sejam locais, mas a trava é
+  a última linha de defesa, não o hábito.
+- **Migration local:** `DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/postgres' bun x
+  drizzle-kit migrate --config=drizzle.config.ts`, de dentro de `packages/api`.
+- O deploy do Render roda a migration sozinho no `preDeployCommand`; não há por que migrar o
+  remoto da sua máquina.
+
 ## Armadilha conhecida: `biome check --write` e a injeção de dependência
 
 O `tsyringe-neo` injeta pelo tipo do construtor, o que depende de `emitDecoratorMetadata`
@@ -41,6 +56,11 @@ A quebra só aparece em runtime, dentro do container.
 Por isso todo import de token de DI carrega um `// biome-ignore lint/style/useImportType`
 com o motivo. Ao criar um usecase novo, copie esse comentário. Se algum dia o DI quebrar com
 `TypeInfo not known`, é isso.
+
+⚠️ Rode `biome check --write` **só nos caminhos que você mexeu**. Num caminho amplo ele reescreve
+imports de outros módulos: hoje `documento/usecases/ListarParaRevisao.ts` importa
+`NegociacaoRepository` sem o `biome-ignore`, e um `--write` na raiz converte para `import type` e
+quebra a injeção em runtime.
 
 ## Estados de passagem e telas do app
 

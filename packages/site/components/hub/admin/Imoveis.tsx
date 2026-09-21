@@ -19,6 +19,8 @@ const SITUACAO: Record<SituacaoEmpreendimento, { rotulo: string; tom: TomSelo }>
 export interface EmpreendimentoNoEstoque {
 	id: string
 	nome: string
+	/** Para onde o nome leva (as unidades, A10). */
+	href?: string
 	unidades: number
 	disponiveis: number
 	emNegociacao: number
@@ -96,7 +98,7 @@ export function Imoveis(props: ImoveisProps) {
 						{ rotulo: 'EMPREENDIMENTO', destaque: true },
 						{ rotulo: 'UNIDADES', largura: 90, alinhar: 'right' },
 						{ rotulo: 'DISPONÍVEIS', largura: 100, alinhar: 'right' },
-						{ rotulo: 'EM NEGOCIAÇÃO', largura: 120, alinhar: 'right' },
+						{ rotulo: 'EM NEGOCIAÇÃO', largura: 132, alinhar: 'right' },
 						{ rotulo: 'RESERVADAS', largura: 110, alinhar: 'right' },
 						{ rotulo: 'VENDIDAS', largura: 90, alinhar: 'right' },
 						{ rotulo: 'BLOQUEADAS', largura: 110, alinhar: 'right' },
@@ -105,7 +107,13 @@ export function Imoveis(props: ImoveisProps) {
 					linhas={props.empreendimentos.map(e => ({
 						id: e.id,
 						celulas: [
-							e.nome,
+							e.href ? (
+								<a key="nome" className="dwhub-celula-link" href={e.href}>
+									{e.nome}
+								</a>
+							) : (
+								e.nome
+							),
 							String(e.unidades),
 							String(e.disponiveis),
 							String(e.emNegociacao),

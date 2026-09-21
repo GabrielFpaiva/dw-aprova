@@ -1,0 +1,389 @@
+/**
+ * As consultas das telas do administrador (A01–A12). Uma por tela, cada uma devolvendo a
+ * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
+ * docs/superpowers/specs/2026-09-21-hub-admin-leitura-design.md.
+ *
+ * Não há Mock: a leitura é a consulta SQL, e um mock provaria o mock.
+ */
+export interface DecisaoPendenteLida {
+	id: string
+	negociacaoId: string
+	tipo: 'TROCA_DE_UNIDADE' | 'CANCELAMENTO'
+	cliente: string
+	unidadeAtual: string
+	unidadeNova: string | null
+	motivo: string
+	solicitante: string
+	criadaEm: Date
+}
+
+export interface VisaoGeralLida {
+	negociacoesAtivas: { total: number; iniciadasNaSemana: number }
+	vendas: { noMes: number; noMesAnterior: number }
+	decisoes: DecisaoPendenteLida[]
+}
+
+export const ESTADOS_DA_FILA = [
+	'NOVO',
+	'CONTATO_PENDENTE',
+	'CONTATO_REALIZADO',
+	'EM_AVALIACAO',
+	'RECUPERADO',
+] as const
+export type EstadoNaFila = (typeof ESTADOS_DA_FILA)[number]
+
+export interface FilaDeLeadsLida {
+	indicadores: {
+		naFila: number
+		novosNaSemana: number
+		contatoPendente: number
+		/** Em CONTATO_PENDENTE há mais de 2 dias — o "vencendo o prazo" (prazo não existe; ver a spec). */
+		contatoParado: number
+		recuperadosNoMes: number
+		/** % de RECUPERADO entre os que já passaram do contato. */
+		recuperadosSobreContatados: number
+	}
+	contagem: Record<'TODOS' | EstadoNaFila, number>
+	leads: {
+		id: string
+		clienteId: string
+		nome: string
+		cpf: string
+		/** Sem fonte no domínio — ver a spec. */
+		motivo: null
+		corretor: string | null
+		desdeEm: Date
+		estado: EstadoNaFila
+	}[]
+}
+
+export const ETAPAS_COMERCIAIS = [
+	'SEM_NEGOCIACAO',
+	'INTERESSE_RECEBIDO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+	'NEGOCIACAO_INICIADA',
+	'FINANCIAMENTO',
+	'PENDENCIA',
+	'CONTRATO_ASSINADO',
+] as const
+export type EtapaComercial = (typeof ETAPAS_COMERCIAIS)[number]
+
+/** As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. */
+export const ABAS_DA_CARTEIRA = {
+	EM_NEGOCIACAO: ['NEGOCIACAO_INICIADA'],
+	FINANCIAMENTO: ['FINANCIAMENTO', 'PENDENCIA'],
+	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO'],
+	SEM_NEGOCIACAO: ['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'],
+} as const satisfies Record<string, readonly EtapaComercial[]>
+export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
+
+export interface ClienteNaCarteiraLido {
+	id: string
+	nome: string
+	cpf: string
+	unidade: string | null
+	corretor: string | null
+	correspondente: string | null
+	atualizadoEm: Date
+	etapa: EtapaComercial
+}
+
+export interface CarteiraLida {
+	contagem: Record<'TODOS' | AbaDaCarteira, number>
+	clientes: ClienteNaCarteiraLido[]
+}
+
+export const PASSOS_DA_JORNADA = [
+	'INTERESSE_RECEBIDO',
+	'CONTATO_REALIZADO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+	'NEGOCIACAO_INICIADA',
+	'FINANCIAMENTO',
+	'CONTRATO_ASSINADO',
+	'IMOVEL_ENTREGUE',
+] as const
+
+export interface PassoLido {
+	passo: (typeof PASSOS_DA_JORNADA)[number]
+	estado: 'feito' | 'atual' | 'futuro'
+	/** Quando o passo aconteceu; null se não aconteceu ou se não há rastro dele. */
+	em: Date | null
+	/** O complemento do passo, sem a data ("Reserva do Vale · T2 · 704"). */
+	detalhe: string | null
+}
+
+export interface DetalheDoClienteLido {
+	cliente: {
+		id: string
+		nome: string
+		cpf: string
+		telefone: string | null
+		desdeEm: Date
+		etapa: EtapaComercial
+	}
+	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
+	jornada: PassoLido[]
+	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
+	unidade: {
+		empreendimentoId: string
+		empreendimento: string
+		bloco: string
+		numero: string
+		andar: number
+		quartos: number
+		metragem: string
+		valor: string
+		estado: string
+	} | null
+}
+
+export const SITUACOES_DA_NEGOCIACAO = [
+	'INICIADA',
+	'DOCUMENTOS',
+	'SIMULACAO_CAIXA',
+	'FINANCIAMENTO',
+	'PENDENCIA_CAIXA',
+	'TROCA_SOLICITADA',
+	'CANCELAMENTO_SOLICITADO',
+	'CONTRATO_ASSINADO',
+	'ENTREGUE',
+	'CANCELADA',
+] as const
+export type SituacaoDaNegociacao = (typeof SITUACOES_DA_NEGOCIACAO)[number]
+
+export const ABAS_DE_NEGOCIACOES = ['ATIVAS', 'AGUARDANDO_DECISAO', 'CONCLUIDAS', 'CANCELADAS'] as const
+export type AbaDeNegociacoes = (typeof ABAS_DE_NEGOCIACOES)[number]
+
+export interface NegociacaoNaListaLida {
+	id: string
+	clienteId: string
+	cliente: string
+	unidade: string
+	corretor: string
+	valor: string
+	atualizadoEm: Date
+	situacao: SituacaoDaNegociacao
+}
+
+export interface ListaDeNegociacoesLida {
+	contagem: Record<AbaDeNegociacoes, number>
+	negociacoes: NegociacaoNaListaLida[]
+}
+
+export interface DetalheDaNegociacaoLido {
+	negociacao: NegociacaoNaListaLida & { iniciadaEm: Date }
+	jornada: PassoLido[]
+	solicitacao: DecisaoPendenteLida | null
+	unidade: {
+		empreendimentoId: string
+		empreendimento: string
+		bloco: string
+		numero: string
+		andar: number
+		quartos: number
+		metragem: string
+		desdeEm: Date
+	}
+}
+
+export const ETAPAS_DO_PROCESSO = [
+	'DOCUMENTOS_RECEBIDOS',
+	'SIMULACAO',
+	'DOCUMENTACAO_ENVIADA',
+	'EM_ANALISE',
+	'PENDENCIA',
+	'APROVADO',
+	'CONTRATO_EMITIDO',
+	'CONTRATO_ASSINADO',
+] as const
+
+/** As abas da fila de financiamentos e a etapa do processo que cada uma junta. */
+export const ABAS_DE_FINANCIAMENTO = {
+	DOCUMENTOS: 'DOCUMENTOS_RECEBIDOS',
+	SIMULACAO: 'SIMULACAO',
+	ENVIADO: 'DOCUMENTACAO_ENVIADA',
+	EM_ANALISE: 'EM_ANALISE',
+	PENDENCIA: 'PENDENCIA',
+	APROVADO: 'APROVADO',
+	CONTRATO: 'CONTRATO_EMITIDO',
+} as const
+export type AbaDeFinanciamento = keyof typeof ABAS_DE_FINANCIAMENTO
+
+export interface FilaDeProcessosLida {
+	indicadores: {
+		abertos: number
+		diasMediosEmAnalise: number
+		emPendencia: number
+		retornosSemResolucao: number
+		aprovadosNoMes: number
+		contratosNoMes: number
+	}
+	contagem: Record<'TODOS' | AbaDeFinanciamento, number>
+	processos: {
+		id: string
+		cliente: string
+		unidade: string
+		correspondente: string | null
+		protocolo: string | null
+		paradoDesdeEm: Date
+		/** A etapa do processo, ou AGUARDANDO_TROCA quando a negociação tem troca pendente. */
+		etapa: string
+	}[]
+}
+
+export interface DetalheDoProcessoLido {
+	processo: {
+		id: string
+		protocolo: string | null
+		cliente: string
+		unidade: string
+		correspondente: string | null
+		enviadoEm: Date | null
+		etapa: string
+		naEtapaDesdeEm: Date
+	}
+	etapas: {
+		etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+		estado: 'feito' | 'atual' | 'futuro'
+		em: Date | null
+	}[]
+	simulacao: {
+		registradaEm: Date
+		registradaPor: string
+		valorUnidade: string
+		rendaConsiderada: string
+		entrada: string
+		subsidio: string
+		fgts: string
+		valorFinanciado: string
+		prazoMeses: number
+		parcelaEstimada: string
+	} | null
+	documentos: { tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }[]
+}
+
+export const ESTADOS_DE_UNIDADE = [
+	'DISPONIVEL',
+	'EM_NEGOCIACAO',
+	'RESERVADA',
+	'VENDIDA',
+	'BLOQUEADA',
+] as const
+export type EstadoDeUnidade = (typeof ESTADOS_DE_UNIDADE)[number]
+
+export interface EstoqueLido {
+	indicadores: {
+		unidades: number
+		disponiveis: number
+		emNegociacao: number
+		reservadas: number
+		vendidasNoMes: number
+		vendidasNoTotal: number
+	}
+	empreendimentos: {
+		id: string
+		nome: string
+		unidades: number
+		disponiveis: number
+		emNegociacao: number
+		reservadas: number
+		vendidas: number
+		bloqueadas: number
+		publicado: boolean
+	}[]
+	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
+}
+
+export interface UnidadesLidas {
+	empreendimento: { id: string; nome: string; publicado: boolean }
+	contagem: Record<'TODAS' | EstadoDeUnidade, number>
+	unidades: {
+		id: string
+		bloco: string
+		numero: string
+		andar: number
+		quartos: number
+		metragem: string
+		valor: string
+		estado: EstadoDeUnidade
+		/** Decidido aqui: bloqueada libera, vendida não admite nada, o resto bloqueia. */
+		acao: 'BLOQUEAR' | 'LIBERAR' | null
+	}[]
+}
+
+export const ABAS_DA_EQUIPE = ['CORRETORES', 'CORRESPONDENTES', 'ADMINISTRADORES', 'DESATIVADOS'] as const
+export type AbaDaEquipe = (typeof ABAS_DA_EQUIPE)[number]
+
+export const ACOES_DA_EQUIPE = [
+	'REDISTRIBUIR',
+	'PERMISSOES',
+	'DESATIVAR',
+	'REATIVAR',
+	'REENVIAR_CONVITE',
+] as const
+
+export interface EquipeLida {
+	indicadores: {
+		corretoresAtivos: number
+		corretoresSemLeadNaSemana: number
+		correspondentesAtivos: number
+		cargaMediaDoCorrespondente: number
+		convitesPendentes: number
+		conviteMaisAntigoEm: Date | null
+	}
+	contagem: Record<'TODOS' | AbaDaEquipe, number>
+	pessoas: {
+		id: string
+		nome: string
+		email: string
+		papel: string
+		/** Clientes na carteira (corretor) ou processos abertos (correspondente); null para os demais. */
+		carga: number | null
+		ultimoAcessoEm: Date | null
+		situacao: 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
+		acoes: (typeof ACOES_DA_EQUIPE)[number][]
+	}[]
+}
+
+export interface TrilhaLida {
+	total: number
+	eventos: {
+		id: string
+		em: Date
+		acao: string
+		entidade: string
+		entidadeId: string
+		autor: string | null
+		papel: string | null
+		cliente: string | null
+		dados: Record<string, unknown>
+	}[]
+}
+
+export interface FiltroDaTrilha {
+	de: Date
+	ate: Date
+	autorId?: string
+	papel?: string
+}
+
+export abstract class LeiturasDoHub {
+	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
+	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
+	abstract carteira(aba?: AbaDaCarteira): Promise<CarteiraLida>
+	/** null quando o cliente não existe. */
+	abstract detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null>
+	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>
+	/** null quando a negociação não existe. */
+	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
+	abstract filaDeProcessos(agora: Date, aba?: AbaDeFinanciamento): Promise<FilaDeProcessosLida>
+	/** null quando o processo não existe. */
+	abstract detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null>
+	abstract estoque(agora: Date): Promise<EstoqueLido>
+	/** null quando o empreendimento não existe. */
+	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
+	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
+	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
+}

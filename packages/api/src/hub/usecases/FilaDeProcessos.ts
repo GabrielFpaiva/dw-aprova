@@ -1,0 +1,62 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { Relogio } from '@hub/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ABAS_DE_FINANCIAMENTO, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+const ABAS = Object.keys(ABAS_DE_FINANCIAMENTO) as (keyof typeof ABAS_DE_FINANCIAMENTO)[]
+
+export const FilaDeProcessosInputSchema = z.object({ etapa: z.enum(ABAS).optional() })
+
+export const FilaDeProcessosOutputSchema = z.object({
+	indicadores: z.object({
+		abertos: z.number(),
+		diasMediosEmAnalise: z.number(),
+		emPendencia: z.number(),
+		retornosSemResolucao: z.number(),
+		aprovadosNoMes: z.number(),
+		contratosNoMes: z.number(),
+	}),
+	contagem: z.object({ TODOS: z.number(), ...Object.fromEntries(ABAS.map(a => [a, z.number()])) } as Record<
+		'TODOS' | (typeof ABAS)[number],
+		z.ZodNumber
+	>),
+	processos: z.array(
+		z.object({
+			id: z.string(),
+			cliente: z.string(),
+			unidade: z.string(),
+			correspondente: z.string().nullable(),
+			protocolo: z.string().nullable(),
+			paradoDesdeEm: z.date(),
+			etapa: z.string(),
+		}),
+	),
+})
+
+/** A07 · Financiamentos: a fila de processos Caixa abertos. */
+@injectable()
+export class FilaDeProcessos extends Handler<
+	typeof FilaDeProcessosInputSchema,
+	typeof FilaDeProcessosOutputSchema
+> {
+	readonly name = 'hub_fila_de_processos'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	readonly inputSchema = FilaDeProcessosInputSchema
+	readonly outputSchema = FilaDeProcessosOutputSchema
+
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly relogio: Relogio,
+	) {
+		super()
+	}
+
+	protected handle(input: this['input']): Promise<this['output']> {
+		return this.leituras.filaDeProcessos(this.relogio.agora(), input.etapa)
+	}
+}

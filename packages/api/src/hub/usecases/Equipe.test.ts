@@ -1,0 +1,159 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { Relogio } from '@hub/objects'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { usuario } from '@shared/db/drizzle/schema'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarConvite,
+	criarEmpreendimento,
+	criarEvento,
+	criarNegociacao,
+	criarProcesso,
+	criarUnidade,
+	diasAtras,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { eq, sql } from 'drizzle-orm'
+import type { InjectionToken } from 'tsyringe-neo'
+import { EquipeComCarga } from './EquipeComCarga'
+
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const AGORA = new Date('2026-09-21T15:00:00-03:00')
+
+describe('hub · A11 equipe', () => {
+	let bed: TestBed
+	const ler = (input: object = {}) => bed.resolve<EquipeComCarga>(EquipeComCarga).execute(input, admin)
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
+			useValue: { agora: () => AGORA },
+		})
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+	afterAll(() => bed.destroy())
+
+	/** Um segundo correspondente, para a média de carga ter com quem comparar. */
+	async function outroCorrespondente() {
+		const id = randomUUID()
+		await db.execute(sql`insert into auth.users (id) values (${id}) on conflict (id) do nothing`)
+		await db
+			.insert(usuario)
+			.values({ id, nome: 'Fernanda Melo', email: 'fernanda@dw.com', papel: Papel.CORRESPONDENTE })
+		return id
+	}
+
+	async function processosDe(correspondenteId: string, quantos: number) {
+		const emp = await criarEmpreendimento()
+		for (let i = 0; i < quantos; i++) {
+			const c = await criarCliente()
+			const u = await criarUnidade(emp.id)
+			const n = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId: u.id,
+				corretorId: CORRETOR_ID,
+				correspondenteId,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			})
+			await criarProcesso({ negociacaoId: n.id, abertoPor: correspondenteId, etapa: 'EM_ANALISE' })
+		}
+	}
+
+	it('a linha traz papel, carga, último acesso e situação; carteira para corretor, processos para correspondente', async () => {
+		await criarCliente({ nome: 'Ana', corretorId: CORRETOR_ID })
+		await criarCliente({ nome: 'Bia', corretorId: CORRETOR_ID })
+		await processosDe(CORRESPONDENTE_ID, 1)
+		await criarEvento({
+			acao: 'listar_leads',
+			autorTipo: 'USUARIO',
+			autorId: CORRETOR_ID,
+			em: diasAtras(0.2, AGORA),
+		})
+
+		const { pessoas } = await ler()
+		const porNome = Object.fromEntries(pessoas.map(p => [p.nome, p]))
+
+		expect(porNome['Corretor de Teste']).toMatchObject({ papel: 'CORRETOR', carga: 2, situacao: 'ATIVO' })
+		expect(porNome['Corretor de Teste']?.ultimoAcessoEm).toEqual(diasAtras(0.2, AGORA))
+		expect(porNome['Correspondente de Teste']).toMatchObject({ papel: 'CORRESPONDENTE', carga: 1 })
+		expect(porNome['Admin Geral de Teste']).toMatchObject({
+			papel: 'ADMIN_GERAL',
+			carga: null,
+			ultimoAcessoEm: null,
+		})
+	})
+
+	it('correspondente com carga acima da média dos correspondentes aparece sobrecarregado', async () => {
+		const fernanda = await outroCorrespondente()
+		await processosDe(CORRESPONDENTE_ID, 3)
+		await processosDe(fernanda, 1)
+
+		const { pessoas } = await ler()
+		const situacao = Object.fromEntries(pessoas.map(p => [p.nome, p.situacao]))
+
+		expect(situacao['Correspondente de Teste']).toBe('SOBRECARREGADO')
+		expect(situacao['Fernanda Melo']).toBe('ATIVO')
+	})
+
+	it('convite pendente é uma linha da lista, com a ação de reenviar; aceito não aparece', async () => {
+		await criarConvite({
+			criadoPor: ADMIN_ID,
+			nome: 'Paulo Nunes',
+			email: 'paulo.nunes@dwaprova.com.br',
+			createdAt: diasAtras(3, AGORA),
+		})
+		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Já entrou', aceitoEm: diasAtras(1, AGORA) })
+
+		const { pessoas, indicadores } = await ler()
+		const paulo = pessoas.find(p => p.nome === 'Paulo Nunes')
+
+		expect(paulo).toMatchObject({
+			papel: 'CORRETOR',
+			carga: null,
+			situacao: 'CONVITE_PENDENTE',
+			acoes: ['REENVIAR_CONVITE'],
+		})
+		expect(indicadores.convitesPendentes).toBe(1)
+		expect(indicadores.conviteMaisAntigoEm).toEqual(diasAtras(3, AGORA))
+	})
+
+	it('as abas repartem por papel, com os desativados à parte', async () => {
+		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+		await criarConvite({ criadoPor: ADMIN_ID })
+
+		const tela = await ler()
+
+		expect(tela.contagem).toEqual({
+			TODOS: 5,
+			CORRETORES: 1,
+			CORRESPONDENTES: 1,
+			ADMINISTRADORES: 1,
+			DESATIVADOS: 1,
+		})
+		expect((await ler({ aba: 'DESATIVADOS' })).pessoas.map(p => p.nome)).toEqual(['Outro Corretor'])
+	})
+
+	it('as ações de cada linha saem daqui: redistribuir quem tem carga, permissões para admin, reativar desativado', async () => {
+		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+
+		const { pessoas } = await ler()
+		const acoes = Object.fromEntries(pessoas.map(p => [p.nome, p.acoes]))
+
+		expect(acoes['Corretor de Teste']).toEqual(['REDISTRIBUIR', 'DESATIVAR'])
+		expect(acoes['Admin Geral de Teste']).toEqual(['PERMISSOES', 'DESATIVAR'])
+		expect(acoes['Outro Corretor']).toEqual(['REATIVAR'])
+	})
+})

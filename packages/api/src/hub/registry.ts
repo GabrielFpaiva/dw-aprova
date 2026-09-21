@@ -1,0 +1,28 @@
+import type { InstanceRegistry } from '@shared/types/Registry'
+import { Relogio, RelogioDoSistema } from './objects'
+import { DrizzleLeiturasDoHub, LeiturasDoHub } from './repositories'
+import * as leituras from './usecases'
+
+const instancias: InstanceRegistry['mock'] = [
+	// O lado de leitura é a consulta: Drizzle nos três modos (ver LeiturasDoHub).
+	{ token: LeiturasDoHub, instance: DrizzleLeiturasDoHub },
+	{ token: Relogio, instance: RelogioDoSistema },
+	{ token: leituras.VisaoGeralAdmin, instance: leituras.VisaoGeralAdmin },
+	{ token: leituras.FilaDeLeads, instance: leituras.FilaDeLeads },
+	{ token: leituras.CarteiraDeClientes, instance: leituras.CarteiraDeClientes },
+	{ token: leituras.DetalheDoCliente, instance: leituras.DetalheDoCliente },
+	{ token: leituras.ListaDeNegociacoes, instance: leituras.ListaDeNegociacoes },
+	{ token: leituras.DetalheDaNegociacao, instance: leituras.DetalheDaNegociacao },
+	{ token: leituras.FilaDeProcessos, instance: leituras.FilaDeProcessos },
+	{ token: leituras.DetalheDoProcesso, instance: leituras.DetalheDoProcesso },
+	{ token: leituras.EstoquePorEmpreendimento, instance: leituras.EstoquePorEmpreendimento },
+	{ token: leituras.UnidadesDoEmpreendimento, instance: leituras.UnidadesDoEmpreendimento },
+	{ token: leituras.EquipeComCarga, instance: leituras.EquipeComCarga },
+	{ token: leituras.TrilhaDeAuditoria, instance: leituras.TrilhaDeAuditoria },
+]
+
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: instancias,
+	integration: instancias,
+	real: instancias,
+}

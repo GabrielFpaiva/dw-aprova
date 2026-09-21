@@ -1,0 +1,175 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarEmpreendimento,
+	criarEvento,
+	criarInteresse,
+	criarNegociacao,
+	criarProcesso,
+	criarUnidade,
+	criarVisita,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { DetalheDoCliente } from './DetalheDoCliente'
+
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
+
+describe('hub · A04 cliente, jornada única', () => {
+	let bed: TestBed
+	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, admin)
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+	afterAll(() => bed.destroy())
+
+	/** A Ana Paula do pen: cinco passos feitos, financiamento em andamento. */
+	async function semearAna() {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const u = await criarUnidade(emp.id, {
+			bloco: 'T2',
+			numero: '704',
+			andar: 7,
+			quartos: 3,
+			metragem: '78.00',
+			valor: '342000.00',
+			estado: 'EM_NEGOCIACAO',
+		})
+		const ana = await criarCliente({
+			nome: 'Ana Paula Santos',
+			cpf: '12348212345',
+			telefone: '83991234821',
+			corretorId: CORRETOR_ID,
+			createdAt: em('12'),
+		})
+		const i = await criarInteresse({
+			clienteId: ana.id,
+			unidadeId: u.id,
+			estado: 'CONVERTIDO',
+			createdAt: em('12'),
+		})
+		await criarEvento({
+			acao: 'avancar_interesse',
+			clienteId: ana.id,
+			autorNome: 'Corretor de Teste',
+			dados: { unidadeId: u.id, estado: 'CONTATO_REALIZADO' },
+			em: em('12'),
+		})
+		await criarVisita({
+			interesseId: i.id,
+			clienteId: ana.id,
+			unidadeId: u.id,
+			inicioEm: em('16'),
+			estado: 'REALIZADA',
+			createdAt: em('15'),
+		})
+		await criarEvento({
+			acao: 'avancar_interesse',
+			clienteId: ana.id,
+			dados: { unidadeId: u.id, estado: 'UNIDADE_ESCOLHIDA' },
+			em: em('18'),
+		})
+		const n = await criarNegociacao({
+			clienteId: ana.id,
+			unidadeId: u.id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+			interesseId: i.id,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			createdAt: em('18'),
+		})
+		await criarProcesso({
+			negociacaoId: n.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'EM_ANALISE',
+			criadoEm: em('23'),
+		})
+		await criarEvento({
+			acao: 'avancar_etapa',
+			clienteId: ana.id,
+			dados: { de: 'INICIADA', para: 'FINANCIAMENTO_EM_ANDAMENTO' },
+			em: em('23'),
+		})
+		return ana
+	}
+
+	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {
+		const ana = await semearAna()
+
+		const tela = await ler(ana.id)
+
+		expect(tela.cliente).toMatchObject({
+			nome: 'Ana Paula Santos',
+			cpf: '•••.482.•••-••',
+			telefone: '(83) 9••••-4821',
+			etapa: 'FINANCIAMENTO',
+		})
+		expect(tela.cliente.desdeEm).toEqual(em('12'))
+	})
+
+	it('a jornada: o que já aconteceu tem data; o último passo alcançado é o atual; o resto é futuro', async () => {
+		const ana = await semearAna()
+
+		const { jornada } = await ler(ana.id)
+
+		expect(jornada.map(p => [p.passo, p.estado])).toEqual([
+			['INTERESSE_RECEBIDO', 'feito'],
+			['CONTATO_REALIZADO', 'feito'],
+			['VISITA_AGENDADA', 'feito'],
+			['UNIDADE_ESCOLHIDA', 'feito'],
+			['NEGOCIACAO_INICIADA', 'feito'],
+			['FINANCIAMENTO', 'atual'],
+			['CONTRATO_ASSINADO', 'futuro'],
+			['IMOVEL_ENTREGUE', 'futuro'],
+		])
+		expect(jornada[0]).toMatchObject({ em: em('12'), detalhe: 'Reserva do Vale · T2 · 704' })
+		expect(jornada[1]).toMatchObject({ detalhe: 'Corretor de Teste' })
+		expect(jornada[2]).toMatchObject({ em: em('15'), detalhe: 'visita realizada em 16/08' })
+		expect(jornada[5]).toMatchObject({
+			em: em('23'),
+			detalhe: 'em análise na Caixa · Correspondente de Teste',
+		})
+		expect(jornada[6]).toMatchObject({ em: null, detalhe: null })
+	})
+
+	it('quem cuida, a unidade da negociação e as contagens das abas', async () => {
+		const ana = await semearAna()
+
+		const tela = await ler(ana.id)
+
+		expect(tela.responsaveis).toEqual([
+			{ papel: 'CORRETOR', nome: 'Corretor de Teste' },
+			{ papel: 'CORRESPONDENTE', nome: 'Correspondente de Teste' },
+		])
+		expect(tela.unidade).toMatchObject({
+			empreendimento: 'Reserva do Vale',
+			bloco: 'T2',
+			numero: '704',
+			andar: 7,
+			quartos: 3,
+			metragem: '78.00',
+			valor: '342000.00',
+			estado: 'EM_NEGOCIACAO',
+		})
+		expect(tela.contagem).toMatchObject({ interesses: 1, visitas: 1, documentos: 0 })
+		expect(tela.contagem.historico).toBe(3)
+	})
+
+	it('cliente que não existe é 404 com nome, não tela vazia', async () => {
+		await expect(ler(randomUUID())).rejects.toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
+	})
+})

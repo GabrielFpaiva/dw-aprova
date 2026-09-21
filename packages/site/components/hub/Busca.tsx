@@ -2,7 +2,7 @@ import { Search } from 'lucide-react'
 
 export interface BuscaProps {
 	placeholder: string
-	/** O pen instancia a C · Busca em 280, 300 e 340 de largura. */
+	/** O pen instancia a C · Busca em 230 (navbar), 250, 300 e 340 de largura. */
 	largura?: number
 	valor?: string
 	aoMudar?: (valor: string) => void

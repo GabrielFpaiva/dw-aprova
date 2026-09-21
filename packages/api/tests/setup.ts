@@ -1,6 +1,31 @@
 import 'reflect-metadata'
 
 process.env.NODE_ENV ??= 'test'
+
+/**
+ * TRAVA DE BANCO (2026-09-21). A bateria começa cada teste com `TRUNCATE ... CASCADE`, e o `nx`
+ * injeta o `.env` da RAIZ nas tasks — onde `DATABASE_URL` aponta para o Supabase remoto. Rodar
+ * `bun run test` da raiz, portanto, truncava o banco remoto; foi o que aconteceu naquele dia.
+ *
+ * O `??=` abaixo não protege: se a variável já vem do `.env`, ela vence. Então o teste recusa
+ * qualquer host que não seja local, em vez de confiar em quem chamou.
+ */
+const HOSTS_LOCAIS = ['localhost', '127.0.0.1', '::1', 'host.docker.internal']
+
+function exigirLocal(variavel: 'DATABASE_URL' | 'SUPABASE_URL', oQueFaz: string): void {
+	const valor = process.env[variavel]
+	if (!valor) return
+	const host = new URL(valor).hostname
+	if (HOSTS_LOCAIS.includes(host)) return
+	throw new Error(
+		`A bateria ${oQueFaz} e ${variavel} aponta para ${host}, que não é local. ` +
+			'Rode os testes de dentro de packages/api (sem o .env da raiz) ou exporte as URLs locais.',
+	)
+}
+
+exigirLocal('DATABASE_URL', 'TRUNCA as tabelas')
+// O mesmo vale para a auth: os testes de conta criam usuário de verdade em `auth.users`.
+exigirLocal('SUPABASE_URL', 'cria conta de teste')
 process.env.DATABASE_URL ??= 'postgres://postgres:postgres@127.0.0.1:5437/postgres'
 process.env.AUTH_JWT_SECRET ??= 'segredo-de-teste-com-tamanho-suficiente-para-hmac'
 process.env.CLIENTE_TOKEN_SECRET ??= 'segredo-de-teste-do-token-de-cliente-com-tamanho-para-hmac'

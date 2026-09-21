@@ -1110,3 +1110,19 @@
 	color: var(--text-primary);
 	font-weight: 600;
 }
+
+.dwhub-estado {
+	padding: 40px 4px;
+	color: var(--text-secondary);
+	font-size: 15px;
+}
+
+/* Célula que leva ao detalhe: a linha continua com a cara do pen, o nome vira o alvo do clique */
+.dwhub-celula-link {
+	color: inherit;
+	text-decoration: none;
+}
+
+.dwhub-celula-link:hover {
+	text-decoration: underline;
+}
