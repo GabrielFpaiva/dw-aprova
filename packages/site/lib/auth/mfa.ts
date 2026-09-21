@@ -57,14 +57,37 @@ export type ResultadoIniciarEnrollMfa =
 	| { sucesso: false; erro: AuthErrors }
 
 /**
+ * Remove os fatores TOTP `unverified` que sobraram de enrolls abandonados (tela fechada antes
+ * do código, recarregada, `iniciarEnrollMfa` chamado de novo). O Supabase limita a 10 fatores
+ * por conta — sem essa limpeza, cada tentativa nova empilha um fator órfão a mais e, depois de
+ * 10, todo enroll futuro passa a falhar permanentemente, mesmo para quem nunca completou o
+ * 2FA. Fatores `verified` nunca entram aqui: unenroll de um `verified` derrubaria o 2FA de
+ * quem já o ativou, e não é isso que "começar um novo enroll" pede.
+ */
+async function limparFatoresNaoVerificados(): Promise<void> {
+	const supabase = obterClienteAuth()
+	const { data, error } = await supabase.auth.mfa.listFactors()
+	if (error || !data) return
+
+	// `data.totp` só traz fatores `verified` (o SDK tipa os buckets por tipo assim); os
+	// `unverified` só aparecem em `data.all`, junto com os de outros tipos.
+	const naoVerificados = data.all.filter(
+		fator => fator.factor_type === 'totp' && fator.status === 'unverified',
+	)
+	await Promise.all(naoVerificados.map(fator => supabase.auth.mfa.unenroll({ factorId: fator.id })))
+}
+
+/**
  * Tela 04b — inicia o enroll de um fator TOTP e devolve o QR code (SVG inline) para o
  * usuário escanear no aplicativo autenticador. O fator fica `unverified` até
- * `confirmarEnrollMfa`; se a pessoa abandonar a tela, o fator órfão não bloqueia um novo
- * enroll — quem decide o que fazer com fatores não verificados é a UI (task 10), não este
- * módulo.
+ * `confirmarEnrollMfa`; se a pessoa abandonar a tela, `limparFatoresNaoVerificados` acima
+ * evita que o fator órfão (e os das tentativas seguintes) se acumulem.
  */
 export async function iniciarEnrollMfa(): Promise<ResultadoIniciarEnrollMfa> {
 	const supabase = obterClienteAuth()
+
+	await limparFatoresNaoVerificados()
+
 	const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp' })
 
 	if (error || !data) return { sucesso: false, erro: traduzirErroAuth(error) }
