@@ -15,6 +15,8 @@ import {
 	rotasInternas as financiamentoInterno,
 } from '@financiamento/handlers'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { rotasInternas as hubInterno } from '@hub/handlers'
+import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as rotasJornada } from '@jornada/handlers'
@@ -44,6 +46,7 @@ registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
+registerAll(container, HUB_REGISTRY.real)
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
@@ -65,6 +68,7 @@ const app = createApp(
 		financiamentoInterno,
 		financiamentoExterno,
 		visitaInterno,
+		hubInterno,
 	],
 	{ origens },
 )

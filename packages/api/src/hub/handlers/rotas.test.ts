@@ -1,0 +1,30 @@
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { rotasInternas } from '@hub/handlers'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { createApp } from '@shared/http/App'
+import { registerAll } from '@shared/types/Registry'
+import { container } from 'tsyringe-neo'
+
+/** Ver `equipe/handlers/rotas.test.ts`: o router resolve do container raiz. */
+describe('rotas de leitura do Hub', () => {
+	let app: ReturnType<typeof createApp>
+
+	beforeEach(() => {
+		registerAll(container, INSTANCE_REGISTRY.integration)
+		app = createApp([rotasInternas])
+	})
+
+	afterAll(() => {
+		container.clearInstances()
+	})
+
+	/** 401 prova que a rota existe e monta o usecase: ausente seria 404, dependência faltando 500. */
+	it('toda leitura do administrador existe e exige sessão', async () => {
+		const rotas = ['/hub/admin/visao-geral']
+
+		for (const caminho of rotas) {
+			const resposta = await app.request(caminho)
+			expect({ caminho, status: resposta.status }).toEqual({ caminho, status: 401 })
+		}
+	})
+})

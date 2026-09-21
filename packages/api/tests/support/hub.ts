@@ -1,0 +1,158 @@
+import { randomUUID } from 'node:crypto'
+import { db } from '@shared/db/drizzle'
+import {
+	cliente,
+	empreendimento,
+	eventoAuditoria,
+	interesse,
+	lead,
+	negociacao,
+	processoCaixa,
+	solicitacao,
+	unidade,
+} from '@shared/db/drizzle/schema'
+
+/**
+ * Construtores de linha para os testes do lado de leitura (`hub/`). Inserem direto na tabela,
+ * sem passar por entidade: o que se testa ali é a consulta, e o dado precisa estar exatamente
+ * no estado que o teste descreve — inclusive datas no passado, que nenhuma entidade deixa
+ * escrever.
+ */
+
+let sequencia = 0
+const proximo = () => ++sequencia
+
+export async function criarEmpreendimento(dados: Partial<typeof empreendimento.$inferInsert> = {}) {
+	const [linha] = await db
+		.insert(empreendimento)
+		.values({
+			id: randomUUID(),
+			nome: `Empreendimento ${proximo()}`,
+			endereco: {
+				logradouro: 'Rua A',
+				numero: '1',
+				bairro: 'Centro',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000000',
+			},
+			descricao: 'descrição',
+			caracteristicas: [],
+			galeria: [],
+			publicado: true,
+			...dados,
+		})
+		.returning()
+	return linha as typeof empreendimento.$inferSelect
+}
+
+export async function criarUnidade(
+	empreendimentoId: string,
+	dados: Partial<typeof unidade.$inferInsert> = {},
+) {
+	const [linha] = await db
+		.insert(unidade)
+		.values({
+			id: randomUUID(),
+			empreendimentoId,
+			bloco: 'T1',
+			numero: String(100 + proximo()),
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: '48.00',
+			valor: '180000.00',
+			...dados,
+		})
+		.returning()
+	return linha as typeof unidade.$inferSelect
+}
+
+export async function criarCliente(dados: Partial<typeof cliente.$inferInsert> = {}) {
+	const n = proximo()
+	const [linha] = await db
+		.insert(cliente)
+		.values({ id: randomUUID(), cpf: String(10000000000 + n).slice(0, 11), nome: `Cliente ${n}`, ...dados })
+		.returning()
+	return linha as typeof cliente.$inferSelect
+}
+
+export async function criarInteresse(
+	dados: typeof interesse.$inferInsert extends infer T
+		? Partial<T> & { clienteId: string; unidadeId: string }
+		: never,
+) {
+	const [linha] = await db
+		.insert(interesse)
+		.values({ id: randomUUID(), ...dados })
+		.returning()
+	return linha as typeof interesse.$inferSelect
+}
+
+export async function criarNegociacao(
+	dados: Partial<typeof negociacao.$inferInsert> & {
+		clienteId: string
+		unidadeId: string
+		corretorId: string
+	},
+) {
+	const interesseId =
+		dados.interesseId ??
+		(await criarInteresse({ clienteId: dados.clienteId, unidadeId: dados.unidadeId, estado: 'CONVERTIDO' }))
+			.id
+	const [linha] = await db
+		.insert(negociacao)
+		.values({ id: randomUUID(), ...dados, interesseId })
+		.returning()
+	return linha as typeof negociacao.$inferSelect
+}
+
+export async function criarSolicitacao(
+	dados: Partial<typeof solicitacao.$inferInsert> & {
+		negociacaoId: string
+		solicitanteId: string
+		tipo: 'TROCA_DE_UNIDADE' | 'CANCELAMENTO' | 'LIBERACAO_DE_ACESSO'
+	},
+) {
+	const [linha] = await db
+		.insert(solicitacao)
+		.values({ id: randomUUID(), motivo: 'motivo', ...dados })
+		.returning()
+	return linha as typeof solicitacao.$inferSelect
+}
+
+export async function criarProcesso(
+	dados: Partial<typeof processoCaixa.$inferInsert> & { negociacaoId: string; abertoPor: string },
+) {
+	const [linha] = await db
+		.insert(processoCaixa)
+		.values({ id: randomUUID(), etapa: 'DOCUMENTOS_RECEBIDOS', ...dados })
+		.returning()
+	return linha as typeof processoCaixa.$inferSelect
+}
+
+export async function criarLead(dados: Partial<typeof lead.$inferInsert> & { clienteId: string }) {
+	const [linha] = await db
+		.insert(lead)
+		.values({ id: randomUUID(), estado: 'NOVO', ...dados })
+		.returning()
+	return linha as typeof lead.$inferSelect
+}
+
+export async function criarEvento(dados: Partial<typeof eventoAuditoria.$inferInsert> & { acao: string }) {
+	const [linha] = await db
+		.insert(eventoAuditoria)
+		.values({
+			id: randomUUID(),
+			autorTipo: 'SISTEMA',
+			entidade: 'teste',
+			entidadeId: randomUUID(),
+			dados: {},
+			...dados,
+		})
+		.returning()
+	return linha as typeof eventoAuditoria.$inferSelect
+}
+
+/** `n` dias antes de `base`. */
+export const diasAtras = (n: number, base = new Date()) => new Date(base.getTime() - n * 24 * 60 * 60 * 1000)
