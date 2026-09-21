@@ -139,10 +139,62 @@ export interface DetalheDoClienteLido {
 	} | null
 }
 
+export const SITUACOES_DA_NEGOCIACAO = [
+	'INICIADA',
+	'DOCUMENTOS',
+	'SIMULACAO_CAIXA',
+	'FINANCIAMENTO',
+	'PENDENCIA_CAIXA',
+	'TROCA_SOLICITADA',
+	'CANCELAMENTO_SOLICITADO',
+	'CONTRATO_ASSINADO',
+	'ENTREGUE',
+	'CANCELADA',
+] as const
+export type SituacaoDaNegociacao = (typeof SITUACOES_DA_NEGOCIACAO)[number]
+
+export const ABAS_DE_NEGOCIACOES = ['ATIVAS', 'AGUARDANDO_DECISAO', 'CONCLUIDAS', 'CANCELADAS'] as const
+export type AbaDeNegociacoes = (typeof ABAS_DE_NEGOCIACOES)[number]
+
+export interface NegociacaoNaListaLida {
+	id: string
+	clienteId: string
+	cliente: string
+	unidade: string
+	corretor: string
+	valor: string
+	atualizadoEm: Date
+	situacao: SituacaoDaNegociacao
+}
+
+export interface ListaDeNegociacoesLida {
+	contagem: Record<AbaDeNegociacoes, number>
+	negociacoes: NegociacaoNaListaLida[]
+}
+
+export interface DetalheDaNegociacaoLido {
+	negociacao: NegociacaoNaListaLida & { iniciadaEm: Date }
+	jornada: PassoLido[]
+	solicitacao: DecisaoPendenteLida | null
+	unidade: {
+		empreendimentoId: string
+		empreendimento: string
+		bloco: string
+		numero: string
+		andar: number
+		quartos: number
+		metragem: string
+		desdeEm: Date
+	}
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
 	abstract carteira(aba?: AbaDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
 	abstract detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null>
+	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>
+	/** null quando a negociação não existe. */
+	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
 }

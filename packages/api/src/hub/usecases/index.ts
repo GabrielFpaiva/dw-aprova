@@ -1,4 +1,6 @@
 export * from './CarteiraDeClientes'
+export * from './DetalheDaNegociacao'
 export * from './DetalheDoCliente'
 export * from './FilaDeLeads'
+export * from './ListaDeNegociacoes'
 export * from './VisaoGeralAdmin'

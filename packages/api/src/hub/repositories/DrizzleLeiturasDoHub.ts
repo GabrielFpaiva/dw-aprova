@@ -17,13 +17,18 @@ import { injectable } from 'tsyringe-neo'
 import {
 	ABAS_DA_CARTEIRA,
 	type AbaDaCarteira,
+	type AbaDeNegociacoes,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
+	type DecisaoPendenteLida,
+	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	ESTADOS_DA_FILA,
 	type EstadoNaFila,
 	type FilaDeLeadsLida,
 	LeiturasDoHub,
+	type ListaDeNegociacoesLida,
+	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
 	type VisaoGeralLida,
@@ -125,6 +130,61 @@ const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
 	etapa: l.etapa,
 })
 
+/**
+ * Uma linha por negociação, com a situação que a lista (A05) mostra: um pedido pendente vence
+ * o processo Caixa, que vence a etapa da negociação.
+ */
+const NEGOCIACOES = sql`
+	with neg as (
+		select n.*,
+			(select s.tipo from solicitacao s
+				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo in ('TROCA_DE_UNIDADE', 'CANCELAMENTO')
+				limit 1) as pedido,
+			(select p.etapa from processo_caixa p
+				where p.negociacao_id = n.id and p.encerrado_em is null
+				order by p.criado_em desc limit 1) as processo_etapa
+		from negociacao n
+	)
+`
+
+const LINHA_DA_NEGOCIACAO = sql`
+	select
+		neg.id, neg.cliente_id, neg.created_at, neg.updated_at, neg.corretor_id,
+		coalesce(c.nome, 'Cliente sem nome') as cliente,
+		e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+		u.valor::text as valor,
+		corretor.nome as corretor,
+		case
+			when neg.pedido = 'TROCA_DE_UNIDADE' then 'TROCA_SOLICITADA'
+			when neg.pedido = 'CANCELAMENTO' then 'CANCELAMENTO_SOLICITADO'
+			when neg.etapa = 'CANCELADA' then 'CANCELADA'
+			when neg.etapa = 'IMOVEL_ENTREGUE' then 'ENTREGUE'
+			when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
+			when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA_CAIXA'
+			when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO_CAIXA'
+			when neg.processo_etapa = 'DOCUMENTOS_RECEBIDOS' then 'DOCUMENTOS'
+			when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
+			else 'INICIADA'
+		end as situacao
+	from neg
+	join cliente c on c.id = neg.cliente_id
+	join unidade u on u.id = neg.unidade_id
+	join empreendimento e on e.id = u.empreendimento_id
+	join usuario corretor on corretor.id = neg.corretor_id
+`
+
+type LinhaNegociacao = {
+	id: string
+	cliente_id: string
+	created_at: string | Date
+	updated_at: string | Date
+	cliente: string
+	unidade: string
+	valor: string
+	corretor: string
+	situacao: NegociacaoNaListaLida['situacao']
+}
+
 /** `db.execute` cru devolve timestamp como texto; o builder do Drizzle devolveria Date. */
 const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
 
@@ -140,6 +200,17 @@ const TEXTO_DA_ETAPA_BANCARIA: Record<string, string> = {
 	CONTRATO_ASSINADO: 'contrato assinado',
 	RECUSADO: 'recusado pela Caixa',
 }
+
+const paraNegociacao = (l: LinhaNegociacao): NegociacaoNaListaLida => ({
+	id: l.id,
+	clienteId: l.cliente_id,
+	cliente: l.cliente,
+	unidade: l.unidade,
+	corretor: l.corretor,
+	valor: l.valor,
+	atualizadoEm: data(l.updated_at) as Date,
+	situacao: l.situacao,
+})
 
 const lista = (etapas: readonly string[]) =>
 	sql.join(
@@ -177,40 +248,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			return linha?.total ?? 0
 		}
 
-		const uAtual = alias(unidade, 'unidade_atual')
-		const eAtual = alias(empreendimento, 'empreendimento_atual')
-		const uNova = alias(unidade, 'unidade_nova')
-		const eNova = alias(empreendimento, 'empreendimento_nova')
-		const decisoes = await db
-			.select({
-				id: solicitacao.id,
-				negociacaoId: solicitacao.negociacaoId,
-				tipo: solicitacao.tipo,
-				cliente: sql<string>`coalesce(${cliente.nome}, 'Cliente sem nome')`,
-				unidadeAtual: nomeDaUnidade(eAtual, uAtual),
-				unidadeNova: sql<
-					string | null
-				>`case when ${uNova.id} is null then null else ${nomeDaUnidade(eNova, uNova)} end`,
-				motivo: solicitacao.motivo,
-				solicitante: usuario.nome,
-				criadaEm: solicitacao.createdAt,
-			})
-			.from(solicitacao)
-			.innerJoin(negociacao, eq(negociacao.id, solicitacao.negociacaoId))
-			.innerJoin(cliente, eq(cliente.id, negociacao.clienteId))
-			.innerJoin(uAtual, eq(uAtual.id, negociacao.unidadeId))
-			.innerJoin(eAtual, eq(eAtual.id, uAtual.empreendimentoId))
-			.leftJoin(uNova, eq(uNova.id, solicitacao.unidadeNovaId))
-			.leftJoin(eNova, eq(eNova.id, uNova.empreendimentoId))
-			.innerJoin(usuario, eq(usuario.id, solicitacao.solicitanteId))
-			.where(
-				and(
-					eq(solicitacao.estado, 'PENDENTE'),
-					inArray(solicitacao.tipo, ['TROCA_DE_UNIDADE', 'CANCELAMENTO']),
-				),
-			)
-			.orderBy(asc(solicitacao.createdAt))
-			.limit(50)
+		const decisoes = await this.decisoesPendentes()
 
 		return {
 			negociacoesAtivas: { total: ativas?.total ?? 0, iniciadasNaSemana: ativas?.iniciadasNaSemana ?? 0 },
@@ -218,7 +256,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				noMes: await vendasEntre(mesCivil(agora)),
 				noMesAnterior: await vendasEntre(mesCivil(agora, -1)),
 			},
-			decisoes: decisoes as VisaoGeralLida['decisoes'],
+			decisoes,
 		}
 	}
 
@@ -533,6 +571,112 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			jornada,
 			responsaveis,
 			unidade: uni ?? null,
+		}
+	}
+
+	/** Troca e cancelamento pendentes, os mais antigos primeiro (A01), ou só os de uma negociação (A06). */
+	private decisoesPendentes(negociacaoId?: string): Promise<DecisaoPendenteLida[]> {
+		const uAtual = alias(unidade, 'unidade_atual')
+		const eAtual = alias(empreendimento, 'empreendimento_atual')
+		const uNova = alias(unidade, 'unidade_nova')
+		const eNova = alias(empreendimento, 'empreendimento_nova')
+		return db
+			.select({
+				id: solicitacao.id,
+				negociacaoId: solicitacao.negociacaoId,
+				tipo: solicitacao.tipo,
+				cliente: sql<string>`coalesce(${cliente.nome}, 'Cliente sem nome')`,
+				unidadeAtual: nomeDaUnidade(eAtual, uAtual),
+				unidadeNova: sql<
+					string | null
+				>`case when ${uNova.id} is null then null else ${nomeDaUnidade(eNova, uNova)} end`,
+				motivo: solicitacao.motivo,
+				solicitante: usuario.nome,
+				criadaEm: solicitacao.createdAt,
+			})
+			.from(solicitacao)
+			.innerJoin(negociacao, eq(negociacao.id, solicitacao.negociacaoId))
+			.innerJoin(cliente, eq(cliente.id, negociacao.clienteId))
+			.innerJoin(uAtual, eq(uAtual.id, negociacao.unidadeId))
+			.innerJoin(eAtual, eq(eAtual.id, uAtual.empreendimentoId))
+			.leftJoin(uNova, eq(uNova.id, solicitacao.unidadeNovaId))
+			.leftJoin(eNova, eq(eNova.id, uNova.empreendimentoId))
+			.innerJoin(usuario, eq(usuario.id, solicitacao.solicitanteId))
+			.where(
+				and(
+					eq(solicitacao.estado, 'PENDENTE'),
+					inArray(solicitacao.tipo, ['TROCA_DE_UNIDADE', 'CANCELAMENTO']),
+					negociacaoId ? eq(solicitacao.negociacaoId, negociacaoId) : undefined,
+				),
+			)
+			.orderBy(asc(solicitacao.createdAt))
+			.limit(50) as Promise<DecisaoPendenteLida[]>
+	}
+
+	async negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida> {
+		const [contagem] = (
+			await db.execute<ListaDeNegociacoesLida['contagem']>(sql`
+				${NEGOCIACOES}
+				select
+					count(*) filter (where etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE'))::int as "ATIVAS",
+					count(*) filter (where etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE') and pedido is not null)::int as "AGUARDANDO_DECISAO",
+					count(*) filter (where etapa = 'IMOVEL_ENTREGUE')::int as "CONCLUIDAS",
+					count(*) filter (where etapa = 'CANCELADA')::int as "CANCELADAS"
+				from neg
+			`)
+		).rows
+		const filtro = {
+			ATIVAS: sql`neg.etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE')`,
+			AGUARDANDO_DECISAO: sql`neg.etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE') and neg.pedido is not null`,
+			CONCLUIDAS: sql`neg.etapa = 'IMOVEL_ENTREGUE'`,
+			CANCELADAS: sql`neg.etapa = 'CANCELADA'`,
+		}[aba]
+		const linhas = await db.execute<LinhaNegociacao>(sql`
+			${NEGOCIACOES}
+			${LINHA_DA_NEGOCIACAO}
+			where ${filtro}
+			order by neg.updated_at desc
+			limit 50
+		`)
+		return {
+			contagem: contagem as ListaDeNegociacoesLida['contagem'],
+			negociacoes: linhas.rows.map(paraNegociacao),
+		}
+	}
+
+	async detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null> {
+		const [linha] = (
+			await db.execute<LinhaNegociacao & { created_at: string | Date; corretor_id: string }>(sql`
+				${NEGOCIACOES}
+				${LINHA_DA_NEGOCIACAO}
+				where neg.id = ${id}
+			`)
+		).rows
+		if (!linha) return null
+
+		const cliente = await this.detalheDoCliente(linha.cliente_id)
+		const [solicitacaoPendente] = await this.decisoesPendentes(id)
+		const [uni] = (
+			await db.execute<{
+				empreendimentoId: string
+				empreendimento: string
+				bloco: string
+				numero: string
+				andar: number
+				quartos: number
+				metragem: string
+			}>(sql`
+				select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos, u.metragem::text as metragem
+				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				where n.id = ${id}
+			`)
+		).rows
+		const negociacaoLida = paraNegociacao(linha)
+		return {
+			negociacao: { ...negociacaoLida, iniciadaEm: data(linha.created_at) as Date },
+			jornada: cliente?.jornada ?? [],
+			solicitacao: solicitacaoPendente ?? null,
+			unidade: { ...(uni as NonNullable<typeof uni>), desdeEm: data(linha.created_at) as Date },
 		}
 	}
 }
