@@ -1,5 +1,6 @@
-/** C · Avatar (F5Pu5), nos três tamanhos em que o pen o instancia. */
+/** C · Avatar (F5Pu5), nos tamanhos em que o pen o instancia. */
 const TAMANHO = {
+	34: { raio: 17, fonte: 13 },
 	36: { raio: 18, fonte: 13 },
 	48: { raio: 21, fonte: 15 },
 	56: { raio: 28, fonte: 19 },

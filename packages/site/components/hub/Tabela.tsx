@@ -12,8 +12,8 @@ export interface Coluna {
 export interface TabelaProps {
 	colunas: Coluna[]
 	linhas: { id: string; celulas: ReactNode[] }[]
-	/** Padding vertical da linha, como está no nó: 13 (A02) ou 12 (A03). */
-	respiro?: 12 | 13
+	/** Padding vertical da linha, como está no nó: 13 (A02), 12 (A03) ou 10 (A11). */
+	respiro?: 10 | 12 | 13
 }
 
 /** Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). */
