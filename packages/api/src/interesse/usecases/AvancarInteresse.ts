@@ -64,6 +64,7 @@ export class AvancarInteresse extends Handler<
 	typeof AvancarInteresseOutputSchema
 > {
 	readonly name = 'avancar_interesse'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = AvancarInteresseInputSchema
 	readonly outputSchema = AvancarInteresseOutputSchema
@@ -83,6 +84,12 @@ export class AvancarInteresse extends Handler<
 
 			interesse.avancar()
 			await this.interesses.save(interesse, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'interesse',
+				entidadeId: interesse.id.value,
+				clienteId: interesse.clienteId.value,
+				dados: { unidadeId: interesse.unidadeId.value, estado: interesse.estado },
+			})
 
 			return { estado: interesse.estado }
 		})

@@ -9,7 +9,7 @@ import { RetornoCaixa } from '../entities'
 import { TipoRetorno } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository, RetornoCaixaRepository } from '../repositories'
-import { carregarProcesso } from './carregarProcesso'
+import { carregarProcessoDoCliente } from './carregarProcesso'
 import { IdInput, IdOutput } from './schemas'
 
 const Input = IdInput.extend({
@@ -20,7 +20,8 @@ const Input = IdInput.extend({
 const Output = IdOutput
 @injectable()
 export class RegistrarRetorno extends Handler<typeof Input, typeof Output> {
-	readonly name = 'RegistrarRetorno'
+	readonly name = 'registrar_retorno'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRESPONDENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
@@ -34,11 +35,23 @@ export class RegistrarRetorno extends Handler<typeof Input, typeof Output> {
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
-			const p = await carregarProcesso(this.processos, this.negociacoes, input.id, contexto, true)
+			const { processo: p, clienteId } = await carregarProcessoDoCliente(
+				this.processos,
+				this.negociacoes,
+				input.id,
+				contexto,
+				true,
+			)
 			const r = RetornoCaixa.criar({ ...input, processoId: p.id.value, registradoPor: ctx.usuario!.id })
 			p.registrarRetorno(input.tipo)
 			await this.retornos.anexar(r, tx)
 			await this.processos.salvar(p, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'processo_caixa',
+				entidadeId: p.id.value,
+				clienteId: clienteId,
+				dados: { tipoRetorno: input.tipo, etapa: p.etapa },
+			})
 			return { id: r.id.value }
 		})
 	}

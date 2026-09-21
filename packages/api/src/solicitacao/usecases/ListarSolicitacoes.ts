@@ -38,6 +38,7 @@ export class ListarSolicitacoes extends Handler<
 	typeof ListarSolicitacoesOutputSchema
 > {
 	readonly name = 'listar_solicitacoes'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ListarSolicitacoesInputSchema
 	readonly outputSchema = ListarSolicitacoesOutputSchema

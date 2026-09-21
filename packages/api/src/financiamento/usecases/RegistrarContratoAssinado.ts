@@ -10,14 +10,15 @@ import { injectable } from 'tsyringe-neo'
 import { EtapaProcesso } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
-import { carregarProcesso } from './carregarProcesso'
+import { carregarProcessoDoCliente } from './carregarProcesso'
 import { EtapaOutput, IdInput } from './schemas'
 
 const Input = IdInput
 const Output = EtapaOutput
 @injectable()
 export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Output> {
-	readonly name = 'RegistrarContratoAssinado'
+	readonly name = 'registrar_contrato_assinado'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
@@ -31,7 +32,13 @@ export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Outp
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
-			const p = await carregarProcesso(this.processos, this.negociacoes, input.id, contexto, true)
+			const { processo: p, clienteId } = await carregarProcessoDoCliente(
+				this.processos,
+				this.negociacoes,
+				input.id,
+				contexto,
+				true,
+			)
 			p.avancar(EtapaProcesso.CONTRATO_ASSINADO)
 			await this.avancarEtapa.peloFinanciamento(
 				p.negociacaoId.value,
@@ -39,6 +46,12 @@ export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Outp
 				contexto,
 			)
 			await this.processos.salvar(p, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'processo_caixa',
+				entidadeId: p.id.value,
+				clienteId: clienteId,
+				dados: { etapa: p.etapa },
+			})
 			return { etapa: p.etapa }
 		})
 	}

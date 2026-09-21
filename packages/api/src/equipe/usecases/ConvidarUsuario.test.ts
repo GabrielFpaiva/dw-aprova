@@ -9,7 +9,7 @@ import { EmailProvider, MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, eventosDe, semearCorretores, TABELAS, TestBed } from '@test/support'
 
 const EMAIL = 'novato@dwimoveisjp.com.br'
 
@@ -73,6 +73,22 @@ describe('ConvidarUsuario', () => {
 		const guardado = await convites.findByTokenHash(hashDeToken(token))
 		expect(guardado?.email).toBe(EMAIL)
 		expect(guardado?.tokenHash).not.toBe(token)
+	})
+
+	it('deixa o evento com o papel convidado, sem o token', async () => {
+		const { id, token } = await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			como(Papel.ADMIN_GERAL),
+		)
+
+		const [evento] = await eventosDe('convidar_usuario')
+		expect(evento).toMatchObject({
+			entidade: 'convite',
+			entidadeId: id,
+			clienteId: null,
+			dados: { papel: Papel.CORRETOR },
+		})
+		expect(JSON.stringify(evento)).not.toContain(token)
 	})
 
 	it('o convite nasce pendente e com prazo no futuro', async () => {

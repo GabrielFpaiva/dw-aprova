@@ -34,6 +34,7 @@ export class DevolverDocumento extends Handler<
 	typeof DevolverDocumentoOutputSchema
 > {
 	readonly name = 'devolver_documento'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = DevolverDocumentoInputSchema
 	readonly outputSchema = DevolverDocumentoOutputSchema
@@ -64,6 +65,16 @@ export class DevolverDocumento extends Handler<
 
 			documento.devolver(usuario.id, input.motivo)
 			await this.documentos.save(documento, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: documento.id.value,
+				clienteId: documento.clienteId.value,
+				dados: {
+					tipo: documento.tipo,
+					situacao: documento.situacao,
+					motivo: documento.motivoDevolucao as string,
+				},
+			})
 
 			return { situacao: documento.situacao, motivo: documento.motivoDevolucao as string }
 		})

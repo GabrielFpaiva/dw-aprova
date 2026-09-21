@@ -23,9 +23,8 @@ export const LiberarContinuacaoOutputSchema = z.object({
 
 /**
  * O corretor destrava a continuação na mão. Não pede aprovação a ninguém, mas o motivo é
- * obrigatório e fica gravado com autor e data — o rastro possível enquanto `EventoAuditoria`
- * não existe: resistente a adulteração, não à prova dela, porque a própria API regrava a
- * linha com a service role.
+ * obrigatório e fica gravado com autor e data, na linha do lead e em `evento_auditoria` —
+ * esta, sim, à prova de adulteração: o trigger append-only barra até a role da API.
  *
  * Lead e jornada mudam na mesma transação: metade disso é pior que nada. Lead recuperado com
  * jornada travada deixa o cliente olhando uma tela dizendo que ele não pode continuar.
@@ -36,6 +35,7 @@ export class LiberarContinuacao extends Handler<
 	typeof LiberarContinuacaoOutputSchema
 > {
 	readonly name = 'liberar_continuacao'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
 	readonly inputSchema = LiberarContinuacaoInputSchema
 	readonly outputSchema = LiberarContinuacaoOutputSchema
@@ -85,6 +85,14 @@ export class LiberarContinuacao extends Handler<
 			await this.jornadaRepository.save(jornada, transaction)
 
 			await this.leadRepository.save(lead, transaction)
+			// O rastro do próprio lead continua (`motivo_liberacao`): regras o leem. O evento é o
+			// que a auditoria consulta — decisão de 18/09, spec de auditoria.
+			await this.auditar(transaction, ctx, {
+				entidade: 'lead',
+				entidadeId: lead.id.value,
+				clienteId: lead.clienteId.value,
+				dados: { motivo: lead.motivoLiberacao ?? input.motivo },
+			})
 
 			return { estado: lead.estado }
 		})

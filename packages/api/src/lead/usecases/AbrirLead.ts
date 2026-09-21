@@ -32,6 +32,7 @@ export const AbrirLeadOutputSchema = z.object({
 @injectable()
 export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof AbrirLeadOutputSchema> {
 	readonly name = 'abrir_lead'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
 	readonly inputSchema = AbrirLeadInputSchema
 	readonly outputSchema = AbrirLeadOutputSchema
@@ -76,6 +77,13 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 			if (persistido.id.value !== lead.id.value) {
 				throw new BaseError<ApplicationErrors>('LEAD_JA_ABERTO')
 			}
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'lead',
+				entidadeId: lead.id.value,
+				clienteId: input.clienteId,
+				dados: { estado: lead.estado },
+			})
 
 			return { leadId: lead.id.value }
 		})

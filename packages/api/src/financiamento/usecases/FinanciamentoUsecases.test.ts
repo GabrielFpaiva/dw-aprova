@@ -6,6 +6,7 @@ import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
+import { eventosDe, truncar } from '@test/support'
 import { EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -43,6 +44,8 @@ describe('financiamento · usecases', () => {
 		rs: MockRetornoCaixaRepository,
 		n: Negociacao
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		ns = new MockNegociacaoRepository()
 		ps = new MockProcessoCaixaRepository(ns)
 		ss = new MockSimulacaoRepository()
@@ -74,6 +77,30 @@ describe('financiamento · usecases', () => {
 			{ id, tipo, descricao: 'Resposta', recebidoEm: new Date() },
 			dono,
 		)
+	it('cada passo do processo deixa evento no cliente da negociação, e abrir registra também a etapa', async () => {
+		const id = await analisar()
+		const clienteId = n.clienteId.value
+
+		for (const acao of [
+			'abrir_processo_caixa',
+			'registrar_simulacao',
+			'registrar_envio_a_caixa',
+			'avancar_etapa_bancaria',
+		]) {
+			expect((await eventosDe(acao))[0]).toMatchObject({
+				entidade: 'processo_caixa',
+				entidadeId: id,
+				clienteId,
+			})
+		}
+		expect((await eventosDe('registrar_envio_a_caixa'))[0]?.dados).toMatchObject({ protocolo: '123' })
+		// A negociação empurrada por `abrir` fica registrada como ela mesma, na mesma transação.
+		expect((await eventosDe('avancar_etapa'))[0]).toMatchObject({
+			entidadeId: n.id.value,
+			dados: { de: EtapaNegociacao.INICIADA, para: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO },
+		})
+	})
+
 	it('abre e empurra a negociação; app sem simulação tem valores nulos', async () => {
 		await abrir()
 		expect((await ns.findById(n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
@@ -101,6 +128,23 @@ describe('financiamento · usecases', () => {
 		await resolver.execute({ id, retornoId: b.id }, dono)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
 		await expect(resolver.execute({ id, retornoId: b.id }, dono)).rejects.toThrow('PENDENCIA_JA_RESOLVIDA')
+	})
+	it('registrar retorno e resolver pendência deixam evento, sem o texto livre do retorno', async () => {
+		const id = await analisar()
+		const exigencia = await retorno(id, 'EXIGENCIA')
+		await new ResolverPendencia(ps, ns, rs).execute({ id, retornoId: exigencia.id }, dono)
+
+		const [registrado] = await eventosDe('registrar_retorno')
+		expect(registrado).toMatchObject({
+			entidadeId: id,
+			clienteId: n.clienteId.value,
+			dados: { tipoRetorno: 'EXIGENCIA' },
+		})
+		expect(JSON.stringify(registrado?.dados)).not.toContain('Resposta')
+		expect((await eventosDe('resolver_pendencia'))[0]).toMatchObject({
+			entidadeId: id,
+			dados: { retornoId: exigencia.id, etapa: EtapaProcesso.EM_ANALISE },
+		})
 	})
 	it('recusa não cancela a venda e o app enxerga o desfecho', async () => {
 		const id = await analisar()

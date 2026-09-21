@@ -37,6 +37,7 @@ export class RegistrarInteresse extends Handler<
 	typeof RegistrarInteresseOutputSchema
 > {
 	readonly name = 'registrar_interesse'
+	readonly auditoria = 'registra'
 	/** Público no sentido de não exigir conta: o cliente não tem uma, tem o token curto. */
 	override readonly publico = true
 	readonly inputSchema = RegistrarInteresseInputSchema
@@ -87,6 +88,13 @@ export class RegistrarInteresse extends Handler<
 				}
 				throw erro
 			}
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'interesse',
+				entidadeId: interesse.id.value,
+				clienteId: interesse.clienteId.value,
+				dados: { unidadeId: input.unidadeId, estado: interesse.estado },
+			})
 
 			return { id: interesse.id.value }
 		})

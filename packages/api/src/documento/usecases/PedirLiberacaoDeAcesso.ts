@@ -33,6 +33,11 @@ export class PedirLiberacaoDeAcesso extends Handler<
 	typeof PedirLiberacaoDeAcessoOutputSchema
 > {
 	readonly name = 'pedir_liberacao_de_acesso'
+	/**
+	 * Não escreve nada ele mesmo: quem abre a solicitação — e grava o evento — é o
+	 * `AbrirSolicitacao`. Auditar aqui também poria dois eventos da mesma ação na A12.
+	 */
+	readonly auditoria = 'somente-leitura'
 	/** Quem perdeu o acesso é quem pede de volta. O administrador decide, em `AprovarSolicitacao`. */
 	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = PedirLiberacaoDeAcessoInputSchema

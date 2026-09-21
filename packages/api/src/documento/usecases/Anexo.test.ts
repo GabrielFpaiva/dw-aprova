@@ -11,6 +11,7 @@ import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import { ConfirmarAnexo, IniciarAnexo } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -38,6 +39,8 @@ describe('anexo de documento', () => {
 	let negociacaoId: string
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		documentos = new MockDocumentoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
@@ -100,6 +103,25 @@ describe('anexo de documento', () => {
 		const { situacao } = await confirmar(documentoId)
 
 		expect(situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+	})
+
+	it('iniciar, retomar e confirmar deixam evento no cliente do documento', async () => {
+		const { documentoId } = await iniciar()
+		await iniciar()
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
+		await confirmar(documentoId)
+
+		expect((await eventosDe('iniciar_anexo')).map(e => e.dados)).toEqual([
+			expect.objectContaining({ retomada: false }),
+			expect.objectContaining({ retomada: true }),
+		])
+		expect((await eventosDe('confirmar_anexo'))[0]).toMatchObject({
+			entidadeId: documentoId,
+			dados: { situacao: SituacaoDocumento.AGUARDANDO_REVISAO },
+		})
 	})
 
 	it('confirmar sem o arquivo no storage responde DOCUMENTO_NAO_ENVIADO', async () => {

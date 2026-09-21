@@ -7,6 +7,8 @@ import { MockInteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
+import { Visita } from '@visita/entities'
 import { TipoLembrete } from '@visita/enums'
 import { MockLembreteRepository, MockVisitaRepository } from '@visita/repositories'
 import { AgendarVisita } from './AgendarVisita'
@@ -62,7 +64,9 @@ describe('visita · usecases', () => {
 		local: 'Estande de vendas',
 	})
 
-	beforeEach(() => {
+	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		visitas = new MockVisitaRepository()
 		lembretes = new MockLembreteRepository()
 		interesses = new MockInteresseRepository()
@@ -218,6 +222,7 @@ describe('visita · usecases', () => {
 		expect((error as BaseError<string>).code).toBe('TRANSICAO_DE_VISITA_INVALIDA')
 		expect(await visitas.historicoDaVisita(id)).toHaveLength(0)
 		expect(await lembretes.pendentesDaVisita(id)).toEqual(filaAntes)
+		expect(await eventosDe('reagendar_visita')).toHaveLength(0)
 	})
 
 	it('cancelar esvazia os pendentes e deixa só o aviso de cancelamento', async () => {
@@ -230,6 +235,53 @@ describe('visita · usecases', () => {
 			TipoLembrete.AVISO_CANCELAMENTO,
 		])
 		expect((await visitas.findById(id))?.motivoEncerramento).toBe('cliente desmarcou')
+	})
+
+	it('agendar, reagendar e cancelar deixam evento no cliente do interesse', async () => {
+		const interesse = await comContato()
+		const inicio = daquiA(72)
+		const { id } = await agendar.execute(entrada(interesse.id.value, inicio), corretor)
+		const novo = daquiA(96)
+		await reagendar.execute({ id, inicioEm: novo, motivo: 'cliente pediu outro dia' }, corretor)
+		await cancelar.execute({ id, motivo: 'cliente desmarcou' }, corretor)
+
+		expect((await eventosDe('agendar_visita'))[0]).toMatchObject({
+			entidadeId: id,
+			clienteId,
+			autorId: CORRETOR,
+			dados: { interesseId: interesse.id.value, inicioEm: inicio.toISOString() },
+		})
+		expect((await eventosDe('reagendar_visita'))[0]?.dados).toEqual({
+			inicioAnterior: inicio.toISOString(),
+			inicioNovo: novo.toISOString(),
+			motivo: 'cliente pediu outro dia',
+		})
+		expect((await eventosDe('cancelar_visita'))[0]?.dados).toMatchObject({ motivo: 'cliente desmarcou' })
+	})
+
+	it('o desfecho de uma visita que já aconteceu deixa evento', async () => {
+		const interesse = await comContato()
+		// Agendada há dez horas para duas horas atrás: `agora` é parâmetro do `criar`.
+		const visita = Visita.criar(
+			{
+				interesseId: interesse.id.value,
+				clienteId,
+				unidadeId: interesse.unidadeId.value,
+				corretorId: CORRETOR,
+				inicioEm: daquiA(-2),
+				local: 'Estande de vendas',
+			},
+			daquiA(-10),
+		)
+		await visitas.save(visita)
+
+		await desfecho.execute({ id: visita.id.value, compareceu: true }, corretor)
+
+		expect((await eventosDe('registrar_desfecho_da_visita'))[0]).toMatchObject({
+			entidadeId: visita.id.value,
+			clienteId,
+			dados: { compareceu: true },
+		})
 	})
 
 	it('cancelar com motivo só de espaço em branco recusa: não é um motivo de verdade', async () => {

@@ -34,6 +34,7 @@ function doCliente(documento: Documento | null, clienteId: string): Documento {
 @injectable()
 export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, typeof OutputSchema> {
 	readonly name = 'confirmar_documento_do_onboarding'
+	readonly auditoria = 'registra'
 	override readonly publico = true
 	readonly inputSchema = InputSchema
 	readonly outputSchema = OutputSchema
@@ -56,12 +57,20 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 			const atual = doCliente(await this.documentos.findByIdForUpdate(input.id, tx), clienteId)
 			const jornada = await this.jornadas.findByClienteIdForUpdate(clienteId, tx)
 			if (!jornada) throw new BaseError<JornadaErrors>('JORNADA_NAO_ENCONTRADA')
-			if (atual.situacao === SituacaoDocumento.ENVIANDO) {
+			const confirmaAgora = atual.situacao === SituacaoDocumento.ENVIANDO
+			if (confirmaAgora) {
 				jornada.registrarDocumentoDeRenda()
 				atual.confirmarEnvio()
 				await this.documentos.save(atual, tx)
 				await this.jornadas.save(jornada, tx)
 			}
+			// A repetição não muda nada, mas é uma confirmação que o cliente mandou: registrada, marcada.
+			await this.auditar(tx, ctx, {
+				entidade: 'documento',
+				entidadeId: atual.id.value,
+				clienteId: clienteId,
+				dados: { tipo: atual.tipo, situacao: atual.situacao, retomada: !confirmaAgora },
+			})
 			return { situacao: atual.situacao, documentosEnviados: jornada.documentosEnviados }
 		})
 	}

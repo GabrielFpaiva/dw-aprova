@@ -3,7 +3,12 @@ import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import type { ProcessoCaixaRepository } from '../repositories'
-export async function carregarProcesso(
+
+/**
+ * O processo e o cliente dele, pela negociação que a checagem de alcance já carrega: a
+ * auditoria precisa do cliente, e o processo não o guarda.
+ */
+export async function carregarProcessoDoCliente(
 	processos: ProcessoCaixaRepository,
 	negociacoes: NegociacaoRepository,
 	id: string,
@@ -25,5 +30,15 @@ export async function carregarProcesso(
 	)
 		throw new BaseError('PROCESSO_NAO_ENCONTRADO')
 	if (escrita && !n.estaAtiva) throw new BaseError('NEGOCIACAO_ENCERRADA')
-	return p
+	return { processo: p, clienteId: n.clienteId.value }
+}
+
+export async function carregarProcesso(
+	processos: ProcessoCaixaRepository,
+	negociacoes: NegociacaoRepository,
+	id: string,
+	ctx: ExecutionContext,
+	escrita = false,
+) {
+	return (await carregarProcessoDoCliente(processos, negociacoes, id, ctx, escrita)).processo
 }

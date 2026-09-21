@@ -29,6 +29,7 @@ export class CancelarVisita extends Handler<
 	typeof CancelarVisitaOutputSchema
 > {
 	readonly name = 'cancelar_visita'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = CancelarVisitaInputSchema
 	readonly outputSchema = CancelarVisitaOutputSchema
@@ -54,6 +55,13 @@ export class CancelarVisita extends Handler<
 
 			await this.lembretes.cancelarPendentes(visita.id.value, transaction)
 			await this.lembretes.agendar(visita.id.value, lembretesDoCancelamento(), transaction)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'visita',
+				entidadeId: visita.id.value,
+				clienteId: visita.clienteId.value,
+				dados: { estado: visita.estado, motivo: input.motivo },
+			})
 
 			return { estado: visita.estado }
 		})

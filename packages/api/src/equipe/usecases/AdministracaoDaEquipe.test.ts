@@ -8,7 +8,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
 
 const como = (id: string, papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'quem@dwimoveisjp.com.br', papel },
@@ -55,6 +55,10 @@ describe('administração da equipe', () => {
 		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
+		expect((await eventosDe('desativar_usuario'))[0]).toMatchObject({
+			entidadeId: corretor.id.value,
+			dados: { ativo: false },
+		})
 	})
 
 	it('e reativa', async () => {
@@ -128,6 +132,11 @@ describe('administração da equipe', () => {
 		)
 
 		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
+		expect((await eventosDe('editar_permissoes'))[0]).toMatchObject({
+			entidadeId: corretor.id.value,
+			autorId: admin.id.value,
+			dados: { de: Papel.CORRETOR, para: Papel.CORRESPONDENTE },
+		})
 	})
 
 	it('trocar de papel não devolve nem retira o código do corretor', async () => {

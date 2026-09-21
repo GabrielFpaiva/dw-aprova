@@ -53,6 +53,7 @@ export class AceitarConvite extends Handler<
 	typeof AceitarConviteOutputSchema
 > {
 	readonly name = 'aceitar_convite'
+	readonly auditoria = 'registra'
 	override readonly publico = true
 	readonly inputSchema = AceitarConviteInputSchema
 	readonly outputSchema = AceitarConviteOutputSchema
@@ -110,6 +111,15 @@ export class AceitarConvite extends Handler<
 			await this.conviteRepository.save(convite, transaction)
 
 			/** `Usuario.papel` é `Papel`; quem recusa um papel não-interno aqui é o parse da saída. */
+			// Sem sessão: quem aceita é a pessoa que acaba de nascer aqui. Senha e token não entram.
+			await this.auditar(transaction, ctx, {
+				entidade: 'usuario',
+				entidadeId: usuario.id.value,
+				clienteId: null,
+				dados: { papel: usuario.papel },
+				autorUsuarioId: usuario.id.value,
+			})
+
 			return { usuarioId: usuario.id.value, papel: usuario.papel as PapelInterno }
 		})
 	}

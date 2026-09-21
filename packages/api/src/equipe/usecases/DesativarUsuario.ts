@@ -52,6 +52,7 @@ export class DesativarUsuario extends Handler<
 	typeof DesativarUsuarioOutputSchema
 > {
 	readonly name = 'desativar_usuario'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = DesativarUsuarioInputSchema
 	readonly outputSchema = DesativarUsuarioOutputSchema
@@ -84,6 +85,13 @@ export class DesativarUsuario extends Handler<
 			}
 
 			await this.usuarioRepository.save(alvo, transaction)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'usuario',
+				entidadeId: alvo.id.value,
+				clienteId: null,
+				dados: { ativo: alvo.ativo },
+			})
 
 			return { id: alvo.id.value, ativo: alvo.ativo }
 		})

@@ -16,7 +16,8 @@ const Input = PaginaSchema.extend({
 const Output = z.object({ processos: z.array(ProcessoOutput) })
 @injectable()
 export class ListarProcessos extends Handler<typeof Input, typeof Output> {
-	readonly name = 'ListarProcessos'
+	readonly name = 'listar_processos'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output

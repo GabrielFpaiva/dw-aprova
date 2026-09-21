@@ -24,8 +24,8 @@ export interface EventoRegistrado extends RegistroDeEvento {
  * para auditar. O trigger `evento_documento_append_only` da migration 0010 fecha o que a
  * porta não expõe, dono da tabela incluído — ver o comentário em `schema/documento.ts`.
  *
- * `EventoAuditoria` — o agregado consultável da tela A12 — é da task 86e34a8w1. Isto é o
- * mesmo caminho que `redistribuicao` e `lead.motivo_liberacao` tomaram.
+ * Continua depois de `EventoAuditoria` existir: as telas B09 e C03 leem daqui. Os usecases
+ * que gravam aqui também gravam em `evento_auditoria` — spec `2026-09-18-auditoria-design.md`.
  */
 export abstract class EventoDocumentoRepository {
 	/**

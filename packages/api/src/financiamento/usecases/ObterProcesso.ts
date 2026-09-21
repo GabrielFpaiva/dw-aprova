@@ -19,7 +19,8 @@ const Output = z.object({
 })
 @injectable()
 export class ObterProcesso extends Handler<typeof Input, typeof Output> {
-	readonly name = 'ObterProcesso'
+	readonly name = 'obter_processo'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output

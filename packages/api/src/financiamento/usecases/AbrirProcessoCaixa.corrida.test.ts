@@ -7,6 +7,7 @@ import { NegociacaoRepository } from '@negociacao/repositories'
 import { db } from '@shared/db/drizzle'
 import { retornoCaixa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
+import { eventosDe } from '@test/support'
 import { admin, correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { EtapaProcesso } from '../enums'
@@ -107,6 +108,16 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_ASSINADO)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
 		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.RESERVADA)
+		expect((await eventosDe('registrar_contrato_assinado'))[0]).toMatchObject({
+			entidadeId: id,
+			clienteId: env.n.clienteId.value,
+			dados: { etapa: EtapaProcesso.CONTRATO_ASSINADO },
+		})
+		// A negociação empurrada pelo contrato fica registrada como ela mesma, na mesma transação.
+		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
+			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			para: EtapaNegociacao.CONTRATO_ASSINADO,
+		})
 	})
 	it('falha ao reservar reverte processo e negociação', async () => {
 		const id = await analisar()
@@ -120,6 +131,12 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		).rejects.toThrow('TRANSICAO_DE_UNIDADE_INVALIDA')
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		// Nem o contrato nem a etapa ficam na auditoria: caíram junto com a ação.
+		expect(await eventosDe('registrar_contrato_assinado')).toHaveLength(0)
+		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).not.toContainEqual({
+			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			para: EtapaNegociacao.CONTRATO_ASSINADO,
+		})
 	})
 	it('retorno inválido não grava o filho; falha após INSERT reverte filho e raiz', async () => {
 		const { id } = await abrir()

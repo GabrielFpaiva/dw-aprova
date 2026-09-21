@@ -43,6 +43,7 @@ export class IniciarNegociacao extends Handler<
 	typeof IniciarNegociacaoOutputSchema
 > {
 	readonly name = 'iniciar_negociacao'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = IniciarNegociacaoInputSchema
 	readonly outputSchema = IniciarNegociacaoOutputSchema
@@ -119,6 +120,13 @@ export class IniciarNegociacao extends Handler<
 			await this.interesses.save(interesse, transaction)
 
 			await this.encerrarConcorrentes(interesse, transaction)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'negociacao',
+				entidadeId: negociacao.id.value,
+				clienteId: negociacao.clienteId.value,
+				dados: { unidadeId: negociacao.unidadeId.value, correspondenteId },
+			})
 
 			return { id: negociacao.id.value, correspondenteId }
 		})

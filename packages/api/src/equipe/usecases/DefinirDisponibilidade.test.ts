@@ -8,7 +8,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
 
 const como = (id: string, papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'quem@dwimoveisjp.com.br', papel },
@@ -52,6 +52,11 @@ describe('DefinirDisponibilidade', () => {
 		await definir.execute({ id: eu.id.value, disponivel: false }, como(eu.id.value, Papel.CORRESPONDENTE))
 
 		expect((await usuarios.findById(eu.id.value))?.disponivel).toBe(false)
+		expect((await eventosDe('definir_disponibilidade'))[0]).toMatchObject({
+			entidadeId: eu.id.value,
+			autorId: eu.id.value,
+			dados: { disponivel: false },
+		})
 	})
 
 	it('o correspondente não mexe na disponibilidade de outro', async () => {

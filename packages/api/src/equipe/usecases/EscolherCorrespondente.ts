@@ -30,6 +30,8 @@ export class EscolherCorrespondente extends Handler<
 	typeof EscolherCorrespondenteOutputSchema
 > {
 	readonly name = 'escolher_correspondente'
+	/** Só lê e sorteia; quem grava a atribuição — e o evento — é `iniciar_negociacao`. */
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = EscolherCorrespondenteInputSchema
 	readonly outputSchema = EscolherCorrespondenteOutputSchema
 

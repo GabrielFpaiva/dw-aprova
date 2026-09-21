@@ -12,9 +12,13 @@ import type { Transaction } from './UnitOfWork'
  * quem é a jornada. Vem do token curto que `IdentificarCliente` emite, e nunca da entrada —
  * `clienteId` no corpo da requisição seria o CPF de qualquer um virando chave da jornada
  * dos outros.
+ *
+ * `registroDeAuditoria` conta os eventos gravados na execução de um usecase que registra: o
+ * `Handler` abre um por `execute` e confere no fim que não ficou em zero.
  */
 export interface ExecutionContext {
 	readonly usuario?: AuthenticatedUser
 	readonly tx?: Transaction
 	readonly clienteId?: string
+	readonly registroDeAuditoria?: { eventos: number }
 }

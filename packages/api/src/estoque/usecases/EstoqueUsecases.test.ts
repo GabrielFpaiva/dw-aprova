@@ -1,8 +1,9 @@
 import 'reflect-metadata'
-import { describe, expect, it } from 'bun:test'
+import { beforeEach, describe, expect, it } from 'bun:test'
 import { Empreendimento } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
+import { eventosEmMemoria, limparEventosEmMemoria } from '@shared/auditoria'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage/MockDocumentoStorage'
 import type { BaseError } from '@shared/types/BaseError'
@@ -13,12 +14,16 @@ import {
 	CriarEmpreendimentoInputSchema,
 	CriarUnidade,
 	CriarUnidadeInputSchema,
+	EditarEmpreendimento,
 	EditarEmpreendimentoInputSchema,
+	EditarUnidade,
 	EditarUnidadeInputSchema,
 	LiberarUnidade,
 	ListarEmpreendimentos,
 	ListarUnidades,
 	ObterEmpreendimento,
+	OcultarEmpreendimento,
+	PublicarEmpreendimento,
 } from './index'
 
 const admin = {
@@ -41,6 +46,9 @@ const dadosEmpreendimento = {
 	caracteristicas: [],
 	galeria: [],
 }
+
+// A lista em memória é do processo inteiro: cada teste começa com ela vazia.
+beforeEach(() => limparEventosEmMemoria())
 
 describe('estoque · usecases', () => {
 	it('CORRETOR não cria empreendimento', async () => {
@@ -96,6 +104,44 @@ describe('estoque · usecases', () => {
 		)
 		expect(lida.unidades).toHaveLength(1)
 		expect(lida.unidades[0]?.numero).toBe('102')
+	})
+
+	it('editar, publicar, ocultar e editar unidade deixam evento, cada um com a própria ação', async () => {
+		const empreendimentos = new MockEmpreendimentoRepository()
+		const unidades = new MockUnidadeRepository()
+		const { id } = await new CriarEmpreendimento(empreendimentos).execute(dadosEmpreendimento, admin)
+		await new EditarEmpreendimento(empreendimentos).execute(
+			{ id, ...dadosEmpreendimento, nome: 'Parque Novo' },
+			admin,
+		)
+		await new PublicarEmpreendimento(empreendimentos).execute({ id, publicado: true }, admin)
+		await new OcultarEmpreendimento(empreendimentos).execute({ id, publicado: false }, admin)
+		const unidade = {
+			empreendimentoId: id,
+			bloco: 'A',
+			numero: '101',
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: 48,
+			valor: '210000.00',
+		}
+		const { unidade: criada } = await new CriarUnidade(empreendimentos, unidades).execute(unidade, admin)
+		await new EditarUnidade(unidades, empreendimentos).execute(
+			{ id: criada.id, ...unidade, numero: '102' },
+			admin,
+		)
+
+		const acao = (nome: string) => eventosEmMemoria.find(e => e.acao === nome)
+		expect(acao('editar_empreendimento')).toMatchObject({ entidadeId: id, dados: { nome: 'Parque Novo' } })
+		// Publicar e ocultar são a mesma classe; o evento sai com o nome de cada rota.
+		expect(acao('publicar_empreendimento')?.dados).toEqual({ publicado: true })
+		expect(acao('ocultar_empreendimento')?.dados).toEqual({ publicado: false })
+		expect(acao('editar_unidade')).toMatchObject({
+			entidadeId: criada.id,
+			clienteId: null,
+			dados: { numero: '102' },
+		})
 	})
 
 	it('rejeita unidade duplicada', async () => {
@@ -205,6 +251,20 @@ describe('regressões da revisão de estoque', () => {
 		await new LiberarUnidade(unidades).execute({ id: u.id.value }, admin)
 		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		expect(await unidades.listHistorico(u.id.value)).toHaveLength(2)
+		// As duas tentativas que falharam no histórico não chegaram a auditar; só as que passaram.
+		expect(eventosEmMemoria.map(e => e.acao)).toEqual([
+			'criar_empreendimento',
+			'criar_unidade',
+			'bloquear_unidade',
+			'liberar_unidade',
+		])
+		expect(eventosEmMemoria.find(e => e.acao === 'bloquear_unidade')).toMatchObject({
+			entidadeId: u.id.value,
+			autorTipo: 'USUARIO',
+			autorId: admin.usuario.id,
+			clienteId: null,
+			dados: { de: EstadoUnidade.DISPONIVEL, para: EstadoUnidade.BLOQUEADA, motivo: 'manutenção' },
+		})
 	})
 })
 

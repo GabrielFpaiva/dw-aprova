@@ -64,6 +64,7 @@ export async function carregarNegociacaoNoAlcance(
 @injectable()
 export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof AvancarEtapaOutputSchema> {
 	readonly name = 'avancar_etapa'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = AvancarEtapaInputSchema
 	readonly outputSchema = AvancarEtapaOutputSchema
@@ -105,6 +106,7 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 					motivo: 'contrato deve ser registrado pelo financiamento',
 				})
 			}
+			const de = negociacao.etapa
 			negociacao.avancar()
 			if (destino && negociacao.etapa !== destino) throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 			await this.negociacoes.save(negociacao, transaction)
@@ -126,6 +128,15 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 					transaction,
 				)
 			}
+
+			// Pelo financiamento, a transação e o `ctx` são os do usecase de financiamento: a mudança
+			// de etapa fica registrada como ela mesma, e conta na execução de quem chamou.
+			await this.auditar(transaction, ctx, {
+				entidade: 'negociacao',
+				entidadeId: negociacao.id.value,
+				clienteId: negociacao.clienteId.value,
+				dados: { de, para: negociacao.etapa },
+			})
 
 			return { etapa: negociacao.etapa }
 		})

@@ -171,9 +171,9 @@ export const acessoDocumento = pgTable(
  * Quem de fato barra `UPDATE` e `DELETE`, dono incluído, é o trigger
  * `evento_documento_append_only`, também na migration — o `REVOKE` fica como defesa em
  * profundidade contra a Data API (PostgREST/Studio) e como documentação de intenção, não
- * como o mecanismo. `EventoAuditoria`, o agregado consultável da tela A12, é da task
- * 86e34a8w1; isto é o mesmo caminho que `redistribuicao` e `lead.motivo_liberacao` tomaram:
- * rastro concreto agora, migrado depois.
+ * como o mecanismo. Continua depois de `EventoAuditoria` existir, porque a B09 e a C03 leem
+ * daqui: abrir e baixar também gravam em `evento_auditoria`, na mesma transação — decisão de
+ * 18/09/2026, spec `2026-09-18-auditoria-design.md`.
  */
 export const eventoDocumento = pgTable(
 	'evento_documento',

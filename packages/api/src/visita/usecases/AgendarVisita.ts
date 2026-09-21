@@ -48,6 +48,7 @@ export class AgendarVisita extends Handler<
 	typeof AgendarVisitaOutputSchema
 > {
 	readonly name = 'agendar_visita'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = AgendarVisitaInputSchema
 	readonly outputSchema = AgendarVisitaOutputSchema
@@ -131,6 +132,17 @@ export class AgendarVisita extends Handler<
 				lembretesDevidos(TipoLembrete.CONFIRMACAO, visita.inicioEm),
 				transaction,
 			)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'visita',
+				entidadeId: visita.id.value,
+				clienteId: visita.clienteId.value,
+				dados: {
+					interesseId: visita.interesseId.value,
+					unidadeId: visita.unidadeId.value,
+					inicioEm: visita.inicioEm.toISOString(),
+				},
+			})
 
 			return {
 				id: visita.id.value,

@@ -10,7 +10,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { EncerrarSemPossibilidade } from './EncerrarSemPossibilidade'
 
 const CPF_A = '52998224725'
@@ -54,6 +54,17 @@ describe('EncerrarSemPossibilidade', () => {
 		const { estado } = await encerrar.execute({ id: leadId }, como(Papel.CORRETOR))
 
 		expect(estado).toBe(EstadoLead.SEM_POSSIBILIDADE)
+	})
+
+	it('deixa o evento de auditoria', async () => {
+		await encerrar.execute({ id: leadId }, como(Papel.CORRETOR))
+
+		const [evento] = await eventosDe('encerrar_sem_possibilidade')
+		expect(evento).toMatchObject({
+			entidade: 'lead',
+			entidadeId: leadId,
+			dados: { estado: EstadoLead.SEM_POSSIBILIDADE },
+		})
 	})
 
 	it('recusa lead que não existe', async () => {

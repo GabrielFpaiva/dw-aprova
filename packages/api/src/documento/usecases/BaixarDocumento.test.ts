@@ -18,6 +18,7 @@ import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import { BaixarDocumento } from './BaixarDocumento'
 import { ConfirmarAnexo, IniciarAnexo } from './index'
 
@@ -52,6 +53,8 @@ describe('BaixarDocumento — C07', () => {
 	let documentoId: string
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		documentos = new MockDocumentoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
@@ -176,6 +179,10 @@ describe('BaixarDocumento — C07', () => {
 		const [evento] = await eventos.listarPorDocumento(documentoId)
 		expect(evento?.acao).toBe(AcaoDocumento.DOWNLOAD)
 		expect(evento?.finalidade).toBe(FinalidadeDownload.ENVIAR_CAIXA)
+		expect((await eventosDe('baixar_documento'))[0]).toMatchObject({
+			entidadeId: documentoId,
+			dados: { finalidade: FinalidadeDownload.ENVIAR_CAIXA },
+		})
 	})
 
 	it('OUTRO sem descrição é recusado — a auditoria ficaria sem o que ler', async () => {

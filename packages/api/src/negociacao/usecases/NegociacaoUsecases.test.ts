@@ -9,6 +9,7 @@ import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import { AvancarEtapa, ListarNegociacoes, ObterMinhaNegociacao, ObterNegociacao } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -31,6 +32,8 @@ describe('negociacao · usecases', () => {
 	let unidadeId: string
 
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
+		await truncar(['evento_auditoria'])
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
 
@@ -67,6 +70,17 @@ describe('negociacao · usecases', () => {
 
 		expect(etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+
+	it('deixa o evento de auditoria com a etapa de onde saiu e para onde foi', async () => {
+		await avancar()
+
+		const [evento] = await eventosDe('avancar_etapa')
+		expect(evento).toMatchObject({
+			entidadeId: negociacaoId,
+			clienteId: CLIENTE,
+			dados: { de: EtapaNegociacao.INICIADA, para: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO },
+		})
 	})
 
 	it('o contrato assinado pelo financiamento reserva a unidade, e a entrega vende', async () => {

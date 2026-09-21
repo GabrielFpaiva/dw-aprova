@@ -1,5 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -28,6 +30,7 @@ export class CancelarSolicitacao extends Handler<
 	typeof CancelarSolicitacaoOutputSchema
 > {
 	readonly name = 'cancelar_solicitacao'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = CancelarSolicitacaoInputSchema
 	readonly outputSchema = CancelarSolicitacaoOutputSchema
@@ -35,6 +38,8 @@ export class CancelarSolicitacao extends Handler<
 	constructor(
 		private readonly solicitacoes: SolicitacaoRepository,
 		private readonly unidades: UnidadeRepository,
+		/** Só para achar o cliente do evento: a solicitação guarda a negociação, não o cliente. */
+		private readonly negociacoes: NegociacaoRepository,
 	) {
 		super()
 	}
@@ -56,6 +61,14 @@ export class CancelarSolicitacao extends Handler<
 			solicitacao.cancelar(usuario.id)
 			await devolverUnidadeNova(this.unidades, solicitacao, usuario.id, transaction)
 			await this.solicitacoes.save(solicitacao, transaction)
+
+			const negociacao = await this.negociacoes.findById(solicitacao.negociacaoId.value, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'solicitacao',
+				entidadeId: solicitacao.id.value,
+				clienteId: negociacao?.clienteId.value ?? null,
+				dados: { tipo: solicitacao.tipo, estado: solicitacao.estado },
+			})
 
 			return { estado: solicitacao.estado }
 		})

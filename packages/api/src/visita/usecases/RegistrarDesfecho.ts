@@ -32,6 +32,7 @@ export class RegistrarDesfecho extends Handler<
 	typeof RegistrarDesfechoOutputSchema
 > {
 	readonly name = 'registrar_desfecho_da_visita'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = RegistrarDesfechoInputSchema
 	readonly outputSchema = RegistrarDesfechoOutputSchema
@@ -53,6 +54,13 @@ export class RegistrarDesfecho extends Handler<
 			else visita.registrarAusencia()
 
 			await this.visitas.save(visita, transaction)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'visita',
+				entidadeId: visita.id.value,
+				clienteId: visita.clienteId.value,
+				dados: { compareceu: input.compareceu, estado: visita.estado },
+			})
 
 			return { estado: visita.estado }
 		})

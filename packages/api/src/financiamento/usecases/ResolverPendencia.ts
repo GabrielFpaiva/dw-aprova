@@ -9,14 +9,15 @@ import { z } from 'zod'
 import { EtapaProcesso, TipoRetorno } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository, RetornoCaixaRepository } from '../repositories'
-import { carregarProcesso } from './carregarProcesso'
+import { carregarProcessoDoCliente } from './carregarProcesso'
 import { EtapaOutput, IdInput } from './schemas'
 
 const Input = IdInput.extend({ retornoId: z.uuid() })
 const Output = EtapaOutput
 @injectable()
 export class ResolverPendencia extends Handler<typeof Input, typeof Output> {
-	readonly name = 'ResolverPendencia'
+	readonly name = 'resolver_pendencia'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
@@ -30,7 +31,13 @@ export class ResolverPendencia extends Handler<typeof Input, typeof Output> {
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
-			const p = await carregarProcesso(this.processos, this.negociacoes, input.id, contexto, true)
+			const { processo: p, clienteId } = await carregarProcessoDoCliente(
+				this.processos,
+				this.negociacoes,
+				input.id,
+				contexto,
+				true,
+			)
 			const retornos = await this.retornos.listarDoProcesso(p.id.value, tx)
 			const r = retornos.find(r => r.id.value === input.retornoId)
 			if (!r) throw new BaseError('RETORNO_NAO_ENCONTRADO')
@@ -45,6 +52,12 @@ export class ResolverPendencia extends Handler<typeof Input, typeof Output> {
 			if (!outras && p.etapa === EtapaProcesso.PENDENCIA) p.avancar(EtapaProcesso.EM_ANALISE)
 			else p.atualizar()
 			await this.processos.salvar(p, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'processo_caixa',
+				entidadeId: p.id.value,
+				clienteId: clienteId,
+				dados: { retornoId: input.retornoId, etapa: p.etapa },
+			})
 			return { etapa: p.etapa }
 		})
 	}

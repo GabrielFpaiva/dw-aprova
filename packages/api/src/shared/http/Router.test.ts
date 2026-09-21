@@ -16,6 +16,7 @@ const EcoOutput = z.object({ id: z.string(), nome: z.string(), origem: z.string(
 @injectable()
 class Eco extends Handler<typeof EcoInput, typeof EcoOutput> {
 	readonly name = 'eco'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = EcoInput
 	readonly outputSchema = EcoOutput
 	override readonly publico = true
@@ -32,6 +33,7 @@ const QuemOutput = z.object({ clienteId: z.string().nullable() })
 @injectable()
 class QuemSouEu extends Handler<typeof QuemInput, typeof QuemOutput> {
 	readonly name = 'quem_sou_eu'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = QuemInput
 	readonly outputSchema = QuemOutput
 	override readonly publico = true
@@ -44,6 +46,7 @@ class QuemSouEu extends Handler<typeof QuemInput, typeof QuemOutput> {
 @injectable()
 class SoAdmin extends Handler<typeof EcoInput, typeof EcoOutput> {
 	readonly name = 'so_admin'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = EcoInput
 	readonly outputSchema = EcoOutput
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
@@ -59,6 +62,7 @@ const NadaOutput = z.object({ ok: z.boolean() })
 @injectable()
 class Quebra extends Handler<typeof NadaInput, typeof NadaOutput> {
 	readonly name = 'quebra'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = NadaInput
 	readonly outputSchema = NadaOutput
 	override readonly publico = true
@@ -71,6 +75,7 @@ class Quebra extends Handler<typeof NadaInput, typeof NadaOutput> {
 @injectable()
 class Explode extends Handler<typeof NadaInput, typeof NadaOutput> {
 	readonly name = 'explode'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = NadaInput
 	readonly outputSchema = NadaOutput
 	override readonly publico = true

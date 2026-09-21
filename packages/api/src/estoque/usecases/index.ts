@@ -113,6 +113,7 @@ export class CriarEmpreendimento extends Handler<
 	typeof CriarEmpreendimentoOutputSchema
 > {
 	readonly name = 'criar_empreendimento'
+	readonly auditoria = 'registra'
 	readonly inputSchema = CriarEmpreendimentoInputSchema
 	readonly outputSchema = CriarEmpreendimentoOutputSchema
 	override readonly papeis = admin
@@ -120,9 +121,18 @@ export class CriarEmpreendimento extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const e = Empreendimento.criar(input)
-		await this.repo.save(e, ctx.tx)
-		return { id: e.id.value }
+		const op = async (tx: Transaction) => {
+			const e = Empreendimento.criar(input)
+			await this.repo.save(e, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'empreendimento',
+				entidadeId: e.id.value,
+				clienteId: null,
+				dados: { nome: e.nome },
+			})
+			return { id: e.id.value }
+		}
+		return ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op)
 	}
 }
 
@@ -144,6 +154,7 @@ export class EditarEmpreendimento extends Handler<
 	typeof EditarEmpreendimentoOutputSchema
 > {
 	readonly name = 'editar_empreendimento'
+	readonly auditoria = 'registra'
 	readonly inputSchema = EditarEmpreendimentoInputSchema
 	readonly outputSchema = EditarEmpreendimentoOutputSchema
 	override readonly papeis = admin
@@ -151,10 +162,20 @@ export class EditarEmpreendimento extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const atual = await this.repo.findById(input.id, ctx.tx)
-		if (!atual) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		const e = Empreendimento.restore({ ...input, publicado: atual.publicado })
-		await this.repo.updateMetadata(e, ctx.tx)
+		const op = async (tx: Transaction) => {
+			const atual = await this.repo.findById(input.id, tx)
+			if (!atual) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+			const e = Empreendimento.restore({ ...input, publicado: atual.publicado })
+			await this.repo.updateMetadata(e, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'empreendimento',
+				entidadeId: e.id.value,
+				clienteId: null,
+				dados: { nome: e.nome },
+			})
+			return e
+		}
+		const e = await (ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op))
 		return {
 			empreendimento: {
 				id: e.id.value,
@@ -176,7 +197,9 @@ export class PublicarEmpreendimento extends Handler<
 	typeof PublicacaoInputSchema,
 	typeof PublicacaoOutputSchema
 > {
-	readonly name: string = 'publicar_empreendimento'
+	/** União, e não `string`: o `OcultarEmpreendimento` sobrescreve, e o `auditar` precisa do literal. */
+	readonly name: 'publicar_empreendimento' | 'ocultar_empreendimento' = 'publicar_empreendimento'
+	readonly auditoria = 'registra'
 	readonly inputSchema = PublicacaoInputSchema
 	readonly outputSchema = PublicacaoOutputSchema
 	override readonly papeis = admin
@@ -184,10 +207,19 @@ export class PublicarEmpreendimento extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const e = await this.repo.findById(input.id, ctx.tx)
-		if (!e) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		await this.repo.updatePublicacao(input.id, input.publicado, ctx.tx)
-		return { publicado: input.publicado }
+		const op = async (tx: Transaction) => {
+			const e = await this.repo.findById(input.id, tx)
+			if (!e) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+			await this.repo.updatePublicacao(input.id, input.publicado, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'empreendimento',
+				entidadeId: input.id,
+				clienteId: null,
+				dados: { publicado: input.publicado },
+			})
+			return { publicado: input.publicado }
+		}
+		return ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op)
 	}
 }
 @injectable()
@@ -215,6 +247,7 @@ export class ListarEmpreendimentos extends Handler<
 	typeof ListarEmpreendimentosOutputSchema
 > {
 	readonly name = 'listar_empreendimentos'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ListarEmpreendimentosInputSchema
 	readonly outputSchema = ListarEmpreendimentosOutputSchema
 	constructor(
@@ -239,6 +272,7 @@ export class ObterEmpreendimento extends Handler<
 	typeof ObterEmpreendimentoOutputSchema
 > {
 	readonly name = 'obter_empreendimento'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ObterEmpreendimentoInputSchema
 	readonly outputSchema = ObterEmpreendimentoOutputSchema
 	constructor(
@@ -260,6 +294,7 @@ export const CriarUnidadeOutputSchema = z.object({ unidade: z.object(unidadeView
 @injectable()
 export class CriarUnidade extends Handler<typeof CriarUnidadeInputSchema, typeof CriarUnidadeOutputSchema> {
 	readonly name = 'criar_unidade'
+	readonly auditoria = 'registra'
 	readonly inputSchema = CriarUnidadeInputSchema
 	readonly outputSchema = CriarUnidadeOutputSchema
 	override readonly papeis = admin
@@ -270,21 +305,28 @@ export class CriarUnidade extends Handler<typeof CriarUnidadeInputSchema, typeof
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		if (!(await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)))
-			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		if (
-			await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, undefined, ctx.tx)
-		)
-			throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
-		const u = Unidade.criar(input)
-		try {
-			await this.repo.save(u, ctx.tx)
-		} catch (e) {
-			if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
+		const op = async (tx: Transaction): Promise<this['output']> => {
+			if (!(await this.empreendimentos.findById(input.empreendimentoId, tx)))
+				throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+			if (await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, undefined, tx))
 				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
-			throw e
+			const u = Unidade.criar(input)
+			try {
+				await this.repo.save(u, tx)
+			} catch (e) {
+				if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
+					throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+				throw e
+			}
+			await this.auditar(tx, ctx, {
+				entidade: 'unidade',
+				entidadeId: u.id.value,
+				clienteId: null,
+				dados: { empreendimentoId: input.empreendimentoId, bloco: input.bloco, numero: input.numero },
+			})
+			return { unidade: view(u) }
 		}
-		return { unidade: view(u) }
+		return ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op)
 	}
 }
 
@@ -296,6 +338,7 @@ export class EditarUnidade extends Handler<
 	typeof EditarUnidadeOutputSchema
 > {
 	readonly name = 'editar_unidade'
+	readonly auditoria = 'registra'
 	readonly inputSchema = EditarUnidadeInputSchema
 	readonly outputSchema = EditarUnidadeOutputSchema
 	override readonly papeis = admin
@@ -306,21 +349,30 @@ export class EditarUnidade extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const atual = await this.repo.findById(input.id, ctx.tx)
-		if (!atual) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
-		if (!(await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)))
-			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		if (await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, input.id, ctx.tx))
-			throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
-		const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
-		try {
-			await this.repo.updateMetadata(u, ctx.tx)
-		} catch (e) {
-			if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
+		const op = async (tx: Transaction): Promise<this['output']> => {
+			const atual = await this.repo.findById(input.id, tx)
+			if (!atual) throw new BaseError<ApplicationErrors>('UNIDADE_NAO_ENCONTRADA')
+			if (!(await this.empreendimentos.findById(input.empreendimentoId, tx)))
+				throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
+			if (await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, input.id, tx))
 				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
-			throw e
+			const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
+			try {
+				await this.repo.updateMetadata(u, tx)
+			} catch (e) {
+				if (ehViolacaoDeUnicidade(e, CONSTRAINT.UNIDADE_EMPREENDIMENTO_BLOCO_NUMERO_UNICO))
+					throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
+				throw e
+			}
+			await this.auditar(tx, ctx, {
+				entidade: 'unidade',
+				entidadeId: u.id.value,
+				clienteId: null,
+				dados: { empreendimentoId: input.empreendimentoId, bloco: input.bloco, numero: input.numero },
+			})
+			return { unidade: view(u) }
 		}
-		return { unidade: view(u) }
+		return ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op)
 	}
 }
 
@@ -332,6 +384,7 @@ export class ListarUnidades extends Handler<
 	typeof ListarUnidadesOutputSchema
 > {
 	readonly name = 'listar_unidades'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ListarUnidadesInputSchema
 	readonly outputSchema = ListarUnidadesOutputSchema
 	constructor(
@@ -357,6 +410,7 @@ export const BloqueioOutputSchema = z.object({ unidade: z.object(unidadeView) })
 @injectable()
 export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof BloqueioOutputSchema> {
 	readonly name = 'bloquear_unidade'
+	readonly auditoria = 'registra'
 	readonly inputSchema = BloqueioInputSchema
 	readonly outputSchema = BloqueioOutputSchema
 	override readonly papeis = admin
@@ -394,6 +448,12 @@ export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof 
 				},
 				tx,
 			)
+			await this.auditar(tx, ctx, {
+				entidade: 'unidade',
+				entidadeId: u.id.value,
+				clienteId: null,
+				dados: { de, para: u.estado, motivo },
+			})
 			return { unidade: view(u) }
 		}
 		return ctx.tx ? operation(ctx.tx) : this.repo.withTransaction(operation)
@@ -402,6 +462,7 @@ export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof 
 @injectable()
 export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof BloqueioOutputSchema> {
 	readonly name = 'liberar_unidade'
+	readonly auditoria = 'registra'
 	readonly inputSchema = BloqueioInputSchema
 	readonly outputSchema = BloqueioOutputSchema
 	override readonly papeis = admin
@@ -431,6 +492,12 @@ export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof B
 				},
 				tx,
 			)
+			await this.auditar(tx, ctx, {
+				entidade: 'unidade',
+				entidadeId: u.id.value,
+				clienteId: null,
+				dados: { de, para: u.estado },
+			})
 			return { unidade: view(u) }
 		}
 		return ctx.tx ? operation(ctx.tx) : this.repo.withTransaction(operation)
@@ -456,6 +523,7 @@ export class ObterHistoricoDaUnidade extends Handler<
 	typeof ObterHistoricoOutputSchema
 > {
 	readonly name = 'obter_historico_unidade'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ObterHistoricoInputSchema
 	readonly outputSchema = ObterHistoricoOutputSchema
 	override readonly papeis = admin

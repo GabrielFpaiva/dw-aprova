@@ -29,6 +29,7 @@ export const ObterJornadaOutputSchema = z.object({
 @injectable()
 export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof ObterJornadaOutputSchema> {
 	readonly name = 'obter_jornada'
+	readonly auditoria = 'somente-leitura'
 	/**
 	 * Público no sentido de não exigir conta — o cliente não tem uma. Exige, sim, o token
 	 * curto que a identificação emitiu, e quem cobra isso é o `handle`: o `Handler` só sabe

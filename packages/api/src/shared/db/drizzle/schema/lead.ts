@@ -9,8 +9,10 @@ import { usuario } from './usuario'
  * `cliente_id` é unique: o bloqueio só acontece saindo de CPF_INFORMADO e a jornada não
  * volta para lá, então a mesma pessoa não é bloqueada duas vezes.
  *
- * `motivo_liberacao`, `liberado_por` e `liberado_em` são o rastro que a regra de auditoria
- * exige enquanto `EventoAuditoria` não existe. `text` no motivo porque é texto livre que o
+ * `motivo_liberacao`, `liberado_por` e `liberado_em` nasceram como o rastro da regra de
+ * auditoria antes de `EventoAuditoria` existir. Continuam — a liberação também grava em
+ * `evento_auditoria`, que é o que a auditoria consulta (spec `2026-09-18-auditoria-design.md`).
+ * `text` no motivo porque é texto livre que o
  * corretor escreve, e cortar em 255 seria arbitrário.
  *
  * As três colunas seguem nuláveis porque lead que nunca foi liberado não tem o que gravar

@@ -42,6 +42,7 @@ export class ListarDevolvidosDoCorretor extends Handler<
 	typeof ListarDevolvidosDoCorretorOutputSchema
 > {
 	readonly name = 'listar_devolvidos_do_corretor'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = ListarDevolvidosDoCorretorInputSchema
 	readonly outputSchema = ListarDevolvidosDoCorretorOutputSchema
