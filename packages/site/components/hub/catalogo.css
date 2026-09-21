@@ -828,7 +828,7 @@
 	display: flex;
 	gap: 12px;
 	align-items: center;
-	padding: 11px 20px;
+	padding: var(--dado-respiro, 11px) 20px;
 	font-size: 14px;
 }
 
@@ -896,4 +896,67 @@
 .dwhub-solicitacao-acoes {
 	display: flex;
 	gap: 10px;
+}
+
+.dwhub-painel-cabecalho[data-compacto] {
+	padding: 14px 20px;
+}
+
+.dwhub-documentos {
+	padding: 0;
+	list-style: none;
+}
+
+/* Checklist de documentos (A08 · Itens, F47qj) */
+.dwhub-documento {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 10px 20px;
+	font-size: 14px;
+}
+
+.dwhub-documento-marca {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+}
+
+.dwhub-documento-nome {
+	flex: 1;
+}
+
+.dwhub-documento strong {
+	font-weight: 700;
+}
+
+.dwhub-documento[data-tom="green"] .dwhub-documento-marca {
+	background: var(--green-soft);
+	color: var(--green);
+}
+
+.dwhub-documento[data-tom="green"] strong {
+	color: var(--green-dark);
+}
+
+.dwhub-documento[data-tom="warn"] .dwhub-documento-marca {
+	background: var(--warn-soft);
+}
+
+.dwhub-documento[data-tom="warn"] .dwhub-documento-marca,
+.dwhub-documento[data-tom="warn"] strong {
+	color: var(--warn);
+}
+
+.dwhub-documento[data-tom="danger"] .dwhub-documento-marca {
+	background: var(--danger-soft);
+}
+
+.dwhub-documento[data-tom="danger"] .dwhub-documento-marca,
+.dwhub-documento[data-tom="danger"] strong {
+	color: var(--danger);
 }
