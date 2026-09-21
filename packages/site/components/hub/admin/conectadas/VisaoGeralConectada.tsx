@@ -1,7 +1,8 @@
 'use client'
 
 import { Plus } from 'lucide-react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { decidirSolicitacao } from '@/lib/hub/acoes'
+import { useLeitura } from '@/lib/hub/api'
 import { mesPorExtenso, tempoDesde } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { VisaoGeralAdmin } from '../VisaoGeral'
@@ -34,16 +35,7 @@ export function VisaoGeralConectada({ iniciais }: { iniciais: string }) {
 	const maisAntiga = decisoes[0]
 
 	async function decidir(id: string, decisao: 'aprovar' | 'recusar') {
-		if (decisao === 'aprovar') {
-			await chamarApi(`/solicitacoes/${id}/aprovar`, { metodo: 'POST', corpo: {} })
-		} else {
-			// Provisório: recusar exige motivo e o pen não desenha onde escrevê-lo. Lacuna de
-			// desenho registrada na PR; troca por um diálogo quando ele existir.
-			const motivo = window.prompt('Motivo da recusa')?.trim()
-			if (!motivo) return
-			await chamarApi(`/solicitacoes/${id}/recusar`, { metodo: 'POST', corpo: { motivo } })
-		}
-		leitura.recarregar()
+		if (await decidirSolicitacao(id, decisao)) leitura.recarregar()
 	}
 
 	return (

@@ -6,16 +6,7 @@ import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/format
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
 import { Cliente } from '../Cliente'
-
-type Passo =
-	| 'INTERESSE_RECEBIDO'
-	| 'CONTATO_REALIZADO'
-	| 'VISITA_AGENDADA'
-	| 'UNIDADE_ESCOLHIDA'
-	| 'NEGOCIACAO_INICIADA'
-	| 'FINANCIAMENTO'
-	| 'CONTRATO_ASSINADO'
-	| 'IMOVEL_ENTREGUE'
+import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
 /** O que `GET /hub/admin/clientes/:id` devolve (DetalheDoClienteOutputSchema, na API). */
 interface DetalheLido {
@@ -28,7 +19,12 @@ interface DetalheLido {
 		etapa: EtapaCliente
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
-	jornada: { passo: Passo; estado: 'feito' | 'atual' | 'futuro'; em: Date | null; detalhe: string | null }[]
+	jornada: {
+		passo: PassoDaJornada
+		estado: 'feito' | 'atual' | 'futuro'
+		em: Date | null
+		detalhe: string | null
+	}[]
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
 	unidade: {
 		empreendimentoId: string
@@ -41,17 +37,6 @@ interface DetalheLido {
 		valor: string
 		estado: string
 	} | null
-}
-
-const TITULO_DO_PASSO: Record<Passo, string> = {
-	INTERESSE_RECEBIDO: 'Interesse recebido',
-	CONTATO_REALIZADO: 'Contato realizado',
-	VISITA_AGENDADA: 'Visita agendada',
-	UNIDADE_ESCOLHIDA: 'Cliente escolheu a unidade',
-	NEGOCIACAO_INICIADA: 'Negociação iniciada',
-	FINANCIAMENTO: 'Financiamento em andamento',
-	CONTRATO_ASSINADO: 'Contrato assinado',
-	IMOVEL_ENTREGUE: 'Imóvel entregue',
 }
 
 /** Como a situação da unidade se lê do ponto de vista deste cliente. */

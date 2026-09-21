@@ -37,7 +37,10 @@ export type SituacaoNegociacao =
 	| 'FINANCIAMENTO'
 	| 'PENDENCIA_CAIXA'
 	| 'TROCA_SOLICITADA'
+	| 'CANCELAMENTO_SOLICITADO'
 	| 'CONTRATO_ASSINADO'
+	| 'ENTREGUE'
+	| 'CANCELADA'
 
 export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; tom: TomSelo }> = {
 	INICIADA: { rotulo: 'Negociação iniciada', tom: 'info' },
@@ -46,7 +49,10 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
 	PENDENCIA_CAIXA: { rotulo: 'Pendência Caixa', tom: 'danger' },
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
+	CANCELAMENTO_SOLICITADO: { rotulo: 'Cancelamento solicitado', tom: 'danger' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
+	ENTREGUE: { rotulo: 'Imóvel entregue', tom: 'green' },
+	CANCELADA: { rotulo: 'Cancelada', tom: 'neutro' },
 }
 
 /**

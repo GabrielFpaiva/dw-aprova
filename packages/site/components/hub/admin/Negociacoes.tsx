@@ -21,6 +21,8 @@ const ABAS: { id: AbaNegociacoes; rotulo: string }[] = [
 export interface NegociacaoNaLista {
 	id: string
 	cliente: string
+	/** Para onde o nome leva (o detalhe, A06). */
+	href?: string
 	/** "Reserva do Vale · T2 · 704" */
 	unidade: string
 	corretor: string
@@ -77,7 +79,13 @@ export function Negociacoes(props: NegociacoesProps) {
 					linhas={props.negociacoes.map(n => ({
 						id: n.id,
 						celulas: [
-							n.cliente,
+							n.href ? (
+								<a key="cliente" className="dwhub-celula-link" href={n.href}>
+									{n.cliente}
+								</a>
+							) : (
+								n.cliente
+							),
 							n.unidade,
 							n.corretor,
 							n.valor,
