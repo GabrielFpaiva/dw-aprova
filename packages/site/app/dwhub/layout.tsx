@@ -1,4 +1,5 @@
 import './heroui.css'
+import './tokens.css'
 
 /**
  * Hub (telas de autenticacao — docs/superpowers/specs/2026-09-18-telas-de-autenticacao-design.md).

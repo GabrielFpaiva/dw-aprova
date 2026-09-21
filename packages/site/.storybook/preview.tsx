@@ -2,6 +2,7 @@ import type { Preview } from '@storybook/nextjs-vite'
 import { Nunito_Sans } from 'next/font/google'
 import '../app/globals.css'
 import '../app/dwhub/heroui.css'
+import '../app/dwhub/tokens.css'
 
 // A mesma fonte do app/layout.tsx. Fonte diferente vira diff em toda linha de texto da régua.
 const nunito = Nunito_Sans({
