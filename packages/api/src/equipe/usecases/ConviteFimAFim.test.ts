@@ -6,7 +6,7 @@ import { AceitarConvite, ConvidarUsuario } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
-import { semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
 
 const SENHA = 'uma-senha-bem-comprida-1234'
 
@@ -76,6 +76,28 @@ describe('convite de ponta a ponta', () => {
 
 		/** E o convite foi invalidado na mesma transação. */
 		expect(await convites.findPendentePorEmail(email)).toBeNull()
+	})
+
+	/**
+	 * O aceite não tem sessão: quem age é a pessoa que nasce nele. O autor é ela, com nome e
+	 * papel lidos na mesma transação que a criou — e nem senha nem token vão para a auditoria.
+	 */
+	it('o aceite é auditado em nome de quem aceitou', async () => {
+		const email = `corretor-${randomUUID()}@dwimoveisjp.com.br`
+		const { token } = await convidar.execute({ nome: 'Novato', email, papel: Papel.CORRETOR }, admin)
+		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+
+		const [evento] = await eventosDe('aceitar_convite')
+		expect(evento).toMatchObject({
+			autorTipo: 'USUARIO',
+			autorId: usuarioId,
+			autorNome: 'Novato',
+			autorPapel: Papel.CORRETOR,
+			entidadeId: usuarioId,
+			dados: { papel: Papel.CORRETOR },
+		})
+		expect(JSON.stringify(evento)).not.toContain(SENHA)
+		expect(JSON.stringify(evento)).not.toContain(token)
 	})
 
 	it('o código do corretor é único no banco entre dois corretores', async () => {

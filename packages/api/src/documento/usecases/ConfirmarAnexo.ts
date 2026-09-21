@@ -36,6 +36,7 @@ export class ConfirmarAnexo extends Handler<
 	typeof ConfirmarAnexoOutputSchema
 > {
 	readonly name = 'confirmar_anexo'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ConfirmarAnexoInputSchema
 	readonly outputSchema = ConfirmarAnexoOutputSchema
@@ -82,6 +83,12 @@ export class ConfirmarAnexo extends Handler<
 
 			atual.confirmarEnvio()
 			await this.documentos.save(atual, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: atual.id.value,
+				clienteId: atual.clienteId.value,
+				dados: { tipo: atual.tipo, situacao: atual.situacao },
+			})
 
 			return { situacao: atual.situacao }
 		})

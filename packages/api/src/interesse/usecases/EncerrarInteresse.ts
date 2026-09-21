@@ -19,6 +19,7 @@ export class EncerrarInteresse extends Handler<
 	typeof EncerrarInteresseOutputSchema
 > {
 	readonly name = 'encerrar_interesse'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = EncerrarInteresseInputSchema
 	readonly outputSchema = EncerrarInteresseOutputSchema
@@ -38,6 +39,12 @@ export class EncerrarInteresse extends Handler<
 
 			interesse.encerrar()
 			await this.interesses.save(interesse, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'interesse',
+				entidadeId: interesse.id.value,
+				clienteId: interesse.clienteId.value,
+				dados: { unidadeId: interesse.unidadeId.value, estado: interesse.estado },
+			})
 
 			return { estado: interesse.estado }
 		})

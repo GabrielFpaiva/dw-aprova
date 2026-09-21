@@ -20,6 +20,7 @@ const ArquivoOutput = z.object({
 @injectable()
 class ArquivoUsecase extends Handler<typeof ArquivoInput, typeof ArquivoOutput> {
 	readonly name = 'arquivo_usecase'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ArquivoInput
 	readonly outputSchema = ArquivoOutput
 	override readonly publico = true
@@ -32,6 +33,7 @@ class ArquivoUsecase extends Handler<typeof ArquivoInput, typeof ArquivoOutput> 
 @injectable()
 class ArquivoQueFalha extends Handler<typeof ArquivoInput, typeof ArquivoOutput> {
 	readonly name = 'arquivo_que_falha'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ArquivoInput
 	readonly outputSchema = ArquivoOutput
 	override readonly publico = true

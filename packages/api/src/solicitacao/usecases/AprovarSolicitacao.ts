@@ -138,6 +138,7 @@ export class AprovarSolicitacao extends Handler<
 	typeof AprovarSolicitacaoOutputSchema
 > {
 	readonly name = 'aprovar_solicitacao'
+	readonly auditoria = 'registra'
 	/** Decisão comercial, mesmo quando move unidade. O de imóveis cuida do estoque. */
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = DecidirInputSchema
@@ -216,6 +217,12 @@ export class AprovarSolicitacao extends Handler<
 				)
 				await this.solicitacoes.save(solicitacao, transaction)
 
+				await this.auditar(transaction, ctx, {
+					entidade: 'solicitacao',
+					entidadeId: solicitacao.id.value,
+					clienteId: negociacao.clienteId.value,
+					dados: { tipo: solicitacao.tipo, estado: solicitacao.estado },
+				})
 				return { estado: solicitacao.estado, etapa: negociacao.etapa }
 			}
 
@@ -257,6 +264,12 @@ export class AprovarSolicitacao extends Handler<
 			await this.negociacoes.save(negociacao, transaction)
 			await this.solicitacoes.save(solicitacao, transaction)
 
+			await this.auditar(transaction, ctx, {
+				entidade: 'solicitacao',
+				entidadeId: solicitacao.id.value,
+				clienteId: negociacao.clienteId.value,
+				dados: { tipo: solicitacao.tipo, estado: solicitacao.estado },
+			})
 			return { estado: solicitacao.estado, etapa: negociacao.etapa }
 		})
 	}

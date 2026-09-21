@@ -90,6 +90,7 @@ export class AbrirSolicitacao extends Handler<
 	typeof AbrirSolicitacaoOutputSchema
 > {
 	readonly name = 'abrir_solicitacao'
+	readonly auditoria = 'registra'
 	/** Quem pede é quem conduz a venda. O administrador decide, e decidir é outro usecase. */
 	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = AbrirSolicitacaoInputSchema
@@ -188,6 +189,13 @@ export class AbrirSolicitacao extends Handler<
 				}
 				throw erro
 			}
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'solicitacao',
+				entidadeId: solicitacao.id.value,
+				clienteId: negociacao.clienteId.value,
+				dados: { tipo: solicitacao.tipo, estado: solicitacao.estado },
+			})
 
 			return { id: solicitacao.id.value }
 		})

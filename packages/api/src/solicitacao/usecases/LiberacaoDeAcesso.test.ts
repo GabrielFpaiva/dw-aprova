@@ -116,7 +116,7 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute({ id }, admin)
 
 	const recusar = (id: string, motivo: string) =>
-		new RecusarSolicitacao(solicitacoes, unidades).execute({ id, motivo }, admin)
+		new RecusarSolicitacao(solicitacoes, unidades, negociacoes).execute({ id, motivo }, admin)
 
 	it('pedir liberação de negociação ainda aberta é recusado', async () => {
 		await negociacaoAberta()

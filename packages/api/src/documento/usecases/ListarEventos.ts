@@ -46,6 +46,7 @@ export class ListarEventos extends Handler<
 	typeof ListarEventosOutputSchema
 > {
 	readonly name = 'listar_eventos'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = ListarEventosInputSchema
 	readonly outputSchema = ListarEventosOutputSchema

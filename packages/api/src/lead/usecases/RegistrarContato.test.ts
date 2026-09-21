@@ -10,7 +10,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { RegistrarContato } from './RegistrarContato'
 
 const CPF_A = '52998224725'
@@ -58,6 +58,18 @@ describe('RegistrarContato', () => {
 
 		expect(estado).toBe(EstadoLead.CONTATO_PENDENTE)
 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+	})
+
+	it('deixa o evento de auditoria com o estado novo', async () => {
+		await registrarContato.execute({ id: leadId, estado: EstadoLead.CONTATO_PENDENTE }, como(Papel.CORRETOR))
+
+		const [evento] = await eventosDe('registrar_contato')
+		expect(evento).toMatchObject({
+			entidade: 'lead',
+			entidadeId: leadId,
+			autorId: CORRETOR_ID,
+			dados: { estado: EstadoLead.CONTATO_PENDENTE },
+		})
 	})
 
 	it('recusa salto inválido', async () => {

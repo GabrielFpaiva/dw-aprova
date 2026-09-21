@@ -31,6 +31,7 @@ export class EditarPermissoes extends Handler<
 	typeof EditarPermissoesOutputSchema
 > {
 	readonly name = 'editar_permissoes'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = EditarPermissoesInputSchema
 	readonly outputSchema = EditarPermissoesOutputSchema
@@ -51,8 +52,16 @@ export class EditarPermissoes extends Handler<
 				await garantirQueNaoEOUltimoAdmin(this.usuarioRepository, alvo, transaction)
 			}
 
+			const de = alvo.papel
 			alvo.trocarPapel(input.papel)
 			await this.usuarioRepository.save(alvo, transaction)
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'usuario',
+				entidadeId: alvo.id.value,
+				clienteId: null,
+				dados: { de, para: alvo.papel },
+			})
 
 			return { id: alvo.id.value, papel: alvo.papel as PapelInterno }
 		})

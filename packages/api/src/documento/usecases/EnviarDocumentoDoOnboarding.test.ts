@@ -8,6 +8,7 @@ import { MockJornadaRepository } from '@jornada/repositories'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -31,7 +32,9 @@ describe('envio de documento do onboarding', () => {
 	let jornadas: MockJornadaRepository
 	let storage: MockDocumentoStorage
 
-	beforeEach(() => {
+	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		documentos = new MockDocumentoRepository()
 		jornadas = new MockJornadaRepository()
 		storage = new MockDocumentoStorage()
@@ -66,6 +69,20 @@ describe('envio de documento do onboarding', () => {
 		const { documentoId } = await enviar()
 
 		expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.CONTRACHEQUE)
+	})
+
+	it('deixa o evento em nome do próprio cliente, pelo token', async () => {
+		await semear(TipoRenda.CLT)
+
+		const { documentoId } = await enviar()
+
+		expect((await eventosDe('enviar_documento_do_onboarding'))[0]).toMatchObject({
+			entidadeId: documentoId,
+			clienteId: CLIENTE,
+			autorTipo: 'CLIENTE',
+			autorId: CLIENTE,
+			dados: { tipo: TipoDocumento.CONTRACHEQUE },
+		})
 	})
 
 	it('o autônomo manda extrato', async () => {

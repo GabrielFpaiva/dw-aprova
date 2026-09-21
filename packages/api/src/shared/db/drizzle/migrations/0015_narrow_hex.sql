@@ -7,5 +7,4 @@ CREATE TABLE "acesso_negado" (
 );
 --> statement-breakpoint
 ALTER TABLE "acesso_negado" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "acesso_negado" ADD CONSTRAINT "acesso_negado_usuario_id_usuario_id_fk" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuario"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "acesso_negado_usuario_idx" ON "acesso_negado" USING btree ("usuario_id");

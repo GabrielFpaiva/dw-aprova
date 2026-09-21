@@ -32,6 +32,7 @@ export const MeuPerfilOutputSchema = z.object({
 @injectable()
 export class MeuPerfil extends Handler<typeof MeuPerfilInputSchema, typeof MeuPerfilOutputSchema> {
 	readonly name = 'meu_perfil'
+	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = MeuPerfilInputSchema
 	readonly outputSchema = MeuPerfilOutputSchema
 

@@ -1,5 +1,6 @@
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
+import { transacaoEmMemoria } from '@shared/auditoria/memoria'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import type { FiltroEmpreendimento, FiltroUnidade, UnidadeHistorico } from './EstoqueRepository'
@@ -33,6 +34,9 @@ const copiarUnidade = (u: Unidade) =>
 @injectable()
 export class MockEmpreendimentoRepository extends EmpreendimentoRepository {
 	private readonly registros = new Map<string, Empreendimento>()
+	async withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+		return fn(transacaoEmMemoria())
+	}
 	async findById(id: string): Promise<Empreendimento | null> {
 		const e = this.registros.get(id)
 		return e ? copiarEmpreendimento(e) : null
@@ -174,7 +178,8 @@ export class MockUnidadeRepository extends UnidadeRepository {
 		const registros = new Map([...this.registros].map(([id, u]) => [id, copiarUnidade(u)]))
 		const historico = structuredClone(this.historico)
 		try {
-			return await fn({} as Transaction)
+			// Transação em memória, e não `{}`: a auditoria reconhece a marca e não vai ao banco.
+			return await fn(transacaoEmMemoria())
 		} catch (error) {
 			this.registros.clear()
 			for (const [id, u] of registros) this.registros.set(id, u)

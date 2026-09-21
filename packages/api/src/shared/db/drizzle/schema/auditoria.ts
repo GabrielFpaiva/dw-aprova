@@ -1,27 +1,45 @@
-import { index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
-import { usuario } from './usuario'
+import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const autorTipo = pgEnum('autor_tipo', ['USUARIO', 'CLIENTE', 'SISTEMA'])
 
 /**
- * O rastro de cada vez que o `Handler` recusou um papel — o que sustenta o aviso da tela 05
- * ("Sem permissão") de que a tentativa fica registrada.
+ * Toda escrita da API, uma linha por ação. A tela A12 lê tudo; a aba de histórico do cliente
+ * (tela 24) lê por `cliente_id`.
  *
- * Append-only, e por isso sem `updated_at`, no mesmo molde de `redistribuicao`. `papel` fica
- * copiado aqui, e não só resolvido por `usuarioId`, porque `EditarPermissoes` muda o papel
- * depois — o registro tem que continuar dizendo qual papel foi recusado naquele instante.
+ * Append-only de verdade, pelo mesmo caminho de `evento_documento`: o trigger
+ * `evento_auditoria_append_only` da migration barra `UPDATE` e `DELETE` inclusive para
+ * `postgres`, a dona da tabela e a role que a API usa. O `REVOKE` fica como defesa em
+ * profundidade contra a Data API.
  *
- * `enableRLS()` sem policy pelo mesmo motivo das outras: fecha a tabela para a Data API do
- * Supabase.
+ * **Sem FK em nenhum id.** Autor, entidade e cliente são apontados, não referenciados: a
+ * auditoria tem de sobreviver a qualquer remoção, e por isso o nome e o papel do autor são
+ * copiados no momento da ação (ver o comentário de `usuario`).
+ *
+ * `dados` é o que a ação decide e a linha da entidade não conta sozinha — o motivo da
+ * liberação, a etapa de/para. O formato de cada ação é tipado em `shared/auditoria`.
+ *
+ * Os rastros que já existiam (`redistribuicao`, `lead.motivo_liberacao`, `evento_documento`,
+ * `acesso_documento`) continuam: regras de negócio os leem. As mesmas ações passam a gravar
+ * aqui também. Decidido em 18/09/2026 — spec `2026-09-18-auditoria-design.md`.
  */
-export const acessoNegado = pgTable(
-	'acesso_negado',
+export const eventoAuditoria = pgTable(
+	'evento_auditoria',
 	{
 		id: uuid('id').primaryKey(),
-		usuarioId: uuid('usuario_id')
-			.notNull()
-			.references(() => usuario.id),
-		papel: varchar('papel', { length: 24 }).notNull(),
-		usecase: varchar('usecase', { length: 120 }).notNull(),
-		negadoEm: timestamp('negado_em', { withTimezone: true }).notNull().defaultNow(),
+		/** O `name` do usecase — estável, e já existe em cada um. */
+		acao: text('acao').notNull(),
+		autorTipo: autorTipo('autor_tipo').notNull(),
+		autorId: uuid('autor_id'),
+		autorNome: text('autor_nome'),
+		autorPapel: text('autor_papel'),
+		entidade: text('entidade').notNull(),
+		entidadeId: uuid('entidade_id').notNull(),
+		clienteId: uuid('cliente_id'),
+		dados: jsonb('dados').$type<Record<string, unknown>>().notNull(),
+		em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('acesso_negado_usuario_idx').on(table.usuarioId)],
+	table => [
+		index('evento_auditoria_cliente_idx').on(table.clienteId, table.em),
+		index('evento_auditoria_em_idx').on(table.em),
+	],
 ).enableRLS()

@@ -6,6 +6,7 @@ import { Jornada } from '@jornada/entities'
 import { TipoRenda } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
 import { MockDocumentoStorage } from '@shared/storage'
+import { eventosDe, truncar } from '@test/support'
 import { ConfirmarDocumentoDoOnboarding } from './ConfirmarDocumentoDoOnboarding'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
 
@@ -19,6 +20,8 @@ describe('confirmação do onboarding', () => {
 	let handler: ConfirmarDocumentoDoOnboarding
 	let id: string
 	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
 		documentos = new MockDocumentoRepository()
 		jornadas = new MockJornadaRepository()
 		storage = new MockDocumentoStorage()
@@ -47,6 +50,12 @@ describe('confirmação do onboarding', () => {
 		const resposta = await handler.execute({ id }, { clienteId: CLIENTE })
 		expect(resposta.documentosEnviados).toBe(1)
 		expect(resposta.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+		expect(
+			(await eventosDe('confirmar_documento_do_onboarding')).map(e => [e.autorTipo, e.dados.retomada]),
+		).toEqual([
+			['CLIENTE', false],
+			['CLIENTE', true],
+		])
 	})
 	it('usa somente o cliente autenticado e esconde documento de outro cliente', async () => {
 		await expect(handler.execute({ id }, {})).rejects.toMatchObject({ code: 'NAO_AUTENTICADO' })

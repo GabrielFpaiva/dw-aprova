@@ -37,6 +37,7 @@ export const ListarLeadsOutputSchema = z.object({
 @injectable()
 export class ListarLeads extends Handler<typeof ListarLeadsInputSchema, typeof ListarLeadsOutputSchema> {
 	readonly name = 'listar_leads'
+	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ListarLeadsInputSchema
 	readonly outputSchema = ListarLeadsOutputSchema

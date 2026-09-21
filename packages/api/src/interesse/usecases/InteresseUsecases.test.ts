@@ -9,6 +9,7 @@ import { MockInteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { eventosDe, truncar } from '@test/support'
 import {
 	AvancarInteresse,
 	carregarNoAlcance,
@@ -48,6 +49,8 @@ describe('interesse · usecases', () => {
 	let unidadeId: string
 
 	beforeEach(async () => {
+		// Os repositórios são Mock, mas o evento vai ao Postgres pela transação do `Handler`.
+		await truncar(['evento_auditoria'])
 		interesses = new MockInteresseRepository()
 		clientes = new MockClienteRepository()
 		unidades = new MockUnidadeRepository()
@@ -148,6 +151,27 @@ describe('interesse · usecases', () => {
 		const { estado } = await new EncerrarInteresse(interesses).execute({ id }, corretor)
 
 		expect(estado).toBe(EstadoInteresse.NAO_SELECIONADO)
+	})
+
+	it('registrar, avançar e encerrar deixam evento, cada um com o estado em que o interesse ficou', async () => {
+		const { id } = await registrar()
+		await new AvancarInteresse(interesses).execute({ id }, corretor)
+		await new EncerrarInteresse(interesses).execute({ id }, corretor)
+
+		expect((await eventosDe('registrar_interesse'))[0]).toMatchObject({
+			entidadeId: id,
+			clienteId,
+			autorTipo: 'CLIENTE',
+			dados: { unidadeId, estado: EstadoInteresse.RECEBIDO },
+		})
+		expect((await eventosDe('avancar_interesse'))[0]?.dados).toEqual({
+			unidadeId,
+			estado: EstadoInteresse.CONTATO_REALIZADO,
+		})
+		expect((await eventosDe('encerrar_interesse'))[0]?.dados).toEqual({
+			unidadeId,
+			estado: EstadoInteresse.NAO_SELECIONADO,
+		})
 	})
 
 	it('o cliente não opera o Hub', async () => {

@@ -40,6 +40,7 @@ export class ObterDocumento extends Handler<
 	typeof ObterDocumentoOutputSchema
 > {
 	readonly name = 'obter_documento'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ObterDocumentoInputSchema
 	readonly outputSchema = ObterDocumentoOutputSchema
@@ -71,16 +72,26 @@ export class ObterDocumento extends Handler<
 			throw new BaseError<ApplicationErrors>('ACESSO_AO_DOCUMENTO_EXPIRADO', { id: input.id })
 		}
 
-		await this.eventos.registrar(
-			{
-				documentoId: documento.id.value,
-				usuarioId: usuario.id,
-				acao: AcaoDocumento.ABERTURA,
-				finalidade: null,
-				descricao: null,
-			},
-			ctx.tx,
-		)
+		// A abertura continua em `evento_documento`, que a B09 e a C03 leem; o evento de auditoria
+		// vai na mesma transação curta.
+		await this.withTransaction(ctx, async transaction => {
+			await this.eventos.registrar(
+				{
+					documentoId: documento.id.value,
+					usuarioId: usuario.id,
+					acao: AcaoDocumento.ABERTURA,
+					finalidade: null,
+					descricao: null,
+				},
+				transaction,
+			)
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: documento.id.value,
+				clienteId: documento.clienteId.value,
+				dados: { tipo: documento.tipo },
+			})
+		})
 
 		return paraResumo(documento)
 	}

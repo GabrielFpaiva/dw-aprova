@@ -1,0 +1,42 @@
+import { db } from '@shared/db/drizzle'
+import { visitaLembrete } from '@shared/db/drizzle/schema'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { EstadoLembrete, type TipoLembrete } from '@visita/enums'
+import type { Lembrete, LembreteDevido } from '@visita/objects'
+import { and, asc, eq } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { LembreteRepository } from './LembreteRepository'
+
+@injectable()
+export class DrizzleLembreteRepository extends LembreteRepository {
+	async agendar(visitaId: string, lembretes: LembreteDevido[], tx?: Transaction): Promise<void> {
+		if (lembretes.length === 0) return
+
+		await (tx ?? db)
+			.insert(visitaLembrete)
+			.values(lembretes.map(l => ({ visitaId, tipo: l.tipo, enviarEm: l.enviarEm })))
+	}
+
+	async cancelarPendentes(visitaId: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(visitaLembrete)
+			.set({ estado: EstadoLembrete.CANCELADO })
+			.where(and(eq(visitaLembrete.visitaId, visitaId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)))
+	}
+
+	async pendentesDaVisita(visitaId: string, tx?: Transaction): Promise<Lembrete[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(visitaLembrete)
+			.where(and(eq(visitaLembrete.visitaId, visitaId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)))
+			.orderBy(asc(visitaLembrete.enviarEm), asc(visitaLembrete.id))
+
+		return rows.map(row => ({
+			id: row.id,
+			visitaId: row.visitaId,
+			tipo: row.tipo as TipoLembrete,
+			enviarEm: row.enviarEm,
+			estado: row.estado as EstadoLembrete,
+		}))
+	}
+}

@@ -26,7 +26,8 @@ const Input = z.object({ negociacaoId: z.uuid() })
 const Output = IdOutput
 @injectable()
 export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
-	readonly name = 'AbrirProcessoCaixa'
+	readonly name = 'abrir_processo_caixa'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
@@ -63,6 +64,13 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 					EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
 					contexto,
 				)
+			// O `avancar_etapa` da negociação, quando houver, é gravado pelo `AvancarEtapa`, na mesma transação.
+			await this.auditar(tx, ctx, {
+				entidade: 'processo_caixa',
+				entidadeId: p.id.value,
+				clienteId: n.clienteId.value,
+				dados: { etapa: p.etapa },
+			})
 			return { id: p.id.value }
 		})
 	}

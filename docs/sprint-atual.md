@@ -16,6 +16,7 @@ histórico está resumido em "Sprints anteriores".
 | Gabriel | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | **em revisão** — PR [#32](https://github.com/GabrielFpaiva/dw-aprova/pull/32) |
 | Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | **concluída na branch** — PR [#30](https://github.com/GabrielFpaiva/dw-aprova/pull/30) |
 | Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
+| Gabriel | [API · Visita: agendamento e lembretes](https://app.clickup.com/t/86e34a8tf) | **concluída** — branch `feat/visita`, PR a abrir |
 
 ### Ordem, e por quê
 
@@ -140,6 +141,80 @@ Validação refeita em **16/09**, sobre os 25 commits, com o Postgres da 5437 de
 Com isso a branch virou a PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) e a
 task foi para `Concluídos`.
 
+## Entrega de Visita — 19/09
+
+`API · Visita: agendamento e lembretes` fechou as nove tasks do plano
+(`docs/superpowers/plans/2026-09-18-visita.md`), da entidade até as rotas do Hub. Verificado
+no código, não só no relato:
+
+- Migration **0010** com `visita`, `visita_historico` e `visita_lembrete`, RLS ligada, e o
+  índice único parcial `visita_interesse_viva_unica` (`unique (interesse_id) where estado =
+  'AGENDADA'`) — é ele, e não um `SELECT` no usecase, quem arbitra dois corretores agendando
+  no mesmo interesse ao mesmo tempo.
+- `Visita`: entidade com máquina de estados (`AGENDADA → REALIZADA | NAO_COMPARECEU |
+  CANCELADA`), repositório Mock e Drizzle com contrato testado contra o Postgres, fila de
+  lembretes (`visita_lembrete`, gravada e cancelada nas transições, nunca enviada), cinco
+  usecases (`AgendarVisita`, `ReagendarVisita`, `CancelarVisita`, `RegistrarDesfecho`,
+  `ListarVisitas`) e as cinco rotas internas do Hub, no molde de `interesse`.
+- `LinkDoGoogleAgenda`: URL do Google Agenda montada na API (sem chamada externa), para não
+  duplicar a regra de fuso horário em cada front.
+- Concorrência provada **contra o Postgres**: `AgendarVisita.corrida.test.ts` — duas
+  requisições simultâneas no mesmo interesse, uma vence e a outra recebe
+  `VISITA_JA_AGENDADA`; e a transação perdedora não deixa lembrete órfão nem etapa avançada
+  para trás (visita e fila são um `withTransaction` só).
+
+Duas decisões que o plano deixou em aberto e a implementação fechou, achadas no pre-flight
+scan antes de escrever código (`.superpowers/sdd/2026-09-18-visita/progress.md`):
+
+- Os helpers de teste `comInteresse()` e `comVisita()` reusavam sempre o mesmo cliente e a
+  mesma unidade; três testes que precisavam de dois interesses estouravam o índice único
+  `interesse_cliente_unidade_ativo_unico` antes de chegar onde queriam. Fechado: os testes
+  que criam dois interesses semeiam uma segunda unidade, como
+  `InteresseRepository.test.ts` já fazia — defeito do plano, não do desenho; o índice é da
+  `main` e está certo.
+- O plano descrevia o `beforeEach` com as quatro instâncias novas (`reagendar`, `cancelar`,
+  `desfecho`, `listar`) em comentário, sem dizer explicitamente que era para declarar e
+  instanciar ali. Fechado seguindo o `VisitaUsecases.test.ts` existente.
+
+Duas coisas que a spec (`docs/superpowers/specs/2026-09-18-visita-agendamento-e-lembretes-design.md`)
+já registrava e valem repetir aqui, porque afetam quem mexer na branch depois:
+
+- Esta é a terceira migration `0010` em aberto — `feat/documento` e
+  `feat/financiamento-caixa` também têm uma. É esperado: as três saíram da `main` em paralelo
+  porque nenhuma depende das outras duas. Quem integrar por último renumera a migration e
+  regenera o snapshot no rebase.
+- A fila de lembretes (`visita_lembrete`) é gravada nas transições — agendar, reagendar,
+  cancelar — mas **nada a lê nem a envia**. Disparo, `pg_cron` e o agregado `Notificacao` são
+  de `API · Auditoria, notificações e rotinas periódicas`
+  ([86e34a8w1](https://app.clickup.com/t/86e34a8w1), do Pablo); esta task só deixa a fila
+  pronta para ele.
+
+Validação final em **19/09**, sobre a branch `feat/visita` inteira, da raiz do repositório,
+com o Postgres da 5437 de pé. A primeira rodada fechou com 8 erros de lint (formatação e
+ordenação de import) em oito arquivos do próprio módulo `visita`
+(`schema/visita.ts`, `Visita.test.ts`, `objects/Lembretes.ts`, `objects/LinkDoGoogleAgenda.ts`,
+`visita/registry.ts`, `repositories/DrizzleLembreteRepository.ts`,
+`repositories/DrizzleVisitaRepository.ts`, `repositories/MockLembreteRepository.ts`) — a
+validação final é o portão da branch inteira, e esses oito arquivos nasceram nela, então não
+são débito de outra task. Corrigidos com dois comandos estreitos em vez de
+`biome check --write` amplo, para não disparar `lint/style/useImportType` sobre os imports de
+token de DI (a armadilha registrada no `CLAUDE.md` do projeto): `biome format --write` nos
+cinco arquivos de formatação e `biome check --write --only=assist/source/organizeImports` nos
+três de ordenação. Conferido depois: nenhum `// biome-ignore lint/style/useImportType` sumiu
+(mesmas 7 ocorrências antes e depois), nenhum import de token de DI virou `import type`, e o
+boot em runtime (`bun run src/index.ts` contra o Postgres real) respondeu `api ouvindo em
+http://localhost:3399` sem o erro `TypeInfo not known for "Object"`.
+
+- `NX_SKIP_NX_CACHE=true bun run tsc`: passou nos dois projetos (`site` e `api`), sem
+  diagnóstico.
+- `bun run lint`: 369 arquivos, **zero erro**.
+- `NX_SKIP_NX_CACHE=true bun run test`: **687 testes no total** (677 na API em 78 arquivos,
+  10 no site), **686 passam, 1 falha** — `SupabaseDocumentoStorage · contrato > assina
+  leitura de arquivo que existe, com o prazo pedido`, em
+  `src/shared/storage/DocumentoStorage.test.ts`. Pré-existente e sem relação com `Visita`: o
+  `expiresAt` que o container Supabase devolve fica cerca de 9,9 h à frente do relógio do
+  host. Não investigada nem tocada nesta task.
+
 ## O board, em 11/09
 
 As quatro movimentações foram feitas: `86e35yk9g` (dívida técnica da Jornada) saiu de
@@ -194,6 +269,7 @@ exigiria transação distribuída entre Postgres e Auth.
 | Comercial | `Interesse`, `Negociacao` e `Solicitacao` — na `main` desde a PR #28 |
 | Financiamento | Processo, simulação, retorno e rotas da API — PR #32 aberta |
 | Documento | Agregado, regras de acesso, upload, revisão, download carimbado e auditoria — PR #30 aberta |
+| Visita | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes (não disparada) — PR #35 aberta |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
 | App | `packages/app` ainda não existe |
 | Hub | Rotas e telas `/dwhub` ainda não existem; há wireframes e especificações |

@@ -14,8 +14,9 @@ export interface RegistroDeRedistribuicao {
  * Append-only: não há `atualizar` nem `apagar`, e é de propósito. Linha de auditoria que se
  * edita deixa de servir para auditar.
  *
- * `EventoAuditoria` — o agregado consultável — é de outra sprint. Isto é o mesmo caminho que
- * o `lead` tomou com `motivo_liberacao`: rastro concreto agora, migrado depois.
+ * Continua depois de `EventoAuditoria` existir: a carga do correspondente lê daqui, um
+ * movimento por processo. A redistribuição também grava um evento da ação inteira em
+ * `evento_auditoria` — spec `2026-09-18-auditoria-design.md`.
  */
 export abstract class RedistribuicaoRepository {
 	abstract registrar(movimentos: RegistroDeRedistribuicao[], tx?: Transaction): Promise<void>

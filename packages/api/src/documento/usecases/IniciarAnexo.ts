@@ -39,6 +39,7 @@ export const IniciarAnexoOutputSchema = z.object({
 @injectable()
 export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof IniciarAnexoOutputSchema> {
 	readonly name = 'iniciar_anexo'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = IniciarAnexoInputSchema
 	readonly outputSchema = IniciarAnexoOutputSchema
@@ -126,6 +127,13 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 						documentoId: existente.id.value,
 					})
 				}
+				// Retomada não muda estado, mas é um pedido de URL de envio: fica registrada, marcada.
+				await this.auditar(transaction, ctx, {
+					entidade: 'documento',
+					entidadeId: existente.id.value,
+					clienteId: existente.clienteId.value,
+					dados: { tipo: existente.tipo, situacao: existente.situacao, retomada: true },
+				})
 				return existente
 			}
 
@@ -162,6 +170,13 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				}
 				throw erro
 			}
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: documento.id.value,
+				clienteId: documento.clienteId.value,
+				dados: { tipo: documento.tipo, situacao: documento.situacao, retomada: false },
+			})
 
 			return documento
 		})

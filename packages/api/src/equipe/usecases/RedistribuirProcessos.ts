@@ -53,6 +53,7 @@ export class RedistribuirProcessos extends Handler<
 	typeof RedistribuirProcessosOutputSchema
 > {
 	readonly name = 'redistribuir_processos'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.ADMIN_GERAL] as const
 	readonly inputSchema = RedistribuirProcessosInputSchema
 	readonly outputSchema = RedistribuirProcessosOutputSchema
@@ -92,6 +93,15 @@ export class RedistribuirProcessos extends Handler<
 				})),
 				transaction,
 			)
+
+			// A `redistribuicao` continua com uma linha por processo, que é o que a carga lê. O evento
+			// é um só, da ação: para quem foi e quais processos se moveram.
+			await this.auditar(transaction, ctx, {
+				entidade: 'usuario',
+				entidadeId: destino.id.value,
+				clienteId: null,
+				dados: { processoIds: movimentos.map(m => m.processoId) },
+			})
 
 			return { movidos: movimentos.length }
 		})

@@ -31,6 +31,7 @@ export class AprovarDocumento extends Handler<
 	typeof AprovarDocumentoOutputSchema
 > {
 	readonly name = 'aprovar_documento'
+	readonly auditoria = 'registra'
 	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = AprovarDocumentoInputSchema
 	readonly outputSchema = AprovarDocumentoOutputSchema
@@ -65,6 +66,12 @@ export class AprovarDocumento extends Handler<
 
 			documento.aprovar(usuario.id)
 			await this.documentos.save(documento, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'documento',
+				entidadeId: documento.id.value,
+				clienteId: documento.clienteId.value,
+				dados: { tipo: documento.tipo, situacao: documento.situacao },
+			})
 
 			return { situacao: documento.situacao }
 		})
