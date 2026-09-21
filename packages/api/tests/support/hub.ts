@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
 	cliente,
+	documento,
 	empreendimento,
 	eventoAuditoria,
 	interesse,
 	lead,
 	negociacao,
 	processoCaixa,
+	retornoCaixa,
+	simulacao,
 	solicitacao,
 	unidade,
 	visita,
@@ -176,4 +179,56 @@ export async function criarVisita(
 		})
 		.returning()
 	return linha as typeof visita.$inferSelect
+}
+
+export async function criarSimulacao(
+	dados: Partial<typeof simulacao.$inferInsert> & { processoId: string; registradaPor: string },
+) {
+	const [linha] = await db
+		.insert(simulacao)
+		.values({
+			id: randomUUID(),
+			valorUnidade: '342000.00',
+			rendaConsiderada: '6400.00',
+			entrada: '42000.00',
+			subsidio: '18500.00',
+			fgts: '21300.00',
+			valorFinanciado: '260200.00',
+			prazoMeses: 360,
+			parcelaEstimada: '1847.00',
+			...dados,
+		})
+		.returning()
+	return linha as typeof simulacao.$inferSelect
+}
+
+export async function criarRetorno(
+	dados: Partial<typeof retornoCaixa.$inferInsert> & { processoId: string; registradoPor: string },
+) {
+	const [linha] = await db
+		.insert(retornoCaixa)
+		.values({ id: randomUUID(), tipo: 'EXIGENCIA', descricao: 'exigência', recebidoEm: new Date(), ...dados })
+		.returning()
+	return linha as typeof retornoCaixa.$inferSelect
+}
+
+export async function criarDocumento(
+	dados: Partial<typeof documento.$inferInsert> & {
+		clienteId: string
+		tipo: (typeof documento.$inferInsert)['tipo']
+		situacao: (typeof documento.$inferInsert)['situacao']
+	},
+) {
+	const [linha] = await db
+		.insert(documento)
+		.values({
+			id: randomUUID(),
+			origem: 'APP',
+			nomeArquivo: 'arquivo.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1000,
+			...dados,
+		})
+		.returning()
+	return linha as typeof documento.$inferSelect
 }

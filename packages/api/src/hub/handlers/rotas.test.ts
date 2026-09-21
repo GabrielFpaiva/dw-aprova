@@ -26,6 +26,10 @@ describe('rotas de leitura do Hub', () => {
 			'/hub/admin/leads',
 			'/hub/admin/clientes',
 			`/hub/admin/clientes/${randomUUID()}`,
+			'/hub/admin/negociacoes',
+			`/hub/admin/negociacoes/${randomUUID()}`,
+			'/hub/admin/financiamentos',
+			`/hub/admin/financiamentos/${randomUUID()}`,
 		]
 
 		for (const caminho of rotas) {

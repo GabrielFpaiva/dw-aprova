@@ -5,7 +5,9 @@ import {
 	CarteiraDeClientes,
 	DetalheDaNegociacao,
 	DetalheDoCliente,
+	DetalheDoProcesso,
 	FilaDeLeads,
+	FilaDeProcessos,
 	ListaDeNegociacoes,
 	VisaoGeralAdmin,
 } from './usecases'
@@ -20,6 +22,8 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: DetalheDoCliente, instance: DetalheDoCliente },
 	{ token: ListaDeNegociacoes, instance: ListaDeNegociacoes },
 	{ token: DetalheDaNegociacao, instance: DetalheDaNegociacao },
+	{ token: FilaDeProcessos, instance: FilaDeProcessos },
+	{ token: DetalheDoProcesso, instance: DetalheDoProcesso },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

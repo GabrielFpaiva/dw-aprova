@@ -81,14 +81,17 @@ Cabeçalho, linha do tempo, a solicitação pendente (se houver) com o efeito no
 unidade bloqueada.
 
 ### A07 · Financiamentos — `GET /hub/admin/financiamentos?etapa=`
-`processo_caixa` aberto (`encerrado_em` nulo). Parado há = `agora − atualizado_em`.
-Indicadores: abertos (+ média de dias em `EM_ANALISE`), em `PENDENCIA` (+ quantos com
-retorno não resolvido), aprovados no mês (+ contratos emitidos no mês). Linha em
-`AGUARDANDO_TROCA` quando a negociação tem troca pendente.
+`processo_caixa` aberto (`encerrado_em` nulo), parado há mais tempo primeiro. Parado há =
+`agora − atualizado_em`. Indicadores: abertos (+ média de dias parados dos que estão em
+`EM_ANALISE`), em `PENDENCIA` (+ retornos da Caixa sem resolução), aprovados no mês (+ contratos
+emitidos no mês) — os dois últimos pela trilha: todo evento do processo grava `dados.etapa`, e
+conta-se o processo distinto que chegou à etapa no mês. Linha em `AGUARDANDO_TROCA` quando a
+negociação tem troca pendente.
 
 ### A08 · Processo Caixa — `GET /hub/admin/financiamentos/:id`
-Cabeçalho, etapas com data, a simulação mais recente e a checklist de documentos da
-negociação.
+Cabeçalho, as oito etapas com a data em que o processo chegou em cada uma (pela trilha), a
+simulação mais recente e o documento mais recente de cada tipo do cliente, na ordem do enum.
+Recusado não é passo da linha: o processo aparece parado na análise.
 
 ### A09 · Imóveis — `GET /hub/admin/imoveis`
 Por empreendimento, contagem de unidades por `EstadoUnidade`; situação = `publicado`.

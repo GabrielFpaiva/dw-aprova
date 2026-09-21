@@ -16,16 +16,21 @@ import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import {
 	ABAS_DA_CARTEIRA,
+	ABAS_DE_FINANCIAMENTO,
 	type AbaDaCarteira,
+	type AbaDeFinanciamento,
 	type AbaDeNegociacoes,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
 	type DecisaoPendenteLida,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
+	type DetalheDoProcessoLido,
 	ESTADOS_DA_FILA,
 	type EstadoNaFila,
+	ETAPAS_DO_PROCESSO,
 	type FilaDeLeadsLida,
+	type FilaDeProcessosLida,
 	LeiturasDoHub,
 	type ListaDeNegociacoesLida,
 	type NegociacaoNaListaLida,
@@ -677,6 +682,192 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			jornada: cliente?.jornada ?? [],
 			solicitacao: solicitacaoPendente ?? null,
 			unidade: { ...(uni as NonNullable<typeof uni>), desdeEm: data(linha.created_at) as Date },
+		}
+	}
+
+	async filaDeProcessos(agora: Date, aba?: AbaDeFinanciamento): Promise<FilaDeProcessosLida> {
+		const mes = mesCivil(agora)
+		const abas = Object.entries(ABAS_DE_FINANCIAMENTO) as [AbaDeFinanciamento, string][]
+		const [numeros] = (
+			await db.execute<Record<string, number>>(sql`
+				select
+					count(*)::int as "TODOS",
+					${sql.join(
+						abas.map(
+							([nome, etapa]) =>
+								sql`count(*) filter (where p.etapa = ${etapa})::int as ${sql.identifier(nome)}`,
+						),
+						sql`, `,
+					)},
+					coalesce(round(avg(extract(epoch from (${agora}::timestamptz - p.atualizado_em)) / 86400)
+						filter (where p.etapa = 'EM_ANALISE')), 0)::int as "diasMediosEmAnalise",
+					(select count(*) from retorno_caixa r join processo_caixa q on q.id = r.processo_id
+						where r.resolvido_em is null and q.encerrado_em is null)::int as "retornosSemResolucao",
+					(select count(distinct entidade_id) from evento_auditoria
+						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'APROVADO'
+						and em >= ${mes.inicio} and em < ${mes.fim})::int as "aprovadosNoMes",
+					(select count(distinct entidade_id) from evento_auditoria
+						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONTRATO_EMITIDO'
+						and em >= ${mes.inicio} and em < ${mes.fim})::int as "contratosNoMes"
+				from processo_caixa p
+				where p.encerrado_em is null
+			`)
+		).rows
+		const n = numeros as Record<string, number>
+
+		const filtro = aba ? sql`and p.etapa = ${ABAS_DE_FINANCIAMENTO[aba]}` : sql``
+		const linhas = await db.execute<{
+			id: string
+			cliente: string
+			unidade: string
+			correspondente: string | null
+			protocolo: string | null
+			parado_desde: string | Date
+			etapa: string
+		}>(sql`
+			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente,
+				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				cor.nome as correspondente, p.protocolo, p.atualizado_em as parado_desde,
+				case when exists (
+					select 1 from solicitacao s
+					where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
+				) then 'AGUARDANDO_TROCA' else p.etapa::text end as etapa
+			from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			join cliente c on c.id = n.cliente_id
+			join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+			left join usuario cor on cor.id = n.correspondente_id
+			where p.encerrado_em is null ${filtro}
+			order by p.atualizado_em asc
+			limit 50
+		`)
+
+		return {
+			indicadores: {
+				abertos: n.TODOS ?? 0,
+				diasMediosEmAnalise: n.diasMediosEmAnalise ?? 0,
+				emPendencia: n.PENDENCIA ?? 0,
+				retornosSemResolucao: n.retornosSemResolucao ?? 0,
+				aprovadosNoMes: n.aprovadosNoMes ?? 0,
+				contratosNoMes: n.contratosNoMes ?? 0,
+			},
+			contagem: {
+				TODOS: n.TODOS ?? 0,
+				...(Object.fromEntries(abas.map(([nome]) => [nome, n[nome] ?? 0])) as Record<
+					AbaDeFinanciamento,
+					number
+				>),
+			},
+			processos: linhas.rows.map(l => ({
+				id: l.id,
+				cliente: l.cliente,
+				unidade: l.unidade,
+				correspondente: l.correspondente,
+				protocolo: l.protocolo,
+				paradoDesdeEm: data(l.parado_desde) as Date,
+				etapa: l.etapa,
+			})),
+		}
+	}
+
+	async detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null> {
+		const [p] = (
+			await db.execute<{
+				id: string
+				protocolo: string | null
+				cliente_id: string
+				cliente: string
+				unidade: string
+				correspondente: string | null
+				enviado_em: string | Date | null
+				etapa: string
+				atualizado_em: string | Date
+				criado_em: string | Date
+			}>(sql`
+				select p.id, p.protocolo, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente,
+					e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+					cor.nome as correspondente, p.enviado_em, p.etapa, p.atualizado_em, p.criado_em
+				from processo_caixa p
+				join negociacao n on n.id = p.negociacao_id
+				join cliente c on c.id = n.cliente_id
+				join unidade u on u.id = n.unidade_id
+				join empreendimento e on e.id = u.empreendimento_id
+				left join usuario cor on cor.id = n.correspondente_id
+				where p.id = ${id}
+			`)
+		).rows
+		if (!p) return null
+
+		const marcos = (
+			await db.execute<{ etapa: string; em: string | Date }>(sql`
+				select dados ->> 'etapa' as etapa, min(em) as em from evento_auditoria
+				where entidade = 'processo_caixa' and entidade_id = ${id}
+				group by dados ->> 'etapa'
+			`)
+		).rows
+		const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
+		quando.set('DOCUMENTOS_RECEBIDOS', data(p.criado_em))
+		// Recusado não é um passo da linha: o processo parou na análise.
+		const atual = Math.max(
+			0,
+			ETAPAS_DO_PROCESSO.indexOf((p.etapa === 'RECUSADO' ? 'EM_ANALISE' : p.etapa) as never),
+		)
+		const fim = ETAPAS_DO_PROCESSO.length - 1
+		const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
+			etapa,
+			estado: (i < atual || (i === atual && i === fim) ? 'feito' : i === atual ? 'atual' : 'futuro') as
+				| 'feito'
+				| 'atual'
+				| 'futuro',
+			em: i <= atual ? (quando.get(etapa) ?? null) : null,
+		}))
+
+		const [sim] = (
+			await db.execute<Record<string, string | number | Date>>(sql`
+				select s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
+					s.entrada::text, s.subsidio::text, s.fgts::text, s.valor_financiado::text, s.prazo_meses, s.parcela_estimada::text
+				from simulacao s join usuario u on u.id = s.registrada_por
+				where s.processo_id = ${id}
+				order by s.registrada_em desc limit 1
+			`)
+		).rows
+
+		const documentos = (
+			await db.execute<{ tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }>(sql`
+				select distinct on (tipo) tipo, situacao from documento
+				where cliente_id = ${p.cliente_id} and situacao <> 'ENVIANDO'
+				order by tipo, enviado_em desc
+			`)
+		).rows
+
+		return {
+			processo: {
+				id: p.id,
+				protocolo: p.protocolo,
+				cliente: p.cliente,
+				unidade: p.unidade,
+				correspondente: p.correspondente,
+				enviadoEm: data(p.enviado_em),
+				etapa: p.etapa,
+				naEtapaDesdeEm: data(p.atualizado_em) as Date,
+			},
+			etapas,
+			simulacao: sim
+				? {
+						registradaEm: data(sim.registrada_em as string) as Date,
+						registradaPor: sim.registrada_por as string,
+						valorUnidade: sim.valor_unidade as string,
+						rendaConsiderada: sim.renda_considerada as string,
+						entrada: sim.entrada as string,
+						subsidio: sim.subsidio as string,
+						fgts: sim.fgts as string,
+						valorFinanciado: sim.valor_financiado as string,
+						prazoMeses: Number(sim.prazo_meses),
+						parcelaEstimada: sim.parcela_estimada as string,
+					}
+				: null,
+			documentos,
 		}
 	}
 }

@@ -2,7 +2,9 @@ import {
 	CarteiraDeClientes,
 	DetalheDaNegociacao,
 	DetalheDoCliente,
+	DetalheDoProcesso,
 	FilaDeLeads,
+	FilaDeProcessos,
 	ListaDeNegociacoes,
 	VisaoGeralAdmin,
 } from '@hub/usecases'
@@ -16,4 +18,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/admin/clientes/:id', DetalheDoCliente, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
 	rota.get('/hub/admin/negociacoes', ListaDeNegociacoes)
 	rota.get('/hub/admin/negociacoes/:id', DetalheDaNegociacao, { erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 } })
+	rota.get('/hub/admin/financiamentos', FilaDeProcessos)
+	rota.get('/hub/admin/financiamentos/:id', DetalheDoProcesso, { erros: { PROCESSO_NAO_ENCONTRADO: 404 } })
 }

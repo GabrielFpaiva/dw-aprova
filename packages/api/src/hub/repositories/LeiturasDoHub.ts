@@ -188,6 +188,82 @@ export interface DetalheDaNegociacaoLido {
 	}
 }
 
+export const ETAPAS_DO_PROCESSO = [
+	'DOCUMENTOS_RECEBIDOS',
+	'SIMULACAO',
+	'DOCUMENTACAO_ENVIADA',
+	'EM_ANALISE',
+	'PENDENCIA',
+	'APROVADO',
+	'CONTRATO_EMITIDO',
+	'CONTRATO_ASSINADO',
+] as const
+
+/** As abas da fila de financiamentos e a etapa do processo que cada uma junta. */
+export const ABAS_DE_FINANCIAMENTO = {
+	DOCUMENTOS: 'DOCUMENTOS_RECEBIDOS',
+	SIMULACAO: 'SIMULACAO',
+	ENVIADO: 'DOCUMENTACAO_ENVIADA',
+	EM_ANALISE: 'EM_ANALISE',
+	PENDENCIA: 'PENDENCIA',
+	APROVADO: 'APROVADO',
+	CONTRATO: 'CONTRATO_EMITIDO',
+} as const
+export type AbaDeFinanciamento = keyof typeof ABAS_DE_FINANCIAMENTO
+
+export interface FilaDeProcessosLida {
+	indicadores: {
+		abertos: number
+		diasMediosEmAnalise: number
+		emPendencia: number
+		retornosSemResolucao: number
+		aprovadosNoMes: number
+		contratosNoMes: number
+	}
+	contagem: Record<'TODOS' | AbaDeFinanciamento, number>
+	processos: {
+		id: string
+		cliente: string
+		unidade: string
+		correspondente: string | null
+		protocolo: string | null
+		paradoDesdeEm: Date
+		/** A etapa do processo, ou AGUARDANDO_TROCA quando a negociação tem troca pendente. */
+		etapa: string
+	}[]
+}
+
+export interface DetalheDoProcessoLido {
+	processo: {
+		id: string
+		protocolo: string | null
+		cliente: string
+		unidade: string
+		correspondente: string | null
+		enviadoEm: Date | null
+		etapa: string
+		naEtapaDesdeEm: Date
+	}
+	etapas: {
+		etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+		estado: 'feito' | 'atual' | 'futuro'
+		em: Date | null
+	}[]
+	simulacao: {
+		registradaEm: Date
+		registradaPor: string
+		valorUnidade: string
+		rendaConsiderada: string
+		entrada: string
+		subsidio: string
+		fgts: string
+		valorFinanciado: string
+		prazoMeses: number
+		parcelaEstimada: string
+	} | null
+	documentos: { tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
@@ -197,4 +273,7 @@ export abstract class LeiturasDoHub {
 	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>
 	/** null quando a negociação não existe. */
 	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
+	abstract filaDeProcessos(agora: Date, aba?: AbaDeFinanciamento): Promise<FilaDeProcessosLida>
+	/** null quando o processo não existe. */
+	abstract detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null>
 }
