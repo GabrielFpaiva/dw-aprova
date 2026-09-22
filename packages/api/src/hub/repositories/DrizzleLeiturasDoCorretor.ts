@@ -9,6 +9,7 @@ import {
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
 	type EtapaDoCliente,
+	type InteressesDoCorretorLidos,
 	type ItemDaFilaDoCorretor,
 	type LeadsDoCorretorLidos,
 	type VisaoGeralDoCorretorLida,
@@ -375,6 +376,83 @@ export async function carteiraDoCorretor(
 			correspondente: linha.correspondente,
 			atualizadoEm: data(linha.atualizado_em) as Date,
 			etapa: linha.etapa,
+		})),
+	}
+}
+
+/**
+ * B05 · Interesses. Uma linha por interesse da carteira, com a visita viva junto — é ela que a
+ * B11 reagenda e a B13 cancela, e buscá-la aqui evita que a tela peça de novo por linha.
+ *
+ * Visita encerrada (cancelada, realizada, não compareceu) não conta: o interesse volta a poder
+ * marcar. O estado do interesse pode continuar `VISITA_AGENDADA` — quem decide o que a linha
+ * oferece é a visita viva, não o rótulo.
+ */
+export async function interessesDoCorretor(
+	corretorId: string,
+	encerrados = false,
+): Promise<InteressesDoCorretorLidos> {
+	const estados = encerrados
+		? arrayDeTexto(['CONVERTIDO', 'NAO_SELECIONADO'])
+		: arrayDeTexto(['RECEBIDO', 'CONTATO_REALIZADO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'])
+
+	const { rows } = await db.execute<{
+		id: string
+		cliente_id: string
+		cliente: string | null
+		unidade: string
+		unidade_id: string
+		metragem: string
+		valor: string
+		desde_em: string
+		estado: InteressesDoCorretorLidos['interesses'][number]['estado']
+		visita_id: string | null
+		inicio_em: string | null
+		fim_em: string | null
+		local: string | null
+		novos: number
+	}>(sql`
+		select i.id, c.id as cliente_id, c.nome as cliente, u.id as unidade_id, i.updated_at as desde_em,
+			i.estado,
+			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+			u.metragem, u.valor,
+			v.id as visita_id, v.inicio_em, v.fim_em, v.local,
+			count(*) filter (where i.estado = 'RECEBIDO') over () as novos
+		from interesse i
+			join cliente c on c.id = i.cliente_id
+			join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+			left join lateral (
+				select v.id, v.inicio_em, v.fim_em, v.local
+				from visita v
+				where v.interesse_id = i.id and v.estado = 'AGENDADA'
+				order by v.inicio_em asc
+				limit 1
+			) v on true
+		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
+		order by i.updated_at asc
+	`)
+
+	return {
+		novos: Number(rows[0]?.novos ?? 0),
+		interesses: rows.map(linha => ({
+			id: linha.id,
+			clienteId: linha.cliente_id,
+			cliente: linha.cliente ?? 'Cliente sem nome',
+			unidade: linha.unidade,
+			unidadeId: linha.unidade_id,
+			metragem: linha.metragem,
+			valor: linha.valor,
+			desdeEm: data(linha.desde_em) as Date,
+			estado: linha.estado,
+			visita: linha.visita_id
+				? {
+						id: linha.visita_id,
+						inicioEm: data(linha.inicio_em) as Date,
+						fimEm: data(linha.fim_em) as Date,
+						local: linha.local as string,
+					}
+				: null,
 		})),
 	}
 }

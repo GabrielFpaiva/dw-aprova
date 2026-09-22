@@ -498,6 +498,39 @@ export interface CarteiraDoCorretorLida {
 	clientes: ClienteDoCorretorLido[]
 }
 
+export const ESTADOS_DO_INTERESSE = [
+	'RECEBIDO',
+	'CONTATO_REALIZADO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+	'CONVERTIDO',
+	'NAO_SELECIONADO',
+] as const
+export type EstadoDoInteresse = (typeof ESTADOS_DO_INTERESSE)[number]
+
+export interface InteresseDoCorretorLido {
+	id: string
+	clienteId: string
+	cliente: string
+	/** "Vista Norte · T1 · 1104" — a tela junta metragem e valor, que são formato de apresentação. */
+	unidade: string
+	unidadeId: string
+	/** Decimal, como o banco guarda: "61.00" e "281000.00". */
+	metragem: string
+	valor: string
+	/** Desde quando o interesse espera este corretor. */
+	desdeEm: Date
+	estado: EstadoDoInteresse
+	/** A visita viva deste interesse, que é o que a B11 reagenda e a B13 cancela. */
+	visita: { id: string; inicioEm: Date; fimEm: Date; local: string } | null
+}
+
+export interface InteressesDoCorretorLidos {
+	/** Quantos ainda esperam o primeiro contato — o "4 novos" do cabeçalho. */
+	novos: number
+	interesses: InteresseDoCorretorLido[]
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -639,6 +672,8 @@ export abstract class LeiturasDoHub {
 		corretorId: string,
 		aba?: AbaDaCarteiraDoCorretor,
 	): Promise<CarteiraDoCorretorLida>
+	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
+	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,
