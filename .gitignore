@@ -19,3 +19,6 @@ playwright-report/
 
 # régua de fidelidade: placar, capturas e deltas são gerados (os alvos em design/telas/ são commitados)
 design/fidelity/
+
+# git worktrees (superpowers)
+.worktrees/
