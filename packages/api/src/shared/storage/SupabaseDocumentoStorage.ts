@@ -77,6 +77,7 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 			fetch(`${this.baseUrl}${caminho}`, {
 				...init,
 				headers: {
+					apikey: this.serviceRoleKey,
 					authorization: `Bearer ${this.serviceRoleKey}`,
 					...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
 					...init.headers,
