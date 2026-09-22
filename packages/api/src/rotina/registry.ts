@@ -10,7 +10,7 @@ import {
 
 /**
  * Drizzle nos três modos, como `hub/registry.ts`: a detecção é consulta sobre a auditoria, que só
- * existe no Postgres. `DespachoDeNotificacoes` vem do `SHARED_REGISTRY`.
+ * existe no Postgres. O e-mail sai pelo despacho em uso (`definirDespacho`), não por injeção.
  */
 const instancias: InstanceRegistry['mock'] = [
 	{ token: RegrasOperacionais, instance: DrizzleRegrasOperacionais },

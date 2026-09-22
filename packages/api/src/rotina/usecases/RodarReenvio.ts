@@ -1,7 +1,6 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Relogio } from '@hub/objects'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DespachoDeNotificacoes } from '@shared/notificacao/despacho'
+import { reenviarEmails } from '@shared/notificacao/despacho'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -21,14 +20,11 @@ export class RodarReenvio extends Handler<typeof RodarReenvioInputSchema, typeof
 	readonly inputSchema = RodarReenvioInputSchema
 	readonly outputSchema = RodarReenvioOutputSchema
 
-	constructor(
-		private readonly despacho: DespachoDeNotificacoes,
-		private readonly relogio: Relogio,
-	) {
+	constructor(private readonly relogio: Relogio) {
 		super()
 	}
 
 	protected async handle(): Promise<this['output']> {
-		return { reenviados: await this.despacho.reenviar(this.relogio.agora()) }
+		return { reenviados: await reenviarEmails(this.relogio.agora()) }
 	}
 }

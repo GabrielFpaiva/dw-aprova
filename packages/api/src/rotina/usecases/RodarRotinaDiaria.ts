@@ -2,8 +2,7 @@
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Candidatos, RegrasOperacionais } from '@rotina/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DespachoDeNotificacoes } from '@shared/notificacao/despacho'
+import { enviarResumoDiario } from '@shared/notificacao/despacho'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -36,6 +35,9 @@ export const RodarRotinaDiariaOutputSchema = z.object({
  * `somente-leitura` porque ela mesma não escreve nada do negócio: cada sinal passa por um usecase
  * que audita, e o resumo é entrega de e-mail, como o despacho. Os e-mails `NA_HORA` dos sinais saem
  * no fim desta execução, pela fila de notificações que ela abre.
+ *
+ * O despacho não é injetado: sem Resend configurado ele não nasce, e a detecção — que não depende
+ * de e-mail — tem de rodar mesmo assim. O resumo, então, fica para a próxima rodada.
  */
 @injectable()
 export class RodarRotinaDiaria extends Handler<
@@ -54,7 +56,6 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly relogio: Relogio,
 		private readonly sinalizarProcesso: SinalizarProcessoParado,
 		private readonly sinalizarCliente: SinalizarClienteSemContato,
-		private readonly despacho: DespachoDeNotificacoes,
 	) {
 		super()
 	}
@@ -93,7 +94,7 @@ export class RodarRotinaDiaria extends Handler<
 			else contagem[resultado] += 1
 		}
 
-		const resumos = await this.despacho.enviarResumoDiario()
+		const resumos = await enviarResumoDiario()
 		return { ...contagem, resumos }
 	}
 

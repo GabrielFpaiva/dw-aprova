@@ -187,24 +187,40 @@ export function definirDespacho(fabrica: (() => DespachoDeNotificacoes) | null):
 }
 
 /**
- * Sem despacho definido, ou sem conseguir criá-lo, as linhas ficam `PENDENTE` para a parte 3.
- * Despacho ausente fora dos testes é configuração errada e vai para o log; nos testes é o normal
- * de quem não monta o `SHARED_REGISTRY`, e o aviso só encheria a saída.
+ * O despacho em uso, criado agora pela fábrica. Sem fábrica, ou sem conseguir criar (Resend sem
+ * chave), devolve `null` e as linhas ficam como estão — `PENDENTE` ou `AGUARDANDO_RESUMO` — para a
+ * próxima rodada. Fábrica ausente fora dos testes é configuração errada e vai para o log; nos testes
+ * é o normal de quem não monta o `SHARED_REGISTRY`, e o aviso só encheria a saída.
  */
-export async function despacharNotificacoes(ids: readonly string[]): Promise<void> {
-	if (ids.length === 0) return
+function despachoDisponivel(motivo: string): DespachoDeNotificacoes | null {
 	if (!fabricaDoDespacho) {
 		if (process.env.NODE_ENV !== 'test') {
-			console.warn('notificacao: nenhum despacho definido; e-mails ficam PENDENTE', { ids })
+			console.warn(`notificacao: nenhum despacho definido (${motivo}); e-mails ficam para depois`)
 		}
-		return
+		return null
 	}
-	let despacho: DespachoDeNotificacoes
 	try {
-		despacho = fabricaDoDespacho()
+		return fabricaDoDespacho()
 	} catch (erro) {
-		console.error('notificacao: despacho indisponível; e-mails ficam PENDENTE', { ids, erro })
-		return
+		console.error(`notificacao: despacho indisponível (${motivo}); e-mails ficam para depois`, { erro })
+		return null
 	}
-	await despacho.despachar(ids)
+}
+
+export async function despacharNotificacoes(ids: readonly string[]): Promise<void> {
+	if (ids.length === 0) return
+	await despachoDisponivel('despacho')?.despachar(ids)
+}
+
+/**
+ * O resumo das 8 h pelo despacho em uso. As rotinas chamam por aqui, e não por injeção: sem e-mail
+ * configurado a detecção ainda precisa rodar, e injetar o despacho faria a rotina inteira falhar ao
+ * ser montada.
+ */
+export async function enviarResumoDiario(): Promise<number> {
+	return (await despachoDisponivel('resumo diário')?.enviarResumoDiario()) ?? 0
+}
+
+export async function reenviarEmails(agora: Date): Promise<number> {
+	return (await despachoDisponivel('reenvio')?.reenviar(agora)) ?? 0
 }

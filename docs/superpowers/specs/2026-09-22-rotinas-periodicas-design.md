@@ -101,6 +101,13 @@ regra da parte 2 (`REGRAS_POR_ACAO`).
 Os dois são entrega de e-mail, como o despacho da parte 2, e ficam em `DespachoDeNotificacoes`.
 Não são auditados, pelo mesmo motivo do despacho: mudam o estado de entrega, não o do negócio.
 
+> **Revisado durante a implementação.** As rotinas não injetam o despacho: chamam
+> `enviarResumoDiario()` e `reenviarEmails()`, que o obtêm pela mesma fábrica preguiçosa da parte 2.
+> O teste de ponta a ponta (o `pg_cron` chamando a API local pelo `pg_net`, com os segredos no Vault)
+> mostrou que, injetado, o despacho sem `RESEND_API_KEY` fazia a rotina diária inteira falhar ao ser
+> montada — inclusive a detecção, que não depende de e-mail. Agora a detecção roda e o resumo fica
+> para a próxima rodada.
+
 - **Resumo diário:** para cada destinatário com notificações `AGUARDANDO_RESUMO`, um e-mail
   "DW Aprova · Resumo do dia" com a contagem e os **títulos** (sem dado de cliente, como na parte
   2), no máximo 20 e "e mais N". Enviado → as linhas viram `ENVIADO`. Falhou → continuam `AGUARDANDO_RESUMO` e entram no
@@ -108,9 +115,9 @@ Não são auditados, pelo mesmo motivo do despacho: mudam o estado de entrega, n
 - **Reenvio:** `PENDENTE` com mais de 5 minutos (o despacho morreu no meio) e `FALHOU` com menos de
   3 tentativas e última tentativa há mais de 15 minutos. `notificacao` ganha `email_tentativas`, e
   o despacho da parte 2 passa a incrementá-la — sem isso o limite de 3 nunca seria alcançado.
-- **Usuário desativado não recebe** resumo nem reenvio. As linhas dele ficam como estão.
-  Continua valendo o aviso da parte 2: envio que estourou o limite de tempo pode ter chegado, e o
+- Continua valendo o aviso da parte 2: envio que estourou o limite de tempo pode ter chegado, e o
   reenvio o duplica.
+- **Usuário desativado não recebe** resumo nem reenvio. As linhas dele ficam como estão.
 
 ## As rotas e o agendamento
 

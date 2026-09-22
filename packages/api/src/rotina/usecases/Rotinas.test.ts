@@ -259,6 +259,22 @@ describe('rotinas periódicas', () => {
 		expect(resumo?.html).toContain('Processo parado há 20 dias')
 	})
 
+	it('sem e-mail configurado, a detecção roda mesmo assim e o resumo fica para depois', async () => {
+		const { definirDespacho, DespachoDeNotificacoes } = await import('@shared/notificacao/despacho')
+		definirDespacho(() => {
+			throw new Error('Defina RESEND_API_KEY e RESEND_FROM_EMAIL para enviar e-mail')
+		})
+		try {
+			const saida = await diaria.execute({}, sistema)
+
+			expect(saida.processosParados).toBe(1)
+			expect(saida.resumos).toBe(0)
+			expect((await bed.resolve<RodarReenvio>(RodarReenvio).execute({}, sistema)).reenviados).toBe(0)
+		} finally {
+			definirDespacho(() => bed.resolve(DespachoDeNotificacoes))
+		}
+	})
+
 	it('rotina não roda pela sessão de um usuário', async () => {
 		const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
 		const { error } = await tryCatchAsync(() => diaria.execute({}, admin))
