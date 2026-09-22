@@ -9,11 +9,23 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { RecolherAnexoAbandonado } from './RecolherAnexoAbandonado'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SinalizarClienteSemContato } from './SinalizarClienteSemContato'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SinalizarProcessoParado } from './SinalizarProcessoParado'
 
 const DIA_MS = 24 * 60 * 60 * 1000
+const HORA_MS = 60 * 60 * 1000
+
+/**
+ * Depois de quanto tempo um `ENVIANDO` conta como abandonado.
+ *
+ * Duas horas é a validade que o Supabase dá ao token da URL assinada de upload — passado o prazo,
+ * aquele upload não tem como terminar. O número sai da spec do documento (seção 5), não do gosto
+ * de quem escreveu.
+ */
+const HORAS_ATE_ABANDONO = 2
 
 export const RodarRotinaDiariaInputSchema = z.object({})
 export const RodarRotinaDiariaOutputSchema = z.object({
@@ -23,14 +35,16 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	pulados: z.number(),
 	/** Itens que falharam; os outros seguem, e o erro vai para o log. */
 	falhas: z.number(),
+	/** Uploads que nunca foram confirmados e saíram de `ENVIANDO`. */
+	anexosRecolhidos: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
 	resumos: z.number(),
 })
 
 /**
  * A rotina das 8 h (`pg_cron`, `0 11 * * *` UTC): detecta processos parados e clientes sem
- * contato, sinaliza cada um uma vez por parada, e depois manda o resumo diário — depois, para o
- * resumo já levar o que acabou de ser detectado.
+ * contato, sinaliza cada um uma vez por parada, recolhe os uploads abandonados, e depois manda o
+ * resumo diário — depois, para o resumo já levar o que acabou de ser detectado.
  *
  * `somente-leitura` porque ela mesma não escreve nada do negócio: cada sinal passa por um usecase
  * que audita, e o resumo é entrega de e-mail, como o despacho. Os e-mails `NA_HORA` dos sinais saem
@@ -56,6 +70,7 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly relogio: Relogio,
 		private readonly sinalizarProcesso: SinalizarProcessoParado,
 		private readonly sinalizarCliente: SinalizarClienteSemContato,
+		private readonly recolherAnexo: RecolherAnexoAbandonado,
 	) {
 		super()
 	}
@@ -63,7 +78,13 @@ export class RodarRotinaDiaria extends Handler<
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = this.relogio.agora()
 		const prazos = await this.regras.prazos()
-		const contagem = { processosParados: 0, clientesSemContato: 0, pulados: 0, falhas: 0 }
+		const contagem = {
+			processosParados: 0,
+			clientesSemContato: 0,
+			anexosRecolhidos: 0,
+			pulados: 0,
+			falhas: 0,
+		}
 		const diasDesde = (desde: Date) => Math.floor((agora.getTime() - desde.getTime()) / DIA_MS)
 
 		const processos = await this.candidatos.processosParados(
@@ -91,6 +112,25 @@ export class RodarRotinaDiaria extends Handler<
 				),
 			)
 			if (resultado === 'ok') contagem.clientesSemContato += 1
+			else contagem[resultado] += 1
+		}
+
+		const anexos = await this.candidatos.anexosAbandonados(
+			new Date(agora.getTime() - HORAS_ATE_ABANDONO * HORA_MS),
+		)
+		for (const a of anexos) {
+			const resultado = await this.tentar(() =>
+				this.recolherAnexo.execute(
+					{
+						documentoId: a.documentoId,
+						clienteId: a.clienteId,
+						enviadoEm: a.enviadoEm,
+						horas: Math.floor((agora.getTime() - a.enviadoEm.getTime()) / HORA_MS),
+					},
+					ctx,
+				),
+			)
+			if (resultado === 'ok') contagem.anexosRecolhidos += 1
 			else contagem[resultado] += 1
 		}
 
