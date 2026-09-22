@@ -45,6 +45,22 @@ async function administradoresAtivos(tx: Transaction): Promise<string[]> {
 	return linhas.map(linha => linha.id)
 }
 
+/**
+ * O responsável, se ainda está ativo; senão os administradores gerais. Correspondente ou corretor
+ * desativado sem redistribuição não pode fazer o aviso sumir — o documento ficaria sem revisor e
+ * o retorno da Caixa sem ninguém que o leia.
+ */
+async function responsavelOuAdministradores(responsavelId: string | null, tx: Transaction): Promise<string[]> {
+	if (responsavelId) {
+		const [ativo] = await tx
+			.select({ id: usuario.id })
+			.from(usuario)
+			.where(and(eq(usuario.id, responsavelId), eq(usuario.ativo, true)))
+		if (ativo) return [ativo.id]
+	}
+	return administradoresAtivos(tx)
+}
+
 async function nomeDoCliente(clienteId: string | null, tx: Transaction): Promise<string> {
 	if (!clienteId) return CLIENTE_SEM_NOME
 	const [linha] = await tx.select({ nome: cliente.nome }).from(cliente).where(eq(cliente.id, clienteId))
@@ -62,7 +78,8 @@ async function unidadeDescrita(unidadeId: string, tx: Transaction): Promise<stri
 
 /**
  * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação, ou o
- * administrador geral. Sem negociação (onboarding) ou sem correspondente, sobra o administrador.
+ * administrador geral. Sem negociação (onboarding), sem correspondente ou com ele inativo, sobra o
+ * administrador.
  * Pedido repetido (`retomada`) e anexo que não chegou à revisão não avisam.
  */
 const documentoParaRevisar: Regra = async (evento, autor, tx) => {
@@ -82,13 +99,14 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Documento para revisar',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
-		destinatarios: linha.correspondenteId ? [linha.correspondenteId] : await administradoresAtivos(tx),
+		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
 	}
 }
 
 /**
  * O retorno avisa o corretor da negociação. A exigência é a tarefa dele ("pendência do
- * correspondente") e gera só esse aviso — um evento, um aviso por pessoa.
+ * correspondente") e gera só esse aviso — um evento, um aviso por pessoa. Corretor inativo passa
+ * o aviso aos administradores.
  */
 const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	const { tipoRetorno } = evento.dados as { tipoRetorno: string }
@@ -100,23 +118,27 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	if (!linha) return null
 
 	const nome = await nomeDoCliente(evento.clienteId, tx)
+	const destinatarios = await responsavelOuAdministradores(linha.corretorId, tx)
 	if (tipoRetorno === 'EXIGENCIA') {
 		return {
 			tipo: 'PENDENCIA_DO_CORRESPONDENTE',
 			titulo: 'Retorno da Caixa com exigência',
 			descricao: `${nome} · a Caixa pediu correção`,
-			destinatarios: [linha.corretorId],
+			destinatarios,
 		}
 	}
 	return {
 		tipo: 'RETORNO_DA_CAIXA',
 		titulo: tituloDoRetorno(tipoRetorno),
 		descricao: juntar(nome, await unidadeDescrita(linha.unidadeId, tx)),
-		destinatarios: [linha.corretorId],
+		destinatarios,
 	}
 }
 
-/** Sem corretor (o link sem código ainda não distribui), o interesse não pode sumir: vai ao administrador. */
+/**
+ * Sem corretor (o link sem código ainda não distribui) ou com ele inativo, o interesse não pode
+ * sumir: vai ao administrador.
+ */
 const interesseNovo: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx
 		.select({ corretorId: interesse.corretorId, unidadeId: interesse.unidadeId })
@@ -128,7 +150,7 @@ const interesseNovo: Regra = async (evento, _autor, tx) => {
 		tipo: 'INTERESSE_NOVO',
 		titulo: 'Interesse novo',
 		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
-		destinatarios: linha.corretorId ? [linha.corretorId] : await administradoresAtivos(tx),
+		destinatarios: await responsavelOuAdministradores(linha.corretorId, tx),
 	}
 }
 

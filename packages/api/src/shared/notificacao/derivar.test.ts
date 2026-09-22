@@ -143,6 +143,22 @@ describe('notificação · derivada do evento de auditoria', () => {
 		expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
 	})
 
+	it('interesse de corretor inativo vai para os administradores', async () => {
+		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+		const [interesse] = await db.select({ id: negociacao.interesseId }).from(negociacao)
+		await gravar(
+			'registrar_interesse',
+			'interesse',
+			interesse?.id as string,
+			{ unidadeId: randomUUID(), estado: 'ABERTO' },
+			{ clienteId: CLIENTE_ID },
+			true,
+		)
+
+		const linhas = await notificacoes()
+		expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+	})
+
 	describe('retorno da Caixa', () => {
 		it('exigência vira pendência para o corretor', async () => {
 			const processo = await semearProcesso()
@@ -160,6 +176,21 @@ describe('notificação · derivada do evento de auditoria', () => {
 			])
 			expect(linhas[0]?.titulo).toBe('Retorno da Caixa com exigência')
 			expect(linhas[0]?.descricao).toBe('Thiago Souza · a Caixa pediu correção')
+		})
+
+		it('corretor inativo: o retorno vai para os administradores', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			const processo = await semearProcesso()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'EXIGENCIA', etapa: 'PENDENCIA' },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'PENDENCIA_DO_CORRESPONDENTE']])
 		})
 
 		it('aprovação avisa o corretor como retorno da Caixa', async () => {
@@ -194,6 +225,16 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas[0]?.descricao).toBe(
 				'Comprovante de residência de Thiago Souza, anexado por Corretor de Teste',
 			)
+		})
+
+		it('correspondente inativo não deixa o documento sem revisor: vai para os administradores', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('confirmar_anexo', 'documento', doc, dados, corretor)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 
 		it('sem negociação, vai para os administradores e diz que veio do cliente', async () => {
