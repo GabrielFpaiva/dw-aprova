@@ -40,6 +40,9 @@ interface Autor {
  * - usecase público sem identidade ainda (o começo do onboarding) → o cliente que o próprio
  *   evento aponta;
  * - nenhum dos três → o sistema, que é o caso das rotinas periódicas.
+ *
+ * O contexto de sistema vem primeiro: a rotina audita com `clienteId` no evento, e o caminho do
+ * usecase público o leria como autor `CLIENTE`.
  */
 async function autorDe(
 	ctx: ExecutionContext,
@@ -47,6 +50,7 @@ async function autorDe(
 	evento: EventoPendente,
 	tx: Transaction,
 ): Promise<Autor> {
+	if (ctx.sistema) return { tipo: 'SISTEMA', id: null, nome: null, papel: null }
 	if (ctx.usuario) {
 		const [linha] = await tx
 			.select({ nome: usuario.nome })

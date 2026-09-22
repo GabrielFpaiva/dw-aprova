@@ -1,0 +1,100 @@
+import { db } from '@shared/db/drizzle'
+import { ETAPAS_ENCERRADAS, eventoAuditoria } from '@shared/db/drizzle/schema'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+
+export interface ProcessoParado {
+	processoId: string
+	clienteId: string
+	/** O último movimento: o maior entre criação, atualização e evento de alguém da equipe. */
+	desde: Date
+}
+
+export interface ClienteSemContato {
+	clienteId: string
+	/** O último registro da equipe: o maior entre a criação do cliente e os eventos de usuário. */
+	desde: Date
+}
+
+/**
+ * Quem está parado há mais do que o prazo e ainda não foi sinalizado por esta parada.
+ *
+ * Evento `SISTEMA` não conta como movimento — senão o próprio sinal zeraria o relógio. A exclusão
+ * do que já foi sinalizado compara o `desde` em ISO, montado aqui pelo mesmo caminho que o sinal
+ * grava; quem arbitra execução simultânea é o índice `evento_sinal_unico`.
+ */
+export abstract class Candidatos {
+	abstract processosParados(limite: Date): Promise<ProcessoParado[]>
+	abstract clientesSemContato(limite: Date): Promise<ClienteSemContato[]>
+}
+
+const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
+
+/** O `desde` como o sinal grava, e como a exclusão compara. */
+export function chaveDoDesde(desde: Date): string {
+	return desde.toISOString()
+}
+
+@injectable()
+export class DrizzleCandidatos extends Candidatos {
+	async processosParados(limite: Date): Promise<ProcessoParado[]> {
+		const { rows } = await db.execute<{ processo_id: string; cliente_id: string; desde: string }>(sql`
+			select p.id as processo_id, n.cliente_id,
+				greatest(p.criado_em, p.atualizado_em, max(e.em)) as desde
+			from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			left join evento_auditoria e
+				on e.entidade = 'processo_caixa' and e.entidade_id = p.id and e.autor_tipo <> 'SISTEMA'
+			where p.encerrado_em is null
+			group by p.id, n.cliente_id
+			having greatest(p.criado_em, p.atualizado_em, max(e.em)) < ${limite.toISOString()}
+		`)
+		const candidatos = rows.map(linha => ({
+			processoId: linha.processo_id,
+			clienteId: linha.cliente_id,
+			desde: new Date(linha.desde),
+		}))
+		const sinalizados = await this.sinalizados(
+			'sinalizar_processo_parado',
+			candidatos.map(c => c.processoId),
+		)
+		return candidatos.filter(c => !sinalizados.has(`${c.processoId}|${chaveDoDesde(c.desde)}`))
+	}
+
+	async clientesSemContato(limite: Date): Promise<ClienteSemContato[]> {
+		const { rows } = await db.execute<{ cliente_id: string; desde: string }>(sql`
+			select c.id as cliente_id, greatest(c.created_at, max(e.em)) as desde
+			from cliente c
+			left join evento_auditoria e on e.cliente_id = c.id and e.autor_tipo = 'USUARIO'
+			where c.corretor_id is not null
+				and (
+					exists (
+						select 1 from interesse i
+						where i.cliente_id = c.id and i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+					)
+					or exists (
+						select 1 from negociacao n
+						where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
+					)
+				)
+			group by c.id
+			having greatest(c.created_at, max(e.em)) < ${limite.toISOString()}
+		`)
+		const candidatos = rows.map(linha => ({ clienteId: linha.cliente_id, desde: new Date(linha.desde) }))
+		const sinalizados = await this.sinalizados(
+			'sinalizar_cliente_sem_contato',
+			candidatos.map(c => c.clienteId),
+		)
+		return candidatos.filter(c => !sinalizados.has(`${c.clienteId}|${chaveDoDesde(c.desde)}`))
+	}
+
+	/** As paradas já sinalizadas, como `entidadeId|desde`. */
+	private async sinalizados(acao: string, entidadeIds: string[]): Promise<Set<string>> {
+		if (entidadeIds.length === 0) return new Set()
+		const linhas = await db
+			.select({ entidadeId: eventoAuditoria.entidadeId, dados: eventoAuditoria.dados })
+			.from(eventoAuditoria)
+			.where(and(eq(eventoAuditoria.acao, acao), inArray(eventoAuditoria.entidadeId, entidadeIds)))
+		return new Set(linhas.map(linha => `${linha.entidadeId}|${String(linha.dados.desde)}`))
+	}
+}

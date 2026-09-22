@@ -26,6 +26,13 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 	readonly publico: boolean = false
 
 	/**
+	 * Marca o usecase que só o agendador executa (as rotinas periódicas). Ele exige `ctx.sistema` e
+	 * não aceita sessão no lugar — rotina não é botão, nem para o administrador geral. E o contexto
+	 * de sistema não abre usecase que não declara isto: não é passe livre.
+	 */
+	readonly sistema: boolean = false
+
+	/**
 	 * Se o usecase muda estado — e então tem de deixar `EventoAuditoria` — ou só lê.
 	 *
 	 * Abstrato de propósito: usecase novo não compila sem escolher. Com dezenas de usecases e as
@@ -125,6 +132,11 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 	}
 
 	protected autorizar(ctx: ExecutionContext): void {
+		if (this.sistema) {
+			if (!ctx.sistema) throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'rotina do agendador' })
+			return
+		}
+
 		if (this.publico) return
 
 		if (!ctx.usuario) {
