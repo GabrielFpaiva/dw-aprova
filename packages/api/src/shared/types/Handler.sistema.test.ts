@@ -6,7 +6,15 @@ import { db } from '@shared/db/drizzle'
 import { empreendimento } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, CORRETOR_ID, eventosDe, semearCliente, semearCorretores, TABELAS, truncar } from '@test/support'
+import {
+	CLIENTE_ID,
+	CORRETOR_ID,
+	eventosDe,
+	semearCliente,
+	semearCorretores,
+	TABELAS,
+	truncar,
+} from '@test/support'
 import { z } from 'zod'
 import type { ExecutionContext } from './ExecutionContext'
 import { Handler } from './Handler'
@@ -19,7 +27,14 @@ async function gravarAcao(ctx: ExecutionContext): Promise<string> {
 	await (ctx.tx ?? db).insert(empreendimento).values({
 		id,
 		nome: 'Residencial Teste',
-		endereco: { logradouro: 'Rua A', numero: '1', bairro: 'B', cidade: 'João Pessoa', uf: 'PB', cep: '58000000' },
+		endereco: {
+			logradouro: 'Rua A',
+			numero: '1',
+			bairro: 'B',
+			cidade: 'João Pessoa',
+			uf: 'PB',
+			cep: '58000000',
+		},
 		descricao: 'd',
 		caracteristicas: [],
 		galeria: [],

@@ -1,0 +1,111 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { Relogio } from '@hub/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { Candidatos, RegrasOperacionais } from '@rotina/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DespachoDeNotificacoes } from '@shared/notificacao/despacho'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { SinalizarClienteSemContato } from './SinalizarClienteSemContato'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { SinalizarProcessoParado } from './SinalizarProcessoParado'
+
+const DIA_MS = 24 * 60 * 60 * 1000
+
+export const RodarRotinaDiariaInputSchema = z.object({})
+export const RodarRotinaDiariaOutputSchema = z.object({
+	processosParados: z.number(),
+	clientesSemContato: z.number(),
+	/** Já sinalizados por outra execução simultânea. */
+	pulados: z.number(),
+	/** Itens que falharam; os outros seguem, e o erro vai para o log. */
+	falhas: z.number(),
+	/** Quantos destinatários receberam o resumo das 8 h. */
+	resumos: z.number(),
+})
+
+/**
+ * A rotina das 8 h (`pg_cron`, `0 11 * * *` UTC): detecta processos parados e clientes sem
+ * contato, sinaliza cada um uma vez por parada, e depois manda o resumo diário — depois, para o
+ * resumo já levar o que acabou de ser detectado.
+ *
+ * `somente-leitura` porque ela mesma não escreve nada do negócio: cada sinal passa por um usecase
+ * que audita, e o resumo é entrega de e-mail, como o despacho. Os e-mails `NA_HORA` dos sinais saem
+ * no fim desta execução, pela fila de notificações que ela abre.
+ */
+@injectable()
+export class RodarRotinaDiaria extends Handler<
+	typeof RodarRotinaDiariaInputSchema,
+	typeof RodarRotinaDiariaOutputSchema
+> {
+	readonly name = 'rodar_rotina_diaria'
+	readonly auditoria = 'somente-leitura'
+	override readonly sistema = true
+	readonly inputSchema = RodarRotinaDiariaInputSchema
+	readonly outputSchema = RodarRotinaDiariaOutputSchema
+
+	constructor(
+		private readonly regras: RegrasOperacionais,
+		private readonly candidatos: Candidatos,
+		private readonly relogio: Relogio,
+		private readonly sinalizarProcesso: SinalizarProcessoParado,
+		private readonly sinalizarCliente: SinalizarClienteSemContato,
+		private readonly despacho: DespachoDeNotificacoes,
+	) {
+		super()
+	}
+
+	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const agora = this.relogio.agora()
+		const prazos = await this.regras.prazos()
+		const contagem = { processosParados: 0, clientesSemContato: 0, pulados: 0, falhas: 0 }
+		const diasDesde = (desde: Date) => Math.floor((agora.getTime() - desde.getTime()) / DIA_MS)
+
+		const processos = await this.candidatos.processosParados(
+			new Date(agora.getTime() - prazos.processoParadoDias * DIA_MS),
+		)
+		for (const p of processos) {
+			const resultado = await this.tentar(() =>
+				this.sinalizarProcesso.execute(
+					{ processoId: p.processoId, clienteId: p.clienteId, desde: p.desde, dias: diasDesde(p.desde) },
+					ctx,
+				),
+			)
+			if (resultado === 'ok') contagem.processosParados += 1
+			else contagem[resultado] += 1
+		}
+
+		const clientes = await this.candidatos.clientesSemContato(
+			new Date(agora.getTime() - prazos.clienteSemContatoDias * DIA_MS),
+		)
+		for (const c of clientes) {
+			const resultado = await this.tentar(() =>
+				this.sinalizarCliente.execute(
+					{ clienteId: c.clienteId, desde: c.desde, dias: diasDesde(c.desde) },
+					ctx,
+				),
+			)
+			if (resultado === 'ok') contagem.clientesSemContato += 1
+			else contagem[resultado] += 1
+		}
+
+		const resumos = await this.despacho.enviarResumoDiario()
+		return { ...contagem, resumos }
+	}
+
+	/** Um item que falha não impede os outros: `JA_SINALIZADO` é pulado, o resto vai ao log. */
+	private async tentar(sinalizar: () => Promise<unknown>): Promise<'ok' | 'pulados' | 'falhas'> {
+		try {
+			await sinalizar()
+			return 'ok'
+		} catch (erro) {
+			if (erro instanceof BaseError && erro.code === 'JA_SINALIZADO') return 'pulados'
+			console.error('rotina diária: falha ao sinalizar', { erro })
+			return 'falhas'
+		}
+	}
+}

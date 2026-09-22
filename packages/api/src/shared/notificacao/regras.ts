@@ -14,7 +14,15 @@ import {
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, eq } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
-import { CLIENTE_SEM_NOME, juntar, rotuloDocumento, rotuloSolicitacao, tituloDoRetorno } from './textos'
+import {
+	CLIENTE_SEM_NOME,
+	diaEMes,
+	etapaDoProcesso,
+	juntar,
+	rotuloDocumento,
+	rotuloSolicitacao,
+	tituloDoRetorno,
+} from './textos'
 
 /** Quem agiu, já resolvido pela gravação do evento — a regra não relê o `ctx`. */
 export interface AutorDoEvento {
@@ -169,8 +177,46 @@ const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 }
 
 /**
- * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os
- * dois tipos que faltam (`PROCESSO_PARADO`, `CLIENTE_SEM_CONTATO`) nascem das rotinas da parte 3.
+ * O sinal da rotina diária (autor `SISTEMA`): o processo não se move há `dias`. Vai para quem
+ * movimenta a Caixa, o correspondente; ausente ou inativo, os administradores.
+ */
+const processoParado: Regra = async (evento, _autor, tx) => {
+	const { desde, dias } = evento.dados as { desde: string; dias: number }
+	const [linha] = await tx
+		.select({ etapa: processoCaixa.etapa, correspondenteId: negociacao.correspondenteId })
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'PROCESSO_PARADO',
+		titulo: `Processo parado há ${dias} dias`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${etapaDoProcesso(linha.etapa)} desde ${diaEMes(new Date(desde))}`,
+		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
+	}
+}
+
+/** O sinal da rotina diária: ninguém da equipe registrou nada sobre o cliente há `dias`. Vai ao corretor. */
+const clienteSemContato: Regra = async (evento, _autor, tx) => {
+	const { desde, dias } = evento.dados as { desde: string; dias: number }
+	const [linha] = await tx
+		.select({ corretorId: cliente.corretorId })
+		.from(cliente)
+		.where(eq(cliente.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'CLIENTE_SEM_CONTATO',
+		titulo: `Cliente sem contato há ${dias} dias`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · último registro em ${diaEMes(new Date(desde))}`,
+		destinatarios: await responsavelOuAdministradores(linha.corretorId, tx),
+	}
+}
+
+/**
+ * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
+ * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
 export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	confirmar_anexo: documentoParaRevisar,
@@ -178,4 +224,6 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	registrar_retorno: retornoDaCaixa,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
+	sinalizar_processo_parado: processoParado,
+	sinalizar_cliente_sem_contato: clienteSemContato,
 }
