@@ -62,9 +62,10 @@ As rotinas não têm usuário nem cliente. Hoje o `Handler` só conhece "autenti
 
 ### Processo parado
 
-Processo com etapa não encerrada cujo **último evento** — o mais recente entre a criação do
-processo e os eventos de auditoria com `entidade = 'processo_caixa'` de autor que não é `SISTEMA`
-— é mais antigo que o prazo. `desde` é esse último evento.
+Processo com etapa não encerrada cujo **último movimento** — o mais recente entre `criado_em`,
+`atualizado_em` e os eventos de auditoria com `entidade = 'processo_caixa'` de autor que não é
+`SISTEMA` — é mais antigo que o prazo. `desde` é esse último movimento. O `atualizado_em` cobre o
+processo que andou antes de a auditoria existir (20/09), que não tem evento.
 
 - Destinatário: o **correspondente** da negociação (quem movimenta a Caixa); inativo ou ausente,
   os administradores gerais — a mesma regra da parte 2.
@@ -102,10 +103,12 @@ Não são auditados, pelo mesmo motivo do despacho: mudam o estado de entrega, n
 
 - **Resumo diário:** para cada destinatário com notificações `AGUARDANDO_RESUMO`, um e-mail
   "DW Aprova · Resumo do dia" com a contagem e os **títulos** (sem dado de cliente, como na parte
-  2). Enviado → as linhas viram `ENVIADO`. Falhou → continuam `AGUARDANDO_RESUMO` e entram no
+  2), no máximo 20 e "e mais N". Enviado → as linhas viram `ENVIADO`. Falhou → continuam `AGUARDANDO_RESUMO` e entram no
   resumo do dia seguinte. Rodar duas vezes não reenvia: a segunda não acha nada.
 - **Reenvio:** `PENDENTE` com mais de 5 minutos (o despacho morreu no meio) e `FALHOU` com menos de
-  3 tentativas e última tentativa há mais de 15 minutos. `notificacao` ganha `email_tentativas`.
+  3 tentativas e última tentativa há mais de 15 minutos. `notificacao` ganha `email_tentativas`, e
+  o despacho da parte 2 passa a incrementá-la — sem isso o limite de 3 nunca seria alcançado.
+- **Usuário desativado não recebe** resumo nem reenvio. As linhas dele ficam como estão.
   Continua valendo o aviso da parte 2: envio que estourou o limite de tempo pode ter chegado, e o
   reenvio o duplica.
 
@@ -117,13 +120,24 @@ Não são auditados, pelo mesmo motivo do despacho: mudam o estado de entrega, n
 | `POST /rotinas/reenvio` | reenvio de e-mails | `*/15 * * * *` |
 
 Resposta: as contagens (`{ processosParados, clientesSemContato, pulados, resumos }`), para o log
-do `pg_net`. Sem `ROTINAS_TOKEN` configurado, a rota recusa tudo (503) em vez de ficar aberta.
+do `pg_net`. Sem `ROTINAS_TOKEN` configurado, a rota recusa tudo (503) em vez de ficar aberta. O
+token é comparado em tempo constante, e tamanho diferente é recusado antes da comparação.
+
+- **O `pg_net` desiste em 5 s por padrão.** A chamada passa `timeout_milliseconds := 60000`. Se ele
+  desistir antes, a API termina o trabalho mesmo assim — quem desistiu foi quem chamou.
+- **Sem os segredos no Vault, o job não chama nada:** a chamada só acontece quando `rotinas_url` e
+  `rotinas_token` existem. Sem essa guarda, cada ambiente não configurado registraria um erro a cada
+  15 minutos.
+- **Execução perdida** (API fora do ar às 8 h) não se recupera no mesmo dia: as paradas continuam lá
+  e são detectadas no dia seguinte, e o resumo acumula as linhas para o próximo.
+- Datas e "há N dias" no fuso de João Pessoa (`America/Fortaleza`).
 
 **Migration** (`0017`): as extensões `pg_cron` e `pg_net`, a tabela `regra_operacional`, a coluna
 `email_tentativas`, o índice único dos sinais, e os dois `cron.schedule` — que leem URL e token do
 Vault na hora de rodar. Sem os segredos no Vault, o job roda e não chama nada.
 
-**Por ambiente, uma vez** (documentado em `docs/ambientes-supabase.md`):
+**Por ambiente, uma vez** (documentado em `docs/ambientes-supabase.md`; `ROTINAS_TOKEN` entra no
+`render.yaml` como `sync: false` e no `.env.example`):
 `select vault.create_secret('<url da API>', 'rotinas_url')` e o mesmo para `rotinas_token`, com o
 valor igual ao `ROTINAS_TOKEN` da API. No local, a URL é `http://host.docker.internal:3333`, porque
 quem chama é o Postgres de dentro do Docker.
@@ -162,6 +176,12 @@ exigência, acesso após o fim, tamanho de arquivo) entram quando alguém as ler
 
 ## Observações para o time decidir
 
+- **Verificar antes do merge que a migration consegue criar `pg_cron` no Supabase remoto.** No local
+  o papel `postgres` cria as duas extensões e agenda o job (testado numa transação desfeita). Se no
+  remoto não puder, o `preDeployCommand` falha e o deploy trava — aí a extensão precisa ser ligada no
+  painel antes, o que foge da regra de "nada pelo Studio" e é decisão do time.
+- **A primeira execução pode gerar uma leva de avisos** sobre dados que existiam antes, com todos os
+  processos e clientes parados de uma vez.
 - **O correspondente recebe "processo parado"**, e não o corretor. Quem movimenta a Caixa é ele;
   se o corretor também deve saber, é acrescentar um destinatário na regra.
 - **Qualquer ação da equipe conta como contato.** Um correspondente que registra simulação "zera" o
