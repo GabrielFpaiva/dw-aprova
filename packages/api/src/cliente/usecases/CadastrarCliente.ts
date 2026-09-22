@@ -69,7 +69,7 @@ export class CadastrarCliente extends Handler<
 				throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
 			}
 
-			const novo = Cliente.create({ cpf: input.cpf, corretorId })
+			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)

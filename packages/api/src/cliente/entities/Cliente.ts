@@ -3,6 +3,9 @@ import { AggregateRoot } from '@shared/entities'
 import { CPF, Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
+/** `APP`: o CPF digitado no app. `HUB`: o cadastro manual da A14, que não tem jornada. */
+export type OrigemCliente = 'APP' | 'HUB'
+
 export interface ClienteProps {
 	id: string
 	cpf: string
@@ -10,6 +13,8 @@ export interface ClienteProps {
 	email: string | null
 	telefone: string | null
 	corretorId: string | null
+	/** Opcional na restauração: quem não diz é cliente do app, como todo cliente de antes da A14. */
+	origem?: OrigemCliente
 }
 
 /**
@@ -26,12 +31,29 @@ export class Cliente extends AggregateRoot {
 		private emailAtual: string | null,
 		private telefoneAtual: string | null,
 		private corretorAtual: Id | null,
+		readonly origem: OrigemCliente,
 	) {
 		super(id)
 	}
 
-	static create({ cpf, corretorId }: { cpf: string; corretorId?: string | null }): Cliente {
-		return new Cliente(new Id(), new CPF(cpf), null, null, null, corretorId ? new Id(corretorId) : null)
+	static create({
+		cpf,
+		corretorId,
+		origem = 'APP',
+	}: {
+		cpf: string
+		corretorId?: string | null
+		origem?: OrigemCliente
+	}): Cliente {
+		return new Cliente(
+			new Id(),
+			new CPF(cpf),
+			null,
+			null,
+			null,
+			corretorId ? new Id(corretorId) : null,
+			origem,
+		)
 	}
 
 	static restore(props: ClienteProps): Cliente {
@@ -42,6 +64,7 @@ export class Cliente extends AggregateRoot {
 			props.email,
 			props.telefone,
 			props.corretorId ? new Id(props.corretorId) : null,
+			props.origem ?? 'APP',
 		)
 	}
 

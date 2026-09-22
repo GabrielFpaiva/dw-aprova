@@ -1,5 +1,7 @@
 import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import { EstadoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
@@ -43,6 +45,7 @@ export class LiberarContinuacao extends Handler<
 	constructor(
 		private readonly leadRepository: LeadRepository,
 		private readonly jornadaRepository: JornadaRepository,
+		private readonly clienteRepository: ClienteRepository,
 	) {
 		super()
 	}
@@ -63,26 +66,28 @@ export class LiberarContinuacao extends Handler<
 			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })
 
 			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
-			if (!jornada) {
+			if (jornada) {
+				jornada.liberadaPeloCorretor()
+				await this.jornadaRepository.save(jornada, transaction)
+			} else {
 				/**
-				 * Estado praticamente inalcançável: o lead nasce de uma jornada bloqueada, e
-				 * jornada não é apagada. Se acontecer, é inconsistência de dados do lado do
-				 * servidor, e a saída é desfazer tudo.
+				 * Sem jornada, só é legítimo para o cliente do cadastro manual (A14, `origem = HUB`): ele
+				 * não passa pelo app, não há o que destravar, e recuperar é só o lead.
 				 *
-				 * Gravar o lead assim mesmo — o que este código fazia antes — parece gentil com
-				 * o corretor e é o pior dos dois: `RECUPERADO` é terminal, então aquele lead
-				 * nunca mais pode ser liberado e o cliente fica travado para sempre, sem volta.
-				 * Falhar mantém o lead no estado anterior: alguém investiga a inconsistência,
-				 * conserta o dado, e a operação é repetida.
+				 * Para o cliente do app é inconsistência de dados — o lead dele nasce de uma jornada
+				 * bloqueada, e jornada não é apagada. Gravar o lead assim mesmo parece gentil com o
+				 * corretor e é o pior dos dois: `RECUPERADO` é terminal, então aquele lead nunca mais
+				 * pode ser liberado e o cliente fica travado para sempre. Falhar mantém o lead no estado
+				 * anterior: alguém investiga, conserta o dado, e a operação é repetida.
 				 */
-				throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA', {
-					leadId: lead.id.value,
-					clienteId: lead.clienteId.value,
-				})
+				const cliente = await this.clienteRepository.findById(lead.clienteId.value, transaction)
+				if (cliente?.origem !== 'HUB') {
+					throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA', {
+						leadId: lead.id.value,
+						clienteId: lead.clienteId.value,
+					})
+				}
 			}
-
-			jornada.liberadaPeloCorretor()
-			await this.jornadaRepository.save(jornada, transaction)
 
 			await this.leadRepository.save(lead, transaction)
 			// O rastro do próprio lead continua (`motivo_liberacao`): regras o leem. O evento é o

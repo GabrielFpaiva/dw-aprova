@@ -127,6 +127,13 @@
       "when": 1790086488469,
       "tag": "0017_careless_shriek",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1790099084219,
+      "tag": "0018_striped_bloodstorm",
+      "breakpoints": true
     }
   ]
 }

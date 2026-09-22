@@ -71,6 +71,7 @@ describe('CadastrarCliente', () => {
 		expect(salvo?.telefone).toBe('83998765432')
 		expect(salvo?.email).toBe('thiago@exemplo.com')
 		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
+		expect(salvo?.origem).toBe('HUB')
 	})
 
 	/** O A14 diz "Todos os campos são obrigatórios". */

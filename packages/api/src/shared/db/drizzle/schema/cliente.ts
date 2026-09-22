@@ -1,4 +1,4 @@
-import { index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { index, pgTable, timestamp, uuid, varchar, pgEnum } from 'drizzle-orm/pg-core'
 import { usuario } from './usuario'
 
 /**
@@ -15,6 +15,8 @@ import { usuario } from './usuario'
  * `enableRLS()` sem policy fecha a tabela para a Data API do Supabase, como em `usuario` e
  * `jornada`. O acesso é sempre pela API, com a service role.
  */
+export const origemCliente = pgEnum('origem_cliente', ['APP', 'HUB'])
+
 export const cliente = pgTable(
 	'cliente',
 	{
@@ -24,6 +26,12 @@ export const cliente = pgTable(
 		email: varchar('email', { length: 160 }),
 		telefone: varchar('telefone', { length: 20 }),
 		corretorId: uuid('corretor_id').references(() => usuario.id),
+		/**
+		 * Por onde o cliente entrou: `APP` (o CPF digitado na primeira tela) ou `HUB` (o cadastro
+		 * manual da A14). Cliente do Hub não tem jornada, e o lead dele é o acompanhamento no funil
+		 * comercial, não a recuperação de um bloqueio — ver `AbrirLead` e `LiberarContinuacao`.
+		 */
+		origem: origemCliente('origem').notNull().default('APP'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

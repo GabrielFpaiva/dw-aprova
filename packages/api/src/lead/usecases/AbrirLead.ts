@@ -57,8 +57,15 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
 			}
 
+			/**
+			 * Dois caminhos até o lead. Cliente do app: só quem foi bloqueado na simulação — quem avança
+			 * sozinho no app não é lead. Cliente do cadastro manual (A14, `origem = HUB`): não tem
+			 * jornada, e o lead é o acompanhamento dele no funil comercial (A14.3 · "Abrir um lead",
+			 * decisão de 22/09). Se o cliente do Hub já começou a jornada, vale a regra do app.
+			 */
 			const jornada = await this.jornadaRepository.findByClienteId(input.clienteId, transaction)
-			if (jornada?.estado !== EstadoJornada.BLOQUEADO_CORRETOR) {
+			const manualSemJornada = !jornada && cliente.origem === 'HUB'
+			if (!manualSemJornada && jornada?.estado !== EstadoJornada.BLOQUEADO_CORRETOR) {
 				throw new BaseError<ApplicationErrors>('JORNADA_NAO_BLOQUEADA')
 			}
 
