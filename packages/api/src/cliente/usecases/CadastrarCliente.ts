@@ -41,6 +41,20 @@ export const CadastrarClienteOutputSchema = z.object({ clienteId: z.string() })
  *
  * O CPF repetido é decidido pelo `insertOrFind`, na mesma operação que insere: dois cadastros
  * simultâneos do mesmo CPF não passam os dois pela consulta e caem na unicidade do banco.
+ *
+ * ## A consulta de crédito entra aqui (task 86e3cu3de)
+ *
+ * A spec `2026-09-22-consulta-de-credito-design.md` põe este usecase como a porta do Hub: depois de
+ * gravar o cliente, ele inicia a jornada, consulta o Serasa e aplica o resultado. O ponto de entrada
+ * está marcado no `handle`, e o que muda em volta é:
+ *
+ * - **entrada:** mais um campo, a confirmação de consentimento do titular (base legal presencial);
+ * - **saída:** além do `clienteId`, o resultado (`LIBERADO` · `BLOQUEADO` · `FALHOU`) e o `leadId`
+ *   quando bloqueou — é o que a tela precisa para separar os desfechos (task 86e3cugk4);
+ * - **transação:** tudo na mesma; falha de bureau vira linha `FALHOU`, nunca exceção, para o
+ *   cadastro não se perder;
+ * - **lead:** deixa de ser um botão na tela e passa a nascer do bloqueio, com o corretor do
+ *   formulário como dono.
  */
 @injectable()
 export class CadastrarCliente extends Handler<
@@ -76,6 +90,26 @@ export class CadastrarCliente extends Handler<
 			if (gravado.id.value !== novo.id.value) {
 				throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
 			}
+
+			/**
+			 * ⬇ A consulta de crédito entra **aqui**, com o cliente já gravado e dentro da mesma
+			 * transação (task 86e3cu3de):
+			 *
+			 * ```ts
+			 * await this.iniciarJornada.execute({ clienteId: novo.id.value }, { ...ctx, tx })
+			 * const resultado = await this.consultarCredito.execute(
+			 *   { cpf: input.cpf, clienteId: novo.id.value, consentimento: input.consentimento },
+			 *   { ...ctx, tx },
+			 * )
+			 * await this.aplicarResultado.execute(
+			 *   { clienteId: novo.id.value, resultado, corretorId },
+			 *   { ...ctx, tx },
+			 * )
+			 * ```
+			 *
+			 * Antes do `auditar`: o evento do cadastro é o desta ação, e os da jornada e do lead saem
+			 * dos usecases deles, cada um com o seu.
+			 */
 
 			// Sem CPF, nome, telefone nem e-mail: o cliente já está em `cliente_id`.
 			await this.auditar(tx, ctx, {

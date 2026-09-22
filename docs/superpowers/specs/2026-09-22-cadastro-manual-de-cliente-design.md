@@ -80,6 +80,34 @@ A14.4 0,9967, com o mínimo em 0,85 e nenhuma região reprovando. Os cinco nós 
 **Uma divergência proposital:** o pen escreve "Ana Paula Santos · **cadastrada** agora"; a tela diz
 "· cadastro feito agora", porque o sistema não sabe o gênero do cliente.
 
+## Onde a consulta de crédito encaixa
+
+A spec `2026-09-22-consulta-de-credito-design.md` (PR #46) chegou com esta task já em andamento e
+põe o `CadastrarCliente` como a porta do Hub do fluxo de crédito. As três tasks se dividem assim:
+
+| Task | O que faz |
+|---|---|
+| 86e3an9t9 (esta) | a tela A14 com os cinco estados e o `CadastrarCliente` **sem** crédito |
+| [86e3cu3de](https://app.clickup.com/t/86e3cu3de) | o módulo `credito/`, o Serasa e o encaixe dentro do `CadastrarCliente` |
+| [86e3cugk4](https://app.clickup.com/t/86e3cugk4) | os estados que a consulta acrescenta ao A14 |
+
+**A emenda está marcada no código**, no `handle` do `CadastrarCliente`: o cliente já gravado, dentro
+da mesma transação, antes do `auditar`. O comentário traz a sequência (`IniciarJornada` →
+`ConsultarCredito` → `AplicarResultadoDeCredito`) e o que muda na entrada (consentimento), na saída
+(resultado e `leadId`) e no lead.
+
+**Duas diferenças conhecidas em relação àquela spec**, para quem for implementá-la:
+
+- **CPF repetido:** aqui responde 409, porque a A14.1 mostra o cliente existente num cartão e o
+  botão "Abrir cliente". A spec do crédito diz "devolve o existente sem criar segundo" — o efeito é o
+  mesmo, muda quem decide o que a tela faz.
+- **Jornada:** o cadastro manual hoje **não** cria jornada. Com o crédito, passa a criar
+  (`CPF_INFORMADO`), e é isso que faz o lead nascer do bloqueio.
+
+**A regra do lead não precisa ser desfeita depois.** Ela só vale para cliente `HUB` **sem** jornada.
+Quando a consulta entrar, o cliente manual passa a ter jornada e a regra do app volta a valer
+sozinha; o botão "Abrir um lead" do A14.3 sai junto com o desenho novo dos desfechos.
+
 ## Observações para o time decidir
 
 - **A fila "Leads para recuperar" (A02) passa a misturar dois casos:** quem foi bloqueado na

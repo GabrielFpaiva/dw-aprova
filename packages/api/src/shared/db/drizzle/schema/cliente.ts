@@ -1,4 +1,4 @@
-import { index, pgTable, timestamp, uuid, varchar, pgEnum } from 'drizzle-orm/pg-core'
+import { index, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { usuario } from './usuario'
 
 /**
