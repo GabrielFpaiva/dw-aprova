@@ -1,7 +1,7 @@
-import { Bell, Building2, ChevronDown, type LucideIcon } from 'lucide-react'
-import { Avatar } from './Avatar'
+import { Bell, Building2, type LucideIcon } from 'lucide-react'
 import { Botao } from './Botao'
 import { Busca } from './Busca'
+import { MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
 export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'negociacoes' | 'financiamentos' | 'imoveis'
@@ -24,15 +24,28 @@ export interface NavbarProps {
 	/** As áreas que o papel alcança; sem elas, o menu inteiro (o do administrador). */
 	areas?: AreaHub[]
 	iniciais: string
-	/** Para onde o avatar leva. O correspondente chega à disponibilidade (C06) por aqui. */
+	/**
+	 * Um destino a mais no menu do avatar, acima do "Sair". O correspondente chega à
+	 * disponibilidade (C06) por aqui; sem ele, o menu tem só o "Sair".
+	 */
 	perfilHref?: string
+	/** O texto desse item. O padrão serve a qualquer papel; o correspondente sobrescreve. */
+	perfilRotulo?: string
 	temNotificacao?: boolean
 	/** O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). */
 	acao: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
 }
 
 /** C · Navbar (b001Qn). */
-export function Navbar({ ativa, areas, iniciais, perfilHref, temNotificacao = false, acao }: NavbarProps) {
+export function Navbar({
+	ativa,
+	areas,
+	iniciais,
+	perfilHref,
+	perfilRotulo,
+	temNotificacao = false,
+	acao,
+}: NavbarProps) {
 	const menu = areas ? MENU.filter(item => areas.includes(item.area)) : MENU
 	return (
 		<nav className="dwhub-navbar" data-slot="navbar" aria-label="Hub">
@@ -69,17 +82,7 @@ export function Navbar({ ativa, areas, iniciais, perfilHref, temNotificacao = fa
 				<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
 					{acao.rotulo}
 				</Botao>
-				{perfilHref ? (
-					<a className="dwhub-perfil" data-slot="perfil" aria-label="Perfil" href={perfilHref}>
-						<Avatar iniciais={iniciais} />
-						<ChevronDown size={16} />
-					</a>
-				) : (
-					<button type="button" className="dwhub-perfil" data-slot="perfil" aria-label="Perfil">
-						<Avatar iniciais={iniciais} />
-						<ChevronDown size={16} />
-					</button>
-				)}
+				<MenuDePerfil iniciais={iniciais} perfilHref={perfilHref} perfilRotulo={perfilRotulo} />
 			</div>
 		</nav>
 	)

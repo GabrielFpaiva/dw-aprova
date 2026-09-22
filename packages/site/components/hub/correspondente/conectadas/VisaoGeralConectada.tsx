@@ -70,6 +70,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 		<VisaoGeral
 			iniciais={iniciais}
 			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+			perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 			saudacao={saudacao(nome, agora)}
 			total={total}
 			esperamVoce={{

@@ -1,0 +1,27 @@
+import { obterClienteAuth } from './cliente'
+
+/**
+ * Encerra a sessão do Hub e volta para o login.
+ *
+ * `location.replace`, e não `router.push` nem `location.href`. Recarregar de verdade garante
+ * que nenhum estado de tela sobreviva à troca de usuário — o guard de `(protegido)`
+ * redirecionaria de qualquer forma, mas só depois de a árvore antiga remontar. E `replace`
+ * tira o Hub do histórico: com `href`, apertar Voltar depois de sair traz a tela protegida de
+ * volta, e o bfcache a restaura com o DOM e o estado do React intactos, sem rodar nenhum
+ * `useEffect` — o nome, o papel e a lista de clientes da pessoa anterior ficam à vista. Num
+ * computador de balcão isso é vazamento de sessão.
+ *
+ * A falha do `signOut` é engolida de propósito, e o `catch` precisa existir de verdade: o SDK
+ * normalmente devolve o erro em `{ error }` em vez de rejeitar, mas rejeita quando a rede cai
+ * antes da resposta. Sem o `catch`, essa rejeição deixaria a pessoa presa no Hub com o botão
+ * em "Saindo…" — e é justamente quando ela mais quer sair. O `localStorage` é limpo pelo SDK
+ * antes da chamada remota, então a sessão local já morreu quando chegamos aqui.
+ */
+export async function sair(): Promise<void> {
+	try {
+		await obterClienteAuth().auth.signOut()
+	} catch {
+		// segue para o login de qualquer jeito — ver acima
+	}
+	window.location.replace('/dwhub/login')
+}

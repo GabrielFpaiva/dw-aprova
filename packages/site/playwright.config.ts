@@ -18,6 +18,23 @@ import { defineConfig, devices } from '@playwright/test'
  * o formato exato da resposta do Supabase seria frágil demais, deliberadamente não
  * cobertos — ver `e2e/*.spec.ts` para a decisão caso a caso.
  *
+ * ## Os dois modos, e por que não dá para rodar tudo de uma vez
+ *
+ * `EXIGIR_2FA` (`lib/auth/config.ts`) é lida de `process.env.NEXT_PUBLIC_EXIGIR_2FA` no bundle
+ * do client, então vale para o servidor inteiro — não dá para ligá-la por teste. E o Next 16
+ * recusa um segundo `next dev` no mesmo diretório, então também não dá para subir dois
+ * servidores, um por modo, em paralelo. Sobra escolher o conjunto de testes pelo modo:
+ *
+ * - `bun run test:e2e` — a flag desligada, como em produção desde o commit 5434da6. Os testes
+ *   marcados `@2fa` ficam de fora: eles afirmam o enroll e o desafio de TOTP, que não
+ *   acontecem nesse modo, e reprovariam por descrever um produto que hoje não existe.
+ * - `bun run test:e2e:2fa` — a flag ligada. Roda só os `@2fa`, porque o caminho sem segundo
+ *   fator (`sair.spec.ts`, que entra no Hub direto do login) é justamente o que some quando
+ *   ela liga.
+ *
+ * Nenhum dos dois cobre o outro; juntos cobrem os dois produtos que a flag descreve. O CI não
+ * roda e2e (`--exclude=e2e` em `.github/workflows/ci.yml`), então isto é disciplina local.
+ *
  * `baseURL`/`webServer.url` usam `localhost`, não `127.0.0.1`: o Next 16 com Turbopack
  * bloqueia recursos de dev (`/_next/hmr` e, na prática, a hidratação inteira do client) para
  * origens fora de `allowedDevOrigins`, e `127.0.0.1` não bate com `localhost` para esse
@@ -25,6 +42,9 @@ import { defineConfig, devices } from '@playwright/test'
  * `useEffect` roda). Confirmado depurando com um script Playwright avulso comparando
  * `http://127.0.0.1:3100` (quebrado) com `http://localhost:3100` (funciona).
  */
+/** Com a flag ligada rodamos só os `@2fa`; sem ela, todo o resto. Ver o cabeçalho. */
+const COM_2FA = process.env.NEXT_PUBLIC_EXIGIR_2FA === 'true'
+
 export default defineConfig({
 	testDir: './e2e',
 	fullyParallel: true,
@@ -33,6 +53,7 @@ export default defineConfig({
 	workers: process.env.CI ? 1 : undefined,
 	reporter: [['list']],
 	timeout: 30_000,
+	...(COM_2FA ? { grep: /@2fa/ } : { grepInvert: /@2fa/ }),
 
 	use: {
 		baseURL: 'http://localhost:3100',
@@ -56,6 +77,7 @@ export default defineConfig({
 			NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fake-anon-key-para-e2e',
 			NEXT_PUBLIC_API_URL: 'http://localhost:3101',
 			NEXT_PUBLIC_SITE_URL: 'http://localhost:3100',
+			...(COM_2FA ? { NEXT_PUBLIC_EXIGIR_2FA: 'true' } : {}),
 		},
 	},
 })

@@ -115,6 +115,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 			<Documento
 				iniciais={iniciais}
 				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				titulo={tipo}
 				subtitulo={[
 					d.cliente,

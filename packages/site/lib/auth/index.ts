@@ -12,6 +12,7 @@
  * - `login.ts` — tela 01.
  * - `mfa.ts` — telas 02 (challenge/verify) e 04b (enroll).
  * - `recuperacao-senha.ts` — tela 03.
+ * - `sair.ts` — encerrar a sessão, de qualquer tela do Hub.
  *
  * Nenhuma tela é implementada aqui — só funções puras que a UI consome.
  */
@@ -35,3 +36,4 @@ export {
 	redefinirSenha,
 	solicitarRecuperacaoDeSenha,
 } from './recuperacao-senha'
+export { sair } from './sair'

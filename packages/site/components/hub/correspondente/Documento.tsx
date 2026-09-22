@@ -31,6 +31,8 @@ const FINALIDADES: { id: Finalidade; rotulo: string }[] = [
 export interface DocumentoProps {
 	iniciais: string
 	perfilHref?: string
+	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
+	perfilRotulo?: string
 	/** "Comprovante de residência" */
 	titulo: string
 	/** "Ana Paula Santos · anexado por Marina Souza em 20/08 · 1,4 MB" */
@@ -59,6 +61,7 @@ export function Documento(props: DocumentoProps) {
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
+				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: {
 					rotulo: 'Aprovar documento',

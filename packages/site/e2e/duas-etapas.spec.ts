@@ -95,7 +95,7 @@ test.describe('Tela 02 · Duas etapas', () => {
 	})
 })
 
-test.describe('Tela 02 · Duas etapas — com desafio de MFA aberto (login mockado)', () => {
+test.describe('Tela 02 · Duas etapas — com desafio de MFA aberto (login mockado)', { tag: '@2fa' }, () => {
 	test.beforeEach(async ({ page }) => {
 		await mockLoginComSucesso(page, { comFatorMfaVerificado: true })
 		await mockDesafioMfaDisponivel(page, { factorId: 'fator-totp-e2e' })

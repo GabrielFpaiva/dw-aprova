@@ -7,4 +7,5 @@ export const PERFIL_DO_CORRESPONDENTE = '/dwhub/disponibilidade'
 export const NAVBAR_DO_CORRESPONDENTE = {
 	areas: AREAS_DO_CORRESPONDENTE,
 	perfilHref: PERFIL_DO_CORRESPONDENTE,
+	perfilRotulo: 'Minha disponibilidade',
 }

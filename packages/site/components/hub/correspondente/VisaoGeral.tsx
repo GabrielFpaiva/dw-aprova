@@ -34,6 +34,8 @@ export interface VisaoGeralCorrespondenteProps {
 	processos: ProcessoNaFilaDoCorrespondente[]
 	/** O correspondente só alcança Visão geral, Clientes e Financiamentos. */
 	perfilHref?: string
+	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
+	perfilRotulo?: string
 }
 
 /** C01 · Correspondente — visão geral (P4p8F). */
@@ -45,6 +47,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
+				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: { rotulo: 'Nova simulação', icone: Calculator },
 			}}

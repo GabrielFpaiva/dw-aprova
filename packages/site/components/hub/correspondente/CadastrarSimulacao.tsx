@@ -53,6 +53,8 @@ const LINHAS: [CampoDaSimulacao, string, LucideIcon][][] = [
 export interface CadastrarSimulacaoProps {
 	iniciais: string
 	perfilHref?: string
+	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
+	perfilRotulo?: string
 	/** "Ana Paula Santos · Reserva do Vale · T2 · 704 · processo 2026-0841" */
 	subtitulo: string
 	/** O texto de cada campo como a pessoa vê ("R$ 342.000", "360 meses"). */
@@ -74,6 +76,7 @@ export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
+				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: {
 					rotulo: 'Salvar simulação',

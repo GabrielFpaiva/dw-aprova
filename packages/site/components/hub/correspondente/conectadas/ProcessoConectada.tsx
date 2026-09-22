@@ -102,6 +102,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 			<Processo
 				iniciaisUsuario={iniciais}
 				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				processo={{
 					titulo: [l.processo.cliente, l.processo.protocolo].filter(Boolean).join(' · '),
 					iniciais: iniciaisDe(l.processo.cliente),

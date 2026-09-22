@@ -29,6 +29,8 @@ const REGRAS = [
 export interface DisponibilidadeProps {
 	iniciais: string
 	perfilHref?: string
+	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
+	perfilRotulo?: string
 	processosAtivos: { valor: number; detalhe: string }
 	concluidosNoMes: { valor: number; detalhe: string }
 	/** "19 dias"; o detalhe da meta sai vazio enquanto não houver meta (lacuna 6 da spec). */
@@ -58,6 +60,7 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
+				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: {
 					rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',

@@ -1,0 +1,175 @@
+import { expect, type Page, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * Sair do Hub pelo menu de perfil da navbar (`components/hub/MenuDePerfil.tsx`).
+ *
+ * O bug que originou estes testes: as telas do administrador e do correspondente usam a
+ * `C · Navbar`, cujo controle de perfil era um `<button>` sem `onClick` — a seta prometia um
+ * menu que não existia, e o único `signOut` de botão vivia na `PortaProvisoria`, que some
+ * assim que o papel tem tela própria. Resultado: entrando como `ADMIN_GERAL` ou
+ * `CORRESPONDENTE` não havia como encerrar a sessão sem limpar o `localStorage` na mão.
+ *
+ * `packages/api` não roda neste ambiente, então tanto `GET /equipe/me` (que decide qual tela a
+ * raiz do Hub renderiza) quanto a leitura da própria tela são mockados. **A leitura da tela
+ * precisa ser mockada**: sem ela a `EstadoDaTela` desenha a navbar a partir de um objeto
+ * próprio, e não dos props que a tela carregada monta — um teste contra o estado de erro
+ * passaria verde com a tela real errada. Foi exatamente o que aconteceu na primeira versão
+ * deste arquivo, que escondeu o `perfilRotulo` não chegando à C01.
+ */
+
+const PERFIL_ADMIN = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'ADMIN_GERAL' }
+const PERFIL_CORRESPONDENTE = { id: 'corresp-e2e', nome: 'Bruno Sales', papel: 'CORRESPONDENTE' }
+
+const VISAO_GERAL_ADMIN = {
+	negociacoesAtivas: { total: 0, iniciadasNaSemana: 0 },
+	vendas: { noMes: 0, noMesAnterior: 0 },
+	decisoes: [],
+}
+
+const VISAO_GERAL_CORRESPONDENTE = {
+	total: 0,
+	indicadores: {
+		esperamVoce: { simular: 0, enviar: 0 },
+		emAnalise: { total: 0, maisAntigoDesdeEm: null },
+		pendencias: { total: 0, paradasHaMaisDe3Dias: 0 },
+	},
+	processos: [],
+}
+
+function json(page: Page, caminho: string | RegExp, corpo: unknown) {
+	return page.route(caminho, route =>
+		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(corpo) }),
+	)
+}
+
+async function entrarNoHub(page: Page, perfil: typeof PERFIL_ADMIN) {
+	const admin = perfil.papel === 'ADMIN_GERAL'
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await json(page, '**/equipe/me', perfil)
+	await json(
+		page,
+		admin ? '**/hub/admin/visao-geral' : '**/hub/correspondente/visao-geral',
+		admin ? VISAO_GERAL_ADMIN : VISAO_GERAL_CORRESPONDENTE,
+	)
+
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+	// a tela carregada, não o "Carregando…" — é o que dá sentido às asserções abaixo
+	await expect(page.locator('.dwhub-estado')).toHaveCount(0)
+}
+
+/** `signOut()` faz `POST .../auth/v1/logout`; sem mock a chamada sai para um domínio inexistente. */
+function mockLogout(page: Page) {
+	return page.route(/\/auth\/v1\/logout/, route => route.fulfill({ status: 204, body: '' }))
+}
+
+const itemSair = (page: Page) => page.getByRole('button', { name: 'Sair' })
+
+function temSessaoGravada(page: Page) {
+	return page.evaluate(() =>
+		Object.keys(localStorage).some(k => k.startsWith('sb-') && k.includes('auth-token')),
+	)
+}
+
+test.describe('Sair do Hub pelo menu de perfil', () => {
+	test('o menu começa fechado e abre no clique do avatar', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_ADMIN)
+
+		const perfil = page.locator('[data-slot="perfil"]')
+		await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+		await expect(itemSair(page)).toHaveCount(0)
+
+		await perfil.click()
+
+		await expect(perfil).toHaveAttribute('aria-expanded', 'true')
+		await expect(itemSair(page)).toBeVisible()
+	})
+
+	test('Sair encerra a sessão e volta para o login', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_ADMIN)
+		await mockLogout(page)
+		expect(await temSessaoGravada(page)).toBe(true)
+
+		await page.locator('[data-slot="perfil"]').click()
+		await itemSair(page).click()
+
+		await expect(page).toHaveURL(/\/dwhub\/login/)
+		expect(await temSessaoGravada(page)).toBe(false)
+	})
+
+	/**
+	 * `sair()` usa `location.replace` justamente para isto: com `location.href`, o Voltar traz a
+	 * tela protegida de volta — e o bfcache a restaura inteira, com o nome e os dados de quem
+	 * acabou de sair, sem rodar nenhum `useEffect` que pudesse expulsar a pessoa.
+	 */
+	test('depois de sair, o Voltar não traz o Hub de volta', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_ADMIN)
+		await mockLogout(page)
+
+		await page.locator('[data-slot="perfil"]').click()
+		await itemSair(page).click()
+		await expect(page).toHaveURL(/\/dwhub\/login/)
+
+		await page.goBack()
+
+		await expect(page).not.toHaveURL(/\/dwhub$/)
+	})
+
+	test('Esc fecha o menu, devolve o foco ao avatar e não encerra a sessão', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_ADMIN)
+
+		const perfil = page.locator('[data-slot="perfil"]')
+		await perfil.click()
+		await expect(itemSair(page)).toBeVisible()
+
+		await page.keyboard.press('Escape')
+
+		await expect(itemSair(page)).toHaveCount(0)
+		await expect(perfil).toBeFocused()
+		await expect(page).toHaveURL(/\/dwhub$/)
+		expect(await temSessaoGravada(page)).toBe(true)
+	})
+
+	test('um clique fora fecha o menu', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_ADMIN)
+
+		await page.locator('[data-slot="perfil"]').click()
+		await expect(itemSair(page)).toBeVisible()
+
+		// o canto superior esquerdo do quadro da tela: os 24px de padding, fora da navbar e de
+		// qualquer conteúdo. Coordenada relativa ao elemento, não ao viewport.
+		await page.locator('.dwhub-tela').click({ position: { x: 6, y: 6 } })
+
+		await expect(itemSair(page)).toHaveCount(0)
+	})
+
+	/**
+	 * O correspondente chega à C06 pelo avatar (`perfilHref`, ver `Navbar.tsx`). Com o menu no
+	 * lugar do link, esse caminho vira um item — e o "Sair" passa a existir também para ele,
+	 * que antes só tinha o link para a disponibilidade.
+	 */
+	test('o correspondente tem "Minha disponibilidade" e "Sair" no mesmo menu', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_CORRESPONDENTE)
+
+		await page.locator('[data-slot="perfil"]').click()
+
+		await expect(page.getByRole('link', { name: 'Minha disponibilidade' })).toHaveAttribute(
+			'href',
+			'/dwhub/disponibilidade',
+		)
+		await expect(itemSair(page)).toBeVisible()
+	})
+
+	test('o administrador não ganha item de perfil, só o Sair', async ({ page }) => {
+		await entrarNoHub(page, PERFIL_ADMIN)
+
+		await page.locator('[data-slot="perfil"]').click()
+
+		await expect(page.locator('.dwhub-perfil-menu a')).toHaveCount(0)
+		await expect(itemSair(page)).toBeVisible()
+	})
+})
