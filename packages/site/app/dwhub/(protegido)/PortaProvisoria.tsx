@@ -2,7 +2,7 @@
 
 import { Building2, LayoutDashboard, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { obterClienteAuth } from '../../../lib/auth'
+import { obterClienteAuth, sair } from '../../../lib/auth'
 import { papelLegivel } from '../../../lib/papeis'
 import './hub.css'
 
@@ -82,10 +82,9 @@ export function PortaProvisoria() {
 		}
 	}, [])
 
-	async function sair() {
+	function aoSair() {
 		setSaindo(true)
-		await obterClienteAuth().auth.signOut()
-		window.location.href = '/dwhub/login'
+		sair()
 	}
 
 	return (
@@ -118,7 +117,7 @@ export function PortaProvisoria() {
 					</span>
 				</nav>
 
-				<button type="button" className="hub-sair" onClick={sair} disabled={saindo}>
+				<button type="button" className="hub-sair" onClick={aoSair} disabled={saindo}>
 					<LogOut size={18} />
 					{saindo ? 'Saindo…' : 'Sair'}
 				</button>

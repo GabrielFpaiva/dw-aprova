@@ -52,6 +52,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 		<Disponibilidade
 			iniciais={iniciais}
 			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+			perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 			processosAtivos={{
 				valor: d.processosAtivos,
 				detalhe: d.maiorCarga ? 'maior carga da equipe' : 'abaixo da maior carga da equipe',

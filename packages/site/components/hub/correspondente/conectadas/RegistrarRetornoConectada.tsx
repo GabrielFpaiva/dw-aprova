@@ -60,6 +60,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 		<RegistrarRetorno
 			iniciais={iniciais}
 			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+			perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 			subtitulo={[
 				p.cliente,
 				p.protocolo && `processo ${p.protocolo}`,

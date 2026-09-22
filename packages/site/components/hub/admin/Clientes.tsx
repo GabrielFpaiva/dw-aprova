@@ -48,7 +48,7 @@ export interface ClientesProps {
 	 * O que a navbar muda quando quem abre não é o administrador: o correspondente vê a mesma
 	 * tela, recortada nos processos dele, com o menu reduzido (C01–C07).
 	 */
-	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'acao'>>
+	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'perfilRotulo' | 'acao'>>
 	aoTrocarAba?: (aba: AbaClientes) => void
 }
 

@@ -93,6 +93,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 		<CadastrarSimulacao
 			iniciais={iniciais}
 			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+			perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 			subtitulo={[
 				l.processo.cliente,
 				l.processo.unidade,

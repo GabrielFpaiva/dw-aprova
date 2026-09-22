@@ -44,6 +44,8 @@ export type AbaDoProcesso = 'ETAPAS' | 'DOCUMENTOS' | 'SIMULACOES' | 'RETORNOS' 
 export interface ProcessoProps {
 	iniciaisUsuario: string
 	perfilHref?: string
+	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
+	perfilRotulo?: string
 	processo: {
 		/** "Ana Paula Santos · 2026-0841" */
 		titulo: string
@@ -80,6 +82,7 @@ export function Processo(props: ProcessoProps) {
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciaisUsuario,
 				perfilHref: props.perfilHref,
+				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: { rotulo: 'Registrar retorno', icone: Landmark, aoClicar: ir(props.hrefs.retorno) },
 			}}

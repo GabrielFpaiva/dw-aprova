@@ -1,0 +1,119 @@
+'use client'
+
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Avatar } from './Avatar'
+
+/**
+ * O menu do avatar, no canto direito da `C · Navbar`.
+ *
+ * Por que ele existe: o pen desenha o controle de perfil (nó `IZKCa`) como avatar + seta, e
+ * mais nada — não há menu desenhado, e a palavra "Sair" não aparece em nenhum texto do
+ * `dw-hub.pen`. O código seguia o desenho ao pé da letra, então a seta prometia um menu que
+ * nunca abria: nas 12 telas do administrador o controle era um `<button>` sem `onClick`, e nas
+ * do correspondente um `<a>` para a C06. Com isso, quem tinha tela própria não tinha como
+ * encerrar a sessão — só limpando o `localStorage` na mão. Este componente é o mínimo que
+ * fecha esse buraco; quando o menu entrar no pen, é aqui que a aparência se ajusta.
+ *
+ * ## Sem `role="menu"`, de propósito
+ *
+ * `role="menu"` promete navegação por setas, nome acessível e devolução de foco — a semântica
+ * de menu de aplicação. Nada disso está implementado aqui, e um `role` que mente é pior para
+ * quem usa leitor de tela do que a semântica nativa: o leitor entraria em modo aplicação e
+ * Cima/Baixo deixariam de fazer o que fazem no resto da página. Então os itens seguem sendo um
+ * `<a>` e um `<button>` comuns, alcançáveis por Tab. O que o menu faz além do nativo é
+ * devolver o foco ao avatar quando fecha — sem isso, fechar com Esc jogaria o foco no `<body>`
+ * e o próximo Tab recomeçaria do topo do documento.
+ *
+ * ## Por que o `import()` dentro do clique
+ *
+ * `lib/auth` carrega o `@supabase/supabase-js`. Um import estático aqui colocaria o SDK inteiro
+ * no grafo de toda tela do Hub e de toda story do catálogo (que hoje não tocam em auth e
+ * rodam sem as variáveis do Supabase, inclusive no `storybook:build` da régua de fidelidade).
+ * O import tardio mantém esse peso fora até alguém clicar em "Sair". Pelo mesmo motivo ele vai
+ * direto em `lib/auth/sair` em vez do barril `lib/auth`: o barril arrastaria login, MFA e
+ * recuperação de senha junto.
+ */
+export function MenuDePerfil({
+	iniciais,
+	perfilHref,
+	perfilRotulo = 'Meu perfil',
+}: {
+	iniciais: string
+	perfilHref?: string
+	perfilRotulo?: string
+}) {
+	const [aberto, setAberto] = useState(false)
+	const [saindo, setSaindo] = useState(false)
+	const container = useRef<HTMLDivElement>(null)
+	const gatilho = useRef<HTMLButtonElement>(null)
+	const idDoMenu = useId()
+
+	useEffect(() => {
+		if (!aberto) return
+
+		function aoTeclar(evento: KeyboardEvent) {
+			if (evento.key !== 'Escape') return
+			setAberto(false)
+			gatilho.current?.focus()
+		}
+		// `pointerdown`, e não `click`: fecha antes de o alvo de fora receber o próprio clique,
+		// e cobre apertar aqui e soltar lá fora. O `contains` é que garante que um item do
+		// próprio menu nunca se feche por este caminho.
+		function aoApontarFora(evento: PointerEvent) {
+			if (!container.current?.contains(evento.target as Node)) setAberto(false)
+		}
+
+		document.addEventListener('keydown', aoTeclar)
+		document.addEventListener('pointerdown', aoApontarFora)
+		return () => {
+			document.removeEventListener('keydown', aoTeclar)
+			document.removeEventListener('pointerdown', aoApontarFora)
+		}
+	}, [aberto])
+
+	async function aoSair() {
+		setSaindo(true)
+		const { sair } = await import('@/lib/auth/sair')
+		await sair()
+	}
+
+	return (
+		<div className="dwhub-perfil-container" ref={container}>
+			<button
+				type="button"
+				className="dwhub-perfil"
+				data-slot="perfil"
+				aria-label="Perfil"
+				aria-haspopup="true"
+				aria-expanded={aberto}
+				aria-controls={aberto ? idDoMenu : undefined}
+				onClick={() => setAberto(a => !a)}
+				ref={gatilho}
+			>
+				<Avatar iniciais={iniciais} />
+				<ChevronDown size={16} />
+			</button>
+
+			{aberto ? (
+				<div className="dwhub-perfil-menu" id={idDoMenu}>
+					{perfilHref ? (
+						<a className="dwhub-perfil-item" href={perfilHref}>
+							<UserRound size={17} />
+							{perfilRotulo}
+						</a>
+					) : null}
+					<button
+						type="button"
+						className="dwhub-perfil-item dwhub-perfil-sair"
+						disabled={saindo}
+						onClick={aoSair}
+					>
+						<LogOut size={17} />
+						{saindo ? 'Saindo…' : 'Sair'}
+					</button>
+				</div>
+			) : null}
+		</div>
+	)
+}

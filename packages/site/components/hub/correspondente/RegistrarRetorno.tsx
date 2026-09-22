@@ -52,6 +52,8 @@ const TIPOS: { id: TipoRetorno; rotulo: string; descricao: string; etapa: string
 export interface RegistrarRetornoProps {
 	iniciais: string
 	perfilHref?: string
+	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
+	perfilRotulo?: string
 	/** "Ana Paula Santos · processo 2026-0841 · em análise desde 23/08" */
 	subtitulo: string
 	/** Quem é avisada: a corretora da carteira. */
@@ -90,6 +92,7 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
+				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: {
 					rotulo: 'Registrar retorno',
