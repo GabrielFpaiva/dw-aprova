@@ -4,7 +4,7 @@ import { Check, Lock, QrCode } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react'
 import { use, useEffect, useRef, useState } from 'react'
-import { type AuthErrors, confirmarEnrollMfa, entrar, iniciarEnrollMfa } from '@/lib/auth'
+import { type AuthErrors, confirmarEnrollMfa, EXIGIR_2FA, entrar, iniciarEnrollMfa } from '@/lib/auth'
 import { AuthLayout } from '../../components/AuthLayout'
 import { aceitarConvite, type CodigoErroAceitarConvite } from './aceitar-convite'
 import './convite.css'
@@ -172,8 +172,13 @@ export default function ConvitePage({ params }: PageProps) {
 				// A conta existe, só o login automático falhou — não descarta o que foi criado,
 				// só orienta a pessoa a entrar manualmente.
 				setErroSenha(
-					`Sua conta foi criada, mas não foi possível entrar automaticamente (${MENSAGENS_AUTH[resultadoEntrar.erro]}). Faça login com a senha que você acabou de criar para concluir a ativação do 2FA.`,
+					`Sua conta foi criada, mas não foi possível entrar automaticamente (${MENSAGENS_AUTH[resultadoEntrar.erro]}). Faça login com a senha que você acabou de criar para concluir o acesso.`,
 				)
+				return
+			}
+
+			if (!EXIGIR_2FA) {
+				router.push('/dwhub')
 				return
 			}
 

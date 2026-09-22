@@ -16,6 +16,7 @@
  * Nenhuma tela é implementada aqui — só funções puras que a UI consome.
  */
 export { obterClienteAuth } from './cliente'
+export { EXIGIR_2FA } from './config'
 export { type AuthErrors, traduzirErroAuth } from './erros'
 export { entrar, type ResultadoEntrar } from './login'
 export {
