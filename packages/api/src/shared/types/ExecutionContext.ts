@@ -18,6 +18,9 @@ import type { Transaction } from './UnitOfWork'
  *
  * `notificacoesPendentes` junta os ids das notificações cujo e-mail sai depois do commit. Ao
  * contrário do registro de auditoria, é herdada por usecase aninhado: quem a abriu despacha.
+ *
+ * `sistema` marca a chamada do agendador (`pg_cron`). Só o middleware do token de rotinas o põe, e
+ * só usecase que declara `sistema` o aceita — nunca vem da entrada.
  */
 export interface ExecutionContext {
 	readonly usuario?: AuthenticatedUser
@@ -25,4 +28,5 @@ export interface ExecutionContext {
 	readonly clienteId?: string
 	readonly registroDeAuditoria?: { eventos: number }
 	readonly notificacoesPendentes?: string[]
+	readonly sistema?: true
 }
