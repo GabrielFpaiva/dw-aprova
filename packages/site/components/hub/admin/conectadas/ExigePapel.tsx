@@ -16,7 +16,8 @@ export function ExigePapel({
 }: {
 	papeis: Perfil['papel'][]
 	pagina: string
-	children: (iniciais: string) => ReactNode
+	/** O perfil vai junto para as rotas que mais de um papel abre, cada um com a sua tela. */
+	children: (iniciais: string, perfil: Perfil) => ReactNode
 }) {
 	const router = useRouter()
 	const { perfil, carregando, iniciais } = usePerfil()
@@ -28,5 +29,5 @@ export function ExigePapel({
 		}
 	}, [carregando, permitido, pagina, papeis, router])
 
-	return permitido ? children(iniciais) : null
+	return permitido && perfil ? children(iniciais, perfil) : null
 }

@@ -71,3 +71,42 @@ export function data(instante: Date): string {
 		timeZone: FORTALEZA,
 	}).format(instante)
 }
+
+/** "20/08/2026 · 14:32", em Fortaleza. */
+export function dataHora(instante: Date): string {
+	const hora = new Intl.DateTimeFormat('pt-BR', {
+		hour: '2-digit',
+		minute: '2-digit',
+		timeZone: FORTALEZA,
+	}).format(instante)
+	return `${data(instante)} · ${hora}`
+}
+
+/** "1,4 MB", "244 KB". */
+export function tamanhoDeArquivo(bytes: number): string {
+	const kb = bytes / 1024
+	if (kb < 1024) return `${Math.round(kb)} KB`
+	return `${(kb / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+}
+
+/**
+ * O valor que a pessoa digitou ("R$ 342.000", "1.847,50") como o decimal que a API espera
+ * ("342000.00"). Ponto é milhar e vírgula é centavo, como se escreve no Brasil. null se não é número.
+ */
+export function decimalDigitado(texto: string): string | null {
+	const limpo = texto.replace(/[R$\s.]/g, '').replace(',', '.')
+	if (!/^\d+(\.\d{1,2})?$/.test(limpo)) return null
+	return Number(limpo).toFixed(2)
+}
+
+/**
+ * "03/09/2026" como instante: meio-dia daquele dia em Fortaleza (UTC−3, sem horário de verão),
+ * longe da virada do dia em qualquer fuso do país. null se a data não existe.
+ */
+export function dataDigitada(texto: string): Date | null {
+	const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto.trim())
+	if (!partes) return null
+	const [, dia, mes, ano] = partes.map(Number) as [number, number, number, number]
+	const instante = new Date(Date.UTC(ano, mes - 1, dia, 15))
+	return instante.getUTCDate() === dia && instante.getUTCMonth() === mes - 1 ? instante : null
+}

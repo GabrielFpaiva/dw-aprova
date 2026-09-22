@@ -3,6 +3,7 @@ import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
+import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
@@ -38,9 +39,16 @@ export interface ClienteNaCarteira {
 export interface ClientesProps {
 	iniciais: string
 	filtroCorretor: string
+	/** "carteira de todos os corretores" para o administrador. */
+	escopo?: string
 	contagem: Record<AbaClientes, number>
 	abaAtiva: AbaClientes
 	clientes: ClienteNaCarteira[]
+	/**
+	 * O que a navbar muda quando quem abre não é o administrador: o correspondente vê a mesma
+	 * tela, recortada nos processos dele, com o menu reduzido (C01–C07).
+	 */
+	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'acao'>>
 	aoTrocarAba?: (aba: AbaClientes) => void
 }
 
@@ -53,11 +61,12 @@ export function Clientes(props: ClientesProps) {
 				iniciais: props.iniciais,
 				temNotificacao: true,
 				acao: { rotulo: 'Novo cliente', icone: UserPlus },
+				...props.navbarDoPapel,
 			}}
 		>
 			<Cabecalho
 				titulo="Clientes"
-				subtitulo={`${props.contagem.TODOS} clientes · carteira de todos os corretores`}
+				subtitulo={`${props.contagem.TODOS} clientes · ${props.escopo ?? 'carteira de todos os corretores'}`}
 			>
 				<Seletor icone={Users} rotulo={props.filtroCorretor} />
 			</Cabecalho>

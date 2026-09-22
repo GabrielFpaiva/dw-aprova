@@ -1,0 +1,101 @@
+'use client'
+
+import { Calculator } from 'lucide-react'
+import { useLeitura } from '@/lib/hub/api'
+import { duracaoDesde } from '@/lib/hub/formatar'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
+import { VisaoGeral } from '../VisaoGeral'
+import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
+
+/** O que `GET /hub/correspondente/visao-geral` devolve (VisaoGeralCorrespondenteOutputSchema, na API). */
+interface VisaoGeralLida {
+	total: number
+	indicadores: {
+		esperamVoce: { simular: number; enviar: number }
+		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
+		pendencias: { total: number; paradasHaMaisDe3Dias: number }
+	}
+	processos: {
+		id: string
+		cliente: string
+		unidade: string
+		protocolo: string | null
+		paradoDesdeEm: Date
+		situacao: SituacaoNaFila
+		acao: AcaoNaFila
+	}[]
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+const DIA = 24 * 60 * 60 * 1000
+
+/** "Bom dia" até meio-dia, "Boa tarde" até 18 h, "Boa noite" depois — no fuso de Fortaleza. */
+function saudacao(nome: string, agora = new Date()): string {
+	const hora = Number(
+		new Intl.DateTimeFormat('pt-BR', {
+			hour: 'numeric',
+			hour12: false,
+			timeZone: 'America/Fortaleza',
+		}).format(agora),
+	)
+	const periodo = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
+	return `${periodo}, ${nome.split(' ')[0]}`
+}
+
+/** Aonde a ação da linha leva: os formulários da C04/C05 ou o próprio processo (C02). */
+function destino(id: string, acao: AcaoNaFila): string {
+	const processo = `/dwhub/financiamentos/${id}`
+	if (acao === 'CADASTRAR_SIMULACAO') return `${processo}/simulacao`
+	if (acao === 'REGISTRAR_RETORNO') return `${processo}/retorno`
+	return processo
+}
+
+/** C01 ligada à API. */
+export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
+	const leitura = useLeitura<VisaoGeralLida>('/hub/correspondente/visao-geral')
+	const navbar = {
+		ativa: 'visao-geral' as const,
+		iniciais,
+		...NAVBAR_DO_CORRESPONDENTE,
+		acao: { rotulo: 'Nova simulação', icone: Calculator },
+	}
+	if (leitura.estado !== 'pronta')
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+
+	const { total, indicadores: i, processos } = leitura.dados
+	const agora = new Date()
+	const maisAntigo = i.emAnalise.maisAntigoDesdeEm
+	return (
+		<VisaoGeral
+			iniciais={iniciais}
+			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+			saudacao={saudacao(nome, agora)}
+			total={total}
+			esperamVoce={{
+				valor: i.esperamVoce.simular + i.esperamVoce.enviar,
+				detalhe: `${plural(i.esperamVoce.simular, 'simulação', 'simulações')}, ${plural(i.esperamVoce.enviar, 'envio', 'envios')}`,
+			}}
+			emAnalise={{
+				valor: i.emAnalise.total,
+				detalhe: maisAntigo
+					? `mais antigo: ${plural(Math.floor((agora.getTime() - maisAntigo.getTime()) / DIA), 'dia', 'dias')}`
+					: 'nenhum em análise',
+			}}
+			pendencias={{
+				valor: i.pendencias.total,
+				detalhe: `${i.pendencias.paradasHaMaisDe3Dias} há mais de 3 dias`,
+			}}
+			processos={processos.map(p => ({
+				id: p.id,
+				cliente: p.cliente,
+				unidade: p.unidade,
+				protocolo: p.protocolo,
+				paradoHa: duracaoDesde(p.paradoDesdeEm, agora),
+				situacao: p.situacao,
+				acao: p.acao,
+				href: destino(p.id, p.acao),
+			}))}
+		/>
+	)
+}

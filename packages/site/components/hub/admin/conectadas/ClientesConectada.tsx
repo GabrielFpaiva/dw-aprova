@@ -1,9 +1,11 @@
 'use client'
 
-import { UserPlus } from 'lucide-react'
+import { Calculator, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
+import type { Perfil } from '@/lib/hub/perfil'
+import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { type AbaClientes, Clientes } from '../Clientes'
@@ -23,13 +25,26 @@ interface CarteiraLida {
 	}[]
 }
 
-/** A03 ligada à API. */
-export function ClientesConectada({ iniciais }: { iniciais: string }) {
+/**
+ * A03 ligada à API. O correspondente abre a mesma tela, recortada pela API nos clientes dos
+ * processos dele, sem link para a A04 (que é do administrador) e sem "Novo cliente": ele não
+ * fala com o cliente.
+ */
+export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
+	const correspondente = papel === 'CORRESPONDENTE'
+	const navbarDoPapel = correspondente
+		? { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }
+		: undefined
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
 		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,
 	)
-	const navbar = { ativa: 'clientes' as const, iniciais, acao: { rotulo: 'Novo cliente', icone: UserPlus } }
+	const navbar = {
+		ativa: 'clientes' as const,
+		iniciais,
+		acao: { rotulo: 'Novo cliente', icone: UserPlus },
+		...navbarDoPapel,
+	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
@@ -38,13 +53,15 @@ export function ClientesConectada({ iniciais }: { iniciais: string }) {
 		<Clientes
 			iniciais={iniciais}
 			filtroCorretor="Todos os corretores"
+			escopo={correspondente ? 'clientes dos seus processos' : undefined}
+			navbarDoPapel={navbarDoPapel}
 			contagem={leitura.dados.contagem}
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
 			clientes={leitura.dados.clientes.map(c => ({
 				id: c.id,
 				nome: c.nome,
-				href: `/dwhub/clientes/${c.id}`,
+				href: correspondente ? undefined : `/dwhub/clientes/${c.id}`,
 				cpf: c.cpf,
 				unidade: c.unidade,
 				corretor: c.corretor ?? '—',
