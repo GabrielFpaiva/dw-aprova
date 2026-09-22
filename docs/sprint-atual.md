@@ -215,6 +215,35 @@ http://localhost:3399` sem o erro `TypeInfo not known for "Object"`.
   `expiresAt` que o container Supabase devolve fica cerca de 9,9 h à frente do relógio do
   host. Não investigada nem tocada nesta task.
 
+## Casos-limite do wireframe — 21/09
+
+A task [`Dados: casos-limite que o wireframe expôs`](https://app.clickup.com/t/86e34d7yz) listou
+cinco contradições nos dados de exemplo do desenho. Cada uma virou teste de regressão em
+`packages/api/tests/casos-limite-do-wireframe.test.ts` — um arquivo só, porque o que eles
+afirmam é a coerência **entre** os agregados, que nenhuma suíte de agregado enxerga sozinha.
+18 testes, todos contra o Postgres.
+
+Três casos já estavam de pé: a liberação do lead troca o bucket na mesma leitura que monta a
+lista e a segunda liberação é recusada (um evento de auditoria, não dois); a troca pré-bloqueia
+a unidade nova, então o segundo pedido pela mesma unidade não abre e aprovar nunca precisa
+revalidar estoque; e a contagem de cada tela sai da mesma consulta que a lista, com bucket para
+todo valor de todo enum — afirmado contra os enums, não contra a lista de abas.
+
+Dois não fechavam, e foram corrigidos:
+
+- **A fila de leads (A02) contava quem já tinha negociação viva.** A mesma pessoa esperava o
+  primeiro contato ali e aparecia com financiamento andando na carteira (A03) — o corretor
+  ligando para quem já está comprando. A fila passou a derivar do estágio real do cliente, pela
+  mesma régua dos índices únicos de `negociacao`. Os indicadores de recuperação do mês continuam
+  sobre todos os leads de propósito: medem trabalho feito, e zerariam justamente quando o lead
+  recuperado vira venda.
+- **O detalhe do cliente (A04) tirava a unidade só da negociação**, enquanto a lista (A03) tirava
+  da negociação ou, na falta dela, do interesse vivo mais recente. Cliente ainda escolhendo
+  aparecia com unidade numa tela e sem unidade na outra. As duas leem o mesmo `carteira.unidade_id`.
+
+Validação: **1147 testes na API, zero falhas**, `tsc` e `lint` limpos, com o Postgres local na
+5437. Os dois defeitos têm teste que falha sem a correção.
+
 ## O board, em 11/09
 
 As quatro movimentações foram feitas: `86e35yk9g` (dívida técnica da Jornada) saiu de
