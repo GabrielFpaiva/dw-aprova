@@ -448,6 +448,56 @@ export interface LeadsDoCorretorLidos {
 	leads: LeadDoCorretorLido[]
 }
 
+/**
+ * A etapa de um cliente na carteira do corretor (B04): a mesma da A03 mais os três refinamentos
+ * que o pen pede — ver `carteiraDe` em `DrizzleLeiturasDoCorretor`.
+ */
+export const ETAPAS_DO_CLIENTE = [
+	...ETAPAS_COMERCIAIS,
+	'SEM_CONTATO',
+	'TROCA_SOLICITADA',
+	'DOCUMENTOS',
+] as const
+export type EtapaDoCliente = (typeof ETAPAS_DO_CLIENTE)[number]
+
+/** As abas da B04 repartem a carteira inteira: todo cliente cai em exatamente uma. */
+export const ABAS_DA_CARTEIRA_DO_CORRETOR = {
+	EM_NEGOCIACAO: [
+		'NEGOCIACAO_INICIADA',
+		'FINANCIAMENTO',
+		'PENDENCIA',
+		'TROCA_SOLICITADA',
+		'CONTRATO_ASSINADO',
+	],
+	AGUARDANDO_DOCUMENTO: ['DOCUMENTOS'],
+	SEM_NEGOCIACAO: [
+		'SEM_NEGOCIACAO',
+		'SEM_CONTATO',
+		'INTERESSE_RECEBIDO',
+		'VISITA_AGENDADA',
+		'UNIDADE_ESCOLHIDA',
+	],
+} as const satisfies Record<string, readonly EtapaDoCliente[]>
+export type AbaDaCarteiraDoCorretor = keyof typeof ABAS_DA_CARTEIRA_DO_CORRETOR
+
+export interface ClienteDoCorretorLido {
+	id: string
+	nome: string
+	/** Já mascarado. */
+	cpf: string
+	/** "Reserva do Vale · T2 · 704"; null quando não há unidade em jogo. */
+	unidade: string | null
+	/** null enquanto ninguém do financiamento pegou o caso. */
+	correspondente: string | null
+	atualizadoEm: Date
+	etapa: EtapaDoCliente
+}
+
+export interface CarteiraDoCorretorLida {
+	contagem: Record<'TODOS' | AbaDaCarteiraDoCorretor, number>
+	clientes: ClienteDoCorretorLido[]
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -585,6 +635,10 @@ export abstract class LeiturasDoHub {
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
 	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
 	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
+	abstract carteiraDoCorretor(
+		corretorId: string,
+		aba?: AbaDaCarteiraDoCorretor,
+	): Promise<CarteiraDoCorretorLida>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,

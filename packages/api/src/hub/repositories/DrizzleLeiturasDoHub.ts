@@ -20,6 +20,7 @@ import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
 	type AbaDaCarteira,
+	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
 	type AbaDeNegociacoes,
@@ -1157,6 +1158,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {
 		return doCorretor.leadsDoCorretor(corretorId, estado)
+	}
+
+	async carteiraDoCorretor(corretorId: string, aba?: AbaDaCarteiraDoCorretor) {
+		return doCorretor.carteiraDoCorretor(corretorId, aba)
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

@@ -1,0 +1,121 @@
+import { Funnel, UserPlus } from 'lucide-react'
+import { Abas } from '../Abas'
+import { Busca } from '../Busca'
+import { Cabecalho } from '../Cabecalho'
+import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
+import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
+import { Selo, type TomSelo } from '../Selo'
+import { Tabela } from '../Tabela'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+
+/** A etapa da A03 mais as três que a B04 precisa distinguir. */
+export type EtapaDoCliente = EtapaCliente | 'SEM_CONTATO' | 'TROCA_SOLICITADA' | 'DOCUMENTOS'
+
+const ETAPA: Record<EtapaDoCliente, { rotulo: string; tom: TomSelo }> = {
+	...ETAPA_CLIENTE,
+	SEM_CONTATO: { rotulo: 'Sem contato', tom: 'danger' },
+	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
+	DOCUMENTOS: { rotulo: 'Documentos', tom: 'warn' },
+}
+
+export type AbaDeClientes = 'TODOS' | 'EM_NEGOCIACAO' | 'AGUARDANDO_DOCUMENTO' | 'SEM_NEGOCIACAO'
+
+const ABAS: { id: AbaDeClientes; rotulo: string }[] = [
+	{ id: 'TODOS', rotulo: 'Todos' },
+	{ id: 'EM_NEGOCIACAO', rotulo: 'Em negociação' },
+	{ id: 'AGUARDANDO_DOCUMENTO', rotulo: 'Aguardando documento' },
+	{ id: 'SEM_NEGOCIACAO', rotulo: 'Sem negociação' },
+]
+
+export interface ClienteDoCorretor {
+	id: string
+	nome: string
+	/** Para onde o nome leva (o detalhe, A04); sem ele o nome é só texto, como na story. */
+	href?: string
+	/** Já mascarado. */
+	cpf: string
+	/** "Reserva do Vale · T2 · 704"; null vira travessão. */
+	unidade: string | null
+	correspondente: string | null
+	/** "há 2 h" */
+	atualizado: string
+	etapa: EtapaDoCliente
+}
+
+export interface ClientesDoCorretorProps {
+	iniciais: string
+	contagem: Record<AbaDeClientes, number>
+	abaAtiva: AbaDeClientes
+	busca: string
+	clientes: ClienteDoCorretor[]
+	aoTrocarAba?: (aba: AbaDeClientes) => void
+	aoBuscar?: (texto: string) => void
+}
+
+/** B04 · Corretor — meus clientes (nHnV7). */
+export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
+	return (
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_CORRETOR,
+				ativa: 'clientes',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Novo cliente', icone: UserPlus },
+			}}
+		>
+			<Cabecalho
+				titulo="Meus clientes"
+				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
+			>
+				<Seletor icone={Funnel} rotulo="Todas as etapas" />
+			</Cabecalho>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeClientes)}
+				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+			>
+				<Busca
+					placeholder="Buscar por nome ou CPF"
+					largura={300}
+					valor={props.busca}
+					aoMudar={props.aoBuscar}
+				/>
+			</Abas>
+			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
+				<Tabela
+					respiro={12}
+					colunas={[
+						{ rotulo: 'CLIENTE', destaque: true },
+						{ rotulo: 'CPF', largura: 140 },
+						{ rotulo: 'UNIDADE', largura: 230 },
+						{ rotulo: 'CORRESPONDENTE', largura: 160 },
+						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
+						{ rotulo: 'ETAPA', largura: 180 },
+					]}
+					linhas={props.clientes.map(cliente => ({
+						id: cliente.id,
+						celulas: [
+							cliente.href ? (
+								<a key="nome" className="dwhub-celula-link" href={cliente.href}>
+									{cliente.nome}
+								</a>
+							) : (
+								cliente.nome
+							),
+							cliente.cpf,
+							cliente.unidade ?? '—',
+							cliente.correspondente ?? '—',
+							cliente.atualizado,
+							<Selo key="etapa" tom={ETAPA[cliente.etapa].tom}>
+								{ETAPA[cliente.etapa].rotulo}
+							</Selo>,
+						],
+					}))}
+				/>
+			</Painel>
+		</TelaHub>
+	)
+}

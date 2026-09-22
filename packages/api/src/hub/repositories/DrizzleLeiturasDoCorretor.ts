@@ -1,9 +1,14 @@
+import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import {
+	ABAS_DA_CARTEIRA_DO_CORRETOR,
+	type AbaDaCarteiraDoCorretor,
+	type CarteiraDoCorretorLida,
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
+	type EtapaDoCliente,
 	type ItemDaFilaDoCorretor,
 	type LeadsDoCorretorLidos,
 	type VisaoGeralDoCorretorLida,
@@ -26,6 +31,19 @@ const LINHAS_DA_FILA = 6
 const JANELA_DA_VISITA_MS = 36 * 60 * 60 * 1000
 
 const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
+
+/** `array['A', 'B']::text[]` com os valores como parâmetros — o driver não liga array direto. */
+const arrayDeTexto = (valores: readonly string[]) =>
+	sql`array[${sql.join(
+		valores.map(v => sql`${v}`),
+		sql`, `,
+	)}]::text[]`
+
+/** Os tipos que o processo exige, para o `unnest` da carteira. */
+const exigidos = arrayDeTexto(EXIGIDOS_NO_PROCESSO)
+
+const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as AbaDaCarteiraDoCorretor[]
+const etapasDa = (aba: AbaDaCarteiraDoCorretor) => arrayDeTexto(ABAS_DA_CARTEIRA_DO_CORRETOR[aba])
 
 /**
  * A fila do dia: tudo que espera uma ação do corretor, numa lista só.
@@ -230,6 +248,133 @@ export async function leadsDoCorretor(
 			// `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` precisa voltar para a fila antes.
 			podeLiberar: linha.estado !== 'SEM_POSSIBILIDADE' && linha.estado !== 'RECUPERADO',
 			proximoContato: PROXIMO_CONTATO[linha.estado],
+		})),
+	}
+}
+
+/**
+ * B04 · Meus clientes. A etapa é a mesma redução da A03, com três refinamentos que o pen pede e
+ * o domínio sabe responder:
+ *
+ * - `SEM_CONTATO`: cliente sem interesse nem negociação cujo lead ninguém atendeu ainda;
+ * - `TROCA_SOLICITADA`: há pedido de troca pendente — pedido aberto vence tudo, como na A05;
+ * - `DOCUMENTOS`: a negociação vive, mas o processo ainda espera papel (devolvido ou ausente).
+ *
+ * As abas saem dessa mesma etapa, de propósito: o que a tabela mostra e o que a aba conta não
+ * podem discordar.
+ */
+const carteiraDe = (corretorId: string) => sql`
+	with neg as (
+		select distinct on (n.cliente_id)
+			n.id, n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
+			p.etapa as processo_etapa,
+			exists (
+				select 1 from solicitacao s
+				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
+			) as troca_pendente,
+			exists (
+				select 1 from documento d where d.negociacao_id = n.id and d.situacao = 'DEVOLVIDO'
+			) or exists (
+				select 1 from unnest(${exigidos}) as exigido
+				where not exists (
+					select 1 from documento d
+					where d.negociacao_id = n.id and d.tipo::text = exigido and d.situacao <> 'DEVOLVIDO'
+				)
+			) as espera_documento
+		from negociacao n
+		left join processo_caixa p on p.negociacao_id = n.id and p.encerrado_em is null
+		where n.etapa <> 'CANCELADA'
+		order by n.cliente_id, n.created_at desc
+	),
+	int as (
+		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
+		from interesse i
+		where i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+		order by i.cliente_id, i.updated_at desc
+	),
+	sem_contato as (
+		select distinct l.cliente_id from lead l where l.estado in ('NOVO', 'CONTATO_PENDENTE')
+	),
+	carteira as (
+		select
+			c.id,
+			coalesce(c.nome, 'Cliente sem nome') as nome,
+			c.cpf,
+			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
+			neg.correspondente_id,
+			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
+			case
+				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.troca_pendente then 'TROCA_SOLICITADA'
+				when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA'
+				when neg.espera_documento then 'DOCUMENTOS'
+				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
+				when neg.etapa is not null then 'NEGOCIACAO_INICIADA'
+				when int.estado = 'UNIDADE_ESCOLHIDA' then 'UNIDADE_ESCOLHIDA'
+				when int.estado = 'VISITA_AGENDADA' then 'VISITA_AGENDADA'
+				when int.estado is not null then 'INTERESSE_RECEBIDO'
+				when sem_contato.cliente_id is not null then 'SEM_CONTATO'
+				else 'SEM_NEGOCIACAO'
+			end as etapa
+		from cliente c
+		left join neg on neg.cliente_id = c.id
+		left join int on int.cliente_id = c.id
+		left join sem_contato on sem_contato.cliente_id = c.id
+		where c.corretor_id = ${corretorId}
+	)
+`
+
+export async function carteiraDoCorretor(
+	corretorId: string,
+	aba?: AbaDaCarteiraDoCorretor,
+): Promise<CarteiraDoCorretorLida> {
+	const [contagens] = (
+		await db.execute<Record<'TODOS' | AbaDaCarteiraDoCorretor, number>>(sql`
+			${carteiraDe(corretorId)}
+			select count(*)::int as "TODOS",
+				${sql.join(
+					ABAS.map(
+						nome =>
+							sql`count(*) filter (where etapa = any(${etapasDa(nome)}))::int as ${sql.identifier(nome)}`,
+					),
+					sql`, `,
+				)}
+			from carteira
+		`)
+	).rows
+
+	const { rows } = await db.execute<{
+		id: string
+		nome: string
+		cpf: string
+		unidade: string | null
+		correspondente: string | null
+		atualizado_em: string
+		etapa: EtapaDoCliente
+	}>(sql`
+		${carteiraDe(corretorId)}
+		select carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em,
+			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
+			correspondente.nome as correspondente
+		from carteira
+		left join unidade u on u.id = carteira.unidade_id
+		left join empreendimento e on e.id = u.empreendimento_id
+		left join usuario correspondente on correspondente.id = carteira.correspondente_id
+		${aba ? sql`where carteira.etapa = any(${etapasDa(aba)})` : sql``}
+		order by carteira.atualizado_em desc
+		limit 50
+	`)
+
+	return {
+		contagem: contagens as CarteiraDoCorretorLida['contagem'],
+		clientes: rows.map(linha => ({
+			id: linha.id,
+			nome: linha.nome,
+			cpf: mascararCpf(linha.cpf),
+			unidade: linha.unidade,
+			correspondente: linha.correspondente,
+			atualizadoEm: data(linha.atualizado_em) as Date,
+			etapa: linha.etapa,
 		})),
 	}
 }
