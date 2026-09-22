@@ -1,7 +1,7 @@
 # DW Hub — mapa de wireframes do MVP
 
-**Status:** desenhado — 43 telas em `design/dw-hub.pen`  
-**Atualizado:** 2026-09-04, para bater com o que foi desenhado e decidido  
+**Status:** desenhado — 48 telas em `design/dw-hub.pen`  
+**Atualizado:** 2026-09-22, para bater com o que foi desenhado e decidido  
 **Plataforma:** desktop-first, responsiva  
 **UI:** HeroUI, Nunito Sans, tokens do DW Aprova, acabamento inspirado no design Apple
 
@@ -228,13 +228,13 @@ Nenhum alerta operacional automático será enviado por WhatsApp.
 ## Telas desenhadas
 
 O mapa acima descreve o MVP por assunto. O arquivo `design/dw-hub.pen` organiza as mesmas
-telas por perfil, que é o que muda entre elas — permissão. São 43, sobre 13 componentes
+telas por perfil, que é o que muda entre elas — permissão. São 48, sobre 13 componentes
 reutilizáveis e 21 tokens.
 
 | Bloco | Telas |
 |---|---|
 | Acesso | `01` Login · `02` Duas etapas · `03` Recuperar senha · `04` Convite · `05` Sem permissão |
-| Administrador geral | `A01` a `A12` |
+| Administrador geral | `A01` a `A12` · `A14` criar cliente, com `A14.1` a `A14.4` |
 | Administrador de imóveis | `A13` |
 | Corretor | `B01` a `B13` |
 | Correspondente | `C01` a `C07` |
@@ -253,6 +253,9 @@ Vieram de revisão do desenho, não do brainstorm original:
   declarada, carimba o PDF com o nome de quem baixou e registra na auditoria.
 - **`G03` estados transversais** e **`G05` regras operacionais** — a segunda reúne prazos
   que estavam espalhados como texto corrido em várias telas, sem lugar para editar.
+- **`A14` criar novo cliente** — o item 17 do mapa não tinha tela. Junto vieram os quatro
+  estados do fluxo: `A14.1` CPF já cadastrado, `A14.2` erro de validação, `A14.3` cliente
+  criado e `A14.4` criando cliente.
 
 ## Estados transversais a desenhar
 
