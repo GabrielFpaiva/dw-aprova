@@ -14,6 +14,7 @@ import { z } from 'zod'
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	identificar_cliente: z.object({ novo: z.boolean() }),
+	cadastrar_cliente: z.object({ corretorId: z.string() }),
 	iniciar_jornada: z.object({}),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
