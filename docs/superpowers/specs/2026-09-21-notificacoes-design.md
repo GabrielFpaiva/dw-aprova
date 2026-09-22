@@ -148,8 +148,15 @@ ids que `gravarEventos` devolveu; no fim desse mesmo `execute`, num `finally`, o
   ainda não confirmou. Hoje nenhum caminho chega aqui sem passar por um `execute` de fora; se
   aparecer um, as linhas ficam `PENDENTE` para a parte 3.
 
-`DespachoDeNotificacoes` entra no `SHARED_REGISTRY` e é resolvido do container dentro do
-`Handler`, que não recebe dependência por construtor.
+`DespachoDeNotificacoes` entra no `SHARED_REGISTRY`.
+
+> **Revisado durante a implementação.** O `Handler` não recebe dependência por construtor e não
+> sabe de qual container veio: em produção é o raiz, no teste é o filho do `TestBed`. Resolver do
+> raiz dentro do `Handler` pegaria o `EmailProvider` errado nos testes. Por isso quem monta o
+> container define o despacho em uso (`definirDespacho`): o `src/index.ts` na inicialização, e o
+> `TestBed.create` com o do próprio container (ou nulo, quando o teste não registra o
+> `SHARED_REGISTRY`, e aí as notificações ficam `PENDENTE`). É estado de módulo, como
+> `eventosEmMemoria`. Sem despacho definido, o `Handler` registra um aviso no log.
 
 **Transação em memória.** Com a marca de `transacaoEmMemoria()` não há banco para achar
 destinatário, e nenhuma ação que notifica roda com Mock — `derivarNotificacoes` não faz nada nesse
@@ -189,8 +196,8 @@ repete `retomada: true` quando a notificação já estava lida, pelo precedente 
    notificação existe no Hub com `DESLIGADO` e o `MockEmailProvider` não recebe nada.
    `RESUMO_DIARIO` → `AGUARDANDO_RESUMO`, também sem envio.
 4. **Falha no e-mail não desfaz a ação** *(critério da task)*: com um `EmailProvider` que lança,
-   `AbrirSolicitacao` responde com sucesso, a solicitação e o evento estão gravados e a
-   notificação fica `FALHOU`.
+   um usecase de teste com o `name` de `abrir_solicitacao` responde com sucesso, a linha da ação e
+   o evento estão gravados e a notificação fica `FALHOU` (`despacho.test.ts`).
 5. **Ação desfeita não notifica:** erro depois do `auditar` → nenhuma notificação, nenhum e-mail.
 6. **Usecases do módulo:** lista só as próprias, filtros e contagem; marcar a de outro dá 404;
    marcar todas; preferências com e sem linha.
