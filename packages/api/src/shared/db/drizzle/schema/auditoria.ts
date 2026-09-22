@@ -1,4 +1,5 @@
-import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const autorTipo = pgEnum('autor_tipo', ['USUARIO', 'CLIENTE', 'SISTEMA'])
 
@@ -41,5 +42,13 @@ export const eventoAuditoria = pgTable(
 	table => [
 		index('evento_auditoria_cliente_idx').on(table.clienteId, table.em),
 		index('evento_auditoria_em_idx').on(table.em),
+		/**
+		 * Um sinal por parada: as rotinas periódicas auditam `sinalizar_*` com `dados.desde` (o último
+		 * movimento), e rodar duas vezes no mesmo dia não pode avisar duas vezes. A consulta da rotina
+		 * já exclui o que foi sinalizado; este índice é quem arbitra duas execuções simultâneas.
+		 */
+		uniqueIndex('evento_sinal_unico')
+			.on(table.acao, table.entidadeId, sql`(${table.dados} ->> 'desde')`)
+			.where(sql`${table.acao} in ('sinalizar_processo_parado', 'sinalizar_cliente_sem_contato')`),
 	],
 ).enableRLS()
