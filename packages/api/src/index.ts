@@ -25,7 +25,10 @@ import { rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno } from '@negociacao/handlers'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
+import { INSTANCE_REGISTRY as NOTIFICACAO_REGISTRY } from '@notificacao/registry'
 import { createApp } from '@shared/http/App'
+import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
 import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
@@ -47,6 +50,8 @@ registerAll(container, SOLICITACAO_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
+registerAll(container, NOTIFICACAO_REGISTRY.real)
+definirDespacho(container.resolve(DespachoDeNotificacoes))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
@@ -69,6 +74,7 @@ const app = createApp(
 		financiamentoExterno,
 		visitaInterno,
 		hubInterno,
+		notificacaoInterno,
 	],
 	{ origens },
 )
