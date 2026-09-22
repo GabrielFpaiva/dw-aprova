@@ -95,7 +95,7 @@
 
 .dwhub-login-esqueci {
 	align-self: flex-end;
-	margin-top: -12px;
+	margin-top: 6px;
 	color: #157a45; /* $green-dark */
 	font-size: 15px;
 	font-weight: 700;
@@ -148,7 +148,7 @@
 	border: none !important;
 	border-radius: 14px !important; /* $radius-ctrl */
 	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%) !important;
-	color: #16203a !important; /* $text-primary, nao branco */
+	color: #ffffff !important;
 	font-size: 15px;
 	font-weight: 700;
 	font-family: inherit;

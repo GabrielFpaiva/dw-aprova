@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { obterClienteAuth } from '../../../lib/auth'
+import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
 
 /**
  * Guard de rota das páginas protegidas do Hub (task 12 —
@@ -76,6 +76,11 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 
 			if (!sessaoData.session) {
 				if (!cancelado) router.replace('/dwhub/login')
+				return
+			}
+
+			if (!EXIGIR_2FA) {
+				if (!cancelado) setEstado('liberado')
 				return
 			}
 

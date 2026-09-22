@@ -1,4 +1,5 @@
 import { obterClienteAuth } from './cliente'
+import { EXIGIR_2FA } from './config'
 import { type AuthErrors, traduzirErroAuth } from './erros'
 
 export type ResultadoEntrar = { sucesso: true; precisaMfa: boolean } | { sucesso: false; erro: AuthErrors }
@@ -34,6 +35,8 @@ export async function entrar(
 	const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
 
 	if (error) return { sucesso: false, erro: traduzirErroAuth(error) }
+
+	if (!EXIGIR_2FA) return { sucesso: true, precisaMfa: false }
 
 	const { data, error: erroAal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
 	if (erroAal || !data) return { sucesso: false, erro: traduzirErroAuth(erroAal) }
