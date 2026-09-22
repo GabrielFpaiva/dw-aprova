@@ -391,6 +391,32 @@ export const ACOES_DA_VISAO_GERAL = [
 	'ABRIR',
 ] as const
 
+/** Um item da fila do dia da B01: tudo que espera uma ação do corretor, numa lista só. */
+export interface ItemDaFilaDoCorretor {
+	tipo:
+		| 'LEAD_SEM_CONTATO'
+		| 'INTERESSE_NOVO'
+		| 'UNIDADE_ESCOLHIDA'
+		| 'DOCUMENTO_DEVOLVIDO'
+		| 'VISITA_AMANHA'
+		| 'VISITA_A_CONFIRMAR'
+	clienteId: string
+	cliente: string
+	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */
+	detalhe: string
+	/** Desde quando espera; na visita, quando ela começa. */
+	desdeEm: Date
+	href: string
+}
+
+export interface VisaoGeralDoCorretorLida {
+	clientes: { total: number; novosNoMes: number }
+	negociacoes: { ativas: number; aguardandoCaixa: number }
+	/** `total` é a fila inteira; `fila` traz só as primeiras. */
+	precisaDeVoce: { total: number; vencendoHoje: number }
+	fila: ItemDaFilaDoCorretor[]
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -526,6 +552,7 @@ export abstract class LeiturasDoHub {
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
+	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,

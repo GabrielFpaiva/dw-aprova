@@ -1,0 +1,154 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarInteresse,
+	criarNegociacao,
+	criarProcesso,
+	criarUnidade,
+	criarVisita,
+	diasAtras,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { VisaoGeralCorretor } from './VisaoGeralCorretor'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+describe('hub · B01 visão geral do corretor', () => {
+	let bed: TestBed
+	let unidadeId: string
+	const ler = (ctx = corretor) => bed.resolve<VisaoGeralCorretor>(VisaoGeralCorretor).execute({}, ctx)
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		unidadeId = (await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })).id
+	})
+
+	afterAll(() => bed.destroy())
+
+	it('só o corretor lê', async () => {
+		for (const ctx of [
+			admin,
+			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+		]) {
+			const { error } = await tryCatchAsync(() => ler(ctx))
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		}
+	})
+
+	it('conta os clientes da carteira, e os que entraram no mês', async () => {
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana', createdAt: diasAtras(2) })
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia', createdAt: diasAtras(90) })
+		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+
+		const { clientes } = await ler()
+
+		expect(clientes.total).toBe(2)
+		expect(clientes.novosNoMes).toBe(1)
+	})
+
+	it('conta as negociações ativas e as que esperam a Caixa', async () => {
+		const ana = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana' })
+		const bia = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia' })
+		const comCaixa = await criarNegociacao({ clienteId: ana.id, unidadeId, corretorId: CORRETOR_ID })
+		await criarProcesso({ negociacaoId: comCaixa.id, etapa: 'EM_ANALISE', abertoPor: CORRESPONDENTE_ID })
+		await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: (
+				await criarUnidade((await criarEmpreendimento({ nome: 'Vista Norte' })).id, { numero: '302' })
+			).id,
+			corretorId: CORRETOR_ID,
+		})
+		const deOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+		await criarNegociacao({
+			clienteId: deOutro.id,
+			unidadeId: (await criarUnidade((await criarEmpreendimento({ nome: 'Outro' })).id, { numero: '901' }))
+				.id,
+			corretorId: OUTRO_CORRETOR,
+		})
+
+		const { negociacoes } = await ler()
+
+		expect(negociacoes.ativas).toBe(2)
+		expect(negociacoes.aguardandoCaixa).toBe(1)
+	})
+
+	it('a fila junta interesse novo, documento devolvido e visita de amanhã, só da carteira', async () => {
+		const ana = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
+		await criarInteresse({ clienteId: ana.id, unidadeId, corretorId: CORRETOR_ID, estado: 'RECEBIDO' })
+		const bia = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia Souza' })
+		const negociacao = await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: (
+				await criarUnidade((await criarEmpreendimento({ nome: 'Vista Norte' })).id, { numero: '302' })
+			).id,
+			corretorId: CORRETOR_ID,
+		})
+		await criarDocumento({
+			clienteId: bia.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'comprovante ilegível',
+		})
+		const interesseDaVisita = await criarInteresse({
+			clienteId: bia.id,
+			unidadeId,
+			corretorId: CORRETOR_ID,
+			estado: 'VISITA_AGENDADA',
+		})
+		await criarVisita({
+			interesseId: interesseDaVisita.id,
+			clienteId: bia.id,
+			unidadeId,
+			corretorId: CORRETOR_ID,
+			inicioEm: new Date(Date.now() + 20 * 60 * 60 * 1000),
+		})
+		const deOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+		await criarInteresse({ clienteId: deOutro.id, unidadeId, corretorId: OUTRO_CORRETOR, estado: 'RECEBIDO' })
+
+		const { fila, precisaDeVoce } = await ler()
+
+		expect(fila.map(i => i.tipo).sort()).toEqual(['DOCUMENTO_DEVOLVIDO', 'INTERESSE_NOVO', 'VISITA_AMANHA'])
+		expect(fila.every(i => i.cliente !== 'De outro')).toBe(true)
+		expect(precisaDeVoce.total).toBe(3)
+	})
+
+	it('a fila mostra seis itens, o mais antigo primeiro, e o total conta todos', async () => {
+		for (let i = 0; i < 8; i++) {
+			const c = await criarCliente({ corretorId: CORRETOR_ID, nome: `Cliente ${i}` })
+			await criarInteresse({
+				clienteId: c.id,
+				unidadeId,
+				corretorId: CORRETOR_ID,
+				estado: 'RECEBIDO',
+				createdAt: diasAtras(i),
+			})
+		}
+
+		const { fila, precisaDeVoce } = await ler()
+
+		expect(fila).toHaveLength(6)
+		expect(fila[0]?.cliente).toBe('Cliente 7')
+		expect(precisaDeVoce.total).toBe(8)
+	})
+})

@@ -28,6 +28,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/admin/equipe', leituras.EquipeComCarga)
 	rota.get('/hub/admin/auditoria', leituras.TrilhaDeAuditoria)
 
+	rota.get('/hub/corretor/visao-geral', leituras.VisaoGeralCorretor)
 	rota.get('/hub/correspondente/visao-geral', leituras.VisaoGeralCorrespondente)
 	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },

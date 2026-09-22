@@ -15,6 +15,7 @@ import { and, asc, count, eq, gte, inArray, lt, notExists, notInArray, type SQL,
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
+import * as doCorretor from './DrizzleLeiturasDoCorretor'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
@@ -1147,6 +1148,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			},
 			pessoas,
 		}
+	}
+
+	async visaoGeralDoCorretor(agora: Date, corretorId: string) {
+		return doCorretor.visaoGeralDoCorretor(agora, corretorId)
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
