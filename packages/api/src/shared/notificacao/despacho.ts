@@ -2,9 +2,14 @@ import { db } from '@shared/db/drizzle'
 import { notificacao, usuario } from '@shared/db/drizzle/schema'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { emailDaNotificacao } from './email'
+import { emailDaNotificacao, emailDoResumo } from './email'
+
+/** O despacho da própria requisição tem esse tempo para terminar antes de o reenvio assumir. */
+const PENDENTE_ESQUECIDO_MS = 5 * 60_000
+const INTERVALO_ENTRE_TENTATIVAS_MS = 15 * 60_000
+const MAXIMO_DE_TENTATIVAS = 3
 
 /** A promessa, ou um erro se ela não terminar a tempo. */
 function comLimite<T>(promessa: Promise<T>, ms: number): Promise<T> {
@@ -42,13 +47,108 @@ export class DespachoDeNotificacoes {
 				.innerJoin(usuario, eq(usuario.id, notificacao.destinatarioId))
 				.where(and(inArray(notificacao.id, [...ids]), eq(notificacao.email, 'PENDENTE')))
 
-			await Promise.all(linhas.map(linha => this.enviar(linha)))
+			await Promise.all(linhas.map(linha => this.enviar(linha, 'PENDENTE')))
 		} catch (erro) {
 			console.error('notificacao: falha no despacho', { ids, erro })
 		}
 	}
 
-	private async enviar(linha: { id: string; titulo: string; para: string }): Promise<void> {
+	/**
+	 * O resumo das 8 h: um e-mail por destinatário ativo com as notificações `AGUARDANDO_RESUMO`.
+	 * Enviado, as linhas viram `ENVIADO`; falhou, continuam esperando e entram no resumo de amanhã.
+	 * Rodar de novo não reenvia: a segunda rodada não acha nada. Devolve quantos receberam.
+	 */
+	async enviarResumoDiario(): Promise<number> {
+		const linhas = await db
+			.select({
+				id: notificacao.id,
+				titulo: notificacao.titulo,
+				destinatarioId: notificacao.destinatarioId,
+				para: usuario.email,
+			})
+			.from(notificacao)
+			.innerJoin(usuario, eq(usuario.id, notificacao.destinatarioId))
+			.where(and(eq(notificacao.email, 'AGUARDANDO_RESUMO'), eq(usuario.ativo, true)))
+			.orderBy(asc(notificacao.criadaEm), asc(notificacao.id))
+
+		const porDestinatario = new Map<string, { para: string; ids: string[]; titulos: string[] }>()
+		for (const linha of linhas) {
+			const grupo = porDestinatario.get(linha.destinatarioId) ?? { para: linha.para, ids: [], titulos: [] }
+			grupo.ids.push(linha.id)
+			grupo.titulos.push(linha.titulo)
+			porDestinatario.set(linha.destinatarioId, grupo)
+		}
+
+		const enviados = await Promise.all(
+			[...porDestinatario.values()].map(async grupo => {
+				try {
+					await comLimite(
+						this.emailProvider.enviar(emailDoResumo(grupo.para, grupo.titulos)),
+						this.limiteDoEnvioMs,
+					)
+				} catch (erro) {
+					console.error('notificacao: falha no resumo diário', { para: grupo.para, erro })
+					return false
+				}
+				await db
+					.update(notificacao)
+					.set({
+						email: 'ENVIADO',
+						emailTentadoEm: new Date(),
+						emailTentativas: sql`${notificacao.emailTentativas} + 1`,
+					})
+					.where(and(inArray(notificacao.id, grupo.ids), eq(notificacao.email, 'AGUARDANDO_RESUMO')))
+				return true
+			}),
+		)
+		return enviados.filter(Boolean).length
+	}
+
+	/**
+	 * O que ficou para trás: `PENDENTE` com mais de 5 minutos (o despacho morreu no meio) e `FALHOU`
+	 * com menos de 3 tentativas, a última há mais de 15 minutos. Só para destinatário ativo.
+	 * Devolve quantos saíram.
+	 */
+	async reenviar(agora: Date): Promise<number> {
+		const pendenteEsquecido = new Date(agora.getTime() - PENDENTE_ESQUECIDO_MS)
+		const podeTentarDeNovo = new Date(agora.getTime() - INTERVALO_ENTRE_TENTATIVAS_MS)
+		const linhas = await db
+			.select({
+				id: notificacao.id,
+				titulo: notificacao.titulo,
+				para: usuario.email,
+				email: notificacao.email,
+			})
+			.from(notificacao)
+			.innerJoin(usuario, eq(usuario.id, notificacao.destinatarioId))
+			.where(
+				and(
+					eq(usuario.ativo, true),
+					or(
+						and(eq(notificacao.email, 'PENDENTE'), lt(notificacao.criadaEm, pendenteEsquecido)),
+						and(
+							eq(notificacao.email, 'FALHOU'),
+							lt(notificacao.emailTentativas, MAXIMO_DE_TENTATIVAS),
+							or(isNull(notificacao.emailTentadoEm), lt(notificacao.emailTentadoEm, podeTentarDeNovo)),
+						),
+					),
+				),
+			)
+
+		const resultados = await Promise.all(
+			linhas.map(linha => this.enviar(linha, linha.email as 'PENDENTE' | 'FALHOU')),
+		)
+		return resultados.filter(estado => estado === 'ENVIADO').length
+	}
+
+	/**
+	 * Tenta um e-mail e grava o resultado, contando a tentativa. Só mexe na linha se ela ainda está no
+	 * estado em que foi lida: outro despacho que chegou antes vence.
+	 */
+	private async enviar(
+		linha: { id: string; titulo: string; para: string },
+		estadoLido: 'PENDENTE' | 'FALHOU',
+	): Promise<'ENVIADO' | 'FALHOU'> {
 		let estado: 'ENVIADO' | 'FALHOU' = 'ENVIADO'
 		try {
 			await comLimite(
@@ -61,8 +161,13 @@ export class DespachoDeNotificacoes {
 		}
 		await db
 			.update(notificacao)
-			.set({ email: estado, emailTentadoEm: new Date() })
-			.where(and(eq(notificacao.id, linha.id), eq(notificacao.email, 'PENDENTE')))
+			.set({
+				email: estado,
+				emailTentadoEm: new Date(),
+				emailTentativas: sql`${notificacao.emailTentativas} + 1`,
+			})
+			.where(and(eq(notificacao.id, linha.id), eq(notificacao.email, estadoLido)))
+		return estado
 	}
 }
 
