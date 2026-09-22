@@ -17,7 +17,9 @@ if (senha.length < 12) throw new Error('A senha precisa ter no mínimo 12 caract
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL } = process.env
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !DATABASE_URL) {
-	throw new Error('Defina SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e DATABASE_URL (rode com --env-file=../../.env)')
+	throw new Error(
+		'Defina SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e DATABASE_URL (rode com --env-file=../../.env)',
+	)
 }
 
 const baseUrl = SUPABASE_URL.replace(/\/+$/, '')
@@ -44,7 +46,10 @@ function totpAgora(secretBase32: string): string {
 	const hmac = createHmac('sha1', key).update(buf).digest()
 	const offset = hmac[hmac.length - 1] & 0xf
 	const codigo =
-		((hmac[offset] & 0x7f) << 24) | ((hmac[offset + 1] & 0xff) << 16) | ((hmac[offset + 2] & 0xff) << 8) | (hmac[offset + 3] & 0xff)
+		((hmac[offset] & 0x7f) << 24) |
+		((hmac[offset + 1] & 0xff) << 16) |
+		((hmac[offset + 2] & 0xff) << 8) |
+		(hmac[offset + 3] & 0xff)
 	return String(codigo % 1_000_000).padStart(6, '0')
 }
 
@@ -65,7 +70,8 @@ if (criar.ok && corpoCriar.id) {
 	})
 	const encontrados = (await busca.json()) as { users?: { id: string }[] }
 	const existente = encontrados.users?.[0]
-	if (!existente) throw new Error(`Falha ao criar e não achei ${email} para reaproveitar: ${JSON.stringify(corpoCriar)}`)
+	if (!existente)
+		throw new Error(`Falha ao criar e não achei ${email} para reaproveitar: ${JSON.stringify(corpoCriar)}`)
 	usuarioId = existente.id
 	await fetch(`${baseUrl}/auth/v1/admin/users/${usuarioId}`, {
 		method: 'PUT',
@@ -133,8 +139,12 @@ const verify = await fetch(`${baseUrl}/auth/v1/factors/${fator.id}/verify`, {
 	body: JSON.stringify({ challenge_id: desafio.id, code: codigo }),
 })
 const verificado = (await verify.json()) as { access_token?: string; error?: string; msg?: string }
-if (!verificado.access_token) throw new Error(`Falha ao verificar o código MFA: ${JSON.stringify(verificado)}`)
+if (!verificado.access_token)
+	throw new Error(`Falha ao verificar o código MFA: ${JSON.stringify(verificado)}`)
 
 console.log(`Pronto: ${email} (${papel}), senha "${senha}", com 2FA já ativo.`)
 console.log('Entre em http://localhost:3000/dwhub/login e digite o e-mail e a senha você mesmo.')
-console.log('No passo do código de 6 dígitos, este é o código válido agora (mude rápido, expira em ~30s):', totpAgora(fator.totp.secret))
+console.log(
+	'No passo do código de 6 dígitos, este é o código válido agora (mude rápido, expira em ~30s):',
+	totpAgora(fator.totp.secret),
+)
