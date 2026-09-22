@@ -5,7 +5,9 @@ import {
 	dataHora,
 	decimalDigitado,
 	diaMes,
+	diaRelativo,
 	dinheiro,
+	esperaDesde,
 	iniciais,
 	mesPorExtenso,
 	tamanhoDeArquivo,
@@ -23,6 +25,21 @@ describe('hub · formatar', () => {
 		expect(tempoDesde(antes(20 * MIN), agora)).toBe('há 20 min')
 		expect(tempoDesde(antes(3 * H), agora)).toBe('há 3 h')
 		expect(tempoDesde(antes(2 * D), agora)).toBe('há 2 d')
+	})
+
+	it('a espera da fila do corretor escreve o dia por extenso', () => {
+		expect(esperaDesde(antes(20 * MIN), agora)).toBe('há 20 min')
+		expect(esperaDesde(antes(5 * H), agora)).toBe('há 5 h')
+		expect(esperaDesde(antes(D), agora)).toBe('há 1 dia')
+		expect(esperaDesde(antes(2 * D), agora)).toBe('há 2 dias')
+	})
+
+	it('o dia relativo de um compromisso, no dia civil de Fortaleza', () => {
+		expect(diaRelativo(new Date('2026-09-21T23:00:00-03:00'), agora)).toBe('hoje')
+		expect(diaRelativo(new Date('2026-09-22T15:00:00-03:00'), agora)).toBe('amanhã')
+		expect(diaRelativo(new Date('2026-09-24T15:00:00-03:00'), agora)).toBe('24/09')
+		// 03:00Z de 22/09 ainda é dia 21 em Fortaleza (UTC−3).
+		expect(diaRelativo(new Date('2026-09-22T02:00:00Z'), agora)).toBe('hoje')
 	})
 
 	it('menos de um minuto é "agora", e data no futuro não vira "há -3 min"', () => {

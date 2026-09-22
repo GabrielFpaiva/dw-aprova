@@ -1919,3 +1919,31 @@ button.dwhub-linha-acao {
 button.dwhub-linha-acao:hover {
 	background: var(--bg);
 }
+
+/* C · Linha de lista (D5HeD): avatar, texto, tempo, selo e seta — a fila do dia da B01 */
+.dwhub-linha-acao[data-respiro="14"] {
+	gap: 14px;
+	padding: 14px 20px;
+}
+
+.dwhub-linha-acao[data-respiro="14"] .dwhub-linha-acao-copy {
+	gap: 3px;
+}
+
+.dwhub-linha-acao[data-respiro="14"] .dwhub-linha-acao-copy strong {
+	font-size: 15px;
+}
+
+a.dwhub-linha-acao {
+	color: inherit;
+	text-decoration: none;
+}
+
+a.dwhub-linha-acao:hover {
+	background: var(--bg);
+}
+
+.dwhub-linha-seta {
+	flex-shrink: 0;
+	color: var(--text-muted);
+}

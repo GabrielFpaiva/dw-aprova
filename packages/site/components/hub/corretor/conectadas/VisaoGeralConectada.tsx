@@ -1,0 +1,103 @@
+'use client'
+
+import { UserPlus } from 'lucide-react'
+import { useLeitura } from '@/lib/hub/api'
+import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { TomSelo } from '../../Selo'
+import { VisaoGeralCorretor } from '../VisaoGeral'
+import { NAVBAR_DO_CORRETOR } from './navbar'
+
+type TipoDaFila =
+	| 'LEAD_SEM_CONTATO'
+	| 'INTERESSE_NOVO'
+	| 'UNIDADE_ESCOLHIDA'
+	| 'DOCUMENTO_DEVOLVIDO'
+	| 'VISITA_AMANHA'
+	| 'VISITA_A_CONFIRMAR'
+
+/** O que `GET /hub/corretor/visao-geral` devolve (VisaoGeralCorretorOutputSchema, na API). */
+interface VisaoGeralLida {
+	clientes: { total: number; novosNoMes: number }
+	negociacoes: { ativas: number; aguardandoCaixa: number }
+	precisaDeVoce: { total: number; vencendoHoje: number }
+	fila: {
+		tipo: TipoDaFila
+		clienteId: string
+		cliente: string
+		detalhe: string
+		desdeEm: Date
+		href: string
+	}[]
+}
+
+/** O selo de cada motivo, nos tons que o pen dá a eles na B01. */
+const SELO: Record<TipoDaFila, { tom: TomSelo; rotulo: string }> = {
+	LEAD_SEM_CONTATO: { tom: 'danger', rotulo: 'Contato pendente' },
+	INTERESSE_NOVO: { tom: 'warn', rotulo: 'Interesse novo' },
+	UNIDADE_ESCOLHIDA: { tom: 'green', rotulo: 'Pode avançar' },
+	DOCUMENTO_DEVOLVIDO: { tom: 'danger', rotulo: 'Corrigir documento' },
+	VISITA_AMANHA: { tom: 'info', rotulo: 'Visita agendada' },
+	VISITA_A_CONFIRMAR: { tom: 'warn', rotulo: 'Confirmar visita' },
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/** "Bom dia" até meio-dia, "Boa tarde" até 18 h, "Boa noite" depois — no fuso de Fortaleza. */
+function saudacao(nome: string, agora: Date): string {
+	const hora = Number(
+		new Intl.DateTimeFormat('pt-BR', {
+			hour: 'numeric',
+			hour12: false,
+			timeZone: 'America/Fortaleza',
+		}).format(agora),
+	)
+	const periodo = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
+	return `${periodo}, ${nome.split(' ')[0]}`
+}
+
+/** B01 ligada à API. */
+export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
+	const leitura = useLeitura<VisaoGeralLida>('/hub/corretor/visao-geral')
+	const navbar = {
+		ativa: 'visao-geral' as const,
+		iniciais,
+		...NAVBAR_DO_CORRETOR,
+		acao: { rotulo: 'Novo lead', icone: UserPlus },
+	}
+	if (leitura.estado !== 'pronta')
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+
+	const { clientes, negociacoes, precisaDeVoce, fila } = leitura.dados
+	const agora = new Date()
+	return (
+		<VisaoGeralCorretor
+			iniciais={iniciais}
+			saudacao={saudacao(nome, agora)}
+			periodo="Últimos 30 dias"
+			clientes={{
+				valor: clientes.total,
+				detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,
+			}}
+			negociacoes={{
+				valor: negociacoes.ativas,
+				detalhe: `${negociacoes.aguardandoCaixa} aguardando a Caixa`,
+			}}
+			precisaDeVoce={{
+				valor: precisaDeVoce.total,
+				detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
+			}}
+			fila={fila.map(item => ({
+				id: `${item.tipo}:${item.clienteId}`,
+				iniciais: iniciaisDe(item.cliente),
+				cliente: item.cliente,
+				detalhe: item.detalhe,
+				// A visita ainda vai acontecer: o pen escreve o dia, não o tempo de espera.
+				quando:
+					item.tipo === 'VISITA_AMANHA' ? diaRelativo(item.desdeEm, agora) : esperaDesde(item.desdeEm, agora),
+				selo: SELO[item.tipo],
+				href: item.href,
+			}))}
+		/>
+	)
+}
