@@ -92,12 +92,24 @@
 	min-width: 0;
 }
 
-/* Como no pen, nada na navbar encolhe. Com uma ação longa ("Iniciar negociação", A05) o conteúdo
- * passa do padding direito — achado contra o pen, registrado na PR, não disfarçado aqui. */
+/* Na navbar só a busca encolhe, e é o que o pen faz: com uma ação longa ("Novo empreendimento",
+ * A09) ela aperta até caber e o placeholder sai com reticências, em vez de o conteúdo passar do
+ * padding direito. Antes o overflow era um achado contra o pen; a régua mostrou que o pen aperta. */
 .dwhub-navbar > *,
 .dwhub-navbar-menu > *,
 .dwhub-navbar-acoes > * {
 	flex-shrink: 0;
+}
+
+/* o bloco de ações precisa poder apertar para que a busca dentro dele aperte */
+.dwhub-navbar > .dwhub-navbar-acoes,
+.dwhub-navbar-acoes > .dwhub-busca {
+	flex-shrink: 1;
+	min-width: 0;
+}
+
+.dwhub-busca input {
+	text-overflow: ellipsis;
 }
 
 .dwhub-navbar-acoes {
@@ -2004,4 +2016,177 @@ a.dwhub-linha-acao:hover {
 	color: var(--text-secondary);
 	font-size: 15px;
 	line-height: 1.55;
+}
+
+/* Botão de dentro de uma linha (B05 · Ações): mesma altura, raio menor e texto de 14 */
+.dwhub-botao[data-compacto] {
+	padding: 0 18px;
+	border-radius: 12px;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+/* Regra em destaque no topo da tela (B05 · Regra, RraML) */
+.dwhub-regra {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 14px 18px;
+	background: var(--navy-soft);
+	border-radius: var(--radius-card);
+	color: var(--navy);
+	font-size: 14px;
+}
+
+.dwhub-regra svg {
+	flex-shrink: 0;
+}
+
+/* Linha de interesse (B05): avatar 42, copy, quando, selo e os botões */
+.dwhub-linha-interesse {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 14px 20px;
+}
+
+.dwhub-linha-interesse .dwhub-avatar {
+	width: 42px;
+	height: 42px;
+	border-radius: 21px;
+}
+
+.dwhub-linha-interesse-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-linha-interesse-copy strong {
+	color: var(--text-primary);
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.dwhub-linha-interesse-acoes {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+/* A ação do painel também vira botão (B05 · Ver encerrados) */
+button.dwhub-painel-acao {
+	padding: 0;
+	background: transparent;
+	border: 0;
+	font: inherit;
+	cursor: pointer;
+}
+
+/* Escolha com título e detalhe (B11 · O que você quer fazer): 64 de altura, marca de 22 */
+.dwhub-opcao[data-respiro="64"] {
+	height: 64px;
+	align-items: center;
+}
+
+.dwhub-opcao[data-respiro="64"] .dwhub-opcao-marca {
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+}
+
+.dwhub-opcao-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-secondary);
+	font-size: 14px;
+	font-weight: normal;
+}
+
+.dwhub-opcao-copy strong {
+	color: inherit;
+	font-size: 15px;
+	font-weight: 700;
+}
+
+/* Bloco informativo com título e detalhe no rodapé do diálogo (B06 · Google Agenda) */
+.dwhub-dialogo-aviso-duplo {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 14px;
+	background: var(--bg);
+	border-radius: 12px;
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+}
+
+.dwhub-dialogo-aviso-duplo > svg {
+	flex-shrink: 0;
+	color: var(--green-dark);
+}
+
+.dwhub-dialogo-aviso-duplo .dwhub-opcao-copy strong {
+	color: var(--text-primary);
+}
+
+/* Dois campos lado a lado dentro do diálogo (B06 · Data e hora) */
+.dwhub-dialogo-par {
+	display: flex;
+	gap: 14px;
+}
+
+.dwhub-dialogo-par > * {
+	flex: 1;
+	min-width: 0;
+}
+
+/* Diálogos mais altos que o da C07 */
+.dwhub-fundo-escurecido[data-topo="154"] {
+	padding-top: 154px;
+}
+
+.dwhub-fundo-escurecido[data-topo="112"] {
+	padding-top: 112px;
+}
+
+/* O primário destrutivo da B13 ("Cancelar a visita"): o mesmo gradiente do primário, em $danger */
+.dwhub-botao[data-variante="destrutivo"] {
+	background: var(--gradiente-perigo);
+	color: #ffffff;
+}
+
+/* Ícone do diálogo em verde (B06 · Agendar visita) */
+.dwhub-dialogo-icone[data-tom="green"] {
+	background: var(--green-soft);
+	color: var(--green-dark);
+}
+
+/* O "Cancelar" da linha: mesma borda, texto em $danger (B05 · Ações) */
+.dwhub-botao[data-tom="danger"] {
+	color: var(--danger);
+}
+
+/* Escolher cancelar pinta a opção de vermelho (B13) */
+.dwhub-opcao[data-tom="danger"][data-escolhida] {
+	background: var(--danger-soft);
+	outline-color: var(--danger);
+	color: var(--danger);
+}
+
+/* A marca da opção acompanha o tom da escolha (B13 · Cancelar a visita) */
+.dwhub-opcao[data-tom="danger"][data-escolhida] .dwhub-opcao-marca {
+	background: var(--danger);
+	outline-color: var(--danger);
+}
+
+.dwhub-fundo-escurecido[data-topo="159"] {
+	padding-top: 159px;
 }

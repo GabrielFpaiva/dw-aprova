@@ -75,7 +75,7 @@ export function Navbar({
 			</div>
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes">
-				<Busca placeholder="Buscar cliente, CPF…" largura={230} />
+				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} />
 				<button
 					type="button"
 					className="dwhub-notificacoes"

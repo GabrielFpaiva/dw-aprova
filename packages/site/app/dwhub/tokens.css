@@ -27,4 +27,6 @@
 	--radius-ctrl: 14px;
 	/* o gradiente do C · Botão: no PNG exportado o #97D700 cai no canto de cima à esquerda e o #2E9D45 no de baixo à direita */
 	--gradiente-acao: linear-gradient(to bottom right, #97d700, #2e9d45);
+	/* o mesmo botão em tom de perigo (B13 · Cancelar a visita) */
+	--gradiente-perigo: linear-gradient(to bottom right, #c0392b, #96271c);
 }
