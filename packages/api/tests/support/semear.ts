@@ -63,10 +63,7 @@ export async function truncar(tabelas: readonly string[]): Promise<void> {
  * seguintes, enquanto `usuario` é recriada a cada `reset()`.
  */
 export async function semearCorretores(): Promise<void> {
-	await db.execute(sql`
-		insert into auth.users (id) values (${CORRETOR_ID}), (${OUTRO_CORRETOR})
-		on conflict (id) do nothing
-	`)
+	await semearContasDeAcesso(CORRETOR_ID, OUTRO_CORRETOR)
 
 	await db.insert(usuario).values([
 		{
@@ -94,10 +91,7 @@ export async function semearCorretores(): Promise<void> {
  * `auth.users`, que não é truncada entre testes.
  */
 export async function semearEquipeCompleta(): Promise<void> {
-	await db.execute(sql`
-		insert into auth.users (id) values (${CORRETOR_ID}), (${OUTRO_CORRETOR}), (${CORRESPONDENTE_ID}), (${ADMIN_ID})
-		on conflict (id) do nothing
-	`)
+	await semearContasDeAcesso(CORRETOR_ID, OUTRO_CORRETOR, CORRESPONDENTE_ID, ADMIN_ID)
 
 	await db.insert(usuario).values([
 		{
@@ -220,6 +214,22 @@ export const PAGINA_INTEIRA = { limite: 200, offset: 0 } as const
  * sobrevive ao `reset()` e o `on conflict` cobre a reinserção.
  */
 export async function semearContaDeAcesso(id: string): Promise<string> {
-	await db.execute(sql`insert into auth.users (id) values (${id}) on conflict (id) do nothing`)
+	await semearContasDeAcesso(id)
 	return id
+}
+
+let existeAuthUsers: boolean | undefined
+
+/**
+ * Fora do Supabase (o schema próprio num Postgres compartilhado, ver `tests/setup.ts`) não há
+ * `auth.users` — e a migration 0003 só cria a FK quando ela existe. Sem a tabela não há FK para
+ * satisfazer, e a conta do outro lado simplesmente não é semeada.
+ */
+async function semearContasDeAcesso(...ids: string[]): Promise<void> {
+	existeAuthUsers ??=
+		(await db.execute(sql`select to_regclass('auth.users') is not null as existe`)).rows[0]?.existe === true
+	if (!existeAuthUsers) return
+	for (const id of ids) {
+		await db.execute(sql`insert into auth.users (id) values (${id}) on conflict (id) do nothing`)
+	}
 }

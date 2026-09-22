@@ -12,11 +12,24 @@ process.env.NODE_ENV ??= 'test'
  */
 const HOSTS_LOCAIS = ['localhost', '127.0.0.1', '::1', 'host.docker.internal']
 
+/**
+ * A única exceção: um Postgres compartilhado onde o projeto tem schema próprio (sem Docker na
+ * máquina). Vale só com `TESTE_NA_NUVEM=1` E a URL fixando `search_path` num schema que não é
+ * `public` — o TRUNCATE sem qualificação cai nesse schema e em nenhum outro. Migrar o schema:
+ * `scripts/migrar-no-schema.ts`.
+ */
+function schemaProprioNaNuvem(valor: string): boolean {
+	if (process.env.TESTE_NA_NUVEM !== '1') return false
+	const schema = decodeURIComponent(valor).match(/search_path=([a-z_][a-z0-9_]*)/)?.[1]
+	return schema !== undefined && schema !== 'public'
+}
+
 function exigirLocal(variavel: 'DATABASE_URL' | 'SUPABASE_URL', oQueFaz: string): void {
 	const valor = process.env[variavel]
 	if (!valor) return
 	const host = new URL(valor).hostname
 	if (HOSTS_LOCAIS.includes(host)) return
+	if (variavel === 'DATABASE_URL' && schemaProprioNaNuvem(valor)) return
 	throw new Error(
 		`A bateria ${oQueFaz} e ${variavel} aponta para ${host}, que não é local. ` +
 			'Rode os testes de dentro de packages/api (sem o .env da raiz) ou exporte as URLs locais.',
