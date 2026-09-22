@@ -531,6 +531,31 @@ export interface InteressesDoCorretorLidos {
 	interesses: InteresseDoCorretorLido[]
 }
 
+export interface OpcaoDeNegociacaoLida {
+	interesseId: string
+	unidadeId: string
+	/** "Reserva do Vale · T2 · 411" */
+	unidade: string
+	andar: number
+	quartos: number
+	/** Decimal, como o banco guarda — a tela decide como escrever m² e R$. */
+	metragem: string
+	valor: string
+	/**
+	 * Se dá para escolher **agora**. É informação, não garantia: quem decide é `IniciarNegociacao`,
+	 * dentro da transação, e a corrida perdida é o que a B12 mostra.
+	 */
+	disponivel: boolean
+	/** Por que não dá: "Em negociação com outro cliente", "Bloqueada"… null quando dá. */
+	motivo: string | null
+}
+
+export interface NovaNegociacaoLida {
+	clienteId: string
+	cliente: string
+	opcoes: OpcaoDeNegociacaoLida[]
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -674,6 +699,8 @@ export abstract class LeiturasDoHub {
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
+	/** null quando o cliente não existe ou não é da carteira dele. */
+	abstract novaNegociacao(corretorId: string, clienteId: string): Promise<NovaNegociacaoLida | null>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,

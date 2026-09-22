@@ -1168,6 +1168,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.interessesDoCorretor(corretorId, encerrados)
 	}
 
+	async novaNegociacao(corretorId: string, clienteId: string) {
+		return doCorretor.novaNegociacao(corretorId, clienteId)
+	}
+
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
 		const onde = sql`
 			e.em >= ${filtro.de} and e.em < ${filtro.ate}

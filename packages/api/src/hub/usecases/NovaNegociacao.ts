@@ -1,0 +1,56 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const NovaNegociacaoInputSchema = z.object({ clienteId: z.uuid() })
+
+export const NovaNegociacaoOutputSchema = z.object({
+	clienteId: z.string(),
+	cliente: z.string(),
+	opcoes: z.array(
+		z.object({
+			interesseId: z.string(),
+			unidadeId: z.string(),
+			unidade: z.string(),
+			andar: z.number(),
+			quartos: z.number(),
+			metragem: z.string(),
+			valor: z.string(),
+			disponivel: z.boolean(),
+			motivo: z.string().nullable(),
+		}),
+	),
+})
+
+/**
+ * B07 · Corretor — iniciar negociação: as unidades em que o cliente manifestou interesse.
+ *
+ * Cliente de outra carteira responde `CLIENTE_NAO_ENCONTRADO`, e não "sem permissão": 403
+ * confirmaria a existência daquele id para quem não devia enxergá-lo.
+ */
+@injectable()
+export class NovaNegociacao extends Handler<
+	typeof NovaNegociacaoInputSchema,
+	typeof NovaNegociacaoOutputSchema
+> {
+	readonly name = 'hub_nova_negociacao'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.CORRETOR] as const
+	readonly inputSchema = NovaNegociacaoInputSchema
+	readonly outputSchema = NovaNegociacaoOutputSchema
+
+	constructor(private readonly leituras: LeiturasDoHub) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lida = await this.leituras.novaNegociacao(ctx.usuario!.id, input.clienteId)
+		if (!lida) throw new BaseError('CLIENTE_NAO_ENCONTRADO')
+		return lida
+	}
+}

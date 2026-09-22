@@ -11,6 +11,7 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: leituras.CarteiraDoCorretor, instance: leituras.CarteiraDoCorretor },
 	{ token: leituras.InteressesDoCorretor, instance: leituras.InteressesDoCorretor },
 	{ token: leituras.LeadsDoCorretor, instance: leituras.LeadsDoCorretor },
+	{ token: leituras.NovaNegociacao, instance: leituras.NovaNegociacao },
 	{ token: leituras.VisaoGeralCorretor, instance: leituras.VisaoGeralCorretor },
 	{ token: leituras.FilaDeLeads, instance: leituras.FilaDeLeads },
 	{ token: leituras.CarteiraDeClientes, instance: leituras.CarteiraDeClientes },

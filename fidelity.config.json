@@ -142,6 +142,14 @@
 			{
 				"node": "jPMvw",
 				"label": "B13 · Cancelar visita"
+			},
+			{
+				"node": "rvS1t",
+				"label": "B07 · Iniciar negociação"
+			},
+			{
+				"node": "AUSgi",
+				"label": "B12 · Unidade tomada"
 			}
 		],
 		"correspondente": [

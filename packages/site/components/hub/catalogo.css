@@ -2190,3 +2190,130 @@ button.dwhub-painel-acao {
 .dwhub-fundo-escurecido[data-topo="159"] {
 	padding-top: 159px;
 }
+
+/* A regra do topo em tom de alerta (B07 · Aviso) */
+.dwhub-regra[data-tom="warn"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+/* Os dois botões no pé da coluna lateral (B07 · Ações): lado a lado, dividindo a largura */
+.dwhub-acoes-lado-a-lado {
+	display: flex;
+	gap: 12px;
+}
+
+.dwhub-acoes-lado-a-lado .dwhub-botao {
+	flex: 1;
+	min-width: 0;
+	height: 52px;
+}
+
+/* Escolha de unidade (B07 · Corpo): rádio, copy e selo, e a linha escolhida em $green-soft */
+.dwhub-opcao-unidade {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 15px 20px;
+	cursor: pointer;
+}
+
+.dwhub-opcao-unidade input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.dwhub-opcao-unidade:focus-within {
+	outline: 2px solid var(--navy);
+	outline-offset: -2px;
+}
+
+.dwhub-opcao-unidade .dwhub-opcao-marca {
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+}
+
+.dwhub-opcao-unidade[data-escolhida] {
+	background: var(--green-soft);
+}
+
+.dwhub-opcao-unidade[data-escolhida] .dwhub-opcao-marca {
+	background: var(--green);
+	outline-color: var(--green);
+}
+
+.dwhub-opcao-unidade[data-escolhida] .dwhub-selo {
+	background: #ffffff;
+}
+
+.dwhub-opcao-unidade:has(input:disabled) {
+	cursor: not-allowed;
+}
+
+/* B12 · o diálogo é mais largo e o cabeçalho tem ícone de 48 */
+.dwhub-dialogo[data-largo] {
+	width: 560px;
+}
+
+.dwhub-dialogo-cabecalho[data-respiro="24"] {
+	padding: 24px 24px 20px;
+}
+
+.dwhub-dialogo-cabecalho[data-respiro="24"] .dwhub-dialogo-copy {
+	gap: 4px;
+}
+
+.dwhub-dialogo-icone[data-tamanho="48"] {
+	width: 48px;
+	height: 48px;
+	border-radius: 15px;
+}
+
+.dwhub-dialogo-icone[data-tom="danger"] {
+	background: var(--danger-soft);
+	color: var(--danger);
+}
+
+.dwhub-fundo-escurecido[data-topo="152"] {
+	padding-top: 152px;
+}
+
+/* B12 · quem chegou antes */
+.dwhub-quem-ficou {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 16px;
+	background: var(--bg);
+	border-radius: 12px;
+}
+
+.dwhub-dialogo-saida {
+	color: var(--text-primary);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+/* B12 · as outras unidades que seguem livres */
+.dwhub-alternativas {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--surface);
+	border-radius: 12px;
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+}
+
+.dwhub-alternativas > * + * {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-alternativa {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 14px 16px;
+}

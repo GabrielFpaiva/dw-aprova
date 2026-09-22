@@ -12,6 +12,7 @@ import {
 	type InteressesDoCorretorLidos,
 	type ItemDaFilaDoCorretor,
 	type LeadsDoCorretorLidos,
+	type NovaNegociacaoLida,
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
 
@@ -455,4 +456,80 @@ export async function interessesDoCorretor(
 				: null,
 		})),
 	}
+}
+
+/**
+ * B07 · Nova negociação: as unidades em que este cliente já manifestou interesse, com o estado de
+ * cada uma no momento da leitura.
+ *
+ * `disponivel` aqui é informação, não garantia: entre a tela e o `IniciarNegociacao` outro corretor
+ * pode bloquear a mesma unidade, e é exatamente essa corrida que a B12 mostra. Quem decide é o
+ * usecase, dentro da transação.
+ */
+export async function novaNegociacao(
+	corretorId: string,
+	clienteId: string,
+): Promise<NovaNegociacaoLida | null> {
+	const { rows: donos } = await db.execute<{ nome: string | null }>(sql`
+		select nome from cliente where id = ${clienteId} and corretor_id = ${corretorId}
+	`)
+	const dono = donos[0]
+	if (!dono) return null
+
+	const { rows } = await db.execute<{
+		interesse_id: string
+		unidade_id: string
+		unidade: string
+		andar: number
+		quartos: number
+		metragem: string
+		valor: string
+		estado: string
+		em_negociacao: boolean
+	}>(sql`
+		select i.id as interesse_id, u.id as unidade_id,
+			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+			u.andar, u.quartos, u.metragem, u.valor, u.estado::text as estado,
+			exists (
+				select 1 from negociacao n
+				where n.unidade_id = u.id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
+			) as em_negociacao
+		from interesse i
+			join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+		where i.cliente_id = ${clienteId}
+			and i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+		order by i.updated_at desc
+	`)
+
+	return {
+		clienteId,
+		cliente: dono.nome ?? 'Cliente sem nome',
+		opcoes: rows.map(linha => {
+			const motivo = linha.em_negociacao
+				? 'Em negociação com outro cliente'
+				: linha.estado === 'DISPONIVEL'
+					? null
+					: (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+			return {
+				interesseId: linha.interesse_id,
+				unidadeId: linha.unidade_id,
+				unidade: linha.unidade,
+				andar: Number(linha.andar),
+				quartos: Number(linha.quartos),
+				metragem: linha.metragem,
+				valor: linha.valor,
+				disponivel: motivo === null,
+				motivo,
+			}
+		}),
+	}
+}
+
+/** Como a B07 chama cada estado de unidade que não é `DISPONIVEL`. */
+const MOTIVO_DA_UNIDADE: Record<string, string> = {
+	EM_NEGOCIACAO: 'Em negociação com outro cliente',
+	RESERVADA: 'Reservada',
+	VENDIDA: 'Vendida',
+	BLOQUEADA: 'Bloqueada',
 }
