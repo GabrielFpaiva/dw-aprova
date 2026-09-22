@@ -88,6 +88,8 @@ const MotivoDeAcessoSchema = z.discriminatedUnion('alcanca', [
 ])
 
 export const ListarDocumentosDoClienteOutputSchema = z.object({
+	/** Quem é o dono da ficha: a B09 escreve "Documentos de Ana Paula Santos" no título. */
+	cliente: z.object({ id: z.string(), nome: z.string() }),
 	itens: z.array(
 		z.object({
 			tipo: z.enum(TipoDocumento),
@@ -168,6 +170,11 @@ export class ListarDocumentosDoCliente extends Handler<
 			item => tiposExigidos.has(item.tipo) && item.documento?.situacao === SituacaoDocumento.APROVADO,
 		).length
 
-		return { itens, aprovados, exigidos: EXIGIDOS_NO_PROCESSO.length }
+		return {
+			cliente: { id: cliente.id.value, nome: cliente.nome ?? 'Cliente sem nome' },
+			itens,
+			aprovados,
+			exigidos: EXIGIDOS_NO_PROCESSO.length,
+		}
 	}
 }

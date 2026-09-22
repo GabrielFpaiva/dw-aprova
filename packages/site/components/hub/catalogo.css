@@ -2333,3 +2333,86 @@ button.dwhub-painel-acao {
 	width: 100%;
 	height: 46px;
 }
+
+/* B09 · a regra de acesso tem o prazo à direita, na mesma faixa */
+.dwhub-regra-prazo {
+	flex-shrink: 0;
+	font-weight: 700;
+}
+
+.dwhub-icone-tonal[data-tamanho="36"] {
+	width: 36px;
+	height: 36px;
+	border-radius: 12px;
+}
+
+.dwhub-icone-tonal[data-tom="neutro"] {
+	background: var(--bg);
+	color: var(--text-muted);
+}
+
+/* B09 · uma linha do checklist: ícone tonal, copy, selo e a ação */
+.dwhub-linha-documento {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 13px 20px;
+}
+
+/* B09 · o formulário de anexo */
+.dwhub-anexo-novo {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+}
+
+.dwhub-anexo-novo .dwhub-botao {
+	width: 100%;
+	height: 50px;
+}
+
+.dwhub-area-envio {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	height: 150px;
+	background: var(--bg);
+	border-radius: 14px;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.dwhub-area-envio input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.dwhub-area-envio:focus-within {
+	outline: 2px solid var(--navy);
+	outline-offset: -2px;
+}
+
+.dwhub-area-envio span {
+	color: var(--text-secondary);
+	font-size: 15px;
+}
+
+.dwhub-area-envio small {
+	color: var(--text-muted);
+	font-size: 14px;
+}
+
+/* B09 · o tipo cujo acesso expirou fica apagado, com fundo de $bg */
+.dwhub-linha-documento[data-sem-acesso] {
+	background: var(--bg);
+}
+
+.dwhub-linha-documento[data-sem-acesso] .dwhub-linha-interesse-copy,
+.dwhub-linha-documento[data-sem-acesso] .dwhub-linha-interesse-copy strong,
+.dwhub-linha-documento[data-sem-acesso] .dwhub-link {
+	color: var(--text-muted);
+}
