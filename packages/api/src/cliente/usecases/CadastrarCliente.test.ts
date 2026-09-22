@@ -73,12 +73,13 @@ describe('CadastrarCliente', () => {
 		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 
-	it('telefone e e-mail são opcionais', async () => {
-		const { clienteId } = await usecase.execute(pedido({ telefone: undefined, email: undefined }), admin)
-
-		const salvo = await clientes.findById(clienteId)
-		expect(salvo?.telefone).toBeNull()
-		expect(salvo?.email).toBeNull()
+	/** O A14 diz "Todos os campos são obrigatórios". */
+	it('telefone e e-mail são obrigatórios', async () => {
+		for (const faltando of [{ telefone: undefined }, { email: undefined }]) {
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido(faltando), admin))
+			expect(error).toBeTruthy()
+		}
+		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 
 	it('CPF já cadastrado é recusado, e o cliente existente não muda', async () => {

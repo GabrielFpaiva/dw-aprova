@@ -21,8 +21,9 @@ const TelefoneSchema = z
 export const CadastrarClienteInputSchema = z.object({
 	nome: z.string().trim().min(2).max(120),
 	cpf: CPFSchema,
-	telefone: TelefoneSchema.optional(),
-	email: EmailSchema.optional(),
+	/** Os cinco campos são obrigatórios na tela A14 ("Todos os campos são obrigatórios"). */
+	telefone: TelefoneSchema,
+	email: EmailSchema,
 	/** Obrigatório para o administrador; o corretor, se não mandar, cadastra na própria carteira. */
 	corretorId: z.uuid().optional(),
 })
