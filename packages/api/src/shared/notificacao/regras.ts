@@ -76,7 +76,8 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 		.where(eq(documento.id, evento.entidadeId))
 	if (!linha) return null
 
-	const quem = autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
+	const quem =
+		autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
 	return {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Documento para revisar',

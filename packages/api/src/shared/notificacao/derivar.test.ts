@@ -155,7 +155,9 @@ describe('notificação · derivada do evento de auditoria', () => {
 			)
 
 			const linhas = await notificacoes()
-			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE']])
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
+			])
 			expect(linhas[0]?.titulo).toBe('Retorno da Caixa com exigência')
 			expect(linhas[0]?.descricao).toBe('Thiago Souza · a Caixa pediu correção')
 		})
@@ -186,8 +188,12 @@ describe('notificação · derivada do evento de auditoria', () => {
 			await gravar('confirmar_anexo', 'documento', doc, dados, corretor)
 
 			const linhas = await notificacoes()
-			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR']])
-			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, anexado por Corretor de Teste')
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]?.descricao).toBe(
+				'Comprovante de residência de Thiago Souza, anexado por Corretor de Teste',
+			)
 		})
 
 		it('sem negociação, vai para os administradores e diz que veio do cliente', async () => {

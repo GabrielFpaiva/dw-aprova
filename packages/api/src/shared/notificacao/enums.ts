@@ -1,4 +1,5 @@
-import { estadoEmailNotificacao, frequenciaEmail, tipoNotificacao } from '@shared/db/drizzle/schema'
+import type { estadoEmailNotificacao } from '@shared/db/drizzle/schema'
+import { frequenciaEmail, tipoNotificacao } from '@shared/db/drizzle/schema'
 
 /**
  * Os valores saem do schema, e não o contrário: o schema não importa por alias, para o

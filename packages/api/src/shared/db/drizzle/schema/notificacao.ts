@@ -82,10 +82,7 @@ export const preferenciaNotificacao = pgTable('preferencia_notificacao', {
 	usuarioId: uuid('usuario_id')
 		.primaryKey()
 		.references(() => usuario.id, { onDelete: 'cascade' }),
-	tiposSemEmail: tipoNotificacao('tipos_sem_email')
-		.array()
-		.notNull()
-		.default(sql`'{}'`),
+	tiposSemEmail: tipoNotificacao('tipos_sem_email').array().notNull().default(sql`'{}'`),
 	frequencia: frequenciaEmail('frequencia').notNull().default('NA_HORA'),
 	atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS()

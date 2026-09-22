@@ -125,7 +125,12 @@ export async function gravarEventos(
 			dados,
 		})
 		notificacoesPendentes.push(
-			...(await derivarNotificacoes(evento, eventoId, { tipo: autor.tipo, id: autor.id, nome: autor.nome }, tx)),
+			...(await derivarNotificacoes(
+				evento,
+				eventoId,
+				{ tipo: autor.tipo, id: autor.id, nome: autor.nome },
+				tx,
+			)),
 		)
 	}
 	return notificacoesPendentes

@@ -16,7 +16,10 @@ export const PREFERENCIA_PADRAO: Preferencia = { tiposSemEmail: [], frequencia: 
  * O estado do e-mail de uma notificação, decidido quando ela nasce. Mudar a preferência depois
  * não reescreve as que já existem.
  */
-export function decidirEmail(tipo: TipoNotificacao, preferencia: Preferencia = PREFERENCIA_PADRAO): EstadoEmail {
+export function decidirEmail(
+	tipo: TipoNotificacao,
+	preferencia: Preferencia = PREFERENCIA_PADRAO,
+): EstadoEmail {
 	if (preferencia.tiposSemEmail.includes(tipo)) return 'DESLIGADO'
 	if (preferencia.frequencia === 'RESUMO_DIARIO') return 'AGUARDANDO_RESUMO'
 	return 'PENDENTE'
