@@ -2416,3 +2416,57 @@ button.dwhub-painel-acao {
 .dwhub-linha-documento[data-sem-acesso] .dwhub-link {
 	color: var(--text-muted);
 }
+
+/* B10 · a grade de cartões de unidade: três por linha, gap 16 */
+.dwhub-cartoes {
+	display: grid;
+	flex: 1;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 16px;
+	align-content: start;
+}
+
+.dwhub-cartao-unidade {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--surface);
+	border-radius: var(--radius-card);
+}
+
+.dwhub-cartao-planta {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 130px;
+	background: var(--navy-soft);
+	color: var(--navy);
+}
+
+.dwhub-cartao-conteudo {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 18px;
+}
+
+.dwhub-cartao-topo,
+.dwhub-cartao-rodape {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+.dwhub-cartao-topo strong,
+.dwhub-cartao-rodape strong {
+	flex: 1;
+	min-width: 0;
+	color: var(--text-primary);
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.dwhub-cartao-conteudo p {
+	color: var(--text-secondary);
+	font-size: 14px;
+}

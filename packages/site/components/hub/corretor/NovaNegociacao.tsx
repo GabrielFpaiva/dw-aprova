@@ -125,7 +125,6 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 					titulo="Escolha a unidade"
 					subtitulo="Interesses ativos deste cliente"
 					acao={{ rotulo: 'Ver estoque completo', href: '/dwhub/imoveis' }}
-					preencher
 				>
 					<div className="dwhub-lista">
 						{props.opcoes.map(opcao => (

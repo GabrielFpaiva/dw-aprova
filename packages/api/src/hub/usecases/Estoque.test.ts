@@ -72,9 +72,21 @@ describe('hub · A09/A10 estoque', () => {
 		return { vale, bloqueada }
 	}
 
-	it('corretor não lê o estoque do admin; administrador de imóveis lê', async () => {
-		await expect(estoque(corretor)).rejects.toMatchObject({ code: 'NAO_AUTORIZADO' })
+	/**
+	 * Regra mudada em 22/09, com a B10: o corretor **lê** o estoque — é a tela em que ele mostra
+	 * o que há para vender. Ele continua sem poder mexer: bloquear e liberar unidade são do
+	 * administrador de imóveis, e recusam o papel dele na porta daqueles usecases.
+	 *
+	 * O correspondente segue fora: o lado dele é a Caixa, não o estoque.
+	 */
+	it('corretor e administrador de imóveis leem o estoque; o correspondente não', async () => {
+		await expect(estoque(corretor)).resolves.toBeDefined()
 		await expect(estoque()).resolves.toBeDefined()
+		await expect(
+			estoque({
+				usuario: { id: randomUUID(), email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+			}),
+		).rejects.toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 
 	it('A09: contagem por estado em cada empreendimento, e a situação de publicação', async () => {
