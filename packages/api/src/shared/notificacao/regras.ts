@@ -50,7 +50,10 @@ async function administradoresAtivos(tx: Transaction): Promise<string[]> {
  * desativado sem redistribuição não pode fazer o aviso sumir — o documento ficaria sem revisor e
  * o retorno da Caixa sem ninguém que o leia.
  */
-async function responsavelOuAdministradores(responsavelId: string | null, tx: Transaction): Promise<string[]> {
+async function responsavelOuAdministradores(
+	responsavelId: string | null,
+	tx: Transaction,
+): Promise<string[]> {
 	if (responsavelId) {
 		const [ativo] = await tx
 			.select({ id: usuario.id })
