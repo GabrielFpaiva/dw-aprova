@@ -1,0 +1,276 @@
+import 'reflect-metadata'
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { gravarEventos } from '@shared/auditoria/gravar'
+import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
+import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import {
+	cliente,
+	documento,
+	negociacao,
+	notificacao,
+	preferenciaNotificacao,
+	processoCaixa,
+	usuario,
+} from '@shared/db/drizzle/schema'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	ADMIN_ID,
+	CLIENTE_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	NEGOCIACAO_ID,
+	semearCliente,
+	semearEquipeCompleta,
+	semearNegociacao,
+	semearUnidade,
+	TABELAS,
+	truncar,
+} from '@test/support'
+import { asc, eq } from 'drizzle-orm'
+
+const corretor: ExecutionContext = {
+	usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } satisfies AuthenticatedUser,
+}
+const correspondente: ExecutionContext = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+const admin: ExecutionContext = {
+	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL },
+}
+
+/** Grava o evento como o `Handler` grava: na transação de uma ação, e devolve os ids pendentes. */
+function gravar(
+	acao: string,
+	entidade: string,
+	entidadeId: string,
+	dados: Record<string, unknown>,
+	ctx: ExecutionContext,
+	publico = false,
+): Promise<string[]> {
+	return db.transaction(tx =>
+		gravarEventos([{ acao, entidade, entidadeId, clienteId: CLIENTE_ID, dados }], ctx, publico, tx),
+	)
+}
+
+function notificacoes() {
+	return db.select().from(notificacao).orderBy(asc(notificacao.destinatarioId))
+}
+
+async function semearDocumento(negociacaoId: string | null): Promise<string> {
+	const id = randomUUID()
+	await db.insert(documento).values({
+		id,
+		clienteId: CLIENTE_ID,
+		negociacaoId,
+		tipo: 'COMPROVANTE_RESIDENCIA',
+		origem: negociacaoId ? 'WHATSAPP' : 'APP',
+		situacao: 'AGUARDANDO_REVISAO',
+		nomeArquivo: 'comprovante.pdf',
+		contentType: 'application/pdf',
+		tamanhoBytes: 1000,
+		anexadoPor: negociacaoId ? CORRETOR_ID : null,
+	})
+	return id
+}
+
+async function semearProcesso(): Promise<string> {
+	const id = randomUUID()
+	await db.insert(processoCaixa).values({
+		id,
+		negociacaoId: NEGOCIACAO_ID,
+		etapa: 'EM_ANALISE',
+		abertoPor: CORRESPONDENTE_ID,
+	})
+	return id
+}
+
+describe('notificação · derivada do evento de auditoria', () => {
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+		await semearCliente()
+		await db.update(cliente).set({ nome: 'Thiago Souza' }).where(eq(cliente.id, CLIENTE_ID))
+		await semearNegociacao(await semearUnidade(randomUUID()))
+	})
+
+	afterAll(async () => {
+		await truncar(TABELAS)
+	})
+
+	describe('solicitação administrativa', () => {
+		const dados = { tipo: 'CANCELAMENTO', estado: 'PENDENTE' }
+
+		it('avisa os administradores gerais, não quem pediu', async () => {
+			const pendentes = await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA']])
+			expect(linhas[0]?.titulo).toBe('Solicitação administrativa')
+			expect(linhas[0]?.descricao).toBe('Corretor de Teste pediu cancelamento para Thiago Souza')
+			expect(linhas[0]?.clienteId).toBe(CLIENTE_ID)
+			expect(pendentes).toEqual([linhas[0]?.id as string])
+		})
+
+		it('não avisa quem agiu, mesmo sendo destinatário', async () => {
+			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, admin)
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('não avisa usuário inativo', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, ADMIN_ID))
+			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	it('interesse novo avisa o corretor do interesse, com a unidade', async () => {
+		const [interesse] = await db.select({ id: negociacao.interesseId }).from(negociacao)
+		await gravar(
+			'registrar_interesse',
+			'interesse',
+			interesse?.id as string,
+			{ unidadeId: randomUUID(), estado: 'ABERTO' },
+			{ clienteId: CLIENTE_ID },
+			true,
+		)
+
+		const [linha] = await notificacoes()
+		expect(linha?.destinatarioId).toBe(CORRETOR_ID)
+		expect(linha?.tipo).toBe('INTERESSE_NOVO')
+		expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
+	})
+
+	describe('retorno da Caixa', () => {
+		it('exigência vira pendência para o corretor', async () => {
+			const processo = await semearProcesso()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'EXIGENCIA', etapa: 'PENDENCIA' },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE']])
+			expect(linhas[0]?.titulo).toBe('Retorno da Caixa com exigência')
+			expect(linhas[0]?.descricao).toBe('Thiago Souza · a Caixa pediu correção')
+		})
+
+		it('aprovação avisa o corretor como retorno da Caixa', async () => {
+			const processo = await semearProcesso()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'APROVACAO', etapa: 'APROVADO' },
+				correspondente,
+			)
+
+			const [linha] = await notificacoes()
+			expect(linha?.tipo).toBe('RETORNO_DA_CAIXA')
+			expect(linha?.titulo).toBe('Financiamento aprovado')
+			expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
+		})
+	})
+
+	describe('documento para revisar', () => {
+		const dados = { tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'AGUARDANDO_REVISAO' }
+
+		it('vai para o correspondente da negociação', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('confirmar_anexo', 'documento', doc, dados, corretor)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR']])
+			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, anexado por Corretor de Teste')
+		})
+
+		it('sem negociação, vai para os administradores e diz que veio do cliente', async () => {
+			const doc = await semearDocumento(null)
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{ ...dados, retomada: false },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			const [linha] = await notificacoes()
+			expect(linha?.destinatarioId).toBe(ADMIN_ID)
+			expect(linha?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+		})
+
+		it('pedido repetido não avisa de novo', async () => {
+			const doc = await semearDocumento(null)
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{ ...dados, retomada: true },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	describe('preferência', () => {
+		const dados = { tipo: 'CANCELAMENTO', estado: 'PENDENTE' }
+
+		it('tipo desligado cria a notificação sem e-mail', async () => {
+			await db
+				.insert(preferenciaNotificacao)
+				.values({ usuarioId: ADMIN_ID, tiposSemEmail: ['SOLICITACAO_ADMINISTRATIVA'] })
+			const pendentes = await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+
+			const [linha] = await notificacoes()
+			expect(linha?.email).toBe('DESLIGADO')
+			expect(pendentes).toEqual([])
+		})
+
+		it('resumo diário deixa o e-mail esperando o resumo', async () => {
+			await db.insert(preferenciaNotificacao).values({ usuarioId: ADMIN_ID, frequencia: 'RESUMO_DIARIO' })
+			const pendentes = await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+
+			const [linha] = await notificacoes()
+			expect(linha?.email).toBe('AGUARDANDO_RESUMO')
+			expect(pendentes).toEqual([])
+		})
+	})
+
+	it('ação desfeita não deixa notificação', async () => {
+		const { error } = await tryCatchAsync(() =>
+			db.transaction(async tx => {
+				await gravarEventos(
+					[
+						{
+							acao: 'abrir_solicitacao',
+							entidade: 'solicitacao',
+							entidadeId: randomUUID(),
+							clienteId: CLIENTE_ID,
+							dados: { tipo: 'CANCELAMENTO', estado: 'PENDENTE' },
+						},
+					],
+					corretor,
+					false,
+					tx,
+				)
+				throw new Error('falha depois de auditar')
+			}),
+		)
+
+		expect(error).toBeInstanceOf(Error)
+		expect(await notificacoes()).toEqual([])
+	})
+
+	it('ação sem regra não notifica ninguém', async () => {
+		await gravar('liberar_continuacao', 'lead', randomUUID(), { motivo: 'quitou' }, corretor)
+		expect(await notificacoes()).toEqual([])
+	})
+})
