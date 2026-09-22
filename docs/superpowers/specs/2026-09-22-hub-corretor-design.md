@@ -97,8 +97,16 @@ Como na spec do correspondente, nenhuma vira dado inventado: sai `null`, e a tel
 
 1. **Motivo do bloqueio do lead** (B02). O lead não guarda por que a simulação bloqueou — isso nasce
    com a consulta de crédito ([86e3cu3de](https://app.clickup.com/t/86e3cu3de)). Coluna com travessão.
-2. **"Reabrir" um lead sem possibilidade** (B02). Não existe usecase; `SEM_POSSIBILIDADE` é terminal.
-   Botão desligado.
+2. ~~**"Reabrir" um lead sem possibilidade** (B02). Não existe usecase; `SEM_POSSIBILIDADE` é
+   terminal.~~ **Corrigido na implementação (22/09):** `SEM_POSSIBILIDADE` não é terminal —
+   `Lead.TRANSICOES` deixa ele voltar para `CONTATO_PENDENTE`, e `RegistrarContato` documenta isso
+   como o caminho do "retomar". O botão "Reabrir" está ligado e usa `PATCH /leads/:id/contato`.
+
+   **Lacuna nova no lugar dela:** o pen desenha "Registrar" também na linha `EM_AVALIACAO`, e desse
+   estado `registrarContato()` não tem para onde ir — ele só sai por liberação ou encerramento. A
+   leitura devolve `proximoContato: null` e a tela desliga o link, em vez de oferecer uma chamada
+   que a API recusaria. **Decisão do time:** ou o pen tira o link dessa linha, ou o domínio ganha um
+   destino para `EM_AVALIACAO`.
 3. **"Registrar interesse" pelo Hub** (B10). Registrar interesse só existe na porta do app, com o
    token do cliente. É a mesma lacuna da A14.3. Botão desligado.
 4. **"Trocar" o correspondente** (B08). `EscolherCorrespondente` não tem rota de propósito, e trocar

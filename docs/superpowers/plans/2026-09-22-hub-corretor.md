@@ -33,10 +33,10 @@
 
 **Interfaces — Produces:** `AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'negociacoes', 'imoveis']`, `NAVBAR_DO_CORRETOR = { areas: AREAS_DO_CORRETOR }`.
 
-- [ ] **Passo 1:** conferir no pen quais itens a navbar do corretor liga (`bun fidelity:pen node xaHtp --depth 3`, descendentes do `Navbar`) e espelhar em `AREAS_DO_CORRETOR`.
-- [ ] **Passo 2:** `ExigePapel` nas duas páginas com `papeis={['ADMIN_GERAL', 'CORRETOR']}`, escolhendo a conectada pelo `perfil.papel`.
-- [ ] **Passo 3:** `bun x tsc --noEmit` no site.
-- [ ] **Passo 4: commit** `feat(site): give the broker his own navbar and route split`.
+- [x] **Passo 1:** conferir no pen quais itens a navbar do corretor liga (`bun fidelity:pen node xaHtp --depth 3`, descendentes do `Navbar`) e espelhar em `AREAS_DO_CORRETOR`.
+- [x] **Passo 2:** `ExigePapel` nas duas páginas com `papeis={['ADMIN_GERAL', 'CORRETOR']}`, escolhendo a conectada pelo `perfil.papel`.
+- [x] **Passo 3:** `bun x tsc --noEmit` no site.
+- [x] **Passo 4: commit** `feat(site): give the broker his own navbar and route split`.
 
 ### Task 2: `VisaoGeralCorretor` (B01)
 
@@ -58,25 +58,25 @@ interface VisaoGeralDoCorretorLida {
 }
 ```
 
-- [ ] **Passo 1: teste** (integração, `TestBed` + `tests/support/hub.ts`), seguindo `VisaoGeralAdmin.test.ts`:
+- [x] **Passo 1: teste** (integração, `TestBed` + `tests/support/hub.ts`), seguindo `VisaoGeralAdmin.test.ts`:
   - os três indicadores contam só a carteira do corretor logado;
   - a fila traz um item de cada tipo e ignora o que é de outro corretor;
   - a ordem põe primeiro o que passou do prazo (2 dias sem contato), depois o mais antigo;
   - `CORRESPONDENTE` e `ADMIN_IMOVEIS` recebem `NAO_AUTORIZADO`.
-- [ ] **Passo 2:** rodar e ver falhar.
-- [ ] **Passo 3:** implementar a leitura (SQL com `cliente.corretor_id`, `interesse.corretor_id`, `negociacao.corretor_id`) e o usecase `hub_visao_geral_do_corretor`, `papeis = [CORRETOR]`.
-- [ ] **Passo 4:** rota `rota.get('/hub/corretor/visao-geral', leituras.VisaoGeralCorretor)`; teste passa.
-- [ ] **Passo 5: commit** `feat(hub): add the broker overview read (B01)`.
+- [x] **Passo 2:** rodar e ver falhar.
+- [x] **Passo 3:** implementar a leitura (SQL com `cliente.corretor_id`, `interesse.corretor_id`, `negociacao.corretor_id`) e o usecase `hub_visao_geral_do_corretor`, `papeis = [CORRETOR]`.
+- [x] **Passo 4:** rota `rota.get('/hub/corretor/visao-geral', leituras.VisaoGeralCorretor)`; teste passa.
+- [x] **Passo 5: commit** `feat(hub): add the broker overview read (B01)`.
 
 ### Task 3: A tela B01
 
 **Files:** `components/hub/corretor/VisaoGeral.tsx` + `.stories.tsx` + `conectadas/VisaoGeralConectada.tsx`; `fidelity.config.json` (grupo `corretor`, nó `xaHtp`).
 
-- [ ] **Passo 1:** exportar o alvo (`bun fidelity:pen export xaHtp`) e escrever a story com os dados do pen (Marina Souza, os seis itens da fila).
-- [ ] **Passo 2:** montar a tela com `TelaHub`, `Cabecalho`, `Indicador`, `Painel` e `LinhaComAcao`, reusando o que a A01 já usa.
-- [ ] **Passo 3:** `bun fidelity --pen xaHtp` até passar (limiar 0,85; as outras telas ficaram acima de 0,99).
-- [ ] **Passo 4:** ligar a conectada em `/dwhub` para o papel `CORRETOR`.
-- [ ] **Passo 5: commit** `feat(site): draw the broker overview (B01)`.
+- [x] **Passo 1:** exportar o alvo (`bun fidelity:pen export xaHtp`) e escrever a story com os dados do pen (Marina Souza, os seis itens da fila).
+- [x] **Passo 2:** montar a tela com `TelaHub`, `Cabecalho`, `Indicador`, `Painel` e `LinhaComAcao`, reusando o que a A01 já usa.
+- [x] **Passo 3:** `bun fidelity --pen xaHtp` até passar (limiar 0,85; as outras telas ficaram acima de 0,99).
+- [x] **Passo 4:** ligar a conectada em `/dwhub` para o papel `CORRETOR`.
+- [x] **Passo 5: commit** `feat(site): draw the broker overview (B01)`.
 
 ### Task 4: `LeadsDoCorretor` e as telas B02 e B03
 
@@ -90,16 +90,16 @@ interface LeadDoCorretorLido { id: string; clienteId: string; cliente: string; c
 interface LeadsDoCorretorLidos { contagem: Record<EstadoNaFila | 'TODOS', number>; leads: LeadDoCorretorLido[] }
 ```
 
-- [ ] **Passo 1: teste:** só os leads da carteira; contagem por estado; CPF mascarado (`mascararCpf` de `@hub/objects`); `SEM_POSSIBILIDADE` vem com `podeLiberar: false`.
-- [ ] **Passo 2–3:** falhar, implementar.
-- [ ] **Passo 4:** telas. A B03 é diálogo sobre a B02, com motivo obrigatório; chama `POST /leads/:id/liberacao` (`LiberarContinuacao`) e recarrega. "Registrar" chama `PATCH /leads/:id/contato`.
-- [ ] **Passo 5:** fidelidade dos dois nós; `commit` `feat(hub,site): the broker lead queue and the release dialog (B02, B03)`.
+- [x] **Passo 1: teste:** só os leads da carteira; contagem por estado; CPF mascarado (`mascararCpf` de `@hub/objects`); `SEM_POSSIBILIDADE` vem com `podeLiberar: false`.
+- [x] **Passo 2–3:** falhar, implementar.
+- [x] **Passo 4:** telas. A B03 é diálogo sobre a B02, com motivo obrigatório; chama `POST /leads/:id/liberacao` (`LiberarContinuacao`) e recarrega. "Registrar" chama `PATCH /leads/:id/contato`.
+- [x] **Passo 5:** fidelidade dos dois nós; `commit` `feat(hub,site): the broker lead queue and the release dialog (B02, B03)`.
 
 ### Task 5: Fechamento da fatia 1
 
-- [ ] `bun run tsc` nos dois pacotes, `biome check --diagnostic-level=error packages`, suíte da API.
-- [ ] `bun fidelity --group corretor` (dois nós até aqui) passando.
-- [ ] PR: **Hub · Visão do corretor, fatia 1 (B01–B03)**, com a lista de lacunas no corpo.
+- [x] `bun run tsc` nos dois pacotes, `biome check --diagnostic-level=error packages`, suíte da API.
+- [x] `bun fidelity --group corretor` (dois nós até aqui) passando.
+- [x] PR: **Hub · Visão do corretor, fatia 1 (B01–B03)**, com a lista de lacunas no corpo.
 
 ---
 
