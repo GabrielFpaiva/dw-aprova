@@ -417,6 +417,32 @@ export interface VisaoGeralDoCorretorLida {
 	fila: ItemDaFilaDoCorretor[]
 }
 
+/** Os estados que a fila do corretor (B02) mostra — inclui o encerrado, que ele pode reabrir. */
+export const ESTADOS_DA_FILA_DO_CORRETOR = [...ESTADOS_DA_FILA, 'SEM_POSSIBILIDADE'] as const
+export type EstadoNaFilaDoCorretor = (typeof ESTADOS_DA_FILA_DO_CORRETOR)[number]
+
+export interface LeadDoCorretorLido {
+	id: string
+	clienteId: string
+	cliente: string
+	/** Já mascarado: "•••.318.•••-••". */
+	cpf: string
+	/** Sem fonte no domínio — a mesma lacuna da A02; ver a spec. */
+	motivoDoBloqueio: null
+	/** Desde quando o lead espera este corretor. */
+	esperandoDesdeEm: Date
+	estado: EstadoNaFilaDoCorretor
+	/** O encerrado não se libera: primeiro volta para a fila (B02, coluna AÇÕES). */
+	podeLiberar: boolean
+	podeRegistrarContato: boolean
+}
+
+export interface LeadsDoCorretorLidos {
+	/** A contagem das abas, sempre da fila inteira — a aba escolhida não a encolhe. */
+	contagem: Record<'TODOS' | EstadoNaFilaDoCorretor, number>
+	leads: LeadDoCorretorLido[]
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -553,6 +579,7 @@ export abstract class LeiturasDoHub {
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
 	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
+	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,

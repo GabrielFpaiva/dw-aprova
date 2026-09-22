@@ -8,6 +8,7 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: LeiturasDoHub, instance: DrizzleLeiturasDoHub },
 	{ token: Relogio, instance: RelogioDoSistema },
 	{ token: leituras.VisaoGeralAdmin, instance: leituras.VisaoGeralAdmin },
+	{ token: leituras.LeadsDoCorretor, instance: leituras.LeadsDoCorretor },
 	{ token: leituras.VisaoGeralCorretor, instance: leituras.VisaoGeralCorretor },
 	{ token: leituras.FilaDeLeads, instance: leituras.FilaDeLeads },
 	{ token: leituras.CarteiraDeClientes, instance: leituras.CarteiraDeClientes },

@@ -1,7 +1,13 @@
-import { mesCivil } from '@hub/objects'
+import { mascararCpf, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
-import type { ItemDaFilaDoCorretor, VisaoGeralDoCorretorLida } from './LeiturasDoHub'
+import {
+	ESTADOS_DA_FILA_DO_CORRETOR,
+	type EstadoNaFilaDoCorretor,
+	type ItemDaFilaDoCorretor,
+	type LeadsDoCorretorLidos,
+	type VisaoGeralDoCorretorLida,
+} from './LeiturasDoHub'
 
 /**
  * As consultas das telas do corretor (B01–B10), fora de `DrizzleLeiturasDoHub` pela mesma razão
@@ -144,5 +150,73 @@ export async function visaoGeralDoCorretor(
 			vencendoHoje: fila.filter(item => item.tipo !== 'VISITA_AMANHA' && item.desdeEm < vencido).length,
 		},
 		fila: fila.slice(0, LINHAS_DA_FILA),
+	}
+}
+
+/**
+ * B02 · Meus leads. Mesma régua da A02 — quem já tem negociação viva não está "para recuperar" —
+ * recortada na carteira, e com `SEM_POSSIBILIDADE` à vista, porque quem reabre o lead é o corretor.
+ *
+ * A aba escolhida filtra a lista e não a contagem: as abas precisam continuar mostrando quanto
+ * existe em cada estado depois que uma delas é aberta.
+ */
+export async function leadsDoCorretor(
+	corretorId: string,
+	estado?: EstadoNaFilaDoCorretor,
+): Promise<LeadsDoCorretorLidos> {
+	const naFila = sql`
+		c.corretor_id = ${corretorId}
+		and l.estado = any(${sql.raw(`array[${ESTADOS_DA_FILA_DO_CORRETOR.map(e => `'${e}'`).join(',')}]`)})
+		and not exists (
+			select 1 from negociacao n
+			where n.cliente_id = l.cliente_id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
+		)
+	`
+
+	const { rows } = await db.execute<{
+		id: string
+		cliente_id: string
+		cliente: string | null
+		cpf: string | null
+		esperando_desde_em: string
+		estado: EstadoNaFilaDoCorretor
+	}>(sql`
+		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado
+		from lead l join cliente c on c.id = l.cliente_id
+		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
+		order by l.updated_at asc
+	`)
+
+	const { rows: totais } = await db.execute<{ estado: EstadoNaFilaDoCorretor; quantos: number }>(sql`
+		select l.estado, count(*)::int as quantos
+		from lead l join cliente c on c.id = l.cliente_id
+		where ${naFila}
+		group by l.estado
+	`)
+
+	const contagem = Object.fromEntries(ESTADOS_DA_FILA_DO_CORRETOR.map(e => [e, 0])) as Record<
+		'TODOS' | EstadoNaFilaDoCorretor,
+		number
+	>
+	contagem.TODOS = 0
+	for (const linha of totais) {
+		contagem[linha.estado] = Number(linha.quantos)
+		contagem.TODOS += Number(linha.quantos)
+	}
+
+	return {
+		contagem,
+		leads: rows.map(linha => ({
+			id: linha.id,
+			clienteId: linha.cliente_id,
+			cliente: linha.cliente ?? 'Cliente sem nome',
+			cpf: mascararCpf(linha.cpf ?? ''),
+			motivoDoBloqueio: null,
+			esperandoDesdeEm: data(linha.esperando_desde_em) as Date,
+			estado: linha.estado,
+			// `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` precisa voltar para a fila antes.
+			podeLiberar: linha.estado !== 'SEM_POSSIBILIDADE' && linha.estado !== 'RECUPERADO',
+			podeRegistrarContato: linha.estado !== 'RECUPERADO',
+		})),
 	}
 }

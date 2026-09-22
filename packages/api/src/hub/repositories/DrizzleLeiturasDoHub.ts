@@ -36,6 +36,7 @@ import {
 	ESTADOS_DE_UNIDADE,
 	type EstadoDeUnidade,
 	type EstadoNaFila,
+	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
 	type FilaDeLeadsLida,
 	type FilaDeProcessosLida,
@@ -1152,6 +1153,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	async visaoGeralDoCorretor(agora: Date, corretorId: string) {
 		return doCorretor.visaoGeralDoCorretor(agora, corretorId)
+	}
+
+	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {
+		return doCorretor.leadsDoCorretor(corretorId, estado)
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

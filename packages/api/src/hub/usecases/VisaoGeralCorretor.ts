@@ -3,8 +3,8 @@ import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
-import { Handler } from '@shared/types/Handler'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
