@@ -10,6 +10,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/admin/visao-geral', leituras.VisaoGeralAdmin)
 	rota.get('/hub/admin/leads', leituras.FilaDeLeads)
 	rota.get('/hub/admin/clientes', leituras.CarteiraDeClientes)
+	// Antes de `/:id`: senão "por-cpf" seria lido como o id de um cliente.
+	rota.get('/hub/admin/clientes/por-cpf', leituras.ClientePorCpf, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
 	rota.get('/hub/admin/clientes/:id', leituras.DetalheDoCliente, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
 	rota.get('/hub/admin/negociacoes', leituras.ListaDeNegociacoes)
 	rota.get('/hub/admin/negociacoes/:id', leituras.DetalheDaNegociacao, {

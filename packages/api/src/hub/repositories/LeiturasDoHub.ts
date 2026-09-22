@@ -508,6 +508,8 @@ export abstract class LeiturasDoHub {
 	abstract carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
 	abstract detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null>
+	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
+	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
 	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>
 	/** null quando a negociação não existe. */
 	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>

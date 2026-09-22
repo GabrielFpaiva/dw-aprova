@@ -1,4 +1,5 @@
 export * from './CarteiraDeClientes'
+export * from './ClientePorCpf'
 export * from './DetalheDaNegociacao'
 export * from './DetalheDoCliente'
 export * from './DetalheDoProcesso'
