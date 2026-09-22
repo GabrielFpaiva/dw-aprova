@@ -1,0 +1,59 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ETAPAS_DO_PROCESSO, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+import { DetalheDaNegociacaoOutputSchema } from './DetalheDaNegociacao'
+
+export const NegociacaoDoCorretorInputSchema = z.object({ id: z.uuid() })
+
+export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.extend({
+	financiamento: z
+		.object({
+			correspondente: z.string().nullable(),
+			etapa: z.enum(ETAPAS_DO_PROCESSO),
+			parcelaEstimada: z.string().nullable(),
+			entrada: z.string().nullable(),
+			atualizadoEm: z.date(),
+		})
+		.nullable(),
+	pendencia: z
+		.object({
+			documentoId: z.string(),
+			criadaPor: z.string().nullable(),
+			criadaEm: z.date(),
+			texto: z.string(),
+		})
+		.nullable(),
+})
+
+/**
+ * B08 · Corretor — a negociação dele. É a A06 recortada na carteira, mais os dois blocos que só
+ * esta tela mostra: o que o correspondente registrou na Caixa e a pendência aberta com o corretor.
+ *
+ * Negociação de outro corretor responde `NEGOCIACAO_NAO_ENCONTRADA`, como o resto do Hub.
+ */
+@injectable()
+export class NegociacaoDoCorretor extends Handler<
+	typeof NegociacaoDoCorretorInputSchema,
+	typeof NegociacaoDoCorretorOutputSchema
+> {
+	readonly name = 'hub_negociacao_do_corretor'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.CORRETOR] as const
+	readonly inputSchema = NegociacaoDoCorretorInputSchema
+	readonly outputSchema = NegociacaoDoCorretorOutputSchema
+
+	constructor(private readonly leituras: LeiturasDoHub) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lida = await this.leituras.negociacaoDoCorretor(ctx.usuario!.id, input.id)
+		if (!lida) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA')
+		return lida
+	}
+}

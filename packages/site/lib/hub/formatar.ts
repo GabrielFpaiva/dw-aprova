@@ -21,6 +21,19 @@ export function duracaoDesde(instante: Date, agora = new Date()): string {
 	return tempoDesde(instante, agora).replace(/^há /, '')
 }
 
+/**
+ * "há 20 min", "há 5 h", "há 1 dia", "há 2 dias" — a espera na fila do corretor (B01), onde o
+ * pen escreve o dia por extenso em vez do "2 d" das colunas de tabela.
+ */
+export function esperaDesde(instante: Date, agora = new Date()): string {
+	const passou = agora.getTime() - instante.getTime()
+	if (passou < MIN) return 'agora'
+	if (passou < HORA) return `há ${Math.floor(passou / MIN)} min`
+	if (passou < DIA) return `há ${Math.floor(passou / HORA)} h`
+	const dias = Math.floor(passou / DIA)
+	return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`
+}
+
 /** "Setembro de 2026", no mês civil de Fortaleza. */
 export function mesPorExtenso(instante: Date): string {
 	const texto = new Intl.DateTimeFormat('pt-BR', {
@@ -60,6 +73,24 @@ export function diaMes(instante: Date): string {
 	return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: FORTALEZA }).format(
 		instante,
 	)
+}
+
+/**
+ * "hoje", "amanhã" ou "24/09": o dia de um compromisso visto do dia civil de Fortaleza. É o que a
+ * fila do corretor escreve na visita que já tem hora marcada.
+ */
+export function diaRelativo(instante: Date, agora = new Date()): string {
+	const dia = (quando: Date) =>
+		new Intl.DateTimeFormat('en-CA', {
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			timeZone: FORTALEZA,
+		}).format(quando)
+	const hoje = dia(agora)
+	if (dia(instante) === hoje) return 'hoje'
+	if (dia(instante) === dia(new Date(agora.getTime() + 24 * HORA))) return 'amanhã'
+	return diaMes(instante)
 }
 
 /** "12/08/2026", no dia civil de Fortaleza. */

@@ -1,0 +1,612 @@
+import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
+import { mascararCpf, mesCivil } from '@hub/objects'
+import { db } from '@shared/db/drizzle'
+import { sql } from 'drizzle-orm'
+import {
+	ABAS_DA_CARTEIRA_DO_CORRETOR,
+	type AbaDaCarteiraDoCorretor,
+	type CarteiraDoCorretorLida,
+	ESTADOS_DA_FILA_DO_CORRETOR,
+	type EstadoNaFilaDoCorretor,
+	type EtapaDoCliente,
+	type FinanciamentoDaNegociacaoLido,
+	type InteressesDoCorretorLidos,
+	type ItemDaFilaDoCorretor,
+	type LeadsDoCorretorLidos,
+	type NovaNegociacaoLida,
+	type PendenciaDoCorretorLida,
+	type VisaoGeralDoCorretorLida,
+} from './LeiturasDoHub'
+
+/**
+ * As consultas das telas do corretor (B01–B10), fora de `DrizzleLeiturasDoHub` pela mesma razão
+ * das do correspondente: o arquivo cabe na cabeça. O token continua um só, e a classe delega.
+ *
+ * Todo recorte é a carteira dele — `cliente.corretor_id` para cliente e lead, e o `corretor_id`
+ * da própria linha para interesse, visita e negociação. O que não é dele volta vazio ou null.
+ */
+
+const DIA_MS = 24 * 60 * 60 * 1000
+/** O prazo de contato da `G05` enquanto ela não é editável — o mesmo que a A02 já assume. */
+const PRAZO_DE_CONTATO_MS = 2 * DIA_MS
+/** A B01 mostra seis itens; o resto fica atrás do "Ver tudo". */
+const LINHAS_DA_FILA = 6
+/** A visita entra na fila do dia quando começa nas próximas 36 h ("amanhã às 15 h", no pen). */
+const JANELA_DA_VISITA_MS = 36 * 60 * 60 * 1000
+
+const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
+
+/** `array['A', 'B']::text[]` com os valores como parâmetros — o driver não liga array direto. */
+const arrayDeTexto = (valores: readonly string[]) =>
+	sql`array[${sql.join(
+		valores.map(v => sql`${v}`),
+		sql`, `,
+	)}]::text[]`
+
+/** Os tipos que o processo exige, para o `unnest` da carteira. */
+const exigidos = arrayDeTexto(EXIGIDOS_NO_PROCESSO)
+
+const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as AbaDaCarteiraDoCorretor[]
+const etapasDa = (aba: AbaDaCarteiraDoCorretor) => arrayDeTexto(ABAS_DA_CARTEIRA_DO_CORRETOR[aba])
+
+/**
+ * A fila do dia: tudo que espera uma ação do corretor, numa lista só.
+ *
+ * Cada pedaço traz o mesmo formato — tipo, cliente, detalhe, desde quando e para onde o clique
+ * leva. A ordem é do mais antigo para o mais novo, que é o que põe o atrasado em cima.
+ */
+async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoCorretor[]> {
+	const limiteDaVisita = new Date(agora.getTime() + JANELA_DA_VISITA_MS)
+	const { rows } = await db.execute<{
+		tipo: ItemDaFilaDoCorretor['tipo']
+		cliente_id: string
+		cliente: string | null
+		detalhe: string
+		desde_em: string
+		href: string
+	}>(sql`
+		with unidade_texto as (
+			select u.id, e.nome || ' · ' || u.bloco || ' · ' || u.numero as texto
+			from unidade u join empreendimento e on e.id = u.empreendimento_id
+		)
+		select 'LEAD_SEM_CONTATO' as tipo, c.id as cliente_id, c.nome as cliente,
+			'Lead sem contato desde a captura' as detalhe, l.created_at as desde_em,
+			'/dwhub/leads' as href
+		from lead l join cliente c on c.id = l.cliente_id
+		where c.corretor_id = ${corretorId} and l.estado in ('NOVO', 'CONTATO_PENDENTE')
+
+		union all
+		select 'INTERESSE_NOVO', c.id, c.nome,
+			'Interesse em ' || ut.texto || ' · aguardando seu retorno', i.created_at,
+			'/dwhub/interesses'
+		from interesse i
+			join cliente c on c.id = i.cliente_id
+			join unidade_texto ut on ut.id = i.unidade_id
+		where i.corretor_id = ${corretorId} and i.estado = 'RECEBIDO'
+
+		union all
+		select 'UNIDADE_ESCOLHIDA', c.id, c.nome,
+			'Cliente escolheu a unidade · pronto para iniciar', i.updated_at,
+			'/dwhub/negociacoes/nova?cliente=' || c.id
+		from interesse i join cliente c on c.id = i.cliente_id
+		where i.corretor_id = ${corretorId} and i.estado = 'UNIDADE_ESCOLHIDA'
+
+		union all
+		select 'DOCUMENTO_DEVOLVIDO', c.id, c.nome,
+			'Documento devolvido · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
+			'/dwhub/clientes/' || c.id || '/documentos'
+		from documento d
+			join negociacao n on n.id = d.negociacao_id
+			join cliente c on c.id = d.cliente_id
+		where n.corretor_id = ${corretorId} and d.situacao = 'DEVOLVIDO'
+
+		union all
+		select 'VISITA_AMANHA', c.id, c.nome,
+			'Visita confirmada · ' || ut.texto, v.inicio_em,
+			'/dwhub/interesses'
+		from visita v
+			join cliente c on c.id = v.cliente_id
+			join unidade_texto ut on ut.id = v.unidade_id
+		where v.corretor_id = ${corretorId} and v.estado = 'AGENDADA'
+			and v.inicio_em between ${agora.toISOString()} and ${limiteDaVisita.toISOString()}
+
+		union all
+		select 'VISITA_A_CONFIRMAR', c.id, c.nome,
+			'Visita a confirmar · ' || ut.texto, i.updated_at,
+			'/dwhub/interesses'
+		from interesse i
+			join cliente c on c.id = i.cliente_id
+			join unidade_texto ut on ut.id = i.unidade_id
+		where i.corretor_id = ${corretorId} and i.estado = 'VISITA_AGENDADA'
+			and not exists (select 1 from visita v where v.interesse_id = i.id and v.estado = 'AGENDADA')
+
+		order by desde_em asc
+	`)
+
+	return rows.map(linha => ({
+		tipo: linha.tipo,
+		clienteId: linha.cliente_id,
+		cliente: linha.cliente ?? 'Cliente sem nome',
+		detalhe: linha.detalhe,
+		desdeEm: data(linha.desde_em) as Date,
+		href: linha.href,
+	}))
+}
+
+export async function visaoGeralDoCorretor(
+	agora: Date,
+	corretorId: string,
+): Promise<VisaoGeralDoCorretorLida> {
+	const { inicio } = mesCivil(agora)
+	const [contagens] = (
+		await db.execute<{
+			clientes: number
+			novos_no_mes: number
+			negociacoes_ativas: number
+			aguardando_caixa: number
+		}>(sql`
+			select
+				(select count(*) from cliente where corretor_id = ${corretorId}) as clientes,
+				(select count(*) from cliente
+					where corretor_id = ${corretorId} and created_at >= ${inicio.toISOString()}) as novos_no_mes,
+				(select count(*) from negociacao
+					where corretor_id = ${corretorId} and etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')) as negociacoes_ativas,
+				(select count(*) from negociacao n join processo_caixa p on p.negociacao_id = n.id
+					where n.corretor_id = ${corretorId}
+						and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
+						and p.etapa in ('DOCUMENTACAO_ENVIADA', 'EM_ANALISE')) as aguardando_caixa
+		`)
+	).rows
+
+	const fila = await filaDoDia(corretorId, agora)
+	const vencido = new Date(agora.getTime() - PRAZO_DE_CONTATO_MS)
+
+	return {
+		clientes: { total: Number(contagens?.clientes ?? 0), novosNoMes: Number(contagens?.novos_no_mes ?? 0) },
+		negociacoes: {
+			ativas: Number(contagens?.negociacoes_ativas ?? 0),
+			aguardandoCaixa: Number(contagens?.aguardando_caixa ?? 0),
+		},
+		precisaDeVoce: {
+			total: fila.length,
+			vencendoHoje: fila.filter(item => item.tipo !== 'VISITA_AMANHA' && item.desdeEm < vencido).length,
+		},
+		fila: fila.slice(0, LINHAS_DA_FILA),
+	}
+}
+
+/**
+ * Para onde "Registrar" move o lead, um passo por vez. `EM_AVALIACAO` e `RECUPERADO` não têm
+ * destino: o primeiro só sai por liberação ou encerramento, e o segundo é terminal.
+ */
+const PROXIMO_CONTATO: Record<EstadoNaFilaDoCorretor, EstadoNaFilaDoCorretor | null> = {
+	NOVO: 'CONTATO_PENDENTE',
+	CONTATO_PENDENTE: 'CONTATO_REALIZADO',
+	CONTATO_REALIZADO: 'EM_AVALIACAO',
+	EM_AVALIACAO: null,
+	RECUPERADO: null,
+	SEM_POSSIBILIDADE: 'CONTATO_PENDENTE',
+}
+
+/**
+ * B02 · Meus leads. Mesma régua da A02 — quem já tem negociação viva não está "para recuperar" —
+ * recortada na carteira, e com `SEM_POSSIBILIDADE` à vista, porque quem reabre o lead é o corretor.
+ *
+ * A aba escolhida filtra a lista e não a contagem: as abas precisam continuar mostrando quanto
+ * existe em cada estado depois que uma delas é aberta.
+ */
+export async function leadsDoCorretor(
+	corretorId: string,
+	estado?: EstadoNaFilaDoCorretor,
+): Promise<LeadsDoCorretorLidos> {
+	const naFila = sql`
+		c.corretor_id = ${corretorId}
+		and l.estado = any(${sql.raw(`array[${ESTADOS_DA_FILA_DO_CORRETOR.map(e => `'${e}'`).join(',')}]`)})
+		and not exists (
+			select 1 from negociacao n
+			where n.cliente_id = l.cliente_id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
+		)
+	`
+
+	const { rows } = await db.execute<{
+		id: string
+		cliente_id: string
+		cliente: string | null
+		cpf: string | null
+		esperando_desde_em: string
+		estado: EstadoNaFilaDoCorretor
+	}>(sql`
+		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado
+		from lead l join cliente c on c.id = l.cliente_id
+		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
+		order by l.updated_at asc
+	`)
+
+	const { rows: totais } = await db.execute<{ estado: EstadoNaFilaDoCorretor; quantos: number }>(sql`
+		select l.estado, count(*)::int as quantos
+		from lead l join cliente c on c.id = l.cliente_id
+		where ${naFila}
+		group by l.estado
+	`)
+
+	const contagem = Object.fromEntries(ESTADOS_DA_FILA_DO_CORRETOR.map(e => [e, 0])) as Record<
+		'TODOS' | EstadoNaFilaDoCorretor,
+		number
+	>
+	contagem.TODOS = 0
+	for (const linha of totais) {
+		contagem[linha.estado] = Number(linha.quantos)
+		contagem.TODOS += Number(linha.quantos)
+	}
+
+	return {
+		contagem,
+		leads: rows.map(linha => ({
+			id: linha.id,
+			clienteId: linha.cliente_id,
+			cliente: linha.cliente ?? 'Cliente sem nome',
+			cpf: mascararCpf(linha.cpf ?? ''),
+			motivoDoBloqueio: null,
+			esperandoDesdeEm: data(linha.esperando_desde_em) as Date,
+			estado: linha.estado,
+			// `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` precisa voltar para a fila antes.
+			podeLiberar: linha.estado !== 'SEM_POSSIBILIDADE' && linha.estado !== 'RECUPERADO',
+			proximoContato: PROXIMO_CONTATO[linha.estado],
+		})),
+	}
+}
+
+/**
+ * B04 · Meus clientes. A etapa é a mesma redução da A03, com três refinamentos que o pen pede e
+ * o domínio sabe responder:
+ *
+ * - `SEM_CONTATO`: cliente sem interesse nem negociação cujo lead ninguém atendeu ainda;
+ * - `TROCA_SOLICITADA`: há pedido de troca pendente — pedido aberto vence tudo, como na A05;
+ * - `DOCUMENTOS`: a negociação vive, mas o processo ainda espera papel (devolvido ou ausente).
+ *
+ * As abas saem dessa mesma etapa, de propósito: o que a tabela mostra e o que a aba conta não
+ * podem discordar.
+ */
+const carteiraDe = (corretorId: string) => sql`
+	with neg as (
+		select distinct on (n.cliente_id)
+			n.id, n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
+			p.etapa as processo_etapa,
+			exists (
+				select 1 from solicitacao s
+				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
+			) as troca_pendente,
+			exists (
+				select 1 from documento d where d.negociacao_id = n.id and d.situacao = 'DEVOLVIDO'
+			) or exists (
+				select 1 from unnest(${exigidos}) as exigido
+				where not exists (
+					select 1 from documento d
+					where d.negociacao_id = n.id and d.tipo::text = exigido and d.situacao <> 'DEVOLVIDO'
+				)
+			) as espera_documento
+		from negociacao n
+		left join processo_caixa p on p.negociacao_id = n.id and p.encerrado_em is null
+		where n.etapa <> 'CANCELADA'
+		order by n.cliente_id, n.created_at desc
+	),
+	int as (
+		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
+		from interesse i
+		where i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+		order by i.cliente_id, i.updated_at desc
+	),
+	sem_contato as (
+		select distinct l.cliente_id from lead l where l.estado in ('NOVO', 'CONTATO_PENDENTE')
+	),
+	carteira as (
+		select
+			c.id,
+			coalesce(c.nome, 'Cliente sem nome') as nome,
+			c.cpf,
+			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
+			neg.correspondente_id,
+			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
+			case
+				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.troca_pendente then 'TROCA_SOLICITADA'
+				when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA'
+				when neg.espera_documento then 'DOCUMENTOS'
+				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
+				when neg.etapa is not null then 'NEGOCIACAO_INICIADA'
+				when int.estado = 'UNIDADE_ESCOLHIDA' then 'UNIDADE_ESCOLHIDA'
+				when int.estado = 'VISITA_AGENDADA' then 'VISITA_AGENDADA'
+				when int.estado is not null then 'INTERESSE_RECEBIDO'
+				when sem_contato.cliente_id is not null then 'SEM_CONTATO'
+				else 'SEM_NEGOCIACAO'
+			end as etapa
+		from cliente c
+		left join neg on neg.cliente_id = c.id
+		left join int on int.cliente_id = c.id
+		left join sem_contato on sem_contato.cliente_id = c.id
+		where c.corretor_id = ${corretorId}
+	)
+`
+
+export async function carteiraDoCorretor(
+	corretorId: string,
+	aba?: AbaDaCarteiraDoCorretor,
+): Promise<CarteiraDoCorretorLida> {
+	const [contagens] = (
+		await db.execute<Record<'TODOS' | AbaDaCarteiraDoCorretor, number>>(sql`
+			${carteiraDe(corretorId)}
+			select count(*)::int as "TODOS",
+				${sql.join(
+					ABAS.map(
+						nome =>
+							sql`count(*) filter (where etapa = any(${etapasDa(nome)}))::int as ${sql.identifier(nome)}`,
+					),
+					sql`, `,
+				)}
+			from carteira
+		`)
+	).rows
+
+	const { rows } = await db.execute<{
+		id: string
+		nome: string
+		cpf: string
+		unidade: string | null
+		correspondente: string | null
+		atualizado_em: string
+		etapa: EtapaDoCliente
+	}>(sql`
+		${carteiraDe(corretorId)}
+		select carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em,
+			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
+			correspondente.nome as correspondente
+		from carteira
+		left join unidade u on u.id = carteira.unidade_id
+		left join empreendimento e on e.id = u.empreendimento_id
+		left join usuario correspondente on correspondente.id = carteira.correspondente_id
+		${aba ? sql`where carteira.etapa = any(${etapasDa(aba)})` : sql``}
+		order by carteira.atualizado_em desc
+		limit 50
+	`)
+
+	return {
+		contagem: contagens as CarteiraDoCorretorLida['contagem'],
+		clientes: rows.map(linha => ({
+			id: linha.id,
+			nome: linha.nome,
+			cpf: mascararCpf(linha.cpf),
+			unidade: linha.unidade,
+			correspondente: linha.correspondente,
+			atualizadoEm: data(linha.atualizado_em) as Date,
+			etapa: linha.etapa,
+		})),
+	}
+}
+
+/**
+ * B05 · Interesses. Uma linha por interesse da carteira, com a visita viva junto — é ela que a
+ * B11 reagenda e a B13 cancela, e buscá-la aqui evita que a tela peça de novo por linha.
+ *
+ * Visita encerrada (cancelada, realizada, não compareceu) não conta: o interesse volta a poder
+ * marcar. O estado do interesse pode continuar `VISITA_AGENDADA` — quem decide o que a linha
+ * oferece é a visita viva, não o rótulo.
+ */
+export async function interessesDoCorretor(
+	corretorId: string,
+	encerrados = false,
+): Promise<InteressesDoCorretorLidos> {
+	const estados = encerrados
+		? arrayDeTexto(['CONVERTIDO', 'NAO_SELECIONADO'])
+		: arrayDeTexto(['RECEBIDO', 'CONTATO_REALIZADO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'])
+
+	const { rows } = await db.execute<{
+		id: string
+		cliente_id: string
+		cliente: string | null
+		unidade: string
+		unidade_id: string
+		metragem: string
+		valor: string
+		desde_em: string
+		estado: InteressesDoCorretorLidos['interesses'][number]['estado']
+		visita_id: string | null
+		inicio_em: string | null
+		fim_em: string | null
+		local: string | null
+		novos: number
+	}>(sql`
+		select i.id, c.id as cliente_id, c.nome as cliente, u.id as unidade_id, i.updated_at as desde_em,
+			i.estado,
+			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+			u.metragem, u.valor,
+			v.id as visita_id, v.inicio_em, v.fim_em, v.local,
+			count(*) filter (where i.estado = 'RECEBIDO') over () as novos
+		from interesse i
+			join cliente c on c.id = i.cliente_id
+			join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+			left join lateral (
+				select v.id, v.inicio_em, v.fim_em, v.local
+				from visita v
+				where v.interesse_id = i.id and v.estado = 'AGENDADA'
+				order by v.inicio_em asc
+				limit 1
+			) v on true
+		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
+		order by i.updated_at asc
+	`)
+
+	return {
+		novos: Number(rows[0]?.novos ?? 0),
+		interesses: rows.map(linha => ({
+			id: linha.id,
+			clienteId: linha.cliente_id,
+			cliente: linha.cliente ?? 'Cliente sem nome',
+			unidade: linha.unidade,
+			unidadeId: linha.unidade_id,
+			metragem: linha.metragem,
+			valor: linha.valor,
+			desdeEm: data(linha.desde_em) as Date,
+			estado: linha.estado,
+			visita: linha.visita_id
+				? {
+						id: linha.visita_id,
+						inicioEm: data(linha.inicio_em) as Date,
+						fimEm: data(linha.fim_em) as Date,
+						local: linha.local as string,
+					}
+				: null,
+		})),
+	}
+}
+
+/**
+ * B07 · Nova negociação: as unidades em que este cliente já manifestou interesse, com o estado de
+ * cada uma no momento da leitura.
+ *
+ * `disponivel` aqui é informação, não garantia: entre a tela e o `IniciarNegociacao` outro corretor
+ * pode bloquear a mesma unidade, e é exatamente essa corrida que a B12 mostra. Quem decide é o
+ * usecase, dentro da transação.
+ */
+export async function novaNegociacao(
+	corretorId: string,
+	clienteId: string,
+): Promise<NovaNegociacaoLida | null> {
+	const { rows: donos } = await db.execute<{ nome: string | null }>(sql`
+		select nome from cliente where id = ${clienteId} and corretor_id = ${corretorId}
+	`)
+	const dono = donos[0]
+	if (!dono) return null
+
+	const { rows } = await db.execute<{
+		interesse_id: string
+		unidade_id: string
+		unidade: string
+		andar: number
+		quartos: number
+		metragem: string
+		valor: string
+		estado: string
+		em_negociacao: boolean
+	}>(sql`
+		select i.id as interesse_id, u.id as unidade_id,
+			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+			u.andar, u.quartos, u.metragem, u.valor, u.estado::text as estado,
+			exists (
+				select 1 from negociacao n
+				where n.unidade_id = u.id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
+			) as em_negociacao
+		from interesse i
+			join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+		where i.cliente_id = ${clienteId}
+			and i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+		order by i.updated_at desc
+	`)
+
+	return {
+		clienteId,
+		cliente: dono.nome ?? 'Cliente sem nome',
+		opcoes: rows.map(linha => {
+			const motivo = linha.em_negociacao
+				? 'Em negociação com outro cliente'
+				: linha.estado === 'DISPONIVEL'
+					? null
+					: (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+			return {
+				interesseId: linha.interesse_id,
+				unidadeId: linha.unidade_id,
+				unidade: linha.unidade,
+				andar: Number(linha.andar),
+				quartos: Number(linha.quartos),
+				metragem: linha.metragem,
+				valor: linha.valor,
+				disponivel: motivo === null,
+				motivo,
+			}
+		}),
+	}
+}
+
+/** Como a B07 chama cada estado de unidade que não é `DISPONIVEL`. */
+const MOTIVO_DA_UNIDADE: Record<string, string> = {
+	EM_NEGOCIACAO: 'Em negociação com outro cliente',
+	RESERVADA: 'Reservada',
+	VENDIDA: 'Vendida',
+	BLOQUEADA: 'Bloqueada',
+}
+
+/** O recorte da B08: negociação fora da carteira responde o mesmo que negociação que não existe. */
+export async function negociacaoEhDele(corretorId: string, id: string): Promise<boolean> {
+	const { rows } = await db.execute<{ um: number }>(sql`
+		select 1 as um from negociacao where id = ${id} and corretor_id = ${corretorId}
+	`)
+	return rows.length > 0
+}
+
+/**
+ * Os dois blocos que só a B08 mostra: o que o correspondente registrou no processo vivo, e a
+ * pendência aberta com o corretor.
+ *
+ * Pendência hoje é documento devolvido, e nada mais — é a única coisa no domínio que espera uma
+ * ação do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
+ */
+export async function financiamentoEPendencia(negociacaoId: string): Promise<{
+	financiamento: FinanciamentoDaNegociacaoLido | null
+	pendencia: PendenciaDoCorretorLida | null
+}> {
+	const { rows: processos } = await db.execute<{
+		etapa: FinanciamentoDaNegociacaoLido['etapa']
+		atualizado_em: string
+		correspondente: string | null
+		parcela_estimada: string | null
+		entrada: string | null
+	}>(sql`
+		select p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada
+		from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			left join usuario u on u.id = n.correspondente_id
+			left join lateral (
+				select s.parcela_estimada, s.entrada from simulacao s
+				where s.processo_id = p.id order by s.registrada_em desc limit 1
+			) s on true
+		where p.negociacao_id = ${negociacaoId} and p.encerrado_em is null
+		limit 1
+	`)
+	const p = processos[0]
+
+	const { rows: pendencias } = await db.execute<{
+		id: string
+		motivo_devolucao: string | null
+		updated_at: string
+		devolvido_por: string | null
+	}>(sql`
+		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por
+		from documento d
+			left join usuario u on u.id = d.revisado_por
+		where d.negociacao_id = ${negociacaoId} and d.situacao = 'DEVOLVIDO'
+		order by d.updated_at desc
+		limit 1
+	`)
+	const d = pendencias[0]
+
+	return {
+		financiamento: p
+			? {
+					correspondente: p.correspondente,
+					etapa: p.etapa,
+					parcelaEstimada: p.parcela_estimada,
+					entrada: p.entrada,
+					atualizadoEm: data(p.atualizado_em) as Date,
+				}
+			: null,
+		pendencia: d
+			? {
+					documentoId: d.id,
+					criadaPor: d.devolvido_por,
+					criadaEm: data(d.updated_at) as Date,
+					texto: d.motivo_devolucao ?? 'Documento devolvido pelo correspondente.',
+				}
+			: null,
+	}
+}

@@ -1,0 +1,107 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { LeadsDoCorretor, type LeadsDoCorretorProps } from './Leads'
+
+const meta: Meta<typeof LeadsDoCorretor> = {
+	title: 'Hub/Corretor/B02 Meus leads',
+	component: LeadsDoCorretor,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+const FILA: LeadsDoCorretorProps = {
+	iniciais: 'MS',
+	subtitulo: '7 pessoas bloqueadas na simulação que ainda podem virar cliente',
+	abaAtiva: 'TODOS',
+	busca: '',
+	contagem: {
+		TODOS: 8,
+		NOVO: 2,
+		CONTATO_PENDENTE: 3,
+		CONTATO_REALIZADO: 1,
+		EM_AVALIACAO: 1,
+		RECUPERADO: 0,
+		SEM_POSSIBILIDADE: 1,
+	},
+	leads: [
+		{
+			id: '1',
+			nome: 'Ana Paula Moreira',
+			cpf: '•••.318.•••-••',
+			motivo: 'Restrição no CPF',
+			espera: '2 d',
+			estado: 'CONTATO_PENDENTE',
+			podeLiberar: true,
+			contato: 'Registrar',
+		},
+		{
+			id: '2',
+			nome: 'Roberto Nunes Filho',
+			cpf: '•••.702.•••-••',
+			motivo: 'Renda abaixo do mínimo',
+			espera: '1 d',
+			estado: 'NOVO',
+			podeLiberar: true,
+			contato: 'Registrar',
+		},
+		{
+			id: '3',
+			nome: 'Sandra Lima',
+			cpf: '•••.145.•••-••',
+			motivo: 'Restrição no CPF',
+			espera: '4 h',
+			estado: 'CONTATO_REALIZADO',
+			podeLiberar: true,
+			contato: 'Registrar',
+		},
+		{
+			id: '4',
+			nome: 'Marcos Vinícius Dias',
+			cpf: '•••.889.•••-••',
+			motivo: 'Sem comprovação de renda',
+			espera: '6 d',
+			estado: 'EM_AVALIACAO',
+			podeLiberar: true,
+			contato: 'Registrar',
+		},
+		{
+			id: '5',
+			nome: 'Camila Bezerra',
+			cpf: '•••.470.•••-••',
+			motivo: 'Restrição no CPF',
+			espera: '3 h',
+			estado: 'NOVO',
+			podeLiberar: true,
+			contato: 'Registrar',
+		},
+		{
+			id: '6',
+			nome: 'Igor Feitosa',
+			cpf: '•••.226.•••-••',
+			motivo: 'Renda abaixo do mínimo',
+			espera: '5 d',
+			estado: 'SEM_POSSIBILIDADE',
+			podeLiberar: false,
+			contato: 'Reabrir',
+		},
+	],
+}
+
+export const Padrao: StoryObj<typeof LeadsDoCorretor> = {
+	parameters: { fidelity: { pen: 'K18Emj', kind: 'screens' } },
+	args: FILA,
+}
+
+/** B03 · o diálogo de liberação, por cima da mesma fila. */
+export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
+	parameters: { fidelity: { pen: 'ZcQjY', kind: 'screens' } },
+	args: {
+		...FILA,
+		liberacao: {
+			lead: 'Ana Paula Moreira · CPF •••.318.•••-••',
+			explicacao:
+				'O lead foi bloqueado na simulação por restrição no CPF. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
+			motivo: 'Cliente comprovou renda por extrato bancário dos últimos 6 meses.',
+			registro: 'Registro imutável · 3 de setembro, 09:48 · Marina Souza',
+		},
+	},
+}

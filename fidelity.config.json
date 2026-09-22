@@ -101,6 +101,60 @@
 				"label": "A14.4 · Criando cliente"
 			}
 		],
+		"corretor": [
+			{
+				"node": "xaHtp",
+				"label": "B01 · Visão geral"
+			},
+			{
+				"node": "K18Emj",
+				"label": "B02 · Meus leads"
+			},
+			{
+				"node": "ZcQjY",
+				"label": "B03 · Liberar continuação"
+			},
+			{
+				"node": "nHnV7",
+				"label": "B04 · Meus clientes"
+			},
+			{
+				"node": "ywYcV",
+				"label": "B05 · Interesses"
+			},
+			{
+				"node": "sM7kR",
+				"label": "B06 · Agendar visita"
+			},
+			{
+				"node": "KEwwl",
+				"label": "B11 · Reagendar visita"
+			},
+			{
+				"node": "jPMvw",
+				"label": "B13 · Cancelar visita"
+			},
+			{
+				"node": "rvS1t",
+				"label": "B07 · Iniciar negociação"
+			},
+			{
+				"node": "AUSgi",
+				"label": "B12 · Unidade tomada"
+			},
+			{
+				"node": "P8i5D",
+				"label": "B08 · Negociação"
+			},
+			{
+				"node": "UpAcZ",
+				"label": "B09 · Documentos"
+			},
+			{
+				"node": "wcGVg",
+				"label": "B10 · Imóveis"
+			}
+		],
 		"correspondente": [
 			{
 				"node": "P4p8F",

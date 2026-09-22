@@ -1,0 +1,161 @@
+import { Bell, Check, CircleX, Handshake, Lock, TriangleAlert, UserRoundCog } from 'lucide-react'
+import { Botao } from '../Botao'
+import { Cabecalho } from '../Cabecalho'
+import { Colunas } from '../Colunas'
+import { Painel } from '../Painel'
+import { Selo } from '../Selo'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { UnidadeTomada, type UnidadeTomadaProps } from './UnidadeTomada'
+
+export interface OpcaoDeUnidade {
+	interesseId: string
+	/** "Reserva do Vale · T2 · 411" */
+	unidade: string
+	/** "4º andar · 3 quartos · 76 m² · R$ 334.000" */
+	detalhe: string
+	disponivel: boolean
+	/** "Em negociação com outro cliente", quando não dá para escolher. */
+	motivo: string | null
+}
+
+/** O que o bloqueio dispara, na ordem em que o pen explica. */
+const PASSOS = [
+	{
+		icone: Lock,
+		titulo: 'A unidade é bloqueada',
+		detalhe: 'Sai do estoque na hora, para todos os corretores',
+	},
+	{
+		icone: CircleX,
+		titulo: 'Os outros interesses são encerrados',
+		detalhe: null,
+	},
+	{
+		icone: UserRoundCog,
+		titulo: 'Um correspondente é atribuído',
+		detalhe: 'O sistema escolhe quem tem menos processos ativos',
+	},
+	{
+		icone: Bell,
+		titulo: 'O cliente é avisado no app',
+		detalhe: 'Notificação com a etapa Negociação iniciada',
+	},
+] as const
+
+export interface NovaNegociacaoProps {
+	iniciais: string
+	cliente: string
+	opcoes: OpcaoDeUnidade[]
+	/** O interesse marcado; null enquanto ninguém escolheu. */
+	escolhido: string | null
+	confirmando?: boolean
+	/** Aberta, vira a B12: alguém bloqueou a unidade antes. */
+	tomada?: UnidadeTomadaProps
+	aoEscolher?: (interesseId: string) => void
+	aoVoltar?: () => void
+	aoConfirmar?: () => void
+}
+
+/** B07 · Corretor — iniciar negociação (rvS1t). */
+export function NovaNegociacao(props: NovaNegociacaoProps) {
+	const marcado = props.opcoes.find(o => o.interesseId === props.escolhido)
+	/** O número da unidade escolhida, que o segundo passo cita ("na 411"). */
+	const numero = marcado?.unidade.split('·').pop()?.trim()
+	return (
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_CORRETOR,
+				ativa: 'negociacoes',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Iniciar negociação', icone: Handshake },
+			}}
+		>
+			<Cabecalho
+				titulo="Iniciar negociação"
+				subtitulo={`${props.cliente} · a unidade escolhida fica bloqueada para os demais`}
+			/>
+			<p className="dwhub-regra" data-tom="warn">
+				<TriangleAlert size={19} />
+				<span>
+					Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não
+					selecionados. Desfazer depois depende do administrador.
+				</span>
+			</p>
+			<Colunas
+				larguraLateral={420}
+				lateral={
+					<>
+						<Painel titulo="O que acontece agora">
+							<div className="dwhub-lista">
+								{PASSOS.map(passo => (
+									<div key={passo.titulo} className="dwhub-linha-acao" data-respiro="13">
+										<span className="dwhub-icone-tonal" data-tom="navy" data-tamanho="32">
+											<passo.icone size={16} />
+										</span>
+										<span className="dwhub-linha-acao-copy">
+											<strong>{passo.titulo}</strong>
+											<span>
+												{passo.detalhe ??
+													`Quem tinha interesse ${numero ? `na ${numero}` : 'na unidade'} recebe Não selecionado`}
+											</span>
+										</span>
+									</div>
+								))}
+							</div>
+						</Painel>
+						<div className="dwhub-acoes-lado-a-lado">
+							<Botao variante="secundario" aoClicar={props.aoVoltar}>
+								Voltar
+							</Botao>
+							<Botao
+								variante="primario"
+								icone={Lock}
+								desabilitado={!marcado?.disponivel || props.confirmando}
+								aoClicar={props.aoConfirmar}
+							>
+								{props.confirmando ? 'Bloqueando…' : 'Confirmar bloqueio'}
+							</Botao>
+						</div>
+					</>
+				}
+			>
+				<Painel
+					titulo="Escolha a unidade"
+					subtitulo="Interesses ativos deste cliente"
+					acao={{ rotulo: 'Ver estoque completo', href: '/dwhub/imoveis' }}
+				>
+					<div className="dwhub-lista">
+						{props.opcoes.map(opcao => (
+							<label
+								key={opcao.interesseId}
+								className="dwhub-opcao-unidade"
+								data-slot="opcao"
+								data-escolhida={opcao.interesseId === props.escolhido || undefined}
+							>
+								<input
+									type="radio"
+									name="unidade"
+									value={opcao.interesseId}
+									checked={opcao.interesseId === props.escolhido}
+									disabled={!opcao.disponivel}
+									onChange={() => props.aoEscolher?.(opcao.interesseId)}
+								/>
+								<span className="dwhub-opcao-marca">
+									{opcao.interesseId === props.escolhido ? <Check size={12} strokeWidth={3} /> : null}
+								</span>
+								<span className="dwhub-opcao-copy">
+									<strong>{opcao.unidade}</strong>
+									<span>{opcao.detalhe}</span>
+								</span>
+								<Selo tom={opcao.disponivel ? 'green' : 'danger'}>{opcao.motivo ?? 'Disponível'}</Selo>
+							</label>
+						))}
+					</div>
+				</Painel>
+			</Colunas>
+			{props.tomada ? <UnidadeTomada {...props.tomada} /> : null}
+		</TelaHub>
+	)
+}

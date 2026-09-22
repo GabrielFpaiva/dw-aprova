@@ -18,6 +18,12 @@ const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 /** O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07). */
 export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'financiamentos']
 
+/**
+ * O corretor vê tudo menos Financiamentos — o pen desliga esse item nas treze telas dele
+ * (`Lv10o: { enabled: false }`). Quem conduz o processo na Caixa é o correspondente.
+ */
+export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'negociacoes', 'imoveis']
+
 export interface NavbarProps {
 	/** Área em destaque no menu. Telas fora do menu (Equipe, Auditoria) não destacam nenhuma. */
 	ativa?: AreaHub
@@ -69,7 +75,7 @@ export function Navbar({
 			</div>
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes">
-				<Busca placeholder="Buscar cliente, CPF…" largura={230} />
+				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} />
 				<button
 					type="button"
 					className="dwhub-notificacoes"

@@ -1,0 +1,84 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ClientesDoCorretor } from './Clientes'
+
+const meta: Meta<typeof ClientesDoCorretor> = {
+	title: 'Hub/Corretor/B04 Meus clientes',
+	component: ClientesDoCorretor,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
+	parameters: { fidelity: { pen: 'nHnV7', kind: 'screens' } },
+	args: {
+		iniciais: 'MS',
+		abaAtiva: 'TODOS',
+		busca: '',
+		contagem: { TODOS: 32, EM_NEGOCIACAO: 12, AGUARDANDO_DOCUMENTO: 5, SEM_NEGOCIACAO: 15 },
+		clientes: [
+			{
+				id: '1',
+				nome: 'Ana Paula Santos',
+				cpf: '•••.482.•••-••',
+				unidade: 'Reserva do Vale · T2 · 704',
+				correspondente: 'Rodrigo Caldas',
+				atualizado: 'há 2 h',
+				etapa: 'FINANCIAMENTO',
+			},
+			{
+				id: '2',
+				nome: 'Carlos Henrique Lima',
+				cpf: '•••.927.•••-••',
+				unidade: 'Vista Norte · T1 · 302',
+				correspondente: 'Rodrigo Caldas',
+				atualizado: 'há 5 h',
+				etapa: 'TROCA_SOLICITADA',
+			},
+			{
+				id: '3',
+				nome: 'Thiago Souza',
+				cpf: '•••.639.•••-••',
+				unidade: 'Reserva do Vale · T2 · 411',
+				correspondente: 'Rodrigo Caldas',
+				atualizado: 'há 20 min',
+				etapa: 'UNIDADE_ESCOLHIDA',
+			},
+			{
+				id: '4',
+				nome: 'Letícia Prado',
+				cpf: '•••.815.•••-••',
+				unidade: 'Vista Norte · T1 · 1104',
+				correspondente: null,
+				atualizado: 'há 4 h',
+				etapa: 'INTERESSE_RECEBIDO',
+			},
+			{
+				id: '5',
+				nome: 'Priscila Andrade',
+				cpf: '•••.390.•••-••',
+				unidade: null,
+				correspondente: null,
+				atualizado: 'há 7 d',
+				etapa: 'SEM_CONTATO',
+			},
+			{
+				id: '6',
+				nome: 'Ricardo Alencar',
+				cpf: '•••.554.•••-••',
+				unidade: 'Parque das Águas · T4 · 507',
+				correspondente: 'Fernanda Melo',
+				atualizado: 'há 1 d',
+				etapa: 'DOCUMENTOS',
+			},
+			{
+				id: '7',
+				nome: 'Vanessa Cordeiro',
+				cpf: '•••.201.•••-••',
+				unidade: 'Reserva do Vale · T3 · 802',
+				correspondente: 'Luiz Tavares',
+				atualizado: 'há 3 d',
+				etapa: 'CONTRATO_ASSINADO',
+			},
+		],
+	},
+}

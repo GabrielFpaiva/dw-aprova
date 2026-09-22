@@ -1,0 +1,118 @@
+import { Building2, Scan } from 'lucide-react'
+import { Abas } from '../Abas'
+import { Busca } from '../Busca'
+import { Cabecalho } from '../Cabecalho'
+import { Seletor } from '../Seletor'
+import { Selo, type TomSelo } from '../Selo'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+
+export type EstadoDaUnidade = 'DISPONIVEL' | 'EM_NEGOCIACAO' | 'RESERVADA' | 'VENDIDA' | 'BLOQUEADA'
+
+const ESTADO: Record<EstadoDaUnidade, { rotulo: string; tom: TomSelo }> = {
+	DISPONIVEL: { rotulo: 'Disponível', tom: 'green' },
+	EM_NEGOCIACAO: { rotulo: 'Em negociação', tom: 'warn' },
+	RESERVADA: { rotulo: 'Reservada', tom: 'info' },
+	VENDIDA: { rotulo: 'Vendida', tom: 'neutro' },
+	BLOQUEADA: { rotulo: 'Bloqueada', tom: 'danger' },
+}
+
+export type AbaDeImoveis = 'DISPONIVEL' | 'EM_NEGOCIACAO' | 'RESERVADA' | 'VENDIDA'
+
+const ABAS: { id: AbaDeImoveis; rotulo: string }[] = [
+	{ id: 'DISPONIVEL', rotulo: 'Disponíveis' },
+	{ id: 'EM_NEGOCIACAO', rotulo: 'Em negociação' },
+	{ id: 'RESERVADA', rotulo: 'Reservadas' },
+	{ id: 'VENDIDA', rotulo: 'Vendidas' },
+]
+
+export interface UnidadeNoEstoque {
+	id: string
+	/** "T2 · 411" */
+	unidade: string
+	/** "4º andar · 3 quartos · 76 m²" */
+	detalhe: string
+	/** "R$ 334.000" */
+	valor: string
+	estado: EstadoDaUnidade
+	/**
+	 * O que o cartão oferece. "Registrar interesse" está desligado: registrar interesse só existe
+	 * na porta do app, com o token do cliente (lacuna 3 da spec), então vem `null` e o cartão
+	 * mostra só "Ver detalhes".
+	 */
+	acao: string | null
+}
+
+export interface ImoveisDoCorretorProps {
+	iniciais: string
+	/** "123 unidades disponíveis · consulta apenas, o estoque é do administrador" */
+	subtitulo: string
+	empreendimento: string
+	abaAtiva: AbaDeImoveis
+	contagem: Record<AbaDeImoveis, number>
+	busca: string
+	unidades: UnidadeNoEstoque[]
+	aoTrocarAba?: (aba: AbaDeImoveis) => void
+	aoBuscar?: (texto: string) => void
+	aoAgir?: (unidadeId: string) => void
+}
+
+/** B10 · Corretor — imóveis (wcGVg). Só consulta: quem mexe no estoque é o administrador. */
+export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
+	return (
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_CORRETOR,
+				ativa: 'imoveis',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Iniciar negociação', icone: Building2 },
+			}}
+		>
+			<Cabecalho titulo="Imóveis" subtitulo={props.subtitulo}>
+				<Seletor icone={Building2} rotulo={props.empreendimento} />
+			</Cabecalho>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeImoveis)}
+				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+			>
+				<Busca
+					placeholder="Buscar bloco ou número"
+					largura={300}
+					valor={props.busca}
+					aoMudar={props.aoBuscar}
+				/>
+			</Abas>
+			<div className="dwhub-cartoes">
+				{props.unidades.map(u => (
+					<article key={u.id} className="dwhub-cartao-unidade">
+						<div className="dwhub-cartao-planta">
+							<Scan size={34} />
+						</div>
+						<div className="dwhub-cartao-conteudo">
+							<div className="dwhub-cartao-topo">
+								<strong>{u.unidade}</strong>
+								<Selo tom={ESTADO[u.estado].tom}>{ESTADO[u.estado].rotulo}</Selo>
+							</div>
+							<p>{u.detalhe}</p>
+							<div className="dwhub-cartao-rodape">
+								<strong>{u.valor}</strong>
+								{u.acao ? (
+									<button
+										type="button"
+										className="dwhub-link"
+										data-slot="link"
+										onClick={() => props.aoAgir?.(u.id)}
+									>
+										{u.acao}
+									</button>
+								) : null}
+							</div>
+						</div>
+					</article>
+				))}
+			</div>
+		</TelaHub>
+	)
+}

@@ -1,0 +1,204 @@
+'use client'
+
+import { Paperclip } from 'lucide-react'
+import { useState } from 'react'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { diaMes } from '@/lib/hub/formatar'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
+import { DocumentosDoCliente } from '../Documentos'
+import { NAVBAR_DO_CORRETOR } from './navbar'
+
+type Tipo =
+	| 'RG_CPF'
+	| 'COMPROVANTE_RENDA'
+	| 'COMPROVANTE_RESIDENCIA'
+	| 'CERTIDAO_ESTADO_CIVIL'
+	| 'CERTIDAO_NASCIMENTO'
+	| 'EXTRATO_BANCARIO'
+	| 'CONTRACHEQUE'
+	| 'CARTEIRA_TRABALHO'
+	| 'IMPOSTO_RENDA'
+	| 'FGTS'
+
+/** Como cada tipo aparece na tela; os nomes vêm do pen. */
+const NOME: Record<Tipo, string> = {
+	RG_CPF: 'RG e CPF',
+	COMPROVANTE_RENDA: 'Comprovante de renda',
+	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+	CERTIDAO_ESTADO_CIVIL: 'Certidão de estado civil',
+	CERTIDAO_NASCIMENTO: 'Certidão de nascimento',
+	EXTRATO_BANCARIO: 'Extrato bancário',
+	CONTRACHEQUE: 'Contracheque',
+	CARTEIRA_TRABALHO: 'Carteira de trabalho',
+	IMPOSTO_RENDA: 'Imposto de renda',
+	FGTS: 'FGTS',
+}
+
+interface Resumo {
+	id: string
+	negociacaoId: string | null
+	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO'
+	origem: 'APP' | 'HUB'
+	revisadoPor: string | null
+	revisadoEm: Date | null
+	motivoDevolucao: string | null
+	enviadoEm: Date
+}
+
+type Acesso =
+	| { alcanca: true; porque: string }
+	| { alcanca: false; porque: 'PRAZO_EXPIRADO' | 'FORA_DE_ESCOPO' }
+
+/** O que `GET /clientes/:id/documentos` devolve (ListarDocumentosDoClienteOutputSchema, na API). */
+interface DocumentosLidos {
+	cliente: { id: string; nome: string }
+	itens: { tipo: Tipo; documento: Resumo | null; acesso: Acesso | null }[]
+	aprovados: number
+	exigidos: number
+}
+
+/** A situação da linha: quem manda é o acesso, depois a situação do documento. */
+function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChecklist {
+	if (item.acesso && !item.acesso.alcanca) return 'SEM_ACESSO'
+	if (!item.documento) return 'PENDENTE'
+	if (item.documento.situacao === 'APROVADO') return 'APROVADO'
+	if (item.documento.situacao === 'DEVOLVIDO') return 'CORRIGIR'
+	return 'EM_REVISAO'
+}
+
+/** A frase sob o nome do tipo, na forma do pen. */
+function detalheDaLinha(item: DocumentosLidos['itens'][number]): string {
+	if (item.acesso && !item.acesso.alcanca)
+		return item.acesso.porque === 'PRAZO_EXPIRADO'
+			? 'Negociação anterior encerrada · o acesso a este documento expirou'
+			: 'Este documento é de outra negociação'
+	if (!item.documento) return 'Aguardando envio do cliente'
+	const d = item.documento
+	const origem = d.origem === 'APP' ? 'Enviado no app' : 'Recebido por WhatsApp · anexado por você'
+	if (d.situacao === 'DEVOLVIDO') return `Devolvido: ${d.motivoDevolucao ?? 'peça um novo ao cliente'}`
+	if (d.situacao === 'APROVADO')
+		return `${origem} · aprovado${d.revisadoPor ? ` por ${d.revisadoPor}` : ''}${d.revisadoEm ? ` em ${diaMes(d.revisadoEm)}` : ''}`
+	return `${origem} em ${diaMes(d.enviadoEm)} · aguardando o correspondente`
+}
+
+const ACAO: Record<SituacaoNaChecklist, string> = {
+	APROVADO: 'Abrir',
+	EM_REVISAO: 'Abrir',
+	CORRIGIR: 'Anexar',
+	PENDENTE: 'Anexar',
+	SEM_ACESSO: 'Pedir ao admin',
+}
+
+/** B09 ligada à API. */
+export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string; clienteId: string }) {
+	const [tipoEscolhido, setTipoEscolhido] = useState<Tipo>('COMPROVANTE_RESIDENCIA')
+	const [arquivo, setArquivo] = useState<File | null>(null)
+	const [anexando, setAnexando] = useState(false)
+	const [erro, setErro] = useState<string | undefined>()
+
+	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
+	const navbar = {
+		ativa: 'clientes' as const,
+		iniciais,
+		...NAVBAR_DO_CORRETOR,
+		acao: { rotulo: 'Anexar documento', icone: Paperclip },
+	}
+	if (leitura.estado !== 'pronta')
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+
+	const { cliente, itens, aprovados, exigidos } = leitura.dados
+	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
+	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
+	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
+	const expirado = itens.some(i => i.acesso?.alcanca === false)
+
+	const documentos: DocumentoNaChecklist[] = itens.map(item => {
+		const situacao = situacaoDaLinha(item)
+		return {
+			tipo: item.tipo,
+			nome: NOME[item.tipo],
+			detalhe: detalheDaLinha(item),
+			situacao,
+			acao: ACAO[situacao],
+		}
+	})
+
+	const agir = async (tipo: string, acao: string) => {
+		const item = itens.find(i => i.tipo === tipo)
+		if (acao === 'Abrir' && item?.documento) {
+			window.location.href = `/dwhub/documentos/${item.documento.id}`
+			return
+		}
+		if (acao === 'Pedir ao admin') {
+			const alvo = item?.documento?.negociacaoId ?? negociacaoId
+			if (!alvo) return
+			await chamarApi(`/negociacoes/${alvo}/liberacao-de-acesso`, {
+				metodo: 'POST',
+				corpo: { motivo: `Preciso rever ${NOME[item?.tipo ?? 'RG_CPF']} deste cliente.` },
+			})
+			leitura.recarregar()
+			return
+		}
+		setTipoEscolhido(tipo as Tipo)
+	}
+
+	/**
+	 * O anexo tem dois passos porque o arquivo vai direto ao storage: `IniciarAnexo` devolve a URL
+	 * assinada, o navegador envia, e só então `ConfirmarAnexo` abre o documento para revisão.
+	 */
+	const anexar = async () => {
+		if (!arquivo || !negociacaoId) return
+		setAnexando(true)
+		setErro(undefined)
+		try {
+			const { documentoId, uploadUrl } = await chamarApi<{ documentoId: string; uploadUrl: string }>(
+				'/documentos',
+				{
+					metodo: 'POST',
+					corpo: {
+						negociacaoId,
+						tipo: tipoEscolhido,
+						nomeArquivo: arquivo.name,
+						contentType: arquivo.type,
+						tamanhoBytes: arquivo.size,
+					},
+				},
+			)
+			const envio = await fetch(uploadUrl, {
+				method: 'PUT',
+				headers: { 'Content-Type': arquivo.type },
+				body: arquivo,
+			})
+			if (!envio.ok) throw new Error('upload falhou')
+			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
+			setArquivo(null)
+			leitura.recarregar()
+		} catch {
+			setErro('Não foi possível anexar agora. Tente de novo.')
+		} finally {
+			setAnexando(false)
+		}
+	}
+
+	return (
+		<DocumentosDoCliente
+			iniciais={iniciais}
+			cliente={cliente.nome}
+			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+			prazo={
+				expirado
+					? 'Alguns documentos já saíram do seu acesso'
+					: 'Acesso ativo enquanto a negociação estiver aberta'
+			}
+			documentos={documentos}
+			tipoEscolhido={NOME[tipoEscolhido]}
+			arquivo={arquivo?.name ?? null}
+			anexando={anexando}
+			erro={erro}
+			aoAgir={agir}
+			aoEscolherArquivo={setArquivo}
+			aoAnexar={anexar}
+		/>
+	)
+}

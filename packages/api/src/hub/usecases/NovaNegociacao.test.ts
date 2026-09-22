@@ -1,0 +1,143 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarEmpreendimento,
+	criarInteresse,
+	criarNegociacao,
+	criarUnidade,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { NovaNegociacao } from './NovaNegociacao'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+describe('hub · B07 nova negociação', () => {
+	let bed: TestBed
+	let empreendimentoId: string
+	let proximo = 0
+	const ler = (clienteId: string, ctx = corretor) =>
+		bed.resolve<NovaNegociacao>(NovaNegociacao).execute({ clienteId }, ctx)
+
+	const unidade = (dados: Record<string, unknown> = {}) =>
+		criarUnidade(empreendimentoId, {
+			bloco: 'T2',
+			numero: String(410 + proximo++),
+			andar: 4,
+			quartos: 3,
+			metragem: '76.00',
+			valor: '334000.00',
+			...dados,
+		})
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		empreendimentoId = (await criarEmpreendimento({ nome: 'Reserva do Vale' })).id
+		proximo = 0
+	})
+
+	afterAll(() => bed.destroy())
+
+	it('só o corretor lê', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		for (const ctx of [
+			admin,
+			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+		]) {
+			const { error } = await tryCatchAsync(() => ler(cliente.id, ctx))
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		}
+	})
+
+	it('cliente de outra carteira responde não encontrado, e não "sem permissão"', async () => {
+		const deOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+
+		const { error } = await tryCatchAsync(() => ler(deOutro.id))
+
+		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+	})
+
+	it('lista os interesses ativos do cliente, com a unidade descrita', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		const u = await unidade()
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: u.id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const { cliente: nome, opcoes } = await ler(cliente.id)
+
+		expect(nome).toBe('Thiago Souza')
+		expect(opcoes).toHaveLength(1)
+		expect(opcoes[0]?.unidade).toBe('Reserva do Vale · T2 · 410')
+		expect(opcoes[0]?.andar).toBe(4)
+		expect(opcoes[0]?.quartos).toBe(3)
+		expect(opcoes[0]?.disponivel).toBe(true)
+	})
+
+	it('unidade já em negociação de outro cliente sai marcada como indisponível', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		const disputada = await unidade()
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: disputada.id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+		const outro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Chegou antes' })
+		await criarNegociacao({ clienteId: outro.id, unidadeId: disputada.id, corretorId: OUTRO_CORRETOR })
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes[0]?.disponivel).toBe(false)
+		expect(opcoes[0]?.motivo).toBe('Em negociação com outro cliente')
+	})
+
+	it('interesse encerrado não é opção', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'NAO_SELECIONADO',
+		})
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes).toHaveLength(0)
+	})
+
+	it('a unidade bloqueada pelo administrador também sai indisponível', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		const bloqueada = await unidade({ estado: 'BLOQUEADA', motivoBloqueio: 'reforma' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: bloqueada.id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes[0]?.disponivel).toBe(false)
+		expect(opcoes[0]?.motivo).toBe('Bloqueada')
+	})
+})

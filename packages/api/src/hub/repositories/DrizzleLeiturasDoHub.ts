@@ -15,10 +15,12 @@ import { and, asc, count, eq, gte, inArray, lt, notExists, notInArray, type SQL,
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
+import * as doCorretor from './DrizzleLeiturasDoCorretor'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
 	type AbaDaCarteira,
+	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
 	type AbaDeNegociacoes,
@@ -35,6 +37,7 @@ import {
 	ESTADOS_DE_UNIDADE,
 	type EstadoDeUnidade,
 	type EstadoNaFila,
+	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
 	type FilaDeLeadsLida,
 	type FilaDeProcessosLida,
@@ -1147,6 +1150,39 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			},
 			pessoas,
 		}
+	}
+
+	async visaoGeralDoCorretor(agora: Date, corretorId: string) {
+		return doCorretor.visaoGeralDoCorretor(agora, corretorId)
+	}
+
+	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {
+		return doCorretor.leadsDoCorretor(corretorId, estado)
+	}
+
+	async carteiraDoCorretor(corretorId: string, aba?: AbaDaCarteiraDoCorretor) {
+		return doCorretor.carteiraDoCorretor(corretorId, aba)
+	}
+
+	async interessesDoCorretor(corretorId: string, encerrados?: boolean) {
+		return doCorretor.interessesDoCorretor(corretorId, encerrados)
+	}
+
+	async novaNegociacao(corretorId: string, clienteId: string) {
+		return doCorretor.novaNegociacao(corretorId, clienteId)
+	}
+
+	/**
+	 * B08. O detalhe da negociação é o mesmo da A06 — jornada, pedido pendente e unidade saem de
+	 * uma consulta só, e duplicá-la aqui garantiria que as duas divergissem. O que o corretor vê
+	 * a mais (o bloco do correspondente e a pendência com ele) vem do módulo dele.
+	 */
+	async negociacaoDoCorretor(corretorId: string, id: string) {
+		if (!(await doCorretor.negociacaoEhDele(corretorId, id))) return null
+		const base = await this.detalheDaNegociacao(id)
+		if (!base) return null
+		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
+		return { ...base, financiamento, pendencia }
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

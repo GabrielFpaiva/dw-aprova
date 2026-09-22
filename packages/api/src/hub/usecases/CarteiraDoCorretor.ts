@@ -1,0 +1,56 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ABAS_DA_CARTEIRA_DO_CORRETOR, ETAPAS_DO_CLIENTE, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as [
+	keyof typeof ABAS_DA_CARTEIRA_DO_CORRETOR,
+	...(keyof typeof ABAS_DA_CARTEIRA_DO_CORRETOR)[],
+]
+
+export const CarteiraDoCorretorInputSchema = z.object({ aba: z.enum(ABAS).optional() })
+
+export const CarteiraDoCorretorOutputSchema = z.object({
+	contagem: z.object({
+		TODOS: z.number(),
+		...Object.fromEntries(ABAS.map(a => [a, z.number()])),
+	} as Record<'TODOS' | (typeof ABAS)[number], z.ZodNumber>),
+	clientes: z.array(
+		z.object({
+			id: z.string(),
+			nome: z.string(),
+			cpf: z.string(),
+			unidade: z.string().nullable(),
+			correspondente: z.string().nullable(),
+			atualizadoEm: z.date(),
+			etapa: z.enum(ETAPAS_DO_CLIENTE),
+		}),
+	),
+})
+
+/**
+ * B04 · Corretor — meus clientes: a carteira dele, com a etapa comercial mais recente de cada um.
+ * O corretor não escolhe corretor: o filtro da A03 não existe aqui, e o recorte é ele mesmo.
+ */
+@injectable()
+export class CarteiraDoCorretor extends Handler<
+	typeof CarteiraDoCorretorInputSchema,
+	typeof CarteiraDoCorretorOutputSchema
+> {
+	readonly name = 'hub_carteira_do_corretor'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.CORRETOR] as const
+	readonly inputSchema = CarteiraDoCorretorInputSchema
+	readonly outputSchema = CarteiraDoCorretorOutputSchema
+
+	constructor(private readonly leituras: LeiturasDoHub) {
+		super()
+	}
+
+	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.carteiraDoCorretor(ctx.usuario!.id, input.aba)
+	}
+}

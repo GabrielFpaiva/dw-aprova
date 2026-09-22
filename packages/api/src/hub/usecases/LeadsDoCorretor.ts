@@ -1,0 +1,57 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ESTADOS_DA_FILA_DO_CORRETOR, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const LeadsDoCorretorInputSchema = z.object({
+	estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).optional(),
+})
+
+const contagem = z.object({
+	TODOS: z.number(),
+	...Object.fromEntries(ESTADOS_DA_FILA_DO_CORRETOR.map(e => [e, z.number()])),
+} as Record<'TODOS' | (typeof ESTADOS_DA_FILA_DO_CORRETOR)[number], z.ZodNumber>)
+
+export const LeadsDoCorretorOutputSchema = z.object({
+	contagem,
+	leads: z.array(
+		z.object({
+			id: z.string(),
+			clienteId: z.string(),
+			cliente: z.string(),
+			cpf: z.string(),
+			motivoDoBloqueio: z.null(),
+			esperandoDesdeEm: z.date(),
+			estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR),
+			podeLiberar: z.boolean(),
+			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
+		}),
+	),
+})
+
+/**
+ * B02 · Corretor — meus leads: a fila da carteira dele. É a A02 sem os indicadores da operação
+ * inteira e com a aba `SEM_POSSIBILIDADE`, que o corretor usa para reabrir o que ele encerrou.
+ */
+@injectable()
+export class LeadsDoCorretor extends Handler<
+	typeof LeadsDoCorretorInputSchema,
+	typeof LeadsDoCorretorOutputSchema
+> {
+	readonly name = 'hub_leads_do_corretor'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.CORRETOR] as const
+	readonly inputSchema = LeadsDoCorretorInputSchema
+	readonly outputSchema = LeadsDoCorretorOutputSchema
+
+	constructor(private readonly leituras: LeiturasDoHub) {
+		super()
+	}
+
+	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.leadsDoCorretor(ctx.usuario!.id, input.estado)
+	}
+}

@@ -1,0 +1,123 @@
+import { Building2, CalendarPlus, Info } from 'lucide-react'
+import { Avatar } from '../Avatar'
+import { Botao } from '../Botao'
+import { Cabecalho } from '../Cabecalho'
+import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
+import { Selo, type TomSelo } from '../Selo'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { Visita, type VisitaProps } from './Visita'
+
+export type SituacaoDoInteresse =
+	| 'AGUARDANDO_CONTATO'
+	| 'CONTATO_FEITO'
+	| 'VISITA_MARCADA'
+	| 'CLIENTE_ESCOLHEU'
+	| 'CONVERTIDO'
+	| 'NAO_SELECIONADO'
+
+const SITUACAO: Record<SituacaoDoInteresse, { rotulo: string; tom: TomSelo }> = {
+	AGUARDANDO_CONTATO: { rotulo: 'Aguardando contato', tom: 'warn' },
+	CONTATO_FEITO: { rotulo: 'Contato feito', tom: 'info' },
+	VISITA_MARCADA: { rotulo: 'Visita marcada', tom: 'info' },
+	CLIENTE_ESCOLHEU: { rotulo: 'Cliente escolheu', tom: 'green' },
+	CONVERTIDO: { rotulo: 'Virou negociação', tom: 'green' },
+	NAO_SELECIONADO: { rotulo: 'Não selecionado', tom: 'neutro' },
+}
+
+/** O que a linha oferece. `null` no rótulo desliga o botão (ver as lacunas na spec). */
+export interface AcaoDaLinha {
+	id: 'AGENDAR' | 'ATENDER' | 'REAGENDAR' | 'CANCELAR' | 'INICIAR_NEGOCIACAO'
+	rotulo: string
+	/** "Cancelar" sai em $danger e "Iniciar negociação" em $green-soft — ver o pen. */
+	tom?: 'danger' | 'green'
+}
+
+export interface InteresseNaFila {
+	id: string
+	iniciais: string
+	cliente: string
+	/** "Vista Norte · T1 · 1104 · 61 m² · R$ 281.000" */
+	unidade: string
+	/** "há 4 h" */
+	quando: string
+	situacao: SituacaoDoInteresse
+	acoes: AcaoDaLinha[]
+}
+
+export interface InteressesProps {
+	iniciais: string
+	/** "4 novos · marcar interesse não bloqueia a unidade" */
+	subtitulo: string
+	/** Aberto, a lista mostra os encerrados e a ação vira "Ver ativos". */
+	encerrados: boolean
+	interesses: InteresseNaFila[]
+	/** Aberto, vira a B06 (agendar), a B11 (reagendar) ou a B13 (cancelar), por cima da lista. */
+	visita?: VisitaProps
+	aoAlternarEncerrados?: () => void
+	aoAgir?: (interesseId: string, acao: AcaoDaLinha['id']) => void
+}
+
+/** B05 · Corretor — interesses (ywYcV). */
+export function Interesses(props: InteressesProps) {
+	return (
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_CORRETOR,
+				ativa: 'clientes',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Agendar visita', icone: CalendarPlus },
+			}}
+		>
+			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo}>
+				<Seletor icone={Building2} rotulo="Todos os empreendimentos" />
+			</Cabecalho>
+			<p className="dwhub-regra">
+				<Info size={19} />
+				<span>
+					A unidade só fica indisponível quando você usar Iniciar negociação. Nesse momento, os outros
+					interesses na mesma unidade são encerrados como Não selecionados.
+				</span>
+			</p>
+			<Painel
+				titulo={props.encerrados ? 'Interesses encerrados' : 'Interesses recebidos'}
+				subtitulo="Ordenados pelo tempo desde a manifestação"
+				acao={{
+					rotulo: props.encerrados ? 'Ver ativos' : 'Ver encerrados',
+					href: '#',
+					aoClicar: props.aoAlternarEncerrados,
+				}}
+			>
+				<div className="dwhub-lista">
+					{props.interesses.map(item => (
+						<div key={item.id} className="dwhub-linha-interesse">
+							<Avatar iniciais={item.iniciais} />
+							<span className="dwhub-linha-interesse-copy">
+								<strong>{item.cliente}</strong>
+								<span>{item.unidade}</span>
+							</span>
+							<span className="dwhub-decisao-meta">{item.quando}</span>
+							<Selo tom={SITUACAO[item.situacao].tom}>{SITUACAO[item.situacao].rotulo}</Selo>
+							<span className="dwhub-linha-interesse-acoes">
+								{item.acoes.map(acao => (
+									<Botao
+										key={acao.id}
+										variante={acao.tom === 'green' ? 'aprovar' : 'secundario'}
+										compacto
+										tom={acao.tom === 'danger' ? 'danger' : undefined}
+										aoClicar={() => props.aoAgir?.(item.id, acao.id)}
+									>
+										{acao.rotulo}
+									</Botao>
+								))}
+							</span>
+						</div>
+					))}
+				</div>
+			</Painel>
+			{props.visita ? <Visita {...props.visita} /> : null}
+		</TelaHub>
+	)
+}

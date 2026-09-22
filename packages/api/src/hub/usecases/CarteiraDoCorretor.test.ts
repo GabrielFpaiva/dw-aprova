@@ -1,0 +1,184 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarInteresse,
+	criarLead,
+	criarNegociacao,
+	criarSolicitacao,
+	criarUnidade,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { CarteiraDoCorretor } from './CarteiraDoCorretor'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+describe('hub · B04 carteira do corretor', () => {
+	let bed: TestBed
+	let empreendimentoId: string
+	let proximo = 0
+	const ler = (input = {}, ctx = corretor) =>
+		bed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor).execute(input, ctx)
+
+	/** Uma unidade nova a cada chamada: a negociação segura a unidade dela. */
+	const unidade = () => criarUnidade(empreendimentoId, { bloco: 'T2', numero: String(700 + proximo++) })
+
+	/** Cliente da carteira com negociação viva e o processo de documentos já completo. */
+	const comNegociacao = async (nome: string) => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome })
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		for (const tipo of EXIGIDOS_NO_PROCESSO) {
+			await criarDocumento({
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				tipo,
+				situacao: 'APROVADO',
+			})
+		}
+		return { cliente, negociacao }
+	}
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		empreendimentoId = (await criarEmpreendimento({ nome: 'Reserva do Vale' })).id
+		proximo = 0
+	})
+
+	afterAll(() => bed.destroy())
+
+	it('só o corretor lê', async () => {
+		for (const ctx of [
+			admin,
+			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+		]) {
+			const { error } = await tryCatchAsync(() => ler({}, ctx))
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		}
+	})
+
+	it('a carteira é só dele, com CPF mascarado e o correspondente da negociação', async () => {
+		await comNegociacao('Ana Paula Santos')
+		const deOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+		await criarNegociacao({
+			clienteId: deOutro.id,
+			unidadeId: (await unidade()).id,
+			corretorId: OUTRO_CORRETOR,
+		})
+
+		const { clientes } = await ler()
+
+		expect(clientes.map(c => c.nome)).toEqual(['Ana Paula Santos'])
+		expect(clientes[0]?.cpf).toMatch(/^•••\.\d{3}\.•••-••$/)
+		expect(clientes[0]?.correspondente).not.toBeNull()
+	})
+
+	it('as três abas repartem a carteira inteira', async () => {
+		await comNegociacao('Em negociação')
+		const { cliente, negociacao } = await comNegociacao('Faltando documento')
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'ilegível',
+		})
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem nada' })
+
+		const { contagem } = await ler()
+
+		expect(contagem.TODOS).toBe(3)
+		expect(contagem.EM_NEGOCIACAO).toBe(1)
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+		expect(contagem.SEM_NEGOCIACAO).toBe(1)
+	})
+
+	it('falta um tipo exigido: o cliente também aguarda documento', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem nenhum papel' })
+		await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+		})
+
+		const { contagem, clientes } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
+	})
+
+	it('a aba filtra a lista e não a contagem', async () => {
+		await comNegociacao('Em negociação')
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem nada' })
+
+		const { clientes, contagem } = await ler({ aba: 'SEM_NEGOCIACAO' })
+
+		expect(clientes.map(c => c.nome)).toEqual(['Sem nada'])
+		expect(contagem.TODOS).toBe(2)
+	})
+
+	it('a etapa distingue o lead sem contato do cliente que só não tem negociação', async () => {
+		const novo = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Nunca ligaram' })
+		await criarLead({ clienteId: novo.id, estado: 'CONTATO_PENDENTE' })
+		const conversado = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Já conversaram' })
+		await criarLead({ clienteId: conversado.id, estado: 'CONTATO_REALIZADO' })
+
+		const { clientes } = await ler()
+		const etapa = (nome: string) => clientes.find(c => c.nome === nome)?.etapa
+
+		expect(etapa('Nunca ligaram')).toBe('SEM_CONTATO')
+		expect(etapa('Já conversaram')).toBe('SEM_NEGOCIACAO')
+	})
+
+	it('uma troca pendente vence a etapa da negociação', async () => {
+		const { negociacao } = await comNegociacao('Quer trocar')
+		await criarSolicitacao({
+			negociacaoId: negociacao.id,
+			tipo: 'TROCA_DE_UNIDADE',
+			estado: 'PENDENTE',
+			solicitanteId: CORRETOR_ID,
+		})
+
+		const { clientes } = await ler()
+
+		expect(clientes[0]?.etapa).toBe('TROCA_SOLICITADA')
+	})
+
+	it('o interesse aparece na etapa de quem ainda não tem negociação', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Só olhando' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const { clientes } = await ler()
+
+		expect(clientes[0]?.etapa).toBe('UNIDADE_ESCOLHIDA')
+		expect(clientes[0]?.unidade).toContain('Reserva do Vale')
+	})
+})

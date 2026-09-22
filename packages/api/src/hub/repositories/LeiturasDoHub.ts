@@ -391,6 +391,195 @@ export const ACOES_DA_VISAO_GERAL = [
 	'ABRIR',
 ] as const
 
+/** Um item da fila do dia da B01: tudo que espera uma ação do corretor, numa lista só. */
+export interface ItemDaFilaDoCorretor {
+	tipo:
+		| 'LEAD_SEM_CONTATO'
+		| 'INTERESSE_NOVO'
+		| 'UNIDADE_ESCOLHIDA'
+		| 'DOCUMENTO_DEVOLVIDO'
+		| 'VISITA_AMANHA'
+		| 'VISITA_A_CONFIRMAR'
+	clienteId: string
+	cliente: string
+	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */
+	detalhe: string
+	/** Desde quando espera; na visita, quando ela começa. */
+	desdeEm: Date
+	href: string
+}
+
+export interface VisaoGeralDoCorretorLida {
+	clientes: { total: number; novosNoMes: number }
+	negociacoes: { ativas: number; aguardandoCaixa: number }
+	/** `total` é a fila inteira; `fila` traz só as primeiras. */
+	precisaDeVoce: { total: number; vencendoHoje: number }
+	fila: ItemDaFilaDoCorretor[]
+}
+
+/** Os estados que a fila do corretor (B02) mostra — inclui o encerrado, que ele pode reabrir. */
+export const ESTADOS_DA_FILA_DO_CORRETOR = [...ESTADOS_DA_FILA, 'SEM_POSSIBILIDADE'] as const
+export type EstadoNaFilaDoCorretor = (typeof ESTADOS_DA_FILA_DO_CORRETOR)[number]
+
+export interface LeadDoCorretorLido {
+	id: string
+	clienteId: string
+	cliente: string
+	/** Já mascarado: "•••.318.•••-••". */
+	cpf: string
+	/** Sem fonte no domínio — a mesma lacuna da A02; ver a spec. */
+	motivoDoBloqueio: null
+	/** Desde quando o lead espera este corretor. */
+	esperandoDesdeEm: Date
+	estado: EstadoNaFilaDoCorretor
+	/** O encerrado não se libera: primeiro volta para a fila (B02, coluna AÇÕES). */
+	podeLiberar: boolean
+	/**
+	 * Para onde o botão "Registrar" leva este lead, ou null quando o domínio não tem para onde —
+	 * hoje `EM_AVALIACAO`, que só sai por liberação ou encerramento (`Lead.TRANSICOES`). O pen
+	 * desenha "Registrar" nessa linha; ver a lacuna na spec.
+	 */
+	proximoContato: EstadoNaFilaDoCorretor | null
+}
+
+export interface LeadsDoCorretorLidos {
+	/** A contagem das abas, sempre da fila inteira — a aba escolhida não a encolhe. */
+	contagem: Record<'TODOS' | EstadoNaFilaDoCorretor, number>
+	leads: LeadDoCorretorLido[]
+}
+
+/**
+ * A etapa de um cliente na carteira do corretor (B04): a mesma da A03 mais os três refinamentos
+ * que o pen pede — ver `carteiraDe` em `DrizzleLeiturasDoCorretor`.
+ */
+export const ETAPAS_DO_CLIENTE = [
+	...ETAPAS_COMERCIAIS,
+	'SEM_CONTATO',
+	'TROCA_SOLICITADA',
+	'DOCUMENTOS',
+] as const
+export type EtapaDoCliente = (typeof ETAPAS_DO_CLIENTE)[number]
+
+/** As abas da B04 repartem a carteira inteira: todo cliente cai em exatamente uma. */
+export const ABAS_DA_CARTEIRA_DO_CORRETOR = {
+	EM_NEGOCIACAO: [
+		'NEGOCIACAO_INICIADA',
+		'FINANCIAMENTO',
+		'PENDENCIA',
+		'TROCA_SOLICITADA',
+		'CONTRATO_ASSINADO',
+	],
+	AGUARDANDO_DOCUMENTO: ['DOCUMENTOS'],
+	SEM_NEGOCIACAO: [
+		'SEM_NEGOCIACAO',
+		'SEM_CONTATO',
+		'INTERESSE_RECEBIDO',
+		'VISITA_AGENDADA',
+		'UNIDADE_ESCOLHIDA',
+	],
+} as const satisfies Record<string, readonly EtapaDoCliente[]>
+export type AbaDaCarteiraDoCorretor = keyof typeof ABAS_DA_CARTEIRA_DO_CORRETOR
+
+export interface ClienteDoCorretorLido {
+	id: string
+	nome: string
+	/** Já mascarado. */
+	cpf: string
+	/** "Reserva do Vale · T2 · 704"; null quando não há unidade em jogo. */
+	unidade: string | null
+	/** null enquanto ninguém do financiamento pegou o caso. */
+	correspondente: string | null
+	atualizadoEm: Date
+	etapa: EtapaDoCliente
+}
+
+export interface CarteiraDoCorretorLida {
+	contagem: Record<'TODOS' | AbaDaCarteiraDoCorretor, number>
+	clientes: ClienteDoCorretorLido[]
+}
+
+export const ESTADOS_DO_INTERESSE = [
+	'RECEBIDO',
+	'CONTATO_REALIZADO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+	'CONVERTIDO',
+	'NAO_SELECIONADO',
+] as const
+export type EstadoDoInteresse = (typeof ESTADOS_DO_INTERESSE)[number]
+
+export interface InteresseDoCorretorLido {
+	id: string
+	clienteId: string
+	cliente: string
+	/** "Vista Norte · T1 · 1104" — a tela junta metragem e valor, que são formato de apresentação. */
+	unidade: string
+	unidadeId: string
+	/** Decimal, como o banco guarda: "61.00" e "281000.00". */
+	metragem: string
+	valor: string
+	/** Desde quando o interesse espera este corretor. */
+	desdeEm: Date
+	estado: EstadoDoInteresse
+	/** A visita viva deste interesse, que é o que a B11 reagenda e a B13 cancela. */
+	visita: { id: string; inicioEm: Date; fimEm: Date; local: string } | null
+}
+
+export interface InteressesDoCorretorLidos {
+	/** Quantos ainda esperam o primeiro contato — o "4 novos" do cabeçalho. */
+	novos: number
+	interesses: InteresseDoCorretorLido[]
+}
+
+export interface OpcaoDeNegociacaoLida {
+	interesseId: string
+	unidadeId: string
+	/** "Reserva do Vale · T2 · 411" */
+	unidade: string
+	andar: number
+	quartos: number
+	/** Decimal, como o banco guarda — a tela decide como escrever m² e R$. */
+	metragem: string
+	valor: string
+	/**
+	 * Se dá para escolher **agora**. É informação, não garantia: quem decide é `IniciarNegociacao`,
+	 * dentro da transação, e a corrida perdida é o que a B12 mostra.
+	 */
+	disponivel: boolean
+	/** Por que não dá: "Em negociação com outro cliente", "Bloqueada"… null quando dá. */
+	motivo: string | null
+}
+
+export interface NovaNegociacaoLida {
+	clienteId: string
+	cliente: string
+	opcoes: OpcaoDeNegociacaoLida[]
+}
+
+/** O bloco "Financiamento" da B08: o que o correspondente registrou, visto pelo corretor. */
+export interface FinanciamentoDaNegociacaoLido {
+	correspondente: string | null
+	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+	/** Decimais da última simulação; null quando ainda não houve uma. */
+	parcelaEstimada: string | null
+	entrada: string | null
+	atualizadoEm: Date
+}
+
+/** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */
+export interface PendenciaDoCorretorLida {
+	documentoId: string
+	/** Quem devolveu; null quando o rastro não diz. */
+	criadaPor: string | null
+	criadaEm: Date
+	texto: string
+}
+
+export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
+	financiamento: FinanciamentoDaNegociacaoLido | null
+	pendencia: PendenciaDoCorretorLida | null
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -526,6 +715,18 @@ export abstract class LeiturasDoHub {
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
+	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
+	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
+	abstract carteiraDoCorretor(
+		corretorId: string,
+		aba?: AbaDaCarteiraDoCorretor,
+	): Promise<CarteiraDoCorretorLida>
+	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
+	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
+	/** null quando o cliente não existe ou não é da carteira dele. */
+	abstract novaNegociacao(corretorId: string, clienteId: string): Promise<NovaNegociacaoLida | null>
+	/** null quando a negociação não existe ou não é dele. */
+	abstract negociacaoDoCorretor(corretorId: string, id: string): Promise<NegociacaoDoCorretorLida | null>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,
