@@ -4,6 +4,7 @@ import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
+import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
@@ -54,6 +55,11 @@ export interface FinanciamentosProps {
 	contagem: Record<AbaFinanciamentos, number>
 	abaAtiva: AbaFinanciamentos
 	processos: ProcessoNaFila[]
+	/**
+	 * O que a navbar muda quando quem abre não é o administrador: o correspondente vê a mesma
+	 * tela, recortada nos processos dele, com o menu reduzido (C01–C07).
+	 */
+	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'acao'>>
 	aoTrocarAba?: (aba: AbaFinanciamentos) => void
 }
 
@@ -66,6 +72,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 				iniciais: props.iniciais,
 				temNotificacao: true,
 				acao: { rotulo: 'Nova simulação', icone: Calculator },
+				...props.navbarDoPapel,
 			}}
 		>
 			<Cabecalho

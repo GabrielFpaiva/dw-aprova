@@ -20,7 +20,7 @@ describe('rotas de leitura do Hub', () => {
 	})
 
 	/** 401 prova que a rota existe e monta o usecase: ausente seria 404, dependência faltando 500. */
-	it('toda leitura do administrador existe e exige sessão', async () => {
+	it('toda leitura do administrador e do correspondente existe e exige sessão', async () => {
 		const rotas = [
 			'/hub/admin/visao-geral',
 			'/hub/admin/leads',
@@ -34,6 +34,10 @@ describe('rotas de leitura do Hub', () => {
 			`/hub/admin/imoveis/${randomUUID()}`,
 			'/hub/admin/equipe',
 			'/hub/admin/auditoria',
+			'/hub/correspondente/visao-geral',
+			`/hub/correspondente/processos/${randomUUID()}`,
+			`/hub/correspondente/documentos/${randomUUID()}`,
+			'/hub/correspondente/disponibilidade',
 		]
 
 		for (const caminho of rotas) {

@@ -15,8 +15,10 @@ import {
 	solicitacao,
 	unidade,
 	unidadeHistorico,
+	usuario,
 	visita,
 } from '@shared/db/drizzle/schema'
+import { semearContaDeAcesso } from './semear'
 
 /**
  * Construtores de linha para os testes do lado de leitura (`hub/`). Inserem direto na tabela,
@@ -262,4 +264,52 @@ export async function criarConvite(dados: Partial<typeof convite.$inferInsert> &
 		})
 		.returning()
 	return linha as typeof convite.$inferSelect
+}
+
+/** Um correspondente além do `CORRESPONDENTE_ID`, para provar recorte e comparar carga. */
+export async function criarCorrespondente(dados: Partial<typeof usuario.$inferInsert> = {}) {
+	const n = proximo()
+	const id = await semearContaDeAcesso(dados.id ?? randomUUID())
+	const [linha] = await db
+		.insert(usuario)
+		.values({
+			nome: `Correspondente ${n}`,
+			email: `correspondente${n}@dwaprova.com.br`,
+			papel: 'CORRESPONDENTE',
+			...dados,
+			id,
+		})
+		.returning()
+	return linha as typeof usuario.$inferSelect
+}
+
+/**
+ * Cliente, unidade na "Reserva do Vale · T2", negociação e processo Caixa — a linha de que
+ * toda tela do correspondente parte. `correspondenteId` null é a negociação sem dono.
+ */
+export async function criarProcessoCompleto(dados: {
+	correspondenteId: string | null
+	corretorId: string
+	cliente?: string
+	processo?: Partial<typeof processoCaixa.$inferInsert>
+}) {
+	const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+	const c = await criarCliente({
+		corretorId: dados.corretorId,
+		...(dados.cliente ? { nome: dados.cliente } : {}),
+	})
+	const u = await criarUnidade(emp.id, { bloco: 'T2', numero: String(700 + proximo()) })
+	const n = await criarNegociacao({
+		clienteId: c.id,
+		unidadeId: u.id,
+		corretorId: dados.corretorId,
+		correspondenteId: dados.correspondenteId,
+		etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+	})
+	const p = await criarProcesso({
+		negociacaoId: n.id,
+		abertoPor: dados.correspondenteId ?? dados.corretorId,
+		...dados.processo,
+	})
+	return { c, u, n, p }
 }

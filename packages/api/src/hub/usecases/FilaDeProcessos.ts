@@ -3,9 +3,11 @@ import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ABAS_DE_FINANCIAMENTO, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { recorteDoCorrespondente } from './recorte'
 
 const ABAS = Object.keys(ABAS_DE_FINANCIAMENTO) as (keyof typeof ABAS_DE_FINANCIAMENTO)[]
 
@@ -37,7 +39,10 @@ export const FilaDeProcessosOutputSchema = z.object({
 	),
 })
 
-/** A07 · Financiamentos: a fila de processos Caixa abertos. */
+/**
+ * A07 · Financiamentos: a fila de processos Caixa abertos. Para o correspondente, só os dele —
+ * contagens e indicadores inclusive.
+ */
 @injectable()
 export class FilaDeProcessos extends Handler<
 	typeof FilaDeProcessosInputSchema,
@@ -45,7 +50,7 @@ export class FilaDeProcessos extends Handler<
 > {
 	readonly name = 'hub_fila_de_processos'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = FilaDeProcessosInputSchema
 	readonly outputSchema = FilaDeProcessosOutputSchema
 
@@ -56,7 +61,7 @@ export class FilaDeProcessos extends Handler<
 		super()
 	}
 
-	protected handle(input: this['input']): Promise<this['output']> {
-		return this.leituras.filaDeProcessos(this.relogio.agora(), input.etapa)
+	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.filaDeProcessos(this.relogio.agora(), input.etapa, recorteDoCorrespondente(ctx))
 	}
 }

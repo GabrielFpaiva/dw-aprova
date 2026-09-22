@@ -14,6 +14,7 @@ import {
 import { and, asc, count, eq, gte, inArray, lt, notExists, notInArray, type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
+import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
@@ -27,13 +28,14 @@ import {
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoProcessoLido,
+	type DisponibilidadeLida,
+	type DocumentoEmRevisaoLido,
 	type EquipeLida,
 	ESTADOS_DA_FILA,
 	ESTADOS_DE_UNIDADE,
 	type EstadoDeUnidade,
 	type EstadoNaFila,
 	type EstoqueLido,
-	ETAPAS_DO_PROCESSO,
 	type FilaDeLeadsLida,
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
@@ -42,8 +44,10 @@ import {
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
+	type ProcessoDoCorrespondenteLido,
 	type TrilhaLida,
 	type UnidadesLidas,
+	type VisaoGeralDoCorrespondenteLida,
 	type VisaoGeralLida,
 } from './LeiturasDoHub'
 
@@ -374,8 +378,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async carteira(aba?: AbaDaCarteira): Promise<CarteiraLida> {
+	async carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida> {
 		const abas = Object.entries(ABAS_DA_CARTEIRA) as [AbaDaCarteira, readonly string[]][]
+		/**
+		 * O recorte do correspondente é a negociação que decide a etapa — a mesma de onde sai a
+		 * coluna "correspondente". Cliente cuja negociação dele foi cancelada não é mais dele.
+		 */
+		const recorte = correspondenteId ? sql`carteira.correspondente_id = ${correspondenteId}` : sql`true`
 		const contagens = await db.execute<Record<string, number>>(sql`
 			${CARTEIRA}
 			select count(*)::int as "TODOS",
@@ -387,8 +396,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				sql`, `,
 			)}
 			from carteira
+			where ${recorte}
 		`)
-		const filtro = aba ? sql`where carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})` : sql``
+		const filtro = aba
+			? sql`where ${recorte} and carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})`
+			: sql`where ${recorte}`
 		const linhas = await db.execute<LinhaCarteira>(sql`
 			${CARTEIRA}
 			${LINHA_DA_CARTEIRA}
@@ -725,8 +737,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async filaDeProcessos(agora: Date, aba?: AbaDeFinanciamento): Promise<FilaDeProcessosLida> {
+	async filaDeProcessos(
+		agora: Date,
+		aba?: AbaDeFinanciamento,
+		correspondenteId?: string,
+	): Promise<FilaDeProcessosLida> {
 		const mes = mesCivil(agora)
+		// Recorte do correspondente: contagens, indicadores e lista sobre os processos dele.
+		const dele = (processo: SQL) =>
+			correspondenteId
+				? sql`exists (select 1 from negociacao rn where rn.id = ${processo} and rn.correspondente_id = ${correspondenteId})`
+				: sql`true`
+		const eventoDele = correspondenteId
+			? sql`and entidade_id in (select rp.id from processo_caixa rp join negociacao rn on rn.id = rp.negociacao_id
+				where rn.correspondente_id = ${correspondenteId})`
+			: sql``
 		const abas = Object.entries(ABAS_DE_FINANCIAMENTO) as [AbaDeFinanciamento, string][]
 		const [numeros] = (
 			await db.execute<Record<string, number>>(sql`
@@ -742,15 +767,16 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					coalesce(round(avg(extract(epoch from (${agora}::timestamptz - p.atualizado_em)) / 86400)
 						filter (where p.etapa = 'EM_ANALISE')), 0)::int as "diasMediosEmAnalise",
 					(select count(*) from retorno_caixa r join processo_caixa q on q.id = r.processo_id
-						where r.resolvido_em is null and q.encerrado_em is null)::int as "retornosSemResolucao",
+						where r.resolvido_em is null and q.encerrado_em is null
+						and ${dele(sql`q.negociacao_id`)})::int as "retornosSemResolucao",
 					(select count(distinct entidade_id) from evento_auditoria
 						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'APROVADO'
-						and em >= ${mes.inicio} and em < ${mes.fim})::int as "aprovadosNoMes",
+						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "aprovadosNoMes",
 					(select count(distinct entidade_id) from evento_auditoria
 						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONTRATO_EMITIDO'
-						and em >= ${mes.inicio} and em < ${mes.fim})::int as "contratosNoMes"
+						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "contratosNoMes"
 				from processo_caixa p
-				where p.encerrado_em is null
+				where p.encerrado_em is null and ${dele(sql`p.negociacao_id`)}
 			`)
 		).rows
 		const n = numeros as Record<string, number>
@@ -779,6 +805,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			join empreendimento e on e.id = u.empreendimento_id
 			left join usuario cor on cor.id = n.correspondente_id
 			where p.encerrado_em is null ${filtro}
+			${correspondenteId ? sql`and n.correspondente_id = ${correspondenteId}` : sql``}
 			order by p.atualizado_em asc
 			limit 50
 		`)
@@ -839,29 +866,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		if (!p) return null
 
-		const marcos = (
-			await db.execute<{ etapa: string; em: string | Date }>(sql`
-				select dados ->> 'etapa' as etapa, min(em) as em from evento_auditoria
-				where entidade = 'processo_caixa' and entidade_id = ${id}
-				group by dados ->> 'etapa'
-			`)
-		).rows
-		const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
-		quando.set('DOCUMENTOS_RECEBIDOS', data(p.criado_em))
-		// Recusado não é um passo da linha: o processo parou na análise.
-		const atual = Math.max(
-			0,
-			ETAPAS_DO_PROCESSO.indexOf((p.etapa === 'RECUSADO' ? 'EM_ANALISE' : p.etapa) as never),
-		)
-		const fim = ETAPAS_DO_PROCESSO.length - 1
-		const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
-			etapa,
-			estado: (i < atual || (i === atual && i === fim) ? 'feito' : i === atual ? 'atual' : 'futuro') as
-				| 'feito'
-				| 'atual'
-				| 'futuro',
-			em: i <= atual ? (quando.get(etapa) ?? null) : null,
-		}))
+		const { etapas } = await doCorrespondente.etapasDoProcesso(id, p.etapa, p.criado_em)
 
 		const [sim] = (
 			await db.execute<Record<string, string | number | Date>>(sql`
@@ -1185,5 +1190,25 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				dados: e.dados,
 			})),
 		}
+	}
+
+	// As telas do correspondente (C01–C07) moram em DrizzleLeiturasDoCorrespondente.ts.
+	visaoGeralDoCorrespondente(agora: Date, correspondenteId: string): Promise<VisaoGeralDoCorrespondenteLida> {
+		return doCorrespondente.visaoGeralDoCorrespondente(agora, correspondenteId)
+	}
+
+	processoDoCorrespondente(
+		id: string,
+		correspondenteId: string,
+	): Promise<ProcessoDoCorrespondenteLido | null> {
+		return doCorrespondente.processoDoCorrespondente(id, correspondenteId)
+	}
+
+	documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null> {
+		return doCorrespondente.documentoEmRevisao(id, correspondenteId)
+	}
+
+	disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida> {
+		return doCorrespondente.disponibilidade(agora, correspondenteId)
 	}
 }

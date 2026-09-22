@@ -15,17 +15,25 @@ const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
 ]
 
+/** O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07). */
+export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'financiamentos']
+
 export interface NavbarProps {
 	/** Área em destaque no menu. Telas fora do menu (Equipe, Auditoria) não destacam nenhuma. */
 	ativa?: AreaHub
+	/** As áreas que o papel alcança; sem elas, o menu inteiro (o do administrador). */
+	areas?: AreaHub[]
 	iniciais: string
+	/** Para onde o avatar leva. O correspondente chega à disponibilidade (C06) por aqui. */
+	perfilHref?: string
 	temNotificacao?: boolean
 	/** O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). */
 	acao: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
 }
 
 /** C · Navbar (b001Qn). */
-export function Navbar({ ativa, iniciais, temNotificacao = false, acao }: NavbarProps) {
+export function Navbar({ ativa, areas, iniciais, perfilHref, temNotificacao = false, acao }: NavbarProps) {
+	const menu = areas ? MENU.filter(item => areas.includes(item.area)) : MENU
 	return (
 		<nav className="dwhub-navbar" data-slot="navbar" aria-label="Hub">
 			<a className="dwhub-navbar-marca" href="/dwhub">
@@ -35,7 +43,7 @@ export function Navbar({ ativa, iniciais, temNotificacao = false, acao }: Navbar
 				DW HUB
 			</a>
 			<div className="dwhub-navbar-menu">
-				{MENU.map(item => (
+				{menu.map(item => (
 					<a
 						key={item.area}
 						className="dwhub-item-menu"
@@ -61,10 +69,17 @@ export function Navbar({ ativa, iniciais, temNotificacao = false, acao }: Navbar
 				<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
 					{acao.rotulo}
 				</Botao>
-				<button type="button" className="dwhub-perfil" data-slot="perfil" aria-label="Perfil">
-					<Avatar iniciais={iniciais} />
-					<ChevronDown size={16} />
-				</button>
+				{perfilHref ? (
+					<a className="dwhub-perfil" data-slot="perfil" aria-label="Perfil" href={perfilHref}>
+						<Avatar iniciais={iniciais} />
+						<ChevronDown size={16} />
+					</a>
+				) : (
+					<button type="button" className="dwhub-perfil" data-slot="perfil" aria-label="Perfil">
+						<Avatar iniciais={iniciais} />
+						<ChevronDown size={16} />
+					</button>
+				)}
 			</div>
 		</nav>
 	)

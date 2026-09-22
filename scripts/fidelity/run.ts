@@ -18,6 +18,7 @@ import {
 	ITEM_THRESHOLD_OVERRIDES,
 	ITEM_TILE_ALLOWLIST,
 } from './allowlists'
+import { capturar, type Resultado, type Trabalho } from './capture.mjs'
 import { loadConfig, targetPathFor } from './config'
 import { discoverFidelityItems, exitAfter, type FidelityItem, type FidelityKind } from './discovery'
 import { groupPendencies, isFailing, parseArgs, resolveItemPass, selectForGroup } from './gate'
@@ -119,6 +120,27 @@ function pngSize(path: string): { width: number; height: number } {
 	return { width: png.width, height: png.height }
 }
 
+/**
+ * Captura no próprio processo, exceto no Bun do Windows: ali o Playwright não conecta ao navegador
+ * (pipe, CDP e websocket travam), e a mesma `capture.mjs` roda num processo Node.
+ */
+async function capturarTodos(pedido: Parameters<typeof capturar>[1]): Promise<Resultado[]> {
+	if (process.platform !== 'win32') {
+		const { chromium } = await import('playwright')
+		return capturar(chromium, pedido)
+	}
+	// Assíncrono de propósito: o Storybook estático é servido por este processo, e um spawnSync
+	// travaria o laço de eventos que responde ao navegador do Node.
+	const node = Bun.spawn(['node', join(import.meta.dir, 'capture.mjs')], {
+		stdin: new TextEncoder().encode(JSON.stringify(pedido)),
+		stdout: 'pipe',
+		stderr: 'inherit',
+	})
+	const [saida, codigo] = await Promise.all([new Response(node.stdout).text(), node.exited])
+	if (codigo !== 0) throw new Error(`a captura em Node saiu com ${codigo}`)
+	return JSON.parse(saida) as Resultado[]
+}
+
 async function main(): Promise<number> {
 	const config = loadConfig()
 	const args = parseArgs(process.argv.slice(2))
@@ -185,140 +207,120 @@ async function main(): Promise<number> {
 	mkdirSync(currentDir, { recursive: true })
 	mkdirSync(deltasDir, { recursive: true })
 
-	const server = staticServer(config.storybook.static)
-	const { chromium } = await import('playwright')
-	const browser = await chromium.launch()
+	// Fase 1: decidir o quadro de cada item e capturar todos de uma vez (ver capture.mjs).
+	const trabalhos: (Trabalho & { item: FidelityItem; targetPng: string; hasTarget: boolean })[] = []
 	const entries: Entry[] = []
-	try {
-		for (const item of items) {
-			const override = ITEM_THRESHOLD_OVERRIDES[item.pen]
-			const threshold = override?.threshold ?? THRESHOLD[item.kind]
-			const base: Entry = {
-				pen: item.pen,
-				kind: item.kind,
-				storyId: item.storyId,
-				status: 'error',
-				score: null,
-				threshold,
-				passing: null,
-				targetPng: null,
-				currentPng: null,
-				deltaPng: null,
-			}
-			try {
-				if (known && !known.has(item.storyId)) {
-					const prefix = `${item.storyId.split('--')[0]}--`
-					entries.push({
-						...base,
-						error: `storyId fora do index.json — vizinhos: ${[...known].filter(id => id.startsWith(prefix)).join(', ') || '(nenhum)'}`,
-					})
-					continue
-				}
-				const targetPng = targetPathFor(item.pen, config)
-				const hasTarget = existsSync(targetPng)
-				// Tela: o quadro do pen tem tamanho fixo e `clip`, então a captura é o viewport do
-				// tamanho do alvo, não a altura do conteúdo.
-				const frame =
-					item.kind === 'screens' && hasTarget ? pngSize(targetPng) : (item.viewport ?? FALLBACK_VIEWPORT)
-				const page = await browser.newPage({ viewport: frame })
-				try {
-					await page.goto(`http://localhost:${server.port}/iframe.html?id=${item.storyId}&viewMode=story`, {
-						waitUntil: 'networkidle',
-					})
-				} catch {
-					await page.waitForTimeout(1200)
-				}
-				await page.evaluate(() => document.fonts.ready)
-				const root = page.locator('#storybook-root')
-				if ((await root.locator('> *').count()) === 0) throw new Error('a story não renderizou nada')
-
-				const currentPng = join(currentDir, `${item.pen}.png`)
-				const child = root.locator('> *')
-				if (item.kind === 'components' && (await child.count()) === 1) {
-					await child.first().screenshot({ path: currentPng, omitBackground: true, animations: 'disabled' })
-				} else {
-					await page.screenshot({ path: currentPng, clip: { x: 0, y: 0, ...frame }, animations: 'disabled' })
-				}
-
-				// Auditoria de DOM: interativo fora do catálogo é controle montado à mão, e as pistas
-				// de pixel podem até pontuar verde nele. Estrutural, não dilui.
-				const selector = config.catalogSelector
-				const rawInteractive =
-					item.kind === 'screens' && selector
-						? await page.evaluate(
-								sel =>
-									Array.from(
-										document.querySelectorAll(
-											'#storybook-root input, #storybook-root textarea, #storybook-root select, #storybook-root button',
-										),
-									)
-										.filter(el => !el.closest(sel))
-										.map(el => {
-											const label = (
-												el.getAttribute('aria-label') ??
-												el.getAttribute('placeholder') ??
-												el.textContent ??
-												''
-											)
-												.trim()
-												.slice(0, 40)
-											return `${el.tagName.toLowerCase()}${label ? `: ${label}` : ''}`
-										}),
-								selector,
-							)
-						: []
-				await page.close()
-
-				if (!hasTarget) {
-					entries.push({ ...base, status: 'no-target', currentPng: rel(currentPng) })
-					continue
-				}
-				const deltaPng = join(deltasDir, `${item.pen}.png`)
-				const { score, tiles, dimensionMismatch } = computeScore(
-					targetPng,
-					currentPng,
-					deltaPng,
-					PIXEL_THRESHOLD[item.kind],
-				)
-				const allow = ITEM_TILE_ALLOWLIST[item.pen] ?? []
-				const isAllowed = (t: TileFail) => allow.some(a => a.x === t.x && a.y === t.y)
-				const gated = tiles.failing.filter(t => !isAllowed(t))
-				const allowed = tiles.failing.filter(isAllowed)
-				const regionAccepted = ITEM_REGION_LANE_ACCEPTED[item.pen]
-				const regionPass = item.kind === 'screens' ? regionAccepted !== undefined || gated.length === 0 : true
-				const computed = score >= threshold && regionPass && rawInteractive.length === 0
-				entries.push({
-					...base,
-					status: 'scored',
-					score: Number(score.toFixed(4)),
-					...(override?.why ? { thresholdWhy: override.why } : {}),
-					failingTiles: gated.length,
-					worstTileScore: tiles.worstScore,
-					worstTileColorDelta: tiles.worstColorDelta,
-					...(gated.length ? { tileFails: gated.slice(0, 20) } : {}),
-					...(allowed.length
-						? {
-								allowedTiles: allowed.map(t => ({
-									...t,
-									why: allow.find(a => a.x === t.x && a.y === t.y)?.why ?? '',
-								})),
-							}
-						: {}),
-					...(rawInteractive.length ? { rawInteractive } : {}),
-					...(dimensionMismatch ? { dimensionMismatch } : {}),
-					...(regionAccepted ? { regionLaneAcceptedWhy: regionAccepted.why } : {}),
-					...resolveItemPass(ITEM_PASS[item.pen], computed),
-					targetPng: relative(config.outDir, targetPng),
-					currentPng: rel(currentPng),
-					deltaPng: rel(deltaPng),
-				})
-			} catch (error) {
-				entries.push({ ...base, error: error instanceof Error ? error.message : String(error) })
-			}
+	const baseDe = (item: FidelityItem): Entry => {
+		const override = ITEM_THRESHOLD_OVERRIDES[item.pen]
+		return {
+			pen: item.pen,
+			kind: item.kind,
+			storyId: item.storyId,
+			status: 'error',
+			score: null,
+			threshold: override?.threshold ?? THRESHOLD[item.kind],
+			passing: null,
+			targetPng: null,
+			currentPng: null,
+			deltaPng: null,
 		}
+	}
+	for (const item of items) {
+		if (known && !known.has(item.storyId)) {
+			const prefix = `${item.storyId.split('--')[0]}--`
+			entries.push({
+				...baseDe(item),
+				error: `storyId fora do index.json — vizinhos: ${[...known].filter(id => id.startsWith(prefix)).join(', ') || '(nenhum)'}`,
+			})
+			continue
+		}
+		const targetPng = targetPathFor(item.pen, config)
+		const hasTarget = existsSync(targetPng)
+		// Tela: o quadro do pen tem tamanho fixo e `clip`, então a captura é o viewport do
+		// tamanho do alvo, não a altura do conteúdo.
+		const frame =
+			item.kind === 'screens' && hasTarget ? pngSize(targetPng) : (item.viewport ?? FALLBACK_VIEWPORT)
+		trabalhos.push({
+			item,
+			targetPng,
+			hasTarget,
+			storyId: item.storyId,
+			kind: item.kind,
+			frame,
+			out: join(currentDir, `${item.pen}.png`),
+		})
+	}
+
+	const server = staticServer(config.storybook.static)
+	let resultados: Resultado[]
+	try {
+		resultados = await capturarTodos({
+			baseUrl: `http://localhost:${server.port}`,
+			selector: config.catalogSelector ?? null,
+			trabalhos: trabalhos.map(({ storyId, kind, frame, out }) => ({ storyId, kind, frame, out })),
+		})
 	} finally {
-		await browser.close()
 		server.stop()
+	}
+
+	// Fase 2: comparar cada captura com o alvo.
+	for (const [i, t] of trabalhos.entries()) {
+		const { item, targetPng, hasTarget } = t
+		const base = baseDe(item)
+		const override = ITEM_THRESHOLD_OVERRIDES[item.pen]
+		const threshold = base.threshold
+		const capturado = resultados[i]
+		try {
+			if (!capturado || capturado.error) throw new Error(capturado?.error ?? 'a captura não voltou')
+			const currentPng = t.out
+			const rawInteractive = capturado.rawInteractive ?? []
+
+			if (!hasTarget) {
+				entries.push({ ...base, status: 'no-target', currentPng: rel(currentPng) })
+				continue
+			}
+			const deltaPng = join(deltasDir, `${item.pen}.png`)
+			const { score, tiles, dimensionMismatch } = computeScore(
+				targetPng,
+				currentPng,
+				deltaPng,
+				PIXEL_THRESHOLD[item.kind],
+			)
+			const allow = ITEM_TILE_ALLOWLIST[item.pen] ?? []
+			const isAllowed = (t: TileFail) => allow.some(a => a.x === t.x && a.y === t.y)
+			const gated = tiles.failing.filter(t => !isAllowed(t))
+			const allowed = tiles.failing.filter(isAllowed)
+			const regionAccepted = ITEM_REGION_LANE_ACCEPTED[item.pen]
+			const regionPass = item.kind === 'screens' ? regionAccepted !== undefined || gated.length === 0 : true
+			const computed = score >= threshold && regionPass && rawInteractive.length === 0
+			entries.push({
+				...base,
+				status: 'scored',
+				score: Number(score.toFixed(4)),
+				...(override?.why ? { thresholdWhy: override.why } : {}),
+				failingTiles: gated.length,
+				worstTileScore: tiles.worstScore,
+				worstTileColorDelta: tiles.worstColorDelta,
+				...(gated.length ? { tileFails: gated.slice(0, 20) } : {}),
+				...(allowed.length
+					? {
+							allowedTiles: allowed.map(t => ({
+								...t,
+								why: allow.find(a => a.x === t.x && a.y === t.y)?.why ?? '',
+							})),
+						}
+					: {}),
+				...(rawInteractive.length ? { rawInteractive } : {}),
+				...(dimensionMismatch ? { dimensionMismatch } : {}),
+				...(regionAccepted ? { regionLaneAcceptedWhy: regionAccepted.why } : {}),
+				...resolveItemPass(ITEM_PASS[item.pen], computed),
+				targetPng: relative(config.outDir, targetPng),
+				currentPng: rel(currentPng),
+				deltaPng: rel(deltaPng),
+			})
+		} catch (error) {
+			entries.push({ ...base, error: error instanceof Error ? error.message : String(error) })
+		}
 	}
 
 	entries.sort((a, b) => (a.score ?? -1) - (b.score ?? -1))

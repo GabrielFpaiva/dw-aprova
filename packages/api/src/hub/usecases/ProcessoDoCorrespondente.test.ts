@@ -1,0 +1,239 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { Relogio } from '@hub/objects'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import {
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCorrespondente,
+	criarDocumento,
+	criarEvento,
+	criarProcessoCompleto,
+	criarRetorno,
+	criarSimulacao,
+	diasAtras,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import type { InjectionToken } from 'tsyringe-neo'
+import { ProcessoDoCorrespondente } from './ProcessoDoCorrespondente'
+
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+/** Banco remoto: semear uma dúzia de linhas passa dos 5 s padrão. */
+const LENTO = 60_000
+const AGORA = new Date('2026-09-22T15:00:00-03:00')
+
+describe('hub · C02 processo do correspondente', () => {
+	let bed: TestBed
+	const ler = (id: string) =>
+		bed.resolve<ProcessoDoCorrespondente>(ProcessoDoCorrespondente).execute({ id }, correspondente)
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
+			useValue: { agora: () => AGORA },
+		})
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+	afterAll(() => bed.destroy())
+
+	const processo = (
+		etapa: string,
+		extra: Record<string, unknown> = {},
+		correspondenteId = CORRESPONDENTE_ID,
+	) =>
+		criarProcessoCompleto({
+			cliente: 'Ana Paula Santos',
+			correspondenteId,
+			corretorId: CORRETOR_ID,
+			processo: { etapa: etapa as never, ...extra },
+		})
+
+	it(
+		'cabeçalho, contagens, etapas pela trilha e o complemento de cada uma',
+		async () => {
+			const { c, p } = await processo('EM_ANALISE', {
+				protocolo: '2026-0841',
+				enviadoEm: diasAtras(11, AGORA),
+				criadoEm: diasAtras(15, AGORA),
+				atualizadoEm: diasAtras(10, AGORA),
+			})
+			const evento = (etapa: string, dias: number) =>
+				criarEvento({
+					acao: 'avancar_etapa_bancaria',
+					entidade: 'processo_caixa',
+					entidadeId: p.id,
+					dados: { etapa },
+					em: diasAtras(dias, AGORA),
+				})
+			await evento('SIMULACAO', 13)
+			await evento('DOCUMENTACAO_ENVIADA', 11)
+			await evento('EM_ANALISE', 10)
+			await criarSimulacao({
+				processoId: p.id,
+				registradaPor: CORRESPONDENTE_ID,
+				parcelaEstimada: '1500.00',
+				registradaEm: diasAtras(14, AGORA),
+			})
+			await criarSimulacao({
+				processoId: p.id,
+				registradaPor: CORRESPONDENTE_ID,
+				parcelaEstimada: '1847.00',
+				registradaEm: diasAtras(13, AGORA),
+			})
+			await criarRetorno({
+				processoId: p.id,
+				registradoPor: CORRESPONDENTE_ID,
+				tipo: 'EXIGENCIA',
+				descricao: 'holerite ilegível',
+				recebidoEm: diasAtras(6, AGORA),
+				resolvidoEm: diasAtras(5, AGORA),
+				resolvidoPor: CORRESPONDENTE_ID,
+			})
+			await criarRetorno({
+				processoId: p.id,
+				registradoPor: CORRESPONDENTE_ID,
+				tipo: 'EXIGENCIA',
+				descricao: 'certidão vencida',
+				recebidoEm: diasAtras(3, AGORA),
+			})
+			const devolvido = await criarDocumento({
+				clienteId: c.id,
+				tipo: 'CERTIDAO_ESTADO_CIVIL',
+				situacao: 'DEVOLVIDO',
+				enviadoEm: diasAtras(9, AGORA),
+			})
+			const reenviado = await criarDocumento({
+				clienteId: c.id,
+				tipo: 'CERTIDAO_ESTADO_CIVIL',
+				situacao: 'AGUARDANDO_REVISAO',
+				tentativa: 2,
+				enviadoEm: diasAtras(2, AGORA),
+				anexadoPor: OUTRO_CORRETOR,
+			})
+			const rg = await criarDocumento({
+				clienteId: c.id,
+				tipo: 'RG_CPF',
+				situacao: 'APROVADO',
+				enviadoEm: diasAtras(12, AGORA),
+			})
+			await criarDocumento({
+				clienteId: c.id,
+				tipo: 'FGTS',
+				situacao: 'ENVIANDO',
+				enviadoEm: diasAtras(1, AGORA),
+			})
+
+			const tela = await ler(p.id)
+
+			expect(tela.processo).toEqual({
+				id: p.id,
+				cliente: 'Ana Paula Santos',
+				protocolo: '2026-0841',
+				etapa: 'EM_ANALISE',
+				naEtapaDesdeEm: diasAtras(10, AGORA),
+				unidade: expect.stringMatching(/^Reserva do Vale · T2 · /),
+				corretor: 'Corretor de Teste',
+			})
+			expect(tela.contagem).toEqual({ documentos: 2, simulacoes: 2, retornos: 2 })
+			expect(tela.etapas.map(e => [e.etapa, e.estado, e.em])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito', diasAtras(15, AGORA)],
+				['SIMULACAO', 'feito', diasAtras(13, AGORA)],
+				['DOCUMENTACAO_ENVIADA', 'feito', diasAtras(11, AGORA)],
+				['EM_ANALISE', 'atual', diasAtras(10, AGORA)],
+				['PENDENCIA', 'futuro', null],
+				['APROVADO', 'futuro', null],
+				['CONTRATO_EMITIDO', 'futuro', null],
+				['CONTRATO_ASSINADO', 'futuro', null],
+			])
+			expect(tela.complemento).toEqual({
+				documentos: { quantidade: 3, ultimoAnexadoPor: 'Outro Corretor' },
+				simulacao: { parcelaEstimada: '1847.00' },
+				envio: { protocolo: '2026-0841', enviadoEm: diasAtras(11, AGORA) },
+				analise: { desdeEm: diasAtras(10, AGORA), ultimoRetornoEm: diasAtras(3, AGORA) },
+			})
+			expect(tela.simulacoes.map(s => [s.parcelaEstimada, s.vigente])).toEqual([
+				['1847.00', true],
+				['1500.00', false],
+			])
+			expect(tela.simulacoes[0]).toMatchObject({
+				valorUnidade: '342000.00',
+				prazoMeses: 360,
+				registradaPor: 'Correspondente de Teste',
+				registradaEm: diasAtras(13, AGORA),
+			})
+			expect(tela.retornos.map(r => [r.descricao, r.resolvidoEm])).toEqual([
+				['certidão vencida', null],
+				['holerite ilegível', diasAtras(5, AGORA)],
+			])
+			// O mais recente de cada tipo, na ordem do enum; o que ainda está subindo não entra.
+			expect(tela.documentos).toEqual([
+				{ id: rg.id, tipo: 'RG_CPF', situacao: 'APROVADO', enviadoEm: diasAtras(12, AGORA) },
+				{
+					id: reenviado.id,
+					tipo: 'CERTIDAO_ESTADO_CIVIL',
+					situacao: 'AGUARDANDO_REVISAO',
+					enviadoEm: diasAtras(2, AGORA),
+				},
+			])
+			expect(tela.documentos.map(d => d.id)).not.toContain(devolvido.id)
+			// Nenhum contato do cliente sai daqui.
+			expect(JSON.stringify(tela)).not.toMatch(/telefone|email|whatsapp/i)
+		},
+		LENTO,
+	)
+
+	it(
+		'as ações são as que a etapa admite',
+		async () => {
+			const acoes = async (etapa: string, extra: Record<string, unknown> = {}) =>
+				(await ler((await processo(etapa, extra)).p.id)).acoes
+
+			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual(['CADASTRAR_SIMULACAO'])
+			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'])
+			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
+			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([
+				'REGISTRAR_RETORNO',
+				'CRIAR_PENDENCIA',
+			])
+			expect(await acoes('PENDENCIA', { protocolo: 'P-3' })).toEqual(['REGISTRAR_RETORNO'])
+			expect(await acoes('APROVADO', { protocolo: 'P-4' })).toEqual([])
+		},
+		LENTO,
+	)
+
+	it(
+		'processo de outro correspondente, sem dono ou inexistente é 404, não 403',
+		async () => {
+			const outro = await criarCorrespondente()
+			const { p: deOutro } = await processo('EM_ANALISE', { protocolo: 'P-9' }, outro.id)
+			const semDono = await criarProcessoCompleto({ correspondenteId: null, corretorId: CORRETOR_ID })
+
+			// `await expect(...).rejects` dentro do laço estourou o timeout no bun 1.3.4 (a leitura em si
+			// responde em ms); o código de cada tentativa vai para a lista e a asserção é uma só.
+			const codigos: string[] = []
+			for (const id of [deOutro.id, semDono.p.id, randomUUID()])
+				codigos.push(
+					await ler(id).then(
+						() => 'ENCONTRADO',
+						(e: { code: string }) => e.code,
+					),
+				)
+			expect(codigos).toEqual([
+				'PROCESSO_NAO_ENCONTRADO',
+				'PROCESSO_NAO_ENCONTRADO',
+				'PROCESSO_NAO_ENCONTRADO',
+			])
+		},
+		LENTO,
+	)
+})

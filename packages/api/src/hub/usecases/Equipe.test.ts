@@ -19,11 +19,12 @@ import {
 	criarUnidade,
 	diasAtras,
 	OUTRO_CORRETOR,
+	semearContaDeAcesso,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { EquipeComCarga } from './EquipeComCarga'
 
@@ -49,7 +50,7 @@ describe('hub · A11 equipe', () => {
 	/** Um segundo correspondente, para a média de carga ter com quem comparar. */
 	async function outroCorrespondente() {
 		const id = randomUUID()
-		await db.execute(sql`insert into auth.users (id) values (${id}) on conflict (id) do nothing`)
+		await semearContaDeAcesso(id)
 		await db
 			.insert(usuario)
 			.values({ id, nome: 'Fernanda Melo', email: 'fernanda@dw.com', papel: Papel.CORRESPONDENTE })

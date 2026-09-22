@@ -1,0 +1,77 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { VisaoGeral } from './VisaoGeral'
+
+const meta: Meta<typeof VisaoGeral> = {
+	title: 'Hub/Correspondente/C01 Visão geral',
+	component: VisaoGeral,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+export const Padrao: StoryObj<typeof VisaoGeral> = {
+	parameters: { fidelity: { pen: 'P4p8F', kind: 'screens' } },
+	args: {
+		iniciais: 'RC',
+		saudacao: 'Bom dia, Rodrigo',
+		total: 23,
+		esperamVoce: { valor: 9, detalhe: '5 simulações, 4 envios' },
+		emAnalise: { valor: 8, detalhe: 'mais antigo: 11 dias' },
+		pendencias: { valor: 6, detalhe: '2 há mais de 3 dias' },
+		processos: [
+			{
+				id: '1',
+				cliente: 'Carlos Henrique Lima',
+				unidade: 'Vista Norte · T1 · 302',
+				protocolo: null,
+				paradoHa: '2 d',
+				situacao: 'SIMULAR',
+				acao: 'CADASTRAR_SIMULACAO',
+			},
+			{
+				id: '2',
+				cliente: 'Rafael Menezes',
+				unidade: 'Vista Norte · T1 · 508',
+				protocolo: null,
+				paradoHa: '6 h',
+				situacao: 'ENVIAR',
+				acao: 'REGISTRAR_ENVIO',
+			},
+			{
+				id: '3',
+				cliente: 'Jéssica Oliveira',
+				unidade: 'Reserva do Vale · T3 · 1201',
+				protocolo: '2026-0798',
+				paradoHa: 'hoje',
+				situacao: 'PENDENCIA',
+				acao: 'ABRIR',
+			},
+			{
+				id: '4',
+				cliente: 'Ana Paula Santos',
+				unidade: 'Reserva do Vale · T2 · 704',
+				protocolo: '2026-0841',
+				paradoHa: '11 d',
+				situacao: 'EM_ANALISE',
+				acao: 'REGISTRAR_RETORNO',
+			},
+			{
+				id: '5',
+				cliente: 'Juliana Prado',
+				unidade: 'Parque das Águas · T4 · 210',
+				protocolo: '2026-0855',
+				paradoHa: '2 d',
+				situacao: 'SIMULADO',
+				acao: 'ABRIR',
+			},
+			{
+				id: '6',
+				cliente: 'Bruna Ferraz',
+				unidade: 'Parque das Águas · T4 · 903',
+				protocolo: '2026-0712',
+				paradoHa: '1 d',
+				situacao: 'CONTRATO_EMITIDO',
+				acao: 'ABRIR',
+			},
+		],
+	},
+}

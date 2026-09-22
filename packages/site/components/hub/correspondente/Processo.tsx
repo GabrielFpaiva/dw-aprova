@@ -1,0 +1,222 @@
+import {
+	Calculator,
+	Check,
+	CircleArrowRight,
+	FileCheck,
+	Landmark,
+	type LucideIcon,
+	Send,
+	TriangleAlert,
+	X,
+} from 'lucide-react'
+import { Abas } from '../Abas'
+import { Botao } from '../Botao'
+import { CabecalhoEntidade } from '../CabecalhoEntidade'
+import { Colunas } from '../Colunas'
+import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
+import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
+import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
+import { Painel } from '../Painel'
+import { Selo, type TomSelo } from '../Selo'
+import { TelaHub } from '../TelaHub'
+import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
+
+/** O que o processo admite agora — a API decide, a tela só mostra (ver a spec da C02). */
+export type AcaoDoProcesso =
+	| 'REGISTRAR_RETORNO'
+	| 'CADASTRAR_SIMULACAO'
+	| 'CRIAR_PENDENCIA'
+	| 'REGISTRAR_ENVIO'
+	| 'AVANCAR_ETAPA'
+
+/** `TipoRetorno` da API. */
+export type TipoRetorno = 'EXIGENCIA' | 'APROVACAO' | 'RECUSA' | 'CONTRATO_EMITIDO'
+
+const RETORNO: Record<TipoRetorno, { icone: LucideIcon; tom: 'green' | 'warn' | 'danger' }> = {
+	EXIGENCIA: { icone: TriangleAlert, tom: 'warn' },
+	APROVACAO: { icone: Check, tom: 'green' },
+	RECUSA: { icone: X, tom: 'danger' },
+	CONTRATO_EMITIDO: { icone: FileCheck, tom: 'green' },
+}
+
+export type AbaDoProcesso = 'ETAPAS' | 'DOCUMENTOS' | 'SIMULACOES' | 'RETORNOS' | 'HISTORICO'
+
+export interface ProcessoProps {
+	iniciaisUsuario: string
+	perfilHref?: string
+	processo: {
+		/** "Ana Paula Santos · 2026-0841" */
+		titulo: string
+		iniciais: string
+		situacao: { rotulo: string; tom: TomSelo }
+		/** Unidade, corretora e o aviso de que o contato com o cliente é sempre por ela. */
+		dados: string
+	}
+	acoes: AcaoDoProcesso[]
+	contagem: { documentos: number; simulacoes: number; retornos: number }
+	abaAtiva: AbaDoProcesso
+	aoTrocarAba?: (aba: AbaDoProcesso) => void
+	etapas: PassoLinhaDoTempo[]
+	retornos: { id: string; tipo: TipoRetorno; titulo: string; detalhe: string }[]
+	documentos: { id: string; nome: string; situacao: SituacaoDocumentoLista; href?: string }[]
+	simulacoes: SimulacaoNaLista[]
+	/** Para onde cada ação leva; a que não é navegação (envio, avançar) chega por `aoAgir`. */
+	hrefs: { retorno: string; simulacao: string; pendencia: string }
+	aoAgir?: (acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA') => void
+}
+
+const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
+
+/** C02 · Correspondente — processo Caixa (D9JHcC). */
+export function Processo(props: ProcessoProps) {
+	const { processo, contagem } = props
+	const ir = (href: string) => () => {
+		window.location.href = href
+	}
+	return (
+		<TelaHub
+			navbar={{
+				ativa: 'financiamentos',
+				areas: AREAS_DO_CORRESPONDENTE,
+				iniciais: props.iniciaisUsuario,
+				perfilHref: props.perfilHref,
+				temNotificacao: true,
+				acao: { rotulo: 'Registrar retorno', icone: Landmark, aoClicar: ir(props.hrefs.retorno) },
+			}}
+		>
+			<CabecalhoEntidade
+				iniciais={processo.iniciais}
+				nome={processo.titulo}
+				dados={processo.dados}
+				selo={<Selo tom={processo.situacao.tom}>{processo.situacao.rotulo}</Selo>}
+			>
+				<Botao
+					variante="secundario"
+					icone={TriangleAlert}
+					desabilitado={!pode(props, 'CRIAR_PENDENCIA')}
+					aoClicar={ir(props.hrefs.pendencia)}
+				>
+					Criar pendência
+				</Botao>
+				<Botao
+					variante="primario"
+					icone={CircleArrowRight}
+					desabilitado={!pode(props, 'AVANCAR_ETAPA')}
+					aoClicar={() => props.aoAgir?.('AVANCAR_ETAPA')}
+				>
+					Avançar etapa
+				</Botao>
+			</CabecalhoEntidade>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDoProcesso)}
+				abas={[
+					{ id: 'ETAPAS', rotulo: 'Etapas' },
+					{ id: 'DOCUMENTOS', rotulo: 'Documentos', contagem: contagem.documentos },
+					{ id: 'SIMULACOES', rotulo: 'Simulações', contagem: contagem.simulacoes },
+					{ id: 'RETORNOS', rotulo: 'Retornos da Caixa', contagem: contagem.retornos },
+					{ id: 'HISTORICO', rotulo: 'Histórico' },
+				]}
+			/>
+			<Colunas
+				lateral={
+					<>
+						<Painel titulo="O que fazer agora">
+							<div className="dwhub-acoes-empilhadas">
+								{pode(props, 'REGISTRAR_RETORNO') ? (
+									<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>
+										Registrar retorno da Caixa
+									</Botao>
+								) : null}
+								{pode(props, 'CADASTRAR_SIMULACAO') ? (
+									<Botao variante="secundario" icone={Calculator} aoClicar={ir(props.hrefs.simulacao)}>
+										Cadastrar nova simulação
+									</Botao>
+								) : null}
+								{pode(props, 'CRIAR_PENDENCIA') ? (
+									<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
+										Criar pendência para o corretor
+									</Botao>
+								) : null}
+								{pode(props, 'REGISTRAR_ENVIO') ? (
+									<Botao
+										variante="secundario"
+										icone={Send}
+										aoClicar={() => props.aoAgir?.('REGISTRAR_ENVIO')}
+									>
+										Registrar envio externo
+									</Botao>
+								) : null}
+								{props.acoes.length === 0 ? (
+									<p className="dwhub-vazio">Nada a fazer: o processo está com a Caixa ou encerrado.</p>
+								) : null}
+							</div>
+						</Painel>
+						<Painel titulo="Últimos retornos" acao={{ rotulo: 'Ver todos', href: '?aba=RETORNOS' }}>
+							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
+						</Painel>
+					</>
+				}
+			>
+				<ConteudoDaAba {...props} />
+			</Colunas>
+		</TelaHub>
+	)
+}
+
+function ListaRetornos({ retornos }: { retornos: ProcessoProps['retornos'] }) {
+	if (retornos.length === 0) return <p className="dwhub-vazio">Nenhum retorno registrado ainda.</p>
+	return (
+		<div className="dwhub-lista">
+			{retornos.map(r => {
+				const { icone: Icone, tom } = RETORNO[r.tipo]
+				return (
+					<div key={r.id} className="dwhub-linha-acao">
+						<span className="dwhub-icone-tonal" data-tom={tom} data-tamanho="30">
+							<Icone size={15} />
+						</span>
+						<span className="dwhub-linha-acao-copy">
+							<strong className="dwhub-uma-linha">{r.titulo}</strong>
+							<span>{r.detalhe}</span>
+						</span>
+					</div>
+				)
+			})}
+		</div>
+	)
+}
+
+function ConteudoDaAba(props: ProcessoProps) {
+	switch (props.abaAtiva) {
+		case 'DOCUMENTOS':
+			return (
+				<Painel titulo="Documentos" subtitulo="O mais recente de cada tipo · abra para revisar ou baixar">
+					<ListaDocumentos documentos={props.documentos} />
+				</Painel>
+			)
+		case 'SIMULACOES':
+			return (
+				<Painel titulo="Simulações" subtitulo="Histórico do processo">
+					<Simulacoes simulacoes={props.simulacoes} />
+				</Painel>
+			)
+		case 'RETORNOS':
+			return (
+				<Painel titulo="Retornos da Caixa" subtitulo="Mais recente primeiro">
+					<ListaRetornos retornos={props.retornos} />
+				</Painel>
+			)
+		case 'HISTORICO':
+			return (
+				<Painel titulo="Histórico" subtitulo="A trilha completa fica na auditoria, com o administrador">
+					<p className="dwhub-vazio">Cada etapa acima já traz a data em que o processo chegou nela.</p>
+				</Painel>
+			)
+		default:
+			return (
+				<Painel titulo="Etapa bancária" subtitulo="Você registra aqui o que trocou com a Caixa fora do Hub">
+					<LinhaDoTempo passos={props.etapas} />
+				</Painel>
+			)
+	}
+}

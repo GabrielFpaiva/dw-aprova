@@ -1,5 +1,5 @@
 /**
- * As consultas das telas do administrador (A01–A12). Uma por tela, cada uma devolvendo a
+ * As consultas das telas do administrador (A01–A12) e do correspondente (C01–C07). Uma por tela, cada uma devolvendo a
  * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
  * docs/superpowers/specs/2026-09-21-hub-admin-leitura-design.md.
  *
@@ -369,16 +369,154 @@ export interface FiltroDaTrilha {
 	papel?: string
 }
 
+/**
+ * As telas do correspondente (C01–C07) — ver
+ * docs/superpowers/specs/2026-09-22-hub-correspondente-design.md. Toda leitura aqui é
+ * recortada por `negociacao.correspondente_id`: o que não é dele não existe (null → 404).
+ */
+export const SITUACOES_DO_CORRESPONDENTE = [
+	'SIMULAR',
+	'ENVIAR',
+	'EM_ANALISE',
+	'PENDENCIA',
+	'APROVADO',
+	'CONTRATO_EMITIDO',
+] as const
+export type SituacaoDoCorrespondente = (typeof SITUACOES_DO_CORRESPONDENTE)[number]
+
+export const ACOES_DA_VISAO_GERAL = [
+	'CADASTRAR_SIMULACAO',
+	'REGISTRAR_ENVIO',
+	'REGISTRAR_RETORNO',
+	'ABRIR',
+] as const
+
+export interface VisaoGeralDoCorrespondenteLida {
+	indicadores: {
+		esperamVoce: { simular: number; enviar: number }
+		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
+		pendencias: { total: number; paradasHaMaisDe3Dias: number }
+	}
+	/** Todos os processos abertos dele; `processos` traz só os primeiros. */
+	total: number
+	processos: {
+		id: string
+		cliente: string
+		unidade: string
+		protocolo: string | null
+		paradoDesdeEm: Date
+		etapa: string
+		situacao: SituacaoDoCorrespondente
+		acao: (typeof ACOES_DA_VISAO_GERAL)[number]
+	}[]
+}
+
+export const ACOES_DO_PROCESSO = [
+	'REGISTRAR_RETORNO',
+	'CADASTRAR_SIMULACAO',
+	'CRIAR_PENDENCIA',
+	'REGISTRAR_ENVIO',
+	'AVANCAR_ETAPA',
+] as const
+export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
+
+export type SituacaoDeDocumentoLida = 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO'
+
+export interface SimulacaoLida {
+	id: string
+	registradaEm: Date
+	registradaPor: string
+	valorUnidade: string
+	rendaConsiderada: string
+	entrada: string
+	subsidio: string
+	fgts: string
+	valorFinanciado: string
+	prazoMeses: number
+	parcelaEstimada: string
+	/** Só a mais recente. */
+	vigente: boolean
+}
+
+export interface ProcessoDoCorrespondenteLido {
+	processo: {
+		id: string
+		cliente: string
+		protocolo: string | null
+		etapa: string
+		naEtapaDesdeEm: Date
+		unidade: string
+		/** O corretor da negociação: o contato com o cliente é sempre por ele. */
+		corretor: string
+	}
+	contagem: { documentos: number; simulacoes: number; retornos: number }
+	etapas: {
+		etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+		estado: 'feito' | 'atual' | 'futuro'
+		em: Date | null
+	}[]
+	complemento: {
+		documentos: { quantidade: number; ultimoAnexadoPor: string | null }
+		simulacao: { parcelaEstimada: string } | null
+		envio: { protocolo: string | null; enviadoEm: Date | null }
+		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
+	}
+	acoes: AcaoDoProcesso[]
+	simulacoes: SimulacaoLida[]
+	retornos: {
+		id: string
+		tipo: 'EXIGENCIA' | 'APROVACAO' | 'RECUSA' | 'CONTRATO_EMITIDO'
+		descricao: string
+		recebidoEm: Date
+		resolvidoEm: Date | null
+	}[]
+	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+}
+
+export interface DocumentoEmRevisaoLido {
+	id: string
+	tipo: string
+	situacao: SituacaoDeDocumentoLida
+	cliente: string
+	/** Null quando o próprio cliente enviou pelo app. */
+	anexadoPor: string | null
+	origem: 'APP' | 'WHATSAPP'
+	enviadoEm: Date
+	tamanhoBytes: number
+	nomeArquivo: string
+	tentativa: number
+	/** Quando a tentativa anterior do mesmo tipo foi devolvida; null na 1ª tentativa. */
+	anteriorDevolvidaEm: Date | null
+	/** O processo dele para esse cliente, para o "voltar"; null se não houver processo. */
+	processoId: string | null
+}
+
+export interface DisponibilidadeLida {
+	disponivel: boolean
+	processosAtivos: number
+	maiorCarga: boolean
+	concluidosNoMes: number
+	mediaConcluidosDaEquipe: number
+	tempoMedioDeAnaliseDias: number | null
+	equipe: { id: string; nome: string; processos: number; voce: boolean }[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
-	abstract carteira(aba?: AbaDaCarteira): Promise<CarteiraLida>
+	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
+	abstract carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
 	abstract detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null>
 	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>
 	/** null quando a negociação não existe. */
 	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
-	abstract filaDeProcessos(agora: Date, aba?: AbaDeFinanciamento): Promise<FilaDeProcessosLida>
+	/** Com `correspondenteId`, só os processos cuja negociação é dele (A07 recortada). */
+	abstract filaDeProcessos(
+		agora: Date,
+		aba?: AbaDeFinanciamento,
+		correspondenteId?: string,
+	): Promise<FilaDeProcessosLida>
 	/** null quando o processo não existe. */
 	abstract detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null>
 	abstract estoque(agora: Date): Promise<EstoqueLido>
@@ -386,4 +524,16 @@ export abstract class LeiturasDoHub {
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
+	abstract visaoGeralDoCorrespondente(
+		agora: Date,
+		correspondenteId: string,
+	): Promise<VisaoGeralDoCorrespondenteLida>
+	/** null quando o processo não existe ou não é dele. */
+	abstract processoDoCorrespondente(
+		id: string,
+		correspondenteId: string,
+	): Promise<ProcessoDoCorrespondenteLido | null>
+	/** null quando o documento não existe ou é de cliente sem negociação com ele. */
+	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
+	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
 }

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'bun:test'
-import { data, diaMes, dinheiro, iniciais, mesPorExtenso, tempoDesde } from './formatar'
+import {
+	data,
+	dataDigitada,
+	dataHora,
+	decimalDigitado,
+	diaMes,
+	dinheiro,
+	iniciais,
+	mesPorExtenso,
+	tamanhoDeArquivo,
+	tempoDesde,
+} from './formatar'
 
 const agora = new Date('2026-09-21T15:00:00-03:00')
 const antes = (ms: number) => new Date(agora.getTime() - ms)
@@ -39,5 +50,25 @@ describe('hub · formatar', () => {
 		const madrugadaUtc = new Date('2026-08-13T02:00:00Z')
 		expect(diaMes(madrugadaUtc)).toBe('12/08')
 		expect(data(madrugadaUtc)).toBe('12/08/2026')
+	})
+
+	it('o que a pessoa digita vira decimal para a API: com ou sem R$, milhar e centavos', () => {
+		expect(decimalDigitado('R$ 342.000')).toBe('342000.00')
+		expect(decimalDigitado('1.847,50')).toBe('1847.50')
+		expect(decimalDigitado('6400')).toBe('6400.00')
+		expect(decimalDigitado('')).toBeNull()
+		expect(decimalDigitado('abc')).toBeNull()
+	})
+
+	it('dd/mm/aaaa vira o meio-dia daquele dia em Fortaleza; data impossível é null', () => {
+		expect(dataDigitada('03/09/2026')?.toISOString()).toBe('2026-09-03T15:00:00.000Z')
+		expect(dataDigitada('31/02/2026')).toBeNull()
+		expect(dataDigitada('2026-09-03')).toBeNull()
+	})
+
+	it('data e hora como o pen escreve, e o tamanho do arquivo em KB ou MB', () => {
+		expect(dataHora(new Date('2026-08-20T17:32:00Z'))).toBe('20/08/2026 · 14:32')
+		expect(tamanhoDeArquivo(1_468_006)).toBe('1,4 MB')
+		expect(tamanhoDeArquivo(250_000)).toBe('244 KB')
 	})
 })

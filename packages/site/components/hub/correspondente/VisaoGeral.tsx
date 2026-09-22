@@ -1,0 +1,112 @@
+import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import { Cabecalho } from '../Cabecalho'
+import { Indicador } from '../Indicador'
+import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
+import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
+import { Selo } from '../Selo'
+import { Tabela } from '../Tabela'
+import { TelaHub } from '../TelaHub'
+import { ACAO_NA_FILA, type AcaoNaFila, SITUACAO_NA_FILA, type SituacaoNaFila } from './situacoes'
+
+export interface ProcessoNaFilaDoCorrespondente {
+	id: string
+	cliente: string
+	unidade: string
+	/** null enquanto a Caixa não deu protocolo: vira travessão. */
+	protocolo: string | null
+	/** "2 d", "6 h", "hoje" */
+	paradoHa: string
+	situacao: SituacaoNaFila
+	acao: AcaoNaFila
+	/** Para onde a ação leva. */
+	href?: string
+}
+
+export interface VisaoGeralCorrespondenteProps {
+	iniciais: string
+	/** "Bom dia, Rodrigo" */
+	saudacao: string
+	total: number
+	esperamVoce: { valor: number; detalhe: string }
+	emAnalise: { valor: number; detalhe: string }
+	pendencias: { valor: number; detalhe: string }
+	processos: ProcessoNaFilaDoCorrespondente[]
+	/** O correspondente só alcança Visão geral, Clientes e Financiamentos. */
+	perfilHref?: string
+}
+
+/** C01 · Correspondente — visão geral (P4p8F). */
+export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
+	return (
+		<TelaHub
+			navbar={{
+				ativa: 'visao-geral',
+				areas: AREAS_DO_CORRESPONDENTE,
+				iniciais: props.iniciais,
+				perfilHref: props.perfilHref,
+				temNotificacao: true,
+				acao: { rotulo: 'Nova simulação', icone: Calculator },
+			}}
+		>
+			<Cabecalho
+				titulo={props.saudacao}
+				subtitulo={`${props.total} ${props.total === 1 ? 'processo atribuído' : 'processos atribuídos'} · ${props.esperamVoce.valor} esperam ação sua`}
+			>
+				<Seletor icone={Building2} rotulo="Todos os empreendimentos" />
+			</Cabecalho>
+			<div className="dwhub-indicadores">
+				<Indicador
+					rotulo="ESPERAM VOCÊ"
+					icone={TriangleAlert}
+					valor={String(props.esperamVoce.valor)}
+					detalhe={props.esperamVoce.detalhe}
+				/>
+				<Indicador
+					rotulo="EM ANÁLISE NA CAIXA"
+					icone={Clock3}
+					valor={String(props.emAnalise.valor)}
+					detalhe={props.emAnalise.detalhe}
+				/>
+				<Indicador
+					rotulo="PENDÊNCIAS COM O CORRETOR"
+					icone={UserRoundX}
+					valor={String(props.pendencias.valor)}
+					detalhe={props.pendencias.detalhe}
+				/>
+			</div>
+			<Painel
+				titulo="Sua fila"
+				subtitulo="Priorizada por prazo da Caixa e tempo parado"
+				acao={{ rotulo: `Ver todos os ${props.total}`, href: '/dwhub/financiamentos' }}
+			>
+				<Tabela
+					respiro={12}
+					colunas={[
+						{ rotulo: 'CLIENTE', destaque: true },
+						{ rotulo: 'UNIDADE', largura: 210 },
+						{ rotulo: 'PROTOCOLO', largura: 130 },
+						{ rotulo: 'PARADO HÁ', largura: 100, alinhar: 'right' },
+						{ rotulo: 'ETAPA', largura: 170 },
+						{ rotulo: 'AÇÃO', largura: 150 },
+					]}
+					linhas={props.processos.map(p => ({
+						id: p.id,
+						celulas: [
+							p.cliente,
+							p.unidade,
+							p.protocolo ?? '—',
+							p.paradoHa,
+							<Selo key="situacao" tom={SITUACAO_NA_FILA[p.situacao].tom}>
+								{SITUACAO_NA_FILA[p.situacao].rotulo}
+							</Selo>,
+							<a key="acao" className="dwhub-link" data-slot="link" href={p.href}>
+								{ACAO_NA_FILA[p.acao]}
+							</a>,
+						],
+					}))}
+				/>
+			</Painel>
+		</TelaHub>
+	)
+}

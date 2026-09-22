@@ -1,9 +1,11 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ABAS_DA_CARTEIRA, ETAPAS_COMERCIAIS, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { recorteDoCorrespondente } from './recorte'
 
 const ABAS = Object.keys(ABAS_DA_CARTEIRA) as (keyof typeof ABAS_DA_CARTEIRA)[]
 
@@ -31,7 +33,10 @@ export const CarteiraDeClientesOutputSchema = z.object({
 	),
 })
 
-/** A03 · Clientes: a carteira de todos os corretores. */
+/**
+ * A03 · Clientes: a carteira de todos os corretores. Para o correspondente, recortada nos
+ * clientes cuja negociação é dele — contagem inclusive.
+ */
 @injectable()
 export class CarteiraDeClientes extends Handler<
 	typeof CarteiraDeClientesInputSchema,
@@ -39,7 +44,7 @@ export class CarteiraDeClientes extends Handler<
 > {
 	readonly name = 'hub_carteira_de_clientes'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = CarteiraDeClientesInputSchema
 	readonly outputSchema = CarteiraDeClientesOutputSchema
 
@@ -47,7 +52,7 @@ export class CarteiraDeClientes extends Handler<
 		super()
 	}
 
-	protected handle(input: this['input']): Promise<this['output']> {
-		return this.leituras.carteira(input.aba)
+	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.carteira(input.aba, recorteDoCorrespondente(ctx))
 	}
 }

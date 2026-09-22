@@ -100,6 +100,36 @@
 				"node": "u4qiOd",
 				"label": "A14.4 · Criando cliente"
 			}
+		],
+		"correspondente": [
+			{
+				"node": "P4p8F",
+				"label": "C01 · Visão geral"
+			},
+			{
+				"node": "D9JHcC",
+				"label": "C02 · Processo Caixa"
+			},
+			{
+				"node": "RB0YL",
+				"label": "C03 · Documento em revisão"
+			},
+			{
+				"node": "YjEGi",
+				"label": "C04 · Cadastrar simulação"
+			},
+			{
+				"node": "S8M8LB",
+				"label": "C05 · Registrar retorno da Caixa"
+			},
+			{
+				"node": "JD0Ua",
+				"label": "C06 · Minha disponibilidade"
+			},
+			{
+				"node": "EZdkb",
+				"label": "C07 · Baixar documento (LGPD)"
+			}
 		]
 	}
 }

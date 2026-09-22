@@ -17,10 +17,13 @@ export class ErroDaApi extends Error {
 	}
 }
 
-/** Campos que a API manda como data ISO. JSON não tem data: sem isto, `criadaEm` chega string. */
-const CAMPO_DE_DATA = /(Em|Desde|Acesso)$/
+/**
+ * Campos que a API manda como data ISO. JSON não tem data: sem isto, `criadaEm` chega string.
+ * O `em` sozinho é o das linhas do tempo (A04, A06, A08, C02) e da auditoria (A12).
+ */
+const CAMPO_DE_DATA = /^em$|(Em|Desde|Acesso)$/
 
-function reviverDatas(_chave: string, valor: unknown): unknown {
+export function reviverDatas(_chave: string, valor: unknown): unknown {
 	if (
 		typeof valor === 'string' &&
 		/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor) &&
@@ -53,6 +56,29 @@ export async function chamarApi<T>(
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
 	if (!resposta.ok) throw new ErroDaApi(resposta.status, (corpo as { code?: string } | null)?.code ?? null)
 	return corpo as T
+}
+
+/**
+ * Um POST que devolve arquivo, não JSON (`resposta: 'arquivo'` na API): o download carimbado da
+ * C07. O nome vem de quem chama — ler `content-disposition` pediria expor o header no CORS.
+ */
+export async function baixarArquivo(caminho: string, corpo: unknown): Promise<Blob> {
+	const base = process.env.NEXT_PUBLIC_API_URL
+	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
+	const { data } = await obterClienteAuth().auth.getSession()
+	const token = data.session?.access_token
+	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+
+	const resposta = await fetch(`${base}${caminho}`, {
+		method: 'POST',
+		headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify(corpo),
+	})
+	if (!resposta.ok) {
+		const erro = (await resposta.json().catch(() => null)) as { code?: string } | null
+		throw new ErroDaApi(resposta.status, erro?.code ?? null)
+	}
+	return resposta.blob()
 }
 
 export type Leitura<T> =
