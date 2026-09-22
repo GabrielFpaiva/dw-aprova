@@ -109,21 +109,21 @@ interface LeadsDoCorretorLidos { contagem: Record<EstadoNaFila | 'TODOS', number
 
 Abas próprias: `TODOS`, `EM_NEGOCIACAO`, `AGUARDANDO_DOCUMENTO` (cliente com documento `DEVOLVIDO` ou tipo exigido ainda ausente), `SEM_NEGOCIACAO`.
 
-- [ ] Teste: as quatro contagens; cliente de outra carteira fora; coluna `correspondente` vem de `negociacao.correspondente_id` e é `null` quando não há negociação.
-- [ ] Implementar leitura + usecase + rota `/hub/corretor/clientes`; tela B04 (`nHnV7`) reusando a `Tabela`; conectada em `/dwhub/clientes` para o corretor.
-- [ ] **commit** `feat(hub,site): the broker client list (B04)`.
+- [x] Teste: as quatro contagens; cliente de outra carteira fora; coluna `correspondente` vem de `negociacao.correspondente_id` e é `null` quando não há negociação.
+- [x] Implementar leitura + usecase + rota `/hub/corretor/clientes`; tela B04 (`nHnV7`) reusando a `Tabela`; conectada em `/dwhub/clientes` para o corretor.
+- [x] **commit** `feat(hub,site): the broker client list (B04)`.
 
 ### Task 7: `InteressesDoCorretor` e os diálogos de visita (B05, B06, B11, B13)
 
-- [ ] Teste: interesses ativos da carteira, ordenados por tempo; a situação e a ação por estado do interesse e da visita; `Ver encerrados` traz `CONVERTIDO`/`NAO_SELECIONADO`.
-- [ ] Implementar leitura + rota `/hub/corretor/interesses`; **página nova** `app/dwhub/(protegido)/interesses/page.tsx`, só para `CORRETOR`; telas `ywYcV` (B05), `sM7kR` (B06), `KEwwl` (B11), `jPMvw` (B13).
-- [ ] Ações: `AgendarVisita` (`POST /visitas`), `ReagendarVisita`, `CancelarVisita`, `AvancarInteresse` (atender). O link do Google Agenda vem da API (`LinkDoGoogleAgenda`).
-- [ ] **commit** `feat(hub,site): the broker interest queue and the visit dialogs (B05, B06, B11, B13)`.
+- [x] Teste: interesses ativos da carteira, ordenados por tempo; a situação e a ação por estado do interesse e da visita; `Ver encerrados` traz `CONVERTIDO`/`NAO_SELECIONADO`.
+- [x] Implementar leitura + rota `/hub/corretor/interesses`; **página nova** `app/dwhub/(protegido)/interesses/page.tsx`, só para `CORRETOR`; telas `ywYcV` (B05), `sM7kR` (B06), `KEwwl` (B11), `jPMvw` (B13).
+- [x] Ações: `AgendarVisita` (`POST /visitas`), `ReagendarVisita`, `CancelarVisita`, `AvancarInteresse` (atender). O link do Google Agenda vem da API (`LinkDoGoogleAgenda`).
+- [x] **commit** `feat(hub,site): the broker interest queue and the visit dialogs (B05, B06, B11, B13)`.
 
 ### Task 8: Fechamento da fatia 2
 
-- [ ] tsc, lint, suíte, `bun fidelity --group corretor` (seis nós).
-- [ ] PR: **fatia 2 (B04–B06, B11, B13)**.
+- [x] tsc, lint, suíte, `bun fidelity --group corretor` (seis nós).
+- [x] PR: **fatia 2 (B04–B06, B11, B13)**.
 
 ---
 
@@ -131,30 +131,30 @@ Abas próprias: `TODOS`, `EM_NEGOCIACAO`, `AGUARDANDO_DOCUMENTO` (cliente com do
 
 ### Task 9: `NovaNegociacao` (B07 e B12)
 
-- [ ] Teste: só interesses ativos do cliente da carteira; o estado de cada unidade; cliente de outra carteira 404.
-- [ ] Leitura + rota `/hub/corretor/negociacao/nova`; tela `rvS1t` (B07) e o estado `AUSgi` (B12), que aparece quando `IniciarNegociacao` devolve a corrida (`UNIDADE_INDISPONIVEL`).
-- [ ] **commit** `feat(hub,site): start a negotiation from the broker side (B07, B12)`.
+- [x] Teste: só interesses ativos do cliente da carteira; o estado de cada unidade; cliente de outra carteira 404.
+- [x] Leitura + rota `/hub/corretor/negociacao/nova`; tela `rvS1t` (B07) e o estado `AUSgi` (B12), que aparece quando `IniciarNegociacao` devolve a corrida (`UNIDADE_INDISPONIVEL`).
+- [x] **commit** `feat(hub,site): start a negotiation from the broker side (B07, B12)`.
 
 ### Task 10: `NegociacaoDoCorretor` (B08)
 
-- [ ] Teste: cabeçalho, linha do tempo comercial, bloco do correspondente (situação, parcela, entrada, última atualização), pendência aberta; negociação de outro corretor 404.
-- [ ] Leitura + rota `/hub/corretor/negociacoes/:id`; tela `P8i5D`. Ações: `AvancarEtapa` e `AbrirSolicitacao` (troca e cancelamento). "Trocar" correspondente some (lacuna 4).
-- [ ] **commit** `feat(hub,site): the broker negotiation screen (B08)`.
+- [x] Teste: cabeçalho, linha do tempo comercial, bloco do correspondente (situação, parcela, entrada, última atualização), pendência aberta; negociação de outro corretor 404.
+- [x] Leitura + rota `/hub/corretor/negociacoes/:id`; tela `P8i5D`. Ações: `AvancarEtapa` e `AbrirSolicitacao` (troca e cancelamento). "Trocar" correspondente some (lacuna 4).
+- [x] **commit** `feat(hub,site): the broker negotiation screen (B08)`.
 
 ### Task 11: `DocumentosDoCliente` (B09)
 
-- [ ] Teste: checklist por tipo com situação; acesso ativo enquanto a negociação está aberta e por 30 dias depois; tipo com acesso expirado mostra "Pedir ao admin".
-- [ ] Leitura + rota `/hub/corretor/clientes/:id/documentos`; tela `UpAcZ`. Anexar usa `IniciarAnexo` + `ConfirmarAnexo`; expirado usa `PedirLiberacaoDeAcesso`.
-- [ ] **commit** `feat(hub,site): the broker document checklist (B09)`.
+- [x] Teste: checklist por tipo com situação; acesso ativo enquanto a negociação está aberta e por 30 dias depois; tipo com acesso expirado mostra "Pedir ao admin".
+- [x] Leitura + rota `/hub/corretor/clientes/:id/documentos`; tela `UpAcZ`. Anexar usa `IniciarAnexo` + `ConfirmarAnexo`; expirado usa `PedirLiberacaoDeAcesso`.
+- [x] **commit** `feat(hub,site): the broker document checklist (B09)`.
 
 ### Task 12: Estoque (B10)
 
-- [ ] `EstoquePorEmpreendimento` e `UnidadesDoEmpreendimento` passam a aceitar `CORRETOR`; teste do papel.
-- [ ] Tela `wcGVg` em cartões, só consulta; "Registrar interesse" e "Compartilhar link" desligados (lacunas 3 e 5).
-- [ ] **commit** `feat(hub,site): the broker stock view (B10)`.
+- [x] `EstoquePorEmpreendimento` e `UnidadesDoEmpreendimento` passam a aceitar `CORRETOR`; teste do papel.
+- [x] Tela `wcGVg` em cartões, só consulta; "Registrar interesse" e "Compartilhar link" desligados (lacunas 3 e 5).
+- [x] **commit** `feat(hub,site): the broker stock view (B10)`.
 
 ### Task 13: Fechamento
 
-- [ ] tsc, lint, suíte inteira, `bun fidelity --group corretor` com os treze nós.
-- [ ] Atualizar a spec com o que a implementação mudou, e o `docs/dw-hub-wireframe-map.md` se o corretor ganhar rota nova (`/dwhub/interesses`).
-- [ ] PR: **fatia 3 (B07–B10, B12)**. Push e PR só quando o usuário pedir.
+- [x] tsc, lint, suíte inteira, `bun fidelity --group corretor` com os treze nós.
+- [x] Atualizar a spec com o que a implementação mudou, e o `docs/dw-hub-wireframe-map.md` se o corretor ganhar rota nova (`/dwhub/interesses`).
+- [x] PR: **fatia 3 (B07–B10, B12)**. Push e PR só quando o usuário pedir.

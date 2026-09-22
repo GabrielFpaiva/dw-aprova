@@ -148,3 +148,48 @@ Por leitura, no molde do correspondente: o recorte (carteira alheia não aparece
 números dos indicadores, a ordem da fila, as contagens das abas e o papel (`CORRESPONDENTE` e
 `ADMIN_IMOVEIS` são recusados). Nas telas, uma story por frame com `parameters.fidelity`, e o grupo
 `corretor` no `fidelity.config.json`.
+
+## O que a implementação mudou (22/09)
+
+As treze telas entraram. O que a implementação descobriu e que este desenho não previa:
+
+**Regras que mudaram**
+
+1. **O corretor lê o estoque.** A B10 só existe se ele ler `EstoquePorEmpreendimento` e
+   `UnidadesDoEmpreendimento`, que até aqui recusavam o papel dele — havia até um teste afirmando
+   que não lia. O teste foi atualizado de propósito: ele lê, e continua sem poder mexer, porque
+   bloquear e liberar unidade recusam o papel dele na porta daqueles usecases. O correspondente
+   segue fora do estoque.
+2. **`SEM_POSSIBILIDADE` não é terminal** (lacuna 2, corrigida acima). O "Reabrir" da B02 está
+   ligado.
+
+**A régua de fidelidade corrigiu um achado antigo**
+
+A navbar estava documentada como estourando a largura em telas com ação longa ("Novo
+empreendimento", A09), e isso constava como divergência contra o pen. Não é: o pen **aperta a busca
+global** até a linha caber. Deixar a busca encolher levou a A09 de 0,9928 para 0,9962 e zerou os
+ladrilhos que três telas do administrador reprovavam. Achado encerrado.
+
+**Lacunas novas, para o time decidir**
+
+8. **"Registrar" no lead `EM_AVALIACAO`** (B02). O pen desenha o link nessa linha, e
+   `Lead.TRANSICOES` não dá destino a esse estado — dele só se sai por liberação ou encerramento.
+   A leitura devolve `proximoContato: null` e a tela desliga o link. **Ou o pen tira o link, ou o
+   domínio ganha um destino.**
+9. **"Pedir cancelamento" e "Pedir troca de unidade"** (B08). Os dois botões estão desenhados;
+   `AbrirSolicitacao` exige motivo (e a unidade nova, na troca), e nenhuma das treze telas desenha
+   esse diálogo. Os botões estão desligados. **Falta desenhar o diálogo.**
+10. **As abas da B08** (Documentos 7, Visitas 2) vêm sem contagem: nenhuma leitura devolve esses
+    números hoje, e as abas em si estão fora destas telas.
+
+**Decisões de leitura que valem registrar**
+
+- A **etapa da B04** ganhou três valores além dos da A03 — `SEM_CONTATO`, `TROCA_SOLICITADA` e
+  `DOCUMENTOS` —, todos derivados do que o domínio já sabe. As abas saem dessa mesma etapa, para
+  que o que a tabela mostra e o que a aba conta nunca discordem.
+- A **B08 reusa a consulta da A06** em vez de copiá-la: duas cópias da mesma jornada divergiriam na
+  primeira mudança de regra. Só os dois blocos exclusivos dela vêm do módulo do corretor.
+- Na **B05**, quem decide o que a linha oferece é a **visita viva**, não o rótulo do interesse:
+  visita cancelada devolve a linha para "agendar" ainda que o interesse siga em `VISITA_AGENDADA`.
+- O **formato de dinheiro e metragem ficou na tela**, não na leitura: a API devolve o decimal, como
+  o resto do Hub já fazia.
