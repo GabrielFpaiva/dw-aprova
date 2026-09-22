@@ -9,6 +9,7 @@ import * as interesse from '@interesse/usecases'
 import * as jornada from '@jornada/usecases'
 import * as lead from '@lead/usecases'
 import * as negociacao from '@negociacao/usecases'
+import * as notificacao from '@notificacao/usecases'
 import { Handler } from '@shared/types/Handler'
 import * as solicitacao from '@solicitacao/usecases'
 import * as visita from '@visita/usecases'
@@ -25,6 +26,7 @@ const MODULOS = [
 	jornada,
 	lead,
 	negociacao,
+	notificacao,
 	solicitacao,
 	visita,
 ]
@@ -52,7 +54,7 @@ describe('auditoria · cobertura do catálogo', () => {
 	const todos = usecases()
 	const registram = todos.filter(u => u.auditoria === 'registra').map(u => u.name)
 
-	it('enxerga os usecases dos onze módulos', () => {
+	it('enxerga os usecases dos doze módulos', () => {
 		// Se um módulo sumir da lista de cima, o teste passa sem olhar nada — este número acusa.
 		expect(todos.length).toBeGreaterThanOrEqual(60)
 	})
