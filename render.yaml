@@ -43,3 +43,7 @@ services:
         sync: false
       - key: RESEND_FROM_EMAIL
         sync: false
+      # O mesmo valor do segredo `rotinas_token` no Vault do Supabase: é o que o pg_cron manda
+      # em `x-rotinas-token`. Sem ele, /rotinas/* responde 503.
+      - key: ROTINAS_TOKEN
+        sync: false

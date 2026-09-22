@@ -31,6 +31,8 @@ import { createApp } from '@shared/http/App'
 import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
+import { rotasInternas as rotinaInterno } from '@rotina/handlers'
+import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
 import { rotasInternas as visitaInterno } from '@visita/handlers'
@@ -51,6 +53,7 @@ registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
+registerAll(container, ROTINA_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
@@ -75,6 +78,7 @@ const app = createApp(
 		visitaInterno,
 		hubInterno,
 		notificacaoInterno,
+		rotinaInterno,
 	],
 	{ origens },
 )
