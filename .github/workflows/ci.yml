@@ -26,4 +26,22 @@ jobs:
       - run: bun x biome check --diagnostic-level=error .
       - run: bun x nx run-many -t tsc
       - run: bun x nx run api:migrate:dev
-      - run: bun x nx run-many -t test --exclude=e2e --parallel=1 --outputStyle=stream
+      - run: bun x nx run-many -t test --parallel=1 --outputStyle=stream
+
+      # `--exclude=e2e` ficava aqui sem efeito: `--exclude` do nx recebe nome de projeto, e
+      # nunca houve projeto `e2e` — so `site` e `api`. O alvo do Playwright chama-se `test-e2e`,
+      # que `-t test` nao pegaria de qualquer forma. Resultado pratico: os e2e nunca rodaram no
+      # CI, e quatro deles passaram um dia inteiro vermelhos sem aparecer em PR nenhuma.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('packages/site/package.json') }}
+      - run: bun x playwright install --with-deps chromium
+        working-directory: packages/site
+
+      # Os dois modos que a flag do segundo fator separa (ver o cabecalho do
+      # packages/site/playwright.config.ts): sem ela, tudo menos os `@2fa`; com ela, so os
+      # `@2fa`. Um nao cobre o outro, entao os dois passos precisam existir.
+      - run: bun x nx run site:test-e2e
+      - run: bun run test:e2e:2fa
+        working-directory: packages/site
