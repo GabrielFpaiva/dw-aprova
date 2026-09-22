@@ -8,6 +8,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarCorrespondente,
 	criarEmpreendimento,
 	criarInteresse,
 	criarNegociacao,
@@ -21,11 +22,14 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { CarteiraDeClientes } from './CarteiraDeClientes'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
 
 describe('hub · A03 carteira de clientes', () => {
 	let bed: TestBed
-	const ler = (input: object = {}) =>
-		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, admin)
+	const ler = (input: object = {}, ctx: typeof admin = admin) =>
+		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, ctx)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -157,4 +161,38 @@ describe('hub · A03 carteira de clientes', () => {
 		expect(unidade['Interesse recebido']).toBe('Reserva do Vale · T2 · 101')
 		expect(unidade['Sem nada']).toBeNull()
 	})
+
+	it('para o correspondente, só os clientes cuja negociação é dele, e a contagem sobre o recorte', async () => {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
+		const negociando = async (nome: string, correspondenteId: string | null, numero: string) => {
+			const c = await criarCliente({ nome, corretorId: CORRETOR_ID })
+			const u = await criarUnidade(emp.id, { bloco: 'T2', numero })
+			const n = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId: u.id,
+				corretorId: CORRETOR_ID,
+				correspondenteId,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			})
+			await criarProcesso({ negociacaoId: n.id, abertoPor: CORRETOR_ID, etapa: 'EM_ANALISE' })
+		}
+		await negociando('Meu', CORRESPONDENTE_ID, '701')
+		await negociando('Dela', outro.id, '702')
+		await negociando('Sem dono', null, '703')
+		await criarCliente({ nome: 'Sem negociação', corretorId: CORRETOR_ID })
+
+		const dele = await ler({}, correspondente)
+		const todos = await ler()
+
+		expect(dele.clientes.map(c => c.nome)).toEqual(['Meu'])
+		expect(dele.contagem).toEqual({
+			TODOS: 1,
+			EM_NEGOCIACAO: 0,
+			FINANCIAMENTO: 1,
+			CONTRATO_ASSINADO: 0,
+			SEM_NEGOCIACAO: 0,
+		})
+		expect(todos.contagem.TODOS).toBe(4)
+	}, 60_000)
 })

@@ -19,6 +19,10 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: leituras.UnidadesDoEmpreendimento, instance: leituras.UnidadesDoEmpreendimento },
 	{ token: leituras.EquipeComCarga, instance: leituras.EquipeComCarga },
 	{ token: leituras.TrilhaDeAuditoria, instance: leituras.TrilhaDeAuditoria },
+	{ token: leituras.VisaoGeralCorrespondente, instance: leituras.VisaoGeralCorrespondente },
+	{ token: leituras.ProcessoDoCorrespondente, instance: leituras.ProcessoDoCorrespondente },
+	{ token: leituras.DocumentoEmRevisao, instance: leituras.DocumentoEmRevisao },
+	{ token: leituras.MinhaDisponibilidade, instance: leituras.MinhaDisponibilidade },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

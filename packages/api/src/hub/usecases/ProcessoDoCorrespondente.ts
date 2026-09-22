@@ -1,0 +1,95 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ACOES_DO_PROCESSO, ETAPAS_DO_PROCESSO, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+import { correspondenteDe } from './recorte'
+
+const SITUACAO_DE_DOCUMENTO = z.enum(['AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO'])
+
+export const ProcessoDoCorrespondenteInputSchema = z.object({ id: z.uuid() })
+
+export const ProcessoDoCorrespondenteOutputSchema = z.object({
+	processo: z.object({
+		id: z.string(),
+		cliente: z.string(),
+		protocolo: z.string().nullable(),
+		etapa: z.string(),
+		naEtapaDesdeEm: z.date(),
+		unidade: z.string(),
+		corretor: z.string(),
+	}),
+	contagem: z.object({ documentos: z.number(), simulacoes: z.number(), retornos: z.number() }),
+	etapas: z.array(
+		z.object({
+			etapa: z.enum(ETAPAS_DO_PROCESSO),
+			estado: z.enum(['feito', 'atual', 'futuro']),
+			em: z.date().nullable(),
+		}),
+	),
+	complemento: z.object({
+		documentos: z.object({ quantidade: z.number(), ultimoAnexadoPor: z.string().nullable() }),
+		simulacao: z.object({ parcelaEstimada: z.string() }).nullable(),
+		envio: z.object({ protocolo: z.string().nullable(), enviadoEm: z.date().nullable() }),
+		analise: z.object({ desdeEm: z.date().nullable(), ultimoRetornoEm: z.date().nullable() }),
+	}),
+	acoes: z.array(z.enum(ACOES_DO_PROCESSO)),
+	simulacoes: z.array(
+		z.object({
+			id: z.string(),
+			registradaEm: z.date(),
+			registradaPor: z.string(),
+			valorUnidade: z.string(),
+			rendaConsiderada: z.string(),
+			entrada: z.string(),
+			subsidio: z.string(),
+			fgts: z.string(),
+			valorFinanciado: z.string(),
+			prazoMeses: z.number(),
+			parcelaEstimada: z.string(),
+			vigente: z.boolean(),
+		}),
+	),
+	retornos: z.array(
+		z.object({
+			id: z.string(),
+			tipo: z.enum(['EXIGENCIA', 'APROVACAO', 'RECUSA', 'CONTRATO_EMITIDO']),
+			descricao: z.string(),
+			recebidoEm: z.date(),
+			resolvidoEm: z.date().nullable(),
+		}),
+	),
+	documentos: z.array(
+		z.object({ id: z.string(), tipo: z.string(), situacao: SITUACAO_DE_DOCUMENTO, enviadoEm: z.date() }),
+	),
+})
+
+/**
+ * C02 · Processo, visto pelo correspondente — serve também a C04 (simulação) e a C05 (retorno).
+ * Processo de outro correspondente é 404: dizer "não é seu" já contaria que o cliente existe.
+ * Nenhum contato do cliente sai daqui; o contato é sempre pelo corretor.
+ */
+@injectable()
+export class ProcessoDoCorrespondente extends Handler<
+	typeof ProcessoDoCorrespondenteInputSchema,
+	typeof ProcessoDoCorrespondenteOutputSchema
+> {
+	readonly name = 'hub_processo_do_correspondente'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	readonly inputSchema = ProcessoDoCorrespondenteInputSchema
+	readonly outputSchema = ProcessoDoCorrespondenteOutputSchema
+
+	constructor(private readonly leituras: LeiturasDoHub) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const processo = await this.leituras.processoDoCorrespondente(input.id, correspondenteDe(ctx))
+		if (!processo) throw new BaseError('PROCESSO_NAO_ENCONTRADO', { id: input.id })
+		return processo
+	}
+}

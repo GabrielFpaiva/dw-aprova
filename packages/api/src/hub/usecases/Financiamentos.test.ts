@@ -9,6 +9,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarCorrespondente,
 	criarDocumento,
 	criarEmpreendimento,
 	criarEvento,
@@ -29,10 +30,14 @@ import { FilaDeProcessos } from './FilaDeProcessos'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
 
 describe('hub · A07/A08 financiamentos Caixa', () => {
 	let bed: TestBed
-	const listar = (input: object = {}) => bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, admin)
+	const listar = (input: object = {}, ctx: typeof admin = admin) =>
+		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, ctx)
 	const detalhar = (id: string) => bed.resolve<DetalheDoProcesso>(DetalheDoProcesso).execute({ id }, admin)
 
 	beforeAll(async () => {
@@ -52,6 +57,7 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 		etapa: 'DOCUMENTOS_RECEBIDOS' | 'SIMULACAO' | 'EM_ANALISE' | 'PENDENCIA' | 'RECUSADO',
 		parado: number,
 		extra: Record<string, unknown> = {},
+		correspondenteId: string = CORRESPONDENTE_ID,
 	) {
 		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
 		const c = await criarCliente({ nome })
@@ -63,7 +69,7 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 			clienteId: c.id,
 			unidadeId: u.id,
 			corretorId: CORRETOR_ID,
-			correspondenteId: CORRESPONDENTE_ID,
+			correspondenteId,
 			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
 		})
 		const p = await criarProcesso({
@@ -215,6 +221,42 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 			{ tipo: 'CERTIDAO_ESTADO_CIVIL', situacao: 'DEVOLVIDO' },
 		])
 	})
+
+	it('para o correspondente, a fila e os indicadores são só dos processos dele; o admin vê todos', async () => {
+		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
+		const { p: meu } = await processo('Meu', 'PENDENCIA', 3)
+		await processo('Meu em análise', 'EM_ANALISE', 10)
+		const { p: dela } = await processo('Dela', 'PENDENCIA', 5, {}, outro.id)
+		await processo('Dela em análise', 'EM_ANALISE', 30, {}, outro.id)
+		await criarRetorno({ processoId: meu.id, registradoPor: CORRESPONDENTE_ID })
+		await criarRetorno({ processoId: dela.id, registradoPor: outro.id })
+		await criarRetorno({ processoId: dela.id, registradoPor: outro.id })
+		const aprovado = (entidadeId: string) =>
+			criarEvento({
+				acao: 'avancar_etapa_bancaria',
+				entidade: 'processo_caixa',
+				entidadeId,
+				dados: { etapa: 'APROVADO' },
+				em: diasAtras(2, AGORA),
+			})
+		await aprovado(meu.id)
+		await aprovado(dela.id)
+
+		const dele = await listar({}, correspondente)
+		const todos = await listar()
+
+		expect(dele.processos.map(p => p.cliente)).toEqual(['Meu em análise', 'Meu'])
+		expect(dele.contagem).toMatchObject({ TODOS: 2, PENDENCIA: 1, EM_ANALISE: 1 })
+		expect(dele.indicadores).toEqual({
+			abertos: 2,
+			diasMediosEmAnalise: 10,
+			emPendencia: 1,
+			retornosSemResolucao: 1,
+			aprovadosNoMes: 1,
+			contratosNoMes: 0,
+		})
+		expect(todos.indicadores).toMatchObject({ abertos: 4, retornosSemResolucao: 3, aprovadosNoMes: 2 })
+	}, 60_000)
 
 	it('processo que não existe é 404 com nome', async () => {
 		await expect(detalhar(randomUUID())).rejects.toMatchObject({ code: 'PROCESSO_NAO_ENCONTRADO' })

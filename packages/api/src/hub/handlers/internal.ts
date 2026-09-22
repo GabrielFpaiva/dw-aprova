@@ -1,7 +1,11 @@
 import * as leituras from '@hub/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
-/** As leituras das telas do administrador (A01–A12). Todas GET, todas `somente-leitura`. */
+/**
+ * As leituras das telas do administrador (A01–A12) e do correspondente (C01–C07). Todas GET,
+ * todas `somente-leitura`. A03 e A07 servem os dois papéis: o correspondente recebe o recorte
+ * dele pela mesma rota.
+ */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/admin/visao-geral', leituras.VisaoGeralAdmin)
 	rota.get('/hub/admin/leads', leituras.FilaDeLeads)
@@ -21,4 +25,13 @@ export const rotasInternas: RouteRegistrar = rota => {
 	})
 	rota.get('/hub/admin/equipe', leituras.EquipeComCarga)
 	rota.get('/hub/admin/auditoria', leituras.TrilhaDeAuditoria)
+
+	rota.get('/hub/correspondente/visao-geral', leituras.VisaoGeralCorrespondente)
+	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
+		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
+	})
+	rota.get('/hub/correspondente/documentos/:id', leituras.DocumentoEmRevisao, {
+		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
+	})
+	rota.get('/hub/correspondente/disponibilidade', leituras.MinhaDisponibilidade)
 }

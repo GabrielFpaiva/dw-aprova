@@ -1,0 +1,462 @@
+import { mesCivil } from '@hub/objects'
+import { db } from '@shared/db/drizzle'
+import { type SQL, sql } from 'drizzle-orm'
+import {
+	type AcaoDoProcesso,
+	type DetalheDoProcessoLido,
+	type DisponibilidadeLida,
+	type DocumentoEmRevisaoLido,
+	ETAPAS_DO_PROCESSO,
+	type ProcessoDoCorrespondenteLido,
+	type SituacaoDeDocumentoLida,
+	type SituacaoDoCorrespondente,
+	type VisaoGeralDoCorrespondenteLida,
+} from './LeiturasDoHub'
+
+/**
+ * As consultas das telas do correspondente (C01–C07), fora de `DrizzleLeiturasDoHub` só para
+ * o arquivo caber na cabeça: o token continua um só, e a classe delega para cá. Toda consulta
+ * recebe o id dele e recorta por `negociacao.correspondente_id` — o que não é dele volta
+ * vazio ou null, nunca "proibido" (ver a spec: 403 diria que o cliente existe).
+ */
+
+const DIA_MS = 24 * 60 * 60 * 1000
+/** "Paradas há mais de 3 dias" do indicador de pendências da C01. */
+const PENDENCIA_PARADA_MS = 3 * DIA_MS
+/** A C01 mostra as seis primeiras; o resto fica atrás do "Ver todos", que é a A07 recortada. */
+const LINHAS_DA_VISAO_GERAL = 6
+
+/** `db.execute` cru devolve timestamp como texto; o builder do Drizzle devolveria Date. */
+const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
+
+type Etapa = (typeof ETAPAS_DO_PROCESSO)[number]
+
+/**
+ * As oito etapas com a data de cada uma pela trilha — a primeira vez que a auditoria viu o
+ * processo nela; a de documentos recebidos é a abertura. Compartilhada pela A08 e pela C02.
+ */
+export async function etapasDoProcesso(
+	id: string,
+	etapaAtual: string,
+	criadoEm: Date | string,
+): Promise<{ etapas: DetalheDoProcessoLido['etapas']; quando: Map<string, Date | null> }> {
+	const marcos = (
+		await db.execute<{ etapa: string; em: string | Date }>(sql`
+			select dados ->> 'etapa' as etapa, min(em) as em from evento_auditoria
+			where entidade = 'processo_caixa' and entidade_id = ${id}
+			group by dados ->> 'etapa'
+		`)
+	).rows
+	const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
+	quando.set('DOCUMENTOS_RECEBIDOS', data(criadoEm))
+	// Recusado não é um passo da linha: o processo parou na análise.
+	const atual = Math.max(
+		0,
+		ETAPAS_DO_PROCESSO.indexOf((etapaAtual === 'RECUSADO' ? 'EM_ANALISE' : etapaAtual) as Etapa),
+	)
+	const fim = ETAPAS_DO_PROCESSO.length - 1
+	const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
+		etapa,
+		estado: (i < atual || (i === atual && i === fim) ? 'feito' : i === atual ? 'atual' : 'futuro') as
+			| 'feito'
+			| 'atual'
+			| 'futuro',
+		em: i <= atual ? (quando.get(etapa) ?? null) : null,
+	}))
+	return { etapas, quando }
+}
+
+/** C01: a ação que cada situação oferece na linha. */
+const ACAO_DA_SITUACAO: Record<
+	SituacaoDoCorrespondente,
+	VisaoGeralDoCorrespondenteLida['processos'][number]['acao']
+> = {
+	SIMULAR: 'CADASTRAR_SIMULACAO',
+	ENVIAR: 'REGISTRAR_ENVIO',
+	EM_ANALISE: 'REGISTRAR_RETORNO',
+	PENDENCIA: 'ABRIR',
+	APROVADO: 'ABRIR',
+	CONTRATO_EMITIDO: 'ABRIR',
+}
+
+/**
+ * C02: o que o processo admite agora, na ordem de `ACOES_DO_PROCESSO`. Sai de `TRANSICOES`
+ * (financiamento/entities/ProcessoCaixa.ts) e do que cada usecase de escrita aceita:
+ * - retorno da Caixa só chega em análise ou pendência;
+ * - simulação é registrada antes do envio (em documentos recebidos ela avança para simulação);
+ * - pendência é um retorno do tipo exigência, e só nasce da análise;
+ * - envio só sai da simulação;
+ * - `AvancarEtapaBancaria` só aceita DOCUMENTACAO_ENVIADA → EM_ANALISE.
+ */
+const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
+	DOCUMENTOS_RECEBIDOS: ['CADASTRAR_SIMULACAO'],
+	SIMULACAO: ['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'],
+	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
+	EM_ANALISE: ['REGISTRAR_RETORNO', 'CRIAR_PENDENCIA'],
+	PENDENCIA: ['REGISTRAR_RETORNO'],
+}
+
+export async function visaoGeralDoCorrespondente(
+	agora: Date,
+	correspondenteId: string,
+): Promise<VisaoGeralDoCorrespondenteLida> {
+	const MEUS = sql`
+		with meus as (
+			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente,
+				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				p.protocolo, p.atualizado_em, p.etapa::text as etapa,
+				case p.etapa
+					when 'DOCUMENTOS_RECEBIDOS' then 'SIMULAR'
+					when 'SIMULACAO' then 'ENVIAR'
+					when 'DOCUMENTACAO_ENVIADA' then 'EM_ANALISE'
+					else p.etapa::text
+				end as situacao
+			from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			join cliente c on c.id = n.cliente_id
+			join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+			where p.encerrado_em is null and n.correspondente_id = ${correspondenteId}
+		)
+	`
+	const [n] = (
+		await db.execute<{
+			total: number
+			simular: number
+			enviar: number
+			em_analise: number
+			mais_antigo: string | Date | null
+			pendencias: number
+			paradas: number
+		}>(sql`
+			${MEUS}
+			select
+				count(*)::int as total,
+				count(*) filter (where situacao = 'SIMULAR')::int as simular,
+				count(*) filter (where situacao = 'ENVIAR')::int as enviar,
+				count(*) filter (where situacao = 'EM_ANALISE')::int as em_analise,
+				min(atualizado_em) filter (where situacao = 'EM_ANALISE') as mais_antigo,
+				count(*) filter (where situacao = 'PENDENCIA')::int as pendencias,
+				count(*) filter (
+					where situacao = 'PENDENCIA' and atualizado_em < ${new Date(agora.getTime() - PENDENCIA_PARADA_MS)}
+				)::int as paradas
+			from meus
+		`)
+	).rows
+
+	// O que espera ele, depois pendência, depois análise, depois o resto; parado há mais tempo primeiro.
+	const linhas = (
+		await db.execute<{
+			id: string
+			cliente: string
+			unidade: string
+			protocolo: string | null
+			atualizado_em: string | Date
+			etapa: string
+			situacao: SituacaoDoCorrespondente
+		}>(sql`
+			${MEUS}
+			select * from meus
+			order by
+				case situacao when 'SIMULAR' then 0 when 'ENVIAR' then 0 when 'PENDENCIA' then 1 when 'EM_ANALISE' then 2 else 3 end,
+				atualizado_em asc, id
+			limit ${LINHAS_DA_VISAO_GERAL}
+		`)
+	).rows
+
+	return {
+		indicadores: {
+			esperamVoce: { simular: n?.simular ?? 0, enviar: n?.enviar ?? 0 },
+			emAnalise: { total: n?.em_analise ?? 0, maisAntigoDesdeEm: data(n?.mais_antigo) },
+			pendencias: { total: n?.pendencias ?? 0, paradasHaMaisDe3Dias: n?.paradas ?? 0 },
+		},
+		total: n?.total ?? 0,
+		processos: linhas.map(l => ({
+			id: l.id,
+			cliente: l.cliente,
+			unidade: l.unidade,
+			protocolo: l.protocolo,
+			paradoDesdeEm: data(l.atualizado_em) as Date,
+			etapa: l.etapa,
+			situacao: l.situacao,
+			acao: ACAO_DA_SITUACAO[l.situacao],
+		})),
+	}
+}
+
+export async function processoDoCorrespondente(
+	id: string,
+	correspondenteId: string,
+): Promise<ProcessoDoCorrespondenteLido | null> {
+	const [p] = (
+		await db.execute<{
+			id: string
+			cliente_id: string
+			cliente: string
+			protocolo: string | null
+			enviado_em: string | Date | null
+			etapa: string
+			atualizado_em: string | Date
+			criado_em: string | Date
+			unidade: string
+			corretor: string
+		}>(sql`
+			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
+				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em,
+				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				cor.nome as corretor
+			from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			join cliente c on c.id = n.cliente_id
+			join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+			join usuario cor on cor.id = n.corretor_id
+			where p.id = ${id} and n.correspondente_id = ${correspondenteId}
+		`)
+	).rows
+	if (!p) return null
+
+	const { etapas, quando } = await etapasDoProcesso(p.id, p.etapa, p.criado_em)
+
+	const simulacoes = (
+		await db.execute<{
+			id: string
+			registrada_em: string | Date
+			registrada_por: string
+			valor_unidade: string
+			renda_considerada: string
+			entrada: string
+			subsidio: string
+			fgts: string
+			valor_financiado: string
+			prazo_meses: number
+			parcela_estimada: string
+		}>(sql`
+			select s.id, s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
+				s.entrada::text, s.subsidio::text, s.fgts::text, s.valor_financiado::text, s.prazo_meses,
+				s.parcela_estimada::text
+			from simulacao s join usuario u on u.id = s.registrada_por
+			where s.processo_id = ${id}
+			order by s.registrada_em desc, s.id
+		`)
+	).rows.map((s, i) => ({
+		id: s.id,
+		registradaEm: data(s.registrada_em) as Date,
+		registradaPor: s.registrada_por,
+		valorUnidade: s.valor_unidade,
+		rendaConsiderada: s.renda_considerada,
+		entrada: s.entrada,
+		subsidio: s.subsidio,
+		fgts: s.fgts,
+		valorFinanciado: s.valor_financiado,
+		prazoMeses: Number(s.prazo_meses),
+		parcelaEstimada: s.parcela_estimada,
+		vigente: i === 0,
+	}))
+
+	const retornos = (
+		await db.execute<{
+			id: string
+			tipo: ProcessoDoCorrespondenteLido['retornos'][number]['tipo']
+			descricao: string
+			recebido_em: string | Date
+			resolvido_em: string | Date | null
+		}>(sql`
+			select id, tipo, descricao, recebido_em, resolvido_em from retorno_caixa
+			where processo_id = ${id}
+			order by recebido_em desc, id
+		`)
+	).rows.map(r => ({
+		id: r.id,
+		tipo: r.tipo,
+		descricao: r.descricao,
+		recebidoEm: data(r.recebido_em) as Date,
+		resolvidoEm: data(r.resolvido_em),
+	}))
+
+	// O mais recente de cada tipo; `order by tipo` num enum do Postgres é a ordem do enum.
+	const documentos = (
+		await db.execute<{
+			id: string
+			tipo: string
+			situacao: SituacaoDeDocumentoLida
+			enviado_em: string | Date
+		}>(sql`
+			select distinct on (tipo) id, tipo, situacao, enviado_em from documento
+			where cliente_id = ${p.cliente_id} and situacao <> 'ENVIANDO'
+			order by tipo, enviado_em desc, tentativa desc
+		`)
+	).rows.map(d => ({ id: d.id, tipo: d.tipo, situacao: d.situacao, enviadoEm: data(d.enviado_em) as Date }))
+
+	const [docs] = (
+		await db.execute<{ quantidade: number; ultimo_anexado_por: string | null }>(sql`
+			select
+				(select count(*) from documento where cliente_id = ${p.cliente_id} and situacao <> 'ENVIANDO')::int as quantidade,
+				(select a.nome from documento d left join usuario a on a.id = d.anexado_por
+					where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO'
+					order by d.enviado_em desc limit 1) as ultimo_anexado_por
+		`)
+	).rows
+
+	const vigente = simulacoes[0]
+	return {
+		processo: {
+			id: p.id,
+			cliente: p.cliente,
+			protocolo: p.protocolo,
+			etapa: p.etapa,
+			naEtapaDesdeEm: data(p.atualizado_em) as Date,
+			unidade: p.unidade,
+			corretor: p.corretor,
+		},
+		contagem: { documentos: documentos.length, simulacoes: simulacoes.length, retornos: retornos.length },
+		etapas,
+		complemento: {
+			documentos: { quantidade: docs?.quantidade ?? 0, ultimoAnexadoPor: docs?.ultimo_anexado_por ?? null },
+			simulacao: vigente ? { parcelaEstimada: vigente.parcelaEstimada } : null,
+			envio: { protocolo: p.protocolo, enviadoEm: data(p.enviado_em) },
+			analise: {
+				desdeEm: quando.get('EM_ANALISE') ?? null,
+				ultimoRetornoEm: retornos[0]?.recebidoEm ?? null,
+			},
+		},
+		acoes: [...(ACOES_DA_ETAPA[p.etapa] ?? [])],
+		simulacoes,
+		retornos,
+		documentos,
+	}
+}
+
+export async function documentoEmRevisao(
+	id: string,
+	correspondenteId: string,
+): Promise<DocumentoEmRevisaoLido | null> {
+	const [d] = (
+		await db.execute<{
+			id: string
+			tipo: string
+			situacao: SituacaoDeDocumentoLida
+			cliente: string
+			anexado_por: string | null
+			origem: 'APP' | 'WHATSAPP'
+			enviado_em: string | Date
+			tamanho_bytes: number
+			nome_arquivo: string
+			tentativa: number
+			anterior_devolvida_em: string | Date | null
+			processo_id: string | null
+		}>(sql`
+			select d.id, d.tipo, d.situacao, coalesce(c.nome, 'Cliente sem nome') as cliente, a.nome as anexado_por,
+				d.origem, d.enviado_em, d.tamanho_bytes, d.nome_arquivo, d.tentativa,
+				-- A tentativa anterior é a do mesmo par (cliente, tipo, negociação) que conta a tentativa.
+				(select coalesce(ant.revisado_em, ant.updated_at) from documento ant
+					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo
+					and ant.negociacao_id is not distinct from d.negociacao_id
+					and ant.tentativa < d.tentativa and ant.situacao = 'DEVOLVIDO'
+					order by ant.tentativa desc limit 1) as anterior_devolvida_em,
+				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
+					where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+					order by p.criado_em desc limit 1) as processo_id
+			from documento d
+			join cliente c on c.id = d.cliente_id
+			left join usuario a on a.id = d.anexado_por
+			where d.id = ${id} and d.situacao <> 'ENVIANDO'
+			and exists (
+				select 1 from negociacao n where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+			)
+		`)
+	).rows
+	if (!d) return null
+	return {
+		id: d.id,
+		tipo: d.tipo,
+		situacao: d.situacao,
+		cliente: d.cliente,
+		anexadoPor: d.anexado_por,
+		origem: d.origem,
+		enviadoEm: data(d.enviado_em) as Date,
+		tamanhoBytes: Number(d.tamanho_bytes),
+		nomeArquivo: d.nome_arquivo,
+		tentativa: Number(d.tentativa),
+		anteriorDevolvidaEm: d.tentativa > 1 ? data(d.anterior_devolvida_em) : null,
+		processoId: d.processo_id,
+	}
+}
+
+export async function disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida> {
+	const mes = mesCivil(agora)
+	const carga = (quem: SQL) => sql`(
+		select count(*) from processo_caixa p join negociacao n on n.id = p.negociacao_id
+		where n.correspondente_id = ${quem} and p.encerrado_em is null
+	)::int`
+	// Concluído = chegou a contrato emitido no mês, pela trilha — a técnica dos indicadores da A07.
+	const concluidos = (quem: SQL) => sql`(
+		select count(distinct ev.entidade_id) from evento_auditoria ev
+		join processo_caixa p on p.id = ev.entidade_id
+		join negociacao n on n.id = p.negociacao_id
+		where ev.entidade = 'processo_caixa' and ev.dados ->> 'etapa' = 'CONTRATO_EMITIDO'
+		and ev.em >= ${mes.inicio} and ev.em < ${mes.fim} and n.correspondente_id = ${quem}
+	)::int`
+
+	const [eu] = (
+		await db.execute<{ disponivel: boolean; processos: number; concluidos: number }>(sql`
+			select u.disponivel, ${carga(sql`u.id`)} as processos, ${concluidos(sql`u.id`)} as concluidos
+			from usuario u where u.id = ${correspondenteId}
+		`)
+	).rows
+
+	const equipe = (
+		await db.execute<{ id: string; nome: string; processos: number; concluidos: number }>(sql`
+			select u.id, u.nome, ${carga(sql`u.id`)} as processos, ${concluidos(sql`u.id`)} as concluidos
+			from usuario u where u.ativo and u.papel = 'CORRESPONDENTE'
+			order by processos desc, u.nome
+		`)
+	).rows
+
+	/**
+	 * Tempo de análise: da primeira chegada a EM_ANALISE até o primeiro evento seguinte em
+	 * outra etapa, nos processos dele que já saíram. Quem ainda está em análise não entra.
+	 */
+	const [analise] = (
+		await db.execute<{ dias: number | null }>(sql`
+			with chegada as (
+				select ev.entidade_id, min(ev.em) as em from evento_auditoria ev
+				join processo_caixa p on p.id = ev.entidade_id
+				join negociacao n on n.id = p.negociacao_id
+				where ev.entidade = 'processo_caixa' and ev.dados ->> 'etapa' = 'EM_ANALISE'
+				and n.correspondente_id = ${correspondenteId}
+				group by ev.entidade_id
+			),
+			saida as (
+				select ch.em as chegou, (
+					select min(ev.em) from evento_auditoria ev
+					where ev.entidade = 'processo_caixa' and ev.entidade_id = ch.entidade_id
+					and ev.em > ch.em and ev.dados ->> 'etapa' <> 'EM_ANALISE'
+				) as saiu
+				from chegada ch
+			)
+			select round(avg(extract(epoch from (saiu - chegou)) / 86400))::int as dias
+			from saida where saiu is not null
+		`)
+	).rows
+
+	const processosAtivos = eu?.processos ?? 0
+	const maior = Math.max(0, ...equipe.map(e => e.processos))
+	return {
+		disponivel: eu?.disponivel ?? false,
+		processosAtivos,
+		// Sem nenhum processo aberto ninguém "tem a maior carga", nem num empate em zero.
+		maiorCarga: processosAtivos > 0 && processosAtivos >= maior,
+		concluidosNoMes: eu?.concluidos ?? 0,
+		mediaConcluidosDaEquipe: equipe.length
+			? Math.round(equipe.reduce((soma, e) => soma + e.concluidos, 0) / equipe.length)
+			: 0,
+		tempoMedioDeAnaliseDias: analise?.dias ?? null,
+		equipe: equipe.map(e => ({
+			id: e.id,
+			nome: e.nome,
+			processos: e.processos,
+			voce: e.id === correspondenteId,
+		})),
+	}
+}

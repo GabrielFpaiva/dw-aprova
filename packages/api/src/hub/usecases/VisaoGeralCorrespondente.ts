@@ -1,0 +1,57 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { Relogio } from '@hub/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ACOES_DA_VISAO_GERAL, LeiturasDoHub, SITUACOES_DO_CORRESPONDENTE } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+import { correspondenteDe } from './recorte'
+
+export const VisaoGeralCorrespondenteInputSchema = z.object({})
+
+export const VisaoGeralCorrespondenteOutputSchema = z.object({
+	indicadores: z.object({
+		esperamVoce: z.object({ simular: z.number(), enviar: z.number() }),
+		emAnalise: z.object({ total: z.number(), maisAntigoDesdeEm: z.date().nullable() }),
+		pendencias: z.object({ total: z.number(), paradasHaMaisDe3Dias: z.number() }),
+	}),
+	total: z.number(),
+	processos: z.array(
+		z.object({
+			id: z.string(),
+			cliente: z.string(),
+			unidade: z.string(),
+			protocolo: z.string().nullable(),
+			paradoDesdeEm: z.date(),
+			etapa: z.string(),
+			situacao: z.enum(SITUACOES_DO_CORRESPONDENTE),
+			acao: z.enum(ACOES_DA_VISAO_GERAL),
+		}),
+	),
+})
+
+/** C01 · Visão geral do correspondente: os processos abertos dele, o que espera ele primeiro. */
+@injectable()
+export class VisaoGeralCorrespondente extends Handler<
+	typeof VisaoGeralCorrespondenteInputSchema,
+	typeof VisaoGeralCorrespondenteOutputSchema
+> {
+	readonly name = 'hub_visao_geral_correspondente'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	readonly inputSchema = VisaoGeralCorrespondenteInputSchema
+	readonly outputSchema = VisaoGeralCorrespondenteOutputSchema
+
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly relogio: Relogio,
+	) {
+		super()
+	}
+
+	protected handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.visaoGeralDoCorrespondente(this.relogio.agora(), correspondenteDe(ctx))
+	}
+}
