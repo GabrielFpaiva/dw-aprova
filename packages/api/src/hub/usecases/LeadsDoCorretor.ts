@@ -27,7 +27,7 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR),
 			podeLiberar: z.boolean(),
-			podeRegistrarContato: z.boolean(),
+			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
 		}),
 	),
 })

@@ -154,6 +154,19 @@ export async function visaoGeralDoCorretor(
 }
 
 /**
+ * Para onde "Registrar" move o lead, um passo por vez. `EM_AVALIACAO` e `RECUPERADO` não têm
+ * destino: o primeiro só sai por liberação ou encerramento, e o segundo é terminal.
+ */
+const PROXIMO_CONTATO: Record<EstadoNaFilaDoCorretor, EstadoNaFilaDoCorretor | null> = {
+	NOVO: 'CONTATO_PENDENTE',
+	CONTATO_PENDENTE: 'CONTATO_REALIZADO',
+	CONTATO_REALIZADO: 'EM_AVALIACAO',
+	EM_AVALIACAO: null,
+	RECUPERADO: null,
+	SEM_POSSIBILIDADE: 'CONTATO_PENDENTE',
+}
+
+/**
  * B02 · Meus leads. Mesma régua da A02 — quem já tem negociação viva não está "para recuperar" —
  * recortada na carteira, e com `SEM_POSSIBILIDADE` à vista, porque quem reabre o lead é o corretor.
  *
@@ -216,7 +229,7 @@ export async function leadsDoCorretor(
 			estado: linha.estado,
 			// `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` precisa voltar para a fila antes.
 			podeLiberar: linha.estado !== 'SEM_POSSIBILIDADE' && linha.estado !== 'RECUPERADO',
-			podeRegistrarContato: linha.estado !== 'RECUPERADO',
+			proximoContato: PROXIMO_CONTATO[linha.estado],
 		})),
 	}
 }

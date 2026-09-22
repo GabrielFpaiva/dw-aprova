@@ -1947,3 +1947,61 @@ a.dwhub-linha-acao:hover {
 	flex-shrink: 0;
 	color: var(--text-muted);
 }
+
+/* Área de texto com ícone (B03 · Motivo da liberação): o C · Campo esticado para 88 de altura */
+.dwhub-area-texto-caixa {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	padding: 14px 16px;
+	background: var(--surface);
+	border-radius: var(--radius-ctrl);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-muted);
+}
+
+.dwhub-area-texto-caixa:focus-within {
+	outline: 2px solid var(--navy);
+}
+
+.dwhub-area-texto-caixa svg {
+	flex-shrink: 0;
+}
+
+.dwhub-area-texto-caixa textarea {
+	height: 100% !important;
+	padding: 0;
+	outline: 0;
+	color: var(--text-primary);
+	font-size: 15px;
+}
+
+/* Diálogo sobre uma lista (B03): o pen o põe mais alto que o da C07 */
+.dwhub-fundo-escurecido[data-topo="195"] {
+	padding-top: 195px;
+}
+
+/* Ícone do diálogo no tom da ação (B03 · Liberar continuação, em $warn) */
+.dwhub-dialogo-icone[data-tom="warn"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+/* A coluna AÇÕES da B02: dois links verdes lado a lado */
+.dwhub-tabela-acoes {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+}
+
+/* Corpo do diálogo da B03: gap 18 e o texto corrido, sem o recuo do ícone da C07 */
+.dwhub-dialogo-corpo[data-respiro="18"] {
+	gap: 18px;
+}
+
+.dwhub-dialogo-explicacao {
+	color: var(--text-secondary);
+	font-size: 15px;
+	line-height: 1.55;
+}

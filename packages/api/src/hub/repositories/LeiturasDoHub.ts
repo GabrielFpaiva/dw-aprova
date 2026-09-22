@@ -434,7 +434,12 @@ export interface LeadDoCorretorLido {
 	estado: EstadoNaFilaDoCorretor
 	/** O encerrado não se libera: primeiro volta para a fila (B02, coluna AÇÕES). */
 	podeLiberar: boolean
-	podeRegistrarContato: boolean
+	/**
+	 * Para onde o botão "Registrar" leva este lead, ou null quando o domínio não tem para onde —
+	 * hoje `EM_AVALIACAO`, que só sai por liberação ou encerramento (`Lead.TRANSICOES`). O pen
+	 * desenha "Registrar" nessa linha; ver a lacuna na spec.
+	 */
+	proximoContato: EstadoNaFilaDoCorretor | null
 }
 
 export interface LeadsDoCorretorLidos {

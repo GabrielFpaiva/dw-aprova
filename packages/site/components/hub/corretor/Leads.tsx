@@ -1,0 +1,222 @@
+import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
+import { Abas } from '../Abas'
+import { AreaDeTexto } from '../AreaDeTexto'
+import { Botao } from '../Botao'
+import { Busca } from '../Busca'
+import { Cabecalho } from '../Cabecalho'
+import { Nota } from '../Nota'
+import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
+import { Selo, type TomSelo } from '../Selo'
+import { Tabela } from '../Tabela'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+
+/** Os estados que a fila do corretor mostra — a A02 troca `SEM_POSSIBILIDADE` por `RECUPERADO`. */
+export type EstadoDoLead =
+	| 'NOVO'
+	| 'CONTATO_PENDENTE'
+	| 'CONTATO_REALIZADO'
+	| 'EM_AVALIACAO'
+	| 'RECUPERADO'
+	| 'SEM_POSSIBILIDADE'
+
+export type AbaDeLeads = 'TODOS' | EstadoDoLead
+
+const ESTADO: Record<EstadoDoLead, { rotulo: string; tom: TomSelo }> = {
+	NOVO: { rotulo: 'Novo', tom: 'info' },
+	CONTATO_PENDENTE: { rotulo: 'Contato pendente', tom: 'danger' },
+	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'warn' },
+	EM_AVALIACAO: { rotulo: 'Em avaliação', tom: 'warn' },
+	RECUPERADO: { rotulo: 'Recuperado', tom: 'green' },
+	SEM_POSSIBILIDADE: { rotulo: 'Sem possibilidade', tom: 'neutro' },
+}
+
+/** As abas da B02, na ordem do pen. */
+const ABAS: EstadoDoLead[] = [
+	'NOVO',
+	'CONTATO_PENDENTE',
+	'CONTATO_REALIZADO',
+	'EM_AVALIACAO',
+	'SEM_POSSIBILIDADE',
+]
+
+export interface LeadDoCorretor {
+	id: string
+	nome: string
+	/** Já mascarado: "•••.318.•••-••" */
+	cpf: string
+	/** "Restrição no CPF"; travessão enquanto o domínio não guarda o motivo. */
+	motivo: string
+	/** "2 d" */
+	espera: string
+	estado: EstadoDoLead
+	podeLiberar: boolean
+	/** O rótulo de "Registrar"/"Reabrir", ou null quando o lead não tem próximo contato. */
+	contato: string | null
+}
+
+export interface LeadsDoCorretorProps {
+	iniciais: string
+	/** "7 pessoas bloqueadas na simulação que ainda podem virar cliente" */
+	subtitulo: string
+	contagem: Record<AbaDeLeads, number>
+	abaAtiva: AbaDeLeads
+	busca: string
+	leads: LeadDoCorretor[]
+	/** Aberto, vira a B03 por cima da lista. */
+	liberacao?: LiberacaoProps
+	aoTrocarAba?: (aba: AbaDeLeads) => void
+	aoBuscar?: (texto: string) => void
+	aoLiberar?: (id: string) => void
+	aoRegistrarContato?: (id: string) => void
+}
+
+/** B02 · Corretor — meus leads (K18Emj). */
+export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
+	const { contagem } = props
+	return (
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_CORRETOR,
+				ativa: 'leads',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Registrar contato', icone: PhoneCall },
+			}}
+		>
+			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
+				<Seletor icone={Funnel} rotulo="Todos os status" />
+			</Cabecalho>
+			<Abas
+				ativa={props.abaAtiva}
+				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeLeads)}
+				abas={[
+					{ id: 'TODOS', rotulo: 'Todos', contagem: contagem.TODOS },
+					...ABAS.map(estado => ({
+						id: estado,
+						rotulo: ESTADO[estado].rotulo,
+						contagem: contagem[estado],
+					})),
+				]}
+			>
+				<Busca placeholder="Buscar lead" largura={300} valor={props.busca} aoMudar={props.aoBuscar} />
+			</Abas>
+			<Painel
+				titulo="Fila de leads"
+				subtitulo="Sua carteira · liberar a continuação não precisa de aprovação"
+				acao={{ rotulo: 'Como funciona', href: '/dwhub/ajuda/leads' }}
+			>
+				<Tabela
+					respiro={12}
+					colunas={[
+						{ rotulo: 'LEAD', destaque: true },
+						{ rotulo: 'CPF', largura: 140 },
+						{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220 },
+						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
+						{ rotulo: 'STATUS', largura: 170 },
+						{ rotulo: 'AÇÕES', largura: 190 },
+					]}
+					linhas={props.leads.map(lead => ({
+						id: lead.id,
+						celulas: [
+							lead.nome,
+							lead.cpf,
+							lead.motivo,
+							lead.espera,
+							<Selo key="estado" tom={ESTADO[lead.estado].tom}>
+								{ESTADO[lead.estado].rotulo}
+							</Selo>,
+							<span key="acoes" className="dwhub-tabela-acoes">
+								{lead.contato ? (
+									<button
+										type="button"
+										className="dwhub-link"
+										data-slot="link"
+										onClick={() => props.aoRegistrarContato?.(lead.id)}
+									>
+										{lead.contato}
+									</button>
+								) : null}
+								{lead.podeLiberar ? (
+									<button
+										type="button"
+										className="dwhub-link"
+										data-slot="link"
+										onClick={() => props.aoLiberar?.(lead.id)}
+									>
+										Liberar
+									</button>
+								) : null}
+							</span>,
+						],
+					}))}
+				/>
+			</Painel>
+			{props.liberacao ? <Liberacao {...props.liberacao} /> : null}
+		</TelaHub>
+	)
+}
+
+export interface LiberacaoProps {
+	/** "Ana Paula Moreira · CPF •••.318.•••-••" */
+	lead: string
+	/** "O lead foi bloqueado na simulação por restrição no CPF. …" */
+	explicacao: string
+	motivo: string
+	/** "Registro imutável · 3 de setembro, 09:48 · Marina Souza" */
+	registro: string
+	liberando?: boolean
+	erro?: string
+	aoEscrever?: (motivo: string) => void
+	aoCancelar?: () => void
+	aoConfirmar?: () => void
+}
+
+/**
+ * B03 · Liberar continuação (ZcQjY), o diálogo sobre a B02. O motivo é obrigatório porque é ele
+ * que vai para a auditoria: sem texto, o botão não habilita.
+ */
+export function Liberacao(props: LiberacaoProps) {
+	const faltaMotivo = !props.motivo.trim()
+	return (
+		<div className="dwhub-fundo-escurecido" data-topo="195">
+			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+				<header className="dwhub-dialogo-cabecalho">
+					<span className="dwhub-dialogo-icone" data-tom="warn">
+						<KeyRound size={21} />
+					</span>
+					<div className="dwhub-dialogo-copy">
+						<h2 id="dwhub-dialogo-titulo">Liberar continuação</h2>
+						<p>{props.lead}</p>
+					</div>
+				</header>
+				<div className="dwhub-dialogo-corpo" data-respiro="18">
+					<p className="dwhub-dialogo-explicacao">{props.explicacao}</p>
+					<AreaDeTexto
+						rotulo="Motivo da liberação (obrigatório)"
+						icone={MessageSquareText}
+						altura={88}
+						ajuda={props.erro ?? 'Registrado na auditoria · visível ao administrador geral.'}
+						value={props.motivo}
+						onChange={e => props.aoEscrever?.(e.target.value)}
+					/>
+					<Nota icone={ShieldCheck}>{props.registro}</Nota>
+				</div>
+				<footer className="dwhub-dialogo-rodape">
+					<Botao variante="secundario" aoClicar={props.aoCancelar}>
+						Cancelar
+					</Botao>
+					<Botao
+						variante="primario"
+						icone={KeyRound}
+						desabilitado={faltaMotivo || props.liberando}
+						aoClicar={props.aoConfirmar}
+					>
+						{props.liberando ? 'Liberando…' : 'Liberar continuação'}
+					</Botao>
+				</footer>
+			</div>
+		</div>
+	)
+}

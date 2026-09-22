@@ -103,8 +103,18 @@ describe('hub · B02 leads do corretor', () => {
 		const pendente = leads.find(l => l.cliente === 'Pendente')
 
 		expect(encerrado?.podeLiberar).toBe(false)
-		expect(encerrado?.podeRegistrarContato).toBe(true)
+		expect(encerrado?.proximoContato).toBe('CONTATO_PENDENTE')
 		expect(pendente?.podeLiberar).toBe(true)
+		expect(pendente?.proximoContato).toBe('CONTATO_REALIZADO')
+	})
+
+	it('em avaliação não tem para onde registrar: só liberar ou encerrar', async () => {
+		await lead('Avaliação', 'EM_AVALIACAO')
+
+		const { leads } = await ler()
+
+		expect(leads[0]?.proximoContato).toBeNull()
+		expect(leads[0]?.podeLiberar).toBe(true)
 	})
 
 	it('quem já tem negociação viva saiu da fila', async () => {

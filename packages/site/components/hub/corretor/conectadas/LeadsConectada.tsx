@@ -1,0 +1,135 @@
+'use client'
+
+import { PhoneCall } from 'lucide-react'
+import { useState } from 'react'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
+import { LeadsDoCorretor } from '../Leads'
+import { NAVBAR_DO_CORRETOR } from './navbar'
+
+/** O que `GET /hub/corretor/leads` devolve (LeadsDoCorretorOutputSchema, na API). */
+interface LeadsLidos {
+	contagem: Record<AbaDeLeads, number>
+	leads: {
+		id: string
+		clienteId: string
+		cliente: string
+		cpf: string
+		motivoDoBloqueio: null
+		esperandoDesdeEm: Date
+		estado: EstadoDoLead
+		podeLiberar: boolean
+		proximoContato: EstadoDoLead | null
+	}[]
+}
+
+/** O rótulo do botão de contato: reabrir é o que o corretor faz com o que ele mesmo encerrou. */
+const rotuloDoContato = (estado: EstadoDoLead, proximo: EstadoDoLead | null) =>
+	proximo === null ? null : estado === 'SEM_POSSIBILIDADE' ? 'Reabrir' : 'Registrar'
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/** B02 e B03 ligadas à API. */
+export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
+	const [aba, setAba] = useState<AbaDeLeads>('TODOS')
+	const [busca, setBusca] = useState('')
+	const [liberando, setLiberando] = useState<string | null>(null)
+	const [motivo, setMotivo] = useState('')
+	const [enviando, setEnviando] = useState(false)
+	const [erro, setErro] = useState<string | undefined>()
+
+	const leitura = useLeitura<LeadsLidos>(`/hub/corretor/leads${aba === 'TODOS' ? '' : `?estado=${aba}`}`)
+	const navbar = {
+		ativa: 'leads' as const,
+		iniciais,
+		...NAVBAR_DO_CORRETOR,
+		acao: { rotulo: 'Registrar contato', icone: PhoneCall },
+	}
+
+	const dados = leitura.estado === 'pronta' ? leitura.dados : null
+	const agora = new Date()
+	/** A busca é local: a fila é da carteira de um corretor só, e cabe inteira na tela. */
+	const procurado = busca.trim().toLowerCase()
+	const linhas: LeadDoCorretor[] =
+		dados?.leads
+			.filter(l => !procurado || l.cliente.toLowerCase().includes(procurado) || l.cpf.includes(procurado))
+			.map(l => ({
+				id: l.id,
+				nome: l.cliente,
+				cpf: l.cpf,
+				// O domínio não guarda o motivo do bloqueio; ver a lacuna na spec.
+				motivo: l.motivoDoBloqueio ?? '—',
+				espera: duracaoDesde(l.esperandoDesdeEm, agora),
+				estado: l.estado,
+				podeLiberar: l.podeLiberar,
+				contato: rotuloDoContato(l.estado, l.proximoContato),
+			})) ?? []
+
+	if (!dados)
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+
+	const escolhido = dados.leads.find(l => l.id === liberando)
+
+	const fechar = () => {
+		setLiberando(null)
+		setMotivo('')
+		setErro(undefined)
+	}
+
+	const confirmar = async () => {
+		if (!escolhido) return
+		setEnviando(true)
+		setErro(undefined)
+		try {
+			await chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } })
+			fechar()
+			leitura.recarregar()
+		} catch (falha) {
+			setErro(
+				falha instanceof ErroDaApi && falha.codigo === 'JORNADA_NAO_ENCONTRADA'
+					? 'Este lead está sem jornada no app. Avise o administrador antes de liberar.'
+					: 'Não foi possível liberar agora. Tente de novo.',
+			)
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	const registrarContato = async (id: string) => {
+		const lead = dados.leads.find(l => l.id === id)
+		if (!lead?.proximoContato) return
+		await chamarApi(`/leads/${id}/contato`, { metodo: 'PATCH', corpo: { estado: lead.proximoContato } })
+		leitura.recarregar()
+	}
+
+	return (
+		<LeadsDoCorretor
+			iniciais={iniciais}
+			subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
+			contagem={dados.contagem}
+			abaAtiva={aba}
+			busca={busca}
+			leads={linhas}
+			aoTrocarAba={setAba}
+			aoBuscar={setBusca}
+			aoLiberar={setLiberando}
+			aoRegistrarContato={registrarContato}
+			liberacao={
+				escolhido && {
+					lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
+					explicacao:
+						'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
+					motivo,
+					registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
+					liberando: enviando,
+					erro,
+					aoEscrever: setMotivo,
+					aoCancelar: fechar,
+					aoConfirmar: confirmar,
+				}
+			}
+		/>
+	)
+}
