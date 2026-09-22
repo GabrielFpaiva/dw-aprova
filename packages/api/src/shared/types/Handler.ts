@@ -3,6 +3,7 @@ import { gravarEventos } from '@shared/auditoria/gravar'
 import type { AuthErrors } from '@shared/auth/AuthErrors'
 import type { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
+import { despacharNotificacoes } from '@shared/notificacao/despacho'
 import type { infer as Infer, ZodType } from 'zod'
 import { BaseError } from './BaseError'
 import type { ExecutionContext } from './ExecutionContext'
@@ -39,6 +40,27 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 	async execute(input: unknown, ctx: ExecutionContext = {}): Promise<Infer<TOutput>> {
 		this.autorizar(ctx)
 		const parsed = this.inputSchema.parse(input) as Infer<TInput>
+
+		/**
+		 * A fila de notificações a despachar é **herdada** por usecase aninhado — o contrário do
+		 * registro de auditoria. Quem a abre é o primeiro `execute` da cadeia que não recebeu
+		 * transação de fora: só ele sabe que as transações da ação já foram confirmadas quando o
+		 * `handle` termina. Chamado com `ctx.tx` e sem fila, não despacha; as linhas ficam
+		 * `PENDENTE` para a rotina da parte 3.
+		 *
+		 * O despacho roda no `finally`: uma transação curta já confirmada avisa mesmo se o `handle`
+		 * lançar depois dela, e o que foi desfeito não está mais no banco para ser enviado.
+		 */
+		if (ctx.tx || ctx.notificacoesPendentes) return this.executarComAuditoria(parsed, ctx)
+		const fila: string[] = []
+		try {
+			return await this.executarComAuditoria(parsed, { ...ctx, notificacoesPendentes: fila })
+		} finally {
+			await despacharNotificacoes(fila)
+		}
+	}
+
+	private async executarComAuditoria(parsed: Infer<TInput>, ctx: ExecutionContext): Promise<Infer<TOutput>> {
 		if (this.auditoria === 'somente-leitura') {
 			return this.outputSchema.parse(await this.handle(parsed, ctx)) as Infer<TOutput>
 		}
@@ -73,6 +95,9 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 	 *
 	 * Chamado fora do `execute` (o `AvancarEtapa.peloFinanciamento`), grava do mesmo jeito e
 	 * conta na execução de quem chamou, pelo `ctx` que ela repassou.
+	 *
+	 * As notificações que o evento gerar entram na fila do `ctx`, e o `execute` que a abriu manda
+	 * os e-mails depois do commit.
 	 */
 	protected async auditar<A extends AcaoAuditada>(
 		this: { readonly name: A; readonly auditoria: 'registra' | 'somente-leitura'; readonly publico: boolean },
@@ -89,12 +114,13 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 		if (this.auditoria !== 'registra') {
 			throw new BaseError('AUDITORIA_FORA_DE_ESCRITA', { usecase: this.name })
 		}
-		await gravarEventos(
+		const notificacoes = await gravarEventos(
 			[{ acao: this.name, ...evento, dados: evento.dados as Record<string, unknown> }],
 			ctx,
 			this.publico,
 			tx,
 		)
+		ctx.notificacoesPendentes?.push(...notificacoes)
 		if (ctx.registroDeAuditoria) ctx.registroDeAuditoria.eventos += 1
 	}
 

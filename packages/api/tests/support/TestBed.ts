@@ -1,3 +1,4 @@
+import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { type InstanceRegistry, registerAll } from '@shared/types/Registry'
 import { type DependencyContainer, container as rootContainer } from 'tsyringe-neo'
 import { truncar } from './semear'
@@ -22,6 +23,16 @@ export class TestBed {
 		for (const registry of options.registries) {
 			registerAll(container, registry[mode])
 		}
+		/**
+		 * O `Handler` despacha pelo despacho definido, não pelo container (ver `despacho.ts`). Com
+		 * o `SHARED_REGISTRY`, é o deste container, com o `EmailProvider` dele; sem, fica nulo e as
+		 * notificações esperam `PENDENTE` — o teste que não olha e-mail não precisa montar um.
+		 */
+		definirDespacho(
+			container.isRegistered(DespachoDeNotificacoes, true)
+				? () => container.resolve(DespachoDeNotificacoes)
+				: null,
+		)
 		return new TestBed(container, mode, options.tables ?? [])
 	}
 
@@ -36,6 +47,7 @@ export class TestBed {
 	}
 
 	async destroy(): Promise<void> {
+		definirDespacho(null)
 		this.container.clearInstances()
 	}
 }

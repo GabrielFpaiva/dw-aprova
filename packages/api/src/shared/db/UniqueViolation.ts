@@ -50,4 +50,5 @@ export const CONSTRAINT = {
 	SOLICITACAO_UNIDADE_NOVA_PENDENTE_UNICA: 'solicitacao_unidade_nova_pendente_unica',
 	DOCUMENTO_TIPO_VIVO_UNICO: 'documento_tipo_vivo_unico',
 	VISITA_INTERESSE_VIVA_UNICA: 'visita_interesse_viva_unica',
+	NOTIFICACAO_EVENTO_DESTINATARIO_UNICO: 'notificacao_evento_destinatario_unico',
 } as const

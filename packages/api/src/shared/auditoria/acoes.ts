@@ -78,6 +78,13 @@ export const DADOS_POR_ACAO = {
 	}),
 	cancelar_visita: z.object({ estado: z.string(), motivo: z.string() }),
 	registrar_desfecho_da_visita: z.object({ compareceu: z.boolean(), estado: z.string() }),
+	// notificação — cada um mexe só na própria central; nenhuma tem cliente
+	marcar_notificacao_como_lida: z.object({ retomada: z.boolean() }),
+	marcar_todas_como_lidas: z.object({ quantidade: z.number() }),
+	editar_preferencias_de_notificacao: z.object({
+		tiposSemEmail: z.array(z.string()),
+		frequencia: z.string(),
+	}),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO

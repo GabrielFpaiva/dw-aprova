@@ -1,0 +1,181 @@
+import type { AcaoAuditada } from '@shared/auditoria/acoes'
+import type { EventoPendente } from '@shared/auditoria/gravar'
+import { Papel } from '@shared/auth/Papel'
+import {
+	cliente,
+	documento,
+	empreendimento,
+	interesse,
+	negociacao,
+	processoCaixa,
+	unidade,
+	usuario,
+} from '@shared/db/drizzle/schema'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { and, eq } from 'drizzle-orm'
+import type { TipoNotificacao } from './enums'
+import { CLIENTE_SEM_NOME, juntar, rotuloDocumento, rotuloSolicitacao, tituloDoRetorno } from './textos'
+
+/** Quem agiu, já resolvido pela gravação do evento — a regra não relê o `ctx`. */
+export interface AutorDoEvento {
+	tipo: 'USUARIO' | 'CLIENTE' | 'SISTEMA'
+	id: string | null
+	nome: string | null
+}
+
+/** O que uma ação avisa, e a quem. Tirar o autor e os inativos é da derivação, não da regra. */
+export interface Aviso {
+	tipo: TipoNotificacao
+	titulo: string
+	descricao: string
+	destinatarios: readonly string[]
+}
+
+/**
+ * Uma regra lê o que precisa pela transação da ação e diz o aviso — ou `null` quando a ação não
+ * avisa ninguém desta vez. Linha que não existe (repositório Mock, sem banco) também é `null`.
+ */
+type Regra = (evento: EventoPendente, autor: AutorDoEvento, tx: Transaction) => Promise<Aviso | null>
+
+async function administradoresAtivos(tx: Transaction): Promise<string[]> {
+	const linhas = await tx
+		.select({ id: usuario.id })
+		.from(usuario)
+		.where(and(eq(usuario.papel, Papel.ADMIN_GERAL), eq(usuario.ativo, true)))
+	return linhas.map(linha => linha.id)
+}
+
+/**
+ * O responsável, se ainda está ativo; senão os administradores gerais. Correspondente ou corretor
+ * desativado sem redistribuição não pode fazer o aviso sumir — o documento ficaria sem revisor e
+ * o retorno da Caixa sem ninguém que o leia.
+ */
+async function responsavelOuAdministradores(
+	responsavelId: string | null,
+	tx: Transaction,
+): Promise<string[]> {
+	if (responsavelId) {
+		const [ativo] = await tx
+			.select({ id: usuario.id })
+			.from(usuario)
+			.where(and(eq(usuario.id, responsavelId), eq(usuario.ativo, true)))
+		if (ativo) return [ativo.id]
+	}
+	return administradoresAtivos(tx)
+}
+
+async function nomeDoCliente(clienteId: string | null, tx: Transaction): Promise<string> {
+	if (!clienteId) return CLIENTE_SEM_NOME
+	const [linha] = await tx.select({ nome: cliente.nome }).from(cliente).where(eq(cliente.id, clienteId))
+	return linha?.nome ?? CLIENTE_SEM_NOME
+}
+
+async function unidadeDescrita(unidadeId: string, tx: Transaction): Promise<string | null> {
+	const [linha] = await tx
+		.select({ empreendimento: empreendimento.nome, bloco: unidade.bloco, numero: unidade.numero })
+		.from(unidade)
+		.innerJoin(empreendimento, eq(empreendimento.id, unidade.empreendimentoId))
+		.where(eq(unidade.id, unidadeId))
+	return linha ? juntar(linha.empreendimento, linha.bloco, linha.numero) : null
+}
+
+/**
+ * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação, ou o
+ * administrador geral. Sem negociação (onboarding), sem correspondente ou com ele inativo, sobra o
+ * administrador.
+ * Pedido repetido (`retomada`) e anexo que não chegou à revisão não avisam.
+ */
+const documentoParaRevisar: Regra = async (evento, autor, tx) => {
+	const { tipo, situacao, retomada } = evento.dados as { tipo: string; situacao: string; retomada?: boolean }
+	if (situacao !== 'AGUARDANDO_REVISAO' || retomada === true) return null
+
+	const [linha] = await tx
+		.select({ correspondenteId: negociacao.correspondenteId })
+		.from(documento)
+		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
+		.where(eq(documento.id, evento.entidadeId))
+	if (!linha) return null
+
+	const quem =
+		autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
+	return {
+		tipo: 'DOCUMENTO_PARA_REVISAR',
+		titulo: 'Documento para revisar',
+		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
+		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
+	}
+}
+
+/**
+ * O retorno avisa o corretor da negociação. A exigência é a tarefa dele ("pendência do
+ * correspondente") e gera só esse aviso — um evento, um aviso por pessoa. Corretor inativo passa
+ * o aviso aos administradores.
+ */
+const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
+	const { tipoRetorno } = evento.dados as { tipoRetorno: string }
+	const [linha] = await tx
+		.select({ corretorId: negociacao.corretorId, unidadeId: negociacao.unidadeId })
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+
+	const nome = await nomeDoCliente(evento.clienteId, tx)
+	const destinatarios = await responsavelOuAdministradores(linha.corretorId, tx)
+	if (tipoRetorno === 'EXIGENCIA') {
+		return {
+			tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+			titulo: 'Retorno da Caixa com exigência',
+			descricao: `${nome} · a Caixa pediu correção`,
+			destinatarios,
+		}
+	}
+	return {
+		tipo: 'RETORNO_DA_CAIXA',
+		titulo: tituloDoRetorno(tipoRetorno),
+		descricao: juntar(nome, await unidadeDescrita(linha.unidadeId, tx)),
+		destinatarios,
+	}
+}
+
+/**
+ * Sem corretor (o link sem código ainda não distribui) ou com ele inativo, o interesse não pode
+ * sumir: vai ao administrador.
+ */
+const interesseNovo: Regra = async (evento, _autor, tx) => {
+	const [linha] = await tx
+		.select({ corretorId: interesse.corretorId, unidadeId: interesse.unidadeId })
+		.from(interesse)
+		.where(eq(interesse.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'INTERESSE_NOVO',
+		titulo: 'Interesse novo',
+		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
+		destinatarios: await responsavelOuAdministradores(linha.corretorId, tx),
+	}
+}
+
+/** Troca, cancelamento e liberação de acesso esperam decisão do administrador geral. */
+const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
+	const { tipo } = evento.dados as { tipo: string }
+	return {
+		tipo: 'SOLICITACAO_ADMINISTRATIVA',
+		titulo: 'Solicitação administrativa',
+		descricao: `${autor.nome ?? 'Um corretor'} pediu ${rotuloSolicitacao(tipo)} para ${await nomeDoCliente(evento.clienteId, tx)}`,
+		destinatarios: await administradoresAtivos(tx),
+	}
+}
+
+/**
+ * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os
+ * dois tipos que faltam (`PROCESSO_PARADO`, `CLIENTE_SEM_CONTATO`) nascem das rotinas da parte 3.
+ */
+export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
+	confirmar_anexo: documentoParaRevisar,
+	confirmar_documento_do_onboarding: documentoParaRevisar,
+	registrar_retorno: retornoDaCaixa,
+	registrar_interesse: interesseNovo,
+	abrir_solicitacao: solicitacaoAdministrativa,
+}

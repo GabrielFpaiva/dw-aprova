@@ -9,6 +9,7 @@ import {
 import { Carimbador, MockCarimbador, PdfLibCarimbador } from '@shared/pdf'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
+import { DespachoDeNotificacoes } from './notificacao/despacho'
 import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from './storage'
 
 /**
@@ -24,6 +25,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: Carimbador, instance: MockCarimbador },
 		{ token: EmailProvider, instance: MockEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: MockRegistroDeAcessoNegado },
+		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 	],
 	integration: [
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
@@ -31,6 +33,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: Carimbador, instance: PdfLibCarimbador },
 		{ token: EmailProvider, instance: MockEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
+		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 	],
 	real: [
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
@@ -38,5 +41,6 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: Carimbador, instance: PdfLibCarimbador },
 		{ token: EmailProvider, instance: ResendEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
+		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 	],
 }

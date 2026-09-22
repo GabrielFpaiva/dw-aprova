@@ -1,0 +1,88 @@
+import { sql } from 'drizzle-orm'
+import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { eventoAuditoria } from './auditoria'
+import { usuario } from './usuario'
+
+/** Os sete alertas da tela `G04`. Cinco nascem de ações; os dois últimos, das rotinas da parte 3. */
+export const tipoNotificacao = pgEnum('tipo_notificacao', [
+	'DOCUMENTO_PARA_REVISAR',
+	'PENDENCIA_DO_CORRESPONDENTE',
+	'INTERESSE_NOVO',
+	'SOLICITACAO_ADMINISTRATIVA',
+	'RETORNO_DA_CAIXA',
+	'PROCESSO_PARADO',
+	'CLIENTE_SEM_CONTATO',
+])
+
+/**
+ * O e-mail de cada notificação, decidido quando ela nasce:
+ * `DESLIGADO` (a preferência tirou o tipo), `AGUARDANDO_RESUMO` (vai no resumo das 8 h, parte 3),
+ * `PENDENTE` → `ENVIADO` ou `FALHOU` (o despacho depois do commit).
+ */
+export const estadoEmailNotificacao = pgEnum('estado_email_notificacao', [
+	'DESLIGADO',
+	'PENDENTE',
+	'AGUARDANDO_RESUMO',
+	'ENVIADO',
+	'FALHOU',
+])
+
+export const frequenciaEmail = pgEnum('frequencia_email', ['NA_HORA', 'RESUMO_DIARIO'])
+
+/**
+ * A central de notificações do Hub (`G02`), uma linha por destinatário por evento.
+ *
+ * Nasce do evento de auditoria, na transação da ação — spec `2026-09-21-notificacoes-design.md`.
+ * Por isso a FK para `evento_auditoria` é segura: o evento nunca é apagado.
+ *
+ * Título e descrição são guardados prontos, como o nome do autor no evento: a notificação conta
+ * o que era verdade quando nasceu. **Não** é append-only: `lida_em` e `email` mudam.
+ *
+ * A linha também é a fila do e-mail (outbox): o despacho relê as `PENDENTE` depois do commit,
+ * e o que falhar ou esperar o resumo fica aqui para a rotina da parte 3.
+ */
+export const notificacao = pgTable(
+	'notificacao',
+	{
+		id: uuid('id').primaryKey(),
+		destinatarioId: uuid('destinatario_id')
+			.notNull()
+			.references(() => usuario.id, { onDelete: 'cascade' }),
+		tipo: tipoNotificacao('tipo').notNull(),
+		titulo: text('titulo').notNull(),
+		descricao: text('descricao').notNull(),
+		entidade: text('entidade').notNull(),
+		entidadeId: uuid('entidade_id').notNull(),
+		clienteId: uuid('cliente_id'),
+		eventoAuditoriaId: uuid('evento_auditoria_id')
+			.notNull()
+			.references(() => eventoAuditoria.id),
+		lidaEm: timestamp('lida_em', { withTimezone: true }),
+		email: estadoEmailNotificacao('email').notNull(),
+		emailTentadoEm: timestamp('email_tentado_em', { withTimezone: true }),
+		criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+	},
+	t => [
+		uniqueIndex('notificacao_evento_destinatario_unico').on(t.eventoAuditoriaId, t.destinatarioId),
+		index('notificacao_destinatario_idx').on(t.destinatarioId, t.criadaEm),
+		index('notificacao_nao_lidas_idx').on(t.destinatarioId).where(sql`${t.lidaEm} is null`),
+		index('notificacao_email_a_enviar_idx')
+			.on(t.email)
+			.where(sql`${t.email} in ('PENDENTE', 'AGUARDANDO_RESUMO', 'FALHOU')`),
+	],
+).enableRLS()
+
+/**
+ * O que a `G04` salva. Sem linha, vale o padrão: todos os e-mails, na hora.
+ *
+ * `tipos_sem_email` é lista de exclusão de propósito: um tipo novo nasce ligado para todo mundo,
+ * em vez de ficar mudo até cada pessoa abrir a tela.
+ */
+export const preferenciaNotificacao = pgTable('preferencia_notificacao', {
+	usuarioId: uuid('usuario_id')
+		.primaryKey()
+		.references(() => usuario.id, { onDelete: 'cascade' }),
+	tiposSemEmail: tipoNotificacao('tipos_sem_email').array().notNull().default(sql`'{}'`),
+	frequencia: frequenciaEmail('frequencia').notNull().default('NA_HORA'),
+	atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS()

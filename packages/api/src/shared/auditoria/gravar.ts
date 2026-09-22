@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { eventoAuditoria, usuario } from '@shared/db/drizzle/schema'
+import { derivarNotificacoes } from '@shared/notificacao/derivar'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -76,13 +77,18 @@ async function autorDe(
  * Confere o formato de `dados` contra `DADOS_POR_ACAO` antes de gravar: o tipo do `auditar`
  * já cobra isso, mas um cast o contorna, e a auditoria não pode depender de ninguém ter
  * respeitado o tipo. Formato errado lança, e a ação desfaz junto.
+ *
+ * Cada evento também decide, na mesma transação, se avisa alguém (`derivarNotificacoes`).
+ * Devolve os ids das notificações cujo e-mail ficou `PENDENTE`, para o `Handler` despachar
+ * depois do commit.
  */
 export async function gravarEventos(
 	eventos: readonly EventoPendente[],
 	ctx: ExecutionContext,
 	publico: boolean,
 	tx: Transaction,
-): Promise<void> {
+): Promise<string[]> {
+	const notificacoesPendentes: string[] = []
 	for (const evento of eventos) {
 		if (!ehAcaoAuditada(evento.acao)) {
 			throw new BaseError('AUDITORIA_ACAO_DESCONHECIDA', { acao: evento.acao })
@@ -90,7 +96,8 @@ export async function gravarEventos(
 		const dados = DADOS_POR_ACAO[evento.acao].strict().parse(evento.dados)
 		if (ehTransacaoEmMemoria(tx)) {
 			// Repositório Mock sem Postgres (ver `memoria.ts`): mesmo formato conferido, sem banco
-			// — e por isso sem o nome do autor, que só a tabela `usuario` tem.
+			// — e por isso sem o nome do autor, que só a tabela `usuario` tem, e sem notificação, cujos
+			// destinatários também só o banco sabe.
 			const tipo = ctx.usuario ? 'USUARIO' : ctx.clienteId ? 'CLIENTE' : 'SISTEMA'
 			eventosEmMemoria.push({
 				acao: evento.acao,
@@ -104,8 +111,9 @@ export async function gravarEventos(
 			continue
 		}
 		const autor = await autorDe(ctx, publico, evento, tx)
+		const eventoId = randomUUID()
 		await tx.insert(eventoAuditoria).values({
-			id: randomUUID(),
+			id: eventoId,
 			acao: evento.acao,
 			autorTipo: autor.tipo,
 			autorId: autor.id,
@@ -116,5 +124,14 @@ export async function gravarEventos(
 			clienteId: evento.clienteId,
 			dados,
 		})
+		notificacoesPendentes.push(
+			...(await derivarNotificacoes(
+				evento,
+				eventoId,
+				{ tipo: autor.tipo, id: autor.id, nome: autor.nome },
+				tx,
+			)),
+		)
 	}
+	return notificacoesPendentes
 }
