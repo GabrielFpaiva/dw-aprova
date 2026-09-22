@@ -16,7 +16,7 @@ const SITUACAO: Record<
 export function ListaDocumentos({
 	documentos,
 }: {
-	documentos: { id: string; nome: string; situacao: SituacaoDocumentoLista }[]
+	documentos: { id: string; nome: string; situacao: SituacaoDocumentoLista; href?: string }[]
 }) {
 	return (
 		<ul className="dwhub-lista dwhub-documentos">
@@ -27,7 +27,13 @@ export function ListaDocumentos({
 						<span className="dwhub-documento-marca">
 							<s.icone size={12} />
 						</span>
-						<span className="dwhub-documento-nome">{doc.nome}</span>
+						{doc.href ? (
+							<a className="dwhub-documento-nome dwhub-celula-link" href={doc.href}>
+								{doc.nome}
+							</a>
+						) : (
+							<span className="dwhub-documento-nome">{doc.nome}</span>
+						)}
 						<strong>{s.rotulo}</strong>
 					</li>
 				)

@@ -845,7 +845,17 @@
 .dwhub-dado dd {
 	margin: 0;
 	color: var(--text-primary);
-	font-weight: 700;
+	font-weight: var(--dado-peso, 700);
+}
+
+.dwhub-dados[data-rotulo-fixo] dt {
+	flex: 0 0 130px;
+}
+
+.dwhub-dados[data-rotulo-fixo] dd {
+	flex: 1;
+	min-width: 0;
+	text-align: right;
 }
 
 /* Foco: o traço dos controles usa `outline`, então o anel de foco precisa vencê-lo — fica por último. */
@@ -1125,4 +1135,646 @@
 
 .dwhub-celula-link:hover {
 	text-decoration: underline;
+}
+
+/* ── Correspondente (C01–C07) ─────────────────────────────────────────────────────────── */
+
+/* Ícone tonal 30, raio 10 (C02 · Últimos retornos, xGmBF) */
+.dwhub-icone-tonal[data-tamanho="30"] {
+	width: 30px;
+	height: 30px;
+	border-radius: 10px;
+}
+
+/* Botões um embaixo do outro, largura cheia (C02 · O que fazer agora, p8ACR) */
+.dwhub-acoes-empilhadas {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 20px;
+}
+
+.dwhub-acoes-empilhadas .dwhub-botao {
+	width: 100%;
+}
+
+.dwhub-uma-linha {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Lista vazia ou nota dentro de um painel */
+.dwhub-vazio {
+	padding: 16px 20px;
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-acoes-empilhadas .dwhub-vazio {
+	padding: 0;
+}
+
+/* C · Campo (TVu4U) */
+.dwhub-campo,
+.dwhub-area-texto {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 7px;
+	min-width: 0;
+}
+
+.dwhub-area-texto {
+	gap: 8px;
+}
+
+.dwhub-campo label,
+.dwhub-area-texto label {
+	color: var(--text-secondary);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-campo-caixa {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	height: 52px;
+	padding: 0 16px;
+	background: var(--surface);
+	border-radius: var(--radius-ctrl);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-muted);
+}
+
+.dwhub-campo-caixa:focus-within {
+	outline: 2px solid var(--navy);
+}
+
+.dwhub-campo-caixa input {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	outline: 0;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 15px;
+}
+
+.dwhub-campo-ajuda {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-area-texto textarea {
+	width: 100%;
+	padding: 14px;
+	resize: none;
+	background: var(--surface);
+	border: 0;
+	border-radius: var(--radius-ctrl);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.dwhub-area-texto textarea::placeholder {
+	color: var(--text-muted);
+}
+
+/* C03 · Decisão (KLygp): botões de 50 em pilha e o motivo */
+.dwhub-decisao-documento {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 20px;
+}
+
+.dwhub-decisao-documento .dwhub-botao {
+	width: 100%;
+	height: 50px;
+}
+
+/* C03 · Visualizador (TfviP): fundo navy, barra e rodapé em branco translúcido */
+.dwhub-visualizador {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--navy);
+	border-radius: var(--radius-card);
+	color: #ffffff;
+}
+
+.dwhub-visualizador-barra {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 12px 18px;
+	background: #ffffff14;
+	color: #ffffffb8;
+}
+
+.dwhub-visualizador-barra > svg:first-child {
+	color: #ffffff;
+}
+
+.dwhub-visualizador-barra strong {
+	flex: 1;
+	min-width: 0;
+	color: #ffffff;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-visualizador-baixar {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	height: 48px;
+	padding: 0 16px;
+	background: #ffffff1f;
+	border: 0;
+	border-radius: 10px;
+	outline: 1px solid #ffffff4d;
+	outline-offset: -1px;
+	color: #ffffff;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.dwhub-visualizador-pagina {
+	display: flex;
+	flex: 1;
+	justify-content: center;
+	padding: 30px;
+}
+
+.dwhub-visualizador-folha {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	width: 400px;
+	padding: 30px;
+	background: var(--surface);
+	border-radius: 6px;
+}
+
+.dwhub-visualizador-folha span {
+	height: 10px;
+	background: var(--border-soft);
+	border-radius: 3px;
+}
+
+.dwhub-visualizador-folha span[data-forma="cabecalho"] {
+	width: 170px;
+	height: 16px;
+	background: var(--border);
+}
+
+.dwhub-visualizador-folha span[data-forma="borrao"] {
+	height: 120px;
+	border-radius: 6px;
+}
+
+.dwhub-visualizador-marca {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	padding: 10px 18px;
+	background: #ffffff14;
+	color: #ffffffb8;
+	font-size: 14px;
+}
+
+/* C07 · Fundo escurecido (p73SM2) e Diálogo (rH3fM) */
+.dwhub-fundo-escurecido {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: 126px;
+	background: #12284ca6;
+}
+
+.dwhub-dialogo {
+	display: flex;
+	flex-direction: column;
+	width: 520px;
+	overflow: hidden;
+	background: var(--surface);
+	border-radius: 20px;
+	box-shadow: 0 24px 60px -8px #12284c59;
+}
+
+.dwhub-dialogo > * + * {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-dialogo-cabecalho {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 22px 24px 18px;
+}
+
+.dwhub-dialogo-icone {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 48px;
+	background: var(--navy-soft);
+	border-radius: 14px;
+	color: var(--navy);
+}
+
+.dwhub-dialogo-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.dwhub-dialogo-copy h2 {
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.dwhub-dialogo-copy p {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-dialogo-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 24px;
+}
+
+.dwhub-dialogo-texto {
+	color: var(--text-secondary);
+	font-size: 15px;
+	line-height: 1.55;
+}
+
+.dwhub-opcoes {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.dwhub-opcoes legend {
+	margin-bottom: 8px;
+	padding: 0;
+	color: var(--text-secondary);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-opcao {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	height: 48px;
+	padding: 0 16px;
+	background: var(--surface);
+	border-radius: var(--radius-ctrl);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-primary);
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.dwhub-opcao input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.dwhub-opcao:focus-within {
+	outline: 2px solid var(--navy);
+}
+
+.dwhub-opcao-marca {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	background: var(--surface);
+	border-radius: 10px;
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: #ffffff;
+}
+
+.dwhub-opcao[data-escolhida] {
+	background: var(--navy-soft);
+	outline: 2px solid var(--navy);
+	outline-offset: -2px;
+	color: var(--navy);
+	font-weight: 700;
+}
+
+.dwhub-opcao[data-escolhida] .dwhub-opcao-marca {
+	background: var(--navy);
+	outline-color: var(--navy);
+}
+
+.dwhub-opcao-descricao {
+	padding: 10px 0 0 32px;
+}
+
+.dwhub-opcao-descricao .dwhub-area-texto {
+	gap: 7px;
+}
+
+.dwhub-dialogo-marca {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 16px;
+	background: var(--bg);
+	border-radius: 12px;
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+}
+
+.dwhub-dialogo-marca strong {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-dialogo-marca svg {
+	color: var(--navy);
+}
+
+.dwhub-dialogo-marca p {
+	color: var(--text-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.dwhub-dialogo-aviso {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 14px;
+	background: var(--warn-soft);
+	border-radius: 12px;
+	color: var(--warn);
+	font-size: 14px;
+}
+
+.dwhub-dialogo-rodape {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	justify-content: flex-end;
+	padding: 16px 24px;
+}
+
+.dwhub-linha-acao[data-respiro="13"] {
+	padding-block: 13px;
+}
+
+/* Nota navy com ícone (C04 · Aviso, KN1YH) */
+.dwhub-nota {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 14px;
+	background: var(--navy-soft);
+	border-radius: 12px;
+	color: var(--navy);
+	font-size: 14px;
+}
+
+.dwhub-nota svg {
+	flex-shrink: 0;
+}
+
+/* Formulário em pares de campos (C04 · Campos, Ib1UJ) */
+.dwhub-formulario {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+}
+
+.dwhub-formulario-linha {
+	display: flex;
+	gap: 16px;
+}
+
+/* Botões de fim de formulário, em pilha e largura cheia (C04 · Ações, ERBQ1) */
+.dwhub-acoes-do-formulario {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.dwhub-acoes-do-formulario .dwhub-botao {
+	width: 100%;
+	height: 52px;
+}
+
+.dwhub-erro {
+	color: var(--danger);
+	font-size: 14px;
+}
+
+.dwhub-icone-tonal[data-tom="navy"] {
+	background: var(--navy-soft);
+	color: var(--navy);
+}
+
+/* Opções lado a lado, sem marca (C05 · Tipo do retorno, yeCwq) */
+.dwhub-opcoes[data-direcao="linha"] legend {
+	margin-bottom: 8px;
+}
+
+.dwhub-opcoes-linha {
+	display: flex;
+	gap: 10px;
+}
+
+.dwhub-opcoes-linha .dwhub-opcao {
+	flex: 1;
+	justify-content: center;
+	gap: 8px;
+	padding: 0;
+	color: var(--text-secondary);
+	font-weight: 700;
+}
+
+.dwhub-opcoes-linha .dwhub-opcao[data-escolhida] {
+	color: var(--navy);
+}
+
+/* Caixa de anexo (C05 · Arquivo da Caixa, VcVU8) */
+.dwhub-anexo {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 16px;
+	background: var(--bg);
+	border-radius: 12px;
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	color: var(--text-muted);
+	font-size: 14px;
+}
+
+.dwhub-anexo span {
+	flex: 1;
+	color: var(--text-secondary);
+}
+
+.dwhub-anexo .dwhub-link:disabled {
+	cursor: not-allowed;
+}
+
+.dwhub-linha-acao[data-respiro="10"] {
+	padding-block: 10px;
+}
+
+/* Interruptor 48×28 (C06 · Interruptor, HNyLz): trilho $green ligado, $border desligado */
+.dwhub-interruptor-linha {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 12px 20px;
+	cursor: pointer;
+}
+
+.dwhub-interruptor-linha strong {
+	font-size: 15px;
+}
+
+.dwhub-interruptor-linha[data-desabilitado] {
+	cursor: not-allowed;
+}
+
+.dwhub-interruptor {
+	flex-shrink: 0;
+	width: 48px;
+	height: 28px;
+	margin: 0;
+	appearance: none;
+	background: var(--border) radial-gradient(circle 11px at 14px 50%, var(--surface) 10.5px, transparent 11px);
+	border-radius: 14px;
+	cursor: inherit;
+	transition: background-position 0.15s;
+}
+
+.dwhub-interruptor:checked {
+	background: var(--green) radial-gradient(circle 11px at 34px 50%, var(--surface) 10.5px, transparent 11px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dwhub-interruptor {
+		transition: none;
+	}
+}
+
+/* Carga da equipe (C06 · Itens, mzouV): avatar 34, nome e valor, trilho de 7 */
+.dwhub-carga {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 13px 20px;
+}
+
+.dwhub-carga-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 5px;
+	min-width: 0;
+}
+
+.dwhub-carga-topo {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	color: var(--text-secondary);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.dwhub-carga-topo strong {
+	flex: 1;
+	color: var(--text-primary);
+}
+
+.dwhub-carga-trilho {
+	height: 7px;
+	overflow: hidden;
+	background: var(--navy-soft);
+	border-radius: 4px;
+}
+
+.dwhub-carga-barra {
+	display: block;
+	width: var(--carga);
+	height: 100%;
+	background: var(--navy);
+	border-radius: 4px;
+}
+
+.dwhub-carga-barra[data-alerta] {
+	background: var(--warn);
+}
+
+/* Aviso de carga (C06 · Aviso, MNTtC) */
+.dwhub-aviso-carga {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 16px;
+	background: var(--warn-soft);
+	border-radius: var(--radius-card);
+	color: var(--warn);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.dwhub-aviso-carga svg {
+	flex-shrink: 0;
+}
+
+/* Erro de uma ação, preso ao pé da tela (as telas do pen não desenham onde ele mora) */
+.dwhub-erro-flutuante {
+	position: fixed;
+	bottom: 24px;
+	left: 50%;
+	z-index: 20;
+	padding: 12px 18px;
+	background: var(--danger-soft);
+	border-radius: 12px;
+	transform: translateX(-50%);
 }
