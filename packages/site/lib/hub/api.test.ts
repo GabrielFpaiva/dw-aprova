@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { reviverDatas } from './api'
+import { codigoDoErro, reviverDatas } from './api'
 
 const ler = (json: string) => JSON.parse(json, reviverDatas)
 
@@ -18,5 +18,19 @@ describe('hub · datas que chegam da API', () => {
 
 	it('texto que só parece data, em campo que não é de data, continua texto', () => {
 		expect(ler('{"descricao":"2026-08-20T12:00 foi o dia"}').descricao).toBe('2026-08-20T12:00 foi o dia')
+	})
+})
+
+describe('hub · código do erro que a API devolve', () => {
+	/** A API responde `{ error: 'CODIGO' }` (`toHttpResponse`, em `packages/api`). */
+	it('lê o código de `error`', () => {
+		expect(codigoDoErro({ error: 'CLIENTE_JA_CADASTRADO' })).toBe('CLIENTE_JA_CADASTRADO')
+	})
+
+	it('corpo sem código, ou que não é objeto, dá null', () => {
+		expect(codigoDoErro(null)).toBeNull()
+		expect(codigoDoErro({})).toBeNull()
+		expect(codigoDoErro('erro')).toBeNull()
+		expect(codigoDoErro({ error: 42 })).toBeNull()
 	})
 })

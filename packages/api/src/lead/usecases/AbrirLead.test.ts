@@ -29,6 +29,9 @@ const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } =>
 	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
+/** Um CPF válido a mais, para o cliente do cadastro manual. */
+const CPF_MANUAL = '11144477735'
+
 describe('AbrirLead', () => {
 	let testBed: TestBed
 	let leads: LeadRepository
@@ -108,6 +111,33 @@ describe('AbrirLead', () => {
 
 	it('recusa cliente que nem começou a jornada', async () => {
 		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+
+		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+	})
+
+	/**
+	 * O cadastro manual do Hub (A14) não passa pelo app, então não tem jornada — e o lead é o que o
+	 * acompanha no funil comercial. Decisão de 22/09, junto com a A14.3 · "Abrir um lead".
+	 */
+	it('abre o lead de quem foi cadastrado no Hub, que não tem jornada', async () => {
+		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
+		await clientes.save(manual)
+
+		const { leadId } = await abrirLead.execute({ clienteId: manual.id.value }, como(Papel.ADMIN_GERAL))
+
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('cadastrado no Hub que já começou a jornada segue a regra do app', async () => {
+		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
+		await clientes.save(manual)
+		const jornada = Jornada.create({ clienteId: manual.id.value })
+		jornada.serasaLiberou()
+		await jornadas.save(jornada)
+
+		const { error } = await tryCatchAsync(() =>
+			abrirLead.execute({ clienteId: manual.id.value }, como(Papel.ADMIN_GERAL)),
+		)
 
 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
 	})

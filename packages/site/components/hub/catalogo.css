@@ -491,6 +491,12 @@
 	color: var(--info);
 }
 
+.dwhub-selo[data-tom="info-neutro"] {
+	/* "Automático" do A14: fundo neutro, ponto e texto de informação */
+	background: var(--navy-soft);
+	color: var(--info);
+}
+
 .dwhub-selo[data-tom="neutro"] {
 	--selo-ponto: var(--text-muted);
 	background: var(--navy-soft);
@@ -1230,6 +1236,40 @@
 	font-size: 14px;
 }
 
+/* Campo com erro (A14.1 CPF já cadastrado, A14.2 erro de validação): contorno, ícone e ajuda em $danger */
+.dwhub-campo[data-erro] .dwhub-campo-caixa {
+	outline-color: var(--danger);
+	color: var(--danger);
+}
+
+.dwhub-campo[data-erro] .dwhub-campo-ajuda {
+	color: var(--danger);
+}
+
+/* Campo desabilitado (A14.4 criando cliente): caixa em $bg, ícone e valor em $text-muted */
+.dwhub-campo-caixa:has(input:disabled, select:disabled) {
+	background: var(--bg);
+}
+
+.dwhub-campo-caixa input:disabled,
+.dwhub-campo-caixa select:disabled {
+	color: var(--text-muted);
+}
+
+/* O "Corretor responsável" do A14 é uma escolha, na mesma caixa do campo */
+.dwhub-campo-caixa select {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	outline: 0;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 15px;
+	appearance: none;
+}
+
 .dwhub-area-texto textarea {
 	width: 100%;
 	padding: 14px;
@@ -1577,6 +1617,22 @@
 	flex-shrink: 0;
 }
 
+/* Os tons do A14 · Aviso: CPF repetido e erro (danger), criado (green), criando (info) */
+.dwhub-nota[data-tom="danger"] {
+	background: var(--danger-soft);
+	color: var(--danger);
+}
+
+.dwhub-nota[data-tom="green"] {
+	background: var(--green-soft);
+	color: var(--green-dark);
+}
+
+.dwhub-nota[data-tom="info"] {
+	background: var(--info-soft);
+	color: var(--info);
+}
+
 /* Formulário em pares de campos (C04 · Campos, Ib1UJ) */
 .dwhub-formulario {
 	display: flex;
@@ -1777,4 +1833,19 @@
 	background: var(--danger-soft);
 	border-radius: 12px;
 	transform: translateX(-50%);
+}
+
+/* Linha da lista que é uma ação (A14.3 · Abrir um lead): mesma linha, clicável */
+button.dwhub-linha-acao {
+	width: 100%;
+	background: none;
+	border: 0;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+button.dwhub-linha-acao:hover {
+	background: var(--bg);
 }

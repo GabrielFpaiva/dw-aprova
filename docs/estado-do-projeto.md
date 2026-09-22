@@ -1,0 +1,276 @@
+# DW Aprova — estado do projeto
+
+**Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
+**Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
+O que não deu para verificar está marcado como **não verificado**, não omitido.
+
+---
+
+## 1. Onde as coisas estão
+
+| Coisa | Onde |
+|---|---|
+| Repositório | `GabrielFpaiva/dw-aprova`, privado |
+| Clone local | `~/Desktop/cauet/dw-aprova-workspace/dw-aprova` |
+| Branch principal | `main`, em `cd59109` |
+| Board | ClickUp, GPC Tech > DW Aprova (pasta `901711177302`) |
+
+O time são três pessoas: **Cauet Nunes** (o usuário), **Gabriel Fernandes** e **Pablo Rocha**.
+
+### Armadilhas de ambiente desta máquina
+
+Três coisas que parecem bug de código e não são:
+
+```bash
+# bun não está no PATH padrão. Sem isso, todo teste falha com
+# "Cannot find package 'reflect-metadata'".
+export PATH="$HOME/.bun/bin:$PATH"
+
+# docker não está no PATH padrão (symlink quebrado de instalação por DMG).
+# Sem isso, `supabase start` falha com LegacyDockerLifecycleInspectError
+# MESMO com o Docker Desktop rodando.
+export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+
+# psql, se precisar
+export PATH="/opt/homebrew/opt/postgresql@15/bin:$PATH"
+```
+
+O lint só é válido rodado da **raiz do repositório**: `bun run lint`. Um `biome check`
+escopado numa subpasta não é o mesmo check, e `assist/source/organizeImports` é diagnóstico
+de **erro** que reprova o CI.
+
+---
+
+## 2. Arquitetura
+
+Monorepo **Bun + Nx**. Dois packages hoje:
+
+```
+packages/api     Bun + Hono + Drizzle, organizado por agregado
+packages/site    Next (App Router) — landing pública
+```
+
+**`packages/app` não existe.** O app do cliente ainda não foi construído. Isso importa para
+várias decisões abaixo.
+
+### Como um agregado é organizado
+
+O molde é `packages/api/src/jornada/`. Cada agregado tem:
+
+```
+entities/       regra de negócio, com o .test.ts ao lado
+objects/        value objects
+enums/          estados e listas fechadas
+errors/         DomainErrors e ApplicationErrors
+usecases/       um arquivo por caso de uso, estendendo Handler
+repositories/   token abstrato + Mock* + Drizzle*
+handlers/       external.ts (app do cliente) e internal.ts (Hub)
+registry.ts     wiring mock / integration / real
+```
+
+**Observação, não crítica:** `estoque` foge desse molde — todos os seus usecases moram num
+`usecases/index.ts` único de ~400 linhas, em vez de um arquivo por caso de uso. Os outros três
+agregados seguem o molde. Quem for mexer lá decide se vale alinhar.
+
+### Autorização
+
+Mora **no usecase, em um lugar só** — nunca em policy SQL. O `Handler` declara `papeis` (ou
+`publico`), e isso vale tanto para HTTP quanto para job. RLS está ligada em toda tabela
+(`.enableRLS()` sem policy) apenas como barreira contra credencial vazada, não como fonte da
+verdade.
+
+Papéis: `CLIENTE`, `CORRETOR`, `CORRESPONDENTE`, `ADMIN_IMOVEIS`, `ADMIN_GERAL`.
+
+### Duas armadilhas do código que nenhuma ferramenta pega
+
+**1. Import de token de DI.** `tsyringe-neo` injeta pelo tipo do construtor, o que depende de
+`emitDecoratorMetadata` gerar `design:paramtypes` em runtime. A regra `useImportType` do Biome
+converteria o import em `import type`, o metadata viraria `Object`, e a injeção quebraria com
+`TypeInfo not known for "Object"`. **Nem `tsc` nem `bun run lint` pegam isso** — só quebra ao
+subir a API. Por isso todo import de token carrega:
+
+```ts
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+```
+
+**2. Modo de teste.** Todo teste com `TestBed` roda em `'integration'`, nunca em `'mock'`.
+Motivo: `registerAll` usa `registerSingleton` e `TestBed.reset()` retorna cedo quando o modo é
+mock — o repositório é o mesmo objeto em todos os `it` e o `Map` nunca é limpo, então o estado
+vaza e os testes passam a depender da ordem. Sempre `tables: TABELAS` e `semearCorretores()`
+de `@test/support`.
+
+---
+
+## 3. O que está implementado
+
+Verificado rodando `bun test` em `packages/api`: **341 testes, 0 falhas, 33 arquivos.**
+
+### Agregados
+
+| Agregado | Estado |
+|---|---|
+| `jornada` | Máquina de estados do onboarding. Usecases: `IniciarJornada`, `ObterJornada` |
+| `cliente` | A pessoa, do CPF em diante. Usecases: `IdentificarCliente`, `ListarClientes`, `ObterCliente` |
+| `lead` | Acompanhamento de quem o Serasa bloqueou. Usecases: `AbrirLead`, `RegistrarContato`, `LiberarContinuacao`, `EncerrarSemPossibilidade`, `ListarLeads` |
+| `estoque` | Empreendimento e Unidade. Usecases (todos em `usecases/index.ts`): criar/editar/publicar empreendimento, criar/editar/listar unidade, bloquear/liberar unidade, histórico |
+
+### Banco
+
+8 migrations, `0000` a `0007`. Tabelas: `usuario`, `jornada`, `cliente`, `lead`, e as de
+estoque. **O schema é definido só pelas migrations do Drizzle** — `supabase/migrations` fica
+vazio de propósito e nada se cria pelo Studio.
+
+Postgres local na porta **5437** (5432 e 5433 são de outros projetos). Ambiente local é o
+Supabase CLI: `bun run stack:up`.
+
+### Rotas
+
+```
+Públicas (app do cliente):
+  POST /clientes/identificacao      CPF → { clienteId, token, expiraEm }   [rate limited]
+  GET  /jornada                     identidade vem do Bearer token
+  GET  /empreendimentos
+  GET  /empreendimentos/:id
+  GET  /empreendimentos/:id/unidades
+
+Hub (exigem sessão):
+  GET   /clientes                   paginada, escopada por papel
+  GET   /clientes/:id
+  GET   /leads                      paginada, escopada por papel
+  POST  /leads
+  PATCH /leads/:id/contato
+  POST  /leads/:id/liberacao
+  POST  /leads/:id/encerramento
+  + as rotas de empreendimento/unidade em /empreendimentos-admin e /unidades
+```
+
+---
+
+## 4. Decisões que já foram tomadas — não reabrir sem motivo
+
+- **Uma pessoa só.** `cliente` nasce no CPF e nunca troca de registro. `lead` é o
+  acompanhamento comercial de um bloqueio, apontando para o cliente. Tabelas separadas
+  duplicariam CPF e fariam "recuperar um lead" virar cópia de dado entre tabelas.
+- **`IdentificarCliente` é separado do `IniciarJornada`.** O app faz duas chamadas. Juntar
+  mudaria o contrato do agregado `jornada`.
+- **`RECUPERADO` só pela `liberar()`,** que exige motivo. O `registrarContato()` recusa esse
+  destino — é o que impede recuperar lead sem rastro. Há `CHECK` no banco por baixo
+  (`lead_recuperado_exige_rastro`).
+- **De `SEM_POSSIBILIDADE` o lead é retomado primeiro, liberado depois.** Dois cliques, e é
+  querido.
+- **O escopo de visibilidade vale para leitura E escrita.** Um corretor não alcança lead de
+  outro nem para ler nem para mutar; fora do escopo responde o mesmo que não existe, para o
+  erro não revelar que o lead existe.
+- **O rastro da liberação mora na linha do `lead`** até `EventoAuditoria` existir. É
+  resistente a adulteração, **não à prova dela** — a API fala com o banco pela service role.
+
+---
+
+## 5. Problemas conhecidos e pendências
+
+### 🔴 A feature está inerte para o papel CORRETOR
+
+`codigoCorretor` é aceito e validado pelo `IdentificarCliente`, mas **não é resolvido para um
+usuário** — resolver código de corretor é da task de equipe, que não existe. Em cadeia:
+
+- todo `cliente` criado pela API nasce com `corretor_id = NULL`;
+- `escopoDe(CORRETOR)` devolve `CARTEIRA`, que não casa com ninguém;
+- `GET /clientes` e `GET /leads` devolvem `[]` para qualquer corretor;
+- o corretor também não abre, avança, libera nem encerra lead.
+
+**Só `ADMIN_GERAL` opera qualquer coisa hoje.** Atribuição de carteira é **dependência de
+lançamento** do papel de corretor, não detalhe.
+
+### 🔴 Saber um CPF é o bastante para ler a jornada de alguém
+
+`POST /clientes/identificacao` recebe só o CPF e devolve um token; com ele, `GET /jornada`
+responde o estado daquela pessoa — inclusive `BLOQUEADO_CORRETOR` (reprovado no Serasa) e
+`RECUSADA`, além de `tipoRenda` e contagem de documentos.
+
+**Por que o face ID não cobre isso:** face ID e conferência de documentos são estados *dentro*
+da jornada. Eles controlam **avançar**, não **ler**. O token é emitido antes de qualquer um
+deles, então quem chama a API direto não encontra nenhum no caminho.
+
+Não vaza: os documentos, a foto, nem a capacidade de avançar a jornada de alguém.
+
+Ninguém está exposto hoje porque `packages/app` não existe. A decisão está registrada como
+requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp `86e34a903`).
+
+### 🟡 Três decisões sem dono
+
+Descritas em `docs/handoff-cliente-e-lead.md`, seção "Decisões em aberto":
+
+1. **`lock_timeout` no pool do banco** — o pool não define timeout. Com o `FOR UPDATE`
+   introduzido no conserto do lost update, transação travada segurando o lock faz as outras
+   esperarem em vez de falharem rápido. Exposição nova. Mexer afeta o app inteiro, inclusive
+   `estoque`.
+2. **Prova de posse antes do token** — a de cima.
+3. **Vercel `Deployment was blocked`** — não é erro de build; a Vercel publica `packages/site`
+   e o trabalho recente não tocou nada lá. É plano/acesso da conta, tratado fora do repo.
+
+### 🟡 Pendente de registrar no ClickUp
+
+O comentário na task `86e34a903` (onboarding do app) **não foi postado** — a cota diária de
+escrita da API do ClickUp estourou em 2026-09-09. O bloqueio é global no token, dura ~24h e
+derruba até leitura. O texto pronto está no handoff do Cliente e Lead.
+
+### Menores, documentados e deliberadamente não consertados
+
+- `lead_estado_idx` não serve consulta nenhuma do código.
+- Todas as suítes de integração truncam as mesmas tabelas — só é seguro porque `bun test` roda
+  os arquivos em série.
+- `ObterJornada` só atende o cliente, nunca o Hub.
+
+---
+
+## 6. Estado do board — **NÃO VERIFICADO**
+
+Não consegui ler o ClickUp em 2026-09-09: a cota da API estava esgotada e o bloqueio derruba
+leitura junto com escrita. **O que segue é o que se sabia antes, e precisa ser reconferido.**
+
+- `API · Cliente e Lead` (`86e34a8t5`) — confirmado `concluído`, movido para "Sprint Atual".
+- Tasks de Cauet que se sabia pendentes: `API · Financiamento Caixa`,
+  `Hub · Visão do corretor (10 telas)`, e as regras/telas/testes do fluxo Caixa.
+- Task do app: `App do cliente · Onboarding até criar a conta` (`86e34a903`), de Gabriel.
+
+**Primeira coisa a fazer numa sessão nova: reconferir o board.** A cota deve ter voltado.
+
+---
+
+## 7. Branches e PRs
+
+**PR aberto:**
+- **#25** `docs: registrar as três decisões que ficaram em aberto` — só documentação.
+
+**Branches remotas sem PR** (não investigadas):
+`feat/video-e-fotos-dos-empreendimentos`, `fix/divida-tecnica-da-jornada`,
+`fix/video-e-fotos-revisados`.
+
+---
+
+## 8. O que fazer a seguir
+
+Em ordem, e a primeira não é código:
+
+1. **Reconferir o board no ClickUp.** O estado da seção 6 é de ontem e a cota estava
+   bloqueada. Sem isso, qualquer escolha de próxima task é chute.
+2. **Mergear o PR #25**, se ainda estiver aberto. É só documentação.
+3. **Postar o comentário na task `86e34a903`** sobre a prova de posse, com o texto que já está
+   no handoff. A cota do ClickUp deve ter voltado.
+4. **Escolher a próxima task pelo board**, não por este documento. Pelo que se sabia, as de
+   Cauet eram o financiamento Caixa e as 10 telas do corretor — mas veja o item 1.
+
+### Se a próxima for backend, o caminho já está pavimentado
+
+Espelhe `packages/api/src/cliente/` ou `src/lead/`: entidade com teste antes, repositório
+abstrato + Mock + Drizzle, um usecase por arquivo estendendo `Handler`, `registry.ts` com os
+três modos, e `handlers/internal.ts` para as rotas do Hub. As duas armadilhas da seção 2 valem
+sempre.
+
+### Convenções que o CI cobra
+
+- Domínio em **português** (`Cliente`, `EstadoLead`, `liberar()`); infraestrutura em **inglês**
+  (`Handler`, `AggregateRoot`, `TestBed`). Texto de usuário sempre em português.
+- **Commits em inglês.** Nunca o trailer `Co-Authored-By` — há hook que bloqueia.
+- Teste antes da implementação, nas entidades e nos usecases.
+- Biome: tabs, aspas simples, sem ponto e vírgula, trailing commas, largura 110.

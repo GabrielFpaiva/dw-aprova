@@ -34,6 +34,17 @@ export function reviverDatas(_chave: string, valor: unknown): unknown {
 	return valor
 }
 
+/**
+ * O código de domínio de uma resposta de erro. A API manda `{ error: 'CODIGO' }` (`toHttpResponse`,
+ * em `packages/api`); ler outro campo deixava todo `ErroDaApi` com código nulo, e a tela não tinha
+ * como distinguir "CPF já cadastrado" de uma falha qualquer.
+ */
+export function codigoDoErro(corpo: unknown): string | null {
+	if (typeof corpo !== 'object' || corpo === null) return null
+	const { error } = corpo as { error?: unknown }
+	return typeof error === 'string' ? error : null
+}
+
 export async function chamarApi<T>(
 	caminho: string,
 	init: { metodo?: 'GET' | 'POST' | 'PATCH'; corpo?: unknown } = {},
@@ -54,7 +65,7 @@ export async function chamarApi<T>(
 	})
 	const texto = await resposta.text()
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
-	if (!resposta.ok) throw new ErroDaApi(resposta.status, (corpo as { code?: string } | null)?.code ?? null)
+	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo))
 	return corpo as T
 }
 
@@ -75,8 +86,7 @@ export async function baixarArquivo(caminho: string, corpo: unknown): Promise<Bl
 		body: JSON.stringify(corpo),
 	})
 	if (!resposta.ok) {
-		const erro = (await resposta.json().catch(() => null)) as { code?: string } | null
-		throw new ErroDaApi(resposta.status, erro?.code ?? null)
+		throw new ErroDaApi(resposta.status, codigoDoErro(await resposta.json().catch(() => null)))
 	}
 	return resposta.blob()
 }

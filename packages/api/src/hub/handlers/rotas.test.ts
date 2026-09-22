@@ -25,6 +25,7 @@ describe('rotas de leitura do Hub', () => {
 			'/hub/admin/visao-geral',
 			'/hub/admin/leads',
 			'/hub/admin/clientes',
+			'/hub/admin/clientes/por-cpf?cpf=52998224725',
 			`/hub/admin/clientes/${randomUUID()}`,
 			'/hub/admin/negociacoes',
 			`/hub/admin/negociacoes/${randomUUID()}`,

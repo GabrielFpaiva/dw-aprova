@@ -28,6 +28,7 @@ const toEntity = (row: Row): Cliente =>
 		email: row.email,
 		telefone: row.telefone,
 		corretorId: row.corretorId,
+		origem: row.origem,
 	})
 
 @injectable()
@@ -143,7 +144,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 
 		await conn
 			.insert(clienteTable)
-			.values({ id: entity.id.value, cpf: entity.cpf.value, ...valores })
+			.values({ id: entity.id.value, cpf: entity.cpf.value, origem: entity.origem, ...valores })
 			.onConflictDoUpdate({ target: clienteTable.id, set: valores })
 	}
 
@@ -163,6 +164,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 				email: entity.email,
 				telefone: entity.telefone,
 				corretorId: entity.corretorId?.value ?? null,
+				origem: entity.origem,
 			})
 			.onConflictDoNothing({ target: clienteTable.cpf })
 			.returning()

@@ -171,6 +171,19 @@ describe('LiberarContinuacao', () => {
 		expect(relido?.liberadoEm).toBeNull()
 	})
 
+	/** Cliente do cadastro manual (A14) não tem jornada para destravar: recuperar é só o lead. */
+	it('libera o lead de quem foi cadastrado no Hub, sem jornada para destravar', async () => {
+		const manual = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID, origem: 'HUB' })
+		await clientes.save(manual)
+		const lead = Lead.create({ clienteId: manual.id.value })
+		await leads.save(lead)
+
+		await liberar.execute({ id: lead.id.value, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.RECUPERADO)
+		expect(await jornadas.findByClienteId(manual.id.value)).toBeNull()
+	})
+
 	it('o correspondente não libera', async () => {
 		const { error } = await tryCatchAsync(() =>
 			liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRESPONDENTE)),

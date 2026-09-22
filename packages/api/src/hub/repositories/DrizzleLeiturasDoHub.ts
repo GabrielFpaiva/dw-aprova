@@ -414,6 +414,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
+	async clienteIdPorCpf(cpf: string): Promise<string | null> {
+		const [linha] = await db.select({ id: cliente.id }).from(cliente).where(eq(cliente.cpf, cpf))
+		return linha?.id ?? null
+	}
+
 	async detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null> {
 		const [base] = (
 			await db.execute<{

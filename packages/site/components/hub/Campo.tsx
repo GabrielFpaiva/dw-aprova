@@ -5,19 +5,28 @@ export interface CampoProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 	rotulo: string
 	icone: LucideIcon
 	ajuda?: string
+	/**
+	 * O que está errado no valor. Toma o lugar da ajuda e pinta o campo de `$danger` (A14.1 e
+	 * A14.2): contorno, ícone e texto de ajuda.
+	 */
+	erro?: string
 }
 
-/** C · Campo (TVu4U): rótulo, caixa de 52 com ícone e valor, ajuda opcional. */
-export function Campo({ rotulo, icone: Icone, ajuda, ...input }: CampoProps) {
+/**
+ * C · Campo (TVu4U): rótulo, caixa de 52 com ícone e valor, ajuda opcional. Desabilitado, a caixa
+ * vai para `$bg` e o conteúdo para `$text-muted` (A14.4 · criando cliente).
+ */
+export function Campo({ rotulo, icone: Icone, ajuda, erro, ...input }: CampoProps) {
 	const id = useId()
+	const texto = erro ?? ajuda
 	return (
-		<div className="dwhub-campo">
+		<div className="dwhub-campo" data-erro={erro ? true : undefined}>
 			<label htmlFor={id}>{rotulo}</label>
 			<div className="dwhub-campo-caixa" data-slot="campo">
 				<Icone size={18} />
-				<input id={id} {...input} />
+				<input id={id} aria-invalid={erro ? true : undefined} {...input} />
 			</div>
-			{ajuda ? <p className="dwhub-campo-ajuda">{ajuda}</p> : null}
+			{texto ? <p className="dwhub-campo-ajuda">{texto}</p> : null}
 		</div>
 	)
 }
