@@ -13,7 +13,8 @@
  */
 import pg from 'pg'
 
-const [email = 'teste.hub@dwaprova.dev', senha = 'SenhaMock#12345', papel = 'ADMIN_GERAL'] = process.argv.slice(2)
+const [email = 'teste.hub@dwaprova.dev', senha = 'SenhaMock#12345', papel = 'ADMIN_GERAL'] =
+	process.argv.slice(2)
 const PAPEIS = ['CORRETOR', 'CORRESPONDENTE', 'ADMIN_IMOVEIS', 'ADMIN_GERAL']
 
 if (!PAPEIS.includes(papel)) throw new Error(`Papel inválido: ${papel}. Use um de ${PAPEIS.join(', ')}`)
@@ -21,7 +22,9 @@ if (senha.length < 12) throw new Error('A senha precisa ter no mínimo 12 caract
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL } = process.env
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !DATABASE_URL) {
-	throw new Error('Defina SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e DATABASE_URL (rode com --env-file=../../.env)')
+	throw new Error(
+		'Defina SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e DATABASE_URL (rode com --env-file=../../.env)',
+	)
 }
 
 const resposta = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/admin/users`, {
@@ -38,7 +41,11 @@ const corpo = (await resposta.json().catch(() => ({}))) as { id?: string; msg?: 
 
 if (!resposta.ok || !corpo.id) {
 	const jaExiste = `${corpo.error_code ?? ''} ${corpo.msg ?? ''}`.toLowerCase().includes('exists')
-	throw new Error(jaExiste ? `${email} já existe no Auth. Apague antes ou use outro e-mail.` : `Falha no Auth: ${resposta.status} ${JSON.stringify(corpo)}`)
+	throw new Error(
+		jaExiste
+			? `${email} já existe no Auth. Apague antes ou use outro e-mail.`
+			: `Falha no Auth: ${resposta.status} ${JSON.stringify(corpo)}`,
+	)
 }
 
 const db = new pg.Client({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false } })

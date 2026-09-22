@@ -12,7 +12,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import pg from 'pg'
 
-const [email = 'convidado@teste.dev', papel = 'ADMIN_GERAL', criador = 'teste@teste.dev'] = process.argv.slice(2)
+const [email = 'convidado@teste.dev', papel = 'ADMIN_GERAL', criador = 'teste@teste.dev'] =
+	process.argv.slice(2)
 const { DATABASE_URL } = process.env
 if (!DATABASE_URL) throw new Error('Defina DATABASE_URL (rode com --env-file=../../.env)')
 
@@ -23,7 +24,10 @@ const db = new pg.Client({ connectionString: DATABASE_URL, ssl: { rejectUnauthor
 await db.connect()
 
 const autor = await db.query('SELECT id FROM public.usuario WHERE email = $1', [criador])
-if (!autor.rows[0]) throw new Error(`Usuário criador ${criador} não existe em public.usuario. Rode seed-usuario-teste.ts antes.`)
+if (!autor.rows[0])
+	throw new Error(
+		`Usuário criador ${criador} não existe em public.usuario. Rode seed-usuario-teste.ts antes.`,
+	)
 
 await db.query(`DELETE FROM public.convite WHERE email = $1 AND aceito_em IS NULL`, [email])
 await db.query(

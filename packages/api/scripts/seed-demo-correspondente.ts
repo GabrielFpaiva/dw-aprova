@@ -154,7 +154,9 @@ async function main() {
 	const iniciarNegociacao = container.resolve(IniciarNegociacao)
 	const negociacaoResult = await iniciarNegociacao.execute({ interesseId }, ctxAdmin)
 	const negociacaoId = negociacaoResult.id
-	console.log(`negociação iniciada: ${negociacaoId} (correspondente escolhido: ${negociacaoResult.correspondenteId})`)
+	console.log(
+		`negociação iniciada: ${negociacaoId} (correspondente escolhido: ${negociacaoResult.correspondenteId})`,
+	)
 
 	if (negociacaoResult.correspondenteId !== CORRESPONDENTE_ID) {
 		console.warn(
@@ -299,11 +301,14 @@ async function verificarViaHttp(processoCaixaId: string, documentoId: string): P
 		return
 	}
 	try {
-		const login = await fetch(`${NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`, {
-			method: 'POST',
-			headers: { apikey: NEXT_PUBLIC_SUPABASE_ANON_KEY, 'content-type': 'application/json' },
-			body: JSON.stringify({ email: CORRESPONDENTE_EMAIL, password: SENHA }),
-		})
+		const login = await fetch(
+			`${NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`,
+			{
+				method: 'POST',
+				headers: { apikey: NEXT_PUBLIC_SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+				body: JSON.stringify({ email: CORRESPONDENTE_EMAIL, password: SENHA }),
+			},
+		)
 		const sessao = (await login.json().catch(() => ({}))) as { access_token?: string; error?: string }
 		if (!sessao.access_token) {
 			console.warn('login do correspondente falhou — pulando verificação HTTP:', sessao)
@@ -312,11 +317,15 @@ async function verificarViaHttp(processoCaixaId: string, documentoId: string): P
 		const auth = { authorization: `Bearer ${sessao.access_token}` }
 		const base = process.env.API_BASE_URL ?? 'http://localhost:3333'
 
-		const processoResp = await fetch(`${base}/hub/correspondente/processos/${processoCaixaId}`, { headers: auth })
+		const processoResp = await fetch(`${base}/hub/correspondente/processos/${processoCaixaId}`, {
+			headers: auth,
+		})
 		console.log(`GET /hub/correspondente/processos/${processoCaixaId} -> ${processoResp.status}`)
 		console.log(await processoResp.text().catch(() => '<sem corpo>'))
 
-		const documentoResp = await fetch(`${base}/hub/correspondente/documentos/${documentoId}`, { headers: auth })
+		const documentoResp = await fetch(`${base}/hub/correspondente/documentos/${documentoId}`, {
+			headers: auth,
+		})
 		console.log(`GET /hub/correspondente/documentos/${documentoId} -> ${documentoResp.status}`)
 		console.log(await documentoResp.text().catch(() => '<sem corpo>'))
 	} catch (erro) {
