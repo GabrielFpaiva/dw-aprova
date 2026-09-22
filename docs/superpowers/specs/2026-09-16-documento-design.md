@@ -349,6 +349,17 @@ linha órfã que nenhuma listagem mostra, contra uma conta órfã no Auth. Limp�
 de `ENVIANDO` com mais de duas horas, que é o prazo que o Supabase fixa para o token de upload;
 isso entra quando houver `pg_cron`, não agora.
 
+> **Feito em 23/09** (`RecolherAnexoAbandonado`, na rotina diária). A implementação corrigiu o
+> tamanho do problema descrito acima: **não era só uma linha órfã invisível.** `ENVIANDO` é uma
+> situação viva, então a linha segurava a vaga de `documento_tipo_vivo_unico`, e o `IniciarAnexo`
+> só reaproveita a linha quando o arquivo novo bate em nome, tipo e tamanho. No retry real — a
+> pessoa escaneia de novo — a resposta era `DOCUMENTO_JA_ANEXADO`, e aquele tipo ficava travado.
+>
+> A varredura marca `ABANDONADO`, situação nova e não-viva, e **não toca no arquivo do Storage**:
+> o prazo de guarda é decisão de LGPD ainda em aberto. `ABANDONADO` não reusa `DEVOLVIDO` porque
+> devolvido significa que alguém revisou e recusou, carrega revisor e motivo, e a B09 o mostra
+> como "Corrigir" — diria ao corretor que recusaram um arquivo que ninguém viu.
+
 A alternativa era a API receber o arquivo por multipart, o que mataria a janela e seria
 simétrico ao download. Foi recusada porque exigiria uma **segunda** extensão do `Router` — o
 `montarEntrada` lê `c.req.json()` — e porque a URL assinada de upload já existe, já está
