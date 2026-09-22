@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { eventoAuditoria } from './auditoria'
 import { usuario } from './usuario'
 
@@ -60,6 +60,8 @@ export const notificacao = pgTable(
 		lidaEm: timestamp('lida_em', { withTimezone: true }),
 		email: estadoEmailNotificacao('email').notNull(),
 		emailTentadoEm: timestamp('email_tentado_em', { withTimezone: true }),
+		/** Quantas vezes o e-mail foi tentado; o reenvio da rotina para em 3. */
+		emailTentativas: integer('email_tentativas').notNull().default(0),
 		criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
 	},
 	t => [

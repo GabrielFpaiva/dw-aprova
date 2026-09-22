@@ -1,0 +1,29 @@
+import { Relogio, RelogioDoSistema } from '@hub/objects'
+import type { InstanceRegistry } from '@shared/types/Registry'
+import { Candidatos, DrizzleCandidatos, DrizzleRegrasOperacionais, RegrasOperacionais } from './repositories'
+import {
+	RodarReenvio,
+	RodarRotinaDiaria,
+	SinalizarClienteSemContato,
+	SinalizarProcessoParado,
+} from './usecases'
+
+/**
+ * Drizzle nos três modos, como `hub/registry.ts`: a detecção é consulta sobre a auditoria, que só
+ * existe no Postgres. O e-mail sai pelo despacho em uso (`definirDespacho`), não por injeção.
+ */
+const instancias: InstanceRegistry['mock'] = [
+	{ token: RegrasOperacionais, instance: DrizzleRegrasOperacionais },
+	{ token: Candidatos, instance: DrizzleCandidatos },
+	{ token: Relogio, instance: RelogioDoSistema },
+	{ token: SinalizarProcessoParado, instance: SinalizarProcessoParado },
+	{ token: SinalizarClienteSemContato, instance: SinalizarClienteSemContato },
+	{ token: RodarRotinaDiaria, instance: RodarRotinaDiaria },
+	{ token: RodarReenvio, instance: RodarReenvio },
+]
+
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: instancias,
+	integration: instancias,
+	real: instancias,
+}

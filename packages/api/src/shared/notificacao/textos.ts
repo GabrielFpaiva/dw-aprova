@@ -43,6 +43,32 @@ export function tituloDoRetorno(tipoRetorno: string): string {
 	return TITULO_DO_RETORNO[tipoRetorno] ?? 'Retorno da Caixa'
 }
 
+/** A etapa do processo como a `G02` escreve: "em análise na Caixa desde 23/08". */
+const ETAPA_DO_PROCESSO: Record<string, string> = {
+	DOCUMENTOS_RECEBIDOS: 'com documentos recebidos',
+	SIMULACAO: 'em simulação',
+	DOCUMENTACAO_ENVIADA: 'com documentação enviada à Caixa',
+	EM_ANALISE: 'em análise na Caixa',
+	PENDENCIA: 'com pendência',
+	APROVADO: 'aprovado',
+	CONTRATO_EMITIDO: 'com contrato emitido',
+}
+
+export function etapaDoProcesso(etapa: string): string {
+	return ETAPA_DO_PROCESSO[etapa] ?? etapa
+}
+
+const DIA_E_MES = new Intl.DateTimeFormat('pt-BR', {
+	day: '2-digit',
+	month: '2-digit',
+	timeZone: 'America/Fortaleza',
+})
+
+/** `dd/mm` no fuso de João Pessoa — é o dia que a pessoa do Hub reconhece. */
+export function diaEMes(instante: Date): string {
+	return DIA_E_MES.format(instante)
+}
+
 /** O separador da `G02`: `Jéssica Oliveira · Parque das Águas · T4 · 903`. */
 export function juntar(...partes: (string | null)[]): string {
 	return partes.filter((parte): parte is string => Boolean(parte)).join(' · ')

@@ -49,9 +49,40 @@ de deploy.
 | `AUTH_JWKS_URL` | vazio | `https://bdvpuehruuycahqejnps.supabase.co/auth/v1/.well-known/jwks.json` |
 | `AUTH_JWT_SECRET` | segredo que o `supabase start` imprime | não usar; a JWKS tem precedência |
 | `CORS_ORIGINS` | `http://localhost:3000` | domínio do site e do Hub |
+| `ROTINAS_TOKEN` | qualquer valor longo, se quiser rodar as rotinas | `openssl rand -hex 32`, igual ao `rotinas_token` do Vault |
 
 A service role passa por cima da RLS. Ela nunca vai para o app, para o site, nem para
 qualquer código que rode no navegador.
+
+## Rotinas periódicas (`pg_cron`)
+
+A migration 0017 liga `pg_cron` e `pg_net` e agenda dois jobs (spec
+`2026-09-22-rotinas-periodicas-design.md`):
+
+| Job | Quando | Chama |
+|---|---|---|
+| `dw-rotina-diaria` | `0 11 * * *` (8 h em João Pessoa) | `POST <rotinas_url>/rotinas/diaria` |
+| `dw-reenvio-de-emails` | `*/15 * * * *` | `POST <rotinas_url>/rotinas/reenvio` |
+
+A URL e o token saem do **Vault** na hora de rodar, e não da migration: variam por ambiente, e
+segredo não entra no repositório. **Sem os dois segredos o job roda e não chama nada.** Para
+ligar, uma vez por ambiente, no SQL do projeto:
+
+```sql
+select vault.create_secret('https://<url da API>', 'rotinas_url');
+select vault.create_secret('<o mesmo valor do ROTINAS_TOKEN da API>', 'rotinas_token');
+```
+
+No **local**, quem chama é o Postgres de dentro do Docker, então a URL é
+`http://host.docker.internal:3333` — `localhost` seria o próprio container.
+
+Para trocar um valor: `select vault.update_secret(id, '<novo>') from vault.secrets where name =
+'rotinas_token';`. As execuções ficam em `cron.job_run_details`, e as respostas da API em
+`net._http_response`.
+
+**Antes do primeiro deploy com a 0017:** confirmar que o papel do `preDeployCommand` consegue criar
+`pg_cron` no projeto remoto. No local o `postgres` cria. Se no remoto não puder, a migration falha e
+o deploy trava — aí a extensão precisa ser ligada no painel antes.
 
 ## Migrar produção
 

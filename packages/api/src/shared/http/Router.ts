@@ -127,6 +127,7 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 				const saida = await usecase.execute(entrada, {
 					usuario: c.get('usuario'),
 					clienteId: c.get('clienteId'),
+					sistema: c.get('sistema'),
 				})
 
 				if (opcoes.resposta === 'arquivo') {

@@ -21,6 +21,7 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 export const TABELAS = [
 	'notificacao',
 	'preferencia_notificacao',
+	'regra_operacional',
 	'evento_auditoria',
 	'visita_lembrete',
 	'visita_historico',

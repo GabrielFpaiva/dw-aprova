@@ -82,6 +82,9 @@ export const DADOS_POR_ACAO = {
 	// notificação — cada um mexe só na própria central; nenhuma tem cliente
 	marcar_notificacao_como_lida: z.object({ retomada: z.boolean() }),
 	marcar_todas_como_lidas: z.object({ quantidade: z.number() }),
+	// rotinas — autor SISTEMA; `desde` é o último movimento, em ISO, e é a chave de "um aviso por parada"
+	sinalizar_processo_parado: z.object({ desde: z.string(), dias: z.number() }),
+	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),
 	editar_preferencias_de_notificacao: z.object({
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),

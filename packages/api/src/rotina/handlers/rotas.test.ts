@@ -1,0 +1,67 @@
+import 'reflect-metadata'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { rotasInternas } from '@rotina/handlers'
+import { INSTANCE_REGISTRY } from '@rotina/registry'
+import { createApp } from '@shared/http/App'
+import { SHARED_REGISTRY } from '@shared/registry'
+import { registerAll } from '@shared/types/Registry'
+import { container } from 'tsyringe-neo'
+
+const TOKEN = 'token-de-teste-das-rotinas-com-tamanho-suficiente'
+
+/** Ver `equipe/handlers/rotas.test.ts`: o router resolve do container raiz. */
+describe('rotas das rotinas', () => {
+	let app: ReturnType<typeof createApp>
+	const tokenOriginal = process.env.ROTINAS_TOKEN
+
+	beforeEach(() => {
+		registerAll(container, SHARED_REGISTRY.integration)
+		registerAll(container, INSTANCE_REGISTRY.integration)
+		app = createApp([rotasInternas])
+		process.env.ROTINAS_TOKEN = TOKEN
+	})
+
+	afterEach(() => {
+		if (tokenOriginal === undefined) delete process.env.ROTINAS_TOKEN
+		else process.env.ROTINAS_TOKEN = tokenOriginal
+	})
+
+	afterAll(() => {
+		container.clearInstances()
+	})
+
+	const chamar = (caminho: string, headers: Record<string, string> = {}) =>
+		app.request(caminho, { method: 'POST', headers })
+
+	it('sem token, 401', async () => {
+		for (const caminho of ['/rotinas/diaria', '/rotinas/reenvio']) {
+			expect((await chamar(caminho)).status).toBe(401)
+		}
+	})
+
+	it('token errado, do mesmo tamanho ou não, 401', async () => {
+		const mesmoTamanho = 'x'.repeat(TOKEN.length)
+		expect((await chamar('/rotinas/reenvio', { 'x-rotinas-token': mesmoTamanho })).status).toBe(401)
+		expect((await chamar('/rotinas/reenvio', { 'x-rotinas-token': 'curto' })).status).toBe(401)
+	})
+
+	it('sem ROTINAS_TOKEN na API, a rota fica fechada (503)', async () => {
+		delete process.env.ROTINAS_TOKEN
+		const resposta = await chamar('/rotinas/reenvio', { 'x-rotinas-token': TOKEN })
+
+		expect(resposta.status).toBe(503)
+		expect(await resposta.json()).toEqual({ error: 'ROTINAS_DESLIGADAS' })
+	})
+
+	it('token certo executa e devolve as contagens', async () => {
+		const reenvio = await chamar('/rotinas/reenvio', { 'x-rotinas-token': TOKEN })
+		expect(reenvio.status).toBe(200)
+		expect(Object.keys((await reenvio.json()) as object)).toEqual(['reenviados'])
+
+		const diaria = await chamar('/rotinas/diaria', { 'x-rotinas-token': TOKEN })
+		expect(diaria.status).toBe(200)
+		expect(Object.keys((await diaria.json()) as object).sort()).toEqual(
+			['clientesSemContato', 'falhas', 'processosParados', 'pulados', 'resumos'].sort(),
+		)
+	})
+})
