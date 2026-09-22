@@ -32,19 +32,22 @@ interface CarteiraLida {
  */
 export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
 	const correspondente = papel === 'CORRESPONDENTE'
+	/** O "Novo cliente" abre o cadastro manual (A14), que é do administrador. */
+	const novoCliente = {
+		rotulo: 'Novo cliente',
+		icone: UserPlus,
+		aoClicar: () => {
+			window.location.href = '/dwhub/clientes/novo'
+		},
+	}
 	const navbarDoPapel = correspondente
 		? { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }
-		: undefined
+		: { acao: novoCliente }
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
 		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,
 	)
-	const navbar = {
-		ativa: 'clientes' as const,
-		iniciais,
-		acao: { rotulo: 'Novo cliente', icone: UserPlus },
-		...navbarDoPapel,
-	}
+	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
