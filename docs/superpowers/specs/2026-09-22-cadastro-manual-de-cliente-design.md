@@ -4,8 +4,8 @@
 > [Hub · Implementar tela de criar novo cliente](https://app.clickup.com/t/86e3an9t9).
 > Telas: `A14` e os estados `A14.1` a `A14.4` em `design/dw-hub.pen` (commit `8d26cfa`), item 17 de
 > `docs/dw-hub-wireframe-map.md`.
-> **Sai de `feat/hub-correspondente` (PR #43)**, de onde vêm o `Campo`, os estilos de formulário e a
-> navbar por papel. Precisa que o #43 entre antes.
+> Reusa o `Campo`, os estilos de formulário e a navbar por papel que vieram no PR #43, já na `main`.
+> Os alvos da régua de fidelidade e o grupo `admin` vieram no PR #44, também já na `main`.
 
 ## O problema
 
