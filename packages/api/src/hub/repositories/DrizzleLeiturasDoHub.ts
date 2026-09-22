@@ -11,7 +11,7 @@ import {
 	unidade,
 	usuario,
 } from '@shared/db/drizzle/schema'
-import { and, asc, count, eq, gte, inArray, lt, notInArray, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, lt, notExists, notInArray, type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import {
@@ -274,7 +274,27 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	}
 
 	async filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida> {
-		const naFila = inArray(lead.estado, [...ESTADOS_DA_FILA])
+		/**
+		 * Quem já tem negociação viva não está mais "para recuperar". A fila deriva do estágio
+		 * real do cliente, e não da linha do lead sozinha: sem isto a mesma pessoa aparecia
+		 * esperando o primeiro contato aqui e com o financiamento andando na carteira (A03).
+		 * É o caso "cliente em dois estágios ao mesmo tempo" que a revisão do wireframe
+		 * expôs, e na operação ele é o corretor ligando para quem já está comprando.
+		 *
+		 * Vale para a lista e para a contagem — as duas saem desta mesma régua, que é a dos
+		 * índices únicos de `negociacao`. Os indicadores de recuperação (`recuperadosNoMes` e
+		 * `recuperadosSobreContatados`) ficam de fora de propósito: medem trabalho feito no
+		 * mês, e zerariam justamente quando o lead recuperado vira venda.
+		 */
+		const semNegociacaoViva = notExists(
+			db
+				.select({ um: sql`1` })
+				.from(negociacao)
+				.where(
+					and(eq(negociacao.clienteId, lead.clienteId), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])),
+				),
+		)
+		const naFila = and(inArray(lead.estado, [...ESTADOS_DA_FILA]), semNegociacaoViva) as SQL
 		const mes = mesCivil(agora)
 		const contatados = inArray(lead.estado, [
 			'CONTATO_REALIZADO',
@@ -286,11 +306,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			.select({
 				naFila: contar(naFila),
 				novosNaSemana: contar(and(naFila, gte(lead.createdAt, new Date(agora.getTime() - SEMANA_MS))) as SQL),
-				contatoPendente: contar(eq(lead.estado, 'CONTATO_PENDENTE')),
+				contatoPendente: contar(and(eq(lead.estado, 'CONTATO_PENDENTE'), semNegociacaoViva) as SQL),
 				contatoParado: contar(
 					and(
 						eq(lead.estado, 'CONTATO_PENDENTE'),
 						lt(lead.updatedAt, new Date(agora.getTime() - PRAZO_DE_CONTATO_MS)),
+						semNegociacaoViva,
 					) as SQL,
 				),
 				recuperadosNoMes: contar(
@@ -302,7 +323,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				),
 				recuperados: contar(eq(lead.estado, 'RECUPERADO')),
 				contatados: contar(contatados),
-				...Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, contar(eq(lead.estado, e))])),
+				...Object.fromEntries(
+					ESTADOS_DA_FILA.map(e => [e, contar(and(eq(lead.estado, e), semNegociacaoViva) as SQL)]),
+				),
 			})
 			.from(lead)
 		const numeros = n as Record<string, number>
@@ -320,7 +343,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			.from(lead)
 			.innerJoin(cliente, eq(cliente.id, lead.clienteId))
 			.leftJoin(usuario, eq(usuario.id, cliente.corretorId))
-			.where(estado ? eq(lead.estado, estado) : naFila)
+			.where(estado ? (and(eq(lead.estado, estado), semNegociacaoViva) as SQL) : naFila)
 			.orderBy(asc(lead.createdAt))
 			.limit(50)
 
@@ -388,9 +411,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				telefone: string | null
 				created_at: Date
 				etapa: string
+				unidade_id: string | null
 			}>(sql`
 				${CARTEIRA}
-				select id, nome, cpf, telefone, created_at, etapa from carteira where id = ${id}
+				select id, nome, cpf, telefone, created_at, etapa, unidade_id from carteira where id = ${id}
 			`)
 		).rows
 		if (!base) return null
@@ -561,12 +585,20 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			`)
 		).rows
 
-		const [uni] = neg
+		/**
+		 * A unidade sai do mesmo `carteira.unidade_id` que a lista (A03) usa — a da negociação
+		 * quando existe, a do interesse vivo mais recente quando não. Enquanto esta consulta
+		 * perguntava só à negociação, o cliente que ainda estava escolhendo aparecia com
+		 * unidade na lista e sem unidade nenhuma aqui: duas telas, duas respostas sobre a
+		 * mesma pessoa, que é o caso "mesma pessoa em empreendimentos diferentes" que a
+		 * revisão do wireframe expôs.
+		 */
+		const [uni] = base.unidade_id
 			? (
 					await db.execute<NonNullable<DetalheDoClienteLido['unidade']>>(sql`
 						select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos,
 							u.metragem::text as metragem, u.valor::text as valor, u.estado
-						from unidade u join empreendimento e on e.id = u.empreendimento_id where u.id = ${neg.unidade_id}
+						from unidade u join empreendimento e on e.id = u.empreendimento_id where u.id = ${base.unidade_id}
 					`)
 				).rows
 			: []
