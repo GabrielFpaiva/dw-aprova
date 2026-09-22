@@ -79,6 +79,26 @@
 			{
 				"node": "s8Vq40",
 				"label": "A12 · Auditoria"
+			},
+			{
+				"node": "CBEL2",
+				"label": "A14 · Novo cliente"
+			},
+			{
+				"node": "e5KXjt",
+				"label": "A14.1 · CPF já cadastrado"
+			},
+			{
+				"node": "aQuJt",
+				"label": "A14.2 · Erro de validação"
+			},
+			{
+				"node": "Gaig5",
+				"label": "A14.3 · Cliente criado"
+			},
+			{
+				"node": "u4qiOd",
+				"label": "A14.4 · Criando cliente"
 			}
 		],
 		"correspondente": [
