@@ -15,10 +15,14 @@ import type { Transaction } from './UnitOfWork'
  *
  * `registroDeAuditoria` conta os eventos gravados na execução de um usecase que registra: o
  * `Handler` abre um por `execute` e confere no fim que não ficou em zero.
+ *
+ * `notificacoesPendentes` junta os ids das notificações cujo e-mail sai depois do commit. Ao
+ * contrário do registro de auditoria, é herdada por usecase aninhado: quem a abriu despacha.
  */
 export interface ExecutionContext {
 	readonly usuario?: AuthenticatedUser
 	readonly tx?: Transaction
 	readonly clienteId?: string
 	readonly registroDeAuditoria?: { eventos: number }
+	readonly notificacoesPendentes?: string[]
 }
