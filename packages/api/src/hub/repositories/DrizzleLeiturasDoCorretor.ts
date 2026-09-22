@@ -9,10 +9,12 @@ import {
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
 	type EtapaDoCliente,
+	type FinanciamentoDaNegociacaoLido,
 	type InteressesDoCorretorLidos,
 	type ItemDaFilaDoCorretor,
 	type LeadsDoCorretorLidos,
 	type NovaNegociacaoLida,
+	type PendenciaDoCorretorLida,
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
 
@@ -532,4 +534,79 @@ const MOTIVO_DA_UNIDADE: Record<string, string> = {
 	RESERVADA: 'Reservada',
 	VENDIDA: 'Vendida',
 	BLOQUEADA: 'Bloqueada',
+}
+
+/** O recorte da B08: negociação fora da carteira responde o mesmo que negociação que não existe. */
+export async function negociacaoEhDele(corretorId: string, id: string): Promise<boolean> {
+	const { rows } = await db.execute<{ um: number }>(sql`
+		select 1 as um from negociacao where id = ${id} and corretor_id = ${corretorId}
+	`)
+	return rows.length > 0
+}
+
+/**
+ * Os dois blocos que só a B08 mostra: o que o correspondente registrou no processo vivo, e a
+ * pendência aberta com o corretor.
+ *
+ * Pendência hoje é documento devolvido, e nada mais — é a única coisa no domínio que espera uma
+ * ação do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
+ */
+export async function financiamentoEPendencia(negociacaoId: string): Promise<{
+	financiamento: FinanciamentoDaNegociacaoLido | null
+	pendencia: PendenciaDoCorretorLida | null
+}> {
+	const { rows: processos } = await db.execute<{
+		etapa: FinanciamentoDaNegociacaoLido['etapa']
+		atualizado_em: string
+		correspondente: string | null
+		parcela_estimada: string | null
+		entrada: string | null
+	}>(sql`
+		select p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada
+		from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			left join usuario u on u.id = n.correspondente_id
+			left join lateral (
+				select s.parcela_estimada, s.entrada from simulacao s
+				where s.processo_id = p.id order by s.registrada_em desc limit 1
+			) s on true
+		where p.negociacao_id = ${negociacaoId} and p.encerrado_em is null
+		limit 1
+	`)
+	const p = processos[0]
+
+	const { rows: pendencias } = await db.execute<{
+		id: string
+		motivo_devolucao: string | null
+		updated_at: string
+		devolvido_por: string | null
+	}>(sql`
+		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por
+		from documento d
+			left join usuario u on u.id = d.revisado_por
+		where d.negociacao_id = ${negociacaoId} and d.situacao = 'DEVOLVIDO'
+		order by d.updated_at desc
+		limit 1
+	`)
+	const d = pendencias[0]
+
+	return {
+		financiamento: p
+			? {
+					correspondente: p.correspondente,
+					etapa: p.etapa,
+					parcelaEstimada: p.parcela_estimada,
+					entrada: p.entrada,
+					atualizadoEm: data(p.atualizado_em) as Date,
+				}
+			: null,
+		pendencia: d
+			? {
+					documentoId: d.id,
+					criadaPor: d.devolvido_por,
+					criadaEm: data(d.updated_at) as Date,
+					texto: d.motivo_devolucao ?? 'Documento devolvido pelo correspondente.',
+				}
+			: null,
+	}
 }

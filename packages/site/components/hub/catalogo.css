@@ -2317,3 +2317,19 @@ button.dwhub-painel-acao {
 	align-items: center;
 	padding: 14px 16px;
 }
+
+/* B08 · a pendência com o corretor: texto e o botão de anexar, largo */
+.dwhub-pendencia {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 20px;
+	color: var(--text-secondary);
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.dwhub-pendencia .dwhub-botao {
+	width: 100%;
+	height: 46px;
+}

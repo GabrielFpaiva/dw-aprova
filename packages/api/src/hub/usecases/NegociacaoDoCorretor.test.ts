@@ -1,0 +1,155 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarNegociacao,
+	criarProcesso,
+	criarSimulacao,
+	criarSolicitacao,
+	criarUnidade,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+describe('hub · B08 negociação do corretor', () => {
+	let bed: TestBed
+	let empreendimentoId: string
+	let proximo = 0
+	const ler = (id: string, ctx = corretor) =>
+		bed.resolve<NegociacaoDoCorretor>(NegociacaoDoCorretor).execute({ id }, ctx)
+
+	const unidade = () =>
+		criarUnidade(empreendimentoId, {
+			bloco: 'T2',
+			numero: String(700 + proximo++),
+			valor: '342000.00',
+		})
+
+	const negociacaoDele = async (nome = 'Ana Paula Santos') => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome })
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		return { cliente, negociacao }
+	}
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		empreendimentoId = (await criarEmpreendimento({ nome: 'Reserva do Vale' })).id
+		proximo = 0
+	})
+
+	afterAll(() => bed.destroy())
+
+	it('só o corretor lê', async () => {
+		const { negociacao } = await negociacaoDele()
+		for (const ctx of [
+			admin,
+			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+		]) {
+			const { error } = await tryCatchAsync(() => ler(negociacao.id, ctx))
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		}
+	})
+
+	it('negociação de outro corretor responde não encontrada', async () => {
+		const deOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+		const alheia = await criarNegociacao({
+			clienteId: deOutro.id,
+			unidadeId: (await unidade()).id,
+			corretorId: OUTRO_CORRETOR,
+		})
+
+		const { error } = await tryCatchAsync(() => ler(alheia.id))
+
+		expect((error as BaseError).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
+	})
+
+	it('traz o cabeçalho, a jornada comercial e a unidade', async () => {
+		const { negociacao } = await negociacaoDele()
+
+		const lida = await ler(negociacao.id)
+
+		expect(lida.negociacao.cliente).toBe('Ana Paula Santos')
+		expect(lida.unidade.empreendimento).toBe('Reserva do Vale')
+		expect(lida.jornada.length).toBeGreaterThan(0)
+	})
+
+	it('o bloco do financiamento sai do que o correspondente registrou', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			etapa: 'EM_ANALISE',
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		await criarSimulacao({ processoId: processo.id, registradaPor: CORRESPONDENTE_ID })
+
+		const { financiamento } = await ler(negociacao.id)
+
+		expect(financiamento?.correspondente).not.toBeNull()
+		expect(financiamento?.etapa).toBe('EM_ANALISE')
+		expect(financiamento?.parcelaEstimada).toBe('1847.00')
+		expect(financiamento?.entrada).toBe('42000.00')
+	})
+
+	it('sem processo aberto, o bloco do financiamento é null', async () => {
+		const { negociacao } = await negociacaoDele()
+
+		const { financiamento } = await ler(negociacao.id)
+
+		expect(financiamento).toBeNull()
+	})
+
+	it('documento devolvido vira a pendência com o corretor', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Comprovante de residência ilegível.',
+		})
+
+		const { pendencia } = await ler(negociacao.id)
+
+		expect(pendencia?.texto).toBe('Comprovante de residência ilegível.')
+		expect(pendencia?.documentoId).not.toBeNull()
+	})
+
+	it('o pedido pendente aparece, para a tela não oferecer pedir de novo', async () => {
+		const { negociacao } = await negociacaoDele()
+		await criarSolicitacao({
+			negociacaoId: negociacao.id,
+			tipo: 'TROCA_DE_UNIDADE',
+			estado: 'PENDENTE',
+			solicitanteId: CORRETOR_ID,
+		})
+
+		const lida = await ler(negociacao.id)
+
+		expect(lida.solicitacao?.tipo).toBe('TROCA_DE_UNIDADE')
+	})
+})

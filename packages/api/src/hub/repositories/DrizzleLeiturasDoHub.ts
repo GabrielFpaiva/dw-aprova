@@ -1172,6 +1172,19 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.novaNegociacao(corretorId, clienteId)
 	}
 
+	/**
+	 * B08. O detalhe da negociação é o mesmo da A06 — jornada, pedido pendente e unidade saem de
+	 * uma consulta só, e duplicá-la aqui garantiria que as duas divergissem. O que o corretor vê
+	 * a mais (o bloco do correspondente e a pendência com ele) vem do módulo dele.
+	 */
+	async negociacaoDoCorretor(corretorId: string, id: string) {
+		if (!(await doCorretor.negociacaoEhDele(corretorId, id))) return null
+		const base = await this.detalheDaNegociacao(id)
+		if (!base) return null
+		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
+		return { ...base, financiamento, pendencia }
+	}
+
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
 		const onde = sql`
 			e.em >= ${filtro.de} and e.em < ${filtro.ate}

@@ -35,6 +35,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/corretor/negociacao/nova', leituras.NovaNegociacao, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
+	rota.get('/hub/corretor/negociacoes/:id', leituras.NegociacaoDoCorretor, {
+		erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 },
+	})
 	rota.get('/hub/correspondente/visao-geral', leituras.VisaoGeralCorrespondente)
 	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },

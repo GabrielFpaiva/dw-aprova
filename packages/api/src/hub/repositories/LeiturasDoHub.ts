@@ -556,6 +556,30 @@ export interface NovaNegociacaoLida {
 	opcoes: OpcaoDeNegociacaoLida[]
 }
 
+/** O bloco "Financiamento" da B08: o que o correspondente registrou, visto pelo corretor. */
+export interface FinanciamentoDaNegociacaoLido {
+	correspondente: string | null
+	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+	/** Decimais da última simulação; null quando ainda não houve uma. */
+	parcelaEstimada: string | null
+	entrada: string | null
+	atualizadoEm: Date
+}
+
+/** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */
+export interface PendenciaDoCorretorLida {
+	documentoId: string
+	/** Quem devolveu; null quando o rastro não diz. */
+	criadaPor: string | null
+	criadaEm: Date
+	texto: string
+}
+
+export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
+	financiamento: FinanciamentoDaNegociacaoLido | null
+	pendencia: PendenciaDoCorretorLida | null
+}
+
 export interface VisaoGeralDoCorrespondenteLida {
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -701,6 +725,8 @@ export abstract class LeiturasDoHub {
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(corretorId: string, clienteId: string): Promise<NovaNegociacaoLida | null>
+	/** null quando a negociação não existe ou não é dele. */
+	abstract negociacaoDoCorretor(corretorId: string, id: string): Promise<NegociacaoDoCorretorLida | null>
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,
