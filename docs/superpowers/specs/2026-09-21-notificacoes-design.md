@@ -39,10 +39,10 @@ nascem nesta task, de ações que já existem. Os outros dois são rotinas — p
 
 | Tipo | Nasce de | Destinatário |
 |---|---|---|
-| `DOCUMENTO_PARA_REVISAR` | `confirmar_anexo`, `confirmar_documento_do_onboarding` (só com `retomada: false`) | o correspondente da negociação do documento; sem negociação ou sem correspondente, os administradores gerais — são os dois papéis que `AprovarDocumento` aceita |
-| `PENDENCIA_DO_CORRESPONDENTE` | `registrar_retorno` com `tipoRetorno = EXIGENCIA` | o corretor da negociação |
-| `RETORNO_DA_CAIXA` | `registrar_retorno` com `APROVACAO`, `RECUSA` ou `CONTRATO_EMITIDO` | o corretor da negociação |
-| `INTERESSE_NOVO` | `registrar_interesse` | o corretor do interesse; sem corretor, os administradores gerais |
+| `DOCUMENTO_PARA_REVISAR` | `confirmar_anexo`, `confirmar_documento_do_onboarding` (só com `retomada: false`) | o correspondente da negociação do documento; sem negociação, sem correspondente ou com ele inativo, os administradores gerais — são os dois papéis que `AprovarDocumento` aceita |
+| `PENDENCIA_DO_CORRESPONDENTE` | `registrar_retorno` com `tipoRetorno = EXIGENCIA` | o corretor da negociação; inativo, os administradores gerais |
+| `RETORNO_DA_CAIXA` | `registrar_retorno` com `APROVACAO`, `RECUSA` ou `CONTRATO_EMITIDO` | o corretor da negociação; inativo, os administradores gerais |
+| `INTERESSE_NOVO` | `registrar_interesse` | o corretor do interesse; sem corretor ou com ele inativo, os administradores gerais |
 | `SOLICITACAO_ADMINISTRATIVA` | `abrir_solicitacao` | os administradores gerais |
 | `PROCESSO_PARADO` | rotina diária | parte 3 |
 | `CLIENTE_SEM_CONTATO` | rotina diária | parte 3 |
@@ -157,6 +157,16 @@ ids que `gravarEventos` devolveu; no fim desse mesmo `execute`, num `finally`, o
 > `TestBed.create` com o do próprio container (ou nulo, quando o teste não registra o
 > `SHARED_REGISTRY`, e aí as notificações ficam `PENDENTE`). É estado de módulo, como
 > `eventosEmMemoria`. Sem despacho definido, o `Handler` registra um aviso no log.
+>
+> **Revisão de código (2026-09-21).** Três ajustes:
+> - `definirDespacho` recebe uma **fábrica**, e o despacho nasce no primeiro envio. O
+>   `ResendEmailProvider` lança no construtor sem `RESEND_API_KEY`; resolvê-lo na inicialização
+>   derrubaria a API inteira. Se a fábrica falhar, as linhas ficam `PENDENTE` e o erro vai ao log.
+> - Os envios saem **em paralelo**, cada um com limite de 10 s (`limiteDoEnvioMs`): a requisição
+>   espera o despacho, e o `fetch` do Resend não tem timeout. Envio que estoura vira `FALHOU`, mas
+>   pode ter chegado ao Resend — um reenvio da parte 3 duplicaria esse e-mail.
+> - Responsável **inativo** (correspondente, corretor) passa o aviso aos administradores, como o
+>   responsável ausente já passava. Sem isso, o filtro de ativos esvaziava a lista e o aviso sumia.
 
 **Transação em memória.** Com a marca de `transacaoEmMemoria()` não há banco para achar
 destinatário, e nenhuma ação que notifica roda com Mock — `derivarNotificacoes` não faz nada nesse

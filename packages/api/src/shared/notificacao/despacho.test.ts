@@ -9,6 +9,7 @@ import {
 	eventoAuditoria,
 	notificacao,
 	preferenciaNotificacao,
+	usuario,
 } from '@shared/db/drizzle/schema'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
@@ -20,6 +21,7 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	semearCliente,
+	semearContaDeAcesso,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
@@ -32,6 +34,8 @@ import { emailDaNotificacao } from './email'
 
 const Input = z.object({ falharDepois: z.boolean().default(false) })
 const Output = z.object({ id: z.string() })
+
+const SEGUNDO_ADMIN_ID = '6b1d3f28-9a4c-4e57-8b13-2d7f5a9c0e46'
 
 const corretor: ExecutionContext = {
 	usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR },
@@ -89,6 +93,27 @@ class Pedir extends Handler<typeof Input, typeof Output> {
 	}
 }
 
+/** O Resend que não responde: a promessa nunca se resolve. */
+class EmailQueTrava extends EmailProvider {
+	async enviar(_envio: EnvioDeEmail): Promise<void> {
+		await new Promise(() => {})
+	}
+}
+
+/** Conta quantos envios estão em voo ao mesmo tempo, para provar que saem em paralelo. */
+class EmailQueDemora extends MockEmailProvider {
+	emVoo = 0
+	picoEmVoo = 0
+
+	override async enviar(envio: EnvioDeEmail): Promise<void> {
+		this.emVoo += 1
+		this.picoEmVoo = Math.max(this.picoEmVoo, this.emVoo)
+		await new Promise(resolve => setTimeout(resolve, 50))
+		this.emVoo -= 1
+		await super.enviar(envio)
+	}
+}
+
 class EmailQueFalha extends EmailProvider {
 	async enviar(_envio: EnvioDeEmail): Promise<void> {
 		throw new Error('Resend fora do ar')
@@ -105,10 +130,11 @@ describe('notificação · e-mail depois do commit', () => {
 	beforeEach(async () => {
 		await truncar(TABELAS)
 		await semearEquipeCompleta()
+		await semearContaDeAcesso(SEGUNDO_ADMIN_ID)
 		await semearCliente()
 		await db.update(cliente).set({ nome: 'Thiago Souza' }).where(eq(cliente.id, CLIENTE_ID))
 		email = new MockEmailProvider()
-		definirDespacho(new DespachoDeNotificacoes(email))
+		definirDespacho(() => new DespachoDeNotificacoes(email))
 	})
 
 	afterEach(() => {
@@ -146,7 +172,7 @@ describe('notificação · e-mail depois do commit', () => {
 	})
 
 	it('falha no envio do e-mail não desfaz a ação', async () => {
-		definirDespacho(new DespachoDeNotificacoes(new EmailQueFalha()))
+		definirDespacho(() => new DespachoDeNotificacoes(new EmailQueFalha()))
 
 		const { id } = await new Abrir().execute({}, corretor)
 
@@ -155,6 +181,45 @@ describe('notificação · e-mail depois do commit', () => {
 		const [linha] = await notificacoes()
 		expect(linha?.email).toBe('FALHOU')
 		expect(linha?.emailTentadoEm).toBeInstanceOf(Date)
+	})
+
+	it('e-mail que não responde vira FALHOU no limite de tempo, e a ação responde', async () => {
+		const despacho = new DespachoDeNotificacoes(new EmailQueTrava())
+		despacho.limiteDoEnvioMs = 50
+		definirDespacho(() => despacho)
+
+		await new Abrir().execute({}, corretor)
+
+		const [linha] = await notificacoes()
+		expect(linha?.email).toBe('FALHOU')
+	})
+
+	it('vários destinatários recebem em paralelo, não um depois do outro', async () => {
+		await db.insert(usuario).values({
+			id: SEGUNDO_ADMIN_ID,
+			nome: 'Segunda Admin',
+			email: 'admin2@dwimoveisjp.com.br',
+			papel: Papel.ADMIN_GERAL,
+		})
+		const lento = new EmailQueDemora()
+		definirDespacho(() => new DespachoDeNotificacoes(lento))
+
+		await new Abrir().execute({}, corretor)
+
+		expect(lento.enviados).toHaveLength(2)
+		expect(lento.picoEmVoo).toBe(2)
+	})
+
+	it('despacho que não consegue nascer (Resend sem chave) não derruba a ação', async () => {
+		definirDespacho(() => {
+			throw new Error('Defina RESEND_API_KEY e RESEND_FROM_EMAIL para enviar e-mail')
+		})
+
+		const { id } = await new Abrir().execute({}, corretor)
+
+		expect(id).toBeString()
+		const [linha] = await notificacoes()
+		expect(linha?.email).toBe('PENDENTE')
 	})
 
 	it('ação desfeita não manda e-mail nem deixa notificação', async () => {

@@ -29,7 +29,9 @@ export class TestBed {
 		 * notificações esperam `PENDENTE` — o teste que não olha e-mail não precisa montar um.
 		 */
 		definirDespacho(
-			container.isRegistered(DespachoDeNotificacoes, true) ? container.resolve(DespachoDeNotificacoes) : null,
+			container.isRegistered(DespachoDeNotificacoes, true)
+				? () => container.resolve(DespachoDeNotificacoes)
+				: null,
 		)
 		return new TestBed(container, mode, options.tables ?? [])
 	}

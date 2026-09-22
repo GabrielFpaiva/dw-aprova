@@ -51,7 +51,7 @@ registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
-definirDespacho(container.resolve(DespachoDeNotificacoes))
+definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
 const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
