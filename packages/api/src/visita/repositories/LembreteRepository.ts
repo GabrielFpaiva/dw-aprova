@@ -18,4 +18,13 @@ export abstract class LembreteRepository {
 	abstract cancelarPendentes(visitaId: string, tx?: Transaction): Promise<void>
 
 	abstract pendentesDaVisita(visitaId: string, tx?: Transaction): Promise<Lembrete[]>
+
+	/**
+	 * Fecha o aviso como `ENVIADO`, com a hora em que o consumidor terminou de processá-lo.
+	 *
+	 * Só mexe em quem está `PENDENTE`: se a visita foi cancelada entre a listagem e aqui, quem
+	 * ganhou foi o cancelamento, e a corrida se resolve sem ninguém arbitrar. Devolve `false`
+	 * nesse caso, para o consumidor não contar como enviado o que não era mais para sair.
+	 */
+	abstract marcarEnviado(lembreteId: string, quando: Date, tx?: Transaction): Promise<boolean>
 }

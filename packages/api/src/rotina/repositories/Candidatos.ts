@@ -17,6 +17,16 @@ export interface AnexoAbandonado {
 	enviadoEm: Date
 }
 
+export interface LembreteDevido {
+	lembreteId: string
+	visitaId: string
+	clienteId: string
+	tipo: string
+	enviarEm: Date
+	/** Quando a visita começa. É o que dá hora ao texto do aviso. */
+	inicioEm: Date
+}
+
 export interface ClienteSemContato {
 	clienteId: string
 	/** O último registro da equipe: o maior entre a criação do cliente e os eventos de usuário. */
@@ -35,6 +45,8 @@ export abstract class Candidatos {
 	abstract clientesSemContato(limite: Date): Promise<ClienteSemContato[]>
 	/** Os `ENVIANDO` nascidos antes de `limite` — uploads que o navegador nunca confirmou. */
 	abstract anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]>
+	/** Os avisos de visita `PENDENTE` com `enviar_em` já vencido em `agora`. */
+	abstract lembretesDevidos(agora: Date): Promise<LembreteDevido[]>
 }
 
 const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
@@ -112,6 +124,38 @@ export class DrizzleCandidatos extends Candidatos {
 			documentoId: linha.id,
 			clienteId: linha.cliente_id,
 			enviadoEm: new Date(linha.enviado_em),
+		}))
+	}
+
+	/**
+	 * O cliente vem da visita, não do interesse: a visita copia `cliente_id` no nascimento, e é
+	 * dela que o aviso fala. Ordena pelo vencimento para o mais atrasado sair primeiro.
+	 *
+	 * Sem exclusão de "já tratado": o consumidor move para `ENVIADO`, então a linha deixa de ser
+	 * candidata por construção — o mesmo desenho do anexo abandonado.
+	 */
+	async lembretesDevidos(agora: Date): Promise<LembreteDevido[]> {
+		const { rows } = await db.execute<{
+			id: string
+			visita_id: string
+			cliente_id: string
+			tipo: string
+			enviar_em: string
+			inicio_em: string
+		}>(sql`
+			select l.id, l.visita_id, v.cliente_id, l.tipo::text as tipo, l.enviar_em, v.inicio_em
+			from visita_lembrete l
+			join visita v on v.id = l.visita_id
+			where l.estado = 'PENDENTE' and l.enviar_em <= ${agora.toISOString()}
+			order by l.enviar_em asc
+		`)
+		return rows.map(linha => ({
+			lembreteId: linha.id,
+			visitaId: linha.visita_id,
+			clienteId: linha.cliente_id,
+			tipo: linha.tipo,
+			enviarEm: new Date(linha.enviar_em),
+			inicioEm: new Date(linha.inicio_em),
 		}))
 	}
 

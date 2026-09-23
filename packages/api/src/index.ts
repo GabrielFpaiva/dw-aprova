@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
+import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
 import { rotasExternas as documentoExterno, rotasInternas as documentoInterno } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { rotasInternas as equipeInterno } from '@equipe/handlers'
@@ -42,6 +44,7 @@ import { container } from 'tsyringe-neo'
 registerAll(container, SHARED_REGISTRY.real)
 registerAll(container, INSTANCE_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
+registerAll(container, DISPOSITIVO_REGISTRY.real)
 registerAll(container, DOCUMENTO_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
@@ -60,6 +63,7 @@ const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
 	[
 		rotasJornada,
+		dispositivoExterno,
 		clienteExterno,
 		clienteInterno,
 		documentoExterno,

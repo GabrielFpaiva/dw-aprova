@@ -1,3 +1,4 @@
+export * from './EnviarLembreteDeVisita'
 export * from './RecolherAnexoAbandonado'
 export * from './RodarReenvio'
 export * from './RodarRotinaDiaria'

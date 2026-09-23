@@ -141,6 +141,13 @@
       "when": 1790118538891,
       "tag": "0019_slim_sentry",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1790190916357,
+      "tag": "0020_tricky_skaar",
+      "breakpoints": true
     }
   ]
 }

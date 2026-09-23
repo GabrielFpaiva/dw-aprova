@@ -7,11 +7,14 @@ export enum TipoLembrete {
 }
 
 /**
- * A fila não tem `ENVIADO`: o consumidor dela — a task de auditoria e notificações — ainda
- * não existe, e o vocabulário de quem envia é dele. Estado novo é `ALTER TYPE`; coluna
- * errada é migration de correção mais um usecase que já gravava nela.
+ * `ENVIADO` nasceu com o consumidor da fila, em 23/09. A versão original não o tinha porque
+ * quem escreveu a fila não era quem enviava — o vocabulário de quem envia é de quem envia.
+ *
+ * `CANCELADO` e `ENVIADO` são os dois fins possíveis: o primeiro vem de remarcar ou cancelar
+ * a visita, o segundo de a rotina ter processado o aviso. Nenhum volta para `PENDENTE`.
  */
 export enum EstadoLembrete {
 	PENDENTE = 'PENDENTE',
 	CANCELADO = 'CANCELADO',
+	ENVIADO = 'ENVIADO',
 }

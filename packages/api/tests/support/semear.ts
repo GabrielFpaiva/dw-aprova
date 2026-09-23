@@ -23,6 +23,7 @@ export const TABELAS = [
 	'preferencia_notificacao',
 	'regra_operacional',
 	'evento_auditoria',
+	'dispositivo',
 	'visita_lembrete',
 	'visita_historico',
 	'visita',

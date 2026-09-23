@@ -61,7 +61,15 @@ describe('rotas das rotinas', () => {
 		const diaria = await chamar('/rotinas/diaria', { 'x-rotinas-token': TOKEN })
 		expect(diaria.status).toBe(200)
 		expect(Object.keys((await diaria.json()) as object).sort()).toEqual(
-			['anexosRecolhidos', 'clientesSemContato', 'falhas', 'processosParados', 'pulados', 'resumos'].sort(),
+			[
+				'anexosRecolhidos',
+				'clientesSemContato',
+				'falhas',
+				'lembretesEnviados',
+				'processosParados',
+				'pulados',
+				'resumos',
+			].sort(),
 		)
 	})
 })

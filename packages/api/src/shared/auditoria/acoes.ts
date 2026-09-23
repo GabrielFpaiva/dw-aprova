@@ -87,6 +87,16 @@ export const DADOS_POR_ACAO = {
 	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),
 	/** A varredura recolheu um upload que o navegador nunca confirmou; `horas` é a espera. */
 	recolher_anexo_abandonado: z.object({ enviadoEm: z.string(), horas: z.number() }),
+	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
+	registrar_dispositivo: z.object({ plataforma: z.string(), reaproveitado: z.boolean() }),
+	remover_dispositivo: z.object({ plataforma: z.string() }),
+	/** Um aviso de visita processado: quantos aparelhos tinha e quantos aceitaram a mensagem. */
+	enviar_lembrete_de_visita: z.object({
+		tipo: z.string(),
+		aparelhos: z.number(),
+		entregues: z.number(),
+		atrasado: z.boolean(),
+	}),
 	editar_preferencias_de_notificacao: z.object({
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { unidade } from './estoque'
 import { interesse } from './interesse'
@@ -15,7 +15,7 @@ export const tipoLembrete = pgEnum('tipo_lembrete', [
 	'AVISO_CANCELAMENTO',
 ])
 
-export const estadoLembrete = pgEnum('estado_lembrete', ['PENDENTE', 'CANCELADO'])
+export const estadoLembrete = pgEnum('estado_lembrete', ['PENDENTE', 'CANCELADO', 'ENVIADO'])
 
 /**
  * A visita ao imóvel, marcada de dentro do atendimento do interesse.
@@ -88,8 +88,13 @@ export const visitaHistorico = pgTable(
  * é. Reagendar precisa matar o lembrete que aponta para a data velha, e um INSERT de
  * compensação deixaria duas linhas contraditórias para o consumidor resolver.
  *
- * Quem lê e envia é a task de auditoria e notificações. Nada nesta task dispara nada, e por
- * isso não há `enviado_em`: o vocabulário de quem envia é de quem envia.
+ * `ENVIADO` e `enviado_em` nasceram com o consumidor (task de lembretes de visita). A versão
+ * original desta tabela não os tinha, de propósito: quem escreveu a fila não era quem enviava, e
+ * o vocabulário de quem envia é de quem envia. Agora é.
+ *
+ * O consumidor marca `ENVIADO` **depois** de o push sair. Push que falha fica em `PENDENTE` e a
+ * rodada seguinte tenta de novo — repetir um aviso é menos grave que engolir um, e `enviar_em`
+ * vencido não vira urgência: o teto de idade é do consumidor, não da tabela.
  */
 export const visitaLembrete = pgTable(
 	'visita_lembrete',
@@ -101,7 +106,20 @@ export const visitaLembrete = pgTable(
 		tipo: tipoLembrete('tipo').notNull(),
 		enviarEm: timestamp('enviar_em', { withTimezone: true }).notNull(),
 		estado: estadoLembrete('estado').notNull().default('PENDENTE'),
+		enviadoEm: timestamp('enviado_em', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('visita_lembrete_fila_idx').on(table.estado, table.enviarEm)],
+	table => [
+		index('visita_lembrete_fila_idx').on(table.estado, table.enviarEm),
+		check(
+			'visita_lembrete_enviado_em',
+			/**
+			 * `::text` não é enfeite. Comparar direto com o rótulo faria o Postgres recusar a
+			 * migration com `check_safe_enum_use`: `ENVIADO` nasce nesta mesma migration, e o
+			 * Drizzle sobe todas as pendentes numa transação só — separar em dois arquivos não
+			 * adianta. Com o cast não há uso inseguro, e a garantia é a mesma.
+			 */
+			sql`(${table.estado}::text = 'ENVIADO') = (${table.enviadoEm} is not null)`,
+		),
+	],
 ).enableRLS()
