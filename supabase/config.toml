@@ -87,8 +87,11 @@ allowed_cidrs_v6 = ["::/0"]
 # [db.ssl_enforcement]
 # enabled = true
 
+# Desligado (2026-09-23): nada no projeto usa Realtime, e o slot de replicação lógica dele
+# segura o catalog_xmin — o vacuum não limpa o pg_class que o TRUNCATE do TestBed.reset()
+# incha a cada teste, e a bateria passa a dar timeout aleatório. Religar só com um uso real.
 [realtime]
-enabled = true
+enabled = false
 # Bind realtime via either IPv4 or IPv6. (default: IPv4)
 # ip_version = "IPv6"
 # The maximum length in bytes of HTTP request headers. (default: 4096)
