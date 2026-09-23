@@ -414,21 +414,16 @@ Nenhuma é pergunta para o correspondente, e nenhuma foi tomada aqui de propósi
 2. **Como a `Jornada` lida com o terceiro `TipoRenda`.** `telaAtual()` compara com
    `TipoRenda.AUTONOMO` na linha 159, e um valor novo cai no `else` calado.
 
-## Pendente no board
+## Board — aplicado em 23/09
 
-A cota diária do ClickUp estourou em 23/09. Falta aplicar, com o texto já escrito:
+Tudo o que a cota do conector barrou entrou depois, pela API do ClickUp:
 
 - `86e3cu3de` e `86e3cugk4` — a pré-análise é do corretor; o A14 tem duas caras.
-- `86e3cn6vn` — a meta de tempo de análise foi cortada da G05.
-- `86e3de9g5` — acrescentar os dois efeitos do item 21, a saída de `CONTRATO_ASSINADO`,
-  o nome `CONFORME`, o encolhimento do `SituacaoNoApp` (item 22) e as duas decisões de
-  implementação do item 23.
-- Task de filtros (`86e3dbq8w`) — entra o filtro por tipo de evento da A12, que é o que
-  resolve o ruído do marcar-como-lida sem tirar a auditoria.
-- Aviso de aposentadoria no doc "Plano de execução por sprint", que descreve 3 sprints e
-  30 subtasks que o board não tem mais.
-
-## Nada pendente na entrevista
-
-Todas as perguntas da entrevista foram respondidas, e as que a leitura do código levantou
-depois também. O que sobra é trabalho, e está nas tasks do Backlog.
+- `86e3cn6vn` — a meta de tempo de análise não vem para a G05. A descrição não a
+  prometia, e o bloco existe para ninguém acrescentá-la depois achando que faltou.
+- `86e3dbq8w` — filtro por tipo de evento na A12, que é o que resolve o ruído do
+  marcar-como-lida sem tirar a auditoria.
+- `86e3de9g5` — o nome `CONFORME`, a saída de `CONTRATO_ASSINADO`, o `SituacaoNoApp`
+  encolhendo para quatro valores e os dois efeitos colaterais do item 21. A ordem de
+  travas e o destino de `RegistrarContratoAssinado` já estavam na task.
+- Doc "Plano de execução por sprint" — aviso de aposentadoria no topo. O board é a fonte.
