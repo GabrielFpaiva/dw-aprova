@@ -7,6 +7,9 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -19,6 +22,17 @@ jobs:
       # Storage para os testes do bucket privado rodarem contra.
       - uses: supabase/setup-cli@v1
         with: { version: latest }
+
+      # `supabase start` puxa cerca de dez imagens do ghcr.io. Sem autenticar, o pull e anonimo e
+      # cai na cota do registry: em 23/09 toda execucao parou em `toomanyrequests`, inclusive as
+      # repetidas, enquanto a main de horas antes tinha passado. O GITHUB_TOKEN ja existe na
+      # execucao e nao custa segredo novo.
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - run: supabase start
       - run: supabase seed buckets
 
