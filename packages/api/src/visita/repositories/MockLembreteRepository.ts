@@ -28,6 +28,29 @@ export class MockLembreteRepository extends LembreteRepository {
 		}
 	}
 
+	async reivindicar(lembreteId: string, _agora: Date, _limite: Date): Promise<boolean> {
+		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.PENDENTE)
+		if (!lembrete) return false
+
+		lembrete.estado = EstadoLembrete.ENVIANDO
+		return true
+	}
+
+	async concluir(lembreteId: string): Promise<void> {
+		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.ENVIANDO)
+		if (lembrete) lembrete.estado = EstadoLembrete.ENVIADO
+	}
+
+	async devolverParaFila(lembreteId: string): Promise<void> {
+		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.ENVIANDO)
+		if (lembrete) lembrete.estado = EstadoLembrete.PENDENTE
+	}
+
+	/** Só para o teste montar fila sem passar por `agendar`. */
+	semear(lembrete: Lembrete): void {
+		this.fila.push(lembrete)
+	}
+
 	async pendentesDaVisita(visitaId: string): Promise<Lembrete[]> {
 		return this.fila
 			.filter(l => l.visitaId === visitaId && l.estado === EstadoLembrete.PENDENTE)

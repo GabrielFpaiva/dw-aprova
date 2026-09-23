@@ -18,4 +18,30 @@ export abstract class LembreteRepository {
 	abstract cancelarPendentes(visitaId: string, tx?: Transaction): Promise<void>
 
 	abstract pendentesDaVisita(visitaId: string, tx?: Transaction): Promise<Lembrete[]>
+
+	/**
+	 * Toma o aviso para si **antes** de qualquer envio: a linha vai a `ENVIANDO` numa única
+	 * escrita condicional, e quem perder a corrida recebe `false` e não envia nada.
+	 *
+	 * Três condições, todas na mesma escrita:
+	 *
+	 * - a linha está `PENDENTE`, o caso normal;
+	 * - ou está `ENVIANDO` com `reivindicado_em` anterior a `limite` — a que ficou pelo caminho
+	 *   quando o processo que a tomou morreu antes de concluir. Sem isso, uma queda entre
+	 *   reivindicar e enviar perderia o aviso para sempre, em silêncio;
+	 * - **e a visita ainda admite este aviso.** A listagem é um retrato: `RegistrarDesfecho` pode
+	 *   ter encerrado a visita depois dela, e deixa o lembrete `PENDENTE` de propósito. Conferir
+	 *   só o estado da linha mandaria "sua visita é amanhã" para quem já visitou.
+	 */
+	abstract reivindicar(lembreteId: string, agora: Date, limite: Date, tx?: Transaction): Promise<boolean>
+
+	/** Fecha como `ENVIADO` o aviso que esta execução tomou e entregou. */
+	abstract concluir(lembreteId: string, quando: Date, tx?: Transaction): Promise<void>
+
+	/**
+	 * Devolve à fila o aviso reivindicado cujo envio falhou por motivo temporário.
+	 *
+	 * Só mexe em `ENVIANDO` — nunca ressuscita um `CANCELADO` nem reabre um `ENVIADO`.
+	 */
+	abstract devolverParaFila(lembreteId: string, tx?: Transaction): Promise<void>
 }

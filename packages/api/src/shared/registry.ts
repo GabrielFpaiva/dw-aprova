@@ -10,6 +10,7 @@ import { Carimbador, MockCarimbador, PdfLibCarimbador } from '@shared/pdf'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
+import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
 import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from './storage'
 
 /**
@@ -18,8 +19,26 @@ import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from
  * `integration` usa a implementação real, como o registry da jornada faz com o Drizzle: o
  * modo existe justamente para exercitar o serviço de verdade.
  */
+
+/**
+ * O push só vira FCM quando a credencial existir no ambiente.
+ *
+ * Diferente do e-mail, que entrega `ResendEmailProvider` em `real` e quebra o boot sem
+ * chave, aqui a ausência é o estado esperado: o projeto do Firebase não foi provisionado e
+ * o `packages/app`, que receberia a mensagem, não foi construído. Derrubar a API por causa
+ * disso pararia a rotina diária inteira, que faz muito mais que push.
+ *
+ * No dia em que `FCM_SERVICE_ACCOUNT` entrar no ambiente, a troca acontece sozinha, sem
+ * mexer em código.
+ *
+ * Até lá produção recebe o `PushNaoConfigurado`, que **falha** todo envio, e não o mock, que
+ * devolveria `ENTREGUE` sem entregar: o consumidor marcaria o aviso como enviado e a mensagem
+ * sumiria em silêncio, sem ficar retentável quando a credencial chegasse.
+ */
+const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : PushNaoConfigurado
 export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
+		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: MockDocumentoStorage },
 		{ token: ContasDeAcesso, instance: MockContasDeAcesso },
 		{ token: Carimbador, instance: MockCarimbador },
@@ -28,6 +47,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 	],
 	integration: [
+		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },
@@ -36,6 +56,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 	],
 	real: [
+		{ token: PushProvider, instance: pushDeProducao },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },

@@ -17,6 +17,18 @@ export interface AnexoAbandonado {
 	enviadoEm: Date
 }
 
+export interface LembreteDevido {
+	lembreteId: string
+	visitaId: string
+	clienteId: string
+	tipo: string
+	enviarEm: Date
+	/** Quando a visita começa. É o que dá hora ao texto do aviso. */
+	inicioEm: Date
+	/** O que a equipe escreveu ao cancelar. É o que o cliente lê no aviso de cancelamento. */
+	motivo: string | null
+}
+
 export interface ClienteSemContato {
 	clienteId: string
 	/** O último registro da equipe: o maior entre a criação do cliente e os eventos de usuário. */
@@ -35,6 +47,11 @@ export abstract class Candidatos {
 	abstract clientesSemContato(limite: Date): Promise<ClienteSemContato[]>
 	/** Os `ENVIANDO` nascidos antes de `limite` — uploads que o navegador nunca confirmou. */
 	abstract anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]>
+	/**
+	 * Os avisos de visita devidos: os `PENDENTE` com `enviar_em` vencido, mais os `ENVIANDO` que
+	 * alguém tomou antes de `limiteDaReivindicacao` e nunca concluiu — processo que caiu no meio.
+	 */
+	abstract lembretesDevidos(agora: Date, limiteDaReivindicacao: Date): Promise<LembreteDevido[]>
 }
 
 const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
@@ -112,6 +129,55 @@ export class DrizzleCandidatos extends Candidatos {
 			documentoId: linha.id,
 			clienteId: linha.cliente_id,
 			enviadoEm: new Date(linha.enviado_em),
+		}))
+	}
+
+	/**
+	 * O cliente vem da visita, não do interesse: a visita copia `cliente_id` no nascimento, e é
+	 * dela que o aviso fala. Ordena pelo vencimento para o mais atrasado sair primeiro.
+	 *
+	 * Sem exclusão de "já tratado": o consumidor move para `ENVIADO`, então a linha deixa de ser
+	 * candidata por construção — o mesmo desenho do anexo abandonado.
+	 *
+	 * **Visita encerrada não gera aviso comum.** `RegistrarDesfecho` não toca na fila de propósito,
+	 * então uma visita `REALIZADA` ou `NAO_COMPARECEU` pode ter lembrete pendente — e depois de uma
+	 * falha de envio ou de uma rodada atrasada ele diria ao cliente que a visita ainda vai
+	 * acontecer. O `AVISO_CANCELAMENTO` é a exceção: ele existe justamente para a visita
+	 * `CANCELADA`, e precisa sair.
+	 */
+	async lembretesDevidos(agora: Date, limiteDaReivindicacao: Date): Promise<LembreteDevido[]> {
+		const { rows } = await db.execute<{
+			id: string
+			visita_id: string
+			cliente_id: string
+			tipo: string
+			enviar_em: string
+			inicio_em: string
+			motivo_encerramento: string | null
+		}>(sql`
+			select l.id, l.visita_id, v.cliente_id, l.tipo::text as tipo, l.enviar_em, v.inicio_em,
+				v.motivo_encerramento
+			from visita_lembrete l
+			join visita v on v.id = l.visita_id
+			where (
+					l.estado = 'PENDENTE'
+					or (l.estado = 'ENVIANDO' and l.reivindicado_em < ${limiteDaReivindicacao.toISOString()})
+				)
+				and (
+					v.estado = 'AGENDADA'
+					or (v.estado = 'CANCELADA' and l.tipo = 'AVISO_CANCELAMENTO')
+				)
+				and l.enviar_em <= ${agora.toISOString()}
+			order by l.enviar_em asc
+		`)
+		return rows.map(linha => ({
+			lembreteId: linha.id,
+			visitaId: linha.visita_id,
+			clienteId: linha.cliente_id,
+			tipo: linha.tipo,
+			enviarEm: new Date(linha.enviar_em),
+			inicioEm: new Date(linha.inicio_em),
+			motivo: linha.motivo_encerramento,
 		}))
 	}
 

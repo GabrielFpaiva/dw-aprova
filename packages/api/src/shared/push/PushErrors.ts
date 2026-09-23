@@ -1,0 +1,1 @@
+export type PushErrors = 'TOKEN_VAZIO' | 'FALHA_NO_ENVIO' | 'PUSH_NAO_CONFIGURADO'

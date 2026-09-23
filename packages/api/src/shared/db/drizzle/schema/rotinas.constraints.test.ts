@@ -66,11 +66,16 @@ describe('rotinas · constraints', () => {
 		expect(error).toBeTruthy()
 	})
 
-	it('o pg_cron tem os dois jobs, no horário da spec', async () => {
+	/**
+	 * A frequência faz parte do contrato, não é detalhe: o aviso de visita tem hora marcada, e
+	 * pendurá-lo na diária faria o corte de seis horas do consumidor descartar quase tudo.
+	 */
+	it('o pg_cron tem os três jobs, no horário da spec', async () => {
 		const jobs = await db.execute<{ jobname: string; schedule: string }>(
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)
 		expect(jobs.rows).toEqual([
+			{ jobname: 'dw-lembretes-de-visita', schedule: '*/10 * * * *' },
 			{ jobname: 'dw-reenvio-de-emails', schedule: '*/15 * * * *' },
 			{ jobname: 'dw-rotina-diaria', schedule: '0 11 * * *' },
 		])
