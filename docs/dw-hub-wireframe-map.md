@@ -199,7 +199,8 @@ envia à Caixa externamente e registra os retornos.
 - **Primeira leva, antes da simulação:** identidade (RG, CPF ou CNH), comprovante de
   residência do mês atual ou de um dos dois anteriores, os dois últimos contracheques se
   a renda for formal, e o valor da renda declarado com o tipo — formal, informal ou as
-  duas. Quem tem as duas manda contracheque **e** extrato.
+  duas. Quem tem renda informal **não manda documento de renda aqui**: só declara o valor.
+  Quem tem as duas manda os contracheques nesta leva, e o extrato fica para a segunda.
 - **Segunda leva, depois da simulação, junto com os formulários:** extrato do FGTS,
   certidão de nascimento **e** certidão de casamento (as duas, sempre), e extrato de
   conta para quem tem renda informal.

@@ -173,9 +173,27 @@ com `TipoRenda.AUTONOMO` para desviar à tela de documentos do autônomo, e um v
 por um comentário.** Mudar um e esquecer o outro passa no `tsc` e no lint.
 
 A **validade do comprovante de residência passa a ser conferida pelo Hub**, e isso muda o
-agregado: `Documento` não guarda data de emissão, e passa a guardar. Quem anexa preenche, e o
-Hub recusa ou avisa fora da janela de três meses. A versão de 16/09 deixava a conferência com
-o revisor, na mão.
+agregado: `Documento` não guarda data de emissão, e passa a guardar. Quem anexa preenche. A
+versão de 16/09 deixava a conferência com o revisor, na mão.
+
+**Decisão: o Hub recusa o anexo**, no momento em que ele é enviado, quando a data de emissão
+cai fora da janela de três meses. Não avisa e deixa passar.
+
+Por quê: o anexo é o **único momento** em que a pessoa que pode resolver — o corretor, com o
+cliente do outro lado do WhatsApp — está com o arquivo na mão. Avisar e deixar seguir empurra
+o problema para a revisão do correspondente, dias depois, quando pedir outro comprovante
+custa uma pendência, uma notificação e um retorno ao cliente que já achava que tinha
+terminado. Pior: a primeira leva poderia ser dada como completa com um documento inválido, e
+é a completude dela que destrava a atribuição do correspondente e a simulação.
+
+A recusa é do **anexo**, não do processo: nada trava, o corretor manda outro arquivo e segue.
+É o mesmo espírito da validação de tamanho e de tipo, que já recusam no envio.
+
+**Alternativa descartada: avisar e registrar.** Seria mais tolerante com o caso de borda —
+comprovante emitido no limite da janela, ou data digitada errada por quem anexa — e não
+bloquearia ninguém. Perde por deixar entrar leva incompleta disfarçada de completa. Se a
+recusa se mostrar rígida demais na prática, o caminho de volta é permitir que o
+correspondente aceite manualmente um comprovante fora da janela, e não afrouxar o anexo.
 
 A lista mora em `documento/enums/TipoDocumento.ts` com a função `exigidosPara(negociacao)`, que
 passa a receber também a leva e o tipo de renda. Se a DW mudar a exigência, muda um arquivo e

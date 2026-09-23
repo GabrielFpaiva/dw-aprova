@@ -38,8 +38,9 @@ regra.
 Consequências, se valer:
 - Nasce uma ação que não existe: o corretor declarar que a leva está completa.
 - A atribuição sai de "negociação abriu" para "corretor sinalizou".
-- A conta de carga do correspondente (`ProcessosDoCorrespondente`, que hoje conta
-  negociação ativa) passa a contar outra coisa.
+- A carga da distribuição continua sendo negociação atribuída, e continua certa — ela só
+  passa a contar um conjunto menor, porque negociação recém-aberta ainda não tem
+  correspondente. `ProcessosDoCorrespondente` não muda de fonte.
 
 **Em aberto, e é a próxima pergunta:** nesse momento o cliente já escolheu unidade? O
 `ProcessoCaixa` pendura em `negociacaoId`. Sem negociação, ele não tem onde nascer.
@@ -55,7 +56,8 @@ abriu" para "corretor sinalizou que a leva está completa" (item 2).
 Ou seja: a negociação nasce antes, e fica um intervalo entre abrir a negociação e o
 correspondente entrar. Hoje esse intervalo não existe — os dois acontecem no mesmo
 instante. Quem olhar a fila do correspondente vai deixar de ver negociação recém-aberta,
-e a conta de carga precisa saber disso.
+e os indicadores que contam "meus processos" passam a mostrar menos gente do que a
+carteira real do correspondente durante esse intervalo.
 
 ### 4. O corretor vê o PDF inteiro da simulação
 
@@ -295,9 +297,42 @@ ninguém; e o docstring de `ListarNotificacoes` já descreve a G02 com abas e co
 **A aba Documentos do A05 ganha leitura própria**, em vez de alargar o guard de
 `/dwhub/clientes/[id]/documentos`, que continua sendo do corretor.
 
+### 24. O `fgts` sai da `Simulacao`
+
+Decidido em 23/09, depois que a review do Codex apontou que o campo é obrigatório e o PDF do
+simulador não o traz.
+
+> "o fgts eh enviado do cliente, n tem nada a ver com a simulacao"
+
+O FGTS é **documento do cliente**, da segunda leva (`TipoDocumento.FGTS`), e não valor da
+operação. A ausência no PDF nunca foi lacuna do PDF: era campo que não pertencia à simulação.
+
+O pen desenha um campo "FGTS" na `C04` e uma linha "FGTS" nos painéis da `A08` e da `C02`. **O
+desenho está errado**, e corrigi-lo entra no trabalho — senão a régua de fidelidade acusa
+divergência para sempre.
+
+Alcança coluna e check no schema (migration), a entidade e o schema do usecase, as duas
+leituras do Hub, os dois usecases que declaram o campo, o formulário da `C04`, as linhas da
+`A08` e da `C02`, e o `.pen`. `ObterMeuFinanciamento` não expõe o campo, então o app não muda.
+
 ## Pendentes — perguntar ao correspondente
 
-As duas foram respondidas em 23/09 — ver item 17. Nada pendente com ele hoje.
+O formulário e as certidões foram respondidos em 23/09 — ver item 17. **Sobra um, e ele é
+estrutural.**
+
+🔶 **O gatilho da atribuição não foi confirmado com o correspondente.** O item 2 registra
+que "o corretor sinaliza que a leva está completa" saiu de um "pode ser" do Gabriel, ou
+seja, é **decisão dele, não relato do correspondente**. As specs de financiamento e o mapa
+de wireframes já foram reescritos em cima desse gatilho, e as tasks também.
+
+Enquanto a confirmação não vier, tudo o que depende dele é **provisório**: a mudança do
+momento da atribuição, o intervalo novo entre abrir negociação e o correspondente entrar,
+e a ação nova do corretor de declarar a leva completa. Nenhuma dessas partes deve virar
+migration antes da confirmação.
+
+O que **não** depende dele, e pode andar: a etapa `AGUARDANDO_ASSINATURA`, os dois tipos
+de retorno, a saída de `CONTRATO_ASSINADO` e as duas levas de documento — essas vieram de
+relato, não de suposição.
 
 ### 18. Cancelamento e linha clicável, fechados em 23/09
 
@@ -323,13 +358,25 @@ sublinhado, o que houver. A linha clicável entra só nas cinco que têm destino
 
 Quatro achados que nasceram ao aplicar as decisões, não da entrevista:
 
-1. **O cancelamento aprovado deixa mesmo o processo bancário vivo, e enviesa a
-   distribuição.** `AprovarSolicitacao.ts:253` chama `negociacao.cancelar()` e
-   `moverUnidade()` sem encostar no `ProcessoCaixaRepository`. A fila do correspondente
-   (`DrizzleLeiturasDoCorrespondente.ts:119`) e a carga (`:389`) filtram por
-   `p.encerrado_em is null` sem olhar o estado da negociação, então o processo órfão fica
-   na fila e conta como carga — e a distribuição por menor carga passa a mandar processo
-   para quem parece cheio e não está.
+1. **O cancelamento aprovado deixa o processo bancário vivo.**
+   `AprovarSolicitacao.ts:253` chama `negociacao.cancelar()` e `moverUnidade()` sem
+   encostar no `ProcessoCaixaRepository`. A fila do correspondente
+   (`DrizzleLeiturasDoCorrespondente.ts:119`) e o indicador de maior carga da C06
+   (`:389`) filtram por `p.encerrado_em is null` sem olhar o estado da negociação, então
+   o processo órfão continua na fila pedindo trabalho que não existe mais.
+
+   ⚠️ **Correção de 23/09, depois da review do Codex.** Eu tinha escrito aqui que isso
+   enviesa a distribuição automática. **Não enviesa**, e são duas cargas diferentes:
+
+   - a **da distribuição** é `ProcessosDoCorrespondente.contarAbertosPorCorrespondente`
+     (`equipe/repositories/DrizzleProcessosDoCorrespondente.ts:33-36`), que o
+     `EscolherCorrespondente:59` consulta. Ela conta linhas de **`negociacao`** com etapa
+     fora de `ETAPAS_TERMINAIS` e **nunca toca em `processo_caixa`** — negociação
+     cancelada sai da conta sozinha;
+   - a **da C06** é a `disponibilidade()` (`DrizzleLeiturasDoCorrespondente.ts:389`), que
+     conta `processo_caixa` vivo. É número de painel, não entra em decisão nenhuma.
+
+   O estrago é de fila e de painel. A distribuição está correta.
 2. **Ordem de travas invertida.** `AbrirProcessoCaixa.ts:52` documenta que o processo
    trava antes da negociação, mas em `AprovarSolicitacao` a negociação já vem travada por
    `findByIdTravada` antes de o processo ser lido. Encerrar o processo nesse ponto sem

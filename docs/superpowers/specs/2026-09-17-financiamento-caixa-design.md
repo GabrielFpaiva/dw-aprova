@@ -80,6 +80,44 @@ comercial já sabe. Ver "A assinatura é do lado comercial", adiante.
 processo parar de estar vivo é a negociação ser cancelada, e aí quem encerra é o cancelamento
 (seção 4), não uma etapa própria.
 
+🔴 **Do jeito que o modelo está, "encerrado sem etapa própria" não existe.** É o achado da
+review do Codex na PR #54, e não é detalhe de implementação — é o desenho acima que não
+fecha.
+
+Duas travas, e as duas usam a **etapa**, não o `encerrado_em`:
+
+1. `ProcessoCaixa.restore()` (`financiamento/entities/ProcessoCaixa.ts:48`) exige
+   `ETAPAS_ENCERRADAS_PROCESSO.has(etapa) !== (encerradoEm !== null)` ser falso, ou seja:
+   `encerrado_em` preenchido **se e somente se** a etapa é terminal. Um processo cancelado em
+   `EM_ANALISE` com `encerrado_em` preenchido é `PROCESSO_CORROMPIDO` e não volta do banco.
+2. O índice `processo_caixa_negociacao_vivo_unico` é parcial **sobre a lista de etapas**
+   (`shared/db/drizzle/schema/financiamento.ts:33`), não sobre `encerrado_em`. Mesmo se a
+   linha pudesse existir, ela continuaria ocupando a vaga de processo vivo — e travando
+   justamente a reabertura e a troca de unidade que a seção seguinte promete destravar.
+
+**Decisão: nasce uma segunda etapa terminal, `CANCELADO`**, e o cancelamento da negociação
+leva o processo até ela. `ETAPAS_ENCERRADAS_PROCESSO` fica com dois valores, `CONFORME` e
+`CANCELADO`, e os dois invariantes acima continuam valendo sem tocar em nenhum deles.
+
+Por quê, e não é só o caminho mais curto: o motivo do encerramento fica **legível na própria
+linha**. A linha do tempo da C02, o indicador da C06 e a auditoria já pintam estado a partir
+da etapa; com `encerrado_em` sozinho, todos eles teriam de cruzar a negociação para descobrir
+se o processo fechou por conformidade ou por cancelamento.
+
+**Alternativa descartada: mover a fonte da verdade para `encerrado_em`**, com `restore` e
+índice parcial olhando a coluna. É conceitualmente mais limpo — encerramento é um fato de
+data, não de etapa — mas muda migration, índice e invariante na mesma tacada, e apaga da
+linha o motivo do encerramento. Se algum dia aparecer um terceiro jeito de encerrar, vale
+reabrir: a partir daí a lista de etapas terminais começa a virar lista de motivos, e a coluna
+passa a pagar melhor.
+
+Descartado de saída: apagar o processo cancelado. A trilha é append-only e o histórico
+bancário é o que sustenta uma eventual disputa.
+
+Isto é escolha de implementação, e quem construir a task
+[`API · Conformidade e inconformidade`](https://app.clickup.com/t/86e3de9g5) pode rever com
+motivo.
+
 A tabela de transições mora na entidade, como em `Jornada`, e o teste caminha por ela
 inteira. Isso não muda.
 
@@ -102,6 +140,34 @@ continua sendo ato do correspondente.
 Consequência de fila: passa a existir um intervalo entre abrir a negociação e o
 correspondente entrar, que hoje não existe porque as duas coisas acontecem no mesmo
 instante. Nasce também uma ação que o modelo não tem — o corretor declarar a leva completa.
+
+🔶 **E aí o processo passa a nascer junto com a atribuição.** Escrever "a abertura continua
+sendo ato do correspondente" ao lado do gatilho novo deixa um buraco: toda fila dele parte de
+`processo_caixa` (`DrizzleLeiturasDoCorrespondente.ts:119`), e o site **nunca chama
+`POST /processos-caixa`** — as quatro chamadas de
+`packages/site/components/hub/correspondente/conectadas/` usam id de processo que já existe.
+Negociação atribuída sem processo não aparece em tela nenhuma, e o fluxo para logo depois de
+o corretor sinalizar.
+
+**Decisão: a ação do corretor que declara a leva completa abre o processo na mesma
+transação**, junto com a atribuição. O correspondente encontra o processo já aberto na fila.
+
+Por quê: o motivo de a abertura ser manual continua escrito acima — evitar encher a fila de
+processo que ainda não é trabalho, porque entre iniciar a negociação e os documentos
+chegarem passam dias. **O gatilho novo elimina esse motivo**, porque a atribuição passa a
+acontecer exatamente quando os documentos chegaram. O que era "ainda não é trabalho" vira "é
+trabalho agora", e a abertura manual vira um clique cerimonial que só atrasa.
+
+**Alternativa descartada: uma fila de negociações atribuídas sem processo**, com ação de
+abrir. Preserva o ato do correspondente, mas cria leitura nova, tela nova e um segundo lugar
+onde ele precisa olhar, tudo para representar um estado que duraria minutos.
+
+Isto depende do gatilho novo, que ainda **não foi confirmado com o correspondente** — se ele
+cair, o motivo da abertura manual volta a valer e esta decisão cai junto.
+
+`AbrirProcessoCaixa` passa então a ser chamado pelo usecase do corretor, e não só por rota
+própria. Os `papeis` dele precisam acomodar isso, ou o usecase novo o invoca internamente —
+detalhe de implementação, e o segundo caminho evita alargar permissão de rota pública.
 
 ### Um processo vivo por negociação
 
@@ -131,8 +197,30 @@ processo do outro cliente.
 ## 2. `Simulacao`
 
 Tabela `simulacao`, filha do processo, **append-only**: `id`, `processoId`, `valorUnidade`,
-`rendaConsiderada`, `entrada`, `subsidio`, `fgts`, `valorFinanciado`, `prazoMeses`,
+`rendaConsiderada`, `entrada`, `subsidio`, `valorFinanciado`, `prazoMeses`,
 `parcelaEstimada`, `registradaPor`, `registradaEm`.
+
+🔴 **`fgts` saiu da simulação em 23/09.** Palavras do Gabriel: *"o fgts eh enviado do cliente,
+n tem nada a ver com a simulacao"*. O FGTS é **documento do cliente**, da segunda leva
+(`TipoDocumento.FGTS`), e não valor da operação. O PDF do simulador não traz o campo porque
+ele não pertence ali — não era lacuna do PDF, era campo que nunca deveria ter existido aqui.
+
+O pen desenha um campo "FGTS" na `C04` e uma linha "FGTS" nos painéis da `A08` e da `C02`.
+**O desenho está errado**, e corrigi-lo faz parte do trabalho — senão a régua de fidelidade
+acusa divergência para sempre.
+
+O que a remoção alcança, e é migration:
+
+- `shared/db/drizzle/schema/financiamento.ts:79` (a coluna) e `:92` (o check, que cobra
+  `fgts >= 0`);
+- `financiamento/entities/Simulacao.ts:8` e `:31`, e `financiamento/usecases/schemas.ts:11`;
+- as duas leituras do Hub — `DrizzleLeiturasDoCorrespondente.ts:230/236/250`,
+  `DrizzleLeiturasDoHub.ts:882/917`, `LeiturasDoHub.ts:259/622` — e os dois usecases que
+  declaram o campo, `ProcessoDoCorrespondente.ts:49` e `DetalheDoProcesso.ts:37`;
+- o formulário da `C04` e as linhas da `A08` e da `C02` no site;
+- o `.pen`.
+
+`ObterMeuFinanciamento` não expõe o campo, então o app do cliente não muda.
 
 A vigente é a mais recente por `registradaEm`. Corrigir é cadastrar outra, e com isso a tela
 43 (histórico de simulações) sai de graça — não existe estado "simulação antiga" para manter
@@ -143,12 +231,16 @@ sincronizado com nada.
 Valida sanidade por campo: valores não negativos, `prazoMeses` entre 1 e 420,
 `valorFinanciado` e `parcelaEstimada` maiores que zero.
 
-Não afirma que `valorUnidade − entrada − subsidio − fgts = valorFinanciado`. O número vem do
+Não afirma que `valorUnidade − entrada − subsidio = valorFinanciado`. O número vem do
 simulador da Caixa, que embute taxas, seguro e arredondamento que o Hub não conhece. Uma
 regra dessas recusaria simulações legítimas, e o correspondente ficaria sem como registrar o
 que a Caixa de fato respondeu — que é a única coisa que este agregado existe para guardar.
 
 Todos os valores em `numeric(12, 2)`, igual a `unidade.valor`.
+
+Com o `fgts` fora, o PDF do simulador passa a cobrir todos os campos que a `Simulacao`
+guarda, e a task [`API · Simulação a partir do PDF da Caixa`](https://app.clickup.com/t/86e3cunj1)
+deixa de ter campo sem origem.
 
 ## 3. `RetornoCaixa`, e a pendência
 
@@ -189,6 +281,21 @@ que destrava o correspondente a subir o formulário.
 Nenhum dos quatro existe hoje. Estão na task
 [`API · Etapa pós-simulação`](https://app.clickup.com/t/86e3cunjb).
 
+**O assinado sozinho não destrava o envio.** Sair de `AGUARDANDO_ASSINATURA` exige **duas**
+coisas: o papel assinado registrado (marco 6) **e a segunda leva completa**. Isso não é
+decisão nova — `docs/reuniao-correspondente-2026-09-22.md` já manda que a segunda leva
+(extrato do FGTS, certidões e, para renda informal, extrato de conta) chegue junto com os
+formulários e esteja completa antes de qualquer coisa ir para a Caixa.
+
+**Onde a completude é conferida:** no `RegistrarEnvioACaixa`, que é o único ponto por onde o
+processo sai para o banco. Ele pergunta à checklist do módulo `documento` se a segunda leva
+fechou para aquela negociação, e recusa quando não fechou. Não em `AvancarEtapaBancaria`, que
+só carimba a transição, nem no front, que não é fonte de verdade.
+
+Isso amarra esta task à [`API · Documentos em duas levas`](https://app.clickup.com/t/86e3cunh8):
+é a checklist de lá que sabe o que a leva exige por tipo de renda, e é ela que precisa expor
+uma leitura de "fechou ou não" para o financiamento consumir.
+
 ### 3.2 A inconformidade não vira pendência sozinha
 
 Hoje `ETAPA_DO_RETORNO` manda toda exigência direto para `PENDENCIA`, e a pendência é do
@@ -203,6 +310,33 @@ Vale dizer o que **não** muda: não existe usecase `CriarPendencia`, e não é 
 "Criar pendência" já é `RegistrarRetorno` com o tipo de inconformidade — o front monta
 `financiamentos/:id/retorno?tipo=EXIGENCIA` em `ProcessoConectada.tsx:148`. O que muda é o
 mapa de etapa, não a existência da ação.
+
+🔴 **Hoje não há como o registro dizer qual dos dois casos é.** O input do
+`RegistrarRetorno` tem `tipo`, `descricao` e `recebidoEm`, e a etapa sai sempre de
+`ETAPA_DO_RETORNO`. Com o enum colapsado em dois valores, "inconformidade que eu resolvo" e
+"inconformidade que vira pendência do corretor" gravam exatamente a mesma linha — some a
+informação que a regra acima precisa.
+
+Tirar o automatismo sem pôr nada no lugar troca um erro por outro: hoje toda inconformidade
+abre pendência; depois, nenhuma abriria.
+
+**Decisão: um campo explícito no input do `RegistrarRetorno`**, no espírito de "exige ação do
+corretor", gravado na linha de `retorno_caixa`. Quando vier verdadeiro, a etapa vai para
+`PENDENCIA` e a exigência entra na fila do corretor; quando vier falso, o retorno fica
+registrado e o processo segue com o correspondente.
+
+Por quê: registrar o que a Caixa devolveu é **um ato só**, e quem decide o encaminhamento é a
+mesma pessoa no mesmo momento. O campo também deixa a decisão auditável — dá para perguntar
+depois quantas inconformidades o correspondente resolveu sozinho, que é a pergunta que mede
+se a regra nova está sendo usada.
+
+**Alternativa descartada: dois usecases separados.** Deixaria a diferença visível na rota e
+no nome do evento de auditoria, o que é uma vantagem real, mas duplicaria a validação do
+retorno e o ciclo de `resolvidoEm` sobre a mesma tabela filha append-only. Dois caminhos de
+escrita para a mesma linha é o tipo de par que diverge na primeira manutenção.
+
+Escolha de implementação, revisível por quem pegar a task
+[`API · Conformidade e inconformidade`](https://app.clickup.com/t/86e3de9g5).
 
 ### A pendência do corretor é o retorno em aberto
 
@@ -287,11 +421,26 @@ estoque, e dar esse poder a quem está na ponta solta apartamento por engano.
 `ProcessoCaixaRepository` — o repositório só aparece no ramo da troca, em
 `exigirSemFinanciamentoVivo`, que **recusa** trocar com processo vivo em vez de encerrá-lo.
 
-O estrago não é cosmético. A fila do correspondente
-(`DrizzleLeiturasDoCorrespondente.ts:119`) e a conta de carga (`:389`) filtram por
-`p.encerrado_em is null` sem olhar o estado da negociação. O processo órfão fica na fila
-pedindo trabalho que não existe mais **e conta como carga** — então o distribuidor, que
-escolhe o correspondente de menor carga, manda o próximo para quem parece cheio e não está.
+O estrago não é cosmético, mas é menor do que a primeira versão desta seção dizia. A fila
+do correspondente (`DrizzleLeiturasDoCorrespondente.ts:119`) e o indicador de maior carga
+da C06 (`:389`) filtram por `p.encerrado_em is null` sem olhar o estado da negociação. O
+processo órfão fica na fila pedindo trabalho que não existe mais, e infla um número de
+painel.
+
+**A distribuição automática não é afetada, e a versão anterior errava ao dizer que era.**
+São duas contas diferentes: a do distribuidor é
+`ProcessosDoCorrespondente.contarAbertosPorCorrespondente`
+(`equipe/repositories/DrizzleProcessosDoCorrespondente.ts:33-36`), consultada pelo
+`EscolherCorrespondente:59`, e ela conta **`negociacao`** com etapa fora de
+`ETAPAS_TERMINAIS`, sem nunca juntar `processo_caixa` — negociação cancelada é excluída
+por definição. A da C06 é a `disponibilidade()` (`:389`), que conta processo vivo e não
+entra em decisão nenhuma.
+
+⚠️ **Ao consertar o encerramento em cascata, não encoste em `EscolherCorrespondente` nem em
+`DrizzleProcessosDoCorrespondente`.** Eles estão certos. O conserto é encerrar o processo, e
+com isso a fila e o indicador da C06 param de vê-lo — as duas leituras que filtram por
+`encerrado_em`. Mexer no distribuidor "para consertar a carga" quebraria uma conta que
+funciona.
 
 ⚠️ Ao consertar, conferir a ordem das travas. `AbrirProcessoCaixa.ts:52` documenta que o
 processo trava antes da negociação; em `AprovarSolicitacao` a negociação já chega travada por
@@ -336,8 +485,9 @@ acontecer quando a negociação abre e passa a acontecer quando o corretor sinal
 completa. "Negociação atribuída" continua sendo a medida certa de trabalho — só passa a
 contar um conjunto menor, porque negociação recém-aberta ainda não tem correspondente.
 
-O que precisa de conferência ao mexer nisso é o outro lado: a carga hoje ignora o estado da
-negociação, e por isso soma processo órfão de negociação cancelada (seção 4).
+O que precisa de conferência ao mexer nisso é o outro lado, e **não é a carga da
+distribuição**: essa já exclui negociação terminal. É o indicador da C06, que conta
+processo vivo e por isso soma o órfão de negociação cancelada (seção 4).
 
 Os ids de `transferir()` também são de negociação, e é isso que a redistribuição em lote move.
 Trocar a contagem sem trocar a transferência partiria o par: contaria uma coisa e moveria
@@ -420,10 +570,21 @@ Internas, no Hub:
 | `AvancarEtapaBancaria` | correspondente | tela 45 |
 | `RegistrarRetorno` | correspondente | `C05`, tela 44 |
 | `ResolverPendencia` | corretor, correspondente | tela 40 |
-| `RegistrarContratoAssinado` | correspondente, admin — **passa a incluir o corretor** | `C02` |
+| `RegistrarContratoAssinado` | **corretor**, e admin como destravamento — o correspondente **sai** | tela comercial da negociação, não a `C02` |
 | `ListarProcessos` | correspondente (os seus), admin (todos) | `C01`, `A07` |
 | `ObterProcesso` | correspondente, admin — **passa a incluir o corretor do processo** | `C02`, `A08` |
 | `ListarPendencias` | corretor (as suas), admin | tela 40 |
+
+⚠️ **O correspondente sai do `RegistrarContratoAssinado`, não é acréscimo de papel.** A
+versão anterior desta tabela mantinha `correspondente` e apenas somava `corretor`, o que
+contradiz a decisão de 23/09: quem registra que o cliente assinou é o corretor, e esse
+registro reserva a unidade pelo `MOVIMENTO_DE_UNIDADE`. Seguir a tabela antiga deixaria o
+correspondente fazer uma mudança de estado comercial que o desenho tirou dele de propósito
+— o mesmo motivo pelo qual ele não cancela negociação. O admin fica, como em toda ação
+comercial, para destravar quando o corretor erra ou some.
+
+A tela também muda: a assinatura deixa de ser ação da `C02`, que é do correspondente, e
+passa para a tela de negociação do corretor.
 
 Os quatro marcos da seção 3.1 não têm usecase nenhum hoje. O que o corretor precisa alcançar,
 e não alcança: ver a simulação (por `ObterProcesso`), marcar o aceite do cliente, marcar a
@@ -452,6 +613,28 @@ Estão escritos aqui lado a lado porque a tentação de uniformizar os dois é g
 uniformizar vai achar que está consertando esquecimento. O documento do cliente sai do
 ambiente controlado para ir à Caixa; a simulação circula entre corretor e cliente o tempo
 todo, e o ritual ali atrapalha mais do que protege.
+
+#### Onde o arquivo mora
+
+**Decisão: o PDF é atributo da própria `simulacao`**, em colunas dela — chave do objeto no
+storage, nome original do arquivo e tipo. Mesmo bucket privado e mesmo esquema de URL
+assinada que o módulo `documento` usa, sem o agregado `Documento` no meio. O upload segue o
+padrão de dois passos que o `documento` já provou: a rota devolve a URL assinada, o navegador
+envia, e uma segunda chamada confirma que o objeto chegou.
+
+Por quê: o PDF é **um por simulação**, nasce e morre com ela, e não é revisado por ninguém.
+`Documento` existe para o que tem ciclo de revisão — checklist, aprovação, devolução com
+motivo, acesso que expira em 30 dias e o download carimbado do `C07`. Nada disso se aplica
+aqui, e a decisão de 23/09 tirou explicitamente o ritual do `C07` deste arquivo. Pendurá-lo
+em `Documento` arrastaria essa máquina inteira para depois desligá-la campo a campo.
+
+**Alternativa descartada: tratar o PDF como um `Documento` de tipo novo.** Reusaria upload,
+storage e download já prontos, que é economia real. Mas herdaria checklist e expiração, e o
+documento do cliente e a simulação passariam a compartilhar a tabela justamente onde as
+regras de acesso divergem — o par que a seção acima existe para manter separado.
+
+A `simulacao` é filha append-only: as colunas do arquivo são gravadas no nascimento e não
+mudam depois, como o resto dela. Simulação nova é linha nova, com o seu próprio PDF.
 
 ## 8. Repositórios
 

@@ -47,8 +47,8 @@ Processos abertos atribuídos a ele. Cada linha traz a **situação** e a **aç�
 | Etapa do processo | Situação | Ação |
 |---|---|---|
 | `DOCUMENTOS_RECEBIDOS` | `SIMULAR` | `CADASTRAR_SIMULACAO` |
-| `SIMULACAO` | `ENVIAR` | `REGISTRAR_ENVIO` |
-| `AGUARDANDO_ASSINATURA` | `AGUARDANDO_ASSINATURA` | `ABRIR` |
+| `SIMULACAO` | `SIMULAR` | `CADASTRAR_SIMULACAO` |
+| `AGUARDANDO_ASSINATURA` | `AGUARDANDO_ASSINATURA` | `ABRIR`, e `REGISTRAR_ENVIO` depois que o assinado chega |
 | `DOCUMENTACAO_ENVIADA`, `EM_ANALISE` | `EM_ANALISE` | `REGISTRAR_RETORNO` |
 | `PENDENCIA` | `PENDENCIA` | `ABRIR` |
 
@@ -59,6 +59,22 @@ descreviam paradas que ninguém opera separadamente.
 
 A situação de `AGUARDANDO_ASSINATURA` repete o nome da etapa, como `EM_ANALISE` e `PENDENCIA`
 já fazem — são as três esperas de terceiro, e para elas a situação não acrescenta nada à etapa.
+
+**O `REGISTRAR_ENVIO` sai de `SIMULACAO` e passa para `AGUARDANDO_ASSINATURA`.** Com a etapa
+nova no meio, `SIMULACAO → DOCUMENTACAO_ENVIADA` deixa de ser transição válida: manter a ação
+onde estava deixaria na tela um botão que falha, e pior, um botão que atalha o fluxo que a
+entrevista acabou de desenhar. Em `SIMULACAO` sobra refazer a simulação, que é o que o
+correspondente de fato pode fazer enquanto o corretor não volta com o aceite.
+
+Literalmente, em `ACOES_DA_ETAPA` (`DrizzleLeiturasDoCorrespondente.ts:91`):
+
+- `SIMULACAO`: `['CADASTRAR_SIMULACAO']`
+- `AGUARDANDO_ASSINATURA`: `['LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO', 'REGISTRAR_ENVIO']`
+
+O `REGISTRAR_ENVIO` só é **oferecido** quando o assinado já foi registrado e a segunda leva de
+documentos fechou — as duas condições que a spec de financiamento fixa para sair da etapa.
+Oferecer antes seria repetir, dentro da etapa nova, o mesmo atalho que acabou de sair de
+`SIMULACAO`.
 
 **`CONFORME` não tem linha aqui, e é de propósito.** A etapa de conformidade encerra o processo
 (`ETAPAS_ENCERRADAS_PROCESSO`), e a C01 lista processos **abertos**. Nada a fazer, nada a
@@ -93,8 +109,9 @@ Serve também a C04 e a C05, que são formulários sobre o mesmo processo.
 - `acoes`: o que o processo admite agora, decidido aqui a partir de `TRANSICOES` —
   `REGISTRAR_RETORNO` (em análise ou pendência), `CADASTRAR_SIMULACAO` (antes do envio),
   `CRIAR_PENDENCIA` (em análise: é um retorno de inconformidade, abre a C05 já nele),
-  `REGISTRAR_ENVIO` (em simulação), `AVANCAR_ETAPA` (só `DOCUMENTACAO_ENVIADA` → `EM_ANALISE`,
-  a única transição manual que `AvancarEtapaBancaria` aceita).
+  `REGISTRAR_ENVIO` (em `AGUARDANDO_ASSINATURA`, e só com o assinado registrado e a segunda
+  leva completa), `AVANCAR_ETAPA` (só `DOCUMENTACAO_ENVIADA` → `EM_ANALISE`, a única transição
+  manual que `AvancarEtapaBancaria` aceita).
 - Simulações (todas, a mais recente vigente) e retornos (mais recente primeiro).
 - Documentos do cliente (o mais recente de cada tipo), com id, para abrir a C03.
 
@@ -173,14 +190,25 @@ recorte entra na consulta, e contagens e indicadores são sobre o recorte.
   ainda `ENVIANDO` é 404. `processoId` é o processo mais recente dele para aquele cliente.
 - **Corretora da C02**: o nome vem de `negociacao.corretor_id`, como nas leituras de negociação do
   administrador — não de `cliente.corretor_id`.
-- **Ações por etapa**: `DOCUMENTOS_RECEBIDOS` → simular; `SIMULACAO` → simular de novo ou
-  registrar envio; `DOCUMENTACAO_ENVIADA` → avançar; `EM_ANALISE` → retorno ou pendência;
-  `PENDENCIA` → retorno; o resto, nenhuma. `AGUARDANDO_ASSINATURA` entra neste mapa
-  (`ACOES_DA_ETAPA`, `DrizzleLeiturasDoCorrespondente.ts:91`) com liberar formulário e registrar
-  o assinado.
+- **Ações por etapa**: `DOCUMENTOS_RECEBIDOS` → simular; `SIMULACAO` → **só** simular de novo;
+  `AGUARDANDO_ASSINATURA` → liberar formulário, registrar o assinado e, com ele registrado e a
+  segunda leva completa, registrar o envio; `DOCUMENTACAO_ENVIADA` → avançar; `EM_ANALISE` →
+  retorno ou pendência; `PENDENCIA` → retorno; o resto, nenhuma. O envio mudou de etapa em
+  23/09 — ver a C01.
 - **Tempo médio de análise (C06)**: do primeiro evento em `EM_ANALISE` ao primeiro evento seguinte
   de outra etapa, só nos processos que já saíram da análise, arredondado em dias.
 - **Maior carga (C06)**: exige ao menos um processo ativo — equipe toda zerada não acusa ninguém.
+- 🔶 **"Carga" são dois números diferentes no produto, e eles podem divergir.** O da C06 sai de
+  `disponibilidade()` (`DrizzleLeiturasDoCorrespondente.ts:389`) e conta **processo bancário
+  vivo**. O da distribuição e da tela de equipe sai de
+  `DrizzleProcessosDoCorrespondente.ts:33-36` e conta **negociação atribuída não terminal**.
+  Nenhum dos dois está errado — medem coisas diferentes: um, trabalho bancário em andamento;
+  o outro, trabalho atribuído, que começa antes de o processo abrir.
+
+  Quem abrir a C06 e a tela de equipe lado a lado vai ver números diferentes para a mesma
+  pessoa e achar que é bug. Não é, e a diferença cresce com o gatilho novo de atribuição, que
+  alarga a janela entre atribuir e abrir o processo. Se algum dia os dois precisarem bater, a
+  decisão é escolher **uma** fonte para os dois — não somar nem cruzar.
 - **Documentos na C02**: a aba conta o mais recente de cada tipo; o complemento da etapa
   "Documentos recebidos" conta todo arquivo do cliente. Os dois números podem diferir.
 

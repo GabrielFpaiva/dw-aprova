@@ -4,7 +4,7 @@
 **Status:** aguardando revisão do Gabriel
 **Autor:** Pablo
 **Revisor:** Gabriel
-**Base:** `docs/spec-duvidas.md`, `docs/spec-colaboradores.md`, `docs/handoff-landing-pablo.md`, `docs/superpowers/specs/2026-09-02-landing-dwimoveisjp-design.md`
+**Base:** `docs/spec-duvidas.md`, `docs/spec-colaboradores.md`, `docs/handoff-landing-pablo.md` (apagado em 23/09; está no histórico do git), `docs/superpowers/specs/2026-09-02-landing-dwimoveisjp-design.md`
 
 > As duas specs de conteúdo chegaram em branches separadas: `docs/spec-duvidas.md` vem com
 > `feat/landing-duvidas` e `docs/spec-colaboradores.md` com `feat/landing-colaboradores`. Este

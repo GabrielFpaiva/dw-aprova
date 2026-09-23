@@ -5,8 +5,15 @@
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
 O que não deu para verificar está marcado como **não verificado**, não omitido.
 
-Na atualização de 23/09 a bateria de testes **não foi executada** — a contagem de casos
-está marcada como não verificada. Tudo o mais abaixo foi conferido lendo o repositório.
+**O que a atualização de 23/09 cobriu, e o que não cobriu.** Foram reconferidos lendo o
+repositório: as seções 1 a 4 (onde as coisas estão, arquitetura, o que está implementado,
+banco). A bateria de testes **não foi executada**, e a contagem de casos está marcada como
+não verificada.
+
+⚠️ **A seção 5 (problemas conhecidos) é de 09/09 e não foi reconferida item a item.** Vários
+dos problemas descritos lá já foram resolvidos desde então — a task de equipe existe,
+`CadastrarCliente` existe, o corretor tem carteira própria no Hub. Ao usar aquela seção,
+confira contra o código antes de agir: ela descreve o estado de 09/09, não o de hoje.
 
 ---
 
@@ -201,6 +208,10 @@ Hub (exigem sessão):
 
 ### 🔴 A feature está inerte para o papel CORRETOR
 
+> **Desatualizado, mantido como registro.** A task de equipe entrou depois de 09/09, e o
+> agregado `equipe` existe, com código de corretor, convite, papéis e redistribuição. O
+> encadeamento abaixo descrevia o estado daquela data; confira no código antes de usar.
+
 `codigoCorretor` é aceito e validado pelo `IdentificarCliente`, mas **não é resolvido para um
 usuário** — resolver código de corretor é da task de equipe, que não existe. Em cadeia:
 
@@ -229,7 +240,9 @@ requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp
 
 ### 🟡 Três decisões sem dono
 
-Descritas em `docs/handoff-cliente-e-lead.md`, seção "Decisões em aberto":
+As três estavam no `docs/handoff-cliente-e-lead.md`, apagado em 23/09 depois que a task
+fechou. Ficam descritas aqui, que é onde ainda importam — o arquivo está no histórico do git
+para quem quiser o contexto longo:
 
 1. **`lock_timeout` no pool do banco** — o pool não define timeout. Com o `FOR UPDATE`
    introduzido no conserto do lost update, transação travada segurando o lock faz as outras
@@ -239,11 +252,11 @@ Descritas em `docs/handoff-cliente-e-lead.md`, seção "Decisões em aberto":
 3. **Vercel `Deployment was blocked`** — não é erro de build; a Vercel publica `packages/site`
    e o trabalho recente não tocou nada lá. É plano/acesso da conta, tratado fora do repo.
 
-### 🟡 Pendente de registrar no ClickUp
+### ✅ Registrado no ClickUp em 23/09
 
-O comentário na task `86e34a903` (onboarding do app) **não foi postado** — a cota diária de
-escrita da API do ClickUp estourou em 2026-09-09. O bloqueio é global no token, dura ~24h e
-derruba até leitura. O texto pronto está no handoff do Cliente e Lead.
+O requisito de segurança do onboarding — saber o CPF de alguém basta para abrir a jornada
+dela — **entrou na task `86e34a903`** em 23/09, como item de "O que fazer" e linha de aceite.
+Ficou pendente desde 09/09, quando a cota diária de escrita da API do ClickUp estourou.
 
 ### Menores, documentados e deliberadamente não consertados
 
@@ -285,7 +298,8 @@ Em ordem, e a primeira não é código:
 
 1. **Reconferir o board no ClickUp.** O estado da seção 6 é de ontem e a cota estava
    bloqueada. Sem isso, qualquer escolha de próxima task é chute.
-2. **Mergear o PR #25**, se ainda estiver aberto. É só documentação.
+2. ~~**Mergear o PR #25**~~ — de 09/09 e há muito resolvido; o repositório está na #54 e na
+   #55 em 23/09.
 3. **Postar o comentário na task `86e34a903`** sobre a prova de posse, com o texto que já está
    no handoff. A cota do ClickUp deve ter voltado.
 4. **Escolher a próxima task pelo board**, não por este documento. Pelo que se sabia, as de
