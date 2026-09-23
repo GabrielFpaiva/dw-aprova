@@ -1,3 +1,14 @@
+import type {
+	CanalPedido,
+	CanalResposta,
+	EnvioResposta,
+	EstadoPedido,
+	MeioConfirmacao,
+	MotivoRecusa,
+	TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+
 /**
  * As consultas das telas do administrador (A01–A12) e do correspondente (C01–C07). Uma por tela, cada uma devolvendo a
  * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
@@ -690,6 +701,91 @@ export interface DisponibilidadeLida {
 	equipe: { id: string; nome: string; processos: number; voce: boolean }[]
 }
 
+/** As abas da `A15`. "Abertos" inclui os que aguardam o titular; a aba dele é o recorte. */
+export const ABAS_DE_PEDIDOS = ['TODOS', 'ABERTOS', 'AGUARDANDO_TITULAR', 'RESPONDIDOS', 'RECUSADOS'] as const
+export type AbaDePedidos = (typeof ABAS_DE_PEDIDOS)[number]
+
+export interface FiltroDePedidos {
+	aba?: AbaDePedidos
+	tipo?: TipoPedido
+	/** Nome (contém) ou CPF (os dígitos, exatos). */
+	busca?: string
+}
+
+export interface PedidoNaFilaLido {
+	id: string
+	titular: string | null
+	ehLead: boolean
+	tipo: TipoPedido
+	canal: CanalPedido
+	recebidoEm: Date
+	/** Dias civis até o vencimento, em Fortaleza; negativo é vencido. Nulo se pausado ou encerrado. */
+	diasRestantes: number | null
+	pausado: boolean
+	estado: EstadoPedido
+	respostaEmail: EnvioResposta | null
+}
+
+export interface FilaDePedidosLida {
+	indicadores: {
+		abertos: number
+		aguardandoTitular: number
+		vencemEmAte3Dias: number
+		proximoVencimento: Date | null
+		respondidosNoMes: number
+		recusadosNoMes: number
+	}
+	abas: Record<AbaDePedidos, number>
+	pedidos: PedidoNaFilaLido[]
+}
+
+export interface TitularLido {
+	clienteId: string
+	nome: string | null
+	cpf: string
+	ehLead: boolean
+}
+
+export interface DetalheDoPedidoLido {
+	pedido: {
+		id: string
+		tipo: TipoPedido
+		canal: CanalPedido
+		estado: EstadoPedido
+		descricao: string
+		recebidoEm: Date
+		venceEm: Date
+		diasRestantes: number | null
+		meioConfirmacao: MeioConfirmacao | null
+		motivoRecusa: MotivoRecusa | null
+		respostaEmail: EnvioResposta | null
+		respostaCanal: CanalResposta | null
+		registradoPor: string | null
+		encerradoEm: Date | null
+	}
+	titular: {
+		clienteId: string
+		nome: string | null
+		cpf: string
+		email: string | null
+		telefone: string | null
+		endereco: string | null
+		ehLead: boolean
+		/** Há negociação ativa com correspondente: a correção avisa ele. */
+		temProcessoAtivo: boolean
+	}
+	/** Só em "com quem compartilhamos": o texto fixo que o diálogo de resposta já traz preenchido. */
+	respostaSugerida: string | null
+	historico: {
+		id: string
+		tipo: TipoEventoPedido
+		em: Date
+		autor: string | null
+		texto: string | null
+		dados: Record<string, unknown>
+	}[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
@@ -739,4 +835,7 @@ export abstract class LeiturasDoHub {
 	/** null quando o documento não existe ou é de cliente sem negociação com ele. */
 	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
+	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
+	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
+	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
 }

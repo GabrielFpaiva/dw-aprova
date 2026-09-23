@@ -9,6 +9,7 @@ import {
 	interesse,
 	lead,
 	negociacao,
+	pedidoTitular,
 	processoCaixa,
 	retornoCaixa,
 	simulacao,
@@ -319,4 +320,25 @@ export async function criarProcessoCompleto(dados: {
 		...dados.processo,
 	})
 	return { c, u, n, p }
+}
+
+/** Um pedido do titular no estado que o teste pede. Os CHECKs de `pedido_titular` continuam valendo. */
+export async function criarPedidoTitular(
+	dados: Partial<typeof pedidoTitular.$inferInsert> & { clienteId: string; registradoPor: string },
+) {
+	const recebidoEm = dados.recebidoEm ?? new Date()
+	const [linha] = await db
+		.insert(pedidoTitular)
+		.values({
+			id: randomUUID(),
+			tipo: 'COPIA',
+			estado: 'RECEBIDO',
+			canal: 'WHATSAPP',
+			descricao: 'pedido de teste',
+			venceEm: new Date(recebidoEm.getTime() + 15 * 24 * 60 * 60 * 1000),
+			...dados,
+			recebidoEm,
+		})
+		.returning()
+	return linha as typeof pedidoTitular.$inferSelect
 }

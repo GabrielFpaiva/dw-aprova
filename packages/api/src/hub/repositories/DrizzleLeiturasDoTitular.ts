@@ -1,0 +1,273 @@
+import { mascararCpf, mesCivil } from '@hub/objects'
+import { db } from '@shared/db/drizzle'
+import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import {
+	type CanalPedido,
+	type CanalResposta,
+	type EnvioResposta,
+	ESTADOS_FINAIS,
+	EstadoPedido,
+	type MeioConfirmacao,
+	type MotivoRecusa,
+	type TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
+import { sql } from 'drizzle-orm'
+import type {
+	AbaDePedidos,
+	DetalheDoPedidoLido,
+	FilaDePedidosLida,
+	FiltroDePedidos,
+	PedidoNaFilaLido,
+	TitularLido,
+} from './LeiturasDoHub'
+
+/**
+ * As consultas dos pedidos do titular (`A15`, `A16`), fora de `DrizzleLeiturasDoHub` como as do
+ * corretor e do correspondente. Spec `2026-09-23-pedidos-do-titular-design.md`.
+ *
+ * A fila lê todos os pedidos e recorta aqui: pedido do titular é raro (alguns por mês), e os
+ * indicadores e as contagens das abas são sempre do conjunto inteiro — uma consulta só serve os três.
+ */
+
+const DIA_MS = 24 * 60 * 60 * 1000
+/** Fortaleza é -03:00 o ano inteiro (ver `Relogio.ts`). */
+const FUSO_MS = 3 * 60 * 60 * 1000
+const URGENTE_EM_DIAS = 3
+const TITULARES_NA_BUSCA = 10
+
+const diaCivil = (instante: Date) => Math.floor((instante.getTime() - FUSO_MS) / DIA_MS)
+
+/** Dias civis entre hoje e o vencimento. Pausado ou encerrado não tem contagem. */
+function diasRestantes(agora: Date, venceEm: Date, estado: EstadoPedido): number | null {
+	if (estado === EstadoPedido.AGUARDANDO_TITULAR || ESTADOS_FINAIS.has(estado)) return null
+	return diaCivil(venceEm) - diaCivil(agora)
+}
+
+const data = (valor: Date | string) => new Date(valor)
+const dataOuNulo = (valor: Date | string | null) => (valor ? new Date(valor) : null)
+
+/** Lead é quem tem lead e nunca chegou a negociar. */
+const EH_LEAD = sql`(exists (select 1 from lead l where l.cliente_id = c.id)
+	and not exists (select 1 from negociacao n where n.cliente_id = c.id))`
+
+const NA_ABA: Record<AbaDePedidos, (p: PedidoNaFilaLido) => boolean> = {
+	TODOS: () => true,
+	ABERTOS: p => !ESTADOS_FINAIS.has(p.estado),
+	AGUARDANDO_TITULAR: p => p.estado === EstadoPedido.AGUARDANDO_TITULAR,
+	RESPONDIDOS: p => p.estado === EstadoPedido.RESPONDIDO,
+	RECUSADOS: p => p.estado === EstadoPedido.RECUSADO,
+}
+
+type LinhaDaFila = {
+	id: string
+	nome: string | null
+	cpf: string
+	eh_lead: boolean
+	tipo: TipoPedido
+	canal: CanalPedido
+	estado: EstadoPedido
+	recebido_em: string
+	vence_em: string
+	pausado_em: string | null
+	encerrado_em: string | null
+	resposta_email: EnvioResposta | null
+}
+
+/**
+ * A ordem da `A15` ("ordenados pelo prazo, o mais urgente primeiro"): abertos correndo, pelo
+ * vencimento; depois os pausados, pelo mais antigo na pausa; depois os encerrados, o mais recente
+ * primeiro.
+ */
+function ordem(a: LinhaDaFila, b: LinhaDaFila): number {
+	const grupo = (l: LinhaDaFila) =>
+		ESTADOS_FINAIS.has(l.estado) ? 2 : l.estado === EstadoPedido.AGUARDANDO_TITULAR ? 1 : 0
+	const chave = (l: LinhaDaFila) => {
+		const g = grupo(l)
+		if (g === 0) return data(l.vence_em).getTime()
+		if (g === 1) return data(l.pausado_em as string).getTime()
+		return -data(l.encerrado_em as string).getTime()
+	}
+	return grupo(a) - grupo(b) || chave(a) - chave(b) || a.id.localeCompare(b.id)
+}
+
+export async function filaDePedidosDoTitular(
+	agora: Date,
+	filtro: FiltroDePedidos,
+): Promise<FilaDePedidosLida> {
+	const { rows } = await db.execute<LinhaDaFila>(sql`
+		select p.id, c.nome, c.cpf, ${EH_LEAD} as eh_lead, p.tipo, p.canal, p.estado, p.recebido_em,
+			p.vence_em, p.pausado_em, p.encerrado_em, p.resposta_email
+		from pedido_titular p join cliente c on c.id = p.cliente_id
+	`)
+	const linhas = [...rows].sort(ordem)
+
+	const pedidos: (PedidoNaFilaLido & { cpfCru: string; venceEm: Date; encerradoEm: Date | null })[] =
+		linhas.map(l => ({
+			id: l.id,
+			titular: l.nome,
+			ehLead: l.eh_lead,
+			tipo: l.tipo,
+			canal: l.canal,
+			recebidoEm: data(l.recebido_em),
+			diasRestantes: diasRestantes(agora, data(l.vence_em), l.estado),
+			pausado: l.estado === EstadoPedido.AGUARDANDO_TITULAR,
+			estado: l.estado,
+			respostaEmail: l.resposta_email,
+			cpfCru: l.cpf,
+			venceEm: data(l.vence_em),
+			encerradoEm: dataOuNulo(l.encerrado_em),
+		}))
+
+	const correndo = pedidos.filter(p => p.diasRestantes !== null)
+	const urgentes = correndo.filter(p => (p.diasRestantes as number) <= URGENTE_EM_DIAS)
+	const mes = mesCivil(agora)
+	const encerradosNoMes = pedidos.filter(
+		p => p.encerradoEm && p.encerradoEm >= mes.inicio && p.encerradoEm < mes.fim,
+	)
+
+	const busca = filtro.busca?.trim().toLowerCase() ?? ''
+	const digitos = busca.replace(/\D/g, '')
+	const visiveis = pedidos.filter(p => {
+		if (!NA_ABA[filtro.aba ?? 'TODOS'](p)) return false
+		if (filtro.tipo && p.tipo !== filtro.tipo) return false
+		if (!busca) return true
+		const peloNome = (p.titular ?? '').toLowerCase().includes(busca)
+		const peloCpf = digitos.length === 11 && p.cpfCru === digitos
+		return peloNome || peloCpf
+	})
+
+	return {
+		indicadores: {
+			abertos: pedidos.filter(NA_ABA.ABERTOS).length,
+			aguardandoTitular: pedidos.filter(NA_ABA.AGUARDANDO_TITULAR).length,
+			vencemEmAte3Dias: urgentes.length,
+			proximoVencimento: correndo[0]?.venceEm ?? null,
+			respondidosNoMes: encerradosNoMes.length,
+			recusadosNoMes: encerradosNoMes.filter(NA_ABA.RECUSADOS).length,
+		},
+		abas: {
+			TODOS: pedidos.length,
+			ABERTOS: pedidos.filter(NA_ABA.ABERTOS).length,
+			AGUARDANDO_TITULAR: pedidos.filter(NA_ABA.AGUARDANDO_TITULAR).length,
+			RESPONDIDOS: pedidos.filter(NA_ABA.RESPONDIDOS).length,
+			RECUSADOS: pedidos.filter(NA_ABA.RECUSADOS).length,
+		},
+		pedidos: visiveis.map(({ cpfCru: _, venceEm: __, encerradoEm: ___, ...pedido }) => pedido),
+	}
+}
+
+/** A busca do diálogo "Registrar pedido": nome contém, ou o CPF inteiro. CPF sai mascarado. */
+export async function titularesParaPedido(busca: string): Promise<TitularLido[]> {
+	const termo = busca.trim()
+	if (termo.length < 2) return []
+	const digitos = termo.replace(/\D/g, '')
+	const porCpf = digitos.length === 11 ? sql` or c.cpf = ${digitos}` : sql``
+	const { rows } = await db.execute<{ id: string; nome: string | null; cpf: string; eh_lead: boolean }>(sql`
+		select c.id, c.nome, c.cpf, ${EH_LEAD} as eh_lead
+		from cliente c
+		where c.nome ilike ${`%${termo}%`}${porCpf}
+		order by c.nome nulls last, c.id
+		limit ${TITULARES_NA_BUSCA}
+	`)
+	return rows.map(r => ({ clienteId: r.id, nome: r.nome, cpf: mascararCpf(r.cpf), ehLead: r.eh_lead }))
+}
+
+const encerradas = sql.join(
+	ETAPAS_ENCERRADAS.map(etapa => sql`${etapa}`),
+	sql`, `,
+)
+
+export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+	const { rows } = await db.execute<{
+		id: string
+		tipo: TipoPedido
+		canal: CanalPedido
+		estado: EstadoPedido
+		descricao: string
+		recebido_em: string
+		vence_em: string
+		meio_confirmacao: MeioConfirmacao | null
+		motivo_recusa: MotivoRecusa | null
+		resposta_email: EnvioResposta | null
+		resposta_canal: CanalResposta | null
+		registrado_por: string | null
+		encerrado_em: string | null
+		cliente_id: string
+		nome: string | null
+		cpf: string
+		email: string | null
+		telefone: string | null
+		endereco: string | null
+		eh_lead: boolean
+		tem_processo_ativo: boolean
+	}>(sql`
+		select p.id, p.tipo, p.canal, p.estado, p.descricao, p.recebido_em, p.vence_em, p.meio_confirmacao,
+			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
+			c.id as cliente_id, c.nome, c.cpf, c.email, c.telefone, c.endereco, ${EH_LEAD} as eh_lead,
+			exists (
+				select 1 from negociacao n
+				where n.cliente_id = c.id and n.correspondente_id is not null
+					and n.etapa not in (${encerradas})
+			) as tem_processo_ativo
+		from pedido_titular p
+		join cliente c on c.id = p.cliente_id
+		left join usuario u on u.id = p.registrado_por
+		where p.id = ${id}
+	`)
+	const p = rows[0]
+	if (!p) return null
+
+	const { rows: eventos } = await db.execute<{
+		id: string
+		tipo: TipoEventoPedido
+		em: string
+		autor: string | null
+		texto: string | null
+		dados: Record<string, unknown>
+	}>(sql`
+		select e.id, e.tipo, e.em, u.nome as autor, e.texto, e.dados
+		from evento_pedido_titular e left join usuario u on u.id = e.autor_id
+		where e.pedido_id = ${id}
+		order by e.em, e.ordem
+	`)
+
+	return {
+		pedido: {
+			id: p.id,
+			tipo: p.tipo,
+			canal: p.canal,
+			estado: p.estado,
+			descricao: p.descricao,
+			recebidoEm: data(p.recebido_em),
+			venceEm: data(p.vence_em),
+			diasRestantes: diasRestantes(agora, data(p.vence_em), p.estado),
+			meioConfirmacao: p.meio_confirmacao,
+			motivoRecusa: p.motivo_recusa,
+			respostaEmail: p.resposta_email,
+			respostaCanal: p.resposta_canal,
+			registradoPor: p.registrado_por,
+			encerradoEm: dataOuNulo(p.encerrado_em),
+		},
+		titular: {
+			clienteId: p.cliente_id,
+			nome: p.nome,
+			cpf: mascararCpf(p.cpf),
+			email: p.email,
+			telefone: p.telefone,
+			endereco: p.endereco,
+			ehLead: p.eh_lead,
+			temProcessoAtivo: p.tem_processo_ativo,
+		},
+		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
+		historico: eventos.map(e => ({
+			id: e.id,
+			tipo: e.tipo,
+			em: data(e.em),
+			autor: e.autor,
+			texto: e.texto,
+			dados: e.dados,
+		})),
+	}
+}

@@ -17,6 +17,7 @@ import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
+import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
@@ -30,6 +31,7 @@ import {
 	type DecisaoPendenteLida,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
+	type DetalheDoPedidoLido,
 	type DetalheDoProcessoLido,
 	type DisponibilidadeLida,
 	type DocumentoEmRevisaoLido,
@@ -41,14 +43,17 @@ import {
 	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
 	type FilaDeLeadsLida,
+	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
+	type FiltroDePedidos,
 	LeiturasDoHub,
 	type ListaDeNegociacoesLida,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
+	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
@@ -1252,5 +1257,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida> {
 		return doCorrespondente.disponibilidade(agora, correspondenteId)
+	}
+
+	filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida> {
+		return doTitular.filaDePedidosDoTitular(agora, filtro)
+	}
+
+	titularesParaPedido(busca: string): Promise<TitularLido[]> {
+		return doTitular.titularesParaPedido(busca)
+	}
+
+	detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+		return doTitular.detalheDoPedidoDoTitular(agora, id)
 	}
 }

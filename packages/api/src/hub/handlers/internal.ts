@@ -27,6 +27,12 @@ export const rotasInternas: RouteRegistrar = rota => {
 	})
 	rota.get('/hub/admin/equipe', leituras.EquipeComCarga)
 	rota.get('/hub/admin/auditoria', leituras.TrilhaDeAuditoria)
+	/** `/titulares` antes de `/:id`, senão "titulares" seria lido como um id. */
+	rota.get('/hub/admin/pedidos-do-titular', leituras.FilaDePedidosDoTitular)
+	rota.get('/hub/admin/pedidos-do-titular/titulares', leituras.TitularesParaPedido)
+	rota.get('/hub/admin/pedidos-do-titular/:id', leituras.DetalheDoPedidoDoTitular, {
+		erros: { PEDIDO_NAO_ENCONTRADO: 404 },
+	})
 
 	rota.get('/hub/corretor/visao-geral', leituras.VisaoGeralCorretor)
 	rota.get('/hub/corretor/leads', leituras.LeadsDoCorretor)
