@@ -1,0 +1,80 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { PedidosDoTitular } from './PedidosDoTitular'
+
+const meta: Meta<typeof PedidosDoTitular> = {
+	title: 'Hub/Admin/A15 Pedidos do titular',
+	component: PedidosDoTitular,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+export const Padrao: StoryObj<typeof PedidosDoTitular> = {
+	parameters: { fidelity: { pen: 'LlKRv', kind: 'screens' } },
+	args: {
+		iniciais: 'GF',
+		filtroDeTipo: 'Todos os tipos',
+		abertos: { valor: 7, detalhe: '2 aguardando resposta do titular' },
+		vencendo: { valor: 2, detalhe: 'O mais antigo vence sexta, 25/09' },
+		respondidosNoMes: { valor: 5, detalhe: '1 recusado, com motivo' },
+		contagem: { TODOS: 12, ABERTOS: 7, AGUARDANDO_TITULAR: 2, RESPONDIDOS: 4, RECUSADOS: 1 },
+		abaAtiva: 'TODOS',
+		pedidos: [
+			{
+				id: '1',
+				titular: 'Ana Paula Santos',
+				tipo: 'COPIA',
+				canal: 'WHATSAPP',
+				recebidoEm: '10/09',
+				prazo: '2 d',
+				tomDoPrazo: 'urgente',
+				estado: 'EM_ANALISE',
+			},
+			{
+				id: '2',
+				titular: 'Marcos Vieira · lead',
+				tipo: 'ELIMINACAO',
+				canal: 'EMAIL',
+				recebidoEm: '11/09',
+				prazo: 'pausado',
+				tomDoPrazo: 'pausado',
+				estado: 'AGUARDANDO_TITULAR',
+			},
+			{
+				id: '3',
+				titular: 'Bruna Ferraz',
+				tipo: 'CORRECAO',
+				canal: 'TELEFONE',
+				recebidoEm: '13/09',
+				prazo: '5 d',
+				estado: 'IDENTIDADE_CONFIRMADA',
+			},
+			{
+				id: '4',
+				titular: 'Rafael Menezes',
+				tipo: 'COMPARTILHAMENTO',
+				canal: 'WHATSAPP',
+				recebidoEm: '21/09',
+				prazo: '13 d',
+				estado: 'RECEBIDO',
+			},
+			{
+				id: '5',
+				titular: 'Juliana Prado',
+				tipo: 'ELIMINACAO',
+				canal: 'EMAIL',
+				recebidoEm: '02/09',
+				prazo: '—',
+				estado: 'RECUSADO',
+			},
+			{
+				id: '6',
+				titular: 'Carlos Henrique Lima',
+				tipo: 'COPIA',
+				canal: 'WHATSAPP',
+				recebidoEm: '01/09',
+				prazo: '—',
+				estado: 'RESPONDIDO',
+			},
+		],
+	},
+}
