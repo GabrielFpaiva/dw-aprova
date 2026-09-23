@@ -94,6 +94,7 @@ function InterruptorFixo({ titulo, detalhe, ligado }: { titulo: string; detalhe:
 				className="dwhub-interruptor"
 				data-slot="interruptor"
 				data-tamanho="g05"
+				aria-checked={ligado}
 				checked={ligado}
 				disabled
 				readOnly
