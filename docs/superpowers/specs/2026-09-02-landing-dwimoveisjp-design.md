@@ -4,7 +4,7 @@
 **Status:** aguardando revisão do Gabriel
 **Autor:** Pablo
 **Revisor:** Gabriel
-**Base:** `docs/handoff-landing-pablo.md`, `untitled.pen`, `docs/superpowers/specs/2026-09-02-dw-aprova-arquitetura-design.md`
+**Base:** `docs/handoff-landing-pablo.md` (apagado em 23/09; está no histórico do git), `untitled.pen`, `docs/superpowers/specs/2026-09-02-dw-aprova-arquitetura-design.md`
 
 ## Contexto
 

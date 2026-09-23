@@ -1,8 +1,19 @@
 # DW Aprova — estado do projeto
 
 **Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
+**Atualizado em:** 2026-09-23, a partir de `main` em `f0e185e`.
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
 O que não deu para verificar está marcado como **não verificado**, não omitido.
+
+**O que a atualização de 23/09 cobriu, e o que não cobriu.** Foram reconferidos lendo o
+repositório: as seções 1 a 4 (onde as coisas estão, arquitetura, o que está implementado,
+banco). A bateria de testes **não foi executada**, e a contagem de casos está marcada como
+não verificada.
+
+⚠️ **A seção 5 (problemas conhecidos) é de 09/09 e não foi reconferida item a item.** Vários
+dos problemas descritos lá já foram resolvidos desde então — a task de equipe existe,
+`CadastrarCliente` existe, o corretor tem carteira própria no Hub. Ao usar aquela seção,
+confira contra o código antes de agir: ela descreve o estado de 09/09, não o de hoje.
 
 ---
 
@@ -11,8 +22,8 @@ O que não deu para verificar está marcado como **não verificado**, não omiti
 | Coisa | Onde |
 |---|---|
 | Repositório | `GabrielFpaiva/dw-aprova`, privado |
-| Clone local | `~/Desktop/cauet/dw-aprova-workspace/dw-aprova` |
-| Branch principal | `main`, em `cd59109` |
+| Clone local | `~/Desktop/cauet/dw-aprova-workspace/dw-aprova` — **não verificado**, é o caminho da máquina de quem escreveu em 09/09 |
+| Branch principal | `main`, em `f0e185e` (23/09) |
 | Board | ClickUp, GPC Tech > DW Aprova (pasta `901711177302`) |
 
 O time são três pessoas: **Cauet Nunes** (o usuário), **Gabriel Fernandes** e **Pablo Rocha**.
@@ -47,11 +58,15 @@ Monorepo **Bun + Nx**. Dois packages hoje:
 
 ```
 packages/api     Bun + Hono + Drizzle, organizado por agregado
-packages/site    Next (App Router) — landing pública
+packages/site    Next (App Router) — landing pública E o Hub em /dwhub
 ```
 
-**`packages/app` não existe.** O app do cliente ainda não foi construído. Isso importa para
-várias decisões abaixo.
+Em 09/09 o `packages/site` era só a landing. Hoje ele carrega o Hub inteiro: **25 páginas**
+sob `/dwhub` e **28 telas conectadas** em `components/hub`, divididas em acesso,
+administrador, corretor e correspondente.
+
+**`packages/app` continua não existindo.** O app do cliente ainda não foi construído. Isso
+importa para várias decisões abaixo.
 
 ### Como um agregado é organizado
 
@@ -103,22 +118,45 @@ de `@test/support`.
 
 ## 3. O que está implementado
 
-Verificado rodando `bun test` em `packages/api`: **341 testes, 0 falhas, 33 arquivos.**
+Em 09/09: **341 testes, 0 falhas, 33 arquivos**, rodando `bun test` em `packages/api`.
+
+Em 23/09 há **148 arquivos de teste** na API e **11** em `packages/site`, contados por
+`find`. O **número de casos não foi verificado** — a última contagem registrada é a de
+21/09, com 1147 na API (ver `sprint-atual.md`), e a bateria não foi executada nesta
+atualização.
 
 ### Agregados
+
+Eram 4 em 09/09. Hoje são **14**, mais o lado de leitura do Hub.
 
 | Agregado | Estado |
 |---|---|
 | `jornada` | Máquina de estados do onboarding. Usecases: `IniciarJornada`, `ObterJornada` |
-| `cliente` | A pessoa, do CPF em diante. Usecases: `IdentificarCliente`, `ListarClientes`, `ObterCliente` |
-| `lead` | Acompanhamento de quem o Serasa bloqueou. Usecases: `AbrirLead`, `RegistrarContato`, `LiberarContinuacao`, `EncerrarSemPossibilidade`, `ListarLeads` |
+| `cliente` | A pessoa, do CPF em diante. `IdentificarCliente`, `ListarClientes`, `ObterCliente`, `CadastrarCliente` |
+| `lead` | Acompanhamento de quem o Serasa bloqueou. `AbrirLead`, `RegistrarContato`, `LiberarContinuacao`, `EncerrarSemPossibilidade`, `ListarLeads` |
 | `estoque` | Empreendimento e Unidade. Usecases (todos em `usecases/index.ts`): criar/editar/publicar empreendimento, criar/editar/listar unidade, bloquear/liberar unidade, histórico |
+| `equipe` | Convite, papéis, código do corretor, redistribuição individual e em lote |
+| `interesse` | "Tenho interesse", que não bloqueia unidade |
+| `negociacao` | Etapa comercial, início com bloqueio de unidade, avanço |
+| `solicitacao` | Troca e cancelamento pedidos pelo corretor, aprovados pelo administrador |
+| `financiamento` | `ProcessoCaixa`, `Simulacao` e `RetornoCaixa` — **o agregado que a entrevista de 23/09 mais mexe**, ver `fluxo-do-correspondente-2026-09-23.md` |
+| `documento` | Upload em duas etapas, revisão, acesso que expira, download carimbado |
+| `visita` | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes |
+| `notificacao` | Fila do Hub e e-mail por preferência, com marcar como lida |
+| `rotina` | Rotinas periódicas por `pg_cron` |
+| `hub` | Só leitura: um usecase por tela do Hub |
+
+O molde continua sendo `packages/api/src/jornada/`. A observação de 09/09 sobre `estoque`
+fugir do molde — todos os usecases num `usecases/index.ts` de ~400 linhas — **não foi
+reconferida** nesta atualização.
 
 ### Banco
 
-8 migrations, `0000` a `0007`. Tabelas: `usuario`, `jornada`, `cliente`, `lead`, e as de
-estoque. **O schema é definido só pelas migrations do Drizzle** — `supabase/migrations` fica
-vazio de propósito e nada se cria pelo Studio.
+**19 migrations**, `0000` a `0018`, em `src/shared/db/drizzle/migrations` (eram 8 em
+09/09). Além de `usuario`, `jornada`, `cliente`, `lead` e as de estoque, entraram as de
+equipe, interesse, negociação, solicitação, financiamento, documento, visita, auditoria,
+notificação e rotina. **O schema é definido só pelas migrations do Drizzle** —
+`supabase/migrations` fica vazio de propósito e nada se cria pelo Studio.
 
 Postgres local na porta **5437** (5432 e 5433 são de outros projetos). Ambiente local é o
 Supabase CLI: `bun run stack:up`.
@@ -170,6 +208,10 @@ Hub (exigem sessão):
 
 ### 🔴 A feature está inerte para o papel CORRETOR
 
+> **Desatualizado, mantido como registro.** A task de equipe entrou depois de 09/09, e o
+> agregado `equipe` existe, com código de corretor, convite, papéis e redistribuição. O
+> encadeamento abaixo descrevia o estado daquela data; confira no código antes de usar.
+
 `codigoCorretor` é aceito e validado pelo `IdentificarCliente`, mas **não é resolvido para um
 usuário** — resolver código de corretor é da task de equipe, que não existe. Em cadeia:
 
@@ -198,7 +240,9 @@ requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp
 
 ### 🟡 Três decisões sem dono
 
-Descritas em `docs/handoff-cliente-e-lead.md`, seção "Decisões em aberto":
+As três estavam no `docs/handoff-cliente-e-lead.md`, apagado em 23/09 depois que a task
+fechou. Ficam descritas aqui, que é onde ainda importam — o arquivo está no histórico do git
+para quem quiser o contexto longo:
 
 1. **`lock_timeout` no pool do banco** — o pool não define timeout. Com o `FOR UPDATE`
    introduzido no conserto do lost update, transação travada segurando o lock faz as outras
@@ -208,11 +252,11 @@ Descritas em `docs/handoff-cliente-e-lead.md`, seção "Decisões em aberto":
 3. **Vercel `Deployment was blocked`** — não é erro de build; a Vercel publica `packages/site`
    e o trabalho recente não tocou nada lá. É plano/acesso da conta, tratado fora do repo.
 
-### 🟡 Pendente de registrar no ClickUp
+### ✅ Registrado no ClickUp em 23/09
 
-O comentário na task `86e34a903` (onboarding do app) **não foi postado** — a cota diária de
-escrita da API do ClickUp estourou em 2026-09-09. O bloqueio é global no token, dura ~24h e
-derruba até leitura. O texto pronto está no handoff do Cliente e Lead.
+O requisito de segurança do onboarding — saber o CPF de alguém basta para abrir a jornada
+dela — **entrou na task `86e34a903`** em 23/09, como item de "O que fazer" e linha de aceite.
+Ficou pendente desde 09/09, quando a cota diária de escrita da API do ClickUp estourou.
 
 ### Menores, documentados e deliberadamente não consertados
 
@@ -254,7 +298,8 @@ Em ordem, e a primeira não é código:
 
 1. **Reconferir o board no ClickUp.** O estado da seção 6 é de ontem e a cota estava
    bloqueada. Sem isso, qualquer escolha de próxima task é chute.
-2. **Mergear o PR #25**, se ainda estiver aberto. É só documentação.
+2. ~~**Mergear o PR #25**~~ — de 09/09 e há muito resolvido; o repositório está na #54 e na
+   #55 em 23/09.
 3. **Postar o comentário na task `86e34a903`** sobre a prova de posse, com o texto que já está
    no handoff. A cota do ClickUp deve ter voltado.
 4. **Escolher a próxima task pelo board**, não por este documento. Pelo que se sabia, as de

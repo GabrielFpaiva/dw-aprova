@@ -2,6 +2,11 @@
 
 **Task:** [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1)
 **Escrito em:** 2026-09-16 · **Branch:** `feat/documento`, saindo de `main`
+**Revisado em:** 2026-09-23, depois da entrevista de fluxo
+(`docs/fluxo-do-correspondente-2026-09-23.md`). A lista de tipos exigidos era provisória e
+agora está fechada; o onboarding encolheu; e o PDF da simulação passou a ser um segundo
+caminho de download, deliberadamente diferente do que esta spec desenha. As seções afetadas
+dizem, no lugar, o que deixou de valer.
 
 O arquivo do cliente e as garantias de LGPD em volta dele. Três agregados numa spec só porque
 respondem à mesma pergunta em três tempos: `Documento` é o que existe, `AcessoDocumento` é
@@ -47,6 +52,15 @@ Tabela `documento`:
 | `anexado_por` | nulo quando veio do app: quem enviou foi o cliente |
 | `revisado_por`, `revisado_em`, `motivo_devolucao` | |
 | `enviado_em`, `created_at`, `updated_at` | |
+
+### A segunda leva chega pelos dois caminhos, e `origem` já dá conta
+
+A entrevista de 23/09 decidiu que os documentos da segunda leva chegam **tanto pelo corretor**
+(cliente manda por WhatsApp, corretor anexa) **quanto pelo cliente no app**. O enum `origem`
+já distingue os dois e a tela mostra de onde veio; nada muda no agregado por causa disso.
+
+O que muda é a dependência: a metade do app espera `packages/app`, que não existe. A metade do
+corretor funciona hoje, pela `B09`.
 
 ### O documento é do cliente; a negociação é só o relógio
 
@@ -104,33 +118,90 @@ Um documento vivo por tipo, por negociação. Duplo clique no botão anexar repr
 primeiro dia; a violação vira `DOCUMENTO_JA_ANEXADO`, não 500, pelo mesmo
 `ehViolacaoDeUnicidade` com a constraint registrada em `shared/db/UniqueViolation`.
 
-**O recorte `negociacao_id is not null` é a parte que quase passou batido.** O onboarding
-exige `DOCUMENTOS_EXIGIDOS = 4` na `Jornada`, e os quatro são do *mesmo* tipo — quatro
-contracheques para CLT, quatro extratos para autônomo, como os testes da fundação escrevem.
-Um único sobre `(cliente_id, tipo)` recusaria o segundo contracheque. Onde não há negociação
-não há checklist de tipos distintos, e sim uma sequência; o índice fica de fora dela.
+**O recorte `negociacao_id is not null` é a parte que quase passou batido.** O onboarding pede
+documentos do *mesmo* tipo, em sequência, e um único sobre `(cliente_id, tipo)` recusaria o
+segundo contracheque. Onde não há negociação não há checklist de tipos distintos, e sim uma
+sequência; o índice fica de fora dela.
+
+O raciocínio não mudou em 23/09, só os números: eram quatro contracheques para CLT e quatro
+extratos para autônomo, e passam a ser **dois contracheques**, com o autônomo não mandando
+extrato nenhum no onboarding. Continuam sendo do mesmo tipo, e o recorte continua sendo o que
+permite isso.
 
 De quebra, some a necessidade de `nulls not distinct`: o índice nunca vê nulo em
 `negociacao_id`.
 
 ### `TipoDocumento`
 
-Enum fixo, no molde do que a `Jornada` já faz com `DOCUMENTOS_EXIGIDOS`. Duas listas, porque
-são dois momentos com exigências diferentes:
+Enum fixo, no molde do que a `Jornada` já faz com `DOCUMENTOS_EXIGIDOS`. **Três momentos com
+exigências diferentes**, e não dois — a entrevista de 23/09 partiu a lista do processo em
+duas levas:
 
-- **Onboarding** (`origem = APP`, sem negociação): derivada do tipo de renda da jornada —
-  `CONTRACHEQUE` para CLT, `EXTRATO_BANCARIO` para autônomo, quatro de cada.
-- **Processo** (com negociação): a lista que a `B09` conta como 9.
+- **Onboarding** (`origem = APP`, sem negociação): **dois contracheques** para quem tem renda
+  formal. Quem tem renda informal **não manda documento nenhum aqui**: declara o valor da
+  renda, e o extrato foi para a segunda leva.
+- **Primeira leva** (antes da simulação): identidade (`RG_CPF`, e vale CNH), um comprovante de
+  residência do mês atual ou de um dos dois anteriores, os dois últimos contracheques quando a
+  renda é formal, e o valor da renda declarado.
+- **Segunda leva** (depois da simulação, junto com os formulários): `FGTS`,
+  `CERTIDAO_NASCIMENTO`, `CERTIDAO_ESTADO_CIVIL` e `EXTRATO_BANCARIO`, este último só para
+  renda informal.
 
-⚠️ **A lista de 9 é provisória nesta spec e precisa ser fechada com a DW.** O que as telas
-nomeiam explicitamente é `RG_CPF`, `COMPROVANTE_RENDA`, `COMPROVANTE_RESIDENCIA`,
-`CERTIDAO_ESTADO_CIVIL`, `EXTRATO_BANCARIO` e `CERTIDAO_NASCIMENTO` — seis. Os três restantes
-entram como `CARTEIRA_TRABALHO`, `IMPOSTO_RENDA` e `FGTS`, que são o que o financiamento MCMV
-costuma pedir, marcados no código com o comentário de que são suposição.
+**A lista deixou de ser provisória.** A versão de 16/09 avisava que os 9 tipos precisavam ser
+fechados com a DW, e que três deles eram suposição do que o MCMV costuma pedir. Foram
+fechados:
 
-A lista mora em `documento/enums/TipoDocumento.ts` com a função `exigidosPara(negociacao)`. Se
-a DW mudar a exigência, muda um arquivo e nada mais — em especial, nenhuma migration, porque o
-checklist não é linha de tabela.
+- **`IMPOSTO_RENDA` sai do enum.** Palavras do Gabriel: "o imposto de renda n precisa de jeito
+  maneira". Era suposição e não apareceu em nenhuma das duas levas.
+- **`CARTEIRA_TRABALHO` fica, mas sai da checklist obrigatória** e passa a ser "quando
+  aplicável" — quem é PJ não tem carteira, e cobrá-la travaria o processo dele.
+- **`FGTS` era suposição também** (o docstring de `TipoDocumento.ts` marca os três), mas
+  apareceu na segunda leva da reunião de 22/09. Fica confirmado, e por essa via.
+- **As duas certidões continuam separadas e são pedidas sempre.** A dúvida era se
+  `CERTIDAO_NASCIMENTO` e `CERTIDAO_ESTADO_CIVIL` duplicavam a mesma coisa, com uma ou outra
+  valendo conforme o estado civil. Não duplicam: são as duas.
+
+**`TipoRenda` ganha um terceiro caso.** Hoje o enum (`jornada/enums/TipoRenda.ts`) tem `CLT` e
+`AUTONOMO`, e quem tem as duas rendas manda os dois conjuntos — contracheque e extrato.
+
+⚠️ O terceiro valor quebra um `if` sem fazer barulho: `Jornada.telaAtual()` (linha 159) compara
+com `TipoRenda.AUTONOMO` para desviar à tela de documentos do autônomo, e um valor novo cai no
+`else` sem erro. O `tsc` não pega.
+
+⚠️ **`DOCUMENTOS_EXIGIDOS` (`Jornada.ts:7`) e `QUANTIDADE_NO_ONBOARDING`
+(`TipoDocumento.ts:36`) são os dois números que precisam cair de 4 para 2, e estão ligados só
+por um comentário.** Mudar um e esquecer o outro passa no `tsc` e no lint.
+
+A **validade do comprovante de residência passa a ser conferida pelo Hub**, e isso muda o
+agregado: `Documento` não guarda data de emissão, e passa a guardar. Quem anexa preenche. A
+versão de 16/09 deixava a conferência com o revisor, na mão.
+
+**Decisão: o Hub recusa o anexo**, no momento em que ele é enviado, quando a data de emissão
+cai fora da janela de três meses. Não avisa e deixa passar.
+
+Por quê: o anexo é o **único momento** em que a pessoa que pode resolver — o corretor, com o
+cliente do outro lado do WhatsApp — está com o arquivo na mão. Avisar e deixar seguir empurra
+o problema para a revisão do correspondente, dias depois, quando pedir outro comprovante
+custa uma pendência, uma notificação e um retorno ao cliente que já achava que tinha
+terminado. Pior: a primeira leva poderia ser dada como completa com um documento inválido, e
+é a completude dela que destrava a atribuição do correspondente e a simulação.
+
+A recusa é do **anexo**, não do processo: nada trava, o corretor manda outro arquivo e segue.
+É o mesmo espírito da validação de tamanho e de tipo, que já recusam no envio.
+
+**Alternativa descartada: avisar e registrar.** Seria mais tolerante com o caso de borda —
+comprovante emitido no limite da janela, ou data digitada errada por quem anexa — e não
+bloquearia ninguém. Perde por deixar entrar leva incompleta disfarçada de completa. Se a
+recusa se mostrar rígida demais na prática, o caminho de volta é permitir que o
+correspondente aceite manualmente um comprovante fora da janela, e não afrouxar o anexo.
+
+A lista mora em `documento/enums/TipoDocumento.ts` com a função `exigidosPara(negociacao)`, que
+passa a receber também a leva e o tipo de renda. Se a DW mudar a exigência, muda um arquivo e
+nada mais — em especial, nenhuma migration, porque o checklist não é linha de tabela. Isso
+continua valendo, e é o que torna a mudança das levas barata.
+
+Tudo nesta subseção está na task
+[`API · Documentos em duas levas`](https://app.clickup.com/t/86e3cunh8).
 
 ## 2. AcessoDocumento
 
@@ -258,6 +329,25 @@ PDF à Caixa de qualquer jeito.
 
 O CPF mascarado sai de `shared/objects/CPF.ts`, que ganha o método; o formato é o da tela,
 `•••.712.•••-••`.
+
+### 🔴 O PDF da simulação sai por outro caminho, e não é esquecimento
+
+Tudo o que esta seção descreve — finalidade declarada, carimbo, PDF servido pela API — vale
+para o **documento do cliente**. A entrevista de 23/09 criou um segundo caminho de download
+que **não** passa por nada disso.
+
+O corretor precisa mostrar a simulação ao cliente, e por isso alcança o PDF inteiro do
+processo: abre ou baixa direto, **sem declarar finalidade e sem carimbo**. Só o registro na
+auditoria. Palavras do Gabriel sobre quem alcança: "aberto para quem alcança o processo".
+
+Está escrito aqui, ao lado do ritual, porque a tentação de uniformizar os dois é grande e
+quem uniformizar vai achar que está consertando um esquecimento. A diferença tem motivo: o
+documento do cliente **sai do ambiente controlado** para ir à Caixa, e é essa saída que o
+carimbo registra; a simulação circula entre corretor e cliente o tempo todo, e o ritual ali
+atrapalha mais do que protege.
+
+O PDF da simulação não é um `Documento` — é filho do `ProcessoCaixa`. Ver
+`2026-09-17-financiamento-caixa-design.md`, seção 7.
 
 ### O `Router` ganha uma saída de arquivo
 
@@ -403,9 +493,11 @@ Os que merecem ser nomeados:
    corrida.
 4. **Integração, o `REVOKE`:** `UPDATE` e `DELETE` em `evento_documento` pela role da API são
    recusados pelo banco. Sem este teste, o append-only é uma promessa de comentário.
-5. **Integração, quatro contracheques:** o onboarding aceita quatro documentos do mesmo tipo
-   sem negociação. É a prova do recorte do índice parcial, e o teste que teria pego o erro que
-   esta spec quase cometeu.
+5. **Integração, contracheques repetidos:** o onboarding aceita mais de um documento do mesmo
+   tipo sem negociação. É a prova do recorte do índice parcial, e o teste que teria pego o erro
+   que esta spec quase cometeu. Eram quatro; passam a ser dois, e o teste tem que afirmar o
+   número **literal**, não a constante — afirmar `QUANTIDADE_NO_ONBOARDING` passaria por acaso
+   se alguém mudasse a constante sem querer.
 6. **O carimbador de verdade:** um PDF e um JPG entram, dois PDFs saem, ambos com o rodapé, e o
    texto original do PDF continua extraível.
 7. **Troca e liberação na mesma negociação**, provando que o único parcial de `solicitacao`

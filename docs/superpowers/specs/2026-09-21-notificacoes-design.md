@@ -192,8 +192,14 @@ o `destinatario_id` sai de `ctx.usuario`, nunca da entrada.
 Os agrupamentos das abas da `G02` (Documentos, Caixa, Solicitações) são apresentação: o front
 soma `porTipo`. A API não inventa categoria.
 
-As três escritas são auditadas porque a regra da parte 1 é "toda escrita". Marcar como lida
-repete `retomada: true` quando a notificação já estava lida, pelo precedente de `iniciar_anexo`.
+**As três escritas são auditadas**, pela regra da parte 1 — "toda escrita". Marcar como lida
+repete `retomada: true` quando a notificação já estava lida, pelo precedente de `iniciar_anexo`,
+e marcar todas grava `quantidade`.
+
+Uma versão intermediária desta spec, de 23/09, chegou a passar as duas marcações para
+`'somente-leitura'` por causa do ruído que elas geram na A12. **Isso foi revertido no mesmo
+dia**: a regra não ganha exceção, e o ruído é resolvido do lado de quem lê — ver "Observações
+para o time decidir".
 
 ## Testes
 
@@ -227,10 +233,34 @@ Validação final: `bun run tsc`, `bun run lint` e `bun run test` com o Postgres
 
 ## Observações para o time decidir
 
-- **Marcar como lida entra na A12.** Seguir "toda escrita" põe cada leitura de notificação na
-  auditoria global. Mantém a regra sem exceção; em troca, a A12 ganha volume sem valor de
-  investigação. Um filtro por ação na A12 ou tratar a leitura como `'somente-leitura'` resolveria
-  — a escolha é de quem define a auditoria.
+- ✅ **Duas perguntas diferentes, e as duas decididas em 23/09** (ver
+  `docs/fluxo-do-correspondente-2026-09-23.md`). A versão de 21/09 as tratava como uma só, e
+  daí veio a confusão que custou uma reescrita.
+
+  **Onde mora o controle: na `G02`.** Marcar como lida é ato de quem lê a caixa de entrada, e
+  a `G02` é a caixa de entrada. A API já a serve inteira — `PATCH /notificacoes/:id/lida`,
+  `POST /notificacoes/lidas` e a `contagem` que as abas usam —, e o docstring de
+  `ListarNotificacoes` descreve a `G02` com abas e contagem, ou seja, com a marcação dentro
+  dela. A A12 nunca foi candidata a hospedar o controle.
+
+  **Se o evento de auditoria continua existindo: continua.** Aqui a spec de 21/09 deixava a
+  escolha em aberto, porque seguir "toda escrita" põe cada clique no sininho na trilha global.
+  Ficou a primeira saída: **`MarcarNotificacaoComoLida` e `MarcarTodasComoLidas` seguem como
+  `auditoria = 'registra'`**, como estão na `main` (`MarcarNotificacaoComoLida.ts:24` e
+  `MarcarTodasComoLidas.ts:19`). **A regra "toda escrita é auditada" não ganha exceção** — o
+  projeto não tem nenhuma, e a primeira não vai ser esta.
+
+  **O ruído na A12 se resolve com filtro, não apagando o registro.** A A12 ganha filtro por
+  tipo de evento, e as duas marcações ficam **escondidas por padrão**: quem investiga não
+  tropeça nelas, e quem precisar delas ainda as encontra. `TrilhaDeAuditoriaInputSchema`
+  (`:13-19`) já aceita `de`, `ate`, `autorId` e `papel`, então o que falta é o filtro por
+  tipo — a tela já desenha os quatro chips, e três deles estão ligados na API. Está na task
+  [`Hub · Filtros e busca do administrador`](https://app.clickup.com/t/86e3dbq8w).
+
+  Por que esta saída e não a outra: apagar o evento resolve a tela e cria um buraco na trilha.
+  A A12 existe para responder quem fez o quê, e "ninguém viu o aviso de documento devolvido"
+  é exatamente o tipo de pergunta que se faz depois que algo deu errado. Um filtro esconde sem
+  perder; um `'somente-leitura'` perde para sempre.
 - **Administradores recebem o que fica sem dono** (documento sem correspondente, interesse sem
   corretor). Hoje são poucos; com vários administradores, todos recebem a mesma notificação.
 - **`evento_auditoria_id` é obrigatório.** As rotinas da parte 3 são usecases que auditam, então

@@ -1,3 +1,13 @@
+> ⚠️ **Este arquivo quase foi apagado em 23/09, e volta porque os itens continuam abertos.**
+>
+> A premissa do apagamento era que as pendências já tinham sido resolvidas com a DW. O código
+> diz o contrário: `packages/site/lib/conteudo.ts:64` ainda traz `CRECI-PB 0000-J`, com o
+> comentário da linha 61 avisando que é DEMO e que exibir CRECI é exigência legal em anúncio de
+> imóvel, e a linha 132 tem `https://wa.me/5583900000000`, número inventado. O projeto
+> `dwimoveisjp` está deployado na Vercel.
+>
+> Enquanto esses valores estiverem no código, esta lista fica.
+
 # Landing dwimoveisjp — o que precisamos da DW
 
 **Data:** 2026-09-02
