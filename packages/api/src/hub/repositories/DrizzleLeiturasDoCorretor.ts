@@ -1,5 +1,6 @@
 import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
 import { mascararCpf, mesCivil } from '@hub/objects'
+import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import {
@@ -27,8 +28,6 @@ import {
  */
 
 const DIA_MS = 24 * 60 * 60 * 1000
-/** O prazo de contato da `G05` enquanto ela não é editável — o mesmo que a A02 já assume. */
-const PRAZO_DE_CONTATO_MS = 2 * DIA_MS
 /** A B01 mostra seis itens; o resto fica atrás do "Ver tudo". */
 const LINHAS_DA_FILA = 6
 /** A visita entra na fila do dia quando começa nas próximas 36 h ("amanhã às 15 h", no pen). */
@@ -159,7 +158,9 @@ export async function visaoGeralDoCorretor(
 	).rows
 
 	const fila = await filaDoDia(corretorId, agora)
-	const vencido = new Date(agora.getTime() - PRAZO_DE_CONTATO_MS)
+	/** O prazo de contato da `G05` — o mesmo que a A02 usa. */
+	const { leadSemContatoDias } = await prazosVigentes()
+	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS)
 
 	return {
 		clientes: { total: Number(contagens?.clientes ?? 0), novosNoMes: Number(contagens?.novos_no_mes ?? 0) },

@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -101,5 +103,16 @@ describe('hub · A02 leads para recuperar', () => {
 			recuperadosNoMes: 1,
 			recuperadosSobreContatados: 67,
 		})
+	})
+
+	it('contato parado segue o prazo da G05: com 5 dias salvos, o lead parado há 4 ainda não conta', async () => {
+		await db.insert(regraOperacional).values({ leadSemContatoDias: 5 })
+		await lead('CONTATO_PENDENTE', diasAtras(4, AGORA))
+		await lead('CONTATO_PENDENTE', diasAtras(6, AGORA))
+
+		const { indicadores } = await ler()
+
+		expect(indicadores.contatoPendente).toBe(2)
+		expect(indicadores.contatoParado).toBe(1)
 	})
 })
