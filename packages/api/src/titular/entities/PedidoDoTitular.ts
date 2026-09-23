@@ -270,8 +270,11 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.anotar(TipoEventoPedido.COMENTARIO, autorId, agora, texto)
 	}
 
-	/** Só os nomes dos campos: o valor antigo numa tabela imutável seria dado que ninguém apaga depois. */
-	registrarCorrecao(campos: readonly CampoCorrigivel[], autorId: string, agora = new Date()): void {
+	/**
+	 * Pedido de correção, em análise. Público para o usecase conferir **antes** de mexer no cadastro,
+	 * que é outro agregado.
+	 */
+	exigirCorrecaoEmAnalise(): void {
 		if (this.tipo !== TipoPedido.CORRECAO) {
 			throw new BaseError<DomainErrors>('CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO', {
 				id: this.id.value,
@@ -279,6 +282,11 @@ export class PedidoDoTitular extends AggregateRoot {
 			})
 		}
 		this.exigir([EstadoPedido.EM_ANALISE])
+	}
+
+	/** Só os nomes dos campos: o valor antigo numa tabela imutável seria dado que ninguém apaga depois. */
+	registrarCorrecao(campos: readonly CampoCorrigivel[], autorId: string, agora = new Date()): void {
+		this.exigirCorrecaoEmAnalise()
 		this.anotar(TipoEventoPedido.DADOS_CORRIGIDOS, autorId, agora, null, { campos: [...campos] })
 	}
 
