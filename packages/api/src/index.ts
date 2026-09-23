@@ -39,6 +39,8 @@ import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
 import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
+import { rotasInternas as titularInterno } from '@titular/handlers'
+import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { rotasInternas as visitaInterno } from '@visita/handlers'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
 import { container } from 'tsyringe-neo'
@@ -54,6 +56,7 @@ registerAll(container, EQUIPE_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
+registerAll(container, TITULAR_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
@@ -80,6 +83,7 @@ const app = createApp(
 		negociacaoExterno,
 		negociacaoInterno,
 		solicitacaoInterno,
+		titularInterno,
 		financiamentoInterno,
 		financiamentoExterno,
 		visitaInterno,

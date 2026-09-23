@@ -1,0 +1,158 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+import { PedidoDoTitular } from '@titular/entities'
+import {
+	CanalPedido,
+	CanalResposta,
+	EnvioResposta,
+	EstadoPedido,
+	MeioConfirmacao,
+	MotivoRecusa,
+	TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+import { RespostaAoTitular } from '@titular/objects'
+import { MockPedidoDoTitularRepository } from '@titular/repositories'
+import { RecusarPedido, ReenviarResposta, ResponderPedido } from './index'
+
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const codigo = (erro: unknown) => (erro as BaseError<string>).code
+
+/** O Resend fora do ar: o `enviar` lança, e a resposta tem de continuar gravada. */
+class EmailQueFalha extends EmailProvider {
+	tentativas = 0
+	async enviar(_envio: EnvioDeEmail): Promise<void> {
+		this.tentativas += 1
+		throw new Error('Resend fora do ar')
+	}
+}
+
+describe('titular · resposta ao titular', () => {
+	let pedidos: MockPedidoDoTitularRepository
+	let clientes: MockClienteRepository
+	let email: MockEmailProvider
+
+	beforeEach(async () => {
+		await truncar(['evento_auditoria'])
+		pedidos = new MockPedidoDoTitularRepository()
+		clientes = new MockClienteRepository()
+		email = new MockEmailProvider()
+	})
+
+	const titular = async (comEmail: boolean) => {
+		const cliente = Cliente.restore({
+			id: crypto.randomUUID(),
+			cpf: '52998224725',
+			nome: 'Ana Paula',
+			email: comEmail ? 'ana@dw.com' : null,
+			telefone: '83999990000',
+			corretorId: null,
+		})
+		await clientes.save(cliente)
+		return cliente.id.value
+	}
+
+	const emAnalise = async (clienteId: string, tipo = TipoPedido.COMPARTILHAMENTO) => {
+		const pedido = PedidoDoTitular.registrar({
+			clienteId,
+			tipo,
+			canal: CanalPedido.WHATSAPP,
+			descricao: 'com quem vocês compartilham meus dados?',
+			recebidoEm: new Date(),
+			registradoPor: ADMIN_ID,
+		})
+		pedido.confirmarIdentidade(MeioConfirmacao.CONTATO_CADASTRADO, ADMIN_ID)
+		pedido.iniciarAnalise(ADMIN_ID)
+		await pedidos.save(pedido)
+		return pedido.id.value
+	}
+
+	const responder = (id: string, provedor: EmailProvider = email, canal?: CanalResposta) =>
+		new ResponderPedido(pedidos, clientes, new RespostaAoTitular(provedor)).execute(
+			{ id, texto: 'Compartilhamos com a Caixa.\n\nMais ninguém.', canal },
+			admin,
+		)
+
+	it('manda a resposta ao e-mail do titular e anexa o texto ao pedido', async () => {
+		const id = await emAnalise(await titular(true))
+		const saida = await responder(id)
+
+		expect(saida).toEqual({ estado: EstadoPedido.RESPONDIDO, respostaEmail: EnvioResposta.ENVIADO })
+		expect(email.enviados).toHaveLength(1)
+		expect(email.enviados[0]?.para).toBe('ana@dw.com')
+		expect(email.enviados[0]?.html).toBe('<p>Compartilhamos com a Caixa.</p>\n<p>Mais ninguém.</p>')
+		expect((await pedidos.findById(id))?.respostaEmail).toBe(EnvioResposta.ENVIADO)
+
+		const eventos = await pedidos.eventos(id)
+		expect(eventos.at(-1)?.texto).toBe('Compartilhamos com a Caixa.\n\nMais ninguém.')
+		const [auditado] = await eventosDe('responder_pedido_titular')
+		expect(auditado?.dados).toEqual({ tipo: TipoPedido.COMPARTILHAMENTO, email: EnvioResposta.PENDENTE })
+	})
+
+	it('envio que falha não desfaz a resposta: fica FALHOU', async () => {
+		const id = await emAnalise(await titular(true))
+		const saida = await responder(id, new EmailQueFalha())
+
+		expect(saida).toEqual({ estado: EstadoPedido.RESPONDIDO, respostaEmail: EnvioResposta.FALHOU })
+		expect((await pedidos.findById(id))?.estado).toBe(EstadoPedido.RESPONDIDO)
+	})
+
+	it('titular sem e-mail exige o canal da entrega', async () => {
+		const id = await emAnalise(await titular(false))
+
+		const { error } = await tryCatchAsync(() => responder(id))
+		expect(codigo(error)).toBe('RESPOSTA_SEM_CANAL')
+
+		const saida = await responder(id, email, CanalResposta.WHATSAPP)
+		expect(saida.respostaEmail).toBe(EnvioResposta.SEM_EMAIL)
+		expect(email.enviados).toEqual([])
+		expect((await pedidos.findById(id))?.respostaCanal).toBe(CanalResposta.WHATSAPP)
+	})
+
+	it('a recusa leva o motivo por extenso e o complemento', async () => {
+		const id = await emAnalise(await titular(true), TipoPedido.ELIMINACAO)
+		const saida = await new RecusarPedido(pedidos, clientes, new RespostaAoTitular(email)).execute(
+			{
+				id,
+				motivo: MotivoRecusa.PROCESSO_NA_CAIXA,
+				complemento: 'O processo 2026-0841 está em análise.',
+				texto: 'Não podemos eliminar seus documentos agora.',
+			},
+			admin,
+		)
+
+		expect(saida.estado).toBe(EstadoPedido.RECUSADO)
+		expect(email.enviados[0]?.html).toBe(
+			'<p>Não podemos eliminar seus documentos agora.</p>\n<p>Há um processo em análise na Caixa que depende destes dados. O processo 2026-0841 está em análise.</p>',
+		)
+		const [auditado] = await eventosDe('recusar_pedido_titular')
+		expect(auditado?.dados).toEqual({
+			tipo: TipoPedido.ELIMINACAO,
+			motivo: MotivoRecusa.PROCESSO_NA_CAIXA,
+			email: EnvioResposta.PENDENTE,
+		})
+	})
+
+	it('reenvia o mesmo texto só depois de falhar', async () => {
+		const id = await emAnalise(await titular(true))
+		const reenviar = () =>
+			new ReenviarResposta(pedidos, clientes, new RespostaAoTitular(email)).execute({ id }, admin)
+
+		await responder(id, new EmailQueFalha())
+		const saida = await reenviar()
+
+		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+		expect(email.enviados[0]?.html).toBe('<p>Compartilhamos com a Caixa.</p>\n<p>Mais ninguém.</p>')
+		expect((await pedidos.eventos(id)).at(-1)?.tipo).toBe(TipoEventoPedido.RESPOSTA_REENVIADA)
+
+		const { error } = await tryCatchAsync(reenviar)
+		expect(codigo(error)).toBe('REENVIO_SEM_FALHA')
+	})
+})
