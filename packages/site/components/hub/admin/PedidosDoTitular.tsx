@@ -14,7 +14,7 @@ import {
 	type EstadoDoPedido,
 	TIPO_DO_PEDIDO,
 	type TipoDoPedido,
-} from './pedidoDoTitular'
+} from './rotulosDoPedido'
 
 export type AbaDePedidos = 'TODOS' | 'ABERTOS' | 'AGUARDANDO_TITULAR' | 'RESPONDIDOS' | 'RECUSADOS'
 
@@ -115,7 +115,7 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 						{ rotulo: 'TIPO', largura: 210 },
 						{ rotulo: 'CANAL', largura: 120 },
 						{ rotulo: 'RECEBIDO EM', largura: 130 },
-						{ rotulo: 'PRAZO', largura: 100 },
+						{ rotulo: 'PRAZO', largura: 100, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 210 },
 					]}
 					linhas={props.pedidos.map(pedido => ({

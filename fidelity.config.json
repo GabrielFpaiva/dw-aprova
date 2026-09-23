@@ -188,6 +188,12 @@
 				"node": "EZdkb",
 				"label": "C07 · Baixar documento (LGPD)"
 			}
+		],
+		"titular": [
+			{
+				"node": "LlKRv",
+				"label": "A15 · Pedidos do titular"
+			}
 		]
 	}
 }

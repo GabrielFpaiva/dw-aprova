@@ -6,7 +6,7 @@ import { useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
-import { type EstadoDoPedido, TIPO_DO_PEDIDO, type TipoDoPedido } from '../pedidoDoTitular'
+import { type EstadoDoPedido, TIPO_DO_PEDIDO, type TipoDoPedido } from '../rotulosDoPedido'
 
 /** O que `GET /hub/admin/pedidos-do-titular` devolve (FilaDePedidosDoTitularOutputSchema, na API). */
 interface FilaLida {
