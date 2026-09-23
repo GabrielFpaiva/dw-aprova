@@ -29,6 +29,8 @@ import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno 
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
 import { INSTANCE_REGISTRY as NOTIFICACAO_REGISTRY } from '@notificacao/registry'
+import { rotasInternas as regraInterno } from '@regra/handlers'
+import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
 import { rotasInternas as rotinaInterno } from '@rotina/handlers'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import { createApp } from '@shared/http/App'
@@ -56,6 +58,7 @@ registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
+registerAll(container, REGRA_REGISTRY.real)
 registerAll(container, ROTINA_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
@@ -82,6 +85,7 @@ const app = createApp(
 		visitaInterno,
 		hubInterno,
 		notificacaoInterno,
+		regraInterno,
 		rotinaInterno,
 	],
 	{ origens },
