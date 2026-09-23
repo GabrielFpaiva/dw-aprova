@@ -85,8 +85,6 @@ export const DADOS_POR_ACAO = {
 	// rotinas — autor SISTEMA; `desde` é o último movimento, em ISO, e é a chave de "um aviso por parada"
 	sinalizar_processo_parado: z.object({ desde: z.string(), dias: z.number() }),
 	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),
-	/** A varredura recolheu um upload que o navegador nunca confirmou; `horas` é a espera. */
-	recolher_anexo_abandonado: z.object({ enviadoEm: z.string(), horas: z.number() }),
 	editar_preferencias_de_notificacao: z.object({
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),

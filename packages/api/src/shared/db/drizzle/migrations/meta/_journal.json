@@ -134,13 +134,6 @@
       "when": 1790099084219,
       "tag": "0018_striped_bloodstorm",
       "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1790118538891,
-      "tag": "0019_slim_sentry",
-      "breakpoints": true
     }
   ]
 }

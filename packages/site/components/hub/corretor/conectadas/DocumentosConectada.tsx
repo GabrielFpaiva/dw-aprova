@@ -38,7 +38,7 @@ const NOME: Record<Tipo, string> = {
 interface Resumo {
 	id: string
 	negociacaoId: string | null
-	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' | 'ABANDONADO'
+	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO'
 	origem: 'APP' | 'HUB'
 	revisadoPor: string | null
 	revisadoEm: Date | null
@@ -64,8 +64,6 @@ function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChec
 	if (!item.documento) return 'PENDENTE'
 	if (item.documento.situacao === 'APROVADO') return 'APROVADO'
 	if (item.documento.situacao === 'DEVOLVIDO') return 'CORRIGIR'
-	// Recolhido pela varredura: ninguém olhou, então é pendente de novo — não "corrigir".
-	if (item.documento.situacao === 'ABANDONADO') return 'PENDENTE'
 	return 'EM_REVISAO'
 }
 
@@ -77,7 +75,6 @@ function detalheDaLinha(item: DocumentosLidos['itens'][number]): string {
 			: 'Este documento é de outra negociação'
 	if (!item.documento) return 'Aguardando envio do cliente'
 	const d = item.documento
-	if (d.situacao === 'ABANDONADO') return 'O envio anterior não foi concluído · anexe de novo'
 	const origem = d.origem === 'APP' ? 'Enviado no app' : 'Recebido por WhatsApp · anexado por você'
 	if (d.situacao === 'DEVOLVIDO') return `Devolvido: ${d.motivoDevolucao ?? 'peça um novo ao cliente'}`
 	if (d.situacao === 'APROVADO')

@@ -2,7 +2,6 @@ import { Relogio, RelogioDoSistema } from '@hub/objects'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { Candidatos, DrizzleCandidatos, DrizzleRegrasOperacionais, RegrasOperacionais } from './repositories'
 import {
-	RecolherAnexoAbandonado,
 	RodarReenvio,
 	RodarRotinaDiaria,
 	SinalizarClienteSemContato,
@@ -19,7 +18,6 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: Relogio, instance: RelogioDoSistema },
 	{ token: SinalizarProcessoParado, instance: SinalizarProcessoParado },
 	{ token: SinalizarClienteSemContato, instance: SinalizarClienteSemContato },
-	{ token: RecolherAnexoAbandonado, instance: RecolherAnexoAbandonado },
 	{ token: RodarRotinaDiaria, instance: RodarRotinaDiaria },
 	{ token: RodarReenvio, instance: RodarReenvio },
 ]

@@ -14,7 +14,7 @@ import {
 	processoCaixa,
 	regraOperacional,
 } from '@shared/db/drizzle/schema'
-import { EmailProvider, type MockEmailProvider } from '@shared/email'
+import { EmailProvider, MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import type { InstanceRegistry } from '@shared/types/Registry'

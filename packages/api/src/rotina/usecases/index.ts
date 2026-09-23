@@ -1,4 +1,3 @@
-export * from './RecolherAnexoAbandonado'
 export * from './RodarReenvio'
 export * from './RodarRotinaDiaria'
 export * from './SinalizarClienteSemContato'

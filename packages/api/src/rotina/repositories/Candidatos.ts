@@ -10,13 +10,6 @@ export interface ProcessoParado {
 	desde: Date
 }
 
-export interface AnexoAbandonado {
-	documentoId: string
-	clienteId: string
-	/** Quando a linha nasceu `ENVIANDO`, junto com a URL assinada. */
-	enviadoEm: Date
-}
-
 export interface ClienteSemContato {
 	clienteId: string
 	/** O último registro da equipe: o maior entre a criação do cliente e os eventos de usuário. */
@@ -33,8 +26,6 @@ export interface ClienteSemContato {
 export abstract class Candidatos {
 	abstract processosParados(limite: Date): Promise<ProcessoParado[]>
 	abstract clientesSemContato(limite: Date): Promise<ClienteSemContato[]>
-	/** Os `ENVIANDO` nascidos antes de `limite` — uploads que o navegador nunca confirmou. */
-	abstract anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]>
 }
 
 const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
@@ -95,24 +86,6 @@ export class DrizzleCandidatos extends Candidatos {
 			candidatos.map(c => c.clienteId),
 		)
 		return candidatos.filter(c => !sinalizados.has(`${c.clienteId}|${chaveDoDesde(c.desde)}`))
-	}
-
-	/**
-	 * Não há exclusão de "já tratado" aqui, ao contrário dos dois sinais acima: recolher tira a
-	 * linha de `ENVIANDO`, então ela deixa de ser candidata por construção.
-	 */
-	async anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]> {
-		const { rows } = await db.execute<{ id: string; cliente_id: string; enviado_em: string }>(sql`
-			select id, cliente_id, enviado_em
-			from documento
-			where situacao = 'ENVIANDO' and enviado_em < ${limite.toISOString()}
-			order by enviado_em asc
-		`)
-		return rows.map(linha => ({
-			documentoId: linha.id,
-			clienteId: linha.cliente_id,
-			enviadoEm: new Date(linha.enviado_em),
-		}))
 	}
 
 	/** As paradas já sinalizadas, como `entidadeId|desde`. */

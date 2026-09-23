@@ -34,7 +34,6 @@ export const situacaoDocumento = pgEnum('situacao_documento', [
 	'AGUARDANDO_REVISAO',
 	'APROVADO',
 	'DEVOLVIDO',
-	'ABANDONADO',
 ])
 
 /**
@@ -48,28 +47,10 @@ export const situacaoDocumento = pgEnum('situacao_documento', [
  */
 export const SITUACOES_NAO_VIVAS = [
 	'DEVOLVIDO',
-	'ABANDONADO',
-] as const satisfies readonly (typeof situacaoDocumento.enumValues)[number][]
-
-/**
- * O complemento de `SITUACOES_NAO_VIVAS`: o que ocupa a vaga do índice único de tipo.
- *
- * O predicado abaixo é montado **desta** lista, na forma positiva, e não da negação — a razão é
- * operacional. `ALTER TYPE ... ADD VALUE` e o uso do rótulo novo não cabem na mesma transação
- * (`check_safe_enum_use`), e o drizzle roda todas as migrations pendentes numa transação só. Um
- * predicado escrito como `not in (…não-vivas…)` passaria a citar o rótulo recém-criado; escrito
- * como `in (…vivas…)`, cita só rótulos que já existiam. Assim, acrescentar uma situação não-viva
- * é uma migration comum. `::text` não serve de saída: predicado de índice exige função imutável,
- * e a saída de enum é stable.
- */
-export const SITUACOES_VIVAS_NO_INDICE = [
-	'ENVIANDO',
-	'AGUARDANDO_REVISAO',
-	'APROVADO',
 ] as const satisfies readonly (typeof situacaoDocumento.enumValues)[number][]
 
 /** O mesmo texto que o índice parcial carrega no snapshot da migration. */
-const SITUACOES_VIVAS_SQL = SITUACOES_VIVAS_NO_INDICE.map(situacao => `'${situacao}'`).join(', ')
+const SITUACOES_NAO_VIVAS_SQL = SITUACOES_NAO_VIVAS.map(situacao => `'${situacao}'`).join(', ')
 
 export const acaoDocumento = pgEnum('acao_documento', ['ABERTURA', 'DOWNLOAD'])
 
@@ -127,7 +108,7 @@ export const documento = pgTable(
 		uniqueIndex('documento_tipo_vivo_unico')
 			.on(table.clienteId, table.tipo, table.negociacaoId)
 			.where(
-				sql`${table.situacao} in (${sql.raw(SITUACOES_VIVAS_SQL)}) and ${table.negociacaoId} is not null`,
+				sql`${table.situacao} not in (${sql.raw(SITUACOES_NAO_VIVAS_SQL)}) and ${table.negociacaoId} is not null`,
 			),
 		index('documento_cliente_idx').on(table.clienteId),
 		index('documento_negociacao_idx').on(table.negociacaoId),

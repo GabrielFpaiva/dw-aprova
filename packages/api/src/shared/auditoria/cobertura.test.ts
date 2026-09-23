@@ -14,7 +14,7 @@ import * as rotina from '@rotina/usecases'
 import { Handler } from '@shared/types/Handler'
 import * as solicitacao from '@solicitacao/usecases'
 import * as visita from '@visita/usecases'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { DADOS_POR_ACAO } from './acoes'
 
 const MODULOS = [

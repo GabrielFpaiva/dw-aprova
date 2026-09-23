@@ -94,17 +94,12 @@ Alguém precisa rodar isso sem ninguém pedir:
 | Rotina | Frequência |
 |---|---|
 | Aviso de visita 24 h antes e 2 h antes | contínua |
-| ~~Processo parado há X dias~~ · feito | diária |
-| ~~Cliente sem contato há X dias~~ · feito | diária |
+| Processo parado há X dias | diária |
+| Cliente sem contato há X dias | diária |
 | Expiração de acesso a documento | diária |
-| ~~Resumo por e-mail conforme as preferências~~ · feito | diária |
-| ~~Recolher `ENVIANDO` abandonado~~ · feito em 23/09 | diária |
+| Resumo por e-mail conforme as preferências | diária |
 
 `pg_cron` no Supabase resolve o agendamento; o envio fica na API.
-
-A varredura de `ENVIANDO` órfão saiu maior do que "faxina": a linha abandonada segurava a vaga do
-índice único de tipo, travando o reanexo daquele documento. Ela agora vira `ABANDONADO` na rotina
-diária, e **o arquivo no Storage não é apagado** — depende do prazo de guarda abaixo.
 
 ## 6. Push no app do cliente
 
@@ -133,9 +128,7 @@ gravar os eventos desde o item 3 e só desenhar a consulta depois.
 
 Duas frentes de LGPD ficaram decididas mas não desenhadas nem dimensionadas:
 
-- **Prazo de guarda e eliminação** dos documentos após venda, cancelamento ou lead perdido —
-  **agora também cobre o arquivo do upload abandonado**, que a varredura de 23/09 deixa no
-  Storage de propósito, sem dono e sem prazo, esperando esta decisão
+- **Prazo de guarda e eliminação** dos documentos após venda, cancelamento ou lead perdido
 - **Pedidos do titular** — acesso, correção e eliminação, com prazo de resposta
 
 Ambas mexem em `Documento` e em `Cliente`, então decidir antes do item 7 evita retrabalho.

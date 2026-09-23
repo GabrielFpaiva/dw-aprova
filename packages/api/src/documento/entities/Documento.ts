@@ -37,11 +37,10 @@ export interface NovoDocumento {
 }
 
 const TRANSICOES: Record<SituacaoDocumento, SituacaoDocumento[]> = {
-	[SituacaoDocumento.ENVIANDO]: [SituacaoDocumento.AGUARDANDO_REVISAO, SituacaoDocumento.ABANDONADO],
+	[SituacaoDocumento.ENVIANDO]: [SituacaoDocumento.AGUARDANDO_REVISAO],
 	[SituacaoDocumento.AGUARDANDO_REVISAO]: [SituacaoDocumento.APROVADO, SituacaoDocumento.DEVOLVIDO],
 	[SituacaoDocumento.APROVADO]: [],
 	[SituacaoDocumento.DEVOLVIDO]: [],
-	[SituacaoDocumento.ABANDONADO]: [],
 }
 
 /**
@@ -176,17 +175,6 @@ export class Documento extends AggregateRoot {
 
 	confirmarEnvio(): void {
 		this.transicionar(SituacaoDocumento.AGUARDANDO_REVISAO)
-	}
-
-	/**
-	 * A varredura recolhe um `ENVIANDO` que passou do prazo do token de upload.
-	 *
-	 * Sem revisor e sem motivo, ao contrário de `devolver`: ninguém olhou este arquivo. A
-	 * transição é a única saída de `ENVIANDO` além da confirmação, e `ABANDONADO` é terminal —
-	 * reenviar é documento novo, como no devolvido.
-	 */
-	abandonar(): void {
-		this.transicionar(SituacaoDocumento.ABANDONADO)
 	}
 
 	aprovar(revisorId: string): void {
