@@ -146,7 +146,7 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 							/>
 							<InterruptorFixo
 								titulo="Corretor pode trocar correspondente"
-								detalhe="Sem passar pelo administrador"
+								detalhe="Só o administrador redistribui"
 								ligado={props.distribuicao.corretorTrocaCorrespondente}
 							/>
 							<InterruptorFixo

@@ -8,25 +8,22 @@
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
 	/**
-	 * 2026-09-23 · G05. Duas divergências declaradas na spec `2026-09-23-regras-operacionais-design.md`,
-	 * de produto e não de estilo: o pen desenha tudo editável e os quatro interruptores ligados, e a
-	 * tela mostra o que o sistema faz. Sai quando o pen ganhar o estado "fixo" ou a regra destravar.
+	 * 2026-09-23 · G05. Divergência declarada na spec `2026-09-23-regras-operacionais-design.md`, de
+	 * produto e não de estilo: o pen desenha tudo editável, e a tela marca "fixo por enquanto" o que
+	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O
+	 * interruptor "trocar correspondente" saiu daqui no mesmo dia: o pen passou a desenhá-lo desligado.)
 	 */
 	RbIGx: [
-		...[1260, 1320, 1380].map(x => ({
-			x,
-			y: 360,
-			why: '"Corretor pode trocar correspondente" desligado: trocar é redistribuição, do administrador — o pen desenha ligado',
-		})),
 		...[
 			[300, 540],
 			[300, 660],
 			[360, 660],
 			[180, 780],
+			[1260, 360],
 		].map(([x, y]) => ({
 			x: x as number,
 			y: y as number,
-			why: 'legenda "fixo por enquanto" no item que nenhuma regra lê ainda (exigência, acesso de 30 d, 10 MB)',
+			why: 'legenda "fixo por enquanto" no item que nenhuma regra lê ainda (exigência, acesso de 30 d, 10 MB, interruptores de distribuição)',
 		})),
 	],
 }
