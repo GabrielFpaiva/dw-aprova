@@ -1,0 +1,226 @@
+import { Check, Plus, ShieldAlert } from 'lucide-react'
+import { Botao } from '../Botao'
+import { Cabecalho } from '../Cabecalho'
+import { Colunas } from '../Colunas'
+import { Nota } from '../Nota'
+import { Painel } from '../Painel'
+import { TelaHub } from '../TelaHub'
+
+/** Os três prazos editáveis, com os nomes do `PUT /regras-operacionais`. */
+export type CampoDoPrazo = 'leadSemContatoDias' | 'processoParadoDias' | 'clienteSemContatoDias'
+
+export interface RegrasOperacionaisProps {
+	iniciais: string
+	/** O que está digitado em cada prazo editável (texto, para aceitar o campo vazio). */
+	valores: Record<CampoDoPrazo, string>
+	/** "Use de 1 a 365 dias." no lugar do detalhe do prazo errado. */
+	erros?: Partial<Record<CampoDoPrazo, string>>
+	fixos: { prazoExigenciaDias: number; acessoAposFimDias: number; tamanhoMaximoMb: number }
+	distribuicao: {
+		correspondenteAutomatico: boolean
+		corretorTrocaCorrespondente: boolean
+		leadSemCodigoNaFila: boolean
+		corretorLiberaLead: boolean
+	}
+	/** "Alterado por Gabriel Ferreira em 23/09 às 14:10"; ausente antes do primeiro Salvar. */
+	alteradoPor?: string
+	podeSalvar: boolean
+	salvando?: boolean
+	/** O resultado do último Salvar: sucesso, conflito ou falha, com o texto pronto. */
+	retorno?: { tom: 'green' | 'danger'; texto: string }
+	aoMudar?: (campo: CampoDoPrazo, valor: string) => void
+	aoSalvar?: () => void
+}
+
+/**
+ * O que ainda não é regra de ninguém aparece com o valor vigente e esta legenda, bloqueado: um
+ * controle que não muda nada seria a tela mentindo (spec `2026-09-23-regras-operacionais-design.md`).
+ * É divergência declarada contra o pen.
+ */
+const LEGENDA_FIXO = 'fixo por enquanto'
+
+const SUBTITULO =
+	'Vale para toda a imobiliária. Só o administrador geral edita, e cada mudança vai para a auditoria.'
+
+/** G05 · Linha de prazo: título e detalhe à esquerda, caixa de valor 130×48 à direita. */
+function Prazo(props: {
+	titulo: string
+	detalhe: string
+	valor: string
+	unidade: string
+	campo?: CampoDoPrazo
+	erro?: string
+	desabilitado?: boolean
+	aoMudar?: (campo: CampoDoPrazo, valor: string) => void
+}) {
+	const { campo, aoMudar } = props
+	return (
+		<div className="dwhub-g05-linha" data-slot="g05-linha">
+			<span className="dwhub-linha-acao-copy">
+				<strong>{props.titulo}</strong>
+				<span>{props.erro ?? (campo ? props.detalhe : `${props.detalhe} · ${LEGENDA_FIXO}`)}</span>
+			</span>
+			<label
+				className="dwhub-g05-valor"
+				data-erro={props.erro ? true : undefined}
+				data-fixo={campo ? undefined : true}
+			>
+				<input
+					inputMode="numeric"
+					aria-label={props.titulo}
+					aria-invalid={props.erro ? true : undefined}
+					value={props.valor}
+					readOnly={!campo}
+					disabled={!campo || props.desabilitado}
+					onChange={e => campo && aoMudar?.(campo, e.target.value.replace(/\D/g, ''))}
+				/>
+				<span>{props.unidade}</span>
+			</label>
+		</div>
+	)
+}
+
+/** G05 · Linha de interruptor, sempre bloqueada nesta versão: nenhum deles é escolha ainda. */
+function InterruptorFixo({ titulo, detalhe, ligado }: { titulo: string; detalhe: string; ligado: boolean }) {
+	return (
+		<div className="dwhub-g05-linha" data-interruptor>
+			<span className="dwhub-linha-acao-copy">
+				<strong>{titulo}</strong>
+				<span>{`${detalhe} · ${LEGENDA_FIXO}`}</span>
+			</span>
+			<input
+				type="checkbox"
+				role="switch"
+				className="dwhub-interruptor"
+				data-slot="interruptor"
+				data-tamanho="g05"
+				checked={ligado}
+				disabled
+				readOnly
+				aria-label={titulo}
+			/>
+		</div>
+	)
+}
+
+/** G05 · Configurações gerais e regras operacionais (RbIGx). */
+export function RegrasOperacionais(props: RegrasOperacionaisProps) {
+	return (
+		<TelaHub
+			navbar={{
+				// O pen destaca "Visão geral": as regras não são área do menu, como a C06.
+				ativa: 'visao-geral',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				acao: { rotulo: 'Nova ação', icone: Plus },
+			}}
+		>
+			<Cabecalho
+				titulo="Regras operacionais"
+				subtitulo={props.alteradoPor ? `${SUBTITULO} ${props.alteradoPor}.` : SUBTITULO}
+			>
+				<Botao
+					variante="primario"
+					icone={Check}
+					aoClicar={props.aoSalvar}
+					desabilitado={!props.podeSalvar || props.salvando}
+				>
+					{props.salvando ? 'Salvando…' : 'Salvar'}
+				</Botao>
+			</Cabecalho>
+			{props.retorno ? (
+				<Nota tom={props.retorno.tom} icone={props.retorno.tom === 'green' ? Check : ShieldAlert}>
+					{props.retorno.texto}
+				</Nota>
+			) : null}
+			<Colunas
+				larguraLateral={420}
+				lateral={
+					<>
+						<Painel titulo="Distribuição" subtitulo="Como leads e processos são repartidos">
+							<InterruptorFixo
+								titulo="Correspondente automático"
+								detalhe="Vai para quem tem menos processos ativos; empate é aleatório"
+								ligado={props.distribuicao.correspondenteAutomatico}
+							/>
+							<InterruptorFixo
+								titulo="Corretor pode trocar correspondente"
+								detalhe="Sem passar pelo administrador"
+								ligado={props.distribuicao.corretorTrocaCorrespondente}
+							/>
+							<InterruptorFixo
+								titulo="Lead sem código vai para a fila"
+								detalhe="Sem código de corretor no link, entra na distribuição padrão"
+								ligado={props.distribuicao.leadSemCodigoNaFila}
+							/>
+							<InterruptorFixo
+								titulo="Corretor libera lead bloqueado"
+								detalhe="Sem aprovação, com motivo obrigatório e auditoria"
+								ligado={props.distribuicao.corretorLiberaLead}
+							/>
+						</Painel>
+						<p className="dwhub-aviso" data-g05 role="note">
+							<ShieldAlert size={20} />
+							<span>
+								Mudar prazo não mexe no que já está em andamento: vale para o que acontecer daqui pra frente.
+							</span>
+						</p>
+					</>
+				}
+			>
+				<Painel titulo="Prazos que disparam alerta" subtitulo="Quando o sistema considera que algo travou">
+					<Prazo
+						titulo="Lead sem contato"
+						detalhe="Depois disso ele aparece na fila de recuperação"
+						unidade="dias"
+						campo="leadSemContatoDias"
+						valor={props.valores.leadSemContatoDias}
+						erro={props.erros?.leadSemContatoDias}
+						desabilitado={props.salvando}
+						aoMudar={props.aoMudar}
+					/>
+					<Prazo
+						titulo="Processo parado na Caixa"
+						detalhe="Sem retorno registrado desde o último evento"
+						unidade="dias"
+						campo="processoParadoDias"
+						valor={props.valores.processoParadoDias}
+						erro={props.erros?.processoParadoDias}
+						desabilitado={props.salvando}
+						aoMudar={props.aoMudar}
+					/>
+					<Prazo
+						titulo="Cliente sem contato"
+						detalhe="Sem registro de contato do corretor"
+						unidade="dias"
+						campo="clienteSemContatoDias"
+						valor={props.valores.clienteSemContatoDias}
+						erro={props.erros?.clienteSemContatoDias}
+						desabilitado={props.salvando}
+						aoMudar={props.aoMudar}
+					/>
+					<Prazo
+						titulo="Prazo para responder exigência"
+						detalhe="Contado a partir do retorno da Caixa"
+						unidade="dias"
+						valor={String(props.fixos.prazoExigenciaDias)}
+					/>
+				</Painel>
+				<Painel titulo="Documentos" subtitulo="Quem alcança o quê, e por quanto tempo">
+					<Prazo
+						titulo="Acesso do corretor após o fim"
+						detalhe="Contado do encerramento da negociação"
+						unidade="dias"
+						valor={String(props.fixos.acessoAposFimDias)}
+					/>
+					<Prazo
+						titulo="Tamanho máximo por arquivo"
+						detalhe="PDF, JPG ou PNG"
+						unidade="MB"
+						valor={String(props.fixos.tamanhoMaximoMb)}
+					/>
+				</Painel>
+			</Colunas>
+		</TelaHub>
+	)
+}
