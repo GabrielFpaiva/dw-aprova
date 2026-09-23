@@ -22,7 +22,7 @@ sem regra nenhuma por trás.
 | Lead sem contato (2 d) e exigência (5 d) viram alerta? | **não nesta task** | não estão entre os sete alertas da `G04`; virar alerta pede tipo novo na `G04` e texto no `G02`. Esta task é tela e escrita |
 | Onde mora | agregado **`RegraOperacional`** em `packages/api/src/regra/` | é o padrão do projeto; cada regra futura entra como coluna tipada com `CHECK`, junto de quem a lê |
 | Histórico | **a `evento_auditoria`**, com `dados: { antes, depois }` | a spec da auditoria decidiu que toda escrita passa por ela; tabela de versões seria segunda fonte |
-| Salvar sem mudança | **não grava nem audita** | evento de "mudou nada" é ruído na A12 |
+| Salvar sem mudança | **não grava nem audita**: a API recusa com `REGRAS_SEM_MUDANCA` e a tela nem habilita o botão | evento de "mudou nada" é ruído na A12 |
 | Dois administradores ao mesmo tempo | **conflito explícito** pela `atualizada_em` | sem isso, o segundo Salvar desfaz o primeiro sem que ninguém veja |
 
 Descartados: tabela chave/valor (perde `CHECK` e tipo por coluna, para ganhar flexibilidade que
@@ -57,9 +57,15 @@ andamento"*). Destravar pede decidir se o prazo é fotografado no encerramento; 
 verificação do storage e o `file_size_limit` do bucket no Supabase. Subir o valor na tela sem
 subir o do bucket faz o upload falhar no storage com erro que a tela não explica.
 
-**A lista dos valores bloqueados, com o valor e o estado de cada interruptor, mora na API**, não
-na tela: o `VerRegrasOperacionais` devolve cada item com `editavel: boolean`. Quando uma regra
-destravar, muda a API e a tela acompanha sem mudança.
+**Os valores bloqueados, com o estado de cada interruptor, vêm da API**, não da tela: o
+`VerRegrasOperacionais` devolve `prazos` (editáveis), `fixos` e `distribuicao` (bloqueados). Os
+fixos saem das constantes que as regras de fato usam (`DIAS_DE_ACESSO_APOS_ENCERRAMENTO`,
+`TAMANHO_MAXIMO_DOCUMENTO`); o de exigência, que nenhuma regra usa, é o valor do pen, declarado
+como tal. Quando um valor destravar, ele passa de `fixos` para `prazos`.
+
+**Divergência declarada no interruptor "Corretor pode trocar correspondente":** o pen o desenha
+ligado, e ele sai desligado — trocar não existe para o corretor (é redistribuição, do
+administrador). A tela mostra o que o sistema faz.
 
 ## A tabela (migration 0019)
 
@@ -84,7 +90,7 @@ No molde de `jornada/`:
 
 ```
 entities/      RegraOperacional.ts (+ .test.ts)
-errors/        REGRA_FORA_DO_INTERVALO · REGRAS_ALTERADAS_POR_OUTRO
+errors/        REGRA_FORA_DO_INTERVALO · REGRAS_SEM_MUDANCA · REGRAS_ALTERADAS_POR_OUTRO
 repositories/  RegrasOperacionais (token) + Drizzle*
 usecases/      VerRegrasOperacionais · EditarRegrasOperacionais
 handlers/      internal.ts
@@ -99,9 +105,9 @@ prazos. `PRAZOS_PADRAO` vem junto e continua sendo o que vale sem linha.
 em)` valida o intervalo (`REGRA_FORA_DO_INTERVALO`, com o campo), devolve só os campos que mudaram
 e não toca nada se a lista vier vazia.
 
-**`VerRegrasOperacionais`** — `ADMIN_GERAL`, `somente-leitura`. Devolve os três prazos editáveis,
-os valores bloqueados com `editavel: false`, `atualizadaEm` e o nome de quem alterou por último
-(nulo antes do primeiro Salvar).
+**`VerRegrasOperacionais`** — `ADMIN_GERAL`, `somente-leitura`. Devolve `prazos` (os três
+editáveis), `fixos`, `distribuicao`, `atualizadaEm` e o nome de quem alterou por último (os dois
+nulos antes do primeiro Salvar).
 
 **`EditarRegrasOperacionais`** — `ADMIN_GERAL`, `registra`, nome `editar_regras_operacionais`.
 
@@ -110,13 +116,16 @@ os valores bloqueados com `editavel: false`, `atualizadaEm` e o nome de quem alt
   `REGRAS_ALTERADAS_POR_OUTRO` (409), com quem alterou e quando.
 - Sem linha ainda, `for update` não tem o que travar: o primeiro Salvar é `insert … on conflict
   (id) do nothing`, e se o insert não inseriu, outro administrador salvou primeiro — o mesmo 409.
-- Nada mudou: devolve o estado atual, sem gravar e sem evento.
+- Nada mudou: `REGRAS_SEM_MUDANCA` (422), sem gravar e sem evento. Não dá para devolver sucesso
+  calado: o `Handler` de um usecase `registra` recusa terminar sem evento
+  (`AUDITORIA_NAO_REGISTRADA`), e isso é bom — a tela já não deixa chegar aqui, com o Salvar
+  desabilitado enquanto nada mudou.
 - Mudou: upsert da linha `id = 1` e evento com `dados: { antes, depois }`, **só com os campos que
   mudaram** — `{ antes: { processoParadoDias: 10 }, depois: { processoParadoDias: 14 } }`.
 - O formato entra em `shared/auditoria/acoes.ts`. `clienteId` é nulo: a regra não é de cliente.
 
 Rotas internas: `GET /regras-operacionais` e `PUT /regras-operacionais`, com
-`REGRA_FORA_DO_INTERVALO: 422` e `REGRAS_ALTERADAS_POR_OUTRO: 409`.
+`REGRA_FORA_DO_INTERVALO: 422`, `REGRAS_SEM_MUDANCA: 422` e `REGRAS_ALTERADAS_POR_OUTRO: 409`.
 
 **O que já está em andamento.** O aviso da tela vale por construção para os três prazos: são
 limiares de detecção, lidos a cada rodada. Um processo já sinalizado continua sinalizado (o sinal é
@@ -137,8 +146,9 @@ por episódio, spec das rotinas); o prazo novo vale para a próxima detecção.
 - Conflito (409): recarrega os valores e diz *"<Nome> alterou as regras às <hora>. Confira e salve
   de novo."* O que a pessoa tinha digitado não é descartado silenciosamente: os campos que ela
   mudou ficam marcados com o valor que tentou salvar, para ela decidir.
-- Só `ADMIN_GERAL` alcança; os outros papéis caem na `05` (sem permissão). Entrada no menu de
-  administração, ao lado da Auditoria (A12).
+- Só `ADMIN_GERAL` alcança; os outros papéis caem na `05` (sem permissão). Sem entrada no menu, como
+  a Auditoria (A12) e a Equipe: o menu do pen tem só as seis áreas, e as telas de administração
+  abrem por URL (`/dwhub/regras`) até o pen desenhar onde ficam.
 - Régua de fidelidade: `bun fidelity --pen RbIGx`, e a tela entra no grupo `admin` do
   `fidelity.config.json`. A legenda "fixo por enquanto" é divergência declarada contra o pen, não
   achado.
@@ -148,17 +158,18 @@ por episódio, spec das rotinas); o prazo novo vale para a próxima detecção.
 1. **Entidade:** intervalo (0, 1, 365, 366); só os campos mudados saem na lista; lista vazia não
    muda nada.
 2. **`EditarRegrasOperacionais`:** grava e audita com `antes`/`depois` só dos campos mudados; sem
-   mudança não grava nem audita; `atualizadaEm` defasada dá `REGRAS_ALTERADAS_POR_OUTRO`; primeiro
+   mudança dá `REGRAS_SEM_MUDANCA` e não grava nem audita; `atualizadaEm` defasada dá `REGRAS_ALTERADAS_POR_OUTRO`; primeiro
    Salvar (sem linha, `atualizadaEm` nula) cria a linha; corretor, correspondente e admin de
    imóveis recebem `NAO_AUTORIZADO`.
-3. **`VerRegrasOperacionais`:** sem linha devolve os padrões do pen e `atualizadaPor` nulo; os
-   bloqueados vêm com `editavel: false`.
+3. **`VerRegrasOperacionais`:** sem linha devolve os padrões do pen e `atualizadaPor` nulo; `fixos`
+   e `distribuicao` trazem os valores das constantes em uso.
 4. **Rotinas:** continuam lendo os prazos — o teste existente que prova "prazo lido de
    `regra_operacional`" passa sem mudança de comportamento, só de import.
-5. **Lead sem contato:** A02 e B01 usam o prazo da tabela — com 5 dias salvos, o lead parado há 3
-   não está vencido.
+5. **Lead sem contato:** A02 e B01 leem o prazo pela mesma função (`prazosVigentes`); o teste da
+   A02 prova que, com 5 dias salvos, o lead parado há 3 não conta como parado.
 6. **Constraints:** o `CHECK` recusa 0 e 366 nas três colunas.
-7. **Rotas:** `GET` e `PUT` com 200, 409, 422 e 403 (`NAO_AUTORIZADO`).
+7. **Rotas:** `GET` e `PUT` existem e exigem sessão (401), como os testes de rota dos
+   outros módulos; 409, 422 e `NAO_AUTORIZADO` são provados nos testes de usecase.
 
 ## Fora de escopo
 
