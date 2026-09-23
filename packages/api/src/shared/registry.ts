@@ -10,7 +10,7 @@ import { Carimbador, MockCarimbador, PdfLibCarimbador } from '@shared/pdf'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
-import { FcmPushProvider, MockPushProvider, PushProvider } from './push'
+import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
 import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from './storage'
 
 /**
@@ -29,10 +29,13 @@ import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from
  * disso pararia a rotina diária inteira, que faz muito mais que push.
  *
  * No dia em que `FCM_SERVICE_ACCOUNT` entrar no ambiente, a troca acontece sozinha, sem
- * mexer em código. Até lá o consumidor da fila roda de verdade e escreve `ENVIADO` contra
- * um transporte que não entrega — o que é visível no log e não inventa entrega nenhuma.
+ * mexer em código.
+ *
+ * Até lá produção recebe o `PushNaoConfigurado`, que **falha** todo envio, e não o mock, que
+ * devolveria `ENTREGUE` sem entregar: o consumidor marcaria o aviso como enviado e a mensagem
+ * sumiria em silêncio, sem ficar retentável quando a credencial chegasse.
  */
-const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : MockPushProvider
+const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : PushNaoConfigurado
 export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },

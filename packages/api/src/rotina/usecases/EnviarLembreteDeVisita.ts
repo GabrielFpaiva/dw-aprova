@@ -27,6 +27,8 @@ export const EnviarLembreteDeVisitaInputSchema = z.object({
 	tipo: z.enum(['CONFIRMACAO', 'LEMBRETE_24H', 'LEMBRETE_2H', 'AVISO_ALTERACAO', 'AVISO_CANCELAMENTO']),
 	inicioEm: z.coerce.date(),
 	atrasoHoras: z.number().int().min(0),
+	/** O que a equipe escreveu ao cancelar. É o que o cliente lê no aviso. */
+	motivo: z.string().nullable().default(null),
 })
 
 export const EnviarLembreteDeVisitaOutputSchema = z.object({
@@ -34,6 +36,8 @@ export const EnviarLembreteDeVisitaOutputSchema = z.object({
 	entregues: z.number(),
 	/** Fechado sem enviar porque venceu há tempo demais. */
 	atrasado: z.boolean(),
+	/** Falso quando outra execução levou o aviso, ou a visita foi cancelada no meio. */
+	reivindicado: z.boolean(),
 })
 
 function quando(inicioEm: Date): string {
@@ -50,7 +54,7 @@ function quando(inicioEm: Date): string {
  * O texto de cada aviso. Fala com o cliente, então não usa palavra de escritório: nada de
  * "interesse", "etapa" ou "unidade" — quem recebe está esperando ver um apartamento.
  */
-function texto(tipo: string, inicioEm: Date): { titulo: string; corpo: string } {
+function texto(tipo: string, inicioEm: Date, motivo: string | null): { titulo: string; corpo: string } {
 	switch (tipo) {
 		case 'CONFIRMACAO':
 			return { titulo: 'Visita marcada', corpo: `Sua visita ficou para ${quando(inicioEm)}.` }
@@ -61,31 +65,44 @@ function texto(tipo: string, inicioEm: Date): { titulo: string; corpo: string } 
 		case 'AVISO_ALTERACAO':
 			return { titulo: 'Sua visita mudou de horário', corpo: `Agora é ${quando(inicioEm)}.` }
 		default:
-			return { titulo: 'Sua visita foi cancelada', corpo: 'Fale com seu corretor para remarcar.' }
+			/**
+			 * O motivo não é enfeite: `CancelarVisita` o exige justamente porque é o que o cliente
+			 * lê aqui. Sem ele o aviso vira "sua visita foi cancelada" e nada depois — que é o que
+			 * o docstring de lá diz para não acontecer.
+			 */
+			return {
+				titulo: 'Sua visita foi cancelada',
+				corpo: motivo
+					? `${motivo} Fale com seu corretor para remarcar.`
+					: 'Fale com seu corretor para remarcar.',
+			}
 	}
 }
 
 /**
- * Entrega um aviso de visita nos aparelhos do cliente e fecha a linha da fila.
+ * Entrega um aviso de visita nos aparelhos do cliente.
  *
- * **Três desfechos, e cada um fecha de um jeito:**
+ * **Reivindica a linha antes de enviar.** `PENDENTE` vira `ENVIADO` numa escrita condicional,
+ * e só quem ganhou essa escrita manda push. Marcar depois do envio deixaria duas execuções
+ * sobrepostas mandarem a mesma mensagem, e deixaria o aviso de uma visita recém-cancelada
+ * sair antes de alguém descobrir que a linha não era mais `PENDENTE` — push não tem desfazer.
+ * Perdeu a corrida, devolve `reivindicado: false` e não envia nada.
+ *
+ * **Desfechos:**
  *
  * - alguém recebeu, ou não havia mais ninguém para receber (todos os tokens mortos, ou o
- *   cliente sem aparelho nenhum) — a linha vai a `ENVIADO` e não volta;
- * - todos os envios falharam por motivo temporário — a linha **fica `PENDENTE`** e a rodada
- *   seguinte tenta de novo;
+ *   cliente sem aparelho nenhum) — a linha fica `ENVIADO`;
+ * - todos os envios falharam por motivo temporário — a linha **volta para `PENDENTE`** e o
+ *   erro sobe, para a rodada seguinte tentar de novo;
  * - o aviso venceu há mais de {@link MAXIMO_DE_ATRASO_HORAS} — fecha sem enviar.
  *
  * **Cliente sem aparelho fecha como enviado, e isso é de propósito.** Hoje é o caso de todo
  * mundo: o `packages/app` não existe, então ninguém registrou dispositivo. Deixar a linha
- * pendente encheria a fila de avisos que nunca sairiam, e a rotina passaria a carregar um
- * atraso que cresce todo dia. A auditoria guarda `aparelhos: 0`, então dá para separar
- * depois o que foi entregue do que não tinha destino.
+ * pendente encheria a fila de avisos que nunca sairiam. A auditoria guarda `aparelhos: 0`,
+ * então dá para separar depois o que foi entregue do que não tinha destino.
  *
- * **O push sai fora da transação.** Segurar uma transação aberta durante chamada de rede
- * prende conexão do pool pelo tempo do terceiro. O preço é conhecido: se a marcação falhar
- * depois de o push ter saído, a rodada seguinte reenvia. Repetir um aviso incomoda; engolir
- * um faz a pessoa perder a visita.
+ * **O push sai fora da transação.** Segurar uma aberta durante chamada de rede prende conexão
+ * do pool pelo tempo do terceiro.
  */
 @injectable()
 export class EnviarLembreteDeVisita extends Handler<
@@ -107,14 +124,18 @@ export class EnviarLembreteDeVisita extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const atrasado = input.atrasoHoras > MAXIMO_DE_ATRASO_HORAS
+		const vazio = { aparelhos: 0, entregues: 0, atrasado: false, reivindicado: false }
 
+		/** Antes de qualquer efeito externo: ou esta execução é dona do aviso, ou ela sai. */
+		if (!(await this.lembretes.reivindicar(input.lembreteId, new Date()))) return vazio
+
+		const atrasado = input.atrasoHoras > MAXIMO_DE_ATRASO_HORAS
 		const aparelhos = atrasado ? [] : await this.dispositivos.doCliente(input.clienteId)
 		let entregues = 0
 		let falhasTemporarias = 0
 
 		if (!atrasado && aparelhos.length > 0) {
-			const { titulo, corpo } = texto(input.tipo, input.inicioEm)
+			const { titulo, corpo } = texto(input.tipo, input.inicioEm, input.motivo)
 
 			for (const aparelho of aparelhos) {
 				try {
@@ -134,28 +155,21 @@ export class EnviarLembreteDeVisita extends Handler<
 			}
 		}
 
-		/**
-		 * Só sobrou falha temporária: não fecha a linha, e deixa o erro subir para a rotina
-		 * contar como falha. A próxima rodada acha a mesma linha `PENDENTE`.
-		 */
+		/** Só sobrou falha temporária: devolve o aviso à fila e deixa a rotina contar a falha. */
 		if (falhasTemporarias > 0 && entregues === 0) {
+			await this.lembretes.devolverParaFila(input.lembreteId)
 			throw new Error(`lembrete ${input.lembreteId}: ${falhasTemporarias} envio(s) falharam`)
 		}
 
 		return this.withTransaction(ctx, async tx => {
-			const fechou = await this.lembretes.marcarEnviado(input.lembreteId, new Date(), tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'visita',
+				entidadeId: input.visitaId,
+				clienteId: input.clienteId,
+				dados: { tipo: input.tipo, aparelhos: aparelhos.length, entregues, atrasado },
+			})
 
-			/** A visita foi cancelada entre a listagem e agora: quem ganhou foi o cancelamento. */
-			if (fechou) {
-				await this.auditar(tx, ctx, {
-					entidade: 'visita',
-					entidadeId: input.visitaId,
-					clienteId: input.clienteId,
-					dados: { tipo: input.tipo, aparelhos: aparelhos.length, entregues, atrasado },
-				})
-			}
-
-			return { aparelhos: aparelhos.length, entregues, atrasado }
+			return { aparelhos: aparelhos.length, entregues, atrasado, reivindicado: true }
 		})
 	}
 }

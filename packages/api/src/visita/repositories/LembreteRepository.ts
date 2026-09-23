@@ -20,11 +20,21 @@ export abstract class LembreteRepository {
 	abstract pendentesDaVisita(visitaId: string, tx?: Transaction): Promise<Lembrete[]>
 
 	/**
-	 * Fecha o aviso como `ENVIADO`, com a hora em que o consumidor terminou de processá-lo.
+	 * Toma o aviso para si **antes** de qualquer envio: `PENDENTE` vira `ENVIADO` numa única
+	 * escrita condicional, e quem perder a corrida recebe `false` e não envia nada.
 	 *
-	 * Só mexe em quem está `PENDENTE`: se a visita foi cancelada entre a listagem e aqui, quem
-	 * ganhou foi o cancelamento, e a corrida se resolve sem ninguém arbitrar. Devolve `false`
-	 * nesse caso, para o consumidor não contar como enviado o que não era mais para sair.
+	 * Por que reivindicar antes, e não marcar depois: push é efeito externo e não tem desfazer.
+	 * Marcar no fim deixaria duas execuções sobrepostas mandarem a mesma mensagem duas vezes, e
+	 * deixaria um aviso de visita recém-cancelada sair antes de a escrita descobrir que a linha
+	 * não era mais `PENDENTE`. A janela existe porque a listagem é um retrato, não uma trava.
 	 */
-	abstract marcarEnviado(lembreteId: string, quando: Date, tx?: Transaction): Promise<boolean>
+	abstract reivindicar(lembreteId: string, quando: Date, tx?: Transaction): Promise<boolean>
+
+	/**
+	 * Devolve à fila o aviso reivindicado cujo envio falhou por motivo temporário.
+	 *
+	 * É o preço de reivindicar antes: sem isto, falha de rede consumiria o aviso para sempre.
+	 * Só devolve o que está `ENVIADO` — nunca ressuscita um `CANCELADO`.
+	 */
+	abstract devolverParaFila(lembreteId: string, tx?: Transaction): Promise<void>
 }

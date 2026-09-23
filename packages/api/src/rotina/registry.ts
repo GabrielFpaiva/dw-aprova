@@ -4,6 +4,7 @@ import { Candidatos, DrizzleCandidatos, DrizzleRegrasOperacionais, RegrasOperaci
 import {
 	EnviarLembreteDeVisita,
 	RecolherAnexoAbandonado,
+	RodarLembretes,
 	RodarReenvio,
 	RodarRotinaDiaria,
 	SinalizarClienteSemContato,
@@ -22,6 +23,7 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: SinalizarClienteSemContato, instance: SinalizarClienteSemContato },
 	{ token: RecolherAnexoAbandonado, instance: RecolherAnexoAbandonado },
 	{ token: EnviarLembreteDeVisita, instance: EnviarLembreteDeVisita },
+	{ token: RodarLembretes, instance: RodarLembretes },
 	{ token: RodarRotinaDiaria, instance: RodarRotinaDiaria },
 	{ token: RodarReenvio, instance: RodarReenvio },
 ]

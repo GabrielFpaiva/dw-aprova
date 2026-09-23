@@ -9,8 +9,6 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EnviarLembreteDeVisita } from './EnviarLembreteDeVisita'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RecolherAnexoAbandonado } from './RecolherAnexoAbandonado'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SinalizarClienteSemContato } from './SinalizarClienteSemContato'
@@ -39,8 +37,6 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	falhas: z.number(),
 	/** Uploads que nunca foram confirmados e saíram de `ENVIANDO`. */
 	anexosRecolhidos: z.number(),
-	/** Avisos de visita processados — entregues, sem destino ou vencidos. */
-	lembretesEnviados: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
 	resumos: z.number(),
 })
@@ -75,7 +71,6 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly sinalizarProcesso: SinalizarProcessoParado,
 		private readonly sinalizarCliente: SinalizarClienteSemContato,
 		private readonly recolherAnexo: RecolherAnexoAbandonado,
-		private readonly enviarLembrete: EnviarLembreteDeVisita,
 	) {
 		super()
 	}
@@ -87,7 +82,6 @@ export class RodarRotinaDiaria extends Handler<
 			processosParados: 0,
 			clientesSemContato: 0,
 			anexosRecolhidos: 0,
-			lembretesEnviados: 0,
 			pulados: 0,
 			falhas: 0,
 		}
@@ -137,29 +131,6 @@ export class RodarRotinaDiaria extends Handler<
 				),
 			)
 			if (resultado === 'ok') contagem.anexosRecolhidos += 1
-			else contagem[resultado] += 1
-		}
-
-		/**
-		 * Os avisos de visita saem por último entre as varreduras e antes do resumo, pelo mesmo
-		 * motivo dos sinais: o resumo das 8 h deve levar o que esta execução acabou de fechar.
-		 */
-		const lembretes = await this.candidatos.lembretesDevidos(agora)
-		for (const l of lembretes) {
-			const resultado = await this.tentar(() =>
-				this.enviarLembrete.execute(
-					{
-						lembreteId: l.lembreteId,
-						visitaId: l.visitaId,
-						clienteId: l.clienteId,
-						tipo: l.tipo as 'CONFIRMACAO',
-						inicioEm: l.inicioEm,
-						atrasoHoras: Math.floor((agora.getTime() - l.enviarEm.getTime()) / HORA_MS),
-					},
-					ctx,
-				),
-			)
-			if (resultado === 'ok') contagem.lembretesEnviados += 1
 			else contagem[resultado] += 1
 		}
 

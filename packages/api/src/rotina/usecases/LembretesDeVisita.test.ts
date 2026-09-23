@@ -24,7 +24,7 @@ import {
 } from '@test/support'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
 import { eq } from 'drizzle-orm'
-import { RodarRotinaDiaria } from './RodarRotinaDiaria'
+import { RodarLembretes } from './RodarLembretes'
 
 const HORA = 60 * 60 * 1000
 const AGORA = new Date('2026-09-23T12:00:00Z')
@@ -47,13 +47,17 @@ const sistema = { sistema: true as const }
 
 describe('lembretes de visita', () => {
 	let bed: TestBed
-	let diaria: RodarRotinaDiaria
+	let rodar: RodarLembretes
 	let push: MockPushProvider
 	let dispositivos: DispositivoRepository
 	let unidadeId: string
 
 	/** Uma visita com um aviso na fila, vencido há `atraso` horas. */
-	const filaCom = async (tipo: 'LEMBRETE_24H' | 'LEMBRETE_2H' | 'CONFIRMACAO', atraso: number) => {
+	const filaCom = async (
+		tipo: 'LEMBRETE_24H' | 'LEMBRETE_2H' | 'CONFIRMACAO' | 'AVISO_CANCELAMENTO',
+		atraso: number,
+		visitaEm: { estado?: 'AGENDADA' | 'REALIZADA' | 'CANCELADA'; motivo?: string } = {},
+	) => {
 		const interesseId = randomUUID()
 		await db.insert(interesse).values({ id: interesseId, clienteId: CLIENTE_ID, unidadeId })
 
@@ -67,6 +71,9 @@ describe('lembretes de visita', () => {
 			inicioEm: new Date(AGORA.getTime() + 24 * HORA),
 			fimEm: new Date(AGORA.getTime() + 25 * HORA),
 			local: 'Portaria do empreendimento',
+			estado: visitaEm.estado ?? 'AGENDADA',
+			motivoEncerramento: visitaEm.motivo ?? null,
+			encerradaEm: visitaEm.estado && visitaEm.estado !== 'AGENDADA' ? AGORA : null,
 		})
 
 		const [lembrete] = await db
@@ -93,7 +100,7 @@ describe('lembretes de visita', () => {
 			],
 			tables: TABELAS,
 		})
-		diaria = bed.resolve(RodarRotinaDiaria)
+		rodar = bed.resolve(RodarLembretes)
 		push = bed.resolve(PushProvider) as MockPushProvider
 		dispositivos = bed.resolve(DispositivoRepository)
 	})
@@ -117,9 +124,9 @@ describe('lembretes de visita', () => {
 		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
 		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
 
-		const saida = await diaria.execute({}, sistema)
+		const saida = await rodar.execute({}, sistema)
 
-		expect(saida.lembretesEnviados).toBe(1)
+		expect(saida.enviados).toBe(1)
 		expect(push.enviados).toHaveLength(1)
 		expect(push.enviados[0]?.titulo).toBe('Sua visita é amanhã')
 
@@ -133,7 +140,7 @@ describe('lembretes de visita', () => {
 		await dispositivos.registrar(CLIENTE_ID, 'token-b', 'IOS')
 		await filaCom('LEMBRETE_2H', 1)
 
-		await diaria.execute({}, sistema)
+		await rodar.execute({}, sistema)
 
 		expect(push.enviados.map(e => e.token).sort()).toEqual(['token-a', 'token-b'])
 	})
@@ -142,9 +149,9 @@ describe('lembretes de visita', () => {
 		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
 		const { lembreteId } = await filaCom('LEMBRETE_24H', -2)
 
-		const saida = await diaria.execute({}, sistema)
+		const saida = await rodar.execute({}, sistema)
 
-		expect(saida.lembretesEnviados).toBe(0)
+		expect(saida.enviados).toBe(0)
 		expect(push.enviados).toHaveLength(0)
 		expect((await estadoDo(lembreteId))?.estado).toBe('PENDENTE')
 	})
@@ -156,9 +163,9 @@ describe('lembretes de visita', () => {
 	it('cliente sem aparelho fecha a linha, com aparelhos zero na auditoria', async () => {
 		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
 
-		const saida = await diaria.execute({}, sistema)
+		const saida = await rodar.execute({}, sistema)
 
-		expect(saida.lembretesEnviados).toBe(1)
+		expect(saida.enviados).toBe(1)
 		expect(push.enviados).toHaveLength(0)
 		expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
 
@@ -171,22 +178,64 @@ describe('lembretes de visita', () => {
 		push.mortos.add('token-morto')
 		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
 
-		await diaria.execute({}, sistema)
+		await rodar.execute({}, sistema)
 
 		expect(await dispositivos.doCliente(CLIENTE_ID)).toHaveLength(0)
 		expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
 	})
 
-	it('falha temporária deixa a linha PENDENTE para a rodada seguinte', async () => {
+	it('falha temporária devolve a linha para a fila', async () => {
 		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
 		push.falham.add('token-a')
 		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
 
-		const saida = await diaria.execute({}, sistema)
+		const saida = await rodar.execute({}, sistema)
 
-		expect(saida.lembretesEnviados).toBe(0)
+		expect(saida.enviados).toBe(0)
 		expect(saida.falhas).toBe(1)
+
+		const linha = await estadoDo(lembreteId)
+		expect(linha?.estado).toBe('PENDENTE')
+		expect(linha?.enviadoEm).toBeNull()
+	})
+
+	/**
+	 * A reivindicação antes do envio é o que impede isto. Marcando depois, as duas execuções
+	 * teriam mandado a mesma mensagem antes de qualquer uma fechar a linha.
+	 */
+	it('duas execuções ao mesmo tempo entregam uma vez só', async () => {
+		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+		await filaCom('LEMBRETE_24H', 1)
+
+		const [uma, outra] = await Promise.all([rodar.execute({}, sistema), rodar.execute({}, sistema)])
+
+		expect(uma.enviados + outra.enviados).toBe(1)
+		expect(push.enviados).toHaveLength(1)
+	})
+
+	it('visita já realizada não gera aviso', async () => {
+		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+		const { lembreteId } = await filaCom('LEMBRETE_2H', 1, { estado: 'REALIZADA' })
+
+		const saida = await rodar.execute({}, sistema)
+
+		expect(saida.enviados).toBe(0)
+		expect(push.enviados).toHaveLength(0)
 		expect((await estadoDo(lembreteId))?.estado).toBe('PENDENTE')
+	})
+
+	/** O aviso de cancelamento é a exceção: existe justamente para a visita cancelada. */
+	it('o aviso de cancelamento sai, e leva o motivo que a equipe escreveu', async () => {
+		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+		await filaCom('AVISO_CANCELAMENTO', 1, {
+			estado: 'CANCELADA',
+			motivo: 'O proprietário pediu para remarcar.',
+		})
+
+		await rodar.execute({}, sistema)
+
+		expect(push.enviados).toHaveLength(1)
+		expect(push.enviados[0]?.corpo).toContain('O proprietário pediu para remarcar.')
 	})
 
 	/** "Sua visita é daqui a pouco" chegando meio dia depois informa errado. */
@@ -194,7 +243,7 @@ describe('lembretes de visita', () => {
 		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
 		const { lembreteId } = await filaCom('LEMBRETE_2H', 12)
 
-		await diaria.execute({}, sistema)
+		await rodar.execute({}, sistema)
 
 		expect(push.enviados).toHaveLength(0)
 		expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
@@ -208,9 +257,9 @@ describe('lembretes de visita', () => {
 		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
 		await db.update(visitaLembrete).set({ estado: 'CANCELADO' }).where(eq(visitaLembrete.id, lembreteId))
 
-		const saida = await diaria.execute({}, sistema)
+		const saida = await rodar.execute({}, sistema)
 
-		expect(saida.lembretesEnviados).toBe(0)
+		expect(saida.enviados).toBe(0)
 		expect(push.enviados).toHaveLength(0)
 	})
 })

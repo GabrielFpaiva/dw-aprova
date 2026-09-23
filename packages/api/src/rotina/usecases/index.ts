@@ -1,5 +1,6 @@
 export * from './EnviarLembreteDeVisita'
 export * from './RecolherAnexoAbandonado'
+export * from './RodarLembretes'
 export * from './RodarReenvio'
 export * from './RodarRotinaDiaria'
 export * from './SinalizarClienteSemContato'

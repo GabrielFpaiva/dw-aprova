@@ -25,6 +25,8 @@ export interface LembreteDevido {
 	enviarEm: Date
 	/** Quando a visita começa. É o que dá hora ao texto do aviso. */
 	inicioEm: Date
+	/** O que a equipe escreveu ao cancelar. É o que o cliente lê no aviso de cancelamento. */
+	motivo: string | null
 }
 
 export interface ClienteSemContato {
@@ -133,6 +135,12 @@ export class DrizzleCandidatos extends Candidatos {
 	 *
 	 * Sem exclusão de "já tratado": o consumidor move para `ENVIADO`, então a linha deixa de ser
 	 * candidata por construção — o mesmo desenho do anexo abandonado.
+	 *
+	 * **Visita encerrada não gera aviso comum.** `RegistrarDesfecho` não toca na fila de propósito,
+	 * então uma visita `REALIZADA` ou `NAO_COMPARECEU` pode ter lembrete pendente — e depois de uma
+	 * falha de envio ou de uma rodada atrasada ele diria ao cliente que a visita ainda vai
+	 * acontecer. O `AVISO_CANCELAMENTO` é a exceção: ele existe justamente para a visita
+	 * `CANCELADA`, e precisa sair.
 	 */
 	async lembretesDevidos(agora: Date): Promise<LembreteDevido[]> {
 		const { rows } = await db.execute<{
@@ -142,11 +150,18 @@ export class DrizzleCandidatos extends Candidatos {
 			tipo: string
 			enviar_em: string
 			inicio_em: string
+			motivo_encerramento: string | null
 		}>(sql`
-			select l.id, l.visita_id, v.cliente_id, l.tipo::text as tipo, l.enviar_em, v.inicio_em
+			select l.id, l.visita_id, v.cliente_id, l.tipo::text as tipo, l.enviar_em, v.inicio_em,
+				v.motivo_encerramento
 			from visita_lembrete l
 			join visita v on v.id = l.visita_id
-			where l.estado = 'PENDENTE' and l.enviar_em <= ${agora.toISOString()}
+			where l.estado = 'PENDENTE'
+				and (
+					v.estado = 'AGENDADA'
+					or (v.estado = 'CANCELADA' and l.tipo = 'AVISO_CANCELAMENTO')
+				)
+				and l.enviar_em <= ${agora.toISOString()}
 			order by l.enviar_em asc
 		`)
 		return rows.map(linha => ({
@@ -156,6 +171,7 @@ export class DrizzleCandidatos extends Candidatos {
 			tipo: linha.tipo,
 			enviarEm: new Date(linha.enviar_em),
 			inicioEm: new Date(linha.inicio_em),
+			motivo: linha.motivo_encerramento,
 		}))
 	}
 

@@ -26,14 +26,15 @@ interface RespostaDeEnvio {
 }
 
 /**
- * Os códigos com que o FCM diz que o aparelho não existe mais. `UNREGISTERED` é o app
- * desinstalado ou o token rotacionado; `INVALID_ARGUMENT` no campo do token é lixo que
- * nunca foi válido. Os dois pedem a mesma coisa: apagar o dispositivo.
+ * O único código que prova que o aparelho não existe mais: `UNREGISTERED`, no `errorCode`
+ * específico do FCM, dentro de `details`. É o app desinstalado ou o token rotacionado.
  *
- * O resto — `UNAVAILABLE`, `INTERNAL`, `QUOTA_EXCEEDED` — é temporário e vira exceção, para
- * o lembrete continuar `PENDENTE` e sair na rodada seguinte.
+ * **Não se olha o `status` do topo.** Ele descreve a requisição inteira: um `INVALID_ARGUMENT`
+ * ali pode ser payload malformado ou caminho de projeto errado, e tratar isso como token morto
+ * apagaria dispositivos válidos por causa de um erro de configuração nosso. Apagar registro de
+ * gente é destrutivo e não tem volta — na dúvida, o envio falha e o aviso continua retentável.
  */
-const TOKEN_MORTO = new Set(['UNREGISTERED', 'INVALID_ARGUMENT', 'NOT_FOUND'])
+const TOKEN_MORTO = 'UNREGISTERED'
 
 function base64url(dados: ArrayBuffer | string): string {
 	const bytes = typeof dados === 'string' ? new TextEncoder().encode(dados) : new Uint8Array(dados)
@@ -71,9 +72,9 @@ function pemParaPkcs8(pem: string): ArrayBuffer {
  * é uma credencial e um endpoint.
  *
  * **Ainda não há credencial provisionada nem app para receber.** Esta classe existe pronta
- * para o dia em que houver: o registro (`shared/registry.ts`) entrega o `MockPushProvider`
- * enquanto `FCM_SERVICE_ACCOUNT` não estiver no ambiente, do mesmo jeito que o e-mail roda
- * com o mock sem `RESEND_API_KEY`.
+ * para o dia em que houver: enquanto `FCM_SERVICE_ACCOUNT` não estiver no ambiente, o registro
+ * (`shared/registry.ts`) entrega o `PushNaoConfigurado`, que falha todo envio e mantém o aviso
+ * retentável — nunca o mock, que fingiria entrega em produção.
  */
 @injectable()
 export class FcmPushProvider extends PushProvider {
@@ -137,9 +138,7 @@ export class FcmPushProvider extends PushProvider {
 		const status = corpo.data?.error?.status
 		const detalhe = corpo.data?.error?.details?.find(d => d.errorCode)?.errorCode
 
-		if ((status && TOKEN_MORTO.has(status)) || (detalhe && TOKEN_MORTO.has(detalhe))) {
-			return 'TOKEN_MORTO'
-		}
+		if (detalhe === TOKEN_MORTO) return 'TOKEN_MORTO'
 
 		throw new BaseError<PushErrors>('FALHA_NO_ENVIO', {
 			status: resposta.data.status,

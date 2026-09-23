@@ -40,7 +40,7 @@ export class DrizzleLembreteRepository extends LembreteRepository {
 		}))
 	}
 
-	async marcarEnviado(lembreteId: string, quando: Date, tx?: Transaction): Promise<boolean> {
+	async reivindicar(lembreteId: string, quando: Date, tx?: Transaction): Promise<boolean> {
 		const linhas = await (tx ?? db)
 			.update(visitaLembrete)
 			.set({ estado: EstadoLembrete.ENVIADO, enviadoEm: quando })
@@ -48,5 +48,12 @@ export class DrizzleLembreteRepository extends LembreteRepository {
 			.returning({ id: visitaLembrete.id })
 
 		return linhas.length > 0
+	}
+
+	async devolverParaFila(lembreteId: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(visitaLembrete)
+			.set({ estado: EstadoLembrete.PENDENTE, enviadoEm: null })
+			.where(and(eq(visitaLembrete.id, lembreteId), eq(visitaLembrete.estado, EstadoLembrete.ENVIADO)))
 	}
 }
