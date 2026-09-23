@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { bigint, check, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { usuario } from './usuario'
 
@@ -155,6 +155,8 @@ export const eventoPedidoTitular = pgTable(
 		texto: text('texto'),
 		dados: jsonb('dados').$type<Record<string, unknown>>().notNull().default({}),
 		em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
+		/** Desempata eventos do mesmo instante — a correção e o aviso nascem na mesma ação. */
+		ordem: bigint('ordem', { mode: 'number' }).generatedAlwaysAsIdentity(),
 	},
-	t => [index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em)],
+	t => [index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em, t.ordem)],
 ).enableRLS()
