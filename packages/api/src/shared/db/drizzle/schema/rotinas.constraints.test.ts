@@ -66,6 +66,29 @@ describe('rotinas · constraints', () => {
 		expect(error).toBeTruthy()
 	})
 
+	it('regra_operacional recusa prazo fora de 1 a 365 dias, nas três colunas', async () => {
+		for (const coluna of ['leadSemContatoDias', 'processoParadoDias', 'clienteSemContatoDias'] as const) {
+			for (const valor of [0, 366]) {
+				await truncar(['regra_operacional'])
+				const { error } = await tryCatchAsync(() => db.insert(regraOperacional).values({ [coluna]: valor }))
+				expect({ coluna, valor, recusou: Boolean(error) }).toEqual({ coluna, valor, recusou: true })
+			}
+		}
+	})
+
+	it('regra_operacional aceita os extremos 1 e 365, e nasce com os padrões do pen', async () => {
+		await db.insert(regraOperacional).values({ leadSemContatoDias: 1, processoParadoDias: 365 })
+		await truncar(['regra_operacional'])
+		await db.insert(regraOperacional).values({})
+		const [linha] = await db.select().from(regraOperacional)
+		expect(linha).toMatchObject({
+			leadSemContatoDias: 2,
+			processoParadoDias: 10,
+			clienteSemContatoDias: 7,
+			atualizadaPor: null,
+		})
+	})
+
 	/**
 	 * A frequência faz parte do contrato, não é detalhe: o aviso de visita tem hora marcada, e
 	 * pendurá-lo na diária faria o corte de seis horas do consumidor descartar quase tudo.

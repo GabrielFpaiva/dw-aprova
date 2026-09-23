@@ -162,6 +162,13 @@
       "when": 1790193893885,
       "tag": "0022_numerous_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790197223530,
+      "tag": "0023_many_roulette",
+      "breakpoints": true
     }
   ]
 }
