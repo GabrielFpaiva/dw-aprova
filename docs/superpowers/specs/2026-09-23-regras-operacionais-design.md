@@ -108,6 +108,8 @@ os valores bloqueados com `editavel: false`, `atualizadaEm` e o nome de quem alt
 - Entrada: os três prazos e a `atualizadaEm` que a tela leu (nula se leu os padrões).
 - Na transação: lê a linha com `for update`; se a `atualizadaEm` do banco não bate com a enviada,
   `REGRAS_ALTERADAS_POR_OUTRO` (409), com quem alterou e quando.
+- Sem linha ainda, `for update` não tem o que travar: o primeiro Salvar é `insert … on conflict
+  (id) do nothing`, e se o insert não inseriu, outro administrador salvou primeiro — o mesmo 409.
 - Nada mudou: devolve o estado atual, sem gravar e sem evento.
 - Mudou: upsert da linha `id = 1` e evento com `dados: { antes, depois }`, **só com os campos que
   mudaram** — `{ antes: { processoParadoDias: 10 }, depois: { processoParadoDias: 14 } }`.
