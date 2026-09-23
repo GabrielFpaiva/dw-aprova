@@ -1,8 +1,11 @@
-# Sprint atual — Financiamento, documento e a porta do Hub
+# Sprint atual — consulta de crédito, regras operacionais e LGPD
 
-Reescrita em **11/09/2026**, depois de a fundação do domínio comercial fechar. A versão
-anterior (08/09) descrevia a sprint dos três agregados de fundação; o que ela registrou de
-histórico está resumido em "Sprints anteriores".
+Atualizada em **23/09/2026**. A sprint de financiamento, documento e telas do Hub fechou:
+as treze tarefas dela foram concluídas e movidas para `Concluídos` no mesmo dia. O que
+elas entregaram está registrado nas seções de entrega abaixo, que são histórico e ficam.
+
+Versões anteriores deste documento: 11/09 (financiamento, documento e a porta do Hub) e
+08/09 (os três agregados de fundação). O histórico das duas está em "Sprints anteriores".
 
 - [Sprint Atual](https://app.clickup.com/90171414705/v/li/901716835791)
 - [Plano das três sprints](https://app.clickup.com/90171414705/v/dc/2kza565h-877/2kza565h-57)
@@ -12,27 +15,35 @@ histórico está resumido em "Sprints anteriores".
 
 | Responsável | Tarefa | Estado |
 |---|---|---|
-| Gabriel | [API · Interesse, negociação e solicitações administrativas](https://app.clickup.com/t/86e34a8u0) | **concluída** — PR [#28](https://github.com/GabrielFpaiva/dw-aprova/pull/28) |
-| Gabriel | [API · Financiamento Caixa: processo, simulação e retorno](https://app.clickup.com/t/86e34a8ug) | **em revisão** — PR [#32](https://github.com/GabrielFpaiva/dw-aprova/pull/32) |
-| Gabriel | [API · Documento, acesso que expira e download registrado](https://app.clickup.com/t/86e34a8v1) | **concluída na branch** — PR [#30](https://github.com/GabrielFpaiva/dw-aprova/pull/30) |
-| Pablo Rocha | [Hub · Telas de acesso (5)](https://app.clickup.com/t/86e34a8x3) | entra agora |
-| Gabriel | [API · Visita: agendamento e lembretes](https://app.clickup.com/t/86e34a8tf) | **concluída** — branch `feat/visita`, PR a abrir |
+| Pablo Rocha | [API · Consulta de crédito: ligar o Serasa no Hub e no app](https://app.clickup.com/t/86e3cu3de) | pendente · `high` |
+| Gabriel | [Hub · Os estados que a consulta de crédito acrescenta ao A14](https://app.clickup.com/t/86e3cugk4) | pendente |
+| Pablo Rocha | [Hub · Regras operacionais (G05): tela e escrita auditada](https://app.clickup.com/t/86e3cn6vn) | pendente |
+| Gabriel | [API · Lembretes de visita para o cliente (depende do push)](https://app.clickup.com/t/86e3cn6v7) | pendente · travada na escolha do canal |
+| Pablo Rocha | [LGPD · Pedidos do titular](https://app.clickup.com/t/86e34a927) | pendente |
+| Pablo Rocha | [Infra · Supabase local lento: o slot do Realtime trava o vacuum](https://app.clickup.com/t/86e3cn6we) | **em revisão** |
 
 ### Ordem, e por quê
 
-1. ~~**Mergear a `feat/negociacao` antes de tudo.**~~ Feito em 16/09, pela PR #28.
-   Financiamento e documento apontam para a negociação; documento conta o prazo de 30 dias a
-   partir dela. Trabalhar em cima de uma branch não mesclada repetiria o problema que a
-   `feat/usuario-e-equipe` teve ao sair de `feat/cliente-e-lead`.
-2. **Financiamento Caixa** implementado. A carga do `ProcessosDoCorrespondente` continua
-   contando negociações ativas: a atribuição cria trabalho antes da abertura bancária. A
-   decisão está na seção 5 da spec; redistribuição e contagem seguem usando a mesma fonte.
-3. **Documento** depende do storage privado (pronto) e da negociação. `EventoAuditoria` é da
-   task 86e34a8w1 e ainda não existe: seguir o precedente de `redistribuicao` — tabela
-   append-only própria, trocada depois sem mexer em usecase.
-4. **Telas de acesso** destravam as outras 29 telas do Hub — nenhuma roda sem login. O
-   Supabase Auth e o fluxo de convite já existem na API; a tela 04 consome o aceite de
-   convite, e precisa distinguir convite expirado de convite já usado, que a API separa.
+1. **Consulta de crédito primeiro**, e as duas tarefas dela andam juntas: a API liga o
+   Serasa e a tela do A14 ganha os estados que a consulta acrescenta. A entrevista de 23/09
+   fechou o que faltava saber — a pré-análise do cadastro simples é **do corretor**, o
+   correspondente não entra nesse ponto. Ver `fluxo-do-correspondente-2026-09-23.md`.
+2. **Regras operacionais (G05)** reúne prazos que hoje vivem no código ou são calculados na
+   leitura. A meta de tempo de análise que a C06 mostrava **não entra**: foi cortada em
+   23/09, junto com "receber processo fora do horário comercial".
+3. **Lembretes de visita** segue travado por decisão de infra, não de domínio: a fila
+   `visita_lembrete` está pronta e o `pg_cron` existe, mas o canal de push (Expo Push ou
+   FCM) não foi escolhido.
+4. **LGPD · Pedidos do titular** é o que ficou de fora das regras de 03/09: canal de acesso,
+   correção e eliminação por parte do titular.
+
+### O que a entrevista de 23/09 colocou no Backlog
+
+Não estão nesta sprint, mas nasceram agora e mudam o modelo de financiamento — a maior é
+[API · Conformidade e inconformidade](https://app.clickup.com/t/86e3de9g5), que derruba os
+quatro `TipoRetorno` e três etapas do `ProcessoCaixa`. Junto vieram a etapa
+`AGUARDANDO_ASSINATURA`, os documentos em duas levas, a simulação por PDF, e nove tarefas
+da varredura de botões mortos do Hub. Detalhe em `fluxo-do-correspondente-2026-09-23.md`.
 
 ## Entrega de Financiamento Caixa — 18/09
 
@@ -244,6 +255,19 @@ Dois não fechavam, e foram corrigidos:
 Validação: **1147 testes na API, zero falhas**, `tsc` e `lint` limpos, com o Postgres local na
 5437. Os dois defeitos têm teste que falha sem a correção.
 
+## O board, em 23/09
+
+`Sprint Atual` ficou com **6** tarefas (5 pendentes e 1 em revisão) e `Concluídos` com
+**27**: as 14 que já estavam lá mais as 13 movidas hoje. `Backlog` tem as tarefas novas da
+entrevista e da varredura. `Próxima Sprint` segue vazia.
+
+Duas limpezas: a tarefa duplicada `Hub · Tela de criar novo cliente` (86e3akm8h) foi
+apagada — ficou a `86e3an9t9`, do Cauet, que é a mesma coisa —, e cinco documentos
+encerrados saíram de `docs/`.
+
+Ao contrário de 11/09, **mover entre Lists funcionou** pelo `clickup_move_task` do MCP nas
+13, sem `403 TIML_001`.
+
 ## O board, em 11/09
 
 As quatro movimentações foram feitas: `86e35yk9g` (dívida técnica da Jornada) saiu de
@@ -285,23 +309,41 @@ exigiria transação distribuída entre Postgres e Auth.
 
 ## Estado real do projeto
 
+Conferido em 23/09 lendo o repositório na `main` (`f0e185e`). A bateria de testes **não
+foi executada** nesta atualização, então as contagens abaixo são de arquivo, não de casos.
+
 | Frente | Evidência no repositório local |
 |---|---|
 | Fundação | Bun + Nx, Hono, Zod, DI, transações e CI configurados |
 | Jornada | 15 estados, `GET /jornada`; os 4 defeitos conhecidos, corrigidos |
 | Auth | JWT/JWKS, perfil ativo e papel em `usuario`, autorização no `Handler`; convite com token hasheado |
-| Banco | Treze migrations Drizzle; Supabase local na 5437 |
+| Banco | **19 migrations** Drizzle (`0000` a `0018`), em `src/shared/db/drizzle/migrations`; Supabase local na 5437 |
 | Storage | Implementação real e mock; bucket privado e URLs assinadas |
 | Estoque | `Empreendimento` e `Unidade` com estados e histórico |
 | Cliente e Lead | Carteira, fila de leads e alcance por papel |
 | Equipe | Convite, papéis, código do corretor, redistribuição individual e em lote |
-| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — na `main` desde a PR #28 |
-| Financiamento | Processo, simulação, retorno e rotas da API — PR #32 aberta |
-| Documento | Agregado, regras de acesso, upload, revisão, download carimbado e auditoria — PR #30 aberta |
-| Visita | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes (não disparada) — PR #35 aberta |
+| Comercial | `Interesse`, `Negociacao` e `Solicitacao` — na `main` |
+| Financiamento | Processo, simulação, retorno e rotas da API — na `main` |
+| Documento | Agregado, regras de acesso, upload, revisão, download carimbado e auditoria — na `main` |
+| Visita | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes — na `main` |
+| Auditoria | `EventoAuditoria` append-only — na `main` |
+| Notificação | Fila do Hub e e-mail por preferência, com rotas de leitura e de marcar como lida — na `main` |
+| Rotina | Rotinas periódicas por `pg_cron` — na `main` |
+| Hub (leitura) | `packages/api/src/hub`, um usecase por tela |
 | Landing | Início, Como funciona, Dúvidas e Colaboradores em `packages/site` |
-| App | `packages/app` ainda não existe |
-| Hub | Rotas e telas `/dwhub` ainda não existem; há wireframes e especificações |
+| App | `packages/app` **ainda não existe** |
+| Hub (telas) | **25 páginas** sob `/dwhub` e **28 telas conectadas** em `packages/site/components/hub` — acesso, administrador, corretor e correspondente |
+
+**Agregados na API, 14:** `cliente`, `documento`, `equipe`, `estoque`, `financiamento`,
+`interesse`, `jornada`, `lead`, `negociacao`, `notificacao`, `rotina`, `solicitacao`,
+`visita` e o lado de leitura em `hub`.
+
+**Testes:** 148 arquivos na API e 11 em `packages/site`. O número de casos **não foi
+verificado** — a última contagem registrada é a de 21/09, com 1147 na API, e não rodei a
+bateria para conferir se ainda vale.
+
+**Não verificado:** o caminho do clone local citado na seção 1 deste documento, que é da
+máquina de quem escreveu em 09/09 e pode não ser o de quem lê.
 
 ## Critério de pronto
 

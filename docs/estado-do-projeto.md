@@ -1,8 +1,12 @@
 # DW Aprova — estado do projeto
 
 **Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
+**Atualizado em:** 2026-09-23, a partir de `main` em `f0e185e`.
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
 O que não deu para verificar está marcado como **não verificado**, não omitido.
+
+Na atualização de 23/09 a bateria de testes **não foi executada** — a contagem de casos
+está marcada como não verificada. Tudo o mais abaixo foi conferido lendo o repositório.
 
 ---
 
@@ -11,8 +15,8 @@ O que não deu para verificar está marcado como **não verificado**, não omiti
 | Coisa | Onde |
 |---|---|
 | Repositório | `GabrielFpaiva/dw-aprova`, privado |
-| Clone local | `~/Desktop/cauet/dw-aprova-workspace/dw-aprova` |
-| Branch principal | `main`, em `cd59109` |
+| Clone local | `~/Desktop/cauet/dw-aprova-workspace/dw-aprova` — **não verificado**, é o caminho da máquina de quem escreveu em 09/09 |
+| Branch principal | `main`, em `f0e185e` (23/09) |
 | Board | ClickUp, GPC Tech > DW Aprova (pasta `901711177302`) |
 
 O time são três pessoas: **Cauet Nunes** (o usuário), **Gabriel Fernandes** e **Pablo Rocha**.
@@ -47,11 +51,15 @@ Monorepo **Bun + Nx**. Dois packages hoje:
 
 ```
 packages/api     Bun + Hono + Drizzle, organizado por agregado
-packages/site    Next (App Router) — landing pública
+packages/site    Next (App Router) — landing pública E o Hub em /dwhub
 ```
 
-**`packages/app` não existe.** O app do cliente ainda não foi construído. Isso importa para
-várias decisões abaixo.
+Em 09/09 o `packages/site` era só a landing. Hoje ele carrega o Hub inteiro: **25 páginas**
+sob `/dwhub` e **28 telas conectadas** em `components/hub`, divididas em acesso,
+administrador, corretor e correspondente.
+
+**`packages/app` continua não existindo.** O app do cliente ainda não foi construído. Isso
+importa para várias decisões abaixo.
 
 ### Como um agregado é organizado
 
@@ -103,22 +111,45 @@ de `@test/support`.
 
 ## 3. O que está implementado
 
-Verificado rodando `bun test` em `packages/api`: **341 testes, 0 falhas, 33 arquivos.**
+Em 09/09: **341 testes, 0 falhas, 33 arquivos**, rodando `bun test` em `packages/api`.
+
+Em 23/09 há **148 arquivos de teste** na API e **11** em `packages/site`, contados por
+`find`. O **número de casos não foi verificado** — a última contagem registrada é a de
+21/09, com 1147 na API (ver `sprint-atual.md`), e a bateria não foi executada nesta
+atualização.
 
 ### Agregados
+
+Eram 4 em 09/09. Hoje são **14**, mais o lado de leitura do Hub.
 
 | Agregado | Estado |
 |---|---|
 | `jornada` | Máquina de estados do onboarding. Usecases: `IniciarJornada`, `ObterJornada` |
-| `cliente` | A pessoa, do CPF em diante. Usecases: `IdentificarCliente`, `ListarClientes`, `ObterCliente` |
-| `lead` | Acompanhamento de quem o Serasa bloqueou. Usecases: `AbrirLead`, `RegistrarContato`, `LiberarContinuacao`, `EncerrarSemPossibilidade`, `ListarLeads` |
+| `cliente` | A pessoa, do CPF em diante. `IdentificarCliente`, `ListarClientes`, `ObterCliente`, `CadastrarCliente` |
+| `lead` | Acompanhamento de quem o Serasa bloqueou. `AbrirLead`, `RegistrarContato`, `LiberarContinuacao`, `EncerrarSemPossibilidade`, `ListarLeads` |
 | `estoque` | Empreendimento e Unidade. Usecases (todos em `usecases/index.ts`): criar/editar/publicar empreendimento, criar/editar/listar unidade, bloquear/liberar unidade, histórico |
+| `equipe` | Convite, papéis, código do corretor, redistribuição individual e em lote |
+| `interesse` | "Tenho interesse", que não bloqueia unidade |
+| `negociacao` | Etapa comercial, início com bloqueio de unidade, avanço |
+| `solicitacao` | Troca e cancelamento pedidos pelo corretor, aprovados pelo administrador |
+| `financiamento` | `ProcessoCaixa`, `Simulacao` e `RetornoCaixa` — **o agregado que a entrevista de 23/09 mais mexe**, ver `fluxo-do-correspondente-2026-09-23.md` |
+| `documento` | Upload em duas etapas, revisão, acesso que expira, download carimbado |
+| `visita` | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes |
+| `notificacao` | Fila do Hub e e-mail por preferência, com marcar como lida |
+| `rotina` | Rotinas periódicas por `pg_cron` |
+| `hub` | Só leitura: um usecase por tela do Hub |
+
+O molde continua sendo `packages/api/src/jornada/`. A observação de 09/09 sobre `estoque`
+fugir do molde — todos os usecases num `usecases/index.ts` de ~400 linhas — **não foi
+reconferida** nesta atualização.
 
 ### Banco
 
-8 migrations, `0000` a `0007`. Tabelas: `usuario`, `jornada`, `cliente`, `lead`, e as de
-estoque. **O schema é definido só pelas migrations do Drizzle** — `supabase/migrations` fica
-vazio de propósito e nada se cria pelo Studio.
+**19 migrations**, `0000` a `0018`, em `src/shared/db/drizzle/migrations` (eram 8 em
+09/09). Além de `usuario`, `jornada`, `cliente`, `lead` e as de estoque, entraram as de
+equipe, interesse, negociação, solicitação, financiamento, documento, visita, auditoria,
+notificação e rotina. **O schema é definido só pelas migrations do Drizzle** —
+`supabase/migrations` fica vazio de propósito e nada se cria pelo Studio.
 
 Postgres local na porta **5437** (5432 e 5433 são de outros projetos). Ambiente local é o
 Supabase CLI: `bun run stack:up`.

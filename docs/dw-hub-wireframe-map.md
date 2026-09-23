@@ -1,7 +1,7 @@
 # DW Hub — mapa de wireframes do MVP
 
 **Status:** desenhado — 48 telas em `design/dw-hub.pen`  
-**Atualizado:** 2026-09-22, para bater com o que foi desenhado e decidido  
+**Atualizado:** 2026-09-23, com o que a entrevista de fluxo mudou (`fluxo-do-correspondente-2026-09-23.md`)  
 **Plataforma:** desktop-first, responsiva  
 **UI:** HeroUI, Nunito Sans, tokens do DW Aprova, acabamento inspirado no design Apple
 
@@ -135,16 +135,49 @@ atômica. O cliente recebe notificação no app após a decisão.
 41. Registrar envio externo à Caixa
 42. Cadastrar simulação
 43. Histórico de simulações
-44. Registrar retorno/exigência da Caixa
+44. Registrar retorno da Caixa — conformidade ou inconformidade
 45. Atualizar etapa bancária
 
-Fluxo bancário: `Documentos recebidos → Simulação Caixa → Documentação enviada → Em
-análise → Pendência → Aprovado → Contrato emitido → Contrato assinado`.
+Fluxo bancário, **revisto em 23/09**: `Documentos recebidos → Simulação → Aguardando
+assinatura → Documentação enviada → Em análise → Conformidade`, com `Inconformidade`
+voltando para correção quantas vezes for preciso.
+
+O que mudou, e por quê:
+
+- **Nasce `Aguardando assinatura`**, entre a simulação e o envio. Antes era um pulo
+  direto, e no meio acontecem quatro coisas: o cliente aceita a simulação (marcado pelo
+  corretor), o correspondente libera o formulário e avisa o corretor, há entrevista se a
+  renda for informal (o corretor avisa que foi feita), e o formulário assinado volta em
+  papel. Só o assinado destrava o envio. É a única dessas esperas que trava de verdade,
+  por isso virou etapa e as outras três ficaram como eventos dentro dela.
+- **A Caixa devolve duas coisas, não quatro.** Conformidade quer dizer que está aprovado
+  e o cliente pode assinar; inconformidade volta para correção. **Não existe recusa
+  vinda da Caixa** — ou conserta, ou o processo morre por desistência do cliente, e aí o
+  caminho é a solicitação de cancelamento do corretor com aprovação do administrador,
+  como em qualquer cancelamento depois do início.
+- **Inconformidade não vira pendência do corretor sozinha.** Quem decide é o
+  correspondente: se é erro que o corretor resolve, ele avisa; se é coisa dele, resolve e
+  registra a conformidade. A tela 40 existe para esse julgamento, não para um automatismo.
+- **A assinatura é marcada dos dois lados.** O correspondente registra que a Caixa
+  liberou; o corretor registra que o cliente assinou. A unidade só é reservada no segundo.
 
 O correspondente troca arquivos com a Caixa fora do Hub e registra protocolo, datas e
-arquivos no processo. A simulação inclui valor da unidade, renda considerada, entrada,
-subsídio, FGTS, valor financiado, prazo e parcela estimada. No app, o cliente vê somente
-status, valor da unidade, entrada quando houver, parcela estimada e última atualização.
+arquivos no processo. A simulação é montada no simulador da Caixa e sobe como PDF, de
+onde saem valor da unidade, renda considerada, entrada, subsídio, valor financiado, prazo
+e parcela estimada — o PDF não traz o FGTS nem identifica o cliente, que vem sempre do
+processo em que foi subido. **O corretor alcança o PDF inteiro**, para abrir ou baixar, e
+esse download **não** segue o ritual da C07: sem carimbo e sem finalidade declarada, só
+registro na auditoria. No app, o cliente vê somente status, valor da unidade, entrada
+quando houver, parcela estimada e última atualização.
+
+O formulário do passo da assinatura é **outro documento, não a simulação**. O
+correspondente sobe o arquivo no Hub e o corretor pega de lá; imprimir, colher a
+assinatura e devolver o papel acontecem fora do Hub, e o Hub só registra que o assinado
+chegou — sem digitalização.
+
+**Nomenclatura na tela:** o texto que o usuário lê diz "Banco", não "Caixa". Os nomes
+internos (`ProcessoCaixa`, `RetornoCaixa`, os tipos de evento da auditoria) ficam como
+estão.
 
 ### 08. Documentos
 
@@ -153,11 +186,30 @@ status, valor da unidade, entrada quando houver, parcela estimada e última atua
 48. Aprovar documento
 49. Solicitar correção — motivo e tarefa para o corretor
 50. Anexar documento recebido pelo WhatsApp
-51. Anexar retorno/arquivo da Caixa
+51. ~~Anexar retorno/arquivo da Caixa~~ — **cortada em 23/09.** O correspondente guarda o
+    arquivo que a Caixa devolveu fora do Hub e registra o retorno em texto. O campo
+    desabilitado que a C05 mostra sai da tela em vez de prometer o que não existe.
 
 Documentos do onboarding são enviados pelo app. Após o início da negociação, o cliente
 envia documentos pelo WhatsApp ao corretor, que os anexa ao Hub. O correspondente baixa,
 envia à Caixa externamente e registra os retornos.
+
+**Os documentos chegam em duas levas** (reunião de 22/09, detalhada em 23/09):
+
+- **Primeira leva, antes da simulação:** identidade (RG, CPF ou CNH), comprovante de
+  residência do mês atual ou de um dos dois anteriores, os dois últimos contracheques se
+  a renda for formal, e o valor da renda declarado com o tipo — formal, informal ou as
+  duas. Quem tem as duas manda contracheque **e** extrato.
+- **Segunda leva, depois da simulação, junto com os formulários:** extrato do FGTS,
+  certidão de nascimento **e** certidão de casamento (as duas, sempre), e extrato de
+  conta para quem tem renda informal.
+
+A segunda leva chega **pelos dois caminhos**: pelo corretor, como a primeira, e pelo
+cliente no app. O Hub aceita os dois e mostra de onde veio.
+
+Carteira de trabalho entra **só quando aplicável** — quem é PJ não tem. Imposto de renda
+saiu da lista: não é pedido. **O Hub confere a validade do comprovante de residência**,
+o que exige guardar a data de emissão do documento.
 
 #### Regras de LGPD, decididas em 03/09/2026
 
@@ -207,9 +259,17 @@ valores e situação. Somente administradores gerenciam o estoque.
 67. Redistribuição em lote
 68. Desativar usuário
 
-Correspondente é atribuído somente após o imóvel entrar em negociação. O sistema escolhe
-o correspondente ativo com menos processos; empate é aleatório. Corretor ou administrador
-pode trocá-lo. Redistribuição de carteira de corretor é exclusiva do administrador.
+Correspondente é atribuído **quando o corretor sinaliza que a leva de documentos está
+completa** (revisto em 23/09; antes era no instante em que a negociação abria). Nesse
+momento o cliente já escolheu a unidade e ela já está bloqueada, então o processo continua
+pendurado na negociação — o que muda é só o gatilho, e passa a existir um intervalo entre
+abrir a negociação e o correspondente entrar. O sistema escolhe o correspondente ativo com
+menos processos; empate é aleatório.
+
+Corretor ou administrador pode trocá-lo — **mas essa ação não existe no código**:
+`Negociacao.atribuirCorrespondente` nunca é chamada em produção, e o que existe é
+redistribuição em lote, só do administrador. Trocar um correspondente precisa de caso de
+uso novo. Redistribuição de carteira de corretor é exclusiva do administrador.
 
 Cada corretor possui um código permanente. Link com código atribui diretamente; sem
 código, aplica-se a distribuição padrão de corretores.
@@ -222,8 +282,13 @@ código, aplica-se a distribuição padrão de corretores.
 72. Configurações gerais e regras operacionais
 
 Alertas por e-mail: documento para revisar, pendência do correspondente, interesse novo,
-solicitação administrativa, processo parado, retorno da Caixa e cliente sem contato.
-Nenhum alerta operacional automático será enviado por WhatsApp.
+solicitação administrativa, processo parado, retorno da Caixa, cliente sem contato e
+**processo novo atribuído ao correspondente** (acrescentado em 23/09; é o único dos três
+interruptores da C06 que foi mantido). Nenhum alerta operacional automático será enviado
+por WhatsApp.
+
+Marcar notificação como lida mora na **`G02`**, não na A12: a auditoria é trilha
+append-only de evento do sistema, não caixa de entrada.
 
 ## Telas desenhadas
 
@@ -252,7 +317,9 @@ Vieram de revisão do desenho, não do brainstorm original:
 - **`C07` baixar documento** — o download saía sem controle. Agora exige finalidade
   declarada, carimba o PDF com o nome de quem baixou e registra na auditoria.
 - **`G03` estados transversais** e **`G05` regras operacionais** — a segunda reúne prazos
-  que estavam espalhados como texto corrido em várias telas, sem lugar para editar.
+  que estavam espalhados como texto corrido em várias telas, sem lugar para editar. A
+  **meta de tempo de análise** que a C06 mostrava caberia aqui, mas foi cortada em 23/09
+  junto com "receber processo fora do horário comercial".
 - **`A14` criar novo cliente** — o item 17 do mapa não tinha tela. Junto vieram os quatro
   estados do fluxo: `A14.1` CPF já cadastrado, `A14.2` erro de validação, `A14.3` cliente
   criado e `A14.4` criando cliente.

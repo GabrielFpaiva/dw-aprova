@@ -124,14 +124,33 @@ atribuído depois que a unidade entra em negociação, e a pré-análise da entr
 crédito (`2026-09-22-consulta-de-credito-design.md`). Se o correspondente faz uma pré-análise
 própria antes disso, a regra de atribuição muda.
 
-## Em aberto
+## O que estava em aberto — respondido em 23/09
 
-- Pré-análise: é a consulta de crédito, ou o correspondente analisa algo antes da negociação?
-- Conformidade: etapa própria ou outro nome para o retorno de exigência?
-- Certidões: nascimento para solteiro e casamento para casado, uma ou outra? Se for, o
-  `CERTIDAO_NASCIMENTO` separado duplica o `CERTIDAO_ESTADO_CIVIL`.
-- Formulário do passo 7: qual é, e quem gera o PDF — o correspondente, a Caixa ou a DW?
-- Os formulários assinados precisam ser escaneados e anexados, ou basta registrar que chegaram?
+As cinco perguntas desta ata foram fechadas na entrevista do dia seguinte. O detalhe de
+cada uma, com as palavras do Gabriel e o que arrasta no código, está em
+`fluxo-do-correspondente-2026-09-23.md`.
+
+- **Pré-análise:** não é do correspondente. Cliente cadastrado com dados simples vai para
+  o **corretor**, e o correspondente só entra depois que o resto dos dados é pedido e
+  entregue. A atribuição passa a acontecer quando o corretor sinaliza que a leva está
+  completa — e nesse momento a unidade já está escolhida e bloqueada.
+- **Conformidade:** não é etapa própria nem julgamento do correspondente. É **o que a
+  Caixa devolve**, e só existem dois retornos: conformidade e inconformidade.
+  Conformidade é o fim do processo bancário, aprovado e pronto para assinar;
+  inconformidade volta para correção. Não existe recusa vinda da Caixa. Isso derruba os
+  quatro `TipoRetorno` da spec de 17/09 e as etapas `APROVADO`, `CONTRATO_EMITIDO` e
+  `RECUSADO`.
+- **Certidões: as duas, sempre.** `CERTIDAO_NASCIMENTO` e `CERTIDAO_ESTADO_CIVIL`
+  continuam sendo tipos separados; não há duplicação a resolver.
+- **Formulário do passo 7:** o **correspondente** separa e **sobe o arquivo no Hub**, e o
+  corretor pega de lá. É outro documento, não a simulação. Quem gera o PDF ainda não foi
+  dito, mas deixou de importar para o modelo: o Hub guarda o arquivo que ele subir.
+- **Formulários assinados: não precisam ser escaneados.** O Hub **só registra que
+  chegaram**, com data e quem registrou. O papel segue para a Caixa fisicamente, como o
+  resto da troca com o banco.
+
+Uma coisa nova apareceu na entrevista e não estava nesta ata: **a entrevista de renda
+informal**. O Hub não agenda nem lembra nada — o corretor apenas marca que foi feita.
 
 ## Tasks
 
