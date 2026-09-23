@@ -179,3 +179,21 @@ por episódio, spec das rotinas); o prazo novo vale para a próxima detecção.
 - **Destravar os 10 MB** — pede levar o valor ao bucket e ao Zod juntos.
 - **Os quatro interruptores de distribuição** — cada um é uma política que ainda não existe como
   escolha; o primeiro a virar regra entra como coluna nova.
+- **Meta de tempo de análise** (o "meta: 15 dias" da C06) — **não vem para cá, e não é
+  esquecimento.** Saiu do desenho na entrevista de 23/09 (`docs/fluxo-do-correspondente-2026-09-23.md`,
+  item 15; task `86e3cn6vn`), junto com "receber fora do horário". O único interruptor que
+  sobrevive na C06 — avisar por e-mail a cada processo novo — é notificação, não regra
+  operacional.
+
+### O que a entrevista de 23/09 confirma aqui
+
+Relido o documento da entrevista depois da implementação, nada muda na G05:
+
+- **"Trocar correspondente" não existe** (item 13): só o `RedistribuirProcessos`, do
+  administrador. Confirma o interruptor desligado, contra o pen.
+- **A atribuição muda de gatilho** (itens 2 e 3) — de "negociação abriu" para "corretor sinalizou
+  que a leva está completa" —, mas continua automática e por menor carga. "Correspondente
+  automático" segue verdadeiro.
+- **"Exigência" vira "inconformidade"** (itens 11 e 12, task `86e3de9g5`). O prazo de exigência
+  já está bloqueado e sem regra por trás; o rótulo acompanha o pen até essa task trocar o
+  vocabulário.
