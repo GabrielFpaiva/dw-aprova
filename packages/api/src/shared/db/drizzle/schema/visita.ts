@@ -15,7 +15,7 @@ export const tipoLembrete = pgEnum('tipo_lembrete', [
 	'AVISO_CANCELAMENTO',
 ])
 
-export const estadoLembrete = pgEnum('estado_lembrete', ['PENDENTE', 'CANCELADO', 'ENVIADO'])
+export const estadoLembrete = pgEnum('estado_lembrete', ['PENDENTE', 'CANCELADO', 'ENVIADO', 'ENVIANDO'])
 
 /**
  * A visita ao imóvel, marcada de dentro do atendimento do interesse.
@@ -92,9 +92,10 @@ export const visitaHistorico = pgTable(
  * original desta tabela não os tinha, de propósito: quem escreveu a fila não era quem enviava, e
  * o vocabulário de quem envia é de quem envia. Agora é.
  *
- * O consumidor marca `ENVIADO` **depois** de o push sair. Push que falha fica em `PENDENTE` e a
- * rodada seguinte tenta de novo — repetir um aviso é menos grave que engolir um, e `enviar_em`
- * vencido não vira urgência: o teto de idade é do consumidor, não da tabela.
+ * O consumidor toma a linha como `ENVIANDO` **antes** de chamar o transporte, e só então grava
+ * `ENVIADO`. Push não tem desfazer: marcar depois deixaria duas execuções sobrepostas mandarem a
+ * mesma mensagem, e marcar antes como `ENVIADO` perderia o aviso se o processo caísse antes de
+ * enviar. O `reivindicado_em` é o prazo que permite retomar o que ficou pelo caminho.
  */
 export const visitaLembrete = pgTable(
 	'visita_lembrete',
@@ -107,6 +108,11 @@ export const visitaLembrete = pgTable(
 		enviarEm: timestamp('enviar_em', { withTimezone: true }).notNull(),
 		estado: estadoLembrete('estado').notNull().default('PENDENTE'),
 		enviadoEm: timestamp('enviado_em', { withTimezone: true }),
+		/**
+		 * Quando esta linha foi tomada por uma execução. É o prazo: passado ele sem virar
+		 * `ENVIADO`, a rodada seguinte entende que quem tomou morreu no meio e pode retomar.
+		 */
+		reivindicadoEm: timestamp('reivindicado_em', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [

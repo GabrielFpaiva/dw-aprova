@@ -11,6 +11,15 @@ import { EnviarLembreteDeVisita } from './EnviarLembreteDeVisita'
 
 const HORA_MS = 60 * 60 * 1000
 
+/**
+ * Quanto tempo uma reivindicação vale antes de outra execução poder retomá-la.
+ *
+ * Quinze minutos: mais que o intervalo do cron (10) para duas rodadas normais não disputarem a
+ * mesma linha, e mais que o tempo de um envio para não retomar quem ainda está trabalhando. O
+ * que passa disso é processo que caiu.
+ */
+const PRAZO_DA_REIVINDICACAO_MS = 15 * 60_000
+
 export const RodarLembretesInputSchema = z.object({})
 export const RodarLembretesOutputSchema = z.object({
 	enviados: z.number(),
@@ -56,7 +65,9 @@ export class RodarLembretes extends Handler<
 		const agora = this.relogio.agora()
 		const contagem = { enviados: 0, pulados: 0, falhas: 0 }
 
-		for (const l of await this.candidatos.lembretesDevidos(agora)) {
+		const limiteDaReivindicacao = new Date(agora.getTime() - PRAZO_DA_REIVINDICACAO_MS)
+
+		for (const l of await this.candidatos.lembretesDevidos(agora, limiteDaReivindicacao)) {
 			try {
 				const saida = await this.enviar.execute(
 					{
@@ -66,6 +77,7 @@ export class RodarLembretes extends Handler<
 						tipo: l.tipo as 'CONFIRMACAO',
 						inicioEm: l.inicioEm,
 						motivo: l.motivo,
+						limiteDaReivindicacao,
 						atrasoHoras: Math.floor((agora.getTime() - l.enviarEm.getTime()) / HORA_MS),
 					},
 					ctx,

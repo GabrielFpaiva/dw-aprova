@@ -3,7 +3,7 @@ import { visitaLembrete } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { EstadoLembrete, type TipoLembrete } from '@visita/enums'
 import type { Lembrete, LembreteDevido } from '@visita/objects'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, lt, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LembreteRepository } from './LembreteRepository'
 
@@ -40,20 +40,38 @@ export class DrizzleLembreteRepository extends LembreteRepository {
 		}))
 	}
 
-	async reivindicar(lembreteId: string, quando: Date, tx?: Transaction): Promise<boolean> {
+	async reivindicar(lembreteId: string, agora: Date, limite: Date, tx?: Transaction): Promise<boolean> {
 		const linhas = await (tx ?? db)
 			.update(visitaLembrete)
-			.set({ estado: EstadoLembrete.ENVIADO, enviadoEm: quando })
-			.where(and(eq(visitaLembrete.id, lembreteId), eq(visitaLembrete.estado, EstadoLembrete.PENDENTE)))
+			.set({ estado: EstadoLembrete.ENVIANDO, reivindicadoEm: agora })
+			.where(
+				and(
+					eq(visitaLembrete.id, lembreteId),
+					or(
+						eq(visitaLembrete.estado, EstadoLembrete.PENDENTE),
+						and(
+							eq(visitaLembrete.estado, EstadoLembrete.ENVIANDO),
+							lt(visitaLembrete.reivindicadoEm, limite),
+						),
+					),
+				),
+			)
 			.returning({ id: visitaLembrete.id })
 
 		return linhas.length > 0
 	}
 
+	async concluir(lembreteId: string, quando: Date, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(visitaLembrete)
+			.set({ estado: EstadoLembrete.ENVIADO, enviadoEm: quando })
+			.where(and(eq(visitaLembrete.id, lembreteId), eq(visitaLembrete.estado, EstadoLembrete.ENVIANDO)))
+	}
+
 	async devolverParaFila(lembreteId: string, tx?: Transaction): Promise<void> {
 		await (tx ?? db)
 			.update(visitaLembrete)
-			.set({ estado: EstadoLembrete.PENDENTE, enviadoEm: null })
-			.where(and(eq(visitaLembrete.id, lembreteId), eq(visitaLembrete.estado, EstadoLembrete.ENVIADO)))
+			.set({ estado: EstadoLembrete.PENDENTE, reivindicadoEm: null })
+			.where(and(eq(visitaLembrete.id, lembreteId), eq(visitaLembrete.estado, EstadoLembrete.ENVIANDO)))
 	}
 }

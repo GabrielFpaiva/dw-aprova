@@ -28,16 +28,21 @@ export class MockLembreteRepository extends LembreteRepository {
 		}
 	}
 
-	async reivindicar(lembreteId: string, _quando: Date): Promise<boolean> {
+	async reivindicar(lembreteId: string, _agora: Date, _limite: Date): Promise<boolean> {
 		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.PENDENTE)
 		if (!lembrete) return false
 
-		lembrete.estado = EstadoLembrete.ENVIADO
+		lembrete.estado = EstadoLembrete.ENVIANDO
 		return true
 	}
 
+	async concluir(lembreteId: string): Promise<void> {
+		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.ENVIANDO)
+		if (lembrete) lembrete.estado = EstadoLembrete.ENVIADO
+	}
+
 	async devolverParaFila(lembreteId: string): Promise<void> {
-		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.ENVIADO)
+		const lembrete = this.fila.find(l => l.id === lembreteId && l.estado === EstadoLembrete.ENVIANDO)
 		if (lembrete) lembrete.estado = EstadoLembrete.PENDENTE
 	}
 

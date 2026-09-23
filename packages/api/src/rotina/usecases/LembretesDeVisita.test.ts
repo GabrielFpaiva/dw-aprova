@@ -197,6 +197,7 @@ describe('lembretes de visita', () => {
 		const linha = await estadoDo(lembreteId)
 		expect(linha?.estado).toBe('PENDENTE')
 		expect(linha?.enviadoEm).toBeNull()
+		expect(linha?.reivindicadoEm).toBeNull()
 	})
 
 	/**
@@ -211,6 +212,40 @@ describe('lembretes de visita', () => {
 
 		expect(uma.enviados + outra.enviados).toBe(1)
 		expect(push.enviados).toHaveLength(1)
+	})
+
+	/**
+	 * O caso que o estado de trabalho existe para cobrir: o processo tomou a linha e morreu antes
+	 * de enviar. Sem retomada, o aviso ficaria fechado sem nunca ter saído.
+	 */
+	it('retoma o aviso que alguém tomou e não concluiu', async () => {
+		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+		await db
+			.update(visitaLembrete)
+			.set({ estado: 'ENVIANDO', reivindicadoEm: horasAntes(1) })
+			.where(eq(visitaLembrete.id, lembreteId))
+
+		const saida = await rodar.execute({}, sistema)
+
+		expect(saida.enviados).toBe(1)
+		expect(push.enviados).toHaveLength(1)
+		expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
+	})
+
+	it('não retoma o que outra execução acabou de tomar', async () => {
+		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+		const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+		await db
+			.update(visitaLembrete)
+			.set({ estado: 'ENVIANDO', reivindicadoEm: new Date(AGORA.getTime() - 60_000) })
+			.where(eq(visitaLembrete.id, lembreteId))
+
+		const saida = await rodar.execute({}, sistema)
+
+		expect(saida.enviados).toBe(0)
+		expect(push.enviados).toHaveLength(0)
+		expect((await estadoDo(lembreteId))?.estado).toBe('ENVIANDO')
 	})
 
 	it('visita já realizada não gera aviso', async () => {

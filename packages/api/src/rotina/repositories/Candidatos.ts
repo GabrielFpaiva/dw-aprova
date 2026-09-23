@@ -47,8 +47,11 @@ export abstract class Candidatos {
 	abstract clientesSemContato(limite: Date): Promise<ClienteSemContato[]>
 	/** Os `ENVIANDO` nascidos antes de `limite` — uploads que o navegador nunca confirmou. */
 	abstract anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]>
-	/** Os avisos de visita `PENDENTE` com `enviar_em` já vencido em `agora`. */
-	abstract lembretesDevidos(agora: Date): Promise<LembreteDevido[]>
+	/**
+	 * Os avisos de visita devidos: os `PENDENTE` com `enviar_em` vencido, mais os `ENVIANDO` que
+	 * alguém tomou antes de `limiteDaReivindicacao` e nunca concluiu — processo que caiu no meio.
+	 */
+	abstract lembretesDevidos(agora: Date, limiteDaReivindicacao: Date): Promise<LembreteDevido[]>
 }
 
 const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
@@ -142,7 +145,7 @@ export class DrizzleCandidatos extends Candidatos {
 	 * acontecer. O `AVISO_CANCELAMENTO` é a exceção: ele existe justamente para a visita
 	 * `CANCELADA`, e precisa sair.
 	 */
-	async lembretesDevidos(agora: Date): Promise<LembreteDevido[]> {
+	async lembretesDevidos(agora: Date, limiteDaReivindicacao: Date): Promise<LembreteDevido[]> {
 		const { rows } = await db.execute<{
 			id: string
 			visita_id: string
@@ -156,7 +159,10 @@ export class DrizzleCandidatos extends Candidatos {
 				v.motivo_encerramento
 			from visita_lembrete l
 			join visita v on v.id = l.visita_id
-			where l.estado = 'PENDENTE'
+			where (
+					l.estado = 'PENDENTE'
+					or (l.estado = 'ENVIANDO' and l.reivindicado_em < ${limiteDaReivindicacao.toISOString()})
+				)
 				and (
 					v.estado = 'AGENDADA'
 					or (v.estado = 'CANCELADA' and l.tipo = 'AVISO_CANCELAMENTO')

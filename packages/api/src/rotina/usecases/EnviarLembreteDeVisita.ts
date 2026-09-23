@@ -27,6 +27,8 @@ export const EnviarLembreteDeVisitaInputSchema = z.object({
 	tipo: z.enum(['CONFIRMACAO', 'LEMBRETE_24H', 'LEMBRETE_2H', 'AVISO_ALTERACAO', 'AVISO_CANCELAMENTO']),
 	inicioEm: z.coerce.date(),
 	atrasoHoras: z.number().int().min(0),
+	/** Reivindicação anterior a isto conta como abandonada e pode ser retomada. */
+	limiteDaReivindicacao: z.coerce.date(),
 	/** O que a equipe escreveu ao cancelar. É o que o cliente lê no aviso. */
 	motivo: z.string().nullable().default(null),
 })
@@ -82,11 +84,16 @@ function texto(tipo: string, inicioEm: Date, motivo: string | null): { titulo: s
 /**
  * Entrega um aviso de visita nos aparelhos do cliente.
  *
- * **Reivindica a linha antes de enviar.** `PENDENTE` vira `ENVIADO` numa escrita condicional,
- * e só quem ganhou essa escrita manda push. Marcar depois do envio deixaria duas execuções
- * sobrepostas mandarem a mesma mensagem, e deixaria o aviso de uma visita recém-cancelada
- * sair antes de alguém descobrir que a linha não era mais `PENDENTE` — push não tem desfazer.
- * Perdeu a corrida, devolve `reivindicado: false` e não envia nada.
+ * **Reivindica a linha antes de enviar.** A linha vai a `ENVIANDO` numa escrita condicional, e
+ * só quem ganhou essa escrita manda push. Perdeu a corrida, devolve `reivindicado: false` e não
+ * envia nada.
+ *
+ * O estado de trabalho existe porque push não tem desfazer, e os dois atalhos perdem mensagem:
+ * marcar `ENVIADO` **depois** do envio deixa duas execuções sobrepostas mandarem a mesma coisa,
+ * e deixa o aviso de uma visita recém-cancelada sair antes de alguém descobrir; marcar `ENVIADO`
+ * **antes** perde o aviso em silêncio se o processo cair entre a marcação e o envio — a linha
+ * fica fechada e a mensagem nunca saiu. Com `ENVIANDO` e prazo, a rodada seguinte retoma o que
+ * ficou pelo caminho.
  *
  * **Desfechos:**
  *
@@ -127,7 +134,9 @@ export class EnviarLembreteDeVisita extends Handler<
 		const vazio = { aparelhos: 0, entregues: 0, atrasado: false, reivindicado: false }
 
 		/** Antes de qualquer efeito externo: ou esta execução é dona do aviso, ou ela sai. */
-		if (!(await this.lembretes.reivindicar(input.lembreteId, new Date()))) return vazio
+		if (!(await this.lembretes.reivindicar(input.lembreteId, new Date(), input.limiteDaReivindicacao))) {
+			return vazio
+		}
 
 		const atrasado = input.atrasoHoras > MAXIMO_DE_ATRASO_HORAS
 		const aparelhos = atrasado ? [] : await this.dispositivos.doCliente(input.clienteId)
@@ -162,6 +171,7 @@ export class EnviarLembreteDeVisita extends Handler<
 		}
 
 		return this.withTransaction(ctx, async tx => {
+			await this.lembretes.concluir(input.lembreteId, new Date(), tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'visita',
 				entidadeId: input.visitaId,
