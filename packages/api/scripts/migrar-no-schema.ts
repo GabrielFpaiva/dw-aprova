@@ -42,6 +42,14 @@ const REVOKE_DAS_ROLES_DO_SUPABASE = /^REVOKE [^;]* FROM (?:authenticated|anon|s
 const temRolesDoSupabase =
 	(await cliente.query(`SELECT 1 FROM pg_roles WHERE rolname = 'authenticated'`)).rowCount === 1
 
+// O agendamento das rotinas (migration 0017) é do Supabase: `pg_cron` e `pg_net` não existem num
+// Postgres comum, e instalar extensão mexeria no servidor inteiro. Sem elas, os comandos que as
+// criam ou usam saem — e só eles; tabela, coluna e índice da mesma migration continuam. A rotina
+// em si é testada chamando o usecase, não pelo agendador.
+const COMANDO_DO_AGENDADOR = /CREATE EXTENSION[^;]*\b(?:pg_cron|pg_net)\b|\bcron\.schedule\(/
+const temAgendador =
+	(await cliente.query(`SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron'`)).rowCount === 1
+
 for (const { tag } of jornal.entries) {
 	if (feitas.has(tag)) continue
 	const original = readFileSync(join(pasta, `${tag}.sql`), 'utf8')
@@ -51,7 +59,9 @@ for (const { tag } of jornal.entries) {
 	await cliente.query('BEGIN')
 	try {
 		for (const comando of sql.split('--> statement-breakpoint')) {
-			if (comando.trim()) await cliente.query(comando)
+			if (!comando.trim()) continue
+			if (!temAgendador && COMANDO_DO_AGENDADOR.test(comando)) continue
+			await cliente.query(comando)
 		}
 		await cliente.query(`INSERT INTO "${schema}"."__migracoes" (tag, hash) VALUES ($1, $2)`, [
 			tag,
