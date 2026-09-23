@@ -13,12 +13,18 @@ import { SITUACOES_VIVAS, SituacaoDocumento } from './SituacaoDocumento'
  * schema Drizzle, no mesmo espírito de `negociacao/enums/EtapaNegociacao.test.ts`.
  */
 describe('SituacaoDocumento', () => {
-	it('SITUACOES_VIVAS e o literal DEVOLVIDO particionam o enum — nada sobra, nada falta', () => {
+	/**
+	 * Antes este teste somava o literal `'DEVOLVIDO'` às vivas. Com `ABANDONADO` isso passaria a
+	 * mentir, então a partição é provada contra a lista do schema — que é de onde o predicado do
+	 * índice parcial sai. Assim, acrescentar uma situação sem classificá-la quebra aqui.
+	 */
+	it('SITUACOES_VIVAS e SITUACOES_NAO_VIVAS particionam o enum — nada sobra, nada falta', () => {
 		const vivas = [...SITUACOES_VIVAS]
+		const naoVivas: string[] = [...SITUACOES_NAO_VIVAS]
 		const todas = Object.values(SituacaoDocumento)
 
-		expect(vivas).not.toContain('DEVOLVIDO')
-		expect([...vivas, 'DEVOLVIDO'].sort()).toEqual([...todas].sort())
+		expect(vivas.filter(viva => naoVivas.includes(viva))).toEqual([])
+		expect([...vivas, ...naoVivas].sort()).toEqual([...todas].sort())
 	})
 
 	it('as situações que o domínio não considera vivas são as que o schema exclui do índice', () => {
