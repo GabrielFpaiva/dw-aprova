@@ -110,6 +110,22 @@ export const DADOS_POR_ACAO = {
 		antes: z.record(z.string(), z.number()),
 		depois: z.record(z.string(), z.number()),
 	}),
+	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
+	// do pedido, e o complemento da recusa também
+	registrar_pedido_titular: z.object({ tipo: z.string(), canal: z.string() }),
+	confirmar_identidade_do_titular: z.object({ meio: z.string() }),
+	iniciar_analise_do_pedido: z.object({}),
+	pausar_pedido_titular: z.object({}),
+	retomar_pedido_titular: z.object({}),
+	comentar_pedido_titular: z.object({}),
+	/** Os nomes dos campos, nunca os valores. `correspondenteId` é quem a regra avisa (`AVISO_LGPD`). */
+	corrigir_dados_do_titular: z.object({
+		campos: z.array(z.string()),
+		correspondenteId: z.string().nullable(),
+	}),
+	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
+	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
+	reenviar_resposta_ao_titular: z.object({}),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO

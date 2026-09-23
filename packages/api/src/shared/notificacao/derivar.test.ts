@@ -320,4 +320,36 @@ describe('notificação · derivada do evento de auditoria', () => {
 		await gravar('liberar_continuacao', 'lead', randomUUID(), { motivo: 'quitou' }, corretor)
 		expect(await notificacoes()).toEqual([])
 	})
+
+	describe('correção de dados a pedido do titular', () => {
+		it('avisa o correspondente, com e-mail mesmo com o tipo desligado', async () => {
+			await db
+				.insert(preferenciaNotificacao)
+				.values({ usuarioId: CORRESPONDENTE_ID, tiposSemEmail: ['AVISO_LGPD'], frequencia: 'RESUMO_DIARIO' })
+			const dados = { campos: ['email', 'endereco'], correspondenteId: CORRESPONDENTE_ID }
+			const pendentes = await gravar(
+				'corrigir_dados_do_titular',
+				'pedido_titular',
+				randomUUID(),
+				dados,
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.email])).toEqual([
+				[CORRESPONDENTE_ID, 'AVISO_LGPD', 'PENDENTE'],
+			])
+			expect(linhas[0]?.titulo).toBe('Dados do cliente corrigidos')
+			expect(linhas[0]?.descricao).toBe(
+				'Thiago Souza: e-mail e endereço corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.',
+			)
+			expect(pendentes).toEqual([linhas[0]?.id as string])
+		})
+
+		it('sem correspondente, não avisa ninguém', async () => {
+			const dados = { campos: ['nome'], correspondenteId: null }
+			await gravar('corrigir_dados_do_titular', 'pedido_titular', randomUUID(), dados, admin)
+			expect(await notificacoes()).toEqual([])
+		})
+	})
 })

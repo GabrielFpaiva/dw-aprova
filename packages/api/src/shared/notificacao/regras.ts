@@ -19,6 +19,7 @@ import {
 	diaEMes,
 	etapaDoProcesso,
 	juntar,
+	listarCampos,
 	rotuloDocumento,
 	rotuloSolicitacao,
 	tituloDoRetorno,
@@ -218,7 +219,24 @@ const clienteSemContato: Regra = async (evento, _autor, tx) => {
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
+/**
+ * A correção a pedido do titular com processo ativo: o correspondente precisa atualizar na Caixa o
+ * que já mandou (P.O., 5.2). Diz quais campos, não os valores — ele abre o cliente para ver. Quem é
+ * o correspondente o usecase já decidiu e gravou em `dados`; sem ele, ninguém é avisado.
+ */
+const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
+	const { campos, correspondenteId } = evento.dados as { campos: string[]; correspondenteId: string | null }
+	if (!correspondenteId) return null
+	return {
+		tipo: 'AVISO_LGPD',
+		titulo: 'Dados do cliente corrigidos',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)}: ${listarCampos(campos)} corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.`,
+		destinatarios: await responsavelOuAdministradores(correspondenteId, tx),
+	}
+}
+
 export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
+	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
 	confirmar_documento_do_onboarding: documentoParaRevisar,
 	registrar_retorno: retornoDaCaixa,

@@ -73,3 +73,17 @@ export function diaEMes(instante: Date): string {
 export function juntar(...partes: (string | null)[]): string {
 	return partes.filter((parte): parte is string => Boolean(parte)).join(' · ')
 }
+
+const ROTULO_CAMPO: Record<string, string> = {
+	nome: 'nome',
+	email: 'e-mail',
+	telefone: 'telefone',
+	endereco: 'endereço',
+}
+
+/** "e-mail", "nome e e-mail", "nome, telefone e endereço". */
+export function listarCampos(campos: readonly string[]): string {
+	const rotulos = campos.map(campo => ROTULO_CAMPO[campo] ?? campo)
+	if (rotulos.length <= 1) return rotulos.join('')
+	return `${rotulos.slice(0, -1).join(', ')} e ${rotulos.at(-1)}`
+}

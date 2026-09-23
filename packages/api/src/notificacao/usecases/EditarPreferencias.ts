@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PreferenciaRepository } from '@notificacao/repositories'
 import { PAPEIS_INTERNOS } from '@shared/auth'
-import { TIPOS_NOTIFICACAO } from '@shared/notificacao'
+import { TIPOS_COM_PREFERENCIA } from '@shared/notificacao'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -25,7 +25,7 @@ export class EditarPreferencias extends Handler<typeof PreferenciasSchema, typeo
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuarioId = ctx.usuario!.id
-		const tiposSemEmail = TIPOS_NOTIFICACAO.filter(tipo => !input.emailPorTipo[tipo])
+		const tiposSemEmail = TIPOS_COM_PREFERENCIA.filter(tipo => !input.emailPorTipo[tipo])
 
 		return this.withTransaction(ctx, async tx => {
 			await this.preferencias.salvar(usuarioId, { tiposSemEmail, frequencia: input.frequencia }, tx)
