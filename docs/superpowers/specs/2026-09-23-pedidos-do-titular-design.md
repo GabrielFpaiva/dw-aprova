@@ -133,8 +133,8 @@ RECEBIDO ──confirmar identidade──▶ IDENTIDADE_CONFIRMADA ──iniciar
 - **Corrigir dados** só em `EM_ANALISE` e só em pedido `CORRECAO`. Pode ser feito mais de uma vez
   antes de responder.
 
-O relógio é injetado (`Relogio`, hoje em `hub/objects/`, sobe para `shared/`) para o teste do prazo
-não depender da hora da máquina. O dia é contado no fuso `America/Fortaleza`, o mesmo do carimbo da
+Cada transição recebe `agora` como parâmetro (padrão `new Date()`), como `AcessoAoDocumento`, para o
+teste do prazo não depender da hora da máquina. As leituras usam o `Relogio` do `hub/`. O dia é contado no fuso `America/Fortaleza`, o mesmo do carimbo da
 `C07`: "vence em 2 dias" compara datas civis desse fuso.
 
 ## A API
