@@ -27,6 +27,7 @@ const toEntity = (row: Row): Cliente =>
 		nome: row.nome,
 		email: row.email,
 		telefone: row.telefone,
+		endereco: row.endereco,
 		corretorId: row.corretorId,
 		origem: row.origem,
 	})
@@ -138,6 +139,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			nome: entity.nome,
 			email: entity.email,
 			telefone: entity.telefone,
+			endereco: entity.endereco,
 			corretorId: entity.corretorId?.value ?? null,
 			updatedAt: new Date(),
 		}
@@ -163,6 +165,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 				nome: entity.nome,
 				email: entity.email,
 				telefone: entity.telefone,
+				endereco: entity.endereco,
 				corretorId: entity.corretorId?.value ?? null,
 				origem: entity.origem,
 			})

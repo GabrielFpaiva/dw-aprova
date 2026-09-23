@@ -5,18 +5,12 @@ import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth/Papel'
-import { CPFSchema, EmailSchema } from '@shared/objects'
+import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-
-/** Só dígitos, com DDD: 10 (fixo) ou 11 (celular). A máscara da tela não chega ao banco. */
-const TelefoneSchema = z
-	.string()
-	.transform(valor => valor.replace(/\D/g, ''))
-	.pipe(z.string().min(10).max(11))
 
 export const CadastrarClienteInputSchema = z.object({
 	nome: z.string().trim().min(2).max(120),

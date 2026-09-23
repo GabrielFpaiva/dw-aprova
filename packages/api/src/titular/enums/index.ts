@@ -81,4 +81,4 @@ export const ESTADOS_PAUSAVEIS: ReadonlySet<EstadoPedido> = new Set([
 /** Dias corridos, iguais para todos os tipos (P.O., 3.1). */
 export const PRAZO_EM_DIAS = 15
 
-export type CampoCorrigivel = 'nome' | 'email' | 'telefone' | 'endereco'
+export type { CampoDoCadastro as CampoCorrigivel } from '@cliente/entities'

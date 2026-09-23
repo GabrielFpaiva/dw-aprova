@@ -6,12 +6,17 @@ import { BaseError } from '@shared/types/BaseError'
 /** `APP`: o CPF digitado no app. `HUB`: o cadastro manual da A14, que não tem jornada. */
 export type OrigemCliente = 'APP' | 'HUB'
 
+/** O que o titular pode pedir para corrigir (P.O., 5.1). CPF não entra: é a identidade no sistema. */
+export type CampoDoCadastro = 'nome' | 'email' | 'telefone' | 'endereco'
+
 export interface ClienteProps {
 	id: string
 	cpf: string
 	nome: string | null
 	email: string | null
 	telefone: string | null
+	/** Opcional na restauração: nenhum fluxo coleta endereço, só a correção a pedido do titular. */
+	endereco?: string | null
 	corretorId: string | null
 	/** Opcional na restauração: quem não diz é cliente do app, como todo cliente de antes da A14. */
 	origem?: OrigemCliente
@@ -32,6 +37,7 @@ export class Cliente extends AggregateRoot {
 		private telefoneAtual: string | null,
 		private corretorAtual: Id | null,
 		readonly origem: OrigemCliente,
+		private enderecoAtual: string | null,
 	) {
 		super(id)
 	}
@@ -53,6 +59,7 @@ export class Cliente extends AggregateRoot {
 			null,
 			corretorId ? new Id(corretorId) : null,
 			origem,
+			null,
 		)
 	}
 
@@ -65,7 +72,21 @@ export class Cliente extends AggregateRoot {
 			props.telefone,
 			props.corretorId ? new Id(props.corretorId) : null,
 			props.origem ?? 'APP',
+			props.endereco ?? null,
 		)
+	}
+
+	props(): ClienteProps {
+		return {
+			id: this.id.value,
+			cpf: this.cpf.value,
+			nome: this.nomeAtual,
+			email: this.emailAtual,
+			telefone: this.telefoneAtual,
+			endereco: this.enderecoAtual,
+			corretorId: this.corretorAtual?.value ?? null,
+			origem: this.origem,
+		}
 	}
 
 	get nome(): string | null {
@@ -80,6 +101,10 @@ export class Cliente extends AggregateRoot {
 		return this.telefoneAtual
 	}
 
+	get endereco(): string | null {
+		return this.enderecoAtual
+	}
+
 	get corretorId(): Id | null {
 		return this.corretorAtual
 	}
@@ -89,6 +114,28 @@ export class Cliente extends AggregateRoot {
 		if (nome !== undefined) this.nomeAtual = nome
 		if (email !== undefined) this.emailAtual = email
 		if (telefone !== undefined) this.telefoneAtual = telefone
+	}
+
+	/**
+	 * A correção a pedido do titular (LGPD). Devolve só o que mudou de fato: o pedido registra os
+	 * campos corrigidos, e um campo reenviado igual não é correção. A normalização (e-mail em
+	 * minúsculas, telefone só dígitos) é da entrada do usecase, como no `CadastrarCliente`.
+	 */
+	corrigirDados(dados: Partial<Record<CampoDoCadastro, string>>): CampoDoCadastro[] {
+		const atuais: Record<CampoDoCadastro, string | null> = {
+			nome: this.nomeAtual,
+			email: this.emailAtual,
+			telefone: this.telefoneAtual,
+			endereco: this.enderecoAtual,
+		}
+		const mudaram = (Object.keys(atuais) as CampoDoCadastro[]).filter(
+			campo => dados[campo] !== undefined && dados[campo] !== atuais[campo],
+		)
+		if (mudaram.includes('nome')) this.nomeAtual = dados.nome as string
+		if (mudaram.includes('email')) this.emailAtual = dados.email as string
+		if (mudaram.includes('telefone')) this.telefoneAtual = dados.telefone as string
+		if (mudaram.includes('endereco')) this.enderecoAtual = dados.endereco as string
+		return mudaram
 	}
 
 	/**
