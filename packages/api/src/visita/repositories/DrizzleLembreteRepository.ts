@@ -3,7 +3,7 @@ import { visitaLembrete } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { EstadoLembrete, type TipoLembrete } from '@visita/enums'
 import type { Lembrete, LembreteDevido } from '@visita/objects'
-import { and, asc, eq, lt, or } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LembreteRepository } from './LembreteRepository'
 
@@ -41,24 +41,24 @@ export class DrizzleLembreteRepository extends LembreteRepository {
 	}
 
 	async reivindicar(lembreteId: string, agora: Date, limite: Date, tx?: Transaction): Promise<boolean> {
-		const linhas = await (tx ?? db)
-			.update(visitaLembrete)
-			.set({ estado: EstadoLembrete.ENVIANDO, reivindicadoEm: agora })
-			.where(
-				and(
-					eq(visitaLembrete.id, lembreteId),
-					or(
-						eq(visitaLembrete.estado, EstadoLembrete.PENDENTE),
-						and(
-							eq(visitaLembrete.estado, EstadoLembrete.ENVIANDO),
-							lt(visitaLembrete.reivindicadoEm, limite),
-						),
-					),
-				),
-			)
-			.returning({ id: visitaLembrete.id })
+		const { rows } = await (tx ?? db).execute<{ id: string }>(sql`
+			update visita_lembrete l
+			set estado = 'ENVIANDO', reivindicado_em = ${agora.toISOString()}
+			from visita v
+			where v.id = l.visita_id
+				and l.id = ${lembreteId}
+				and (
+					l.estado = 'PENDENTE'
+					or (l.estado = 'ENVIANDO' and l.reivindicado_em < ${limite.toISOString()})
+				)
+				and (
+					v.estado = 'AGENDADA'
+					or (v.estado = 'CANCELADA' and l.tipo = 'AVISO_CANCELAMENTO')
+				)
+			returning l.id
+		`)
 
-		return linhas.length > 0
+		return rows.length > 0
 	}
 
 	async concluir(lembreteId: string, quando: Date, tx?: Transaction): Promise<void> {

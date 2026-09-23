@@ -1,7 +1,7 @@
 import { db } from '@shared/db/drizzle'
 import { dispositivo } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type Dispositivo, DispositivoRepository, type PlataformaDispositivo } from './DispositivoRepository'
 
@@ -61,5 +61,20 @@ export class DrizzleDispositivoRepository extends DispositivoRepository {
 
 	async descartar(token: string, tx?: Transaction): Promise<void> {
 		await (tx ?? db).delete(dispositivo).where(eq(dispositivo.token, token))
+	}
+
+	async podarExcedentes(clienteId: string, limite: number, tx?: Transaction): Promise<number> {
+		const { rows } = await (tx ?? db).execute<{ id: string }>(sql`
+			delete from dispositivo
+			where id in (
+				select id from dispositivo
+				where cliente_id = ${clienteId}
+				order by visto_em desc, id desc
+				offset ${limite}
+			)
+			returning id
+		`)
+
+		return rows.length
 	}
 }

@@ -4,6 +4,8 @@ import { Relogio } from '@hub/objects'
 import { Candidatos } from '@rotina/repositories'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LembreteRepository } from '@visita/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -56,6 +58,7 @@ export class RodarLembretes extends Handler<
 	constructor(
 		private readonly candidatos: Candidatos,
 		private readonly relogio: Relogio,
+		private readonly lembretes: LembreteRepository,
 		private readonly enviar: EnviarLembreteDeVisita,
 	) {
 		super()
@@ -68,8 +71,18 @@ export class RodarLembretes extends Handler<
 		const limiteDaReivindicacao = new Date(agora.getTime() - PRAZO_DA_REIVINDICACAO_MS)
 
 		for (const l of await this.candidatos.lembretesDevidos(agora, limiteDaReivindicacao)) {
+			/**
+			 * A reivindicação mora aqui, e não no usecase que envia, porque aquele declara
+			 * `auditoria = 'registra'`: um caminho que sai sem gravar evento — perdeu a corrida —
+			 * estouraria `AUDITORIA_NAO_REGISTRADA` e viraria falha em vez de pulado.
+			 */
+			if (!(await this.lembretes.reivindicar(l.lembreteId, agora, limiteDaReivindicacao))) {
+				contagem.pulados += 1
+				continue
+			}
+
 			try {
-				const saida = await this.enviar.execute(
+				await this.enviar.execute(
 					{
 						lembreteId: l.lembreteId,
 						visitaId: l.visitaId,
@@ -77,14 +90,12 @@ export class RodarLembretes extends Handler<
 						tipo: l.tipo as 'CONFIRMACAO',
 						inicioEm: l.inicioEm,
 						motivo: l.motivo,
-						limiteDaReivindicacao,
 						atrasoHoras: Math.floor((agora.getTime() - l.enviarEm.getTime()) / HORA_MS),
 					},
 					ctx,
 				)
 
-				if (saida.reivindicado) contagem.enviados += 1
-				else contagem.pulados += 1
+				contagem.enviados += 1
 			} catch (erro) {
 				contagem.falhas += 1
 				console.error('lembretes: falha ao entregar', { lembreteId: l.lembreteId, erro })

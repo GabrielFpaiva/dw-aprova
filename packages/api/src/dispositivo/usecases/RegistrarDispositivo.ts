@@ -7,12 +7,26 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
+/**
+ * Quantos aparelhos um cliente mantém ao mesmo tempo.
+ *
+ * Cinco cobre celular, tablet e web com folga para quem troca de aparelho sem deslogar do
+ * antigo. O teto existe porque `POST /dispositivos` aceita qualquer string como token e não
+ * tem limite de chamadas: sem ele, um token de cliente cria linhas sem fim, e cada linha vira
+ * uma chamada ao FCM em todo aviso daquela pessoa.
+ */
+const MAXIMO_DE_APARELHOS = 5
+
 export const RegistrarDispositivoInputSchema = z.object({
 	token: z.string().min(1).max(4096),
 	plataforma: z.enum(['ANDROID', 'IOS', 'WEB']),
 })
 
-export const RegistrarDispositivoOutputSchema = z.object({ registrado: z.literal(true) })
+export const RegistrarDispositivoOutputSchema = z.object({
+	registrado: z.literal(true),
+	/** Aparelhos antigos descartados por causa do teto. */
+	podados: z.number(),
+})
 
 /**
  * O app diz onde o cliente recebe push.
@@ -24,6 +38,10 @@ export const RegistrarDispositivoOutputSchema = z.object({ registrado: z.literal
  *
  * Registrar duas vezes o mesmo token é esperado: o FCM rotaciona, e o app manda no início de
  * cada sessão. A segunda vez reaponta o aparelho e carimba `visto_em`, sem criar linha nova.
+ *
+ * Passar de {@link MAXIMO_DE_APARELHOS} descarta os de `visto_em` mais antigo, em vez de recusar
+ * o novo: trocar de celular tem que funcionar sem ninguém limpar nada, e o aparelho que a pessoa
+ * está usando agora é sempre o mais recente.
  */
 @injectable()
 export class RegistrarDispositivo extends Handler<
@@ -54,14 +72,16 @@ export class RegistrarDispositivo extends Handler<
 			)
 
 			/** O token do aparelho não entra no dado auditado: é credencial de entrega. */
+			const podados = await this.dispositivos.podarExcedentes(ctx.clienteId, MAXIMO_DE_APARELHOS, tx)
+
 			await this.auditar(tx, ctx, {
 				entidade: 'dispositivo',
 				entidadeId: ctx.clienteId,
 				clienteId: ctx.clienteId,
-				dados: { plataforma: input.plataforma, reaproveitado },
+				dados: { plataforma: input.plataforma, reaproveitado, podados },
 			})
 
-			return { registrado: true as const }
+			return { registrado: true as const, podados }
 		})
 	}
 }

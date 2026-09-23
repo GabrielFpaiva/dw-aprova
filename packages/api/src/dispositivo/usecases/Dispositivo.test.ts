@@ -80,8 +80,8 @@ describe('dispositivo do cliente', () => {
 
 		const eventos = await eventosDe('registrar_dispositivo')
 		expect(eventos).toHaveLength(2)
-		expect(eventos[0]?.dados).toEqual({ plataforma: 'WEB', reaproveitado: false })
-		expect(eventos[1]?.dados).toEqual({ plataforma: 'WEB', reaproveitado: true })
+		expect(eventos[0]?.dados).toEqual({ plataforma: 'WEB', reaproveitado: false, podados: 0 })
+		expect(eventos[1]?.dados).toEqual({ plataforma: 'WEB', reaproveitado: true, podados: 0 })
 		expect(JSON.stringify(eventos)).not.toContain(TOKEN)
 	})
 
@@ -102,6 +102,32 @@ describe('dispositivo do cliente', () => {
 
 		expect((error as { code?: string })?.code).toBe('DISPOSITIVO_NAO_ENCONTRADO')
 		expect(await repositorio.doCliente(CLIENTE_ID)).toHaveLength(1)
+	})
+
+	/**
+	 * `POST /dispositivos` aceita qualquer string como token e não tem limite de chamadas. Sem
+	 * teto, um token de cliente encheria a tabela e cada linha viraria uma chamada ao FCM em todo
+	 * aviso daquela pessoa.
+	 */
+	it('mantém no máximo cinco aparelhos, descartando os mais antigos', async () => {
+		for (let i = 1; i <= 7; i += 1) {
+			await registrar.execute({ token: `token-${i}`, plataforma: 'ANDROID' }, { clienteId: CLIENTE_ID })
+		}
+
+		const guardados = await repositorio.doCliente(CLIENTE_ID)
+		expect(guardados).toHaveLength(5)
+		expect(guardados.map(d => d.token)).not.toContain('token-1')
+		expect(guardados.map(d => d.token)).toContain('token-7')
+	})
+
+	it('a poda aparece na auditoria', async () => {
+		for (let i = 1; i <= 6; i += 1) {
+			await registrar.execute({ token: `token-${i}`, plataforma: 'ANDROID' }, { clienteId: CLIENTE_ID })
+		}
+
+		const eventos = await eventosDe('registrar_dispositivo')
+		expect(eventos.at(-1)?.dados).toMatchObject({ podados: 1 })
+		expect(eventos.at(0)?.dados).toMatchObject({ podados: 0 })
 	})
 
 	it('sem token de cliente não registra', async () => {

@@ -35,6 +35,17 @@ export abstract class DispositivoRepository {
 	abstract doCliente(clienteId: string, tx?: Transaction): Promise<Dispositivo[]>
 
 	/**
+	 * Mantém no máximo `limite` aparelhos por cliente, descartando os de `visto_em` mais antigo.
+	 * Devolve quantos saíram.
+	 *
+	 * Sem isto a tabela não tem teto: quem tem um token de cliente pode mandar strings diferentes
+	 * em `POST /dispositivos` indefinidamente, e cada linha vira uma chamada ao FCM em todo aviso
+	 * daquele cliente. Podar o mais antigo em vez de recusar o novo é o que não quebra o caso
+	 * real — trocar de celular deve funcionar sem ninguém limpar nada.
+	 */
+	abstract podarExcedentes(clienteId: string, limite: number, tx?: Transaction): Promise<number>
+
+	/**
 	 * Apaga por token, sem cliente: é o que o consumidor chama quando o transporte responde
 	 * que aquele aparelho não existe mais. Não é ação de ninguém, é limpeza.
 	 */

@@ -27,8 +27,6 @@ export const EnviarLembreteDeVisitaInputSchema = z.object({
 	tipo: z.enum(['CONFIRMACAO', 'LEMBRETE_24H', 'LEMBRETE_2H', 'AVISO_ALTERACAO', 'AVISO_CANCELAMENTO']),
 	inicioEm: z.coerce.date(),
 	atrasoHoras: z.number().int().min(0),
-	/** Reivindicação anterior a isto conta como abandonada e pode ser retomada. */
-	limiteDaReivindicacao: z.coerce.date(),
 	/** O que a equipe escreveu ao cancelar. É o que o cliente lê no aviso. */
 	motivo: z.string().nullable().default(null),
 })
@@ -38,8 +36,6 @@ export const EnviarLembreteDeVisitaOutputSchema = z.object({
 	entregues: z.number(),
 	/** Fechado sem enviar porque venceu há tempo demais. */
 	atrasado: z.boolean(),
-	/** Falso quando outra execução levou o aviso, ou a visita foi cancelada no meio. */
-	reivindicado: z.boolean(),
 })
 
 function quando(inicioEm: Date): string {
@@ -84,16 +80,12 @@ function texto(tipo: string, inicioEm: Date, motivo: string | null): { titulo: s
 /**
  * Entrega um aviso de visita nos aparelhos do cliente.
  *
- * **Reivindica a linha antes de enviar.** A linha vai a `ENVIANDO` numa escrita condicional, e
- * só quem ganhou essa escrita manda push. Perdeu a corrida, devolve `reivindicado: false` e não
- * envia nada.
- *
- * O estado de trabalho existe porque push não tem desfazer, e os dois atalhos perdem mensagem:
- * marcar `ENVIADO` **depois** do envio deixa duas execuções sobrepostas mandarem a mesma coisa,
- * e deixa o aviso de uma visita recém-cancelada sair antes de alguém descobrir; marcar `ENVIADO`
- * **antes** perde o aviso em silêncio se o processo cair entre a marcação e o envio — a linha
- * fica fechada e a mensagem nunca saiu. Com `ENVIANDO` e prazo, a rodada seguinte retoma o que
- * ficou pelo caminho.
+ * **Chega aqui já reivindicado.** Quem toma a linha é o `RodarLembretes`, antes de chamar este
+ * usecase, e por dois motivos. O primeiro é de corrida: push não tem desfazer, então a linha
+ * precisa ser tomada antes do efeito externo. O segundo é do `Handler`: `auditoria = 'registra'`
+ * exige que toda execução grave um evento, e um caminho que sai sem fazer nada — porque outra
+ * execução levou o aviso — estouraria `AUDITORIA_NAO_REGISTRADA` e seria contado como falha.
+ * Reivindicar fora mantém este usecase com um caminho só, que sempre audita.
  *
  * **Desfechos:**
  *
@@ -131,13 +123,6 @@ export class EnviarLembreteDeVisita extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const vazio = { aparelhos: 0, entregues: 0, atrasado: false, reivindicado: false }
-
-		/** Antes de qualquer efeito externo: ou esta execução é dona do aviso, ou ela sai. */
-		if (!(await this.lembretes.reivindicar(input.lembreteId, new Date(), input.limiteDaReivindicacao))) {
-			return vazio
-		}
-
 		const atrasado = input.atrasoHoras > MAXIMO_DE_ATRASO_HORAS
 		const aparelhos = atrasado ? [] : await this.dispositivos.doCliente(input.clienteId)
 		let entregues = 0
@@ -179,7 +164,7 @@ export class EnviarLembreteDeVisita extends Handler<
 				dados: { tipo: input.tipo, aparelhos: aparelhos.length, entregues, atrasado },
 			})
 
-			return { aparelhos: aparelhos.length, entregues, atrasado, reivindicado: true }
+			return { aparelhos: aparelhos.length, entregues, atrasado }
 		})
 	}
 }

@@ -23,15 +23,15 @@ export abstract class LembreteRepository {
 	 * Toma o aviso para si **antes** de qualquer envio: a linha vai a `ENVIANDO` numa única
 	 * escrita condicional, e quem perder a corrida recebe `false` e não envia nada.
 	 *
-	 * Aceita duas origens: `PENDENTE`, o caso normal, e `ENVIANDO` cujo `reivindicado_em` é
-	 * anterior a `limite` — a linha que ficou pelo caminho quando o processo que a tomou morreu
-	 * antes de concluir. Sem esse segundo caso, uma queda entre reivindicar e enviar perderia o
-	 * aviso para sempre, em silêncio.
+	 * Três condições, todas na mesma escrita:
 	 *
-	 * Por que reivindicar antes, e não marcar depois: push é efeito externo e não tem desfazer.
-	 * Marcar no fim deixaria duas execuções sobrepostas mandarem a mesma mensagem, e deixaria um
-	 * aviso de visita recém-cancelada sair antes de a escrita descobrir que a linha não era mais
-	 * `PENDENTE`. A listagem é um retrato, não uma trava.
+	 * - a linha está `PENDENTE`, o caso normal;
+	 * - ou está `ENVIANDO` com `reivindicado_em` anterior a `limite` — a que ficou pelo caminho
+	 *   quando o processo que a tomou morreu antes de concluir. Sem isso, uma queda entre
+	 *   reivindicar e enviar perderia o aviso para sempre, em silêncio;
+	 * - **e a visita ainda admite este aviso.** A listagem é um retrato: `RegistrarDesfecho` pode
+	 *   ter encerrado a visita depois dela, e deixa o lembrete `PENDENTE` de propósito. Conferir
+	 *   só o estado da linha mandaria "sua visita é amanhã" para quem já visitou.
 	 */
 	abstract reivindicar(lembreteId: string, agora: Date, limite: Date, tx?: Transaction): Promise<boolean>
 

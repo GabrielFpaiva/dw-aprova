@@ -38,4 +38,11 @@ export class MockDispositivoRepository extends DispositivoRepository {
 	async descartar(token: string, _tx?: Transaction): Promise<void> {
 		this.porToken.delete(token)
 	}
+
+	async podarExcedentes(clienteId: string, limite: number): Promise<number> {
+		const doCliente = [...this.porToken.values()].filter(d => d.clienteId === clienteId)
+		const excedentes = doCliente.slice(limite)
+		for (const d of excedentes) this.porToken.delete(d.token)
+		return excedentes.length
+	}
 }

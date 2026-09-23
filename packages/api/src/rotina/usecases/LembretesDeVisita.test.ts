@@ -23,6 +23,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
+import { LembreteRepository } from '@visita/repositories'
 import { eq } from 'drizzle-orm'
 import { RodarLembretes } from './RodarLembretes'
 
@@ -50,6 +51,7 @@ describe('lembretes de visita', () => {
 	let rodar: RodarLembretes
 	let push: MockPushProvider
 	let dispositivos: DispositivoRepository
+	let lembretes: LembreteRepository
 	let unidadeId: string
 
 	/** Uma visita com um aviso na fila, vencido há `atraso` horas. */
@@ -103,6 +105,7 @@ describe('lembretes de visita', () => {
 		rodar = bed.resolve(RodarLembretes)
 		push = bed.resolve(PushProvider) as MockPushProvider
 		dispositivos = bed.resolve(DispositivoRepository)
+		lembretes = bed.resolve(LembreteRepository)
 	})
 
 	beforeEach(async () => {
@@ -212,6 +215,14 @@ describe('lembretes de visita', () => {
 
 		expect(uma.enviados + outra.enviados).toBe(1)
 		expect(push.enviados).toHaveLength(1)
+
+		/**
+		 * Quem perde a corrida sai por `pulados` ou nem chega a listar o candidato, dependendo de
+		 * quando cada consulta rodou — as duas saídas são legítimas. O que não pode acontecer é
+		 * virar `falhas`: era o que ocorria quando a reivindicação morava dentro do usecase
+		 * auditado, porque sair sem gravar evento estoura `AUDITORIA_NAO_REGISTRADA`.
+		 */
+		expect(uma.falhas + outra.falhas).toBe(0)
 	})
 
 	/**
@@ -246,6 +257,22 @@ describe('lembretes de visita', () => {
 		expect(saida.enviados).toBe(0)
 		expect(push.enviados).toHaveLength(0)
 		expect((await estadoDo(lembreteId))?.estado).toBe('ENVIANDO')
+	})
+
+	/**
+	 * A listagem é um retrato. `RegistrarDesfecho` pode encerrar a visita depois dela, e deixa o
+	 * lembrete `PENDENTE` de propósito — por isso a reivindicação confere a visita de novo, na
+	 * mesma escrita. Conferir só o estado da linha mandaria "sua visita é amanhã" para quem já
+	 * visitou.
+	 */
+	it('não reivindica aviso de visita encerrada depois da listagem', async () => {
+		const { lembreteId, visitaId } = await filaCom('LEMBRETE_24H', 1)
+		await db.update(visita).set({ estado: 'REALIZADA' }).where(eq(visita.id, visitaId))
+
+		const tomou = await lembretes.reivindicar(lembreteId, AGORA, horasAntes(1))
+
+		expect(tomou).toBe(false)
+		expect((await estadoDo(lembreteId))?.estado).toBe('PENDENTE')
 	})
 
 	it('visita já realizada não gera aviso', async () => {
