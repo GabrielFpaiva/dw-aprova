@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { RegistrarPedido } from './DialogosDoPedido'
 import { PedidosDoTitular } from './PedidosDoTitular'
 
 const meta: Meta<typeof PedidosDoTitular> = {
@@ -76,5 +77,25 @@ export const Padrao: StoryObj<typeof PedidosDoTitular> = {
 				estado: 'RESPONDIDO',
 			},
 		],
+	},
+}
+
+export const Registrando: StoryObj<typeof PedidosDoTitular> = {
+	name: 'A15.1 Registrar pedido',
+	parameters: { fidelity: { pen: 'j7t56h', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		dialogo: (
+			<RegistrarPedido
+				valores={{
+					titular: 'Ana Paula Santos · CPF •••.982.•••-••',
+					tipo: 'COPIA',
+					canal: 'WHATSAPP',
+					recebidoEm: '23/09/2026',
+					descricao: 'Quer uma cópia de todos os dados e documentos que a DW tem dele.',
+				}}
+				ajudaDoRecebimento="Quando o titular pediu. O prazo vence em 08/10/2026."
+			/>
+		),
 	},
 }

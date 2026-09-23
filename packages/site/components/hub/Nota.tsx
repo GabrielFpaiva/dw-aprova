@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
-export type TomNota = 'navy' | 'danger' | 'green' | 'info'
+export type TomNota = 'navy' | 'danger' | 'green' | 'info' | 'warn'
 
 /**
  * A caixa tonal de fim de formulário (C04 · Nota, A14 · Aviso): ícone de 18 e texto de 14, com

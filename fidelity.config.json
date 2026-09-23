@@ -193,6 +193,38 @@
 			{
 				"node": "LlKRv",
 				"label": "A15 · Pedidos do titular"
+			},
+			{
+				"node": "j7t56h",
+				"label": "A15.1 · Registrar pedido"
+			},
+			{
+				"node": "LLkFO",
+				"label": "A16.6 · Pedido recebido"
+			},
+			{
+				"node": "c41Nn",
+				"label": "A16.1 · Confirmar identidade"
+			},
+			{
+				"node": "YnG4w",
+				"label": "A16.2 · Pausar pedido"
+			},
+			{
+				"node": "B4eprU",
+				"label": "A16.3 · Pedido de correção"
+			},
+			{
+				"node": "RJzqU",
+				"label": "A16.4 · Enviar resposta"
+			},
+			{
+				"node": "rSouz",
+				"label": "A16.5 · Recusar pedido"
+			},
+			{
+				"node": "iYymZ",
+				"label": "A16.7 · Envio falhou"
 			}
 		]
 	}

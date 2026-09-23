@@ -7,8 +7,8 @@ export function ListaDados({
 	peso = 700,
 	rotuloFixo = false,
 }: {
-	/** `tom`: o valor em $danger — o prazo vencendo da A16. */
-	dados: { rotulo: string; valor: string; tom?: 'danger' }[]
+	/** `tom`: o valor em $danger (o prazo vencendo da A16) ou $text-muted (o que ainda falta). */
+	dados: { rotulo: string; valor: string; tom?: 'danger' | 'apagado' }[]
 	respiro?: 8 | 11
 	/** Peso do valor: 700 no A04/A08, 600 na C03 ("Sobre o arquivo"). */
 	peso?: 600 | 700

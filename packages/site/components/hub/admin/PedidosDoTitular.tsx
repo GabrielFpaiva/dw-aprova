@@ -1,4 +1,5 @@
 import { AlarmClock, CircleCheck, Funnel, Inbox, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -56,6 +57,8 @@ export interface PedidosDoTitularProps {
 	aoTrocarAba?: (aba: AbaDePedidos) => void
 	aoFiltrarTipo?: () => void
 	aoRegistrar?: () => void
+	/** O A15.1, por cima da fila. */
+	dialogo?: ReactNode
 }
 
 /** A15 · Admin — pedidos do titular (LlKRv). */
@@ -141,6 +144,7 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 					}))}
 				/>
 			</Painel>
+			{props.dialogo}
 		</TelaHub>
 	)
 }

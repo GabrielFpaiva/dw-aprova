@@ -1,0 +1,181 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { Ban, Pause, RotateCcw, Send, ShieldCheck } from 'lucide-react'
+import type { ComponentProps } from 'react'
+import { CorrecaoDeDados, DescricaoDoPedido, RespostaEnviada } from './ColunaDoPedido'
+import { ConfirmarIdentidade, PausarPedido, RecusarPedido, ResponderPedido } from './DialogosDoPedido'
+import { PedidoDoTitular } from './PedidoDoTitular'
+
+const meta: Meta<typeof PedidoDoTitular> = {
+	title: 'Hub/Admin/A16 Pedido do titular',
+	component: PedidoDoTitular,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+type Props = ComponentProps<typeof PedidoDoTitular>
+
+/** A16.6: "Com quem compartilhamos", recém-recebido, identidade ainda não conferida. */
+const recebido: Props = {
+	iniciais: 'GF',
+	titular: { iniciais: 'RM' },
+	titulo: 'Com quem compartilhamos · Rafael Menezes',
+	situacao: { texto: 'Vence em 13 dias · 06/10', tom: 'neutro' },
+	dados:
+		'Recebido em 21/09 por WhatsApp  ·  registrado por Gabriel Fernandes  ·  identidade ainda não conferida',
+	acoes: [
+		{ rotulo: 'Pausar', icone: Pause, variante: 'secundario' },
+		{ rotulo: 'Confirmar identidade', icone: ShieldCheck, variante: 'primario' },
+	],
+	pedido: [
+		{ rotulo: 'Tipo', valor: 'Com quem compartilhamos' },
+		{ rotulo: 'Canal', valor: 'WhatsApp' },
+		{ rotulo: 'Identidade', valor: 'Não conferida', tom: 'apagado' },
+		{ rotulo: 'Recebido em', valor: '21/09/2026' },
+		{ rotulo: 'Prazo', valor: '06/10/2026' },
+		{ rotulo: 'Titular', valor: 'Cliente · CPF •••.521.•••-••' },
+	],
+	historico: [
+		{ id: '1', rotulo: 'Recebido', quando: '21/09', tom: 'feito' },
+		{ id: '2', rotulo: 'Identidade confirmada', quando: 'pendente', tom: 'pendente', icone: ShieldCheck },
+		{ id: '3', rotulo: 'Resposta ao titular', quando: 'pendente', tom: 'pendente' },
+	],
+	children: (
+		<DescricaoDoPedido
+			subtitulo="Como chegou pelo WhatsApp, nas palavras dele"
+			descricao="Quero saber com quem vocês compartilham meus dados e os documentos que mandei para o financiamento."
+			nota="Confirme a identidade antes de responder: pelo contato cadastrado ou conferindo um documento."
+		/>
+	),
+}
+
+/** A16.3: correção em análise, com processo ativo na Caixa. */
+const correcao: Props = {
+	iniciais: 'GF',
+	titular: { iniciais: 'BF' },
+	titulo: 'Correção de dados · Bruna Ferraz',
+	situacao: { texto: 'Vence em 5 dias · 28/09', tom: 'info' },
+	dados:
+		'Recebido em 13/09 por telefone  ·  registrado por Gabriel Fernandes  ·  identidade conferida por documento',
+	acoes: [
+		{ rotulo: 'Pausar', icone: Pause, variante: 'secundario' },
+		{ rotulo: 'Recusar pedido', icone: Ban, variante: 'secundario' },
+		{ rotulo: 'Enviar resposta', icone: Send, variante: 'primario' },
+	],
+	pedido: [
+		{ rotulo: 'Tipo', valor: 'Correção' },
+		{ rotulo: 'Canal', valor: 'Telefone' },
+		{ rotulo: 'Identidade', valor: 'Documento conferido' },
+		{ rotulo: 'Recebido em', valor: '13/09/2026' },
+		{ rotulo: 'Prazo', valor: '28/09/2026' },
+		{ rotulo: 'Titular', valor: 'Cliente · CPF •••.093.•••-••' },
+	],
+	historico: [
+		{ id: '1', rotulo: 'Recebido', quando: '13/09', tom: 'feito' },
+		{ id: '2', rotulo: 'Identidade confirmada', quando: '13/09', tom: 'feito' },
+		{ id: '3', rotulo: 'Em análise', quando: '14/09', tom: 'atual' },
+		{ id: '4', rotulo: 'Resposta ao titular', quando: 'pendente', tom: 'pendente' },
+	],
+	children: (
+		<CorrecaoDeDados
+			valores={{
+				nome: 'Bruna Ferraz',
+				email: 'bruna.ferraz@gmail.com',
+				telefone: '(83) 9 8841-2207',
+				endereco: 'Rua das Trincheiras, 100 · Centro',
+			}}
+			aviso="Rodrigo Caldas, o correspondente, será avisado: há processo ativo na Caixa. O aviso fica no histórico."
+		/>
+	),
+}
+
+export const Recebido: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.6 Pedido recebido',
+	parameters: { fidelity: { pen: 'LLkFO', kind: 'screens' } },
+	args: recebido,
+}
+
+export const Correcao: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.3 Pedido de correção',
+	parameters: { fidelity: { pen: 'B4eprU', kind: 'screens' } },
+	args: correcao,
+}
+
+export const EnvioFalhou: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.7 Envio falhou',
+	parameters: { fidelity: { pen: 'iYymZ', kind: 'screens' } },
+	args: {
+		...correcao,
+		situacao: { texto: 'Envio falhou', tom: 'danger' },
+		dados: 'Respondido em 23/09  ·  o e-mail não chegou ao titular  ·  identidade conferida por documento',
+		acoes: [{ rotulo: 'Reenviar resposta', icone: RotateCcw, variante: 'primario' }],
+		historico: [
+			{ id: '1', rotulo: 'Recebido', quando: '13/09', tom: 'feito' },
+			{ id: '2', rotulo: 'Identidade confirmada', quando: '13/09', tom: 'feito' },
+			{ id: '3', rotulo: 'Em análise', quando: '14/09', tom: 'feito' },
+			{ id: '4', rotulo: 'Resposta ao titular', quando: 'falhou', tom: 'falha' },
+		],
+		children: (
+			<RespostaEnviada
+				subtitulo="Anexada ao pedido em 23/09 · para bruna.ferraz@gmail.com"
+				texto="Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados na Caixa."
+				falhou
+			/>
+		),
+	},
+}
+
+export const ConfirmandoIdentidade: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.1 Confirmar identidade',
+	parameters: { fidelity: { pen: 'c41Nn', kind: 'screens' } },
+	args: {
+		...recebido,
+		dialogo: <ConfirmarIdentidade titular="Rafael Menezes · CPF •••.521.•••-••" meio="CONTATO_CADASTRADO" />,
+	},
+}
+
+export const Pausando: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.2 Pausar pedido',
+	parameters: { fidelity: { pen: 'YnG4w', kind: 'screens' } },
+	args: {
+		...recebido,
+		dialogo: (
+			<PausarPedido
+				titular="Rafael Menezes · CPF •••.521.•••-••"
+				texto="Foto de um documento com CPF, para conferir a identidade."
+				aviso="Hoje faltam 13 dias. Ao retomar, o vencimento anda o tempo em que o pedido ficou parado."
+			/>
+		),
+	},
+}
+
+export const Respondendo: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.4 Enviar resposta',
+	parameters: { fidelity: { pen: 'RJzqU', kind: 'screens' } },
+	args: {
+		...correcao,
+		dialogo: (
+			<ResponderPedido
+				titular="Bruna Ferraz · CPF •••.093.•••-••"
+				email="bruna.ferraz@gmail.com"
+				canal={null}
+				texto="Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados na Caixa."
+			/>
+		),
+	},
+}
+
+export const Recusando: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.5 Recusar pedido',
+	parameters: { fidelity: { pen: 'rSouz', kind: 'screens' } },
+	args: {
+		...correcao,
+		dialogo: (
+			<RecusarPedido
+				titular="Bruna Ferraz · CPF •••.093.•••-••"
+				motivo="OBRIGACAO_LEGAL"
+				complemento="O nome precisa seguir o documento enviado à Caixa."
+				texto="Olá, Bruna. Não conseguimos corrigir o nome agora: ele precisa seguir o documento do processo."
+			/>
+		),
+	},
+}

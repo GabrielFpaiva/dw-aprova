@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Loader, MessageSquare, Pause, Send } from 'lucide-react'
+import { Check, CircleAlert, Loader, type LucideIcon, MessageSquare, Pause, Send } from 'lucide-react'
 
 /**
  * `feito`: passo concluído (check verde). `atual`: em andamento (loader azul). `pendente`: o que
@@ -15,6 +15,8 @@ export interface ItemDoHistorico {
 	tom: TomDoHistorico
 	/** O comentário, o que se espera do titular, a resposta enviada. */
 	texto?: string
+	/** Troca o ícone do tom: o passo "Identidade confirmada" ainda pendente usa o escudo. */
+	icone?: LucideIcon
 }
 
 const ICONE = {
@@ -31,7 +33,7 @@ export function Historico({ itens }: { itens: ItemDoHistorico[] }) {
 	return (
 		<ol className="dwhub-lista">
 			{itens.map(item => {
-				const Icone = ICONE[item.tom]
+				const Icone = item.icone ?? ICONE[item.tom]
 				return (
 					<li key={item.id} className="dwhub-historico-item">
 						<span className="dwhub-historico-marca" data-tom={item.tom}>

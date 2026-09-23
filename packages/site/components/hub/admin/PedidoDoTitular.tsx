@@ -28,10 +28,12 @@ export interface PedidoDoTitularProps {
 	dados: string
 	/** A ação principal por último, como no pen ("Recusar pedido", "Enviar resposta"). */
 	acoes: AcaoDoPedido[]
-	pedido: { rotulo: string; valor: string; tom?: 'danger' }[]
+	pedido: { rotulo: string; valor: string; tom?: 'danger' | 'apagado' }[]
 	historico: ItemDoHistorico[]
 	aoComentar?: () => void
 	aoRegistrar?: () => void
+	/** Um dos diálogos (A16.1, A16.2, A16.4, A16.5), por cima da tela. */
+	dialogo?: ReactNode
 	/** A coluna da esquerda: a descrição do pedido, ou o formulário da correção (A16.3). */
 	children: ReactNode
 }
@@ -78,6 +80,7 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 			>
 				{props.children}
 			</Colunas>
+			{props.dialogo}
 		</TelaHub>
 	)
 }

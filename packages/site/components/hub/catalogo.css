@@ -2638,3 +2638,82 @@ button.dwhub-painel-acao {
 .dwhub-historico-quando[data-tom="pendente"] {
 	color: var(--text-muted);
 }
+
+/* A16.2 · Aviso e A16.7 · Aviso: o C07 · Aviso ($warn) no formato da nota */
+.dwhub-nota[data-tom="warn"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+/* A16.6 · O que o titular pediu (Corpo): o B03 · Corpo dentro de um painel — padding 24, gap 18 */
+.dwhub-pedido-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 24px;
+}
+
+.dwhub-pedido-corpo > p:first-child {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: 15px;
+	line-height: 1.55;
+	white-space: pre-line;
+}
+
+/* A16.3 · o "Salvar correção" logo abaixo do aviso, do tamanho do texto */
+.dwhub-formulario > .dwhub-botao {
+	align-self: flex-start;
+}
+
+/* Onde o pen põe cada diálogo dos pedidos do titular (A15.1, A16.1, A16.2, A16.4, A16.5) */
+.dwhub-fundo-escurecido[data-topo="107"] {
+	padding-top: 107px;
+}
+
+.dwhub-fundo-escurecido[data-topo="203"] {
+	padding-top: 203px;
+}
+
+.dwhub-fundo-escurecido[data-topo="199"] {
+	padding-top: 199px;
+}
+
+.dwhub-fundo-escurecido[data-topo="161"] {
+	padding-top: 161px;
+}
+
+.dwhub-fundo-escurecido[data-topo="79"] {
+	padding-top: 79px;
+}
+
+.dwhub-dado dd[data-tom="apagado"] {
+	color: var(--text-muted);
+}
+
+/* A15.1 · os titulares achados pela busca, logo abaixo do campo */
+.dwhub-sugestoes {
+	display: flex;
+	flex-direction: column;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-sugestoes button {
+	width: 100%;
+	padding: 10px 16px;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 14px;
+	text-align: left;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+}
+
+.dwhub-sugestoes li + li {
+	border-top: 1px solid var(--border-soft);
+}
