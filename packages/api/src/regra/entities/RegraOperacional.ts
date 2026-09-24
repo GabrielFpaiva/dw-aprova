@@ -6,12 +6,15 @@ export interface Prazos {
 	leadSemContatoDias: number
 	processoParadoDias: number
 	clienteSemContatoDias: number
+	/** Até quando o corretor alcança os documentos depois do fim da negociação (LGPD, B09). */
+	acessoAposFimDias: number
 }
 
 export const CAMPOS_DOS_PRAZOS = [
 	'leadSemContatoDias',
 	'processoParadoDias',
 	'clienteSemContatoDias',
+	'acessoAposFimDias',
 ] as const
 
 /** Os padrões da tela `G05` no pen, que valem enquanto ninguém salvou a tela. */
@@ -19,9 +22,10 @@ export const PRAZOS_PADRAO: Prazos = {
 	leadSemContatoDias: 2,
 	processoParadoDias: 10,
 	clienteSemContatoDias: 7,
+	acessoAposFimDias: 30,
 }
 
-/** O mesmo intervalo do `CHECK` da migration 0019. */
+/** O mesmo intervalo do `CHECK` das migrations 0023 e 0024. */
 export const PRAZO_MINIMO_DIAS = 1
 export const PRAZO_MAXIMO_DIAS = 365
 

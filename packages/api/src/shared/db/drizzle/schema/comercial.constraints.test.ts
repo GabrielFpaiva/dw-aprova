@@ -121,6 +121,7 @@ describe('constraints do fluxo comercial', () => {
 			interesseId,
 			etapa: 'CANCELADA',
 			encerradaEm: new Date(),
+			acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 		})
 
 		const { error } = await tryCatchAsync(() =>

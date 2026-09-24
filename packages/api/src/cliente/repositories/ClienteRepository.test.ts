@@ -261,6 +261,7 @@ describe('ClienteRepository', () => {
 				correspondenteId,
 				etapa,
 				encerradaEm: etapa === 'CANCELADA' ? new Date() : null,
+				acessoCorretorAte: etapa === 'CANCELADA' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) : null,
 				motivoEncerramento: etapa === 'CANCELADA' ? 'Cliente desistiu' : null,
 			})
 		}

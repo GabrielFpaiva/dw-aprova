@@ -201,6 +201,8 @@ describe('anexo de documento', () => {
 			correspondenteId: null,
 			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 			encerradaEm: noventaDiasAtras,
+			// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+			acessoCorretorAte: new Date(noventaDiasAtras.getTime() + 30 * 24 * 60 * 60 * 1000),
 			motivoEncerramento: null,
 		})
 		await negociacoes.save(negociacaoAntiga)

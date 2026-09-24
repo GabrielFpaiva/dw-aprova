@@ -21,6 +21,7 @@ const toEntity = (row: Row): Negociacao =>
 		correspondenteId: row.correspondenteId,
 		etapa: row.etapa as EtapaNegociacao,
 		encerradaEm: row.encerradaEm,
+		acessoCorretorAte: row.acessoCorretorAte,
 		motivoEncerramento: row.motivoEncerramento,
 	})
 
@@ -107,6 +108,7 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 			correspondenteId: entity.correspondenteId?.value ?? null,
 			etapa: entity.etapa,
 			encerradaEm: entity.encerradaEm,
+			acessoCorretorAte: entity.acessoCorretorAte,
 			motivoEncerramento: entity.motivoEncerramento,
 			updatedAt: new Date(),
 		}

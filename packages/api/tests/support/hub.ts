@@ -108,9 +108,16 @@ export async function criarNegociacao(
 		dados.interesseId ??
 		(await criarInteresse({ clienteId: dados.clienteId, unidadeId: dados.unidadeId, estado: 'CONVERTIDO' }))
 			.id
+	/**
+	 * Encerrada sem data de acesso recebe a que o backfill da migration 0024 daria (30 dias depois
+	 * do fim): o `CHECK` exige as duas juntas, e o teste que se importa com o prazo passa a sua.
+	 */
+	const acessoCorretorAte =
+		dados.acessoCorretorAte ??
+		(dados.encerradaEm ? new Date(new Date(dados.encerradaEm).getTime() + 30 * 24 * 60 * 60 * 1000) : null)
 	const [linha] = await db
 		.insert(negociacao)
-		.values({ id: randomUUID(), ...dados, interesseId })
+		.values({ id: randomUUID(), ...dados, acessoCorretorAte, interesseId })
 		.returning()
 	return linha as typeof negociacao.$inferSelect
 }

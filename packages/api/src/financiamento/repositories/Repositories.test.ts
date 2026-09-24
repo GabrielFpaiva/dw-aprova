@@ -72,7 +72,7 @@ for (const mode of ['mock', 'integration'] as const)
 			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.id.value).toBe(novo.id.value)
 		})
 		it('não mostra processo de negociação cancelada ao app', async () => {
-			env.n.cancelar('cancelada')
+			env.n.cancelar('cancelada', 30)
 			await env.ns.save(env.n)
 			expect(await ps.findAtivoDoCliente(CLIENTE_ID)).toBeNull()
 		})
@@ -146,7 +146,7 @@ for (const mode of ['mock', 'integration'] as const)
 			await rs.anexar(retorno())
 			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(1)
 
-			env.n.cancelar('cliente desistiu')
+			env.n.cancelar('cliente desistiu', 30)
 			await env.ns.save(env.n)
 
 			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(0)

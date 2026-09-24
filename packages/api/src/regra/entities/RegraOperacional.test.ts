@@ -9,7 +9,12 @@ const EM = new Date('2026-09-23T14:10:00-03:00')
 describe('RegraOperacional', () => {
 	it('nasce com os padrões do pen e sem autor', () => {
 		const regra = RegraOperacional.padrao()
-		expect(regra.prazos).toEqual({ leadSemContatoDias: 2, processoParadoDias: 10, clienteSemContatoDias: 7 })
+		expect(regra.prazos).toEqual({
+			leadSemContatoDias: 2,
+			processoParadoDias: 10,
+			clienteSemContatoDias: 7,
+			acessoAposFimDias: 30,
+		})
 		expect(regra.atualizadaEm).toBeNull()
 		expect(regra.atualizadaPor).toBeNull()
 	})

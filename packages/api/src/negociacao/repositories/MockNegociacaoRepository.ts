@@ -15,6 +15,7 @@ const copiar = (negociacao: Negociacao): Negociacao =>
 		correspondenteId: negociacao.correspondenteId?.value ?? null,
 		etapa: negociacao.etapa,
 		encerradaEm: negociacao.encerradaEm,
+		acessoCorretorAte: negociacao.acessoCorretorAte,
 		motivoEncerramento: negociacao.motivoEncerramento,
 	})
 

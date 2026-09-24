@@ -21,6 +21,7 @@ export async function prazosVigentes(executor: Executor = db): Promise<Prazos> {
 			leadSemContatoDias: regraOperacional.leadSemContatoDias,
 			processoParadoDias: regraOperacional.processoParadoDias,
 			clienteSemContatoDias: regraOperacional.clienteSemContatoDias,
+			acessoAposFimDias: regraOperacional.acessoAposFimDias,
 		})
 		.from(regraOperacional)
 	return linha ?? PRAZOS_PADRAO
@@ -57,6 +58,7 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 				leadSemContatoDias: regraOperacional.leadSemContatoDias,
 				processoParadoDias: regraOperacional.processoParadoDias,
 				clienteSemContatoDias: regraOperacional.clienteSemContatoDias,
+				acessoAposFimDias: regraOperacional.acessoAposFimDias,
 				atualizadaEm: regraOperacional.atualizadaEm,
 				atualizadaPor: regraOperacional.atualizadaPor,
 				atualizadaPorNome: usuario.nome,

@@ -83,6 +83,8 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 			correspondenteId: null,
 			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 			encerradaEm: new Date(Date.now() - 40 * DIA),
+			// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+			acessoCorretorAte: new Date(new Date(Date.now() - 40 * DIA).getTime() + 30 * 24 * 60 * 60 * 1000),
 			motivoEncerramento: null,
 		})
 		await negociacoes.save(negociacao)

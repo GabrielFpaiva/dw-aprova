@@ -87,7 +87,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 
 			const cancelamento = db.transaction(async tx => {
 				const n = (await ns.findById(env.n.id.value, tx))!
-				n.cancelar('cliente desistiu')
+				n.cancelar('cliente desistiu', 30)
 				await gravar(n, tx)
 			})
 

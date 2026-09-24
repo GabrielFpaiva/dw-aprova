@@ -6,6 +6,7 @@ import { EtapaNegociacao } from '@negociacao/enums'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { prazosVigentes } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -250,8 +251,12 @@ export class AprovarSolicitacao extends Handler<
 				)
 				negociacao.trocarUnidade(solicitacao.unidadeNovaId.value)
 			} else {
-				/** O motivo do cancelamento é o que o corretor escreveu ao pedir. */
-				negociacao.cancelar(solicitacao.motivo)
+				/**
+				 * O motivo do cancelamento é o que o corretor escreveu ao pedir. O prazo de acesso é o
+				 * da `G05` que vale agora: fica gravado na negociação.
+				 */
+				const { acessoAposFimDias } = await prazosVigentes(transaction)
+				negociacao.cancelar(solicitacao.motivo, acessoAposFimDias)
 				await moverUnidade(
 					this.unidades,
 					atual,

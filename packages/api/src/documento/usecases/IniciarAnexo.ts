@@ -79,7 +79,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 
 			const contexto: ContextoDoDocumento = {
 				clienteId: negociacao.clienteId.value,
-				negociacaoEncerradaEm: negociacao.encerradaEm,
+				acessoDoCorretorAte: negociacao.acessoCorretorAte,
 				corretorDaNegociacaoId: negociacao.corretorId.value,
 				correspondenteDaNegociacaoId: negociacao.correspondenteId?.value ?? null,
 				corretorDaCarteiraId: cliente?.corretorId?.value ?? null,
