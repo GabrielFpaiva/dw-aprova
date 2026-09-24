@@ -212,16 +212,38 @@ describe('hub · C02 processo do correspondente', () => {
 	)
 
 	it(
-		'processo encerrado por desistência para a linha na análise, como o recusado, e não em Documentos',
+		'processo encerrado por desistência para a linha na última etapa que a trilha viu',
 		async () => {
-			const encerrado = { protocolo: 'P-7', encerradoEm: diasAtras(1, AGORA) }
-			const linha = async (etapa: string, extra: Record<string, unknown>) =>
-				(await ler((await processo(etapa, extra)).p.id)).etapas.map(e => [e.etapa, e.estado])
+			const linha = async (protocolo: string, trilha: string[]) => {
+				const { p } = await processo('DESISTENCIA', {
+					protocolo,
+					criadoEm: diasAtras(10, AGORA),
+					encerradoEm: diasAtras(1, AGORA),
+				})
+				for (const [i, etapa] of trilha.entries())
+					await criarEvento({
+						acao: 'avancar_etapa_bancaria',
+						entidade: 'processo_caixa',
+						entidadeId: p.id,
+						dados: { etapa },
+						em: diasAtras(9 - i, AGORA),
+					})
+				return (await ler(p.id)).etapas.map(e => [e.etapa, e.estado])
+			}
 
-			const desistencia = await linha('DESISTENCIA', encerrado)
-
-			expect(desistencia).toEqual(await linha('RECUSADO', { ...encerrado, protocolo: 'P-8' }))
-			expect(desistencia).toEqual([
+			// Desistiu cedo: a trilha só tem a abertura, e a linha para em Documentos.
+			expect(await linha('P-7', [])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'atual'],
+				['SIMULACAO', 'futuro'],
+				['DOCUMENTACAO_ENVIADA', 'futuro'],
+				['EM_ANALISE', 'futuro'],
+				['PENDENCIA', 'futuro'],
+				['APROVADO', 'futuro'],
+				['CONTRATO_EMITIDO', 'futuro'],
+				['CONTRATO_ASSINADO', 'futuro'],
+			])
+			// Desistiu tarde: a trilha chegou à análise, e é lá que a linha para.
+			expect(await linha('P-8', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE'])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito'],
 				['SIMULACAO', 'feito'],
 				['DOCUMENTACAO_ENVIADA', 'feito'],
