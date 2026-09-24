@@ -31,6 +31,8 @@ export interface ProcessoLido {
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
 	}
 	acoes: AcaoDoProcesso[]
+	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
+	limiteDeArquivoMb: number
 	simulacoes: {
 		id: string
 		registradaEm: Date

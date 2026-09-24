@@ -179,9 +179,12 @@ const OBRIGATORIOS_NOVOS = [
 	'dataSimulacao',
 ] as const
 
-/** `valor` só vai no erro quando é valor da operação — nunca dado do proponente. */
+/**
+ * `valor` só vai no erro quando é valor da operação — nunca dado do proponente. A resposta HTTP leva
+ * só o nome do `campo` (é o que a C04 precisa para marcar o campo), nunca o valor.
+ */
 function invalida(campo: string, valor?: unknown): never {
-	throw new BaseError('SIMULACAO_INVALIDA', valor === undefined ? { campo } : { campo, valor })
+	throw new BaseError('SIMULACAO_INVALIDA', valor === undefined ? { campo } : { campo, valor }, { campo })
 }
 
 function dinheiro(valor: unknown, campo: string, positivo = false, expor = true): string {

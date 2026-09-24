@@ -98,6 +98,26 @@ describe('financiamento · HTTP e permissões', () => {
 		)
 		expect(publico.body).toMatchObject({ situacao: 'APROVADO', entrada: '10000.00' })
 	})
+	it('valor recusado volta com o nome do campo, e nunca com o valor: a C04 marca o campo', async () => {
+		const id = await abrir()
+		const resposta = await chamar(`/processos-caixa/${id}/simulacoes`, {
+			...simulacaoComPdf(env.bed, id),
+			proponentes: [{ nascimento: '1990-01-01', renda: '-5.00', participacaoPct: '100' }],
+		})
+		expect(resposta).toEqual({
+			status: 422,
+			body: { error: 'SIMULACAO_INVALIDA', campo: 'proponentes.0.renda' },
+		})
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+					contentType: 'application/pdf',
+					tamanhoBytes: 11e6,
+				})
+			).body,
+		).toEqual({ error: 'ARQUIVO_ACIMA_DO_LIMITE', limiteMb: '10' })
+	})
+
 	it('o PDF da simulação: a URL de envio e a leitura, com os erros do arquivo', async () => {
 		const id = await abrir()
 		const inicio = await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {

@@ -53,10 +53,12 @@ export class IniciarPdfDaSimulacao extends Handler<typeof Input, typeof Output> 
 		const chave = await this.withTransaction(ctx, async tx => {
 			const limiteMb = await limiteDeArquivoVigenteMb(tx)
 			if (input.tamanhoBytes > limiteMb * BYTES_POR_MB)
-				throw new BaseError<ApplicationErrors>('ARQUIVO_ACIMA_DO_LIMITE', {
-					limiteMb,
-					tamanhoBytes: input.tamanhoBytes,
-				})
+				// O limite vai na resposta: a C04 escreve "passa do limite de N MB".
+				throw new BaseError<ApplicationErrors>(
+					'ARQUIVO_ACIMA_DO_LIMITE',
+					{ limiteMb, tamanhoBytes: input.tamanhoBytes },
+					{ limiteMb: String(limiteMb) },
+				)
 			const { processo: p, clienteId } = await carregarProcessoDoCliente(
 				this.processos,
 				this.negociacoes,

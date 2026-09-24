@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { formularioDaLeitura } from '@/lib/hub/simulacao'
 import { CadastrarSimulacao } from './CadastrarSimulacao'
 
 const meta: Meta<typeof CadastrarSimulacao> = {
@@ -8,23 +9,95 @@ const meta: Meta<typeof CadastrarSimulacao> = {
 }
 export default meta
 
+/** A leitura de um PDF do simulador, com valores inventados. */
+const { formulario, doPdf } = formularioDaLeitura({
+	valorAvaliacao: '345000.00',
+	valorUnidade: '342000.00',
+	valorFinanciado: '260200.00',
+	entrada: '42000.00',
+	subsidio: '18500.00',
+	cotaMaximaPct: '80.00',
+	comprometimentoRendaPct: '28.86',
+	prazoMeses: 360,
+	prazoMaximoMeses: 420,
+	carenciaMeses: 0,
+	sistemaAmortizacao: 'PRICE / TR',
+	seguradora: 'CAIXA SEGURADORA',
+	tipoPagamento: 'Débito em conta',
+	parcelaEstimada: '1847.00',
+	jurosNominais: 'TR + 4.5000% a.a.',
+	jurosEfetivos: 'TR + 4.5941% a.a.',
+	descontoJurosPct: null,
+	tipoPessoa: 'Física',
+	tipoFinanciamento: 'Aquisição de imóvel novo',
+	cidade: 'JOAO PESSOA - PB',
+	itemProduto: 'NPMCMV - Imóvel Novo Individual',
+	rendaConsiderada: '6400.00',
+	prazoConstrucaoMeses: null,
+	dataSimulacao: '2026-08-20',
+	proponentes: [{ nascimento: '1990-03-15', renda: '6400.00', participacaoPct: '100.00' }],
+	perguntas: {
+		fgtsTresAnos: true,
+		subsidioAnterior: false,
+		relacionamentoCaixa: true,
+		servidorPublico: false,
+		creditoSalarioOuPrevidencia: false,
+		maisDeUmComprador: false,
+		loteAlienado: false,
+	},
+})
+
+const base = {
+	iniciais: 'RC',
+	subtitulo: 'Ana Paula Santos · Reserva do Vale · T2 · 704 · processo 2026-0841',
+	limiteMb: 10,
+	formulario,
+	doPdf,
+	erros: {},
+	anteriores: [
+		{ id: '1', data: '20/08/2026', detalhe: 'Parcela R$ 1.847 · prazo 360 meses', vigente: true },
+		{ id: '2', data: '14/08/2026', detalhe: 'Parcela R$ 2.104 · prazo 300 meses', vigente: false },
+	],
+}
+
+/**
+ * A aba de dados, conferindo a leitura. É a C04 do pen (YjEGi), que ainda desenha o formulário
+ * antigo: sem abas, com FGTS e sem os campos novos. A divergência da régua aqui é do pen (spec da
+ * simulação por PDF, §8), não da tela.
+ */
 export const Padrao: StoryObj<typeof CadastrarSimulacao> = {
 	parameters: { fidelity: { pen: 'YjEGi', kind: 'screens' } },
 	args: {
-		iniciais: 'RC',
-		subtitulo: 'Ana Paula Santos · Reserva do Vale · T2 · 704 · processo 2026-0841',
-		valores: {
-			valorUnidade: 'R$ 342.000',
-			rendaConsiderada: 'R$ 6.400',
-			entrada: 'R$ 42.000',
-			subsidio: 'R$ 18.500',
-			valorFinanciado: 'R$ 260.200',
-			prazoMeses: '360 meses',
-			parcelaEstimada: 'R$ 1.847',
+		...base,
+		aba: 'DADOS',
+		anexo: { fase: 'lido', arquivo: 'simulacao.pdf', lidos: 32, total: 32, faltaram: [] },
+	},
+}
+
+/** A aba "Anexar PDF da Caixa" depois da leitura. Sem frame no pen ainda (spec, §8). */
+export const AnexoLido: StoryObj<typeof CadastrarSimulacao> = {
+	args: {
+		...base,
+		aba: 'ANEXO',
+		anexo: {
+			fase: 'lido',
+			arquivo: 'simulacao.pdf',
+			lidos: 30,
+			total: 32,
+			faltaram: ['Item de produto', 'Seguradora'],
 		},
-		anteriores: [
-			{ id: '1', data: '20/08/2026', detalhe: 'Parcela R$ 1.847 · prazo 360 meses', vigente: true },
-			{ id: '2', data: '14/08/2026', detalhe: 'Parcela R$ 2.104 · prazo 300 meses', vigente: false },
-		],
+	},
+}
+
+/** O PDF escolhido não é o do simulador. */
+export const AnexoNaoReconhecido: StoryObj<typeof CadastrarSimulacao> = {
+	args: {
+		...base,
+		aba: 'ANEXO',
+		anexo: {
+			fase: 'erro',
+			arquivo: 'extrato.pdf',
+			mensagem: 'Este PDF não é a simulação do simulador da Caixa.',
+		},
 	},
 }
