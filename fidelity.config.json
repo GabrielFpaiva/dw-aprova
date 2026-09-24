@@ -247,6 +247,18 @@
 				"label": "A16.8 · Comentar"
 			},
 			{
+				"node": "jdUei",
+				"label": "A16.9 · Cópia dos dados (não gerada)"
+			},
+			{
+				"node": "oJTDe",
+				"label": "A16.10 · Cópia gerada (titular sem e-mail)"
+			},
+			{
+				"node": "C73IXm",
+				"label": "A16.11 · Cópia expirada (respondido)"
+			},
+			{
 				"node": "cjkut",
 				"label": "G · Menu do perfil"
 			}
