@@ -49,6 +49,7 @@ export const DADOS_POR_ACAO = {
 		motivo: z.string(),
 		processoId: z.string().nullable(),
 	}),
+	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),

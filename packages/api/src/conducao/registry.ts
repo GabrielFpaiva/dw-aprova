@@ -1,7 +1,8 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { CancelarNegociacao, TrocarUnidade } from './usecases'
+import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
+	{ token: AvisarDesistencia, instance: AvisarDesistencia },
 	{ token: CancelarNegociacao, instance: CancelarNegociacao },
 	{ token: TrocarUnidade, instance: TrocarUnidade },
 ]
