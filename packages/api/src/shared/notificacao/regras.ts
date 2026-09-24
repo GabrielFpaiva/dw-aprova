@@ -281,6 +281,49 @@ const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
 }
 
 /**
+ * O resultado da consulta de crédito avisa o corretor do cliente — que é o responsável pelo lead.
+ *
+ * - Bloqueio que chegou pelo app ou pela rotina avisa: o lead nasceu sem ninguém ver.
+ * - Consulta que tinha ficado sem resposta e foi resolvida pela rotina avisa, liberada ou não.
+ * - No Hub (autor `USUARIO`), não: quem cadastrou está vendo o desfecho na tela.
+ *
+ * O corretor vê só o desfecho — nada do bureau entra no texto. Cliente do app sem corretor, ou
+ * com ele inativo, passa o aviso aos administradores, como toda regra daqui.
+ */
+const resultadoDeCredito: Regra = async (evento, autor, tx) => {
+	const { resultado, reconsulta, aplicado } = evento.dados as {
+		resultado: string
+		reconsulta: boolean
+		aplicado: boolean
+	}
+	if (!aplicado || autor.tipo === 'USUARIO' || !evento.clienteId) return null
+	if (resultado === 'LIBERADO' && !reconsulta) return null
+
+	const [linha] = await tx
+		.select({ corretorId: cliente.corretorId })
+		.from(cliente)
+		.where(eq(cliente.id, evento.clienteId))
+	if (!linha) return null
+
+	const nome = await nomeDoCliente(evento.clienteId, tx)
+	const destinatarios = await responsavelOuAdministradores(linha.corretorId, tx)
+	if (resultado === 'BLOQUEADO') {
+		return {
+			tipo: 'CONSULTA_DE_CREDITO',
+			titulo: 'Cliente bloqueado na consulta de crédito',
+			descricao: `${nome} · lead aberto para você`,
+			destinatarios,
+		}
+	}
+	return {
+		tipo: 'CONSULTA_DE_CREDITO',
+		titulo: 'Consulta de crédito liberada',
+		descricao: `${nome} · a análise pendente saiu, e o cliente pode seguir`,
+		destinatarios,
+	}
+}
+
+/**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
@@ -293,4 +336,5 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	abrir_solicitacao: solicitacaoAdministrativa,
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
+	aplicar_resultado_de_credito: resultadoDeCredito,
 }
