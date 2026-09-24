@@ -61,8 +61,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 			 */
 			SEM_CORRESPONDENTE_DISPONIVEL: 409,
 			PROCESSO_JA_ABERTO: 409,
-			TRANSICAO_DE_PROCESSO_INVALIDA: 409,
-			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,
+			/** Sobem de `AbrirProcessoCaixa`: o mesmo status das rotas do financiamento (`ERROS_FINANCIAMENTO`). */
+			TRANSICAO_DE_PROCESSO_INVALIDA: 422,
+			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 422,
 		},
 	})
 }
