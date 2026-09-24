@@ -1,5 +1,5 @@
 {
-  "id": "c2faae0d-f1de-4a21-9130-5833e7e701bc",
+  "id": "0bffac42-d896-43a9-ae8f-f3bbaee8c1c0",
   "prevId": "88465126-2905-4910-b193-265775b3dbae",
   "version": "7",
   "dialect": "postgresql",
@@ -2381,12 +2381,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "negociacao_acesso_do_corretor_no_encerramento": {
-          "name": "negociacao_acesso_do_corretor_no_encerramento",
-          "value": "(\"negociacao\".\"encerrada_em\" is null) = (\"negociacao\".\"acesso_corretor_ate\" is null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.notificacao": {

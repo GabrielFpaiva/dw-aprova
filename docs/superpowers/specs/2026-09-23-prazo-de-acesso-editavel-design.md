@@ -31,8 +31,9 @@ editável, com auditoria de antes/depois como os outros.
 
 **Tabela `negociacao`** ganha `acesso_corretor_ate` (timestamptz, anulável) e o `CHECK`
 `negociacao_acesso_do_corretor_no_encerramento`: `(encerrada_em is null) = (acesso_corretor_ate is null)`.
-A migration preenche as já encerradas com `encerrada_em + interval '30 days'` **antes** de criar o
-`CHECK`.
+Três migrations, todas geradas pelo drizzle-kit, nenhuma editada à mão: `0024` cria as colunas,
+`0025` (`--custom`) preenche as já encerradas com `encerrada_em + interval '30 days'`, e `0026` cria
+o `CHECK` — que só pode vir depois do backfill.
 
 **Entidade `Negociacao`**: `avancar(prazoDeAcessoDias)` e `cancelar(motivo, prazoDeAcessoDias)`.
 Ao encerrar, grava `encerradaEm` e `acessoCorretorAte = encerradaEm + prazo`. `restore` recusa

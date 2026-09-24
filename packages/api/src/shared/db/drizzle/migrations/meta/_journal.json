@@ -173,8 +173,22 @@
     {
       "idx": 24,
       "version": "7",
-      "when": 1790207040204,
-      "tag": "0024_short_bulldozer",
+      "when": 1790224664864,
+      "tag": "0024_prazo_de_acesso_colunas",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790224673189,
+      "tag": "0025_prazo_de_acesso_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790224681105,
+      "tag": "0026_prazo_de_acesso_check",
       "breakpoints": true
     }
   ]
