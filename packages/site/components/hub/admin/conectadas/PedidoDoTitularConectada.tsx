@@ -169,6 +169,9 @@ const ERRO: Record<string, string> = {
 	TITULAR_TEM_EMAIL: 'O titular tem e-mail: os links vão pela resposta.',
 }
 
+/** Mesmo tom do "envio falhou" da A16.7: o que aconteceu e o que fazer. */
+const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não respondeu. Tente reenviar o link.'
+
 const mensagem = (falha: unknown) =>
 	(falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
 	'Não foi possível concluir. Tente de novo.'
@@ -463,19 +466,30 @@ export function PedidoDoTitularConectada({
 	const fechar = () => setDialogo(null)
 
 	/** POST numa ação do pedido; deu certo, fecha o diálogo e relê o detalhe. */
-	const agir = async (acao: string, corpo: object = {}) => {
+	const agir = async <T,>(acao: string, corpo: object = {}): Promise<T | undefined> => {
 		setEnviando(true)
 		setErro(undefined)
 		try {
-			await chamarApi(`/titular/pedidos/${p.id}/${acao}`, { metodo: 'POST', corpo })
+			const resposta = await chamarApi<T>(`/titular/pedidos/${p.id}/${acao}`, { metodo: 'POST', corpo })
 			setDialogo(null)
 			setCorrecao(null)
 			leitura.recarregar()
+			return resposta
 		} catch (falha) {
 			setErro(mensagem(falha))
+			return undefined
 		} finally {
 			setEnviando(false)
 		}
+	}
+
+	/**
+	 * O reenvio fica no histórico mesmo quando o e-mail não sai: a API responde 200 com `envio`, e é
+	 * ele que diz se o titular recebeu. Sem ler, a tela daria sucesso a um link que não chegou.
+	 */
+	const reenviarLink = async () => {
+		const resultado = await agir<{ envio: 'ENVIADO' | 'FALHOU' | 'PENDENTE' }>('copia/reenvio')
+		if (resultado && resultado.envio !== 'ENVIADO') setErro(LINK_NAO_CHEGOU)
 	}
 
 	const valoresDaCorrecao: DadosCorrigiveis = correcao ?? {
@@ -588,7 +602,7 @@ export function PedidoDoTitularConectada({
 			: a.rotulo === 'Retomar'
 				? { ...a, aoClicar: () => void agir('retomada') }
 				: a.rotulo === 'Reenviar link'
-					? { ...a, aoClicar: () => void agir('copia/reenvio') }
+					? { ...a, aoClicar: () => void reenviarLink() }
 					: a,
 	)
 
