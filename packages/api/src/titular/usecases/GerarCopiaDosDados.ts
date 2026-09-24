@@ -26,6 +26,11 @@ export const CopiaGeradaSchema = z.object({
 	/** Documentos que não entraram no `.zip`; o `dados.pdf` diz quais e por quê. */
 	faltaram: z.number().int(),
 	bytes: z.number().int(),
+	/**
+	 * A cópia de antes não saiu do bucket agora: os links dela continuam valendo até a limpeza
+	 * diária, que a apaga como órfã. A tela avisa, porque o painel prometeu que eles deixariam de valer.
+	 */
+	linksAntigosValendo: z.boolean(),
 })
 
 /**
@@ -93,7 +98,9 @@ export class GerarCopiaDosDados extends Handler<
 			throw erro
 		}
 
-		if (substituida) await descartarCopia(this.copias, [substituida.chavePdf, substituida.chaveZip])
+		const antigaRemovida = substituida
+			? await descartarCopia(this.copias, [substituida.chavePdf, substituida.chaveZip])
+			: true
 		return {
 			geradaEm: copia.geradaEm,
 			expiraEm: copia.expiraEm,
@@ -101,6 +108,7 @@ export class GerarCopiaDosDados extends Handler<
 			arquivos: gerada.arquivos,
 			faltaram: gerada.faltaram,
 			bytes: gerada.bytes,
+			linksAntigosValendo: !antigaRemovida,
 		}
 	}
 }

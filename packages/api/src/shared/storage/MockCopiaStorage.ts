@@ -24,6 +24,8 @@ export class MockCopiaStorage extends CopiaStorage {
 	readonly guardadas = new Map<string, CopiaGuardada>()
 	/** Liga para simular o Supabase recusando o envio — o usecase tem de limpar o que já subiu. */
 	falharAoSubir: string | null = null
+	/** Liga para simular o Supabase recusando a remoção — o que sobra fica para a varredura de órfãos. */
+	falharAoRemover = false
 	/** O tamanho de cada lote removido, para o teste ver que ninguém passou do teto. */
 	readonly removidas: number[] = []
 
@@ -47,6 +49,8 @@ export class MockCopiaStorage extends CopiaStorage {
 	}
 
 	async remover(chaves: readonly string[]): Promise<void> {
+		if (this.falharAoRemover)
+			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { chaves: chaves.length })
 		// O teto do Supabase, repetido aqui: sem ele o mock aceitaria a remoção que o storage recusa.
 		if (chaves.length > REMOCAO_MAXIMA) {
 			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {

@@ -124,13 +124,17 @@ export async function montarESubirCopia(
 }
 
 /**
- * Remove do bucket sem deixar a falha da remoção esconder a causa: o que sobrar a rotina diária
- * varre (objeto em `copia/` sem pedido e com mais de um dia).
+ * Remove do bucket sem deixar a falha da remoção esconder a causa. A remoção durável é da rotina:
+ * a chave que nenhum pedido aponta mais vira órfã, e a varredura diária (`VarrerCopiasOrfas`) a
+ * apaga quando passa de um dia. Devolve se a remoção imediata deu certo — quem precisa avisar o
+ * operador (o "Gerar de novo", cujos links antigos continuariam valendo) usa isso.
  */
-export async function descartarCopia(copias: CopiaStorage, chaves: string[]): Promise<void> {
+export async function descartarCopia(copias: CopiaStorage, chaves: string[]): Promise<boolean> {
 	try {
 		await copias.remover(chaves)
+		return true
 	} catch (erro) {
 		console.error('titular: cópia não removida do bucket', { chaves, codigo: codigoDoErro(erro) })
+		return false
 	}
 }

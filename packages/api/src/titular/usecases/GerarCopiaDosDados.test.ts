@@ -17,6 +17,7 @@ import { MockMontadorDaCopia } from '@titular/objects'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import { type DadosDoTitular, LeiturasDaCopia, MockPedidoDoTitularRepository } from '@titular/repositories'
 import { GerarCopiaDosDados } from './GerarCopiaDosDados'
+import { VarrerCopiasOrfas } from './VarrerCopiasOrfas'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -255,6 +256,35 @@ describe('titular · gerar a cópia dos dados', () => {
 		])
 		const [auditado] = await eventosDe('gerar_copia_do_titular')
 		expect(auditado?.dados).toEqual({ secoes: 2, arquivos: 1, faltaram: 2 })
+	})
+
+	it('gerar de novo com a remoção falhando: avisa que os links antigos valem, e a varredura apaga a antiga', async () => {
+		const id = await emAnalise()
+		await gerar(id)
+		const antigas = [...copias.guardadas.keys()]
+
+		copias.falharAoRemover = true
+		const saida = await gerar(id)
+		copias.falharAoRemover = false
+
+		expect(saida.linksAntigosValendo).toBe(true)
+		expect(antigas.every(chave => copias.guardadas.has(chave))).toBe(true)
+
+		// O pedido já não aponta para a antiga: ela é órfã, e a rotina a apaga quando passar da idade.
+		const depoisDeUmDia = new Date(Date.now() + 25 * 60 * 60 * 1000)
+		const varredura = await new VarrerCopiasOrfas(pedidos, copias).execute(
+			{ limite: depoisDeUmDia },
+			{ sistema: true },
+		)
+		expect(varredura.removidas).toBe(2)
+		expect(antigas.some(chave => copias.guardadas.has(chave))).toBe(false)
+		expect(copias.guardadas.size).toBe(2)
+	})
+
+	it('gerar de novo com a remoção funcionando não avisa nada', async () => {
+		const id = await emAnalise()
+		await gerar(id)
+		expect((await gerar(id)).linksAntigosValendo).toBe(false)
 	})
 
 	it('storage fora do ar não vira documento que faltou: a geração aborta e nada fica gravado', async () => {
