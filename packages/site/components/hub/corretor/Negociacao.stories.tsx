@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../etapas'
-import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from './DialogosDaNegociacao'
 import { NegociacaoDoCorretor } from './Negociacao'
 
 const meta: Meta<typeof NegociacaoDoCorretor> = {
@@ -95,4 +95,33 @@ export const AvisandoDesistencia: StoryObj<typeof NegociacaoDoCorretor> = {
 		...ContratoAssinado.args,
 		dialogo: <AvisarDesistencia subtitulo={SUBTITULO} motivo="O cliente perdeu o emprego e quer desistir." />,
 	},
+}
+
+/** Pedido antigo pendente: troca e cancelamento aparecem desligados, com a dica. */
+export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...Padrao.args,
+		acoes: { trocar: 'desligado', cancelar: 'desligado', avisarDesistencia: false },
+		dicaDesligado:
+			'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
+	},
+}
+
+/** O erro da API no diálogo, no `dwhub-erro` abaixo da nota. */
+export const CancelandoComErro: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...Padrao.args,
+		dialogo: (
+			<CancelarNegociacao
+				subtitulo={SUBTITULO}
+				motivo="O cliente desistiu da compra."
+				erro="Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes."
+			/>
+		),
+	},
+}
+
+/** Cliente sem telefone: o cabeçalho diz "sem telefone cadastrado" no lugar do WhatsApp. */
+export const SemTelefone: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: { ...Padrao.args, telefone: null },
 }

@@ -10,14 +10,15 @@ import {
 	TriangleAlert,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { AreaDeTexto } from '../AreaDeTexto'
-import { Botao } from '../Botao'
-import { CampoDeEscolha } from '../CampoDeEscolha'
+import { AreaDeTexto } from './AreaDeTexto'
+import { Botao } from './Botao'
+import { CampoDeEscolha } from './CampoDeEscolha'
 
 /**
  * Os três diálogos da B08 (fase 1E; pen TEUzt, wJ9yy, dpig6). São da família do B13 (`p63D6Y`):
  * cabeçalho com ícone tonal, corpo com o motivo e a nota, rodapé "Voltar" e a ação. A casca é a
  * mesma do `Visita` (B13), e não a do `Dialogo` compartilhado, porque é dela que o pen copia.
+ * Mora em `components/hub/`, e não em `corretor/`, porque a A06 do Dono usa o de cancelar.
  */
 interface CascaProps {
 	/** Onde o pen põe o diálogo (`data-topo`): 204 com o par de seletores, 251 sem ele. */
@@ -60,7 +61,7 @@ function Casca(props: CascaProps) {
 						rotulo="Motivo (fica na auditoria)"
 						icone={MessageSquareText}
 						altura={72}
-						ajuda={props.erro}
+						maxLength={500}
 						value={props.motivo}
 						onChange={e => props.aoMudarMotivo?.(e.target.value)}
 					/>
@@ -68,6 +69,11 @@ function Casca(props: CascaProps) {
 						<IconeNota size={18} />
 						<span>{props.nota.texto}</span>
 					</p>
+					{props.erro ? (
+						<p className="dwhub-erro" role="alert">
+							{props.erro}
+						</p>
+					) : null}
 				</div>
 				<footer className="dwhub-dialogo-rodape">
 					<Botao variante="secundario" aoClicar={props.aoVoltar}>
@@ -92,7 +98,7 @@ interface ComMotivo {
 	subtitulo: string
 	motivo: string
 	enviando?: boolean
-	/** O texto do erro da API (`mensagemDoErro`), no lugar da ajuda do motivo. */
+	/** O texto do erro da API (`mensagemDoErro`), abaixo da nota, como o `Dialogo` faz. */
 	erro?: string
 	aoMudarMotivo?: (motivo: string) => void
 	aoVoltar?: () => void
