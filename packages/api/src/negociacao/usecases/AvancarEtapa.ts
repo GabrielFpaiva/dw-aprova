@@ -59,8 +59,8 @@ export async function carregarNegociacaoNoAlcance(
 /**
  * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
  *
- * Não produz `CANCELADA`: cancelar depois de iniciada passa pelo administrador, que é a
- * decisão que a DW quis fora da mão do corretor.
+ * Não produz `CANCELADA`: cancelar é `CancelarNegociacao` (`conducao`), com motivo, com o prazo
+ * de acesso da G05 e com o encerramento do processo na Caixa.
  */
 @injectable()
 export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof AvancarEtapaOutputSchema> {

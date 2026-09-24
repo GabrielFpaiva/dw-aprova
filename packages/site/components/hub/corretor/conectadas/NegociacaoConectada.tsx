@@ -112,9 +112,12 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 					: null
 			}
 			/**
-			 * Desligado sempre, por ora. `AbrirSolicitacao` exige motivo (e a unidade nova, na troca),
-			 * e o pen não desenhou esse diálogo em nenhuma das treze telas do corretor — lacuna 8 da
-			 * spec. Quando houver pedido pendente, o domínio recusaria o segundo de qualquer forma.
+			 * Desligado sempre, por ora. Troca e cancelamento não são mais pedido ao admin: são diretos,
+			 * por `TrocarUnidade` (`POST /negociacoes/:id/troca-de-unidade`) e `CancelarNegociacao`
+			 * (`POST /negociacoes/:id/cancelamento`), e `AbrirSolicitacao` só abre liberação de acesso.
+			 * Os dois exigem motivo (e a troca, a unidade nova), e o pen não desenhou esse diálogo em
+			 * nenhuma das treze telas do corretor — lacuna 8 da spec. Com pedido antigo de troca ou
+			 * cancelamento ainda pendente, o domínio recusa a ação direta de qualquer forma.
 			 */
 			podePedir={false}
 			aoTrocarAba={setAba}
