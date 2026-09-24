@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
 import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
 import { rotasExternas as documentoExterno, rotasInternas as documentoInterno } from '@documento/handlers'
@@ -47,6 +48,7 @@ import { container } from 'tsyringe-neo'
 
 registerAll(container, SHARED_REGISTRY.real)
 registerAll(container, INSTANCE_REGISTRY.real)
+registerAll(container, CREDITO_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
 registerAll(container, DISPOSITIVO_REGISTRY.real)
 registerAll(container, DOCUMENTO_REGISTRY.real)

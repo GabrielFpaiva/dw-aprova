@@ -189,11 +189,28 @@ As telas ficam fora desta task: entram na implementação do `A14` (86e3an9t9).
 
 ## Em aberto
 
+Implementado nesta branch: a porta `ConsultaCreditoProvider`, o agregado `credito/` completo
+(entidade, repositório, `ConsultarCredito`), o passo único `AplicarResultadoDeCredito`, os três
+chamadores (Hub, app, `pg_cron`) e o aviso `CONSULTA_DE_CREDITO`. O que segue pendente:
+
 - **Contrato do Serasa:** produto, endpoint, credencial e o que conta como bloqueio. Uma busca
   em 23/09 (repo, histórico do git, e-mail, Drive, Notion) não achou nada além da palavra
-  "contratado" na spec de 02/09. O ClickUp do DW não pôde ser lido. Até haver resposta, o padrão
-  é o mock, o adapter do Serasa fica atrás da porta, e o teste de integração fica em `skip`.
-- **Teto de tentativas e intervalo da reconsulta:** a G05 não tem regra para eles. Até a G05
-  entrar na `main`, ficam em constantes do módulo, como `despacho.ts` faz com o reenvio de
-  e-mail. Depois viram colunas da `regra_operacional`, junto com a janela de reuso, no padrão da
-  G05: uma coluna por regra, e só entra o que algum código lê.
+  "contratado" na spec de 02/09. O ClickUp do DW não pôde ser lido. Até haver resposta,
+  `SerasaConsultaCreditoProvider` fica só como o lugar do contrato — exige a credencial no
+  construtor e recusa toda consulta com `CONTRATO_DO_SERASA_PENDENTE` — e `real` usa
+  `ConsultaCreditoNaoConfigurada`, que falha toda consulta (vira `FALHOU` retentável) e nunca
+  recebe o mock. O teste de integração do Serasa fica em `skip` sem credencial.
+- **Colunas da G05 para as constantes:** teto de tentativas (5), intervalo entre tentativas (1 h),
+  janela de reuso (30 dias) e frequência do `pg_cron` (30 min) estão em constantes de
+  `credito/regras.ts`, como `despacho.ts` faz com o reenvio de e-mail. Viram colunas de
+  `regra_operacional` quando a G05 entrar na `main` — uma coluna por regra, e só entra o que
+  algum código lê.
+- **Anonimização do CPF em `titular/`:** o módulo `titular/` ainda não está na `main`, então a
+  eliminação de `consulta_serasa` na retenção/LGPD não tem implementação. Atenção ao integrar: o
+  CHECK `consulta_serasa_cpf_so_digitos` e o `ConsultaSerasa.restore` (que valida o CPF)
+  recusam um valor fake sobrescrevendo a coluna — a anonimização precisa apagar a linha ou
+  tornar a coluna nula, não trocar o CPF por um placeholder.
+- **Termo de uso do app:** falta citar o bureau (Serasa) como fonte da consulta de crédito no
+  termo que o cliente aceita ao informar o CPF.
+- **Sign-off jurídico da retenção:** a janela de reuso de 30 dias e o prazo de guarda de
+  `consulta_serasa` ainda não passaram por validação jurídica formal.
