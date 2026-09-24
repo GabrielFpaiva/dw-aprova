@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { ResultadoConsulta } from '@credito/enums'
 import { INSTANCE_REGISTRY } from '@credito/registry'
-import { INTERVALO_ENTRE_TENTATIVAS_MS, JANELA_DE_REUSO_DIAS } from '@credito/regras'
+import { INTERVALO_ENTRE_TENTATIVAS_MS, JANELA_DE_REUSO_DIAS, TETO_DE_TENTATIVAS } from '@credito/regras'
 import { Papel } from '@shared/auth/Papel'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
@@ -17,6 +17,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import { ConsultarCredito } from './ConsultarCredito'
 
 const CPF = '52998224725'
@@ -180,6 +181,65 @@ describe('ConsultarCredito', () => {
 		expect(terceira.reusada).toBe(false)
 		expect(bureau.consultados).toHaveLength(2)
 		expect((await db.select().from(consultaSerasa))[0]?.tentativas).toBe(2)
+	})
+
+	/**
+	 * O teto da reconsulta não é só da rotina: a consulta esgotada abriu o caminho manual (`AbrirLead`,
+	 * `LiberarContinuacao`), e uma nova ida ao bureau pelo app pagaria de novo e poderia mover a
+	 * jornada por cima do lead já aberto.
+	 */
+	it('esgotada: passado o intervalo, devolve a FALHOU sem ir ao bureau nem contar tentativa', async () => {
+		bureau.cenario = 'FALHA'
+		const primeira = await usecase.execute({ cpf: CPF }, corretor)
+		await db
+			.update(consultaSerasa)
+			.set({ tentativas: TETO_DE_TENTATIVAS })
+			.where(eq(consultaSerasa.id, primeira.consultaId))
+		bureau.consultados.length = 0
+		bureau.cenario = 'LIBERA'
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+
+		const depois = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(depois).toEqual({
+			consultaId: primeira.consultaId,
+			resultado: ResultadoConsulta.FALHOU,
+			reusada: true,
+		})
+		expect(bureau.consultados).toHaveLength(0)
+		const [linha] = await db.select().from(consultaSerasa)
+		expect(linha).toMatchObject({ resultado: 'FALHOU', tentativas: TETO_DE_TENTATIVAS })
+	})
+
+	/**
+	 * A leitura antes do bureau é sem trava: a pendente pode esgotar enquanto esta chamada espera a
+	 * resposta (a rotina, outra chamada). A releitura travada decide, e a resposta que chegou tarde
+	 * não vira tentativa além do teto.
+	 */
+	it('esgotada durante a ida ao bureau: a releitura travada não conta a tentativa além do teto', async () => {
+		bureau.cenario = 'FALHA'
+		const primeira = await usecase.execute({ cpf: CPF }, corretor)
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		bureau.consultar = async () => {
+			await db
+				.update(consultaSerasa)
+				.set({ tentativas: TETO_DE_TENTATIVAS })
+				.where(eq(consultaSerasa.id, primeira.consultaId))
+			return 'LIBERADO'
+		}
+		try {
+			const depois = await usecase.execute({ cpf: CPF }, corretor)
+
+			expect(depois).toEqual({
+				consultaId: primeira.consultaId,
+				resultado: ResultadoConsulta.FALHOU,
+				reusada: true,
+			})
+			const [linha] = await db.select().from(consultaSerasa)
+			expect(linha).toMatchObject({ resultado: 'FALHOU', tentativas: TETO_DE_TENTATIVAS })
+		} finally {
+			delete (bureau as { consultar?: unknown }).consultar
+		}
 	})
 
 	it('recusa rodar dentro da transação de quem chama, antes de ir ao bureau', async () => {
