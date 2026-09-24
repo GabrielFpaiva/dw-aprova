@@ -2347,7 +2347,7 @@ button.dwhub-painel-acao {
 	gap: 12px;
 	padding: 20px;
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: 14px;
 	line-height: 1.5;
 }
 
@@ -2777,5 +2777,4 @@ button.dwhub-painel-acao {
 /* B08.5 · O botão abaixo dos dados do financiamento (nIIZA): sem a divisória do painel entre os dois. */
 .dwhub-painel-corpo > .dwhub-pendencia[data-continua] {
 	border-top: 0;
-	padding-top: 0;
 }
