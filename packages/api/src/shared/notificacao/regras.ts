@@ -171,7 +171,10 @@ const interesseNovo: Regra = async (evento, _autor, tx) => {
 	}
 }
 
-/** Troca, cancelamento e liberação de acesso esperam decisão do administrador geral. */
+/**
+ * A liberação de acesso depois do prazo espera decisão do administrador geral (o Dono, na fase 2).
+ * Desde a fase 1A é o único pedido que `AbrirSolicitacao` abre; troca e cancelamento são diretos.
+ */
 const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 	const { tipo } = evento.dados as { tipo: string }
 	return {
@@ -179,6 +182,50 @@ const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 		titulo: 'Solicitação administrativa',
 		descricao: `${autor.nome ?? 'Um corretor'} pediu ${rotuloSolicitacao(tipo)} para ${await nomeDoCliente(evento.clienteId, tx)}`,
 		destinatarios: await administradoresAtivos(tx),
+	}
+}
+
+/**
+ * Decisão 7a: depois do contrato assinado o corretor não cancela, avisa quem cancela. Vai aos
+ * administradores gerais — na fase 2, aos donos, pela troca de `administradoresAtivos`. O evento é
+ * da negociação, então a notificação abre a negociação.
+ */
+const desistenciaAvisada: Regra = async (evento, autor, tx) => {
+	const { motivo } = evento.dados as { motivo: string }
+	const [linha] = await tx
+		.select({ id: negociacao.id })
+		.from(negociacao)
+		.where(eq(negociacao.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'DESISTENCIA_AVISADA',
+		titulo: 'Cliente quer desistir',
+		descricao: `${autor.nome ?? 'O corretor'} avisou que ${await nomeDoCliente(evento.clienteId, tx)} quer desistir: ${motivo}`,
+		destinatarios: await administradoresAtivos(tx),
+	}
+}
+
+/**
+ * O cancelamento que encerrou um processo na Caixa avisa quem o conduzia. Sem processo encerrado
+ * (`processoId` nulo) não há trabalho do correspondente a largar, e ninguém é avisado.
+ * Correspondente inativo passa o aviso aos administradores, como o retorno da Caixa.
+ */
+const negociacaoCancelada: Regra = async (evento, _autor, tx) => {
+	const { processoId } = evento.dados as { processoId: string | null }
+	if (!processoId) return null
+
+	const [linha] = await tx
+		.select({ correspondenteId: negociacao.correspondenteId })
+		.from(negociacao)
+		.where(eq(negociacao.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'NEGOCIACAO_CANCELADA',
+		titulo: 'Negociação cancelada',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · processo na Caixa encerrado por desistência`,
+		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
 	}
 }
 
@@ -334,6 +381,8 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	registrar_retorno: retornoDaCaixa,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
+	avisar_desistencia: desistenciaAvisada,
+	cancelar_negociacao: negociacaoCancelada,
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
 	aplicar_resultado_de_credito: resultadoDeCredito,

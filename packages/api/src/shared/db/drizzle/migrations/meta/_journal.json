@@ -225,6 +225,13 @@
       "when": 1790239870618,
       "tag": "0031_limite_de_arquivo",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790241968712,
+      "tag": "0032_avisos_da_conducao",
+      "breakpoints": true
     }
   ]
 }

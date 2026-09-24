@@ -127,6 +127,76 @@ describe('notificação · derivada do evento de auditoria', () => {
 		})
 	})
 
+	describe('condução direta (fase 1A)', () => {
+		it('o aviso de desistência chega aos administradores gerais e abre a negociação', async () => {
+			await gravar(
+				'avisar_desistencia',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'cliente perdeu o emprego' },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'DESISTENCIA_AVISADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Cliente quer desistir',
+				descricao: 'Corretor de Teste avisou que Thiago Souza quer desistir: cliente perdeu o emprego',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('o cancelamento que encerrou um processo avisa o correspondente', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{
+					de: 'FINANCIAMENTO_EM_ANDAMENTO',
+					para: 'CANCELADA',
+					motivo: 'cliente desistiu',
+					processoId: randomUUID(),
+				},
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'NEGOCIACAO_CANCELADA'],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Negociação cancelada',
+				descricao: 'Thiago Souza · processo na Caixa encerrado por desistência',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+			})
+		})
+
+		it('cancelamento sem processo encerrado não avisa ninguém', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'INICIADA', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				corretor,
+			)
+
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
 	it('interesse novo avisa o corretor do interesse, com a unidade', async () => {
 		const [interesse] = await db.select({ id: negociacao.interesseId }).from(negociacao)
 		await gravar(

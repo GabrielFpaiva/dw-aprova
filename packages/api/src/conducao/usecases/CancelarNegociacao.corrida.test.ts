@@ -5,9 +5,12 @@ import { EtapaProcesso } from '@financiamento/enums'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
 import { EtapaNegociacao } from '@negociacao/enums'
+import { db } from '@shared/db/drizzle'
+import { notificacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { DrizzleSolicitacaoRepository } from '@solicitacao/repositories'
 import { correspondente, corretor, prepararFinanciamento } from '@test/support/financiamento'
+import { eq } from 'drizzle-orm'
 import { CancelarNegociacao } from './CancelarNegociacao'
 
 /**
@@ -107,5 +110,20 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		expect((await processos().findById(segunda.processoEncerradoId as string))?.etapa).toBe(
 			EtapaProcesso.DESISTENCIA,
 		)
+	})
+
+	it('cancelar com processo vivo encerra o processo e avisa o correspondente', async () => {
+		const { id } = await abrir()
+
+		const { processoEncerradoId } = await cancelar()
+
+		expect(processoEncerradoId).toBe(id)
+		const processo = await processos().findById(id)
+		expect(processo?.etapa).toBe(EtapaProcesso.DESISTENCIA)
+		expect(processo?.encerradoEm).toBeInstanceOf(Date)
+		const avisos = await db.select().from(notificacao).where(eq(notificacao.tipo, 'NEGOCIACAO_CANCELADA'))
+		expect(avisos.map(a => [a.destinatarioId, a.entidade, a.entidadeId])).toEqual([
+			[correspondente.usuario.id, 'negociacao', env.n.id.value],
+		])
 	})
 })

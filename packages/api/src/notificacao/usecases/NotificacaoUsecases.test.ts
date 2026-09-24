@@ -180,7 +180,7 @@ describe('notificação · central e preferências', () => {
 
 			expect(saida.frequencia).toBe('NA_HORA')
 			expect(Object.values(saida.emailPorTipo).every(Boolean)).toBe(true)
-			expect(Object.keys(saida.emailPorTipo)).toHaveLength(8)
+			expect(Object.keys(saida.emailPorTipo)).toHaveLength(10)
 		})
 
 		it('editar grava os tipos desligados, audita, e a leitura devolve o que foi salvo', async () => {
@@ -203,7 +203,7 @@ describe('notificação · central e preferências', () => {
 			expect(evento?.dados).toEqual({ tiposSemEmail: ['INTERESSE_NOVO'], frequencia: 'RESUMO_DIARIO' })
 		})
 
-		it('editar exige os oito tipos', async () => {
+		it('editar exige os dez tipos', async () => {
 			const { error } = await tryCatchAsync(() =>
 				bed
 					.resolve<EditarPreferencias>(EditarPreferencias)
