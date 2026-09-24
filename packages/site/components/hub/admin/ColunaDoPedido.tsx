@@ -111,8 +111,19 @@ const SECOES =
 	'sobre os dados.'
 
 /** A nota do painel, pelo estado: a guarda e o link, o telefone do titular sem e-mail, ou a expiração. */
-function notaDaCopia(copia: EstadoDaCopia, semEmail: boolean): { icone: LucideIcon; texto: string } {
+function notaDaCopia(
+	copia: EstadoDaCopia,
+	semEmail: boolean,
+	respondido: boolean,
+): { icone: LucideIcon; texto: string } {
 	if (copia.tipo === 'expirada') {
+		// Em análise o botão do painel é o "Gerar cópia"; o "Reenviar link" só existe depois da resposta.
+		if (!respondido) {
+			return {
+				icone: Info,
+				texto: 'A cópia saiu do bucket depois de 7 dias. Gere de novo antes de responder.',
+			}
+		}
 		return semEmail
 			? {
 					icone: Info,
@@ -145,6 +156,8 @@ function notaDaCopia(copia: EstadoDaCopia, semEmail: boolean): { icone: LucideIc
 export function CopiaDosDados(props: {
 	copia: EstadoDaCopia
 	semEmail: boolean
+	/** Depois da resposta, a cópia vencida se renova pelo "Reenviar link" do cabeçalho. */
+	respondido?: boolean
 	/** "Gerar cópia" ou "Gerar de novo"; ausente quando o estado não deixa gerar. */
 	acao?: { rotulo: string; icone: LucideIcon; variante: 'primario' | 'secundario'; aoClicar?: () => void }
 	ocupado?: boolean
@@ -160,7 +173,7 @@ export function CopiaDosDados(props: {
 					valor: copia.tipo === 'expirada' ? `Expirada em ${copia.expirouEm}` : 'Não gerada',
 					tom: 'apagado' as const,
 				}
-	const nota = notaDaCopia(copia, props.semEmail)
+	const nota = notaDaCopia(copia, props.semEmail, props.respondido ?? false)
 	return (
 		<Painel titulo="Cópia dos dados" subtitulo="Tudo o que o Hub guarda sobre o titular, em dois arquivos">
 			<div className="dwhub-copia">

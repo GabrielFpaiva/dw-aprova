@@ -295,7 +295,7 @@ export const CopiaExpirada: StoryObj<typeof PedidoDoTitular> = {
 					texto="Olá, Bruna. Segue a cópia dos seus dados e dos documentos que você nos enviou. Os links estão logo abaixo deste texto."
 					falhou={false}
 				/>
-				<CopiaDosDados copia={{ tipo: 'expirada', expirouEm: '01/10' }} semEmail={false} />
+				<CopiaDosDados copia={{ tipo: 'expirada', expirouEm: '01/10' }} semEmail={false} respondido />
 			</>
 		),
 	},

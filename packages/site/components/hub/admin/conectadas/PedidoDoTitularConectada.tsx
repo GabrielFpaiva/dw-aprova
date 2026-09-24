@@ -499,21 +499,37 @@ export function PedidoDoTitularConectada({
 	 * "Copiar" pede URLs novas (o histórico grava `LINK_COPIADO`, sem a URL) e põe a do arquivo na
 	 * área de transferência; a tela nunca mostra o link.
 	 */
-	const copiarLink = async (arquivo: ArquivoDaCopia) => {
+	const copiarLink = (arquivo: ArquivoDaCopia) => {
 		setEnviando(true)
 		setErro(undefined)
-		try {
-			const links = await chamarApi<{ pdf: string; zip: string }>(`/titular/pedidos/${p.id}/copia/links`, {
-				metodo: 'POST',
-				corpo: {},
-			})
-			await navigator.clipboard.writeText(links[arquivo])
-			leitura.recarregar()
-		} catch (falha) {
-			setErro(mensagem(falha))
-		} finally {
-			setEnviando(false)
-		}
+		const links = chamarApi<{ pdf: string; zip: string }>(`/titular/pedidos/${p.id}/copia/links`, {
+			metodo: 'POST',
+			corpo: {},
+		})
+		/**
+		 * O Safari só deixa escrever na área de transferência dentro do clique: depois de um `await`
+		 * a permissão acabou. O `ClipboardItem` recebe a promessa do link e a escrita começa aqui,
+		 * ainda no clique; onde não há `ClipboardItem`, o `writeText` depois da resposta basta.
+		 */
+		const escrita =
+			typeof ClipboardItem !== 'undefined' && navigator.clipboard.write
+				? navigator.clipboard.write([
+						new ClipboardItem({
+							'text/plain': links.then(l => new Blob([l[arquivo]], { type: 'text/plain' })),
+						}),
+					])
+				: links.then(l => navigator.clipboard.writeText(l[arquivo]))
+		void escrita
+			.then(() => leitura.recarregar())
+			// Se foi a API que recusou (titular com e-mail, cópia vencida), a mensagem é a dela, não a
+			// do navegador sobre a área de transferência.
+			.catch(falha =>
+				links.then(
+					() => setErro(mensagem(falha)),
+					daApi => setErro(mensagem(daApi)),
+				),
+			)
+			.finally(() => setEnviando(false))
 	}
 
 	const acaoCopia = acaoDaCopia(d)
@@ -525,7 +541,8 @@ export function PedidoDoTitularConectada({
 				acao={acaoCopia ? { ...acaoCopia, aoClicar: () => void agir('copia') } : undefined}
 				ocupado={enviando && dialogo === null}
 				erro={dialogo === null ? erro : undefined}
-				aoCopiar={arquivo => void copiarLink(arquivo)}
+				respondido={p.estado === 'RESPONDIDO'}
+				aoCopiar={copiarLink}
 			/>
 		) : null
 
