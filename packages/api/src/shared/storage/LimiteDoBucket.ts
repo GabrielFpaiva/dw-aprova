@@ -1,6 +1,8 @@
+import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import type { StorageErrors } from './StorageErrors'
 
 /**
  * O `file_size_limit` do bucket de documentos, que é quem barra o upload direto do navegador pela
@@ -14,7 +16,8 @@ export abstract class LimiteDoBucket {
 /**
  * `UPDATE storage.buckets`, como a migration 0011 já fazia com a mesma conexão (`postgres`). Sem o
  * schema `storage` — Postgres de teste sem Supabase — o `UPDATE` é pulado, também como na 0011: aí o
- * limite só vale pela checagem do usecase. Em todo ambiente real o schema existe.
+ * limite só vale pela checagem do usecase. Em todo ambiente real o schema existe, e aí o `UPDATE` tem de
+ * atingir exatamente o bucket de documentos — senão `BUCKET_DE_DOCUMENTOS_NAO_ENCONTRADO`.
  */
 @injectable()
 export class DrizzleLimiteDoBucket extends LimiteDoBucket {
@@ -25,7 +28,13 @@ export class DrizzleLimiteDoBucket extends LimiteDoBucket {
 			sql`select to_regclass('storage.buckets') is not null as existe`,
 		)
 		if (!existe.rows[0]?.existe) return
-		await tx.execute(sql`update storage.buckets set file_size_limit = ${bytes} where id = ${this.bucket}`)
+		const atualizado = await tx.execute(
+			sql`update storage.buckets set file_size_limit = ${bytes} where id = ${this.bucket}`,
+		)
+		/** Com o schema lá e o bucket não, o limite não chegaria a quem barra o upload: falha, e a regra volta. */
+		if (atualizado.rowCount !== 1) {
+			throw new BaseError<StorageErrors>('BUCKET_DE_DOCUMENTOS_NAO_ENCONTRADO', { bucket: this.bucket })
+		}
 	}
 }
 

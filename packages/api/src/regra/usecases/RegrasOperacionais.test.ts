@@ -19,6 +19,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { sql } from 'drizzle-orm'
 import { REGRA_OPERACIONAL_ID } from '../entities'
 import { EditarRegrasOperacionais } from './EditarRegrasOperacionais'
 import { VerRegrasOperacionais } from './VerRegrasOperacionais'
@@ -174,6 +175,36 @@ describe('regra · G05 regras operacionais', () => {
 	 * a porta é um mock: o banco de teste não tem o schema `storage`, e fora do próprio schema não se
 	 * cria nada.
 	 */
+	/**
+	 * Pelo container, com o adaptador de verdade (`DrizzleLimiteDoBucket`). Onde o schema `storage`
+	 * existe (CI, com o Supabase local), confere que o bucket ficou com o limite novo e o devolve aos
+	 * 10 MB no fim; no Postgres de teste sem Supabase, o adaptador pula o `UPDATE` e basta não lançar.
+	 */
+	it('pelo container, o Salvar leva o limite ao bucket de verdade quando o storage existe', async () => {
+		const bucketId = process.env.SUPABASE_BUCKET_DOCUMENTOS ?? 'documentos'
+		const [consulta] = (
+			await db.execute<{ existe: boolean }>(sql`select to_regclass('storage.buckets') is not null as existe`)
+		).rows
+		const temStorage = Boolean(consulta?.existe)
+		try {
+			await editar({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null })
+			if (temStorage) {
+				const [bucket] = (
+					await db.execute<{ file_size_limit: string | number }>(
+						sql`select file_size_limit from storage.buckets where id = ${bucketId}`,
+					)
+				).rows
+				expect(Number(bucket?.file_size_limit)).toBe(15 * BYTES_POR_MB)
+			}
+		} finally {
+			if (temStorage) {
+				await db.execute(
+					sql`update storage.buckets set file_size_limit = ${10 * BYTES_POR_MB} where id = ${bucketId}`,
+				)
+			}
+		}
+	})
+
 	describe('limite de arquivo e o bucket', () => {
 		let bucket: MockLimiteDoBucket
 
