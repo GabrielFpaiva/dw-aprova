@@ -97,7 +97,7 @@ um dia.
 
 CHECK: as quatro são todas nulas ou todas preenchidas; só `tipo = COPIA` tem cópia.
 
-`evento_pedido_titular.tipo` ganha `COPIA_GERADA`, `LINK_REENVIADO` e `COPIA_EXPIRADA`;
+`evento_pedido_titular.tipo` ganha `COPIA_GERADA`, `LINK_REENVIADO`, `LINK_COPIADO` e `COPIA_EXPIRADA`;
 `autor_id` passa a aceitar nulo (só a rotina grava sem autor). `dados` de `COPIA_GERADA`:
 `{ secoes, arquivos, bytes }` — contagens, nada de conteúdo.
 
@@ -110,8 +110,9 @@ CHECK: as quatro são todas nulas ou todas preenchidas; só `tipo = COPIA` tem c
 | `ExpirarCopias` | — (dentro de `RodarRotinaDiaria`) | `sistema` |
 
 `ResponderPedido` passa a exigir a cópia viva em pedido `COPIA` e a anexar os links no e-mail. O
-detalhe da A16 ganha `copia: { geradaEm, expiraEm, arquivos, bytes } | null` e, **só quando o titular
-não tem e-mail**, as URLs para copiar (`linksParaCopiar`).
+detalhe da A16 ganha `copia: { geradaEm, expiraEm, arquivos, bytes } | null`. As URLs para copiar
+(titular sem e-mail) saem de `RegistrarLinkCopiado` (`POST /titular/pedidos/:id/copia/links`), que
+as gera no momento e grava `LINK_COPIADO` — o detalhe nunca as devolve.
 
 **Portas novas** (em `shared/`): `CopiaStorage` (`subir`, `urlAssinada`, `remover`, `listar`) com
 `SupabaseCopiaStorage` e `MockCopiaStorage`; `MontadorDaCopia` (`pdf(dados)`, `zip(arquivos)`) com
@@ -150,9 +151,18 @@ cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen dep
 - Consultas ao Serasa — quando a task de crédito chegar.
 - Portabilidade em formato estruturado (JSON/CSV) — o P.O. escolheu PDF e `.zip` (4.2).
 
-## Para aprovar antes do plano
+## Aprovado pela orquestração (24/09)
 
-1. Dependência `fflate`.
-2. Arquivo 7 dias, link 72 h.
-3. Titular sem e-mail: link mostrado na A16 para envio ao telefone cadastrado.
-4. `autor_id` nulo nos eventos da rotina.
+1. **`fflate`**, pela API de streaming (`Zip` + `ZipDeflate`): cada documento é baixado, carimbado
+   e alimentado no zip um por vez, e o zip sobe ao bucket como `ReadableStream` — o `FileBody` do
+   storage-js aceita stream, e o `SupabaseDocumentoStorage` já sobe por `fetch` direto, onde
+   `duplex: 'half'` resolve. Em memória fica **um documento por vez** (até os 10 MiB do teto de
+   leitura), nunca o zip inteiro: um zip montado em memória com vários documentos derrubaria a
+   instância do Render. Mesmo assim há teto total, `MAXIMO_DA_COPIA_BYTES` (200 MB), com erro
+   próprio `COPIA_GRANDE_DEMAIS` (422), como proteção se o stream não for honrado.
+2. **`GUARDA_DA_COPIA_DIAS = 7`** e **`VALIDADE_DO_LINK_HORAS = 72`**, em constantes nomeadas.
+3. **Titular sem e-mail:** a A16 mostra os links **só com a cópia viva**, e cada "Copiar" grava o
+   evento `LINK_COPIADO` (autor, canal = telefone cadastrado, **sem a URL**) — usecase
+   `RegistrarLinkCopiado`, que também gera as URLs naquele momento (o detalhe não as devolve prontas).
+4. **`autor_id` nulo** com CHECK gerado pelo drizzle-kit: `autor_id is not null or tipo =
+   'COPIA_EXPIRADA'`. O trigger append-only continua valendo.
