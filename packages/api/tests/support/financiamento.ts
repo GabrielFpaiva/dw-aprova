@@ -28,15 +28,56 @@ export const correspondente = {
 }
 export const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 export const admin = { usuario: { id: CORRETOR_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/**
+ * Uma simulação completa, como o correspondente salva depois de conferir a leitura do PDF. Valores
+ * inventados: nada aqui vem do PDF real da reunião (spec da simulação por PDF, §11).
+ */
 export const valores = {
+	valorAvaliacao: '185000.00',
 	valorUnidade: '180000.00',
-	rendaConsiderada: '3500.00',
+	valorFinanciado: '145000.00',
 	entrada: '10000.00',
 	subsidio: '30000.00',
-	valorFinanciado: '145000.00',
+	cotaMaximaPct: '80.00',
+	comprometimentoRendaPct: '24.29',
 	prazoMeses: 420,
+	prazoMaximoMeses: 420,
+	carenciaMeses: null,
+	sistemaAmortizacao: 'PRICE / TR',
+	seguradora: 'CAIXA SEGURADORA',
+	tipoPagamento: 'Débito em conta',
 	parcelaEstimada: '850.00',
+	jurosNominais: 'TR + 4.0000% a.a.',
+	jurosEfetivos: 'TR + 4.0742% a.a.',
+	descontoJurosPct: '0.50',
+	tipoPessoa: 'Física',
+	tipoFinanciamento: 'Aquisição de imóvel novo',
+	cidade: 'JOAO PESSOA - PB',
+	itemProduto: 'NPMCMV - Imóvel Novo Individual',
+	rendaConsiderada: '3500.00',
+	prazoConstrucaoMeses: null,
+	dataSimulacao: '2026-09-20',
+	proponentes: [
+		{ nascimento: '1990-03-15', renda: '2100.00', participacaoPct: '60.00' },
+		{ nascimento: '1992-07-22', renda: '1400.00', participacaoPct: '40.00' },
+	],
+	perguntas: {
+		fgtsTresAnos: true,
+		subsidioAnterior: false,
+		relacionamentoCaixa: true,
+		servidorPublico: false,
+		creditoSalarioOuPrevidencia: false,
+		maisDeUmComprador: true,
+		loteAlienado: false,
+	},
 }
+
+/** O PDF de uma simulação do processo, na chave que `IniciarPdfDaSimulacao` daria. */
+export const pdfDoProcesso = (processoId: string, arquivoId: string = crypto.randomUUID()) => ({
+	chave: `simulacao/${processoId}/${arquivoId}.pdf`,
+	tipo: 'application/pdf' as const,
+	tamanhoBytes: 48_213,
+})
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
 		registries: [FINANCIAMENTO, NEGOCIACAO, ESTOQUE],

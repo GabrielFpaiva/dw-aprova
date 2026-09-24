@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { CLIENTE_ID, CORRETOR_ID, PAGINA_INTEIRA } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
+import { correspondente, pdfDoProcesso, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
 import { EtapaProcesso as E, TipoRetorno } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from './index'
@@ -100,6 +100,47 @@ for (const mode of ['mock', 'integration'] as const)
 			])
 			expect(await erroDe(ss.anexar(antiga))).toBeInstanceOf(Error)
 			expect(await ss.listarDoProcesso(crypto.randomUUID())).toHaveLength(0)
+		})
+		it('a simulação volta inteira: proponentes em ordem, perguntas e o PDF', async () => {
+			const s = Simulacao.criar({
+				...valores,
+				processoId: p.id.value,
+				registradaPor: correspondente.usuario.id,
+				pdf: pdfDoProcesso(p.id.value),
+			})
+			await ss.anexar(s)
+			expect((await ss.findById(s.id.value))?.toProps()).toEqual(s.toProps())
+			expect(
+				(await ss.vigenteDoProcesso(p.id.value))?.toProps().proponentes.map(x => x.participacaoPct),
+			).toEqual(['60.00', '40.00'])
+			expect(await ss.findById(crypto.randomUUID())).toBeNull()
+		})
+		it('a antiga, sem nada do PDF, volta com os campos novos nulos', async () => {
+			const antiga = Simulacao.restore({
+				...Simulacao.criar({
+					...valores,
+					processoId: p.id.value,
+					registradaPor: correspondente.usuario.id,
+				}).toProps(),
+				...Simulacao.SEM_CAMPOS_DO_PDF,
+			})
+			await ss.anexar(antiga)
+			expect((await ss.findById(antiga.id.value))?.toProps()).toEqual(antiga.toProps())
+		})
+		it('no mesmo instante, a vigente é a de maior id (decisão 12)', async () => {
+			const em = new Date('2026-09-20T12:00:00Z')
+			const base = Simulacao.criar({
+				...valores,
+				processoId: p.id.value,
+				registradaPor: correspondente.usuario.id,
+			}).toProps()
+			const [menor, maior] = [
+				'00000000-0000-4000-8000-000000000001',
+				'ffffffff-ffff-4fff-bfff-ffffffffffff',
+			].map(id => Simulacao.restore({ ...base, id, registradaEm: em }))
+			await ss.anexar(maior!)
+			await ss.anexar(menor!)
+			expect((await ss.vigenteDoProcesso(p.id.value))?.id.value).toBe(maior!.id.value)
 		})
 		it('retornos em ordem, pendências por corretor, resolução sem mudar o histórico', async () => {
 			await emPendencia()

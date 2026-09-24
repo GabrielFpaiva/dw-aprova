@@ -8,6 +8,10 @@ export class MockSimulacaoRepository extends SimulacaoRepository {
 		if (this.registros.has(s.id.value)) throw new Error('simulação já anexada')
 		this.registros.set(s.id.value, Simulacao.restore(s.toProps()))
 	}
+	async findById(id: string) {
+		const s = this.registros.get(id)
+		return s ? Simulacao.restore(s.toProps()) : null
+	}
 	async listarDoProcesso(id: string) {
 		return [...this.registros.values()]
 			.filter(s => s.toProps().processoId === id)

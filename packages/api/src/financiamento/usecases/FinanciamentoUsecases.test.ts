@@ -9,6 +9,7 @@ import { Papel } from '@shared/auth'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { valores } from '@test/support/financiamento'
 import { EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -29,15 +30,7 @@ import {
 const id = () => crypto.randomUUID()
 const dono = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
-const numeros = {
-	valorUnidade: '180000.00',
-	rendaConsiderada: '3500.00',
-	entrada: '10000.00',
-	subsidio: '30000.00',
-	valorFinanciado: '145000.00',
-	prazoMeses: 420,
-	parcelaEstimada: '850.00',
-}
+const numeros = valores
 describe('financiamento · usecases', () => {
 	let ns: MockNegociacaoRepository,
 		ps: MockProcessoCaixaRepository,

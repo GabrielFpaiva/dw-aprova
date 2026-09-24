@@ -8,7 +8,7 @@ import { z } from 'zod'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
 import { carregarProcesso } from './carregarProcesso'
-import { IdInput, ProcessoOutput, RetornoOutput, SimulacaoOutput } from './schemas'
+import { IdInput, ProcessoOutput, RetornoOutput, SimulacaoOutput, simulacaoParaSaida } from './schemas'
 
 const Input = IdInput
 const Output = z.object({
@@ -40,8 +40,8 @@ export class ObterProcesso extends Handler<typeof Input, typeof Output> {
 			const retornos = await this.retornos.listarDoProcesso(p.id.value, tx)
 			return {
 				processo: p.toProps(),
-				simulacaoVigente: simulacoes[0]?.toProps() ?? null,
-				simulacoes: simulacoes.map(s => s.toProps()),
+				simulacaoVigente: simulacoes[0] ? simulacaoParaSaida(simulacoes[0]) : null,
+				simulacoes: simulacoes.map(simulacaoParaSaida),
 				retornos: retornos.map(r => r.toProps()),
 			}
 		})
