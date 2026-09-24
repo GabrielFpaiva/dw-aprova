@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
+import { INSTANCE_REGISTRY as EQUIPE } from '@equipe/registry'
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
@@ -45,7 +47,7 @@ describe('conducao · HTTP', () => {
 	beforeEach(async () => {
 		await truncar(['evento_auditoria'])
 		bed = await TestBed.create('mock', {
-			registries: [INSTANCE_REGISTRY, SOLICITACAO, NEGOCIACAO, ESTOQUE, FINANCIAMENTO],
+			registries: [INSTANCE_REGISTRY, SOLICITACAO, NEGOCIACAO, ESTOQUE, FINANCIAMENTO, DOCUMENTO, EQUIPE],
 		})
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime

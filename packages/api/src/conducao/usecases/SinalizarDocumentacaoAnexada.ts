@@ -1,0 +1,132 @@
+import type { ApplicationErrors } from '@conducao/errors'
+import { documentacaoQueFalta } from '@documento/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EscolherCorrespondente } from '@equipe/usecases'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { AbrirProcessoCaixa } from '@financiamento/usecases'
+import { EtapaNegociacao } from '@negociacao/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { carregarNegociacaoNoAlcance } from '@negociacao/usecases'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const SinalizarDocumentacaoAnexadaInputSchema = z.object({ id: z.uuid() })
+
+export const SinalizarDocumentacaoAnexadaOutputSchema = z.object({
+	processoId: z.string(),
+	correspondenteId: z.string(),
+})
+
+/** As etapas em que `AbrirProcessoCaixa` abre processo; aqui só para responder com o código certo antes. */
+const ETAPAS_QUE_ADMITEM_SINALIZACAO: ReadonlySet<EtapaNegociacao> = new Set([
+	EtapaNegociacao.INICIADA,
+	EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+])
+
+/**
+ * Decisão 6 da spec `2026-09-23-hub-sem-admin-design.md`: o corretor sinaliza que a documentação
+ * obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo nasce.
+ *
+ * Confere a leva (`documentacaoQueFalta`), escolhe o correspondente por menor carga
+ * (`EscolherCorrespondente`) quando a negociação ainda não tem um, e abre o processo por
+ * `AbrirProcessoCaixa.naSinalizacao`, que grava o correspondente depois da trava da negociação —
+ * a ordem de travas do financiamento, processo antes da negociação. Tudo numa transação.
+ *
+ * O aviso ao correspondente sai do evento de auditoria (`shared/notificacao/regras.ts`,
+ * `PROCESSO_ATRIBUIDO`).
+ */
+@injectable()
+export class SinalizarDocumentacaoAnexada extends Handler<
+	typeof SinalizarDocumentacaoAnexadaInputSchema,
+	typeof SinalizarDocumentacaoAnexadaOutputSchema
+> {
+	readonly name = 'sinalizar_documentacao_anexada'
+	readonly auditoria = 'registra'
+	override readonly papeis = [Papel.CORRETOR] as const
+	readonly inputSchema = SinalizarDocumentacaoAnexadaInputSchema
+	readonly outputSchema = SinalizarDocumentacaoAnexadaOutputSchema
+
+	constructor(
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly documentos: DocumentoRepository,
+		private readonly processos: ProcessoCaixaRepository,
+		private readonly abrirProcesso: AbrirProcessoCaixa,
+		private readonly escolherCorrespondente: EscolherCorrespondente,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const usuario = ctx.usuario as AuthenticatedUser
+
+		return this.withTransaction(ctx, async transaction => {
+			const contexto: ExecutionContext = { ...ctx, tx: transaction }
+
+			/**
+			 * Sem trava. A negociação é a última trava do financiamento, e quem a toma é
+			 * `AbrirProcessoCaixa`, depois do `INSERT` do processo. As checagens daqui são pela
+			 * mensagem; a verdade é cobrada de novo lá, com a linha travada.
+			 */
+			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, transaction)
+			if (!negociacao.estaAtiva) {
+				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
+			}
+			if (!ETAPAS_QUE_ADMITEM_SINALIZACAO.has(negociacao.etapa)) {
+				throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_SINALIZACAO', { etapa: negociacao.etapa })
+			}
+			/** `SELECT` sem `FOR UPDATE`: não trava o processo, então não inverte a ordem. */
+			const vivo = await this.processos.findVivoDaNegociacao(negociacao.id.value, transaction)
+			if (vivo) {
+				throw new BaseError<ApplicationErrors>('DOCUMENTACAO_JA_SINALIZADA', { processoId: vivo.id.value })
+			}
+
+			const faltam = documentacaoQueFalta(
+				await this.documentos.findDoCliente(negociacao.clienteId.value, transaction),
+				negociacao.id.value,
+			)
+			if (faltam.length > 0) {
+				throw new BaseError<ApplicationErrors>('DOCUMENTACAO_INCOMPLETA', { faltam })
+			}
+
+			/**
+			 * Quem já tem correspondente fica com ele (atribuído antes da fase 1D, ou redistribuído
+			 * pelo admin). Sem ninguém disponível, `SEM_CORRESPONDENTE_DISPONIVEL` sobe e a transação
+			 * cai inteira: processo sem correspondente não aparece em fila nenhuma. A rota responde
+			 * 409, e ninguém é avisado, nem administrador nem Dono: sem evento, nenhuma regra de
+			 * notificação roda (decidido em 24/09). O corretor tenta de novo quando houver alguém.
+			 */
+			const escolhido =
+				negociacao.correspondenteId?.value ??
+				(await this.escolherCorrespondente.execute({}, contexto)).correspondenteId
+
+			const { id: processoId } = await this.abrirProcesso.naSinalizacao(
+				negociacao.id.value,
+				escolhido,
+				contexto,
+			)
+
+			/** Relida depois da abertura: a linha já está travada por ela, e traz o correspondente que ficou. */
+			const depois = await this.negociacoes.findById(negociacao.id.value, transaction)
+			const correspondenteId = depois?.correspondenteId?.value ?? escolhido
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'negociacao',
+				entidadeId: negociacao.id.value,
+				clienteId: negociacao.clienteId.value,
+				dados: { processoId, correspondenteId, atribuido: negociacao.correspondenteId === null },
+			})
+
+			return { processoId, correspondenteId }
+		})
+	}
+}

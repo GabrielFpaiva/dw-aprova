@@ -51,6 +51,12 @@ export const DADOS_POR_ACAO = {
 		processoId: z.string().nullable(),
 	}),
 	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
+	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
+	sinalizar_documentacao_anexada: z.object({
+		processoId: z.string(),
+		correspondenteId: z.string(),
+		atribuido: z.boolean(),
+	}),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),

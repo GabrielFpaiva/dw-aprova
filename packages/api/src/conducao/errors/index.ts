@@ -18,3 +18,9 @@ export type ApplicationErrors =
 	 * encontra e o encerra.
 	 */
 	| 'PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO'
+	/** A sinalização vale em `INICIADA` e `FINANCIAMENTO_EM_ANDAMENTO`; depois do contrato não há leva a entregar. */
+	| 'ETAPA_NAO_ADMITE_SINALIZACAO'
+	/** Já existe processo vivo na Caixa para a negociação: a leva foi entregue. */
+	| 'DOCUMENTACAO_JA_SINALIZADA'
+	/** Falta documento obrigatório (`EXIGIDOS_NA_SINALIZACAO`); `details.faltam` diz quais. */
+	| 'DOCUMENTACAO_INCOMPLETA'
