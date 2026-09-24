@@ -3,6 +3,8 @@ import { documentacaoQueFalta } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EscolherCorrespondente } from '@equipe/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
@@ -38,8 +40,8 @@ const ETAPAS_QUE_ADMITEM_SINALIZACAO: ReadonlySet<EtapaNegociacao> = new Set([
  * obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo nasce.
  *
  * Confere a leva (`documentacaoQueFalta`), escolhe o correspondente por menor carga
- * (`EscolherCorrespondente`) quando a negociação ainda não tem um, e abre o processo por
- * `AbrirProcessoCaixa.naSinalizacao`, que grava o correspondente depois da trava da negociação —
+ * (`EscolherCorrespondente`) quando a negociação não tem um ativo e disponível, e abre o processo
+ * por `AbrirProcessoCaixa.naSinalizacao`, que grava o correspondente depois da trava da negociação —
  * a ordem de travas do financiamento, processo antes da negociação. Tudo numa transação.
  *
  * O aviso ao correspondente sai do evento de auditoria (`shared/notificacao/regras.ts`,
@@ -62,6 +64,7 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 		private readonly processos: ProcessoCaixaRepository,
 		private readonly abrirProcesso: AbrirProcessoCaixa,
 		private readonly escolherCorrespondente: EscolherCorrespondente,
+		private readonly usuarios: UsuarioRepository,
 	) {
 		super()
 	}
@@ -99,20 +102,34 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 			}
 
 			/**
-			 * Quem já tem correspondente fica com ele (atribuído antes da fase 1D, ou redistribuído
-			 * pelo admin). Sem ninguém disponível, `SEM_CORRESPONDENTE_DISPONIVEL` sobe e a transação
-			 * cai inteira: processo sem correspondente não aparece em fila nenhuma. A rota responde
-			 * 409, e ninguém é avisado, nem administrador nem Dono: sem evento, nenhuma regra de
-			 * notificação roda (decidido em 24/09). O corretor tenta de novo quando houver alguém.
+			 * Quem já tem correspondente ativo e disponível fica com ele (atribuído antes da fase 1D,
+			 * ou redistribuído pelo admin). Quem saiu da equipe ou da fila é trocado, e a escolha é a
+			 * mesma de uma negociação sem ninguém (decisão 6, revista na review interna de 24/09):
+			 * mandar o processo a quem não vai olhar para ele é o que `EscolherCorrespondente` evita.
+			 * "Disponível" é o filtro do próprio repositório, o mesmo que a escolha usa.
+			 *
+			 * Sem ninguém disponível, `SEM_CORRESPONDENTE_DISPONIVEL` sobe e a transação cai inteira:
+			 * processo sem correspondente não aparece em fila nenhuma. A rota responde 409, e ninguém é
+			 * avisado, nem administrador nem Dono: sem evento, nenhuma regra de notificação roda
+			 * (decidido em 24/09). O corretor tenta de novo quando houver alguém.
+			 *
+			 * Leituras sem trava, antes do `INSERT` do processo: não mexem na ordem das travas.
 			 */
-			const escolhido =
-				negociacao.correspondenteId?.value ??
-				(await this.escolherCorrespondente.execute({}, contexto)).correspondenteId
+			const atual = negociacao.correspondenteId?.value ?? null
+			const atualSegue =
+				atual !== null &&
+				(await this.usuarios.findCorrespondentesDisponiveis(transaction)).some(
+					pessoa => pessoa.id.value === atual,
+				)
+			const escolhido = atualSegue
+				? atual
+				: (await this.escolherCorrespondente.execute({}, contexto)).correspondenteId
 
 			const { id: processoId } = await this.abrirProcesso.naSinalizacao(
 				negociacao.id.value,
 				escolhido,
 				contexto,
+				atualSegue ? null : atual,
 			)
 
 			/** Relida depois da abertura: a linha já está travada por ela, e traz o correspondente que ficou. */
@@ -123,7 +140,12 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: { processoId, correspondenteId, atribuido: negociacao.correspondenteId === null },
+				// Atribuído por esta sinalização: o escolhido ficou, e não era quem já estava.
+				dados: {
+					processoId,
+					correspondenteId,
+					atribuido: correspondenteId === escolhido && escolhido !== atual,
+				},
 			})
 
 			return { processoId, correspondenteId }

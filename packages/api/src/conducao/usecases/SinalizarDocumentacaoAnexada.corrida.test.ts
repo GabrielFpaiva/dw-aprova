@@ -6,11 +6,19 @@ import { EscolherCorrespondente } from '@equipe/usecases'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
 import { EtapaNegociacao } from '@negociacao/enums'
+import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { DrizzleSolicitacaoRepository } from '@solicitacao/repositories'
-import { CLIENTE_ID, CORRETOR_ID, criarDocumento, OUTRO_CORRETOR } from '@test/support'
+import {
+	CLIENTE_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarDocumento,
+	OUTRO_CORRETOR,
+	semearContaDeAcesso,
+} from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { corretor, prepararFinanciamento } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
@@ -47,6 +55,7 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 			processos(),
 			env.bed.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa),
 			new EscolherCorrespondente(new DrizzleUsuarioRepository(), new DrizzleProcessosDoCorrespondente()),
+			new DrizzleUsuarioRepository(),
 		).execute({ id: env.n.id.value }, corretor)
 	const cancelar = () =>
 		new CancelarNegociacao(env.ns, env.us, processos(), new DrizzleSolicitacaoRepository()).execute(
@@ -100,6 +109,45 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 
 		expect((await erroDe(sinalizar())).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
 		expect((await env.ns.findById(env.n.id.value))?.correspondenteId).toBeNull()
+		expect(await processos().findVivoDaNegociacao(env.n.id.value)).toBeNull()
+		expect(await db.select().from(notificacao)).toEqual([])
+	})
+
+	/**
+	 * Decisão 6, revista na review interna de 24/09: a negociação atribuída antes da 1D a quem saiu
+	 * da equipe vai para quem está disponível, e o aviso vai para o novo, contra as regras reais.
+	 */
+	it('correspondente atribuído inativo: a sinalização escolhe outro, e o aviso vai para ele', async () => {
+		await semearContaDeAcesso(CORRESPONDENTE_ID)
+		await db.insert(usuario).values({
+			id: CORRESPONDENTE_ID,
+			nome: 'Correspondente de Teste',
+			email: 'correspondente@dwimoveisjp.com.br',
+			papel: Papel.CORRESPONDENTE,
+		})
+		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+		await db
+			.update(negociacao)
+			.set({ correspondenteId: OUTRO_CORRETOR })
+			.where(eq(negociacao.id, env.n.id.value))
+
+		const { processoId, correspondenteId } = await sinalizar()
+
+		expect(correspondenteId).toBe(CORRESPONDENTE_ID)
+		expect((await env.ns.findById(env.n.id.value))?.correspondenteId?.value).toBe(CORRESPONDENTE_ID)
+		const avisos = await db.select().from(notificacao).where(eq(notificacao.tipo, 'PROCESSO_ATRIBUIDO'))
+		expect(avisos.map(a => [a.destinatarioId, a.entidadeId])).toEqual([[CORRESPONDENTE_ID, processoId]])
+	})
+
+	it('correspondente atribuído indisponível e ninguém mais: recusa, nada muda e ninguém é avisado', async () => {
+		await db.update(usuario).set({ disponivel: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+		await db
+			.update(negociacao)
+			.set({ correspondenteId: OUTRO_CORRETOR })
+			.where(eq(negociacao.id, env.n.id.value))
+
+		expect((await erroDe(sinalizar())).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
+		expect((await env.ns.findById(env.n.id.value))?.correspondenteId?.value).toBe(OUTRO_CORRETOR)
 		expect(await processos().findVivoDaNegociacao(env.n.id.value)).toBeNull()
 		expect(await db.select().from(notificacao)).toEqual([])
 	})

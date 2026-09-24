@@ -36,7 +36,13 @@ const JA_ATRIBUIDO = '6b3d9f27-1a4c-4e85-9c02-7f5a8d3e1b64'
  * um correspondente disponível na equipe. Tudo em Mock; os eventos vão ao Postgres pela transação
  * do `Handler`.
  */
-async function montar(opcoes: { correspondenteId?: string | null; equipeVazia?: boolean } = {}) {
+async function montar(
+	opcoes: {
+		/** A negociação já atribuída a `JA_ATRIBUIDO`, com a situação dele na equipe. */
+		jaAtribuido?: { ativo: boolean; disponivel: boolean }
+		equipeVazia?: boolean
+	} = {},
+) {
 	const negociacoes = new MockNegociacaoRepository()
 	const documentos = new MockDocumentoRepository()
 	const processos = new MockProcessoCaixaRepository(negociacoes)
@@ -56,12 +62,24 @@ async function montar(opcoes: { correspondenteId?: string | null; equipeVazia?: 
 			}),
 		)
 
+	if (opcoes.jaAtribuido)
+		await usuarios.save(
+			Usuario.restore({
+				id: JA_ATRIBUIDO,
+				nome: 'Correspondente de antes da 1D',
+				email: 'antigo@dwimoveisjp.com.br',
+				papel: Papel.CORRESPONDENTE,
+				codigoCorretor: null,
+				...opcoes.jaAtribuido,
+			}),
+		)
+
 	const negociacao = Negociacao.criar({
 		clienteId: CONDUCAO.CLIENTE,
 		unidadeId: randomUUID(),
 		corretorId: CONDUCAO.CORRETOR,
 		interesseId: CONDUCAO.INTERESSE,
-		correspondenteId: opcoes.correspondenteId ?? null,
+		correspondenteId: opcoes.jaAtribuido ? JA_ATRIBUIDO : null,
 	})
 	await negociacoes.save(negociacao)
 	const negociacaoId = negociacao.id.value
@@ -114,6 +132,7 @@ async function montar(opcoes: { correspondenteId?: string | null; equipeVazia?: 
 				new AvancarEtapa(negociacoes, new MockUnidadeRepository()),
 			),
 			new EscolherCorrespondente(usuarios, cargas),
+			usuarios,
 		).execute({ id: negociacaoId }, ctx)
 
 	return { negociacoes, processos, negociacaoId, anexar, anexarLevaCompleta, levarA, cancelar, sinalizar }
@@ -180,13 +199,47 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 		expect(await eventosDe('sinalizar_documentacao_anexada')).toHaveLength(0)
 	})
 
-	it('negociação que já tem correspondente fica com ele', async () => {
-		const c = await montar({ correspondenteId: JA_ATRIBUIDO })
+	it('negociação que já tem correspondente ativo e disponível fica com ele', async () => {
+		const c = await montar({ jaAtribuido: { ativo: true, disponivel: true } })
 		await c.anexarLevaCompleta()
 
 		expect((await c.sinalizar()).correspondenteId).toBe(JA_ATRIBUIDO)
 		expect((await c.negociacoes.findById(c.negociacaoId))?.correspondenteId?.value).toBe(JA_ATRIBUIDO)
 		expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({ atribuido: false })
+	})
+
+	/** Decisão 6, revista na review interna de 24/09: quem saiu da equipe ou da fila não recebe o processo. */
+	for (const [situacao, jaAtribuido] of [
+		['inativo', { ativo: false, disponivel: true }],
+		['indisponível', { ativo: true, disponivel: false }],
+	] as const)
+		it(`correspondente atribuído ${situacao} é trocado por quem está disponível`, async () => {
+			const c = await montar({ jaAtribuido })
+			await c.anexarLevaCompleta()
+
+			const saida = await c.sinalizar()
+
+			expect(saida.correspondenteId).toBe(CONDUCAO.CORRESPONDENTE)
+			const negociacao = await c.negociacoes.findById(c.negociacaoId)
+			expect(negociacao?.correspondenteId?.value).toBe(CONDUCAO.CORRESPONDENTE)
+			expect(await c.processos.findVivoDaNegociacao(c.negociacaoId)).not.toBeNull()
+			expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({
+				correspondenteId: CONDUCAO.CORRESPONDENTE,
+				atribuido: true,
+			})
+		})
+
+	it('correspondente atribuído indisponível e ninguém mais: recusa, nada muda e nada é registrado', async () => {
+		const c = await montar({ jaAtribuido: { ativo: true, disponivel: false }, equipeVazia: true })
+		await c.anexarLevaCompleta()
+
+		expect((await erroDe(c.sinalizar())).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
+		const negociacao = await c.negociacoes.findById(c.negociacaoId)
+		expect(negociacao?.correspondenteId?.value).toBe(JA_ATRIBUIDO)
+		expect(negociacao?.etapa).toBe(EtapaNegociacao.INICIADA)
+		expect(await c.processos.findVivoDaNegociacao(c.negociacaoId)).toBeNull()
+		expect(await eventosDe('sinalizar_documentacao_anexada')).toHaveLength(0)
+		expect(await eventosDe('abrir_processo_caixa')).toHaveLength(0)
 	})
 
 	/**

@@ -178,11 +178,17 @@ describe('financiamento · usecases', () => {
 				{ negociacaoId },
 				ctx,
 			)
-		const naSinalizacao = (negociacaoId: string, correspondenteId: string, ctx: ExecutionContext) =>
+		const naSinalizacao = (
+			negociacaoId: string,
+			correspondenteId: string,
+			ctx: ExecutionContext,
+			substitui: string | null = null,
+		) =>
 			new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).naSinalizacao(
 				negociacaoId,
 				correspondenteId,
 				ctx,
+				substitui,
 			)
 		/** A negociação como `IniciarNegociacao` a deixa desde a 1D: sem correspondente. */
 		const semCorrespondente = async () => {
@@ -232,6 +238,20 @@ describe('financiamento · usecases', () => {
 			await naSinalizacao(n.id.value, id(), corretor)
 
 			expect((await ns.findById(n.id.value))?.correspondenteId?.value).toBe(dono.usuario.id)
+		})
+
+		it('pela sinalização, troca só o correspondente que ela mandou substituir', async () => {
+			const novo = id()
+			await naSinalizacao(n.id.value, novo, corretor, dono.usuario.id)
+			expect((await ns.findById(n.id.value))?.correspondenteId?.value).toBe(novo)
+
+			// Travada, a negociação está com outro, não com o que a sinalização viu: uma redistribuição no meio fica.
+			const redistribuida = await semCorrespondente()
+			const negociacao = await ns.findById(redistribuida)
+			negociacao?.atribuirCorrespondente(dono.usuario.id)
+			if (negociacao) await ns.save(negociacao)
+			await naSinalizacao(redistribuida, novo, corretor, id())
+			expect((await ns.findById(redistribuida))?.correspondenteId?.value).toBe(dono.usuario.id)
 		})
 
 		it('a entrada da sinalização é só do corretor, e o administrador geral não abre mais', async () => {

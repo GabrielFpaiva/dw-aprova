@@ -74,7 +74,9 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 	 *
 	 * Recebe o correspondente já escolhido e o grava na negociação **depois** da trava dela — a
 	 * atribuição é uma escrita na negociação, e a negociação é a última trava do financiamento.
-	 * Negociação que já tem correspondente fica com ele.
+	 * Negociação que já tem correspondente fica com ele, salvo quando é o `substitui`: o que a
+	 * sinalização achou inativo ou indisponível. Se, travada, a negociação estiver com outro (uma
+	 * redistribuição que commitou no meio), esse outro fica.
 	 *
 	 * Não passa pelo `execute`: o papel é conferido aqui, como em `AvancarEtapa.peloFinanciamento`,
 	 * e a auditoria conta na execução de quem chamou, pelo `ctx` repassado.
@@ -83,16 +85,18 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		negociacaoId: string,
 		correspondenteId: string,
 		ctx: ExecutionContext,
+		substitui: string | null = null,
 	): Promise<this['output']> {
 		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
 		if (ctx.usuario.papel !== Papel.CORRETOR) throw new BaseError('NAO_AUTORIZADO')
-		return this.abrir(negociacaoId, ctx, correspondenteId)
+		return this.abrir(negociacaoId, ctx, correspondenteId, substitui)
 	}
 
 	private async abrir(
 		negociacaoId: string,
 		ctx: ExecutionContext,
 		correspondenteEscolhido: string | null,
+		substitui: string | null = null,
 	): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
@@ -116,7 +120,8 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 			if (!travada) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA')
 			exigirEtapaQueAbreProcesso(travada.estaAtiva, travada.etapa)
 			exigirCorrespondente(travada.correspondenteId, correspondenteEscolhido)
-			if (!travada.correspondenteId && correspondenteEscolhido) {
+			const atual = travada.correspondenteId?.value ?? null
+			if (correspondenteEscolhido && atual !== correspondenteEscolhido && (!atual || atual === substitui)) {
 				travada.atribuirCorrespondente(correspondenteEscolhido)
 				await this.negociacoes.save(travada, tx)
 			}
