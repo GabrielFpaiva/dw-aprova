@@ -190,9 +190,10 @@ export const ContratoEmitido: StoryObj<typeof NegociacaoDoCorretor> = {
 
 /**
  * A simulação pronta, com o PDF (spec da simulação por PDF, §5): a "Situação" diz que está pronta,
- * e "Ver PDF" e "Baixar PDF" aparecem no painel. Sem `fidelity`: o pen (P8i5D) ainda não desenha.
+ * e "Ver PDF" e "Baixar PDF" aparecem no painel. No pen é a `DEwbl` (B08.6).
  */
 export const ComSimulacaoPronta: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'DEwbl', kind: 'screens' } },
 	args: {
 		...Padrao.args,
 		financiamento: [

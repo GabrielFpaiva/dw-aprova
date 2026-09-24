@@ -61,9 +61,8 @@ const base = {
 }
 
 /**
- * A aba de dados, conferindo a leitura. É a C04 do pen (YjEGi), que ainda desenha o formulário
- * antigo: sem abas, com FGTS e sem os campos novos. A divergência da régua aqui é do pen (spec da
- * simulação por PDF, §8), não da tela.
+ * A aba de dados, conferindo a leitura. É a C04 do pen (YjEGi): as abas, os três painéis
+ * (resultado, proponentes, operação e as perguntas) e a marca "do PDF" em cada campo lido.
  */
 export const Padrao: StoryObj<typeof CadastrarSimulacao> = {
 	parameters: { fidelity: { pen: 'YjEGi', kind: 'screens' } },
@@ -74,8 +73,9 @@ export const Padrao: StoryObj<typeof CadastrarSimulacao> = {
 	},
 }
 
-/** A aba "Anexar PDF da Caixa" depois da leitura. Sem frame no pen ainda (spec, §8). */
+/** A aba "Anexar PDF da Caixa" depois da leitura, com dois campos que faltaram (C04.1 no pen). */
 export const AnexoLido: StoryObj<typeof CadastrarSimulacao> = {
+	parameters: { fidelity: { pen: 'Wmnrt', kind: 'screens' } },
 	args: {
 		...base,
 		aba: 'ANEXO',
@@ -89,8 +89,9 @@ export const AnexoLido: StoryObj<typeof CadastrarSimulacao> = {
 	},
 }
 
-/** O PDF escolhido não é o do simulador. */
+/** O PDF escolhido não é o do simulador (C04.2 no pen). */
 export const AnexoNaoReconhecido: StoryObj<typeof CadastrarSimulacao> = {
+	parameters: { fidelity: { pen: 'q9qzN', kind: 'screens' } },
 	args: {
 		...base,
 		aba: 'ANEXO',
