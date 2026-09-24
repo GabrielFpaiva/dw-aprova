@@ -1,6 +1,8 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { CopiaStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -15,6 +17,7 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
 import { entregaPara, entregarResposta, RespostaEnviadaSchema } from './entregarResposta'
+import { descartarCopia } from './montarCopia'
 
 export const RecusarPedidoInputSchema = z.object({
 	id: z.uuid(),
@@ -38,6 +41,7 @@ export class RecusarPedido extends Handler<typeof RecusarPedidoInputSchema, type
 		private readonly pedidos: PedidoDoTitularRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly resposta: RespostaAoTitular,
+		private readonly copias: CopiaStorage,
 	) {
 		super()
 	}
@@ -45,14 +49,14 @@ export class RecusarPedido extends Handler<typeof RecusarPedidoInputSchema, type
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		const { pedido, para } = await this.withTransaction(ctx, async tx => {
+		const { pedido, para, descartada } = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
 			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
 			if (!cliente) {
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
 			}
 
-			pedido.recusar(
+			const descartada = pedido.recusar(
 				input.motivo,
 				input.complemento,
 				input.texto,
@@ -66,8 +70,12 @@ export class RecusarPedido extends Handler<typeof RecusarPedidoInputSchema, type
 				clienteId: cliente.id.value,
 				dados: { tipo: pedido.tipo, motivo: input.motivo, email: pedido.respostaEmail as string },
 			})
-			return { pedido, para: cliente.email }
+			return { pedido, para: cliente.email, descartada }
 		})
+
+		// A cópia de um pedido recusado sai do bucket depois do commit. Dentro de uma transação de
+		// fora, fica para a varredura de órfãos: o pedido já não aponta para ela.
+		if (descartada && !ctx.tx) await descartarCopia(this.copias, [descartada.chavePdf, descartada.chaveZip])
 
 		if (pedido.respostaEmail !== EnvioResposta.PENDENTE || !para) {
 			return { estado: pedido.estado, respostaEmail: pedido.respostaEmail as EnvioResposta }

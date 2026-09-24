@@ -119,7 +119,12 @@ describe('titular · resposta ao titular', () => {
 
 	it('a recusa leva o motivo por extenso e o complemento', async () => {
 		const id = await emAnalise(await titular(true), TipoPedido.ELIMINACAO)
-		const saida = await new RecusarPedido(pedidos, clientes, new RespostaAoTitular(email)).execute(
+		const saida = await new RecusarPedido(
+			pedidos,
+			clientes,
+			new RespostaAoTitular(email),
+			new MockCopiaStorage(),
+		).execute(
 			{
 				id,
 				motivo: MotivoRecusa.PROCESSO_NA_CAIXA,

@@ -6,7 +6,7 @@ import { CopiaStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import { type MotivoRecusa, TipoEventoPedido, TipoPedido } from '@titular/enums'
+import { EstadoPedido, type MotivoRecusa, TipoEventoPedido, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RespostaAoTitular } from '@titular/objects'
@@ -50,8 +50,13 @@ export class ReenviarResposta extends Handler<
 		const { pedido, viva, envio } = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
 			pedido.registrarReenvio(usuario.id)
-			// Resposta de cópia sem cópia viva não tem link a mandar: o caminho é o "Reenviar link".
-			const viva = pedido.tipo === TipoPedido.COPIA ? pedido.exigirCopiaViva() : null
+			/**
+			 * Só a resposta de um pedido de cópia leva links; sem cópia viva, o caminho é o "Reenviar
+			 * link". A recusa de um pedido de cópia sai **sem** links, e tem de sair mesmo que a cópia
+			 * tenha vencido — exigir a cópia ali travaria a recusa que o titular nunca recebeu.
+			 */
+			const leva = pedido.tipo === TipoPedido.COPIA && pedido.estado === EstadoPedido.RESPONDIDO
+			const viva = leva ? pedido.exigirCopiaViva() : null
 
 			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
 			if (!cliente?.email) {

@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { MockEmailProvider } from '@shared/email'
+import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
 import { MockCarimbador } from '@shared/pdf'
 import { MockCopiaStorage, MockDocumentoStorage } from '@shared/storage'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
@@ -13,13 +13,21 @@ import {
 	CanalResposta,
 	EnvioResposta,
 	MeioConfirmacao,
+	MotivoRecusa,
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
 import { MockMontadorDaCopia, RespostaAoTitular } from '@titular/objects'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import { type DadosDoTitular, LeiturasDaCopia, MockPedidoDoTitularRepository } from '@titular/repositories'
-import { GerarCopiaDosDados, ReenviarLinkDaCopia, RegistrarLinkCopiado, ResponderPedido } from './index'
+import {
+	GerarCopiaDosDados,
+	RecusarPedido,
+	ReenviarLinkDaCopia,
+	ReenviarResposta,
+	RegistrarLinkCopiado,
+	ResponderPedido,
+} from './index'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -186,4 +194,58 @@ describe('titular · a cópia chega ao titular', () => {
 		// Depois de copiar, a resposta sai pelo canal informado, sem e-mail.
 		expect((await responder(semEmail, CanalResposta.WHATSAPP)).respostaEmail).toBe(EnvioResposta.SEM_EMAIL)
 	})
+
+	const recusar = (id: string, provedor: EmailProvider = email, canal?: CanalResposta) =>
+		new RecusarPedido(pedidos, clientes, new RespostaAoTitular(provedor), copias).execute(
+			{
+				id,
+				motivo: MotivoRecusa.OBRIGACAO_LEGAL,
+				complemento: 'O contrato exige guardar os documentos.',
+				texto: 'Não podemos atender agora.',
+				canal,
+			},
+			admin,
+		)
+
+	it('recusar depois de gerar: a recusa sai sem links, e a cópia sai do bucket', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		const saida = await recusar(id)
+
+		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+		expect(email.enviados[0]?.html).not.toContain('storage.local')
+		expect(copias.guardadas.size).toBe(0)
+		expect((await pedidos.findById(id))?.copiaViva()).toBeNull()
+	})
+
+	it('pedido recusado não assina mais links', async () => {
+		const id = await pedidoDeCopia(false)
+		await gerar(id)
+		await recusar(id, email, CanalResposta.WHATSAPP)
+		expect((await erroDe(copiarLink(id))).code).toBe('PEDIDO_EM_ESTADO_INVALIDO')
+	})
+
+	it('recusa de pedido de cópia com e-mail que falhou é reenviada, sem links e sem exigir cópia', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		expect((await recusar(id, new EmailQueFalha())).respostaEmail).toBe(EnvioResposta.FALHOU)
+
+		const saida = await new ReenviarResposta(pedidos, clientes, resposta(), copias).execute({ id }, admin)
+		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+		expect(email.enviados[0]?.html).not.toContain('storage.local')
+	})
+
+	it('recusa sem cópia gerada e com e-mail que falhou também é reenviada', async () => {
+		const id = await pedidoDeCopia(true)
+		await recusar(id, new EmailQueFalha())
+		const saida = await new ReenviarResposta(pedidos, clientes, resposta(), copias).execute({ id }, admin)
+		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+	})
 })
+
+/** O Resend fora do ar: o `enviar` lança, e a recusa fica `FALHOU` para o reenvio. */
+class EmailQueFalha extends EmailProvider {
+	async enviar(_envio: EnvioDeEmail): Promise<void> {
+		throw new Error('Resend fora do ar')
+	}
+}

@@ -355,7 +355,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		entrega: EntregaDaResposta,
 		autorId: string,
 		agora = new Date(),
-	): void {
+	): { chavePdf: string; chaveZip: string } | null {
 		this.exigir([
 			EstadoPedido.RECEBIDO,
 			EstadoPedido.IDENTIDADE_CONFIRMADA,
@@ -383,6 +383,15 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.motivo = motivo
 		this.encerrar(EstadoPedido.RECUSADO, entrega, agora)
 		this.anotar(TipoEventoPedido.RECUSADO, autorId, agora, texto, { motivo, complemento })
+		/**
+		 * Pedido de cópia recusado não guarda a cópia: sem ela, nenhum link se assina depois da
+		 * recusa. Devolve as chaves para o usecase apagar do bucket depois do commit.
+		 */
+		const descartada = this.copiaAtual
+			? { chavePdf: this.copiaAtual.chavePdf, chaveZip: this.copiaAtual.chaveZip }
+			: null
+		this.copiaAtual = null
+		return descartada
 	}
 
 	/** O resultado do e-mail, depois do commit. Não gera evento: o histórico já tem a resposta. */
@@ -492,6 +501,7 @@ export class PedidoDoTitular extends AggregateRoot {
 	 * canal, **nunca a URL** — o histórico é imutável, e um link nele seria um link eterno.
 	 */
 	registrarLinkCopiado(autorId: string, agora = new Date()): void {
+		this.exigir([EstadoPedido.EM_ANALISE, EstadoPedido.RESPONDIDO])
 		this.exigirCopiaViva(agora)
 		this.anotar(TipoEventoPedido.LINK_COPIADO, autorId, agora, null, { canal: CanalResposta.TELEFONE })
 	}
