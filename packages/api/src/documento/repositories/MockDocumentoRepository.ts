@@ -1,5 +1,6 @@
 import { Documento } from '@documento/entities'
 import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
+import { devolucoesEmAberto } from '@documento/objects'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
@@ -89,25 +90,24 @@ export class MockDocumentoRepository extends DocumentoRepository {
 	}
 
 	/**
-	 * "Chegou depois" é a ordem de inserção no `Map` — `save` de um id que já existe mantém a
-	 * posição, como o `created_at` de uma linha que o upsert atualiza.
+	 * O mesmo pareamento do Drizzle (`devolucoesEmAberto`). "Criado em" é a ordem de inserção no
+	 * `Map` — `save` de um id que já existe mantém a posição, como o `created_at` de uma linha que
+	 * o upsert atualiza.
 	 */
 	async findDevolvidosEmAberto(recorte: RecorteDeDocumentos, pagina: Pagina): Promise<Documento[]> {
 		const todos = [...this.registros.values()]
-		const fecham: SituacaoDocumento[] = [
-			SituacaoDocumento.AGUARDANDO_REVISAO,
-			SituacaoDocumento.APROVADO,
-			SituacaoDocumento.DEVOLVIDO,
-		]
+		const abertas = devolucoesEmAberto(
+			todos.map((d, ordem) => ({
+				id: d.id.value,
+				clienteId: d.clienteId.value,
+				tipo: d.tipo,
+				comNegociacao: d.negociacaoId !== null,
+				situacao: d.situacao,
+				criadoEm: ordem,
+			})),
+		)
 		const emAberto = todos.filter(
-			(d, i) =>
-				d.situacao === SituacaoDocumento.DEVOLVIDO &&
-				noRecorte(d, recorte) &&
-				!todos
-					.slice(i + 1)
-					.some(
-						p => p.clienteId.value === d.clienteId.value && p.tipo === d.tipo && fecham.includes(p.situacao),
-					),
+			d => d.situacao === SituacaoDocumento.DEVOLVIDO && noRecorte(d, recorte) && abertas.has(d.id.value),
 		)
 
 		return emAberto

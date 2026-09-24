@@ -1,12 +1,12 @@
 import { Documento } from '@documento/entities'
 import type { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { SituacaoDocumento } from '@documento/enums'
+import { devolucoesEmAberto } from '@documento/objects'
 import { db } from '@shared/db/drizzle'
 import { documento as documentoTable, SITUACOES_NAO_VIVAS } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, desc, eq, gt, inArray, isNull, max, notExists, notInArray, or } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
+import { and, desc, eq, inArray, isNull, max, notInArray, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { DocumentoRepository, type RecorteDeDocumentos } from './DocumentoRepository'
 
@@ -64,15 +64,6 @@ const noRecorte = (recorte: RecorteDeDocumentos) =>
 				)
 			: undefined,
 	)
-
-/** O que "chegou depois" e fecha a correção: o arquivo novo chegou à revisão, ou além dela. */
-const FECHAM_A_CORRECAO = [
-	SituacaoDocumento.AGUARDANDO_REVISAO,
-	SituacaoDocumento.APROVADO,
-	SituacaoDocumento.DEVOLVIDO,
-]
-
-const posterior = alias(documentoTable, 'posterior')
 
 @injectable()
 export class DrizzleDocumentoRepository extends DocumentoRepository {
@@ -147,7 +138,12 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		return rows.map(toEntity)
 	}
 
-	/** A fila de correções do Hub. O porquê de "em aberto" está no repositório abstrato. */
+	/**
+	 * A fila de correções do Hub. O pareamento de devolução e reenvio é `devolucoesEmAberto`, em
+	 * TypeScript, sobre a linha do tempo dos clientes das devoluções candidatas — são poucos
+	 * documentos por cliente, e é a mesma função que o Mock e as leituras do Hub usam. A página sai
+	 * depois do pareamento: paginar antes cortaria devolução aberta.
+	 */
 	async findDevolvidosEmAberto(
 		recorte: RecorteDeDocumentos,
 		pagina: Pagina,
@@ -156,33 +152,39 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		if (recorteVazio(recorte)) return []
 
 		const conn = tx ?? db
-		const rows = await conn
+		const candidatas = await conn
 			.select()
 			.from(documentoTable)
-			.where(
-				and(
-					eq(documentoTable.situacao, SituacaoDocumento.DEVOLVIDO),
-					noRecorte(recorte),
-					notExists(
-						conn
-							.select({ id: posterior.id })
-							.from(posterior)
-							.where(
-								and(
-									eq(posterior.clienteId, documentoTable.clienteId),
-									eq(posterior.tipo, documentoTable.tipo),
-									gt(posterior.createdAt, documentoTable.createdAt),
-									inArray(posterior.situacao, FECHAM_A_CORRECAO),
-								),
-							),
-					),
-				),
-			)
+			.where(and(eq(documentoTable.situacao, SituacaoDocumento.DEVOLVIDO), noRecorte(recorte)))
 			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
-			.limit(pagina.limite)
-			.offset(pagina.offset)
+		if (candidatas.length === 0) return []
 
-		return rows.map(toEntity)
+		const linhaDoTempo = await conn
+			.select({
+				id: documentoTable.id,
+				clienteId: documentoTable.clienteId,
+				tipo: documentoTable.tipo,
+				negociacaoId: documentoTable.negociacaoId,
+				situacao: documentoTable.situacao,
+				createdAt: documentoTable.createdAt,
+			})
+			.from(documentoTable)
+			.where(inArray(documentoTable.clienteId, [...new Set(candidatas.map(c => c.clienteId))]))
+		const abertas = devolucoesEmAberto(
+			linhaDoTempo.map(l => ({
+				id: l.id,
+				clienteId: l.clienteId,
+				tipo: l.tipo,
+				comNegociacao: l.negociacaoId !== null,
+				situacao: l.situacao as SituacaoDocumento,
+				criadoEm: l.createdAt.getTime(),
+			})),
+		)
+
+		return candidatas
+			.filter(c => abertas.has(c.id))
+			.slice(pagina.offset, pagina.offset + pagina.limite)
+			.map(toEntity)
 	}
 
 	/** `max(tentativa)` sobre o par inteiro, devolvidos inclusive, e `0` quando não há nenhum. */

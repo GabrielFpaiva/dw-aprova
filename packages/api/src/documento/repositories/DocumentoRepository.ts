@@ -41,12 +41,10 @@ export abstract class DocumentoRepository {
 	): Promise<Documento[]>
 
 	/**
-	 * A fila de correções do corretor: `DEVOLVIDO` **em aberto** — nenhum documento do mesmo
-	 * cliente e tipo chegou depois dele (`AGUARDANDO_REVISAO`, `APROVADO` ou outro `DEVOLVIDO`).
-	 * Devolvido é terminal e o reenvio nasce documento novo, então sem essa condição a correção já
-	 * reanexada ficaria na fila para sempre. Compara cliente e tipo, e não o par com a negociação:
-	 * o devolvido do onboarding volta anexado na negociação. `ENVIANDO` não fecha — o arquivo ainda
-	 * não chegou. Recebe o recorte pronto, como `findPorSituacao`.
+	 * A fila de correções do corretor: `DEVOLVIDO` **em aberto** — a devolução que nenhum reenvio
+	 * fechou, pelo pareamento um a um de `devolucoesEmAberto` (`documento/objects`). Devolvido é
+	 * terminal e o reenvio nasce documento novo, então sem o pareamento a correção já reanexada
+	 * ficaria na fila para sempre. Recebe o recorte pronto, como `findPorSituacao`.
 	 */
 	abstract findDevolvidosEmAberto(
 		recorte: RecorteDeDocumentos,

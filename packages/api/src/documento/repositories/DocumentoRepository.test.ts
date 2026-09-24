@@ -205,6 +205,62 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 			await repo.save(reenvio)
 			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toEqual([])
 		})
+
+		/**
+		 * O onboarding pede quatro contracheques do mesmo tipo (`QUANTIDADE_NO_ONBOARDING`): os três
+		 * que vieram depois do devolvido não são reenvio dele. Só documento com negociação fecha.
+		 */
+		it('quatro contracheques do onboarding com o primeiro devolvido: a devolução fica aberta', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const contracheque = () =>
+				criar({
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					anexadoPor: null,
+				})
+			const primeiro = contracheque()
+			primeiro.confirmarEnvio()
+			primeiro.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(primeiro)
+			for (let i = 0; i < 3; i++) {
+				const outro = contracheque()
+				outro.confirmarEnvio()
+				await repo.save(outro)
+			}
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				primeiro.id.value,
+			])
+		})
+
+		it('duas devoluções e um reenvio: fecha só a mais antiga', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const devolvidoDoOnboarding = () => {
+				const d = criar({
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					anexadoPor: null,
+				})
+				d.confirmarEnvio()
+				d.devolver(CORRETOR_ID, 'ilegível')
+				return d
+			}
+			const primeira = devolvidoDoOnboarding()
+			await repo.save(primeira)
+			const segunda = devolvidoDoOnboarding()
+			await repo.save(segunda)
+			const reenvio = criar({ tipo: TipoDocumento.CONTRACHEQUE })
+			reenvio.confirmarEnvio()
+			await repo.save(reenvio)
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				segunda.id.value,
+			])
+		})
 	})
 }
 
