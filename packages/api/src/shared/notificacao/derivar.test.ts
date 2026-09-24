@@ -455,6 +455,8 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas[0]?.descricao).toBe(
 				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
 			)
+			// Leva à B09 do cliente, onde a correção aparece — não ao documento solto.
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
 		})
 
 		it('documento do onboarding avisa o corretor da carteira', async () => {

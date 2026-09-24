@@ -155,6 +155,9 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
  * promete que ele "é avisado na hora". Vai ao corretor da negociação do documento; sem negociação
  * (onboarding), ao da carteira do cliente. Corretor inativo passa o aviso aos administradores.
  *
+ * O `alvo` é o cliente, não o documento: o corretor vê a correção na B09 (documentos do cliente) e
+ * na B08, e não abre documento solto.
+ *
  * O tipo é `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa em `retornoDaCaixa`: é
  * tarefa do corretor que veio do correspondente, e um tipo novo pediria migration de enum e uma
  * linha a mais na G04 para dizer a mesma coisa.
@@ -162,7 +165,11 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 	const { tipo, motivo } = evento.dados as { tipo: string; motivo: string }
 	const [linha] = await tx
-		.select({ corretorDaNegociacao: negociacao.corretorId, corretorDaCarteira: cliente.corretorId })
+		.select({
+			clienteId: documento.clienteId,
+			corretorDaNegociacao: negociacao.corretorId,
+			corretorDaCarteira: cliente.corretorId,
+		})
 		.from(documento)
 		.innerJoin(cliente, eq(cliente.id, documento.clienteId))
 		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
@@ -177,6 +184,7 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 			linha.corretorDaNegociacao ?? linha.corretorDaCarteira,
 			tx,
 		),
+		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
 	}
 }
 
