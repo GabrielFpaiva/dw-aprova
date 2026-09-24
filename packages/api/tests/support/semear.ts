@@ -59,7 +59,8 @@ export async function truncar(tabelas: readonly string[]): Promise<void> {
 	 * volta) os 26 TRUNCATE separados custavam ~2,7 s a cada teste, e um só custa ~0,12 s
 	 * (medido em 24/09/2026). O resultado é o mesmo: CASCADE sobre a lista inteira.
 	 */
-	await db.execute(sql.raw(`TRUNCATE TABLE ${tabelas.map(tabela => `"${tabela}"`).join(', ')} CASCADE`))
+	const unicas = [...new Set(tabelas)]
+	await db.execute(sql.raw(`TRUNCATE TABLE ${unicas.map(tabela => `"${tabela}"`).join(', ')} CASCADE`))
 }
 
 /**
