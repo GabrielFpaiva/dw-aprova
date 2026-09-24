@@ -9,7 +9,7 @@ export interface NovaConcessao {
 }
 
 /**
- * A liberação de acesso que o administrador concede depois que o prazo dos 30 dias já
+ * A liberação de acesso concedida depois que o prazo comum (a data gravada no encerramento) já
  * passou — o "Pedir ao admin" da B09, decidido por `AprovarSolicitacao`.
  *
  * Append-only, como `EventoDocumentoRepository`: só `conceder` e `temConcessaoViva`, sem

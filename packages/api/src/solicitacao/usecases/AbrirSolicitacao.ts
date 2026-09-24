@@ -60,7 +60,7 @@ export const AbrirSolicitacaoOutputSchema = z.object({ id: z.string() })
  * encerrada há menos que o prazo comum, são a mesma recusa.
  *
  * Pergunta a `ConcessoesDeAcesso`, o port que `documento` implementa, em vez de recomputar a
- * conta dos 30 dias aqui — é a mesma pergunta que a leitura de documento já responde
+ * conta do prazo de acesso aqui — é a mesma pergunta que a leitura de documento já responde
  * (`alcanca`, do lado de `documento`), e duas contas iguais escritas em dois módulos são
  * como elas divergem na primeira mudança de regra.
  */

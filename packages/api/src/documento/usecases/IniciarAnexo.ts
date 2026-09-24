@@ -95,7 +95,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * E também `DOCUMENTO_NAO_ENCONTRADO` para `PRAZO_EXPIRADO`, sem distinguir os dois
 			 * — de propósito, não por descuido. Anexar é escrita, não leitura: não existe aqui
 			 * o "Pedir ao admin" que a tela B09 oferece para documento já enviado, e uma
-			 * negociação encerrada há mais de 30 dias não deveria ganhar anexo novo. Falhar
+			 * negociação encerrada com o prazo de acesso vencido não deveria ganhar anexo novo. Falhar
 			 * fechado é a escolha certa neste caminho.
 			 */
 			if (!alcanca(usuario, contexto).alcanca) {

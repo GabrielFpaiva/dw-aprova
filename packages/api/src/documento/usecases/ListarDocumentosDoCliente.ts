@@ -172,7 +172,9 @@ export class ListarDocumentosDoCliente extends Handler<
 					tipo: item.tipo,
 					documento: paraResumo(item.documento),
 					acesso: motivo,
-					acessoTerminaEm: contexto.acessoDoCorretorAte,
+					/** Prazo de negociação alheia não é da conta de quem lê: só o motivo vai. */
+					acessoTerminaEm:
+						!motivo.alcanca && motivo.porque === 'FORA_DE_ESCOPO' ? null : contexto.acessoDoCorretorAte,
 				}
 			}),
 		)
