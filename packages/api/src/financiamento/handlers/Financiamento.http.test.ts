@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { Negociacao } from '@negociacao/entities'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
@@ -95,8 +96,10 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
-		usuario = corretor.usuario
+		usuario = admin.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
+		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
 		usuario = correspondente.usuario
 		const id = await abrir()
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(409)
@@ -148,9 +151,27 @@ describe('financiamento · HTTP e permissões', () => {
 			409,
 		)
 	})
+	it('o corretor abre com correspondente na negociação; sem ele, 409', async () => {
+		const semDono = Negociacao.criar({
+			clienteId: crypto.randomUUID(),
+			unidadeId: crypto.randomUUID(),
+			interesseId: crypto.randomUUID(),
+			corretorId: corretor.usuario.id,
+			correspondenteId: null,
+		})
+		await env.ns.save(semDono)
+		usuario = corretor.usuario
+
+		expect(await chamar('/processos-caixa', { negociacaoId: semDono.id.value })).toEqual({
+			status: 409,
+			body: { error: 'NEGOCIACAO_SEM_CORRESPONDENTE' },
+		})
+		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(201)
+	})
+
 	it('todos os usecases internos exigem os papéis literais da spec', async () => {
 		const permitidos: Record<string, readonly Papel[]> = {
-			AbrirProcessoCaixa: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarSimulacao: [Papel.CORRESPONDENTE],
 			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE],
 			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],

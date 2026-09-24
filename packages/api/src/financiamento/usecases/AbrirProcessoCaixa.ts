@@ -5,6 +5,7 @@ import { NegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
 import { carregarNegociacaoNoAlcance } from '@negociacao/usecases/AvancarEtapa'
 import { Papel } from '@shared/auth'
+import type { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -22,13 +23,31 @@ function exigirEtapaQueAbreProcesso(estaAtiva: boolean, etapa: EtapaNegociacao):
 		throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { etapa })
 }
 
+/**
+ * Processo vivo exige quem o trabalhe. Sem correspondente na negociação, só a sinalização
+ * "documentação anexada" abre, porque é ela que traz o correspondente escolhido. Cobrada como a
+ * etapa: antes do `INSERT` e depois da trava.
+ */
+function exigirCorrespondente(atual: Id | null, escolhido: string | null): void {
+	if (!atual && !escolhido) throw new BaseError('NEGOCIACAO_SEM_CORRESPONDENTE')
+}
+
 const Input = z.object({ negociacaoId: z.uuid() })
 const Output = IdOutput
+
+/**
+ * O processo nasce. Corretor e correspondente abrem (decisão 9 da spec
+ * `2026-09-23-hub-sem-admin-design.md`); o administrador geral saiu na fase 1D.
+ *
+ * O caminho comum é a sinalização do corretor (`conducao/usecases/SinalizarDocumentacaoAnexada`),
+ * pela entrada `naSinalizacao`. A rota `POST /processos-caixa` fica para reabrir depois de um
+ * `RECUSADO` e para a negociação que ganhou correspondente antes da fase 1D.
+ */
 @injectable()
 export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 	readonly name = 'abrir_processo_caixa'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(
@@ -39,25 +58,62 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.abrir(input.negociacaoId, ctx, null)
+	}
+
+	/**
+	 * Entrada interna da sinalização "documentação anexada"; não é campo aceito no HTTP, senão o
+	 * corretor escolheria o próprio correspondente.
+	 *
+	 * Recebe o correspondente já escolhido e o grava na negociação **depois** da trava dela — a
+	 * atribuição é uma escrita na negociação, e a negociação é a última trava do financiamento.
+	 * Negociação que já tem correspondente fica com ele.
+	 *
+	 * Não passa pelo `execute`: o papel é conferido aqui, como em `AvancarEtapa.peloFinanciamento`,
+	 * e a auditoria conta na execução de quem chamou, pelo `ctx` repassado.
+	 */
+	async naSinalizacao(
+		negociacaoId: string,
+		correspondenteId: string,
+		ctx: ExecutionContext,
+	): Promise<this['output']> {
+		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
+		if (ctx.usuario.papel !== Papel.CORRETOR) throw new BaseError('NAO_AUTORIZADO')
+		return this.abrir(negociacaoId, ctx, correspondenteId)
+	}
+
+	private async abrir(
+		negociacaoId: string,
+		ctx: ExecutionContext,
+		correspondenteEscolhido: string | null,
+	): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
-			const n = await carregarNegociacaoNoAlcance(this.negociacoes, input.negociacaoId, ctx.usuario!, tx)
+			const n = await carregarNegociacaoNoAlcance(this.negociacoes, negociacaoId, ctx.usuario!, tx)
 			exigirEtapaQueAbreProcesso(n.estaAtiva, n.etapa)
+			exigirCorrespondente(n.correspondenteId, correspondenteEscolhido)
 			const p = ProcessoCaixa.criar({ negociacaoId: n.id.value, abertoPor: ctx.usuario!.id })
 			await this.processos.salvar(p, tx)
 			/**
 			 * A leitura de cima responde o 404 e o alcance com a mensagem certa, mas é `SELECT`
-			 * cru: entre ela e este ponto um cancelamento aprovado pode ter commitado, soltado a
-			 * unidade e escrito `CANCELADA`. Sem a trava, o avanço abaixo regravaria
+			 * cru: entre ela e este ponto um cancelamento pode ter commitado, soltado a unidade e
+			 * escrito `CANCELADA`. Sem a trava, o avanço abaixo regravaria
 			 * `FINANCIAMENTO_EM_ANDAMENTO` por cima — negociação viva, apartamento livre.
 			 *
-			 * A trava vem depois do `INSERT` de propósito. `RegistrarContratoAssinado` trava o
-			 * processo antes da negociação; travar na ordem inversa aqui fecharia o ciclo de
-			 * deadlock entre os dois. Negociação é sempre a última trava do financiamento.
+			 * A trava vem depois do `INSERT` de propósito. `RegistrarContratoAssinado` e
+			 * `CancelarNegociacao` travam o processo antes da negociação; travar na ordem inversa aqui
+			 * fecharia o ciclo de deadlock. Negociação é sempre a última trava do financiamento — e é
+			 * por isso que a atribuição da sinalização acontece aqui embaixo, e não antes do `INSERT`.
 			 */
 			const travada = await this.negociacoes.findByIdTravada(n.id.value, tx)
 			if (!travada) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA')
 			exigirEtapaQueAbreProcesso(travada.estaAtiva, travada.etapa)
+			exigirCorrespondente(travada.correspondenteId, correspondenteEscolhido)
+			if (!travada.correspondenteId && correspondenteEscolhido) {
+				travada.atribuirCorrespondente(correspondenteEscolhido)
+				await this.negociacoes.save(travada, tx)
+			}
+			// O avanço relê a negociação travada, já com o correspondente gravado acima.
 			if (travada.etapa === EtapaNegociacao.INICIADA)
 				await this.avancarEtapa.peloFinanciamento(
 					n.id.value,
