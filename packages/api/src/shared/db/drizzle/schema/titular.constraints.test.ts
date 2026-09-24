@@ -136,15 +136,13 @@ describe('evento_pedido_titular · append-only', () => {
 		const pedido = recebido()
 		await db.insert(pedidoTitular).values(pedido)
 		const id = randomUUID()
-		await db
-			.insert(eventoPedidoTitular)
-			.values({
-				id,
-				pedidoId: pedido.id as string,
-				tipo: 'COMENTARIO',
-				autorId: CORRETOR_ID,
-				texto: 'ligar amanhã',
-			})
+		await db.insert(eventoPedidoTitular).values({
+			id,
+			pedidoId: pedido.id as string,
+			tipo: 'COMENTARIO',
+			autorId: CORRETOR_ID,
+			texto: 'ligar amanhã',
+		})
 		return id
 	}
 

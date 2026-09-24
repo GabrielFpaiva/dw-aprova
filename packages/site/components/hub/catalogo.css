@@ -2552,6 +2552,8 @@ button.dwhub-painel-acao {
 	padding: 16px;
 	border-radius: var(--radius-card);
 	line-height: 1.5;
+}
+
 /* ── Pedidos do titular (A15, A16) ────────────────────────────────────────────────────── */
 
 /* A15 · coluna PRAZO: vermelho e negrito até 3 dias (ou vencido), apagado na pausa */

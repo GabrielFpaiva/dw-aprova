@@ -123,7 +123,7 @@ describe('titular · CorrigirDados', () => {
 
 	it('negociação cancelada não avisa ninguém', async () => {
 		const negociacao = await negociar(CORRESPONDENTE_ID)
-		negociacao.cancelar('desistiu')
+		negociacao.cancelar('desistiu', 30)
 		await negociacoes.save(negociacao)
 		const id = await pedidoEmAnalise()
 
