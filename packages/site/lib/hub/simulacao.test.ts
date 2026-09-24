@@ -3,6 +3,7 @@ import { ErroDaApi } from './api'
 import {
 	CAMPOS_DA_SIMULACAO,
 	corpoDoFormulario,
+	entregarArquivo,
 	erroDoCampo,
 	formularioDaLeitura,
 	formularioVazio,
@@ -169,4 +170,21 @@ describe('hub · B08 · simulação pronta', () => {
 	})
 	it('o arquivo baixado leva o dia em que a simulação foi registrada, nunca o nome do cliente', () =>
 		expect(nomeDoPdfDaSimulacao(simulacao)).toBe('simulacao-2026-09-20.pdf'))
+})
+
+describe('hub · C04 · o input de arquivo', () => {
+	/** Revisão da branch: sem limpar o valor, escolher o mesmo PDF de novo não dispara `change`. */
+	it('entrega o arquivo e limpa o valor, para a nova tentativa com o mesmo PDF disparar de novo', () => {
+		const arquivo = new File(['%PDF-'], 'simulacao.pdf', { type: 'application/pdf' })
+		const input = { files: [arquivo] as unknown as FileList, value: 'C:\\fakepath\\simulacao.pdf' }
+		const recebidos: File[] = []
+		entregarArquivo(input, a => recebidos.push(a))
+		expect(recebidos).toEqual([arquivo])
+		expect(input.value).toBe('')
+	})
+	it('sem arquivo, não chama ninguém', () => {
+		const recebidos: File[] = []
+		entregarArquivo({ files: null, value: '' }, a => recebidos.push(a))
+		expect(recebidos).toEqual([])
+	})
 })

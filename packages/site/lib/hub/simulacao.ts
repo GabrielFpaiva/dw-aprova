@@ -376,3 +376,16 @@ export function simulacaoPronta(financiamento: {
 export function nomeDoPdfDaSimulacao(simulacao: SimulacaoNoPainel): string {
 	return `simulacao-${simulacao.registradaEm.toISOString().slice(0, 10)}.pdf`
 }
+
+/**
+ * Entrega o arquivo escolhido e limpa o input: sem isso, escolher o mesmo PDF de novo depois de um
+ * erro não dispara `change`, e a nova tentativa não acontece.
+ */
+export function entregarArquivo(
+	input: { files: FileList | null; value: string },
+	aoEscolher: ((arquivo: File) => void) | undefined,
+): void {
+	const arquivo = input.files?.[0]
+	input.value = ''
+	if (arquivo) aoEscolher?.(arquivo)
+}

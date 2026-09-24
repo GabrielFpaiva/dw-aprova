@@ -8,6 +8,8 @@ export interface CampoDeEscolhaProps extends Omit<SelectHTMLAttributes<HTMLSelec
 	opcoes: { valor: string; rotulo: string }[]
 	/** O texto da primeira opção, sem valor, enquanto ninguém escolheu. */
 	vazio?: string
+	/** O que está errado, como no `Campo`: toma o lugar da ajuda e pinta de `$danger`. */
+	erro?: string
 }
 
 /**
@@ -20,15 +22,17 @@ export function CampoDeEscolha({
 	ajuda,
 	opcoes,
 	vazio,
+	erro,
 	...select
 }: CampoDeEscolhaProps) {
 	const id = useId()
+	const texto = erro ?? ajuda
 	return (
-		<div className="dwhub-campo">
+		<div className="dwhub-campo" data-erro={erro ? true : undefined}>
 			<label htmlFor={id}>{rotulo}</label>
 			<div className="dwhub-campo-caixa" data-slot="campo">
 				<Icone size={18} />
-				<select id={id} {...select}>
+				<select id={id} aria-invalid={erro ? true : undefined} {...select}>
 					{vazio ? <option value="">{vazio}</option> : null}
 					{opcoes.map(o => (
 						<option key={o.valor} value={o.valor}>
@@ -37,7 +41,7 @@ export function CampoDeEscolha({
 					))}
 				</select>
 			</div>
-			{ajuda ? <p className="dwhub-campo-ajuda">{ajuda}</p> : null}
+			{texto ? <p className="dwhub-campo-ajuda">{texto}</p> : null}
 		</div>
 	)
 }

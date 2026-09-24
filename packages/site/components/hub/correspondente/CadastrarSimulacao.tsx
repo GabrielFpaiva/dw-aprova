@@ -23,6 +23,7 @@ import {
 import {
 	CAMPOS_DA_SIMULACAO,
 	type CampoDaSimulacao,
+	entregarArquivo,
 	type FormularioDaSimulacao,
 	PERGUNTAS_DA_SIMULACAO,
 	type PerguntaDaSimulacao,
@@ -184,10 +185,7 @@ function Anexo(props: CadastrarSimulacaoProps) {
 						type="file"
 						accept=".pdf,application/pdf"
 						disabled={anexo.fase === 'lendo'}
-						onChange={e => {
-							const arquivo = e.target.files?.[0]
-							if (arquivo) props.aoEscolherArquivo?.(arquivo)
-						}}
+						onChange={e => entregarArquivo(e.target, props.aoEscolherArquivo)}
 					/>
 					<Upload size={26} />
 					<span>{anexo.fase === 'vazio' ? 'Arraste o PDF ou clique para escolher' : anexo.arquivo}</span>
@@ -321,7 +319,8 @@ function Dados(props: CadastrarSimulacaoProps) {
 										{ valor: 'nao', rotulo: 'Não' },
 									]}
 									value={resposta === null ? '' : resposta ? 'sim' : 'nao'}
-									ajuda={props.erros[chave] ?? doPdf(chave)}
+									ajuda={doPdf(chave)}
+									erro={props.erros[chave]}
 									onChange={e =>
 										props.aoResponder?.(pergunta, e.target.value === '' ? null : e.target.value === 'sim')
 									}
