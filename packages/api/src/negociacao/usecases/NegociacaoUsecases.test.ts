@@ -68,15 +68,40 @@ describe('negociacao · usecases', () => {
 	const avancar = (ctx = corretor) =>
 		new AvancarEtapa(negociacoes, unidades).execute({ id: negociacaoId }, ctx)
 
-	it('avança para o financiamento sem mexer na unidade', async () => {
-		const { etapa } = await avancar()
+	/**
+	 * Fase 1D: o financiamento começa pela sinalização "documentação anexada", que abre o processo e
+	 * chama `peloFinanciamento`. Aqui, a entrada interna direto, pelo correspondente da negociação.
+	 */
+	const levarAoFinanciamento = () =>
+		new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			correspondente,
+		)
+
+	/** Decisão 14 do plano da 1D: só a sinalização "documentação anexada" leva ao financiamento. */
+	it('a rota comercial não leva ao financiamento, nem pelo corretor nem pelo administrador, e nada muda', async () => {
+		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+		for (const ctx of [corretor, admin]) {
+			const erro = await erroDe(avancar(ctx))
+			expect(erro.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
+		}
+
+		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		expect(await eventosDe('avancar_etapa')).toHaveLength(0)
+	})
+
+	it('pelo financiamento, avança para o financiamento sem mexer na unidade', async () => {
+		const { etapa } = await levarAoFinanciamento()
 
 		expect(etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 	})
 
-	it('deixa o evento de auditoria com a etapa de onde saiu e para onde foi', async () => {
-		await avancar()
+	it('pelo financiamento, deixa o evento de auditoria com a etapa de onde saiu e para onde foi', async () => {
+		await levarAoFinanciamento()
 
 		const [evento] = await eventosDe('avancar_etapa')
 		expect(evento).toMatchObject({
@@ -87,7 +112,7 @@ describe('negociacao · usecases', () => {
 	})
 
 	it('o contrato assinado pelo financiamento reserva a unidade, e a entrega vende', async () => {
-		await avancar()
+		await levarAoFinanciamento()
 		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 			negociacaoId,
 			EtapaNegociacao.CONTRATO_ASSINADO,
@@ -95,6 +120,7 @@ describe('negociacao · usecases', () => {
 		)
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.RESERVADA)
 
+		// A entrega continua sendo o passo comercial.
 		await avancar()
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.VENDIDA)
 	})
@@ -102,7 +128,7 @@ describe('negociacao · usecases', () => {
 	/** Critério da spec `2026-09-23-prazo-de-acesso-editavel-design.md`: o prazo é o salvo na G05. */
 	it('a entrega grava o fim do acesso do corretor com o prazo salvo na G05', async () => {
 		await db.insert(regraOperacional).values({ acessoAposFimDias: 15 })
-		await avancar()
+		await levarAoFinanciamento()
 		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 			negociacaoId,
 			EtapaNegociacao.CONTRATO_ASSINADO,
@@ -117,7 +143,7 @@ describe('negociacao · usecases', () => {
 	})
 
 	it('não avança depois de entregue', async () => {
-		await avancar()
+		await levarAoFinanciamento()
 		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 			negociacaoId,
 			EtapaNegociacao.CONTRATO_ASSINADO,
@@ -131,7 +157,7 @@ describe('negociacao · usecases', () => {
 	})
 
 	it('a rota comercial não assina o contrato nem aceitando um campo de origem', async () => {
-		await avancar()
+		await levarAoFinanciamento()
 		expect(
 			(
 				await erroDe(

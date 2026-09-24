@@ -59,6 +59,11 @@ export async function carregarNegociacaoNoAlcance(
 /**
  * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
  *
+ * Desde a fase 1D, o único passo comercial é a entrega (`CONTRATO_ASSINADO → IMOVEL_ENTREGUE`).
+ * Entrar no financiamento é da sinalização "documentação anexada" e sair dele é do contrato
+ * registrado; os dois chegam pela entrada interna `peloFinanciamento`, que só `AbrirProcessoCaixa`
+ * e `RegistrarContratoAssinado` chamam.
+ *
  * Não produz `CANCELADA`: cancelar é `CancelarNegociacao` (`conducao`), com motivo, com o prazo
  * de acesso da G05 e com o encerramento do processo na Caixa.
  */
@@ -102,6 +107,16 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 		return this.withTransaction(ctx, async transaction => {
 			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, id, usuario, transaction, true)
 
+			/**
+			 * O passo comercial não entra no financiamento (decisão 14 do plano da 1D). Entrar é a
+			 * sinalização "documentação anexada", que chega por `peloFinanciamento`, com `destino`.
+			 * Depois da carga no alcance de propósito: fora da carteira continua 404, e não 409.
+			 */
+			if (!destino && negociacao.etapa === EtapaNegociacao.INICIADA) {
+				throw new BaseError<ApplicationErrors>('FINANCIAMENTO_SO_PELA_SINALIZACAO', {
+					etapa: negociacao.etapa,
+				})
+			}
 			if (!destino && negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
 				throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {
 					motivo: 'contrato deve ser registrado pelo financiamento',
