@@ -1,5 +1,6 @@
 import { Funnel, UserPlus } from 'lucide-react'
 import { Abas } from '../Abas'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
@@ -42,6 +43,8 @@ export interface ClienteDoCorretor {
 	/** "há 2 h" */
 	atualizado: string
 	etapa: EtapaDoCliente
+	/** Completo, para o WhatsApp da coluna CONTATO; sem ele, travessão. */
+	telefone: string | null
 }
 
 export interface ClientesDoCorretorProps {
@@ -94,6 +97,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 						{ rotulo: 'CORRESPONDENTE', largura: 160 },
 						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
 						{ rotulo: 'ETAPA', largura: 180 },
+						{ rotulo: 'CONTATO', largura: 110 },
 					]}
 					linhas={props.clientes.map(cliente => ({
 						id: cliente.id,
@@ -112,6 +116,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 							<Selo key="etapa" tom={ETAPA[cliente.etapa].tom}>
 								{ETAPA[cliente.etapa].rotulo}
 							</Selo>,
+							<BotaoWhatsApp key="contato" forma="link" telefone={cliente.telefone} />,
 						],
 					}))}
 				/>

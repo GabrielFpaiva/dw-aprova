@@ -23,6 +23,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: 'Reserva do Vale · T2 · 704',
 				correspondente: 'Rodrigo Caldas',
 				atualizado: 'há 2 h',
+				telefone: '83999994821',
 				etapa: 'FINANCIAMENTO',
 			},
 			{
@@ -32,6 +33,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: 'Vista Norte · T1 · 302',
 				correspondente: 'Rodrigo Caldas',
 				atualizado: 'há 5 h',
+				telefone: '83999994821',
 				etapa: 'TROCA_SOLICITADA',
 			},
 			{
@@ -41,6 +43,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: 'Reserva do Vale · T2 · 411',
 				correspondente: 'Rodrigo Caldas',
 				atualizado: 'há 20 min',
+				telefone: '83999994821',
 				etapa: 'UNIDADE_ESCOLHIDA',
 			},
 			{
@@ -50,6 +53,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: 'Vista Norte · T1 · 1104',
 				correspondente: null,
 				atualizado: 'há 4 h',
+				telefone: '83999994821',
 				etapa: 'INTERESSE_RECEBIDO',
 			},
 			{
@@ -59,6 +63,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: null,
 				correspondente: null,
 				atualizado: 'há 7 d',
+				telefone: '83999994821',
 				etapa: 'SEM_CONTATO',
 			},
 			{
@@ -68,6 +73,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: 'Parque das Águas · T4 · 507',
 				correspondente: 'Fernanda Melo',
 				atualizado: 'há 1 d',
+				telefone: '83999994821',
 				etapa: 'DOCUMENTOS',
 			},
 			{
@@ -77,6 +83,7 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 				unidade: 'Reserva do Vale · T3 · 802',
 				correspondente: 'Luiz Tavares',
 				atualizado: 'há 3 d',
+				telefone: null,
 				etapa: 'CONTRATO_ASSINADO',
 			},
 		],

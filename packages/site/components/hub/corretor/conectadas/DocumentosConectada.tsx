@@ -64,6 +64,10 @@ interface DocumentosLidos {
 	exigidos: number
 	/** O tamanho máximo por arquivo que vale agora, em MB (G05). */
 	limiteDeArquivoMb: number
+	/** A negociação ativa do cliente, onde o anexo pendura (fase 1E, decisão 4). */
+	negociacaoAtivaId: string | null
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 }
 
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
@@ -118,7 +122,8 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
-	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb } = leitura.dados
+	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb, negociacaoAtivaId, telefone } =
+		leitura.dados
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
@@ -170,7 +175,16 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	 * assinada, o navegador envia, e só então `ConfirmarAnexo` abre o documento para revisão.
 	 */
 	const anexar = async () => {
-		if (!arquivo || !negociacaoId) return
+		if (!arquivo) return
+		/**
+		 * O anexo pendura na negociação ativa, que a leitura diz — e não na dos documentos que já
+		 * existem: a correção do onboarding volta anexada na negociação, e o cliente que só tem
+		 * documentos do onboarding não tem nenhum com negociação.
+		 */
+		if (!negociacaoAtivaId) {
+			setErro('Sem negociação ativa, não há onde anexar.')
+			return
+		}
 		/** O limite da G05 recusa aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
 		if (arquivo.size > limiteDeArquivoMb * 1024 * 1024) {
 			setErro(`O arquivo passa do limite de ${limiteDeArquivoMb} MB.`)
@@ -184,7 +198,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 				{
 					metodo: 'POST',
 					corpo: {
-						negociacaoId,
+						negociacaoId: negociacaoAtivaId,
 						tipo: tipoEscolhido,
 						nomeArquivo: arquivo.name,
 						contentType: arquivo.type,
@@ -226,6 +240,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			cliente={cliente.nome}
 			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
 			limiteDeArquivoMb={limiteDeArquivoMb}
+			telefone={telefone}
 			prazo={
 				expirado
 					? 'Alguns documentos já saíram do seu acesso'

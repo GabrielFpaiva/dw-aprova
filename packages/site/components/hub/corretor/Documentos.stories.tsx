@@ -11,6 +11,7 @@ export default meta
 export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 	parameters: { fidelity: { pen: 'UpAcZ', kind: 'screens' } },
 	args: {
+		telefone: '83999994821',
 		iniciais: 'MS',
 		cliente: 'Ana Paula Santos',
 		resumo: '7 de 9 aprovados pelo correspondente',

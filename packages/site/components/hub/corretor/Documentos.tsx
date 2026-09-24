@@ -11,6 +11,7 @@ import {
 	Upload,
 } from 'lucide-react'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
 import { Colunas } from '../Colunas'
@@ -54,6 +55,8 @@ export interface DocumentosDoClienteProps {
 	prazo: string
 	/** O tamanho máximo por arquivo que vale agora (G05), em MB: "até N MB" na área de envio. */
 	limiteDeArquivoMb: number
+	/** Completo, para o WhatsApp do cabeçalho; sem ele, não há botão. */
+	telefone: string | null
 	documentos: DocumentoNaChecklist[]
 	/** O tipo escolhido no formulário de anexo. */
 	tipoEscolhido: string
@@ -82,7 +85,9 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 			<Cabecalho
 				titulo={`Documentos de ${props.cliente}`}
 				subtitulo="Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui"
-			/>
+			>
+				<BotaoWhatsApp telefone={props.telefone} />
+			</Cabecalho>
 			<p className="dwhub-regra">
 				<ClockFading size={19} />
 				<span>
