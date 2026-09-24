@@ -1,7 +1,7 @@
 'use client'
 
-import { ChevronDown, LogOut, UserRound } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { ChevronDown, LogOut, type LucideIcon, UserRound } from 'lucide-react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { Avatar } from './Avatar'
 
 /**
@@ -34,16 +34,38 @@ import { Avatar } from './Avatar'
  * direto em `lib/auth/sair` em vez do barril `lib/auth`: o barril arrastaria login, MFA e
  * recuperação de senha junto.
  */
+/** Um destino do menu do avatar, acima do "Sair" — o "Pedidos do titular" (G · Menu do perfil, cjkut). */
+export interface ItemDoMenuDePerfil {
+	rotulo: string
+	href: string
+	icone: LucideIcon
+}
+
+/**
+ * Os itens que o papel de quem está logado ganha no menu. Quem preenche é o `ExigePapel`, que já
+ * sabe o papel; assim o item aparece em toda tela do papel sem cada tela repassar a lista. Fora do
+ * provider (stories, telas sem guard), a lista é vazia.
+ */
+export const ItensDoMenuDePerfil = createContext<readonly ItemDoMenuDePerfil[]>([])
+
 export function MenuDePerfil({
 	iniciais,
 	perfilHref,
 	perfilRotulo = 'Meu perfil',
+	itens,
+	abertoDeInicio = false,
 }: {
 	iniciais: string
 	perfilHref?: string
 	perfilRotulo?: string
+	/** Sobrepõe os itens do contexto — a story da cjkut passa a lista direto. */
+	itens?: readonly ItemDoMenuDePerfil[]
+	/** Só para a story da cjkut: o menu já aberto. */
+	abertoDeInicio?: boolean
 }) {
-	const [aberto, setAberto] = useState(false)
+	const doPapel = useContext(ItensDoMenuDePerfil)
+	const lista = itens ?? doPapel
+	const [aberto, setAberto] = useState(abertoDeInicio)
 	const [saindo, setSaindo] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
 	const gatilho = useRef<HTMLButtonElement>(null)
@@ -97,6 +119,12 @@ export function MenuDePerfil({
 
 			{aberto ? (
 				<div className="dwhub-perfil-menu" id={idDoMenu}>
+					{lista.map(({ rotulo, href, icone: Icone }) => (
+						<a key={href} className="dwhub-perfil-item" href={href}>
+							<Icone size={17} />
+							{rotulo}
+						</a>
+					))}
 					{perfilHref ? (
 						<a className="dwhub-perfil-item" href={perfilHref}>
 							<UserRound size={17} />

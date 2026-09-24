@@ -4,6 +4,7 @@ import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
+import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
@@ -59,6 +60,8 @@ export interface PedidosDoTitularProps {
 	aoRegistrar?: () => void
 	/** O A15.1, por cima da fila. */
 	dialogo?: ReactNode
+	/** Só para a story do menu do avatar aberto (G · Menu do perfil, cjkut). */
+	menuDoPerfil?: NavbarProps['menuDoPerfil']
 }
 
 /** A15 · Admin — pedidos do titular (LlKRv). */
@@ -69,6 +72,7 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 				iniciais: props.iniciais,
 				temNotificacao: true,
 				acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: props.aoRegistrar },
+				menuDoPerfil: props.menuDoPerfil,
 			}}
 		>
 			<Cabecalho

@@ -68,6 +68,13 @@ interface DetalheLido {
 		endereco: string | null
 		ehLead: boolean
 		temProcessoAtivo: boolean
+		situacao: {
+			negociacao: { id: string; etapa: string } | null
+			processo: { id: string; etapa: string; protocolo: string | null } | null
+			contratoAssinado: boolean
+			corretor: string | null
+			correspondente: string | null
+		}
 	}
 	respostaSugerida: string | null
 	historico: {
@@ -83,6 +90,48 @@ interface DetalheLido {
 type Dialogo = 'identidade' | 'pausa' | 'resposta' | 'recusa' | 'comentario' | null
 
 const URGENTE_EM_DIAS = 3
+
+const ETAPA_DA_NEGOCIACAO: Record<string, string> = {
+	INICIADA: 'Negociação iniciada',
+	FINANCIAMENTO_EM_ANDAMENTO: 'Financiamento em andamento',
+	CONTRATO_ASSINADO: 'Contrato assinado',
+	IMOVEL_ENTREGUE: 'Imóvel entregue',
+}
+
+const ETAPA_DO_PROCESSO: Record<string, string> = {
+	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
+	SIMULACAO: 'Simulação',
+	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
+	EM_ANALISE: 'Em análise',
+	PENDENCIA: 'Pendência',
+	APROVADO: 'Aprovado',
+	CONTRATO_EMITIDO: 'Contrato emitido',
+	CONTRATO_ASSINADO: 'Contrato assinado',
+	RECUSADO: 'Recusado',
+}
+
+/** A16 · Situação do titular: o que justifica uma recusa (negociação, processo, contrato). */
+function situacaoDoTitular(
+	s: DetalheLido['titular']['situacao'],
+): { rotulo: string; valor: string; tom?: 'apagado' }[] {
+	const nenhum = (rotulo: string, valor: string) => ({ rotulo, valor, tom: 'apagado' as const })
+	return [
+		s.negociacao
+			? { rotulo: 'Negociação', valor: ETAPA_DA_NEGOCIACAO[s.negociacao.etapa] ?? s.negociacao.etapa }
+			: nenhum('Negociação', 'Sem negociação ativa'),
+		s.processo
+			? {
+					rotulo: 'Processo na Caixa',
+					valor: [ETAPA_DO_PROCESSO[s.processo.etapa] ?? s.processo.etapa, s.processo.protocolo]
+						.filter(Boolean)
+						.join(' · '),
+				}
+			: nenhum('Processo na Caixa', '—'),
+		{ rotulo: 'Contrato assinado', valor: s.contratoAssinado ? 'Sim' : 'Não' },
+		s.corretor ? { rotulo: 'Corretor', valor: s.corretor } : nenhum('Corretor', '—'),
+		s.correspondente ? { rotulo: 'Correspondente', valor: s.correspondente } : nenhum('Correspondente', '—'),
+	]
+}
 
 const ERRO: Record<string, string> = {
 	PEDIDO_EM_ESTADO_INVALIDO: 'O pedido mudou enquanto você estava aqui. Recarregue a página.',
@@ -407,6 +456,8 @@ export function PedidoDoTitularConectada({
 				{ rotulo: 'Prazo', valor: data(p.venceEm), tom: urgente ? 'danger' : undefined },
 				{ rotulo: 'Titular', valor: `${d.titular.ehLead ? 'Lead' : 'Cliente'} · CPF ${d.titular.cpf}` },
 			]}
+			situacaoDoTitular={situacaoDoTitular(d.titular.situacao)}
+			hrefDoCliente={`/dwhub/clientes/${d.titular.clienteId}`}
 			historico={historico(d)}
 			aoComentar={() => abrir('comentario')}
 			dialogo={

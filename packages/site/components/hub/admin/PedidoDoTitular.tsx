@@ -29,6 +29,10 @@ export interface PedidoDoTitularProps {
 	/** A ação principal por último, como no pen ("Recusar pedido", "Enviar resposta"). */
 	acoes: AcaoDoPedido[]
 	pedido: { rotulo: string; valor: string; tom?: 'danger' | 'apagado' }[]
+	/** Onde o titular está no negócio — negociação, processo, contrato, corretor, correspondente. */
+	situacaoDoTitular: { rotulo: string; valor: string; tom?: 'apagado' }[]
+	/** O "Abrir cliente": a A04 do titular. */
+	hrefDoCliente: string
 	historico: ItemDoHistorico[]
 	aoComentar?: () => void
 	aoRegistrar?: () => void
@@ -66,6 +70,13 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 					<>
 						<Painel titulo="Pedido" subtitulo="Feito pelo próprio titular dos dados">
 							<ListaDados dados={props.pedido} respiro={8} />
+						</Painel>
+						<Painel
+							titulo="Situação do titular"
+							subtitulo="Onde o titular está no negócio"
+							acao={{ rotulo: 'Abrir cliente', href: props.hrefDoCliente }}
+						>
+							<ListaDados dados={props.situacaoDoTitular} respiro={8} />
 						</Painel>
 						<Painel
 							titulo="Histórico do atendimento"

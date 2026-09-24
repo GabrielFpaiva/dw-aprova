@@ -40,6 +40,14 @@ const recebido: Props = {
 		{ rotulo: 'Prazo', valor: '06/10/2026' },
 		{ rotulo: 'Titular', valor: 'Cliente · CPF •••.521.•••-••' },
 	],
+	situacaoDoTitular: [
+		{ rotulo: 'Negociação', valor: 'Sem negociação ativa', tom: 'apagado' },
+		{ rotulo: 'Processo na Caixa', valor: '—', tom: 'apagado' },
+		{ rotulo: 'Contrato assinado', valor: 'Não' },
+		{ rotulo: 'Corretor', valor: 'Marina Souza' },
+		{ rotulo: 'Correspondente', valor: '—', tom: 'apagado' },
+	],
+	hrefDoCliente: '/dwhub/clientes/1',
 	historico: [
 		{ id: '1', rotulo: 'Recebido', quando: '21/09', tom: 'feito' },
 		{ id: '2', rotulo: 'Identidade confirmada', quando: 'pendente', tom: 'pendente', icone: ShieldCheck },
@@ -75,6 +83,14 @@ const correcao: Props = {
 		{ rotulo: 'Prazo', valor: '28/09/2026' },
 		{ rotulo: 'Titular', valor: 'Cliente · CPF •••.093.•••-••' },
 	],
+	situacaoDoTitular: [
+		{ rotulo: 'Negociação', valor: 'Financiamento em andamento' },
+		{ rotulo: 'Processo na Caixa', valor: 'Documentação enviada · 2026-0912' },
+		{ rotulo: 'Contrato assinado', valor: 'Não' },
+		{ rotulo: 'Corretor', valor: 'Fernanda Melo' },
+		{ rotulo: 'Correspondente', valor: 'Rodrigo Caldas' },
+	],
+	hrefDoCliente: '/dwhub/clientes/2',
 	historico: [
 		{ id: '1', rotulo: 'Recebido', quando: '13/09', tom: 'feito' },
 		{ id: '2', rotulo: 'Identidade confirmada', quando: '13/09', tom: 'feito' },
@@ -118,7 +134,9 @@ export const EnvioFalhou: StoryObj<typeof PedidoDoTitular> = {
 			{ id: '1', rotulo: 'Recebido', quando: '13/09', tom: 'feito' },
 			{ id: '2', rotulo: 'Identidade confirmada', quando: '13/09', tom: 'feito' },
 			{ id: '3', rotulo: 'Em análise', quando: '14/09', tom: 'feito' },
-			{ id: '4', rotulo: 'Resposta ao titular', quando: 'falhou', tom: 'falha' },
+			{ id: '4', rotulo: 'Dados corrigidos: e-mail e endereço', quando: '14/09', tom: 'feito' },
+			{ id: '5', rotulo: 'Correspondente e corretor avisados', quando: '14/09', tom: 'feito' },
+			{ id: '6', rotulo: 'Resposta ao titular', quando: 'falhou', tom: 'falha' },
 		],
 		children: (
 			<RespostaEnviada
