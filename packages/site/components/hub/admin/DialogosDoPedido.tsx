@@ -18,11 +18,11 @@ import {
 	ShieldCheck,
 	Timer,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
+import { Dialogo } from '../Dialogo'
 import { Nota } from '../Nota'
 import {
 	CANAL_DA_RESPOSTA,
@@ -32,63 +32,6 @@ import {
 	TIPO_DO_PEDIDO,
 	type TipoDoPedido,
 } from './rotulosDoPedido'
-
-type TomDoIcone = 'navy' | 'warn' | 'green' | 'danger'
-
-interface CascaProps {
-	/** Onde o pen põe o diálogo (`data-topo`). */
-	topo: 79 | 107 | 161 | 199 | 203 | 253
-	icone: LucideIcon
-	tom: TomDoIcone
-	titulo: string
-	subtitulo: string
-	primario: { rotulo: string; icone: LucideIcon; desabilitado?: boolean; aoClicar?: () => void }
-	aoCancelar?: () => void
-	/** A mensagem de erro da API, acima do rodapé. */
-	erro?: string
-	children: ReactNode
-}
-
-/** A casca dos diálogos dos pedidos: o diálogo do B03/C07 (rH3fM), corpo com gap 18. */
-function Casca(props: CascaProps) {
-	const Icone = props.icone
-	return (
-		<div className="dwhub-fundo-escurecido" data-topo={props.topo}>
-			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
-				<header className="dwhub-dialogo-cabecalho">
-					<span className="dwhub-dialogo-icone" data-tom={props.tom === 'navy' ? undefined : props.tom}>
-						<Icone size={21} />
-					</span>
-					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">{props.titulo}</h2>
-						<p>{props.subtitulo}</p>
-					</div>
-				</header>
-				<div className="dwhub-dialogo-corpo" data-respiro="18">
-					{props.children}
-					{props.erro ? (
-						<p className="dwhub-erro" role="alert">
-							{props.erro}
-						</p>
-					) : null}
-				</div>
-				<footer className="dwhub-dialogo-rodape">
-					<Botao variante="secundario" aoClicar={props.aoCancelar}>
-						Cancelar
-					</Botao>
-					<Botao
-						variante="primario"
-						icone={props.primario.icone}
-						desabilitado={props.primario.desabilitado}
-						aoClicar={props.primario.aoClicar}
-					>
-						{props.primario.rotulo}
-					</Botao>
-				</footer>
-			</div>
-		</div>
-	)
-}
 
 /** Radios no formato C07 · Finalidade (HvV2S). */
 function Opcoes<T extends string>({
@@ -165,7 +108,7 @@ export interface RegistrarPedidoProps {
 export function RegistrarPedido(props: RegistrarPedidoProps) {
 	const v = props.valores
 	return (
-		<Casca
+		<Dialogo
 			topo={107}
 			icone={Inbox}
 			tom="navy"
@@ -230,7 +173,7 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 				value={v.descricao}
 				onChange={e => props.aoMudar?.('descricao', e.target.value)}
 			/>
-		</Casca>
+		</Dialogo>
 	)
 }
 
@@ -255,7 +198,7 @@ export function ConfirmarIdentidade(props: {
 	aoConfirmar?: () => void
 }) {
 	return (
-		<Casca
+		<Dialogo
 			topo={203}
 			icone={ShieldCheck}
 			tom="navy"
@@ -281,7 +224,7 @@ export function ConfirmarIdentidade(props: {
 				aoEscolher={props.aoEscolher}
 			/>
 			<Nota icone={ShieldCheck}>Registro imutável · entra no histórico e na auditoria com o seu nome.</Nota>
-		</Casca>
+		</Dialogo>
 	)
 }
 
@@ -300,7 +243,7 @@ export function PausarPedido(props: {
 	aoPausar?: () => void
 }) {
 	return (
-		<Casca
+		<Dialogo
 			topo={199}
 			icone={Pause}
 			tom="warn"
@@ -329,7 +272,7 @@ export function PausarPedido(props: {
 			<Nota tom="warn" icone={Timer}>
 				{props.aviso}
 			</Nota>
-		</Casca>
+		</Dialogo>
 	)
 }
 
@@ -353,7 +296,7 @@ export function ResponderPedido(props: {
 }) {
 	const semEmail = props.email === null
 	return (
-		<Casca
+		<Dialogo
 			topo={161}
 			icone={Send}
 			tom="green"
@@ -399,7 +342,7 @@ export function ResponderPedido(props: {
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
 			<Nota icone={Lock}>Depois de enviada, a resposta não pode ser editada.</Nota>
-		</Casca>
+		</Dialogo>
 	)
 }
 
@@ -431,7 +374,7 @@ export function RecusarPedido(props: {
 		.filter(id => !props.soIdentidade || id === 'IDENTIDADE_NAO_CONFIRMADA')
 		.map(id => ({ id, rotulo: MOTIVO_DE_RECUSA[id] }))
 	return (
-		<Casca
+		<Dialogo
 			topo={79}
 			icone={Ban}
 			tom="danger"
@@ -481,7 +424,7 @@ export function RecusarPedido(props: {
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
-		</Casca>
+		</Dialogo>
 	)
 }
 
@@ -498,7 +441,7 @@ export function ComentarPedido(props: {
 	aoComentar?: () => void
 }) {
 	return (
-		<Casca
+		<Dialogo
 			topo={253}
 			icone={MessageSquare}
 			tom="navy"
@@ -523,6 +466,6 @@ export function ComentarPedido(props: {
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
-		</Casca>
+		</Dialogo>
 	)
 }
