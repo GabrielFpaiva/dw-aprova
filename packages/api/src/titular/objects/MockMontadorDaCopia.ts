@@ -9,7 +9,7 @@ import { type ArquivoDaCopia, MontadorDaCopia } from './MontadorDaCopia'
  * Montador de mentira para os testes de usecase: o PDF é o JSON dos dados, e o zip é a lista dos
  * nomes. Guarda o que recebeu, para o teste conferir o que o usecase mandou montar.
  *
- * `estourar` faz o zip falhar com `COPIA_GRANDE_DEMAIS` sem precisar de 200 MB de documento.
+ * `estourar` faz o zip falhar com `COPIA_GRANDE_DEMAIS` sem precisar de 50 MB de documento.
  */
 @injectable()
 export class MockMontadorDaCopia extends MontadorDaCopia {

@@ -120,7 +120,7 @@ a implementação `pdf-lib` + `fflate` e um mock. A leitura dos dados é
 `LeiturasDaCopia.dadosDoTitular(clienteId)` — SQL direto, como as leituras do `hub/`.
 
 **Erros:** `COPIA_NAO_GERADA` (409), `COPIA_EXPIRADA` (409), `COPIA_EM_PEDIDO_DE_OUTRO_TIPO` (409),
-`COPIA_GRANDE_DEMAIS` (422, se o `.zip` passar de 100 MB).
+`COPIA_GRANDE_DEMAIS` (422, se o `.zip` passar de `MAXIMO_DA_COPIA_BYTES`, 50 MB).
 
 **Auditoria:** `gerar_copia_do_titular` `{ secoes, arquivos }`, `reenviar_link_da_copia` `{}`,
 `expirar_copia_do_titular` `{}` (autor `SISTEMA`).
@@ -158,8 +158,13 @@ cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen dep
    storage-js aceita stream, e o `SupabaseDocumentoStorage` já sobe por `fetch` direto, onde
    `duplex: 'half'` resolve. Em memória fica **um documento por vez** (até os 10 MiB do teto de
    leitura), nunca o zip inteiro: um zip montado em memória com vários documentos derrubaria a
-   instância do Render. Mesmo assim há teto total, `MAXIMO_DA_COPIA_BYTES` (200 MB), com erro
-   próprio `COPIA_GRANDE_DEMAIS` (422), como proteção se o stream não for honrado.
+   instância do Render. Mesmo assim há teto total, `MAXIMO_DA_COPIA_BYTES`, com erro
+   próprio `COPIA_GRANDE_DEMAIS` (422), como proteção se o stream não for honrado. **O teto
+   acompanha o limite global de upload do projeto Supabase** e mora numa constante só: começou
+   em 200 MB e desceu para **50 MB** (orquestração, 24/09), porque acima do limite global o zip
+   morreria no upload com um `FALHA_NO_ARMAZENAMENTO` genérico em vez do erro que a tela explica.
+   Se o limite do projeto subir (a mesma pergunta que está com o Pablo para o teto do #64), a
+   constante sobe junto.
 2. **`GUARDA_DA_COPIA_DIAS = 7`** e **`VALIDADE_DO_LINK_HORAS = 72`**, em constantes nomeadas.
 3. **Titular sem e-mail:** a A16 mostra os links **só com a cópia viva**, e cada "Copiar" grava o
    evento `LINK_COPIADO` (autor, canal = telefone cadastrado, **sem a URL**) — usecase
