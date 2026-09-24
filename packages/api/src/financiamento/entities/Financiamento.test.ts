@@ -12,6 +12,11 @@ import { TRANSICOES } from './ProcessoCaixa'
 const id = () => crypto.randomUUID()
 const novo = () => ProcessoCaixa.criar({ negociacaoId: id(), abertoPor: id() })
 export const numeros = valores
+/** Processo, autor e o PDF daquele processo: toda simulação nova tem o arquivo da Caixa. */
+const comPdf = () => {
+	const processoId = id()
+	return { processoId, registradaPor: id(), pdf: pdfDoProcesso(processoId) }
+}
 const etapas = [
 	'DOCUMENTOS_RECEBIDOS',
 	'SIMULACAO',
@@ -130,13 +135,9 @@ describe('ProcessoCaixa · desistência', () => {
 describe('Simulacao', () => {
 	/** Gabriel, 23/09: "o fgts eh enviado do cliente, n tem nada a ver com a simulacao". */
 	it('não tem fgts: o FGTS é documento do cliente, não valor da operação', () =>
-		expect('fgts' in Simulacao.criar({ ...numeros, processoId: id(), registradaPor: id() }).toProps()).toBe(
-			false,
-		))
+		expect('fgts' in Simulacao.criar({ ...numeros, ...comPdf() }).toProps()).toBe(false))
 	it('aceita os números da Caixa sem fechar a conta', () =>
-		expect(Simulacao.criar({ ...numeros, processoId: id(), registradaPor: id() }).valorFinanciado).toBe(
-			'145000.00',
-		))
+		expect(Simulacao.criar({ ...numeros, ...comPdf() }).valorFinanciado).toBe('145000.00'))
 	for (const campo of [
 		'valorUnidade',
 		'rendaConsiderada',
@@ -147,19 +148,17 @@ describe('Simulacao', () => {
 	])
 		for (const valor of ['-1.00', 'NaN', 'Infinity', '1.001', '10000000000.00'])
 			it(`recusa ${campo}=${valor}`, () =>
-				expect(() =>
-					Simulacao.criar({ ...numeros, [campo]: valor, processoId: id(), registradaPor: id() }),
-				).toThrow('SIMULACAO_INVALIDA'))
+				expect(() => Simulacao.criar({ ...numeros, [campo]: valor, ...comPdf() })).toThrow(
+					'SIMULACAO_INVALIDA',
+				))
 	for (const prazoMeses of [0, 421, 1.5, NaN])
 		it(`recusa prazo ${prazoMeses}`, () =>
-			expect(() =>
-				Simulacao.criar({ ...numeros, prazoMeses, processoId: id(), registradaPor: id() }),
-			).toThrow('SIMULACAO_INVALIDA'))
+			expect(() => Simulacao.criar({ ...numeros, prazoMeses, ...comPdf() })).toThrow('SIMULACAO_INVALIDA'))
 	for (const campo of ['valorFinanciado', 'parcelaEstimada'])
 		it(`recusa ${campo} zero`, () =>
-			expect(() =>
-				Simulacao.criar({ ...numeros, [campo]: '0.00', processoId: id(), registradaPor: id() }),
-			).toThrow('SIMULACAO_INVALIDA'))
+			expect(() => Simulacao.criar({ ...numeros, [campo]: '0.00', ...comPdf() })).toThrow(
+				'SIMULACAO_INVALIDA',
+			))
 })
 describe('RetornoCaixa', () => {
 	for (const tipo of Object.values(TipoRetorno))

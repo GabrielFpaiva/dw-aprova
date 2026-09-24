@@ -83,11 +83,13 @@ for (const mode of ['mock', 'integration'] as const)
 				...valores,
 				processoId: p.id.value,
 				registradaPor: correspondente.usuario.id,
+				pdf: pdfDoProcesso(p.id.value),
 			}).toProps()
 			const antiga = Simulacao.restore({ ...base, registradaEm: new Date('2026-09-01') })
 			const nova = Simulacao.restore({
 				...base,
 				id: crypto.randomUUID(),
+				pdf: pdfDoProcesso(p.id.value),
 				registradaEm: new Date('2026-09-02'),
 				entrada: '25000.00',
 			})
@@ -121,11 +123,20 @@ for (const mode of ['mock', 'integration'] as const)
 					...valores,
 					processoId: p.id.value,
 					registradaPor: correspondente.usuario.id,
+					pdf: pdfDoProcesso(p.id.value),
 				}).toProps(),
 				...Simulacao.SEM_CAMPOS_DO_PDF,
 			})
 			await ss.anexar(antiga)
 			expect((await ss.findById(antiga.id.value))?.toProps()).toEqual(antiga.toProps())
+		})
+		it('um arquivo, uma simulação: a segunda com a mesma chave é PDF_JA_USADO', async () => {
+			const pdf = pdfDoProcesso(p.id.value)
+			const nova = () =>
+				Simulacao.criar({ ...valores, processoId: p.id.value, registradaPor: correspondente.usuario.id, pdf })
+			await ss.anexar(nova())
+			expect((await erroDe(ss.anexar(nova()))).message).toContain('PDF_JA_USADO')
+			expect(await ss.listarDoProcesso(p.id.value)).toHaveLength(1)
 		})
 		it('no mesmo instante, a vigente é a de maior id (decisão 12)', async () => {
 			const em = new Date('2026-09-20T12:00:00Z')
@@ -133,11 +144,12 @@ for (const mode of ['mock', 'integration'] as const)
 				...valores,
 				processoId: p.id.value,
 				registradaPor: correspondente.usuario.id,
+				pdf: pdfDoProcesso(p.id.value),
 			}).toProps()
 			const [menor, maior] = [
 				'00000000-0000-4000-8000-000000000001',
 				'ffffffff-ffff-4fff-bfff-ffffffffffff',
-			].map(id => Simulacao.restore({ ...base, id, registradaEm: em }))
+			].map(id => Simulacao.restore({ ...base, id, registradaEm: em, pdf: pdfDoProcesso(p.id.value) }))
 			await ss.anexar(maior!)
 			await ss.anexar(menor!)
 			expect((await ss.vigenteDoProcesso(p.id.value))?.id.value).toBe(maior!.id.value)

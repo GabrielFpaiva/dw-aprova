@@ -8,7 +8,13 @@ import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { admin, correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
+import {
+	admin,
+	correspondente,
+	corretor,
+	prepararFinanciamento,
+	simulacaoComPdf,
+} from '@test/support/financiamento'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 import { INSTANCE_REGISTRY } from '../registry'
@@ -58,7 +64,7 @@ describe('financiamento · HTTP e permissões', () => {
 	}
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
-		expect((await chamar(`/processos-caixa/${id}/simulacoes`, valores)).status).toBe(201)
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/envio`, {
@@ -130,9 +136,14 @@ describe('financiamento · HTTP e permissões', () => {
 		const id = await abrir()
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(409)
 		expect((await chamar(`/processos-caixa/${crypto.randomUUID()}`)).status).toBe(404)
-		expect((await chamar(`/processos-caixa/${id}/simulacoes`, { ...valores, entrada: '-1.00' })).status).toBe(
-			422,
-		)
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes`, {
+					...simulacaoComPdf(env.bed, id),
+					entrada: '-1.00',
+				})
+			).status,
+		).toBe(422)
 		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(422)
 	})
 	it('a query não amplia a fila do correspondente; outro dono não lê o detalhe', async () => {
@@ -148,7 +159,7 @@ describe('financiamento · HTTP e permissões', () => {
 	})
 	it('rota de pendências não é capturada por :id; admin lê mas não resolve', async () => {
 		const id = await abrir()
-		await chamar(`/processos-caixa/${id}/simulacoes`, valores)
+		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
 		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
 		const r = await chamar(`/processos-caixa/${id}/retornos`, {

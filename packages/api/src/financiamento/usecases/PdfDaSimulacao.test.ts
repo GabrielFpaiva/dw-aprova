@@ -11,7 +11,7 @@ import { erroDe } from '@test/support/erro'
 import { valores } from '@test/support/financiamento'
 import { MockLeitorDeSimulacaoCaixa } from '../objects/leitor'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
-import { AbrirProcessoCaixa, IniciarPdfDaSimulacao, LerPdfDaSimulacao } from './index'
+import { AbrirProcessoCaixa, IniciarPdfDaSimulacao, LerPdfDaSimulacao, RegistrarSimulacao } from './index'
 
 const id = () => crypto.randomUUID()
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
@@ -151,6 +151,74 @@ describe('financiamento · o PDF da simulação', () => {
 			subir(chave)
 			expect((await erroDe(ler(chave, corretor))).message).toContain('NAO_AUTORIZADO')
 			expect((await erroDe(ler(chave, outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
+		})
+	})
+	describe('passo 5 · RegistrarSimulacao', () => {
+		const registrar = (corpo: Record<string, unknown>, para = processoId, quem = correspondente) =>
+			new RegistrarSimulacao(ps, ns, ss, storage).execute({ ...valores, id: para, ...corpo }, quem)
+		const subido = async () => {
+			const { chave } = await iniciar()
+			subir(chave)
+			return chave
+		}
+
+		it('grava o que o correspondente conferiu, com o PDF preso à simulação', async () => {
+			const chave = await subido()
+			const { id: simulacaoId } = await registrar({ pdf: chave, entrada: '12000.00' })
+			const s = (await ss.findById(simulacaoId))?.toProps()
+			expect(s).toMatchObject({ entrada: '12000.00', itemProduto: valores.itemProduto, processoId })
+			expect(s?.pdf).toEqual({ chave, tipo: 'application/pdf', tamanhoBytes: PDF.byteLength })
+			const [evento] = await eventosDe('registrar_simulacao')
+			expect(evento?.dados).toEqual({ etapa: 'SIMULACAO', comPdf: true })
+		})
+
+		it('o PDF subido no processo do cliente A nunca vira a simulação do cliente B', async () => {
+			const chaveDeA = await subido()
+			const b = Negociacao.criar({
+				clienteId: id(),
+				unidadeId: id(),
+				interesseId: id(),
+				corretorId: corretor.usuario.id,
+				correspondenteId: correspondente.usuario.id,
+			})
+			await ns.save(b)
+			const { id: processoDeB } = await new AbrirProcessoCaixa(
+				ps,
+				ns,
+				new AvancarEtapa(ns, new MockUnidadeRepository()),
+			).execute({ negociacaoId: b.id.value }, correspondente)
+			expect((await erroDe(registrar({ pdf: chaveDeA }, processoDeB))).message).toContain('PDF_INVALIDO')
+			expect(await ss.listarDoProcesso(processoDeB)).toHaveLength(0)
+		})
+
+		it('PDF que não subiu', async () => {
+			const { chave } = await iniciar()
+			expect((await erroDe(registrar({ pdf: chave }))).message).toContain('PDF_NAO_ENVIADO')
+		})
+
+		it('o "Salvar" repetido com o mesmo arquivo não grava duas simulações', async () => {
+			const chave = await subido()
+			await registrar({ pdf: chave })
+			expect((await erroDe(registrar({ pdf: chave }))).message).toContain('PDF_JA_USADO')
+			expect(await ss.listarDoProcesso(processoId)).toHaveLength(1)
+		})
+
+		it('sem o PDF da Caixa não há simulação (em aberto 1: o PDF é obrigatório)', async () => {
+			const { pdf: _sem, ...semPdf } = { ...valores, pdf: undefined }
+			expect(
+				await erroDe(
+					new RegistrarSimulacao(ps, ns, ss, storage).execute({ ...semPdf, id: processoId }, correspondente),
+				),
+			).toBeInstanceOf(Error)
+			expect(await ss.listarDoProcesso(processoId)).toHaveLength(0)
+		})
+
+		it('valor mal formado é recusado pela entidade, com o campo, do mesmo jeito que o digitado', async () => {
+			const chave = await subido()
+			expect(await erroDe(registrar({ pdf: chave, valorAvaliacao: 'R$ 1.234,56' }))).toMatchObject({
+				code: 'SIMULACAO_INVALIDA',
+				details: { campo: 'valorAvaliacao' },
+			})
 		})
 	})
 })

@@ -1,5 +1,7 @@
 import { db } from '@shared/db/drizzle'
 import { simulacaoProponente as proponentes, simulacao as tabela } from '@shared/db/drizzle/schema'
+import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { asc, desc, eq, inArray, type SQL } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -74,8 +76,15 @@ export class DrizzleSimulacaoRepository extends SimulacaoRepository {
 					.insert(proponentes)
 					.values(lista.map((p, i) => ({ simulacaoId: s.id.value, ordem: i + 1, ...p })))
 		}
-		// Linha e proponentes juntos: sem transação de fora, abre a própria.
-		await (tx ? escrever(tx) : db.transaction(escrever))
+		try {
+			// Linha e proponentes juntos: sem transação de fora, abre a própria.
+			await (tx ? escrever(tx) : db.transaction(escrever))
+		} catch (erro) {
+			// Um arquivo, uma simulação: o "Salvar" repetido perde aqui, não num 500.
+			if (ehViolacaoDeUnicidade(erro, CONSTRAINT.SIMULACAO_PDF_CHAVE_UNICO))
+				throw new BaseError('PDF_JA_USADO')
+			throw erro
+		}
 	}
 	async findById(id: string, tx?: Transaction) {
 		return (await this.ler(eq(tabela.id, id), tx))[0] ?? null

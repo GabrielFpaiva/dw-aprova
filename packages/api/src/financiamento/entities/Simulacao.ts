@@ -275,7 +275,7 @@ export class Simulacao {
 	 * respostas. O `pdf` é do processo — **o cliente vem do processo, nunca do PDF**.
 	 */
 	static criar(
-		v: ValoresSimulacao & { processoId: string; registradaPor: string; pdf?: PdfDaSimulacao | null },
+		v: ValoresSimulacao & { processoId: string; registradaPor: string; pdf: PdfDaSimulacao },
 	): Simulacao {
 		for (const campo of OBRIGATORIOS_NOVOS) if (v[campo] === null || v[campo] === undefined) invalida(campo)
 		if (!Array.isArray(v.proponentes) || v.proponentes.length === 0) invalida('proponentes')
@@ -285,7 +285,8 @@ export class Simulacao {
 			id: new Id().value,
 			registradaEm: new Date(),
 			perguntas: v.perguntas,
-			pdf: v.pdf === undefined || v.pdf === null ? null : pdf(v.pdf, v.processoId),
+			// Obrigatório: toda simulação tem o arquivo original da Caixa (spec, "Em aberto" 1, opção a).
+			pdf: pdf(v.pdf, v.processoId),
 		})
 	}
 

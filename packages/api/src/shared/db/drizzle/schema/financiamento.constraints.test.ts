@@ -94,6 +94,7 @@ describe('financiamento · constraints no Postgres', () => {
 			...valores,
 			processoId: p.id.value,
 			registradaPor: correspondente.usuario.id,
+			pdf: pdfDoProcesso(p.id.value),
 		})
 		const { error } = await tryCatchAsync(() =>
 			db.insert(simulacao).values({ ...paraLinha(s), prazoMeses: 421 }),

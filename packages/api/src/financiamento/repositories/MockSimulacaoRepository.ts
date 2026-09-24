@@ -1,3 +1,4 @@
+import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
 import { Simulacao } from '../entities'
 import { SimulacaoRepository } from './SimulacaoRepository'
@@ -6,6 +7,9 @@ export class MockSimulacaoRepository extends SimulacaoRepository {
 	private readonly registros = new Map<string, Simulacao>()
 	async anexar(s: Simulacao) {
 		if (this.registros.has(s.id.value)) throw new Error('simulação já anexada')
+		const chave = s.pdf?.chave
+		if (chave && [...this.registros.values()].some(o => o.pdf?.chave === chave))
+			throw new BaseError('PDF_JA_USADO')
 		this.registros.set(s.id.value, Simulacao.restore(s.toProps()))
 	}
 	async findById(id: string) {

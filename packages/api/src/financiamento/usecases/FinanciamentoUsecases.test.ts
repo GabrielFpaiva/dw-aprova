@@ -6,10 +6,11 @@ import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
+import { MockDocumentoStorage } from '@shared/storage'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { valores } from '@test/support/financiamento'
+import { subirPdf, valores } from '@test/support/financiamento'
 import { EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -36,6 +37,7 @@ describe('financiamento · usecases', () => {
 		ps: MockProcessoCaixaRepository,
 		ss: MockSimulacaoRepository,
 		rs: MockRetornoCaixaRepository,
+		storage: MockDocumentoStorage,
 		n: Negociacao
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -43,6 +45,7 @@ describe('financiamento · usecases', () => {
 		ns = new MockNegociacaoRepository()
 		ps = new MockProcessoCaixaRepository(ns)
 		ss = new MockSimulacaoRepository()
+		storage = new MockDocumentoStorage()
 		rs = new MockRetornoCaixaRepository(ps, ns)
 		n = Negociacao.criar({
 			clienteId: id(),
@@ -58,7 +61,8 @@ describe('financiamento · usecases', () => {
 			{ negociacaoId: n.id.value },
 			dono,
 		)
-	const simular = (id: string) => new RegistrarSimulacao(ps, ns, ss).execute({ id, ...numeros }, dono)
+	const simular = (id: string) =>
+		new RegistrarSimulacao(ps, ns, ss, storage).execute({ id, ...numeros, pdf: subirPdf(storage, id) }, dono)
 	const analisar = async () => {
 		const { id } = await abrir()
 		await simular(id)
@@ -109,7 +113,14 @@ describe('financiamento · usecases', () => {
 			'PROCESSO_NAO_ENCONTRADO',
 		)
 		expect(
-			(await erroDe(new RegistrarSimulacao(ps, ns, ss).execute({ id, ...numeros }, estranho))).message,
+			(
+				await erroDe(
+					new RegistrarSimulacao(ps, ns, ss, storage).execute(
+						{ id, ...numeros, pdf: subirPdf(storage, id) },
+						estranho,
+					),
+				)
+			).message,
 		).toContain('PROCESSO_NAO_ENCONTRADO')
 	})
 	it('só volta à análise quando todas as exigências forem resolvidas', async () => {

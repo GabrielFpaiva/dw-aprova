@@ -86,7 +86,8 @@ export const DADOS_POR_ACAO = {
 	abrir_processo_caixa: z.object({ etapa: z.string() }),
 	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
 	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
-	registrar_simulacao: z.object({ etapa: z.string() }),
+	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
+	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	registrar_retorno: z.object({ tipoRetorno: z.string(), etapa: z.string() }),

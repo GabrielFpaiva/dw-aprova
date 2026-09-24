@@ -11,6 +11,7 @@ import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { unidade, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
+import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
 import { eq } from 'drizzle-orm'
 import {
 	CLIENTE_ID,
@@ -79,9 +80,34 @@ export const pdfDoProcesso = (processoId: string, arquivoId: string = crypto.ran
 	tipo: 'application/pdf' as const,
 	tamanhoBytes: 48_213,
 })
+/** Bytes que passam pela conferência do arquivo (`%PDF-`); o conteúdo o leitor Mock não abre. */
+export const PDF_MINIMO = new TextEncoder().encode('%PDF-1.7\n% simulação de teste\n')
+
+/** O navegador enviou o PDF à URL assinada: o storage em memória guarda os bytes na chave. */
+export function subirPdf(storage: MockDocumentoStorage, processoId: string): string {
+	const { chave } = pdfDoProcesso(processoId)
+	storage.enviados.set(chave, { bytes: PDF_MINIMO, contentType: 'application/pdf' })
+	return chave
+}
+
+/**
+ * O storage em memória em todos os modos: o teste de financiamento sobe o PDF da simulação sem
+ * tocar no Supabase. O storage de verdade tem os testes dele em `shared/storage`.
+ */
+const STORAGE_EM_MEMORIA = {
+	mock: [{ token: DocumentoStorage, instance: MockDocumentoStorage }],
+	integration: [{ token: DocumentoStorage, instance: MockDocumentoStorage }],
+	real: [{ token: DocumentoStorage, instance: MockDocumentoStorage }],
+}
+
+/** O corpo do "Salvar" da C04 num processo do `TestBed`, com o PDF já subido. */
+export function simulacaoComPdf(bed: TestBed, processoId: string) {
+	return { ...valores, pdf: subirPdf(bed.resolve<MockDocumentoStorage>(DocumentoStorage), processoId) }
+}
+
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
-		registries: [SHARED_REGISTRY, FINANCIAMENTO, NEGOCIACAO, ESTOQUE],
+		registries: [SHARED_REGISTRY, STORAGE_EM_MEMORIA, FINANCIAMENTO, NEGOCIACAO, ESTOQUE],
 		tables: TABELAS,
 	})
 	await bed.reset()
