@@ -16,7 +16,12 @@ interface RegrasLidas {
 	atualizadaPor: string | null
 }
 
-const CAMPOS: CampoDoPrazo[] = ['leadSemContatoDias', 'processoParadoDias', 'clienteSemContatoDias']
+const CAMPOS: CampoDoPrazo[] = [
+	'leadSemContatoDias',
+	'processoParadoDias',
+	'clienteSemContatoDias',
+	'acessoAposFimDias',
+]
 
 const comoTexto = (prazos: Record<CampoDoPrazo, number>) =>
 	Object.fromEntries(CAMPOS.map(c => [c, String(prazos[c])])) as Record<CampoDoPrazo, string>

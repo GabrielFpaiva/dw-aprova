@@ -7,8 +7,13 @@ const meta: Meta<typeof RegrasOperacionais> = {
 	parameters: { layout: 'fullscreen' },
 	args: {
 		iniciais: 'GF',
-		valores: { leadSemContatoDias: '2', processoParadoDias: '10', clienteSemContatoDias: '7' },
-		fixos: { prazoExigenciaDias: 5, acessoAposFimDias: 30, tamanhoMaximoMb: 10 },
+		valores: {
+			leadSemContatoDias: '2',
+			processoParadoDias: '10',
+			clienteSemContatoDias: '7',
+			acessoAposFimDias: '30',
+		},
+		fixos: { prazoExigenciaDias: 5, tamanhoMaximoMb: 10 },
 		distribuicao: {
 			correspondenteAutomatico: true,
 			corretorTrocaCorrespondente: false,
@@ -30,7 +35,12 @@ export const G05: Story = {
 export const G05Conflito: Story = {
 	name: 'G05 · Alterada por outro administrador',
 	args: {
-		valores: { leadSemContatoDias: '2', processoParadoDias: '12', clienteSemContatoDias: '7' },
+		valores: {
+			leadSemContatoDias: '2',
+			processoParadoDias: '12',
+			clienteSemContatoDias: '7',
+			acessoAposFimDias: '30',
+		},
 		podeSalvar: true,
 		retorno: {
 			tom: 'danger',

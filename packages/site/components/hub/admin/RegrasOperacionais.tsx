@@ -7,7 +7,11 @@ import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
 
 /** Os três prazos editáveis, com os nomes do `PUT /regras-operacionais`. */
-export type CampoDoPrazo = 'leadSemContatoDias' | 'processoParadoDias' | 'clienteSemContatoDias'
+export type CampoDoPrazo =
+	| 'leadSemContatoDias'
+	| 'processoParadoDias'
+	| 'clienteSemContatoDias'
+	| 'acessoAposFimDias'
 
 export interface RegrasOperacionaisProps {
 	iniciais: string
@@ -15,7 +19,7 @@ export interface RegrasOperacionaisProps {
 	valores: Record<CampoDoPrazo, string>
 	/** "Use de 1 a 365 dias." no lugar do detalhe do prazo errado. */
 	erros?: Partial<Record<CampoDoPrazo, string>>
-	fixos: { prazoExigenciaDias: number; acessoAposFimDias: number; tamanhoMaximoMb: number }
+	fixos: { prazoExigenciaDias: number; tamanhoMaximoMb: number }
 	distribuicao: {
 		correspondenteAutomatico: boolean
 		corretorTrocaCorrespondente: boolean
@@ -212,7 +216,11 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 						titulo="Acesso do corretor após o fim"
 						detalhe="Contado do encerramento da negociação"
 						unidade="dias"
-						valor={String(props.fixos.acessoAposFimDias)}
+						campo="acessoAposFimDias"
+						valor={props.valores.acessoAposFimDias}
+						erro={props.erros?.acessoAposFimDias}
+						desabilitado={props.salvando}
+						aoMudar={props.aoMudar}
 					/>
 					<Prazo
 						titulo="Tamanho máximo por arquivo"

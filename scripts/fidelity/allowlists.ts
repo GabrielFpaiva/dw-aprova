@@ -16,14 +16,12 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 	RbIGx: [
 		...[
 			[300, 540],
-			[300, 660],
-			[360, 660],
 			[180, 780],
 			[1260, 360],
 		].map(([x, y]) => ({
 			x: x as number,
 			y: y as number,
-			why: 'legenda "fixo por enquanto" no item que nenhuma regra lê ainda (exigência, acesso de 30 d, 10 MB, interruptores de distribuição)',
+			why: 'legenda "fixo por enquanto" no item que nenhuma regra lê ainda (exigência, 10 MB, interruptores de distribuição)',
 		})),
 	],
 }
