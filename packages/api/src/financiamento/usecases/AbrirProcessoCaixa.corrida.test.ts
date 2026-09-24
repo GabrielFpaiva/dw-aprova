@@ -8,6 +8,7 @@ import { db } from '@shared/db/drizzle'
 import { retornoCaixa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { admin, correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { EtapaProcesso } from '../enums'
@@ -126,9 +127,15 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		const u = (await env.us.findById(env.n.unidadeId.value))!
 		u.reservar()
 		await env.us.save(u)
-		await expect(
-			env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, correspondente),
-		).rejects.toThrow('TRANSICAO_DE_UNIDADE_INVALIDA')
+		expect(
+			(
+				await erroDe(
+					env.bed
+						.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado)
+						.execute({ id }, correspondente),
+				)
+			).message,
+		).toContain('TRANSICAO_DE_UNIDADE_INVALIDA')
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		// Nem o contrato nem a etapa ficam na auditoria: caíram junto com a ação.
@@ -140,7 +147,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 	})
 	it('retorno inválido não grava o filho; falha após INSERT reverte filho e raiz', async () => {
 		const { id } = await abrir()
-		await expect(retorno(id, 'APROVACAO')).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(retorno(id, 'APROVACAO'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
 		const ps = processos()
 		const original = ps.salvar.bind(ps)
@@ -148,9 +155,15 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			throw new Error('falha de persistência')
 		}
 		try {
-			await expect(
-				env.bed.resolve<RegistrarSimulacao>(RegistrarSimulacao).execute({ id, ...valores }, correspondente),
-			).rejects.toThrow('falha de persistência')
+			expect(
+				(
+					await erroDe(
+						env.bed
+							.resolve<RegistrarSimulacao>(RegistrarSimulacao)
+							.execute({ id, ...valores }, correspondente),
+					)
+				).message,
+			).toContain('falha de persistência')
 		} finally {
 			ps.salvar = original
 		}

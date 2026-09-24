@@ -19,6 +19,7 @@ import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { BaixarDocumento } from './BaixarDocumento'
 import { ConfirmarAnexo, IniciarAnexo } from './index'
 
@@ -192,9 +193,9 @@ describe('BaixarDocumento — C07', () => {
 	})
 
 	it('OUTRO com somente espaços não grava evento', async () => {
-		await expect(
-			baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: '  \n\t ' }),
-		).rejects.toMatchObject({ code: 'FINALIDADE_EXIGE_DESCRICAO' })
+		expect(
+			await erroDe(baixar({ finalidade: FinalidadeDownload.OUTRO, descricao: '  \n\t ' })),
+		).toMatchObject({ code: 'FINALIDADE_EXIGE_DESCRICAO' })
 		expect(await eventos.listarPorDocumento(documentoId)).toHaveLength(0)
 	})
 

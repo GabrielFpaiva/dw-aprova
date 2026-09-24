@@ -6,6 +6,7 @@ import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { admin, correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
@@ -171,9 +172,9 @@ describe('financiamento · HTTP e permissões', () => {
 			expect(uc.papeis).toEqual(permitidos[nome]!)
 			for (const papel of Object.values(Papel))
 				if (!permitidos[nome]!.includes(papel))
-					await expect(uc.execute({}, { usuario: { ...corretor.usuario, papel } })).rejects.toThrow(
-						'NAO_AUTORIZADO',
-					)
+					expect(
+						(await erroDe(uc.execute({}, { usuario: { ...corretor.usuario, papel } }))).message,
+					).toContain('NAO_AUTORIZADO')
 		}
 	})
 })

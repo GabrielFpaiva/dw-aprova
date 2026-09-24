@@ -8,6 +8,7 @@ import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage/MockDocumentoStorage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { erroDe } from '@test/support/erro'
 import {
 	BloquearUnidade,
 	CriarEmpreendimento,
@@ -231,9 +232,10 @@ describe('regressões da revisão de estoque', () => {
 			await salvar(h)
 			throw new Error('falha audit')
 		}
-		await expect(
-			new BloquearUnidade(unidades).execute({ id: u.id.value, motivo: 'manutenção' }, admin),
-		).rejects.toThrow('falha audit')
+		expect(
+			(await erroDe(new BloquearUnidade(unidades).execute({ id: u.id.value, motivo: 'manutenção' }, admin)))
+				.message,
+		).toContain('falha audit')
 		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		expect(await unidades.listHistorico(u.id.value)).toHaveLength(0)
 		unidades.saveHistorico = salvar
@@ -242,7 +244,7 @@ describe('regressões da revisão de estoque', () => {
 			await salvar(h)
 			throw new Error('falha audit')
 		}
-		await expect(new LiberarUnidade(unidades).execute({ id: u.id.value }, admin)).rejects.toThrow(
+		expect((await erroDe(new LiberarUnidade(unidades).execute({ id: u.id.value }, admin))).message).toContain(
 			'falha audit',
 		)
 		expect((await unidades.findById(u.id.value))?.estado).toBe(EstadoUnidade.BLOQUEADA)

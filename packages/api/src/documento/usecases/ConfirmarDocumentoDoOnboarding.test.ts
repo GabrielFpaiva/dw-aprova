@@ -7,6 +7,7 @@ import { TipoRenda } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { ConfirmarDocumentoDoOnboarding } from './ConfirmarDocumentoDoOnboarding'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
 
@@ -39,7 +40,7 @@ describe('confirmação do onboarding', () => {
 		handler = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage)
 	})
 	it('não conta URL assinada sem arquivo', async () => {
-		await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({
+		expect(await erroDe(handler.execute({ id }, { clienteId: CLIENTE }))).toMatchObject({
 			code: 'DOCUMENTO_NAO_ENVIADO',
 		})
 		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
@@ -58,8 +59,8 @@ describe('confirmação do onboarding', () => {
 		])
 	})
 	it('usa somente o cliente autenticado e esconde documento de outro cliente', async () => {
-		await expect(handler.execute({ id }, {})).rejects.toMatchObject({ code: 'NAO_AUTENTICADO' })
-		await expect(handler.execute({ id, clienteId: CLIENTE }, { clienteId: OUTRO })).rejects.toMatchObject({
+		expect(await erroDe(handler.execute({ id }, {}))).toMatchObject({ code: 'NAO_AUTENTICADO' })
+		expect(await erroDe(handler.execute({ id, clienteId: CLIENTE }, { clienteId: OUTRO }))).toMatchObject({
 			code: 'DOCUMENTO_NAO_ENCONTRADO',
 		})
 	})
@@ -70,7 +71,7 @@ describe('confirmação do onboarding', () => {
 			{ bytes: new Uint8Array(1000), contentType: 'image/heic' },
 		]) {
 			storage.enviados.set(`documento/${id}`, arquivo)
-			await expect(handler.execute({ id }, { clienteId: CLIENTE })).rejects.toMatchObject({
+			expect(await erroDe(handler.execute({ id }, { clienteId: CLIENTE }))).toMatchObject({
 				code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO',
 			})
 		}

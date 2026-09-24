@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { erroDe } from '@test/support/erro'
 import type { DocumentoStorage } from './DocumentoStorage'
 import { MockDocumentoStorage } from './MockDocumentoStorage'
 import { SupabaseDocumentoStorage } from './SupabaseDocumentoStorage'
@@ -72,7 +73,7 @@ function contrato(
 			const storage = criar()
 			const path = caminhoNovo()
 			await storage.signedUploadUrl(path)
-			await expect(storage.metadados(path)).rejects.toMatchObject({ code: 'ARQUIVO_NAO_ENCONTRADO' })
+			expect(await erroDe(storage.metadados(path))).toMatchObject({ code: 'ARQUIVO_NAO_ENCONTRADO' })
 		})
 
 		it('lê o tamanho e MIME reais sem baixar o corpo', async () => {

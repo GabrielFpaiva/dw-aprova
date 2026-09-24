@@ -15,6 +15,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
 import { EstoquePorEmpreendimento } from './EstoquePorEmpreendimento'
 import { UnidadesDoEmpreendimento } from './UnidadesDoEmpreendimento'
@@ -80,13 +81,15 @@ describe('hub · A09/A10 estoque', () => {
 	 * O correspondente segue fora: o lado dele é a Caixa, não o estoque.
 	 */
 	it('corretor e administrador de imóveis leem o estoque; o correspondente não', async () => {
-		await expect(estoque(corretor)).resolves.toBeDefined()
-		await expect(estoque()).resolves.toBeDefined()
-		await expect(
-			estoque({
-				usuario: { id: randomUUID(), email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
-			}),
-		).rejects.toMatchObject({ code: 'NAO_AUTORIZADO' })
+		expect(await estoque(corretor)).toBeDefined()
+		expect(await estoque()).toBeDefined()
+		expect(
+			await erroDe(
+				estoque({
+					usuario: { id: randomUUID(), email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+				}),
+			),
+		).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 
 	it('A09: contagem por estado em cada empreendimento, e a situação de publicação', async () => {
@@ -162,7 +165,7 @@ describe('hub · A09/A10 estoque', () => {
 		expect(
 			(await unidades({ empreendimentoId: vale.id, estado: 'DISPONIVEL' })).unidades.map(u => u.numero),
 		).toEqual(['101', '102'])
-		await expect(unidades({ empreendimentoId: randomUUID() })).rejects.toMatchObject({
+		expect(await erroDe(unidades({ empreendimentoId: randomUUID() }))).toMatchObject({
 			code: 'EMPREENDIMENTO_NAO_ENCONTRADO',
 		})
 	})

@@ -10,6 +10,7 @@ import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { AvancarEtapa, ListarNegociacoes, ObterMinhaNegociacao, ObterNegociacao } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -112,12 +113,16 @@ describe('negociacao · usecases', () => {
 
 	it('a rota comercial não assina o contrato nem aceitando um campo de origem', async () => {
 		await avancar()
-		await expect(
-			new AvancarEtapa(negociacoes, unidades).execute(
-				{ id: negociacaoId, origem: 'financiamento' },
-				corretor,
-			),
-		).rejects.toThrow('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+		expect(
+			(
+				await erroDe(
+					new AvancarEtapa(negociacoes, unidades).execute(
+						{ id: negociacaoId, origem: 'financiamento' },
+						corretor,
+					),
+				)
+			).message,
+		).toContain('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 	})
 
 	it('o corretor de outra carteira não avança etapa alheia', async () => {
