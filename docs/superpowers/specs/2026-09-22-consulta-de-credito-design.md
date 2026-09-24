@@ -142,13 +142,16 @@ autor_id · consentimento · tentativas · erro
 
 `autor_id` é o usuário do Hub que cadastrou, e fica nulo quando a consulta nasceu do app —
 ali o autor é a própria pessoa. `consentimento` é booleano: registra que o corretor confirmou ter
-a autorização de quem estava na frente dele. Vem sempre `true` do Hub, porque o formulário não
-envia sem a confirmação, e nulo do app, onde o aceite mora nos termos.
+a autorização de quem estava na frente dele. Vem sempre `true` do Hub, porque com o bureau
+configurado o cadastro recusa quem não confirma (`CONSENTIMENTO_OBRIGATORIO`), e nulo do app, onde o
+aceite mora nos termos. Sem bureau configurado não há consulta, e o consentimento é opcional: a caixa
+de confirmação da `A14` chega com a task da tela (86e3cugk4), e até lá o cadastro grava na auditoria
+se ele veio.
 
 Índice em `(cpf, valida_ate)`, que é a busca da janela. Migration nova pelo Drizzle, gerada
-com o drizzle-kit e nunca à mão. Na `main` de 23/09 há 23 migrations (até a `0022`), e G05 e
-pedidos do titular trazem cada uma a sua `0023`. A numeração final sai do rebase de quem entrar
-por último.
+com o drizzle-kit e nunca à mão: a `0029_consulta_de_credito`, gerada depois do rebase sobre a
+integração de 24/09 (G05 e pedidos do titular vão até a `0028`). O agendamento da reconsulta, que o
+kit não gera, é a `0030_cron_reconsulta_de_credito` (`generate --custom`, no formato da `0021`).
 
 Retenção e LGPD:
 

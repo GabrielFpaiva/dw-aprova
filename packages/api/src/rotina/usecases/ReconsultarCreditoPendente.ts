@@ -22,7 +22,7 @@ import { z } from 'zod'
 
 /**
  * Por rodada: um bureau que voltou atende a fila em poucas rodadas. O lote não cabe nos 30 s do
- * pg_net (migration 0025): 50 × 8 s de teto por consulta passa longe. Nem precisa caber: o
+ * pg_net (migration 0030): 50 × 8 s de teto por consulta passa longe. Nem precisa caber: o
  * resultado do pg_net é ignorado, e a API termina o lote mesmo depois que ele desistiu de esperar.
  */
 const LIMITE_POR_RODADA = 50
