@@ -74,7 +74,7 @@ const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.
 export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof AvancarEtapaOutputSchema> {
 	readonly name = 'avancar_etapa'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = AvancarEtapaInputSchema
 	readonly outputSchema = AvancarEtapaOutputSchema
 
