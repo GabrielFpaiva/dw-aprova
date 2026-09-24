@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { ConsultaSerasa } from '@credito/entities'
 import { ResultadoConsulta } from '@credito/enums'
 import { db } from '@shared/db/drizzle'
+import { cliente, jornada } from '@shared/db/drizzle/schema'
 import { truncar } from '@test/support'
 import type { ConsultaSerasaRepository } from './ConsultaSerasaRepository'
 import { DrizzleConsultaSerasaRepository } from './DrizzleConsultaSerasaRepository'
@@ -24,6 +25,13 @@ const consulta = (resultado: ResultadoConsulta, em: Date, cpf = CPF) =>
 		erro: null,
 	})
 
+/** Um cliente com jornada em `CPF_INFORMADO`: quem ainda espera o resultado da consulta. */
+async function esperandoConsulta(cpf: string, estado = 'CPF_INFORMADO') {
+	const clienteId = crypto.randomUUID()
+	await db.insert(cliente).values({ id: clienteId, cpf })
+	await db.insert(jornada).values({ id: crypto.randomUUID(), clienteId, estado })
+}
+
 for (const [nome, criar] of [
 	['Mock', () => new MockConsultaSerasaRepository()],
 	['Drizzle', () => new DrizzleConsultaSerasaRepository()],
@@ -32,10 +40,10 @@ for (const [nome, criar] of [
 		let repo: ConsultaSerasaRepository
 
 		beforeEach(async () => {
-			await truncar(['consulta_serasa'])
+			await truncar(['consulta_serasa', 'jornada', 'cliente'])
 			repo = criar()
 		})
-		afterAll(() => truncar(['consulta_serasa']))
+		afterAll(() => truncar(['consulta_serasa', 'jornada', 'cliente']))
 
 		it('findValida devolve a respondida dentro da janela, e ignora FALHOU e outro CPF', async () => {
 			await repo.save(consulta(ResultadoConsulta.FALHOU, AGORA))
@@ -73,6 +81,7 @@ for (const [nome, criar] of [
 		})
 
 		it('pendentesVencidas respeita teto e intervalo, mais antigas primeiro', async () => {
+			for (const cpf of [CPF, OUTRO_CPF, '39053344705']) await esperandoConsulta(cpf)
 			const antiga = consulta(ResultadoConsulta.FALHOU, new Date(AGORA.getTime() - 3 * HORA))
 			const recente = consulta(ResultadoConsulta.FALHOU, new Date(AGORA.getTime() - 10 * 60_000), OUTRO_CPF)
 			await repo.save(antiga)
@@ -95,6 +104,25 @@ for (const [nome, criar] of [
 		})
 	})
 }
+
+describe('DrizzleConsultaSerasaRepository.pendentesVencidas', () => {
+	beforeEach(() => truncar(['consulta_serasa', 'jornada', 'cliente']))
+	afterAll(() => truncar(['consulta_serasa', 'jornada', 'cliente']))
+
+	it('deixa de fora a órfã e a de jornada que já andou, para não ocuparem a rodada', async () => {
+		const repo = new DrizzleConsultaSerasaRepository()
+		const vencida = new Date(AGORA.getTime() - 3 * HORA)
+		const esperando = consulta(ResultadoConsulta.FALHOU, vencida)
+		await esperandoConsulta(CPF)
+		await repo.save(esperando)
+		await repo.save(consulta(ResultadoConsulta.FALHOU, vencida, OUTRO_CPF))
+		await esperandoConsulta('39053344705', 'PODE_CONTINUAR')
+		await repo.save(consulta(ResultadoConsulta.FALHOU, vencida, '39053344705'))
+
+		const vencidas = await repo.pendentesVencidas(AGORA, { teto: 5, intervaloMs: HORA, limite: 10 })
+		expect(vencidas.map(c => c.id.value)).toEqual([esperando.id.value])
+	})
+})
 
 // A trava só existe no Postgres: no Mock é no-op, e testá-la lá não afirmaria nada.
 describe('DrizzleConsultaSerasaRepository.travarCpf', () => {

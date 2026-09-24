@@ -1,9 +1,9 @@
 import { ConsultaSerasa } from '@credito/entities'
 import { ResultadoConsulta } from '@credito/enums'
 import { db } from '@shared/db/drizzle'
-import { consultaSerasa } from '@shared/db/drizzle/schema'
+import { cliente, consultaSerasa, jornada } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, gt, lt, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gt, lt, lte, ne, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ConsultaSerasaRepository } from './ConsultaSerasaRepository'
 
@@ -63,7 +63,21 @@ export class DrizzleConsultaSerasaRepository extends ConsultaSerasaRepository {
 		{ teto, intervaloMs, limite }: { teto: number; intervaloMs: number; limite: number },
 		tx?: Transaction,
 	): Promise<ConsultaSerasa[]> {
-		const rows = await (tx ?? db)
+		const conn = tx ?? db
+		/**
+		 * Só a `FALHOU` de quem ainda espera por ela: um cliente com jornada em `CPF_INFORMADO`. A
+		 * órfã (o cadastro do Hub que caiu depois da consulta) e a de jornada que já andou não têm
+		 * a quem aplicar o resultado — a rotina as pularia sem contar tentativa, e, sendo as mais
+		 * antigas, voltariam no topo de toda rodada até ocupar o limite inteiro.
+		 */
+		const esperaResultado = exists(
+			conn
+				.select({ um: sql`1` })
+				.from(cliente)
+				.innerJoin(jornada, eq(jornada.clienteId, cliente.id))
+				.where(and(eq(cliente.cpf, consultaSerasa.cpf), eq(jornada.estado, 'CPF_INFORMADO'))),
+		)
+		const rows = await conn
 			.select()
 			.from(consultaSerasa)
 			.where(
@@ -71,6 +85,7 @@ export class DrizzleConsultaSerasaRepository extends ConsultaSerasaRepository {
 					eq(consultaSerasa.resultado, ResultadoConsulta.FALHOU),
 					lt(consultaSerasa.tentativas, teto),
 					lte(consultaSerasa.consultadaEm, new Date(agora.getTime() - intervaloMs)),
+					esperaResultado,
 				),
 			)
 			.orderBy(asc(consultaSerasa.consultadaEm))

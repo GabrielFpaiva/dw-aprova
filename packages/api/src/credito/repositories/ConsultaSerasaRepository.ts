@@ -10,7 +10,11 @@ export abstract class ConsultaSerasaRepository {
 	 * contar uma vez só.
 	 */
 	abstract findPendente(cpf: string, tx?: Transaction): Promise<ConsultaSerasa | null>
-	/** As `FALHOU` abaixo do teto cuja última tentativa já passou do intervalo, mais antigas primeiro. */
+	/**
+	 * As `FALHOU` abaixo do teto cuja última tentativa já passou do intervalo, mais antigas primeiro
+	 * — e só de CPF com cliente em `CPF_INFORMADO`, que é quem ainda espera o resultado. O Mock não
+	 * enxerga jornada e não aplica esse filtro; a rotina confere de novo antes de consultar.
+	 */
 	abstract pendentesVencidas(
 		agora: Date,
 		criterio: { teto: number; intervaloMs: number; limite: number },

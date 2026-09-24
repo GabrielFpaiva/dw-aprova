@@ -121,7 +121,7 @@ describe('ReconsultarCreditoPendente', () => {
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.CPF_INFORMADO)
 	})
 
-	it('sem jornada: não vai ao bureau nem conta tentativa', async () => {
+	it('sem jornada: fica fora da fila, sem bureau nem tentativa', async () => {
 		await db.delete(jornada).where(eq(jornada.clienteId, clienteId))
 		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
 		bureau.cenario = 'LIBERA'
@@ -129,14 +129,14 @@ describe('ReconsultarCreditoPendente', () => {
 		expect(await rotina.execute({}, sistema)).toEqual({
 			resolvidas: 0,
 			falhas: 0,
-			semJornada: 1,
+			semJornada: 0,
 			semEfeito: 0,
 		})
 		expect(bureau.consultados).toHaveLength(0)
 		expect((await db.select().from(consultaSerasa))[0]?.tentativas).toBe(1)
 	})
 
-	it('jornada que já saiu de CPF_INFORMADO: sem efeito, e sem ir ao bureau', async () => {
+	it('jornada que já saiu de CPF_INFORMADO: fica fora da fila, sem ir ao bureau', async () => {
 		const atual = await jornadas.findByClienteId(clienteId)
 		if (!atual) throw new Error('a jornada do beforeEach sumiu')
 		atual.serasaLiberou()
@@ -148,7 +148,7 @@ describe('ReconsultarCreditoPendente', () => {
 			resolvidas: 0,
 			falhas: 0,
 			semJornada: 0,
-			semEfeito: 1,
+			semEfeito: 0,
 		})
 		expect(bureau.consultados).toHaveLength(0)
 	})

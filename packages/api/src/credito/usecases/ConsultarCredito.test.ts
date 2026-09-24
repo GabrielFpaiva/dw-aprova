@@ -165,14 +165,20 @@ describe('ConsultarCredito', () => {
 	})
 
 	// Sem a trava por CPF, as duas não achavam pendente e abriam duas FALHOU.
-	it('duas falhas simultâneas do mesmo CPF deixam uma FALHOU só, com as duas tentativas', async () => {
+	/**
+	 * Quantas vezes o bureau é chamado depende de quem termina primeiro: a segunda chamada pode
+	 * ainda não ver a pendente (vai ao bureau e soma uma tentativa) ou já vê-la dentro do intervalo
+	 * (devolve sem ir). O que não pode variar é haver uma pendente só.
+	 */
+	it('duas falhas simultâneas do mesmo CPF deixam uma FALHOU só', async () => {
 		bureau.cenario = 'FALHA'
 
 		await Promise.all([usecase.execute({ cpf: CPF }, corretor), usecase.execute({ cpf: CPF }, corretor)])
 
 		const linhas = await db.select().from(consultaSerasa)
 		expect(linhas).toHaveLength(1)
-		expect(linhas[0]).toMatchObject({ resultado: 'FALHOU', tentativas: 2 })
+		expect(linhas[0]?.resultado).toBe('FALHOU')
+		expect(linhas[0]?.tentativas).toBe(bureau.consultados.length)
 	})
 
 	it('erro de programação no provider sobe', async () => {
