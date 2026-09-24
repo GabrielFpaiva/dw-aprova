@@ -67,9 +67,9 @@ fundidas nas equivalentes do corretor. Ficam para o Dono: `EquipeComCarga`, `Tri
 ativos", e só para o que ainda é do Dono (liberação de acesso, lead sem corretor, pedido LGPD).
 `SOLICITACAO_ADMINISTRATIVA` fica restrita à liberação.
 
-**Cliente:** `telefone` passa a ser obrigatório no cadastro (`CadastrarCliente`), porque é o
-WhatsApp. Clientes já cadastrados sem telefone continuam válidos; a tela pede o número na
-próxima edição.
+**Cliente:** o `CadastrarCliente` do Hub já exige telefone. Quem entra pelo onboarding do app
+pode estar sem (`Cliente.telefone` nasce nulo). O botão de WhatsApp aparece só quando há
+telefone; sem ele, a tela mostra "sem telefone cadastrado".
 
 ## Migração de dados
 
@@ -129,6 +129,29 @@ Cada fase é uma PR que funciona sozinha.
 - Migração: teste que parte de usuários `ADMIN_GERAL`/`ADMIN_IMOVEIS` e de solicitações
   pendentes dos dois tipos, e confere o estado final.
 - `bun fidelity --group corretor` e `--group dono` verdes no fim das fases 1 e 2.
+
+## Notas de implementação (levantadas ao ler o código, 23/09)
+
+- O alcance por carteira do corretor **já existe**: `carregarNoAlcance` (documento),
+  `carregarNegociacaoNoAlcance` (negociação) e `carregarProcessoDoCliente` (financiamento)
+  aceitam `CORRETOR`. Em boa parte da fase 1 basta trocar a lista `papeis`.
+- `AprovarDocumento`/`DevolverDocumento` hoje não recusam `PRAZO_EXPIRADO` (só
+  `FORA_DE_ESCOPO`). Com o corretor revisando, exigir `motivo.alcanca === true`.
+- `ListarParaRevisao` para o corretor: filtrar por `negociacoes.findIdsDoCorretor`, que já existe.
+- A troca direta reaproveita o que `AbrirSolicitacao` + `AprovarSolicitacao` já fazem, na
+  mesma transação: `exigirEtapaQueAdmiteTroca`, `exigirSemFinanciamentoVivo`, unidade nova
+  `DISPONIVEL` → `entrarEmNegociacao`, a atual → `cancelarNegociacao`, `negociacao.trocarUnidade`.
+  O cancelamento direto: `negociacao.cancelar(motivo)` + `moverUnidade(atual, cancelarNegociacao)`.
+  Travar a negociação com `findByIdTravada`. Os testes de corrida de `AbrirSolicitacao` e
+  `Decisoes.corrida` servem de molde.
+- Na fase 1 o admin ainda existe: as solicitações de troca/cancelamento já pendentes são
+  decididas por ele normalmente. Só `AbrirSolicitacao` deixa de aceitar esses dois tipos. A
+  migração da fase 2 falha de propósito se ainda houver alguma pendente desses tipos.
+  `TipoSolicitacao` mantém os três valores (há linhas decididas no banco); o que muda é o
+  input.
+- B08 (`NegociacaoConectada.tsx`) está com `podePedir={false}` porque o pen nunca desenhou o
+  diálogo de motivo/unidade nova. Os diálogos de "Trocar unidade" e "Cancelar negociação"
+  precisam entrar no pen antes do código.
 
 ## Impacto no trabalho em andamento
 
