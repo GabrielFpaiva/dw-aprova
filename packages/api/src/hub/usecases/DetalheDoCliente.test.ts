@@ -5,7 +5,6 @@ import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import {
 	ADMIN_ID,
-	OUTRO_CORRETOR,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
@@ -16,6 +15,7 @@ import {
 	criarProcesso,
 	criarUnidade,
 	criarVisita,
+	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
