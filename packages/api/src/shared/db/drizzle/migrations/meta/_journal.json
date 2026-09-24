@@ -239,6 +239,13 @@
       "when": 1790262240529,
       "tag": "0033_processo_atribuido",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790265721683,
+      "tag": "0034_copia_dos_dados",
+      "breakpoints": true
     }
   ]
 }
