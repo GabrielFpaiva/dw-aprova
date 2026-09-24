@@ -9,6 +9,11 @@ export abstract class UsuarioRepository {
 	 * as ações sobre a mesma pessoa: sair, trocar de papel, dar ou receber carteira (review da #79).
 	 */
 	abstract findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null>
+	/**
+	 * Como `findByIdTravado`, com `for share`: espera quem está mudando a pessoa (sair, trocar de papel)
+	 * e deixa outros leitores passarem. É o que a distribuição do cliente do app usa.
+	 */
+	abstract findByIdCompartilhado(id: string, tx: Transaction): Promise<Usuario | null>
 	abstract findByEmail(email: string, tx?: Transaction): Promise<Usuario | null>
 	/** O caminho do link que atribui o lead direto ao corretor. */
 	abstract findByCodigoCorretor(codigo: string, tx?: Transaction): Promise<Usuario | null>
@@ -20,6 +25,8 @@ export abstract class UsuarioRepository {
 	 * saída recusar a resposta inteira. A tela toda quebraria por causa de uma linha.
 	 */
 	abstract findMany(pagina: Pagina, tx?: Transaction): Promise<Usuario[]>
+	/** Quem pode receber cliente do app agora: corretor ativo (fase 2C). */
+	abstract findCorretoresAtivos(tx?: Transaction): Promise<Usuario[]>
 	/** Quem pode receber processo agora: correspondente, ativo e disponível. */
 	abstract findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]>
 	/**

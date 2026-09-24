@@ -5,6 +5,7 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { TETO_DE_TENTATIVAS } from '@credito/regras'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
@@ -52,7 +53,7 @@ describe('AbrirLead', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, CREDITO_REGISTRY],
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, CREDITO_REGISTRY, EQUIPE_REGISTRY],
 			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)

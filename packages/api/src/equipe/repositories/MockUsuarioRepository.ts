@@ -34,6 +34,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 		return this.findById(id)
 	}
 
+	async findByIdCompartilhado(id: string): Promise<Usuario | null> {
+		return this.findById(id)
+	}
+
 	async findByEmail(email: string): Promise<Usuario | null> {
 		for (const pessoa of this.registros.values()) {
 			if (pessoa.email === email) return copiar(pessoa)
@@ -53,6 +57,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 			.filter(p => (PAPEIS_INTERNOS as readonly Papel[]).includes(p.papel))
 			.slice(pagina.offset, pagina.offset + pagina.limite)
 			.map(copiar)
+	}
+
+	async findCorretoresAtivos(): Promise<Usuario[]> {
+		return [...this.registros.values()].filter(p => p.papel === Papel.CORRETOR && p.ativo).map(copiar)
 	}
 
 	async findCorrespondentesDisponiveis(): Promise<Usuario[]> {

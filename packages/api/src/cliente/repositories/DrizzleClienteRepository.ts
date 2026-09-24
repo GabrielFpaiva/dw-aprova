@@ -6,7 +6,7 @@ import { cliente as clienteTable, ETAPAS_ENCERRADAS, negociacao } from '@shared/
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ClienteRepository } from './ClienteRepository'
 
@@ -160,6 +160,15 @@ export class DrizzleClienteRepository extends ClienteRepository {
 	 * insert que perde a corrida não devolve linha, e a releitura — que espera a outra
 	 * transação terminar — acha o cliente que ficou. Sem erro, sem transação abortada.
 	 */
+	async atribuirCorretorSeVazio(clienteId: string, corretorId: string, tx: Transaction): Promise<boolean> {
+		const linhas = await tx
+			.update(clienteTable)
+			.set({ corretorId, updatedAt: new Date() })
+			.where(and(eq(clienteTable.id, clienteId), isNull(clienteTable.corretorId)))
+			.returning({ id: clienteTable.id })
+		return linhas.length > 0
+	}
+
 	async insertOrFind(entity: Cliente, tx?: Transaction): Promise<Cliente> {
 		const conn = tx ?? db
 		const [row] = await conn

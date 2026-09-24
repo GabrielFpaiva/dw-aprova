@@ -33,6 +33,11 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async findByIdCompartilhado(id: string, tx: Transaction): Promise<Usuario | null> {
+		const [row] = await tx.select().from(usuarioTable).where(eq(usuarioTable.id, id)).limit(1).for('share')
+		return row ? toEntity(row) : null
+	}
+
 	async findByEmail(email: string, tx?: Transaction): Promise<Usuario | null> {
 		const [row] = await (tx ?? db).select().from(usuarioTable).where(eq(usuarioTable.email, email)).limit(1)
 		return row ? toEntity(row) : null
@@ -56,6 +61,15 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 			.orderBy(asc(usuarioTable.nome), asc(usuarioTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
+		return rows.map(toEntity)
+	}
+
+	async findCorretoresAtivos(tx?: Transaction): Promise<Usuario[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(usuarioTable)
+			.where(and(eq(usuarioTable.papel, Papel.CORRETOR), eq(usuarioTable.ativo, true)))
+			.orderBy(asc(usuarioTable.id))
 		return rows.map(toEntity)
 	}
 

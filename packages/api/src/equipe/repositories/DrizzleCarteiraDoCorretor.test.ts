@@ -1,15 +1,17 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { CarteiraDoCorretor } from '@equipe/repositories'
 import { db } from '@shared/db/drizzle'
-import { cliente, interesse, negociacao, visita } from '@shared/db/drizzle/schema'
+import { cliente, interesse, jornada, negociacao, visita } from '@shared/db/drizzle/schema'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
 	criarEmpreendimento,
 	criarInteresse,
+	criarLead,
 	criarNegociacao,
 	criarUnidade,
 	criarVisita,
@@ -127,5 +129,36 @@ describe('DrizzleCarteiraDoCorretor', () => {
 
 		expect(await corretorDe(negociacao, doOutro.entregue.id)).toBe(OUTRO_CORRETOR)
 		expect(await carteira.tamanho(OUTRO_CORRETOR)).toBe(8)
+	})
+
+	/**
+	 * A carga da distribuição (fase 2C, decisão 1): clientes em atendimento, contados uma vez cada —
+	 * negociação ativa, interesse vivo, lead aberto ou jornada não concluída.
+	 */
+	describe('emAtendimento', () => {
+		const comJornada = async (corretorId: string, estado: string) => {
+			const c = await criarCliente({ corretorId })
+			await db.insert(jornada).values({ id: randomUUID(), clienteId: c.id, estado })
+			return c
+		}
+
+		it('conta cada cliente em atendimento uma vez, e não conta o encerrado', async () => {
+			await semearCarteira(CORRETOR_ID)
+			await comJornada(CORRETOR_ID, 'CPF_INFORMADO')
+			await criarLead({
+				clienteId: (await criarCliente({ corretorId: CORRETOR_ID })).id,
+				estado: 'CONTATO_PENDENTE',
+			})
+			await comJornada(CORRETOR_ID, 'CONTA_CRIADA')
+			await criarLead({
+				clienteId: (await criarCliente({ corretorId: CORRETOR_ID })).id,
+				estado: 'SEM_POSSIBILIDADE',
+			})
+
+			const carga = await carteira.emAtendimento([CORRETOR_ID, OUTRO_CORRETOR])
+
+			expect(carga.get(CORRETOR_ID)).toBe(3)
+			expect(carga.get(OUTRO_CORRETOR)).toBe(0)
+		})
 	})
 })

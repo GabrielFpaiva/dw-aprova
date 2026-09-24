@@ -23,6 +23,14 @@ export abstract class CarteiraDoCorretor {
 	/** Quanto o corretor ainda atende. Zero é carteira vazia: nada fica preso se ele sair. */
 	abstract tamanho(corretorId: string, tx?: Transaction): Promise<number>
 
+	/**
+	 * A carga que a distribuição do cliente do app compara (fase 2C, decisão 1): quantos clientes cada
+	 * corretor está atendendo — negociação ativa, interesse vivo, lead aberto ou jornada não concluída.
+	 * Todo id pedido volta no mapa, com zero quando não atende ninguém (o molde de
+	 * `ProcessosDoCorrespondente.contarAbertosPorCorrespondente`).
+	 */
+	abstract emAtendimento(corretorIds: string[], tx?: Transaction): Promise<Map<string, number>>
+
 	/** Move tudo o que está vivo da origem para o destino. Chamar dentro da transação do usecase. */
 	abstract transferir(origemId: string, destinoId: string, tx: Transaction): Promise<CarteiraMovida>
 }

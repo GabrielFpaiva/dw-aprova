@@ -30,6 +30,12 @@ export abstract class ClienteRepository {
 	abstract findNoEscopo(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Cliente | null>
 	abstract save(cliente: Cliente, tx?: Transaction): Promise<void>
 	/**
+	 * Dá corretor ao cliente só se ele ainda não tem (fase 2C, review da #80). Devolve se atribuiu.
+	 * Um `update ... where corretor_id is null`, e não `save`: duas aberturas do app ao mesmo tempo
+	 * escolheriam corretores diferentes, e o `save` da segunda sobrescreveria o da primeira.
+	 */
+	abstract atribuirCorretorSeVazio(clienteId: string, corretorId: string, tx: Transaction): Promise<boolean>
+	/**
 	 * Insere e devolve quem ficou na tabela: o cliente recebido, ou o que outra chamada
 	 * simultânea já tinha gravado com o mesmo CPF.
 	 *
