@@ -45,7 +45,8 @@ export class EditarPermissoes extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const alvo = await this.usuarioRepository.findById(input.id, transaction)
+			/** Travado: a saída ou a troca de papel espera uma transferência em andamento, e vê a carteira. */
+			const alvo = await this.usuarioRepository.findByIdTravado(input.id, transaction)
 			if (!alvo) {
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}

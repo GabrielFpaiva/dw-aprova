@@ -1,3 +1,4 @@
+import type { Usuario } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { CarteiraDoCorretor, type CarteiraMovida, UsuarioRepository } from '@equipe/repositories'
@@ -35,20 +36,32 @@ export async function transferirCarteira(
 	origemId: string,
 	destinoId: string,
 	transaction: Transaction,
-): Promise<CarteiraMovida> {
-	const origem = await usuarios.findById(origemId, transaction)
+): Promise<{ movidos: CarteiraMovida; origemNome: string; destinoNome: string }> {
+	/**
+	 * As duas linhas travadas até o fim da transação, sempre na mesma ordem (a do id), para duas
+	 * transferências cruzadas não se esperarem em círculo. Sem o lock, a saída ou a troca de papel
+	 * do destino, ao mesmo tempo, leria "carteira vazia" e o deixaria inativo com a carteira nova.
+	 */
+	const travados = new Map<string, Usuario | null>()
+	for (const id of [...new Set([origemId, destinoId])].sort()) {
+		travados.set(id, await usuarios.findByIdTravado(id, transaction))
+	}
+
+	const origem = travados.get(origemId)
 	if (!origem) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 	if (origem.papel !== Papel.CORRETOR) {
 		throw new BaseError<ApplicationErrors>('ORIGEM_INVALIDA', { papel: origem.papel })
 	}
 
-	const destino = await usuarios.findById(destinoId, transaction)
+	const destino = travados.get(destinoId)
 	if (!destino) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 	if (destino.papel !== Papel.CORRETOR || !destino.ativo || destino.id.value === origemId) {
 		throw new BaseError<ApplicationErrors>('DESTINO_INVALIDO', { papel: destino.papel, ativo: destino.ativo })
 	}
 
-	return carteira.transferir(origemId, destinoId, transaction)
+	const movidos = await carteira.transferir(origemId, destinoId, transaction)
+	/** Os nomes vão para a auditoria: a trilha guarda ids, e a A12 precisa dizer de quem e para quem. */
+	return { movidos, origemNome: origem.nome, destinoNome: destino.nome }
 }
 
 /**
@@ -76,7 +89,7 @@ export class TransferirCarteira extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const movidos = await transferirCarteira(
+			const { movidos, origemNome, destinoNome } = await transferirCarteira(
 				this.usuarioRepository,
 				this.carteira,
 				input.id,
@@ -88,7 +101,7 @@ export class TransferirCarteira extends Handler<
 				entidade: 'usuario',
 				entidadeId: input.id,
 				clienteId: null,
-				dados: { destinoId: input.destinoId, ...movidos },
+				dados: { destinoId: input.destinoId, origemNome, destinoNome, ...movidos },
 			})
 
 			return { movidos }

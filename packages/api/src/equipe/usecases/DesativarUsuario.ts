@@ -81,12 +81,13 @@ export class DesativarUsuario extends Handler<
 				throw new BaseError<ApplicationErrors>('NAO_PODE_DESATIVAR_A_SI_MESMO')
 			}
 
-			const alvo = await this.usuarioRepository.findById(input.id, transaction)
+			/** Travado: a saída ou a troca de papel espera uma transferência em andamento, e vê a carteira. */
+			const alvo = await this.usuarioRepository.findByIdTravado(input.id, transaction)
 			if (!alvo) {
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
-			let levouACarteiraPara: string | null = null
+			let levouACarteiraPara: { destinoId: string; destinoNome: string } | null = null
 			if (input.ativo) {
 				alvo.reativar()
 			} else {
@@ -101,7 +102,7 @@ export class DesativarUsuario extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { ativo: alvo.ativo, ...(levouACarteiraPara ? { destinoId: levouACarteiraPara } : {}) },
+				dados: { ativo: alvo.ativo, ...levouACarteiraPara },
 			})
 
 			return { id: alvo.id.value, ativo: alvo.ativo }
@@ -116,11 +117,17 @@ export class DesativarUsuario extends Handler<
 		alvo: Usuario,
 		destinoId: string | undefined,
 		transaction: Transaction,
-	): Promise<string | null> {
+	): Promise<{ destinoId: string; destinoNome: string } | null> {
 		if (alvo.papel !== Papel.CORRETOR) return null
 		if ((await this.carteira.tamanho(alvo.id.value, transaction)) === 0) return null
 		if (!destinoId) throw new BaseError<ApplicationErrors>('CARTEIRA_SEM_DESTINO')
-		await transferirCarteira(this.usuarioRepository, this.carteira, alvo.id.value, destinoId, transaction)
-		return destinoId
+		const { destinoNome } = await transferirCarteira(
+			this.usuarioRepository,
+			this.carteira,
+			alvo.id.value,
+			destinoId,
+			transaction,
+		)
+		return { destinoId, destinoNome }
 	}
 }

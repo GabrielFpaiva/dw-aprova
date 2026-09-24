@@ -62,7 +62,12 @@ describe('TransferirCarteira', () => {
 		expect((await eventosDe('transferir_carteira'))[0]).toMatchObject({
 			entidadeId: origem.id.value,
 			autorId: DONO,
-			dados: { destinoId: destino.id.value, clientes: 3 },
+			dados: {
+				destinoId: destino.id.value,
+				origemNome: 'Pessoa origem',
+				destinoNome: 'Pessoa destino',
+				clientes: 3,
+			},
 		})
 	})
 
