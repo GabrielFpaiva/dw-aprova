@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { type Marca, MockCarimbador } from '@shared/pdf'
 import { MockCopiaStorage, MockDocumentoStorage } from '@shared/storage'
+import { BaseError } from '@shared/types/BaseError'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { PedidoDoTitular } from '@titular/entities'
@@ -252,5 +253,26 @@ describe('titular · gerar a cópia dos dados', () => {
 		])
 		const [auditado] = await eventosDe('gerar_copia_do_titular')
 		expect(auditado?.dados).toEqual({ secoes: 2, arquivos: 1, faltaram: 2 })
+	})
+
+	it('storage fora do ar não vira documento que faltou: a geração aborta e nada fica gravado', async () => {
+		const id = await emAnalise()
+		const foraDoAr = new (class extends MockDocumentoStorage {
+			override async baixar(): Promise<{ bytes: Uint8Array; contentType: string }> {
+				throw new BaseError('FALHA_NO_ARMAZENAMENTO', { causa: 'ConnectionRefused' })
+			}
+		})()
+
+		const erro = await erroDe(
+			new GerarCopiaDosDados(pedidos, new LeiturasFixas(), montador, foraDoAr, carimbador, copias).execute(
+				{ id },
+				admin,
+			),
+		)
+
+		expect(erro.code).toBe('FALHA_NO_ARMAZENAMENTO')
+		expect(copias.guardadas.size).toBe(0)
+		expect((await pedidos.findById(id))?.copiaViva()).toBeNull()
+		expect(await eventosDe('gerar_copia_do_titular')).toHaveLength(0)
 	})
 })

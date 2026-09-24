@@ -40,13 +40,6 @@ function secoesComDado(dados: DadosDoTitular): number {
 	return 1 + listas.filter(lista => lista.length > 0).length
 }
 
-/** O porquê de o storage não ter entregado, como o titular lê; nada do conteúdo do arquivo. */
-function motivoDoArmazenamento(erro: unknown): string {
-	return codigoDoErro(erro) === 'ARQUIVO_NAO_ENCONTRADO'
-		? 'o arquivo não foi encontrado no armazenamento.'
-		: 'o armazenamento não entregou o arquivo.'
-}
-
 /**
  * Lê, monta e sobe os dois arquivos da cópia, **fora de transação**: baixar e carimbar cada
  * documento é chamada de rede, e prender conexão do Postgres durante isso é o que o
@@ -71,8 +64,8 @@ export async function montarESubirCopia(
 
 	/**
 	 * Um documento que não sai — sumido do storage, PDF protegido por senha, imagem corrompida — não
-	 * derruba a cópia inteira: fica fora do zip e o PDF diz qual e por quê. Só o teto do zip
-	 * (`COPIA_GRANDE_DEMAIS`) continua derrubando, e ele vem do stream, não daqui.
+	 * derruba a cópia inteira: fica fora do zip e o PDF diz qual e por quê. Derrubam a geração o
+	 * teto do zip (`COPIA_GRANDE_DEMAIS`, que vem do stream) e o storage fora do ar.
 	 */
 	const { arquivos } = dados
 	const faltaram: ArquivoQueFaltou[] = []
@@ -85,7 +78,13 @@ export async function montarESubirCopia(
 			try {
 				original = await oficina.documentos.baixar(arquivo.chave)
 			} catch (erro) {
-				faltou(motivoDoArmazenamento(erro))
+				/**
+				 * Só a ausência do arquivo é deste documento. O storage fora do ar é de todos: seguir
+				 * em frente geraria uma cópia sem documentos que o titular receberia como completa.
+				 * Aborta — nada é gravado, e quem atende tenta de novo (review do Codex no #67).
+				 */
+				if (codigoDoErro(erro) !== 'ARQUIVO_NAO_ENCONTRADO') throw erro
+				faltou('o arquivo não foi encontrado no armazenamento.')
 				continue
 			}
 			let carimbado: Uint8Array
