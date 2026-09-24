@@ -179,6 +179,32 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(pendencia?.texto).toBe('Foto cortada.')
 	})
 
+	/** Fora da negociação ativa não há onde reanexar: o devolvido do onboarding não é pendência dela. */
+	it('com a negociação encerrada, o devolvido do onboarding não é pendência', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
+		const encerrada = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'CANCELADA',
+			encerradaEm: diasAtras(1),
+			motivoEncerramento: 'cliente desistiu',
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'RG_CPF',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Foto cortada.',
+		})
+
+		const { pendencia } = await ler(encerrada.id)
+
+		expect(pendencia).toBeNull()
+	})
+
 	it('o pedido pendente aparece, para a tela não oferecer pedir de novo', async () => {
 		const { negociacao } = await negociacaoDele()
 		await criarSolicitacao({

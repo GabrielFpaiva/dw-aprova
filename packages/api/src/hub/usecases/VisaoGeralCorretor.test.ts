@@ -181,4 +181,42 @@ describe('hub · B01 visão geral do corretor', () => {
 
 		expect(fila.map(i => i.tipo)).not.toContain('DOCUMENTO_DEVOLVIDO')
 	})
+
+	/**
+	 * O onboarding pede quatro contracheques do mesmo tipo: os três que vieram depois do devolvido
+	 * não são reenvio dele (pareamento um a um, só documento com negociação fecha).
+	 */
+	it('quatro contracheques do onboarding com o primeiro devolvido: a correção fica na fila', async () => {
+		const bia = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia Souza' })
+		await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: (
+				await criarUnidade((await criarEmpreendimento({ nome: 'Vista Norte' })).id, { numero: '304' })
+			).id,
+			corretorId: CORRETOR_ID,
+		})
+		await criarDocumento({
+			clienteId: bia.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'CONTRACHEQUE',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'contracheque ilegível',
+			createdAt: diasAtras(2),
+		})
+		for (let i = 0; i < 3; i++) {
+			await criarDocumento({
+				clienteId: bia.id,
+				negociacaoId: null,
+				origem: 'APP',
+				tipo: 'CONTRACHEQUE',
+				situacao: 'AGUARDANDO_REVISAO',
+				tentativa: i + 2,
+			})
+		}
+
+		const { fila } = await ler()
+
+		expect(fila.map(i => i.tipo)).toContain('DOCUMENTO_DEVOLVIDO')
+	})
 })
