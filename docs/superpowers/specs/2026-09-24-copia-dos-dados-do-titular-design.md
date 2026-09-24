@@ -192,3 +192,12 @@ cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen dep
 - **Detalhe da A16:** `copia` traz também `expirada` e `secoes`; uma cópia já apagada pela rotina
   continua aparecendo, como expirada, a partir do último `COPIA_GERADA`.
 - **Telas:** três frames novos no pen, `A16.9` a `A16.11`, no grupo `titular` do fidelity.
+
+## No rebase final, depois do crédito (#65) entrar
+
+- **Seção "Consultas de crédito" no `dados.pdf`.** Quando `consulta_serasa` estiver na base, a
+  cópia ganha a seção com a data, o desfecho (`LIBERADO`, `BLOQUEADO`, `FALHOU`) e quem pediu —
+  **nunca o payload do bureau**, que a tabela nem guarda. É o que a spec de consulta de crédito já
+  promete ("o pedido de acesso inclui as consultas"), e a lista de seções já é um array para isso.
+  Entra com teste de leitura no `LeiturasDaCopia.test.ts` (inclusive o de não vazar de outro
+  titular) e com o título na lista do teste do montador.
