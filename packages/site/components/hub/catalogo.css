@@ -2470,3 +2470,86 @@ button.dwhub-painel-acao {
 	color: var(--text-secondary);
 	font-size: 14px;
 }
+
+/* G05 · Regras operacionais (RbIGx): linha de prazo e de interruptor, padding 13 20 */
+.dwhub-g05-linha {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 13px 20px;
+}
+
+.dwhub-g05-linha[data-interruptor] {
+	gap: 12px;
+}
+
+/* G05 · Título da linha 15/700 (o da linha de ação padrão é 14) */
+.dwhub-g05-linha strong {
+	font-size: 15px;
+}
+
+/* G05 · Valor: 130×48, padding 0 14, raio ctrl, contorno border; número 15/700, unidade 14 muted */
+.dwhub-g05-valor {
+	display: flex;
+	flex-shrink: 0;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	width: 130px;
+	height: 48px;
+	padding: 0 14px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-g05-valor input {
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	background: transparent;
+	border: 0;
+	outline: none;
+}
+
+.dwhub-g05-valor span {
+	color: var(--text-muted);
+	font-size: 14px;
+}
+
+.dwhub-g05-valor:focus-within {
+	border-color: var(--navy);
+}
+
+.dwhub-g05-valor[data-erro] {
+	border-color: var(--danger);
+}
+
+.dwhub-g05-valor[data-fixo] input {
+	cursor: not-allowed;
+}
+
+/* G05 · Interruptor: 52×30, raio 15, bola 24 — maior que o da C06 (48×28) */
+.dwhub-interruptor[data-tamanho="g05"] {
+	width: 52px;
+	height: 30px;
+	border-radius: 15px;
+	background: var(--border) radial-gradient(circle 12px at 15px 50%, var(--surface) 11.5px, transparent 12px);
+	cursor: not-allowed;
+}
+
+.dwhub-interruptor[data-tamanho="g05"]:checked {
+	background: var(--green) radial-gradient(circle 12px at 37px 50%, var(--surface) 11.5px, transparent 12px);
+}
+
+/* G05 · Aviso: padding 16, gap 12, raio card, texto 14 com 1.5 */
+.dwhub-aviso[data-g05] {
+	gap: 12px;
+	padding: 16px;
+	border-radius: var(--radius-card);
+	line-height: 1.5;
+}

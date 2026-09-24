@@ -13,8 +13,16 @@ export interface NegociacaoProps {
 	correspondenteId: string | null
 	etapa: EtapaNegociacao
 	encerradaEm: Date | null
+	/**
+	 * Até quando o corretor alcança os documentos depois do fim. Gravado no encerramento com o
+	 * prazo vigente naquele instante — mudar a regra depois não mexe em quem já encerrou (spec
+	 * `2026-09-23-prazo-de-acesso-editavel-design.md`). Nulo enquanto a negociação vive.
+	 */
+	acessoCorretorAte: Date | null
 	motivoEncerramento: string | null
 }
+
+const MS_POR_DIA = 24 * 60 * 60 * 1000
 
 export interface NovaNegociacao {
 	clienteId: string
@@ -41,6 +49,7 @@ export class Negociacao extends AggregateRoot {
 		private correspondente: Id | null,
 		private etapaAtual: EtapaNegociacao,
 		private encerrada: Date | null,
+		private acessoAte: Date | null,
 		private motivo: string | null,
 	) {
 		super(id)
@@ -55,6 +64,7 @@ export class Negociacao extends AggregateRoot {
 			new Id(props.interesseId),
 			props.correspondenteId ? new Id(props.correspondenteId) : null,
 			EtapaNegociacao.INICIADA,
+			null,
 			null,
 			null,
 		)
@@ -77,6 +87,13 @@ export class Negociacao extends AggregateRoot {
 		if (!terminal && props.encerradaEm !== null) {
 			corromper(`${props.etapa} não admite data de encerramento`, props.encerradaEm)
 		}
+		/** Encerrada sem data de acesso seria acesso eterno ou nenhum, conforme quem lê. */
+		if ((props.encerradaEm === null) !== (props.acessoCorretorAte === null)) {
+			corromper(
+				'acesso do corretor só existe, e sempre existe, depois do encerramento',
+				props.acessoCorretorAte,
+			)
+		}
 
 		const cancelada = props.etapa === EtapaNegociacao.CANCELADA
 		const temMotivo = props.motivoEncerramento !== null && props.motivoEncerramento.trim() !== ''
@@ -96,6 +113,7 @@ export class Negociacao extends AggregateRoot {
 			props.correspondenteId !== null ? new Id(props.correspondenteId) : null,
 			props.etapa,
 			props.encerradaEm,
+			props.acessoCorretorAte,
 			props.motivoEncerramento,
 		)
 	}
@@ -116,6 +134,10 @@ export class Negociacao extends AggregateRoot {
 		return this.encerrada
 	}
 
+	get acessoCorretorAte(): Date | null {
+		return this.acessoAte
+	}
+
 	get motivoEncerramento(): string | null {
 		return this.motivo
 	}
@@ -124,8 +146,13 @@ export class Negociacao extends AggregateRoot {
 		return !ETAPAS_TERMINAIS.has(this.etapaAtual)
 	}
 
-	/** Um passo na `ORDEM`. A entrega é a última, e encerra. */
-	avancar(): void {
+	/**
+	 * Um passo na `ORDEM`. A entrega é a última, e encerra.
+	 *
+	 * `prazoDeAcessoDias` é o prazo da `G05` que vale agora. Obrigatório mesmo nos passos que não
+	 * encerram: um padrão aqui deixaria calado o usecase que esquecesse de ler a regra.
+	 */
+	avancar(prazoDeAcessoDias: number): void {
 		this.exigirAtiva(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 
 		const posicao = ORDEM.indexOf(this.etapaAtual)
@@ -139,11 +166,11 @@ export class Negociacao extends AggregateRoot {
 		}
 
 		this.etapaAtual = proxima
-		if (ETAPAS_TERMINAIS.has(proxima)) this.encerrada = new Date()
+		if (ETAPAS_TERMINAIS.has(proxima)) this.encerrar(prazoDeAcessoDias)
 	}
 
 	/** Chamado por `AprovarSolicitacao`, nunca direto pelo corretor. */
-	cancelar(motivo: string): void {
+	cancelar(motivo: string, prazoDeAcessoDias: number): void {
 		this.exigirAtiva(EtapaNegociacao.CANCELADA)
 
 		if (motivo.trim() === '') {
@@ -151,8 +178,15 @@ export class Negociacao extends AggregateRoot {
 		}
 
 		this.etapaAtual = EtapaNegociacao.CANCELADA
-		this.encerrada = new Date()
+		this.encerrar(prazoDeAcessoDias)
 		this.motivo = motivo
+	}
+
+	/** Carimba o fim e, junto, até quando o corretor ainda alcança os documentos. */
+	private encerrar(prazoDeAcessoDias: number): void {
+		const agora = new Date()
+		this.encerrada = agora
+		this.acessoAte = new Date(agora.getTime() + prazoDeAcessoDias * MS_POR_DIA)
 	}
 
 	/**

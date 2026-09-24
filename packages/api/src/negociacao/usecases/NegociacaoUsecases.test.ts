@@ -7,6 +7,8 @@ import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, truncar } from '@test/support'
@@ -33,7 +35,7 @@ describe('negociacao · usecases', () => {
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
-		await truncar(['evento_auditoria'])
+		await truncar(['evento_auditoria', 'regra_operacional'])
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
 
@@ -94,6 +96,23 @@ describe('negociacao · usecases', () => {
 
 		await avancar()
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.VENDIDA)
+	})
+
+	/** Critério da spec `2026-09-23-prazo-de-acesso-editavel-design.md`: o prazo é o salvo na G05. */
+	it('a entrega grava o fim do acesso do corretor com o prazo salvo na G05', async () => {
+		await db.insert(regraOperacional).values({ acessoAposFimDias: 15 })
+		await avancar()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		await avancar()
+
+		const negociacao = await negociacoes.findById(negociacaoId)
+		expect(negociacao?.etapa).toBe(EtapaNegociacao.IMOVEL_ENTREGUE)
+		const encerrada = negociacao?.encerradaEm as Date
+		expect(negociacao?.acessoCorretorAte?.getTime()).toBe(encerrada.getTime() + 15 * 24 * 60 * 60 * 1000)
 	})
 
 	it('não avança depois de entregue', async () => {

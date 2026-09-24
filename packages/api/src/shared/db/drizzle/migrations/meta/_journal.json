@@ -162,6 +162,34 @@
       "when": 1790193893885,
       "tag": "0022_numerous_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790197223530,
+      "tag": "0023_many_roulette",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790224664864,
+      "tag": "0024_prazo_de_acesso_colunas",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790224673189,
+      "tag": "0025_prazo_de_acesso_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790224681105,
+      "tag": "0026_prazo_de_acesso_check",
+      "breakpoints": true
     }
   ]
 }

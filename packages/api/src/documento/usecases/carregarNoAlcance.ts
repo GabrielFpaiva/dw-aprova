@@ -99,7 +99,7 @@ export async function contextoDoDocumento(
 
 	return {
 		clienteId: documento.clienteId.value,
-		negociacaoEncerradaEm: negociacao?.encerradaEm ?? null,
+		acessoDoCorretorAte: negociacao?.acessoCorretorAte ?? null,
 		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
 		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
 		corretorDaCarteiraId,

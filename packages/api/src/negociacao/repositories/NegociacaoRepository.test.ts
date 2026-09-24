@@ -86,7 +86,7 @@ describe('NegociacaoRepository', () => {
 	it('a cancelada some das buscas por ativa, e a unidade fica livre para outra', async () => {
 		const negociacao = await nova(UNIDADE_A)
 		await repository.save(negociacao)
-		negociacao.cancelar('cliente desistiu')
+		negociacao.cancelar('cliente desistiu', 30)
 		await repository.save(negociacao)
 
 		expect(await repository.findAtivaDaUnidade(UNIDADE_A)).toBeNull()
@@ -194,7 +194,7 @@ describe('NegociacaoRepository', () => {
 
 		const encerrada = await nova(UNIDADE_B, outroCliente, CORRETOR_ID)
 		await repository.save(encerrada)
-		encerrada.cancelar('cliente desistiu')
+		encerrada.cancelar('cliente desistiu', 30)
 		await repository.save(encerrada)
 
 		// Unidade livre de novo depois do cancelamento — usada aqui pela negociação de outro corretor.
@@ -223,7 +223,7 @@ describe('MockNegociacaoRepository · findIdsDoCorretor', () => {
 			interesseId: randomUUID(),
 			correspondenteId: null,
 		})
-		if (encerrar) negociacao.cancelar('cliente desistiu')
+		if (encerrar) negociacao.cancelar('cliente desistiu', 30)
 		return negociacao
 	}
 

@@ -11,6 +11,7 @@ import * as jornada from '@jornada/usecases'
 import * as lead from '@lead/usecases'
 import * as negociacao from '@negociacao/usecases'
 import * as notificacao from '@notificacao/usecases'
+import * as regra from '@regra/usecases'
 import * as rotina from '@rotina/usecases'
 import { Handler } from '@shared/types/Handler'
 import * as solicitacao from '@solicitacao/usecases'
@@ -30,6 +31,7 @@ const MODULOS = [
 	lead,
 	negociacao,
 	notificacao,
+	regra,
 	rotina,
 	solicitacao,
 	visita,

@@ -84,8 +84,8 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 			<p className="dwhub-regra">
 				<ClockFading size={19} />
 				<span>
-					Você vê estes documentos enquanto a negociação estiver aberta. O acesso encerra 30 dias depois que
-					ela for concluída ou cancelada — depois disso, só o administrador libera.
+					Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
+					cancelada, o acesso vai até a data ao lado — depois disso, só o administrador libera.
 				</span>
 				<span className="dwhub-regra-prazo">{props.prazo}</span>
 			</p>

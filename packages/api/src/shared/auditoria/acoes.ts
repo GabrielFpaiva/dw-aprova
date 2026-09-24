@@ -105,6 +105,11 @@ export const DADOS_POR_ACAO = {
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),
 	}),
+	// regras operacionais (G05) — só os prazos que mudaram, antes e depois
+	editar_regras_operacionais: z.object({
+		antes: z.record(z.string(), z.number()),
+		depois: z.record(z.string(), z.number()),
+	}),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO

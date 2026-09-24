@@ -6,6 +6,7 @@ import type { ApplicationErrors } from '@negociacao/errors'
 import { escopoDeNegociacoes, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { prazosVigentes } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -107,7 +108,9 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 				})
 			}
 			const de = negociacao.etapa
-			negociacao.avancar()
+			/** O prazo de acesso da `G05` que vale agora; só pesa se este passo encerrar. */
+			const { acessoAposFimDias } = await prazosVigentes(transaction)
+			negociacao.avancar(acessoAposFimDias)
 			if (destino && negociacao.etapa !== destino) throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 			await this.negociacoes.save(negociacao, transaction)
 

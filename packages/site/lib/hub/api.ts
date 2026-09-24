@@ -47,7 +47,7 @@ export function codigoDoErro(corpo: unknown): string | null {
 
 export async function chamarApi<T>(
 	caminho: string,
-	init: { metodo?: 'GET' | 'POST' | 'PATCH'; corpo?: unknown } = {},
+	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
 ): Promise<T> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')

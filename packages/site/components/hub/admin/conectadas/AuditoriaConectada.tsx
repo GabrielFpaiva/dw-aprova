@@ -50,6 +50,25 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
 	liberar_unidade: { titulo: 'Unidade liberada', tipo: 'TROCA_APROVADA' },
 	agendar_visita: { titulo: 'Visita agendada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+}
+
+/** Os prazos da G05, como a tela os nomeia, para a linha de `editar_regras_operacionais`. */
+const NOME_DO_PRAZO: Record<string, string> = {
+	leadSemContatoDias: 'lead sem contato',
+	processoParadoDias: 'processo parado',
+	clienteSemContatoDias: 'cliente sem contato',
+	acessoAposFimDias: 'acesso do corretor após o fim',
+}
+
+/** "processo parado 10 → 14 dias": só os prazos que mudaram, como a auditoria grava. */
+function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
+	const antes = dados.antes as Record<string, number> | undefined
+	const depois = dados.depois as Record<string, number> | undefined
+	if (!antes || !depois) return undefined
+	return Object.keys(depois)
+		.map(campo => `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} dias`)
+		.join(', ')
 }
 
 /** O complemento da linha: sobre quem e sobre o quê o evento foi. */
@@ -57,6 +76,7 @@ function alvo(evento: TrilhaLida['eventos'][number]): string {
 	const dados = evento.dados as Record<string, string | undefined>
 	const partes = [
 		evento.cliente,
+		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,
 		dados.motivo,
 		dados.de && dados.para ? `${dados.de} → ${dados.para}` : dados.para ? `para ${dados.para}` : undefined,

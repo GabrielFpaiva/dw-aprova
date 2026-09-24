@@ -10,6 +10,8 @@ const OUTRA_UNIDADE = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const CORRESPONDENTE = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 const INTERESSE = '2e5d9c83-4f6a-4b7c-8d19-3a6b2c4d5e70'
+const PRAZO = 30
+const DIA_MS = 24 * 60 * 60 * 1000
 
 const nova = (correspondenteId: string | null = CORRESPONDENTE) =>
 	Negociacao.criar({
@@ -37,19 +39,19 @@ describe('Negociacao', () => {
 	it('avança um passo por vez até a entrega', () => {
 		const negociacao = nova()
 
-		negociacao.avancar()
+		negociacao.avancar(PRAZO)
 		expect(negociacao.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
-		negociacao.avancar()
+		negociacao.avancar(PRAZO)
 		expect(negociacao.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
-		negociacao.avancar()
+		negociacao.avancar(PRAZO)
 		expect(negociacao.etapa).toBe(EtapaNegociacao.IMOVEL_ENTREGUE)
 	})
 
 	it('a entrega encerra a negociação e carimba a data', () => {
 		const negociacao = nova()
-		negociacao.avancar()
-		negociacao.avancar()
-		negociacao.avancar()
+		negociacao.avancar(PRAZO)
+		negociacao.avancar(PRAZO)
+		negociacao.avancar(PRAZO)
 
 		expect(negociacao.estaAtiva).toBe(false)
 		expect(negociacao.encerradaEm).toBeInstanceOf(Date)
@@ -57,20 +59,20 @@ describe('Negociacao', () => {
 
 	it('não avança depois de entregue', () => {
 		const negociacao = nova()
-		negociacao.avancar()
-		negociacao.avancar()
-		negociacao.avancar()
+		negociacao.avancar(PRAZO)
+		negociacao.avancar(PRAZO)
+		negociacao.avancar(PRAZO)
 
-		const { error } = tryCatch(() => negociacao.avancar())
+		const { error } = tryCatch(() => negociacao.avancar(PRAZO))
 
 		expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 	})
 
 	it('cancela de qualquer etapa ativa, com motivo e data', () => {
 		const negociacao = nova()
-		negociacao.avancar()
+		negociacao.avancar(PRAZO)
 
-		negociacao.cancelar('cliente desistiu da compra')
+		negociacao.cancelar('cliente desistiu da compra', PRAZO)
 
 		expect(negociacao.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect(negociacao.motivoEncerramento).toBe('cliente desistiu da compra')
@@ -79,16 +81,16 @@ describe('Negociacao', () => {
 
 	/** Fila de decisões sem motivo é lista que ninguém explica um mês depois. */
 	it('cancelar exige motivo não vazio', () => {
-		const { error } = tryCatch(() => nova().cancelar('   '))
+		const { error } = tryCatch(() => nova().cancelar('   ', PRAZO))
 
 		expect((error as BaseError).code).toBe('MOTIVO_OBRIGATORIO')
 	})
 
 	it('não cancela o que já acabou', () => {
 		const negociacao = nova()
-		negociacao.cancelar('desistiu')
+		negociacao.cancelar('desistiu', PRAZO)
 
-		const { error } = tryCatch(() => negociacao.cancelar('de novo'))
+		const { error } = tryCatch(() => negociacao.cancelar('de novo', PRAZO))
 
 		expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 	})
@@ -103,7 +105,7 @@ describe('Negociacao', () => {
 
 	it('não troca a unidade de negociação encerrada', () => {
 		const negociacao = nova()
-		negociacao.cancelar('desistiu')
+		negociacao.cancelar('desistiu', PRAZO)
 
 		const { error } = tryCatch(() => negociacao.trocarUnidade(OUTRA_UNIDADE))
 
@@ -130,12 +132,22 @@ describe('Negociacao', () => {
 		}
 
 		const semData = tryCatch(() =>
-			Negociacao.restore({ ...base, etapa: EtapaNegociacao.IMOVEL_ENTREGUE, encerradaEm: null }),
+			Negociacao.restore({
+				...base,
+				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+				encerradaEm: null,
+				acessoCorretorAte: null,
+			}),
 		)
 		expect((semData.error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
 
 		const comData = tryCatch(() =>
-			Negociacao.restore({ ...base, etapa: EtapaNegociacao.INICIADA, encerradaEm: new Date() }),
+			Negociacao.restore({
+				...base,
+				etapa: EtapaNegociacao.INICIADA,
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(),
+			}),
 		)
 		expect((comData.error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
 	})
@@ -155,10 +167,73 @@ describe('Negociacao', () => {
 				correspondenteId: null,
 				etapa: EtapaNegociacao.CANCELADA,
 				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(),
 				motivoEncerramento: null,
 			}),
 		)
 
 		expect((error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
+	})
+
+	describe('acesso do corretor depois do fim', () => {
+		it('nasce sem data de acesso: enquanto a negociação vive, o acesso vale', () => {
+			expect(nova().acessoCorretorAte).toBeNull()
+		})
+
+		it('só avançar de etapa, sem encerrar, não grava data de acesso', () => {
+			const negociacao = nova()
+			negociacao.avancar(PRAZO)
+			expect(negociacao.acessoCorretorAte).toBeNull()
+		})
+
+		it('a entrega grava o fim do acesso com o prazo vigente naquele instante', () => {
+			const negociacao = nova()
+			negociacao.avancar(15)
+			negociacao.avancar(15)
+			negociacao.avancar(15)
+
+			const encerrada = negociacao.encerradaEm as Date
+			expect(negociacao.acessoCorretorAte?.getTime()).toBe(encerrada.getTime() + 15 * DIA_MS)
+		})
+
+		it('o cancelamento grava o fim do acesso com o prazo vigente naquele instante', () => {
+			const negociacao = nova()
+			negociacao.cancelar('cliente desistiu', 45)
+
+			const encerrada = negociacao.encerradaEm as Date
+			expect(negociacao.acessoCorretorAte?.getTime()).toBe(encerrada.getTime() + 45 * DIA_MS)
+		})
+
+		it('restore recusa encerrada sem data de acesso e aberta com ela', () => {
+			const base = {
+				id: '11111111-1111-4111-8111-111111111111',
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				motivoEncerramento: null,
+			}
+
+			const encerradaSemAcesso = tryCatch(() =>
+				Negociacao.restore({
+					...base,
+					etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+					encerradaEm: new Date(),
+					acessoCorretorAte: null,
+				}),
+			)
+			expect((encerradaSemAcesso.error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
+
+			const abertaComAcesso = tryCatch(() =>
+				Negociacao.restore({
+					...base,
+					etapa: EtapaNegociacao.INICIADA,
+					encerradaEm: null,
+					acessoCorretorAte: new Date(),
+				}),
+			)
+			expect((abertaComAcesso.error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
+		})
 	})
 })

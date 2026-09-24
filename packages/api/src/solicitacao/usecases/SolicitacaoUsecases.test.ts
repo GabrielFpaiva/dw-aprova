@@ -10,6 +10,8 @@ import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
@@ -62,7 +64,7 @@ describe('solicitacao · usecases', () => {
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
-		await truncar(['evento_auditoria'])
+		await truncar(['evento_auditoria', 'regra_operacional'])
 		solicitacoes = new MockSolicitacaoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		unidades = new MockUnidadeRepository()
@@ -102,7 +104,7 @@ describe('solicitacao · usecases', () => {
 	const avancarNegociacao = async (vezes: number) => {
 		const negociacao = await negociacoes.findById(negociacaoId)
 		if (!negociacao) throw new Error('negociação não encontrada no teste')
-		for (let i = 0; i < vezes; i++) negociacao.avancar()
+		for (let i = 0; i < vezes; i++) negociacao.avancar(30)
 		await negociacoes.save(negociacao)
 	}
 
@@ -163,6 +165,21 @@ describe('solicitacao · usecases', () => {
 		const negociacao = await negociacoes.findById(negociacaoId)
 		expect(negociacao?.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	/** Critério da spec `2026-09-23-prazo-de-acesso-editavel-design.md`: o prazo é o salvo na G05. */
+	it('o cancelamento grava o fim do acesso do corretor com o prazo salvo na G05', async () => {
+		await db.insert(regraOperacional).values({ acessoAposFimDias: 15 })
+		const { id } = await abrir(corretor, null)
+
+		await new AprovarSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
+			{ id },
+			admin,
+		)
+
+		const negociacao = await negociacoes.findById(negociacaoId)
+		const encerrada = negociacao?.encerradaEm as Date
+		expect(negociacao?.acessoCorretorAte?.getTime()).toBe(encerrada.getTime() + 15 * 24 * 60 * 60 * 1000)
 	})
 
 	it('recusar a troca devolve a unidade nova ao estoque', async () => {

@@ -1,22 +1,17 @@
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 
-/**
- * Trinta dias depois que a negociação é concluída ou cancelada, como a tela B09 promete e
- * como o `docs/dw-hub-infra-backlog.md` registra na decisão de 03/09/2026.
- *
- * Mudar este número muda o que o produto prometeu ao titular dos dados. Não é constante de
- * conveniência.
- */
-export const DIAS_DE_ACESSO_APOS_ENCERRAMENTO = 30
-
 /** Exportada para `ConcessoesDeAcessoAoDocumento` calcular `expiraEm` com a mesma unidade. */
 export const MS_POR_DIA = 24 * 60 * 60 * 1000
 
 export interface ContextoDoDocumento {
 	clienteId: string
-	/** Nulo quando a negociação está aberta, ou quando o documento não tem negociação. */
-	negociacaoEncerradaEm: Date | null
+	/**
+	 * Até quando o corretor da negociação alcança o documento depois do fim — gravado na
+	 * negociação no encerramento, com o prazo da `G05` que valia ali (`negociacao.acessoCorretorAte`).
+	 * Nulo quando a negociação está aberta, ou quando o documento não tem negociação.
+	 */
+	acessoDoCorretorAte: Date | null
 	/** Nulo quando o documento é do onboarding, antes de existir negociação. */
 	corretorDaNegociacaoId: string | null
 	correspondenteDaNegociacaoId: string | null
@@ -55,9 +50,10 @@ const NAO = (porque: Extract<MotivoDeAcesso, { alcanca: false }>['porque']): Mot
  * expirou em 01/09 · Pedir ao admin"* é uma tela com saída, e não o mesmo que "você não tem
  * nada a ver com este cliente". Um `boolean` colapsaria as duas num 403 só.
  *
- * **Nada disto é persistido.** A regra dos 30 dias é calculada da `negociacao.encerradaEm`
- * a cada leitura, e é por isso que a rotina diária de "expiração de acesso a documento" do
- * backlog de infra não precisa existir: o prazo ou já passou, ou não.
+ * O prazo do corretor é uma **data gravada** no encerramento (`acessoDoCorretorAte`), não uma
+ * conta feita aqui: se fosse calculado a cada leitura a partir do prazo atual, baixar o prazo na
+ * `G05` cortaria na hora o acesso de quem já estava dentro dele. Continua sem rotina de
+ * "expiração" — a data ou já passou, ou não.
  */
 export function alcanca(
 	usuario: AuthenticatedUser,
@@ -99,10 +95,10 @@ function doCorretor(usuario: AuthenticatedUser, contexto: ContextoDoDocumento, a
 
 	if (usuario.id !== contexto.corretorDaNegociacaoId) return NAO('FORA_DE_ESCOPO')
 
-	if (contexto.negociacaoEncerradaEm === null) return SIM('NEGOCIACAO_ABERTA')
+	if (contexto.acessoDoCorretorAte === null) return SIM('NEGOCIACAO_ABERTA')
 
-	const diasDesdeOEncerramento = (agora.getTime() - contexto.negociacaoEncerradaEm.getTime()) / MS_POR_DIA
-	if (diasDesdeOEncerramento <= DIAS_DE_ACESSO_APOS_ENCERRAMENTO) return SIM('DENTRO_DO_PRAZO')
+	/** Inclusiva, como antes: o último instante do prazo ainda alcança. */
+	if (agora.getTime() <= contexto.acessoDoCorretorAte.getTime()) return SIM('DENTRO_DO_PRAZO')
 
 	return contexto.temConcessaoViva ? SIM('CONCESSAO') : NAO('PRAZO_EXPIRADO')
 }

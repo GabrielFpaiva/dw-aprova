@@ -1,7 +1,9 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { Candidatos, RegrasOperacionais } from '@rotina/repositories'
+import { RegrasOperacionais } from '@regra/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { Candidatos } from '@rotina/repositories'
 import { enviarResumoDiario } from '@shared/notificacao/despacho'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'

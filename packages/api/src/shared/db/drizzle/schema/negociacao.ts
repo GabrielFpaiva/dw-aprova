@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { unidade } from './estoque'
 import { interesse } from './interesse'
@@ -45,8 +45,11 @@ const ETAPAS_ENCERRADAS_SQL = ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(
  * a negociação nasce sem dono e entra na fila de decisão do administrador. Atribuir a
  * alguém inativo para "não travar" mandaria o processo para quem não vai olhar para ele.
  *
- * `encerrada_em` é a data de que a regra de LGPD do acesso de 30 dias vai precisar quando
- * `AcessoDocumento` existir.
+ * `encerrada_em` é quando a negociação acabou; `acesso_corretor_ate` é até quando o corretor
+ * ainda alcança os documentos, gravado no mesmo instante com o prazo da `G05` que valia ali. A
+ * regra de LGPD compara só esta data: mudar o prazo depois não mexe em quem já encerrou (spec
+ * `2026-09-23-prazo-de-acesso-editavel-design.md`). O `CHECK` amarra as duas — encerrada sem
+ * data de acesso seria acesso eterno ou nenhum, conforme quem lê.
  */
 export const negociacao = pgTable(
 	'negociacao',
@@ -67,6 +70,7 @@ export const negociacao = pgTable(
 		correspondenteId: uuid('correspondente_id').references(() => usuario.id),
 		etapa: etapaNegociacao('etapa').notNull().default('INICIADA'),
 		encerradaEm: timestamp('encerrada_em', { withTimezone: true }),
+		acessoCorretorAte: timestamp('acesso_corretor_ate', { withTimezone: true }),
 		motivoEncerramento: text('motivo_encerramento'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -81,5 +85,9 @@ export const negociacao = pgTable(
 		/** A carga do correspondente é `count(*)` por este id, e é lida a cada distribuição. */
 		index('negociacao_correspondente_idx').on(table.correspondenteId),
 		index('negociacao_corretor_idx').on(table.corretorId),
+		check(
+			'negociacao_acesso_do_corretor_no_encerramento',
+			sql`(${table.encerradaEm} is null) = (${table.acessoCorretorAte} is null)`,
+		),
 	],
 ).enableRLS()
