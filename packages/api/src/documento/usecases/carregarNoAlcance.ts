@@ -93,6 +93,15 @@ export async function contextoDoDocumento(
 		? await negociacoes.findById(documento.negociacaoId.value, tx)
 		: null
 
+	/**
+	 * Sem negociação, quem revisa é o correspondente da negociação ativa do cliente (fase 1B). Só
+	 * se pergunta nesse caso: com negociação, vale o correspondente dela, e a leitura a mais seria
+	 * desperdício em toda abertura de documento.
+	 */
+	const ativaDoCliente = documento.negociacaoId
+		? null
+		: await negociacoes.findAtivaDoCliente(documento.clienteId.value, tx)
+
 	const temConcessaoViva = negociacao
 		? await acessos.temConcessaoViva(negociacao.id.value, usuarioId, new Date(), tx)
 		: false
@@ -103,6 +112,7 @@ export async function contextoDoDocumento(
 		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
 		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
 		corretorDaCarteiraId,
+		correspondenteDoClienteId: ativaDoCliente?.correspondenteId?.value ?? null,
 		temConcessaoViva,
 	}
 }

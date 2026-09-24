@@ -41,11 +41,15 @@ const OUTRO_CLIENTE = '7e2a4c81-3f5d-4b96-8c02-1a7e5f3d9b64'
 const UNIDADE_2 = '2b6d8a13-5c9e-4f27-8a41-3d6b9c2e5f80'
 const INTERESSE_2 = '8c3e5a92-4d7f-4b16-9e38-2c5a8f1d3e64'
 const NEGOCIACAO_ANTIGA_ID = '6e2f8a71-4c9d-4b83-9a02-7d1e6f4c8b30'
+const OUTRO_CORRESPONDENTE = '5f8a2b61-9d3c-4e7a-8b15-6c2d4e9f1a37'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+const outroCorrespondente = {
+	usuario: { id: OUTRO_CORRESPONDENTE, email: 'outro-correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 
 const entrada = (tipo: TipoDocumento) => ({
@@ -130,6 +134,33 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 	const listarDevolvidos = (ctx = corretor) =>
 		new ListarDevolvidosDoCorretor(documentos, negociacoes).execute({}, ctx)
+
+	/**
+	 * O documento que o cliente mandou pelo app antes de haver negociação: `negociacaoId` nulo, sem
+	 * quem anexou. Direto no repositório, porque `EnviarDocumentoDoOnboarding` pede a jornada.
+	 */
+	const doOnboarding = async (tipo = TipoDocumento.RG_CPF) => {
+		const documento = Documento.criar({
+			clienteId: CLIENTE,
+			negociacaoId: null,
+			tipo,
+			origem: OrigemDocumento.APP,
+			nomeArquivo: 'rg.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1_000,
+			anexadoPor: null,
+			tentativa: 1,
+		})
+		documento.confirmarEnvio()
+		await documentos.save(documento)
+		return documento.id.value
+	}
+
+	const encerrarANegociacao = async () => {
+		const negociacao = await negociacoes.findById(negociacaoId)
+		negociacao?.cancelar('cliente desistiu', 30)
+		if (negociacao) await negociacoes.save(negociacao)
+	}
 
 	it('filtra o correspondente antes da paginação e mantém a visão global do admin', async () => {
 		const proprio = await anexarEConfirmar(TipoDocumento.RG_CPF)
@@ -421,6 +452,33 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		it('corretor sem devolvidos recebe fila vazia, não erro', async () => {
 			const { documentos: fila } = await listarDevolvidos(corretor)
 			expect(fila).toEqual([])
+		})
+	})
+
+	describe('documento do onboarding — fase 1B', () => {
+		it('o correspondente da negociação ativa do cliente lê, aprova e devolve', async () => {
+			const lido = await doOnboarding(TipoDocumento.RG_CPF)
+			const aprovado = await doOnboarding(TipoDocumento.COMPROVANTE_RENDA)
+			const devolvido = await doOnboarding(TipoDocumento.COMPROVANTE_RESIDENCIA)
+
+			expect((await obter(lido)).id).toBe(lido)
+			expect((await aprovar(aprovado)).situacao).toBe(SituacaoDocumento.APROVADO)
+			expect((await devolver(devolvido, 'ilegível')).situacao).toBe(SituacaoDocumento.DEVOLVIDO)
+		})
+
+		it('outro correspondente não alcança — responde como se não existisse', async () => {
+			const id = await doOnboarding()
+
+			const { error } = await tryCatchAsync(() => aprovar(id, outroCorrespondente))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		})
+
+		it('com a negociação encerrada, o correspondente deixa de alcançar', async () => {
+			const id = await doOnboarding()
+			await encerrarANegociacao()
+
+			const { error } = await tryCatchAsync(() => aprovar(id))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 		})
 	})
 })

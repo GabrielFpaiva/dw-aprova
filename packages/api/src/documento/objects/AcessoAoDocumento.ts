@@ -17,6 +17,13 @@ export interface ContextoDoDocumento {
 	correspondenteDaNegociacaoId: string | null
 	/** Dono da carteira do cliente hoje. É o que rege o documento sem negociação. */
 	corretorDaCarteiraId: string | null
+	/**
+	 * O correspondente da negociação **ativa** do cliente. Só é lido para documento sem negociação
+	 * (onboarding), e vale o mesmo recorte de `EscopoDeClientes` (`ATRIBUIDOS`): o correspondente
+	 * alcança o cliente pelas negociações ativas atribuídas a ele. Nulo quando o documento tem
+	 * negociação, quando o cliente não tem negociação ativa ou quando ela ainda está sem correspondente.
+	 */
+	correspondenteDoClienteId: string | null
 	temConcessaoViva: boolean
 }
 
@@ -72,7 +79,7 @@ export function alcanca(
 			return usuario.id === contexto.clienteId ? SIM('PROPRIO') : NAO('FORA_DE_ESCOPO')
 
 		case Papel.CORRESPONDENTE:
-			return usuario.id === contexto.correspondenteDaNegociacaoId ? SIM('ATRIBUIDO') : NAO('FORA_DE_ESCOPO')
+			return doCorrespondente(usuario, contexto)
 
 		case Papel.CORRETOR:
 			return doCorretor(usuario, contexto, agora)
@@ -101,6 +108,19 @@ function doCorretor(usuario: AuthenticatedUser, contexto: ContextoDoDocumento, a
 	if (agora.getTime() <= contexto.acessoDoCorretorAte.getTime()) return SIM('DENTRO_DO_PRAZO')
 
 	return contexto.temConcessaoViva ? SIM('CONCESSAO') : NAO('PRAZO_EXPIRADO')
+}
+
+function doCorrespondente(usuario: AuthenticatedUser, contexto: ContextoDoDocumento): MotivoDeAcesso {
+	/**
+	 * Sem negociação, o documento é do onboarding: revisa quem está com a negociação ativa do
+	 * cliente. Antes de existir correspondente, ele espera — é a sinalização "documentação
+	 * anexada" (fase 1D) que entrega a leva.
+	 */
+	if (contexto.corretorDaNegociacaoId === null) {
+		return usuario.id === contexto.correspondenteDoClienteId ? SIM('ATRIBUIDO') : NAO('FORA_DE_ESCOPO')
+	}
+
+	return usuario.id === contexto.correspondenteDaNegociacaoId ? SIM('ATRIBUIDO') : NAO('FORA_DE_ESCOPO')
 }
 
 function papelDesconhecido(papel: never): never {

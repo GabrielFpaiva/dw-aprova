@@ -7,6 +7,7 @@ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 const CORRESPONDENTE = '2e5d9c83-4f6a-4b7c-8d19-3a6b2c4d5e70'
 const ADMIN = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+const OUTRO_CORRESPONDENTE = '5f8a2b61-9d3c-4e7a-8b15-6c2d4e9f1a37'
 
 const AGORA = new Date('2026-09-16T12:00:00Z')
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -26,6 +27,7 @@ const contexto = (parcial: Partial<ContextoDoDocumento> = {}): ContextoDoDocumen
 	corretorDaNegociacaoId: CORRETOR,
 	correspondenteDaNegociacaoId: CORRESPONDENTE,
 	corretorDaCarteiraId: CORRETOR,
+	correspondenteDoClienteId: null,
 	temConcessaoViva: false,
 	...parcial,
 })
@@ -142,5 +144,50 @@ describe('AcessoAoDocumento', () => {
 			alcanca: false,
 			porque: 'FORA_DE_ESCOPO',
 		})
+	})
+
+	/**
+	 * Documento do onboarding: não tem negociação a comparar. Revisa quem está com a negociação
+	 * **ativa** do cliente — o mesmo recorte de `EscopoDeClientes` (`ATRIBUIDOS`). Fase 1B da spec
+	 * `2026-09-23-hub-sem-admin-design.md`: sem isto o documento que o cliente mandou pelo app não
+	 * chega a correspondente nenhum.
+	 */
+	it('sem negociação, o correspondente alcança se está com a negociação ativa do cliente', () => {
+		const correspondente = como(CORRESPONDENTE, Papel.CORRESPONDENTE)
+		const semNegociacao = (correspondenteDoClienteId: string | null) =>
+			contexto({
+				corretorDaNegociacaoId: null,
+				correspondenteDaNegociacaoId: null,
+				correspondenteDoClienteId,
+			})
+
+		expect(alcanca(correspondente, semNegociacao(CORRESPONDENTE), AGORA)).toEqual({
+			alcanca: true,
+			porque: 'ATRIBUIDO',
+		})
+		expect(alcanca(correspondente, semNegociacao(OUTRO_CORRESPONDENTE), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+		expect(alcanca(correspondente, semNegociacao(null), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+	})
+
+	/**
+	 * Documento de negociação continua regido pela negociação dele. Ser o correspondente da ativa não
+	 * abre o documento de uma negociação antiga, que foi de outro.
+	 */
+	it('com negociação, vale o correspondente dela, não o da negociação ativa do cliente', () => {
+		const r = alcanca(
+			como(CORRESPONDENTE, Papel.CORRESPONDENTE),
+			contexto({
+				correspondenteDaNegociacaoId: OUTRO_CORRESPONDENTE,
+				correspondenteDoClienteId: CORRESPONDENTE,
+			}),
+			AGORA,
+		)
+		expect(r).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
 	})
 })
