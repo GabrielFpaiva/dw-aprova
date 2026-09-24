@@ -72294,6 +72294,44 @@
             },
             {
               "type": "frame",
+              "id": "z2j25M",
+              "name": "Alertas por e-mail",
+              "width": "fill_container",
+              "fill": "#00000000",
+              "cornerRadius": "$radius-ctrl",
+              "gap": 10,
+              "padding": [
+                10,
+                12
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "XmSj1",
+                  "name": "Ícone",
+                  "width": 17,
+                  "height": 17,
+                  "icon": "bell",
+                  "library": "lucide",
+                  "fill": "$text-primary"
+                },
+                {
+                  "type": "text",
+                  "id": "e66SU",
+                  "name": "Texto",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Alertas por e-mail",
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
               "id": "i54DZ4",
               "name": "Sair",
               "width": "fill_container",
