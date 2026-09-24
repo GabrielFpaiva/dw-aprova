@@ -37,6 +37,7 @@
 6. **Dois tipos novos de notificação** (`DESISTENCIA_AVISADA`, `NEGOCIACAO_CANCELADA`), que são valores do enum `tipo_notificacao` do Postgres: segunda migration.
 7. **`AprovarSolicitacao` de um `CANCELAMENTO` antigo com processo vivo continua sem encerrar o processo**, como hoje. Encerrar ali exigiria travar o processo depois da negociação, que `AprovarSolicitacao` já travou — a ordem invertida da decisão 4, com risco de deadlock contra `AbrirProcessoCaixa`. Fica registrado; o admin zera a fila na fase 1, e a migração da fase 2 recusa se sobrar pedido.
 8. **A varredura da regra-mãe (tirar `ADMIN_GERAL` dos usecases de cliente) não é desta fase**: vai para a fase 2, junto com o `DONO` (spec, "Fases").
+9. **`DESISTENCIA` na linha do tempo do correspondente se lê como `RECUSADO`.** `DrizzleLeiturasDoCorrespondente` monta a C02 com `ETAPAS_DO_PROCESSO.indexOf(...)`, que só tratava `RECUSADO` à parte: um processo encerrado por desistência caía no índice 0 e aparecia como "Documentos". Achado na execução da Task 2 e aprovado em 24/09; entra na Task 4, com teste de leitura.
 
 ## File Structure
 
