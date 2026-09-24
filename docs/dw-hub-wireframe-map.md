@@ -330,7 +330,10 @@ Vieram de revisão do desenho, não do brainstorm original:
   (23/09): `A15.1` registrar, `A16.1` confirmar identidade, `A16.2` pausar, `A16.3` correção,
   `A16.4` responder, `A16.5` recusar, `A16.6` recebido, `A16.7` envio falhou, `A16.8`
   comentar, o bloco "Situação do titular" e **`G · Menu do perfil`** (`cjkut`), por onde se
-  chega à A15. Spec: `2026-09-23-pedidos-do-titular-design.md`.
+  chega à A15. Spec: `2026-09-23-pedidos-do-titular-design.md`. A entrega 2 (24/09) trouxe o
+  painel **"Cópia dos dados"** na coluna esquerda: `A16.9` não gerada (`jdUei`), `A16.10`
+  gerada com os links para o titular sem e-mail (`oJTDe`) e `A16.11` expirada, com "Reenviar
+  link" no cabeçalho (`C73IXm`). Spec: `2026-09-24-copia-dos-dados-do-titular-design.md`.
 
 ## Estados transversais a desenhar
 

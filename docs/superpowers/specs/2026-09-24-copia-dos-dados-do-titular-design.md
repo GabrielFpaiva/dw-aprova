@@ -171,3 +171,24 @@ cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen dep
    `RegistrarLinkCopiado`, que também gera as URLs naquele momento (o detalhe não as devolve prontas).
 4. **`autor_id` nulo** com CHECK gerado pelo drizzle-kit: `autor_id is not null or tipo =
    'COPIA_EXPIRADA'`. O trigger append-only continua valendo.
+
+## O que a implementação mudou (24/09)
+
+- **Teto de 50 MB, não 200.** O `MAXIMO_DA_COPIA_BYTES` acompanha o limite global de upload do
+  projeto Supabase (ver a seção de cima); acima dele o zip morreria no upload com erro genérico.
+- **Assinar o link mora dentro do `entregarResposta`.** O storage fora do ar deixa a resposta
+  `PENDENTE` para o reenvio, em vez de virar 500 de uma resposta já gravada. O `ReenviarResposta`
+  de um pedido de cópia leva links novos, e exige a cópia viva (`COPIA_EXPIRADA`, 409, manda para o
+  "Reenviar link").
+- **"Reenviar link" só em `RESPONDIDO` e só com e-mail** (`TITULAR_SEM_EMAIL`, 422). O titular sem
+  e-mail com a cópia vencida gera de novo pelo painel e copia os links outra vez.
+- **Auditoria:** `reenviar_link_da_copia` leva `{ regerada }` (se a cópia vencida foi gerada de
+  novo antes do envio), em vez de `{}`.
+- **A rotina não depende do Supabase para nascer.** O `SupabaseCopiaStorage` lê o env no uso: sem
+  bucket configurado, cada cópia conta como falha e o resto da rotina diária segue.
+- **Varredura de órfãos:** `VarrerCopiasOrfas` (`somente-leitura`, sem auditoria) lista
+  `copia/{pedidoId}/` e remove o que não é a cópia atual do pedido e tem mais de um dia. Roda
+  depois da expiração, na mesma rotina.
+- **Detalhe da A16:** `copia` traz também `expirada` e `secoes`; uma cópia já apagada pela rotina
+  continua aparecendo, como expirada, a partir do último `COPIA_GERADA`.
+- **Telas:** três frames novos no pen, `A16.9` a `A16.11`, no grupo `titular` do fidelity.
