@@ -5,6 +5,16 @@ on:
     branches: [main]
 
 jobs:
+  # O mesmo build que o Render faz a cada deploy. Sem ele, um Dockerfile quebrado so aparece
+  # depois do merge, com a API da main fora do ar.
+  api-docker-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f packages/api/Dockerfile .
+
   verify:
     runs-on: ubuntu-latest
     permissions:
