@@ -4,7 +4,7 @@ import { Aviso } from '../Aviso'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
-import { SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
+import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
@@ -43,7 +43,7 @@ export interface NegociacaoProps {
 /** A06 · Admin — negociação, detalhe (BPjFE). */
 export function Negociacao(props: NegociacaoProps) {
 	const { negociacao, solicitacao } = props
-	const situacao = SITUACAO_NEGOCIACAO[negociacao.situacao]
+	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 	return (
 		<TelaHub
 			navbar={{

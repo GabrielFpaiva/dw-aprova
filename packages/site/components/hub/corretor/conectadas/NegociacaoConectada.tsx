@@ -7,7 +7,7 @@ import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA, type EtapaBancaria, SITUACAO_NEGOCIACAO } from '../../etapas'
+import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
 import type { AbaDaNegociacao } from '../Negociacao'
@@ -111,7 +111,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 
 	const { negociacao, jornada, financiamento, pendencia, telefone } = leitura.dados
 	const agora = new Date()
-	const situacao = SITUACAO_NEGOCIACAO[negociacao.situacao]
+	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 
 	const passos: PassoLinhaDoTempo[] = jornada.map(p => ({
 		titulo: TITULO[p.passo] ?? p.passo,
