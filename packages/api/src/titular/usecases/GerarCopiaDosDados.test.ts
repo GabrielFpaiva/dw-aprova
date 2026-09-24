@@ -45,6 +45,7 @@ const DADOS: DadosDoTitular = {
 			origem: 'APP',
 			nomeArquivo: 'rg frente.jpg',
 			enviadoEm: new Date(),
+			motivoDevolucao: null,
 		},
 	],
 	acessosAosDocumentos: [],

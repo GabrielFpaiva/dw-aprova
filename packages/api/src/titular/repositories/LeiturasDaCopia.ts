@@ -61,7 +61,14 @@ export interface DadosDoTitular {
 			prazoMeses: number
 			em: Date
 		}[]
-		retornos: { tipo: string; descricao: string | null; recebidoEm: Date }[]
+		retornos: {
+			tipo: string
+			descricao: string | null
+			recebidoEm: Date
+			/** Só na exigência resolvida: quando e quem resolveu. */
+			resolvidoEm: Date | null
+			resolvidoPor: string | null
+		}[]
 	}[]
 	/**
 	 * As consultas de crédito do CPF do titular: quando, o desfecho e quem pediu (nulo na reconsulta
@@ -74,6 +81,8 @@ export interface DadosDoTitular {
 		origem: string
 		nomeArquivo: string
 		enviadoEm: Date | null
+		/** Só no documento devolvido: o motivo que o titular recebeu para mandar de novo. */
+		motivoDevolucao: string | null
 	}[]
 	acessosAosDocumentos: {
 		documento: string

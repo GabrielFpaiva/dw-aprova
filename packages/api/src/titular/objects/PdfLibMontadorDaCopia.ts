@@ -176,7 +176,12 @@ function secoes(d: DadosDoTitular): Secao[] {
 							`${reais(s.parcela)}, ${s.prazoMeses} meses`,
 					),
 					...p.retornos.map(r =>
-						juntar(`${tituloDoRetorno(r.tipo)} em ${quando(r.recebidoEm)}`, r.descricao),
+						juntar(
+							`${tituloDoRetorno(r.tipo)} em ${quando(r.recebidoEm)}`,
+							r.descricao,
+							r.resolvidoEm &&
+								`resolvida em ${quando(r.resolvidoEm)} por ${r.resolvidoPor ?? 'alguém da equipe'}`,
+						),
 					),
 				]),
 			),
@@ -190,6 +195,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Situação', porExtenso(doc.situacao)),
 					par('Enviado por', porExtenso(doc.origem)),
 					par('Enviado em', quando(doc.enviadoEm)),
+					par('Motivo da devolução', doc.motivoDevolucao),
 				]),
 			),
 		},

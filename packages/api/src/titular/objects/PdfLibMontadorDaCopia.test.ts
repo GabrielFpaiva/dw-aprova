@@ -106,11 +106,26 @@ function cheio(): DadosDoTitular {
 						em: DIA,
 					},
 				],
-				retornos: [{ tipo: 'APROVACAO', descricao: null, recebidoEm: DIA }],
+				retornos: [
+					{
+						tipo: 'EXIGENCIA',
+						descricao: 'comprovante novo',
+						recebidoEm: DIA,
+						resolvidoEm: DIA,
+						resolvidoPor: 'Rodrigo',
+					},
+				],
 			},
 		],
 		documentos: [
-			{ tipo: 'RG_CPF', situacao: 'APROVADO', origem: 'APP', nomeArquivo: 'rg.pdf', enviadoEm: DIA },
+			{
+				tipo: 'RG_CPF',
+				situacao: 'DEVOLVIDO',
+				origem: 'APP',
+				nomeArquivo: 'rg.pdf',
+				enviadoEm: DIA,
+				motivoDevolucao: 'foto ilegível',
+			},
 		],
 		acessosAosDocumentos: [
 			{
@@ -129,6 +144,9 @@ function cheio(): DadosDoTitular {
 		],
 	}
 }
+
+/** O texto corrido: as linhas quebram nos espaços, e juntá-las devolve a frase inteira. */
+const corridoDe = (texto: string[]) => texto.join(' ')
 
 /**
  * O texto que o PDF desenha: cada `<hex> Tj` dos streams de conteúdo, em WinAnsi. O `pdf-lib`
@@ -187,6 +205,9 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(texto).toContain('Observação: quer varanda ?')
 		expect(texto).toContain('Registrar contato')
 		expect(texto).toContain('Crédito liberado para seguir')
+		expect(texto).toContain('Motivo da devolução: foto ilegível')
+		expect(corridoDe(texto)).toContain('resolvida em')
+		expect(corridoDe(texto)).toContain('por Rodrigo')
 		// Download por "outro" motivo leva a descrição que quem baixou escreveu.
 		expect(texto).toContain('Finalidade: Outro · pedido do cartório')
 		expect(texto).toContain('Pedida por: Reconsulta automática do Hub')

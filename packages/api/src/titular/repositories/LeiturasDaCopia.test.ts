@@ -76,11 +76,14 @@ async function titularCompleto(marca: string) {
 		processoId: processo.id,
 		registradoPor: CORRESPONDENTE_ID,
 		descricao: `exigência ${marca}`,
+		resolvidoEm: new Date('2026-09-08T12:00:00Z'),
+		resolvidoPor: CORRESPONDENTE_ID,
 	})
 	const documento = await criarDocumento({
 		clienteId: cliente.id,
 		tipo: 'RG_CPF',
-		situacao: 'APROVADO',
+		situacao: 'DEVOLVIDO',
+		motivoDevolucao: `foto ilegível de ${marca}`,
 		nomeArquivo: `rg-${marca}.pdf`,
 	})
 	await criarDocumento({
@@ -192,7 +195,12 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 				em: expect.any(Date),
 			},
 		])
-		expect(dados?.financiamento[0]?.retornos[0]?.descricao).toBe('exigência ana')
+		expect(dados?.financiamento[0]?.retornos[0]).toMatchObject({
+			descricao: 'exigência ana',
+			resolvidoEm: new Date('2026-09-08T12:00:00Z'),
+			resolvidoPor: 'Correspondente de Teste',
+		})
+		expect(dados?.documentos.find(d => d.tipo === 'RG_CPF')?.motivoDevolucao).toBe('foto ilegível de ana')
 		expect(dados?.documentos).toHaveLength(2)
 		expect(dados?.acessosAosDocumentos[0]).toMatchObject({
 			quem: 'Correspondente de Teste',

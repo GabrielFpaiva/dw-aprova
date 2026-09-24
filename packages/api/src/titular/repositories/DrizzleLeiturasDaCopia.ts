@@ -83,8 +83,9 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 					s.valor_financiado, s.parcela_estimada, s.prazo_meses, s.registrada_em
 				from simulacao s join processo_caixa p on p.id = s.processo_id join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by s.registrada_em`),
-			linhas(sql`select r.processo_id, r.tipo, r.descricao, r.recebido_em
+			linhas(sql`select r.processo_id, r.tipo, r.descricao, r.recebido_em, r.resolvido_em, ur.nome as resolvido_por
 				from retorno_caixa r join processo_caixa p on p.id = r.processo_id join negociacao n on n.id = p.negociacao_id
+				left join usuario ur on ur.id = r.resolvido_por
 				where n.cliente_id = ${clienteId} order by r.recebido_em`),
 			// A consulta é de um CPF, sem `cliente_id` (nasce antes do cliente): liga pelo CPF, que é
 			// único em `cliente`. Nunca o `erro` nem nada do bureau.
@@ -92,7 +93,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				from consulta_serasa cs join cliente c on c.cpf = cs.cpf
 				left join usuario u on u.id = cs.autor_id
 				where c.id = ${clienteId} order by cs.consultada_em`),
-			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em from documento
+			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em, motivo_devolucao from documento
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.descricao, ev.em
 				from evento_documento ev join documento d on d.id = ev.documento_id
@@ -184,6 +185,8 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 						tipo: String(r.tipo),
 						descricao: texto(r.descricao),
 						recebidoEm: data(r.recebido_em),
+						resolvidoEm: dataOuNulo(r.resolvido_em),
+						resolvidoPor: texto(r.resolvido_por),
 					})),
 			})),
 			consultasDeCredito: consultas.map(c => ({
@@ -197,6 +200,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				origem: String(d.origem),
 				nomeArquivo: String(d.nome_arquivo),
 				enviadoEm: dataOuNulo(d.enviado_em),
+				motivoDevolucao: texto(d.motivo_devolucao),
 			})),
 			acessosAosDocumentos: acessos.map(a => ({
 				documento: String(a.documento),
