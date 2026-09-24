@@ -2,7 +2,6 @@
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ABAS_DE_PEDIDOS, LeiturasDoHub } from '@hub/repositories'
-import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
 import {
@@ -15,6 +14,7 @@ import {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -58,7 +58,7 @@ export class FilaDePedidosDoTitular extends Handler<
 > {
 	readonly name = 'hub_fila_de_pedidos_do_titular'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = FilaDePedidosDoTitularInputSchema
 	readonly outputSchema = FilaDePedidosDoTitularOutputSchema
 
@@ -90,7 +90,7 @@ export class TitularesParaPedido extends Handler<
 > {
 	readonly name = 'hub_titulares_para_pedido'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = TitularesParaPedidoInputSchema
 	readonly outputSchema = TitularesParaPedidoOutputSchema
 
@@ -147,8 +147,8 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 
 /**
  * A16 · O pedido: cabeçalho, quadro "Pedido", histórico com os comentários internos. E-mail,
- * telefone e endereço saem inteiros — são o que o diálogo de correção mostra para corrigir, e só o
- * administrador geral lê esta rota.
+ * telefone e endereço saem inteiros — são o que o diálogo de correção mostra para corrigir, e só
+ * quem atende o titular lê esta rota.
  */
 @injectable()
 export class DetalheDoPedidoDoTitular extends Handler<
@@ -157,7 +157,7 @@ export class DetalheDoPedidoDoTitular extends Handler<
 > {
 	readonly name = 'hub_detalhe_do_pedido_do_titular'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = DetalheDoPedidoDoTitularInputSchema
 	readonly outputSchema = DetalheDoPedidoDoTitularOutputSchema
 

@@ -1,8 +1,8 @@
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { Papel } from '@shared/auth/Papel'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -22,7 +22,7 @@ import { RespostaAoTitular } from '@titular/objects'
 import { MockPedidoDoTitularRepository } from '@titular/repositories'
 import { RecusarPedido, ReenviarResposta, ResponderPedido } from './index'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const codigo = (erro: unknown) => (erro as BaseError<string>).code
 
 /** O Resend fora do ar: o `enviar` lança, e a resposta tem de continuar gravada. */

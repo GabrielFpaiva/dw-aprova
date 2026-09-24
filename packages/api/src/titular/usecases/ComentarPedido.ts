@@ -1,7 +1,7 @@
 import type { AuthenticatedUser } from '@shared/auth'
-import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -15,7 +15,7 @@ export const ComentarPedidoInputSchema = z.object({ id: z.uuid(), texto: TextoSc
 export class ComentarPedido extends Handler<typeof ComentarPedidoInputSchema, typeof SituacaoDoPedidoSchema> {
 	readonly name = 'comentar_pedido_titular'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = ComentarPedidoInputSchema
 	readonly outputSchema = SituacaoDoPedidoSchema
 

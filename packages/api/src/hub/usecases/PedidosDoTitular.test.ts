@@ -1,3 +1,4 @@
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
@@ -27,7 +28,7 @@ import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
 import type { InjectionToken } from 'tsyringe-neo'
 import { DetalheDoPedidoDoTitular, FilaDePedidosDoTitular, TitularesParaPedido } from './PedidosDoTitular'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const AGORA = new Date('2026-09-23T15:00:00-03:00')
 const DIA = 24 * 60 * 60 * 1000

@@ -1,7 +1,6 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
-import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -9,6 +8,7 @@ import { CanalResposta, EnvioResposta, MotivoRecusa } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RespostaAoTitular } from '@titular/objects'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -30,7 +30,7 @@ export const RecusarPedidoInputSchema = z.object({
 export class RecusarPedido extends Handler<typeof RecusarPedidoInputSchema, typeof RespostaEnviadaSchema> {
 	readonly name = 'recusar_pedido_titular'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = RecusarPedidoInputSchema
 	readonly outputSchema = RespostaEnviadaSchema
 

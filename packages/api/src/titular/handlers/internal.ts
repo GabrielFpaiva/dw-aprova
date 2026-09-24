@@ -20,7 +20,7 @@ const DO_PEDIDO = {
 } as const
 
 /**
- * Rotas que o Hub chama, só do administrador geral. Não há rota externa: o titular não abre pedido
+ * Rotas que o Hub chama, só de quem atende o titular (`QUEM_ATENDE_O_TITULAR`). Não há rota externa: o titular não abre pedido
  * pelo app nem pelo site — quem registra é a DW (P.O., 1.1). As leituras da `A15`/`A16` estão em
  * `hub/handlers`.
  */

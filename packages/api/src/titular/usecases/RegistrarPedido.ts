@@ -1,13 +1,13 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
-import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { PedidoDoTitular } from '@titular/entities'
 import { CanalPedido, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -27,7 +27,7 @@ export const RegistrarPedidoOutputSchema = z.object({ pedidoId: z.string(), venc
 
 /**
  * O "Registrar pedido" da `A15`. Só a DW registra: o titular pede por WhatsApp, e-mail ou telefone,
- * e o administrador geral lança aqui (P.O., 1.1 e 1.2). Cliente e lead são titulares; a equipe não.
+ * e quem atende o titular lança aqui (P.O., 1.1 e 1.2). Cliente e lead são titulares; a equipe não.
  */
 @injectable()
 export class RegistrarPedido extends Handler<
@@ -36,7 +36,7 @@ export class RegistrarPedido extends Handler<
 > {
 	readonly name = 'registrar_pedido_titular'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = RegistrarPedidoInputSchema
 	readonly outputSchema = RegistrarPedidoOutputSchema
 

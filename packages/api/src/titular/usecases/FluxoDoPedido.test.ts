@@ -1,3 +1,4 @@
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
@@ -18,7 +19,7 @@ import {
 } from './index'
 
 const ADMIN = '2a6c9e14-8b3f-4d75-9e02-6c1a8f4d3b59'
-const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const corretor = {
 	usuario: { id: '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f', email: 'corretor@dw.com', papel: Papel.CORRETOR },
 }
@@ -79,7 +80,7 @@ describe('titular · fluxo do pedido', () => {
 		expect(codigo(error)).toBe('CLIENTE_NAO_ENCONTRADO')
 	})
 
-	it('só o administrador geral registra', async () => {
+	it('só quem atende o titular registra', async () => {
 		const { error } = await tryCatchAsync(() => registrar(corretor))
 		expect(codigo(error)).toBe('NAO_AUTORIZADO')
 	})
