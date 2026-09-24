@@ -29,11 +29,14 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	const [aba, setAba] = useState<AbaDeClientes>('TODOS')
 	const [busca, setBusca] = useState('')
 	const leitura = useLeitura<CarteiraLida>(`/hub/corretor/clientes${aba === 'TODOS' ? '' : `?aba=${aba}`}`)
+	const aoNovoCliente = () => {
+		window.location.href = '/dwhub/clientes/novo'
+	}
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Novo cliente', icone: UserPlus },
+		acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: aoNovoCliente },
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
@@ -64,6 +67,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 			clientes={clientes}
 			aoTrocarAba={setAba}
 			aoBuscar={setBusca}
+			aoNovoCliente={aoNovoCliente}
 		/>
 	)
 }

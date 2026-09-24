@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
 	CPF_DE_OUTRA_CARTEIRA,
+	corpoDoCadastro,
 	cpfRepetido,
 	mascararCpf,
 	mascararTelefone,
@@ -14,6 +15,7 @@ const valido = {
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
 	corretorId: 'marina',
+	consentimento: true,
 }
 
 describe('cadastro de cliente · validação da A14.2', () => {
@@ -49,8 +51,9 @@ describe('cadastro de cliente · validação da A14.2', () => {
 	})
 
 	it('todos os campos são obrigatórios, corretor incluído', () => {
-		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', corretorId: '' }
+		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', corretorId: '', consentimento: false }
 		expect(Object.keys(validarCadastro(vazio)).sort()).toEqual([
+			'consentimento',
 			'corretorId',
 			'cpf',
 			'email',
@@ -61,6 +64,34 @@ describe('cadastro de cliente · validação da A14.2', () => {
 
 	it('a ordem das pendências é a dos campos no pen', () => {
 		expect(Object.keys(validarCadastro({ ...valido, email: 'x', cpf: '1' }))).toEqual(['cpf', 'email'])
+	})
+
+	it('sem a confirmação de consentimento: a pendência do pen, depois dos campos', () => {
+		const erros = validarCadastro({ ...valido, cpf: '1', email: 'x', consentimento: false })
+		expect(Object.keys(erros)).toEqual(['cpf', 'email', 'consentimento'])
+		expect(erros.consentimento?.pendencia).toBe('Falta confirmar')
+	})
+
+	it('o corretor não escolhe responsável: cadastra na própria carteira', () => {
+		expect(validarCadastro({ ...valido, corretorId: '' }, 'CORRETOR')).toEqual({})
+	})
+})
+
+describe('cadastro de cliente · o corpo do POST /clientes', () => {
+	it('sem máscara, com o consentimento e o corretor escolhido pelo administrador', () => {
+		expect(corpoDoCadastro(valido, 'ADMIN_GERAL')).toEqual({
+			nome: 'Ana Paula Santos',
+			cpf: '52998224725',
+			telefone: '83999124477',
+			email: 'ana.paula.santos@gmail.com',
+			corretorId: 'marina',
+			consentimento: true,
+		})
+	})
+
+	/** A API recusa corretor de outra carteira (`CORRETOR_DE_OUTRA_CARTEIRA`) e pega o dele do login. */
+	it('o corretor não manda corretorId', () => {
+		expect(corpoDoCadastro({ ...valido, corretorId: 'marina' }, 'CORRETOR')).not.toHaveProperty('corretorId')
 	})
 })
 

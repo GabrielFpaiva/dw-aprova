@@ -3,6 +3,8 @@
 import { Plus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { ofereceAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
+import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { Cliente } from '../Cliente'
@@ -48,10 +50,26 @@ const SITUACAO_DA_UNIDADE: Record<string, string> = {
 	BLOQUEADA: 'Bloqueada pela administração',
 }
 
-/** A04 ligada à API. As abas além de "Resumo" não têm desenho nesta task: a tela mostra o resumo. */
-export function ClienteConectada({ id, iniciais }: { id: string; iniciais: string }) {
+/**
+ * A04 (administrador) e B16 (corretor, só a carteira dele — a API recorta) ligadas à API. As abas
+ * além de "Resumo" não têm desenho nesta task: a tela mostra o resumo.
+ */
+export function ClienteConectada({
+	id,
+	iniciais,
+	doCorretor = false,
+}: {
+	id: string
+	iniciais: string
+	doCorretor?: boolean
+}) {
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/clientes/${id}`)
-	const navbar = { ativa: 'clientes' as const, iniciais, acao: { rotulo: 'Nova ação', icone: Plus } }
+	const navbar = {
+		ativa: 'clientes' as const,
+		iniciais,
+		...(doCorretor ? NAVBAR_DO_CORRETOR : {}),
+		acao: { rotulo: 'Nova ação', icone: Plus },
+	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
@@ -62,6 +80,16 @@ export function ClienteConectada({ id, iniciais }: { id: string; iniciais: strin
 	return (
 		<Cliente
 			iniciaisUsuario={iniciais}
+			doCorretor={doCorretor}
+			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
+			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
+			aoAbrirNegociacao={
+				doCorretor && ofereceAbrirNegociacao(cliente.etapa)
+					? () => {
+							window.location.href = `/dwhub/negociacoes/nova?cliente=${id}`
+						}
+					: undefined
+			}
 			cliente={{
 				nome: cliente.nome,
 				iniciais: iniciaisDe(cliente.nome),
@@ -88,7 +116,8 @@ export function ClienteConectada({ id, iniciais }: { id: string; iniciais: strin
 			unidade={
 				unidade
 					? {
-							href: `/dwhub/imoveis/${unidade.empreendimentoId}`,
+							// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
+							href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
 							dados: [
 								{ rotulo: 'Empreendimento', valor: unidade.empreendimento },
 								{

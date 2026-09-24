@@ -841,7 +841,8 @@ export abstract class LeiturasDoHub {
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
 	abstract carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
-	abstract detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null>
+	/** Com `corretorId`, só o cliente da carteira dele; fora dela é `null`, como se não existisse. */
+	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
 	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>

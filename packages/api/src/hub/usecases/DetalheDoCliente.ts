@@ -2,6 +2,7 @@
 import { ETAPAS_COMERCIAIS, LeiturasDoHub, PASSOS_DA_JORNADA } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -55,7 +56,8 @@ export class DetalheDoCliente extends Handler<
 > {
 	readonly name = 'hub_detalhe_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	/** O corretor lê o cliente da carteira dele (B16); o administrador, qualquer um. */
+	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
 	readonly inputSchema = DetalheDoClienteInputSchema
 	readonly outputSchema = DetalheDoClienteOutputSchema
 
@@ -63,8 +65,14 @@ export class DetalheDoCliente extends Handler<
 		super()
 	}
 
-	protected async handle(input: this['input']): Promise<this['output']> {
-		const detalhe = await this.leituras.detalheDoCliente(input.id)
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const quem = ctx.usuario!
+		// Fora da carteira responde o mesmo que não existe, como o `ObterCliente`: dizer "é de outro"
+		// contaria ao corretor que aquele CPF é cliente da casa.
+		const detalhe = await this.leituras.detalheDoCliente(
+			input.id,
+			quem.papel === Papel.CORRETOR ? quem.id : undefined,
+		)
 		if (!detalhe) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
 		return detalhe
 	}

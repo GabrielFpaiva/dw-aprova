@@ -1,0 +1,10 @@
+import type { CreditoDoCadastro } from '@/components/hub/admin/NovoCliente'
+
+/**
+ * Se a A14.3 oferece "Abrir um lead". O `AbrirLead` só aceita o cliente do Hub sem jornada (bureau
+ * desligado, `null`) ou com a consulta esgotada, e o `POST /clientes` nunca devolve esgotada: é a
+ * primeira tentativa. Liberado já segue para negociação, e bloqueado nasce com o lead aberto.
+ */
+export function ofereceAbrirLead(credito: CreditoDoCadastro): boolean {
+	return credito === null
+}

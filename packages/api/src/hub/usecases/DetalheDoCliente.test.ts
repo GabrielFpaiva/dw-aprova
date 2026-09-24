@@ -15,6 +15,7 @@ import {
 	criarProcesso,
 	criarUnidade,
 	criarVisita,
+	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
@@ -23,6 +24,8 @@ import { erroDe } from '@test/support/erro'
 import { DetalheDoCliente } from './DetalheDoCliente'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
 
 describe('hub · A04 cliente, jornada única', () => {
@@ -172,5 +175,27 @@ describe('hub · A04 cliente, jornada única', () => {
 
 	it('cliente que não existe é 404 com nome, não tela vazia', async () => {
 		expect(await erroDe(ler(randomUUID()))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
+	})
+
+	/** Hub sem admin: o corretor opera o cliente dele, e o detalhe é a tela onde faz isso (B16). */
+	describe('o corretor', () => {
+		const lerComo = (id: string, quem: typeof corretor) =>
+			bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, quem)
+
+		it('lê o cliente da carteira dele', async () => {
+			const c = await criarCliente({ nome: 'Ana Paula Santos', corretorId: CORRETOR_ID })
+			expect((await lerComo(c.id, corretor)).cliente.nome).toBe('Ana Paula Santos')
+		})
+
+		/** Igual ao `ObterCliente`: distinguir "não existe" de "é de outro" contaria que o CPF é cliente. */
+		it('cliente de outra carteira responde como se não existisse', async () => {
+			const c = await criarCliente({ nome: 'Ana Paula Santos', corretorId: CORRETOR_ID })
+			expect(await erroDe(lerComo(c.id, outroCorretor))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
+		})
+
+		it('cliente sem corretor não é de ninguém da equipe de vendas', async () => {
+			const c = await criarCliente({ nome: 'Ana Paula Santos' })
+			expect(await erroDe(lerComo(c.id, corretor))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
+		})
 	})
 })
