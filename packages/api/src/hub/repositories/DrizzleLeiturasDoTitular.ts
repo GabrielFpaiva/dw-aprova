@@ -20,6 +20,7 @@ import type {
 	FilaDePedidosLida,
 	FiltroDePedidos,
 	PedidoNaFilaLido,
+	SituacaoDoTitularLida,
 	TitularLido,
 } from './LeiturasDoHub'
 
@@ -179,6 +180,51 @@ const encerradas = sql.join(
 	sql`, `,
 )
 
+/**
+ * A negociação ativa do titular com o processo mais recente dela, o contrato assinado em qualquer
+ * negociação, e as pessoas. Sem negociação ativa, o corretor é o da carteira.
+ */
+async function situacaoDoTitular(clienteId: string): Promise<SituacaoDoTitularLida> {
+	const { rows } = await db.execute<{
+		negociacao_id: string | null
+		etapa: string | null
+		processo_id: string | null
+		processo_etapa: string | null
+		protocolo: string | null
+		contrato_assinado: boolean
+		corretor: string | null
+		correspondente: string | null
+	}>(sql`
+		select n.id as negociacao_id, n.etapa, pc.id as processo_id, pc.etapa as processo_etapa, pc.protocolo,
+			exists (
+				select 1 from negociacao a
+				where a.cliente_id = c.id and a.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE')
+			) as contrato_assinado,
+			coalesce(uc.nome, ucc.nome) as corretor, us.nome as correspondente
+		from cliente c
+		left join negociacao n on n.cliente_id = c.id and n.etapa not in (${encerradas})
+		left join lateral (
+			select p.id, p.etapa, p.protocolo from processo_caixa p
+			where p.negociacao_id = n.id order by p.criado_em desc limit 1
+		) pc on true
+		left join usuario uc on uc.id = n.corretor_id
+		left join usuario ucc on ucc.id = c.corretor_id
+		left join usuario us on us.id = n.correspondente_id
+		where c.id = ${clienteId}
+		limit 1
+	`)
+	const r = rows[0]
+	return {
+		negociacao: r?.negociacao_id ? { id: r.negociacao_id, etapa: r.etapa as string } : null,
+		processo: r?.processo_id
+			? { id: r.processo_id, etapa: r.processo_etapa as string, protocolo: r.protocolo }
+			: null,
+		contratoAssinado: r?.contrato_assinado ?? false,
+		corretor: r?.corretor ?? null,
+		correspondente: r?.correspondente ?? null,
+	}
+}
+
 export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
 	const { rows } = await db.execute<{
 		id: string
@@ -259,6 +305,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
 			temProcessoAtivo: p.tem_processo_ativo,
+			situacao: await situacaoDoTitular(p.cliente_id),
 		},
 		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
 		historico: eventos.map(e => ({

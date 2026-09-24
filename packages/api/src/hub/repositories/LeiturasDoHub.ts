@@ -746,6 +746,18 @@ export interface TitularLido {
 	ehLead: boolean
 }
 
+export interface SituacaoDoTitularLida {
+	/** A negociação ativa; nula quando não há. */
+	negociacao: { id: string; etapa: string } | null
+	/** O processo mais recente da negociação ativa na Caixa. */
+	processo: { id: string; etapa: string; protocolo: string | null } | null
+	/** Alguma negociação do titular chegou ao contrato assinado — ativa ou já entregue. */
+	contratoAssinado: boolean
+	/** O corretor da negociação ativa, ou o da carteira quando não há negociação. */
+	corretor: string | null
+	correspondente: string | null
+}
+
 export interface DetalheDoPedidoLido {
 	pedido: {
 		id: string
@@ -773,6 +785,11 @@ export interface DetalheDoPedidoLido {
 		ehLead: boolean
 		/** Há negociação ativa com correspondente: a correção avisa ele. */
 		temProcessoAtivo: boolean
+		/**
+		 * Onde o titular está no negócio — é com isso que quem atende justifica uma recusa (negociação
+		 * em andamento, processo na Caixa, contrato com guarda). Só leitura.
+		 */
+		situacao: SituacaoDoTitularLida
 	}
 	/** Só em "com quem compartilhamos": o texto fixo que o diálogo de resposta já traz preenchido. */
 	respostaSugerida: string | null

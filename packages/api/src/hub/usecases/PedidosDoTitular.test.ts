@@ -18,6 +18,7 @@ import {
 	criarLead,
 	criarNegociacao,
 	criarPedidoTitular,
+	criarProcesso,
 	criarUnidade,
 	diasAtras,
 	semearEquipeCompleta,
@@ -170,11 +171,18 @@ describe('hub · A15/A16 pedidos do titular', () => {
 
 	it('o detalhe traz o histórico com o autor, o processo ativo e a resposta sugerida', async () => {
 		const ana = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725', email: 'ana@dw.com' })
-		await criarNegociacao({
+		const negociacao = await criarNegociacao({
 			clienteId: ana.id,
 			unidadeId: (await criarUnidade((await criarEmpreendimento()).id)).id,
 			corretorId: CORRETOR_ID,
 			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'EM_ANALISE',
+			protocolo: '2026-0841',
 		})
 		const pedido = await criarPedidoTitular({
 			clienteId: ana.id,
@@ -209,12 +217,36 @@ describe('hub · A15/A16 pedidos do titular', () => {
 			nome: 'Ana Paula Santos',
 			cpf: '•••.982.•••-••',
 			temProcessoAtivo: true,
+			situacao: {
+				negociacao: { id: negociacao.id, etapa: 'FINANCIAMENTO_EM_ANDAMENTO' },
+				processo: { id: processo.id, etapa: 'EM_ANALISE', protocolo: '2026-0841' },
+				contratoAssinado: false,
+				corretor: 'Corretor de Teste',
+				correspondente: 'Correspondente de Teste',
+			},
 		})
 		expect(detalhe.respostaSugerida).toBe(RESPOSTA_COMPARTILHAMENTO)
 		expect(detalhe.historico.map(h => [h.tipo, h.autor, h.texto])).toEqual([
 			['RECEBIDO', 'Admin Geral de Teste', null],
 			['COMENTARIO', 'Admin Geral de Teste', 'ligar amanhã'],
 		])
+	})
+
+	it('sem negociação ativa, a situação traz só o corretor da carteira', async () => {
+		const bruna = await criarCliente({ nome: 'Bruna Ferraz', corretorId: CORRETOR_ID })
+		const pedido = await criarPedidoTitular({ clienteId: bruna.id, registradoPor: ADMIN_ID })
+
+		const detalhe = await bed
+			.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+			.execute({ id: pedido.id }, admin)
+
+		expect(detalhe.titular.situacao).toEqual({
+			negociacao: null,
+			processo: null,
+			contratoAssinado: false,
+			corretor: 'Corretor de Teste',
+			correspondente: null,
+		})
 	})
 
 	it('pedido que não existe', async () => {

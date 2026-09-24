@@ -131,6 +131,13 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 		endereco: z.string().nullable(),
 		ehLead: z.boolean(),
 		temProcessoAtivo: z.boolean(),
+		situacao: z.object({
+			negociacao: z.object({ id: z.string(), etapa: z.string() }).nullable(),
+			processo: z.object({ id: z.string(), etapa: z.string(), protocolo: z.string().nullable() }).nullable(),
+			contratoAssinado: z.boolean(),
+			corretor: z.string().nullable(),
+			correspondente: z.string().nullable(),
+		}),
 	}),
 	respostaSugerida: z.string().nullable(),
 	historico: z.array(
