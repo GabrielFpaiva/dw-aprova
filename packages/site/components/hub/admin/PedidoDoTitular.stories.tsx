@@ -268,7 +268,12 @@ export const CopiaGerada: StoryObj<typeof PedidoDoTitular> = {
 						conteudo: '5 seções com dados · 3 documentos · 4,2 MB',
 					}}
 					semEmail
-					acao={{ rotulo: 'Gerar de novo', icone: RefreshCw, variante: 'secundario' }}
+					acao={{
+						rotulo: 'Gerar de novo',
+						icone: RefreshCw,
+						variante: 'secundario',
+						aviso: 'Os links já copiados deixam de valer.',
+					}}
 				/>
 			</>
 		),

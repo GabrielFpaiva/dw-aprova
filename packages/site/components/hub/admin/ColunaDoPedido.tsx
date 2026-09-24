@@ -159,7 +159,14 @@ export function CopiaDosDados(props: {
 	/** Depois da resposta, a cópia vencida se renova pelo "Reenviar link" do cabeçalho. */
 	respondido?: boolean
 	/** "Gerar cópia" ou "Gerar de novo"; ausente quando o estado não deixa gerar. */
-	acao?: { rotulo: string; icone: LucideIcon; variante: 'primario' | 'secundario'; aoClicar?: () => void }
+	acao?: {
+		rotulo: string
+		icone: LucideIcon
+		variante: 'primario' | 'secundario'
+		aoClicar?: () => void
+		/** Ao lado do botão: "Os links já copiados deixam de valer." no "Gerar de novo" do titular sem e-mail. */
+		aviso?: string
+	}
 	ocupado?: boolean
 	erro?: string
 	aoCopiar?: (arquivo: ArquivoDaCopia) => void
@@ -218,14 +225,17 @@ export function CopiaDosDados(props: {
 						</p>
 					) : null}
 					{props.acao ? (
-						<Botao
-							variante={props.acao.variante}
-							icone={props.acao.icone}
-							desabilitado={props.ocupado}
-							aoClicar={props.acao.aoClicar}
-						>
-							{props.ocupado && props.acao.variante === 'primario' ? 'Gerando…' : props.acao.rotulo}
-						</Botao>
+						<div className="dwhub-copia-acao">
+							<Botao
+								variante={props.acao.variante}
+								icone={props.acao.icone}
+								desabilitado={props.ocupado}
+								aoClicar={props.acao.aoClicar}
+							>
+								{props.ocupado && props.acao.variante === 'primario' ? 'Gerando…' : props.acao.rotulo}
+							</Botao>
+							{props.acao.aviso ? <span>{props.acao.aviso}</span> : null}
+						</div>
 					) : null}
 				</div>
 			</div>

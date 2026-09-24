@@ -2700,8 +2700,17 @@ button.dwhub-painel-acao {
 	font-size: 14px;
 }
 
-.dwhub-copia .dwhub-pedido-corpo > .dwhub-botao {
+.dwhub-copia-acao {
+	display: flex;
+	gap: 12px;
+	align-items: center;
 	align-self: flex-start;
+}
+
+/* A16.10 · o aviso do "Gerar de novo", no estilo do "link de 72 horas" */
+.dwhub-copia-acao > span {
+	color: var(--text-secondary);
+	font-size: 14px;
 }
 
 /* A16.10 · a linha de cada link: o prazo em peso normal, e o "Copiar" à direita */

@@ -400,12 +400,17 @@ function estadoDaCopia(copia: DetalheLido['copia']): EstadoDaCopia {
  */
 function acaoDaCopia(
 	d: DetalheLido,
-): { rotulo: string; icone: typeof FileDown; variante: 'primario' | 'secundario' } | null {
+): { rotulo: string; icone: typeof FileDown; variante: 'primario' | 'secundario'; aviso?: string } | null {
 	const viva = d.copia !== null && !d.copia.expirada
 	if (d.pedido.estado === 'EM_ANALISE') {
-		return viva
-			? { rotulo: 'Gerar de novo', icone: RefreshCw, variante: 'secundario' }
-			: { rotulo: 'Gerar cópia', icone: FileDown, variante: 'primario' }
+		if (!viva) return { rotulo: 'Gerar cópia', icone: FileDown, variante: 'primario' }
+		// Com e-mail, nenhum link saiu ainda (vai com a resposta); sem e-mail, os copiados deixam de valer.
+		return {
+			rotulo: 'Gerar de novo',
+			icone: RefreshCw,
+			variante: 'secundario',
+			aviso: d.titular.email ? undefined : 'Os links já copiados deixam de valer.',
+		}
 	}
 	if (d.pedido.estado === 'RESPONDIDO' && !viva && !d.titular.email) {
 		return { rotulo: 'Gerar cópia', icone: FileDown, variante: 'primario' }
