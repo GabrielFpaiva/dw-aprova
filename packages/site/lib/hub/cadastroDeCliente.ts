@@ -1,6 +1,12 @@
-import type { CampoDoCliente, ErroDoCampo } from '@/components/hub/admin/NovoCliente'
+import type {
+	CampoDoCliente,
+	ErroDoCampo,
+	ModoDoCadastro,
+	ResultadoDeCredito,
+	ValoresDoCliente,
+} from '@/components/hub/admin/NovoCliente'
 
-export type ValoresDoCadastro = Record<CampoDoCliente, string>
+export type ValoresDoCadastro = ValoresDoCliente
 
 export function somenteDigitos(valor: string): string {
 	return valor.replace(/\D/g, '')
@@ -42,7 +48,10 @@ function cpfConfere(digitos: string): boolean {
  * Onde o pen escreveu a mensagem (CPF incompleto, e-mail sem domínio), é a dele. A API confere de
  * novo — isto só evita mandar o que ela vai recusar.
  */
-export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoDoCliente, ErroDoCampo>> {
+export function validarCadastro(
+	v: ValoresDoCadastro,
+	modo: ModoDoCadastro = 'admin',
+): Partial<Record<CampoDoCliente, ErroDoCampo>> {
 	const erros: Partial<Record<CampoDoCliente, ErroDoCampo>> = {}
 
 	if (v.nome.trim().length < 2)
@@ -71,8 +80,33 @@ export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoDoCli
 	else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
 		erros.email = { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' }
 
-	if (!v.corretorId)
+	// O corretor não escolhe responsável: o cliente nasce na carteira de quem cadastrou.
+	if (modo === 'admin' && !v.corretorId)
 		erros.corretorId = { mensagem: 'Escolha o corretor responsável.', pendencia: 'Sem corretor' }
 
+	if (!v.consentimento)
+		erros.consentimento = {
+			mensagem: 'Confirme que a pessoa autorizou a consulta do CPF.',
+			pendencia: 'Falta confirmar',
+		}
+
 	return erros
+}
+
+/**
+ * O que o `POST /clientes` devolveu sobre a consulta de crédito. Resposta sem o campo é
+ * `SEM_RESPOSTA`, e não `LIBERADO`: enquanto a API da consulta não existe, o estado honesto é o de
+ * quem não sabe. `FALHOU` é o bureau sem responder, que a rotina de reconsulta resolve depois.
+ */
+export function resultadoDoCredito(resposta: {
+	credito?: { resultado?: string } | null
+}): ResultadoDeCredito {
+	switch (resposta.credito?.resultado) {
+		case 'LIBERADO':
+			return 'LIBERADO'
+		case 'BLOQUEADO':
+			return 'BLOQUEADO'
+		default:
+			return 'SEM_RESPOSTA'
+	}
 }

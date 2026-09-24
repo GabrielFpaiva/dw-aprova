@@ -44,9 +44,9 @@ Depois: `CLIENTE`, `CORRETOR`, `CORRESPONDENTE`, `DONO`.
 **Solicitação:** `TROCA_DE_UNIDADE` e `CANCELAMENTO` deixam de ser solicitação e viram ação
 direta do corretor sobre a negociação dele. `AprovarSolicitacao` já executa as duas (`moverUnidade`,
 `cancelarNegociacao()`); esse código muda de lugar para dois usecases do corretor, com a mesma
-auditoria. `TipoSolicitacao` fica só com `LIBERACAO_DE_ACESSO`; `AprovarSolicitacao` e
-`RecusarSolicitacao` passam a `[Papel.DONO]`. As solicitações pendentes dos dois tipos que saem
-são canceladas na migração, com registro na auditoria.
+auditoria. `AbrirSolicitacao` passa a aceitar só `LIBERACAO_DE_ACESSO` (o enum mantém os três
+valores, porque há linhas decididas no banco); `AprovarSolicitacao` e `RecusarSolicitacao`
+passam a `[Papel.DONO]`.
 
 **Documento:** `AprovarDocumento`, `DevolverDocumento` e `ListarParaRevisao` passam de
 `[CORRESPONDENTE, ADMIN_GERAL]` para `[CORRETOR]`, restritos à carteira dele.
@@ -77,8 +77,9 @@ Uma migration Drizzle:
 1. `usuario.papel`: `ADMIN_GERAL` e `ADMIN_IMOVEIS` → `DONO`.
 2. O mesmo no `app_metadata` do Supabase Auth (o claim que o `verifyToken` lê), por script
    idempotente rodado junto do deploy.
-3. Solicitações `PENDENTE` de `TROCA_DE_UNIDADE` e `CANCELAMENTO` → canceladas, com motivo
-   "fluxo passou a ser direto do corretor".
+3. Se ainda houver solicitação `PENDENTE` de `TROCA_DE_UNIDADE` ou `CANCELAMENTO`, a migração
+   falha de propósito: o admin decide essas antes da fase 2 (a troca pré-bloqueia unidade, e
+   cancelar por SQL deixaria apartamento preso).
 
 `acesso_negado` e a auditoria são append-only e guardam o papel da época: ficam como estão.
 
@@ -111,8 +112,8 @@ Tudo passa pelo `dw-hub.pen` antes do código, como manda a régua de fidelidade
 Cada fase é uma PR que funciona sozinha.
 
 1. **Corretor direto + WhatsApp.** Troca de unidade e cancelamento diretos, revisão de
-   documento com o corretor, abrir processo e contrato liberados ao corretor, telefone
-   obrigatório e botão de WhatsApp. O admin ainda existe, mas perde essas funções.
+   documento com o corretor, abrir processo e contrato liberados ao corretor, e botão de
+   WhatsApp. O admin ainda existe, mas perde essas funções.
 2. **Dono.** Papel `DONO`, migração de dados e do Auth, permissões do `equipe/`, `estoque/`,
    configurações e LGPD, notificações, telas do Dono, remoção de A03–A08 e das leituras
    órfãs.
@@ -126,8 +127,8 @@ Cada fase é uma PR que funciona sozinha.
 - Troca de unidade e cancelamento diretos: os testes de corrida que hoje cobrem
   `AprovarSolicitacao` passam para os usecases novos.
 - Corretor não aprova documento de cliente de outro corretor.
-- Migração: teste que parte de usuários `ADMIN_GERAL`/`ADMIN_IMOVEIS` e de solicitações
-  pendentes dos dois tipos, e confere o estado final.
+- Migração: teste que parte de usuários `ADMIN_GERAL`/`ADMIN_IMOVEIS` e confere `DONO`; e
+  teste que a migração recusa quando há troca ou cancelamento pendente.
 - `bun fidelity --group corretor` e `--group dono` verdes no fim das fases 1 e 2.
 
 ## Notas de implementação (levantadas ao ler o código, 23/09)

@@ -1623,6 +1623,23 @@
 	outline-color: var(--navy);
 }
 
+/* A14 · confirmação de consentimento: marca quadrada, rótulo sempre em 700, contorno em erro */
+.dwhub-opcao[data-tipo="confirmacao"] {
+	font-weight: 700;
+}
+
+.dwhub-opcao[data-tipo="confirmacao"] .dwhub-opcao-marca {
+	border-radius: 6px;
+}
+
+.dwhub-opcao[data-tipo="confirmacao"][data-erro] {
+	outline-color: var(--danger);
+}
+
+.dwhub-opcao[data-tipo="confirmacao"][data-erro] .dwhub-opcao-marca {
+	outline-color: var(--danger);
+}
+
 .dwhub-opcao-descricao {
 	padding: 10px 0 0 32px;
 }
@@ -1713,6 +1730,12 @@
 .dwhub-nota[data-tom="info"] {
 	background: var(--info-soft);
 	color: var(--info);
+}
+
+/* A14.5 · cliente criado e bloqueado: o cadastro deu certo, a continuação não */
+.dwhub-nota[data-tom="warn"] {
+	background: var(--warn-soft);
+	color: var(--warn);
 }
 
 /* Formulário em pares de campos (C04 · Campos, Ib1UJ) */

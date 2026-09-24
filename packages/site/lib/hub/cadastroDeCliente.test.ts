@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { mascararCpf, mascararTelefone, somenteDigitos, validarCadastro } from './cadastroDeCliente'
+import {
+	mascararCpf,
+	mascararTelefone,
+	resultadoDoCredito,
+	somenteDigitos,
+	validarCadastro,
+} from './cadastroDeCliente'
 
 const valido = {
 	nome: 'Ana Paula Santos',
@@ -7,6 +13,7 @@ const valido = {
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
 	corretorId: 'marina',
+	consentimento: true,
 }
 
 describe('cadastro de cliente · validação da A14.2', () => {
@@ -41,9 +48,17 @@ describe('cadastro de cliente · validação da A14.2', () => {
 		expect(validarCadastro({ ...valido, telefone: '9 9912-4477' }).telefone?.pendencia).toBe('Faltam dígitos')
 	})
 
-	it('todos os campos são obrigatórios, corretor incluído', () => {
-		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', corretorId: '' }
+	it('todos os campos são obrigatórios, corretor e consentimento incluídos', () => {
+		const vazio = {
+			nome: '  ',
+			cpf: '',
+			telefone: '',
+			email: '',
+			corretorId: '',
+			consentimento: false,
+		}
 		expect(Object.keys(validarCadastro(vazio)).sort()).toEqual([
+			'consentimento',
 			'corretorId',
 			'cpf',
 			'email',
@@ -54,6 +69,58 @@ describe('cadastro de cliente · validação da A14.2', () => {
 
 	it('a ordem das pendências é a dos campos no pen', () => {
 		expect(Object.keys(validarCadastro({ ...valido, email: 'x', cpf: '1' }))).toEqual(['cpf', 'email'])
+	})
+
+	it('o consentimento é a última pendência, como é a última linha do formulário', () => {
+		expect(Object.keys(validarCadastro({ ...valido, cpf: '1', consentimento: false }))).toEqual([
+			'cpf',
+			'consentimento',
+		])
+	})
+})
+
+describe('cadastro de cliente · consentimento da consulta de crédito', () => {
+	it('sem a confirmação, a mensagem do campo e a linha de Pendências', () => {
+		expect(validarCadastro({ ...valido, consentimento: false }).consentimento).toEqual({
+			mensagem: 'Confirme que a pessoa autorizou a consulta do CPF.',
+			pendencia: 'Falta confirmar',
+		})
+	})
+
+	it('com a confirmação, nada pendente', () => {
+		expect(validarCadastro(valido).consentimento).toBeUndefined()
+	})
+
+	it('o corretor não escolhe responsável, então o campo não é cobrado dele', () => {
+		expect(validarCadastro({ ...valido, corretorId: '' }, 'corretor')).toEqual({})
+	})
+
+	it('do administrador o corretor responsável continua sendo cobrado', () => {
+		expect(validarCadastro({ ...valido, corretorId: '' }, 'admin').corretorId?.pendencia).toBe('Sem corretor')
+	})
+
+	it('o consentimento é cobrado do corretor também', () => {
+		expect(
+			validarCadastro({ ...valido, corretorId: '', consentimento: false }, 'corretor').consentimento
+				?.pendencia,
+		).toBe('Falta confirmar')
+	})
+})
+
+describe('cadastro de cliente · o que a consulta de crédito devolveu', () => {
+	it('os três resultados da API viram os três desfechos da tela', () => {
+		expect(resultadoDoCredito({ credito: { resultado: 'LIBERADO' } })).toBe('LIBERADO')
+		expect(resultadoDoCredito({ credito: { resultado: 'BLOQUEADO' } })).toBe('BLOQUEADO')
+		expect(resultadoDoCredito({ credito: { resultado: 'FALHOU' } })).toBe('SEM_RESPOSTA')
+	})
+
+	it('resposta sem o campo é sem resposta, não liberado', () => {
+		expect(resultadoDoCredito({})).toBe('SEM_RESPOSTA')
+		expect(resultadoDoCredito({ credito: null })).toBe('SEM_RESPOSTA')
+	})
+
+	it('resultado que a tela não conhece também é sem resposta', () => {
+		expect(resultadoDoCredito({ credito: { resultado: 'INVENTADO' } })).toBe('SEM_RESPOSTA')
 	})
 })
 

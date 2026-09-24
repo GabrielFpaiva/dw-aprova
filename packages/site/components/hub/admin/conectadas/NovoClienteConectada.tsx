@@ -6,6 +6,7 @@ import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	mascararCpf,
 	mascararTelefone,
+	resultadoDoCredito,
 	somenteDigitos,
 	type ValoresDoCadastro,
 	validarCadastro,
@@ -13,12 +14,7 @@ import {
 import { data } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
-import {
-	type CampoDoCliente,
-	type ClienteExistente,
-	type EstadoDoCadastro,
-	NovoCliente,
-} from '../NovoCliente'
+import { type CampoDeTexto, type ClienteExistente, type EstadoDoCadastro, NovoCliente } from '../NovoCliente'
 
 /** O que `GET /equipe` devolve, no que a tela usa (ListarEquipeOutputSchema, na API). */
 interface EquipeLida {
@@ -32,7 +28,14 @@ interface DetalheLido {
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
 }
 
-const VAZIO: ValoresDoCadastro = { nome: '', cpf: '', telefone: '', email: '', corretorId: '' }
+const VAZIO: ValoresDoCadastro = {
+	nome: '',
+	cpf: '',
+	telefone: '',
+	email: '',
+	corretorId: '',
+	consentimento: false,
+}
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */
 const COM_NEGOCIACAO: EtapaCliente[] = ['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'PENDENCIA']
@@ -74,7 +77,19 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		.filter(m => m.papel === 'CORRETOR' && m.ativo)
 		.map(m => ({ valor: m.id, rotulo: m.nome }))
 
-	const mudar = (campo: CampoDoCliente, valor: string) => {
+	/** Corrigir um campo tira a pendência dele; vale para o consentimento também. */
+	const semAPendencia = (campo: 'consentimento') => {
+		if (estado.tipo !== 'invalido' || !estado.erros[campo]) return
+		const { [campo]: _corrigido, ...restantes } = estado.erros
+		setEstado(Object.keys(restantes).length ? { tipo: 'invalido', erros: restantes } : { tipo: 'formulario' })
+	}
+
+	const consentir = (marcado: boolean) => {
+		setValores(v => ({ ...v, consentimento: marcado }))
+		if (marcado) semAPendencia('consentimento')
+	}
+
+	const mudar = (campo: CampoDeTexto, valor: string) => {
 		const mascarado =
 			campo === 'cpf' ? mascararCpf(valor) : campo === 'telefone' ? mascararTelefone(valor) : valor
 		setValores(v => ({ ...v, [campo]: mascarado }))
@@ -106,18 +121,37 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		}
 		setEstado({ tipo: 'criando' })
 		try {
-			const criado = await chamarApi<{ clienteId: string }>('/clientes', {
-				metodo: 'POST',
-				corpo: {
-					nome: valores.nome.trim(),
-					cpf: somenteDigitos(valores.cpf),
-					telefone: somenteDigitos(valores.telefone),
-					email: valores.email.trim(),
-					corretorId: valores.corretorId,
+			// `credito` é o que a consulta de crédito devolveu (task 86e3cu3de). Enquanto a API não
+			// manda o campo, a tela cai em SEM_RESPOSTA, que é o estado honesto de quem não sabe.
+			const criado = await chamarApi<{ clienteId: string; credito?: { resultado?: string } | null }>(
+				'/clientes',
+				{
+					metodo: 'POST',
+					corpo: {
+						nome: valores.nome.trim(),
+						cpf: somenteDigitos(valores.cpf),
+						telefone: somenteDigitos(valores.telefone),
+						email: valores.email.trim(),
+						corretorId: valores.corretorId,
+						consentimento: true,
+					},
 				},
-			})
+			)
 			setClienteId(criado.clienteId)
-			setEstado({ tipo: 'criado' })
+			const resultado = resultadoDoCredito(criado)
+			setEstado(
+				resultado === 'BLOQUEADO'
+					? {
+							tipo: 'criado',
+							credito: {
+								resultado,
+								// Quem recebeu o lead é o corretor do formulário, que a tela já conhece: a API não
+								// precisa devolver o nome.
+								leadDe: corretores.find(c => c.valor === valores.corretorId)?.rotulo ?? 'quem foi escolhido',
+							},
+						}
+					: { tipo: 'criado', credito: { resultado } },
+			)
 		} catch (e) {
 			const codigo = e instanceof ErroDaApi ? e.codigo : null
 			if (codigo === 'CLIENTE_JA_CADASTRADO') {
@@ -148,15 +182,23 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		}
 	}
 
+	/** O bloqueado já nasce com lead: só os outros dois desfechos ganham a marca. */
+	const marcarLeadAberto = () =>
+		setEstado(e =>
+			e.tipo === 'criado' && e.credito.resultado !== 'BLOQUEADO'
+				? { tipo: 'criado', credito: { ...e.credito, leadAberto: true } }
+				: e,
+		)
+
 	const abrirLead = async () => {
 		if (!clienteId) return
 		setErro(undefined)
 		try {
 			await chamarApi('/leads', { metodo: 'POST', corpo: { clienteId } })
-			setEstado({ tipo: 'criado', leadAberto: true })
+			marcarLeadAberto()
 		} catch (e) {
 			if (e instanceof ErroDaApi && e.codigo === 'LEAD_JA_ABERTO') {
-				setEstado({ tipo: 'criado', leadAberto: true })
+				marcarLeadAberto()
 				return
 			}
 			setErro('Não deu para abrir o lead agora. O cliente já está salvo — tente de novo.')
@@ -171,6 +213,7 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			estado={estado}
 			erro={erro}
 			aoMudar={mudar}
+			aoConsentir={consentir}
 			aoCriar={criar}
 			aoCancelar={() => irPara('/dwhub/clientes')}
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
