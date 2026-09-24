@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import { data, dataDigitada } from '@/lib/hub/formatar'
+import { recebidoEmParaApi } from '@/lib/hub/recebimento'
 import { RegistrarPedido, type RegistrarPedidoValores } from '../DialogosDoPedido'
 
 interface TitularLido {
@@ -64,7 +65,8 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 		: 'Escreva a data como 23/09/2026.'
 
 	const registrar = async () => {
-		if (!clienteId || !recebido) return
+		const quando = recebidoEmParaApi(valores.recebidoEm)
+		if (!clienteId || !quando) return
 		setRegistrando(true)
 		setErro(undefined)
 		try {
@@ -75,7 +77,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 					tipo: valores.tipo,
 					canal: valores.canal,
 					descricao: valores.descricao,
-					recebidoEm: recebido.toISOString(),
+					...quando,
 				},
 			})
 			router.push(`/dwhub/pedidos-do-titular/${pedidoId}`)
