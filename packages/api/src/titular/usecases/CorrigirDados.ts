@@ -3,6 +3,7 @@ import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
+import { PAPEIS_INTERNOS } from '@shared/auth/Papel'
 import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import { EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -28,7 +29,7 @@ export const CorrigirDadosInputSchema = z.object({
 export const CorrigirDadosOutputSchema = z.object({
 	campos: z.array(z.enum(['nome', 'email', 'telefone', 'endereco'])),
 	/** Os papéis de quem foi avisado: correspondente e corretor, ou os administradores no lugar deles. */
-	avisados: z.array(z.enum(['CORRESPONDENTE', 'CORRETOR', 'ADMIN_GERAL'])),
+	avisados: z.array(z.enum(PAPEIS_INTERNOS)),
 })
 
 /**

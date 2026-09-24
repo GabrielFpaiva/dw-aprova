@@ -1,6 +1,6 @@
 import type { AcaoAuditada } from '@shared/auditoria/acoes'
 import type { EventoPendente } from '@shared/auditoria/gravar'
-import { Papel } from '@shared/auth/Papel'
+import { Papel, type PapelInterno } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
@@ -217,7 +217,7 @@ const clienteSemContato: Regra = async (evento, _autor, tx) => {
 
 export interface AvisadoDaCorrecao {
 	id: string
-	papel: 'CORRESPONDENTE' | 'CORRETOR' | 'ADMIN_GERAL'
+	papel: PapelInterno
 }
 
 /**
@@ -234,11 +234,11 @@ export async function avisadosDaCorrecao(
 	autorId: string,
 	tx: Transaction,
 ): Promise<AvisadoDaCorrecao[]> {
-	const candidatos = [
+	const candidatos: AvisadoDaCorrecao[] = [
 		...(negociacao.correspondenteId
-			? [{ id: negociacao.correspondenteId, papel: 'CORRESPONDENTE' as const }]
+			? [{ id: negociacao.correspondenteId, papel: Papel.CORRESPONDENTE as const }]
 			: []),
-		{ id: negociacao.corretorId, papel: 'CORRETOR' as const },
+		{ id: negociacao.corretorId, papel: Papel.CORRETOR as const },
 	].filter(c => c.id !== autorId)
 	const ativos = candidatos.length
 		? await tx
@@ -258,7 +258,7 @@ export async function avisadosDaCorrecao(
 	if (daNegociacao.length > 0) return daNegociacao
 	return (await administradoresAtivos(tx))
 		.filter(id => id !== autorId)
-		.map(id => ({ id, papel: 'ADMIN_GERAL' as const }))
+		.map(id => ({ id, papel: Papel.ADMIN_GERAL as const }))
 }
 
 /**

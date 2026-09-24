@@ -5,6 +5,7 @@ import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { notificacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
@@ -101,13 +102,13 @@ describe('titular · CorrigirDados', () => {
 		const id = await pedidoEmAnalise()
 		const saida = await corrigir(id, { telefone: '(83) 98888-7777' })
 
-		expect(saida.avisados).toEqual(['CORRESPONDENTE', 'CORRETOR'])
+		expect(saida.avisados).toEqual([Papel.CORRESPONDENTE, Papel.CORRETOR])
 		const ultimo = (await pedidos.eventos(id)).at(-1)
 		expect(ultimo?.tipo).toBe(TipoEventoPedido.AVISO_ENVIADO)
 		expect(ultimo?.dados).toEqual({
 			avisados: [
-				{ id: CORRESPONDENTE_ID, papel: 'CORRESPONDENTE' },
-				{ id: CORRETOR_ID, papel: 'CORRETOR' },
+				{ id: CORRESPONDENTE_ID, papel: Papel.CORRESPONDENTE },
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
 			],
 		})
 

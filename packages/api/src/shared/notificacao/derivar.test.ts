@@ -365,26 +365,26 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 		it('o correspondente e o corretor da negociação', async () => {
 			expect(await avisados(ADMIN_ID)).toEqual([
-				{ id: CORRESPONDENTE_ID, papel: 'CORRESPONDENTE' },
-				{ id: CORRETOR_ID, papel: 'CORRETOR' },
+				{ id: CORRESPONDENTE_ID, papel: Papel.CORRESPONDENTE },
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
 			])
 		})
 
 		it('correspondente inativo: só o corretor', async () => {
 			await inativar(CORRESPONDENTE_ID)
-			expect(await avisados(ADMIN_ID)).toEqual([{ id: CORRETOR_ID, papel: 'CORRETOR' }])
+			expect(await avisados(ADMIN_ID)).toEqual([{ id: CORRETOR_ID, papel: Papel.CORRETOR }])
 		})
 
 		it('negociação sem correspondente: só o corretor', async () => {
 			expect(await avisados(ADMIN_ID, { correspondenteId: null, corretorId: CORRETOR_ID })).toEqual([
-				{ id: CORRETOR_ID, papel: 'CORRETOR' },
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
 			])
 		})
 
 		it('os dois inativos: os administradores gerais', async () => {
 			await inativar(CORRESPONDENTE_ID)
 			await inativar(CORRETOR_ID)
-			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: 'ADMIN_GERAL' }])
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.ADMIN_GERAL }])
 		})
 
 		it('quem corrigiu não é avisado da própria ação, nem como administrador', async () => {
