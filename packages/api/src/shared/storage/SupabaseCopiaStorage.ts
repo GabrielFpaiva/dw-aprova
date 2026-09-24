@@ -1,0 +1,128 @@
+import { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { injectable } from 'tsyringe-neo'
+import { CopiaStorage, type ItemDoBucketDeCopias } from './CopiaStorage'
+import { encodePath, expiracaoDoToken, tokenDaUrl } from './caminhoDoStorage'
+import { type SignedUrl, validarChave } from './DocumentoStorage'
+import type { StorageErrors } from './StorageErrors'
+
+/** Conta os bytes que passam, sem guardar nenhum: é o que `subir` devolve do `.zip` em stream. */
+function contador(): { passagem: TransformStream<Uint8Array, Uint8Array>; total: () => number } {
+	let total = 0
+	return {
+		passagem: new TransformStream({
+			transform(pedaco, controle) {
+				total += pedaco.byteLength
+				controle.enqueue(pedaco)
+			},
+		}),
+		total: () => total,
+	}
+}
+
+/**
+ * O bucket de cópias no Supabase Storage (`SUPABASE_BUCKET_COPIAS`, padrão `copias-titular`),
+ * pelo mesmo caminho do `SupabaseDocumentoStorage`: `fetch` direto na API de storage com a service
+ * role. O `.zip` sobe como stream, com `duplex: 'half'`, e nunca fica inteiro na memória.
+ *
+ * Sem Supabase nesta máquina, este adaptador entra na lista de ambiente dos testes; a lógica que o
+ * usa é coberta pela porta e pelo `MockCopiaStorage`.
+ */
+@injectable()
+export class SupabaseCopiaStorage extends CopiaStorage {
+	private readonly baseUrl: string
+	private readonly serviceRoleKey: string
+	private readonly bucket: string
+
+	constructor() {
+		super()
+		const url = process.env.SUPABASE_URL
+		const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+		if (!url || !serviceRoleKey) {
+			throw new Error('Defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY para guardar as cópias do titular')
+		}
+		this.baseUrl = `${url.replace(/\/+$/, '')}/storage/v1`
+		this.serviceRoleKey = serviceRoleKey
+		this.bucket = process.env.SUPABASE_BUCKET_COPIAS ?? 'copias-titular'
+	}
+
+	private async pedir(caminho: string, init: RequestInit & { duplex?: 'half' }): Promise<Response> {
+		const resposta = await tryCatchAsync(() =>
+			fetch(`${this.baseUrl}${caminho}`, {
+				...init,
+				headers: {
+					apikey: this.serviceRoleKey,
+					authorization: `Bearer ${this.serviceRoleKey}`,
+					...init.headers,
+				},
+			}),
+		)
+		if (!resposta.data)
+			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { causa: resposta.error })
+		return resposta.data
+	}
+
+	private async falha(resposta: Response, chave: string): Promise<BaseError<StorageErrors>> {
+		const corpo = await tryCatchAsync(() => resposta.json() as Promise<{ code?: string; message?: string }>)
+		if (resposta.status === 404 || corpo.data?.code === 'NoSuchKey') {
+			return new BaseError<StorageErrors>('ARQUIVO_NAO_ENCONTRADO', { chave })
+		}
+		return new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
+			chave,
+			status: resposta.status,
+			message: corpo.data?.message,
+		})
+	}
+
+	async subir(chave: string, corpo: ReadableStream<Uint8Array> | Uint8Array, contentType: string) {
+		validarChave(chave)
+		const { passagem, total } = contador()
+		const fluxo = corpo instanceof Uint8Array ? new Blob([corpo]).stream() : corpo
+		const resposta = await this.pedir(`/object/${this.bucket}/${encodePath(chave)}`, {
+			method: 'POST',
+			headers: { 'content-type': contentType, 'x-upsert': 'false' },
+			body: fluxo.pipeThrough(passagem),
+			duplex: 'half',
+		})
+		if (!resposta.ok) throw await this.falha(resposta, chave)
+		return { bytes: total() }
+	}
+
+	async urlAssinada(chave: string, segundos: number): Promise<SignedUrl> {
+		validarChave(chave)
+		const resposta = await this.pedir(`/object/sign/${this.bucket}/${encodePath(chave)}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ expiresIn: segundos }),
+		})
+		if (!resposta.ok) throw await this.falha(resposta, chave)
+		const { signedURL } = (await resposta.json()) as { signedURL: string }
+		const token = tokenDaUrl(signedURL)
+		return {
+			url: `${this.baseUrl}/object/sign/${this.bucket}/${encodePath(chave)}?token=${token}`,
+			expiresAt: expiracaoDoToken(token),
+		}
+	}
+
+	async remover(chaves: readonly string[]): Promise<void> {
+		if (chaves.length === 0) return
+		for (const chave of chaves) validarChave(chave)
+		const resposta = await this.pedir(`/object/${this.bucket}`, {
+			method: 'DELETE',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ prefixes: chaves }),
+		})
+		if (!resposta.ok) throw await this.falha(resposta, chaves.join(','))
+	}
+
+	async listar(prefixo: string): Promise<ItemDoBucketDeCopias[]> {
+		const resposta = await this.pedir(`/object/list/${this.bucket}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ prefix: prefixo, limit: 1000, offset: 0 }),
+		})
+		if (!resposta.ok) throw await this.falha(resposta, prefixo)
+		const itens = (await resposta.json()) as { name: string; created_at: string | null }[]
+		return itens.map(i => ({ nome: i.name, criadoEm: i.created_at ? new Date(i.created_at) : null }))
+	}
+}
