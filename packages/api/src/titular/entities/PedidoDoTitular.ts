@@ -1,0 +1,419 @@
+import { AggregateRoot } from '@shared/entities'
+import { Id } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
+import {
+	type CampoCorrigivel,
+	type CanalPedido,
+	type CanalResposta,
+	ENVIO_ESQUECIDO_MS,
+	EnvioResposta,
+	ESTADOS_FINAIS,
+	ESTADOS_PAUSAVEIS,
+	EstadoPedido,
+	type MeioConfirmacao,
+	MotivoRecusa,
+	PRAZO_EM_DIAS,
+	TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+import type { DomainErrors } from '@titular/errors'
+
+const DIA_MS = 24 * 60 * 60 * 1000
+
+export interface PedidoDoTitularProps {
+	id: string
+	clienteId: string
+	tipo: TipoPedido
+	estado: EstadoPedido
+	canal: CanalPedido
+	descricao: string
+	recebidoEm: Date
+	venceEm: Date
+	meioConfirmacao: MeioConfirmacao | null
+	pausadoEm: Date | null
+	estadoAntesDaPausa: EstadoPedido | null
+	motivoRecusa: MotivoRecusa | null
+	respostaEmail: EnvioResposta | null
+	respostaCanal: CanalResposta | null
+	registradoPor: string
+	encerradoEm: Date | null
+}
+
+export type NovoPedido = Pick<
+	PedidoDoTitularProps,
+	'clienteId' | 'tipo' | 'canal' | 'descricao' | 'recebidoEm' | 'registradoPor'
+>
+
+/** Uma linha do histórico, ainda não gravada. O repositório insere e chama `marcarEventosGravados`. */
+export interface EventoNovo {
+	readonly id: string
+	readonly tipo: TipoEventoPedido
+	readonly autorId: string
+	readonly texto: string | null
+	readonly dados: Record<string, unknown>
+	readonly em: Date
+}
+
+/** Como a resposta chega ao titular: `canal` nulo é e-mail; preenchido, o titular não tem e-mail. */
+export interface EntregaDaResposta {
+	canal: CanalResposta | null
+}
+
+/**
+ * O pedido do titular dos dados (LGPD): cópia, correção, eliminação ou "com quem compartilhamos".
+ *
+ * Guarda o estado, o prazo e o histórico. Corrigir o cadastro e mandar o e-mail são trabalho do
+ * usecase — são outro agregado e efeito externo.
+ *
+ * Cada transição recebe `agora`, como `AcessoAoDocumento`: o prazo é o que esta entidade existe
+ * para contar, e o teste dele não pode depender do relógio da máquina.
+ */
+export class PedidoDoTitular extends AggregateRoot {
+	private eventos: EventoNovo[] = []
+
+	private constructor(
+		id: Id,
+		readonly clienteId: Id,
+		readonly tipo: TipoPedido,
+		readonly canal: CanalPedido,
+		readonly descricao: string,
+		readonly recebidoEm: Date,
+		readonly registradoPor: Id,
+		private estadoAtual: EstadoPedido,
+		private vence: Date,
+		private meio: MeioConfirmacao | null,
+		private pausado: Date | null,
+		private estadoGuardado: EstadoPedido | null,
+		private motivo: MotivoRecusa | null,
+		private envio: EnvioResposta | null,
+		private canalDaResposta: CanalResposta | null,
+		private encerrado: Date | null,
+	) {
+		super(id)
+	}
+
+	static registrar(novo: NovoPedido, agora = new Date()): PedidoDoTitular {
+		if (novo.recebidoEm.getTime() > agora.getTime()) {
+			throw new BaseError<DomainErrors>('RECEBIDO_EM_NO_FUTURO', { recebidoEm: novo.recebidoEm })
+		}
+		exigirTexto(novo.descricao)
+
+		const pedido = PedidoDoTitular.restore({
+			...novo,
+			id: new Id().value,
+			estado: EstadoPedido.RECEBIDO,
+			venceEm: new Date(novo.recebidoEm.getTime() + PRAZO_EM_DIAS * DIA_MS),
+			meioConfirmacao: null,
+			pausadoEm: null,
+			estadoAntesDaPausa: null,
+			motivoRecusa: null,
+			respostaEmail: null,
+			respostaCanal: null,
+			encerradoEm: null,
+		})
+		pedido.anotar(TipoEventoPedido.RECEBIDO, novo.registradoPor, agora)
+		return pedido
+	}
+
+	/**
+	 * Ressuscita do banco revalidando o que as transições garantem — as mesmas regras dos CHECKs de
+	 * `pedido_titular`. `registrar` passa por aqui de propósito: a forma válida é uma só.
+	 */
+	static restore(props: PedidoDoTitularProps): PedidoDoTitular {
+		const corromper = (motivo: string, valor: unknown): never => {
+			throw new BaseError<DomainErrors>('PEDIDO_CORROMPIDO', { id: props.id, motivo, valor })
+		}
+		const pausado = props.estado === EstadoPedido.AGUARDANDO_TITULAR
+		if (pausado !== (props.pausadoEm !== null && props.estadoAntesDaPausa !== null)) {
+			corromper('pausa exige data e estado de origem, e só existe em AGUARDANDO_TITULAR', props.pausadoEm)
+		}
+		if (props.estadoAntesDaPausa !== null && !ESTADOS_PAUSAVEIS.has(props.estadoAntesDaPausa)) {
+			corromper('a pausa só guarda estado aberto', props.estadoAntesDaPausa)
+		}
+		if ((props.estado === EstadoPedido.RECUSADO) !== (props.motivoRecusa !== null)) {
+			corromper('recusa exige motivo, e só a recusa tem motivo', props.motivoRecusa)
+		}
+		const final = ESTADOS_FINAIS.has(props.estado)
+		if (final !== (props.encerradoEm !== null && props.respostaEmail !== null)) {
+			corromper('pedido encerrado exige data e estado do envio', props.estado)
+		}
+		if ((props.respostaEmail === EnvioResposta.SEM_EMAIL) !== (props.respostaCanal !== null)) {
+			corromper('resposta sem e-mail exige o canal da entrega', props.respostaCanal)
+		}
+		const semIdentidadeValida =
+			props.estado === EstadoPedido.RECEBIDO ||
+			(pausado && props.estadoAntesDaPausa === EstadoPedido.RECEBIDO) ||
+			props.motivoRecusa === MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA
+		if (props.meioConfirmacao === null && !semIdentidadeValida) {
+			corromper('estado exige identidade confirmada', props.estado)
+		}
+
+		return new PedidoDoTitular(
+			new Id(props.id),
+			new Id(props.clienteId),
+			props.tipo,
+			props.canal,
+			props.descricao,
+			props.recebidoEm,
+			new Id(props.registradoPor),
+			props.estado,
+			props.venceEm,
+			props.meioConfirmacao,
+			props.pausadoEm,
+			props.estadoAntesDaPausa,
+			props.motivoRecusa,
+			props.respostaEmail,
+			props.respostaCanal,
+			props.encerradoEm,
+		)
+	}
+
+	props(): PedidoDoTitularProps {
+		return {
+			id: this.id.value,
+			clienteId: this.clienteId.value,
+			tipo: this.tipo,
+			estado: this.estadoAtual,
+			canal: this.canal,
+			descricao: this.descricao,
+			recebidoEm: this.recebidoEm,
+			venceEm: this.vence,
+			meioConfirmacao: this.meio,
+			pausadoEm: this.pausado,
+			estadoAntesDaPausa: this.estadoGuardado,
+			motivoRecusa: this.motivo,
+			respostaEmail: this.envio,
+			respostaCanal: this.canalDaResposta,
+			registradoPor: this.registradoPor.value,
+			encerradoEm: this.encerrado,
+		}
+	}
+
+	get estado(): EstadoPedido {
+		return this.estadoAtual
+	}
+
+	get venceEm(): Date {
+		return this.vence
+	}
+
+	get meioConfirmacao(): MeioConfirmacao | null {
+		return this.meio
+	}
+
+	get pausadoEm(): Date | null {
+		return this.pausado
+	}
+
+	get motivoRecusa(): MotivoRecusa | null {
+		return this.motivo
+	}
+
+	get respostaEmail(): EnvioResposta | null {
+		return this.envio
+	}
+
+	get respostaCanal(): CanalResposta | null {
+		return this.canalDaResposta
+	}
+
+	get encerradoEm(): Date | null {
+		return this.encerrado
+	}
+
+	get prazoPausado(): boolean {
+		return this.estadoAtual === EstadoPedido.AGUARDANDO_TITULAR
+	}
+
+	get eventosNovos(): readonly EventoNovo[] {
+		return this.eventos
+	}
+
+	marcarEventosGravados(): void {
+		this.eventos = []
+	}
+
+	confirmarIdentidade(meio: MeioConfirmacao, autorId: string, agora = new Date()): void {
+		this.exigir([EstadoPedido.RECEBIDO])
+		this.meio = meio
+		this.estadoAtual = EstadoPedido.IDENTIDADE_CONFIRMADA
+		this.anotar(TipoEventoPedido.IDENTIDADE_CONFIRMADA, autorId, agora, null, { meio })
+	}
+
+	iniciarAnalise(autorId: string, agora = new Date()): void {
+		this.exigir([EstadoPedido.IDENTIDADE_CONFIRMADA])
+		this.estadoAtual = EstadoPedido.EM_ANALISE
+		this.anotar(TipoEventoPedido.ANALISE_INICIADA, autorId, agora)
+	}
+
+	/** O prazo para enquanto a DW espera o titular (P.O., 3.2). `texto` diz o que se espera dele. */
+	pausar(texto: string, autorId: string, agora = new Date()): void {
+		this.exigir([...ESTADOS_PAUSAVEIS])
+		exigirTexto(texto)
+		this.estadoGuardado = this.estadoAtual
+		this.pausado = agora
+		this.estadoAtual = EstadoPedido.AGUARDANDO_TITULAR
+		this.anotar(TipoEventoPedido.PAUSADO, autorId, agora, texto)
+	}
+
+	/** Volta ao estado de onde pausou, e o vencimento anda o tempo exato em que o pedido ficou parado. */
+	retomar(autorId: string, agora = new Date()): void {
+		this.exigir([EstadoPedido.AGUARDANDO_TITULAR])
+		const parado = Math.max(0, agora.getTime() - (this.pausado as Date).getTime())
+		this.vence = new Date(this.vence.getTime() + parado)
+		this.estadoAtual = this.estadoGuardado as EstadoPedido
+		this.encerrarPausa()
+		this.anotar(TipoEventoPedido.RETOMADO, autorId, agora)
+	}
+
+	comentar(texto: string, autorId: string, agora = new Date()): void {
+		exigirTexto(texto)
+		this.anotar(TipoEventoPedido.COMENTARIO, autorId, agora, texto)
+	}
+
+	/**
+	 * Pedido de correção, em análise. Público para o usecase conferir **antes** de mexer no cadastro,
+	 * que é outro agregado.
+	 */
+	exigirCorrecaoEmAnalise(): void {
+		if (this.tipo !== TipoPedido.CORRECAO) {
+			throw new BaseError<DomainErrors>('CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO', {
+				id: this.id.value,
+				tipo: this.tipo,
+			})
+		}
+		this.exigir([EstadoPedido.EM_ANALISE])
+	}
+
+	/** Só os nomes dos campos: o valor antigo numa tabela imutável seria dado que ninguém apaga depois. */
+	registrarCorrecao(campos: readonly CampoCorrigivel[], autorId: string, agora = new Date()): void {
+		this.exigirCorrecaoEmAnalise()
+		this.anotar(TipoEventoPedido.DADOS_CORRIGIDOS, autorId, agora, null, { campos: [...campos] })
+	}
+
+	/**
+	 * Quem foi avisado de fato, com o papel — é o que a A16 escreve ("Correspondente e corretor
+	 * avisados"). Sem destinatário não há evento: o histórico não diz que avisou ninguém.
+	 */
+	registrarAviso(
+		avisados: readonly { id: string; papel: string }[],
+		autorId: string,
+		agora = new Date(),
+	): void {
+		if (avisados.length === 0) return
+		this.anotar(TipoEventoPedido.AVISO_ENVIADO, autorId, agora, null, {
+			avisados: avisados.map(({ id, papel }) => ({ id, papel })),
+		})
+	}
+
+	responder(texto: string, entrega: EntregaDaResposta, autorId: string, agora = new Date()): void {
+		this.exigir([EstadoPedido.EM_ANALISE])
+		exigirTexto(texto)
+		this.encerrar(EstadoPedido.RESPONDIDO, entrega, agora)
+		this.anotar(TipoEventoPedido.RESPONDIDO, autorId, agora, texto)
+	}
+
+	/**
+	 * De `IDENTIDADE_CONFIRMADA` ou `EM_ANALISE`, por qualquer motivo. De `RECEBIDO`, ou da pausa que
+	 * começou em `RECEBIDO`, só por `IDENTIDADE_NAO_CONFIRMADA`: é o titular que não provou quem é, ou
+	 * que sumiu enquanto a DW esperava a prova. Pausado depois da identidade confirmada, não recusa:
+	 * retoma-se e recusa pelo motivo real. Recusar da pausa encerra a pausa; o vencimento não anda mais.
+	 */
+	recusar(
+		motivo: MotivoRecusa,
+		complemento: string,
+		texto: string,
+		entrega: EntregaDaResposta,
+		autorId: string,
+		agora = new Date(),
+	): void {
+		this.exigir([
+			EstadoPedido.RECEBIDO,
+			EstadoPedido.IDENTIDADE_CONFIRMADA,
+			EstadoPedido.EM_ANALISE,
+			EstadoPedido.AGUARDANDO_TITULAR,
+		])
+		/**
+		 * Pausado depois de a identidade estar confirmada, a recusa não sai da pausa: quem atende
+		 * retoma e recusa pelo motivo real. O atalho da pausa é só o do titular que sumiu antes de
+		 * provar quem é (decisão da review do #63, 24/09).
+		 */
+		if (this.prazoPausado && this.estadoGuardado !== EstadoPedido.RECEBIDO) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+				pausadoDe: this.estadoGuardado,
+			})
+		}
+		if (this.meio === null && motivo !== MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA) {
+			throw new BaseError<DomainErrors>('RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO', { id: this.id.value, motivo })
+		}
+		exigirTexto(texto)
+		exigirTexto(complemento)
+		this.encerrarPausa()
+		this.motivo = motivo
+		this.encerrar(EstadoPedido.RECUSADO, entrega, agora)
+		this.anotar(TipoEventoPedido.RECUSADO, autorId, agora, texto, { motivo, complemento })
+	}
+
+	/** O resultado do e-mail, depois do commit. Não gera evento: o histórico já tem a resposta. */
+	registrarEnvio(resultado: EnvioResposta.ENVIADO | EnvioResposta.FALHOU): void {
+		if (this.envio !== EnvioResposta.PENDENTE) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', { id: this.id.value, envio: this.envio })
+		}
+		this.envio = resultado
+	}
+
+	/** O envio ficou `PENDENTE` além de `ENVIO_ESQUECIDO_MS` — ninguém mais vai concluí-lo. */
+	envioEsquecido(agora = new Date()): boolean {
+		return (
+			this.envio === EnvioResposta.PENDENTE &&
+			this.encerrado !== null &&
+			agora.getTime() - this.encerrado.getTime() >= ENVIO_ESQUECIDO_MS
+		)
+	}
+
+	registrarReenvio(autorId: string, agora = new Date()): void {
+		if (this.envio !== EnvioResposta.FALHOU && !this.envioEsquecido(agora)) {
+			throw new BaseError<DomainErrors>('REENVIO_SEM_FALHA', { id: this.id.value, envio: this.envio })
+		}
+		this.envio = EnvioResposta.PENDENTE
+		this.anotar(TipoEventoPedido.RESPOSTA_REENVIADA, autorId, agora)
+	}
+
+	private encerrar(estado: EstadoPedido, entrega: EntregaDaResposta, agora: Date): void {
+		this.estadoAtual = estado
+		this.encerrado = agora
+		this.envio = entrega.canal === null ? EnvioResposta.PENDENTE : EnvioResposta.SEM_EMAIL
+		this.canalDaResposta = entrega.canal
+	}
+
+	private encerrarPausa(): void {
+		this.pausado = null
+		this.estadoGuardado = null
+	}
+
+	private exigir(estados: readonly EstadoPedido[]): void {
+		if (!estados.includes(this.estadoAtual)) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+				esperado: estados,
+			})
+		}
+	}
+
+	private anotar(
+		tipo: TipoEventoPedido,
+		autorId: string,
+		em: Date,
+		texto: string | null = null,
+		dados: Record<string, unknown> = {},
+	): void {
+		this.eventos.push({ id: new Id().value, tipo, autorId, texto, dados, em })
+	}
+}
+
+function exigirTexto(texto: string): void {
+	if (texto.trim() === '') throw new BaseError<DomainErrors>('TEXTO_OBRIGATORIO')
+}

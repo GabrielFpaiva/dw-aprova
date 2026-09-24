@@ -1,0 +1,62 @@
+import type { Cliente } from '@cliente/entities'
+import { db } from '@shared/db/drizzle'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { type CanalResposta, EnvioResposta, EstadoPedido } from '@titular/enums'
+import type { ApplicationErrors } from '@titular/errors'
+import { codigoDoErro, type Resposta, type RespostaAoTitular } from '@titular/objects'
+import type { PedidoDoTitularRepository } from '@titular/repositories'
+import { z } from 'zod'
+
+export const RespostaEnviadaSchema = z.object({
+	estado: z.enum(EstadoPedido),
+	respostaEmail: z.enum(EnvioResposta),
+})
+
+/**
+ * Por onde a resposta sai: e-mail quando o titular tem (`canal` nulo), senão o canal que o
+ * administrador informou. Sem e-mail e sem canal, a resposta não teria como ter chegado a ele.
+ */
+export function entregaPara(
+	cliente: Cliente,
+	canal: CanalResposta | undefined,
+): { canal: CanalResposta | null } {
+	if (cliente.email) return { canal: null }
+	if (!canal) throw new BaseError<ApplicationErrors>('RESPOSTA_SEM_CANAL', { clienteId: cliente.id.value })
+	return { canal }
+}
+
+/**
+ * Manda o e-mail depois do commit e grava o resultado numa transação curta. Chamado de dentro de
+ * outra transação (`ctx.tx`), não envia: o que ainda pode ser desfeito não sai para o titular, e o
+ * pedido fica `PENDENTE` para o reenvio.
+ */
+export async function entregarResposta(
+	pedidos: PedidoDoTitularRepository,
+	resposta: RespostaAoTitular,
+	pedidoId: string,
+	envio: Resposta,
+	ctx: ExecutionContext,
+): Promise<EnvioResposta> {
+	if (ctx.tx) return EnvioResposta.PENDENTE
+
+	/**
+	 * A resposta já está gravada: nada daqui para a frente vira erro da requisição. Se gravar o
+	 * resultado falhar, o pedido fica `PENDENTE` e o reenvio vale depois de `ENVIO_ESQUECIDO_MS`.
+	 */
+	try {
+		const resultado = await resposta.enviar(envio)
+		return await db.transaction(async tx => {
+			const pedido = await pedidos.findByIdForUpdate(pedidoId, tx)
+			if (!pedido || pedido.respostaEmail !== EnvioResposta.PENDENTE) {
+				return pedido?.respostaEmail ?? EnvioResposta.PENDENTE
+			}
+			pedido.registrarEnvio(resultado)
+			await pedidos.save(pedido, tx)
+			return resultado
+		})
+	} catch (erro) {
+		console.error('titular: resultado do envio não gravado', { pedidoId, codigo: codigoDoErro(erro) })
+		return EnvioResposta.PENDENTE
+	}
+}

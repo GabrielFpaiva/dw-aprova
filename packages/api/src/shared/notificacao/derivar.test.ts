@@ -14,6 +14,7 @@ import {
 	processoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
+import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -319,5 +320,79 @@ describe('notificação · derivada do evento de auditoria', () => {
 	it('ação sem regra não notifica ninguém', async () => {
 		await gravar('liberar_continuacao', 'lead', randomUUID(), { motivo: 'quitou' }, corretor)
 		expect(await notificacoes()).toEqual([])
+	})
+
+	describe('correção de dados a pedido do titular', () => {
+		it('avisa o correspondente, com e-mail mesmo com o tipo desligado', async () => {
+			await db
+				.insert(preferenciaNotificacao)
+				.values({ usuarioId: CORRESPONDENTE_ID, tiposSemEmail: ['AVISO_LGPD'], frequencia: 'RESUMO_DIARIO' })
+			const dados = { campos: ['email', 'endereco'], avisados: [CORRESPONDENTE_ID] }
+			const pendentes = await gravar(
+				'corrigir_dados_do_titular',
+				'pedido_titular',
+				randomUUID(),
+				dados,
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.email])).toEqual([
+				[CORRESPONDENTE_ID, 'AVISO_LGPD', 'PENDENTE'],
+			])
+			expect(linhas[0]?.titulo).toBe('Dados do cliente corrigidos')
+			/** Leva ao cliente, que corretor e correspondente abrem — não ao pedido, que é só de quem atende. */
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
+			expect(linhas[0]?.descricao).toBe(
+				'Thiago Souza: e-mail e endereço corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.',
+			)
+			expect(pendentes).toEqual([linhas[0]?.id as string])
+		})
+
+		it('sem ninguém para avisar, não avisa', async () => {
+			const dados = { campos: ['nome'], avisados: [] }
+			await gravar('corrigir_dados_do_titular', 'pedido_titular', randomUUID(), dados, admin)
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	describe('quem recebe o aviso da correção', () => {
+		const negociacao: { correspondenteId: string | null; corretorId: string } = {
+			correspondenteId: CORRESPONDENTE_ID,
+			corretorId: CORRETOR_ID,
+		}
+		const avisados = (autorId: string, n = negociacao) =>
+			db.transaction(tx => avisadosDaCorrecao(n, autorId, tx))
+		const inativar = (id: string) => db.update(usuario).set({ ativo: false }).where(eq(usuario.id, id))
+
+		it('o correspondente e o corretor da negociação', async () => {
+			expect(await avisados(ADMIN_ID)).toEqual([
+				{ id: CORRESPONDENTE_ID, papel: Papel.CORRESPONDENTE },
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
+			])
+		})
+
+		it('correspondente inativo: só o corretor', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			expect(await avisados(ADMIN_ID)).toEqual([{ id: CORRETOR_ID, papel: Papel.CORRETOR }])
+		})
+
+		it('negociação sem correspondente: só o corretor', async () => {
+			expect(await avisados(ADMIN_ID, { correspondenteId: null, corretorId: CORRETOR_ID })).toEqual([
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
+			])
+		})
+
+		it('os dois inativos: os administradores gerais', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.ADMIN_GERAL }])
+		})
+
+		it('quem corrigiu não é avisado da própria ação, nem como administrador', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			expect(await avisados(ADMIN_ID)).toEqual([])
+		})
 	})
 })

@@ -25,6 +25,8 @@ export const cliente = pgTable(
 		nome: varchar('nome', { length: 120 }),
 		email: varchar('email', { length: 160 }),
 		telefone: varchar('telefone', { length: 20 }),
+		/** Texto livre. Nenhum fluxo coleta endereço: só a correção a pedido do titular preenche (P.O., 5.1). */
+		endereco: varchar('endereco', { length: 300 }),
 		corretorId: uuid('corretor_id').references(() => usuario.id),
 		/**
 		 * Por onde o cliente entrou: `APP` (o CPF digitado na primeira tela) ou `HUB` (o cadastro

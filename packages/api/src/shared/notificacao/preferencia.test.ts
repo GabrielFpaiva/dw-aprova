@@ -15,4 +15,9 @@ describe('decidirEmail', () => {
 		const preferencia = { tiposSemEmail: ['INTERESSE_NOVO'] as const, frequencia: 'RESUMO_DIARIO' as const }
 		expect(decidirEmail('RETORNO_DA_CAIXA', preferencia)).toBe('AGUARDANDO_RESUMO')
 	})
+
+	it('o aviso da LGPD sai na hora, ignorando a preferência', () => {
+		const preferencia = { tiposSemEmail: ['AVISO_LGPD'] as const, frequencia: 'RESUMO_DIARIO' as const }
+		expect(decidirEmail('AVISO_LGPD', preferencia)).toBe('PENDENTE')
+	})
 })

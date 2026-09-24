@@ -127,7 +127,7 @@ atualização.
 
 ### Agregados
 
-Eram 4 em 09/09. Hoje são **14**, mais o lado de leitura do Hub.
+Eram 4 em 09/09. Hoje são **15**, mais o lado de leitura do Hub.
 
 | Agregado | Estado |
 |---|---|
@@ -144,6 +144,7 @@ Eram 4 em 09/09. Hoje são **14**, mais o lado de leitura do Hub.
 | `visita` | Agendamento, reagendamento, cancelamento, desfecho e fila de lembretes |
 | `notificacao` | Fila do Hub e e-mail por preferência, com marcar como lida |
 | `rotina` | Rotinas periódicas por `pg_cron` |
+| `titular` | Pedidos do titular (LGPD): fila com prazo de 15 dias e pausa, histórico append-only, correção com aviso ao correspondente e ao corretor, resposta por e-mail. Entrega 1 de 3 |
 | `hub` | Só leitura: um usecase por tela do Hub |
 
 O molde continua sendo `packages/api/src/jornada/`. A observação de 09/09 sobre `estoque`

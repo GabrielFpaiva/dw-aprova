@@ -27,6 +27,7 @@ const toEntity = (row: Row): Cliente =>
 		nome: row.nome,
 		email: row.email,
 		telefone: row.telefone,
+		endereco: row.endereco,
 		corretorId: row.corretorId,
 		origem: row.origem,
 	})
@@ -36,6 +37,11 @@ export class DrizzleClienteRepository extends ClienteRepository {
 	async findById(id: string, tx?: Transaction): Promise<Cliente | null> {
 		const conn = tx ?? db
 		const [row] = await conn.select().from(clienteTable).where(eq(clienteTable.id, id)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	override async findByIdForUpdate(id: string, tx: Transaction): Promise<Cliente | null> {
+		const [row] = await tx.select().from(clienteTable).where(eq(clienteTable.id, id)).limit(1).for('update')
 		return row ? toEntity(row) : null
 	}
 
@@ -138,6 +144,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			nome: entity.nome,
 			email: entity.email,
 			telefone: entity.telefone,
+			endereco: entity.endereco,
 			corretorId: entity.corretorId?.value ?? null,
 			updatedAt: new Date(),
 		}
@@ -163,6 +170,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 				nome: entity.nome,
 				email: entity.email,
 				telefone: entity.telefone,
+				endereco: entity.endereco,
 				corretorId: entity.corretorId?.value ?? null,
 				origem: entity.origem,
 			})

@@ -1,0 +1,59 @@
+import type { RouteRegistrar } from '@shared/http/App'
+import {
+	ComentarPedido,
+	ConfirmarIdentidade,
+	CorrigirDados,
+	IniciarAnalise,
+	PausarPedido,
+	RecusarPedido,
+	ReenviarResposta,
+	RegistrarPedido,
+	ResponderPedido,
+	RetomarPedido,
+} from '@titular/usecases'
+
+/** Os erros que toda ação sobre um pedido existente pode dar. */
+const DO_PEDIDO = {
+	PEDIDO_NAO_ENCONTRADO: 404,
+	PEDIDO_EM_ESTADO_INVALIDO: 409,
+	TEXTO_OBRIGATORIO: 422,
+} as const
+
+/**
+ * Rotas que o Hub chama, só de quem atende o titular (`QUEM_ATENDE_O_TITULAR`). Não há rota externa: o titular não abre pedido
+ * pelo app nem pelo site — quem registra é a DW (P.O., 1.1). As leituras da `A15`/`A16` estão em
+ * `hub/handlers`.
+ */
+export const rotasInternas: RouteRegistrar = rota => {
+	rota.post('/titular/pedidos', RegistrarPedido, {
+		status: 201,
+		erros: { CLIENTE_NAO_ENCONTRADO: 404, RECEBIDO_EM_NO_FUTURO: 422, TEXTO_OBRIGATORIO: 422 },
+	})
+	rota.post('/titular/pedidos/:id/identidade', ConfirmarIdentidade, { erros: DO_PEDIDO })
+	rota.post('/titular/pedidos/:id/analise', IniciarAnalise, { erros: DO_PEDIDO })
+	rota.post('/titular/pedidos/:id/pausa', PausarPedido, { erros: DO_PEDIDO })
+	rota.post('/titular/pedidos/:id/retomada', RetomarPedido, { erros: DO_PEDIDO })
+	rota.post('/titular/pedidos/:id/comentarios', ComentarPedido, { erros: DO_PEDIDO })
+	rota.post('/titular/pedidos/:id/correcao', CorrigirDados, {
+		erros: {
+			...DO_PEDIDO,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO: 409,
+			CORRECAO_SEM_CAMPOS: 422,
+		},
+	})
+	rota.post('/titular/pedidos/:id/resposta', ResponderPedido, {
+		erros: { ...DO_PEDIDO, CLIENTE_NAO_ENCONTRADO: 404, RESPOSTA_SEM_CANAL: 422 },
+	})
+	rota.post('/titular/pedidos/:id/recusa', RecusarPedido, {
+		erros: {
+			...DO_PEDIDO,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO: 409,
+			RESPOSTA_SEM_CANAL: 422,
+		},
+	})
+	rota.post('/titular/pedidos/:id/reenvio', ReenviarResposta, {
+		erros: { ...DO_PEDIDO, CLIENTE_NAO_ENCONTRADO: 404, REENVIO_SEM_FALHA: 409 },
+	})
+}

@@ -1,6 +1,6 @@
 import type { AcaoAuditada } from '@shared/auditoria/acoes'
 import type { EventoPendente } from '@shared/auditoria/gravar'
-import { Papel } from '@shared/auth/Papel'
+import { Papel, type PapelInterno } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
@@ -12,13 +12,14 @@ import {
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
 	diaEMes,
 	etapaDoProcesso,
 	juntar,
+	listarCampos,
 	rotuloDocumento,
 	rotuloSolicitacao,
 	tituloDoRetorno,
@@ -37,6 +38,11 @@ export interface Aviso {
 	titulo: string
 	descricao: string
 	destinatarios: readonly string[]
+	/**
+	 * Para onde a notificação leva, quando não é a entidade do evento: o aviso da correção nasce de um
+	 * pedido do titular, que corretor e correspondente não abrem — ele aponta para o cliente.
+	 */
+	alvo?: { entidade: string; entidadeId: string }
 }
 
 /**
@@ -214,11 +220,72 @@ const clienteSemContato: Regra = async (evento, _autor, tx) => {
 	}
 }
 
+export interface AvisadoDaCorrecao {
+	id: string
+	papel: PapelInterno
+}
+
+/**
+ * Quem recebe o aviso da correção a pedido do titular (P.O., 5.2): o correspondente **e** o corretor
+ * da negociação ativa, os que estiverem ativos. Nenhum dos dois disponível, vai aos administradores
+ * gerais. Quem corrigiu não é avisado da própria ação — sai da lista aqui, e não só na derivação,
+ * porque o usecase grava no histórico do pedido quem foi avisado de fato.
+ *
+ * Mora aqui, e não na regra, porque o usecase precisa da lista **antes** de gravar o histórico; a
+ * regra só lê de `dados` o que ele decidiu.
+ */
+export async function avisadosDaCorrecao(
+	negociacao: { correspondenteId: string | null; corretorId: string },
+	autorId: string,
+	tx: Transaction,
+): Promise<AvisadoDaCorrecao[]> {
+	/** O correspondente antes do corretor: é a ordem em que a A16 escreve quem foi avisado. */
+	const candidatos = [negociacao.correspondenteId, negociacao.corretorId].filter(
+		(id): id is string => id !== null && id !== autorId,
+	)
+	/** O papel vem do cadastro, na mesma consulta — não é afirmado aqui. */
+	const lidos = candidatos.length
+		? await tx
+				.select({ id: usuario.id, papel: usuario.papel })
+				.from(usuario)
+				.where(and(inArray(usuario.id, candidatos), eq(usuario.ativo, true)))
+		: []
+	const daNegociacao = candidatos.flatMap(id => lidos.filter(l => l.id === id))
+	if (daNegociacao.length > 0) return daNegociacao.map(l => ({ id: l.id, papel: l.papel as PapelInterno }))
+
+	const administradores = await tx
+		.select({ id: usuario.id, papel: usuario.papel })
+		.from(usuario)
+		.where(and(eq(usuario.papel, Papel.ADMIN_GERAL), eq(usuario.ativo, true)))
+	return administradores
+		.filter(a => a.id !== autorId)
+		.map(a => ({ id: a.id, papel: a.papel as PapelInterno }))
+}
+
+/**
+ * A correção a pedido do titular com processo ativo: quem está na negociação precisa atualizar na
+ * Caixa o que já mandou. Diz quais campos, não os valores — abre o cliente para ver. Os
+ * destinatários o usecase já resolveu (`avisadosDaCorrecao`) e gravou em `dados`; lista vazia,
+ * ninguém é avisado.
+ */
+const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
+	const { campos, avisados } = evento.dados as { campos: string[]; avisados: string[] }
+	if (avisados.length === 0) return null
+	return {
+		tipo: 'AVISO_LGPD',
+		titulo: 'Dados do cliente corrigidos',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)}: ${listarCampos(campos)} corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.`,
+		destinatarios: avisados,
+		alvo: evento.clienteId ? { entidade: 'cliente', entidadeId: evento.clienteId } : undefined,
+	}
+}
+
 /**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
 export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
+	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
 	confirmar_documento_do_onboarding: documentoParaRevisar,
 	registrar_retorno: retornoDaCaixa,

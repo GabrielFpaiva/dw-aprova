@@ -2553,3 +2553,173 @@ button.dwhub-painel-acao {
 	border-radius: var(--radius-card);
 	line-height: 1.5;
 }
+
+/* ── Pedidos do titular (A15, A16) ────────────────────────────────────────────────────── */
+
+/* A15 · coluna PRAZO: vermelho e negrito até 3 dias (ou vencido), apagado na pausa */
+.dwhub-prazo[data-tom="urgente"] {
+	color: var(--danger);
+	font-weight: 700;
+}
+
+.dwhub-prazo[data-tom="pausado"] {
+	color: var(--text-muted);
+	font-weight: 600;
+}
+
+.dwhub-dado dd[data-tom="danger"] {
+	color: var(--danger);
+}
+
+/* A16 · Histórico do atendimento (Itens): marca de 22, rótulo e data à direita */
+.dwhub-historico-item {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	padding: 10px 20px;
+	font-size: 14px;
+}
+
+.dwhub-historico-marca {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+	background: var(--bg);
+	color: var(--text-muted);
+}
+
+.dwhub-historico-marca[data-tom="feito"] {
+	background: var(--green-soft);
+	color: var(--green);
+}
+
+.dwhub-historico-marca[data-tom="atual"] {
+	background: var(--info-soft);
+	color: var(--info);
+}
+
+.dwhub-historico-marca[data-tom="pausa"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+.dwhub-historico-marca[data-tom="falha"] {
+	background: var(--danger-soft);
+	color: var(--danger);
+}
+
+.dwhub-historico-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-primary);
+}
+
+.dwhub-historico-copy p {
+	margin: 0;
+	color: var(--text-secondary);
+	white-space: pre-line;
+}
+
+.dwhub-historico-quando {
+	color: var(--text-secondary);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.dwhub-historico-quando[data-tom="atual"] {
+	color: var(--info);
+}
+
+.dwhub-historico-quando[data-tom="pendente"] {
+	color: var(--text-muted);
+}
+
+/* A16.2 · Aviso e A16.7 · Aviso: o C07 · Aviso ($warn) no formato da nota */
+.dwhub-nota[data-tom="warn"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+/* A16.6 · O que o titular pediu (Corpo): o B03 · Corpo dentro de um painel — padding 24, gap 18 */
+.dwhub-pedido-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 24px;
+}
+
+.dwhub-pedido-corpo > p:first-child {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: 15px;
+	line-height: 1.55;
+	white-space: pre-line;
+}
+
+/* A16.3 · o "Salvar correção" logo abaixo do aviso, do tamanho do texto */
+.dwhub-formulario > .dwhub-botao {
+	align-self: flex-start;
+}
+
+/* Onde o pen põe cada diálogo dos pedidos do titular (A15.1, A16.1, A16.2, A16.4, A16.5) */
+.dwhub-fundo-escurecido[data-topo="107"] {
+	padding-top: 107px;
+}
+
+.dwhub-fundo-escurecido[data-topo="203"] {
+	padding-top: 203px;
+}
+
+.dwhub-fundo-escurecido[data-topo="199"] {
+	padding-top: 199px;
+}
+
+.dwhub-fundo-escurecido[data-topo="161"] {
+	padding-top: 161px;
+}
+
+.dwhub-fundo-escurecido[data-topo="79"] {
+	padding-top: 79px;
+}
+
+.dwhub-dado dd[data-tom="apagado"] {
+	color: var(--text-muted);
+}
+
+/* A15.1 · os titulares achados pela busca, logo abaixo do campo */
+.dwhub-sugestoes {
+	display: flex;
+	flex-direction: column;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-sugestoes button {
+	width: 100%;
+	padding: 10px 16px;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 14px;
+	text-align: left;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+}
+
+.dwhub-sugestoes li + li {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-fundo-escurecido[data-topo="253"] {
+	padding-top: 253px;
+}

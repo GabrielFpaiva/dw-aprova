@@ -53,6 +53,17 @@ describe('ClienteRepository', () => {
 		expect((await repository.findById(cliente.id.value))?.cpf.value).toBe(CPF_A)
 	})
 
+	it('grava a correção dos dados, endereço incluído', async () => {
+		const cliente = Cliente.create({ cpf: CPF_A })
+		await repository.save(cliente)
+		cliente.corrigirDados({ nome: 'Ana Paula', endereco: 'Rua das Trincheiras, 100' })
+		await repository.save(cliente)
+
+		const lido = await repository.findById(cliente.id.value)
+		expect(lido?.nome).toBe('Ana Paula')
+		expect(lido?.endereco).toBe('Rua das Trincheiras, 100')
+	})
+
 	it('acha pelo CPF, que é como o app identifica a pessoa', async () => {
 		await repository.save(Cliente.create({ cpf: CPF_A }))
 

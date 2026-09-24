@@ -5,7 +5,7 @@ import {
 	FREQUENCIAS_EMAIL,
 	PREFERENCIA_PADRAO,
 	type Preferencia,
-	TIPOS_NOTIFICACAO,
+	TIPOS_COM_PREFERENCIA,
 } from '@shared/notificacao'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -14,10 +14,10 @@ import { z } from 'zod'
 
 /**
  * O formato da `G04`: um liga/desliga por tipo e a frequência. `z.record` com chave enum exige os
- * sete tipos — a tela sempre manda a lista inteira, e o que faltasse seria desligado sem querer.
+ * sete tipos configuráveis (`AVISO_LGPD` é obrigatório e fica fora) — a tela sempre manda a lista inteira, e o que faltasse seria desligado sem querer.
  */
 export const PreferenciasSchema = z.object({
-	emailPorTipo: z.record(z.enum(TIPOS_NOTIFICACAO), z.boolean()),
+	emailPorTipo: z.record(z.enum(TIPOS_COM_PREFERENCIA), z.boolean()),
 	frequencia: z.enum(FREQUENCIAS_EMAIL),
 })
 
@@ -25,7 +25,7 @@ export type Preferencias = z.infer<typeof PreferenciasSchema>
 
 export function paraTela(preferencia: Preferencia): Preferencias {
 	const emailPorTipo = Object.fromEntries(
-		TIPOS_NOTIFICACAO.map(tipo => [tipo, !preferencia.tiposSemEmail.includes(tipo)]),
+		TIPOS_COM_PREFERENCIA.map(tipo => [tipo, !preferencia.tiposSemEmail.includes(tipo)]),
 	) as Preferencias['emailPorTipo']
 	return { emailPorTipo, frequencia: preferencia.frequencia }
 }

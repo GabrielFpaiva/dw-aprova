@@ -1,0 +1,43 @@
+import type { InstanceRegistry } from '@shared/types/Registry'
+import { RespostaAoTitular } from './objects'
+import {
+	DrizzlePedidoDoTitularRepository,
+	MockPedidoDoTitularRepository,
+	PedidoDoTitularRepository,
+} from './repositories'
+import {
+	ComentarPedido,
+	ConfirmarIdentidade,
+	CorrigirDados,
+	IniciarAnalise,
+	PausarPedido,
+	RecusarPedido,
+	ReenviarResposta,
+	RegistrarPedido,
+	ResponderPedido,
+	RetomarPedido,
+} from './usecases'
+
+const usecases: InstanceRegistry['mock'] = [
+	{ token: RespostaAoTitular, instance: RespostaAoTitular },
+	{ token: RegistrarPedido, instance: RegistrarPedido },
+	{ token: ConfirmarIdentidade, instance: ConfirmarIdentidade },
+	{ token: IniciarAnalise, instance: IniciarAnalise },
+	{ token: PausarPedido, instance: PausarPedido },
+	{ token: RetomarPedido, instance: RetomarPedido },
+	{ token: ComentarPedido, instance: ComentarPedido },
+	{ token: CorrigirDados, instance: CorrigirDados },
+	{ token: ResponderPedido, instance: ResponderPedido },
+	{ token: RecusarPedido, instance: RecusarPedido },
+	{ token: ReenviarResposta, instance: ReenviarResposta },
+]
+
+/** Só os tokens deste módulo; cliente, negociação e e-mail vêm dos registries de origem. */
+export const INSTANCE_REGISTRY: InstanceRegistry = {
+	mock: [{ token: PedidoDoTitularRepository, instance: MockPedidoDoTitularRepository }, ...usecases],
+	integration: [
+		{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository },
+		...usecases,
+	],
+	real: [{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository }, ...usecases],
+}

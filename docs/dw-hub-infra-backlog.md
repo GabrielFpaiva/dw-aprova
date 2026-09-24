@@ -136,6 +136,10 @@ Duas frentes de LGPD ficaram decididas mas não desenhadas nem dimensionadas:
 - **Prazo de guarda e eliminação** dos documentos após venda, cancelamento ou lead perdido —
   **agora também cobre o arquivo do upload abandonado**, que a varredura de 23/09 deixa no
   Storage de propósito, sem dono e sem prazo, esperando esta decisão
-- **Pedidos do titular** — acesso, correção e eliminação, com prazo de resposta
+- **Pedidos do titular** — a entrega 1 (fila, prazo, histórico, correção, "com quem
+  compartilhamos", resposta por e-mail) está na branch `feat/pedidos-do-titular`. Faltam a
+  entrega 2 (cópia dos dados: PDF + `.zip` com marca d'água, link curto) e a 3 (eliminação
+  documento por documento, anonimização, aviso para apagar cópias fora do Hub). Spec
+  `2026-09-23-pedidos-do-titular-design.md`
 
 Ambas mexem em `Documento` e em `Cliente`, então decidir antes do item 7 evita retrabalho.

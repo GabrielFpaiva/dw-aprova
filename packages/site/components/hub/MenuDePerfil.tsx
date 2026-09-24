@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, type LucideIcon, UserRound } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Avatar } from './Avatar'
 
@@ -34,16 +34,61 @@ import { Avatar } from './Avatar'
  * direto em `lib/auth/sair` em vez do barril `lib/auth`: o barril arrastaria login, MFA e
  * recuperação de senha junto.
  */
+/** Um destino do menu do avatar, acima do "Sair" — o "Pedidos do titular" (G · Menu do perfil, cjkut). */
+export interface ItemDoMenuDePerfil {
+	rotulo: string
+	href: string
+	icone: LucideIcon
+}
+
+/**
+ * Os itens do papel de quem está logado, lidos quando o menu abre: `GET /equipe/me` por `import()`
+ * tardio, pelo mesmo motivo do "Sair" (o cliente da API carrega o SDK do Supabase). Assim o item
+ * aparece em toda tela do papel — inclusive a A01, que não passa pelo `ExigePapel` — sem cada tela
+ * repassar a lista. Guardado no módulo: a segunda abertura não busca de novo. Falhou, sem itens.
+ */
+let itensDoPapel: Promise<ItemDoMenuDePerfil[]> | null = null
+function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
+	itensDoPapel ??= Promise.all([import('@/lib/hub/api'), import('./menuDoPerfil')])
+		.then(([{ chamarApi }, { itensDoMenuDePerfil }]) =>
+			chamarApi<{ papel: Parameters<typeof itensDoMenuDePerfil>[0] }>('/equipe/me').then(perfil =>
+				itensDoMenuDePerfil(perfil.papel),
+			),
+		)
+		.catch(() => {
+			itensDoPapel = null
+			return []
+		})
+	return itensDoPapel
+}
+
 export function MenuDePerfil({
 	iniciais,
 	perfilHref,
 	perfilRotulo = 'Meu perfil',
+	itens,
+	abertoDeInicio = false,
 }: {
 	iniciais: string
 	perfilHref?: string
 	perfilRotulo?: string
+	/** Dispensa a leitura do papel — a story da cjkut passa a lista direto. */
+	itens?: readonly ItemDoMenuDePerfil[]
+	/** Só para a story da cjkut: o menu já aberto. */
+	abertoDeInicio?: boolean
 }) {
-	const [aberto, setAberto] = useState(false)
+	const [aberto, setAberto] = useState(abertoDeInicio)
+	const [doPapel, setDoPapel] = useState<readonly ItemDoMenuDePerfil[]>([])
+	const lista = itens ?? doPapel
+
+	useEffect(() => {
+		if (!aberto || itens) return
+		let cancelado = false
+		void carregarItensDoPapel().then(lidos => !cancelado && setDoPapel(lidos))
+		return () => {
+			cancelado = true
+		}
+	}, [aberto, itens])
 	const [saindo, setSaindo] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
 	const gatilho = useRef<HTMLButtonElement>(null)
@@ -97,6 +142,12 @@ export function MenuDePerfil({
 
 			{aberto ? (
 				<div className="dwhub-perfil-menu" id={idDoMenu}>
+					{lista.map(({ rotulo, href, icone: Icone }) => (
+						<a key={href} className="dwhub-perfil-item" href={href}>
+							<Icone size={17} />
+							{rotulo}
+						</a>
+					))}
 					{perfilHref ? (
 						<a className="dwhub-perfil-item" href={perfilHref}>
 							<UserRound size={17} />

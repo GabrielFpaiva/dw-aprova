@@ -1,7 +1,7 @@
 import { Bell, Building2, type LucideIcon } from 'lucide-react'
 import { Botao } from './Botao'
 import { Busca } from './Busca'
-import { MenuDePerfil } from './MenuDePerfil'
+import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
 export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'negociacoes' | 'financiamentos' | 'imoveis'
@@ -37,6 +37,8 @@ export interface NavbarProps {
 	perfilHref?: string
 	/** O texto desse item. O padrão serve a qualquer papel; o correspondente sobrescreve. */
 	perfilRotulo?: string
+	/** Só para a story do menu aberto (cjkut): os itens e o menu já aberto. */
+	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
 	temNotificacao?: boolean
 	/** O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). */
 	acao: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
@@ -49,6 +51,7 @@ export function Navbar({
 	iniciais,
 	perfilHref,
 	perfilRotulo,
+	menuDoPerfil,
 	temNotificacao = false,
 	acao,
 }: NavbarProps) {
@@ -88,7 +91,13 @@ export function Navbar({
 				<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
 					{acao.rotulo}
 				</Botao>
-				<MenuDePerfil iniciais={iniciais} perfilHref={perfilHref} perfilRotulo={perfilRotulo} />
+				<MenuDePerfil
+					iniciais={iniciais}
+					perfilHref={perfilHref}
+					perfilRotulo={perfilRotulo}
+					itens={menuDoPerfil?.itens}
+					abertoDeInicio={menuDoPerfil?.aberto}
+				/>
 			</div>
 		</nav>
 	)
