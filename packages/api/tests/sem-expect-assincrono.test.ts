@@ -9,8 +9,9 @@ import { join } from 'node:path'
  * proibição é verificada aqui, e não deixada à memória de quem escreve o próximo teste.
  */
 // Montada em partes para este arquivo não casar consigo mesmo; comentário que cita o matcher sem
-// encadear outro (`.rejects` seguido de crase) não conta.
-const ASSINCRONO = new RegExp([String.raw`\)\s*\.(?:rej`, 'ects|res', String.raw`olves)\s*\.`].join(''))
+// encadear outro (`.rejects` seguido de crase) não conta. Aceita espaço em volta do ponto e o
+// acesso por colchete (`.rejects['toThrow']`).
+const ASSINCRONO = new RegExp([String.raw`\)\s*\.\s*(?:rej`, 'ects|res', String.raw`olves)\s*[.[]`].join(''))
 
 describe('testes da api', () => {
 	it('não esperam promessa por expect().rejects/.resolves — usam erroDe ou await', () => {
