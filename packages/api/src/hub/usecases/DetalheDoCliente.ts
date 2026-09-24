@@ -57,7 +57,7 @@ export class DetalheDoCliente extends Handler<
 	readonly name = 'hub_detalhe_do_cliente'
 	readonly auditoria = 'somente-leitura'
 	/** O corretor lê o cliente da carteira dele (B16); o administrador, qualquer um. */
-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
 	readonly inputSchema = DetalheDoClienteInputSchema
 	readonly outputSchema = DetalheDoClienteOutputSchema
 

@@ -28,12 +28,13 @@ import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { EquipeComCarga } from './EquipeComCarga'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A11 equipe', () => {
 	let bed: TestBed
-	const ler = (input: object = {}) => bed.resolve<EquipeComCarga>(EquipeComCarga).execute(input, admin)
+	const ler = (input: object = {}) => bed.resolve<EquipeComCarga>(EquipeComCarga).execute(input, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -91,7 +92,7 @@ describe('hub · A11 equipe', () => {
 		expect(porNome['Corretor de Teste']?.ultimoAcessoEm).toEqual(diasAtras(0.2, AGORA))
 		expect(porNome['Correspondente de Teste']).toMatchObject({ papel: 'CORRESPONDENTE', carga: 1 })
 		expect(porNome['Admin Geral de Teste']).toMatchObject({
-			papel: 'ADMIN_GERAL',
+			papel: 'DONO',
 			carga: null,
 			ultimoAcessoEm: null,
 		})
@@ -145,6 +146,11 @@ describe('hub · A11 equipe', () => {
 			DESATIVADOS: 1,
 		})
 		expect((await ler({ aba: 'DESATIVADOS' })).pessoas.map(p => p.nome)).toEqual(['Outro Corretor'])
+	})
+
+	it('a aba de administradores conta os donos ativos', async () => {
+		const tela = await bed.resolve<EquipeComCarga>(EquipeComCarga).execute({}, dono)
+		expect(tela.contagem.ADMINISTRADORES).toBe(1)
 	})
 
 	it('as ações de cada linha saem daqui: redistribuir quem tem carga, permissões para admin, reativar desativado', async () => {

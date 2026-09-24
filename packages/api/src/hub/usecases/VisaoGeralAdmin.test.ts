@@ -21,12 +21,13 @@ import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
 import { VisaoGeralAdmin } from './VisaoGeralAdmin'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 
 describe('hub · A01 visão geral do administrador', () => {
 	let bed: TestBed
-	const ler = (ctx = admin) => bed.resolve<VisaoGeralAdmin>(VisaoGeralAdmin).execute({}, ctx)
+	const ler = (ctx = dono) => bed.resolve<VisaoGeralAdmin>(VisaoGeralAdmin).execute({}, ctx)
 	// Relogio é classe abstrata: o tsyringe aceita como token, o tipo do `register` não.
 	const fixarAgora = (agora: Date) =>
 		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
@@ -43,7 +44,7 @@ describe('hub · A01 visão geral do administrador', () => {
 	})
 	afterAll(() => bed.destroy())
 
-	it('só o administrador geral lê', async () => {
+	it('só o Dono lê', async () => {
 		expect(await erroDe(ler(corretor))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 

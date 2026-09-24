@@ -43,7 +43,7 @@ export const FilaDeLeadsOutputSchema = z.object({
 export class FilaDeLeads extends Handler<typeof FilaDeLeadsInputSchema, typeof FilaDeLeadsOutputSchema> {
 	readonly name = 'hub_fila_de_leads'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = FilaDeLeadsInputSchema
 	readonly outputSchema = FilaDeLeadsOutputSchema
 

@@ -66,14 +66,14 @@ export function paraResumo(documento: Documento): z.infer<typeof DocumentoResumo
 
 /**
  * O motivo em vez de um booleano — a mesma decisão de `AcessoAoDocumento`, e pelo mesmo
- * motivo: a B09 precisa da diferença entre "acesso expirou, peça ao admin" e "você não tem
+ * motivo: a B09 precisa da diferença entre "acesso expirou, peça ao Dono" e "você não tem
  * nada a ver com este cliente".
  */
 const MotivoDeAcessoSchema = z.discriminatedUnion('alcanca', [
 	z.object({
 		alcanca: z.literal(true),
 		porque: z.enum([
-			'ADMIN',
+			'DONO',
 			'NEGOCIACAO_ABERTA',
 			'DENTRO_DO_PRAZO',
 			'CONCESSAO',
@@ -133,7 +133,7 @@ export class ListarDocumentosDoCliente extends Handler<
 > {
 	readonly name = 'listar_documentos_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ListarDocumentosDoClienteInputSchema
 	readonly outputSchema = ListarDocumentosDoClienteOutputSchema
 

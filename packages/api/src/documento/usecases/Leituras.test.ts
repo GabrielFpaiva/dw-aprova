@@ -18,7 +18,7 @@ import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, truncar } from '@test/support'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import {
 	AprovarDocumento,
 	ConfirmarAnexo,
@@ -51,6 +51,8 @@ const correspondente = {
 const outroCorrespondente = {
 	usuario: { id: OUTRO_CORRESPONDENTE, email: 'outro-correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 const entrada = (tipo: TipoDocumento) => ({
 	tipo,
@@ -221,6 +223,16 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'NEGOCIACAO_ABERTA' })
 		})
 
+		/** Hub sem admin: o Dono lista os documentos de qualquer cliente (decisão 11). */
+		it('o Dono lista os documentos do cliente, com o motivo de acesso DONO', async () => {
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+
+			const { itens } = await listarDoCliente(dono)
+			const rg = itens.find(i => i.tipo === TipoDocumento.RG_CPF)
+
+			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'DONO' })
+		})
+
 		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {
 			const { itens } = await listarDoCliente(corretor)
 			const extrato = itens.find(i => i.tipo === TipoDocumento.EXTRATO_BANCARIO)
@@ -252,7 +264,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 		/**
 		 * Nota 2 do brief: a tela precisa da diferença entre "acesso expirou, dá pra pedir ao
-		 * admin" e "você não tem nada a ver com este cliente". Um documento de negociação
+		 * Dono" e "você não tem nada a ver com este cliente". Um documento de negociação
 		 * antiga do mesmo corretor cai no primeiro caso; um documento de negociação de outro
 		 * corretor cai no segundo — e os dois continuam na lista, sem colapsar num booleano.
 		 */
@@ -379,7 +391,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		})
 
 		/**
-		 * O round trip inteiro do "Pedir ao admin": prazo expirado, concessão gravada, e o
+		 * O round trip inteiro do "Pedir ao Dono": prazo expirado, concessão gravada, e o
 		 * corretor volta a alcançar o documento de verdade — não só o `temConcessaoViva` do
 		 * repositório isolado. É a prova de que `contextoDoDocumento` lê a mesma concessão que
 		 * `AprovarSolicitacao` grava, e não apenas que os dois compilam separados.

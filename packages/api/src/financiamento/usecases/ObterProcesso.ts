@@ -21,7 +21,7 @@ const Output = z.object({
 export class ObterProcesso extends Handler<typeof Input, typeof Output> {
 	readonly name = 'obter_processo'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.DONO] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

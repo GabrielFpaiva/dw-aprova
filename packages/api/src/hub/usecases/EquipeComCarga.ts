@@ -47,7 +47,7 @@ export class EquipeComCarga extends Handler<
 > {
 	readonly name = 'hub_equipe_com_carga'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = EquipeComCargaInputSchema
 	readonly outputSchema = EquipeComCargaOutputSchema
 

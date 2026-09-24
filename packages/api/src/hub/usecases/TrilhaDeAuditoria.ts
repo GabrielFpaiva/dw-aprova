@@ -46,7 +46,7 @@ export class TrilhaDeAuditoria extends Handler<
 > {
 	readonly name = 'hub_trilha_de_auditoria'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = TrilhaDeAuditoriaInputSchema
 	readonly outputSchema = TrilhaDeAuditoriaOutputSchema
 

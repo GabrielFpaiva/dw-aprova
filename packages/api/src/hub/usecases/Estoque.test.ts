@@ -20,16 +20,17 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { EstoquePorEmpreendimento } from './EstoquePorEmpreendimento'
 import { UnidadesDoEmpreendimento } from './UnidadesDoEmpreendimento'
 
-const adminImoveis = { usuario: { id: ADMIN_ID, email: 'imoveis@dw.com', papel: Papel.ADMIN_IMOVEIS } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A09/A10 estoque', () => {
 	let bed: TestBed
-	const estoque = (ctx = adminImoveis) =>
+	const estoque = (ctx = dono) =>
 		bed.resolve<EstoquePorEmpreendimento>(EstoquePorEmpreendimento).execute({}, ctx)
 	const unidades = (input: object) =>
-		bed.resolve<UnidadesDoEmpreendimento>(UnidadesDoEmpreendimento).execute(input, adminImoveis)
+		bed.resolve<UnidadesDoEmpreendimento>(UnidadesDoEmpreendimento).execute(input, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -76,11 +77,11 @@ describe('hub · A09/A10 estoque', () => {
 	/**
 	 * Regra mudada em 22/09, com a B10: o corretor **lê** o estoque — é a tela em que ele mostra
 	 * o que há para vender. Ele continua sem poder mexer: bloquear e liberar unidade são do
-	 * administrador de imóveis, e recusam o papel dele na porta daqueles usecases.
+	 * Dono, e recusam o papel dele na porta daqueles usecases.
 	 *
 	 * O correspondente segue fora: o lado dele é a Caixa, não o estoque.
 	 */
-	it('corretor e administrador de imóveis leem o estoque; o correspondente não', async () => {
+	it('corretor e Dono leem o estoque; o correspondente não', async () => {
 		expect(await estoque(corretor)).toBeDefined()
 		expect(await estoque()).toBeDefined()
 		expect(

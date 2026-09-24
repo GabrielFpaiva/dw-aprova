@@ -52,7 +52,7 @@ export class DetalheDaNegociacao extends Handler<
 > {
 	readonly name = 'hub_detalhe_da_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = DetalheDaNegociacaoInputSchema
 	readonly outputSchema = DetalheDaNegociacaoOutputSchema
 

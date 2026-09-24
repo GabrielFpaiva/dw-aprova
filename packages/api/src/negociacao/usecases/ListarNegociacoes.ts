@@ -24,7 +24,7 @@ export const ListarNegociacoesOutputSchema = z.object({
 	),
 })
 
-/** A lista da tela 28. O corretor vê as suas, o correspondente as atribuídas, o admin todas. */
+/** A lista da tela 28. O corretor vê as suas, o correspondente as atribuídas, o Dono todas. */
 @injectable()
 export class ListarNegociacoes extends Handler<
 	typeof ListarNegociacoesInputSchema,
@@ -32,7 +32,7 @@ export class ListarNegociacoes extends Handler<
 > {
 	readonly name = 'listar_negociacoes'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.DONO] as const
 	readonly inputSchema = ListarNegociacoesInputSchema
 	readonly outputSchema = ListarNegociacoesOutputSchema
 

@@ -181,8 +181,8 @@ describe('financiamento · HTTP e permissões', () => {
 			RegistrarRetorno: [Papel.CORRESPONDENTE],
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
-			ObterProcesso: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			ListarProcessos: [Papel.CORRESPONDENTE, Papel.DONO],
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.DONO],
 			ListarPendencias: [Papel.CORRETOR],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {

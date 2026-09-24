@@ -7,12 +7,13 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, CORRETOR_ID, criarCliente, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { ClientePorCpf } from './ClientePorCpf'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 
 describe('hub · A14.1 cliente pelo CPF', () => {
 	let bed: TestBed
-	const ler = (cpf: string, ctx = admin) => bed.resolve<ClientePorCpf>(ClientePorCpf).execute({ cpf }, ctx)
+	const ler = (cpf: string, ctx = dono) => bed.resolve<ClientePorCpf>(ClientePorCpf).execute({ cpf }, ctx)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -40,8 +41,8 @@ describe('hub · A14.1 cliente pelo CPF', () => {
 		expect(error).toBeTruthy()
 	})
 
-	/** Quem sabe um CPF não pode descobrir se a pessoa é cliente: só o administrador geral, como a A04. */
-	it('só o administrador geral consulta', async () => {
+	/** Quem sabe um CPF não pode descobrir se a pessoa é cliente: só o Dono, como a A04. */
+	it('só o Dono consulta', async () => {
 		const { error } = await tryCatchAsync(() => ler('52998224725', corretor))
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})

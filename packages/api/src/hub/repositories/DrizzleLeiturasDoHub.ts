@@ -1060,7 +1060,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select min(created_at) from convite where aceito_em is null) as "conviteMaisAntigo",
 					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
 					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
-					count(*) filter (where ativo and papel in ('ADMIN_GERAL', 'ADMIN_IMOVEIS'))::int as "ADMINISTRADORES",
+					count(*) filter (where ativo and papel = 'DONO')::int as "ADMINISTRADORES",
 					count(*) filter (where not ativo)::int as "DESATIVADOS"
 				from pessoas
 			`)
@@ -1071,7 +1071,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const filtro = {
 			CORRETORES: sql`ativo and papel = 'CORRETOR'`,
 			CORRESPONDENTES: sql`ativo and papel = 'CORRESPONDENTE'`,
-			ADMINISTRADORES: sql`ativo and papel in ('ADMIN_GERAL', 'ADMIN_IMOVEIS')`,
+			ADMINISTRADORES: sql`ativo and papel = 'DONO'`,
 			DESATIVADOS: sql`not ativo`,
 		}
 		const linhas = (
@@ -1095,7 +1095,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				: (
 						await db.execute<{ id: string; nome: string; email: string; papel: string }>(sql`
 							select id, nome, email, papel from convite
-							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'ADMIN_GERAL'}` : sql``}
+							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'DONO'}` : sql``}
 							order by nome
 						`)
 					).rows

@@ -36,7 +36,7 @@ export class VisaoGeralAdmin extends Handler<
 > {
 	readonly name = 'hub_visao_geral_admin'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = VisaoGeralAdminInputSchema
 	readonly outputSchema = VisaoGeralAdminOutputSchema
 
