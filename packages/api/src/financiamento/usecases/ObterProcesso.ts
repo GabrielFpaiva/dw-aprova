@@ -21,7 +21,11 @@ const Output = z.object({
 export class ObterProcesso extends Handler<typeof Input, typeof Output> {
 	readonly name = 'obter_processo'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	/**
+	 * O corretor alcança os processos das negociações dele, para ver a simulação e o PDF (Gabriel, 23/09).
+	 * Fora do recorte, `carregarProcesso` responde `PROCESSO_NAO_ENCONTRADO`, nunca 403.
+	 */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

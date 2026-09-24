@@ -210,6 +210,30 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(201)
 	})
 
+	it('o corretor abre o processo da negociação dele e baixa o PDF; o de outro corretor é 404, nunca 403', async () => {
+		const id = await abrir()
+		const { id: simulacaoId } = (
+			await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
+		).body as { id: string }
+		usuario = corretor.usuario
+		const processo = await chamar(`/processos-caixa/${id}`)
+		expect(processo.status).toBe(200)
+		expect(processo.body).toMatchObject({ simulacaoVigente: { id: simulacaoId, temPdf: true } })
+		expect(JSON.stringify(processo.body)).not.toContain('simulacao/')
+
+		const download = await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })
+		expect(download.status).toBe(200)
+		expect(download.headers.get('content-type')).toBe('application/pdf')
+		expect(download.headers.get('content-disposition')).toContain('simulacao-2026-09-20.pdf')
+
+		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		expect(await chamar(`/processos-caixa/${id}`)).toEqual({
+			status: 404,
+			body: { error: 'PROCESSO_NAO_ENCONTRADO' },
+		})
+		expect((await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })).status).toBe(404)
+	})
+
 	it('todos os usecases internos exigem os papéis literais da spec', async () => {
 		const permitidos: Record<string, readonly Papel[]> = {
 			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
@@ -220,8 +244,12 @@ describe('financiamento · HTTP e permissões', () => {
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
-			ObterProcesso: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09). */
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL],
 			ListarPendencias: [Papel.CORRETOR, Papel.ADMIN_GERAL],
+			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE],
+			LerPdfDaSimulacao: [Papel.CORRESPONDENTE],
+			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			if (!('name' in entry.instance)) continue

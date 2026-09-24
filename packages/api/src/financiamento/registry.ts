@@ -18,6 +18,7 @@ import {
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	BaixarPdfDaSimulacao,
 	IniciarPdfDaSimulacao,
 	LerPdfDaSimulacao,
 	ListarPendencias,
@@ -34,6 +35,7 @@ import {
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirProcessoCaixa, instance: AbrirProcessoCaixa },
 	{ token: IniciarPdfDaSimulacao, instance: IniciarPdfDaSimulacao },
+	{ token: BaixarPdfDaSimulacao, instance: BaixarPdfDaSimulacao },
 	{ token: LerPdfDaSimulacao, instance: LerPdfDaSimulacao },
 	{ token: RegistrarSimulacao, instance: RegistrarSimulacao },
 	{ token: RegistrarEnvioACaixa, instance: RegistrarEnvioACaixa },

@@ -2,6 +2,7 @@ import type { RouteRegistrar } from '@shared/http/App'
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	BaixarPdfDaSimulacao,
 	IniciarPdfDaSimulacao,
 	LerPdfDaSimulacao,
 	ListarPendencias,
@@ -35,6 +36,8 @@ export const ERROS_FINANCIAMENTO = {
 	PDF_NAO_ENVIADO: 409,
 	PDF_JA_USADO: 409,
 	ARQUIVO_ACIMA_DO_LIMITE: 422,
+	PDF_DA_SIMULACAO_INEXISTENTE: 404,
+	ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO: 409,
 }
 export const rotasInternas: RouteRegistrar = rota => {
 	const opcoes = { erros: ERROS_FINANCIAMENTO }
@@ -51,4 +54,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/processos-caixa/:id/retornos', RegistrarRetorno, { ...opcoes, status: 201 })
 	rota.patch('/processos-caixa/:id/retornos/:retornoId/resolucao', ResolverPendencia, opcoes)
 	rota.post('/processos-caixa/:id/contrato-assinado', RegistrarContratoAssinado, opcoes)
+	/**
+	 * O PDF da simulação. **Não** é o `/documentos/:id/download` do C07: sem finalidade e sem carimbo,
+	 * de propósito (ver `BaixarPdfDaSimulacao`). POST, como o do C07, porque deixa evento.
+	 */
+	rota.post('/simulacoes/:id/pdf', BaixarPdfDaSimulacao, { ...opcoes, resposta: 'arquivo' })
 }
