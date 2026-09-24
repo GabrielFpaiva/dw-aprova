@@ -12,6 +12,8 @@ export interface BotaoProps {
 	compacto?: boolean
 	/** Pinta só o texto, sem mexer na borda — o "Cancelar" da B05. */
 	tom?: 'danger'
+	/** Por que está desligado (vai no `title`): pedido antigo na B08, sem negociação na B09. */
+	dica?: string
 	children: ReactNode
 }
 
@@ -23,6 +25,7 @@ export function Botao({
 	desabilitado,
 	compacto,
 	tom,
+	dica,
 	children,
 }: BotaoProps) {
 	return (
@@ -35,6 +38,7 @@ export function Botao({
 			data-tom={tom}
 			onClick={aoClicar}
 			disabled={desabilitado}
+			title={dica}
 		>
 			{Icone ? <Icone size={18} /> : null}
 			{children}

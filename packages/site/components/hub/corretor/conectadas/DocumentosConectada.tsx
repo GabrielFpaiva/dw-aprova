@@ -241,6 +241,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
 			limiteDeArquivoMb={limiteDeArquivoMb}
 			telefone={telefone}
+			dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
 			prazo={
 				expirado
 					? 'Alguns documentos já saíram do seu acesso'

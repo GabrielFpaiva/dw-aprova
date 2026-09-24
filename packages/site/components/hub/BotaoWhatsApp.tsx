@@ -12,11 +12,17 @@ export interface BotaoWhatsAppProps {
 
 /**
  * O WhatsApp do cliente (spec do Hub sem admin, Telas → Corretor; fase 1E, decisão 3). Sem telefone
- * utilizável não há botão: o `link` vira travessão, como a linha sem telefone da B04.
+ * utilizável não há botão: no cabeçalho a tela diz "sem telefone cadastrado", como a spec pede, e
+ * na lista (`link`) fica o travessão do pen.
  */
 export function BotaoWhatsApp({ telefone, forma = 'botao' }: BotaoWhatsAppProps) {
 	const href = linkDoWhatsApp(telefone)
-	if (!href) return forma === 'link' ? <span>—</span> : null
+	if (!href)
+		return forma === 'link' ? (
+			<span>—</span>
+		) : (
+			<span className="dwhub-sem-telefone">sem telefone cadastrado</span>
+		)
 	return forma === 'link' ? (
 		<a className="dwhub-link-whatsapp" href={href} target="_blank" rel="noopener noreferrer">
 			<MessageCircle size={17} />

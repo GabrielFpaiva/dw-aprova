@@ -2766,3 +2766,10 @@ button.dwhub-painel-acao {
 .dwhub-regra[data-respiro="16"] {
 	padding: 16px;
 }
+
+/* Cabeçalho da B08/B09 sem telefone: o texto da spec no lugar do botão de WhatsApp. */
+.dwhub-sem-telefone {
+	color: var(--text-secondary);
+	font-size: 14px;
+	white-space: nowrap;
+}

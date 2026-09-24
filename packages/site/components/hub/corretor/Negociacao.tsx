@@ -71,28 +71,26 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			>
 				<BotaoWhatsApp telefone={props.telefone} />
 				{props.acoes.trocar === 'oculto' ? null : (
-					<span title={props.acoes.trocar === 'desligado' ? props.dicaDesligado : undefined}>
-						<Botao
-							variante="secundario"
-							icone={Repeat}
-							desabilitado={props.acoes.trocar === 'desligado'}
-							aoClicar={props.aoTrocar}
-						>
-							Trocar unidade
-						</Botao>
-					</span>
+					<Botao
+						variante="secundario"
+						icone={Repeat}
+						desabilitado={props.acoes.trocar === 'desligado'}
+						dica={props.acoes.trocar === 'desligado' ? props.dicaDesligado : undefined}
+						aoClicar={props.aoTrocar}
+					>
+						Trocar unidade
+					</Botao>
 				)}
 				{props.acoes.cancelar === 'oculto' ? null : (
-					<span title={props.acoes.cancelar === 'desligado' ? props.dicaDesligado : undefined}>
-						<Botao
-							variante="secundario"
-							icone={CircleX}
-							desabilitado={props.acoes.cancelar === 'desligado'}
-							aoClicar={props.aoCancelar}
-						>
-							Cancelar negociação
-						</Botao>
-					</span>
+					<Botao
+						variante="secundario"
+						icone={CircleX}
+						desabilitado={props.acoes.cancelar === 'desligado'}
+						dica={props.acoes.cancelar === 'desligado' ? props.dicaDesligado : undefined}
+						aoClicar={props.aoCancelar}
+					>
+						Cancelar negociação
+					</Botao>
 				)}
 				{props.acoes.avisarDesistencia ? (
 					<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>

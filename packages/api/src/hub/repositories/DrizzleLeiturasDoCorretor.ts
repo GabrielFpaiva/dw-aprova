@@ -614,14 +614,6 @@ export async function negociacaoEhDele(corretorId: string, id: string): Promise<
 }
 
 /**
- * Os dois blocos que só a B08 mostra: o que o correspondente registrou no processo vivo, e a
- * pendência aberta com o corretor.
- *
- * Pendência é documento devolvido **em aberto** — da negociação ou, sem negociação, do onboarding
- * do cliente dela, se ela estiver ativa (fora dela não há onde reanexar). É o "Solicitar correção" da C03, e a única coisa no domínio que espera uma ação
- * do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
- */
-/**
  * A etapa crua da negociação e o telefone do cliente — o que a B08 precisa para decidir os botões
  * e montar o WhatsApp (fase 1E). A negociação existe: `negociacaoEhDele` já respondeu.
  */
@@ -638,6 +630,15 @@ export async function etapaETelefone(
 	return linha
 }
 
+/**
+ * Os dois blocos que só a B08 mostra: o que o correspondente registrou no processo vivo, e a
+ * pendência aberta com o corretor.
+ *
+ * Pendência é documento devolvido **em aberto** — da negociação ou, sem negociação, do onboarding
+ * do cliente dela, se ela estiver ativa (fora dela não há onde reanexar). É o "Solicitar correção"
+ * da C03, e a única coisa no domínio que espera uma ação do corretor dentro da negociação. Quando
+ * houver outra fonte, ela entra aqui.
+ */
 export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null

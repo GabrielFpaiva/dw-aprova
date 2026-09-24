@@ -63,6 +63,8 @@ export interface DocumentosDoClienteProps {
 	/** O arquivo já escolhido; null enquanto não há. */
 	arquivo: string | null
 	anexando?: boolean
+	/** Sem negociação ativa, o anexo não tem onde pendurar: o botão desliga com esta dica. */
+	dicaSemNegociacao?: string
 	erro?: string
 	aoAgir?: (tipo: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
@@ -125,7 +127,8 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 							<Botao
 								variante="primario"
 								icone={Paperclip}
-								desabilitado={!props.arquivo || props.anexando}
+								desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
+								dica={props.dicaSemNegociacao}
 								aoClicar={props.aoAnexar}
 							>
 								{props.anexando ? 'Anexando…' : 'Anexar ao processo'}
