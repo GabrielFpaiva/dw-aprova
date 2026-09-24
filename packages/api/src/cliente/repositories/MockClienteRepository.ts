@@ -65,6 +65,14 @@ export class MockClienteRepository extends ClienteRepository {
 	}
 
 	/** Sem concorrência de verdade aqui: o mock só precisa respeitar a mesma regra do CPF. */
+	async atribuirCorretorSeVazio(clienteId: string, corretorId: string): Promise<boolean> {
+		const cliente = await this.findById(clienteId)
+		if (!cliente || cliente.corretorId) return false
+		cliente.atribuirCorretor(corretorId)
+		await this.save(cliente)
+		return true
+	}
+
 	async insertOrFind(cliente: Cliente): Promise<Cliente> {
 		const existente = await this.findByCpf(cliente.cpf.value)
 		if (existente) return existente

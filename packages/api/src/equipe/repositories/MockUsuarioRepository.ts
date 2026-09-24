@@ -34,6 +34,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 		return this.findById(id)
 	}
 
+	async findByIdCompartilhado(id: string): Promise<Usuario | null> {
+		return this.findById(id)
+	}
+
 	async findByEmail(email: string): Promise<Usuario | null> {
 		for (const pessoa of this.registros.values()) {
 			if (pessoa.email === email) return copiar(pessoa)

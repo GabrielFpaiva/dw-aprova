@@ -67,13 +67,15 @@ export class IdentificarCliente extends Handler<
 			const existente = await this.clienteRepository.findByCpf(input.cpf, transaction)
 
 			if (existente) {
-				const corretorId = existente.corretorId
+				const escolhido = existente.corretorId
 					? null
 					: await this.corretor(input.codigoCorretor, ctx, transaction)
-				if (corretorId) {
-					existente.atribuirCorretor(corretorId)
-					await this.clienteRepository.save(existente, transaction)
-				}
+				/** Só grava — e só audita — se ninguém deu corretor a este cliente nesse meio-tempo. */
+				const corretorId =
+					escolhido &&
+					(await this.clienteRepository.atribuirCorretorSeVazio(existente.id.value, escolhido, transaction))
+						? escolhido
+						: null
 				await this.auditar(transaction, ctx, {
 					entidade: 'cliente',
 					entidadeId: existente.id.value,

@@ -4,7 +4,7 @@ import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { verificarTokenDeCliente } from '@shared/auth'
-import { db } from '@shared/db/drizzle'
+import { db, pool } from '@shared/db/drizzle'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CORRETOR_ID,
@@ -216,6 +216,52 @@ describe('IdentificarCliente', () => {
 			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
 
 			expect(await corretorDe(clienteId)).toBeUndefined()
+		})
+
+		/** O código só tem maiúsculas; o link digitado ou colado pode chegar em minúsculas. */
+		it('o código do link vale em minúsculas', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
+			// Com carga, a distribuição nunca o escolheria: só o código leva a ele.
+			await criarLead({ clienteId: (await criarCliente({ corretorId: OUTRO_CORRETOR })).id })
+
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: ' abc234 ' })
+
+			expect(await corretorDe(clienteId)).toBe(OUTRO_CORRETOR)
+		})
+
+		it('a atribuição não sobrescreve um corretor gravado entre a leitura e ela', async () => {
+			const cliente = Cliente.create({ cpf: CPF_VALIDO, corretorId: CORRETOR_ID })
+			await repository.save(cliente)
+
+			const atribuiu = await db.transaction(tx =>
+				repository.atribuirCorretorSeVazio(cliente.id.value, OUTRO_CORRETOR, tx),
+			)
+
+			expect(atribuiu).toBe(false)
+			expect(await corretorDe(cliente.id.value)).toBe(CORRETOR_ID)
+		})
+
+		/**
+		 * Review da #80: o corretor escolhido sai enquanto o app abre. Sem travar e reconferir, o
+		 * trigger da 0038 recusaria a gravação e a primeira tela do app responderia 500.
+		 */
+		it('o corretor escolhido saindo ao mesmo tempo: o cliente vai para o próximo, sem erro', async () => {
+			await criarLead({ clienteId: (await criarCliente({ corretorId: CORRETOR_ID })).id })
+			const saida = await pool.connect()
+			try {
+				await saida.query('begin')
+				await saida.query('select id from usuario where id = $1 for update', [OUTRO_CORRETOR])
+				await saida.query('update usuario set ativo = false where id = $1', [OUTRO_CORRETOR])
+
+				const abertura = identificarCliente.execute({ cpf: CPF_VALIDO })
+				await new Promise(resolve => setTimeout(resolve, 300))
+				await saida.query('commit')
+				const { clienteId } = await abertura
+
+				expect(await corretorDe(clienteId)).toBe(CORRETOR_ID)
+			} finally {
+				saida.release()
+			}
 		})
 	})
 })

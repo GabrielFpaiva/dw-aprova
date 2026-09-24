@@ -9,7 +9,8 @@ import { z } from 'zod'
 
 export const EscolherCorretorInputSchema = z.object({
 	/** O código do link por onde o cliente chegou, quando chegou por um. */
-	codigoCorretor: z.string().min(1).max(16).optional(),
+	/** O código só tem maiúsculas; o link digitado ou colado pode chegar em minúsculas ou com espaço. */
+	codigoCorretor: z.string().trim().toUpperCase().pipe(z.string().min(1).max(16)).optional(),
 })
 
 export const EscolherCorretorOutputSchema = z.object({
@@ -49,17 +50,31 @@ export class EscolherCorretor extends Handler<
 		/** Link velho de quem saiu não deixa o cliente sem corretor: cai na distribuição. */
 		if (input.codigoCorretor) {
 			const doLink = await this.usuarioRepository.findByCodigoCorretor(input.codigoCorretor, ctx.tx)
-			if (doLink?.ativo && doLink.papel === Papel.CORRETOR) return { corretorId: doLink.id.value }
+			if (doLink && (await this.segueAtivo(doLink.id.value, ctx))) return { corretorId: doLink.id.value }
 		}
 
-		const ids = (await this.usuarioRepository.findCorretoresAtivos(ctx.tx)).map(pessoa => pessoa.id.value)
-		if (ids.length === 0) return { corretorId: null }
-
+		let ids = (await this.usuarioRepository.findCorretoresAtivos(ctx.tx)).map(pessoa => pessoa.id.value)
 		const carga = await this.carteira.emAtendimento(ids, ctx.tx)
-		const menor = Math.min(...ids.map(id => carga.get(id) ?? 0))
-		const empatados = ids.filter(id => (carga.get(id) ?? 0) === menor)
+		while (ids.length > 0) {
+			const menor = Math.min(...ids.map(id => carga.get(id) ?? 0))
+			const empatados = ids.filter(id => (carga.get(id) ?? 0) === menor)
+			/** Sorteio pelo mesmo motivo do `EscolherCorrespondente`: com todos em zero, o primeiro levaria tudo. */
+			const escolhido = empatados[randomInt(empatados.length)] as string
+			if (await this.segueAtivo(escolhido, ctx)) return { corretorId: escolhido }
+			ids = ids.filter(id => id !== escolhido)
+		}
+		return { corretorId: null }
+	}
 
-		/** Sorteio pelo mesmo motivo do `EscolherCorrespondente`: com todos em zero, o primeiro levaria tudo. */
-		return { corretorId: empatados[randomInt(empatados.length)] as string }
+	/**
+	 * Trava o escolhido para leitura (`for share`) até o fim da transação de quem chamou e reconfere
+	 * (review da #80). Uma saída em andamento termina antes; se ela o desativou, o próximo da fila
+	 * atende — em vez de o trigger da 0038 recusar a gravação e a primeira tela do app dar 500.
+	 */
+	private async segueAtivo(id: string, ctx: ExecutionContext): Promise<boolean> {
+		const pessoa = ctx.tx
+			? await this.usuarioRepository.findByIdCompartilhado(id, ctx.tx)
+			: await this.usuarioRepository.findById(id)
+		return pessoa?.ativo === true && pessoa.papel === Papel.CORRETOR
 	}
 }
