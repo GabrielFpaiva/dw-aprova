@@ -325,4 +325,30 @@ describe('hub · C02 processo do correspondente', () => {
 		},
 		LENTO,
 	)
+	it('duas simulações no mesmo instante: a vigente é a de maior id (decisão 12)', async () => {
+		const { p } = await processo('SIMULACAO')
+		const em = diasAtras(1, AGORA)
+		await criarSimulacao({
+			id: '00000000-0000-4000-8000-000000000001',
+			processoId: p.id,
+			registradaPor: CORRESPONDENTE_ID,
+			registradaEm: em,
+		})
+		await criarSimulacao({
+			id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
+			processoId: p.id,
+			registradaPor: CORRESPONDENTE_ID,
+			registradaEm: em,
+		})
+		const { simulacoes } = await ler(p.id)
+		expect(simulacoes.find(s => s.vigente)?.id).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff')
+		expect(simulacoes.map(s => s.id)).toEqual([
+			'ffffffff-ffff-4fff-bfff-ffffffffffff',
+			'00000000-0000-4000-8000-000000000001',
+		])
+	})
+	it('traz o limite de arquivo da G05, para a C04 escrever "PDF · até N MB"', async () => {
+		const { p } = await processo('SIMULACAO')
+		expect((await ler(p.id)).limiteDeArquivoMb).toBe(10)
+	})
 })

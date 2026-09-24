@@ -31,7 +31,6 @@ interface DetalheLido {
 		rendaConsiderada: string
 		entrada: string
 		subsidio: string
-		fgts: string
 		valorFinanciado: string
 		prazoMeses: number
 		parcelaEstimada: string
@@ -114,7 +113,6 @@ export function ProcessoConectada({ id, iniciais }: { id: string; iniciais: stri
 								{ rotulo: 'Renda considerada', valor: dinheiro(sim.rendaConsiderada) },
 								{ rotulo: 'Entrada', valor: dinheiro(sim.entrada) },
 								{ rotulo: 'Subsídio', valor: dinheiro(sim.subsidio) },
-								{ rotulo: 'FGTS', valor: dinheiro(sim.fgts) },
 								{ rotulo: 'Valor financiado', valor: dinheiro(sim.valorFinanciado) },
 								{ rotulo: 'Prazo', valor: `${sim.prazoMeses} meses` },
 								{ rotulo: 'Parcela estimada', valor: dinheiro(sim.parcelaEstimada) },

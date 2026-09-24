@@ -37,6 +37,7 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 		analise: z.object({ desdeEm: z.date().nullable(), ultimoRetornoEm: z.date().nullable() }),
 	}),
 	acoes: z.array(z.enum(ACOES_DO_PROCESSO)),
+	limiteDeArquivoMb: z.number(),
 	simulacoes: z.array(
 		z.object({
 			id: z.string(),
@@ -46,7 +47,6 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 			rendaConsiderada: z.string(),
 			entrada: z.string(),
 			subsidio: z.string(),
-			fgts: z.string(),
 			valorFinanciado: z.string(),
 			prazoMeses: z.number(),
 			parcelaEstimada: z.string(),

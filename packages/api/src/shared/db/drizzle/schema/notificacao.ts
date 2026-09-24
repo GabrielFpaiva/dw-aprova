@@ -30,6 +30,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * corretor. É o interruptor que sobrevive na C06, e desligável como os outros.
 	 */
 	'PROCESSO_ATRIBUIDO',
+	/**
+	 * A simulação do processo ficou pronta: o corretor da negociação é avisado de cada uma registrada
+	 * (spec `2026-09-24-simulacao-pdf-caixa-design.md`, decisão 10). Desligável como os outros.
+	 */
+	'SIMULACAO_PRONTA',
 ])
 
 /**

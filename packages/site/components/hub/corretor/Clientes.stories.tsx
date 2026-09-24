@@ -89,3 +89,17 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 		],
 	},
 }
+
+/**
+ * O selo "Simulação pronta" (spec da simulação por PDF, §5): o processo vivo está em `SIMULACAO`.
+ * No pen é a `n4Lt8X`, cópia da `nHnV7` com o selo trocado na primeira linha.
+ */
+export const ComSimulacaoPronta: StoryObj<typeof ClientesDoCorretor> = {
+	parameters: { fidelity: { pen: 'n4Lt8X', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		clientes: (Padrao.args?.clientes ?? []).map((c, i) =>
+			i === 0 ? { ...c, etapa: 'SIMULACAO_PRONTA' } : c,
+		),
+	},
+}

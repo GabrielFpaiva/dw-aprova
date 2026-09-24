@@ -15,6 +15,8 @@ import {
 	criarInteresse,
 	criarLead,
 	criarNegociacao,
+	criarProcesso,
+	criarSimulacao,
 	criarSolicitacao,
 	criarUnidade,
 	OUTRO_CORRETOR,
@@ -128,6 +130,29 @@ describe('hub · B04 carteira do corretor', () => {
 
 		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
 		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
+	})
+
+	describe('simulação pronta (spec da simulação por PDF, §5)', () => {
+		const comProcesso = async (etapa: 'SIMULACAO' | 'DOCUMENTACAO_ENVIADA') => {
+			const { negociacao } = await comNegociacao('Com simulação')
+			const processo = await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa,
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			await criarSimulacao({ processoId: processo.id, registradaPor: CORRESPONDENTE_ID })
+		}
+		it('o processo em simulação vira "Simulação pronta", na aba em negociação', async () => {
+			await comProcesso('SIMULACAO')
+			const { contagem, clientes } = await ler()
+			expect(clientes.map(c => c.etapa)).toEqual(['SIMULACAO_PRONTA'])
+			expect(contagem.EM_NEGOCIACAO).toBe(1)
+			expect((await ler({ aba: 'EM_NEGOCIACAO' })).clientes).toHaveLength(1)
+		})
+		it('enviado à Caixa, some sozinho e volta a ser financiamento', async () => {
+			await comProcesso('DOCUMENTACAO_ENVIADA')
+			expect((await ler()).clientes.map(c => c.etapa)).toEqual(['FINANCIAMENTO'])
+		})
 	})
 
 	it('a aba filtra a lista e não a contagem', async () => {

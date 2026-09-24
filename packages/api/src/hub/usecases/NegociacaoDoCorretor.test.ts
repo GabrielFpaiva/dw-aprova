@@ -116,6 +116,59 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(financiamento?.entrada).toBe('42000.00')
 	})
 
+	describe('a simulação no bloco do financiamento (spec da simulação por PDF, §5)', () => {
+		const emSimulacao = async () => {
+			const { negociacao } = await negociacaoDele()
+			const processo = await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'SIMULACAO',
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			return { negociacao, processo }
+		}
+		it('traz a vigente e se ela tem o PDF; no empate de instante, a de maior id', async () => {
+			const { negociacao, processo } = await emSimulacao()
+			const em = new Date('2026-09-20T12:00:00Z')
+			await criarSimulacao({
+				id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
+				processoId: processo.id,
+				registradaPor: CORRESPONDENTE_ID,
+				registradaEm: em,
+				parcelaEstimada: '2000.00',
+				dataSimulacao: '2026-09-18',
+				pdfChave: `simulacao/${processo.id}/${crypto.randomUUID()}.pdf`,
+				pdfTipo: 'application/pdf',
+				pdfTamanhoBytes: 1000,
+			})
+			await criarSimulacao({
+				id: '00000000-0000-4000-8000-000000000001',
+				processoId: processo.id,
+				registradaPor: CORRESPONDENTE_ID,
+				registradaEm: em,
+				parcelaEstimada: '1000.00',
+			})
+			const { financiamento } = await ler(negociacao.id)
+			expect(financiamento?.simulacao).toEqual({
+				id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
+				registradaEm: em,
+				dataSimulacao: '2026-09-18',
+				temPdf: true,
+			})
+			expect(financiamento?.parcelaEstimada).toBe('2000.00')
+		})
+		it('a simulação de antes do PDF: temPdf falso', async () => {
+			const { negociacao, processo } = await emSimulacao()
+			await criarSimulacao({ processoId: processo.id, registradaPor: CORRESPONDENTE_ID })
+			const { simulacao } = (await ler(negociacao.id)).financiamento ?? {}
+			expect(simulacao?.temPdf).toBe(false)
+			expect(simulacao?.dataSimulacao).toBeNull()
+		})
+		it('processo sem simulação: simulacao nula', async () => {
+			const { negociacao } = await emSimulacao()
+			expect((await ler(negociacao.id)).financiamento?.simulacao).toBeNull()
+		})
+	})
+
 	it('sem processo aberto, o bloco do financiamento é null', async () => {
 		const { negociacao } = await negociacaoDele()
 

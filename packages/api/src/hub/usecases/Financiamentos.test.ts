@@ -223,6 +223,27 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 		])
 	})
 
+	it('o detalhe: no empate de instante, a simulação vigente é a de maior id (decisão 12)', async () => {
+		const { p } = await processo('Ana Paula Santos', 'SIMULACAO', 1)
+		const em = diasAtras(2, AGORA)
+		// O de maior id primeiro: sem desempate, a varredura do índice devolveria o último inserido.
+		await criarSimulacao({
+			id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
+			processoId: p.id,
+			registradaPor: CORRESPONDENTE_ID,
+			registradaEm: em,
+			parcelaEstimada: '2000.00',
+		})
+		await criarSimulacao({
+			id: '00000000-0000-4000-8000-000000000001',
+			processoId: p.id,
+			registradaPor: CORRESPONDENTE_ID,
+			registradaEm: em,
+			parcelaEstimada: '1000.00',
+		})
+		expect((await detalhar(p.id)).simulacao?.parcelaEstimada).toBe('2000.00')
+	})
+
 	it('para o correspondente, a fila e os indicadores são só dos processos dele; o admin vê todos', async () => {
 		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
 		const { p: meu } = await processo('Meu', 'PENDENCIA', 3)

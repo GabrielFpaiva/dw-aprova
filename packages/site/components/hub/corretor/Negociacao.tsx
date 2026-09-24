@@ -1,4 +1,14 @@
-import { CircleArrowRight, CircleX, FileCheck, Paperclip, Repeat, Stamp, TriangleAlert } from 'lucide-react'
+import {
+	CircleArrowRight,
+	CircleX,
+	Download,
+	Eye,
+	FileCheck,
+	Paperclip,
+	Repeat,
+	Stamp,
+	TriangleAlert,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
 import { Abas } from '../Abas'
@@ -51,6 +61,11 @@ export interface NegociacaoDoCorretorProps {
 	aoRegistrarContrato?: () => void
 	/** Uma ação do financiamento no ar: os dois botões desligam. */
 	enviandoFinanciamento?: boolean
+	/**
+	 * O PDF da simulação vigente, quando ela tem um (spec da simulação por PDF, §5): "Ver PDF" abre
+	 * numa aba e "Baixar PDF" salva. Sem finalidade e sem carimbo — não é o C07.
+	 */
+	pdfDaSimulacao?: { aoVer?: () => void; aoBaixar?: () => void; abrindo?: boolean }
 	/** O erro de uma ação da tela, no aviso flutuante (`mensagemDoErro`). */
 	erro?: string
 	aoAnexar?: () => void
@@ -134,6 +149,26 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 							{props.financiamento ? (
 								<>
 									<ListaDados dados={props.financiamento} />
+									{props.pdfDaSimulacao ? (
+										<div className="dwhub-pendencia" data-continua>
+											<Botao
+												variante="secundario"
+												icone={Eye}
+												desabilitado={props.pdfDaSimulacao.abrindo}
+												aoClicar={props.pdfDaSimulacao.aoVer}
+											>
+												Ver PDF
+											</Botao>
+											<Botao
+												variante="secundario"
+												icone={Download}
+												desabilitado={props.pdfDaSimulacao.abrindo}
+												aoClicar={props.pdfDaSimulacao.aoBaixar}
+											>
+												Baixar PDF
+											</Botao>
+										</div>
+									) : null}
 									{props.acoes.registrarContrato ? (
 										<div className="dwhub-pendencia" data-continua>
 											<Botao

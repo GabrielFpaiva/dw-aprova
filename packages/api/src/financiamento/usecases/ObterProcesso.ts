@@ -8,7 +8,7 @@ import { z } from 'zod'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
 import { carregarProcesso } from './carregarProcesso'
-import { IdInput, ProcessoOutput, RetornoOutput, SimulacaoOutput } from './schemas'
+import { IdInput, ProcessoOutput, RetornoOutput, SimulacaoOutput, simulacaoParaSaida } from './schemas'
 
 const Input = IdInput
 const Output = z.object({
@@ -21,7 +21,11 @@ const Output = z.object({
 export class ObterProcesso extends Handler<typeof Input, typeof Output> {
 	readonly name = 'obter_processo'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	/**
+	 * O corretor alcança os processos das negociações dele, para ver a simulação e o PDF (Gabriel, 23/09).
+	 * Fora do recorte, `carregarProcesso` responde `PROCESSO_NAO_ENCONTRADO`, nunca 403.
+	 */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(
@@ -40,8 +44,8 @@ export class ObterProcesso extends Handler<typeof Input, typeof Output> {
 			const retornos = await this.retornos.listarDoProcesso(p.id.value, tx)
 			return {
 				processo: p.toProps(),
-				simulacaoVigente: simulacoes[0]?.toProps() ?? null,
-				simulacoes: simulacoes.map(s => s.toProps()),
+				simulacaoVigente: simulacoes[0] ? simulacaoParaSaida(simulacoes[0]) : null,
+				simulacoes: simulacoes.map(simulacaoParaSaida),
 				retornos: retornos.map(r => r.toProps()),
 			}
 		})
