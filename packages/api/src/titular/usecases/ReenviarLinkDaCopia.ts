@@ -106,14 +106,7 @@ export class ReenviarLinkDaCopia extends Handler<
 				// Relido aqui, depois da geração: o e-mail pode ter sido corrigido enquanto ela rodava.
 				const para = await emailAtual(this.clientes, pedido.clienteId.value, tx)
 				const substituida = gerada ? pedido.registrarCopia(gerada, usuario.id, agora) : null
-				pedido.registrarLinkReenviado(usuario.id, agora)
-				await this.pedidos.save(pedido, tx)
-				await this.auditar(tx, ctx, {
-					entidade: 'pedido_titular',
-					entidadeId: pedido.id.value,
-					clienteId: pedido.clienteId.value,
-					dados: { regerada: gerada !== null },
-				})
+				if (gerada) await this.pedidos.save(pedido, tx)
 				return { viva: pedido.exigirCopiaViva(agora), para, substituida }
 			}))
 		} catch (erro) {
@@ -122,15 +115,30 @@ export class ReenviarLinkDaCopia extends Handler<
 		}
 		if (substituida) await descartarCopia(this.copias, [substituida.chavePdf, substituida.chaveZip])
 
-		return {
-			regerada: gerada !== null,
-			expiraEm: viva.expiraEm,
-			envio: await this.mandar(para, viva, ctx),
-		}
+		/**
+		 * O reenvio só entra no histórico depois do envio, com o resultado: antes, um e-mail que não
+		 * saía ficava registrado como "link reenviado", e cada nova tentativa somava outro (review do
+		 * Codex no #74). É o mesmo modelo da resposta, que grava `FALHOU` quando o e-mail não chega.
+		 */
+		const envio = await this.mandar(input.id, para, viva, ctx)
+		await this.withTransaction(ctx, async tx => {
+			const pedido = await carregarPedido(this.pedidos, input.id, tx)
+			pedido.registrarLinkReenviado(usuario.id, envio, agora)
+			await this.pedidos.save(pedido, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'pedido_titular',
+				entidadeId: pedido.id.value,
+				clienteId: pedido.clienteId.value,
+				dados: { regerada: gerada !== null, envio },
+			})
+		})
+
+		return { regerada: gerada !== null, expiraEm: viva.expiraEm, envio }
 	}
 
-	/** Depois do commit, e nunca lança: o reenvio já está no histórico. */
+	/** Fora de transação, e nunca lança: o resultado é o que o histórico grava logo depois. */
 	private async mandar(
+		pedidoId: string,
 		para: string,
 		viva: CopiaDoPedido,
 		ctx: ExecutionContext,
@@ -138,7 +146,12 @@ export class ReenviarLinkDaCopia extends Handler<
 		if (ctx.tx) return EnvioResposta.PENDENTE
 		try {
 			const links = await linksDaCopia(this.copias, viva)
-			return await this.resposta.enviar({ para, texto: TEXTO_DO_REENVIO_DO_LINK, links })
+			return await this.resposta.enviar({
+				para,
+				texto: TEXTO_DO_REENVIO_DO_LINK,
+				links,
+				idDoEnvio: `titular/${pedidoId}/reenvio-de-link`,
+			})
 		} catch {
 			return EnvioResposta.FALHOU
 		}

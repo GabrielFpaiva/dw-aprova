@@ -433,10 +433,19 @@ describe('PedidoDoTitular · cópia dos dados', () => {
 			dados: { canal: 'TELEFONE' },
 		})
 		// O primeiro link vai com a resposta; reenviar antes dela não existe.
-		expect(erro(() => p.registrarLinkReenviado(ADMIN, AGORA))).toBe('PEDIDO_EM_ESTADO_INVALIDO')
+		expect(erro(() => p.registrarLinkReenviado(ADMIN, EnvioResposta.ENVIADO, AGORA))).toBe(
+			'PEDIDO_EM_ESTADO_INVALIDO',
+		)
 		p.responder('segue', { canal: CanalResposta.TELEFONE }, ADMIN, AGORA)
-		p.registrarLinkReenviado(ADMIN, AGORA)
-		expect(p.eventosNovos.at(-1)?.tipo).toBe(TipoEventoPedido.LINK_REENVIADO)
+		// O reenvio entra no histórico com o que aconteceu com o e-mail (review do Codex no #74).
+		p.registrarLinkReenviado(ADMIN, EnvioResposta.ENVIADO, AGORA)
+		expect(p.eventosNovos.at(-1)).toMatchObject({
+			tipo: TipoEventoPedido.LINK_REENVIADO,
+			texto: null,
+			dados: { envio: 'ENVIADO' },
+		})
+		p.registrarLinkReenviado(ADMIN, EnvioResposta.FALHOU, AGORA)
+		expect(p.eventosNovos.at(-1)?.dados).toEqual({ envio: 'FALHOU' })
 		expect(erro(() => emAnalise(TipoPedido.COPIA).registrarLinkCopiado(ADMIN, AGORA))).toBe(
 			'COPIA_NAO_GERADA',
 		)

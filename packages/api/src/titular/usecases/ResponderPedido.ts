@@ -19,7 +19,7 @@ import { LeiturasDaCopia, PedidoDoTitularRepository } from '@titular/repositorie
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
-import { entregaPara, entregarResposta, RespostaEnviadaSchema } from './entregarResposta'
+import { entregaPara, entregarResposta, envioDaResposta, RespostaEnviadaSchema } from './entregarResposta'
 import { descartarCopia, montarESubirCopia, type OficinaDaCopia } from './montarCopia'
 
 /**
@@ -126,7 +126,7 @@ export class ResponderPedido extends Handler<
 			this.pedidos,
 			this.resposta,
 			pedido.id.value,
-			{ para, texto: input.texto },
+			{ para, texto: input.texto, idDoEnvio: envioDaResposta(pedido.id.value) },
 			ctx,
 			this.daCopia(pedido),
 		)

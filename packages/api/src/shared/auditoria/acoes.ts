@@ -157,7 +157,7 @@ export const DADOS_POR_ACAO = {
 	reenviar_resposta_ao_titular: z.object({}),
 	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram
 	gerar_copia_do_titular: z.object({ secoes: z.number(), arquivos: z.number(), faltaram: z.number() }),
-	reenviar_link_da_copia: z.object({ regerada: z.boolean() }),
+	reenviar_link_da_copia: z.object({ regerada: z.boolean(), envio: z.string() }),
 	registrar_link_copiado: z.object({}),
 	expirar_copia_do_titular: z.object({}),
 } as const

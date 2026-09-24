@@ -32,6 +32,12 @@ export function entregaPara(
 }
 
 /**
+ * O envio lógico da resposta de um pedido: a resposta (ou a recusa) e todos os reenvios dela usam
+ * a mesma chave, e o provedor não entrega em dobro o que já tinha aceitado (`RespostaAoTitular`).
+ */
+export const envioDaResposta = (pedidoId: string) => `titular/${pedidoId}/resposta`
+
+/**
  * O e-mail do titular **agora**, lido na transação que grava o envio. Gerar a cópia leva tempo, e o
  * e-mail pode ter sido corrigido nesse meio (é um pedido LGPD de correção, afinal): mandar os links
  * ao endereço lido antes seria entregar os dados a quem o titular disse que não é ele.

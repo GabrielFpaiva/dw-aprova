@@ -19,7 +19,7 @@ import { LeiturasDaCopia, PedidoDoTitularRepository } from '@titular/repositorie
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
-import { emailAtual, entregarResposta, RespostaEnviadaSchema } from './entregarResposta'
+import { emailAtual, entregarResposta, envioDaResposta, RespostaEnviadaSchema } from './entregarResposta'
 import { descartarCopia, montarESubirCopia, type OficinaDaCopia } from './montarCopia'
 
 /** Só a resposta de um pedido de cópia leva links; a recusa sai sem eles. */
@@ -107,7 +107,9 @@ export class ReenviarResposta extends Handler<
 
 				const { motivo, complemento } = enviada.dados as { motivo?: MotivoRecusa; complemento?: string }
 				const recusa = motivo && complemento ? { motivo, complemento } : undefined
-				return { pedido, viva, substituida, envio: { para, texto: enviada.texto, recusa } }
+				// O mesmo envio lógico da resposta: se a primeira tentativa chegou tarde, esta não duplica.
+				const idDoEnvio = envioDaResposta(pedido.id.value)
+				return { pedido, viva, substituida, envio: { para, texto: enviada.texto, recusa, idDoEnvio } }
 			})
 		} catch (erro) {
 			if (nova) await descartarCopia(this.copias, [nova.chavePdf, nova.chaveZip])

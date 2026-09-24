@@ -356,6 +356,11 @@ function historico(d: DetalheLido): ItemDoHistorico[] {
 					tom: respostaEmail === 'FALHOU' ? 'falha' : 'feito',
 					quando: respostaEmail === 'FALHOU' ? 'falhou' : envioEsquecido(d) ? 'pendente' : quando,
 				}
+			// O reenvio é gravado com o resultado do e-mail: o que não chegou aparece como falho.
+			case 'LINK_REENVIADO':
+				return e.dados.envio === 'FALHOU'
+					? { ...base, rotulo: 'Reenvio do link falhou', tom: 'falha' }
+					: { ...base, tom: 'feito' }
 			default:
 				return { ...base, tom: 'feito' }
 		}

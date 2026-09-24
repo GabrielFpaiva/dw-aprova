@@ -507,12 +507,16 @@ export class PedidoDoTitular extends AggregateRoot {
 		}
 	}
 
-	/** O link foi mandado de novo ao e-mail do titular: URL nova, o mesmo arquivo. */
-	registrarLinkReenviado(autorId: string, agora = new Date()): void {
+	/** Uma tentativa de mandar o link de novo ao e-mail do titular (URL nova, o mesmo arquivo), com o resultado. */
+	registrarLinkReenviado(autorId: string, envio: EnvioResposta, agora = new Date()): void {
 		// Antes da resposta não há o que reenviar: o primeiro link vai com ela.
 		this.exigir([EstadoPedido.RESPONDIDO])
-		this.exigirCopiaViva(agora)
-		this.anotar(TipoEventoPedido.LINK_REENVIADO, autorId, agora)
+		/**
+		 * Gravado **depois** do envio, com o resultado: um reenvio que não chegou ao titular fica no
+		 * histórico como falho, e não como um "link reenviado" a cada tentativa (review do Codex no
+		 * #74). A cópia viva foi exigida antes de assinar; aqui só se registra o que aconteceu.
+		 */
+		this.anotar(TipoEventoPedido.LINK_REENVIADO, autorId, agora, null, { envio })
 	}
 
 	/**

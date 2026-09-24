@@ -16,7 +16,7 @@ import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
-import { entregaPara, entregarResposta, RespostaEnviadaSchema } from './entregarResposta'
+import { entregaPara, entregarResposta, envioDaResposta, RespostaEnviadaSchema } from './entregarResposta'
 import { descartarCopia } from './montarCopia'
 
 export const RecusarPedidoInputSchema = z.object({
@@ -84,7 +84,12 @@ export class RecusarPedido extends Handler<typeof RecusarPedidoInputSchema, type
 			this.pedidos,
 			this.resposta,
 			pedido.id.value,
-			{ para, texto: input.texto, recusa: { motivo: input.motivo, complemento: input.complemento } },
+			{
+				para,
+				texto: input.texto,
+				recusa: { motivo: input.motivo, complemento: input.complemento },
+				idDoEnvio: envioDaResposta(pedido.id.value),
+			},
 			ctx,
 		)
 		return { estado: pedido.estado, respostaEmail }
