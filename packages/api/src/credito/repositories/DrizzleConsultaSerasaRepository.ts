@@ -94,7 +94,10 @@ export class DrizzleConsultaSerasaRepository extends ConsultaSerasaRepository {
 	}
 
 	async save(entity: ConsultaSerasa, tx?: Transaction): Promise<void> {
+		// Autor e consentimento entram no `set`: uma tentativa nova sobre `FALHOU` pode trazê-los.
 		const valores = {
+			autorId: entity.autorId,
+			consentimento: entity.consentimento,
 			resultado: entity.resultado,
 			consultadaEm: entity.consultadaEm,
 			validaAte: entity.validaAte,
@@ -106,8 +109,6 @@ export class DrizzleConsultaSerasaRepository extends ConsultaSerasaRepository {
 			.values({
 				id: entity.id.value,
 				cpf: entity.cpf.value,
-				autorId: entity.autorId,
-				consentimento: entity.consentimento,
 				...valores,
 			})
 			.onConflictDoUpdate({ target: consultaSerasa.id, set: valores })

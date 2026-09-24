@@ -46,8 +46,8 @@ export class ConsultaSerasa extends AggregateRoot {
 		private resultadoAtual: ResultadoConsulta,
 		private quando: Date,
 		private ate: Date,
-		readonly autorId: string | null,
-		readonly consentimento: true | null,
+		private autor: string | null,
+		private autorizada: true | null,
 		private vezes: number,
 		private falha: string | null,
 	) {
@@ -129,6 +129,14 @@ export class ConsultaSerasa extends AggregateRoot {
 		return this.ate
 	}
 
+	get autorId(): string | null {
+		return this.autor
+	}
+
+	get consentimento(): true | null {
+		return this.autorizada
+	}
+
 	get tentativas(): number {
 		return this.vezes
 	}
@@ -144,11 +152,18 @@ export class ConsultaSerasa extends AggregateRoot {
 	/**
 	 * Mais uma ida ao bureau para o CPF que ficou sem resposta. Só sobre `FALHOU`: uma consulta
 	 * respondida não é reescrita, e o que muda depois dela é consulta nova, fora da janela.
+	 *
+	 * Autor e consentimento da nova tentativa substituem os da linha só quando vêm preenchidos. A
+	 * `FALHOU` que o app abriu (nulo e nulo) e que um cadastro do Hub do mesmo CPF reconsulta passa
+	 * a mostrar o corretor e a autorização que ele confirmou — é a consulta dele que o bureau
+	 * responde. Já a rotina, que não tem autor nem consentimento, não apaga o que estava lá.
 	 */
-	registrarTentativa(resposta: Resposta): void {
+	registrarTentativa(resposta: Resposta & { autorId?: string | null; consentimento?: true | null }): void {
 		if (this.resultadoAtual !== ResultadoConsulta.FALHOU) {
 			throw new BaseError<DomainErrors>('CONSULTA_JA_RESPONDIDA')
 		}
+		if (resposta.autorId != null) this.autor = resposta.autorId
+		if (resposta.consentimento != null) this.autorizada = resposta.consentimento
 		this.vezes += 1
 		this.resultadoAtual = resposta.resultado
 		this.quando = resposta.em

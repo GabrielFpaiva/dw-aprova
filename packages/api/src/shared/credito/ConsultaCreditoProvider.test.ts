@@ -70,6 +70,26 @@ describe('SerasaConsultaCreditoProvider', () => {
 			Object.assign(process.env, antes)
 		}
 	})
+
+	/**
+	 * A credencial no ambiente não basta: sem o `fetch`, declarar-se configurado faria todo cadastro
+	 * cair em `FALHOU`. O dia em que o `consultar` existir, este teste muda junto.
+	 */
+	it('com a credencial mas sem o contrato, não se declara configurado', () => {
+		const chaves = ['SERASA_API_URL', 'SERASA_CLIENT_ID', 'SERASA_CLIENT_SECRET'] as const
+		const antes = Object.fromEntries(chaves.map(chave => [chave, process.env[chave]]))
+		process.env.SERASA_API_URL = 'https://serasa.invalido'
+		process.env.SERASA_CLIENT_ID = 'id-de-teste'
+		process.env.SERASA_CLIENT_SECRET = 'segredo-de-teste'
+		try {
+			expect(new SerasaConsultaCreditoProvider().configurado).toBe(false)
+		} finally {
+			for (const chave of chaves) {
+				if (antes[chave] === undefined) delete process.env[chave]
+				else process.env[chave] = antes[chave]
+			}
+		}
+	})
 })
 
 describe('ehFalhaDoBureau', () => {

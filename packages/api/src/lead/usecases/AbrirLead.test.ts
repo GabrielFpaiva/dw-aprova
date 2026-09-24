@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
@@ -10,6 +13,8 @@ import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { consultaSerasa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -21,6 +26,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { AbrirLead } from './AbrirLead'
 
 const CPF_A = '52998224725'
@@ -42,7 +48,7 @@ describe('AbrirLead', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, CREDITO_REGISTRY],
 			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)
@@ -140,6 +146,46 @@ describe('AbrirLead', () => {
 		)
 
 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+	})
+
+	/**
+	 * O cliente do Hub cuja consulta ficou sem resposta: a jornada nasce em `CPF_INFORMADO` e a
+	 * `FALHOU` fica pendente. Esgotado o teto, a rotina desiste, e o lead é o que resta ao corretor.
+	 */
+	const hubComConsultaPendente = async (tentativas: number) => {
+		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
+		await clientes.save(manual)
+		await jornadas.save(Jornada.create({ clienteId: manual.id.value }))
+		// `FALHOU` não tem janela: o CHECK e o `restore` exigem `valida_ate = consultada_em`.
+		const em = new Date()
+		await db.insert(consultaSerasa).values({
+			id: randomUUID(),
+			cpf: CPF_MANUAL,
+			resultado: 'FALHOU',
+			consultadaEm: em,
+			validaAte: em,
+			autorId: CORRETOR_ID,
+			consentimento: true,
+			tentativas,
+			erro: 'BUREAU_INDISPONIVEL',
+		})
+		return manual.id.value
+	}
+
+	it('abre o lead do cadastrado no Hub cuja consulta esgotou as tentativas', async () => {
+		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS)
+
+		const { leadId } = await abrirLead.execute({ clienteId: manualId }, como(Papel.ADMIN_GERAL))
+
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('cadastrado no Hub com a consulta ainda dentro do teto espera a reconsulta', async () => {
+		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS - 1)
+
+		const erro = await erroDe(abrirLead.execute({ clienteId: manualId }, como(Papel.ADMIN_GERAL)))
+
+		expect(erro.code).toBe('JORNADA_NAO_BLOQUEADA')
 	})
 
 	it('recusa abrir o segundo lead para o mesmo cliente', async () => {

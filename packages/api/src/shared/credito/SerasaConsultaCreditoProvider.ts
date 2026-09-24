@@ -13,13 +13,19 @@ import type { CreditoErrors } from './CreditoErrors'
  *
  * Quando chegar: `consultar` faz a chamada com `fetch`, traduz a resposta para `VeredictoDoBureau`,
  * e todo erro de rede ou HTTP vira `BUREAU_INDISPONIVEL` (o `ConsultarCredito` já põe o teto de
- * tempo). O `SHARED_REGISTRY.real` já troca `ConsultaCreditoNaoConfigurada` por esta classe quando
- * `SERASA_CLIENT_ID` existe, como o push faz com `FCM_SERVICE_ACCOUNT`.
+ * tempo), e `configurado` passa a `true`. O `SHARED_REGISTRY.real` já troca
+ * `ConsultaCreditoNaoConfigurada` por esta classe quando `SERASA_CLIENT_ID` existe, como o push
+ * faz com `FCM_SERVICE_ACCOUNT`.
  */
 @injectable()
 export class SerasaConsultaCreditoProvider extends ConsultaCreditoProvider {
-	/** O construtor já exige a credencial: se a instância existe, o bureau está configurado. */
-	readonly configurado = true
+	/**
+	 * `false` até o `consultar` existir de verdade. A credencial sozinha não liga a consulta: falta o
+	 * contrato, a chamada com `fetch`. Com `true` e este `consultar` que só lança, todo cadastro do
+	 * Hub viraria `FALHOU` pendente e toda jornada do app pararia esperando uma reconsulta que nunca
+	 * responde — o contrário da decisão A (24/09), que manda seguir como antes enquanto não há bureau.
+	 */
+	readonly configurado = false
 
 	constructor() {
 		super()

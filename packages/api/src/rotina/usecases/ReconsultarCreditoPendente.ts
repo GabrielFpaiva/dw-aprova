@@ -17,6 +17,7 @@ import { AplicarResultadoDeCredito } from '@jornada/usecases'
 import { ConsultaCreditoProvider } from '@shared/credito'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { codigoDoErro } from '@titular/objects'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -121,7 +122,12 @@ export class ReconsultarCreditoPendente extends Handler<
 				else contagem.semEfeito += 1
 			} catch (erro) {
 				contagem.falhas += 1
-				console.error('credito: falha na reconsulta', { consultaId: pendente.id.value, erro })
+				// Só o código: o `DrizzleQueryError` leva o CPF nos parâmetros da query, e log não é
+				// lugar de dado pessoal.
+				console.error('credito: falha na reconsulta', {
+					consultaId: pendente.id.value,
+					codigo: codigoDoErro(erro),
+				})
 			}
 		}
 

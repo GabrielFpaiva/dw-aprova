@@ -107,7 +107,11 @@ export class ConsultarCredito extends Handler<
 
 			const travada = await this.consultas.findPendente(input.cpf, tx)
 			if (travada) {
-				travada.registrarTentativa(tentativa)
+				travada.registrarTentativa({
+					...tentativa,
+					autorId: ctx.usuario?.id ?? null,
+					consentimento: input.consentimento ?? null,
+				})
 				return this.gravar(tx, ctx, travada)
 			}
 

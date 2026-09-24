@@ -30,11 +30,13 @@ import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from
  */
 
 /**
- * A consulta de crédito se liga sozinha quando `SERASA_*` entra no ambiente, como o push abaixo.
- * Sem a credencial fica `ConsultaCreditoNaoConfigurada` (`configurado = false`), e o Hub e o app
- * se comportam como antes da consulta existir: cadastro do Hub sem jornada, jornada do app parada
- * em `CPF_INFORMADO`. Decisão A do produto (24/09): sem isso, todo cadastro do Hub ficaria
- * pendente até o contrato do Serasa sair.
+ * A consulta de crédito liga quando as duas coisas existem: `SERASA_*` no ambiente **e** o
+ * `consultar` do adaptador escrito. Com `SERASA_CLIENT_ID` o registry já entrega o
+ * `SerasaConsultaCreditoProvider`, mas ele segue `configurado = false` até o `fetch` chegar — a
+ * credencial sozinha não liga nada. Sem a credencial fica `ConsultaCreditoNaoConfigurada`, também
+ * `configurado = false`. Nos dois casos o Hub e o app se comportam como antes da consulta existir:
+ * cadastro do Hub sem jornada, jornada do app parada em `CPF_INFORMADO`. Decisão A do produto
+ * (24/09): sem isso, todo cadastro do Hub ficaria pendente até o contrato do Serasa sair.
  */
 const creditoDeProducao = process.env.SERASA_CLIENT_ID
 	? SerasaConsultaCreditoProvider

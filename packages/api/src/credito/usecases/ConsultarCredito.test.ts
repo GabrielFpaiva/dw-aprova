@@ -134,6 +134,31 @@ describe('ConsultarCredito', () => {
 		expect(linhas[0]).toMatchObject({ resultado: 'LIBERADO', tentativas: 2, erro: null })
 	})
 
+	/**
+	 * A `FALHOU` aberta pelo app não tem autor nem consentimento. Quando o corretor cadastra o mesmo
+	 * CPF no Hub, é a consulta dele que vai ao bureau: a linha passa a mostrar quem pediu e a
+	 * autorização que ele confirmou.
+	 */
+	it('a tentativa do Hub sobre a FALHOU do app grava o corretor e o consentimento', async () => {
+		bureau.cenario = 'FALHA'
+		const primeira = await usecase.execute({ cpf: CPF }, {})
+		expect((await db.select().from(consultaSerasa))[0]).toMatchObject({ autorId: null, consentimento: null })
+		bureau.cenario = 'LIBERA'
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+
+		const segunda = await usecase.execute({ cpf: CPF, consentimento: true }, corretor)
+
+		expect(segunda).toMatchObject({ consultaId: primeira.consultaId, reusada: false })
+		const linhas = await db.select().from(consultaSerasa)
+		expect(linhas).toHaveLength(1)
+		expect(linhas[0]).toMatchObject({
+			resultado: 'LIBERADO',
+			tentativas: 2,
+			autorId: CORRETOR_ID,
+			consentimento: true,
+		})
+	})
+
 	// O app repete a chamada enquanto mostra "analisando": cada repetição pagava o bureau e gastava o teto.
 	it('dentro do intervalo, a repetição devolve a FALHOU sem ir ao bureau nem contar tentativa', async () => {
 		bureau.cenario = 'FALHA'

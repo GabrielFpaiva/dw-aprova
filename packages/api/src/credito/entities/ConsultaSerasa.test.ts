@@ -63,6 +63,36 @@ describe('ConsultaSerasa', () => {
 		expect(consulta.valeEm(depois)).toBe(true)
 	})
 
+	it('a tentativa que traz autor e consentimento os grava; a que vem sem eles não apaga', () => {
+		const CORRETOR = '00000000-0000-4000-8000-0000000000c1'
+		const consulta = registrar(ResultadoConsulta.FALHOU, { erro: 'BUREAU_INDISPONIVEL' })
+		expect(consulta.autorId).toBeNull()
+		expect(consulta.consentimento).toBeNull()
+
+		consulta.registrarTentativa({
+			resultado: ResultadoConsulta.FALHOU,
+			em: EM,
+			janelaDias: 30,
+			erro: 'SEM_RESPOSTA',
+			autorId: CORRETOR,
+			consentimento: true,
+		})
+		expect(consulta.autorId).toBe(CORRETOR)
+		expect(consulta.consentimento).toBe(true)
+
+		consulta.registrarTentativa({
+			resultado: ResultadoConsulta.FALHOU,
+			em: EM,
+			janelaDias: 30,
+			erro: 'SEM_RESPOSTA',
+			autorId: null,
+			consentimento: null,
+		})
+		expect(consulta.autorId).toBe(CORRETOR)
+		expect(consulta.consentimento).toBe(true)
+		expect(consulta.tentativas).toBe(3)
+	})
+
 	it('consulta respondida não aceita nova tentativa', () => {
 		const consulta = registrar(ResultadoConsulta.LIBERADO)
 		let erro: unknown
