@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ResultadoConsulta } from '@credito/enums'
+import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import { BaseError } from '@shared/types/BaseError'
 import { ConsultaSerasa, type ConsultaSerasaProps } from './ConsultaSerasa'
 
@@ -23,6 +24,22 @@ const registrar = (
 	})
 
 describe('ConsultaSerasa', () => {
+	it('esgotou: FALHOU no teto de tentativas, e só assim', () => {
+		const consulta = registrar(ResultadoConsulta.FALHOU, { erro: 'BUREAU_INDISPONIVEL' })
+		for (let i = 1; i < TETO_DE_TENTATIVAS; i++) {
+			expect(consulta.esgotou()).toBe(false)
+			consulta.registrarTentativa({
+				resultado: ResultadoConsulta.FALHOU,
+				em: EM,
+				janelaDias: 30,
+				erro: 'SEM_RESPOSTA',
+			})
+		}
+		expect(consulta.tentativas).toBe(TETO_DE_TENTATIVAS)
+		expect(consulta.esgotou()).toBe(true)
+		expect(registrar(ResultadoConsulta.LIBERADO).esgotou()).toBe(false)
+	})
+
 	it('resposta do bureau vale pela janela', () => {
 		const consulta = registrar(ResultadoConsulta.LIBERADO)
 		expect(consulta.validaAte).toEqual(new Date(EM.getTime() + 30 * DIA))

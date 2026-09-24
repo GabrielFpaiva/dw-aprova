@@ -33,6 +33,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 			MOTIVO_OBRIGATORIO: 422,
 			TRANSICAO_INVALIDA: 409,
 			JORNADA_NAO_ENCONTRADA: 409,
+			/** Cliente em `CPF_INFORMADO` cuja consulta ainda não esgotou: a reconsulta pode responder. */
+			JORNADA_NAO_BLOQUEADA: 409,
 		},
 	})
 	rota.post('/leads/:id/encerramento', EncerrarSemPossibilidade, {

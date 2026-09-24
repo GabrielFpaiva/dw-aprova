@@ -23,7 +23,8 @@ export const DADOS_POR_ACAO = {
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
 	registrar_contato: z.object({ estado: z.string() }),
-	liberar_continuacao: z.object({ motivo: z.string() }),
+	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` com a consulta esgotada, sem resposta do bureau. */
+	liberar_continuacao: z.object({ motivo: z.string(), semConsulta: z.boolean().optional() }),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
 	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
 	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),

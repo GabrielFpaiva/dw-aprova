@@ -1,5 +1,6 @@
 import { ResultadoConsulta } from '@credito/enums'
 import type { DomainErrors } from '@credito/errors'
+import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import { AggregateRoot } from '@shared/entities'
 import { CPF, Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -158,6 +159,14 @@ export class ConsultaSerasa extends AggregateRoot {
 	 * a mostrar o corretor e a autorização que ele confirmou — é a consulta dele que o bureau
 	 * responde. Já a rotina, que não tem autor nem consentimento, não apaga o que estava lá.
 	 */
+	/**
+	 * A reconsulta desistiu: `FALHOU` no teto de tentativas. A rotina não volta mais a este CPF, e
+	 * é o que deixa o corretor seguir sem a consulta (`AbrirLead`, `LiberarContinuacao`).
+	 */
+	esgotou(): boolean {
+		return this.resultadoAtual === ResultadoConsulta.FALHOU && this.vezes >= TETO_DE_TENTATIVAS
+	}
+
 	registrarTentativa(resposta: Resposta & { autorId?: string | null; consentimento?: true | null }): void {
 		if (this.resultadoAtual !== ResultadoConsulta.FALHOU) {
 			throw new BaseError<DomainErrors>('CONSULTA_JA_RESPONDIDA')

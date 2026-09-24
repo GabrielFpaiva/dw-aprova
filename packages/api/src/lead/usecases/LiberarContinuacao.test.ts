@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
@@ -12,6 +14,8 @@ import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { consultaSerasa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
@@ -36,7 +40,7 @@ describe('LiberarContinuacao', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, CREDITO_REGISTRY],
 			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)
@@ -98,7 +102,7 @@ describe('LiberarContinuacao', () => {
 			clienteId,
 			autorTipo: 'USUARIO',
 			autorId: CORRETOR_ID,
-			dados: { motivo: MOTIVO },
+			dados: { motivo: MOTIVO, semConsulta: false },
 		})
 	})
 
@@ -182,6 +186,53 @@ describe('LiberarContinuacao', () => {
 
 		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.RECUPERADO)
 		expect(await jornadas.findByClienteId(manual.id.value)).toBeNull()
+	})
+
+	describe('consulta que nunca respondeu', () => {
+		/** Cliente do Hub em CPF_INFORMADO, com lead, e a consulta dele FALHOU `tentativas` vezes. */
+		async function semResposta(tentativas: number) {
+			const cliente = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID, origem: 'HUB' })
+			await clientes.save(cliente)
+			await jornadas.save(Jornada.create({ clienteId: cliente.id.value }))
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+			const em = new Date()
+			await db.insert(consultaSerasa).values({
+				id: crypto.randomUUID(),
+				cpf: CPF_B,
+				resultado: 'FALHOU',
+				consultadaEm: em,
+				validaAte: em,
+				autorId: CORRETOR_ID,
+				consentimento: true,
+				tentativas,
+				erro: 'BUREAU_INDISPONIVEL',
+			})
+			return { clienteId: cliente.id.value, leadId: lead.id.value }
+		}
+
+		it('esgotada: libera o lead e leva a jornada a PODE_CONTINUAR, registrando que foi sem consulta', async () => {
+			const alvo = await semResposta(TETO_DE_TENTATIVAS)
+
+			const { estado } = await liberar.execute({ id: alvo.leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+			expect(estado).toBe(EstadoLead.RECUPERADO)
+			expect((await jornadas.findByClienteId(alvo.clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+			const [evento] = await eventosDe('liberar_continuacao')
+			expect(evento?.dados).toEqual({ motivo: MOTIVO, semConsulta: true })
+		})
+
+		it('ainda não esgotada: recusa, porque a reconsulta pode responder', async () => {
+			const alvo = await semResposta(TETO_DE_TENTATIVAS - 1)
+
+			const { error } = await tryCatchAsync(() =>
+				liberar.execute({ id: alvo.leadId, motivo: MOTIVO }, como(Papel.CORRETOR)),
+			)
+
+			expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+			expect((await leads.findByIdNoEscopo(alvo.leadId))?.estado).toBe(EstadoLead.NOVO)
+			expect((await jornadas.findByClienteId(alvo.clienteId))?.estado).toBe(EstadoJornada.CPF_INFORMADO)
+		})
 	})
 
 	it('o correspondente não libera', async () => {

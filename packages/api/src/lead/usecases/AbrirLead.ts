@@ -1,7 +1,6 @@
 import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { TETO_DE_TENTATIVAS } from '@credito/regras'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConsultaSerasaRepository } from '@credito/repositories'
 import { EstadoJornada } from '@jornada/enums'
@@ -124,6 +123,6 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 	): Promise<boolean> {
 		if (origem !== 'HUB' || estado !== EstadoJornada.CPF_INFORMADO) return false
 		const pendente = await this.consultas.findPendente(cpf, transaction)
-		return pendente !== null && pendente.tentativas >= TETO_DE_TENTATIVAS
+		return pendente?.esgotou() ?? false
 	}
 }
