@@ -91,21 +91,27 @@ describe('devolucoesEmAberto', () => {
 	})
 
 	/** Mesmo instante: desempata pelo id, como a ordenação das filas. */
-	it('no empate de criadoEm, o id decide quem veio antes', () => {
-		const devolvido = doc(SituacaoDocumento.DEVOLVIDO, false, {
+	it('no empate de criadoEm entre devoluções, o id decide qual é a mais antiga', () => {
+		const primeira = doc(SituacaoDocumento.DEVOLVIDO, false, {
 			id: '00000000-0000-4000-8000-00000000000a',
 			criadoEm: 100,
+			devolvidoEm: 100,
 		})
-		const reenvio = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true, {
+		const segunda = doc(SituacaoDocumento.DEVOLVIDO, false, {
 			id: '00000000-0000-4000-8000-00000000000b',
 			criadoEm: 100,
+			devolvidoEm: 100,
 		})
-		const reenvioAntes = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true, {
-			id: '00000000-0000-4000-8000-000000000009',
-			criadoEm: 100,
-		})
+		const reenvio = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true, { criadoEm: 200 })
 
-		expect([...devolucoesEmAberto([reenvio, devolvido])]).toEqual([])
-		expect([...devolucoesEmAberto([reenvioAntes, devolvido])]).toEqual([devolvido.id])
+		expect([...devolucoesEmAberto([reenvio, segunda, primeira])]).toEqual([segunda.id])
+	})
+
+	/** No mesmo instante da devolução, o reenvio conta: `devolvidoEm <= criadoEm`. */
+	it('reenvio no mesmo instante da devolução a fecha', () => {
+		const devolvido = doc(SituacaoDocumento.DEVOLVIDO, false, { criadoEm: 100, devolvidoEm: 150 })
+		const reenvio = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true, { criadoEm: 150 })
+
+		expect([...devolucoesEmAberto([devolvido, reenvio])]).toEqual([])
 	})
 })
