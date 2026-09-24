@@ -62,7 +62,7 @@ export function Alertas(props: AlertasProps) {
 				lateral={
 					<>
 						<Painel titulo="Frequência" subtitulo="Como os avisos chegam">
-							<fieldset className="dwhub-opcoes" aria-label="Frequência">
+							<fieldset className="dwhub-opcoes" data-respiro="20" aria-label="Frequência">
 								{/* Sem legenda visível: o pen usa o título do painel. */}
 								{FREQUENCIAS.map(f => (
 									<label
@@ -89,7 +89,7 @@ export function Alertas(props: AlertasProps) {
 								))}
 							</fieldset>
 						</Painel>
-						<p className="dwhub-regra">
+						<p className="dwhub-regra" data-respiro="16">
 							<MessageSquareOff size={19} />
 							<span>
 								Nenhum alerta operacional sai por WhatsApp. O WhatsApp é só o canal do cliente com o corretor.
@@ -104,6 +104,7 @@ export function Alertas(props: AlertasProps) {
 							<label
 								key={linha.tipo}
 								className="dwhub-interruptor-linha"
+								data-respiro="13"
 								data-desabilitado={props.salvando || undefined}
 							>
 								<span className="dwhub-linha-acao-copy">
