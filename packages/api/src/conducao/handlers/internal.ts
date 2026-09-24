@@ -1,8 +1,13 @@
-import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '@conducao/usecases'
+import {
+	AvisarDesistencia,
+	CancelarNegociacao,
+	SinalizarDocumentacaoAnexada,
+	TrocarUnidade,
+} from '@conducao/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /**
- * As ações diretas do corretor sobre a negociação (fase 1A da spec
+ * As ações diretas do corretor sobre a negociação (fases 1A e 1D da spec
  * `2026-09-23-hub-sem-admin-design.md`). Moram sob `/negociacoes/:id`, ao lado das rotas de
  * `negociacao`, mas são registradas por este módulo: `negociacao/handlers` importar `conducao`
  * fecharia o ciclo `negociacao` → `conducao` → `financiamento` → `negociacao`.
@@ -39,6 +44,25 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			NEGOCIACAO_NAO_ENCONTRADA: 404,
 			ETAPA_NAO_ADMITE_AVISO_DE_DESISTENCIA: 409,
+		},
+	})
+	rota.post('/negociacoes/:id/documentacao-anexada', SinalizarDocumentacaoAnexada, {
+		status: 201,
+		erros: {
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			NEGOCIACAO_ENCERRADA: 409,
+			ETAPA_NAO_ADMITE_SINALIZACAO: 409,
+			DOCUMENTACAO_JA_SINALIZADA: 409,
+			DOCUMENTACAO_INCOMPLETA: 409,
+			/**
+			 * Nada muda e ninguém é avisado (decisão 7 do plano da 1D). A B08 mostra: "Nenhum
+			 * correspondente está disponível agora. A documentação continua anexada e nada foi
+			 * alterado. Tente de novo mais tarde ou avise o administrador."
+			 */
+			SEM_CORRESPONDENTE_DISPONIVEL: 409,
+			PROCESSO_JA_ABERTO: 409,
+			TRANSICAO_DE_PROCESSO_INVALIDA: 409,
+			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,
 		},
 	})
 }
