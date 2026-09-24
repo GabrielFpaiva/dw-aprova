@@ -80,7 +80,6 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
 	 * (`Authentication.ts`); aqui só não pode ser recusado como desconhecido. Sai numa PR posterior.
 	 * `ADMIN_IMOVEIS` não entra: a migration não deixa nenhum ativo.
 	 */
-	if (bruto === 'ADMIN_IMOVEIS') throw naoAutenticado('token sem papel conhecido')
 	const papel = bruto === 'ADMIN_GERAL' ? Papel.DONO : bruto
 	if (!isPapel(papel)) throw naoAutenticado('token sem papel conhecido')
 

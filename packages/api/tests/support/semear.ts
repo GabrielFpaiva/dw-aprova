@@ -93,9 +93,9 @@ export async function semearCorretores(): Promise<void> {
 
 /**
  * A carteira completa do Hub: dois corretores (já em `semearCorretores()`), um
- * correspondente e um administrador geral. Tasks depois desta precisam de alguém que revisa
+ * correspondente e um dono. Tasks depois desta precisam de alguém que revisa
  * e baixa documento (`CORRESPONDENTE`) e de alguém que concede acesso de volta
- * (`ADMIN_GERAL`), e nenhum dos dois existia em `semear.ts`.
+ * (`DONO`), e nenhum dos dois existia em `semear.ts`.
  *
  * Segue a mesma forma de `semearCorretores()` — inclusive o `on conflict do nothing` em
  * `auth.users`, que não é truncada entre testes.

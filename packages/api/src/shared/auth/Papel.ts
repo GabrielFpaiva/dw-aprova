@@ -2,8 +2,6 @@ export enum Papel {
 	CLIENTE = 'CLIENTE',
 	CORRETOR = 'CORRETOR',
 	CORRESPONDENTE = 'CORRESPONDENTE',
-	ADMIN_IMOVEIS = 'ADMIN_IMOVEIS',
-	ADMIN_GERAL = 'ADMIN_GERAL',
 	/** Cuida da casa e vê todos os clientes, só leitura (spec hub-sem-admin, decisões 10 e 11). */
 	DONO = 'DONO',
 }
