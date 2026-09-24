@@ -43,6 +43,12 @@ export const DADOS_POR_ACAO = {
 	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
+	cancelar_negociacao: z.object({
+		de: z.string(),
+		para: z.string(),
+		motivo: z.string(),
+		processoId: z.string().nullable(),
+	}),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),

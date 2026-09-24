@@ -212,6 +212,30 @@ describe('hub · C02 processo do correspondente', () => {
 	)
 
 	it(
+		'processo encerrado por desistência para a linha na análise, como o recusado, e não em Documentos',
+		async () => {
+			const encerrado = { protocolo: 'P-7', encerradoEm: diasAtras(1, AGORA) }
+			const linha = async (etapa: string, extra: Record<string, unknown>) =>
+				(await ler((await processo(etapa, extra)).p.id)).etapas.map(e => [e.etapa, e.estado])
+
+			const desistencia = await linha('DESISTENCIA', encerrado)
+
+			expect(desistencia).toEqual(await linha('RECUSADO', { ...encerrado, protocolo: 'P-8' }))
+			expect(desistencia).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito'],
+				['SIMULACAO', 'feito'],
+				['DOCUMENTACAO_ENVIADA', 'feito'],
+				['EM_ANALISE', 'atual'],
+				['PENDENCIA', 'futuro'],
+				['APROVADO', 'futuro'],
+				['CONTRATO_EMITIDO', 'futuro'],
+				['CONTRATO_ASSINADO', 'futuro'],
+			])
+		},
+		LENTO,
+	)
+
+	it(
 		'processo de outro correspondente, sem dono ou inexistente é 404, não 403',
 		async () => {
 			const outro = await criarCorrespondente()

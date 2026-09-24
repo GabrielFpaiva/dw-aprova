@@ -1,7 +1,10 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { TrocarUnidade } from './usecases'
+import { CancelarNegociacao, TrocarUnidade } from './usecases'
 
-const usecases: InstanceRegistry['mock'] = [{ token: TrocarUnidade, instance: TrocarUnidade }]
+const usecases: InstanceRegistry['mock'] = [
+	{ token: CancelarNegociacao, instance: CancelarNegociacao },
+	{ token: TrocarUnidade, instance: TrocarUnidade },
+]
 
 /**
  * Só os usecases: `conducao` não tem repositório próprio. Negociação, estoque, financiamento e

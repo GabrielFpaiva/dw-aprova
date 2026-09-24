@@ -49,10 +49,17 @@ export async function etapasDoProcesso(
 	).rows
 	const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
 	quando.set('DOCUMENTOS_RECEBIDOS', data(criadoEm))
-	// Recusado não é um passo da linha: o processo parou na análise.
+	/**
+	 * Recusado e desistência não são passos da linha: são fins fora dela, e a linha para na análise.
+	 * Sem este desvio o `indexOf` dá -1, o `Math.max` vira 0 e a C02 mostraria "Documentos" como a
+	 * etapa atual de um processo já encerrado pelo cancelamento da negociação.
+	 */
+	const FINS_FORA_DA_LINHA: readonly string[] = ['RECUSADO', 'DESISTENCIA']
 	const atual = Math.max(
 		0,
-		ETAPAS_DO_PROCESSO.indexOf((etapaAtual === 'RECUSADO' ? 'EM_ANALISE' : etapaAtual) as Etapa),
+		ETAPAS_DO_PROCESSO.indexOf(
+			(FINS_FORA_DA_LINHA.includes(etapaAtual) ? 'EM_ANALISE' : etapaAtual) as Etapa,
+		),
 	)
 	const fim = ETAPAS_DO_PROCESSO.length - 1
 	const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
