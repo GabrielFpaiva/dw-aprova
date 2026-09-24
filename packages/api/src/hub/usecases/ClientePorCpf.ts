@@ -11,9 +11,13 @@ export const ClientePorCpfInputSchema = z.object({ cpf: CPFSchema })
 export const ClientePorCpfOutputSchema = z.object({ id: z.string() })
 
 /**
- * A14.1 · CPF já cadastrado: o cadastro manual recebeu `CLIENTE_JA_CADASTRADO` e a tela mostra o
- * cliente que existe, com "Abrir cliente". Devolve só o id — o cartão sai da A04
- * (`GET /hub/admin/clientes/:id`), que já tem nome, carteira, etapa e interesses.
+ * Cliente pelo CPF, para o administrador geral. Devolve só o id.
+ *
+ * Nasceu para a A14.1: o cadastro manual recebia `CLIENTE_JA_CADASTRADO` e a tela procurava o
+ * cliente por aqui. Desde a fase 1C da spec `2026-09-23-hub-sem-admin-design.md`, o próprio 409
+ * leva o `clienteId` quando o CPF está no alcance de quem cadastra, e a A14 não chama mais esta
+ * leitura. Ela fica porque a spec a lista entre as que passam ao Dono na fase 2; se seguir sem
+ * chamador, sai com as leituras órfãs dessa fase.
  *
  * Só o administrador geral, como a A04: dizer se um CPF é cliente é informação sobre a pessoa, e o
  * corretor só enxerga a própria carteira.

@@ -4,6 +4,8 @@ import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
+	CPF_DE_OUTRA_CARTEIRA,
+	cpfRepetido,
 	mascararCpf,
 	mascararTelefone,
 	somenteDigitos,
@@ -88,10 +90,12 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		if (estado.tipo === 'cpf-existente' && campo === 'cpf') setEstado({ tipo: 'formulario' })
 	}
 
-	const mostrarExistente = async () => {
-		const { id } = await chamarApi<{ id: string }>(
-			`/hub/admin/clientes/por-cpf?cpf=${somenteDigitos(valores.cpf)}`,
-		)
+	/**
+	 * A14.1 · o cartão do cliente que já tem o CPF. O id vem no próprio 409 do cadastro (fase 1C),
+	 * e a tela não procura mais pelo CPF. O cartão ainda sai da A04 (`/hub/admin/clientes/:id`), que
+	 * é do administrador, e esta página só abre para ele.
+	 */
+	const mostrarExistente = async (id: string) => {
 		const detalhe = await chamarApi<DetalheLido>(`/hub/admin/clientes/${id}`)
 		setExistenteId(id)
 		setEstado({ tipo: 'cpf-existente', existente: cartaoDoExistente(detalhe, valores.cpf) })
@@ -120,11 +124,22 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			setEstado({ tipo: 'criado' })
 		} catch (e) {
 			const codigo = e instanceof ErroDaApi ? e.codigo : null
-			if (codigo === 'CLIENTE_JA_CADASTRADO') {
-				await mostrarExistente().catch(() => {
+			const repetido = cpfRepetido(codigo, e instanceof ErroDaApi ? e.detalhes : {})
+			if (repetido?.tipo === 'na-carteira') {
+				await mostrarExistente(repetido.clienteId).catch(() => {
 					setEstado({ tipo: 'formulario' })
 					setErro('Esse CPF já tem cadastro, mas não deu para abrir o cliente agora.')
 				})
+				return
+			}
+			// O administrador alcança todos e não recebe este; o ramo é do corretor, quando a tela for dele.
+			if (repetido?.tipo === 'fora-da-carteira') {
+				setEstado({ tipo: 'invalido', erros: { cpf: CPF_DE_OUTRA_CARTEIRA } })
+				return
+			}
+			if (repetido?.tipo === 'sem-id') {
+				setEstado({ tipo: 'formulario' })
+				setErro('Esse CPF já tem cadastro, mas não deu para abrir o cliente agora.')
 				return
 			}
 			if (codigo === 'CORRETOR_INVALIDO') {

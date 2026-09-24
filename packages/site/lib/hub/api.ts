@@ -12,6 +12,11 @@ export class ErroDaApi extends Error {
 	constructor(
 		readonly status: number,
 		readonly codigo: string | null,
+		/**
+		 * O que a resposta de erro trouxe além do código: os `publicDetails` do erro na API
+		 * (`toHttpResponse`). Hoje só o 409 da A14 manda algo aqui, o `clienteId`.
+		 */
+		readonly detalhes: Readonly<Record<string, unknown>> = {},
 	) {
 		super(`API respondeu ${status}${codigo ? ` (${codigo})` : ''}`)
 	}
@@ -45,6 +50,16 @@ export function codigoDoErro(corpo: unknown): string | null {
 	return typeof error === 'string' ? error : null
 }
 
+/**
+ * O corpo de erro sem o código: o que a API mandou junto (`publicDetails`). Corpo que não é objeto
+ * não tem detalhe.
+ */
+export function detalhesDoErro(corpo: unknown): Readonly<Record<string, unknown>> {
+	if (typeof corpo !== 'object' || corpo === null || Array.isArray(corpo)) return {}
+	const { error: _codigo, ...detalhes } = corpo as Record<string, unknown>
+	return detalhes
+}
+
 export async function chamarApi<T>(
 	caminho: string,
 	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
@@ -65,7 +80,7 @@ export async function chamarApi<T>(
 	})
 	const texto = await resposta.text()
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
-	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo))
+	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
 	return corpo as T
 }
 
