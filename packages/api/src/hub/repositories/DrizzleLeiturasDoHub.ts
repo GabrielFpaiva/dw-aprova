@@ -429,7 +429,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return linha?.id ?? null
 	}
 
-	async detalheDoCliente(id: string): Promise<DetalheDoClienteLido | null> {
+	async detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null> {
 		const [base] = (
 			await db.execute<{
 				id: string
@@ -441,7 +441,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				unidade_id: string | null
 			}>(sql`
 				${CARTEIRA}
-				select id, nome, cpf, telefone, created_at, etapa, unidade_id from carteira where id = ${id}
+				select id, nome, cpf, telefone, created_at, etapa, unidade_id from carteira
+				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}
 			`)
 		).rows
 		if (!base) return null

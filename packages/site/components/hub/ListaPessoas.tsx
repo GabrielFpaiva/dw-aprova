@@ -6,13 +6,18 @@ export interface PessoaResponsavel {
 	iniciais: string
 }
 
-/** "Quem cuida" (A04 · Itens, f80A16): avatar 36, papel, nome e a ação "Trocar". */
+/**
+ * "Quem cuida" (A04 · Itens, f80A16): avatar 36, papel, nome e a ação "Trocar". Sem `trocavel`, a
+ * lista só mostra quem é (B16): trocar responsável é redistribuição, que é do Dono.
+ */
 export function ListaPessoas({
 	pessoas,
 	aoTrocar,
+	trocavel = true,
 }: {
 	pessoas: PessoaResponsavel[]
 	aoTrocar?: (papel: string) => void
+	trocavel?: boolean
 }) {
 	return (
 		<div className="dwhub-lista">
@@ -23,14 +28,16 @@ export function ListaPessoas({
 						<span>{pessoa.papel}</span>
 						<strong>{pessoa.nome}</strong>
 					</span>
-					<button
-						type="button"
-						className="dwhub-link"
-						data-slot="link"
-						onClick={() => aoTrocar?.(pessoa.papel)}
-					>
-						Trocar
-					</button>
+					{trocavel ? (
+						<button
+							type="button"
+							className="dwhub-link"
+							data-slot="link"
+							onClick={() => aoTrocar?.(pessoa.papel)}
+						>
+							Trocar
+						</button>
+					) : null}
 				</div>
 			))}
 		</div>

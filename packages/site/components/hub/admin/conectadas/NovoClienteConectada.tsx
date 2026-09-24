@@ -5,19 +5,22 @@ import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	CPF_DE_OUTRA_CARTEIRA,
+	corpoDoCadastro,
 	cpfRepetido,
 	mascararCpf,
 	mascararTelefone,
-	somenteDigitos,
+	type QuemCadastra,
 	type ValoresDoCadastro,
 	validarCadastro,
 } from '@/lib/hub/cadastroDeCliente'
 import { data } from '@/lib/hub/formatar'
+import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
 import {
 	type CampoDoCliente,
 	type ClienteExistente,
+	type CreditoDoCadastro,
 	type EstadoDoCadastro,
 	NovoCliente,
 } from '../NovoCliente'
@@ -34,7 +37,21 @@ interface DetalheLido {
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
 }
 
-const VAZIO: ValoresDoCadastro = { nome: '', cpf: '', telefone: '', email: '', corretorId: '' }
+/** O que `POST /clientes` devolve (CadastrarClienteOutputSchema, na API). */
+interface CadastroFeito {
+	clienteId: string
+	resultado: CreditoDoCadastro
+	leadId: string | null
+}
+
+const VAZIO: ValoresDoCadastro = {
+	nome: '',
+	cpf: '',
+	telefone: '',
+	email: '',
+	corretorId: '',
+	consentimento: false,
+}
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */
 const COM_NEGOCIACAO: EtapaCliente[] = ['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'PENDENCIA']
@@ -48,7 +65,7 @@ function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente 
 	return {
 		nome: detalhe.cliente.nome,
 		detalhe: corretor ? `${cpf} · carteira de ${corretor}` : `${cpf} · sem corretor`,
-		cadastradoEm: data(detalhe.cliente.desdeEm),
+		quando: `Cadastrado em ${data(detalhe.cliente.desdeEm)}`,
 		resumo: `${negociacao} · ${interesses === 1 ? '1 interesse' : `${interesses} interesses`}`,
 		etapa: ETAPA_CLIENTE[detalhe.cliente.etapa].rotulo,
 	}
@@ -58,23 +75,36 @@ const irPara = (href: string) => {
 	window.location.href = href
 }
 
-/** A14 ligada à API: valida, cria, trata o CPF repetido e oferece o lead. */
-export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
-	const equipe = useLeitura<EquipeLida>('/equipe?limite=200')
+/**
+ * A14 (administrador) e B14 (corretor) ligadas à API: valida, cria com o consentimento, mostra o
+ * desfecho da consulta de crédito, trata o CPF repetido e oferece o lead.
+ */
+export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; quem: QuemCadastra }) {
+	const doCorretor = quem === 'CORRETOR'
+	// O corretor não escolhe responsável, e a equipe não é leitura dele.
+	const equipe = useLeitura<EquipeLida>(doCorretor ? null : '/equipe?limite=200')
 	const [valores, setValores] = useState<ValoresDoCadastro>(VAZIO)
 	const [estado, setEstado] = useState<EstadoDoCadastro>({ tipo: 'formulario' })
 	const [erro, setErro] = useState<string>()
 	const [clienteId, setClienteId] = useState<string>()
 	const [existenteId, setExistenteId] = useState<string>()
 
-	const navbar = { ativa: 'clientes' as const, iniciais, acao: { rotulo: 'Novo cliente', icone: UserPlus } }
-	if (equipe.estado !== 'pronta') {
+	const navbar = {
+		ativa: 'clientes' as const,
+		iniciais,
+		...(doCorretor ? NAVBAR_DO_CORRETOR : {}),
+		acao: { rotulo: 'Novo cliente', icone: UserPlus },
+	}
+	if (!doCorretor && equipe.estado !== 'pronta') {
 		return <EstadoDaTela navbar={navbar} erro={equipe.estado === 'erro' ? equipe.erro : undefined} />
 	}
 
-	const corretores = equipe.dados.equipe
-		.filter(m => m.papel === 'CORRETOR' && m.ativo)
-		.map(m => ({ valor: m.id, rotulo: m.nome }))
+	const corretores =
+		equipe.estado === 'pronta'
+			? equipe.dados.equipe
+					.filter(m => m.papel === 'CORRETOR' && m.ativo)
+					.map(m => ({ valor: m.id, rotulo: m.nome }))
+			: []
 
 	const mudar = (campo: CampoDoCliente, valor: string) => {
 		const mascarado =
@@ -90,10 +120,20 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		if (estado.tipo === 'cpf-existente' && campo === 'cpf') setEstado({ tipo: 'formulario' })
 	}
 
+	const consentir = (marcado: boolean) => {
+		setValores(v => ({ ...v, consentimento: marcado }))
+		if (marcado && estado.tipo === 'invalido' && estado.erros.consentimento) {
+			const { consentimento: _confirmado, ...restantes } = estado.erros
+			setEstado(
+				Object.keys(restantes).length ? { tipo: 'invalido', erros: restantes } : { tipo: 'formulario' },
+			)
+		}
+	}
+
 	/**
 	 * A14.1 · o cartão do cliente que já tem o CPF. O id vem no próprio 409 do cadastro (fase 1C),
-	 * e a tela não procura mais pelo CPF. O cartão ainda sai da A04 (`/hub/admin/clientes/:id`), que
-	 * é do administrador, e esta página só abre para ele.
+	 * e a tela não procura mais pelo CPF. O cartão sai da leitura da A04, que o corretor também lê
+	 * na carteira dele (B16).
 	 */
 	const mostrarExistente = async (id: string) => {
 		const detalhe = await chamarApi<DetalheLido>(`/hub/admin/clientes/${id}`)
@@ -103,25 +143,19 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 
 	const criar = async () => {
 		setErro(undefined)
-		const erros = validarCadastro(valores)
+		const erros = validarCadastro(valores, quem)
 		if (Object.keys(erros).length) {
 			setEstado({ tipo: 'invalido', erros })
 			return
 		}
 		setEstado({ tipo: 'criando' })
 		try {
-			const criado = await chamarApi<{ clienteId: string }>('/clientes', {
+			const criado = await chamarApi<CadastroFeito>('/clientes', {
 				metodo: 'POST',
-				corpo: {
-					nome: valores.nome.trim(),
-					cpf: somenteDigitos(valores.cpf),
-					telefone: somenteDigitos(valores.telefone),
-					email: valores.email.trim(),
-					corretorId: valores.corretorId,
-				},
+				corpo: corpoDoCadastro(valores, quem),
 			})
 			setClienteId(criado.clienteId)
-			setEstado({ tipo: 'criado' })
+			setEstado({ tipo: 'criado', credito: criado.resultado })
 		} catch (e) {
 			const codigo = e instanceof ErroDaApi ? e.codigo : null
 			const repetido = cpfRepetido(codigo, e instanceof ErroDaApi ? e.detalhes : {})
@@ -140,6 +174,14 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			if (repetido?.tipo === 'sem-id') {
 				setEstado({ tipo: 'formulario' })
 				setErro('Esse CPF já tem cadastro, mas não deu para abrir o cliente agora.')
+				return
+			}
+			// A tela já exige a caixa; isto só cobre um envio que escapou dela.
+			if (codigo === 'CONSENTIMENTO_OBRIGATORIO') {
+				setEstado({
+					tipo: 'invalido',
+					erros: { consentimento: validarCadastro({ ...valores, consentimento: false }, quem).consentimento },
+				})
 				return
 			}
 			if (codigo === 'CORRETOR_INVALIDO') {
@@ -163,15 +205,20 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		}
 	}
 
+	const leadAberto = (atual: EstadoDoCadastro): EstadoDoCadastro =>
+		atual.tipo === 'criado' ? { ...atual, leadAberto: true } : atual
+
+	const irParaCliente = (id: string | undefined) => id && irPara(`/dwhub/clientes/${id}`)
+
 	const abrirLead = async () => {
 		if (!clienteId) return
 		setErro(undefined)
 		try {
 			await chamarApi('/leads', { metodo: 'POST', corpo: { clienteId } })
-			setEstado({ tipo: 'criado', leadAberto: true })
+			setEstado(leadAberto)
 		} catch (e) {
 			if (e instanceof ErroDaApi && e.codigo === 'LEAD_JA_ABERTO') {
-				setEstado({ tipo: 'criado', leadAberto: true })
+				setEstado(leadAberto)
 				return
 			}
 			setErro('Não deu para abrir o lead agora. O cliente já está salvo — tente de novo.')
@@ -181,19 +228,21 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<NovoCliente
 			iniciais={iniciais}
+			quem={quem}
 			valores={valores}
 			corretores={corretores}
 			estado={estado}
 			erro={erro}
 			aoMudar={mudar}
+			aoConsentir={consentir}
 			aoCriar={criar}
 			aoCancelar={() => irPara('/dwhub/clientes')}
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
-			aoAbrirExistente={() => existenteId && irPara(`/dwhub/clientes/${existenteId}`)}
+			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
 			// Registrar interesse pelo Hub ainda não tem rota: leva para o cliente, onde ele vai morar.
-			aoRegistrarInteresse={() => clienteId && irPara(`/dwhub/clientes/${clienteId}`)}
-			aoAbrirCliente={() => clienteId && irPara(`/dwhub/clientes/${clienteId}`)}
+			aoRegistrarInteresse={() => irParaCliente(clienteId)}
+			aoAbrirCliente={() => irParaCliente(clienteId)}
 			aoCadastrarOutro={() => {
 				setValores(VAZIO)
 				setClienteId(undefined)

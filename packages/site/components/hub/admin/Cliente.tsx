@@ -6,6 +6,7 @@ import { Colunas } from '../Colunas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { ListaPessoas, type PessoaResponsavel } from '../ListaPessoas'
+import { AREAS_DO_CORRETOR } from '../Navbar'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
@@ -39,12 +40,14 @@ export interface ClienteProps {
 	responsaveis: PessoaResponsavel[]
 	/** null quando o cliente não tem unidade em negociação: o painel some. */
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] } | null
+	/** A mesma tela vista pelo corretor (B16): navbar dele e sem as trocas de responsável. */
+	doCorretor?: boolean
 	aoTrocarAba?: (aba: AbaCliente) => void
 	aoTrocarCorretor?: () => void
 	aoAbrirNegociacao?: () => void
 }
 
-/** A04 · Admin — cliente, jornada única (M6Ly8). */
+/** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU). */
 export function Cliente(props: ClienteProps) {
 	const { cliente } = props
 	return (
@@ -52,6 +55,7 @@ export function Cliente(props: ClienteProps) {
 			navbar={{
 				ativa: 'clientes',
 				iniciais: props.iniciaisUsuario,
+				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				temNotificacao: true,
 				acao: { rotulo: 'Nova ação', icone: Plus },
 			}}
@@ -62,9 +66,11 @@ export function Cliente(props: ClienteProps) {
 				dados={cliente.dados}
 				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
 			>
-				<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
-					Trocar corretor
-				</Botao>
+				{props.doCorretor ? null : (
+					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
+						Trocar corretor
+					</Botao>
+				)}
 				<Botao variante="primario" icone={Handshake} aoClicar={props.aoAbrirNegociacao}>
 					Abrir negociação
 				</Botao>
@@ -78,7 +84,7 @@ export function Cliente(props: ClienteProps) {
 				lateral={
 					<>
 						<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
-							<ListaPessoas pessoas={props.responsaveis} />
+							<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor} />
 						</Painel>
 						{props.unidade ? (
 							<Painel
