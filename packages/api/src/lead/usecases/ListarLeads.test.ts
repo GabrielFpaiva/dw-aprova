@@ -10,7 +10,7 @@ import { Papel } from '@shared/auth'
 import { LIMITE_PADRAO } from '@shared/objects'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { ListarLeads } from './ListarLeads'
 
 const CPF_A = '52998224725'
@@ -19,6 +19,9 @@ const CPF_B = '15350946056'
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
 })
+
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 describe('ListarLeads', () => {
 	let testBed: TestBed
@@ -55,8 +58,9 @@ describe('ListarLeads', () => {
 		await testBed.destroy()
 	})
 
-	it('o administrador geral vê a fila inteira', async () => {
-		const resultado = await listarLeads.execute({}, como(Papel.ADMIN_GERAL))
+	/** Hub sem admin: o Dono lê a fila de qualquer carteira (decisão 11). */
+	it('o Dono vê a fila inteira', async () => {
+		const resultado = await listarLeads.execute({}, dono)
 
 		expect(resultado.leads).toHaveLength(2)
 	})
@@ -69,15 +73,15 @@ describe('ListarLeads', () => {
 	})
 
 	it('aplica o limite padrão quando ninguém pede página', async () => {
-		const { limite, offset } = await listarLeads.execute({}, como(Papel.ADMIN_GERAL))
+		const { limite, offset } = await listarLeads.execute({}, dono)
 
 		expect(limite).toBe(LIMITE_PADRAO)
 		expect(offset).toBe(0)
 	})
 
 	it('respeita o limite pedido, e a segunda página traz o resto', async () => {
-		const primeira = await listarLeads.execute({ limite: 1 }, como(Papel.ADMIN_GERAL))
-		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, como(Papel.ADMIN_GERAL))
+		const primeira = await listarLeads.execute({ limite: 1 }, dono)
+		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, dono)
 
 		expect(primeira.leads).toHaveLength(1)
 		expect(segunda.leads).toHaveLength(1)
@@ -88,12 +92,6 @@ describe('ListarLeads', () => {
 		const resultado = await listarLeads.execute({}, como(Papel.CORRESPONDENTE))
 
 		expect(resultado.leads).toEqual([])
-	})
-
-	it('o administrador de imóveis é barrado', async () => {
-		const { error } = await tryCatchAsync(() => listarLeads.execute({}, como(Papel.ADMIN_IMOVEIS)))
-
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('sem sessão não passa', async () => {
