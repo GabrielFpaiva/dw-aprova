@@ -49,7 +49,7 @@ O botão "Solicitar correção" da C03 já chama `POST /documentos/:id/devolver`
    - A fila não o seleciona (`DrizzleDocumentoRepository.ts:114`).
    - O aviso de "documento para revisar" dele vai ao admin (`regras.ts:102-121`).
    - Devolvido, ele também não entra na fila de correções do corretor.
-4. **"Em qualquer etapa".** Hoje só se devolve documento em `AGUARDANDO_REVISAO`. Um documento que o correspondente já aprovou e que a Caixa depois recusa não tem como voltar ao corretor. Ver a decisão 4 abaixo.
+4. **"Em qualquer etapa" já vale.** `DevolverDocumento` não olha a etapa do processo. O documento já aprovado que a Caixa recusa volta pelo retorno do banco (decisão 4 abaixo).
 
 ## Global Constraints
 
@@ -76,25 +76,23 @@ O botão "Solicitar correção" da C03 já chama `POST /documentos/:id/devolver`
    - "Chegou" quer dizer `AGUARDANDO_REVISAO`, `APROVADO` ou `DEVOLVIDO`. `ENVIANDO` e `ABANDONADO` não fecham, porque o arquivo ainda não chegou.
    - A comparação é por cliente e tipo, não pelo par (cliente, tipo, negociação). O devolvido do onboarding volta anexado **na negociação**: o corretor só anexa por `IniciarAnexo`, que exige `negociacaoId`.
    - A mesma regra vale no repositório e nas três leituras SQL do corretor.
-4. **"Em qualquer etapa" (decisão 4 da spec) = o correspondente pode pedir correção também de um documento que já aprovou.**
-   - Nenhuma etapa do processo trava a devolução: isso já é verdade hoje, porque `DevolverDocumento` não olha o processo.
-   - O que falta é o documento `APROVADO`. Ele ganha uma ação própria, `PedirCorrecaoDeDocumento` (`POST /documentos/:id/pedir-correcao`), com o mesmo efeito e o mesmo aviso da devolução.
-   - `devolver` **não** passa a aceitar `APROVADO`: a revisão continua excludente, como `Decisoes.corrida.test.ts` afirma (ver a Task 8).
-   - O índice `documento_tipo_vivo_unico` conta `APROVADO` como vivo e `DEVOLVIDO` não (migration `0019`), então a correção libera o reenvio.
-   - **Esta é a leitura mais aberta do plano** (ponto em aberto 1). Se o P.O. disser que "qualquer etapa" é só a do processo, pule a Task 8 inteira: é a última, e nenhuma outra depende dela.
+4. **"Em qualquer etapa" (decisão 4 da spec) = em qualquer etapa do processo, pelo campo da C03** (orquestradora, 24/09).
+   - **Pedido de correção = devolver na C03**, com o documento em revisão. Isso já vale hoje, porque `DevolverDocumento` não olha a etapa do processo.
+   - **Documento já aprovado que a Caixa recusa segue o fluxo de inconformidade**, isto é, o retorno do banco (`RegistrarRetorno`), que já existe.
+   - `Documento` não ganha `APROVADO → DEVOLVIDO`, e a revisão continua excludente, como `Decisoes.corrida.test.ts` afirma.
 5. **O aviso da correção usa `PENDENCIA_DO_CORRESPONDENTE`.** O tipo já existe e já significa "tarefa do corretor que veio do correspondente": é o que `retornoDaCaixa` usa para a exigência (`regras.ts:139-146`).
    - Evita uma migration de enum e mais uma linha na G04. Quem desliga o e-mail desse tipo desliga os dois avisos juntos.
-   - A G04 escreve esse tipo como "A Caixa pediu correção e a tarefa é sua" (pen `ANxCt`). O texto fica estreito para a correção de documento e vai para o pen na 1E (ponto em aberto 2).
+   - A G04 escreve esse tipo como "A Caixa pediu correção e a tarefa é sua" (pen `ANxCt`). O texto fica estreito para a correção de documento e vai para o pen na 1E como "O correspondente ou o banco pediu correção e a tarefa é sua" (ponto decidido 2).
 6. **Quem recebe o aviso da correção:**
    - documento de negociação: o corretor dela;
    - documento do onboarding: o corretor da carteira do cliente;
    - corretor inativo: os administradores (`responsavelOuAdministradores`), como toda regra de `regras.ts`.
 7. **`ADMIN_GERAL` continua em `AprovarDocumento`, `DevolverDocumento` e `ListarParaRevisao` nesta fase.** A spec, em "Fases → 1", manda tirar o admin só na fase 2, junto com o `DONO`. E até a 1D ("documentação anexada" atribui o correspondente), um cliente sem negociação ativa com correspondente só tem o admin para revisar o documento do onboarding.
-8. **As leituras do correspondente no Hub (C02/C03) não mudam nesta fase.** Elas já mostram o documento do onboarding, por um recorte mais largo: qualquer negociação do cliente com ele (`DrizzleLeiturasDoCorrespondente.ts:285-288, 357-366`). Alinhar as duas regras fica como ponto em aberto 3.
+8. **As leituras do correspondente no Hub (C02/C03) não mudam nesta fase.** Elas já mostram o documento do onboarding, por um recorte mais largo: qualquer negociação do cliente com ele (`DrizzleLeiturasDoCorrespondente.ts:285-288, 357-366`). Alinhar as duas regras fica para a 1E (ponto decidido 3).
 
 ## File Structure
 
-Criado só um, e só se a Task 8 entrar: `packages/api/src/documento/usecases/PedirCorrecaoDeDocumento.ts`.
+Nenhum arquivo é criado.
 
 | Arquivo | O quê |
 |---|---|
@@ -114,11 +112,6 @@ Criado só um, e só se a Task 8 entrar: `packages/api/src/documento/usecases/Pe
 | `packages/api/src/documento/usecases/ListarParaRevisao.ts` | recorte do correspondente com o onboarding |
 | `packages/api/src/documento/usecases/ListarDevolvidosDoCorretor.ts` | recorte do corretor com o onboarding; só em aberto |
 | `packages/api/src/documento/usecases/Leituras.test.ts` | alcance, fila de revisão e fila de correções com o onboarding |
-| `packages/api/src/documento/entities/Documento.ts` | `pedirCorrecao` (Task 8) |
-| `packages/api/src/documento/entities/Documento.test.ts` | idem |
-| `packages/api/src/documento/usecases/index.ts`, `documento/registry.ts`, `documento/handlers/internal.ts` | `PedirCorrecaoDeDocumento` e a rota (Task 8) |
-| `packages/api/src/shared/auditoria/acoes.ts` | `pedir_correcao_de_documento` (Task 8) |
-| `packages/site/components/hub/admin/conectadas/AuditoriaConectada.tsx` | rótulo da ação nova (Task 8) |
 | `packages/api/src/hub/repositories/DrizzleLeiturasDoCorretor.ts` | "devolvido em aberto" na B01, na B07 e na B08, com o onboarding |
 | `packages/api/src/hub/usecases/NegociacaoDoCorretor.test.ts` | pendência fecha no reenvio; pendência do onboarding |
 | `packages/api/src/hub/usecases/VisaoGeralCorretor.test.ts` | a fila da B01 larga o reanexado |
@@ -1694,312 +1687,7 @@ git commit -m "feat(notificacao): tell the broker when the correspondent asks fo
 
 ---
 
-### Task 8: Pedir correção de um documento já aprovado
-
-**Só execute se a decisão 4 estiver confirmada** (ponto em aberto 1). Nenhuma outra task depende desta, e ela depende da 5 (fila de correções) e da 7 (a regra `documentoDevolvido`).
-
-**Por que uma ação própria, e não `devolver` aceitando `APROVADO`.** `Decisoes.corrida.test.ts:72-101` afirma que aprovar e devolver ao mesmo tempo resulta em uma decisão vencedora e uma perda com `TRANSICAO_DE_DOCUMENTO_INVALIDA`. Se `devolver` aceitasse `APROVADO`, o devolver que espera a trava do aprovar venceria também. Dois cliques simultâneos na C03 virariam "aprovado e em seguida devolvido". A revisão (`AGUARDANDO_REVISAO` → aprovar **ou** devolver) continua excludente. O pedido de correção depois da aprovação é outro gesto, com outra rota, e só parte de `APROVADO`. As duas coisas não se sobrepõem.
-
-**Files:**
-- Create: `packages/api/src/documento/usecases/PedirCorrecaoDeDocumento.ts`
-- Modify: `packages/api/src/documento/entities/Documento.ts`
-- Modify: `packages/api/src/documento/entities/Documento.test.ts`
-- Modify: `packages/api/src/documento/usecases/index.ts`
-- Modify: `packages/api/src/documento/registry.ts`
-- Modify: `packages/api/src/documento/handlers/internal.ts`
-- Modify: `packages/api/src/shared/auditoria/acoes.ts`
-- Modify: `packages/api/src/shared/notificacao/regras.ts`
-- Modify: `packages/api/src/shared/notificacao/derivar.test.ts`
-- Modify: `packages/api/src/documento/usecases/Leituras.test.ts`
-- Modify: `packages/site/components/hub/admin/conectadas/AuditoriaConectada.tsx`
-
-- [ ] **Step 1: Testes da entidade**
-
-Em `Documento.test.ts`, depois de `'documento devolvido não volta para revisão — o reenvio é documento novo'`, acrescente:
-
-```ts
-	/**
-	 * "Em qualquer etapa" (decisão 4 da spec do Hub sem admin): o correspondente aprovou, a Caixa
-	 * recusou depois — o documento precisa voltar ao corretor. É outro gesto que o de revisar:
-	 * `devolver` continua só para o que aguarda revisão, para aprovar × devolver seguirem excludentes.
-	 */
-	it('pedir correção devolve o aprovado, com motivo', () => {
-		const documento = pronto()
-		documento.aprovar(REVISOR)
-		documento.pedirCorrecao(REVISOR, 'A Caixa recusou: comprovante com mais de 90 dias.')
-
-		expect(documento.situacao).toBe(SituacaoDocumento.DEVOLVIDO)
-		expect(documento.motivoDevolucao).toBe('A Caixa recusou: comprovante com mais de 90 dias.')
-		expect(documento.estaVivo).toBe(false)
-	})
-
-	it('pedir correção só parte do aprovado, e devolver continua sem aceitar o aprovado', () => {
-		const aguardando = pronto()
-		expect(() => aguardando.pedirCorrecao(REVISOR, 'ilegível')).toThrow('TRANSICAO_DE_DOCUMENTO_INVALIDA')
-
-		const aprovado = pronto()
-		aprovado.aprovar(REVISOR)
-		expect(() => aprovado.pedirCorrecao(REVISOR, '   ')).toThrow('MOTIVO_DE_DEVOLUCAO_OBRIGATORIO')
-		expect(() => aprovado.devolver(REVISOR, 'ilegível')).toThrow('TRANSICAO_DE_DOCUMENTO_INVALIDA')
-		expect(aprovado.situacao).toBe(SituacaoDocumento.APROVADO)
-	})
-```
-
-`toThrow('CODIGO')` casa com a mensagem do erro, e o `BaseError` passa o código como mensagem (`super(code)`, `shared/types/BaseError.ts`).
-
-- [ ] **Step 2: Testes de usecase e de notificação**
-
-Em `Leituras.test.ts`:
-
-1. Acrescente `PedirCorrecaoDeDocumento` ao import de `./index`.
-
-2. Depois de `devolver`, acrescente o helper:
-
-```ts
-	const pedirCorrecao = (id: string, motivo: string, ctx = correspondente) =>
-		new PedirCorrecaoDeDocumento(documentos, negociacoes, clientes, acessos).execute({ id, motivo }, ctx)
-```
-
-3. Dentro do `describe` principal, acrescente:
-
-```ts
-	describe('pedir correção de documento aprovado — fase 1B', () => {
-		it('o correspondente devolve o que já tinha aprovado, e vira tarefa do corretor', async () => {
-			const id = await anexarEConfirmar(TipoDocumento.RG_CPF)
-			await aprovar(id)
-
-			const { situacao, motivo } = await pedirCorrecao(id, 'A Caixa recusou: foto cortada.')
-
-			expect(situacao).toBe(SituacaoDocumento.DEVOLVIDO)
-			expect(motivo).toBe('A Caixa recusou: foto cortada.')
-			expect((await eventosDe('pedir_correcao_de_documento'))[0]?.dados).toMatchObject({
-				motivo: 'A Caixa recusou: foto cortada.',
-			})
-			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
-		})
-
-		it('o que ainda aguarda revisão se devolve pela revisão, não por aqui', async () => {
-			const id = await anexarEConfirmar(TipoDocumento.RG_CPF)
-
-			const { error } = await tryCatchAsync(() => pedirCorrecao(id, 'ilegível'))
-			expect((error as BaseError).code).toBe('TRANSICAO_DE_DOCUMENTO_INVALIDA')
-		})
-
-		it('o corretor não pede correção', async () => {
-			const id = await anexarEConfirmar(TipoDocumento.RG_CPF)
-			await aprovar(id)
-
-			const { error } = await tryCatchAsync(() => pedirCorrecao(id, 'ilegível', corretor))
-			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
-		})
-	})
-```
-
-Em `derivar.test.ts`, dentro de `describe('correção pedida pelo correspondente', ...)` (Task 7), acrescente:
-
-```ts
-		it('o pedido de correção do aprovado avisa do mesmo jeito', async () => {
-			const doc = await semearDocumento(NEGOCIACAO_ID)
-			await gravar('pedir_correcao_de_documento', 'documento', doc, dados, correspondente)
-
-			const linhas = await notificacoes()
-			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE']])
-		})
-```
-
-- [ ] **Step 3: Rodar e ver falhar**
-
-Run: `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/documento/entities/Documento src/documento/usecases/Leituras src/shared/notificacao/derivar`
-Expected: FALHOU. O `tsc` acusa que `pedirCorrecao` e `PedirCorrecaoDeDocumento` não existem; `derivar` não gera notificação para a ação nova.
-
-- [ ] **Step 4: A entidade**
-
-Em `Documento.ts`, depois de `devolver`, acrescente:
-
-```ts
-	/**
-	 * O pedido de correção de um documento **já aprovado** — "em qualquer etapa" (decisão 4 da spec
-	 * do Hub sem admin): a Caixa pode recusar depois o que o correspondente aprovou. O efeito é o de
-	 * `devolver` (fica `DEVOLVIDO`, com motivo, e o reenvio é documento novo), mas não passa por
-	 * `TRANSICOES`: lá mora a revisão, em que aprovar e devolver são excludentes
-	 * (`Decisoes.corrida.test.ts`). Pôr `APROVADO → DEVOLVIDO` na tabela deixaria o devolver que
-	 * espera a trava de um aprovar vencer também.
-	 */
-	pedirCorrecao(revisorId: string, motivo: string): void {
-		if (motivo.trim() === '') {
-			throw new BaseError<DomainErrors>('MOTIVO_DE_DEVOLUCAO_OBRIGATORIO', { documentoId: this.id.value })
-		}
-		if (this.situacaoAtual !== SituacaoDocumento.APROVADO) {
-			throw new BaseError<DomainErrors>('TRANSICAO_DE_DOCUMENTO_INVALIDA', {
-				de: this.situacaoAtual,
-				para: SituacaoDocumento.DEVOLVIDO,
-			})
-		}
-
-		this.situacaoAtual = SituacaoDocumento.DEVOLVIDO
-		this.revisor = new Id(revisorId)
-		this.revisadoData = new Date()
-		this.motivo = motivo
-	}
-```
-
-`TRANSICOES` não muda.
-
-- [ ] **Step 5: O usecase**
-
-`packages/api/src/documento/usecases/PedirCorrecaoDeDocumento.ts`:
-
-```ts
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ClienteRepository } from '@cliente/repositories'
-import { SituacaoDocumento } from '@documento/enums'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { NegociacaoRepository } from '@negociacao/repositories'
-import type { AuthenticatedUser } from '@shared/auth'
-import { Papel } from '@shared/auth/Papel'
-import type { ExecutionContext } from '@shared/types/ExecutionContext'
-import { Handler } from '@shared/types/Handler'
-import { injectable } from 'tsyringe-neo'
-import { z } from 'zod'
-import { carregarNoAlcance } from './carregarNoAlcance'
-
-export const PedirCorrecaoDeDocumentoInputSchema = z.object({ id: z.uuid(), motivo: z.string() })
-export const PedirCorrecaoDeDocumentoOutputSchema = z.object({
-	situacao: z.enum(SituacaoDocumento),
-	motivo: z.string(),
-})
-
-/**
- * O correspondente pede correção de um documento que ele já aprovou — a Caixa recusou depois
- * (decisão 4 da spec do Hub sem admin, "em qualquer etapa"). O motivo vira tarefa para o corretor,
- * como na devolução da revisão, e o aviso é o mesmo (`documentoDevolvido`, em
- * `shared/notificacao/regras.ts`). É uma ação separada de `DevolverDocumento` para aprovar ×
- * devolver seguirem excludentes — ver `Documento.pedirCorrecao`.
- *
- * `papeis` igual ao de `DevolverDocumento`: o `ADMIN_GERAL` sai dos dois na fase 2.
- */
-@injectable()
-export class PedirCorrecaoDeDocumento extends Handler<
-	typeof PedirCorrecaoDeDocumentoInputSchema,
-	typeof PedirCorrecaoDeDocumentoOutputSchema
-> {
-	readonly name = 'pedir_correcao_de_documento'
-	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
-	readonly inputSchema = PedirCorrecaoDeDocumentoInputSchema
-	readonly outputSchema = PedirCorrecaoDeDocumentoOutputSchema
-
-	constructor(
-		private readonly documentos: DocumentoRepository,
-		private readonly negociacoes: NegociacaoRepository,
-		private readonly clientes: ClienteRepository,
-		private readonly acessos: AcessoDocumentoRepository,
-	) {
-		super()
-	}
-
-	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const usuario = ctx.usuario as AuthenticatedUser
-
-		return this.withTransaction(ctx, async transaction => {
-			const { documento } = await carregarNoAlcance(
-				this.documentos,
-				this.negociacoes,
-				this.clientes,
-				this.acessos,
-				input.id,
-				usuario,
-				transaction,
-				true,
-			)
-
-			documento.pedirCorrecao(usuario.id, input.motivo)
-			await this.documentos.save(documento, transaction)
-			await this.auditar(transaction, ctx, {
-				entidade: 'documento',
-				entidadeId: documento.id.value,
-				clienteId: documento.clienteId.value,
-				dados: {
-					tipo: documento.tipo,
-					situacao: documento.situacao,
-					motivo: documento.motivoDevolucao as string,
-				},
-			})
-
-			return { situacao: documento.situacao, motivo: documento.motivoDevolucao as string }
-		})
-	}
-}
-```
-
-- [ ] **Step 6: Wiring, rota, auditoria, aviso e rótulo**
-
-`documento/usecases/index.ts`, na ordem alfabética, depois de `ObterDocumento`:
-
-```ts
-export * from './PedirCorrecaoDeDocumento'
-```
-
-`documento/registry.ts`:
-- acrescente `PedirCorrecaoDeDocumento` ao import de `./usecases`;
-- acrescente a entrada `{ token: PedirCorrecaoDeDocumento, instance: PedirCorrecaoDeDocumento },` em `usecases`, depois de `ObterDocumento`.
-
-`documento/handlers/internal.ts`:
-- acrescente `PedirCorrecaoDeDocumento` ao import;
-- depois da rota de `devolver`, acrescente:
-
-```ts
-	/** "Em qualquer etapa": a correção do documento que o correspondente já tinha aprovado. */
-	rota.post('/documentos/:id/pedir-correcao', PedirCorrecaoDeDocumento, {
-		erros: {
-			DOCUMENTO_NAO_ENCONTRADO: 404,
-			TRANSICAO_DE_DOCUMENTO_INVALIDA: 409,
-			MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 400,
-		},
-	})
-```
-
-`shared/auditoria/acoes.ts`, depois de `devolver_documento`:
-
-```ts
-	pedir_correcao_de_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
-```
-
-`shared/notificacao/regras.ts`, em `REGRAS_POR_ACAO`, depois de `devolver_documento`:
-
-```ts
-	pedir_correcao_de_documento: documentoDevolvido,
-```
-
-`packages/site/components/hub/admin/conectadas/AuditoriaConectada.tsx`, depois da linha de `devolver_documento`:
-
-```ts
-	pedir_correcao_de_documento: { titulo: 'Correção pedida em documento aprovado', tipo: 'ACESSO_NEGADO' },
-```
-
-(O mesmo `tipo` visual de `devolver_documento`.)
-
-- [ ] **Step 7: Rodar e ver passar**
-
-Run: `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/documento src/shared/auditoria src/shared/notificacao --timeout-arquivo 180`
-Expected: tudo OK, menos `ConfirmarAnexo.corrida` (Storage). `Decisoes.corrida` fica verde sem mudança nenhuma: é a prova de que a revisão continua excludente. `shared/auditoria/cobertura.test.ts` enxerga a ação nova pelo `name` e pelo `DADOS_POR_ACAO`.
-
-- [ ] **Step 8: Biome, tipos e commit**
-
-```bash
-cd C:/Users/detup/Desktop/dw-aprova-fase-1b
-bun x biome check --write packages/api/src/documento/entities/Documento.ts packages/api/src/documento/entities/Documento.test.ts packages/api/src/documento/usecases/PedirCorrecaoDeDocumento.ts packages/api/src/documento/usecases/index.ts packages/api/src/documento/registry.ts packages/api/src/documento/handlers/internal.ts packages/api/src/shared/auditoria/acoes.ts packages/api/src/shared/notificacao/regras.ts packages/api/src/shared/notificacao/derivar.test.ts packages/api/src/documento/usecases/Leituras.test.ts packages/site/components/hub/admin/conectadas/AuditoriaConectada.tsx
-git diff | grep "^+import type {"   # os três tokens de PedirCorrecaoDeDocumento continuam imports de valor
-cd packages/api && bun run tsc && cd ../site && bun run tsc && cd ../..
-git add packages/api/src packages/site/components/hub/admin/conectadas/AuditoriaConectada.tsx
-git commit -m "feat(documento): let the correspondent ask for a correction of an approved document"
-```
-
----
-
-### Task 9: Gate final
+### Task 8: Gate final
 
 - [ ] **Step 1: Tipos e lint**
 
@@ -2026,21 +1714,26 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
 
 ---
 
-## Pontos em aberto (para o P.O. / orquestradora)
+## Pontos decididos (orquestradora, 24/09)
 
-1. **"Em qualquer etapa" quer dizer pedir correção também do documento já aprovado?** A Task 8 lê assim, e é a única task que depende dessa leitura.
-   - A outra leitura é "em qualquer etapa do processo". Ela já vale hoje, porque `DevolverDocumento` não olha o processo. Nesse caso a Task 8 sai inteira.
-   - Se a Task 8 entrar, a C03 precisa oferecer "Solicitar correção" para o documento `APROVADO`, chamando `/pedir-correcao` e não `/devolver`. Hoje `podeDecidir` só vale em `AGUARDANDO_REVISAO` (`DocumentoConectada.tsx`). Isso vai para o pen e para a 1E.
-2. **O aviso reaproveita `PENDENCIA_DO_CORRESPONDENTE`** (decisão 5). Na G04, o texto desse tipo é "A Caixa pediu correção e a tarefa é sua" (pen `ANxCt`). O texto precisa cobrir também a correção de documento, e isso muda no pen, na 1E. Se o P.O. quiser uma preferência separada, entra um tipo novo, com migration de enum, e a G04 ganha uma linha.
-3. **As leituras do correspondente no Hub (C02/C03) usam um recorte mais largo que o do módulo `documento`.**
-   - `documentoEmRevisao` e a lista de documentos de `processoDoCorrespondente` aceitam o documento de qualquer negociação do cliente que tenha passado por ele (`DrizzleLeiturasDoCorrespondente.ts:285-288, 357-366`).
-   - `AcessoAoDocumento` aceita só o da negociação atribuída a ele e, no onboarding, só o da negociação ativa.
-   - Resultado: a C03 pode abrir a moldura de um documento cujo "Aprovar" responde 404.
-   - Isso já era verdade antes desta fase (documento de negociação antiga de outro correspondente). A proposta é alinhar as duas regras numa task pequena, na 1E ou logo depois dela.
-4. **O correspondente perde o documento do onboarding quando a negociação encerra** (decisão 1). Com o documento da negociação, ele continua alcançando depois do fim, pela regra de hoje. A diferença é de propósito, porque segue `EscopoDeClientes`, mas vale o P.O. saber.
-5. **`ADMIN_GERAL` continua aprovando e devolvendo na fase 1** (decisão 7). Até a 1D, cliente sem correspondente atribuído só tem o admin para revisar o documento do onboarding. A spec tira o admin na fase 2.
-6. **A reapresentação do documento do onboarding devolvido começa na tentativa 1**, porque o reenvio vai para o par da negociação. A C03 não vai escrever "2ª · a 1ª foi devolvida em…" nesse caso: `anterior_devolvida_em` compara o mesmo par. É menor, e fica para a 1E se o P.O. quiser o texto.
-7. **O estado "Documentos" da B07** conta os exigidos que faltam só entre os documentos da negociação, sem o onboarding, e isso já era assim antes. Esta fase só corrige a metade do "devolvido". A outra metade é leitura da B07, fora do escopo aqui.
+1. **"Em qualquer etapa" é qualquer etapa do processo, pelo campo da C03.**
+   - Pedido de correção = devolver na C03.
+   - Documento aprovado que a Caixa recusa depois segue o retorno do banco (inconformidade, `RegistrarRetorno`).
+   - Não há ação de correção para documento aprovado (decisão 4). Também registrado na spec.
+2. **O aviso reaproveita `PENDENCIA_DO_CORRESPONDENTE`, sem migration** (decisão 5). Na 1E, o rótulo da G04 vira "O correspondente ou o banco pediu correção e a tarefa é sua".
+3. **As leituras C02/C03 do Hub passam a usar o mesmo recorte de `AcessoAoDocumento`, na 1E.**
+   - Hoje `documentoEmRevisao` e a lista de documentos de `processoDoCorrespondente` aceitam o documento de qualquer negociação do cliente que tenha passado pelo correspondente (`DrizzleLeiturasDoCorrespondente.ts:285-288, 357-366`).
+   - Por isso a C03 pode abrir a moldura de um documento cujo "Aprovar" responde 404.
+4. **O correspondente perde o documento do onboarding quando a negociação encerra**, e mantém os da negociação. É o comportamento esperado (decisão 1), e a spec o registra na seção de Documento.
+5. **`ADMIN_GERAL` continua aprovando e devolvendo na fase 1** (decisão 7). O buraco "cliente sem correspondente só tem o admin" se fecha na 1D, com a sinalização "documentação anexada", que atribui o correspondente.
+6. **A reapresentação do documento do onboarding devolvido começa na tentativa 1**, porque o reenvio vai para o par da negociação. Então a C03 não escreve "2ª · a 1ª foi devolvida em…". Fica para a 1E.
+7. **O estado "Documentos" da B07 não conta o onboarding nos exigidos que faltam**, e isso já era assim antes. Fica fora desta fase; esta fase só corrige a metade do "devolvido".
+
+**Lista da 1E, vinda desta fase:**
+- rótulo da G04 (ponto 2);
+- alinhar o recorte da C02/C03 com `AcessoAoDocumento` (ponto 3);
+- "2ª tentativa" na C03 para o reenvio do onboarding (ponto 6);
+- a linha do onboarding devolvido na B09.
 
 ## Self-Review
 
@@ -2053,7 +1746,7 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
 | Domínio → Documento: `ListarParaRevisao` seleciona por negociação atribuída **ou** por cliente dessas negociações com `negociacaoId` nulo; `findPorSituacao` deixa de filtrar só por negociação | 2, 3 |
 | Domínio → Documento: antes da sinalização (1D) o documento espera, sem correspondente | 1 (comentário em `doCorrespondente`), 4 (sem correspondente, admins) |
 | Decisão 4: pedido de correção pelo campo já desenhado (C03 `A56FF6`), com aviso ao corretor | 7 |
-| Decisão 4: "em qualquer etapa", inclusive o documento já aprovado | 8 (condicional ao ponto em aberto 1) |
+| Decisão 4: "em qualquer etapa" do processo | já vale (`DevolverDocumento` não olha o processo); o aprovado recusado pela Caixa é retorno do banco |
 | Decisão 4 / Telas: o corretor vê o pedido de correção junto do documento, e ele fecha quando o corretor reanexa | 5, 6 |
 | Notificações: `DOCUMENTO_PARA_REVISAR` continua indo ao correspondente, agora também no onboarding | 4 |
 | Testes: documento do onboarding de cliente com negociação atribuída aparece na fila do correspondente | 3 |
@@ -2069,7 +1762,6 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
 - `RecorteDeDocumentos { negociacaoIds, clienteIdsDoOnboarding }`;
 - `DocumentoRepository.findPorSituacao(situacoes, pagina, tx?, recorte?)`;
 - `DocumentoRepository.findDevolvidosEmAberto(recorte, pagina, tx?)`, que substitui `findDevolvidosDasNegociacoes`;
-- `Documento.pedirCorrecao(revisorId, motivo)`, `PedirCorrecaoDeDocumento(documentos, negociacoes, clientes, acessos)`, ação `pedir_correcao_de_documento`, rota `POST /documentos/:id/pedir-correcao` (Task 8);
 - `noRecorte` e `recorteVazio` (Drizzle), `noRecorte` (Mock);
 - `FECHAM_A_CORRECAO`;
 - `DEVOLVIDO_EM_ABERTO` e `ENCERRADAS` (leituras do corretor);
@@ -2092,9 +1784,5 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
 **Fora do escopo desta fase:**
 - **1C:** A14 do corretor com o 409 com alcance.
 - **1D:** `AvancarEtapa.peloFinanciamento` aceitando o corretor, `AbrirProcessoCaixa`/`RegistrarContratoAssinado` com o corretor, e "documentação anexada", que atribui o correspondente e entrega a leva do onboarding.
-- **1E:** telas.
-  - C03 com "Solicitar correção" para documento aprovado, pela rota `/pedir-correcao` (se a Task 8 entrar).
-  - Texto da G04 para `PENDENCIA_DO_CORRESPONDENTE`.
-  - B09 escrevendo a linha do onboarding devolvido.
-  - Alinhamento das leituras C02/C03 (ponto em aberto 3).
+- **1E:** telas. Ver a "Lista da 1E, vinda desta fase", acima.
 - **Fase 2:** tirar `ADMIN_GERAL` de `AprovarDocumento`, `DevolverDocumento` e `ListarParaRevisao`.
