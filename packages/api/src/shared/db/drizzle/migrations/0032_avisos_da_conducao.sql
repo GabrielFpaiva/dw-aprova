@@ -1,2 +1,0 @@
-ALTER TYPE "public"."tipo_notificacao" ADD VALUE 'DESISTENCIA_AVISADA' BEFORE 'AVISO_LGPD';--> statement-breakpoint
-ALTER TYPE "public"."tipo_notificacao" ADD VALUE 'NEGOCIACAO_CANCELADA' BEFORE 'AVISO_LGPD';

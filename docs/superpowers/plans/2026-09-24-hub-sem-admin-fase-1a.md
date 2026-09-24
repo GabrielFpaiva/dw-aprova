@@ -23,6 +23,9 @@
   titular (que ocupam `0027`/`0028`) e da consulta de crédito na integração, e o drizzle-kit dá o
   próximo número livre. Onde o plano diz `0027_desistencia_do_processo`, leia "a primeira
   migration desta fase"; `0028_avisos_da_conducao`, "a segunda".
+  Na execução as duas viraram uma só, `0032_conducao_direta`, regenerada pelo drizzle-kit no rebase
+  sobre a integração de 24/09 (depois da `0031_limite_de_arquivo`); `DESISTENCIA` segue aparecendo
+  só no `ADD VALUE`.
 - Teste nunca usa `.rejects`/`.resolves` (há um teste-guarda, `tests/sem-expect-assincrono.test.ts`); erro esperado sai de `erroDe()` de `@test/support/erro`.
 - Teste roda de dentro de `packages/api`, pela bateria: `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts <filtro...>`. Nunca `bun test` puro, nunca `bun run test` na raiz (o `.env` da raiz é o banco remoto).
 - Commits em inglês, conventional, **sem** `Co-Authored-By`. Commite ao fim de cada task, como o passo manda.

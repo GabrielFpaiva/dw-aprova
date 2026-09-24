@@ -1,6 +1,6 @@
 {
-  "id": "f38d3966-5e64-44de-8456-53e99d9605a3",
-  "prevId": "30ae2b91-1285-4add-be86-77c4f025b1c7",
+  "id": "5d88e110-c592-4692-bffe-dadf85a33ce1",
+  "prevId": "5d57b70a-d778-458e-9723-7cf049a6b39f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2844,6 +2844,13 @@
           "notNull": true,
           "default": 30
         },
+        "tamanho_maximo_mb": {
+          "name": "tamanho_maximo_mb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
         "atualizada_em": {
           "name": "atualizada_em",
           "type": "timestamp with time zone",
@@ -2885,6 +2892,10 @@
         "regra_operacional_prazos_positivos": {
           "name": "regra_operacional_prazos_positivos",
           "value": "\"regra_operacional\".\"lead_sem_contato_dias\" between 1 and 365 and \"regra_operacional\".\"processo_parado_dias\" between 1 and 365 and \"regra_operacional\".\"cliente_sem_contato_dias\" between 1 and 365 and \"regra_operacional\".\"acesso_apos_fim_dias\" between 1 and 365"
+        },
+        "regra_operacional_tamanho_de_arquivo": {
+          "name": "regra_operacional_tamanho_de_arquivo",
+          "value": "\"regra_operacional\".\"tamanho_maximo_mb\" between 1 and 50"
         }
       },
       "isRLSEnabled": true
