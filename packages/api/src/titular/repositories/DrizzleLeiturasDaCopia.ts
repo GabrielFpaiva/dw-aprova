@@ -1,0 +1,214 @@
+import { db } from '@shared/db/drizzle'
+import { sql } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { type DadosDoTitular, LeiturasDaCopia } from './LeiturasDaCopia'
+
+type Linha = Record<string, unknown>
+
+const data = (valor: unknown): Date => new Date(valor as string)
+const dataOuNulo = (valor: unknown): Date | null => (valor ? new Date(valor as string) : null)
+const texto = (valor: unknown): string | null =>
+	valor === null || valor === undefined ? null : String(valor)
+
+/** "Reserva do Vale · A · 704": o imóvel como o titular o reconhece. */
+const IMOVEL = sql`e.nome || ' · ' || u.bloco || ' · ' || u.numero`
+
+async function linhas(consulta: ReturnType<typeof sql>): Promise<Linha[]> {
+	const { rows } = await db.execute<Linha>(consulta)
+	return rows
+}
+
+/**
+ * As seções da cópia, uma consulta cada, todas presas ao `cliente_id` — o teste semeia um segundo
+ * titular para provar que nada dele aparece. Ordem cronológica dentro de cada seção.
+ */
+@injectable()
+export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
+	async dadosDoTitular(clienteId: string): Promise<DadosDoTitular | null> {
+		const [c] = await linhas(sql`
+			select nome, cpf, email, telefone, endereco, origem, created_at from cliente where id = ${clienteId}
+		`)
+		if (!c) return null
+
+		const [
+			jornada,
+			lead,
+			interesses,
+			visitas,
+			remarcacoes,
+			negociacoes,
+			processos,
+			simulacoes,
+			retornos,
+			documentos,
+			acessos,
+			concessoes,
+			acoes,
+			aparelhos,
+			pedidos,
+			respostas,
+		] = await Promise.all([
+			linhas(sql`select estado, tipo_renda, documentos_enviados, created_at from jornada
+				where cliente_id = ${clienteId} order by created_at`),
+			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at from lead
+				where cliente_id = ${clienteId} order by created_at`),
+			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
+				from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				where i.cliente_id = ${clienteId} order by i.created_at`),
+			linhas(sql`select v.id, ${IMOVEL} as imovel, v.inicio_em, v.local, v.motivo_encerramento, v.encerrada_em
+				from visita v join unidade u on u.id = v.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				where v.cliente_id = ${clienteId} order by v.inicio_em`),
+			linhas(sql`select h.visita_id, h.inicio_anterior, h.inicio_novo, h.motivo
+				from visita_historico h join visita v on v.id = h.visita_id
+				where v.cliente_id = ${clienteId} order by h.remarcado_em`),
+			linhas(sql`select ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
+					n.created_at, n.encerrada_em, n.motivo_encerramento
+				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				left join usuario uc on uc.id = n.corretor_id left join usuario us on us.id = n.correspondente_id
+				where n.cliente_id = ${clienteId} order by n.created_at`),
+			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em
+				from processo_caixa p join negociacao n on n.id = p.negociacao_id
+				where n.cliente_id = ${clienteId} order by p.criado_em`),
+			linhas(sql`select s.processo_id, s.valor_financiado, s.parcela_estimada, s.prazo_meses, s.registrada_em
+				from simulacao s join processo_caixa p on p.id = s.processo_id join negociacao n on n.id = p.negociacao_id
+				where n.cliente_id = ${clienteId} order by s.registrada_em`),
+			linhas(sql`select r.processo_id, r.tipo, r.descricao, r.recebido_em
+				from retorno_caixa r join processo_caixa p on p.id = r.processo_id join negociacao n on n.id = p.negociacao_id
+				where n.cliente_id = ${clienteId} order by r.recebido_em`),
+			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em from documento
+				where cliente_id = ${clienteId} order by created_at`),
+			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.em
+				from evento_documento ev join documento d on d.id = ev.documento_id
+				left join usuario u on u.id = ev.usuario_id
+				where d.cliente_id = ${clienteId} order by ev.em`),
+			linhas(sql`select u.nome as quem, a.motivo, a.expira_em
+				from acesso_documento a join negociacao n on n.id = a.negociacao_id
+				left join usuario u on u.id = a.concedido_a
+				where n.cliente_id = ${clienteId} order by a.created_at`),
+			linhas(sql`select acao, autor_nome, autor_papel, em from evento_auditoria
+				where cliente_id = ${clienteId} order by em`),
+			linhas(sql`select plataforma, registrado_em from dispositivo
+				where cliente_id = ${clienteId} order by registrado_em`),
+			linhas(sql`select id, tipo, estado, recebido_em from pedido_titular
+				where cliente_id = ${clienteId} order by recebido_em`),
+			linhas(sql`select e.pedido_id, e.texto, e.em from evento_pedido_titular e
+				join pedido_titular p on p.id = e.pedido_id
+				where p.cliente_id = ${clienteId} and e.tipo in ('RESPONDIDO', 'RECUSADO') order by e.em, e.ordem`),
+		])
+
+		return {
+			cadastro: {
+				nome: texto(c.nome),
+				cpf: String(c.cpf),
+				email: texto(c.email),
+				telefone: texto(c.telefone),
+				endereco: texto(c.endereco),
+				origem: String(c.origem),
+				desde: data(c.created_at),
+			},
+			jornada: jornada.map(j => ({
+				estado: String(j.estado),
+				tipoRenda: texto(j.tipo_renda),
+				documentosEnviados: Number(j.documentos_enviados),
+				desde: data(j.created_at),
+			})),
+			lead: lead.map(l => ({
+				estado: String(l.estado),
+				motivoLiberacao: texto(l.motivo_liberacao),
+				liberadoEm: dataOuNulo(l.liberado_em),
+				desde: data(l.created_at),
+			})),
+			interesses: interesses.map(i => ({
+				imovel: String(i.imovel),
+				estado: String(i.estado),
+				observacao: texto(i.observacao),
+				desde: data(i.created_at),
+				encerradoEm: dataOuNulo(i.encerrado_em),
+			})),
+			visitas: visitas.map(v => ({
+				imovel: String(v.imovel),
+				inicio: data(v.inicio_em),
+				local: String(v.local),
+				desfecho: texto(v.motivo_encerramento),
+				encerradaEm: dataOuNulo(v.encerrada_em),
+				remarcacoes: remarcacoes
+					.filter(r => r.visita_id === v.id)
+					.map(r => ({ de: data(r.inicio_anterior), para: data(r.inicio_novo), motivo: texto(r.motivo) })),
+			})),
+			negociacoes: negociacoes.map(n => ({
+				imovel: String(n.imovel),
+				etapa: String(n.etapa),
+				corretor: texto(n.corretor),
+				correspondente: texto(n.correspondente),
+				desde: data(n.created_at),
+				encerradaEm: dataOuNulo(n.encerrada_em),
+				motivoEncerramento: texto(n.motivo_encerramento),
+			})),
+			financiamento: processos.map(p => ({
+				etapa: String(p.etapa),
+				protocolo: texto(p.protocolo),
+				desde: data(p.criado_em),
+				simulacoes: simulacoes
+					.filter(s => s.processo_id === p.id)
+					.map(s => ({
+						valorFinanciado: String(s.valor_financiado),
+						parcela: String(s.parcela_estimada),
+						prazoMeses: Number(s.prazo_meses),
+						em: data(s.registrada_em),
+					})),
+				retornos: retornos
+					.filter(r => r.processo_id === p.id)
+					.map(r => ({
+						tipo: String(r.tipo),
+						descricao: texto(r.descricao),
+						recebidoEm: data(r.recebido_em),
+					})),
+			})),
+			documentos: documentos.map(d => ({
+				tipo: String(d.tipo),
+				situacao: String(d.situacao),
+				origem: String(d.origem),
+				nomeArquivo: String(d.nome_arquivo),
+				enviadoEm: dataOuNulo(d.enviado_em),
+			})),
+			acessosAosDocumentos: acessos.map(a => ({
+				documento: String(a.documento),
+				quem: texto(a.quem),
+				acao: String(a.acao),
+				finalidade: texto(a.finalidade),
+				em: data(a.em),
+			})),
+			concessoesDeAcesso: concessoes.map(a => ({
+				quem: texto(a.quem),
+				motivo: String(a.motivo),
+				ate: data(a.expira_em),
+			})),
+			registroDeAcoes: acoes.map(a => ({
+				acao: String(a.acao),
+				quem: texto(a.autor_nome),
+				papel: texto(a.autor_papel),
+				em: data(a.em),
+			})),
+			aparelhos: aparelhos.map(a => ({
+				plataforma: String(a.plataforma),
+				registradoEm: data(a.registrado_em),
+			})),
+			pedidos: pedidos.map(p => ({
+				tipo: String(p.tipo),
+				estado: String(p.estado),
+				recebidoEm: data(p.recebido_em),
+				respostas: respostas
+					.filter(r => r.pedido_id === p.id && r.texto)
+					.map(r => ({ texto: String(r.texto), em: data(r.em) })),
+			})),
+			arquivos: documentos
+				.filter(d => d.situacao !== 'ENVIANDO' && d.situacao !== 'ABANDONADO')
+				.map(d => ({
+					chave: `documento/${d.id}`,
+					tipo: String(d.tipo),
+					nomeArquivo: String(d.nome_arquivo),
+					contentType: String(d.content_type),
+				})),
+		}
+	}
+}

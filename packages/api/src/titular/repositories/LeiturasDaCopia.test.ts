@@ -1,0 +1,185 @@
+import 'reflect-metadata'
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { db } from '@shared/db/drizzle'
+import { dispositivo, eventoDocumento, eventoPedidoTitular } from '@shared/db/drizzle/schema'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarEvento,
+	criarInteresse,
+	criarLead,
+	criarNegociacao,
+	criarPedidoTitular,
+	criarProcesso,
+	criarRetorno,
+	criarSimulacao,
+	criarUnidade,
+	criarVisita,
+	semearEquipeCompleta,
+	TABELAS,
+	truncar,
+} from '@test/support'
+import { DrizzleLeiturasDaCopia } from './DrizzleLeiturasDaCopia'
+
+/**
+ * Um titular com algo em todas as seções. Os textos carregam a marca do titular para o teste do
+ * vazamento: nada com a marca do outro pode aparecer na cópia deste.
+ */
+async function titularCompleto(marca: string) {
+	const cliente = await criarCliente({
+		nome: `Titular ${marca}`,
+		email: `${marca}@dw.com`,
+		telefone: '83999990000',
+		endereco: `Rua ${marca}, 1`,
+		corretorId: CORRETOR_ID,
+	})
+	await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
+	const unidade = await criarUnidade((await criarEmpreendimento({ nome: `Residencial ${marca}` })).id)
+	const interesse = await criarInteresse({
+		clienteId: cliente.id,
+		unidadeId: unidade.id,
+		observacao: `interesse de ${marca}`,
+	})
+	await criarVisita({
+		interesseId: interesse.id,
+		clienteId: cliente.id,
+		unidadeId: unidade.id,
+		inicioEm: new Date('2026-09-10T15:00:00Z'),
+		local: `stand ${marca}`,
+	})
+	const negociacao = await criarNegociacao({
+		clienteId: cliente.id,
+		unidadeId: unidade.id,
+		corretorId: CORRETOR_ID,
+		correspondenteId: CORRESPONDENTE_ID,
+		interesseId: interesse.id,
+	})
+	const processo = await criarProcesso({
+		negociacaoId: negociacao.id,
+		abertoPor: CORRESPONDENTE_ID,
+		protocolo: marca,
+	})
+	await criarSimulacao({ processoId: processo.id, registradaPor: CORRESPONDENTE_ID })
+	await criarRetorno({
+		processoId: processo.id,
+		registradoPor: CORRESPONDENTE_ID,
+		descricao: `exigência ${marca}`,
+	})
+	const documento = await criarDocumento({
+		clienteId: cliente.id,
+		tipo: 'RG_CPF',
+		situacao: 'APROVADO',
+		nomeArquivo: `rg-${marca}.pdf`,
+	})
+	await criarDocumento({
+		clienteId: cliente.id,
+		tipo: 'FGTS',
+		situacao: 'ENVIANDO',
+		nomeArquivo: `fgts-${marca}.pdf`,
+	})
+	await db.insert(eventoDocumento).values({
+		id: randomUUID(),
+		documentoId: documento.id,
+		usuarioId: CORRESPONDENTE_ID,
+		acao: 'DOWNLOAD',
+		finalidade: 'ENVIAR_CAIXA',
+	})
+	await criarEvento({ acao: 'registrar_contato', clienteId: cliente.id, autorNome: `Autor ${marca}` })
+	await db
+		.insert(dispositivo)
+		.values({ clienteId: cliente.id, token: `token-${marca}`, plataforma: 'ANDROID' })
+	const pedido = await criarPedidoTitular({
+		clienteId: cliente.id,
+		registradoPor: ADMIN_ID,
+		tipo: 'COMPARTILHAMENTO',
+		estado: 'RESPONDIDO',
+		meioConfirmacao: 'CONTATO_CADASTRADO',
+		encerradoEm: new Date(),
+		respostaEmail: 'ENVIADO',
+	})
+	await db.insert(eventoPedidoTitular).values([
+		{
+			id: randomUUID(),
+			pedidoId: pedido.id,
+			tipo: 'COMENTARIO',
+			autorId: ADMIN_ID,
+			texto: `interno ${marca}`,
+		},
+		{
+			id: randomUUID(),
+			pedidoId: pedido.id,
+			tipo: 'RESPONDIDO',
+			autorId: ADMIN_ID,
+			texto: `resposta ${marca}`,
+		},
+	])
+	return cliente.id
+}
+
+describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
+	const leituras = new DrizzleLeiturasDaCopia()
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+	})
+	afterAll(() => truncar(TABELAS))
+
+	it('traz todas as seções do titular', async () => {
+		const id = await titularCompleto('ana')
+		const dados = await leituras.dadosDoTitular(id)
+
+		expect(dados?.cadastro).toMatchObject({
+			nome: 'Titular ana',
+			email: 'ana@dw.com',
+			endereco: 'Rua ana, 1',
+		})
+		expect(dados?.lead).toHaveLength(1)
+		expect(dados?.interesses[0]?.observacao).toBe('interesse de ana')
+		expect(dados?.visitas[0]?.local).toBe('stand ana')
+		expect(dados?.negociacoes[0]).toMatchObject({
+			corretor: 'Corretor de Teste',
+			correspondente: 'Correspondente de Teste',
+		})
+		expect(dados?.financiamento[0]?.protocolo).toBe('ana')
+		expect(dados?.financiamento[0]?.simulacoes).toHaveLength(1)
+		expect(dados?.financiamento[0]?.retornos[0]?.descricao).toBe('exigência ana')
+		expect(dados?.documentos).toHaveLength(2)
+		expect(dados?.acessosAosDocumentos[0]).toMatchObject({
+			quem: 'Correspondente de Teste',
+			acao: 'DOWNLOAD',
+		})
+		expect(dados?.registroDeAcoes[0]).toMatchObject({ acao: 'registrar_contato', quem: 'Autor ana' })
+		expect(dados?.aparelhos).toEqual([{ plataforma: 'ANDROID', registradoEm: expect.any(Date) }])
+		expect(dados?.pedidos[0]?.respostas.map(r => r.texto)).toEqual(['resposta ana'])
+	})
+
+	it('o zip leva só os arquivos que existem no storage', async () => {
+		const dados = await leituras.dadosDoTitular(await titularCompleto('ana'))
+		expect(dados?.arquivos.map(a => a.nomeArquivo)).toEqual(['rg-ana.pdf'])
+		expect(dados?.arquivos[0]?.chave).toMatch(/^documento\/[0-9a-f-]{36}$/)
+	})
+
+	it('não traz nada de outro titular, nem token, nem comentário interno', async () => {
+		const ana = await titularCompleto('ana')
+		await titularCompleto('bruno')
+
+		const texto = JSON.stringify(await leituras.dadosDoTitular(ana))
+		expect(texto).not.toContain('bruno')
+		expect(texto).not.toContain('token-ana')
+		expect(texto).not.toContain('interno ana')
+	})
+
+	it('seção vazia é lista vazia, e cliente que não existe é null', async () => {
+		const sozinho = await criarCliente({ nome: 'Sem histórico' })
+		const dados = await leituras.dadosDoTitular(sozinho.id)
+		expect(dados?.negociacoes).toEqual([])
+		expect(dados?.arquivos).toEqual([])
+		expect(await leituras.dadosDoTitular(randomUUID())).toBeNull()
+	})
+})

@@ -1,7 +1,9 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { RespostaAoTitular } from './objects'
 import {
+	DrizzleLeiturasDaCopia,
 	DrizzlePedidoDoTitularRepository,
+	LeiturasDaCopia,
 	MockPedidoDoTitularRepository,
 	PedidoDoTitularRepository,
 } from './repositories'
@@ -20,6 +22,8 @@ import {
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: RespostaAoTitular, instance: RespostaAoTitular },
+	// A leitura da cópia é a consulta: Drizzle nos três modos, como `LeiturasDoHub`.
+	{ token: LeiturasDaCopia, instance: DrizzleLeiturasDaCopia },
 	{ token: RegistrarPedido, instance: RegistrarPedido },
 	{ token: ConfirmarIdentidade, instance: ConfirmarIdentidade },
 	{ token: IniciarAnalise, instance: IniciarAnalise },
