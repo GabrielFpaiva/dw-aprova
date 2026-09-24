@@ -3,6 +3,7 @@
 import { Pause } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { Disponibilidade } from '../Disponibilidade'
@@ -36,6 +37,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 	const leitura = useLeitura<DisponibilidadeLida>('/hub/correspondente/disponibilidade')
 	const preferencias = useLeitura<Preferencias>('/notificacoes/preferencias')
 	const [salvando, setSalvando] = useState(false)
+	const [erro, setErro] = useState<string | undefined>()
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
@@ -48,12 +50,15 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 	const d = leitura.dados
 	async function alternar() {
 		setSalvando(true)
+		setErro(undefined)
 		try {
 			await chamarApi(`/equipe/${id}/disponibilidade`, {
 				metodo: 'PATCH',
 				corpo: { disponivel: !d.disponivel },
 			})
 			leitura.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErro(e))
 		} finally {
 			setSalvando(false)
 		}
@@ -65,6 +70,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 		if (preferencias.estado !== 'pronta') return
 		const atuais = preferencias.dados
 		setSalvando(true)
+		setErro(undefined)
 		try {
 			await chamarApi('/notificacoes/preferencias', {
 				metodo: 'PUT',
@@ -77,6 +83,8 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 				},
 			})
 			preferencias.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErro(e))
 		} finally {
 			setSalvando(false)
 		}
@@ -104,6 +112,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 			aoAlternarAvisarPorEmail={alternarAvisarPorEmail}
 			foraDoHorario={null}
 			salvando={salvando}
+			erro={erro}
 			aoAlternarDisponivel={alternar}
 			maiorCarga={d.maiorCarga}
 			equipe={d.equipe.map(p => ({ ...p, iniciais: iniciaisDe(p.nome) }))}

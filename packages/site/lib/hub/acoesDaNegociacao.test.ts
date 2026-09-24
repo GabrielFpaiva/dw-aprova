@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { acoesDaNegociacao, type LeituraParaAcoes } from './acoesDaNegociacao'
+import { acoesDaNegociacao, type LeituraParaAcoes, textoSemProcesso } from './acoesDaNegociacao'
 
 const base: LeituraParaAcoes = { etapa: 'INICIADA', financiamento: null, solicitacao: null }
 
@@ -70,5 +70,18 @@ describe('hub · ações da 1D na B08 (fase 1E-b, decisão 13)', () => {
 		for (const etapa of ['EM_ANALISE', 'APROVADO', 'PENDENCIA'])
 			expect(acoesDaNegociacao({ ...base, financiamento: { etapa } }).registrarContrato).toBe(false)
 		expect(acoesDaNegociacao(base).registrarContrato).toBe(false)
+	})
+})
+
+describe('hub · painel do financiamento sem processo vivo (fase 1E-b)', () => {
+	/** Registrar o contrato encerra o processo: a leitura volta sem financiamento. */
+	it('depois do contrato, a situação da negociação no lugar de "ainda não abriu"', () => {
+		expect(textoSemProcesso('CONTRATO_ASSINADO')).toBe('Contrato assinado.')
+		expect(textoSemProcesso('IMOVEL_ENTREGUE')).toBe('Imóvel entregue.')
+		expect(textoSemProcesso('CANCELADA')).toBe('Negociação cancelada.')
+	})
+	it('antes do contrato, o processo ainda não foi aberto', () => {
+		for (const etapa of ['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'] as const)
+			expect(textoSemProcesso(etapa)).toBe('O correspondente ainda não abriu o processo na Caixa.')
 	})
 })

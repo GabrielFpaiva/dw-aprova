@@ -33,3 +33,18 @@ describe('hub · texto do erro da abertura direta (fase 1D)', () => {
 		)
 	})
 })
+
+describe('hub · erros das ações do financiamento (fase 1E-b)', () => {
+	/** A B08 estava velha: a etapa ou o processo mudaram por baixo dela. A tela recarrega junto. */
+	it('etapa ou processo que mudaram pedem para atualizar a página', () => {
+		for (const codigo of [
+			'ETAPA_NAO_ADMITE_SINALIZACAO',
+			'DOCUMENTACAO_JA_SINALIZADA',
+			'TRANSICAO_DE_PROCESSO_INVALIDA',
+			'PROCESSO_NAO_ENCONTRADO',
+		])
+			expect(mensagemDoErro(new ErroDaApi(409, codigo))).toBe(
+				'A negociação mudou de etapa. Atualize a página.',
+			)
+	})
+})

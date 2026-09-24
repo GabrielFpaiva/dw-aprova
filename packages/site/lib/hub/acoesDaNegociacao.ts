@@ -24,6 +24,21 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * sinalização não olha pedido antigo, então não desliga por ele —; "Registrar contrato assinado" com
  * o processo em `CONTRATO_EMITIDO`, de onde `ProcessoCaixa` admite `CONTRATO_ASSINADO`.
  */
+/**
+ * O painel do financiamento sem processo vivo. Registrar o contrato encerra o processo e a leitura
+ * volta sem financiamento: dali em diante o painel diz onde a negociação está, e não que o processo
+ * ainda não foi aberto.
+ */
+export function textoSemProcesso(etapa: EtapaDaNegociacao): string {
+	return etapa === 'CONTRATO_ASSINADO'
+		? 'Contrato assinado.'
+		: etapa === 'IMOVEL_ENTREGUE'
+			? 'Imóvel entregue.'
+			: etapa === 'CANCELADA'
+				? 'Negociação cancelada.'
+				: 'O correspondente ainda não abriu o processo na Caixa.'
+}
+
 export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	trocar: EstadoDoBotao
 	cancelar: EstadoDoBotao

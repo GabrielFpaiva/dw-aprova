@@ -26,6 +26,8 @@ export interface NegociacaoDoCorretorProps {
 	passos: PassoLinhaDoTempo[]
 	/** O que o correspondente registrou; null enquanto não há processo aberto. */
 	financiamento: { rotulo: string; valor: string }[] | null
+	/** O painel do financiamento sem processo vivo e sem sinalização (`textoSemProcesso`). */
+	semProcesso?: string
 	/** A pendência aberta com o corretor; null quando não há. */
 	pendencia: { subtitulo: string; texto: string } | null
 	/** Os botões pela etapa crua (`acoesDaNegociacao`, fase 1E, decisão 13). */
@@ -147,7 +149,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 								</>
 							) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
 								<p className="dwhub-estado" role="status">
-									O correspondente ainda não abriu o processo na Caixa.
+									{props.semProcesso ?? 'O correspondente ainda não abriu o processo na Caixa.'}
 								</p>
 							) : (
 								<div className="dwhub-pendencia">

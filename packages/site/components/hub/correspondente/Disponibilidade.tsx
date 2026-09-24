@@ -44,6 +44,8 @@ export interface DisponibilidadeProps {
 	avisarPorEmail: boolean | null
 	foraDoHorario: boolean | null
 	salvando?: boolean
+	/** O erro de um dos dois interruptores, no aviso flutuante. */
+	erro?: string
 	aoAlternarDisponivel?: () => void
 	aoAlternarAvisarPorEmail?: () => void
 	equipe: { id: string; nome: string; iniciais: string; processos: number; voce: boolean }[]
@@ -175,6 +177,11 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 					</div>
 				</Painel>
 			</Colunas>
+			{props.erro ? (
+				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+					{props.erro}
+				</p>
+			) : null}
 		</TelaHub>
 	)
 }

@@ -2,7 +2,7 @@
 
 import { CircleArrowRight } from 'lucide-react'
 import { useState } from 'react'
-import { acoesDaNegociacao, type EtapaDaNegociacao } from '@/lib/hub/acoesDaNegociacao'
+import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
@@ -72,8 +72,12 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 	const [enviandoFinanciamento, setEnviandoFinanciamento] = useState(false)
 	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
 
-	/** As duas ações da 1D, sem diálogo: o erro vai no aviso flutuante. */
+	/**
+	 * As duas ações da 1D, sem diálogo: o erro vai no aviso flutuante. Um 409 quer dizer que a tela
+	 * estava velha, e ela recarrega junto com o aviso.
+	 */
 	async function agirNoFinanciamento(caminho: string) {
+		if (enviandoFinanciamento) return
 		setEnviandoFinanciamento(true)
 		setErroDaTela(undefined)
 		try {
@@ -81,6 +85,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			leitura.recarregar()
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && e.status === 409) leitura.recarregar()
 		} finally {
 			setEnviandoFinanciamento(false)
 		}
@@ -222,6 +227,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 						}
 					: null
 			}
+			semProcesso={textoSemProcesso(leitura.dados.etapa)}
 			acoes={acoesDaNegociacao(leitura.dados)}
 			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
 			telefone={telefone}
