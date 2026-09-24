@@ -835,7 +835,35 @@ export interface DetalheDoPedidoLido {
 	}[]
 }
 
+/**
+ * A visão geral do Dono (spec do Hub sem admin, "Telas › Dono"; fase 2D). No lugar da A01: sem fila
+ * de troca e cancelamento, que deixaram de ser pedido. O que pede o Dono hoje.
+ */
+export interface VisaoGeralDoDonoLida {
+	equipe: { corretoresAtivos: number; correspondentesAtivos: number; convitesPendentes: number }
+	/** Pedidos de acesso ao documento depois do prazo (decisão 12): a única solicitação que sobrou. */
+	liberacoes: {
+		id: string
+		negociacaoId: string
+		cliente: string
+		solicitante: string
+		motivo: string
+		criadaEm: Date
+	}[]
+	/** "Cliente quer desistir" (decisão 7a), enquanto a negociação segue em `CONTRATO_ASSINADO`. */
+	desistencias: {
+		negociacaoId: string
+		cliente: string
+		corretor: string
+		motivo: string
+		avisadaEm: Date
+	}[]
+	/** Os da A15 que vencem em até 3 dias, vencidos inclusive. */
+	pedidosDoTitular: PedidoNaFilaLido[]
+}
+
 export abstract class LeiturasDoHub {
+	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */

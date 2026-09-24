@@ -17,6 +17,7 @@ import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
+import * as doDono from './DrizzleLeiturasDoDono'
 import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
@@ -57,6 +58,7 @@ import {
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
+	type VisaoGeralDoDonoLida,
 	type VisaoGeralLida,
 } from './LeiturasDoHub'
 
@@ -245,6 +247,10 @@ const lista = (etapas: readonly string[]) =>
 
 @injectable()
 export class DrizzleLeiturasDoHub extends LeiturasDoHub {
+	visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida> {
+		return doDono.visaoGeralDoDono(() => this.filaDePedidosDoTitular(agora, {}))
+	}
+
 	async visaoGeral(agora: Date): Promise<VisaoGeralLida> {
 		const viva = notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])
 		const semana = new Date(agora.getTime() - SEMANA_MS)
