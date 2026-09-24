@@ -1,4 +1,5 @@
 import { CircleArrowRight, CircleX } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Aviso } from '../Aviso'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -31,8 +32,12 @@ export interface NegociacaoProps {
 	solicitacao: SolicitacaoAberta | null
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] }
 	aoDecidir?: (id: string, decisao: 'aprovar' | 'recusar') => void
+	/** O Dono (hoje o admin) só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
+	podeCancelar?: boolean
 	aoCancelar?: () => void
 	aoAvancar?: () => void
+	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
+	sobreposicao?: ReactNode
 }
 
 /** A06 · Admin — negociação, detalhe (BPjFE). */
@@ -54,7 +59,12 @@ export function Negociacao(props: NegociacaoProps) {
 				dados={negociacao.dados}
 				selo={<Selo tom={situacao.tom}>{situacao.rotulo}</Selo>}
 			>
-				<Botao variante="secundario" icone={CircleX} aoClicar={props.aoCancelar}>
+				<Botao
+					variante="secundario"
+					icone={CircleX}
+					desabilitado={!props.podeCancelar}
+					aoClicar={props.aoCancelar}
+				>
 					Cancelar negociação
 				</Botao>
 				<Botao variante="primario" icone={CircleArrowRight} aoClicar={props.aoAvancar}>
@@ -92,6 +102,7 @@ export function Negociacao(props: NegociacaoProps) {
 					<LinhaDoTempo passos={props.etapas} />
 				</Painel>
 			</Colunas>
+			{props.sobreposicao}
 		</TelaHub>
 	)
 }

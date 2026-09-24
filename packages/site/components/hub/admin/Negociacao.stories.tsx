@@ -11,6 +11,7 @@ export default meta
 export const TrocaSolicitada: StoryObj<typeof Negociacao> = {
 	parameters: { fidelity: { pen: 'BPjFE', kind: 'screens' } },
 	args: {
+		podeCancelar: true,
 		iniciaisUsuario: 'GF',
 		negociacao: {
 			titulo: 'Negociação #2851 · Carlos Henrique Lima',
