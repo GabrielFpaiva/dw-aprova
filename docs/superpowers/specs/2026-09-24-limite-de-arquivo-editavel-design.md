@@ -60,8 +60,8 @@
 - **`LimitesDocumento.ts`**: `TETO_DE_ARQUIVO_MB` e `TETO_DE_ARQUIVO_BYTES`; `ArquivoDocumentoSchema`
   passa a limitar pelo teto. `TAMANHO_MAXIMO_DOCUMENTO` deixa de ser regra e vira o padrão do pen
   (10) em `PRAZOS_PADRAO` / padrões da regra.
-- **`regra/`**: `limiteDeArquivoMb` na entidade, no repositório (`regrasVigentes`), em
-  `VerRegrasOperacionais` (sai de `fixos`, entra nos editáveis) e em `EditarRegrasOperacionais`, que
+- **`regra/`**: `limiteDeArquivoMb` na entidade, no repositório (`limiteDeArquivoVigenteMb`), em
+  `VerRegrasOperacionais` (sai de `fixos`, entra nos editáveis, com `tetoDeArquivoMb` para a tela) e em `EditarRegrasOperacionais`, que
   na mesma transação chama `LimiteDoBucket.aplicar(bytes, tx)`.
 - **`LimiteDoBucket`** (porta em `shared/storage`): implementação SQL que faz o `UPDATE
   storage.buckets SET file_size_limit = $1 WHERE id = <bucket>` quando `storage.buckets` existe; o
@@ -76,18 +76,28 @@
 ## Testes
 
 1. Entidade: aceita 1 e o teto, recusa 0, teto + 1 e fração, com o campo no erro.
-2. `EditarRegrasOperacionais`: grava e audita; com `storage.buckets` presente, o bucket passa a ter
-   o novo `file_size_limit` na mesma transação; se o `UPDATE` do bucket falhar, a regra não muda.
+2. `EditarRegrasOperacionais` (porta `LimiteDoBucket` num mock): grava e audita; chama a porta com o
+   limite em bytes e a mesma transação quando o limite muda, e não chama quando só um prazo muda; se a
+   porta lança, a regra não muda e nada é auditado; acima do teto, `REGRA_FORA_DO_INTERVALO`.
 3. `IniciarAnexo` e `EnviarDocumentoDoOnboarding`: com 5 MB salvos, 6 MB é recusado com
    `ARQUIVO_ACIMA_DO_LIMITE` e 4 MB passa; sem linha, vale 10.
 4. Confirmar: documento iniciado dentro do limite continua confirmável depois de o limite baixar.
-5. Download: arquivo de 8 MB continua legível com o limite em 5.
+5. Download pelo teto: é código do `SupabaseDocumentoStorage`, exercitado só com o Storage de verdade
+   (CI com Supabase local).
 6. Constraint: `CHECK` recusa 0 e teto + 1.
 7. `ListarDocumentosDoCliente` devolve `limiteDeArquivoMb`.
 
 Os testes que dependem do Storage de verdade (critério 1, upload direto recusado pelo bucket) só
 rodam com o Supabase local (CI); no banco de teste compartilhado ficam de fora, como os outros de
 Storage.
+
+**Onde o limite vale em cada ambiente.** Em produção (e no Supabase local), o bucket e a regra andam
+juntos: a mesma transação grava os dois, e o bucket barra o upload direto. No Postgres de teste sem
+schema `storage` (Railway), o `UPDATE` do bucket é pulado e o limite só vale pela checagem do
+usecase ao iniciar o anexo. Por isso o `UPDATE` fica atrás da porta `LimiteDoBucket.aplicar(bytes,
+tx)`: os testes de `EditarRegrasOperacionais` usam um mock e provam (a) que o Salvar chama a porta
+com o valor em bytes e a mesma transação, e (b) que, se a porta lança, a regra não muda. Nenhum
+schema `storage` é criado no banco compartilhado.
 
 ## Em aberto (para o Pablo)
 
