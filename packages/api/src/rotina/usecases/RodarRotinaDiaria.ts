@@ -20,6 +20,9 @@ import { SinalizarClienteSemContato } from './SinalizarClienteSemContato'
 import { SinalizarProcessoParado } from './SinalizarProcessoParado'
 
 const DIA_MS = 24 * 60 * 60 * 1000
+
+/** Os códigos de "outra execução já fez isto": não é falha, é corrida perdida. */
+const PULADOS = new Set(['JA_SINALIZADO', 'COPIA_JA_EXPIRADA'])
 const HORA_MS = 60 * 60 * 1000
 
 /**
@@ -148,13 +151,9 @@ export class RodarRotinaDiaria extends Handler<
 		}
 
 		for (const pedidoId of await this.candidatos.copiasVencidas(agora)) {
-			let expirada = false
-			const resultado = await this.tentar(async () => {
-				;({ expirada } = await this.expirarCopia.execute({ pedidoId, agora }, ctx))
-			})
-			if (resultado !== 'ok') contagem[resultado] += 1
-			else if (expirada) contagem.copiasExpiradas += 1
-			else contagem.pulados += 1
+			const resultado = await this.tentar(() => this.expirarCopia.execute({ pedidoId, agora }, ctx))
+			if (resultado === 'ok') contagem.copiasExpiradas += 1
+			else contagem[resultado] += 1
 		}
 
 		// Depois da expiração, para o que ela não conseguiu apagar já entrar como órfão amanhã.
@@ -171,13 +170,16 @@ export class RodarRotinaDiaria extends Handler<
 		return { ...contagem, resumos }
 	}
 
-	/** Um item que falha não impede os outros: `JA_SINALIZADO` é pulado, o resto vai ao log. */
+	/**
+	 * Um item que falha não impede os outros. `JA_SINALIZADO` e `COPIA_JA_EXPIRADA` são pulados —
+	 * outra execução fez antes —, o resto vai ao log.
+	 */
 	private async tentar(sinalizar: () => Promise<unknown>): Promise<'ok' | 'pulados' | 'falhas'> {
 		try {
 			await sinalizar()
 			return 'ok'
 		} catch (erro) {
-			if (erro instanceof BaseError && erro.code === 'JA_SINALIZADO') return 'pulados'
+			if (erro instanceof BaseError && PULADOS.has(erro.code)) return 'pulados'
 			console.error('rotina diária: falha ao sinalizar', { erro })
 			return 'falhas'
 		}

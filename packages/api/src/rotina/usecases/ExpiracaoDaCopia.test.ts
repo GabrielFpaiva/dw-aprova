@@ -16,7 +16,9 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
+import { ExpirarCopiaDoTitular } from '@titular/usecases'
 import { eq } from 'drizzle-orm'
 import { RodarRotinaDiaria } from './RodarRotinaDiaria'
 
@@ -111,6 +113,17 @@ describe('rotina diária · a cópia do titular expira', () => {
 			.from(eventoPedidoTitular)
 			.where(eq(eventoPedidoTitular.pedidoId, vencida.id))
 		expect(eventos.find(e => e.tipo === 'COPIA_EXPIRADA')?.autorId).toBeNull()
+		expect(await eventosDe('expirar_copia_do_titular')).toHaveLength(1)
+	})
+
+	it('duas expirações do mesmo pedido: a segunda é pulada, sem falha e sem segundo registro', async () => {
+		const vencida = await respondidoComCopia(8)
+		const expirar = bed.resolve<ExpirarCopiaDoTitular>(ExpirarCopiaDoTitular)
+
+		expect(await expirar.execute({ pedidoId: vencida.id, agora: AGORA }, sistema)).toEqual({ expirada: true })
+		// A segunda chega depois, como uma rotina que listou o pedido antes da primeira terminar.
+		const erro = await erroDe(expirar.execute({ pedidoId: vencida.id, agora: AGORA }, sistema))
+		expect(erro.code).toBe('COPIA_JA_EXPIRADA')
 		expect(await eventosDe('expirar_copia_do_titular')).toHaveLength(1)
 	})
 

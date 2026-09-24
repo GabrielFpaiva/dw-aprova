@@ -1,7 +1,9 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { CopiaStorage } from '@shared/storage'
+import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -11,7 +13,7 @@ import { descartarCopia } from './montarCopia'
 
 export const ExpirarCopiaDoTitularInputSchema = z.object({ pedidoId: z.uuid(), agora: z.coerce.date() })
 
-export const ExpirarCopiaDoTitularOutputSchema = z.object({ expirada: z.boolean() })
+export const ExpirarCopiaDoTitularOutputSchema = z.object({ expirada: z.literal(true) })
 
 /**
  * A rotina diária tira do pedido a cópia que passou de `GUARDA_DA_COPIA_DIAS` e apaga os dois
@@ -43,8 +45,14 @@ export class ExpirarCopiaDoTitular extends Handler<
 		const chaves = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.pedidoId, tx)
 			const chaves = pedido.expirarCopia(input.agora)
-			// Outra execução chegou antes, ou a cópia foi gerada de novo depois da listagem.
-			if (!chaves) return null
+			/**
+			 * Outra execução chegou antes, ou a cópia foi gerada de novo depois da listagem. Não há o
+			 * que registrar, e o `Handler` recusa um `registra` que termina sem evento — então o pulo
+			 * é um erro com código próprio, que a rotina conta em `pulados`, como o `JA_SINALIZADO`.
+			 */
+			if (!chaves) {
+				throw new BaseError<ApplicationErrors>('COPIA_JA_EXPIRADA', { id: input.pedidoId })
+			}
 			await this.pedidos.save(pedido, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'pedido_titular',
@@ -54,9 +62,7 @@ export class ExpirarCopiaDoTitular extends Handler<
 			})
 			return chaves
 		})
-		if (!chaves) return { expirada: false }
-
 		await descartarCopia(this.copias, [chaves.chavePdf, chaves.chaveZip])
-		return { expirada: true }
+		return { expirada: true as const }
 	}
 }

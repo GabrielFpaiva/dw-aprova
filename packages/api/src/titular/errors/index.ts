@@ -26,3 +26,5 @@ export type ApplicationErrors =
 	| 'TITULAR_TEM_EMAIL'
 	/** O "Reenviar link" manda por e-mail; sem e-mail, o caminho é copiar o link (`LINK_COPIADO`). */
 	| 'TITULAR_SEM_EMAIL'
+	/** A rotina chegou e a cópia já não estava vencida (expirada por outra execução, ou gerada de novo). */
+	| 'COPIA_JA_EXPIRADA'
