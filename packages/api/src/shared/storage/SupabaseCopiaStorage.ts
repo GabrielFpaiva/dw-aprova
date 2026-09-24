@@ -64,8 +64,17 @@ export class SupabaseCopiaStorage extends CopiaStorage {
 				},
 			}),
 		)
-		if (!resposta.data)
+		if (!resposta.data) {
+			/**
+			 * O corpo em stream pode falhar do nosso lado — o zip passou do teto e o montador
+			 * errou o stream com `COPIA_GRANDE_DEMAIS`. Esse erro tem de chegar à tela como ele é;
+			 * embrulhado aqui, viraria uma falha genérica de armazenamento.
+			 */
+			const erro = resposta.error as { cause?: unknown } | undefined
+			if (erro instanceof BaseError) throw erro
+			if (erro?.cause instanceof BaseError) throw erro.cause
 			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { causa: resposta.error })
+		}
 		return resposta.data
 	}
 
