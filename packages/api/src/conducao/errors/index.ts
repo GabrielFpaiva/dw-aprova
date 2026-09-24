@@ -3,9 +3,9 @@ export type ApplicationErrors =
 	| 'UNIDADE_INDISPONIVEL'
 	| 'TROCA_PELA_MESMA_UNIDADE'
 	/**
-	 * Pedido de troca ou cancelamento aberto antes da fase 1A, ainda esperando o admin na mesma
-	 * negociação. Agir por cima dele deixaria o admin aprovar depois e desfazer a escolha do
-	 * corretor, ou mover a unidade já trocada.
+	 * Pedido de troca ou cancelamento aberto antes da fase 1A, ainda pendente na mesma negociação.
+	 * Vale para o corretor e para o Dono: agir por cima dele deixaria a aprovação do antigo desfazer
+	 * depois a escolha de quem agiu, ou mover a unidade já trocada.
 	 */
 	| 'PEDIDO_ANTIGO_PENDENTE'
 	/** O corretor cancela em `INICIADA` e `FINANCIAMENTO_EM_ANDAMENTO`; o Dono, só em `CONTRATO_ASSINADO`. */

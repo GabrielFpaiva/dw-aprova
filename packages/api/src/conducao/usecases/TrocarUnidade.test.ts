@@ -102,7 +102,9 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 
 		const erro = (await erroDe(trocar())) as BaseError
 		expect(erro.code).toBe('PEDIDO_ANTIGO_PENDENTE')
-		expect(erro.details).toMatchObject({ mensagem: 'há um pedido antigo esperando o admin' })
+		expect(erro.details).toMatchObject({
+			mensagem: 'há um pedido antigo pendente nesta negociação; decida-o antes',
+		})
 		expect((await c.unidades.findById(c.unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 
