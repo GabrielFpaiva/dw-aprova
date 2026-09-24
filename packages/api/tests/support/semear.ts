@@ -126,7 +126,7 @@ export async function semearEquipeCompleta(): Promise<void> {
 			id: ADMIN_ID,
 			nome: 'Admin Geral de Teste',
 			email: 'admin@dwimoveisjp.com.br',
-			papel: Papel.ADMIN_GERAL,
+			papel: Papel.DONO,
 		},
 	])
 }
