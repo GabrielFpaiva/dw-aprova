@@ -7,15 +7,17 @@ import {
 	type EnvioResposta,
 	ESTADOS_FINAIS,
 	EstadoPedido,
+	GUARDA_DA_COPIA_DIAS,
 	type MeioConfirmacao,
 	type MotivoRecusa,
-	type TipoEventoPedido,
+	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
 import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
 import { sql } from 'drizzle-orm'
 import type {
 	AbaDePedidos,
+	CopiaLida,
 	DetalheDoPedidoLido,
 	FilaDePedidosLida,
 	FiltroDePedidos,
@@ -225,6 +227,29 @@ async function situacaoDoTitular(clienteId: string): Promise<SituacaoDoTitularLi
 	}
 }
 
+/**
+ * O estado da cópia a partir do último `COPIA_GERADA` e da coluna de expiração. Sem a coluna (a
+ * rotina já apagou), a cópia existiu e está expirada; o prazo mostrado é o da guarda que ela teve.
+ */
+function copiaDoPedido(
+	agora: Date,
+	eventos: { tipo: TipoEventoPedido; em: string; dados: Record<string, unknown> }[],
+	expiraEmDaColuna: Date | null,
+): CopiaLida | null {
+	const gerada = eventos.findLast(e => e.tipo === TipoEventoPedido.COPIA_GERADA)
+	if (!gerada) return null
+	const geradaEm = data(gerada.em)
+	const expiraEm = expiraEmDaColuna ?? new Date(geradaEm.getTime() + GUARDA_DA_COPIA_DIAS * DIA_MS)
+	return {
+		geradaEm,
+		expiraEm,
+		expirada: expiraEmDaColuna === null || expiraEm.getTime() <= agora.getTime(),
+		secoes: Number(gerada.dados.secoes ?? 0),
+		arquivos: Number(gerada.dados.arquivos ?? 0),
+		bytes: Number(gerada.dados.bytes ?? 0),
+	}
+}
+
 export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
 	const { rows } = await db.execute<{
 		id: string
@@ -248,6 +273,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 		endereco: string | null
 		eh_lead: boolean
 		negociacao_ativa: boolean
+		copia_expira_em: string | null
 	}>(sql`
 		select p.id, p.tipo, p.canal, p.estado, p.descricao, p.recebido_em, p.vence_em, p.meio_confirmacao,
 			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
@@ -256,7 +282,8 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 				select 1 from negociacao n
 				where n.cliente_id = c.id
 					and n.etapa not in (${encerradas})
-			) as negociacao_ativa
+			) as negociacao_ativa,
+			p.copia_expira_em
 		from pedido_titular p
 		join cliente c on c.id = p.cliente_id
 		left join usuario u on u.id = p.registrado_por
@@ -308,6 +335,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 			situacao: await situacaoDoTitular(p.cliente_id),
 		},
 		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
+		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
 		historico: eventos.map(e => ({
 			id: e.id,
 			tipo: e.tipo,

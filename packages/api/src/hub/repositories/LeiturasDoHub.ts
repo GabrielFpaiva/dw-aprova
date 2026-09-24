@@ -769,6 +769,16 @@ export interface SituacaoDoTitularLida {
 	correspondente: string | null
 }
 
+export interface CopiaLida {
+	geradaEm: Date
+	expiraEm: Date
+	/** Passou da guarda: a rotina já apagou, ou vai apagar na próxima rodada. */
+	expirada: boolean
+	secoes: number
+	arquivos: number
+	bytes: number
+}
+
 export interface DetalheDoPedidoLido {
 	pedido: {
 		id: string
@@ -804,6 +814,11 @@ export interface DetalheDoPedidoLido {
 	}
 	/** Só em "com quem compartilhamos": o texto fixo que o diálogo de resposta já traz preenchido. */
 	respostaSugerida: string | null
+	/**
+	 * Só em pedido `COPIA`, depois da primeira geração: o painel "Cópia dos dados" da `A16`. As
+	 * contagens vêm do último `COPIA_GERADA`; o link nunca — ele não existe fora do e-mail.
+	 */
+	copia: CopiaLida | null
 	historico: {
 		id: string
 		tipo: TipoEventoPedido

@@ -6,7 +6,7 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { eventoPedidoTitular } from '@shared/db/drizzle/schema'
+import { eventoPedidoTitular, pedidoTitular } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -26,6 +26,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
+import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { DetalheDoPedidoDoTitular, FilaDePedidosDoTitular, TitularesParaPedido } from './PedidosDoTitular'
 
@@ -247,6 +248,48 @@ describe('hub · A15/A16 pedidos do titular', () => {
 			corretor: 'Corretor de Teste',
 			correspondente: null,
 		})
+	})
+
+	it('pedido de cópia mostra a cópia pelas contagens, e a apagada pela rotina como expirada', async () => {
+		const ana = await criarCliente({ nome: 'Ana' })
+		const geradaEm = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+		const expiraEm = new Date(geradaEm.getTime() + 7 * 24 * 60 * 60 * 1000)
+		const pedido = await criarPedidoTitular({
+			clienteId: ana.id,
+			registradoPor: ADMIN_ID,
+			tipo: 'COPIA',
+			estado: 'EM_ANALISE',
+			meioConfirmacao: 'CONTATO_CADASTRADO',
+			copiaChavePdf: 'copia/p/g.pdf',
+			copiaChaveZip: 'copia/p/g.zip',
+			copiaGeradaEm: geradaEm,
+			copiaExpiraEm: expiraEm,
+		})
+		await db.insert(eventoPedidoTitular).values({
+			id: randomUUID(),
+			pedidoId: pedido.id,
+			tipo: 'COPIA_GERADA',
+			autorId: ADMIN_ID,
+			em: geradaEm,
+			dados: { secoes: 5, arquivos: 3, bytes: 4096 },
+		})
+		const detalhe = () =>
+			bed.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular).execute({ id: pedido.id }, admin)
+
+		expect((await detalhe()).copia).toEqual({
+			geradaEm,
+			expiraEm,
+			expirada: false,
+			secoes: 5,
+			arquivos: 3,
+			bytes: 4096,
+		})
+
+		await db
+			.update(pedidoTitular)
+			.set({ copiaChavePdf: null, copiaChaveZip: null, copiaGeradaEm: null, copiaExpiraEm: null })
+			.where(eq(pedidoTitular.id, pedido.id))
+		expect((await detalhe()).copia?.expirada).toBe(true)
 	})
 
 	it('pedido que não existe', async () => {
