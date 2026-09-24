@@ -6,7 +6,8 @@ import type { TipoEventoPedido } from '@titular/enums'
 export interface EventoGravado {
 	id: string
 	tipo: TipoEventoPedido
-	autorId: string
+	/** Nulo só em `COPIA_EXPIRADA`, gravado pela rotina. */
+	autorId: string | null
 	texto: string | null
 	dados: Record<string, unknown>
 	em: Date

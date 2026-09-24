@@ -48,7 +48,7 @@ export type NovoPedido = Pick<
 export interface EventoNovo {
 	readonly id: string
 	readonly tipo: TipoEventoPedido
-	readonly autorId: string
+	readonly autorId: string | null
 	readonly texto: string | null
 	readonly dados: Record<string, unknown>
 	readonly em: Date
