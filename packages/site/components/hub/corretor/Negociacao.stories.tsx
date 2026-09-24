@@ -14,7 +14,7 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 	args: {
 		iniciais: 'MS',
 		cliente: { iniciais: 'AS', nome: 'Ana Paula Santos' },
-		etapa: { rotulo: 'Financiamento', tom: 'info' },
+		etapa: { rotulo: 'Financiamento em andamento', tom: 'info' },
 		dados: 'Reserva do Vale · T2 · 704  ·  R$ 342.000  ·  negociação iniciada em 18/08',
 		abaAtiva: 'JORNADA',
 		contagem: { documentos: 7, visitas: 2 },
