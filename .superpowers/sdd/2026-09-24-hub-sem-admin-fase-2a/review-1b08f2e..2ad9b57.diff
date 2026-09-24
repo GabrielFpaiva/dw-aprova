@@ -1,0 +1,203 @@
+# Review package: 1b08f2e..HEAD
+
+## Commits
+2ad9b57 feat(auth): DONO replaces ADMIN_GERAL and ADMIN_IMOVEIS; old ADMIN_GERAL tokens still authenticate
+
+## Files changed
+ packages/api/src/shared/auth/Papel.ts            |  9 +++------
+ packages/api/src/shared/auth/verifyToken.test.ts | 23 ++++++++++++++++++++---
+ packages/api/src/shared/auth/verifyToken.ts      | 12 ++++++++++--
+ packages/api/tests/support/semear.ts             |  2 +-
+ 4 files changed, 34 insertions(+), 12 deletions(-)
+
+## Diff
+diff --git a/packages/api/src/shared/auth/Papel.ts b/packages/api/src/shared/auth/Papel.ts
+index 0eaf505..c04ed96 100644
+--- a/packages/api/src/shared/auth/Papel.ts
++++ b/packages/api/src/shared/auth/Papel.ts
+@@ -1,25 +1,22 @@
+ export enum Papel {
+ 	CLIENTE = 'CLIENTE',
+ 	CORRETOR = 'CORRETOR',
+ 	CORRESPONDENTE = 'CORRESPONDENTE',
+ 	ADMIN_IMOVEIS = 'ADMIN_IMOVEIS',
+ 	ADMIN_GERAL = 'ADMIN_GERAL',
++	/** Cuida da casa e vê todos os clientes, só leitura (spec hub-sem-admin, decisões 10 e 11). */
++	DONO = 'DONO',
+ }
+ 
+ /** Perfis que operam o Hub. O cliente só usa o app. */
+-export const PAPEIS_INTERNOS = [
+-	Papel.CORRETOR,
+-	Papel.CORRESPONDENTE,
+-	Papel.ADMIN_IMOVEIS,
+-	Papel.ADMIN_GERAL,
+-] as const
++export const PAPEIS_INTERNOS = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.DONO] as const
+ 
+ /**
+  * Os papéis que o Hub aceita, como tipo. `Papel` inclui `CLIENTE`, que não opera o Hub —
+  * então toda entrada e toda saída de equipe fala neste, e não naquele.
+  */
+ export type PapelInterno = (typeof PAPEIS_INTERNOS)[number]
+ 
+ /**
+  * `valor in Papel` alcançaria o prototype: `'toString'` e `'constructor'` passariam por
+  * papel. Como isso decide autorização a partir de um claim do token, a checagem é contra a
+diff --git a/packages/api/src/shared/auth/verifyToken.test.ts b/packages/api/src/shared/auth/verifyToken.test.ts
+index e10f449..02cfcf0 100644
+--- a/packages/api/src/shared/auth/verifyToken.test.ts
++++ b/packages/api/src/shared/auth/verifyToken.test.ts
+@@ -54,24 +54,24 @@ describe('verifyToken', () => {
+ 			id: ID,
+ 			email: 'ana@dwaprova.com.br',
+ 			papel: Papel.CORRETOR,
+ 		})
+ 	})
+ 
+ 	it('devolve o usuário quando o papel vem em app_metadata, que é onde o Supabase põe', async () => {
+ 		const token = await assinar({
+ 			sub: ID,
+ 			email: 'ana@dwaprova.com.br',
+-			app_metadata: { papel: Papel.ADMIN_GERAL, provider: 'email' },
++			app_metadata: { papel: Papel.CORRETOR, provider: 'email' },
+ 		})
+ 
+-		expect((await verifyToken(token)).papel).toBe(Papel.ADMIN_GERAL)
++		expect((await verifyToken(token)).papel).toBe(Papel.CORRETOR)
+ 	})
+ 
+ 	it('prefere o papel do topo quando os dois vêm', async () => {
+ 		const token = await assinar({
+ 			sub: ID,
+ 			email: 'ana@dwaprova.com.br',
+ 			papel: Papel.CORRETOR,
+ 			app_metadata: { papel: Papel.ADMIN_GERAL },
+ 		})
+ 
+@@ -100,21 +100,21 @@ describe('verifyToken', () => {
+ 		expect(codigo(error)).toBe('NAO_AUTENTICADO')
+ 	})
+ 
+ 	it('recusa texto que nem é JWT', async () => {
+ 		const { error } = await tryCatchAsync(() => verifyToken('nao-e-um-token'))
+ 
+ 		expect(codigo(error)).toBe('NAO_AUTENTICADO')
+ 	})
+ 
+ 	it('recusa papel que não existe', async () => {
+-		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: 'DONO' })
++		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: 'PAPEL_INVALIDO' })
+ 
+ 		const { error } = await tryCatchAsync(() => verifyToken(token))
+ 
+ 		expect(codigo(error)).toBe('NAO_AUTENTICADO')
+ 	})
+ 
+ 	it('recusa papel herdado do prototype de Papel, como toString', async () => {
+ 		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: 'toString' })
+ 
+ 		const { error } = await tryCatchAsync(() => verifyToken(token))
+@@ -158,11 +158,28 @@ describe('verifyToken', () => {
+ 	 */
+ 	it('erra fora do domínio de autenticação quando não há segredo nem JWKS', async () => {
+ 		definir('AUTH_JWT_SECRET', undefined)
+ 		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: Papel.CORRETOR })
+ 
+ 		const { error } = await tryCatchAsync(() => verifyToken(token))
+ 
+ 		expect(codigo(error)).not.toBe('NAO_AUTENTICADO')
+ 		expect((error as Error).message).toContain('AUTH_JWT_SECRET')
+ 	})
++
++	/** Hub sem admin, fase 2: token emitido antes da migration ainda diz ADMIN_GERAL. */
++	it('aceita o ADMIN_GERAL de um token antigo como Dono', async () => {
++		const token = await assinar({ sub: ID, email: 'dono@dw.com', app_metadata: { papel: 'ADMIN_GERAL' } })
++		expect((await verifyToken(token)).papel).toBe(Papel.DONO)
++	})
++
++	it('recusa ADMIN_IMOVEIS, que não vira Dono', async () => {
++		const token = await assinar({ sub: ID, email: 'x@dw.com', app_metadata: { papel: 'ADMIN_IMOVEIS' } })
++		const { error } = await tryCatchAsync(() => verifyToken(token))
++		expect(codigo(error)).toBe('NAO_AUTENTICADO')
++	})
++
++	it('aceita DONO', async () => {
++		const token = await assinar({ sub: ID, email: 'dono@dw.com', app_metadata: { papel: 'DONO' } })
++		expect((await verifyToken(token)).papel).toBe(Papel.DONO)
++	})
+ })
+diff --git a/packages/api/src/shared/auth/verifyToken.ts b/packages/api/src/shared/auth/verifyToken.ts
+index d559edb..8a72c62 100644
+--- a/packages/api/src/shared/auth/verifyToken.ts
++++ b/packages/api/src/shared/auth/verifyToken.ts
+@@ -1,16 +1,16 @@
+ import { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+ import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose'
+ import type { AuthErrors } from './AuthErrors'
+ import type { AuthenticatedUser } from './AuthenticatedUser'
+-import { isPapel } from './Papel'
++import { isPapel, Papel } from './Papel'
+ 
+ /**
+  * Confere a assinatura da sessão e traduz o token em quem está chamando.
+  *
+  * Em produção a chave vem da JWKS do Supabase (`AUTH_JWKS_URL`), que roda as chaves sozinha.
+  * Localmente basta o segredo simétrico (`AUTH_JWT_SECRET`), o mesmo que o `supabase start`
+  * imprime — assim o caminho de login é exercitado em desenvolvimento, não só depois do deploy.
+  *
+  * O `papel` é aceito no topo do payload e em `app_metadata`, que é onde o Supabase guarda o
+  * que o usuário não pode editar. `user_metadata` fica de fora de propósito: aquilo o próprio
+@@ -66,15 +66,23 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
+ 	 * Supabase, que é um JWT assinado com o mesmo segredo do projeto e vai no front: ela
+ 	 * passa na assinatura, mas não tem dono.
+ 	 */
+ 	const id = texto(payload.sub)
+ 	if (!id) throw naoAutenticado('token sem sub')
+ 
+ 	const email = texto(payload.email)
+ 	if (!email) throw naoAutenticado('token sem email')
+ 
+ 	const metadata = payload.app_metadata
+-	const papel = payload.papel ?? (isRecord(metadata) ? metadata.papel : undefined)
++	const bruto = payload.papel ?? (isRecord(metadata) ? metadata.papel : undefined)
++	/**
++	 * Tolerância da fase 2 (spec hub-sem-admin, "Migração de dados"): o token emitido antes da
++	 * migration `0035` ainda diz `ADMIN_GERAL` até a sessão renovar. O papel que vale é o do banco
++	 * (`Authentication.ts`); aqui só não pode ser recusado como desconhecido. Sai numa PR posterior.
++	 * `ADMIN_IMOVEIS` não entra: a migration não deixa nenhum ativo.
++	 */
++	if (bruto === 'ADMIN_IMOVEIS') throw naoAutenticado('token sem papel conhecido')
++	const papel = bruto === 'ADMIN_GERAL' ? Papel.DONO : bruto
+ 	if (!isPapel(papel)) throw naoAutenticado('token sem papel conhecido')
+ 
+ 	return { id, email, papel }
+ }
+diff --git a/packages/api/tests/support/semear.ts b/packages/api/tests/support/semear.ts
+index 7d56ee1..f258bed 100644
+--- a/packages/api/tests/support/semear.ts
++++ b/packages/api/tests/support/semear.ts
+@@ -119,21 +119,21 @@ export async function semearEquipeCompleta(): Promise<void> {
+ 		{
+ 			id: CORRESPONDENTE_ID,
+ 			nome: 'Correspondente de Teste',
+ 			email: 'correspondente@dwimoveisjp.com.br',
+ 			papel: Papel.CORRESPONDENTE,
+ 		},
+ 		{
+ 			id: ADMIN_ID,
+ 			nome: 'Admin Geral de Teste',
+ 			email: 'admin@dwimoveisjp.com.br',
+-			papel: Papel.ADMIN_GERAL,
++			papel: Papel.DONO,
+ 		},
+ 	])
+ }
+ 
+ /**
+  * Desde a migration 0007, `jornada.cliente_id` referencia `cliente`. Todo teste que grava
+  * jornada precisa que a pessoa exista antes — não dá mais para inventar um uuid.
+  */
+ export async function semearCliente(id = CLIENTE_ID, cpf = '52998224725'): Promise<string> {
+ 	await db.insert(cliente).values({ id, cpf })

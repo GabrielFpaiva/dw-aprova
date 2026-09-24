@@ -1,0 +1,84 @@
+# Review package: 2ad9b57..HEAD
+
+## Commits
+c84c9fd fix(auth): remove ADMIN_IMOVEIS and ADMIN_GERAL enum members per spec
+
+## Files changed
+ packages/api/src/shared/auth/Papel.ts       | 2 --
+ packages/api/src/shared/auth/verifyToken.ts | 1 -
+ packages/api/tests/support/semear.ts        | 4 ++--
+ 3 files changed, 2 insertions(+), 5 deletions(-)
+
+## Diff
+diff --git a/packages/api/src/shared/auth/Papel.ts b/packages/api/src/shared/auth/Papel.ts
+index c04ed96..7378dc4 100644
+--- a/packages/api/src/shared/auth/Papel.ts
++++ b/packages/api/src/shared/auth/Papel.ts
+@@ -1,16 +1,14 @@
+ export enum Papel {
+ 	CLIENTE = 'CLIENTE',
+ 	CORRETOR = 'CORRETOR',
+ 	CORRESPONDENTE = 'CORRESPONDENTE',
+-	ADMIN_IMOVEIS = 'ADMIN_IMOVEIS',
+-	ADMIN_GERAL = 'ADMIN_GERAL',
+ 	/** Cuida da casa e vê todos os clientes, só leitura (spec hub-sem-admin, decisões 10 e 11). */
+ 	DONO = 'DONO',
+ }
+ 
+ /** Perfis que operam o Hub. O cliente só usa o app. */
+ export const PAPEIS_INTERNOS = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.DONO] as const
+ 
+ /**
+  * Os papéis que o Hub aceita, como tipo. `Papel` inclui `CLIENTE`, que não opera o Hub —
+  * então toda entrada e toda saída de equipe fala neste, e não naquele.
+diff --git a/packages/api/src/shared/auth/verifyToken.ts b/packages/api/src/shared/auth/verifyToken.ts
+index 8a72c62..4f60446 100644
+--- a/packages/api/src/shared/auth/verifyToken.ts
++++ b/packages/api/src/shared/auth/verifyToken.ts
+@@ -73,16 +73,15 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
+ 	if (!email) throw naoAutenticado('token sem email')
+ 
+ 	const metadata = payload.app_metadata
+ 	const bruto = payload.papel ?? (isRecord(metadata) ? metadata.papel : undefined)
+ 	/**
+ 	 * Tolerância da fase 2 (spec hub-sem-admin, "Migração de dados"): o token emitido antes da
+ 	 * migration `0035` ainda diz `ADMIN_GERAL` até a sessão renovar. O papel que vale é o do banco
+ 	 * (`Authentication.ts`); aqui só não pode ser recusado como desconhecido. Sai numa PR posterior.
+ 	 * `ADMIN_IMOVEIS` não entra: a migration não deixa nenhum ativo.
+ 	 */
+-	if (bruto === 'ADMIN_IMOVEIS') throw naoAutenticado('token sem papel conhecido')
+ 	const papel = bruto === 'ADMIN_GERAL' ? Papel.DONO : bruto
+ 	if (!isPapel(papel)) throw naoAutenticado('token sem papel conhecido')
+ 
+ 	return { id, email, papel }
+ }
+diff --git a/packages/api/tests/support/semear.ts b/packages/api/tests/support/semear.ts
+index f258bed..de29bdb 100644
+--- a/packages/api/tests/support/semear.ts
++++ b/packages/api/tests/support/semear.ts
+@@ -86,23 +86,23 @@ export async function semearCorretores(): Promise<void> {
+ 			id: OUTRO_CORRETOR,
+ 			nome: 'Outro Corretor',
+ 			email: 'outro@dwimoveisjp.com.br',
+ 			papel: Papel.CORRETOR,
+ 		},
+ 	])
+ }
+ 
+ /**
+  * A carteira completa do Hub: dois corretores (já em `semearCorretores()`), um
+- * correspondente e um administrador geral. Tasks depois desta precisam de alguém que revisa
++ * correspondente e um dono. Tasks depois desta precisam de alguém que revisa
+  * e baixa documento (`CORRESPONDENTE`) e de alguém que concede acesso de volta
+- * (`ADMIN_GERAL`), e nenhum dos dois existia em `semear.ts`.
++ * (`DONO`), e nenhum dos dois existia em `semear.ts`.
+  *
+  * Segue a mesma forma de `semearCorretores()` — inclusive o `on conflict do nothing` em
+  * `auth.users`, que não é truncada entre testes.
+  */
+ export async function semearEquipeCompleta(): Promise<void> {
+ 	await semearContasDeAcesso(CORRETOR_ID, OUTRO_CORRETOR, CORRESPONDENTE_ID, ADMIN_ID)
+ 
+ 	await db.insert(usuario).values([
+ 		{
+ 			id: CORRETOR_ID,

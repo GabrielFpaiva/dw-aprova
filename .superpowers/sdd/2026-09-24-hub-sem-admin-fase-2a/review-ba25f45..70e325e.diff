@@ -1,0 +1,2055 @@
+# Review package: ba25f45..HEAD
+
+## Commits
+70e325e feat(financiamento): listar pendencias is the broker's only; retire the admin test fixture
+81446e0 feat(documento): anexo usecases are the broker's only
+6769216 feat(negociacao): iniciar/avancar are the broker's only
+7a7d690 feat(cliente): cadastro is the broker's own wallet; drop corretorId and its errors
+8c50c0e feat(lead): write usecases are the broker's; the Dono reads the queue
+a4b1631 feat(visita): write usecases are the broker's; the Dono reads the agenda
+289ed3c feat(interesse): write usecases are the broker's; the Dono reads the queue
+
+## Files changed
+ packages/api/src/cliente/errors/index.ts           |   4 -
+ packages/api/src/cliente/handlers/internal.ts      |   2 -
+ .../src/cliente/usecases/CadastrarCliente.test.ts  | 104 +++++++--------------
+ .../api/src/cliente/usecases/CadastrarCliente.ts   |  39 ++------
+ packages/api/src/documento/usecases/Anexo.test.ts  |  10 +-
+ .../api/src/documento/usecases/ConfirmarAnexo.ts   |   2 +-
+ .../api/src/documento/usecases/IniciarAnexo.ts     |   2 +-
+ .../handlers/Financiamento.http.test.ts            |  17 ++--
+ .../src/financiamento/usecases/ListarPendencias.ts |   2 +-
+ .../api/src/interesse/usecases/AvancarInteresse.ts |   2 +-
+ .../src/interesse/usecases/EncerrarInteresse.ts    |   2 +-
+ .../interesse/usecases/InteresseUsecases.test.ts   |  21 ++++-
+ .../api/src/interesse/usecases/ListarInteresses.ts |   4 +-
+ packages/api/src/lead/usecases/AbrirLead.test.ts   |  39 +++++---
+ packages/api/src/lead/usecases/AbrirLead.ts        |   2 +-
+ .../src/lead/usecases/EncerrarSemPossibilidade.ts  |   2 +-
+ .../api/src/lead/usecases/LiberarContinuacao.ts    |   2 +-
+ packages/api/src/lead/usecases/ListarLeads.test.ts |  22 ++---
+ packages/api/src/lead/usecases/ListarLeads.ts      |   2 +-
+ packages/api/src/lead/usecases/RegistrarContato.ts |   2 +-
+ .../api/src/negociacao/usecases/AvancarEtapa.ts    |   2 +-
+ .../negociacao/usecases/IniciarNegociacao.test.ts  |  19 ++--
+ .../src/negociacao/usecases/IniciarNegociacao.ts   |   4 +-
+ .../negociacao/usecases/NegociacaoUsecases.test.ts |  20 ++--
+ packages/api/src/visita/usecases/AgendarVisita.ts  |   2 +-
+ packages/api/src/visita/usecases/CancelarVisita.ts |   2 +-
+ packages/api/src/visita/usecases/ListarVisitas.ts  |   2 +-
+ .../api/src/visita/usecases/ReagendarVisita.ts     |   2 +-
+ .../api/src/visita/usecases/RegistrarDesfecho.ts   |   2 +-
+ .../api/src/visita/usecases/VisitaUsecases.test.ts |  22 ++++-
+ packages/api/tests/support/financiamento.ts        |   4 +-
+ 31 files changed, 173 insertions(+), 190 deletions(-)
+
+## Diff
+diff --git a/packages/api/src/cliente/errors/index.ts b/packages/api/src/cliente/errors/index.ts
+index e711a17..7dba3b2 100644
+--- a/packages/api/src/cliente/errors/index.ts
++++ b/packages/api/src/cliente/errors/index.ts
+@@ -12,16 +12,12 @@ export type ApplicationErrors =
+ 	 * O cadastro manual do Hub achou o CPF **no alcance** de quem cadastra: é o estado "CPF já
+ 	 * cadastrado" da tela (A14.1). Leva o `clienteId` em `publicDetails`, e a tela abre o cliente.
+ 	 */
+ 	| 'CLIENTE_JA_CADASTRADO'
+ 	/**
+ 	 * O CPF já é cliente, mas fora da carteira de quem cadastra: de outro corretor, ou ainda sem
+ 	 * corretor. Não leva nada além do código, nem id, nem nome, nem de quem é (fase 1C da spec
+ 	 * `2026-09-23-hub-sem-admin-design.md`: "CPF já cadastrado com outro corretor", sem dado nenhum).
+ 	 */
+ 	| 'CLIENTE_FORA_DA_CARTEIRA'
+-	/** O responsável não existe, não está ativo ou não é corretor. */
+-	| 'CORRETOR_INVALIDO'
+-	/** O corretor tentou cadastrar na carteira de outro; isso é redistribuição, do administrador. */
+-	| 'CORRETOR_DE_OUTRA_CARTEIRA'
+ 	/** Com o bureau configurado, o cadastro consulta o crédito, e isso exige a confirmação da tela. */
+ 	| 'CONSENTIMENTO_OBRIGATORIO'
+diff --git a/packages/api/src/cliente/handlers/internal.ts b/packages/api/src/cliente/handlers/internal.ts
+index c80596e..0e4aeb0 100644
+--- a/packages/api/src/cliente/handlers/internal.ts
++++ b/packages/api/src/cliente/handlers/internal.ts
+@@ -7,20 +7,18 @@ import type { RouteRegistrar } from '@shared/http/App'
+  *
+  * O CPF repetido responde 409 com o alcance de quem cadastra: `CLIENTE_JA_CADASTRADO` leva o
+  * `clienteId` no corpo; `CLIENTE_FORA_DA_CARTEIRA` não leva nada além do código.
+  */
+ export const rotasInternas: RouteRegistrar = rota => {
+ 	rota.post('/clientes', CadastrarCliente, {
+ 		status: 201,
+ 		erros: {
+ 			CLIENTE_JA_CADASTRADO: 409,
+ 			CLIENTE_FORA_DA_CARTEIRA: 409,
+-			CORRETOR_INVALIDO: 422,
+-			CORRETOR_DE_OUTRA_CARTEIRA: 403,
+ 			CONSENTIMENTO_OBRIGATORIO: 422,
+ 		},
+ 	})
+ 	rota.get('/clientes', ListarClientes)
+ 	rota.get('/clientes/:id', ObterCliente, {
+ 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+ 	})
+ }
+diff --git a/packages/api/src/cliente/usecases/CadastrarCliente.test.ts b/packages/api/src/cliente/usecases/CadastrarCliente.test.ts
+index e3d194d..be7fd8a 100644
+--- a/packages/api/src/cliente/usecases/CadastrarCliente.test.ts
++++ b/packages/api/src/cliente/usecases/CadastrarCliente.test.ts
+@@ -5,54 +5,54 @@ import { ClienteRepository } from '@cliente/repositories'
+ import { ResultadoConsulta } from '@credito/enums'
+ import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+ import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+ import { EstadoJornada } from '@jornada/enums'
+ import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+ import { JornadaRepository } from '@jornada/repositories'
+ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+ import { Papel } from '@shared/auth/Papel'
+ import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
+ import { db } from '@shared/db/drizzle'
+-import { cliente, consultaSerasa, jornada, lead, usuario } from '@shared/db/drizzle/schema'
++import { cliente, consultaSerasa, jornada, lead } from '@shared/db/drizzle/schema'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+ import {
+ 	ADMIN_ID,
+ 	BUREAU_MOCK_REGISTRY,
+ 	BUREAU_NAO_CONFIGURADO_REGISTRY,
+ 	CORRESPONDENTE_ID,
+ 	CORRETOR_ID,
+ 	criarCliente,
+ 	eventosDe,
+ 	OUTRO_CORRETOR,
+ 	semearEquipeCompleta,
+ 	TABELAS,
+ 	TestBed,
+ } from '@test/support'
+ import { eq } from 'drizzle-orm'
+ import { CadastrarCliente } from './CadastrarCliente'
+ 
+ const CPF_VALIDO = '52998224725'
+ 
+-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+ const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+ const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+ const correspondente = {
+ 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+ }
+ 
+ const pedido = (extra: Record<string, unknown> = {}) => ({
+ 	nome: 'Thiago Souza',
+ 	cpf: '529.982.247-25',
+ 	telefone: '(83) 99876-5432',
+ 	email: 'Thiago@Exemplo.com',
+-	corretorId: CORRETOR_ID,
+ 	consentimento: true,
+ 	...extra,
+ })
+ 
+ describe('CadastrarCliente', () => {
+ 	let bed: TestBed
+ 	let usecase: CadastrarCliente
+ 	let clientes: ClienteRepository
+ 	let jornadas: JornadaRepository
+ 	let bureau: MockConsultaCreditoProvider
+@@ -80,159 +80,137 @@ describe('CadastrarCliente', () => {
+ 		await semearEquipeCompleta()
+ 		bureau.cenario = 'LIBERA'
+ 		bureau.consultados.length = 0
+ 	})
+ 
+ 	afterAll(async () => {
+ 		await bed.reset()
+ 		await bed.destroy()
+ 	})
+ 
+-	it('o administrador cadastra o cliente com os cinco campos, já normalizados', async () => {
+-		const { clienteId } = await usecase.execute(pedido(), admin)
++	it('o corretor cadastra o cliente com os quatro campos, já normalizados', async () => {
++		const { clienteId } = await usecase.execute(pedido(), corretor)
+ 
+ 		const salvo = await clientes.findById(clienteId)
+ 		expect(salvo?.cpf.value).toBe(CPF_VALIDO)
+ 		expect(salvo?.nome).toBe('Thiago Souza')
+ 		expect(salvo?.telefone).toBe('83998765432')
+ 		expect(salvo?.email).toBe('thiago@exemplo.com')
+ 		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
+ 		expect(salvo?.origem).toBe('HUB')
+ 	})
+ 
+ 	/** O A14 diz "Todos os campos são obrigatórios". */
+ 	it('telefone e e-mail são obrigatórios', async () => {
+ 		for (const faltando of [{ telefone: undefined }, { email: undefined }]) {
+-			const { error } = await tryCatchAsync(() => usecase.execute(pedido(faltando), admin))
++			const { error } = await tryCatchAsync(() => usecase.execute(pedido(faltando), corretor))
+ 			expect(error).toBeTruthy()
+ 		}
+ 		expect(await db.select().from(cliente)).toHaveLength(0)
+ 	})
+ 
+ 	it('CPF já cadastrado é recusado, e o cliente existente não muda', async () => {
+-		const { clienteId } = await usecase.execute(pedido(), admin)
++		const { clienteId } = await usecase.execute(pedido(), corretor)
+ 
+-		const { error } = await tryCatchAsync(() =>
+-			usecase.execute(pedido({ nome: 'Outro Nome', corretorId: OUTRO_CORRETOR }), admin),
+-		)
++		const { error } = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'Outro Nome' }), corretor))
+ 
+ 		expect((error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+-		// O administrador alcança todos: a recusa leva o id, e a A14.1 abre o cliente.
++		// Na própria carteira: a recusa leva o id, e a A14.1 abre o cliente.
+ 		expect((error as BaseError).publicDetails).toEqual({ clienteId })
+ 		const [linha] = await db.select().from(cliente).where(eq(cliente.id, clienteId))
+ 		expect(linha?.nome).toBe('Thiago Souza')
+ 		expect(linha?.corretorId).toBe(CORRETOR_ID)
+ 	})
+ 
+ 	it('dois cadastros simultâneos do mesmo CPF: um entra, o outro recebe CPF já cadastrado com o id de quem entrou', async () => {
+ 		const resultados = await Promise.allSettled([
+-			usecase.execute(pedido(), admin),
+-			usecase.execute(pedido({ nome: 'Concorrente' }), admin),
++			usecase.execute(pedido(), corretor),
++			usecase.execute(pedido({ nome: 'Concorrente' }), corretor),
+ 		])
+ 
+ 		expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+ 		const entrou = resultados.find(r => r.status === 'fulfilled') as PromiseFulfilledResult<{
+ 			clienteId: string
+ 		}>
+ 		const recusa = resultados.find(r => r.status === 'rejected') as PromiseRejectedResult
+ 		expect((recusa.reason as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+ 		expect((recusa.reason as BaseError).publicDetails).toEqual({ clienteId: entrou.value.clienteId })
+ 		expect(await db.select().from(cliente)).toHaveLength(1)
+ 	})
+ 
+ 	it('CPF inválido é erro de entrada', async () => {
+-		const { error } = await tryCatchAsync(() => usecase.execute(pedido({ cpf: '111.111.111-11' }), admin))
++		const { error } = await tryCatchAsync(() => usecase.execute(pedido({ cpf: '111.111.111-11' }), corretor))
+ 		expect(error).toBeTruthy()
+ 		expect(await db.select().from(cliente)).toHaveLength(0)
+ 	})
+ 
+ 	it('nome em branco e telefone curto são erro de entrada', async () => {
+ 		for (const errado of [{ nome: '   ' }, { telefone: '9999' }, { email: 'sem-arroba' }]) {
+-			const { error } = await tryCatchAsync(() => usecase.execute(pedido(errado), admin))
++			const { error } = await tryCatchAsync(() => usecase.execute(pedido(errado), corretor))
+ 			expect(error).toBeTruthy()
+ 		}
+ 	})
+ 
+-	describe('corretor responsável', () => {
+-		it('precisa ser um corretor ativo', async () => {
+-			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+-
+-			for (const corretorId of [OUTRO_CORRETOR, CORRESPONDENTE_ID, crypto.randomUUID()]) {
+-				const { error } = await tryCatchAsync(() => usecase.execute(pedido({ corretorId }), admin))
+-				expect((error as BaseError).code).toBe('CORRETOR_INVALIDO')
+-			}
+-		})
+-
+-		it('o corretor cadastra na própria carteira, mesmo sem mandar o campo', async () => {
+-			const { clienteId } = await usecase.execute(pedido({ corretorId: undefined }), corretor)
+-			expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
+-		})
+-
+-		it('o corretor não cadastra na carteira de outro', async () => {
+-			const { error } = await tryCatchAsync(() =>
+-				usecase.execute(pedido({ corretorId: OUTRO_CORRETOR }), corretor),
+-			)
+-			expect((error as BaseError).code).toBe('CORRETOR_DE_OUTRA_CARTEIRA')
+-		})
++	/** Hub sem admin: o corretor só cadastra na própria carteira — não é mais uma escolha. */
++	it('o cliente sempre nasce na carteira de quem cadastra', async () => {
++		const { clienteId } = await usecase.execute(pedido(), outroCorretor)
++		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
++	})
+ 
+-		it('o administrador precisa escolher o corretor', async () => {
+-			const { error } = await tryCatchAsync(() => usecase.execute(pedido({ corretorId: undefined }), admin))
+-			expect((error as BaseError).code).toBe('CORRETOR_INVALIDO')
+-		})
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não cadastra cliente', async () => {
++		const { error } = await tryCatchAsync(() => usecase.execute(pedido(), dono))
++		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+ 	})
+ 
+ 	/**
+ 	 * A14.1 com alcance (fase 1C da spec `2026-09-23-hub-sem-admin-design.md`): o CPF da carteira de
+ 	 * quem cadastra devolve o id; o de outra carteira não devolve dado nenhum.
+ 	 */
+ 	describe('CPF já cadastrado, com o alcance de quem cadastra', () => {
+ 		it('na carteira do corretor: a recusa leva o id do cliente', async () => {
+-			const { clienteId } = await usecase.execute(pedido({ corretorId: undefined }), corretor)
++			const { clienteId } = await usecase.execute(pedido(), corretor)
+ 
+-			const { error } = await tryCatchAsync(() =>
+-				usecase.execute(pedido({ corretorId: undefined, nome: 'De novo' }), corretor),
+-			)
++			const { error } = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
+ 
+ 			expect((error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+ 			expect((error as BaseError).publicDetails).toEqual({ clienteId })
+ 		})
+ 
+ 		it('na carteira de outro corretor: CLIENTE_FORA_DA_CARTEIRA, sem dado nenhum', async () => {
+-			const { clienteId } = await usecase.execute(pedido({ corretorId: undefined }), corretor)
++			const { clienteId } = await usecase.execute(pedido(), corretor)
+ 
+ 			const { error } = await tryCatchAsync(() =>
+-				usecase.execute(pedido({ corretorId: undefined, nome: 'Outro Nome' }), outroCorretor),
++				usecase.execute(pedido({ nome: 'Outro Nome' }), outroCorretor),
+ 			)
+ 
+ 			expect((error as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+ 			expect((error as BaseError).publicDetails).toBeUndefined()
+ 			expect((error as BaseError).details).toBeUndefined()
+ 			const [linha] = await db.select().from(cliente).where(eq(cliente.id, clienteId))
+ 			expect(linha?.nome).toBe('Thiago Souza')
+ 			expect(linha?.corretorId).toBe(CORRETOR_ID)
+ 		})
+ 
+ 		/** Quem entrou pelo app sem código de corretor não está na carteira de ninguém. */
+ 		it('cliente ainda sem corretor também está fora da carteira', async () => {
+ 			await criarCliente({ cpf: CPF_VALIDO, corretorId: null })
+ 
+-			const { error } = await tryCatchAsync(() =>
+-				usecase.execute(pedido({ corretorId: undefined }), corretor),
+-			)
++			const { error } = await tryCatchAsync(() => usecase.execute(pedido(), corretor))
+ 
+ 			expect((error as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+ 			expect((error as BaseError).publicDetails).toBeUndefined()
+ 		})
+ 
+ 		it('fora da carteira é recusado antes de ir ao bureau', async () => {
+-			await usecase.execute(pedido({ corretorId: undefined }), corretor)
+-			await tryCatchAsync(() => usecase.execute(pedido({ corretorId: undefined }), outroCorretor))
++			await usecase.execute(pedido(), corretor)
++			await tryCatchAsync(() => usecase.execute(pedido(), outroCorretor))
+ 
+ 			expect(bureau.consultados).toHaveLength(1)
+ 		})
+ 
+ 		/**
+ 		 * A corrida entre dois corretores, no banco (review interna da 1C): quem perde recebe
+ 		 * `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum. É o ramo do `insertOrFind`: a barreira no
+ 		 * `findByCpf` faz os dois passarem por ele antes de qualquer um gravar — sem ela, o segundo
+ 		 * poderia só esbarrar no `findByCpf` do começo, e o teste não provaria a corrida.
+ 		 */
+@@ -248,22 +226,22 @@ describe('CadastrarCliente', () => {
+ 			clientes.findByCpf = async (...args: Parameters<typeof findByCpf>) => {
+ 				const achado = await findByCpf(...args)
+ 				chegaram += 1
+ 				if (chegaram >= 2) liberar()
+ 				await osDois
+ 				return achado
+ 			}
+ 
+ 			try {
+ 				const resultados = await Promise.allSettled([
+-					usecase.execute(pedido({ corretorId: undefined }), corretor),
+-					usecase.execute(pedido({ corretorId: undefined, nome: 'Outro Nome' }), outroCorretor),
++					usecase.execute(pedido(), corretor),
++					usecase.execute(pedido({ nome: 'Outro Nome' }), outroCorretor),
+ 				])
+ 
+ 				expect(chegaram).toBeGreaterThanOrEqual(2)
+ 				expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+ 				const recusa = resultados.find(r => r.status === 'rejected') as PromiseRejectedResult
+ 				expect((recusa.reason as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+ 				expect((recusa.reason as BaseError).publicDetails).toBeUndefined()
+ 				expect((recusa.reason as BaseError).details).toBeUndefined()
+ 				expect(await db.select().from(cliente)).toHaveLength(1)
+ 			} finally {
+@@ -272,27 +250,27 @@ describe('CadastrarCliente', () => {
+ 			}
+ 		})
+ 	})
+ 
+ 	it('correspondente não cadastra cliente', async () => {
+ 		const { error } = await tryCatchAsync(() => usecase.execute(pedido(), correspondente))
+ 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+ 	})
+ 
+ 	it('audita o cadastro, sem o CPF, e não devolve token do app', async () => {
+-		const saida = await usecase.execute(pedido(), admin)
++		const saida = await usecase.execute(pedido(), corretor)
+ 
+ 		expect(Object.keys(saida).sort()).toEqual(['clienteId', 'leadId', 'resultado'])
+ 		const [evento] = await eventosDe('cadastrar_cliente')
+ 		expect(evento?.clienteId).toBe(saida.clienteId)
+ 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: true })
+-		expect(evento?.autorId).toBe(ADMIN_ID)
++		expect(evento?.autorId).toBe(CORRETOR_ID)
+ 	})
+ 
+ 	describe('consulta de crédito', () => {
+ 		it('liberado: jornada em PODE_CONTINUAR, sem lead', async () => {
+ 			const saida = await usecase.execute(pedido(), corretor)
+ 
+ 			expect(saida).toMatchObject({ resultado: 'LIBERADO', leadId: null })
+ 			expect((await jornadas.findByClienteId(saida.clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+ 		})
+ 
+@@ -326,25 +304,20 @@ describe('CadastrarCliente', () => {
+ 		it('sem consentimento não consulta nem cadastra', async () => {
+ 			const semCampo = await tryCatchAsync(() =>
+ 				usecase.execute(pedido({ consentimento: undefined }), corretor),
+ 			)
+ 			expect((semCampo.error as BaseError).code).toBe('CONSENTIMENTO_OBRIGATORIO')
+ 			const falso = await tryCatchAsync(() => usecase.execute(pedido({ consentimento: false }), corretor))
+ 			expect(falso.error).toBeTruthy()
+ 			expect(bureau.consultados).toHaveLength(0)
+ 			expect(await db.select().from(cliente)).toHaveLength(0)
+ 		})
+-
+-		it('corretor inválido é recusado antes de ir ao bureau', async () => {
+-			await tryCatchAsync(() => usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin))
+-			expect(bureau.consultados).toHaveLength(0)
+-		})
+ 	})
+ })
+ 
+ /**
+  * Produção sem a credencial do Serasa (decisão A do produto): o cadastro de antes da consulta.
+  * TestBed próprio, fora do `describe` de cima, para não herdar o `beforeEach` do bureau de mentira.
+  */
+ describe('CadastrarCliente sem bureau configurado', () => {
+ 	let bed: TestBed
+ 	let usecase: CadastrarCliente
+@@ -390,36 +363,29 @@ describe('CadastrarCliente sem bureau configurado', () => {
+ 	})
+ 
+ 	it('sem consentimento cadastra do mesmo jeito, e a auditoria registra que não veio', async () => {
+ 		const saida = await usecase.execute(pedido({ consentimento: undefined }), corretor)
+ 
+ 		expect(saida.resultado).toBeNull()
+ 		const [evento] = await eventosDe('cadastrar_cliente')
+ 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: false })
+ 	})
+ 
+-	it('valida como no modo com bureau: corretor e CPF repetido', async () => {
+-		const corretorInvalido = await tryCatchAsync(() =>
+-			usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin),
+-		)
+-		expect((corretorInvalido.error as BaseError).code).toBe('CORRETOR_INVALIDO')
+-
++	it('valida como no modo com bureau: CPF repetido', async () => {
+ 		await usecase.execute(pedido(), corretor)
+ 		const repetido = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
+ 		expect((repetido.error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+ 		expect(await db.select().from(cliente)).toHaveLength(1)
+ 	})
+ 
+ 	it('o CPF repetido tem o mesmo alcance: o da carteira leva o id, o de outra não leva nada', async () => {
+ 		const { clienteId } = await usecase.execute(pedido(), corretor)
+ 
+ 		const daCarteira = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
+ 		expect((daCarteira.error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+ 		expect((daCarteira.error as BaseError).publicDetails).toEqual({ clienteId })
+ 
+-		const deOutra = await tryCatchAsync(() =>
+-			usecase.execute(pedido({ corretorId: undefined }), outroCorretor),
+-		)
++		const deOutra = await tryCatchAsync(() => usecase.execute(pedido(), outroCorretor))
+ 		expect((deOutra.error as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+ 		expect((deOutra.error as BaseError).publicDetails).toBeUndefined()
+ 	})
+ })
+diff --git a/packages/api/src/cliente/usecases/CadastrarCliente.ts b/packages/api/src/cliente/usecases/CadastrarCliente.ts
+index a23153f..7ee7758 100644
+--- a/packages/api/src/cliente/usecases/CadastrarCliente.ts
++++ b/packages/api/src/cliente/usecases/CadastrarCliente.ts
+@@ -1,41 +1,37 @@
+ import { Cliente } from '@cliente/entities'
+ import type { ApplicationErrors } from '@cliente/errors'
+ import { alcanca, escopoDe } from '@cliente/objects'
+ // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+ import { ClienteRepository } from '@cliente/repositories'
+ import { ResultadoConsulta } from '@credito/enums'
+ // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+ import { ConsultarCredito } from '@credito/usecases'
+ // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+-import { UsuarioRepository } from '@equipe/repositories'
+-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+ import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
+ import type { AuthenticatedUser } from '@shared/auth'
+ import { Papel } from '@shared/auth/Papel'
+ // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+ import { ConsultaCreditoProvider } from '@shared/credito'
+ import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
+ import { BaseError } from '@shared/types/BaseError'
+ import type { ExecutionContext } from '@shared/types/ExecutionContext'
+ import { Handler } from '@shared/types/Handler'
+ import { injectable } from 'tsyringe-neo'
+ import { z } from 'zod'
+ 
+ export const CadastrarClienteInputSchema = z.object({
+ 	nome: z.string().trim().min(2).max(120),
+ 	cpf: CPFSchema,
+ 	/** Os cinco campos são obrigatórios na tela A14 ("Todos os campos são obrigatórios"). */
+ 	telefone: TelefoneSchema,
+ 	email: EmailSchema,
+-	/** Obrigatório para o administrador; o corretor, se não mandar, cadastra na própria carteira. */
+-	corretorId: z.uuid().optional(),
+ 	/**
+ 	 * A confirmação da tela: quem está na frente do corretor autorizou a consulta de crédito. É a
+ 	 * base legal presencial, e o valor fica gravado com a consulta e na auditoria.
+ 	 *
+ 	 * Opcional no schema porque só é exigida com o bureau configurado (`CONSENTIMENTO_OBRIGATORIO`):
+ 	 * a caixa de confirmação da A14 chega com a task da tela (86e3cugk4), e até lá o site não a manda.
+ 	 * Sem bureau não há consulta, e o cadastro segue como antes, gravando o consentimento quando vier.
+ 	 */
+ 	consentimento: z.literal(true).optional(),
+ })
+@@ -44,22 +40,22 @@ export const CadastrarClienteOutputSchema = z.object({
+ 	clienteId: z.string(),
+ 	/**
+ 	 * O desfecho que a tela mostra: liberado, bloqueado (com lead) ou pendente (`FALHOU`).
+ 	 * `null` é pendente de bureau: a consulta não está configurada, e o cliente nasce sem jornada.
+ 	 */
+ 	resultado: z.enum(ResultadoConsulta).nullable(),
+ 	leadId: z.string().nullable(),
+ })
+ 
+ /**
+- * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail e
+- * corretor responsável.
++ * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone e e-mail.
++ * O corretor responsável é sempre quem cadastra — não é um campo do pedido (spec hub-sem-admin).
+  *
+  * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, devolve o cliente que já
+  * existe sem erro (resposta diferente diria de fora quem é cliente) e emite o token da jornada. Aqui
+  * quem cadastra é alguém da equipe: CPF repetido **é** erro, e nenhum token do app sai para o Hub.
+  * O erro tem o alcance de quem cadastra (`cpfJaCadastrado`): da carteira dele, `CLIENTE_JA_CADASTRADO`
+  * com o id, e a tela abre o cliente (A14.1); de outra, `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum.
+  *
+  * O CPF repetido é decidido pelo `insertOrFind`, na mesma operação que insere: dois cadastros
+  * simultâneos do mesmo CPF não passam os dois pela consulta e caem na unicidade do banco.
+  *
+@@ -74,43 +70,38 @@ export const CadastrarClienteOutputSchema = z.object({
+  * consulta, `resultado: null`. O corretor segue pelo "Abrir lead" manual. O consentimento só é
+  * exigido com o bureau configurado; nos dois modos vai para a auditoria quando vier.
+  */
+ @injectable()
+ export class CadastrarCliente extends Handler<
+ 	typeof CadastrarClienteInputSchema,
+ 	typeof CadastrarClienteOutputSchema
+ > {
+ 	readonly name = 'cadastrar_cliente'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = CadastrarClienteInputSchema
+ 	readonly outputSchema = CadastrarClienteOutputSchema
+ 
+ 	constructor(
+ 		private readonly clientes: ClienteRepository,
+-		private readonly usuarios: UsuarioRepository,
+ 		private readonly consultarCredito: ConsultarCredito,
+ 		private readonly iniciarJornada: IniciarJornada,
+ 		private readonly aplicarResultado: AplicarResultadoDeCredito,
+ 		private readonly bureau: ConsultaCreditoProvider,
+ 	) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+-		const corretorId = this.corretorResponsavel(input.corretorId, ctx)
++		const corretorId = this.corretorResponsavel(ctx)
+ 
+ 		// Tudo o que recusa o formulário vem antes do bureau: consulta recusada depois ainda é cobrada.
+-		const responsavel = await this.usuarios.findById(corretorId)
+-		if (!responsavel || !responsavel.ativo || responsavel.papel !== Papel.CORRETOR) {
+-			throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
+-		}
+ 		const existente = await this.clientes.findByCpf(input.cpf)
+ 		if (existente) throw this.cpfJaCadastrado(existente, ctx)
+ 		if (this.bureau.configurado && !input.consentimento) {
+ 			throw new BaseError<ApplicationErrors>('CONSENTIMENTO_OBRIGATORIO')
+ 		}
+ 
+ 		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, corretorId, ctx)
+ 
+ 		/**
+ 		 * A chamada de rede fica fora da transação do cadastro, e a consulta grava a própria linha.
+@@ -167,42 +158,32 @@ export class CadastrarCliente extends Handler<
+ 				dados: { corretorId, consentimento: input.consentimento === true },
+ 			})
+ 			return { clienteId: novo.id.value, resultado: null, leadId: null }
+ 		})
+ 	}
+ 
+ 	/**
+ 	 * O CPF repetido, com o alcance de quem cadastra (fase 1C da spec
+ 	 * `2026-09-23-hub-sem-admin-design.md`, estado A14.1).
+ 	 *
+-	 * A pergunta é de carteira: os papéis deste usecase são o administrador (`TODOS`) e o corretor
+-	 * (`CARTEIRA`), e `alcanca` responde exatamente isso, com o cliente já na mão. O
+-	 * `findNoEscopo` do repositório existe para o correspondente, que alcança pela negociação e não
+-	 * cadastra.
++	 * A pergunta é de carteira: o único papel deste usecase é o corretor (`CARTEIRA`), e `alcanca`
++	 * responde exatamente isso, com o cliente já na mão. O `findNoEscopo` do repositório existe
++	 * para o correspondente, que alcança pela negociação e não cadastra.
+ 	 *
+ 	 * No alcance, o 409 leva o id em `publicDetails` e a tela abre o cliente. Fora dele (cliente de
+ 	 * outro corretor, ou ainda sem corretor), o 409 diz só que o CPF já é cliente. Isso quem cadastra
+ 	 * já sabia antes desta fase; o que não sai é id, nome, corretor ou etapa.
+ 	 */
+ 	private cpfJaCadastrado(existente: Cliente, ctx: ExecutionContext): BaseError<ApplicationErrors> {
+ 		if (alcanca(escopoDe(ctx.usuario as AuthenticatedUser), existente.corretorId?.value ?? null)) {
+ 			return new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO', undefined, {
+ 				clienteId: existente.id.value,
+ 			})
+ 		}
+ 		return new BaseError<ApplicationErrors>('CLIENTE_FORA_DA_CARTEIRA')
+ 	}
+ 
+-	/**
+-	 * O corretor só cadastra na própria carteira — trocar o dono de um cliente é redistribuição, ação
+-	 * de administrador. O administrador escolhe qualquer corretor ativo, e precisa escolher.
+-	 */
+-	private corretorResponsavel(pedido: string | undefined, ctx: ExecutionContext): string {
+-		const quem = ctx.usuario!
+-		if (quem.papel === Papel.CORRETOR) {
+-			if (pedido && pedido !== quem.id) throw new BaseError<ApplicationErrors>('CORRETOR_DE_OUTRA_CARTEIRA')
+-			return quem.id
+-		}
+-		if (!pedido) throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
+-		return pedido
++	/** A14 é só do corretor (spec hub-sem-admin): o cliente nasce na carteira de quem cadastra. */
++	private corretorResponsavel(ctx: ExecutionContext): string {
++		return ctx.usuario!.id
+ 	}
+ }
+diff --git a/packages/api/src/documento/usecases/Anexo.test.ts b/packages/api/src/documento/usecases/Anexo.test.ts
+index c0b97e0..a560bee 100644
+--- a/packages/api/src/documento/usecases/Anexo.test.ts
++++ b/packages/api/src/documento/usecases/Anexo.test.ts
+@@ -6,32 +6,34 @@ import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
+ import { MockAcessoDocumentoRepository, MockDocumentoRepository } from '@documento/repositories'
+ import { Negociacao } from '@negociacao/entities'
+ import { EtapaNegociacao } from '@negociacao/enums'
+ import { MockNegociacaoRepository } from '@negociacao/repositories'
+ import { Papel } from '@shared/auth/Papel'
+ import { db } from '@shared/db/drizzle'
+ import { regraOperacional } from '@shared/db/drizzle/schema'
+ import { MockDocumentoStorage } from '@shared/storage'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+-import { eventosDe, truncar } from '@test/support'
++import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+ import { erroDe } from '@test/support/erro'
+ import { ConfirmarAnexo, IniciarAnexo } from './index'
+ 
+ const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+ const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+ const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+ const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+ 
+ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+ const intruso = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+ 
+ const entrada = (tipo = TipoDocumento.COMPROVANTE_RESIDENCIA) => ({
+ 	tipo,
+ 	nomeArquivo: 'comprovante de residência (março).pdf',
+ 	contentType: 'application/pdf',
+ 	tamanhoBytes: 1_400_000,
+ })
+ 
+ describe('anexo de documento', () => {
+ 	let documentos: MockDocumentoRepository
+@@ -222,20 +224,26 @@ describe('anexo de documento', () => {
+ 		await confirmar(documentoId)
+ 
+ 		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+ 	})
+ 
+ 	it('corretor de outra negociação não anexa', async () => {
+ 		const { error } = await tryCatchAsync(() => iniciar(intruso))
+ 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+ 	})
+ 
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não inicia anexo', async () => {
++		const { error } = await tryCatchAsync(() => iniciar(dono))
++		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
++	})
++
+ 	it('recusa tipo fora do checklist do processo', async () => {
+ 		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.CONTRACHEQUE))
+ 		expect((error as BaseError).code).toBe('TIPO_NAO_EXIGIDO')
+ 	})
+ 
+ 	/**
+ 	 * Falha fechado, de propósito: anexar não tem o "Pedir ao admin" que a tela B09 oferece
+ 	 * para documento já enviado, então `PRAZO_EXPIRADO` some dentro do mesmo
+ 	 * `DOCUMENTO_NAO_ENCONTRADO` que `FORA_DE_ESCOPO` já usa — sem vazar a diferença.
+ 	 */
+diff --git a/packages/api/src/documento/usecases/ConfirmarAnexo.ts b/packages/api/src/documento/usecases/ConfirmarAnexo.ts
+index c980489..cee89b4 100644
+--- a/packages/api/src/documento/usecases/ConfirmarAnexo.ts
++++ b/packages/api/src/documento/usecases/ConfirmarAnexo.ts
+@@ -30,21 +30,21 @@ export const ConfirmarAnexoOutputSchema = z.object({ situacao: z.enum(SituacaoDo
+  * Uma linha presa em `ENVIANDO` é upload que o navegador não terminou — a mesma janela que o
+  * `AceitarConvite` documenta para convite, e menos danosa aqui: o corretor tenta de novo.
+  */
+ @injectable()
+ export class ConfirmarAnexo extends Handler<
+ 	typeof ConfirmarAnexoInputSchema,
+ 	typeof ConfirmarAnexoOutputSchema
+ > {
+ 	readonly name = 'confirmar_anexo'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = ConfirmarAnexoInputSchema
+ 	readonly outputSchema = ConfirmarAnexoOutputSchema
+ 
+ 	constructor(
+ 		private readonly documentos: DocumentoRepository,
+ 		private readonly negociacoes: NegociacaoRepository,
+ 		private readonly clientes: ClienteRepository,
+ 		private readonly storage: DocumentoStorage,
+ 		private readonly acessos: AcessoDocumentoRepository,
+ 	) {
+diff --git a/packages/api/src/documento/usecases/IniciarAnexo.ts b/packages/api/src/documento/usecases/IniciarAnexo.ts
+index fdbdac5..13663c8 100644
+--- a/packages/api/src/documento/usecases/IniciarAnexo.ts
++++ b/packages/api/src/documento/usecases/IniciarAnexo.ts
+@@ -34,21 +34,21 @@ export const IniciarAnexoOutputSchema = z.object({
+ /**
+  * Primeiro dos dois passos do anexo — ver a nota completa em `ConfirmarAnexo.ts`.
+  *
+  * Insere a linha em `ENVIANDO` e devolve a URL assinada de envio; o arquivo vai direto ao
+  * storage, sem passar por aqui de novo.
+  */
+ @injectable()
+ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof IniciarAnexoOutputSchema> {
+ 	readonly name = 'iniciar_anexo'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = IniciarAnexoInputSchema
+ 	readonly outputSchema = IniciarAnexoOutputSchema
+ 
+ 	constructor(
+ 		private readonly documentos: DocumentoRepository,
+ 		private readonly negociacoes: NegociacaoRepository,
+ 		private readonly clientes: ClienteRepository,
+ 		private readonly storage: DocumentoStorage,
+ 	) {
+ 		super()
+diff --git a/packages/api/src/financiamento/handlers/Financiamento.http.test.ts b/packages/api/src/financiamento/handlers/Financiamento.http.test.ts
+index 115d9e4..9eb92eb 100644
+--- a/packages/api/src/financiamento/handlers/Financiamento.http.test.ts
++++ b/packages/api/src/financiamento/handlers/Financiamento.http.test.ts
+@@ -1,21 +1,21 @@
+ import 'reflect-metadata'
+ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+ import { Negociacao } from '@negociacao/entities'
+ import type { AuthenticatedUser } from '@shared/auth'
+ import { Papel } from '@shared/auth'
+ import type { HonoEnv } from '@shared/http/HonoEnv'
+ import { createRouter } from '@shared/http/Router'
+ import { registerAll } from '@shared/types/Registry'
+ import { CLIENTE_ID } from '@test/support'
+ import { erroDe } from '@test/support/erro'
+-import { admin, correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
++import { correspondente, corretor, dono, prepararFinanciamento, valores } from '@test/support/financiamento'
+ import { Hono } from 'hono'
+ import { container } from 'tsyringe-neo'
+ import { INSTANCE_REGISTRY } from '../registry'
+ import { rotasExternas, rotasInternas } from './index'
+ 
+ // Usa os handlers e o Router reais; só a identidade já autenticada é fornecida pelo teste.
+ describe('financiamento · HTTP e permissões', () => {
+ 	let env: Awaited<ReturnType<typeof prepararFinanciamento>>,
+ 		app: Hono<HonoEnv>,
+ 		usuario: AuthenticatedUser | undefined,
+@@ -89,59 +89,58 @@ describe('financiamento · HTTP e permissões', () => {
+ 		expect(publico.status).toBe(200)
+ 		expect(Object.keys(publico.body as object).sort()).toEqual(
+ 			['situacao', 'valorUnidade', 'entrada', 'parcelaEstimada', 'atualizadoEm'].sort(),
+ 		)
+ 		expect(publico.body).toMatchObject({ situacao: 'APROVADO', entrada: '10000.00' })
+ 	})
+ 	it('401/403/404/409/422 mapeiam falhas do fluxo', async () => {
+ 		usuario = undefined
+ 		expect((await chamar('/processos-caixa')).status).toBe(401)
+ 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
+-		usuario = admin.usuario
++		usuario = dono.usuario
+ 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
+ 		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
+ 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
+ 		usuario = correspondente.usuario
+ 		const id = await abrir()
+ 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(409)
+ 		expect((await chamar(`/processos-caixa/${crypto.randomUUID()}`)).status).toBe(404)
+ 		expect((await chamar(`/processos-caixa/${id}/simulacoes`, { ...valores, entrada: '-1.00' })).status).toBe(
+ 			422,
+ 		)
+ 		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(422)
+ 	})
+ 	it('a query não amplia a fila do correspondente; outro dono não lê o detalhe', async () => {
+ 		const id = await abrir()
+ 		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
+ 		expect((await chamar('/processos-caixa?correspondenteId=' + correspondente.usuario.id)).body).toEqual({
+ 			processos: [],
+ 		})
+ 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(404)
+-		usuario = admin.usuario
++		usuario = dono.usuario
+ 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(200)
+ 		expect((await chamar('/processos-caixa')).body).toMatchObject({ processos: [{ id }] })
+ 	})
+-	it('rota de pendências não é capturada por :id; admin lê mas não resolve', async () => {
++	/** Hub sem admin: pendências continuam só do corretor da carteira — o Dono não lê nem resolve (decisão 11). */
++	it('rota de pendências não é capturada por :id; o Dono não lê nem resolve', async () => {
+ 		const id = await abrir()
+ 		await chamar(`/processos-caixa/${id}/simulacoes`, valores)
+ 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
+ 		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
+ 		const r = await chamar(`/processos-caixa/${id}/retornos`, {
+ 			tipo: 'EXIGENCIA',
+ 			descricao: 'Comprovante',
+ 			recebidoEm: new Date(),
+ 		})
+ 		const retornoId = (r.body as { id: string }).id
+-		usuario = admin.usuario
+-		expect((await chamar('/processos-caixa/pendencias')).body).toMatchObject({
+-			pendencias: [{ id: retornoId }],
+-		})
++		usuario = dono.usuario
++		expect((await chamar('/processos-caixa/pendencias')).status).toBe(403)
+ 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+ 			403,
+ 		)
+ 		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+ 		expect((await chamar('/processos-caixa/pendencias')).body).toEqual({ pendencias: [] })
+ 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+ 			404,
+ 		)
+ 		usuario = corretor.usuario
+ 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
+@@ -177,21 +176,21 @@ describe('financiamento · HTTP e permissões', () => {
+ 		const permitidos: Record<string, readonly Papel[]> = {
+ 			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
+ 			RegistrarSimulacao: [Papel.CORRESPONDENTE],
+ 			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE],
+ 			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
+ 			RegistrarRetorno: [Papel.CORRESPONDENTE],
+ 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
+ 			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
+ 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+ 			ObterProcesso: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+-			ListarPendencias: [Papel.CORRETOR, Papel.ADMIN_GERAL],
++			ListarPendencias: [Papel.CORRETOR],
+ 		}
+ 		for (const entry of INSTANCE_REGISTRY.mock) {
+ 			if (!('name' in entry.instance)) continue
+ 			const nome = entry.instance.name
+ 			if (!(nome in permitidos)) continue
+ 			const uc = env.bed.resolve<{
+ 				papeis: readonly Papel[]
+ 				execute: (input: unknown, ctx: unknown) => Promise<unknown>
+ 			}>(entry.token)
+ 			expect(uc.papeis).toEqual(permitidos[nome]!)
+diff --git a/packages/api/src/financiamento/usecases/ListarPendencias.ts b/packages/api/src/financiamento/usecases/ListarPendencias.ts
+index 49ff459..d1b3da4 100644
+--- a/packages/api/src/financiamento/usecases/ListarPendencias.ts
++++ b/packages/api/src/financiamento/usecases/ListarPendencias.ts
+@@ -7,21 +7,21 @@ import { z } from 'zod'
+ // biome-ignore lint/style/useImportType: token de DI em runtime
+ import { RetornoCaixaRepository } from '../repositories'
+ import { RetornoOutput } from './schemas'
+ 
+ const Input = PaginaSchema
+ const Output = z.object({ pendencias: z.array(RetornoOutput) })
+ @injectable()
+ export class ListarPendencias extends Handler<typeof Input, typeof Output> {
+ 	readonly name = 'listar_pendencias'
+ 	readonly auditoria = 'somente-leitura'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = Input
+ 	readonly outputSchema = Output
+ 	constructor(private readonly retornos: RetornoCaixaRepository) {
+ 		super()
+ 	}
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		const pendencias = await this.retornos.listarExigenciasAbertasDoCorretor(
+ 			ctx.usuario!.papel === Papel.CORRETOR ? ctx.usuario!.id : undefined,
+ 			input,
+ 			ctx.tx,
+diff --git a/packages/api/src/interesse/usecases/AvancarInteresse.ts b/packages/api/src/interesse/usecases/AvancarInteresse.ts
+index 455a855..303c527 100644
+--- a/packages/api/src/interesse/usecases/AvancarInteresse.ts
++++ b/packages/api/src/interesse/usecases/AvancarInteresse.ts
+@@ -58,21 +58,21 @@ export async function carregarNoAlcance(
+ 	return interesse
+ }
+ 
+ @injectable()
+ export class AvancarInteresse extends Handler<
+ 	typeof AvancarInteresseInputSchema,
+ 	typeof AvancarInteresseOutputSchema
+ > {
+ 	readonly name = 'avancar_interesse'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = AvancarInteresseInputSchema
+ 	readonly outputSchema = AvancarInteresseOutputSchema
+ 
+ 	constructor(private readonly interesses: InteresseRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		return this.withTransaction(ctx, async transaction => {
+ 			const interesse = await carregarNoAlcance(
+diff --git a/packages/api/src/interesse/usecases/EncerrarInteresse.ts b/packages/api/src/interesse/usecases/EncerrarInteresse.ts
+index 0498e1c..0f37dcc 100644
+--- a/packages/api/src/interesse/usecases/EncerrarInteresse.ts
++++ b/packages/api/src/interesse/usecases/EncerrarInteresse.ts
+@@ -13,21 +13,21 @@ export const EncerrarInteresseInputSchema = z.object({ id: z.uuid() })
+ export const EncerrarInteresseOutputSchema = z.object({ estado: z.enum(EstadoInteresse) })
+ 
+ /** O desfecho de quem não levou a unidade, marcado à mão pelo corretor. */
+ @injectable()
+ export class EncerrarInteresse extends Handler<
+ 	typeof EncerrarInteresseInputSchema,
+ 	typeof EncerrarInteresseOutputSchema
+ > {
+ 	readonly name = 'encerrar_interesse'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = EncerrarInteresseInputSchema
+ 	readonly outputSchema = EncerrarInteresseOutputSchema
+ 
+ 	constructor(private readonly interesses: InteresseRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		return this.withTransaction(ctx, async transaction => {
+ 			const interesse = await carregarNoAlcance(
+diff --git a/packages/api/src/interesse/usecases/InteresseUsecases.test.ts b/packages/api/src/interesse/usecases/InteresseUsecases.test.ts
+index 49bd5e3..bef20c8 100644
+--- a/packages/api/src/interesse/usecases/InteresseUsecases.test.ts
++++ b/packages/api/src/interesse/usecases/InteresseUsecases.test.ts
+@@ -2,39 +2,40 @@ import 'reflect-metadata'
+ import { beforeEach, describe, expect, it } from 'bun:test'
+ import { Cliente } from '@cliente/entities'
+ import { MockClienteRepository } from '@cliente/repositories'
+ import { Unidade } from '@estoque/entities'
+ import { MockUnidadeRepository } from '@estoque/repositories'
+ import { EstadoInteresse } from '@interesse/enums'
+ import { MockInteresseRepository } from '@interesse/repositories'
+ import { Papel } from '@shared/auth/Papel'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+-import { eventosDe, truncar } from '@test/support'
++import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+ import {
+ 	AvancarInteresse,
+ 	carregarNoAlcance,
+ 	EncerrarInteresse,
+ 	ListarInteresses,
+ 	RegistrarInteresse,
+ } from './index'
+ 
+ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+ const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+ const CORRESPONDENTE = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
+ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+ 
+ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+ const outroCorretor = {
+ 	usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
+ }
+-const admin = { usuario: { id: CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+ 
+ const novaUnidade = () =>
+ 	Unidade.criar({
+ 		empreendimentoId: EMPREENDIMENTO,
+ 		bloco: 'A',
+ 		numero: '101',
+ 		andar: 1,
+ 		planta: '2Q',
+ 		quartos: 2,
+ 		metragem: 48,
+@@ -110,26 +111,27 @@ describe('interesse · usecases', () => {
+ 	it('o corretor não mexe no interesse de outra carteira', async () => {
+ 		const { id } = await registrar()
+ 
+ 		const { error } = await tryCatchAsync(() =>
+ 			new AvancarInteresse(interesses).execute({ id }, outroCorretor),
+ 		)
+ 
+ 		expect((error as BaseError).code).toBe('INTERESSE_NAO_ENCONTRADO')
+ 	})
+ 
+-	it('o administrador geral alcança qualquer interesse', async () => {
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não avança interesse', async () => {
+ 		const { id } = await registrar()
+ 
+-		const { estado } = await new AvancarInteresse(interesses).execute({ id }, admin)
++		const { error } = await tryCatchAsync(() => new AvancarInteresse(interesses).execute({ id }, dono))
+ 
+-		expect(estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
++		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+ 	})
+ 
+ 	/**
+ 	 * Chamada direta na função, e não pelo `Handler`: hoje os três chamadores declaram
+ 	 * `papeis` sem CORRESPONDENTE e a rota barra antes, então um teste que passe pela rota
+ 	 * provaria a guarda de fora, não esta. A de dentro é a que sobra no dia em que o papel
+ 	 * entrar num desses `papeis`, ou em que alguém chamar `carregarNoAlcance` de outro módulo.
+ 	 */
+ 	it('o correspondente não alcança interesse nenhum por id', async () => {
+ 		const { id } = await registrar()
+@@ -188,11 +190,20 @@ describe('interesse · usecases', () => {
+ 	})
+ 
+ 	it('a fila do corretor traz o que é dele', async () => {
+ 		await registrar()
+ 
+ 		const { interesses: fila } = await new ListarInteresses(interesses).execute({}, corretor)
+ 
+ 		expect(fila).toHaveLength(1)
+ 		expect(fila[0]?.unidadeId).toBe(unidadeId)
+ 	})
++
++	/** Hub sem admin: o Dono lê a fila de qualquer carteira (decisão 11). */
++	it('o Dono lista os interesses de qualquer carteira', async () => {
++		await registrar()
++
++		const lidos = await new ListarInteresses(interesses).execute({}, dono)
++
++		expect(Array.isArray(lidos.interesses)).toBe(true)
++	})
+ })
+diff --git a/packages/api/src/interesse/usecases/ListarInteresses.ts b/packages/api/src/interesse/usecases/ListarInteresses.ts
+index d86fd01..f4c0dac 100644
+--- a/packages/api/src/interesse/usecases/ListarInteresses.ts
++++ b/packages/api/src/interesse/usecases/ListarInteresses.ts
+@@ -17,29 +17,29 @@ export const ListarInteressesOutputSchema = z.object({
+ 			id: z.string(),
+ 			clienteId: z.string(),
+ 			unidadeId: z.string(),
+ 			corretorId: z.string().nullable(),
+ 			estado: z.enum(EstadoInteresse),
+ 			observacao: z.string().nullable(),
+ 		}),
+ 	),
+ })
+ 
+-/** A fila da tela 24 do Hub. O corretor vê a própria; o administrador geral vê tudo. */
++/** A fila da tela 24 do Hub. O corretor vê a própria; o Dono vê tudo (hub sem admin). */
+ @injectable()
+ export class ListarInteresses extends Handler<
+ 	typeof ListarInteressesInputSchema,
+ 	typeof ListarInteressesOutputSchema
+ > {
+ 	readonly name = 'listar_interesses'
+ 	readonly auditoria = 'somente-leitura'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+ 	readonly inputSchema = ListarInteressesInputSchema
+ 	readonly outputSchema = ListarInteressesOutputSchema
+ 
+ 	constructor(private readonly interesses: InteresseRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		const escopo = escopoDe(ctx.usuario as AuthenticatedUser)
+ 		const encontrados = await this.interesses.findMany(escopo, input, ctx.tx)
+diff --git a/packages/api/src/lead/usecases/AbrirLead.test.ts b/packages/api/src/lead/usecases/AbrirLead.test.ts
+index 343276a..4c6bc98 100644
+--- a/packages/api/src/lead/usecases/AbrirLead.test.ts
++++ b/packages/api/src/lead/usecases/AbrirLead.test.ts
+@@ -11,37 +11,41 @@ import { JornadaRepository } from '@jornada/repositories'
+ import { EstadoLead } from '@lead/enums'
+ import { INSTANCE_REGISTRY } from '@lead/registry'
+ import { LeadRepository } from '@lead/repositories'
+ import type { AuthenticatedUser } from '@shared/auth'
+ import { Papel } from '@shared/auth'
+ import { db } from '@shared/db/drizzle'
+ import { consultaSerasa } from '@shared/db/drizzle/schema'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+ import {
++	ADMIN_ID,
+ 	CORRETOR_ID,
+ 	eventosDe,
+ 	OUTRO_CORRETOR,
+ 	PAGINA_INTEIRA,
+ 	semearCorretores,
+ 	TABELAS,
+ 	TestBed,
+ } from '@test/support'
+ import { erroDe } from '@test/support/erro'
+ import { AbrirLead } from './AbrirLead'
+ 
+ const CPF_A = '52998224725'
+ 
+ const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
+ 	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
+ })
+ 
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
++
+ /** Um CPF válido a mais, para o cliente do cadastro manual. */
+ const CPF_MANUAL = '11144477735'
+ 
+ describe('AbrirLead', () => {
+ 	let testBed: TestBed
+ 	let leads: LeadRepository
+ 	let clientes: ClienteRepository
+ 	let jornadas: JornadaRepository
+ 	let abrirLead: AbrirLead
+ 	let clienteId: string
+@@ -71,85 +75,85 @@ describe('AbrirLead', () => {
+ 
+ 	const jornadaBloqueada = async () => {
+ 		const jornada = Jornada.create({ clienteId })
+ 		jornada.serasaBloqueou()
+ 		await jornadas.save(jornada)
+ 	}
+ 
+ 	it('abre o lead em NOVO para quem foi bloqueado', async () => {
+ 		await jornadaBloqueada()
+ 
+-		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
++		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+ 
+ 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+ 	})
+ 
+ 	it('deixa o evento de auditoria no cliente do lead', async () => {
+ 		await jornadaBloqueada()
+ 
+-		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
++		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+ 
+ 		const [evento] = await eventosDe('abrir_lead')
+ 		expect(evento).toMatchObject({
+ 			entidade: 'lead',
+ 			entidadeId: leadId,
+ 			clienteId,
+ 			dados: { estado: EstadoLead.NOVO },
+ 		})
+ 	})
+ 
+ 	it('recusa cliente que não existe', async () => {
+ 		const { error } = await tryCatchAsync(() =>
+-			abrirLead.execute({ clienteId: '00000000-0000-4000-8000-000000000000' }, como(Papel.ADMIN_GERAL)),
++			abrirLead.execute({ clienteId: '00000000-0000-4000-8000-000000000000' }, como(Papel.CORRETOR)),
+ 		)
+ 
+ 		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+ 	})
+ 
+ 	it('recusa quem não está bloqueado', async () => {
+ 		const jornada = Jornada.create({ clienteId })
+ 		jornada.serasaLiberou()
+ 		await jornadas.save(jornada)
+ 
+-		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
++		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
+ 
+ 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+ 	})
+ 
+ 	it('recusa cliente que nem começou a jornada', async () => {
+-		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
++		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
+ 
+ 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+ 	})
+ 
+ 	/**
+ 	 * O cadastro manual do Hub (A14) não passa pelo app, então não tem jornada — e o lead é o que o
+ 	 * acompanha no funil comercial. Decisão de 22/09, junto com a A14.3 · "Abrir um lead".
+ 	 */
+ 	it('abre o lead de quem foi cadastrado no Hub, que não tem jornada', async () => {
+ 		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
+ 		await clientes.save(manual)
+ 
+-		const { leadId } = await abrirLead.execute({ clienteId: manual.id.value }, como(Papel.ADMIN_GERAL))
++		const { leadId } = await abrirLead.execute({ clienteId: manual.id.value }, como(Papel.CORRETOR))
+ 
+ 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+ 	})
+ 
+ 	it('cadastrado no Hub que já começou a jornada segue a regra do app', async () => {
+ 		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
+ 		await clientes.save(manual)
+ 		const jornada = Jornada.create({ clienteId: manual.id.value })
+ 		jornada.serasaLiberou()
+ 		await jornadas.save(jornada)
+ 
+ 		const { error } = await tryCatchAsync(() =>
+-			abrirLead.execute({ clienteId: manual.id.value }, como(Papel.ADMIN_GERAL)),
++			abrirLead.execute({ clienteId: manual.id.value }, como(Papel.CORRETOR)),
+ 		)
+ 
+ 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
+ 	})
+ 
+ 	/**
+ 	 * O cliente do Hub cuja consulta ficou sem resposta: a jornada nasce em `CPF_INFORMADO` e a
+ 	 * `FALHOU` fica pendente. Esgotado o teto, a rotina desiste, e o lead é o que resta ao corretor.
+ 	 */
+ 	const hubComConsultaPendente = async (tentativas: number) => {
+@@ -168,38 +172,38 @@ describe('AbrirLead', () => {
+ 			consentimento: true,
+ 			tentativas,
+ 			erro: 'BUREAU_INDISPONIVEL',
+ 		})
+ 		return manual.id.value
+ 	}
+ 
+ 	it('abre o lead do cadastrado no Hub cuja consulta esgotou as tentativas', async () => {
+ 		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS)
+ 
+-		const { leadId } = await abrirLead.execute({ clienteId: manualId }, como(Papel.ADMIN_GERAL))
++		const { leadId } = await abrirLead.execute({ clienteId: manualId }, como(Papel.CORRETOR))
+ 
+ 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+ 	})
+ 
+ 	it('cadastrado no Hub com a consulta ainda dentro do teto espera a reconsulta', async () => {
+ 		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS - 1)
+ 
+-		const erro = await erroDe(abrirLead.execute({ clienteId: manualId }, como(Papel.ADMIN_GERAL)))
++		const erro = await erroDe(abrirLead.execute({ clienteId: manualId }, como(Papel.CORRETOR)))
+ 
+ 		expect(erro.code).toBe('JORNADA_NAO_BLOQUEADA')
+ 	})
+ 
+ 	it('recusa abrir o segundo lead para o mesmo cliente', async () => {
+ 		await jornadaBloqueada()
+-		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
++		await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+ 
+-		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
++		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
+ 
+ 		expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
+ 	})
+ 
+ 	it('abre o lead da própria carteira', async () => {
+ 		await jornadaBloqueada()
+ 
+ 		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+ 
+ 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+@@ -216,41 +220,50 @@ describe('AbrirLead', () => {
+ 		expect(await leads.findByClienteId(clienteId)).toBeNull()
+ 	})
+ 
+ 	/**
+ 	 * Mesma corrida do `IdentificarCliente`: duas chamadas checam, nenhuma acha, e a segunda
+ 	 * insere depois. A primeira checagem é forçada a mentir — é o que a chamada perdedora
+ 	 * enxerga — e o que se testa é a recuperação: LEAD_JA_ABERTO em vez de 23505.
+ 	 */
+ 	it('recusa com LEAD_JA_ABERTO quando o lead nasce entre a checagem e a inserção', async () => {
+ 		await jornadaBloqueada()
+-		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
++		await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+ 
+ 		const original = leads.findByClienteId.bind(leads)
+ 		let primeiraChecagem = true
+ 		leads.findByClienteId = async (id, tx) => {
+ 			if (primeiraChecagem) {
+ 				primeiraChecagem = false
+ 				return null
+ 			}
+ 			return original(id, tx)
+ 		}
+ 
+ 		try {
+-			const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
++			const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
+ 
+ 			expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
+ 		} finally {
+ 			leads.findByClienteId = original
+ 		}
+ 
+ 		expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
+ 	})
+ 
+ 	it('o correspondente não abre lead', async () => {
+ 		await jornadaBloqueada()
+ 
+ 		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRESPONDENTE)))
+ 
+ 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+ 	})
++
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não abre lead', async () => {
++		await jornadaBloqueada()
++
++		expect(await erroDe(abrirLead.execute({ clienteId }, dono))).toMatchObject({
++			code: 'NAO_AUTORIZADO',
++		})
++	})
+ })
+diff --git a/packages/api/src/lead/usecases/AbrirLead.ts b/packages/api/src/lead/usecases/AbrirLead.ts
+index b869916..7229cc8 100644
+--- a/packages/api/src/lead/usecases/AbrirLead.ts
++++ b/packages/api/src/lead/usecases/AbrirLead.ts
+@@ -33,21 +33,21 @@ export const AbrirLeadOutputSchema = z.object({
+  * `AplicarResultadoDeCredito`, que abre o lead na mesma transação que trava a jornada (os papéis
+  * deste usecase barrariam o app e a rotina). Aqui fica o cliente do Hub sem jornada — o cadastrado
+  * antes da consulta existir e o cadastrado enquanto o bureau não está configurado — e o cliente do
+  * Hub cuja consulta esgotou o teto de tentativas sem resposta, com a jornada parada em
+  * `CPF_INFORMADO`.
+  */
+ @injectable()
+ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof AbrirLeadOutputSchema> {
+ 	readonly name = 'abrir_lead'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = AbrirLeadInputSchema
+ 	readonly outputSchema = AbrirLeadOutputSchema
+ 
+ 	constructor(
+ 		private readonly leadRepository: LeadRepository,
+ 		private readonly clienteRepository: ClienteRepository,
+ 		private readonly jornadaRepository: JornadaRepository,
+ 		private readonly consultas: ConsultaSerasaRepository,
+ 	) {
+ 		super()
+diff --git a/packages/api/src/lead/usecases/EncerrarSemPossibilidade.ts b/packages/api/src/lead/usecases/EncerrarSemPossibilidade.ts
+index 0ef7a69..b0dd7e0 100644
+--- a/packages/api/src/lead/usecases/EncerrarSemPossibilidade.ts
++++ b/packages/api/src/lead/usecases/EncerrarSemPossibilidade.ts
+@@ -19,21 +19,21 @@ export const EncerrarSemPossibilidadeOutputSchema = z.object({
+ })
+ 
+ /** A saída lateral do fluxo. Retomar depois é `RegistrarContato` para CONTATO_PENDENTE. */
+ @injectable()
+ export class EncerrarSemPossibilidade extends Handler<
+ 	typeof EncerrarSemPossibilidadeInputSchema,
+ 	typeof EncerrarSemPossibilidadeOutputSchema
+ > {
+ 	readonly name = 'encerrar_sem_possibilidade'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = EncerrarSemPossibilidadeInputSchema
+ 	readonly outputSchema = EncerrarSemPossibilidadeOutputSchema
+ 
+ 	constructor(private readonly leadRepository: LeadRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		return this.withTransaction(ctx, async transaction => {
+ 			/** O escopo do lead é o do cliente dele: fora da carteira responde "não encontrado". */
+diff --git a/packages/api/src/lead/usecases/LiberarContinuacao.ts b/packages/api/src/lead/usecases/LiberarContinuacao.ts
+index 8ebb77d..fe84d3a 100644
+--- a/packages/api/src/lead/usecases/LiberarContinuacao.ts
++++ b/packages/api/src/lead/usecases/LiberarContinuacao.ts
+@@ -39,21 +39,21 @@ export const LiberarContinuacaoOutputSchema = z.object({
+  * `AbrirLead` aceita desde a consulta de crédito). Abaixo do teto a reconsulta ainda pode
+  * responder, e liberar antes dela é recusado como antes.
+  */
+ @injectable()
+ export class LiberarContinuacao extends Handler<
+ 	typeof LiberarContinuacaoInputSchema,
+ 	typeof LiberarContinuacaoOutputSchema
+ > {
+ 	readonly name = 'liberar_continuacao'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = LiberarContinuacaoInputSchema
+ 	readonly outputSchema = LiberarContinuacaoOutputSchema
+ 
+ 	constructor(
+ 		private readonly leadRepository: LeadRepository,
+ 		private readonly jornadaRepository: JornadaRepository,
+ 		private readonly clienteRepository: ClienteRepository,
+ 		private readonly consultas: ConsultaSerasaRepository,
+ 	) {
+ 		super()
+diff --git a/packages/api/src/lead/usecases/ListarLeads.test.ts b/packages/api/src/lead/usecases/ListarLeads.test.ts
+index 7fc2b95..d181d06 100644
+--- a/packages/api/src/lead/usecases/ListarLeads.test.ts
++++ b/packages/api/src/lead/usecases/ListarLeads.test.ts
+@@ -3,30 +3,33 @@ import { Cliente } from '@cliente/entities'
+ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+ import { ClienteRepository } from '@cliente/repositories'
+ import { Lead } from '@lead/entities'
+ import { INSTANCE_REGISTRY } from '@lead/registry'
+ import { LeadRepository } from '@lead/repositories'
+ import type { AuthenticatedUser } from '@shared/auth'
+ import { Papel } from '@shared/auth'
+ import { LIMITE_PADRAO } from '@shared/objects'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+-import { CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
++import { ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+ import { ListarLeads } from './ListarLeads'
+ 
+ const CPF_A = '52998224725'
+ const CPF_B = '15350946056'
+ 
+ const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
+ 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
+ })
+ 
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
++
+ describe('ListarLeads', () => {
+ 	let testBed: TestBed
+ 	let leads: LeadRepository
+ 	let clientes: ClienteRepository
+ 	let listarLeads: ListarLeads
+ 	let meuClienteId: string
+ 
+ 	beforeAll(async () => {
+ 		testBed = await TestBed.create('integration', {
+ 			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY],
+@@ -48,57 +51,52 @@ describe('ListarLeads', () => {
+ 		meuClienteId = meu.id.value
+ 
+ 		await leads.save(Lead.create({ clienteId: meu.id.value }))
+ 		await leads.save(Lead.create({ clienteId: alheio.id.value }))
+ 	})
+ 
+ 	afterAll(async () => {
+ 		await testBed.destroy()
+ 	})
+ 
+-	it('o administrador geral vê a fila inteira', async () => {
+-		const resultado = await listarLeads.execute({}, como(Papel.ADMIN_GERAL))
++	/** Hub sem admin: o Dono lê a fila de qualquer carteira (decisão 11). */
++	it('o Dono vê a fila inteira', async () => {
++		const resultado = await listarLeads.execute({}, dono)
+ 
+ 		expect(resultado.leads).toHaveLength(2)
+ 	})
+ 
+ 	it('o corretor vê só os leads da própria carteira', async () => {
+ 		const resultado = await listarLeads.execute({}, como(Papel.CORRETOR))
+ 
+ 		expect(resultado.leads).toHaveLength(1)
+ 		expect(resultado.leads[0]?.clienteId).toBe(meuClienteId)
+ 	})
+ 
+ 	it('aplica o limite padrão quando ninguém pede página', async () => {
+-		const { limite, offset } = await listarLeads.execute({}, como(Papel.ADMIN_GERAL))
++		const { limite, offset } = await listarLeads.execute({}, dono)
+ 
+ 		expect(limite).toBe(LIMITE_PADRAO)
+ 		expect(offset).toBe(0)
+ 	})
+ 
+ 	it('respeita o limite pedido, e a segunda página traz o resto', async () => {
+-		const primeira = await listarLeads.execute({ limite: 1 }, como(Papel.ADMIN_GERAL))
+-		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, como(Papel.ADMIN_GERAL))
++		const primeira = await listarLeads.execute({ limite: 1 }, dono)
++		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, dono)
+ 
+ 		expect(primeira.leads).toHaveLength(1)
+ 		expect(segunda.leads).toHaveLength(1)
+ 		expect(segunda.leads[0]?.id).not.toBe(primeira.leads[0]?.id)
+ 	})
+ 
+ 	it('o correspondente não vê lead', async () => {
+ 		const resultado = await listarLeads.execute({}, como(Papel.CORRESPONDENTE))
+ 
+ 		expect(resultado.leads).toEqual([])
+ 	})
+ 
+-	it('o administrador de imóveis é barrado', async () => {
+-		const { error } = await tryCatchAsync(() => listarLeads.execute({}, como(Papel.ADMIN_IMOVEIS)))
+-
+-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+-	})
+-
+ 	it('sem sessão não passa', async () => {
+ 		const { error } = await tryCatchAsync(() => listarLeads.execute({}, {}))
+ 
+ 		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')
+ 	})
+ })
+diff --git a/packages/api/src/lead/usecases/ListarLeads.ts b/packages/api/src/lead/usecases/ListarLeads.ts
+index 94ce620..bf846f9 100644
+--- a/packages/api/src/lead/usecases/ListarLeads.ts
++++ b/packages/api/src/lead/usecases/ListarLeads.ts
+@@ -31,21 +31,21 @@ export const ListarLeadsOutputSchema = z.object({
+  * A fila de bloqueados da tela B02.
+  *
+  * O escopo do lead é o do cliente dele: o corretor vê os leads da própria carteira. O
+  * correspondente entra na lista de papéis para que a resposta seja vazia por escopo, e não
+  * 403 — ele tem a tela, só não tem processo atribuído enquanto `Negociacao` não existe.
+  */
+ @injectable()
+ export class ListarLeads extends Handler<typeof ListarLeadsInputSchema, typeof ListarLeadsOutputSchema> {
+ 	readonly name = 'listar_leads'
+ 	readonly auditoria = 'somente-leitura'
+-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
++	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+ 	readonly inputSchema = ListarLeadsInputSchema
+ 	readonly outputSchema = ListarLeadsOutputSchema
+ 
+ 	constructor(private readonly leadRepository: LeadRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		const escopo = escopoDe(ctx.usuario!)
+ 		const leads = await this.leadRepository.findMany(escopo, input, ctx.tx)
+diff --git a/packages/api/src/lead/usecases/RegistrarContato.ts b/packages/api/src/lead/usecases/RegistrarContato.ts
+index 3eaf266..f53ae8e 100644
+--- a/packages/api/src/lead/usecases/RegistrarContato.ts
++++ b/packages/api/src/lead/usecases/RegistrarContato.ts
+@@ -24,21 +24,21 @@ export const RegistrarContatoOutputSchema = z.object({
+  * esteira, e é a entidade que diz se aquele salto é legítimo. É também por aqui que um lead
+  * sai de SEM_POSSIBILIDADE de volta para CONTATO_PENDENTE — retomar não é usecase próprio.
+  */
+ @injectable()
+ export class RegistrarContato extends Handler<
+ 	typeof RegistrarContatoInputSchema,
+ 	typeof RegistrarContatoOutputSchema
+ > {
+ 	readonly name = 'registrar_contato'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = RegistrarContatoInputSchema
+ 	readonly outputSchema = RegistrarContatoOutputSchema
+ 
+ 	constructor(private readonly leadRepository: LeadRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		return this.withTransaction(ctx, async transaction => {
+ 			/** O escopo do lead é o do cliente dele: fora da carteira responde "não encontrado". */
+diff --git a/packages/api/src/negociacao/usecases/AvancarEtapa.ts b/packages/api/src/negociacao/usecases/AvancarEtapa.ts
+index 3637c52..03c9d63 100644
+--- a/packages/api/src/negociacao/usecases/AvancarEtapa.ts
++++ b/packages/api/src/negociacao/usecases/AvancarEtapa.ts
+@@ -67,21 +67,21 @@ const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.
+  * registrado; os dois chegam pela entrada interna `peloFinanciamento`, que só `AbrirProcessoCaixa`
+  * e `RegistrarContratoAssinado` chamam.
+  *
+  * Não produz `CANCELADA`: cancelar é `CancelarNegociacao` (`conducao`), com motivo, com o prazo
+  * de acesso da G05 e com o encerramento do processo na Caixa.
+  */
+ @injectable()
+ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof AvancarEtapaOutputSchema> {
+ 	readonly name = 'avancar_etapa'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = AvancarEtapaInputSchema
+ 	readonly outputSchema = AvancarEtapaOutputSchema
+ 
+ 	constructor(
+ 		private readonly negociacoes: NegociacaoRepository,
+ 		private readonly unidades: UnidadeRepository,
+ 	) {
+ 		super()
+ 	}
+ 
+diff --git a/packages/api/src/negociacao/usecases/IniciarNegociacao.test.ts b/packages/api/src/negociacao/usecases/IniciarNegociacao.test.ts
+index 7a799cf..af43865 100644
+--- a/packages/api/src/negociacao/usecases/IniciarNegociacao.test.ts
++++ b/packages/api/src/negociacao/usecases/IniciarNegociacao.test.ts
+@@ -6,31 +6,30 @@ import { Unidade } from '@estoque/entities'
+ import { EstadoUnidade } from '@estoque/enums'
+ import { MockUnidadeRepository } from '@estoque/repositories'
+ import { Interesse } from '@interesse/entities'
+ import { EstadoInteresse } from '@interesse/enums'
+ import { MockInteresseRepository } from '@interesse/repositories'
+ import { EtapaNegociacao } from '@negociacao/enums'
+ import { MockNegociacaoRepository } from '@negociacao/repositories'
+ import { Papel } from '@shared/auth/Papel'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+-import { eventosDe, truncar } from '@test/support'
++import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+ import { IniciarNegociacao } from './IniciarNegociacao'
+ 
+ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+ const CORRESPONDENTE = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+ 
+-const ADMIN = '3f6a1c85-2b9d-4e70-8a12-6d4f8b3c9e05'
+-
+ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+-const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+ 
+ describe('IniciarNegociacao', () => {
+ 	let negociacoes: MockNegociacaoRepository
+ 	let interesses: MockInteresseRepository
+ 	let unidades: MockUnidadeRepository
+ 	let clientes: MockClienteRepository
+ 	let clienteId: string
+ 	let unidadeId: string
+ 
+ 	/**
+@@ -171,31 +170,27 @@ describe('IniciarNegociacao', () => {
+ 			corretorId: CORRETOR,
+ 		})
+ 		await interesses.save(deOutroCliente)
+ 
+ 		await usecase().execute({ interesseId }, corretor)
+ 
+ 		expect((await interesses.findById(doMesmoCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
+ 		expect((await interesses.findById(deOutroCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
+ 	})
+ 
+-	/**
+-	 * O admin tem escopo TODOS e não passa pela checagem de carteira do `carregarNoAlcance` —
+-	 * a negociação tem que nascer com o dono do interesse, não com quem apertou o botão, senão
+-	 * o corretor que atendeu o cliente some da própria lista de negociações.
+-	 */
+-	it('o admin inicia negociação da fila de outro corretor e o dono continua sendo o corretor', async () => {
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não inicia negociação', async () => {
+ 		const interesseId = await cenario()
+ 
+-		const { id } = await usecase().execute({ interesseId }, admin)
++		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, dono))
+ 
+-		expect((await negociacoes.findById(id))?.corretorId.value).toBe(CORRETOR)
++		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+ 	})
+ 
+ 	it('o corretor não inicia negociação a partir da fila de outro', async () => {
+ 		const interesseId = await cenario()
+ 
+ 		const { error } = await tryCatchAsync(() =>
+ 			usecase().execute(
+ 				{ interesseId },
+ 				{ usuario: { id: CORRESPONDENTE, email: 'outro@dw.com', papel: Papel.CORRETOR } },
+ 			),
+diff --git a/packages/api/src/negociacao/usecases/IniciarNegociacao.ts b/packages/api/src/negociacao/usecases/IniciarNegociacao.ts
+index 7464617..0e62aa4 100644
+--- a/packages/api/src/negociacao/usecases/IniciarNegociacao.ts
++++ b/packages/api/src/negociacao/usecases/IniciarNegociacao.ts
+@@ -36,21 +36,21 @@ export const IniciarNegociacaoOutputSchema = z.object({ id: z.string() })
+  * do correspondente ainda: quem o atribui, junto com o processo na Caixa, é a sinalização
+  * "documentação anexada" do corretor (`conducao/usecases/SinalizarDocumentacaoAnexada`).
+  */
+ @injectable()
+ export class IniciarNegociacao extends Handler<
+ 	typeof IniciarNegociacaoInputSchema,
+ 	typeof IniciarNegociacaoOutputSchema
+ > {
+ 	readonly name = 'iniciar_negociacao'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = IniciarNegociacaoInputSchema
+ 	readonly outputSchema = IniciarNegociacaoOutputSchema
+ 
+ 	constructor(
+ 		private readonly negociacoes: NegociacaoRepository,
+ 		private readonly interesses: InteresseRepository,
+ 		private readonly unidades: UnidadeRepository,
+ 	) {
+ 		super()
+ 	}
+@@ -82,21 +82,21 @@ export class IniciarNegociacao extends Handler<
+ 				this.unidades,
+ 				unidade,
+ 				u => u.entrarEmNegociacao(),
+ 				{ usuarioId: usuario.id, motivo: 'negociação iniciada' },
+ 				transaction,
+ 			)
+ 
+ 			const negociacao = Negociacao.criar({
+ 				clienteId: interesse.clienteId.value,
+ 				unidadeId: interesse.unidadeId.value,
+-				// Dono do interesse, não de quem chama: para o ADMIN_GERAL (escopo TODOS) os dois divergem, e é o corretor da carteira quem precisa continuar vendo a negociação.
++				// Dono do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
+ 				corretorId: interesse.corretorId?.value ?? usuario.id,
+ 				interesseId: interesse.id.value,
+ 				correspondenteId: null,
+ 			})
+ 
+ 			/**
+ 			 * As consultas acima não decidem corrida: dois corretores leem "disponível" antes
+ 			 * de qualquer um gravar. Quem arbitra são os índices únicos parciais, e a derrota
+ 			 * de cada um tem a sua própria resposta de negócio — não um 500.
+ 			 */
+diff --git a/packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts b/packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts
+index 0625596..50904aa 100644
+--- a/packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts
++++ b/packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts
+@@ -4,21 +4,21 @@ import { Unidade } from '@estoque/entities'
+ import { EstadoUnidade } from '@estoque/enums'
+ import { MockUnidadeRepository } from '@estoque/repositories'
+ import { Negociacao } from '@negociacao/entities'
+ import { EtapaNegociacao } from '@negociacao/enums'
+ import { MockNegociacaoRepository } from '@negociacao/repositories'
+ import { Papel } from '@shared/auth/Papel'
+ import { db } from '@shared/db/drizzle'
+ import { regraOperacional } from '@shared/db/drizzle/schema'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+-import { eventosDe, truncar } from '@test/support'
++import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+ import { erroDe } from '@test/support/erro'
+ import { AvancarEtapa, ListarNegociacoes, ObterMinhaNegociacao, ObterNegociacao } from './index'
+ 
+ const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+ const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+ const CORRESPONDENTE = '2e5d9c83-4f6a-4b7c-8d19-3a6b2c4d5e70'
+ const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
+ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+ 
+@@ -73,33 +73,37 @@ describe('negociacao · usecases', () => {
+ 	 * chama `peloFinanciamento`. Aqui, a entrada interna direto, pelo correspondente da negociação.
+ 	 */
+ 	const levarAoFinanciamento = () =>
+ 		new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+ 			negociacaoId,
+ 			EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+ 			correspondente,
+ 		)
+ 
+ 	/** Decisão 14 do plano da 1D: só a sinalização "documentação anexada" leva ao financiamento. */
+-	it('a rota comercial não leva ao financiamento, nem pelo corretor nem pelo administrador, e nada muda', async () => {
+-		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+-
+-		for (const ctx of [corretor, admin]) {
+-			const erro = await erroDe(avancar(ctx))
+-			expect(erro.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
+-		}
++	it('a rota comercial não leva ao financiamento, e nada muda', async () => {
++		const erro = await erroDe(avancar())
++		expect(erro.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
+ 
+ 		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
+ 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+ 		expect(await eventosDe('avancar_etapa')).toHaveLength(0)
+ 	})
+ 
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não avança etapa', async () => {
++		const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
++
++		const erro = await erroDe(avancar(dono))
++		expect(erro.code).toBe('NAO_AUTORIZADO')
++	})
++
+ 	it('pelo financiamento, avança para o financiamento sem mexer na unidade', async () => {
+ 		const { etapa } = await levarAoFinanciamento()
+ 
+ 		expect(etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+ 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+ 	})
+ 
+ 	it('pelo financiamento, deixa o evento de auditoria com a etapa de onde saiu e para onde foi', async () => {
+ 		await levarAoFinanciamento()
+ 
+diff --git a/packages/api/src/visita/usecases/AgendarVisita.ts b/packages/api/src/visita/usecases/AgendarVisita.ts
+index 3be1624..ea560bd 100644
+--- a/packages/api/src/visita/usecases/AgendarVisita.ts
++++ b/packages/api/src/visita/usecases/AgendarVisita.ts
+@@ -42,21 +42,21 @@ export const AgendarVisitaOutputSchema = z.object({
+  *
+  * Não toca no estoque: a unidade segue `DISPONIVEL`. Quem a bloqueia é `IniciarNegociacao`.
+  */
+ @injectable()
+ export class AgendarVisita extends Handler<
+ 	typeof AgendarVisitaInputSchema,
+ 	typeof AgendarVisitaOutputSchema
+ > {
+ 	readonly name = 'agendar_visita'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = AgendarVisitaInputSchema
+ 	readonly outputSchema = AgendarVisitaOutputSchema
+ 
+ 	constructor(
+ 		private readonly visitas: VisitaRepository,
+ 		private readonly lembretes: LembreteRepository,
+ 		private readonly interesses: InteresseRepository,
+ 	) {
+ 		super()
+ 	}
+diff --git a/packages/api/src/visita/usecases/CancelarVisita.ts b/packages/api/src/visita/usecases/CancelarVisita.ts
+index 7df9bac..7cd61f1 100644
+--- a/packages/api/src/visita/usecases/CancelarVisita.ts
++++ b/packages/api/src/visita/usecases/CancelarVisita.ts
+@@ -23,21 +23,21 @@ export const CancelarVisitaOutputSchema = z.object({ estado: z.enum(EstadoVisita
+  * O motivo é obrigatório: é o que o cliente lê no aviso, e cancelamento sem motivo vira
+  * "sua visita foi cancelada" sem nada depois.
+  */
+ @injectable()
+ export class CancelarVisita extends Handler<
+ 	typeof CancelarVisitaInputSchema,
+ 	typeof CancelarVisitaOutputSchema
+ > {
+ 	readonly name = 'cancelar_visita'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = CancelarVisitaInputSchema
+ 	readonly outputSchema = CancelarVisitaOutputSchema
+ 
+ 	constructor(
+ 		private readonly visitas: VisitaRepository,
+ 		private readonly lembretes: LembreteRepository,
+ 	) {
+ 		super()
+ 	}
+ 
+diff --git a/packages/api/src/visita/usecases/ListarVisitas.ts b/packages/api/src/visita/usecases/ListarVisitas.ts
+index 162a7ca..a1a8219 100644
+--- a/packages/api/src/visita/usecases/ListarVisitas.ts
++++ b/packages/api/src/visita/usecases/ListarVisitas.ts
+@@ -36,21 +36,21 @@ export const ListarVisitasOutputSchema = z.object({
+ })
+ 
+ /** A agenda do corretor e o histórico de visitas do cliente (tela 22), ordenados por data. */
+ @injectable()
+ export class ListarVisitas extends Handler<
+ 	typeof ListarVisitasInputSchema,
+ 	typeof ListarVisitasOutputSchema
+ > {
+ 	readonly name = 'listar_visitas'
+ 	readonly auditoria = 'somente-leitura'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+ 	readonly inputSchema = ListarVisitasInputSchema
+ 	readonly outputSchema = ListarVisitasOutputSchema
+ 
+ 	constructor(private readonly visitas: VisitaRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		const escopo = escopoDe(ctx.usuario as AuthenticatedUser)
+ 		const encontradas = await this.visitas.findMany(
+diff --git a/packages/api/src/visita/usecases/ReagendarVisita.ts b/packages/api/src/visita/usecases/ReagendarVisita.ts
+index 8b37973..96a49fa 100644
+--- a/packages/api/src/visita/usecases/ReagendarVisita.ts
++++ b/packages/api/src/visita/usecases/ReagendarVisita.ts
+@@ -31,21 +31,21 @@ export const ReagendarVisitaOutputSchema = z.object({
+  * A fila de lembretes é trocada inteira: o aviso que aponta para a data velha morre, porque
+  * deixá-lo vivo entregaria à task de notificações duas linhas contraditórias para resolver.
+  */
+ @injectable()
+ export class ReagendarVisita extends Handler<
+ 	typeof ReagendarVisitaInputSchema,
+ 	typeof ReagendarVisitaOutputSchema
+ > {
+ 	readonly name = 'reagendar_visita'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = ReagendarVisitaInputSchema
+ 	readonly outputSchema = ReagendarVisitaOutputSchema
+ 
+ 	constructor(
+ 		private readonly visitas: VisitaRepository,
+ 		private readonly lembretes: LembreteRepository,
+ 	) {
+ 		super()
+ 	}
+ 
+diff --git a/packages/api/src/visita/usecases/RegistrarDesfecho.ts b/packages/api/src/visita/usecases/RegistrarDesfecho.ts
+index 9aac730..cb48093 100644
+--- a/packages/api/src/visita/usecases/RegistrarDesfecho.ts
++++ b/packages/api/src/visita/usecases/RegistrarDesfecho.ts
+@@ -26,21 +26,21 @@ export const RegistrarDesfechoOutputSchema = z.object({ estado: z.enum(EstadoVis
+  * A fila de lembretes não é tocada: chegando ao desfecho, os avisos ou já passaram ou
+  * perderam o sentido junto com a data.
+  */
+ @injectable()
+ export class RegistrarDesfecho extends Handler<
+ 	typeof RegistrarDesfechoInputSchema,
+ 	typeof RegistrarDesfechoOutputSchema
+ > {
+ 	readonly name = 'registrar_desfecho_da_visita'
+ 	readonly auditoria = 'registra'
+-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
++	override readonly papeis = [Papel.CORRETOR] as const
+ 	readonly inputSchema = RegistrarDesfechoInputSchema
+ 	readonly outputSchema = RegistrarDesfechoOutputSchema
+ 
+ 	constructor(private readonly visitas: VisitaRepository) {
+ 		super()
+ 	}
+ 
+ 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+ 		return this.withTransaction(ctx, async transaction => {
+ 			const visita = await carregarVisitaNoAlcance(
+diff --git a/packages/api/src/visita/usecases/VisitaUsecases.test.ts b/packages/api/src/visita/usecases/VisitaUsecases.test.ts
+index 4a2914e..4656276 100644
+--- a/packages/api/src/visita/usecases/VisitaUsecases.test.ts
++++ b/packages/api/src/visita/usecases/VisitaUsecases.test.ts
+@@ -1,38 +1,40 @@
+ import 'reflect-metadata'
+ import { beforeEach, describe, expect, it } from 'bun:test'
+ import { randomUUID } from 'node:crypto'
+ import { Interesse } from '@interesse/entities'
+ import { EstadoInteresse } from '@interesse/enums'
+ import { MockInteresseRepository } from '@interesse/repositories'
+ import { Papel } from '@shared/auth/Papel'
+ import type { BaseError } from '@shared/types/BaseError'
+ import { tryCatchAsync } from '@shared/utils/TryCatch'
+-import { eventosDe, truncar } from '@test/support'
++import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+ import { Visita } from '@visita/entities'
+ import { TipoLembrete } from '@visita/enums'
+ import { MockLembreteRepository, MockVisitaRepository } from '@visita/repositories'
+ import { AgendarVisita } from './AgendarVisita'
+ import { CancelarVisita } from './CancelarVisita'
+ import { ListarVisitas } from './ListarVisitas'
+ import { ReagendarVisita } from './ReagendarVisita'
+ import { RegistrarDesfecho } from './RegistrarDesfecho'
+ 
+ const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+ const OUTRO_CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+ const CORRESPONDENTE = '8f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
+ 
+ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+ const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+ const correspondente = {
+ 	usuario: { id: CORRESPONDENTE, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
+ }
++/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+ 
+ const daquiA = (horas: number) => new Date(Date.now() + horas * 60 * 60 * 1000)
+ 
+ describe('visita · usecases', () => {
+ 	let visitas: MockVisitaRepository
+ 	let lembretes: MockLembreteRepository
+ 	let interesses: MockInteresseRepository
+ 	let agendar: AgendarVisita
+ 	let reagendar: ReagendarVisita
+ 	let cancelar: CancelarVisita
+@@ -173,27 +175,27 @@ describe('visita · usecases', () => {
+ 	it('não agenda no passado', async () => {
+ 		const interesse = await comContato()
+ 
+ 		const { error } = await tryCatchAsync(() =>
+ 			agendar.execute(entrada(interesse.id.value, daquiA(-2)), corretor),
+ 		)
+ 
+ 		expect((error as BaseError<string>).code).toBe('VISITA_NO_PASSADO')
+ 	})
+ 
+-	it('o admin geral agenda em interesse de qualquer corretor', async () => {
++	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
++	it('o Dono não agenda visita', async () => {
+ 		const interesse = await comContato(OUTRO_CORRETOR)
+-		const admin = { usuario: { id: randomUUID(), email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+ 
+-		const saida = await agendar.execute(entrada(interesse.id.value), admin)
++		const { error } = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), dono))
+ 
+-		expect((await visitas.findById(saida.id))?.corretorId?.value).toBe(OUTRO_CORRETOR)
++		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
+ 	})
+ 
+ 	it('reagendar move a visita, grava o histórico e troca a fila', async () => {
+ 		const interesse = await comContato()
+ 		const { id } = await agendar.execute(entrada(interesse.id.value), corretor)
+ 
+ 		const saida = await reagendar.execute(
+ 			{ id, inicioEm: daquiA(96), motivo: 'cliente pediu outro dia' },
+ 			corretor,
+ 		)
+@@ -345,11 +347,21 @@ describe('visita · usecases', () => {
+ 	})
+ 
+ 	it('o correspondente não lista visita nenhuma', async () => {
+ 		const interesse = await comContato()
+ 		await agendar.execute(entrada(interesse.id.value), corretor)
+ 
+ 		const { error } = await tryCatchAsync(() => listar.execute({}, correspondente))
+ 
+ 		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
+ 	})
++
++	/** Hub sem admin: o Dono lê a agenda de qualquer carteira (decisão 11). */
++	it('o Dono lista as visitas de qualquer carteira', async () => {
++		const interesse = await comContato()
++		await agendar.execute(entrada(interesse.id.value), corretor)
++
++		const lidas = await listar.execute({}, dono)
++
++		expect(Array.isArray(lidas.visitas)).toBe(true)
++	})
+ })
+diff --git a/packages/api/tests/support/financiamento.ts b/packages/api/tests/support/financiamento.ts
+index c420ab7..e4aacfa 100644
+--- a/packages/api/tests/support/financiamento.ts
++++ b/packages/api/tests/support/financiamento.ts
+@@ -5,36 +5,38 @@ import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
+ import { Interesse } from '@interesse/entities'
+ import { DrizzleInteresseRepository } from '@interesse/repositories'
+ import { Negociacao } from '@negociacao/entities'
+ import { INSTANCE_REGISTRY as NEGOCIACAO } from '@negociacao/registry'
+ import { NegociacaoRepository } from '@negociacao/repositories'
+ import { Papel } from '@shared/auth'
+ import { db } from '@shared/db/drizzle'
+ import { unidade, usuario } from '@shared/db/drizzle/schema'
+ import { eq } from 'drizzle-orm'
+ import {
++	ADMIN_ID,
+ 	CLIENTE_ID,
+ 	CORRETOR_ID,
+ 	EMPREENDIMENTO_ID,
+ 	OUTRO_CORRETOR,
+ 	semearCliente,
+ 	semearCorretores,
+ 	semearUnidade,
+ 	TABELAS,
+ } from './semear'
+ import { TestBed, type TestMode } from './TestBed'
+ 
+ export const correspondente = {
+ 	usuario: { id: OUTRO_CORRETOR, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+ }
+ export const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+-export const admin = { usuario: { id: CORRETOR_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
++/** Hub sem admin: o Dono vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
++export const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+ export const valores = {
+ 	valorUnidade: '180000.00',
+ 	rendaConsiderada: '3500.00',
+ 	entrada: '10000.00',
+ 	subsidio: '30000.00',
+ 	fgts: '0.00',
+ 	valorFinanciado: '145000.00',
+ 	prazoMeses: 420,
+ 	parcelaEstimada: '850.00',
+ }
