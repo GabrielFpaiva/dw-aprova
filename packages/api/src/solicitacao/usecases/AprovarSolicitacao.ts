@@ -1,9 +1,10 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+import { exigirSemFinanciamentoVivo } from '@financiamento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
-import { moverUnidade } from '@negociacao/objects'
+import { exigirEtapaQueAdmiteTroca, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { prazosVigentes } from '@regra/repositories'
@@ -26,50 +27,6 @@ export const AprovarSolicitacaoOutputSchema = z.object({
 	estado: z.enum(EstadoSolicitacao),
 	etapa: z.enum(EtapaNegociacao),
 })
-
-/**
- * Depois de `CONTRATO_ASSINADO`, o contrato é de um imóvel específico: trocar deixa de ser
- * "mudar de ideia antes de assinar" e vira, na prática, cancelar um contrato e abrir outra
- * negociação — decisão do Gabriel, 11/09.
- */
-const ETAPAS_QUE_ADMITEM_TROCA: ReadonlySet<EtapaNegociacao> = new Set([
-	EtapaNegociacao.INICIADA,
-	EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
-])
-
-/**
- * Chamada tanto na abertura quanto na aprovação: a etapa pode avançar entre as duas, e sem
- * checar de novo aqui a aprovação levaria `atual.vender()`/`reservar()` a recusar a transição
- * depois de a unidade nova já estar reapontada — a venda ficaria travada, sem rota nenhuma
- * para destravar além de cancelar.
- */
-export function exigirEtapaQueAdmiteTroca(etapa: EtapaNegociacao): void {
-	if (!ETAPAS_QUE_ADMITEM_TROCA.has(etapa)) {
-		throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_TROCA', { etapa })
-	}
-}
-
-/**
- * A troca não passa por cima de um financiamento de pé.
- *
- * `TROCA_DE_UNIDADE` é permitida em `FINANCIAMENTO_EM_ANDAMENTO`, e a etapa sozinha não diz
- * se existe processo aberto: depois de uma recusa da Caixa a negociação continua ali, e a
- * troca é justamente a saída prevista. O que não pode é trocar com o processo vivo — o
- * protocolo, a simulação e o contrato emitido são do imóvel antigo, e a assinatura bancária
- * reservaria o novo como se o contrato fosse dele.
- *
- * Cobrada na abertura, para não prender a unidade nova por um pedido que não vai ser
- * aprovado, e de novo na aprovação, porque o processo pode nascer entre as duas.
- */
-export async function exigirSemFinanciamentoVivo(
-	processos: ProcessoCaixaRepository,
-	negociacaoId: string,
-	tx: Transaction,
-): Promise<void> {
-	if (await processos.findVivoDaNegociacao(negociacaoId, tx)) {
-		throw new BaseError<ApplicationErrors>('TROCA_COM_FINANCIAMENTO_VIVO', { negociacaoId })
-	}
-}
 
 /**
  * A solicitação daquele id, ou 404.

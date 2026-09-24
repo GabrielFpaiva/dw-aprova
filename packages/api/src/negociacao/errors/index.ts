@@ -7,3 +7,8 @@ export type ApplicationErrors =
 	| 'CLIENTE_JA_NEGOCIA'
 	| 'INTERESSE_NAO_ENCONTRADO'
 	| 'INTERESSE_NAO_ESTA_PRONTO'
+	/**
+	 * Depois de `CONTRATO_ASSINADO`, o contrato é de um imóvel específico — trocar vira
+	 * cancelar e abrir outra negociação. Cobrada na troca direta e na aprovação de pedido antigo.
+	 */
+	| 'ETAPA_NAO_ADMITE_TROCA'

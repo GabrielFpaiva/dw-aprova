@@ -11,3 +11,9 @@ export type ApplicationErrors =
 	| 'PROTOCOLO_JA_USADO'
 	| 'RETORNO_NAO_ENCONTRADO'
 	| 'PENDENCIA_JA_RESOLVIDA'
+	/**
+	 * Processo da Caixa vivo prende a negociação ao apartamento dele: protocolo, simulação e
+	 * contrato emitido são daquele imóvel, e o índice único do processo vivo ainda impediria
+	 * abrir um limpo para o novo. A saída é a recusa da Caixa ou o cancelamento da venda.
+	 */
+	| 'TROCA_COM_FINANCIAMENTO_VIVO'

@@ -1,10 +1,11 @@
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
+import { exigirSemFinanciamentoVivo } from '@financiamento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import type { Negociacao } from '@negociacao/entities'
-import { moverUnidade } from '@negociacao/objects'
+import { exigirEtapaQueAdmiteTroca, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { carregarNegociacaoNoAlcance } from '@negociacao/usecases'
@@ -21,7 +22,6 @@ import type { ApplicationErrors } from '@solicitacao/errors'
 import { ConcessoesDeAcesso, SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { exigirEtapaQueAdmiteTroca, exigirSemFinanciamentoVivo } from './AprovarSolicitacao'
 
 export const AbrirSolicitacaoInputSchema = z
 	.object({
