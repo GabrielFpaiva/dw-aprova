@@ -26,8 +26,10 @@ export const AbrirLeadOutputSchema = z.object({
 /**
  * Abre o acompanhamento comercial de quem foi bloqueado na simulação.
  *
- * Hoje é chamado pelo Hub. Quando a integração com o Serasa existir, é aqui que o bloqueio
- * vai desembocar — o lead nasce do mesmo evento que trava a jornada.
+ * É o caminho manual, do Hub. O bloqueio do bureau não passa por aqui: desemboca no
+ * `AplicarResultadoDeCredito`, que abre o lead na mesma transação que trava a jornada (os papéis
+ * deste usecase barrariam o app e a rotina). Aqui fica o cliente do Hub sem jornada — o cadastrado
+ * antes da consulta existir e o cadastrado enquanto o bureau não está configurado.
  */
 @injectable()
 export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof AbrirLeadOutputSchema> {

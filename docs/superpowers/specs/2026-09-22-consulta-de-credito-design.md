@@ -173,6 +173,21 @@ Retenção e LGPD:
 
 `Jornada.test.ts` não muda: as transições estão cobertas desde 02/09.
 
+## Sem credencial do Serasa
+
+Decisão A do produto, em 24/09: enquanto a credencial do Serasa não existe, produção não pode
+deixar todo cadastro do Hub pendente para sempre.
+
+- **Hub e app ficam como hoje.** O Hub cadastra o cliente `HUB` sem jornada e sem consulta
+  (`resultado: null`), e o corretor segue pelo "Abrir lead" manual. O app fica em
+  `CPF_INFORMADO`, na tela de análise, sem gravar consulta. A rotina volta zerada, sem tentar.
+  O consentimento continua obrigatório no Hub e vai para a auditoria nos dois modos.
+- **A consulta se liga sozinha** quando `SERASA_*` entra no ambiente: `SHARED_REGISTRY.real`
+  escolhe `SerasaConsultaCreditoProvider` se `SERASA_CLIENT_ID` existe, como o push faz com o
+  FCM. A decisão mora em `ConsultaCreditoProvider.configurado`, sem flag à parte.
+- **Quem foi cadastrado antes fica sem jornada.** Nada migra: o cliente do Hub criado sem bureau
+  segue pelo ramo "cliente HUB sem jornada" do `AbrirLead` e do `LiberarContinuacao`.
+
 ## O que isto obriga no desenho
 
 O `A14` desenhado em 2026-09-22 não cobre este fluxo. Os `A14.x` são redesenhados já na versão
@@ -197,9 +212,9 @@ chamadores (Hub, app, `pg_cron`) e o aviso `CONSULTA_DE_CREDITO`. O que segue pe
   em 23/09 (repo, histórico do git, e-mail, Drive, Notion) não achou nada além da palavra
   "contratado" na spec de 02/09. O ClickUp do DW não pôde ser lido. Até haver resposta,
   `SerasaConsultaCreditoProvider` fica só como o lugar do contrato — exige a credencial no
-  construtor e recusa toda consulta com `CONTRATO_DO_SERASA_PENDENTE` — e `real` usa
-  `ConsultaCreditoNaoConfigurada`, que falha toda consulta (vira `FALHOU` retentável) e nunca
-  recebe o mock. O teste de integração do Serasa fica em `skip` sem credencial.
+  construtor e recusa toda consulta com `CONTRATO_DO_SERASA_PENDENTE`. Sem a credencial, `real`
+  usa `ConsultaCreditoNaoConfigurada` (ver "Sem credencial do Serasa") e nunca recebe o mock. O
+  teste de integração do Serasa fica em `skip` sem credencial.
 - **Colunas da G05 para as constantes:** teto de tentativas (5), intervalo entre tentativas (1 h),
   janela de reuso (30 dias) e frequência do `pg_cron` (30 min) estão em constantes de
   `credito/regras.ts`, como `despacho.ts` faz com o reenvio de e-mail. Viram colunas de
@@ -212,5 +227,9 @@ chamadores (Hub, app, `pg_cron`) e o aviso `CONSULTA_DE_CREDITO`. O que segue pe
   tornar a coluna nula, não trocar o CPF por um placeholder.
 - **Termo de uso do app:** falta citar o bureau (Serasa) como fonte da consulta de crédito no
   termo que o cliente aceita ao informar o CPF.
+- **Duplo envio do mesmo CPF no Hub pode pagar o bureau duas vezes.** Os dois pedidos passam pela
+  checagem de reuso antes de qualquer um gravar, e os dois consultam. A trava por CPF só
+  serializa a gravação, depois da rede. Aceito: é raro, e travar antes da rede seguraria uma
+  transação durante a consulta.
 - **Sign-off jurídico da retenção:** a janela de reuso de 30 dias e o prazo de guarda de
   `consulta_serasa` ainda não passaram por validação jurídica formal.
