@@ -69,6 +69,7 @@ export type EtapaBancaria =
 	| 'CONTRATO_EMITIDO'
 	| 'CONTRATO_ASSINADO'
 	| 'RECUSADO'
+	| 'DESISTENCIA'
 	| 'AGUARDANDO_TROCA'
 
 export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSelo }> = {
@@ -81,5 +82,6 @@ export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSel
 	CONTRATO_EMITIDO: { rotulo: 'Contrato emitido', tom: 'green' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
 	RECUSADO: { rotulo: 'Recusado', tom: 'danger' },
+	DESISTENCIA: { rotulo: 'Desistência', tom: 'neutro' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
 }

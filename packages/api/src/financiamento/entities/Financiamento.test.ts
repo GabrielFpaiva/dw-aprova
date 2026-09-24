@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { EtapaProcesso as E, SITUACAO_NO_APP, TipoRetorno } from '../enums'
+import {
+	ETAPAS_ENCERRADAS_PROCESSO as ENCERRADAS_NO_SCHEMA,
+	ETAPAS_VIVAS_PROCESSO,
+	etapaProcesso,
+} from '@shared/db/drizzle/schema'
+import { EtapaProcesso as E, ETAPAS_ENCERRADAS_PROCESSO, SITUACAO_NO_APP, TipoRetorno } from '../enums'
 import { ProcessoCaixa, RetornoCaixa, Simulacao } from './index'
+import { TRANSICOES } from './ProcessoCaixa'
 
 const id = () => crypto.randomUUID()
 const novo = () => ProcessoCaixa.criar({ negociacaoId: id(), abertoPor: id() })
@@ -24,6 +30,7 @@ const etapas = [
 	'CONTRATO_EMITIDO',
 	'CONTRATO_ASSINADO',
 	'RECUSADO',
+	'DESISTENCIA',
 ] as const
 const destinos: Record<E, readonly E[]> = {
 	DOCUMENTOS_RECEBIDOS: [E.SIMULACAO],
@@ -35,6 +42,7 @@ const destinos: Record<E, readonly E[]> = {
 	CONTRATO_EMITIDO: [E.CONTRATO_ASSINADO],
 	CONTRATO_ASSINADO: [],
 	RECUSADO: [],
+	DESISTENCIA: [],
 }
 describe('ProcessoCaixa', () => {
 	for (const de of etapas)
@@ -43,18 +51,19 @@ describe('ProcessoCaixa', () => {
 				const p = ProcessoCaixa.restore({
 					...novo().toProps(),
 					etapa: de as E,
-					encerradoEm: ['RECUSADO', 'CONTRATO_ASSINADO'].includes(de) ? new Date() : null,
+					encerradoEm: ETAPAS_ENCERRADAS_PROCESSO.has(de as E) ? new Date() : null,
 				})
 				if (destinos[de].includes(para as E)) {
 					p.avancar(para as E)
 					expect(String(p.etapa)).toBe(para)
-					expect(p.encerradoEm !== null).toBe(['RECUSADO', 'CONTRATO_ASSINADO'].includes(para))
+					expect(p.encerradoEm !== null).toBe(ETAPAS_ENCERRADAS_PROCESSO.has(para as E))
 				} else expect(() => p.avancar(para as E)).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 			})
 	for (const props of [
 		{ etapa: 'INEXISTENTE' },
 		{ etapa: E.RECUSADO },
 		{ etapa: E.CONTRATO_ASSINADO },
+		{ etapa: E.DESISTENCIA },
 		{ enviadoEm: new Date() },
 		{ encerradoEm: new Date() },
 	])
@@ -65,7 +74,7 @@ describe('ProcessoCaixa', () => {
 				>[0]),
 			).toThrow('PROCESSO_CORROMPIDO')
 		})
-	it('traduz os nove valores literais', () => {
+	it('traduz os dez valores literais', () => {
 		expect(Object.keys(SITUACAO_NO_APP).sort()).toEqual([...etapas].sort())
 		expect(etapas.map(e => String(SITUACAO_NO_APP[e]))).toEqual([
 			'EM_ANDAMENTO',
@@ -77,7 +86,53 @@ describe('ProcessoCaixa', () => {
 			'CONTRATO',
 			'CONTRATO',
 			'RECUSADO',
+			'RECUSADO',
 		])
+	})
+})
+describe('ProcessoCaixa · desistência', () => {
+	const vivas = [
+		E.DOCUMENTOS_RECEBIDOS,
+		E.SIMULACAO,
+		E.DOCUMENTACAO_ENVIADA,
+		E.EM_ANALISE,
+		E.PENDENCIA,
+		E.APROVADO,
+		E.CONTRATO_EMITIDO,
+	]
+
+	for (const etapa of vivas)
+		it(`encerra o processo vivo em ${etapa}`, () => {
+			const p = ProcessoCaixa.restore({ ...novo().toProps(), etapa })
+			p.registrarDesistencia()
+			expect(p.etapa).toBe(E.DESISTENCIA)
+			expect(p.estaVivo).toBe(false)
+			expect(p.encerradoEm).toBeInstanceOf(Date)
+			expect(() => ProcessoCaixa.restore(p.toProps())).not.toThrow()
+		})
+
+	for (const etapa of [E.CONTRATO_ASSINADO, E.RECUSADO, E.DESISTENCIA])
+		it(`recusa encerrar de novo o que já terminou em ${etapa}`, () => {
+			const p = ProcessoCaixa.restore({ ...novo().toProps(), etapa, encerradoEm: new Date() })
+			expect(() => p.registrarDesistencia()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		})
+
+	it('nenhuma etapa da Caixa avança para DESISTENCIA', () => {
+		for (const destinos of Object.values(TRANSICOES)) expect(destinos).not.toContain(E.DESISTENCIA)
+	})
+
+	/**
+	 * O índice do processo vivo e o CHECK do encerramento saem de `ETAPAS_VIVAS_PROCESSO`, na forma
+	 * positiva. Se uma etapa nova entrar no enum sem ser classificada, este teste quebra antes de o
+	 * banco aceitar dois processos vivos na mesma negociação.
+	 */
+	it('vivas e encerradas do schema particionam o enum e batem com o domínio', () => {
+		const vivasDoSchema: string[] = [...ETAPAS_VIVAS_PROCESSO]
+		const encerradasDoSchema: string[] = [...ENCERRADAS_NO_SCHEMA]
+		expect(vivasDoSchema.filter(e => encerradasDoSchema.includes(e))).toEqual([])
+		expect([...vivasDoSchema, ...encerradasDoSchema].sort()).toEqual([...etapaProcesso.enumValues].sort())
+		expect([...ETAPAS_ENCERRADAS_PROCESSO].map(String).sort()).toEqual(encerradasDoSchema.sort())
+		expect([...etapaProcesso.enumValues].map(String).sort()).toEqual(Object.values(E).map(String).sort())
 	})
 })
 describe('Simulacao', () => {

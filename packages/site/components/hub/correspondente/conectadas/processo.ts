@@ -6,7 +6,7 @@ import type { EtapaBancaria } from '../../etapas'
 import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
 import type { AcaoDoProcesso, TipoRetorno } from '../Processo'
 
-type EtapaDaLinha = Exclude<EtapaBancaria, 'RECUSADO' | 'AGUARDANDO_TROCA'>
+type EtapaDaLinha = Exclude<EtapaBancaria, 'RECUSADO' | 'DESISTENCIA' | 'AGUARDANDO_TROCA'>
 
 /**
  * O que `GET /hub/correspondente/processos/:id` devolve (ProcessoDoCorrespondenteOutputSchema, na

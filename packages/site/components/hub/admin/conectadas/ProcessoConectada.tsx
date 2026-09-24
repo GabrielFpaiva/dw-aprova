@@ -9,7 +9,7 @@ import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
 import { ProcessoCaixa } from '../ProcessoCaixa'
 import { NOME_DO_DOCUMENTO } from './documentos'
 
-type EtapaDaLinha = Exclude<EtapaBancaria, 'RECUSADO' | 'AGUARDANDO_TROCA'>
+type EtapaDaLinha = Exclude<EtapaBancaria, 'RECUSADO' | 'DESISTENCIA' | 'AGUARDANDO_TROCA'>
 
 /** O que `GET /hub/admin/financiamentos/:id` devolve (DetalheDoProcessoOutputSchema, na API). */
 interface DetalheLido {

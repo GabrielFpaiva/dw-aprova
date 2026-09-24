@@ -35,7 +35,9 @@ export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 			.innerJoin(negociacao, eq(tabela.negociacaoId, negociacao.id))
 			.where(and(eq(negociacao.clienteId, id), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])))
 			.orderBy(
-				sql`case when ${tabela.etapa} in ('CONTRATO_ASSINADO', 'RECUSADO') then 1 else 0 end`,
+				// Encerrado por último; o CHECK amarra `encerrado_em` às etapas terminais, então a
+				// coluna responde pela lista inteira, sem repetir rótulo aqui.
+				sql`case when ${tabela.encerradoEm} is not null then 1 else 0 end`,
 				desc(tabela.criadoEm),
 				desc(tabela.id),
 			)

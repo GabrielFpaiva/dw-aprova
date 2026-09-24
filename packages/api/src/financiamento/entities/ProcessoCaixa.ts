@@ -24,6 +24,7 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 	CONTRATO_EMITIDO: [E.CONTRATO_ASSINADO],
 	CONTRATO_ASSINADO: [],
 	RECUSADO: [],
+	DESISTENCIA: [],
 }
 export class ProcessoCaixa extends AggregateRoot {
 	private constructor(private props: ProcessoCaixaProps) {
@@ -94,5 +95,17 @@ export class ProcessoCaixa extends AggregateRoot {
 		// Várias exigências podem chegar no mesmo período de pendência.
 		if (ETAPA_DO_RETORNO[tipo] === E.PENDENCIA && this.etapa === E.PENDENCIA) this.atualizar()
 		else this.avancar(ETAPA_DO_RETORNO[tipo])
+	}
+	/**
+	 * O cliente desistiu: o processo sai da fila da Caixa sem desfecho bancário. Não passa por
+	 * `avancar` de propósito — `TRANSICOES` é o fluxo do correspondente, e nenhuma resposta do
+	 * banco leva aqui. Só `CancelarNegociacao` chama, na transação que cancela a negociação.
+	 */
+	registrarDesistencia(): void {
+		if (!this.estaVivo)
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para: E.DESISTENCIA })
+		this.props.etapa = E.DESISTENCIA
+		this.atualizar()
+		this.props.encerradoEm = this.props.atualizadoEm
 	}
 }

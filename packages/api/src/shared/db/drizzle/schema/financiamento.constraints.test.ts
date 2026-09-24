@@ -21,10 +21,25 @@ describe('financiamento · constraints no Postgres', () => {
 		const novo = () => ({ ...p.toProps(), id: crypto.randomUUID() })
 		const { error } = await tryCatchAsync(() => db.insert(processoCaixa).values(novo()))
 		expect(ehViolacaoDeUnicidade(error, 'processo_caixa_negociacao_vivo_unico')).toBe(true)
-		for (const etapa of [EtapaProcesso.RECUSADO, EtapaProcesso.CONTRATO_ASSINADO]) {
+		for (const etapa of [
+			EtapaProcesso.RECUSADO,
+			EtapaProcesso.CONTRATO_ASSINADO,
+			EtapaProcesso.DESISTENCIA,
+		]) {
 			await db.update(processoCaixa).set({ etapa, encerradoEm: new Date() })
 			await db.insert(processoCaixa).values(novo())
 		}
+	})
+	it('desistência sem data de encerramento fere o CHECK, como os outros terminais', async () => {
+		const { error } = await tryCatchAsync(() =>
+			db
+				.update(processoCaixa)
+				.set({ etapa: EtapaProcesso.DESISTENCIA })
+				.where(eq(processoCaixa.id, p.id.value)),
+		)
+		expect((error as { cause: { constraint: string } }).cause.constraint).toBe(
+			'processo_caixa_encerramento_check',
+		)
 	})
 	it('o protocolo não pode se repetir nem em processos encerrados; nulos podem', async () => {
 		await db
