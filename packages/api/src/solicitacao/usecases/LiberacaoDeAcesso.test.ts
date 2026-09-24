@@ -93,25 +93,13 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 	}
 
 	const pedir = (ctx = corretor) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
+		new AbrirSolicitacao(solicitacoes, negociacoes, concessoes).execute(
 			{
 				negociacaoId,
 				tipo: TipoSolicitacao.LIBERACAO_DE_ACESSO,
 				motivo: 'preciso conferir um dado com a Caixa',
-				unidadeNovaId: null,
 			},
 			ctx,
-		)
-
-	const abrirTroca = (unidadeNovaId: string) =>
-		new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos).execute(
-			{
-				negociacaoId,
-				tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
-				motivo: 'cliente preferiu outra unidade',
-				unidadeNovaId,
-			},
-			corretor,
 		)
 
 	const aprovar = (id: string) =>
@@ -159,21 +147,6 @@ describe('LIBERACAO_DE_ACESSO — o "Pedir ao admin"', () => {
 		await recusar(solicitacaoId, 'processo já encerrado, não há o que conferir')
 
 		expect(concessoes.concedidas).toEqual([])
-	})
-
-	/**
-	 * O único parcial de `negociacao_id` onde `PENDENTE` impede duas solicitações abertas na
-	 * mesma negociação. Troca e cancelamento só existem em negociação aberta; liberação só
-	 * em encerrada. Os domínios não se cruzam, então a restrição nunca recusa pedido
-	 * legítimo — quem recusa a troca aqui é a etapa, não o índice.
-	 */
-	it('troca e liberação nunca competem pelo índice: a troca é recusada pela etapa', async () => {
-		await negociacaoEncerrada({ prazoExpirado: true })
-		await pedir()
-
-		const erro = await tryCatchAsync(() => abrirTroca(crypto.randomUUID())).then(r => r.error as BaseError)
-
-		expect(erro.code).not.toBe('SOLICITACAO_PENDENTE_EXISTE')
 	})
 
 	it('o port de concessões não oferece jeito de revogar', () => {

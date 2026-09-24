@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
+import { TrocarUnidade } from '@conducao/usecases'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { EstadoUnidade } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
@@ -45,10 +47,8 @@ import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TipoSolicitacao } from '@solicitacao/enums'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
 import { ConcessoesDeAcesso, MockConcessoesDeAcesso } from '@solicitacao/repositories'
-import { AbrirSolicitacao, AprovarSolicitacao } from '@solicitacao/usecases'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -89,7 +89,10 @@ type EtapaDoProcessoNaTabela = NonNullable<Parameters<typeof criarProcesso>[0]['
 const ETAPAS_DE_NEGOCIACAO = Object.values(EtapaNegociacao) as unknown as EtapaNaTabela[]
 const ETAPAS_DE_PROCESSO = Object.values(EtapaProcesso) as unknown as EtapaDoProcessoNaTabela[]
 
-/** Como no teste de corrida de `AbrirSolicitacao`: nenhum caso aqui pede acesso a documento. */
+/**
+ * `solicitacao` entra pelo repositório que `TrocarUnidade` lê (a guarda do pedido antigo);
+ * nenhum caso aqui pede acesso a documento.
+ */
 const CONCESSOES_DE_ACESSO_REGISTRY: InstanceRegistry = {
 	mock: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
 	integration: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
@@ -130,6 +133,7 @@ describe('casos-limite que o wireframe expôs', () => {
 				FINANCIAMENTO_REGISTRY,
 				SOLICITACAO_REGISTRY,
 				CONCESSOES_DE_ACESSO_REGISTRY,
+				CONDUCAO_REGISTRY,
 			],
 			tables: TABELAS,
 		})
@@ -300,69 +304,50 @@ describe('casos-limite que o wireframe expôs', () => {
 		})
 	})
 
+	/**
+	 * Desde a fase 1A a troca é ação direta do corretor (`TrocarUnidade`), sem pedido pendente
+	 * pré-bloqueando a unidade nova: o caso-limite é o mesmo — duas famílias não terminam com a
+	 * mesma unidade —, e quem o decide agora é o compare-and-set da unidade nova.
+	 */
 	describe('3 · troca apontando para unidade ocupada', () => {
-		it('a segunda troca para a mesma unidade não abre: ela já está presa ao primeiro pedido', async () => {
+		const trocar = (id: string, unidadeNovaId: string) =>
+			bed
+				.resolve<TrocarUnidade>(TrocarUnidade)
+				.execute({ id, unidadeNovaId, motivo: 'cliente preferiu o andar mais alto' }, corretor)
+
+		it('a segunda troca para a mesma unidade não passa: ela já está com a primeira negociação', async () => {
 			const primeiro = await criarCliente({ nome: 'Carlos Henrique Lima', corretorId: CORRETOR_ID })
 			const segundo = await criarCliente({ nome: 'Juliana Prado', corretorId: CORRETOR_ID })
 			const a = await negociacaoViva(primeiro.id, '101')
 			const b = await negociacaoViva(segundo.id, '102')
 			const disputada = await semearUnidadeLivre('610')
 
-			const pedir = (negociacaoId: string) =>
-				bed.resolve<AbrirSolicitacao>(AbrirSolicitacao).execute(
-					{
-						negociacaoId,
-						tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
-						motivo: 'cliente preferiu o andar mais alto',
-						unidadeNovaId: disputada,
-					},
-					corretor,
-				)
+			await trocar(a.negociacaoId, disputada)
+			const segunda = await tryCatchAsync(() => trocar(b.negociacaoId, disputada))
 
-			await pedir(a.negociacaoId)
-			const segunda = await tryCatchAsync(() => pedir(b.negociacaoId))
-
-			expect(['UNIDADE_JA_EM_NEGOCIACAO', 'UNIDADE_INDISPONIVEL']).toContain(
-				(segunda.error as BaseError).code,
-			)
+			expect((segunda.error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 			expect((await unidades.findById(disputada))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+			expect((await negociacoes.findById(b.negociacaoId))?.unidadeId.value).toBe(b.unidadeId)
 		})
 
-		it('aprovar a troca reaponta a negociação e devolve a unidade antiga ao estoque', async () => {
+		it('a troca reaponta a negociação e devolve a unidade antiga ao estoque', async () => {
 			const cliente = await criarCliente({ nome: 'Carlos Henrique Lima', corretorId: CORRETOR_ID })
 			const { negociacaoId, unidadeId } = await negociacaoViva(cliente.id, '103')
 			const nova = await semearUnidadeLivre('611')
 
-			const { id } = await bed.resolve<AbrirSolicitacao>(AbrirSolicitacao).execute(
-				{
-					negociacaoId,
-					tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
-					motivo: 'cliente preferiu o andar mais alto',
-					unidadeNovaId: nova,
-				},
-				corretor,
-			)
-			await bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, admin)
+			await trocar(negociacaoId, nova)
 
 			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(nova)
 			expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 			expect((await unidades.findById(nova))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		})
 
-		it('a unidade pedida não some do estoque enquanto a decisão não sai: bloquear recusa quem já está em negociação', async () => {
+		it('a unidade trocada não some do estoque: bloquear recusa quem já está em negociação', async () => {
 			const cliente = await criarCliente({ nome: 'Juliana Prado', corretorId: CORRETOR_ID })
 			const { negociacaoId } = await negociacaoViva(cliente.id, '104')
 			const nova = await semearUnidadeLivre('612')
 
-			await bed.resolve<AbrirSolicitacao>(AbrirSolicitacao).execute(
-				{
-					negociacaoId,
-					tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
-					motivo: 'cliente preferiu o andar mais alto',
-					unidadeNovaId: nova,
-				},
-				corretor,
-			)
+			await trocar(negociacaoId, nova)
 
 			const unidade = await unidades.findById(nova)
 			expect(() => unidade?.bloquear('reforma')).toThrow()

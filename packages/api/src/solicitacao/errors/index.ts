@@ -5,9 +5,7 @@ export type ApplicationErrors =
 	| 'SOLICITACAO_PENDENTE_EXISTE'
 	| 'NEGOCIACAO_NAO_ENCONTRADA'
 	| 'NEGOCIACAO_ENCERRADA'
-	| 'TROCA_PELA_MESMA_UNIDADE'
 	| 'UNIDADE_INDISPONIVEL'
-	| 'UNIDADE_JA_EM_NEGOCIACAO'
 	/**
 	 * O "Pedir ao admin" só é legítimo depois que o acesso de fato expirou: negociação
 	 * aberta, ou encerrada com o prazo de acesso ainda correndo (`acesso_corretor_ate`), caem aqui — o

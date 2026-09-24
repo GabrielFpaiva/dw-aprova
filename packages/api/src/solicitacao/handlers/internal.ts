@@ -7,20 +7,18 @@ import {
 	RecusarSolicitacao,
 } from '@solicitacao/usecases'
 
-/** Rotas que o Hub chama. Não há rota externa: o cliente não pede troca nem cancelamento. */
+/**
+ * Rotas que o Hub chama. Abrir só abre liberação de acesso desde a fase 1A; aprovar, recusar e
+ * cancelar continuam decidindo os pedidos antigos de troca e cancelamento até a fase 2.
+ */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/negociacoes/:negociacaoId/solicitacoes', AbrirSolicitacao, {
 		status: 201,
 		erros: {
 			NEGOCIACAO_NAO_ENCONTRADA: 404,
-			NEGOCIACAO_ENCERRADA: 409,
-			/** O ramo de `LIBERACAO_DE_ACESSO`: negociação aberta, ou ainda dentro do prazo. */
+			/** Negociação aberta, ou ainda dentro do prazo de acesso. */
 			NEGOCIACAO_NAO_ENCERRADA: 409,
 			SOLICITACAO_PENDENTE_EXISTE: 409,
-			TROCA_PELA_MESMA_UNIDADE: 409,
-			ETAPA_NAO_ADMITE_TROCA: 409,
-			UNIDADE_INDISPONIVEL: 409,
-			UNIDADE_JA_EM_NEGOCIACAO: 409,
 			MOTIVO_OBRIGATORIO: 422,
 		},
 	})
@@ -32,6 +30,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			SOLICITACAO_JA_DECIDIDA: 409,
 			NEGOCIACAO_ENCERRADA: 409,
 			ETAPA_NAO_ADMITE_TROCA: 409,
+			TROCA_COM_FINANCIAMENTO_VIVO: 409,
 			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,
 			TRANSICAO_DE_UNIDADE_INVALIDA: 409,
 			UNIDADE_INDISPONIVEL: 409,
