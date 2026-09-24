@@ -55,6 +55,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 			.map(copiar)
 	}
 
+	async findCorretoresAtivos(): Promise<Usuario[]> {
+		return [...this.registros.values()].filter(p => p.papel === Papel.CORRETOR && p.ativo).map(copiar)
+	}
+
 	async findCorrespondentesDisponiveis(): Promise<Usuario[]> {
 		return [...this.registros.values()]
 			.filter(p => p.papel === Papel.CORRESPONDENTE && p.ativo && p.disponivel)

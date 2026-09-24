@@ -59,6 +59,15 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return rows.map(toEntity)
 	}
 
+	async findCorretoresAtivos(tx?: Transaction): Promise<Usuario[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(usuarioTable)
+			.where(and(eq(usuarioTable.papel, Papel.CORRETOR), eq(usuarioTable.ativo, true)))
+			.orderBy(asc(usuarioTable.id))
+		return rows.map(toEntity)
+	}
+
 	async findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]> {
 		const rows = await (tx ?? db)
 			.select()

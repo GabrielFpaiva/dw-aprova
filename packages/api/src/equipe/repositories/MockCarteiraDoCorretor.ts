@@ -17,6 +17,11 @@ export class MockCarteiraDoCorretor extends CarteiraDoCorretor {
 		return this.tamanhos.get(corretorId) ?? 0
 	}
 
+	/** No mock, a carga é o tamanho que o teste definiu. */
+	async emAtendimento(corretorIds: string[]): Promise<Map<string, number>> {
+		return new Map(corretorIds.map(id => [id, this.tamanhos.get(id) ?? 0]))
+	}
+
 	async transferir(origemId: string, destinoId: string): Promise<CarteiraMovida> {
 		const movidos = this.tamanhos.get(origemId) ?? 0
 		this.tamanhos.set(destinoId, (this.tamanhos.get(destinoId) ?? 0) + movidos)

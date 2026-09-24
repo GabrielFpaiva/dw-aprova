@@ -2,9 +2,22 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { verificarTokenDeCliente } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, eventosDe, PAGINA_INTEIRA, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CORRETOR_ID,
+	criarCliente,
+	criarLead,
+	eventosDe,
+	OUTRO_CORRETOR,
+	PAGINA_INTEIRA,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { sql } from 'drizzle-orm'
 import { IdentificarCliente } from './IdentificarCliente'
 
 const CPF_VALIDO = '52998224725'
@@ -16,7 +29,7 @@ describe('IdentificarCliente', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY],
+			registries: [INSTANCE_REGISTRY, EQUIPE_REGISTRY],
 			tables: TABELAS,
 		})
 		repository = testBed.resolve(ClienteRepository)
@@ -67,7 +80,10 @@ describe('IdentificarCliente', () => {
 		await identificarCliente.execute({ cpf: CPF_VALIDO })
 
 		const eventos = await eventosDe('identificar_cliente')
-		expect(eventos.map(e => e.dados)).toEqual([{ novo: true }, { novo: false }])
+		expect(eventos.map(e => e.dados)).toEqual([
+			{ novo: true, corretorId: expect.any(String) },
+			{ novo: false },
+		])
 		expect(eventos.every(e => e.clienteId === clienteId && e.autorTipo === 'CLIENTE')).toBe(true)
 		expect(JSON.stringify(eventos)).not.toContain(CPF_VALIDO)
 	})
@@ -149,5 +165,57 @@ describe('IdentificarCliente', () => {
 
 		expect(clienteId).toBe(cliente.id.value)
 		expect((await repository.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
+	})
+
+	/** Spec do Hub sem admin, decisão 5: todo cliente do app tem corretor (fase 2C). */
+	describe('o corretor do cliente do app', () => {
+		const corretorDe = async (clienteId: string) => (await repository.findById(clienteId))?.corretorId?.value
+		/** O código do link é emitido no convite; aqui ele é fixado para o teste saber qual é. */
+		const comCodigo = (id: string, codigo: string) =>
+			db.execute(sql`update usuario set codigo_corretor = ${codigo} where id = ${id}`)
+
+		it('cliente novo pelo link vai ao corretor do link', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
+
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
+
+			expect(await corretorDe(clienteId)).toBe(OUTRO_CORRETOR)
+		})
+
+		it('cliente novo sem link vai a quem tem menos clientes em atendimento', async () => {
+			await criarLead({ clienteId: (await criarCliente({ corretorId: CORRETOR_ID })).id })
+
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			expect(await corretorDe(clienteId)).toBe(OUTRO_CORRETOR)
+		})
+
+		it('cliente antigo sem corretor ganha um na próxima vez que abre o app', async () => {
+			const antigo = Cliente.create({ cpf: CPF_VALIDO })
+			await repository.save(antigo)
+
+			await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain((await corretorDe(antigo.id.value)) as string)
+		})
+
+		it('cliente com corretor não muda de corretor, nem pelo link de outro', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
+			const cliente = Cliente.create({ cpf: CPF_VALIDO, corretorId: CORRETOR_ID })
+			await repository.save(cliente)
+
+			await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
+
+			expect(await corretorDe(cliente.id.value)).toBe(CORRETOR_ID)
+		})
+
+		/** A porta do app não depende de a equipe estar montada (plano da 2C, decisão 5). */
+		it('sem nenhum corretor ativo, o cliente entra sem corretor', async () => {
+			await db.execute(sql`update usuario set ativo = false`)
+
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			expect(await corretorDe(clienteId)).toBeUndefined()
+		})
 	})
 })

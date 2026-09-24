@@ -20,6 +20,8 @@ export abstract class UsuarioRepository {
 	 * saída recusar a resposta inteira. A tela toda quebraria por causa de uma linha.
 	 */
 	abstract findMany(pagina: Pagina, tx?: Transaction): Promise<Usuario[]>
+	/** Quem pode receber cliente do app agora: corretor ativo (fase 2C). */
+	abstract findCorretoresAtivos(tx?: Transaction): Promise<Usuario[]>
 	/** Quem pode receber processo agora: correspondente, ativo e disponível. */
 	abstract findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]>
 	/**

@@ -13,7 +13,8 @@ import { z } from 'zod'
  */
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
-	identificar_cliente: z.object({ novo: z.boolean() }),
+	/** `corretorId` quando esta identificação deu corretor ao cliente (fase 2C). */
+	identificar_cliente: z.object({ novo: z.boolean(), corretorId: z.string().optional() }),
 	/**
 	 * `consentimento` como veio no cadastro. Só é exigido com bureau configurado (decisão B, até a
 	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
