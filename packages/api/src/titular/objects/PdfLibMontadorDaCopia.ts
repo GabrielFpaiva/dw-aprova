@@ -6,9 +6,12 @@ import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
 import { Zip, ZipDeflate } from 'fflate'
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib'
 import { injectable } from 'tsyringe-neo'
-import { type ArquivoDaCopia, MontadorDaCopia } from './MontadorDaCopia'
+import { type ArquivoDaCopia, type ArquivoQueFaltou, MontadorDaCopia } from './MontadorDaCopia'
 
 export const NADA_REGISTRADO = 'Nada registrado.'
+
+/** O bloco dos documentos que não entraram no `.zip` — só aparece quando algum faltou. */
+export const TITULO_DO_QUE_FALTOU = 'Documentos que não entraram no documentos.zip'
 
 /**
  * O que fica de fora, dito no fim do PDF (spec, "Fora da cópia, e por quê"). Sem a nota, a
@@ -317,7 +320,7 @@ class Folha {
  */
 @injectable()
 export class PdfLibMontadorDaCopia extends MontadorDaCopia {
-	async pdf(dados: DadosDoTitular, geradoEm: Date): Promise<Uint8Array> {
+	async pdf(dados: DadosDoTitular, geradoEm: Date, faltaram: ArquivoQueFaltou[] = []): Promise<Uint8Array> {
 		const documento = await PDFDocument.create()
 		documento.setTitle('Cópia dos seus dados — DW Imóveis')
 		documento.setCreationDate(geradoEm)
@@ -339,6 +342,15 @@ export class PdfLibMontadorDaCopia extends MontadorDaCopia {
 			for (const [indice, item] of secao.itens.entries()) {
 				if (indice > 0) folha.espaco(5)
 				for (const [n, texto] of item.entries()) folha.linha(texto, { negrito: n === 0 && item.length > 1 })
+			}
+		}
+
+		if (faltaram.length > 0) {
+			folha.espaco(10)
+			folha.linha(TITULO_DO_QUE_FALTOU, { negrito: true, tamanho: 12.5 })
+			folha.espaco(2)
+			for (const arquivo of faltaram) {
+				folha.linha(`${rotuloDocumento(arquivo.tipo)} · ${arquivo.nomeArquivo}: ${arquivo.motivo}`)
 			}
 		}
 

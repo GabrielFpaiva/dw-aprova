@@ -55,7 +55,10 @@ export interface CopiaGerada {
 	chavePdf: string
 	chaveZip: string
 	secoes: number
+	/** Os documentos que entraram no `.zip`. */
 	arquivos: number
+	/** Os que não entraram (sumidos do storage, protegidos, corrompidos): o PDF lista quais. */
+	faltaram: number
 	bytes: number
 }
 
@@ -462,6 +465,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.anotar(TipoEventoPedido.COPIA_GERADA, autorId, agora, null, {
 			secoes: gerada.secoes,
 			arquivos: gerada.arquivos,
+			faltaram: gerada.faltaram,
 			bytes: gerada.bytes,
 		})
 		return substituida

@@ -23,6 +23,8 @@ export const CopiaGeradaSchema = z.object({
 	expiraEm: z.date(),
 	secoes: z.number().int(),
 	arquivos: z.number().int(),
+	/** Documentos que não entraram no `.zip`; o `dados.pdf` diz quais e por quê. */
+	faltaram: z.number().int(),
 	bytes: z.number().int(),
 })
 
@@ -82,7 +84,7 @@ export class GerarCopiaDosDados extends Handler<
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
 					clienteId: pedido.clienteId.value,
-					dados: { secoes: gerada.secoes, arquivos: gerada.arquivos },
+					dados: { secoes: gerada.secoes, arquivos: gerada.arquivos, faltaram: gerada.faltaram },
 				})
 				return { substituida, copia: pedido.copiaViva(agora) as { geradaEm: Date; expiraEm: Date } }
 			}))
@@ -97,6 +99,7 @@ export class GerarCopiaDosDados extends Handler<
 			expiraEm: copia.expiraEm,
 			secoes: gerada.secoes,
 			arquivos: gerada.arquivos,
+			faltaram: gerada.faltaram,
 			bytes: gerada.bytes,
 		}
 	}

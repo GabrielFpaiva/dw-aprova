@@ -4,7 +4,13 @@ import type { CopiaStorage, DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { CopiaGerada } from '@titular/entities'
 import type { ApplicationErrors } from '@titular/errors'
-import { type ArquivoDaCopia, codigoDoErro, type MontadorDaCopia, nomeNoZip } from '@titular/objects'
+import {
+	type ArquivoDaCopia,
+	type ArquivoQueFaltou,
+	codigoDoErro,
+	type MontadorDaCopia,
+	nomeNoZip,
+} from '@titular/objects'
 import type { DadosDoTitular, LeiturasDaCopia } from '@titular/repositories'
 
 /** O que gerar a cópia usa, fora do repositório do pedido. */
@@ -34,6 +40,13 @@ function secoesComDado(dados: DadosDoTitular): number {
 	return 1 + listas.filter(lista => lista.length > 0).length
 }
 
+/** O porquê de o storage não ter entregado, como o titular lê; nada do conteúdo do arquivo. */
+function motivoDoArmazenamento(erro: unknown): string {
+	return codigoDoErro(erro) === 'ARQUIVO_NAO_ENCONTRADO'
+		? 'o arquivo não foi encontrado no armazenamento.'
+		: 'o armazenamento não entregou o arquivo.'
+}
+
 /**
  * Lê, monta e sobe os dois arquivos da cópia, **fora de transação**: baixar e carimbar cada
  * documento é chamada de rede, e prender conexão do Postgres durante isso é o que o
@@ -56,30 +69,52 @@ export async function montarESubirCopia(
 	const chaveZip = `copia/${pedido.id}/${geracao}.zip`
 	const marca = { nome: 'Cópia do titular', papel: 'Pedido do titular', em: agora, registroId: pedido.id }
 
+	/**
+	 * Um documento que não sai — sumido do storage, PDF protegido por senha, imagem corrompida — não
+	 * derruba a cópia inteira: fica fora do zip e o PDF diz qual e por quê. Só o teto do zip
+	 * (`COPIA_GRANDE_DEMAIS`) continua derrubando, e ele vem do stream, não daqui.
+	 */
 	const { arquivos } = dados
+	const faltaram: ArquivoQueFaltou[] = []
+	let incluidos = 0
 	async function* carimbados(): AsyncGenerator<ArquivoDaCopia> {
-		for (const [indice, arquivo] of arquivos.entries()) {
-			const { bytes, contentType } = await oficina.documentos.baixar(arquivo.chave)
-			yield {
-				nome: nomeNoZip(indice, arquivo.tipo, arquivo.nomeArquivo),
-				bytes: await oficina.carimbador.carimbar(bytes, contentType, marca),
+		for (const arquivo of arquivos) {
+			const faltou = (motivo: string) =>
+				faltaram.push({ tipo: arquivo.tipo, nomeArquivo: arquivo.nomeArquivo, motivo })
+			let original: { bytes: Uint8Array; contentType: string }
+			try {
+				original = await oficina.documentos.baixar(arquivo.chave)
+			} catch (erro) {
+				faltou(motivoDoArmazenamento(erro))
+				continue
 			}
+			let carimbado: Uint8Array
+			try {
+				carimbado = await oficina.carimbador.carimbar(original.bytes, original.contentType, marca)
+			} catch {
+				faltou('o arquivo está protegido por senha ou corrompido, e não pôde ser carimbado.')
+				continue
+			}
+			yield { nome: nomeNoZip(incluidos, arquivo.tipo, arquivo.nomeArquivo), bytes: carimbado }
+			incluidos += 1
 		}
 	}
 
-	const pdf = await oficina.montador.pdf(dados, agora)
-	const subidoPdf = await oficina.copias.subir(chavePdf, pdf, 'application/pdf')
+	// O zip primeiro: o PDF só sabe quais documentos faltaram depois de passar por todos.
+	const subidoZip = await oficina.copias.subir(
+		chaveZip,
+		oficina.montador.zip(carimbados()),
+		'application/zip',
+	)
 	try {
-		const subidoZip = await oficina.copias.subir(
-			chaveZip,
-			oficina.montador.zip(carimbados()),
-			'application/zip',
-		)
+		const pdf = await oficina.montador.pdf(dados, agora, faltaram)
+		const subidoPdf = await oficina.copias.subir(chavePdf, pdf, 'application/pdf')
 		return {
 			chavePdf,
 			chaveZip,
 			secoes: secoesComDado(dados),
-			arquivos: dados.arquivos.length,
+			arquivos: incluidos,
+			faltaram: faltaram.length,
 			bytes: subidoPdf.bytes + subidoZip.bytes,
 		}
 	} catch (erro) {

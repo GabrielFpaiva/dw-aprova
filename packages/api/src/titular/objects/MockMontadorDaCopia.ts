@@ -3,7 +3,7 @@ import { MAXIMO_DA_COPIA_BYTES } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
 import { injectable } from 'tsyringe-neo'
-import { type ArquivoDaCopia, MontadorDaCopia } from './MontadorDaCopia'
+import { type ArquivoDaCopia, type ArquivoQueFaltou, MontadorDaCopia } from './MontadorDaCopia'
 
 /**
  * Montador de mentira para os testes de usecase: o PDF é o JSON dos dados, e o zip é a lista dos
@@ -14,11 +14,13 @@ import { type ArquivoDaCopia, MontadorDaCopia } from './MontadorDaCopia'
 @injectable()
 export class MockMontadorDaCopia extends MontadorDaCopia {
 	dados: DadosDoTitular | null = null
+	faltaram: ArquivoQueFaltou[] = []
 	nomes: string[] = []
 	estourar = false
 
-	async pdf(dados: DadosDoTitular): Promise<Uint8Array> {
+	async pdf(dados: DadosDoTitular, _geradoEm: Date, faltaram: ArquivoQueFaltou[] = []): Promise<Uint8Array> {
 		this.dados = dados
+		this.faltaram = faltaram
 		return new TextEncoder().encode(JSON.stringify(dados))
 	}
 

@@ -4,7 +4,7 @@ import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
 import { unzipSync } from 'fflate'
 import { decodePDFRawStream, PDFDocument, PDFRawStream } from 'pdf-lib'
 import { nomeNoZip } from './MontadorDaCopia'
-import { NADA_REGISTRADO, PdfLibMontadorDaCopia } from './PdfLibMontadorDaCopia'
+import { NADA_REGISTRADO, PdfLibMontadorDaCopia, TITULO_DO_QUE_FALTOU } from './PdfLibMontadorDaCopia'
 
 const SECOES = [
 	'Cadastro',
@@ -147,6 +147,16 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		// Todas menos o cadastro, que sempre existe.
 		expect(texto.filter(t => t === NADA_REGISTRADO)).toHaveLength(SECOES.length - 1)
 		expect(texto).toContain('CPF: 52998224725')
+	})
+
+	it('o documento que não entrou no zip aparece no PDF, com o motivo e sem o conteúdo', async () => {
+		const faltou = { tipo: 'FGTS', nomeArquivo: 'fgts.pdf', motivo: 'o arquivo não foi encontrado.' }
+		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA, [faltou]))
+		expect(texto).toContain(TITULO_DO_QUE_FALTOU)
+		expect(texto).toContain('Extrato do FGTS · fgts.pdf: o arquivo não foi encontrado.')
+
+		const semFalta = await textoDoPdf(await montador.pdf(vazio(), DIA))
+		expect(semFalta).not.toContain(TITULO_DO_QUE_FALTOU)
 	})
 
 	it('com tudo preenchido, nenhuma seção vazia; o que a fonte não desenha vira "?"', async () => {

@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { MockCarimbador } from '@shared/pdf'
+import { type Marca, MockCarimbador } from '@shared/pdf'
 import { MockCopiaStorage, MockDocumentoStorage } from '@shared/storage'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -142,9 +142,9 @@ describe('titular · gerar a cópia dos dados', () => {
 
 		const gerado = (await pedidos.eventos(id)).find(e => e.tipo === TipoEventoPedido.COPIA_GERADA)
 		expect(gerado?.texto).toBeNull()
-		expect(Object.keys(gerado?.dados ?? {}).sort()).toEqual(['arquivos', 'bytes', 'secoes'])
+		expect(Object.keys(gerado?.dados ?? {}).sort()).toEqual(['arquivos', 'bytes', 'faltaram', 'secoes'])
 		const [auditado] = await eventosDe('gerar_copia_do_titular')
-		expect(auditado?.dados).toEqual({ secoes: 2, arquivos: 1 })
+		expect(auditado?.dados).toEqual({ secoes: 2, arquivos: 1, faltaram: 0 })
 	})
 
 	it('pedido de outro tipo é recusado antes de montar qualquer coisa', async () => {
@@ -196,5 +196,61 @@ describe('titular · gerar a cópia dos dados', () => {
 		const novas = [...copias.guardadas.keys()]
 		expect(novas).toHaveLength(2)
 		expect(novas.some(chave => antigas.includes(chave))).toBe(false)
+	})
+
+	it('documento sumido ou que não se carimba fica fora do zip, e a cópia sai assim mesmo', async () => {
+		const id = await emAnalise()
+		documentos.enviados.set('documento/d3', { bytes: new Uint8Array([9]), contentType: 'application/pdf' })
+		const comTres = new (class extends LeiturasDaCopia {
+			async dadosDoTitular(): Promise<DadosDoTitular | null> {
+				return {
+					...DADOS,
+					arquivos: [
+						{
+							chave: 'documento/d1',
+							tipo: 'RG_CPF',
+							nomeArquivo: 'rg frente.jpg',
+							contentType: 'image/jpeg',
+						},
+						{ chave: 'documento/d2', tipo: 'FGTS', nomeArquivo: 'fgts.pdf', contentType: 'application/pdf' },
+						{
+							chave: 'documento/d3',
+							tipo: 'CONTRACHEQUE',
+							nomeArquivo: 'senha.pdf',
+							contentType: 'application/pdf',
+						},
+					],
+				}
+			}
+		})()
+		/** PDF protegido por senha: o `pdf-lib` recusa carregar, e o carimbo não sai. */
+		const recusaPdf = new (class extends MockCarimbador {
+			override async carimbar(bytes: Uint8Array, contentType: string, marca: Marca): Promise<Uint8Array> {
+				if (contentType === 'application/pdf') throw new Error('EncryptedPDFError')
+				return super.carimbar(bytes, contentType, marca)
+			}
+		})()
+
+		const saida = await new GerarCopiaDosDados(
+			pedidos,
+			comTres,
+			montador,
+			documentos,
+			recusaPdf,
+			copias,
+		).execute({ id }, admin)
+
+		expect(saida).toMatchObject({ arquivos: 1, faltaram: 2 })
+		expect(montador.nomes).toEqual(['01-RG_CPF-rg-frente.pdf'])
+		expect(montador.faltaram).toEqual([
+			{ tipo: 'FGTS', nomeArquivo: 'fgts.pdf', motivo: 'o arquivo não foi encontrado no armazenamento.' },
+			{
+				tipo: 'CONTRACHEQUE',
+				nomeArquivo: 'senha.pdf',
+				motivo: 'o arquivo está protegido por senha ou corrompido, e não pôde ser carimbado.',
+			},
+		])
+		const [auditado] = await eventosDe('gerar_copia_do_titular')
+		expect(auditado?.dados).toEqual({ secoes: 2, arquivos: 1, faltaram: 2 })
 	})
 })

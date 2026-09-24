@@ -364,6 +364,7 @@ describe('PedidoDoTitular · cópia dos dados', () => {
 		chaveZip: 'copia/p/1.zip',
 		secoes: 12,
 		arquivos: 3,
+		faltaram: 1,
 		bytes: 2048,
 	}
 
@@ -385,7 +386,7 @@ describe('PedidoDoTitular · cópia dos dados', () => {
 		})
 		const evento = p.eventosNovos.at(-1)
 		expect(evento?.tipo).toBe(TipoEventoPedido.COPIA_GERADA)
-		expect(evento?.dados).toEqual({ secoes: 12, arquivos: 3, bytes: 2048 })
+		expect(evento?.dados).toEqual({ secoes: 12, arquivos: 3, faltaram: 1, bytes: 2048 })
 		expect(evento?.texto).toBeNull()
 	})
 
