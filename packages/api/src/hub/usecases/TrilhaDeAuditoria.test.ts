@@ -102,4 +102,19 @@ describe('hub · A12 auditoria', () => {
 		expect((await ler({ ...periodo, autorId: CORRETOR_ID })).eventos).toHaveLength(1)
 		expect((await ler({ ...periodo, papel: 'DONO' })).eventos).toHaveLength(1)
 	})
+
+	/** A 0035 não toca `evento_auditoria`: o evento de antes da fase 2 guarda o papel da época. */
+	it('filtra também pelo papel de admin que os eventos antigos guardaram', async () => {
+		await criarEvento({
+			acao: 'aprovar_documento',
+			autorTipo: 'USUARIO',
+			autorId: ADMIN_ID,
+			autorPapel: 'ADMIN_GERAL',
+			em: diasAtras(10, AGORA),
+		})
+		const periodo = { de: diasAtras(15, AGORA).toISOString(), ate: AGORA.toISOString() }
+
+		expect((await ler({ ...periodo, papel: 'ADMIN_GERAL' })).eventos).toHaveLength(1)
+		expect((await ler({ ...periodo, papel: 'ADMIN_IMOVEIS' })).eventos).toHaveLength(0)
+	})
 })
