@@ -14,6 +14,7 @@ export const TIPOS_DA_G04 = [
 	'CONSULTA_DE_CREDITO',
 	'DESISTENCIA_AVISADA',
 	'NEGOCIACAO_CANCELADA',
+	'PROCESSO_ATRIBUIDO',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -44,4 +45,6 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		detalhe: 'O corretor avisou que o cliente quer desistir depois do contrato',
 	},
 	NEGOCIACAO_CANCELADA: { titulo: 'Negociação cancelada', detalhe: 'Uma negociação sua foi cancelada' },
+	/** Fase 1D: a sinalização "documentação anexada" atribui o processo ao correspondente. */
+	PROCESSO_ATRIBUIDO: { titulo: 'Processo atribuído', detalhe: 'Um processo novo ficou com você' },
 }

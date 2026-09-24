@@ -2,7 +2,7 @@
 
 import { CircleArrowRight } from 'lucide-react'
 import { useState } from 'react'
-import { acoesDaNegociacao, type EtapaDaNegociacao } from '@/lib/hub/acoesDaNegociacao'
+import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
@@ -69,6 +69,27 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 	const [erro, setErro] = useState<string | undefined>()
 	const [empreendimentoId, setEmpreendimentoId] = useState<string | null>(null)
 	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
+	const [enviandoFinanciamento, setEnviandoFinanciamento] = useState(false)
+	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
+
+	/**
+	 * As duas ações da 1D, sem diálogo: o erro vai no aviso flutuante. Um 409 quer dizer que a tela
+	 * estava velha, e ela recarrega junto com o aviso.
+	 */
+	async function agirNoFinanciamento(caminho: string) {
+		if (enviandoFinanciamento) return
+		setEnviandoFinanciamento(true)
+		setErroDaTela(undefined)
+		try {
+			await chamarApi(caminho, { metodo: 'POST', corpo: {} })
+			leitura.recarregar()
+		} catch (e) {
+			setErroDaTela(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && e.status === 409) leitura.recarregar()
+		} finally {
+			setEnviandoFinanciamento(false)
+		}
+	}
 	/** As rotas que o corretor já lê (B10), só com o diálogo da troca aberto. */
 	const empreendimentos = useLeitura<{ empreendimentos: { id: string; nome: string; publicado: boolean }[] }>(
 		aberto === 'trocar' ? '/hub/admin/imoveis' : null,
@@ -206,12 +227,19 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 						}
 					: null
 			}
+			semProcesso={textoSemProcesso(leitura.dados.etapa)}
 			acoes={acoesDaNegociacao(leitura.dados)}
 			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
 			telefone={telefone}
 			aoTrocar={() => abrir('trocar')}
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
+			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
+			aoRegistrarContrato={() =>
+				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/contrato-assinado`)
+			}
+			enviandoFinanciamento={enviandoFinanciamento}
+			erro={erroDaTela}
 			dialogo={dialogo}
 			aoTrocarAba={setAba}
 			aoAnexar={() => {

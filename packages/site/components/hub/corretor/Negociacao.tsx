@@ -1,4 +1,4 @@
-import { CircleArrowRight, CircleX, Paperclip, Repeat, TriangleAlert } from 'lucide-react'
+import { CircleArrowRight, CircleX, FileCheck, Paperclip, Repeat, Stamp, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
 import { Abas } from '../Abas'
@@ -26,10 +26,19 @@ export interface NegociacaoDoCorretorProps {
 	passos: PassoLinhaDoTempo[]
 	/** O que o correspondente registrou; null enquanto não há processo aberto. */
 	financiamento: { rotulo: string; valor: string }[] | null
+	/** O painel do financiamento sem processo vivo e sem sinalização (`textoSemProcesso`). */
+	semProcesso?: string
 	/** A pendência aberta com o corretor; null quando não há. */
 	pendencia: { subtitulo: string; texto: string } | null
 	/** Os botões pela etapa crua (`acoesDaNegociacao`, fase 1E, decisão 13). */
-	acoes: { trocar: EstadoDoBotao; cancelar: EstadoDoBotao; avisarDesistencia: boolean }
+	acoes: {
+		trocar: EstadoDoBotao
+		cancelar: EstadoDoBotao
+		avisarDesistencia: boolean
+		/** Os dois da 1D, no painel do financiamento (B08.4 zq3Jp, B08.5 bLAhK). */
+		sinalizarDocumentacao: EstadoDoBotao
+		registrarContrato: boolean
+	}
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
 	/** Completo, para o WhatsApp; sem ele, não há botão. */
@@ -38,6 +47,12 @@ export interface NegociacaoDoCorretorProps {
 	aoTrocar?: () => void
 	aoCancelar?: () => void
 	aoAvisarDesistencia?: () => void
+	aoSinalizarDocumentacao?: () => void
+	aoRegistrarContrato?: () => void
+	/** Uma ação do financiamento no ar: os dois botões desligam. */
+	enviandoFinanciamento?: boolean
+	/** O erro de uma ação da tela, no aviso flutuante (`mensagemDoErro`). */
+	erro?: string
 	aoAnexar?: () => void
 	/** O diálogo aberto, desenhado por cima da tela (TEUzt, wJ9yy, dpig6). */
 	dialogo?: ReactNode
@@ -117,11 +132,42 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					<>
 						<Painel titulo="Financiamento" subtitulo="O que o correspondente registrou">
 							{props.financiamento ? (
-								<ListaDados dados={props.financiamento} />
-							) : (
+								<>
+									<ListaDados dados={props.financiamento} />
+									{props.acoes.registrarContrato ? (
+										<div className="dwhub-pendencia" data-continua>
+											<Botao
+												variante="primario"
+												icone={Stamp}
+												desabilitado={props.enviandoFinanciamento}
+												aoClicar={props.aoRegistrarContrato}
+											>
+												Registrar contrato assinado
+											</Botao>
+										</div>
+									) : null}
+								</>
+							) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
 								<p className="dwhub-estado" role="status">
-									O correspondente ainda não abriu o processo na Caixa.
+									{props.semProcesso ?? 'O correspondente ainda não abriu o processo na Caixa.'}
 								</p>
+							) : (
+								<div className="dwhub-pendencia">
+									<p>
+										A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um
+										correspondente atribuído.
+									</p>
+									<Botao
+										variante="primario"
+										icone={FileCheck}
+										desabilitado={
+											props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento
+										}
+										aoClicar={props.aoSinalizarDocumentacao}
+									>
+										Documentação anexada
+									</Botao>
+								</div>
 							)}
 						</Painel>
 						{props.pendencia ? (
@@ -146,6 +192,11 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				</Painel>
 			</Colunas>
 			{props.dialogo}
+			{props.erro ? (
+				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+					{props.erro}
+				</p>
+			) : null}
 		</TelaHub>
 	)
 }

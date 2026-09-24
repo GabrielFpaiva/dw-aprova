@@ -167,6 +167,14 @@
 				"label": "B08.3 · Avisar o Dono"
 			},
 			{
+				"node": "zq3Jp",
+				"label": "B08.4 · Documentação anexada (sem processo)"
+			},
+			{
+				"node": "bLAhK",
+				"label": "B08.5 · Registrar contrato (contrato emitido)"
+			},
+			{
 				"node": "UpAcZ",
 				"label": "B09 · Documentos"
 			},

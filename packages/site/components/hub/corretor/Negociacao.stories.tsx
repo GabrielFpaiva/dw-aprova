@@ -19,7 +19,13 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 		dados: 'Reserva do Vale · T2 · 704  ·  R$ 342.000  ·  negociação iniciada em 18/08',
 		abaAtiva: 'JORNADA',
 		contagem: { documentos: 7, visitas: 2 },
-		acoes: { trocar: 'ligado', cancelar: 'ligado', avisarDesistencia: false },
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: false,
+		},
 		telefone: '83999994821',
 		passos: [
 			{ titulo: 'Interesse recebido', detalhe: '12/08', estado: 'feito' },
@@ -57,7 +63,13 @@ export const ContratoAssinado: StoryObj<typeof NegociacaoDoCorretor> = {
 	args: {
 		...Padrao.args,
 		etapa: { rotulo: 'Contrato assinado', tom: 'green' },
-		acoes: { trocar: 'oculto', cancelar: 'oculto', avisarDesistencia: true },
+		acoes: {
+			trocar: 'oculto',
+			cancelar: 'oculto',
+			avisarDesistencia: true,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: false,
+		},
 	},
 }
 
@@ -101,7 +113,13 @@ export const AvisandoDesistencia: StoryObj<typeof NegociacaoDoCorretor> = {
 export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
 	args: {
 		...Padrao.args,
-		acoes: { trocar: 'desligado', cancelar: 'desligado', avisarDesistencia: false },
+		acoes: {
+			trocar: 'desligado',
+			cancelar: 'desligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: false,
+		},
 		dicaDesligado:
 			'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
 	},
@@ -124,4 +142,48 @@ export const CancelandoComErro: StoryObj<typeof NegociacaoDoCorretor> = {
 /** Cliente sem telefone: o cabeçalho diz "sem telefone cadastrado" no lugar do WhatsApp. */
 export const SemTelefone: StoryObj<typeof NegociacaoDoCorretor> = {
 	args: { ...Padrao.args, telefone: null },
+}
+
+/** zq3Jp · B08.4: sem processo ainda, o painel do financiamento pede a sinalização (fase 1D). */
+export const SemProcesso: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'zq3Jp', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		etapa: SITUACAO_NEGOCIACAO.INICIADA,
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'ligado',
+			registrarContrato: false,
+		},
+		passos: (Padrao.args?.passos ?? []).map(p =>
+			p.titulo === 'Negociação iniciada'
+				? { ...p, estado: 'atual' as const }
+				: p.titulo === 'Financiamento em andamento'
+					? { ...p, detalhe: '—', estado: 'futuro' as const }
+					: p,
+		),
+		financiamento: null,
+		pendencia: null,
+	},
+}
+
+/** bLAhK · B08.5: o processo em contrato emitido, com "Registrar contrato assinado" abaixo dos dados. */
+export const ContratoEmitido: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'bLAhK', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: true,
+		},
+		financiamento: (Padrao.args?.financiamento ?? []).map(d =>
+			d.rotulo === 'Situação' ? { ...d, valor: 'Contrato emitido' } : d,
+		),
+		pendencia: null,
+	},
 }

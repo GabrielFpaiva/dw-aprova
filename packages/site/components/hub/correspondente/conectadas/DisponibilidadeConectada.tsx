@@ -3,6 +3,7 @@
 import { Pause } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { Disponibilidade } from '../Disponibilidade'
@@ -21,10 +22,22 @@ interface DisponibilidadeLida {
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-/** C06 ligada à API. Pausar e retomar é `PATCH /equipe/:id/disponibilidade`, no próprio registro. */
+/** O que `GET /notificacoes/preferencias` devolve (`PreferenciasSchema`, na API). */
+interface Preferencias {
+	emailPorTipo: Record<string, boolean>
+	frequencia: string
+}
+
+/**
+ * C06 ligada à API. Pausar e retomar é `PATCH /equipe/:id/disponibilidade`, no próprio registro.
+ * "Avisar por e-mail a cada novo processo" é a preferência `PROCESSO_ATRIBUIDO` da G04: o `PUT`
+ * manda o mapa inteiro que o `GET` trouxe, com essa chave invertida — a API exige todas.
+ */
 export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; id: string }) {
 	const leitura = useLeitura<DisponibilidadeLida>('/hub/correspondente/disponibilidade')
+	const preferencias = useLeitura<Preferencias>('/notificacoes/preferencias')
 	const [salvando, setSalvando] = useState(false)
+	const [erro, setErro] = useState<string | undefined>()
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
@@ -37,12 +50,41 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 	const d = leitura.dados
 	async function alternar() {
 		setSalvando(true)
+		setErro(undefined)
 		try {
 			await chamarApi(`/equipe/${id}/disponibilidade`, {
 				metodo: 'PATCH',
 				corpo: { disponivel: !d.disponivel },
 			})
 			leitura.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErro(e))
+		} finally {
+			setSalvando(false)
+		}
+	}
+
+	const avisarPorEmail =
+		preferencias.estado === 'pronta' ? (preferencias.dados.emailPorTipo.PROCESSO_ATRIBUIDO ?? null) : null
+	async function alternarAvisarPorEmail() {
+		if (preferencias.estado !== 'pronta') return
+		const atuais = preferencias.dados
+		setSalvando(true)
+		setErro(undefined)
+		try {
+			await chamarApi('/notificacoes/preferencias', {
+				metodo: 'PUT',
+				corpo: {
+					...atuais,
+					emailPorTipo: {
+						...atuais.emailPorTipo,
+						PROCESSO_ATRIBUIDO: !atuais.emailPorTipo.PROCESSO_ATRIBUIDO,
+					},
+				},
+			})
+			preferencias.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErro(e))
 		} finally {
 			setSalvando(false)
 		}
@@ -66,9 +108,11 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 						: 'da análise ao retorno da Caixa',
 			}}
 			disponivel={d.disponivel}
-			avisarPorEmail={null}
+			avisarPorEmail={avisarPorEmail}
+			aoAlternarAvisarPorEmail={alternarAvisarPorEmail}
 			foraDoHorario={null}
 			salvando={salvando}
+			erro={erro}
 			aoAlternarDisponivel={alternar}
 			maiorCarga={d.maiorCarga}
 			equipe={d.equipe.map(p => ({ ...p, iniciais: iniciaisDe(p.nome) }))}
