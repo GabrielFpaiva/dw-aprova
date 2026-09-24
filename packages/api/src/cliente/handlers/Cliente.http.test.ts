@@ -23,7 +23,8 @@ const CPF = '52998224725'
 
 const corretor: AuthenticatedUser = { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR }
 const outroCorretor: AuthenticatedUser = { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR }
-const admin: AuthenticatedUser = { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono: AuthenticatedUser = { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO }
 
 /**
  * O contrato do 409 da A14 (fase 1C da spec `2026-09-23-hub-sem-admin-design.md`), com o Router e
@@ -34,6 +35,7 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 	let app: Hono<HonoEnv>
 	let usuarioAtual: AuthenticatedUser | undefined
 	let existenteId: string
+	let clientes: ClienteRepository
 
 	beforeAll(async () => {
 		for (const registry of [
@@ -65,7 +67,7 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 			)
 
 		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
-		const clientes = container.resolve(ClienteRepository as any) as ClienteRepository
+		clientes = container.resolve(ClienteRepository as any) as ClienteRepository
 		const existente = Cliente.create({ cpf: CPF, corretorId: CORRETOR_ID, origem: 'HUB' })
 		await clientes.save(existente)
 		existenteId = existente.id.value
@@ -112,10 +114,27 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 		})
 	})
 
-	it('o administrador alcança todos: 409 com o id', async () => {
-		expect(await cadastrar(admin, { corretorId: OUTRO_CORRETOR })).toEqual({
-			status: 409,
-			body: { error: 'CLIENTE_JA_CADASTRADO', clienteId: existenteId },
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não cadastra: 403', async () => {
+		expect(await cadastrar(dono)).toEqual({
+			status: 403,
+			body: { error: 'NAO_AUTORIZADO' },
 		})
+	})
+
+	/**
+	 * `corretorId` saiu do `CadastrarClienteInputSchema` (fase 2A, hub-sem-admin): o corretor
+	 * responsável é sempre quem cadastra. Um `corretorId` estranho no corpo não erra — é só
+	 * ignorado, como qualquer outra chave que o schema não declara.
+	 */
+	it('corretorId estranho no corpo de um corretor é ignorado: o cliente nasce na carteira de quem cadastra', async () => {
+		const resposta = await cadastrar(corretor, {
+			cpf: '15350946056',
+			corretorId: OUTRO_CORRETOR,
+		})
+
+		expect(resposta.status).toBe(201)
+		const clienteId = (resposta.body as { clienteId: string }).clienteId
+		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 })
