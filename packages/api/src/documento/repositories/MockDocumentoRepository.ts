@@ -44,6 +44,12 @@ const noRecorte = (documento: Documento, recorte: RecorteDeDocumentos): boolean 
 @injectable()
 export class MockDocumentoRepository extends DocumentoRepository {
 	private readonly registros = new Map<string, Documento>()
+	/**
+	 * O `created_at` de cada documento, no relógio da aplicação, como o Drizzle grava. Estritamente
+	 * crescente, para dois `save` no mesmo milissegundo não empatarem e trocarem de ordem.
+	 */
+	private readonly criadoEm = new Map<string, number>()
+	private ultimoCriadoEm = 0
 
 	async findById(id: string): Promise<Documento | null> {
 		const guardado = this.registros.get(id)
@@ -90,20 +96,19 @@ export class MockDocumentoRepository extends DocumentoRepository {
 	}
 
 	/**
-	 * O mesmo pareamento do Drizzle (`devolucoesEmAberto`). "Criado em" é a ordem de inserção no
-	 * `Map` — `save` de um id que já existe mantém a posição, como o `created_at` de uma linha que
-	 * o upsert atualiza.
+	 * O mesmo pareamento do Drizzle (`devolucoesEmAberto`), com o `criadoEm` que o `save` registrou.
 	 */
 	async findDevolvidosEmAberto(recorte: RecorteDeDocumentos, pagina: Pagina): Promise<Documento[]> {
 		const todos = [...this.registros.values()]
 		const abertas = devolucoesEmAberto(
-			todos.map((d, ordem) => ({
+			todos.map(d => ({
 				id: d.id.value,
 				clienteId: d.clienteId.value,
 				tipo: d.tipo,
 				comNegociacao: d.negociacaoId !== null,
 				situacao: d.situacao,
-				criadoEm: ordem,
+				criadoEm: this.criadoEm.get(d.id.value) ?? 0,
+				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,
 			})),
 		)
 		const emAberto = todos.filter(
@@ -130,6 +135,10 @@ export class MockDocumentoRepository extends DocumentoRepository {
 	}
 
 	async save(documento: Documento): Promise<void> {
+		if (!this.criadoEm.has(documento.id.value)) {
+			this.ultimoCriadoEm = Math.max(Date.now(), this.ultimoCriadoEm + 1)
+			this.criadoEm.set(documento.id.value, this.ultimoCriadoEm)
+		}
 		this.registros.set(documento.id.value, copiar(documento))
 	}
 }

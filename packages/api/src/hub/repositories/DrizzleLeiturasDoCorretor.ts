@@ -60,9 +60,10 @@ async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 		com_negociacao: boolean
 		situacao: string
 		created_at: string | Date
+		revisado_em: string | Date | null
 	}>(sql`
 		select d.id, d.cliente_id, d.tipo::text as tipo, d.negociacao_id is not null as com_negociacao,
-			d.situacao::text as situacao, d.created_at
+			d.situacao::text as situacao, d.created_at, d.revisado_em
 		from documento d
 		where d.cliente_id in (${clientes})
 	`)
@@ -75,6 +76,7 @@ async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 				comNegociacao: r.com_negociacao,
 				situacao: r.situacao as SituacaoDocumento,
 				criadoEm: new Date(r.created_at).getTime(),
+				devolvidoEm: r.situacao === 'DEVOLVIDO' && r.revisado_em ? new Date(r.revisado_em).getTime() : null,
 			})),
 		),
 	]

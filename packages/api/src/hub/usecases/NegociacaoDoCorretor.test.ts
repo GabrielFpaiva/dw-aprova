@@ -180,6 +180,43 @@ describe('hub · B08 negociação do corretor', () => {
 	})
 
 	/** Fora da negociação ativa não há onde reanexar: o devolvido do onboarding não é pendência dela. */
+	/**
+	 * Review do Codex no #69: a correção do onboarding é da negociação ativa. A B08 de uma negociação
+	 * antiga do mesmo cliente (outro corretor) não a mostra — o "Anexar documento" dali associaria o
+	 * reenvio à negociação errada.
+	 */
+	it('a correção do onboarding aparece só na B08 da negociação ativa, não na da antiga', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
+		const antiga = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: OUTRO_CORRETOR,
+			etapa: 'CANCELADA',
+			encerradaEm: diasAtras(10),
+			motivoEncerramento: 'cliente desistiu',
+		})
+		const ativa = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'RG_CPF',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Foto cortada.',
+		})
+		const corretorAntigo = {
+			usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
+		}
+
+		expect((await ler(ativa.id)).pendencia?.texto).toBe('Foto cortada.')
+		expect((await ler(antiga.id, corretorAntigo)).pendencia).toBeNull()
+	})
+
 	it('com a negociação encerrada, o devolvido do onboarding não é pendência', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
 		const encerrada = await criarNegociacao({

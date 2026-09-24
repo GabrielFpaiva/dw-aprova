@@ -235,6 +235,32 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 			])
 		})
 
+		/**
+		 * Review do Codex no #69: conta o momento da devolução (`revisado_em`), não a criação do
+		 * devolvido. O anexo que chegou antes de o correspondente devolver não corrige aquela devolução.
+		 */
+		it('anexo na negociação antes da devolução não a fecha', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const doOnboarding = criar({ negociacaoId: null, origem: OrigemDocumento.APP, anexadoPor: null })
+			doOnboarding.confirmarEnvio()
+			await repo.save(doOnboarding)
+
+			const antes = criar()
+			antes.confirmarEnvio()
+			await repo.save(antes)
+			await Bun.sleep(5)
+
+			const lido = await repo.findById(doOnboarding.id.value)
+			lido?.devolver(CORRETOR_ID, 'ilegível')
+			if (lido) await repo.save(lido)
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				doOnboarding.id.value,
+			])
+			// "Depois da devolução, fecha" é o teste do reenvio acima; aqui o índice de vivos do par da
+			// negociação recusaria um segundo anexo enquanto o `antes` está em revisão.
+		})
+
 		it('duas devoluções e um reenvio: fecha só a mais antiga', async () => {
 			const repo = repositorio()
 			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }

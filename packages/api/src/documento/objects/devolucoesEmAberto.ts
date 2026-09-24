@@ -8,8 +8,13 @@ export interface DocumentoNaLinhaDoTempo {
 	/** Com negociação, é anexo do corretor — o único caminho de reenvio (`IniciarAnexo`). */
 	comNegociacao: boolean
 	situacao: SituacaoDocumento
-	/** Quando a linha nasceu (`created_at`); no Mock, a ordem de inserção. */
+	/** Quando a linha nasceu (`created_at`, no relógio da aplicação). */
 	criadoEm: number
+	/**
+	 * Quando virou `DEVOLVIDO` (`revisado_em`), no mesmo relógio de `criadoEm`. Nulo fora do
+	 * devolvido, ou em linha antiga sem a data; aí vale `criadoEm`.
+	 */
+	devolvidoEm: number | null
 }
 
 /**
@@ -26,7 +31,9 @@ const REENVIO: ReadonlySet<SituacaoDocumento> = new Set([
  * Os ids das devoluções ainda **em aberto** — a correção pedida que o corretor não reanexou.
  *
  * Pareamento um a um, por cliente e tipo, em ordem de `(criadoEm, id)`: cada reenvio fecha a
- * devolução mais antiga ainda aberta criada antes dele. Reenvio é documento **com negociação**: o
+ * devolução mais antiga ainda aberta **cujo momento de devolução (`devolvidoEm`) não é posterior à
+ * criação dele**. Documento anexado antes de o correspondente devolver não corrige aquela devolução
+ * (review do Codex no #69): foi anexado sem saber dela. Reenvio é documento **com negociação**: o
  * do onboarding nunca conta, porque o onboarding pede quatro contracheques do mesmo tipo
  * (`QUANTIDADE_NO_ONBOARDING`) — sem essa regra, devolvido o primeiro, os outros três o fechariam
  * na hora. E um reenvio fecha uma devolução só: duas devoluções pedem dois reenvios.
@@ -48,12 +55,16 @@ export function devolucoesEmAberto(documentos: readonly DocumentoNaLinhaDoTempo[
 		const ordenada = [...linha].sort(
 			(a, b) => a.criadoEm - b.criadoEm || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
 		)
-		const fila: string[] = []
-		for (const documento of ordenada) {
-			if (documento.comNegociacao && REENVIO.has(documento.situacao)) fila.shift()
-			if (documento.situacao === SituacaoDocumento.DEVOLVIDO) fila.push(documento.id)
+		const devolucoes = ordenada.filter(d => d.situacao === SituacaoDocumento.DEVOLVIDO)
+		const reenvios = ordenada.filter(d => d.comNegociacao && REENVIO.has(d.situacao))
+		const fechadas = new Set<string>()
+		for (const reenvio of reenvios) {
+			const alvo = devolucoes.find(
+				d => !fechadas.has(d.id) && d.id !== reenvio.id && (d.devolvidoEm ?? d.criadoEm) <= reenvio.criadoEm,
+			)
+			if (alvo) fechadas.add(alvo.id)
 		}
-		for (const id of fila) abertas.add(id)
+		for (const d of devolucoes) if (!fechadas.has(d.id)) abertas.add(d.id)
 	}
 	return abertas
 }

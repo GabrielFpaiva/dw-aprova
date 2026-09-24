@@ -500,6 +500,17 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).not.toContain(id)
 		})
 
+		/** O anexo que já estava na negociação quando o correspondente devolveu não corrige a devolução. */
+		it('devolvido depois de um anexo na negociação, continua na fila do corretor', async () => {
+			const id = await doOnboarding(TipoDocumento.RG_CPF)
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await Bun.sleep(5)
+
+			await devolver(id, 'foto cortada')
+
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
+		})
+
 		it('devolvido, vira tarefa do corretor e volta pela negociação', async () => {
 			const id = await doOnboarding(TipoDocumento.RG_CPF)
 			await devolver(id, 'foto cortada')

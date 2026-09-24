@@ -167,6 +167,7 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				negociacaoId: documentoTable.negociacaoId,
 				situacao: documentoTable.situacao,
 				createdAt: documentoTable.createdAt,
+				revisadoEm: documentoTable.revisadoEm,
 			})
 			.from(documentoTable)
 			.where(inArray(documentoTable.clienteId, [...new Set(candidatas.map(c => c.clienteId))]))
@@ -178,6 +179,7 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				comNegociacao: l.negociacaoId !== null,
 				situacao: l.situacao as SituacaoDocumento,
 				criadoEm: l.createdAt.getTime(),
+				devolvidoEm: l.revisadoEm?.getTime() ?? null,
 			})),
 		)
 
@@ -233,6 +235,12 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				tentativa: entity.tentativa,
 				anexadoPor: entity.anexadoPor?.value ?? null,
 				enviadoEm: entity.enviadoEm,
+				/**
+				 * `created_at` no relógio da aplicação, o mesmo de `revisado_em` (`Documento.devolver`):
+				 * o pareamento de devolução e reenvio compara os dois, e o `defaultNow()` do banco é
+				 * outro relógio. Só no insert — o update do upsert não toca.
+				 */
+				createdAt: new Date(),
 				...valores,
 			})
 			.onConflictDoUpdate({ target: documentoTable.id, set: valores })

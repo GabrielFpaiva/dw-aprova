@@ -19,6 +19,7 @@ const doc = (
 		comNegociacao,
 		situacao,
 		criadoEm: sequencia,
+		devolvidoEm: situacao === SituacaoDocumento.DEVOLVIDO ? sequencia : null,
 		...parcial,
 	}
 }
@@ -41,6 +42,19 @@ describe('devolucoesEmAberto', () => {
 		const reenvio = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true)
 
 		expect([...devolucoesEmAberto([reenvio, segunda, primeira])]).toEqual([segunda.id])
+	})
+
+	/**
+	 * Review do Codex no #69: o que conta é o momento da devolução, não a criação do devolvido. O
+	 * anexo que chegou antes de o correspondente devolver não corrige nada.
+	 */
+	it('anexo criado depois do documento, mas antes da devolução, não fecha; depois dela, fecha', () => {
+		const devolvido = doc(SituacaoDocumento.DEVOLVIDO, false, { criadoEm: 10, devolvidoEm: 30 })
+		const antes = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true, { criadoEm: 20 })
+		const depois = doc(SituacaoDocumento.AGUARDANDO_REVISAO, true, { criadoEm: 40 })
+
+		expect([...devolucoesEmAberto([devolvido, antes])]).toEqual([devolvido.id])
+		expect([...devolucoesEmAberto([devolvido, antes, depois])]).toEqual([])
 	})
 
 	it('reenvio anterior à devolução não a fecha', () => {
