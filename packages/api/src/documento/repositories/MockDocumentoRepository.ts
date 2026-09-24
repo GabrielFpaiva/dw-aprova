@@ -3,7 +3,7 @@ import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
-import { DocumentoRepository } from './DocumentoRepository'
+import { DocumentoRepository, type RecorteDeDocumentos } from './DocumentoRepository'
 
 /**
  * Copia na escrita e na leitura, pelo caminho do `restore` — o mesmo que o Drizzle percorre
@@ -33,6 +33,12 @@ const copiar = (documento: Documento): Documento =>
 /** `null` é o onboarding, e é um valor de igualdade como outro qualquer aqui. */
 const mesmaNegociacao = (documento: Documento, negociacaoId: string | null): boolean =>
 	(documento.negociacaoId?.value ?? null) === negociacaoId
+
+/** O mesmo recorte de dois ramos do Drizzle: pela negociação, ou, sem ela, pelo cliente. */
+const noRecorte = (documento: Documento, recorte: RecorteDeDocumentos): boolean =>
+	documento.negociacaoId === null
+		? recorte.clienteIdsDoOnboarding.includes(documento.clienteId.value)
+		: recorte.negociacaoIds.includes(documento.negociacaoId.value)
 
 @injectable()
 export class MockDocumentoRepository extends DocumentoRepository {
@@ -73,16 +79,11 @@ export class MockDocumentoRepository extends DocumentoRepository {
 		situacoes: SituacaoDocumento[],
 		pagina: Pagina,
 		_tx?: Transaction,
-		negociacaoIds?: string[],
+		recorte?: RecorteDeDocumentos,
 	): Promise<Documento[]> {
 		const filtrados = [...this.registros.values()]
 			.reverse()
-			.filter(
-				d =>
-					situacoes.includes(d.situacao) &&
-					(negociacaoIds === undefined ||
-						(d.negociacaoId !== null && negociacaoIds.includes(d.negociacaoId.value))),
-			)
+			.filter(d => situacoes.includes(d.situacao) && (recorte === undefined || noRecorte(d, recorte)))
 
 		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
 	}

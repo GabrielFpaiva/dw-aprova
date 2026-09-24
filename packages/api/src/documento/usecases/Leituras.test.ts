@@ -480,5 +480,15 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			const { error } = await tryCatchAsync(() => aprovar(id))
 			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 		})
+
+		it('entra na fila de revisão do correspondente da negociação ativa, e só na dele', async () => {
+			const id = await doOnboarding()
+
+			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).toContain(id)
+			expect((await listarParaRevisao(outroCorrespondente)).documentos.map(d => d.id)).not.toContain(id)
+
+			await encerrarANegociacao()
+			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).not.toContain(id)
+		})
 	})
 })

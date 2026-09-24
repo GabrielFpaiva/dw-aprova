@@ -6,6 +6,7 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	NEGOCIACAO_ID,
+	PAGINA_INTEIRA,
 	semearCliente,
 	semearCorretores,
 	semearNegociacao,
@@ -13,11 +14,12 @@ import {
 	TABELAS,
 	truncar,
 } from '@test/support'
-import type { DocumentoRepository } from './DocumentoRepository'
+import type { DocumentoRepository, RecorteDeDocumentos } from './DocumentoRepository'
 import { DrizzleDocumentoRepository } from './DrizzleDocumentoRepository'
 import { MockDocumentoRepository } from './MockDocumentoRepository'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const OUTRO_CLIENTE = '6d1e9f42-8a3b-4c75-9e20-5b7a3d1f8c46'
 
 const criar = (parcial: Partial<Parameters<typeof Documento.criar>[0]> = {}) =>
 	Documento.criar({
@@ -109,6 +111,50 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 			expect(await repo.findVivoDoTipo(CLIENTE_ID, TipoDocumento.CONTRACHEQUE, NEGOCIACAO_ID)).toBeNull()
 			expect(await repo.findVivoDoTipo(CLIENTE_ID, TipoDocumento.CONTRACHEQUE, null)).not.toBeNull()
 		})
+
+		it('a fila de revisão recorta pela negociação e, sem negociação, pelo cliente', async () => {
+			const repo = repositorio()
+			const onboarding = (clienteId: string) =>
+				criar({
+					clienteId,
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					anexadoPor: null,
+				})
+			const daNegociacao = criar()
+			const doCliente = onboarding(CLIENTE_ID)
+			const deOutroCliente = onboarding(OUTRO_CLIENTE)
+			for (const documento of [daNegociacao, doCliente, deOutroCliente]) {
+				documento.confirmarEnvio()
+				await repo.save(documento)
+			}
+
+			const fila = async (recorte?: RecorteDeDocumentos) =>
+				(
+					await repo.findPorSituacao(
+						[SituacaoDocumento.AGUARDANDO_REVISAO],
+						PAGINA_INTEIRA,
+						undefined,
+						recorte,
+					)
+				)
+					.map(d => d.id.value)
+					.sort()
+
+			expect(await fila({ negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] })).toEqual(
+				[daNegociacao.id.value, doCliente.id.value].sort(),
+			)
+			expect(await fila({ negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [] })).toEqual([
+				daNegociacao.id.value,
+			])
+			// O cliente na lista não traz o documento da negociação dele: esse ramo é só do onboarding.
+			expect(await fila({ negociacaoIds: [], clienteIdsDoOnboarding: [CLIENTE_ID] })).toEqual([
+				doCliente.id.value,
+			])
+			expect(await fila({ negociacaoIds: [], clienteIdsDoOnboarding: [] })).toEqual([])
+			expect(await fila()).toHaveLength(3)
+		})
 	})
 }
 
@@ -121,6 +167,7 @@ contrato(
 		await truncar(TABELAS)
 		await semearCorretores()
 		await semearCliente()
+		await semearCliente(OUTRO_CLIENTE, '15350946056')
 		await semearUnidade(UNIDADE)
 		await semearNegociacao(UNIDADE)
 	},

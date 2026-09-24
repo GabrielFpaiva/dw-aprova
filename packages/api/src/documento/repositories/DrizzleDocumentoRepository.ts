@@ -5,9 +5,9 @@ import { db } from '@shared/db/drizzle'
 import { documento as documentoTable, SITUACOES_NAO_VIVAS } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, max, notInArray, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { DocumentoRepository } from './DocumentoRepository'
+import { DocumentoRepository, type RecorteDeDocumentos } from './DocumentoRepository'
 
 type Row = typeof documentoTable.$inferSelect
 
@@ -42,6 +42,27 @@ const NAO_VIVAS = [...SITUACOES_NAO_VIVAS]
  */
 const daNegociacao = (negociacaoId: string | null) =>
 	negociacaoId === null ? isNull(documentoTable.negociacaoId) : eq(documentoTable.negociacaoId, negociacaoId)
+
+/** Recorte sem nenhum id: a fila é vazia, e não se pergunta ao banco. */
+const recorteVazio = (recorte: RecorteDeDocumentos) =>
+	recorte.negociacaoIds.length === 0 && recorte.clienteIdsDoOnboarding.length === 0
+
+/**
+ * Os dois ramos de `RecorteDeDocumentos`. O ramo sem ids fica de fora do `or` — `inArray` com
+ * lista vazia não é o "nenhum" que a fila quer dizer em todas as versões do Drizzle.
+ */
+const noRecorte = (recorte: RecorteDeDocumentos) =>
+	or(
+		recorte.negociacaoIds.length > 0
+			? inArray(documentoTable.negociacaoId, [...recorte.negociacaoIds])
+			: undefined,
+		recorte.clienteIdsDoOnboarding.length > 0
+			? and(
+					isNull(documentoTable.negociacaoId),
+					inArray(documentoTable.clienteId, [...recorte.clienteIdsDoOnboarding]),
+				)
+			: undefined,
+	)
 
 @injectable()
 export class DrizzleDocumentoRepository extends DocumentoRepository {
@@ -95,25 +116,20 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		return rows.map(toEntity)
 	}
 
-	/** A fila da tela 46. */
+	/** A fila de revisão (C03). Sem recorte, a do administrador geral. */
 	async findPorSituacao(
 		situacoes: SituacaoDocumento[],
 		pagina: Pagina,
 		tx?: Transaction,
-		negociacaoIds?: string[],
+		recorte?: RecorteDeDocumentos,
 	): Promise<Documento[]> {
-		if (situacoes.length === 0 || negociacaoIds?.length === 0) return []
+		if (situacoes.length === 0 || (recorte && recorteVazio(recorte))) return []
 
 		const conn = tx ?? db
 		const rows = await conn
 			.select()
 			.from(documentoTable)
-			.where(
-				and(
-					inArray(documentoTable.situacao, situacoes),
-					negociacaoIds === undefined ? undefined : inArray(documentoTable.negociacaoId, negociacaoIds),
-				),
-			)
+			.where(and(inArray(documentoTable.situacao, situacoes), recorte ? noRecorte(recorte) : undefined))
 			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
