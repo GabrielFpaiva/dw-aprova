@@ -39,7 +39,8 @@ export const DADOS_POR_ACAO = {
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	// negociação
-	iniciar_negociacao: z.object({ unidadeId: z.string(), correspondenteId: z.string().nullable() }),
+	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
+	iniciar_negociacao: z.object({ unidadeId: z.string() }),
 	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
@@ -50,6 +51,12 @@ export const DADOS_POR_ACAO = {
 		processoId: z.string().nullable(),
 	}),
 	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
+	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
+	sinalizar_documentacao_anexada: z.object({
+		processoId: z.string(),
+		correspondenteId: z.string(),
+		atribuido: z.boolean(),
+	}),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),

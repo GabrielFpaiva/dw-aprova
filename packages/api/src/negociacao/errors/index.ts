@@ -12,3 +12,10 @@ export type ApplicationErrors =
 	 * cancelar e abrir outra negociação. Cobrada na troca direta e na aprovação de pedido antigo.
 	 */
 	| 'ETAPA_NAO_ADMITE_TROCA'
+	/**
+	 * Fase 1D: o passo comercial não leva `INICIADA → FINANCIAMENTO_EM_ANDAMENTO`. Quem leva é a
+	 * sinalização "documentação anexada" (`conducao/usecases/SinalizarDocumentacaoAnexada`), que
+	 * atribui o correspondente e abre o processo na Caixa. Sem ela, a negociação chegaria ao
+	 * financiamento sem processo e sem ninguém para trabalhá-lo.
+	 */
+	| 'FINANCIAMENTO_SO_PELA_SINALIZACAO'

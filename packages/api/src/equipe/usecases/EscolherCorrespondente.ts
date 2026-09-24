@@ -17,10 +17,11 @@ export const EscolherCorrespondenteOutputSchema = z.object({
 /**
  * Quem recebe o próximo processo de financiamento.
  *
- * **Não tem rota, e nem por isso é público.** Quem chama é o usecase da negociação, passando
- * o `ctx` que recebeu — a atribuição é disparada pela negociação, não por uma tela de
- * equipe. `papeis` fica indefinido, o que no `Handler` significa "basta estar autenticado":
- * quem inicia a negociação é o corretor, e é a negociação que decide se ele podia.
+ * **Não tem rota, e nem por isso é público.** Quem chama é a sinalização "documentação
+ * anexada" (`conducao/usecases/SinalizarDocumentacaoAnexada`, fase 1D), passando o `ctx` que
+ * recebeu — a atribuição é disparada pela sinalização, não por uma tela de equipe. `papeis` fica
+ * indefinido, o que no `Handler` significa "basta estar autenticado": quem sinaliza é o
+ * corretor, e é a sinalização que decide se ele podia.
  *
  * É por isto que a permissão vive no `Handler` e não na rota. Não há rota onde colocá-la.
  */
@@ -30,7 +31,7 @@ export class EscolherCorrespondente extends Handler<
 	typeof EscolherCorrespondenteOutputSchema
 > {
 	readonly name = 'escolher_correspondente'
-	/** Só lê e sorteia; quem grava a atribuição — e o evento — é `iniciar_negociacao`. */
+	/** Só lê e sorteia; quem grava a atribuição — e o evento — é `sinalizar_documentacao_anexada`. */
 	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = EscolherCorrespondenteInputSchema
 	readonly outputSchema = EscolherCorrespondenteOutputSchema
@@ -47,9 +48,9 @@ export class EscolherCorrespondente extends Handler<
 		const candidatos = await this.usuarioRepository.findCorrespondentesDisponiveis(ctx.tx)
 
 		/**
-		 * Estado real, não exceção esquecida. A negociação segue sem atribuição e entra na
-		 * fila de decisão do administrador — atribuir a alguém inativo para "não travar"
-		 * mandaria o processo para quem não vai olhar para ele.
+		 * Estado real, não exceção esquecida. A sinalização recusa e nada muda, e ninguém é
+		 * avisado: o corretor tenta de novo quando houver alguém disponível — atribuir a alguém
+		 * inativo para "não travar" mandaria o processo para quem não vai olhar para ele.
 		 */
 		if (candidatos.length === 0) {
 			throw new BaseError<ApplicationErrors>('SEM_CORRESPONDENTE_DISPONIVEL')

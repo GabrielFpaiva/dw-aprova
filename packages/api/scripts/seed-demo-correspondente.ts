@@ -1,57 +1,104 @@
 /**
  * Popula um `Financiamento`/`ProcessoCaixa` completo de demonstração para as telas do Hub do
- * correspondente (branch `feat/hub-correspondente`): um empreendimento + unidade, um cliente,
- * o funil de interesse até negociação, o processo Caixa aberto e atribuído ao correspondente
- * de teste, uma simulação, um retorno de exigência, e um `Documento` real em
- * `AGUARDANDO_REVISAO` com arquivo de verdade no Storage (não só a linha no banco).
+ * correspondente: um empreendimento + unidade, um cliente na carteira de um corretor de demo, o
+ * funil de interesse até negociação, `RG_CPF` e `COMPROVANTE_RESIDENCIA` anexados de verdade
+ * (arquivo no Storage, não só a linha no banco), a sinalização "documentação anexada" — que
+ * atribui o correspondente e abre o processo Caixa —, uma simulação e um retorno de exigência.
+ *
+ * **Por que a demo tem um corretor próprio.** Desde a fase 1D a negociação nasce sem
+ * correspondente, e quem o atribui, junto com o processo, é a sinalização do corretor
+ * (`SinalizarDocumentacaoAnexada`, só `CORRETOR`, e só na própria carteira). Para percorrer o
+ * fluxo real sem fingir papel nem corrigir `correspondente_id` direto no banco, o cliente e o
+ * interesse ficam na carteira de uma conta de corretor fixa, criada aqui como o
+ * `seed-usuario-teste.ts` cria: conta no Auth com `app_metadata.papel` e perfil em `usuario`
+ * com o mesmo id.
+ *
+ * **Idempotente.** Rodar de novo não duplica nada: o corretor tem id e e-mail fixos, o cliente
+ * tem CPF fixo, e cada passo procura o que já existe (empreendimento pelo nome, unidade pela
+ * localização, negociação ativa do cliente, documento vivo do tipo, processo vivo da negociação,
+ * etapa do processo) antes de criar. Uma execução que caiu no meio continua de onde parou.
  *
  * Roda os usecases in-process, com um container tsyringe montado à mão (nada de `TestBed`,
  * que faz `TRUNCATE` — aqui o banco é o remoto compartilhado e os dados são para ficar).
+ *
+ * **Só age como o correspondente de teste.** A sinalização escolhe por menor carga, com sorteio no
+ * empate. Antes de sinalizar, o script lê os candidatos e a carga pelas mesmas portas de
+ * `EscolherCorrespondente` e aborta se o correspondente de teste não for o único com a menor carga.
+ * Depois de sinalizar, confere quem ficou com a negociação e para ali se não for ele. O script
+ * nunca conduz o processo de outro correspondente.
+ *
+ * Pré-requisito: a migration `0033_processo_atribuido` (valor `PROCESSO_ATRIBUIDO` do enum
+ * `tipo_notificacao`) aplicada no banco. Sem ela, o aviso que a sinalização grava falha.
  *
  * Uso, a partir de `packages/api`:
  *   bun --env-file=../../.env scripts/seed-demo-correspondente.ts
  */
 import 'reflect-metadata'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
-import { IdentificarCliente } from '@cliente/usecases'
+import { ClienteRepository } from '@cliente/repositories'
+import { CadastrarCliente } from '@cliente/usecases'
+import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
+import { SinalizarDocumentacaoAnexada } from '@conducao/usecases'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { DocumentoRepository } from '@documento/repositories'
 import { ConfirmarAnexo, IniciarAnexo } from '@documento/usecases'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { CriarEmpreendimento, CriarUnidade } from '@estoque/usecases'
+import { EtapaProcesso } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
-	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
 } from '@financiamento/usecases'
+import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
+import { InteresseRepository } from '@interesse/repositories'
 import { AvancarInteresse, RegistrarInteresse } from '@interesse/usecases'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { NegociacaoRepository } from '@negociacao/repositories'
 import { IniciarNegociacao } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { pool } from '@shared/db/drizzle/client'
-import { negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
 import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { registerAll } from '@shared/types/Registry'
-import { eq, sql } from 'drizzle-orm'
-import { container as rootContainer } from 'tsyringe-neo'
+import { sql } from 'drizzle-orm'
+import { type InjectionToken, container as rootContainer } from 'tsyringe-neo'
 
 // --- Contas de teste já existentes (ver instruções da task; não recriar) -------------------
+// O admin só cadastra o estoque, que é trabalho de administrador de imóveis; nada do fluxo
+// do cliente passa por ele.
 const ADMIN_ID = '2f2e5fa6-08e8-461b-aa56-161ab7faa571'
 const ADMIN_EMAIL = 'teste.hub@dwaprova.dev'
-const CORRESPONDENTE_ID = 'cfad77e8-237f-4611-9b34-d2a456c9ed48'
-const CORRESPONDENTE_EMAIL = 'correspondente.teste@dwaprova.dev'
+const CORRESPONDENTE_TESTE_ID = 'cfad77e8-237f-4611-9b34-d2a456c9ed48'
+const CORRESPONDENTE_TESTE_EMAIL = 'correspondente.teste@dwaprova.dev'
 const SENHA = 'SenhaMock#12345'
 
+// --- Conta de demo criada (ou reaproveitada) por este script --------------------------------
+const CORRETOR_ID = '7c3e9d2a-5b1f-4e8a-9c6d-0d3e4a5b6c7d'
+const CORRETOR_EMAIL = 'corretor.demo@dwaprova.dev'
+
+// --- Dados fixos da demo: são eles que fazem a segunda execução achar a primeira -----------
+const NOME_EMPREENDIMENTO = 'Residencial Demo Correspondente'
+/** Bloco `E`: as execuções antigas, não idempotentes, criavam unidades no bloco `D` com número sorteado. */
+const BLOCO = 'E'
+const NUMERO = '101'
+
 const ctxAdmin: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.ADMIN_GERAL } }
-const ctxCorrespondente: ExecutionContext = {
-	usuario: { id: CORRESPONDENTE_ID, email: CORRESPONDENTE_EMAIL, papel: Papel.CORRESPONDENTE },
+const ctxCorretor: ExecutionContext = {
+	usuario: { id: CORRETOR_ID, email: CORRETOR_EMAIL, papel: Papel.CORRETOR },
 }
 
 // --- CPF com dígito verificador válido (mesmo algoritmo de `shared/objects/CPF.ts`) --------
@@ -61,192 +108,120 @@ function digitoVerificador(digitos: number[], pesoInicial: number): number {
 	const resto = (soma * 10) % 11
 	return resto === 10 ? 0 : resto
 }
-function gerarCpfValido(): string {
-	// Nove dígitos aleatórios, não todos iguais (a regra rejeita CPF repetido, ex. 111.111.111-11).
-	let base: number[]
-	do {
-		base = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10))
-	} while (base.every(d => d === base[0]))
-	const d1 = digitoVerificador(base, 10)
-	const d2 = digitoVerificador([...base, d1], 11)
-	return [...base, d1, d2].join('')
+/** Base fixa, não sorteada: o CPF é a chave pela qual a segunda execução acha o cliente. */
+function cpfComDigitos(base: string): string {
+	const digitos = [...base].map(Number)
+	const d1 = digitoVerificador(digitos, 10)
+	const d2 = digitoVerificador([...digitos, d1], 11)
+	return [...digitos, d1, d2].join('')
 }
+const CPF_DEMO = cpfComDigitos('471902583')
 
 // --- Container manual (repositórios Drizzle reais, storage real, e-mail mockado) -----------
-// `integration` usa Drizzle real e `SupabaseDocumentoStorage` real nos três domínios que
-// importam; o único ponto onde diverge de `real` é o `EmailProvider` (Mock em vez de Resend) —
-// exatamente o que este script quer: grava de verdade, não dispara e-mail de verdade.
+// `integration` usa Drizzle real e `SupabaseDocumentoStorage` real nos domínios que importam; o
+// único ponto onde diverge de `real` é o `EmailProvider` (Mock em vez de Resend) e o bureau de
+// crédito (Mock, cenário `LIBERA` por padrão) — exatamente o que este script quer: grava de
+// verdade, não dispara e-mail nem consulta paga.
 const container = rootContainer.createChildContainer()
 for (const registry of [
 	SHARED_REGISTRY,
 	CLIENTE_REGISTRY,
+	CONDUCAO_REGISTRY,
+	CREDITO_REGISTRY,
 	DOCUMENTO_REGISTRY,
 	EQUIPE_REGISTRY,
 	ESTOQUE_REGISTRY,
 	FINANCIAMENTO_REGISTRY,
 	INTERESSE_REGISTRY,
+	JORNADA_REGISTRY,
+	LEAD_REGISTRY,
 	NEGOCIACAO_REGISTRY,
 ]) {
 	registerAll(container, registry.integration)
 }
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
+/** Repositório é token abstrato, que o `InjectionToken` do tsyringe não aceita: o mesmo cast dos testes. */
+function repositorio<T>(token: abstract new (...args: never[]) => T): T {
+	return container.resolve(token as unknown as InjectionToken<T>)
+}
+
 async function main() {
+	// 0. Corretor de demo (Auth + `usuario`), reaproveitado se já existir.
+	await garantirCorretorDemo()
+
 	// 1. Empreendimento + unidade disponível.
-	const criarEmpreendimento = container.resolve(CriarEmpreendimento)
-	const { id: empreendimentoId } = await criarEmpreendimento.execute(
-		{
-			nome: 'Residencial Demo Correspondente',
-			endereco: {
-				logradouro: 'Rua Deputado José Sinval',
-				numero: '450',
-				bairro: 'Bancários',
-				cidade: 'João Pessoa',
-				uf: 'PB',
-				cep: '58051-900',
-			},
-			descricao: 'Empreendimento de demonstração para o Hub do correspondente.',
-			caracteristicas: ['Piscina', 'Portaria 24h'],
-			galeria: [],
-		},
-		ctxAdmin,
-	)
-	console.log(`empreendimento criado: ${empreendimentoId}`)
+	const unidadeId = await garantirUnidade()
 
-	const criarUnidade = container.resolve(CriarUnidade)
-	const { unidade } = await criarUnidade.execute(
-		{
-			empreendimentoId,
-			bloco: 'D',
-			numero: `${Math.floor(100 + Math.random() * 800)}`,
-			andar: 3,
-			planta: '2Q',
-			quartos: 2,
-			metragem: 48,
-			valor: '280000.00',
-		},
-		ctxAdmin,
-	)
-	console.log(`unidade criada: ${unidade.id} (${unidade.bloco}/${unidade.numero})`)
+	// 2. Cliente na carteira do corretor de demo — o cadastro do Hub, feito pelo próprio corretor.
+	const clienteId = await garantirCliente()
 
-	// 2. Cliente por CPF.
-	const identificarCliente = container.resolve(IdentificarCliente)
-	const cpf = gerarCpfValido()
-	const { clienteId } = await identificarCliente.execute({ cpf }, {})
-	console.log(`cliente identificado: ${clienteId} (cpf ${cpf})`)
+	// 3–5. Interesse, funil e negociação — pulados se o cliente já tem negociação ativa.
+	const negociacoes = repositorio(NegociacaoRepository)
+	const ativa = await negociacoes.findAtivaDoCliente(clienteId)
+	let negociacaoId: string
+	if (ativa) {
+		negociacaoId = ativa.id.value
+		console.log(`negociação ativa reaproveitada: ${negociacaoId} (etapa ${ativa.etapa})`)
+	} else {
+		const interesseId = await garantirInteresse(clienteId, unidadeId)
 
-	// 3. Interesse.
-	const registrarInteresse = container.resolve(RegistrarInteresse)
-	const { id: interesseId } = await registrarInteresse.execute({ unidadeId: unidade.id }, { clienteId })
-	console.log(`interesse registrado: ${interesseId}`)
+		// Avança até UNIDADE_ESCOLHIDA, de onde estiver: RECEBIDO -> CONTATO_REALIZADO -> VISITA_AGENDADA -> UNIDADE_ESCOLHIDA.
+		const avancarInteresse = container.resolve(AvancarInteresse)
+		const interesses = repositorio(InteresseRepository)
+		let estado = (await interesses.findById(interesseId))?.estado
+		while (estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
+			;({ estado } = await avancarInteresse.execute({ id: interesseId }, ctxCorretor))
+			console.log(`interesse avançado: ${estado}`)
+		}
 
-	// 4. Avança RECEBIDO -> CONTATO_REALIZADO -> VISITA_AGENDADA -> UNIDADE_ESCOLHIDA.
-	const avancarInteresse = container.resolve(AvancarInteresse)
-	for (let i = 0; i < 3; i++) {
-		const { estado } = await avancarInteresse.execute({ id: interesseId }, ctxAdmin)
-		console.log(`interesse avançado: ${estado}`)
+		// A negociação nasce sem correspondente; quem o atribui é a sinalização, mais abaixo.
+		const iniciarNegociacao = container.resolve(IniciarNegociacao)
+		;({ id: negociacaoId } = await iniciarNegociacao.execute({ interesseId }, ctxCorretor))
+		console.log(`negociação iniciada: ${negociacaoId}`)
 	}
 
-	// 5. Garante que o correspondente de teste está disponível para o rodízio.
-	await db.execute(sql`update usuario set disponivel = true where id = ${CORRESPONDENTE_ID}`)
-
-	// 6. Inicia a negociação — dispara `EscolherCorrespondente` internamente.
-	const iniciarNegociacao = container.resolve(IniciarNegociacao)
-	const negociacaoResult = await iniciarNegociacao.execute({ interesseId }, ctxAdmin)
-	const negociacaoId = negociacaoResult.id
-	console.log(
-		`negociação iniciada: ${negociacaoId} (correspondente escolhido: ${negociacaoResult.correspondenteId})`,
+	// 6. A documentação obrigatória da sinalização, anexada pelo corretor como o Hub faz.
+	const documentoId = await garantirAnexo(negociacaoId, clienteId, TipoDocumento.RG_CPF, 'rg-cpf.pdf')
+	await garantirAnexo(
+		negociacaoId,
+		clienteId,
+		TipoDocumento.COMPROVANTE_RESIDENCIA,
+		'comprovante-residencia.pdf',
 	)
 
-	if (negociacaoResult.correspondenteId !== CORRESPONDENTE_ID) {
-		console.warn(
-			`correspondente escolhido (${negociacaoResult.correspondenteId}) difere do de teste — corrigindo direto no banco.`,
+	// 7. Garante que o correspondente de teste está disponível para o rodízio.
+	await db.execute(sql`update usuario set disponivel = true where id = ${CORRESPONDENTE_TESTE_ID}`)
+
+	// 8. Sinaliza "documentação anexada": escolhe o correspondente e abre o processo Caixa.
+	const processos = repositorio(ProcessoCaixaRepository)
+	const vivo = await processos.findVivoDaNegociacao(negociacaoId)
+	let processoCaixaId: string
+	if (vivo) {
+		processoCaixaId = vivo.id.value
+		const atribuido = (await negociacoes.findById(negociacaoId))?.correspondenteId?.value
+		exigirCorrespondenteDeTeste(atribuido, `o processo ${processoCaixaId}, já aberto,`)
+		console.log(`processo Caixa reaproveitado: ${processoCaixaId}`)
+	} else {
+		await exigirQueASinalizacaoEscolhaOCorrespondenteDeTeste(negociacaoId)
+		const sinalizar = container.resolve(SinalizarDocumentacaoAnexada)
+		const saida = await sinalizar.execute({ id: negociacaoId }, ctxCorretor)
+		processoCaixaId = saida.processoId
+		console.log(
+			`documentação sinalizada: processo ${processoCaixaId}, correspondente ${saida.correspondenteId}`,
 		)
-		await db
-			.update(negociacaoTable)
-			.set({ correspondenteId: CORRESPONDENTE_ID })
-			.where(eq(negociacaoTable.id, negociacaoId))
+		// Cinto e suspensório: a leitura de cima não trava nada, e a carga pode ter mudado até a escolha.
+		exigirCorrespondenteDeTeste(saida.correspondenteId, `a sinalização (processo ${processoCaixaId})`)
 	}
 
-	// 7. Abre o processo Caixa.
-	const abrirProcesso = container.resolve(AbrirProcessoCaixa)
-	const { id: processoCaixaId } = await abrirProcesso.execute({ negociacaoId }, ctxAdmin)
-	console.log(`processo Caixa aberto: ${processoCaixaId}`)
-
-	// 8. Simulação.
-	const registrarSimulacao = container.resolve(RegistrarSimulacao)
-	await registrarSimulacao.execute(
-		{
-			id: processoCaixaId,
-			valorUnidade: '280000.00',
-			rendaConsiderada: '3500.00',
-			entrada: '28000.00',
-			subsidio: '0.00',
-			fgts: '0.00',
-			valorFinanciado: '230000.00',
-			prazoMeses: 360,
-			parcelaEstimada: '1580.00',
-		},
-		ctxCorrespondente,
-	)
-	console.log('simulação registrada')
-
-	// 9a. Envio à Caixa e avanço para EM_ANALISE — só de lá dá para registrar uma EXIGENCIA
-	// (registrarRetorno leva para PENDENCIA, e PENDENCIA só é alcançável a partir de EM_ANALISE).
-	const registrarEnvio = container.resolve(RegistrarEnvioACaixa)
-	await registrarEnvio.execute(
-		{ id: processoCaixaId, protocolo: `DEMO-${Date.now()}`, enviadoEm: new Date() },
-		ctxCorrespondente,
-	)
-	console.log('envio à Caixa registrado (DOCUMENTACAO_ENVIADA)')
-
-	const avancarEtapaBancaria = container.resolve(AvancarEtapaBancaria)
-	await avancarEtapaBancaria.execute({ id: processoCaixaId }, ctxCorrespondente)
-	console.log('etapa avançada para EM_ANALISE')
-
-	// 9b. Retorno da Caixa (exigência), para a C02 mostrar histórico.
-	const registrarRetorno = container.resolve(RegistrarRetorno)
-	await registrarRetorno.execute(
-		{
-			id: processoCaixaId,
-			tipo: 'EXIGENCIA',
-			descricao: 'Falta comprovante de renda atualizado',
-			recebidoEm: new Date(),
-		},
-		ctxCorrespondente,
-	)
-	console.log('retorno (EXIGENCIA) registrado')
-
-	// 10. Inicia o anexo de um documento real.
-	const pdfMinimo = pdfMinimoValido()
-	const iniciarAnexo = container.resolve(IniciarAnexo)
-	const { documentoId, uploadUrl } = await iniciarAnexo.execute(
-		{
-			negociacaoId,
-			tipo: 'RG_CPF',
-			nomeArquivo: 'rg-cpf.pdf',
-			contentType: 'application/pdf',
-			tamanhoBytes: pdfMinimo.byteLength,
-		},
-		ctxAdmin,
-	)
-	console.log(`anexo iniciado: documento ${documentoId}`)
-
-	// 11. Upload real do arquivo para a URL assinada.
-	const upload = await fetch(uploadUrl, {
-		method: 'PUT',
-		headers: { 'content-type': 'application/pdf' },
-		body: pdfMinimo,
-	})
-	if (!upload.ok) {
-		throw new Error(`upload falhou: ${upload.status} ${await upload.text().catch(() => '')}`)
+	const ctxCorrespondente: ExecutionContext = {
+		usuario: { id: CORRESPONDENTE_TESTE_ID, email: CORRESPONDENTE_TESTE_EMAIL, papel: Papel.CORRESPONDENTE },
 	}
-	console.log('upload concluído')
 
-	// 12. Confirma o anexo — verifica de verdade no Storage.
-	const confirmarAnexo = container.resolve(ConfirmarAnexo)
-	const { situacao } = await confirmarAnexo.execute({ id: documentoId }, ctxAdmin)
-	console.log(`anexo confirmado: situação ${situacao}`)
+	// 9. O trabalho do correspondente, a partir da etapa em que o processo estiver: simulação,
+	// envio à Caixa, EM_ANALISE e o retorno de exigência (registrarRetorno leva para PENDENCIA,
+	// e PENDENCIA só é alcançável a partir de EM_ANALISE). Parado em PENDENCIA, nada a fazer.
+	await conduzirAtePendencia(processoCaixaId, ctxCorrespondente)
 
 	// --- Verificação direta no banco ----------------------------------------------------------
 	const verificacao = await db.execute(sql`
@@ -255,13 +230,13 @@ async function main() {
 			p.id as processo_caixa_id, p.etapa,
 			(select count(*) from simulacao where processo_id = p.id) as simulacoes,
 			(select count(*) from retorno_caixa where processo_id = p.id) as retornos,
-			d.id as documento_id, d.situacao as documento_situacao
+			d.id as documento_id, d.tipo as documento_tipo, d.situacao as documento_situacao
 		from negociacao n
 		join processo_caixa p on p.negociacao_id = n.id
 		join documento d on d.negociacao_id = n.id
-		where n.id = ${negociacaoId}
+		where n.id = ${negociacaoId} and p.id = ${processoCaixaId}
 	`)
-	console.log('verificação no banco:', verificacao.rows[0])
+	console.log('verificação no banco:', verificacao.rows)
 
 	console.log('\n=== IDs para as rotas do Hub ===')
 	console.log(`processo_caixa: ${processoCaixaId}  ->  /dwhub/financiamentos/${processoCaixaId}`)
@@ -269,6 +244,309 @@ async function main() {
 
 	// --- Verificação via API HTTP real (best-effort) ----------------------------------------
 	await verificarViaHttp(processoCaixaId, documentoId)
+}
+
+/**
+ * O script só conduz o processo como o correspondente de teste. Qualquer outro recebeu o processo
+ * de verdade, e agir por ele seria trabalhar a fila de outra pessoa.
+ */
+function exigirCorrespondenteDeTeste(correspondenteId: string | undefined, onde: string): void {
+	if (correspondenteId === CORRESPONDENTE_TESTE_ID) return
+	throw new Error(
+		`${onde} ficou com o correspondente ${correspondenteId ?? '(nenhum)'}, não com o de teste ` +
+			`(${CORRESPONDENTE_TESTE_ID}). O script para aqui e não conduz o processo de outro correspondente.`,
+	)
+}
+
+/**
+ * Antes de sinalizar, prevê a escolha. A negociação que já tem correspondente ativo e disponível
+ * fica com ele; sem um, ou com um que saiu, `EscolherCorrespondente` sorteia entre os de menor
+ * carga. Lê os candidatos e a carga pelas mesmas portas que ele (`findCorrespondentesDisponiveis`
+ * e `contarAbertosPorCorrespondente`) e aborta, antes de qualquer escrita, se o correspondente de
+ * teste não for o único com a menor carga.
+ */
+async function exigirQueASinalizacaoEscolhaOCorrespondenteDeTeste(negociacaoId: string): Promise<void> {
+	const candidatos = (await repositorio(UsuarioRepository).findCorrespondentesDisponiveis()).map(
+		pessoa => pessoa.id.value,
+	)
+	const atual = (await repositorio(NegociacaoRepository).findById(negociacaoId))?.correspondenteId?.value
+	if (atual && candidatos.includes(atual)) {
+		exigirCorrespondenteDeTeste(atual, `a negociação ${negociacaoId}`)
+		return
+	}
+
+	if (!candidatos.includes(CORRESPONDENTE_TESTE_ID)) {
+		throw new Error(
+			`o correspondente de teste (${CORRESPONDENTE_TESTE_ID}) não está entre os disponíveis — abortado antes de sinalizar`,
+		)
+	}
+	const carga = await repositorio(ProcessosDoCorrespondente).contarAbertosPorCorrespondente(candidatos)
+	const doTeste = carga.get(CORRESPONDENTE_TESTE_ID) ?? 0
+	const empatadosOuMenores = candidatos.filter(
+		id => id !== CORRESPONDENTE_TESTE_ID && (carga.get(id) ?? 0) <= doTeste,
+	)
+	if (empatadosOuMenores.length > 0) {
+		const lista = empatadosOuMenores.map(id => `${id} (${carga.get(id) ?? 0})`).join(', ')
+		throw new Error(
+			`o correspondente de teste tem carga ${doTeste} e não é o único com a menor: ${lista}. ` +
+				'A sinalização poderia escolher outro — abortado antes de sinalizar.',
+		)
+	}
+}
+
+/**
+ * Conta no Auth com `app_metadata.papel` e perfil em `usuario` com o mesmo id — o mesmo que o
+ * `seed-usuario-teste.ts` faz, com o id fixo para a segunda execução reaproveitar a conta.
+ */
+async function garantirCorretorDemo(): Promise<void> {
+	const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env
+	if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+		throw new Error('Defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY (rode com --env-file=../../.env)')
+	}
+	const usuarios = `${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/admin/users`
+	const headers = {
+		apikey: SUPABASE_SERVICE_ROLE_KEY,
+		authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+		'content-type': 'application/json',
+	}
+
+	const existente = await fetch(`${usuarios}/${CORRETOR_ID}`, { headers })
+	if (existente.ok) {
+		const conta = (await existente.json()) as { email?: string }
+		if (conta.email !== CORRETOR_EMAIL) {
+			throw new Error(`a conta ${CORRETOR_ID} existe no Auth com outro e-mail: ${conta.email}`)
+		}
+		console.log(`corretor de demo reaproveitado: ${CORRETOR_EMAIL}`)
+	} else if (existente.status === 404) {
+		const resposta = await fetch(usuarios, {
+			method: 'POST',
+			headers,
+			body: JSON.stringify({
+				id: CORRETOR_ID,
+				email: CORRETOR_EMAIL,
+				password: SENHA,
+				email_confirm: true,
+				app_metadata: { papel: Papel.CORRETOR },
+			}),
+		})
+		if (!resposta.ok) {
+			throw new Error(
+				`Falha no Auth ao criar o corretor de demo: ${resposta.status} ${await resposta.text()}`,
+			)
+		}
+		console.log(`corretor de demo criado: ${CORRETOR_EMAIL}`)
+	} else {
+		throw new Error(
+			`Falha no Auth ao procurar o corretor de demo: ${existente.status} ${await existente.text()}`,
+		)
+	}
+
+	await db.execute(sql`
+		insert into usuario (id, nome, email, papel) values (${CORRETOR_ID}, 'Corretor Demo', ${CORRETOR_EMAIL}, ${Papel.CORRETOR})
+		on conflict (id) do update set papel = excluded.papel, ativo = true
+	`)
+}
+
+/** Procura a unidade demo em todo empreendimento com o nome da demo; cria o que faltar. */
+async function garantirUnidade(): Promise<string> {
+	const empreendimentos = (await repositorio(EmpreendimentoRepository).list()).filter(
+		e => e.nome === NOME_EMPREENDIMENTO,
+	)
+	const unidades = repositorio(UnidadeRepository)
+	for (const empreendimento of empreendimentos) {
+		const achada = (await unidades.list({ empreendimentoId: empreendimento.id.value })).find(
+			u => u.bloco === BLOCO && u.numero === NUMERO,
+		)
+		if (achada) {
+			console.log(`unidade reaproveitada: ${achada.id.value} (${BLOCO}/${NUMERO}, ${achada.estado})`)
+			return achada.id.value
+		}
+	}
+
+	let empreendimentoId = empreendimentos[0]?.id.value
+	if (empreendimentoId) {
+		console.log(`empreendimento reaproveitado: ${empreendimentoId}`)
+	} else {
+		const criarEmpreendimento = container.resolve(CriarEmpreendimento)
+		;({ id: empreendimentoId } = await criarEmpreendimento.execute(
+			{
+				nome: NOME_EMPREENDIMENTO,
+				endereco: {
+					logradouro: 'Rua Deputado José Sinval',
+					numero: '450',
+					bairro: 'Bancários',
+					cidade: 'João Pessoa',
+					uf: 'PB',
+					cep: '58051-900',
+				},
+				descricao: 'Empreendimento de demonstração para o Hub do correspondente.',
+				caracteristicas: ['Piscina', 'Portaria 24h'],
+				galeria: [],
+			},
+			ctxAdmin,
+		))
+		console.log(`empreendimento criado: ${empreendimentoId}`)
+	}
+
+	const criarUnidade = container.resolve(CriarUnidade)
+	const { unidade } = await criarUnidade.execute(
+		{
+			empreendimentoId,
+			bloco: BLOCO,
+			numero: NUMERO,
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: 48,
+			valor: '280000.00',
+		},
+		ctxAdmin,
+	)
+	console.log(`unidade criada: ${unidade.id} (${unidade.bloco}/${unidade.numero})`)
+	return unidade.id
+}
+
+async function garantirCliente(): Promise<string> {
+	const existente = await repositorio(ClienteRepository).findByCpf(CPF_DEMO)
+	if (existente) {
+		if (existente.corretorId?.value !== CORRETOR_ID) {
+			throw new Error(`o cliente demo (cpf ${CPF_DEMO}) está na carteira de outro corretor`)
+		}
+		console.log(`cliente reaproveitado: ${existente.id.value} (cpf ${CPF_DEMO})`)
+		return existente.id.value
+	}
+
+	const cadastrarCliente = container.resolve(CadastrarCliente)
+	const { clienteId, resultado } = await cadastrarCliente.execute(
+		{
+			nome: 'Cliente Demo Correspondente',
+			cpf: CPF_DEMO,
+			telefone: '(83) 99876-5432',
+			email: 'cliente.demo@dwaprova.dev',
+			consentimento: true,
+		},
+		ctxCorretor,
+	)
+	console.log(`cliente cadastrado: ${clienteId} (cpf ${CPF_DEMO}, crédito ${resultado})`)
+	return clienteId
+}
+
+async function garantirInteresse(clienteId: string, unidadeId: string): Promise<string> {
+	const vivo = (await repositorio(InteresseRepository).findVivosDoCliente(clienteId)).find(
+		i => i.unidadeId.value === unidadeId,
+	)
+	if (vivo) {
+		console.log(`interesse reaproveitado: ${vivo.id.value} (${vivo.estado})`)
+		return vivo.id.value
+	}
+	// O "Tenho interesse" do app: o interesse copia o corretor da carteira do cliente.
+	const registrarInteresse = container.resolve(RegistrarInteresse)
+	const { id } = await registrarInteresse.execute({ unidadeId }, { clienteId })
+	console.log(`interesse registrado: ${id}`)
+	return id
+}
+
+/**
+ * `IniciarAnexo` → upload real para a URL assinada → `ConfirmarAnexo`, como o Hub. Documento
+ * vivo que já chegou é reaproveitado; um preso em `ENVIANDO` é retomado pelo mesmo pedido.
+ */
+async function garantirAnexo(
+	negociacaoId: string,
+	clienteId: string,
+	tipo: TipoDocumento,
+	nomeArquivo: string,
+): Promise<string> {
+	const vivo = await repositorio(DocumentoRepository).findVivoDoTipo(clienteId, tipo, negociacaoId)
+	if (vivo && vivo.situacao !== SituacaoDocumento.ENVIANDO) {
+		console.log(`${tipo} reaproveitado: documento ${vivo.id.value} (${vivo.situacao})`)
+		return vivo.id.value
+	}
+
+	const pdfMinimo = pdfMinimoValido()
+	const iniciarAnexo = container.resolve(IniciarAnexo)
+	const { documentoId, uploadUrl } = await iniciarAnexo.execute(
+		{
+			negociacaoId,
+			tipo,
+			nomeArquivo,
+			contentType: 'application/pdf',
+			tamanhoBytes: pdfMinimo.byteLength,
+		},
+		ctxCorretor,
+	)
+	console.log(`anexo de ${tipo} iniciado: documento ${documentoId}`)
+
+	const upload = await fetch(uploadUrl, {
+		method: 'PUT',
+		headers: { 'content-type': 'application/pdf' },
+		body: pdfMinimo,
+	})
+	if (!upload.ok) {
+		const motivo = `${upload.status} ${await upload.text().catch(() => '')}`
+		// Retomada: a URL não sobrescreve objeto já enviado, e o arquivo pode ter subido na execução anterior.
+		if (!vivo) throw new Error(`upload de ${tipo} falhou: ${motivo}`)
+		console.warn(`upload de ${tipo} recusado na retomada (${motivo}) — confirmando o que já subiu`)
+	} else {
+		console.log(`upload de ${tipo} concluído`)
+	}
+
+	// Confirma o anexo — verifica de verdade no Storage.
+	const confirmarAnexo = container.resolve(ConfirmarAnexo)
+	const { situacao } = await confirmarAnexo.execute({ id: documentoId }, ctxCorretor)
+	console.log(`anexo de ${tipo} confirmado: situação ${situacao}`)
+	return documentoId
+}
+
+async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionContext): Promise<void> {
+	const processos = repositorio(ProcessoCaixaRepository)
+	for (;;) {
+		const etapa = (await processos.findById(processoCaixaId))?.etapa
+		switch (etapa) {
+			case EtapaProcesso.DOCUMENTOS_RECEBIDOS:
+				await container.resolve(RegistrarSimulacao).execute(
+					{
+						id: processoCaixaId,
+						valorUnidade: '280000.00',
+						rendaConsiderada: '3500.00',
+						entrada: '28000.00',
+						subsidio: '0.00',
+						fgts: '0.00',
+						valorFinanciado: '230000.00',
+						prazoMeses: 360,
+						parcelaEstimada: '1580.00',
+					},
+					ctx,
+				)
+				console.log('simulação registrada')
+				break
+			case EtapaProcesso.SIMULACAO:
+				await container
+					.resolve(RegistrarEnvioACaixa)
+					.execute({ id: processoCaixaId, protocolo: `DEMO-${Date.now()}`, enviadoEm: new Date() }, ctx)
+				console.log('envio à Caixa registrado (DOCUMENTACAO_ENVIADA)')
+				break
+			case EtapaProcesso.DOCUMENTACAO_ENVIADA:
+				await container.resolve(AvancarEtapaBancaria).execute({ id: processoCaixaId }, ctx)
+				console.log('etapa avançada para EM_ANALISE')
+				break
+			case EtapaProcesso.EM_ANALISE:
+				// Retorno da Caixa (exigência), para a C02 mostrar histórico.
+				await container.resolve(RegistrarRetorno).execute(
+					{
+						id: processoCaixaId,
+						tipo: 'EXIGENCIA',
+						descricao: 'Falta comprovante de renda atualizado',
+						recebidoEm: new Date(),
+					},
+					ctx,
+				)
+				console.log('retorno (EXIGENCIA) registrado')
+				break
+			default:
+				console.log(`processo em ${etapa}: nada mais a conduzir`)
+				return
+		}
+	}
 }
 
 /** PDF válido mínimo (cabeçalho + trailer), pequeno o bastante para não pesar no upload de teste. */
@@ -306,7 +584,7 @@ async function verificarViaHttp(processoCaixaId: string, documentoId: string): P
 			{
 				method: 'POST',
 				headers: { apikey: NEXT_PUBLIC_SUPABASE_ANON_KEY, 'content-type': 'application/json' },
-				body: JSON.stringify({ email: CORRESPONDENTE_EMAIL, password: SENHA }),
+				body: JSON.stringify({ email: CORRESPONDENTE_TESTE_EMAIL, password: SENHA }),
 			},
 		)
 		const sessao = (await login.json().catch(() => ({}))) as { access_token?: string; error?: string }

@@ -1,5 +1,12 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { Documento } from '@documento/entities'
+import { OrigemDocumento, TipoDocumento } from '@documento/enums'
+import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
+import { DocumentoRepository } from '@documento/repositories'
+import { Usuario } from '@equipe/entities'
+import { INSTANCE_REGISTRY as EQUIPE } from '@equipe/registry'
+import { UsuarioRepository } from '@equipe/repositories'
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
@@ -45,7 +52,7 @@ describe('conducao · HTTP', () => {
 	beforeEach(async () => {
 		await truncar(['evento_auditoria'])
 		bed = await TestBed.create('mock', {
-			registries: [INSTANCE_REGISTRY, SOLICITACAO, NEGOCIACAO, ESTOQUE, FINANCIAMENTO],
+			registries: [INSTANCE_REGISTRY, SOLICITACAO, NEGOCIACAO, ESTOQUE, FINANCIAMENTO, DOCUMENTO, EQUIPE],
 		})
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
@@ -139,5 +146,47 @@ describe('conducao · HTTP', () => {
 				})
 			).status,
 		).toBe(403)
+	})
+
+	it('a documentação anexada abre o processo com o correspondente, e traduz os erros', async () => {
+		const rota = `/negociacoes/${negociacaoId}/documentacao-anexada`
+		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'DOCUMENTACAO_INCOMPLETA' } })
+
+		const documentos = bed.resolve<DocumentoRepository>(DocumentoRepository)
+		for (const tipo of [TipoDocumento.RG_CPF, TipoDocumento.COMPROVANTE_RESIDENCIA]) {
+			const d = Documento.criar({
+				clienteId: CONDUCAO.CLIENTE,
+				negociacaoId,
+				tipo,
+				origem: OrigemDocumento.WHATSAPP,
+				nomeArquivo: 'arquivo.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 1000,
+				anexadoPor: CONDUCAO.CORRETOR,
+				tentativa: 1,
+			})
+			d.confirmarEnvio()
+			await documentos.save(d)
+		}
+		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'SEM_CORRESPONDENTE_DISPONIVEL' } })
+
+		await bed.resolve<UsuarioRepository>(UsuarioRepository).save(
+			Usuario.restore({
+				id: CONDUCAO.CORRESPONDENTE,
+				nome: 'Correspondente',
+				email: 'corresp@dwimoveisjp.com.br',
+				papel: Papel.CORRESPONDENTE,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}),
+		)
+		const aberta = await chamar(rota, {})
+		expect(aberta.status).toBe(201)
+		expect(aberta.body).toMatchObject({ correspondenteId: CONDUCAO.CORRESPONDENTE })
+		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'DOCUMENTACAO_JA_SINALIZADA' } })
+
+		usuario = { id: CONDUCAO.CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
+		expect((await chamar(rota, {})).status).toBe(403)
 	})
 })

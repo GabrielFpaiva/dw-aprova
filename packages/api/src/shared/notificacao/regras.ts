@@ -120,8 +120,12 @@ async function negociacaoAtivaDoCliente(
 
 /**
  * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação e, sem
- * negociação (onboarding), o correspondente da negociação ativa do cliente (fase 1B). Sem
- * correspondente, ou com ele inativo, sobra o administrador.
+ * negociação (onboarding), o correspondente da negociação ativa do cliente (fase 1B).
+ *
+ * Sem correspondente, ninguém é avisado: o documento espera a sinalização "documentação anexada"
+ * (fase 1D), que atribui o correspondente e o avisa da leva inteira (`processoAtribuido`). Avisar
+ * os administradores aqui os chamaria a revisar o que a decisão 3 tirou deles. Correspondente
+ * inativo passa o aviso aos administradores, como toda regra daqui.
  * Pedido repetido (`retomada`) e anexo que não chegou à revisão não avisam.
  */
 const documentoParaRevisar: Regra = async (evento, autor, tx) => {
@@ -142,6 +146,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 	const correspondenteId = linha.negociacaoId
 		? linha.correspondenteId
 		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.correspondenteId ?? null)
+	if (!correspondenteId) return null
 
 	const quem =
 		autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
@@ -327,6 +332,28 @@ const negociacaoCancelada: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * A sinalização "documentação anexada" (fase 1D): o correspondente recebe a leva e o processo que
+ * acabou de nascer. O aviso abre o processo (a C02), onde ele trabalha. Correspondente inativo —
+ * só acontece com o que já estava na negociação antes da sinalização — passa aos administradores.
+ */
+const processoAtribuido: Regra = async (evento, autor, tx) => {
+	const { processoId } = evento.dados as { processoId: string }
+	const [linha] = await tx
+		.select({ correspondenteId: negociacao.correspondenteId })
+		.from(negociacao)
+		.where(eq(negociacao.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'PROCESSO_ATRIBUIDO',
+		titulo: 'Processo novo',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · documentação anexada por ${autor.nome ?? 'o corretor'}`,
+		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
+		alvo: { entidade: 'processo_caixa', entidadeId: processoId },
+	}
+}
+
+/**
  * O sinal da rotina diária (autor `SISTEMA`): o processo não se move há `dias`. Vai para quem
  * movimenta a Caixa, o correspondente; ausente ou inativo, os administradores.
  */
@@ -481,6 +508,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	abrir_solicitacao: solicitacaoAdministrativa,
 	avisar_desistencia: desistenciaAvisada,
 	cancelar_negociacao: negociacaoCancelada,
+	sinalizar_documentacao_anexada: processoAtribuido,
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
 	aplicar_resultado_de_credito: resultadoDeCredito,
