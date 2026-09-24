@@ -178,11 +178,13 @@ export const eventoPedidoTitular = pgTable(
 		ordem: bigint('ordem', { mode: 'number' }).generatedAlwaysAsIdentity(),
 	},
 	/**
-	 * O CHECK do autor mora numa migration depois da que cria `COPIA_EXPIRADA`: o Postgres não deixa
-	 * usar um rótulo de enum na mesma transação que o criou, e o migrador roda cada migration numa só.
+	 * `::text` não é enfeite, como no `visita_lembrete_enviado_em`: `COPIA_EXPIRADA` nasce na mesma
+	 * migration, e o `drizzle-kit migrate` do deploy sobe **todas** as pendentes numa transação só.
+	 * Comparar direto com o rótulo daria `55P04 unsafe use of new value` no remoto — e separar em dois
+	 * arquivos, como a primeira versão fez, não adianta. Com o cast não há uso inseguro.
 	 */
 	t => [
 		index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em, t.ordem),
-		check('evento_pedido_titular_autor', sql`${t.autorId} is not null or ${t.tipo} = 'COPIA_EXPIRADA'`),
+		check('evento_pedido_titular_autor', sql`${t.autorId} is not null or ${t.tipo}::text = 'COPIA_EXPIRADA'`),
 	],
 ).enableRLS()
