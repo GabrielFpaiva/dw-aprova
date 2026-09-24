@@ -1,13 +1,21 @@
 'use client'
 
-import { Ban, Pause, Play, Plus, RotateCcw, Send, ShieldCheck } from 'lucide-react'
+import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { data, diaMes, iniciais } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { ItemDoHistorico } from '../../Historico'
 import type { TomSelo } from '../../Selo'
-import { CorrecaoDeDados, type DadosCorrigiveis, DescricaoDoPedido, RespostaEnviada } from '../ColunaDoPedido'
+import {
+	type ArquivoDaCopia,
+	CopiaDosDados,
+	CorrecaoDeDados,
+	type DadosCorrigiveis,
+	DescricaoDoPedido,
+	type EstadoDaCopia,
+	RespostaEnviada,
+} from '../ColunaDoPedido'
 import {
 	type CanalDaResposta,
 	ComentarPedido,
@@ -40,6 +48,10 @@ type TipoDeEvento =
 	| 'RESPONDIDO'
 	| 'RECUSADO'
 	| 'RESPOSTA_REENVIADA'
+	| 'COPIA_GERADA'
+	| 'LINK_REENVIADO'
+	| 'LINK_COPIADO'
+	| 'COPIA_EXPIRADA'
 
 /** O que `GET /hub/admin/pedidos-do-titular/:id` devolve (DetalheDoPedidoDoTitularOutputSchema). */
 interface DetalheLido {
@@ -77,6 +89,15 @@ interface DetalheLido {
 		}
 	}
 	respostaSugerida: string | null
+	/** Só em pedido de cópia depois da primeira geração: contagens e datas, nunca o link. */
+	copia: {
+		geradaEm: Date
+		expiraEm: Date
+		expirada: boolean
+		secoes: number
+		arquivos: number
+		bytes: number
+	} | null
 	historico: {
 		id: string
 		tipo: TipoDeEvento
@@ -141,6 +162,11 @@ const ERRO: Record<string, string> = {
 	RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO:
 		'Sem identidade confirmada, ou com o prazo pausado, só dá para recusar por identidade não confirmada.',
 	REENVIO_SEM_FALHA: 'A resposta já foi entregue.',
+	COPIA_NAO_GERADA: 'Gere a cópia antes de responder: os links vão junto com a resposta.',
+	COPIA_EXPIRADA: 'A cópia expirou. Gere de novo antes de continuar.',
+	COPIA_GRANDE_DEMAIS: 'Os documentos do titular passam de 50 MB e não cabem numa cópia só.',
+	TITULAR_SEM_EMAIL: 'O titular não tem e-mail: copie os links e mande pelo telefone cadastrado.',
+	TITULAR_TEM_EMAIL: 'O titular tem e-mail: os links vão pela resposta.',
 }
 
 const mensagem = (falha: unknown) =>
@@ -238,8 +264,11 @@ function acoes(d: DetalheLido, abrir: (dialogo: Dialogo) => void, reenviar: () =
 				? [{ rotulo: 'Retomar', icone: Play, variante: 'primario' }]
 				: [recusar, { rotulo: 'Retomar', icone: Play, variante: 'primario' }]
 		default:
-			return d.pedido.respostaEmail === 'FALHOU' || envioEsquecido(d)
-				? [{ rotulo: 'Reenviar resposta', icone: RotateCcw, variante: 'primario', aoClicar: reenviar }]
+			if (d.pedido.respostaEmail === 'FALHOU' || envioEsquecido(d))
+				return [{ rotulo: 'Reenviar resposta', icone: RotateCcw, variante: 'primario', aoClicar: reenviar }]
+			// Pedido de cópia respondido por e-mail: o titular perdeu o link, ou ele venceu.
+			return d.pedido.tipo === 'COPIA' && d.pedido.estado === 'RESPONDIDO' && d.titular.email && d.copia
+				? [{ rotulo: 'Reenviar link', icone: Send, variante: 'primario' }]
 				: []
 	}
 }
@@ -256,6 +285,10 @@ const ROTULO_DO_EVENTO: Record<TipoDeEvento, string> = {
 	RESPONDIDO: 'Resposta enviada',
 	RECUSADO: 'Pedido recusado',
 	RESPOSTA_REENVIADA: 'Resposta reenviada',
+	COPIA_GERADA: 'Cópia gerada',
+	LINK_REENVIADO: 'Link reenviado',
+	LINK_COPIADO: 'Link copiado',
+	COPIA_EXPIRADA: 'Cópia expirada',
 }
 
 const CAMPO_POR_EXTENSO: Record<string, string> = {
@@ -335,6 +368,49 @@ function historico(d: DetalheLido): ItemDoHistorico[] {
 		itens.push({ id: 'resposta', rotulo: 'Resposta ao titular', quando: 'pendente', tom: 'pendente' })
 	}
 	return itens
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/** "4,2 MB", "850 KB": o tamanho da cópia como quem atende lê. */
+function tamanho(bytes: number): string {
+	const mb = bytes / (1024 * 1024)
+	if (mb >= 1) return `${mb.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+	return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+function estadoDaCopia(copia: DetalheLido['copia']): EstadoDaCopia {
+	if (!copia) return { tipo: 'nao-gerada' }
+	if (copia.expirada) return { tipo: 'expirada', expirouEm: diaMes(copia.expiraEm) }
+	return {
+		tipo: 'gerada',
+		geradaEm: diaMes(copia.geradaEm),
+		expiraEm: diaMes(copia.expiraEm),
+		conteudo: [
+			plural(copia.secoes, 'seção com dados', 'seções com dados'),
+			plural(copia.arquivos, 'documento', 'documentos'),
+			tamanho(copia.bytes),
+		].join(' · '),
+	}
+}
+
+/**
+ * O botão do painel: gerar em análise (de novo, se já há uma viva), e depois da resposta só quando a
+ * cópia venceu e o titular não tem e-mail — com e-mail, o "Reenviar link" do cabeçalho regera sozinho.
+ */
+function acaoDaCopia(
+	d: DetalheLido,
+): { rotulo: string; icone: typeof FileDown; variante: 'primario' | 'secundario' } | null {
+	const viva = d.copia !== null && !d.copia.expirada
+	if (d.pedido.estado === 'EM_ANALISE') {
+		return viva
+			? { rotulo: 'Gerar de novo', icone: RefreshCw, variante: 'secundario' }
+			: { rotulo: 'Gerar cópia', icone: FileDown, variante: 'primario' }
+	}
+	if (d.pedido.estado === 'RESPONDIDO' && !viva && !d.titular.email) {
+		return { rotulo: 'Gerar cópia', icone: FileDown, variante: 'primario' }
+	}
+	return null
 }
 
 /** A16 ligada à API: o detalhe, as ações do estado e os diálogos A16.1, A16.2, A16.4, A16.5 e A16.8. */
@@ -419,6 +495,40 @@ export function PedidoDoTitularConectada({
 		void agir('correcao', mudou)
 	}
 
+	/**
+	 * "Copiar" pede URLs novas (o histórico grava `LINK_COPIADO`, sem a URL) e põe a do arquivo na
+	 * área de transferência; a tela nunca mostra o link.
+	 */
+	const copiarLink = async (arquivo: ArquivoDaCopia) => {
+		setEnviando(true)
+		setErro(undefined)
+		try {
+			const links = await chamarApi<{ pdf: string; zip: string }>(`/titular/pedidos/${p.id}/copia/links`, {
+				metodo: 'POST',
+				corpo: {},
+			})
+			await navigator.clipboard.writeText(links[arquivo])
+			leitura.recarregar()
+		} catch (falha) {
+			setErro(mensagem(falha))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	const acaoCopia = acaoDaCopia(d)
+	const painelDaCopia =
+		p.tipo === 'COPIA' && (p.estado === 'EM_ANALISE' || p.estado === 'RESPONDIDO') ? (
+			<CopiaDosDados
+				copia={estadoDaCopia(d.copia)}
+				semEmail={!d.titular.email}
+				acao={acaoCopia ? { ...acaoCopia, aoClicar: () => void agir('copia') } : undefined}
+				ocupado={enviando && dialogo === null}
+				erro={dialogo === null ? erro : undefined}
+				aoCopiar={arquivo => void copiarLink(arquivo)}
+			/>
+		) : null
+
 	const ultimaResposta = d.historico.findLast(e => e.tipo === 'RESPONDIDO' || e.tipo === 'RECUSADO')
 	const coluna =
 		p.estado === 'RESPONDIDO' || p.estado === 'RECUSADO' ? (
@@ -455,7 +565,9 @@ export function PedidoDoTitularConectada({
 			? { ...a, aoClicar: () => void agir('analise') }
 			: a.rotulo === 'Retomar'
 				? { ...a, aoClicar: () => void agir('retomada') }
-				: a,
+				: a.rotulo === 'Reenviar link'
+					? { ...a, aoClicar: () => void agir('copia/reenvio') }
+					: a,
 	)
 
 	const urgente = p.diasRestantes !== null && p.diasRestantes <= URGENTE_EM_DIAS
@@ -563,6 +675,7 @@ export function PedidoDoTitularConectada({
 			}
 		>
 			{coluna}
+			{painelDaCopia}
 		</PedidoDoTitular>
 	)
 }

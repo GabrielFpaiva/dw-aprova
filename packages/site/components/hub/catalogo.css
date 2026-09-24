@@ -2690,6 +2690,26 @@ button.dwhub-painel-acao {
 	align-self: flex-start;
 }
 
+/* A16.9–A16.11 · Cópia dos dados (GZYzk): valores, divisória, e o corpo com o que entra em 14 */
+.dwhub-copia > .dwhub-pedido-corpo {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-copia .dwhub-pedido-corpo > p:first-child {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-copia .dwhub-pedido-corpo > .dwhub-botao {
+	align-self: flex-start;
+}
+
+/* A16.10 · a linha de cada link: o prazo em peso normal, e o "Copiar" à direita */
+.dwhub-dado[data-link] dd {
+	color: var(--text-secondary);
+	font-weight: 400;
+}
+
 /* Onde o pen põe cada diálogo dos pedidos do titular (A15.1, A16.1, A16.2, A16.4, A16.5) */
 .dwhub-fundo-escurecido[data-topo="107"] {
 	padding-top: 107px;
