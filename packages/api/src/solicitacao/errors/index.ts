@@ -12,3 +12,10 @@ export type ApplicationErrors =
 	 * mesmo código, porque as duas telas de erro (409) dizem a mesma coisa ao corretor.
 	 */
 	| 'NEGOCIACAO_NAO_ENCERRADA'
+	/**
+	 * Pedido antigo de cancelamento com processo vivo na Caixa. Aprovar deixaria a negociação
+	 * cancelada e o processo na fila; encerrá-lo aqui travaria o processo depois da negociação, na
+	 * ordem inversa do financiamento. O pedido se recusa, e o cancelamento segue pela ação direta,
+	 * que encerra o processo.
+	 */
+	| 'CANCELAMENTO_COM_PROCESSO_VIVO'

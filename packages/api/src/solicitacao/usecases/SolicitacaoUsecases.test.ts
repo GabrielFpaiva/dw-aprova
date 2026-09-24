@@ -298,13 +298,30 @@ describe('solicitacao · usecases', () => {
 			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		})
 
-		it('o cancelamento antigo continua passando com processo vivo', async () => {
+		it('o cancelamento antigo com processo vivo é recusado e nada se move', async () => {
 			await abrirProcesso()
 			const { id } = await cancelamento()
 
-			await aprovar(id)
+			expect((await erroDe(aprovar(id))).code).toBe('CANCELAMENTO_COM_PROCESSO_VIVO')
+			expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(
+				EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			)
+			expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.PENDENTE)
+			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		})
 
-			expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.CANCELADA)
+		it('o cancelamento antigo sem processo vivo aprova como sempre', async () => {
+			await avancarNegociacao(1)
+			const { id } = await cancelamento()
+
+			const resultado = await aprovar(id)
+
+			expect(resultado).toEqual({
+				estado: EstadoSolicitacao.APROVADA,
+				etapa: EtapaNegociacao.CANCELADA,
+			})
+			expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.APROVADA)
+			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		})
 
 		it('processo aberto depois do pedido barra a troca na aprovação', async () => {

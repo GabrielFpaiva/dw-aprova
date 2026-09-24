@@ -38,7 +38,7 @@
 4. **Ordem das travas no cancelamento: processo antes da negociação**, como documentado em `AbrirProcessoCaixa.ts` (comentário antes do `findByIdTravada`) e praticado por `RegistrarContratoAssinado`. Um processo aberto entre a leitura e a trava da negociação não é travado fora de ordem: o cancelamento recusa com `PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO` (409) e a segunda tentativa encerra o processo normalmente.
 5. **`PAPEL_DO_DONO = Papel.ADMIN_GERAL`** em `conducao/papeis.ts`, no molde de `regra/papeis.ts` (`QUEM_CONFIGURA`). A fase 2 troca essa linha. A notificação da desistência usa `administradoresAtivos` de `shared/notificacao/regras.ts` (`shared` não importa módulo); a fase 2 já troca esse helper por "donos ativos".
 6. **Dois tipos novos de notificação** (`DESISTENCIA_AVISADA`, `NEGOCIACAO_CANCELADA`), que são valores do enum `tipo_notificacao` do Postgres: segunda migration.
-7. **`AprovarSolicitacao` de um `CANCELAMENTO` antigo com processo vivo continua sem encerrar o processo**, como hoje. Encerrar ali exigiria travar o processo depois da negociação, que `AprovarSolicitacao` já travou — a ordem invertida da decisão 4, com risco de deadlock contra `AbrirProcessoCaixa`. Fica registrado; o admin zera a fila na fase 1, e a migração da fase 2 recusa se sobrar pedido.
+7. **`AprovarSolicitacao` de um `CANCELAMENTO` antigo com processo vivo recusa com `CANCELAMENTO_COM_PROCESSO_VIVO` (409)**, e nada se move: a negociação fica na etapa, o pedido fica `PENDENTE`, a unidade não muda. Aprovar como antes deixaria negociação cancelada com processo na fila da Caixa; encerrar o processo ali exigiria travá-lo depois da negociação, que `AprovarSolicitacao` já travou — a ordem invertida da decisão 4, com risco de deadlock contra `AbrirProcessoCaixa`. A checagem é `findVivoDaNegociacao`, um `SELECT` sem `FOR UPDATE` (não `findById`, que trava com transação), feita depois da trava da negociação, então a ordem não se inverte; um processo aberto depois da leitura esbarra na trava da negociação e recusa ao reler a etapa cancelada. Sem processo vivo, aprova como sempre. A saída é recusar o pedido e cancelar pela ação direta; o admin zera a fila na fase 1, e a migração da fase 2 recusa se sobrar pedido.
 8. **A varredura da regra-mãe (tirar `ADMIN_GERAL` dos usecases de cliente) não é desta fase**: vai para a fase 2, junto com o `DONO` (spec, "Fases").
 9. **`DESISTENCIA` na linha do tempo do correspondente para na última etapa que a trilha viu.** `DrizzleLeiturasDoCorrespondente` monta a C02 com `ETAPAS_DO_PROCESSO.indexOf(...)`, que só tratava `RECUSADO` à parte: um processo encerrado por desistência caía no índice 0 e aparecia como "Documentos". Achado na execução da Task 2. A primeira correção (d4c86eb) o lia como `RECUSADO`, parado na análise — errado para quem desiste antes do envio. Decidido em 24/09: a etapa atual de um processo em `DESISTENCIA` é a mais adiante no mapa `quando` da auditoria, com `DOCUMENTOS_RECEBIDOS` quando a trilha está vazia; `RECUSADO` segue parado na análise. Teste de leitura com desistência cedo (trilha só em Documentos → Documentos) e tarde (trilha até Em análise → Em análise).
 
@@ -2958,13 +2958,30 @@ describe('solicitacao · usecases', () => {
 			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		})
 
-		it('o cancelamento antigo continua passando com processo vivo', async () => {
+		it('o cancelamento antigo com processo vivo é recusado e nada se move', async () => {
 			await abrirProcesso()
 			const { id } = await cancelamento()
 
-			await aprovar(id)
+			expect((await erroDe(aprovar(id))).code).toBe('CANCELAMENTO_COM_PROCESSO_VIVO')
+			expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(
+				EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			)
+			expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.PENDENTE)
+			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		})
 
-			expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.CANCELADA)
+		it('o cancelamento antigo sem processo vivo aprova como sempre', async () => {
+			await avancarNegociacao(1)
+			const { id } = await cancelamento()
+
+			const resultado = await aprovar(id)
+
+			expect(resultado).toEqual({
+				estado: EstadoSolicitacao.APROVADA,
+				etapa: EtapaNegociacao.CANCELADA,
+			})
+			expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.APROVADA)
+			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		})
 
 		it('processo aberto depois do pedido barra a troca na aprovação', async () => {

@@ -154,6 +154,28 @@ export class AprovarSolicitacao extends Handler<
 				await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 			}
 
+			/**
+			 * Cancelar a venda com processo vivo deixaria negociação cancelada e processo na fila da
+			 * Caixa. Encerrar o processo aqui exigiria travá-lo depois da negociação, que já está
+			 * travada acima — a ordem inversa da de `CancelarNegociacao` e do financiamento, com risco
+			 * de deadlock contra `AbrirProcessoCaixa`. Então recusa (409): o pedido se recusa, e o
+			 * cancelamento segue pela ação direta, que encerra o processo na ordem certa.
+			 *
+			 * `findVivoDaNegociacao` é um `SELECT` sem `FOR UPDATE`, mesmo com a transação: não trava
+			 * o processo, e por isso não inverte a ordem. Um processo aberto depois desta leitura não
+			 * escapa: `AbrirProcessoCaixa` trava a negociação depois do `INSERT`, espera esta
+			 * transação terminar, e recusa ao reler a etapa já cancelada.
+			 */
+			if (solicitacao.tipo === TipoSolicitacao.CANCELAMENTO) {
+				const vivo = await this.processos.findVivoDaNegociacao(negociacao.id.value, transaction)
+				if (vivo) {
+					throw new BaseError<ApplicationErrors>('CANCELAMENTO_COM_PROCESSO_VIVO', {
+						negociacaoId: negociacao.id.value,
+						processoId: vivo.id.value,
+					})
+				}
+			}
+
 			/** A decisão depois das checagens acima: se já foi decidida, nenhuma unidade se move. */
 			solicitacao.aprovar(usuario.id)
 
