@@ -40,6 +40,7 @@ export const TABELAS = [
 	'convite',
 	'lead',
 	'jornada',
+	'consulta_serasa',
 	'cliente',
 	'unidade',
 	'empreendimento',

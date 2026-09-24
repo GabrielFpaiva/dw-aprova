@@ -3,7 +3,10 @@ import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } f
 import { eventoAuditoria } from './auditoria'
 import { usuario } from './usuario'
 
-/** Os alertas da central (`G02`). Os sete primeiros têm chave na `G04`; `AVISO_LGPD` é obrigatório. */
+/**
+ * Os alertas da central (`G02`). Os sete primeiros têm chave na `G04`; `AVISO_LGPD` é obrigatório;
+ * `CONSULTA_DE_CREDITO` nasce do resultado da consulta de crédito.
+ */
 export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	'DOCUMENTO_PARA_REVISAR',
 	'PENDENCIA_DO_CORRESPONDENTE',
@@ -17,6 +20,7 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * desliga o e-mail. Nasce da correção de dados a pedido do titular (`corrigir_dados_do_titular`).
 	 */
 	'AVISO_LGPD',
+	'CONSULTA_DE_CREDITO',
 ])
 
 /**
