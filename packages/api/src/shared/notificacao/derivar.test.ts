@@ -23,6 +23,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	NEGOCIACAO_ID,
+	OUTRO_CORRETOR,
 	semearCliente,
 	semearEquipeCompleta,
 	semearNegociacao,
@@ -451,7 +452,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
 				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
 			])
-			expect(linhas[0]?.titulo).toBe('Correção pedida pelo correspondente')
+			expect(linhas[0]?.titulo).toBe('Correção de documento pedida')
 			expect(linhas[0]?.descricao).toBe(
 				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
 			)
@@ -459,13 +460,29 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
 		})
 
-		it('documento do onboarding avisa o corretor da carteira', async () => {
-			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+		/** Um dono só no onboarding: o corretor da negociação ativa, mesmo com a carteira noutro nome. */
+		it('documento do onboarding avisa o corretor da negociação ativa, não o da carteira', async () => {
+			await db.update(cliente).set({ corretorId: OUTRO_CORRETOR }).where(eq(cliente.id, CLIENTE_ID))
 			const doc = await semearDocumento(null)
 			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => l.destinatarioId)).toEqual([CORRETOR_ID])
+		})
+
+		/** Sem negociação ativa não há onde reanexar; a devolução entra na fila quando a negociação nascer. */
+		it('documento do onboarding sem negociação ativa não avisa ninguém', async () => {
+			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+			await db.update(negociacao).set({
+				etapa: 'CANCELADA',
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			const doc = await semearDocumento(null)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			expect(await notificacoes()).toEqual([])
 		})
 
 		it('corretor inativo: vai para os administradores', async () => {

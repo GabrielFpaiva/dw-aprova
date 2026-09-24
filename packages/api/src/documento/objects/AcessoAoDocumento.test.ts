@@ -27,6 +27,7 @@ const contexto = (parcial: Partial<ContextoDoDocumento> = {}): ContextoDoDocumen
 	corretorDaNegociacaoId: CORRETOR,
 	correspondenteDaNegociacaoId: CORRESPONDENTE,
 	corretorDaCarteiraId: CORRETOR,
+	corretorDoClienteId: null,
 	correspondenteDoClienteId: null,
 	temConcessaoViva: false,
 	...parcial,
@@ -189,5 +190,28 @@ describe('AcessoAoDocumento', () => {
 			AGORA,
 		)
 		expect(r).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
+	})
+
+	/**
+	 * Um dono só no onboarding: com negociação ativa, o documento sem negociação é do corretor dela —
+	 * o da carteira, se for outro, deixa de alcançar. Sem negociação ativa, vale a carteira (leitura),
+	 * como no teste acima.
+	 */
+	it('sem negociação no documento, a negociação ativa do cliente decide o corretor', () => {
+		const doOnboarding = contexto({
+			corretorDaNegociacaoId: null,
+			correspondenteDaNegociacaoId: null,
+			corretorDaCarteiraId: OUTRO_CORRETOR,
+			corretorDoClienteId: CORRETOR,
+		})
+
+		expect(alcanca(como(CORRETOR, Papel.CORRETOR), doOnboarding, AGORA)).toEqual({
+			alcanca: true,
+			porque: 'NEGOCIACAO_ABERTA',
+		})
+		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), doOnboarding, AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
 	})
 })

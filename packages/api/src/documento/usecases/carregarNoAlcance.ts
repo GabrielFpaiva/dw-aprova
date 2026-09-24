@@ -94,8 +94,8 @@ export async function contextoDoDocumento(
 		: null
 
 	/**
-	 * Sem negociação, quem revisa é o correspondente da negociação ativa do cliente (fase 1B). Só
-	 * se pergunta nesse caso: com negociação, vale o correspondente dela, e a leitura a mais seria
+	 * Sem negociação, o documento é do corretor e do correspondente da negociação ativa do cliente
+	 * (fase 1B). Só se pergunta nesse caso: com negociação, valem os dela, e a leitura a mais seria
 	 * desperdício em toda abertura de documento.
 	 */
 	const ativaDoCliente = documento.negociacaoId
@@ -112,6 +112,7 @@ export async function contextoDoDocumento(
 		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
 		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
 		corretorDaCarteiraId,
+		corretorDoClienteId: ativaDoCliente?.corretorId.value ?? null,
 		correspondenteDoClienteId: ativaDoCliente?.correspondenteId?.value ?? null,
 		temConcessaoViva,
 	}

@@ -103,16 +103,19 @@ async function unidadeDescrita(unidadeId: string, tx: Transaction): Promise<stri
 }
 
 /**
- * O correspondente da negociação **ativa** do cliente — o mesmo recorte que `AcessoAoDocumento`
- * usa para o documento sem negociação. `shared` não importa `@negociacao`, então "ativa" vem de
- * `ETAPAS_ENCERRADAS`, do schema, como em `DrizzleClienteRepository`.
+ * O corretor e o correspondente da negociação **ativa** do cliente — os donos do documento sem
+ * negociação, o mesmo recorte de `AcessoAoDocumento`. `shared` não importa `@negociacao`, então
+ * "ativa" vem de `ETAPAS_ENCERRADAS`, do schema, como em `DrizzleClienteRepository`.
  */
-async function correspondenteDaNegociacaoAtiva(clienteId: string, tx: Transaction): Promise<string | null> {
+async function negociacaoAtivaDoCliente(
+	clienteId: string,
+	tx: Transaction,
+): Promise<{ corretorId: string; correspondenteId: string | null } | null> {
 	const [linha] = await tx
-		.select({ id: negociacao.correspondenteId })
+		.select({ corretorId: negociacao.corretorId, correspondenteId: negociacao.correspondenteId })
 		.from(negociacao)
 		.where(and(eq(negociacao.clienteId, clienteId), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])))
-	return linha?.id ?? null
+	return linha ?? null
 }
 
 /**
@@ -138,7 +141,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 
 	const correspondenteId = linha.negociacaoId
 		? linha.correspondenteId
-		: await correspondenteDaNegociacaoAtiva(linha.clienteId, tx)
+		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.correspondenteId ?? null)
 
 	const quem =
 		autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
@@ -153,7 +156,9 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 /**
  * O "Solicitar correção" da C03 (`DevolverDocumento`): o motivo vira tarefa do corretor, e a tela
  * promete que ele "é avisado na hora". Vai ao corretor da negociação do documento; sem negociação
- * (onboarding), ao da carteira do cliente. Corretor inativo passa o aviso aos administradores.
+ * (onboarding), ao da negociação **ativa** do cliente — um dono só, o mesmo do acesso e da fila.
+ * Sem negociação ativa não há onde reanexar: ninguém é avisado, e a devolução entra na fila quando
+ * a negociação nascer. Corretor inativo passa o aviso aos administradores.
  *
  * O `alvo` é o cliente, não o documento: o corretor vê a correção na B09 (documentos do cliente) e
  * na B08, e não abre documento solto.
@@ -167,23 +172,24 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx
 		.select({
 			clienteId: documento.clienteId,
+			negociacaoId: documento.negociacaoId,
 			corretorDaNegociacao: negociacao.corretorId,
-			corretorDaCarteira: cliente.corretorId,
 		})
 		.from(documento)
-		.innerJoin(cliente, eq(cliente.id, documento.clienteId))
 		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
 		.where(eq(documento.id, evento.entidadeId))
 	if (!linha) return null
 
+	const corretorId = linha.negociacaoId
+		? linha.corretorDaNegociacao
+		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.corretorId ?? null)
+	if (!corretorId) return null
+
 	return {
 		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
-		titulo: 'Correção pedida pelo correspondente',
+		titulo: 'Correção de documento pedida',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
-		destinatarios: await responsavelOuAdministradores(
-			linha.corretorDaNegociacao ?? linha.corretorDaCarteira,
-			tx,
-		),
+		destinatarios: await responsavelOuAdministradores(corretorId, tx),
 		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
 	}
 }
