@@ -53,9 +53,14 @@ export const TABELAS = [
  * nenhum, então não têm por que existir dentro de um container de DI.
  */
 export async function truncar(tabelas: readonly string[]): Promise<void> {
-	for (const tabela of tabelas) {
-		await db.execute(sql.raw(`TRUNCATE TABLE "${tabela}" CASCADE`))
-	}
+	if (tabelas.length === 0) return
+	/**
+	 * Um comando só, não um por tabela: contra o Postgres de teste remoto (~100 ms por ida e
+	 * volta) os 26 TRUNCATE separados custavam ~2,7 s a cada teste, e um só custa ~0,12 s
+	 * (medido em 24/09/2026). O resultado é o mesmo: CASCADE sobre a lista inteira.
+	 */
+	const unicas = [...new Set(tabelas)]
+	await db.execute(sql.raw(`TRUNCATE TABLE ${unicas.map(tabela => `"${tabela}"`).join(', ')} CASCADE`))
 }
 
 /**
