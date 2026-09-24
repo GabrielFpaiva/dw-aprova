@@ -19,6 +19,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { exigirDentroDoLimite } from './exigirDentroDoLimite'
 
 export const IniciarAnexoInputSchema = ArquivoDocumentoSchema.extend({
 	negociacaoId: z.uuid(),
@@ -57,6 +58,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 		const usuario = ctx.usuario as AuthenticatedUser
 
 		const documento = await this.withTransaction(ctx, async transaction => {
+			await exigirDentroDoLimite(input.tamanhoBytes, transaction)
 			/**
 			 * Ainda não existe documento — o que existe é a negociação. É a mesma pergunta que
 			 * `carregarNoAlcance` faz para um documento já existente, feita aqui direto pela

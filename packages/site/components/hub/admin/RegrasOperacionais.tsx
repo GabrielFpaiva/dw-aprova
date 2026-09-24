@@ -6,12 +6,13 @@ import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
 
-/** Os três prazos editáveis, com os nomes do `PUT /regras-operacionais`. */
+/** Os valores editáveis (prazos em dias e o tamanho por arquivo em MB), com os nomes do `PUT /regras-operacionais`. */
 export type CampoDoPrazo =
 	| 'leadSemContatoDias'
 	| 'processoParadoDias'
 	| 'clienteSemContatoDias'
 	| 'acessoAposFimDias'
+	| 'limiteDeArquivoMb'
 
 export interface RegrasOperacionaisProps {
 	iniciais: string
@@ -19,7 +20,7 @@ export interface RegrasOperacionaisProps {
 	valores: Record<CampoDoPrazo, string>
 	/** "Use de 1 a 365 dias." no lugar do detalhe do prazo errado. */
 	erros?: Partial<Record<CampoDoPrazo, string>>
-	fixos: { prazoExigenciaDias: number; tamanhoMaximoMb: number }
+	fixos: { prazoExigenciaDias: number }
 	distribuicao: {
 		correspondenteAutomatico: boolean
 		corretorTrocaCorrespondente: boolean
@@ -226,7 +227,11 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 						titulo="Tamanho máximo por arquivo"
 						detalhe="PDF, JPG ou PNG"
 						unidade="MB"
-						valor={String(props.fixos.tamanhoMaximoMb)}
+						campo="limiteDeArquivoMb"
+						valor={props.valores.limiteDeArquivoMb}
+						erro={props.erros?.limiteDeArquivoMb}
+						desabilitado={props.salvando}
+						aoMudar={props.aoMudar}
 					/>
 				</Painel>
 			</Colunas>

@@ -1,3 +1,4 @@
+import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { DomainErrors } from '../errors'
 
@@ -25,6 +26,22 @@ export const PRAZOS_PADRAO: Prazos = {
 	acessoAposFimDias: 30,
 }
 
+/**
+ * Tudo o que a G05 edita: os prazos, em dias, e o tamanho máximo por arquivo, em MB. O limite de
+ * arquivo não entra em `Prazos`: não é prazo, não é dia, e tem outro intervalo (1 MB ao teto).
+ */
+export interface ValoresDaRegra extends Prazos {
+	limiteDeArquivoMb: number
+}
+
+/** O tamanho máximo por arquivo que a `G05` mostra no pen enquanto ninguém salvou a tela. */
+export const LIMITE_DE_ARQUIVO_PADRAO_MB = 10
+
+export const VALORES_PADRAO: ValoresDaRegra = {
+	...PRAZOS_PADRAO,
+	limiteDeArquivoMb: LIMITE_DE_ARQUIVO_PADRAO_MB,
+}
+
 /** O mesmo intervalo do `CHECK` das migrations 0023 e 0024. */
 export const PRAZO_MINIMO_DIAS = 1
 export const PRAZO_MAXIMO_DIAS = 365
@@ -37,12 +54,16 @@ export const PRAZO_MAXIMO_DIAS = 365
 export const REGRA_OPERACIONAL_ID = '00000000-0000-4000-8000-000000000001'
 
 export interface Mudanca {
-	antes: Partial<Prazos>
-	depois: Partial<Prazos>
+	antes: Partial<ValoresDaRegra>
+	depois: Partial<ValoresDaRegra>
 }
+
+/** Os campos que `alterar` compara para o antes/depois da auditoria. */
+const CAMPOS_DA_REGRA = [...CAMPOS_DOS_PRAZOS, 'limiteDeArquivoMb'] as const
 
 interface Props {
 	prazos: Prazos
+	limiteDeArquivoMb: number
 	atualizadaEm: Date | null
 	atualizadaPor: string | null
 }
@@ -55,7 +76,12 @@ export class RegraOperacional {
 	private constructor(private props: Props) {}
 
 	static padrao(): RegraOperacional {
-		return new RegraOperacional({ prazos: { ...PRAZOS_PADRAO }, atualizadaEm: null, atualizadaPor: null })
+		return new RegraOperacional({
+			prazos: { ...PRAZOS_PADRAO },
+			limiteDeArquivoMb: LIMITE_DE_ARQUIVO_PADRAO_MB,
+			atualizadaEm: null,
+			atualizadaPor: null,
+		})
 	}
 
 	static restaurar(props: Props): RegraOperacional {
@@ -64,6 +90,10 @@ export class RegraOperacional {
 
 	get prazos(): Prazos {
 		return { ...this.props.prazos }
+	}
+
+	get limiteDeArquivoMb(): number {
+		return this.props.limiteDeArquivoMb
 	}
 
 	get atualizadaEm(): Date | null {
@@ -75,11 +105,11 @@ export class RegraOperacional {
 	}
 
 	/**
-	 * Troca os prazos e devolve só o que mudou, no formato do evento de auditoria. Salvar sem
+	 * Troca os prazos e o limite de arquivo e devolve só o que mudou, no formato do evento de auditoria. Salvar sem
 	 * mudança é recusado: o `Handler` de um usecase que `registra` não termina sem evento, e evento
 	 * de "mudou nada" é ruído na A12.
 	 */
-	alterar(novos: Prazos, por: string, em: Date): Mudanca {
+	alterar(novos: ValoresDaRegra, por: string, em: Date): Mudanca {
 		for (const campo of CAMPOS_DOS_PRAZOS) {
 			const valor = novos[campo]
 			if (!Number.isInteger(valor) || valor < PRAZO_MINIMO_DIAS || valor > PRAZO_MAXIMO_DIAS) {
@@ -87,17 +117,27 @@ export class RegraOperacional {
 			}
 		}
 
-		const antes: Partial<Prazos> = {}
-		const depois: Partial<Prazos> = {}
-		for (const campo of CAMPOS_DOS_PRAZOS) {
-			if (novos[campo] !== this.props.prazos[campo]) {
-				antes[campo] = this.props.prazos[campo]
+		const limite = novos.limiteDeArquivoMb
+		if (!Number.isInteger(limite) || limite < 1 || limite > TETO_DE_ARQUIVO_MB) {
+			throw new BaseError<DomainErrors>('REGRA_FORA_DO_INTERVALO', {
+				campo: 'limiteDeArquivoMb',
+				valor: limite,
+			})
+		}
+
+		const atuais: ValoresDaRegra = { ...this.props.prazos, limiteDeArquivoMb: this.props.limiteDeArquivoMb }
+		const antes: Partial<ValoresDaRegra> = {}
+		const depois: Partial<ValoresDaRegra> = {}
+		for (const campo of CAMPOS_DA_REGRA) {
+			if (novos[campo] !== atuais[campo]) {
+				antes[campo] = atuais[campo]
 				depois[campo] = novos[campo]
 			}
 		}
 		if (Object.keys(depois).length === 0) throw new BaseError<DomainErrors>('REGRAS_SEM_MUDANCA')
 
-		this.props = { prazos: { ...novos }, atualizadaEm: em, atualizadaPor: por }
+		const { limiteDeArquivoMb, ...prazos } = novos
+		this.props = { prazos, limiteDeArquivoMb, atualizadaEm: em, atualizadaPor: por }
 		return { antes, depois }
 	}
 }

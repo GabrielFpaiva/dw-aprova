@@ -5,10 +5,13 @@ import { MockDocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
 import { TipoRenda } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -34,7 +37,7 @@ describe('envio de documento do onboarding', () => {
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
-		await truncar(['evento_auditoria'])
+		await truncar(['evento_auditoria', 'regra_operacional'])
 		documentos = new MockDocumentoRepository()
 		jornadas = new MockJornadaRepository()
 		storage = new MockDocumentoStorage()
@@ -141,6 +144,22 @@ describe('envio de documento do onboarding', () => {
 
 		expect((await documentos.findById(documentoId))?.clienteId.value).toBe(CLIENTE)
 		expect((await documentos.findById(documentoId))?.clienteId.value).not.toBe(OUTRO_CLIENTE)
+	})
+
+	/** O app segue o mesmo limite da G05 que o Hub. */
+	it('acima do limite salvo na G05, recusa dizendo o limite, sem gravar', async () => {
+		await semear(TipoRenda.CLT)
+		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 1 })
+
+		const erro = await erroDe(
+			new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
+				{ ...entrada(), tamanhoBytes: 2 * 1024 * 1024 },
+				{ clienteId: CLIENTE },
+			),
+		)
+
+		expect(erro).toMatchObject({ code: 'ARQUIVO_ACIMA_DO_LIMITE', details: { limiteMb: 1 } })
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
 	})
 
 	it('sem tipo de renda escolhido, recusa', async () => {

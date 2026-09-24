@@ -9,6 +9,7 @@ import { alcanca, montarChecklist } from '@documento/objects'
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -107,6 +108,8 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	),
 	aprovados: z.number(),
 	exigidos: z.number(),
+	/** O tamanho máximo por arquivo que vale agora, em MB: a B09 escreve "até N MB" com ele. */
+	limiteDeArquivoMb: z.number(),
 })
 
 /**
@@ -189,6 +192,7 @@ export class ListarDocumentosDoCliente extends Handler<
 			itens,
 			aprovados,
 			exigidos: EXIGIDOS_NO_PROCESSO.length,
+			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
 		}
 	}
 }

@@ -8,6 +8,8 @@ import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -41,7 +43,7 @@ describe('anexo de documento', () => {
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
-		await truncar(['evento_auditoria'])
+		await truncar(['evento_auditoria', 'regra_operacional'])
 		documentos = new MockDocumentoRepository()
 		negociacoes = new MockNegociacaoRepository()
 		clientes = new MockClienteRepository()
@@ -178,6 +180,48 @@ describe('anexo de documento', () => {
 			).toBeInstanceOf(Error)
 		}
 		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
+	})
+
+	/** Spec `2026-09-24-limite-de-arquivo-editavel-design.md`: o limite é o salvo na G05. */
+	it('com 5 MB salvos na G05, 6 MB é recusado dizendo o limite, e 4 MB passa', async () => {
+		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 5 })
+		const handler = new IniciarAnexo(documentos, negociacoes, clientes, storage)
+		const MB = 1024 * 1024
+
+		expect(
+			await erroDe(handler.execute({ negociacaoId, ...entrada(), tamanhoBytes: 6 * MB }, corretor)),
+		).toMatchObject({
+			code: 'ARQUIVO_ACIMA_DO_LIMITE',
+			details: { limiteMb: 5 },
+		})
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
+
+		const { documentoId } = await handler.execute(
+			{ negociacaoId, ...entrada(), tamanhoBytes: 4 * MB },
+			corretor,
+		)
+		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
+	/**
+	 * Quem já terminou o upload dentro do limite não é reprovado se o limite baixar antes de confirmar.
+	 * O upload feito depois de o limite baixar o bucket já recusa — a garantia é só para o que subiu.
+	 */
+	it('upload terminado dentro do limite continua confirmável depois de o limite baixar', async () => {
+		const MB = 1024 * 1024
+		const { documentoId } = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId, ...entrada(), tamanhoBytes: 8 * MB },
+			corretor,
+		)
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(8 * MB),
+			contentType: 'application/pdf',
+		})
+		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 5 })
+
+		await confirmar(documentoId)
+
+		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
 	})
 
 	it('corretor de outra negociação não anexa', async () => {

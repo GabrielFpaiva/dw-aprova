@@ -128,6 +128,10 @@ file_size_limit = "50MiB"
 # mecanismo por tras do acesso que expira e do download registrado das telas B09, C03 e C07.
 [storage.buckets.documentos]
 public = false
+# So o valor inicial do ambiente local. A fonte da verdade do limite deste bucket e a G05
+# (regra_operacional.tamanho_maximo_mb): o Salvar da tela grava o file_size_limit do bucket na
+# mesma transacao. Nao rode `supabase seed buckets` contra producao — voltaria o limite para este
+# valor, por cima do que a G05 definiu.
 file_size_limit = "10MiB"
 allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/jpg"]
 

@@ -25,6 +25,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 			JORNADA_NAO_ENCONTRADA: 404,
 			TIPO_RENDA_NAO_ESCOLHIDO: 409,
 			TRANSICAO_INVALIDA: 409,
+			ARQUIVO_ACIMA_DO_LIMITE: 422,
 		},
 	})
 	rota.post('/documentos/onboarding/:id/confirmar', ConfirmarDocumentoDoOnboarding, {

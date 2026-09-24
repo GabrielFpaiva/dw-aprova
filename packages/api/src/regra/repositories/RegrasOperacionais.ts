@@ -3,10 +3,10 @@ import { regraOperacional, usuario } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { PRAZOS_PADRAO, type Prazos, RegraOperacional } from '../entities'
+import { LIMITE_DE_ARQUIVO_PADRAO_MB, PRAZOS_PADRAO, type Prazos, RegraOperacional } from '../entities'
 
 export type { Prazos } from '../entities'
-export { PRAZOS_PADRAO } from '../entities'
+export { LIMITE_DE_ARQUIVO_PADRAO_MB, PRAZOS_PADRAO } from '../entities'
 
 type Executor = Transaction | typeof db
 
@@ -25,6 +25,17 @@ export async function prazosVigentes(executor: Executor = db): Promise<Prazos> {
 		})
 		.from(regraOperacional)
 	return linha ?? PRAZOS_PADRAO
+}
+
+/**
+ * O tamanho máximo por arquivo que vale agora, em MB, sem container — como `prazosVigentes`. Quem
+ * inicia um anexo lê daqui na própria transação. Sem linha, os 10 MB do pen.
+ */
+export async function limiteDeArquivoVigenteMb(executor: Executor = db): Promise<number> {
+	const [linha] = await executor
+		.select({ tamanhoMaximoMb: regraOperacional.tamanhoMaximoMb })
+		.from(regraOperacional)
+	return linha?.tamanhoMaximoMb ?? LIMITE_DE_ARQUIVO_PADRAO_MB
 }
 
 /** A regra com o nome de quem alterou por último — o "Alterado por …" da tela. */
@@ -59,6 +70,7 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 				processoParadoDias: regraOperacional.processoParadoDias,
 				clienteSemContatoDias: regraOperacional.clienteSemContatoDias,
 				acessoAposFimDias: regraOperacional.acessoAposFimDias,
+				tamanhoMaximoMb: regraOperacional.tamanhoMaximoMb,
 				atualizadaEm: regraOperacional.atualizadaEm,
 				atualizadaPor: regraOperacional.atualizadaPor,
 				atualizadaPorNome: usuario.nome,
@@ -67,9 +79,14 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 			.leftJoin(usuario, eq(usuario.id, regraOperacional.atualizadaPor))
 		const [linha] = await (travar ? consulta.for('update', { of: regraOperacional }) : consulta)
 		if (!linha) return { regra: RegraOperacional.padrao(), atualizadaPorNome: null }
-		const { atualizadaPorNome, atualizadaEm, atualizadaPor, ...prazos } = linha
+		const { atualizadaPorNome, atualizadaEm, atualizadaPor, tamanhoMaximoMb, ...prazos } = linha
 		return {
-			regra: RegraOperacional.restaurar({ prazos, atualizadaEm, atualizadaPor }),
+			regra: RegraOperacional.restaurar({
+				prazos,
+				limiteDeArquivoMb: tamanhoMaximoMb,
+				atualizadaEm,
+				atualizadaPor,
+			}),
 			atualizadaPorNome,
 		}
 	}
@@ -77,6 +94,7 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 	async salvar(regra: RegraOperacional, criar: boolean, tx: Transaction): Promise<boolean> {
 		const valores = {
 			...regra.prazos,
+			tamanhoMaximoMb: regra.limiteDeArquivoMb,
 			atualizadaEm: regra.atualizadaEm ?? new Date(),
 			atualizadaPor: regra.atualizadaPor,
 		}

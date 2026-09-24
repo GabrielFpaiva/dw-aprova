@@ -9,7 +9,10 @@ import { type CampoDoPrazo, RegrasOperacionais, type RegrasOperacionaisProps } f
 
 /** O que `GET /regras-operacionais` devolve (RegrasOperacionaisSchema, na API). */
 interface RegrasLidas {
-	prazos: Record<CampoDoPrazo, number>
+	prazos: Record<Exclude<CampoDoPrazo, 'limiteDeArquivoMb'>, number>
+	/** O tamanho máximo por arquivo, em MB, e o teto técnico dele (o Storage de produção). */
+	limiteDeArquivoMb: number
+	tetoDeArquivoMb: number
 	fixos: RegrasOperacionaisProps['fixos']
 	distribuicao: RegrasOperacionaisProps['distribuicao']
 	atualizadaEm: Date | null
@@ -21,17 +24,32 @@ const CAMPOS: CampoDoPrazo[] = [
 	'processoParadoDias',
 	'clienteSemContatoDias',
 	'acessoAposFimDias',
+	'limiteDeArquivoMb',
 ]
 
-const comoTexto = (prazos: Record<CampoDoPrazo, number>) =>
-	Object.fromEntries(CAMPOS.map(c => [c, String(prazos[c])])) as Record<CampoDoPrazo, string>
+/** Tudo o que a tela edita, num registro só: os prazos e o limite de arquivo. */
+const editaveis = (lidas: RegrasLidas): Record<CampoDoPrazo, number> => ({
+	...lidas.prazos,
+	limiteDeArquivoMb: lidas.limiteDeArquivoMb,
+})
 
-/** 1 a 365 dias, inteiro — o mesmo intervalo do `CHECK` de `regra_operacional` (migrations 0023 e 0024). */
-function errosDe(valores: Record<CampoDoPrazo, string>): Partial<Record<CampoDoPrazo, string>> {
+const comoTexto = (lidas: RegrasLidas) =>
+	Object.fromEntries(CAMPOS.map(c => [c, String(editaveis(lidas)[c])])) as Record<CampoDoPrazo, string>
+
+/**
+ * Prazos de 1 a 365 dias e tamanho por arquivo de 1 MB ao teto, inteiros — os mesmos intervalos dos
+ * `CHECK` de `regra_operacional`.
+ */
+function errosDe(
+	valores: Record<CampoDoPrazo, string>,
+	tetoMb: number,
+): Partial<Record<CampoDoPrazo, string>> {
 	const erros: Partial<Record<CampoDoPrazo, string>> = {}
 	for (const campo of CAMPOS) {
 		const n = Number(valores[campo])
-		if (!valores[campo] || !Number.isInteger(n) || n < 1 || n > 365) erros[campo] = 'Use de 1 a 365 dias.'
+		const maximo = campo === 'limiteDeArquivoMb' ? tetoMb : 365
+		if (!valores[campo] || !Number.isInteger(n) || n < 1 || n > maximo)
+			erros[campo] = campo === 'limiteDeArquivoMb' ? `Use de 1 a ${tetoMb} MB.` : 'Use de 1 a 365 dias.'
 	}
 	return erros
 }
@@ -41,7 +59,7 @@ const alteradoPor = (lidas: RegrasLidas) =>
 		? `Alterado por ${lidas.atualizadaPor} em ${dataHora(lidas.atualizadaEm)}`
 		: undefined
 
-/** G05 ligada à API: lê, valida 1–365, salva e trata o Salvar atrasado (409). */
+/** G05 ligada à API: lê, valida os intervalos, salva e trata o Salvar atrasado (409). */
 export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<RegrasLidas>('/regras-operacionais')
 	const [lidas, setLidas] = useState<RegrasLidas>()
@@ -58,7 +76,7 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 	useEffect(() => {
 		if (leitura.estado === 'pronta' && !lidas) {
 			setLidas(leitura.dados)
-			setValores(comoTexto(leitura.dados.prazos))
+			setValores(comoTexto(leitura.dados))
 		}
 	}, [leitura, lidas])
 
@@ -76,8 +94,8 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 		)
 	}
 
-	const erros = errosDe(valores)
-	const mudou = CAMPOS.some(c => valores[c] !== String(lidas.prazos[c]))
+	const erros = errosDe(valores, lidas.tetoDeArquivoMb)
+	const mudou = CAMPOS.some(c => valores[c] !== String(editaveis(lidas)[c]))
 	const podeSalvar = mudou && Object.keys(erros).length === 0 && !precisaRecarregar
 
 	const salvar = async () => {
@@ -93,7 +111,7 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 				},
 			})
 			setLidas(salvas)
-			setValores(comoTexto(salvas.prazos))
+			setValores(comoTexto(salvas))
 			setRetorno({ tom: 'green', texto: 'Regras salvas. Valem para o que acontecer daqui pra frente.' })
 		} catch (e) {
 			if (e instanceof ErroDaApi && e.codigo === 'REGRAS_ALTERADAS_POR_OUTRO') {
@@ -109,10 +127,10 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 					return
 				}
 				// Marca só o que esta pessoa mudou: o valor que ela tentou salvar e o que ficou gravado.
-				const mudados = CAMPOS.filter(c => valores[c] !== String(lidas.prazos[c]))
+				const mudados = CAMPOS.filter(c => valores[c] !== String(editaveis(lidas)[c]))
 				setEmConflito(
 					Object.fromEntries(
-						mudados.map(c => [c, `Você tentou salvar ${valores[c]}; está salvo ${atuais.prazos[c]}.`]),
+						mudados.map(c => [c, `Você tentou salvar ${valores[c]}; está salvo ${editaveis(atuais)[c]}.`]),
 					) as Partial<Record<CampoDoPrazo, string>>,
 				)
 				setLidas(atuais)

@@ -2,7 +2,7 @@
 
 import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
@@ -62,6 +62,8 @@ interface DocumentosLidos {
 	}[]
 	aprovados: number
 	exigidos: number
+	/** O tamanho máximo por arquivo que vale agora, em MB (G05). */
+	limiteDeArquivoMb: number
 }
 
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
@@ -116,7 +118,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
-	const { cliente, itens, aprovados, exigidos } = leitura.dados
+	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb } = leitura.dados
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
@@ -169,6 +171,11 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	 */
 	const anexar = async () => {
 		if (!arquivo || !negociacaoId) return
+		/** O limite da G05 recusa aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
+		if (arquivo.size > limiteDeArquivoMb * 1024 * 1024) {
+			setErro(`O arquivo passa do limite de ${limiteDeArquivoMb} MB.`)
+			return
+		}
 		setAnexando(true)
 		setErro(undefined)
 		try {
@@ -194,8 +201,20 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
 			setArquivo(null)
 			leitura.recarregar()
-		} catch {
-			setErro('Não foi possível anexar agora. Tente de novo.')
+		} catch (e) {
+			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.
+			if (e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE') {
+				// A resposta de erro da API só traz o código: o limite novo vem da própria leitura da B09.
+				const atual = await chamarApi<DocumentosLidos>(`/clientes/${clienteId}/documentos`).catch(() => null)
+				leitura.recarregar()
+				setErro(
+					atual
+						? `O arquivo passa do limite de ${atual.limiteDeArquivoMb} MB.`
+						: 'O arquivo passa do limite de tamanho por arquivo. Recarregue a página para ver o limite atual.',
+				)
+			} else {
+				setErro('Não foi possível anexar agora. Tente de novo.')
+			}
 		} finally {
 			setAnexando(false)
 		}
@@ -206,6 +225,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			iniciais={iniciais}
 			cliente={cliente.nome}
 			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+			limiteDeArquivoMb={limiteDeArquivoMb}
 			prazo={
 				expirado
 					? 'Alguns documentos já saíram do seu acesso'

@@ -52,6 +52,8 @@ export interface DocumentosDoClienteProps {
 	resumo: string
 	/** "Acesso ativo enquanto a negociação estiver aberta" */
 	prazo: string
+	/** O tamanho máximo por arquivo que vale agora (G05), em MB: "até N MB" na área de envio. */
+	limiteDeArquivoMb: number
 	documentos: DocumentoNaChecklist[]
 	/** O tipo escolhido no formulário de anexo. */
 	tipoEscolhido: string
@@ -105,7 +107,7 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 								/>
 								<Upload size={26} />
 								<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
-								<small>PDF, JPG ou PNG · até 10 MB</small>
+								<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
 							</label>
 							<Campo
 								rotulo="Tipo do documento"
