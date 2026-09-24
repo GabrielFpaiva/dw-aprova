@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { BaseError } from '@shared/types/BaseError'
+import { BaseError } from '@shared/types/BaseError'
 import { TempoEsgotado } from '@shared/utils/comLimite'
 import { ConsultaCreditoNaoConfigurada } from './ConsultaCreditoNaoConfigurada'
 import { ehFalhaDoBureau } from './ConsultaCreditoProvider'
@@ -70,5 +70,10 @@ describe('ehFalhaDoBureau', () => {
 		expect(ehFalhaDoBureau(new TempoEsgotado(10))).toBe(true)
 		expect(ehFalhaDoBureau(new TypeError('x is undefined'))).toBe(false)
 		expect(ehFalhaDoBureau(new Error('qualquer'))).toBe(false)
+	})
+
+	it('BaseError só conta pelo código: um código fora da lista é defeito e sobe', () => {
+		expect(ehFalhaDoBureau(new BaseError('BUREAU_INDISPONIVEL'))).toBe(true)
+		expect(ehFalhaDoBureau(new BaseError('OUTRO'))).toBe(false)
 	})
 })

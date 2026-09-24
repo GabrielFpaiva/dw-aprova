@@ -132,6 +132,17 @@ describe('ConsultarCredito', () => {
 		expect(linhas[0]).toMatchObject({ resultado: 'LIBERADO', tentativas: 2, erro: null })
 	})
 
+	// Sem a trava por CPF, as duas não achavam pendente e abriam duas FALHOU.
+	it('duas falhas simultâneas do mesmo CPF deixam uma FALHOU só, com as duas tentativas', async () => {
+		bureau.cenario = 'FALHA'
+
+		await Promise.all([usecase.execute({ cpf: CPF }, corretor), usecase.execute({ cpf: CPF }, corretor)])
+
+		const linhas = await db.select().from(consultaSerasa)
+		expect(linhas).toHaveLength(1)
+		expect(linhas[0]).toMatchObject({ resultado: 'FALHOU', tentativas: 2 })
+	})
+
 	it('erro de programação no provider sobe', async () => {
 		bureau.consultar = async () => {
 			throw new TypeError('quebrou')

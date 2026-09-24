@@ -18,21 +18,18 @@ import type { CreditoErrors } from './CreditoErrors'
  */
 @injectable()
 export class SerasaConsultaCreditoProvider extends ConsultaCreditoProvider {
-	/** Só a presença do segredo é conferida agora; guardá-lo sem uso seria erro do `noUnusedLocals`. */
-	private readonly url: string
-
 	constructor() {
 		super()
-		const url = process.env.SERASA_API_URL
-		if (!url || !process.env.SERASA_CLIENT_ID || !process.env.SERASA_CLIENT_SECRET) {
+		// Só a presença é conferida agora. Nada é guardado: sem uso, um campo seria erro do
+		// `noUnusedLocals`, e a URL não vai para os detalhes do erro, que acabam em log.
+		if (!process.env.SERASA_API_URL || !process.env.SERASA_CLIENT_ID || !process.env.SERASA_CLIENT_SECRET) {
 			throw new Error(
 				'Defina SERASA_API_URL, SERASA_CLIENT_ID e SERASA_CLIENT_SECRET para consultar o Serasa',
 			)
 		}
-		this.url = url
 	}
 
 	async consultar(_cpf: string): Promise<VeredictoDoBureau> {
-		throw new BaseError<CreditoErrors>('CONTRATO_DO_SERASA_PENDENTE', { url: this.url })
+		throw new BaseError<CreditoErrors>('CONTRATO_DO_SERASA_PENDENTE')
 	}
 }

@@ -29,11 +29,17 @@ export class MockConsultaSerasaRepository extends ConsultaSerasaRepository {
 	}
 
 	async findPendente(cpf: string): Promise<ConsultaSerasa | null> {
-		for (const c of this.registros.values()) {
-			if (c.cpf.value === cpf && c.resultado === ResultadoConsulta.FALHOU) return copiar(c)
-		}
-		return null
+		const pendentes = [...this.registros.values()]
+			.filter(c => c.cpf.value === cpf && c.resultado === ResultadoConsulta.FALHOU)
+			.sort((a, b) => a.consultadaEm.getTime() - b.consultadaEm.getTime())
+		return pendentes[0] ? copiar(pendentes[0]) : null
 	}
+
+	/**
+	 * Nada a travar: o Mock não tem transação para segurar. A corrida que a trava evita é entre
+	 * conexões do Postgres, e é testada no Drizzle.
+	 */
+	async travarCpf(): Promise<void> {}
 
 	async pendentesVencidas(
 		agora: Date,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ResultadoConsulta } from '@credito/enums'
-import type { BaseError } from '@shared/types/BaseError'
-import { ConsultaSerasa } from './ConsultaSerasa'
+import { BaseError } from '@shared/types/BaseError'
+import { ConsultaSerasa, type ConsultaSerasaProps } from './ConsultaSerasa'
 
 const CPF = '52998224725'
 const EM = new Date('2026-09-23T12:00:00Z')
@@ -87,6 +87,92 @@ describe('ConsultaSerasa', () => {
 	})
 
 	it('CPF inválido não vira consulta', () => {
-		expect(() => registrar(ResultadoConsulta.LIBERADO, { cpf: '11111111111' })).toThrow()
+		let erro: unknown
+		try {
+			registrar(ResultadoConsulta.LIBERADO, { cpf: '11111111111' })
+		} catch (e) {
+			erro = e
+		}
+		expect((erro as BaseError).code).toBe('CPF_INVALIDO')
+	})
+
+	// O CHECK do banco espelha isto: erro sem falha seria uma resposta com motivo de falha.
+	it('só FALHOU guarda erro, na consulta nova e na tentativa', () => {
+		expect(registrar(ResultadoConsulta.LIBERADO, { erro: 'BUREAU_INDISPONIVEL' }).erro).toBeNull()
+
+		const consulta = registrar(ResultadoConsulta.FALHOU, { erro: 'BUREAU_INDISPONIVEL' })
+		consulta.registrarTentativa({
+			resultado: ResultadoConsulta.BLOQUEADO,
+			em: EM,
+			janelaDias: 30,
+			erro: 'SEM_RESPOSTA',
+		})
+		expect(consulta.erro).toBeNull()
+	})
+
+	// Uma linha corrompida entrava calada e só aparecia como reuso indevido ou consulta paga de novo.
+	describe('restore recusa linha corrompida', () => {
+		const props = (over: Partial<ConsultaSerasaProps> = {}): ConsultaSerasaProps => ({
+			id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
+			cpf: CPF,
+			resultado: ResultadoConsulta.LIBERADO,
+			consultadaEm: EM,
+			validaAte: new Date(EM.getTime() + 30 * DIA),
+			autorId: null,
+			consentimento: null,
+			tentativas: 1,
+			erro: null,
+			...over,
+		})
+
+		const esperaCorrompida = (over: Partial<ConsultaSerasaProps>) => {
+			try {
+				ConsultaSerasa.restore(props(over))
+			} catch (erro) {
+				expect(erro).toBeInstanceOf(BaseError)
+				expect((erro as BaseError).code).toBe('CONSULTA_CORROMPIDA')
+				return
+			}
+			throw new Error('restore aceitou props corrompida')
+		}
+
+		it('aceita as linhas que registrar grava', () => {
+			expect(ConsultaSerasa.restore(props()).resultado).toBe(ResultadoConsulta.LIBERADO)
+			const falhou = ConsultaSerasa.restore(
+				props({
+					resultado: ResultadoConsulta.FALHOU,
+					validaAte: EM,
+					erro: 'BUREAU_INDISPONIVEL',
+					consentimento: true,
+				}),
+			)
+			expect(falhou.tentativas).toBe(1)
+		})
+
+		it('resultado desconhecido', () => {
+			esperaCorrompida({ resultado: 'TALVEZ' as ResultadoConsulta })
+		})
+
+		it('tentativas fora de inteiro >= 1', () => {
+			esperaCorrompida({ tentativas: 0 })
+			esperaCorrompida({ tentativas: 1.5 })
+		})
+
+		it('FALHOU com janela', () => {
+			esperaCorrompida({ resultado: ResultadoConsulta.FALHOU, validaAte: new Date(EM.getTime() + DIA) })
+		})
+
+		it('resposta com a janela vazia', () => {
+			esperaCorrompida({ validaAte: EM })
+			esperaCorrompida({ resultado: ResultadoConsulta.BLOQUEADO, validaAte: new Date(EM.getTime() - DIA) })
+		})
+
+		it('erro numa resposta do bureau', () => {
+			esperaCorrompida({ erro: 'BUREAU_INDISPONIVEL' })
+		})
+
+		it('consentimento false', () => {
+			esperaCorrompida({ consentimento: false as unknown as true })
+		})
 	})
 })

@@ -13,7 +13,7 @@ export interface ConsultaSerasaProps {
 	consultadaEm: Date
 	validaAte: Date
 	autorId: string | null
-	consentimento: boolean | null
+	consentimento: true | null
 	tentativas: number
 	erro: string | null
 }
@@ -22,7 +22,10 @@ interface Resposta {
 	resultado: ResultadoConsulta
 	em: Date
 	janelaDias: number
-	/** Código da falha (`BUREAU_INDISPONIVEL`, `SEM_RESPOSTA`), nunca mensagem crua. */
+	/**
+	 * Código da falha (`BUREAU_INDISPONIVEL`, `SEM_RESPOSTA`), nunca mensagem crua. Só fica gravado
+	 * em `FALHOU`: numa resposta do bureau não há falha a explicar.
+	 */
 	erro: string | null
 }
 
@@ -44,7 +47,7 @@ export class ConsultaSerasa extends AggregateRoot {
 		private quando: Date,
 		private ate: Date,
 		readonly autorId: string | null,
-		readonly consentimento: boolean | null,
+		readonly consentimento: true | null,
 		private vezes: number,
 		private falha: string | null,
 	) {
@@ -52,7 +55,7 @@ export class ConsultaSerasa extends AggregateRoot {
 	}
 
 	static registrar(
-		input: Resposta & { cpf: string; autorId: string | null; consentimento: boolean | null },
+		input: Resposta & { cpf: string; autorId: string | null; consentimento: true | null },
 	): ConsultaSerasa {
 		return new ConsultaSerasa(
 			new Id(),
@@ -63,11 +66,44 @@ export class ConsultaSerasa extends AggregateRoot {
 			input.autorId,
 			input.consentimento,
 			1,
-			input.erro,
+			ConsultaSerasa.erroDe(input),
 		)
 	}
 
+	/**
+	 * Ressuscita do banco revalidando o que `registrar` e `registrarTentativa` garantem, como o
+	 * `Jornada.restore`.
+	 *
+	 * Sem isto, uma `FALHOU` com `valida_ate` no futuro ou uma resposta com a janela já fechada
+	 * entravam caladas, e o erro aparecia como reuso indevido ou como consulta paga de novo.
+	 * `consentimento = false` também é recusado: o Hub só grava `true`, e um `false` seria uma
+	 * consulta feita sem autorização.
+	 */
 	static restore(props: ConsultaSerasaProps): ConsultaSerasa {
+		const corromper = (motivo: string, valor: unknown): never => {
+			throw new BaseError<DomainErrors>('CONSULTA_CORROMPIDA', { id: props.id, motivo, valor })
+		}
+
+		if (!Object.values(ResultadoConsulta).includes(props.resultado)) {
+			corromper('resultado desconhecido', props.resultado)
+		}
+		if (!Number.isInteger(props.tentativas) || props.tentativas < 1) {
+			corromper('tentativas precisa ser inteiro >= 1', props.tentativas)
+		}
+		const falhou = props.resultado === ResultadoConsulta.FALHOU
+		if (falhou && props.validaAte.getTime() !== props.consultadaEm.getTime()) {
+			corromper('FALHOU não tem janela: valida_ate deve ser consultada_em', props.validaAte)
+		}
+		if (!falhou && props.validaAte.getTime() <= props.consultadaEm.getTime()) {
+			corromper('resposta do bureau com janela vazia', props.validaAte)
+		}
+		if (props.erro !== null && !falhou) {
+			corromper(`${props.resultado} não admite erro`, props.erro)
+		}
+		if ((props.consentimento as boolean | null) === false) {
+			corromper('consentimento só é true ou nulo', props.consentimento)
+		}
+
 		return new ConsultaSerasa(
 			new Id(props.id),
 			new CPF(props.cpf),
@@ -117,7 +153,12 @@ export class ConsultaSerasa extends AggregateRoot {
 		this.resultadoAtual = resposta.resultado
 		this.quando = resposta.em
 		this.ate = ConsultaSerasa.fimDaJanela(resposta)
-		this.falha = resposta.erro
+		this.falha = ConsultaSerasa.erroDe(resposta)
+	}
+
+	/** Resposta do bureau não carrega erro, mesmo que quem chamou tenha mandado um. */
+	private static erroDe({ resultado, erro }: Resposta): string | null {
+		return resultado === ResultadoConsulta.FALHOU ? erro : null
 	}
 
 	private static fimDaJanela({ resultado, em, janelaDias }: Resposta): Date {

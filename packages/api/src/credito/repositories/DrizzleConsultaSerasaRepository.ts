@@ -3,7 +3,7 @@ import { ResultadoConsulta } from '@credito/enums'
 import { db } from '@shared/db/drizzle'
 import { consultaSerasa } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, gt, lt, lte, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, lt, lte, ne, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ConsultaSerasaRepository } from './ConsultaSerasaRepository'
 
@@ -17,7 +17,8 @@ const toEntity = (row: Row): ConsultaSerasa =>
 		consultadaEm: row.consultadaEm,
 		validaAte: row.validaAte,
 		autorId: row.autorId,
-		consentimento: row.consentimento,
+		// A coluna é boolean; `restore` recusa o `false` que o tipo da entidade não admite.
+		consentimento: row.consentimento as true | null,
 		tentativas: row.tentativas,
 		erro: row.erro,
 	})
@@ -41,24 +42,20 @@ export class DrizzleConsultaSerasaRepository extends ConsultaSerasaRepository {
 	}
 
 	async findPendente(cpf: string, tx?: Transaction): Promise<ConsultaSerasa | null> {
-		const condicao = and(eq(consultaSerasa.cpf, cpf), eq(consultaSerasa.resultado, ResultadoConsulta.FALHOU))
-		if (tx) {
-			const [row] = await tx
-				.select()
-				.from(consultaSerasa)
-				.where(condicao)
-				.orderBy(asc(consultaSerasa.consultadaEm))
-				.limit(1)
-				.for('update')
-			return row ? toEntity(row) : null
-		}
-		const [row] = await db
+		const consulta = (tx ?? db)
 			.select()
 			.from(consultaSerasa)
-			.where(condicao)
+			.where(and(eq(consultaSerasa.cpf, cpf), eq(consultaSerasa.resultado, ResultadoConsulta.FALHOU)))
 			.orderBy(asc(consultaSerasa.consultadaEm))
 			.limit(1)
+			.$dynamic()
+		const [row] = await (tx ? consulta.for('update') : consulta)
 		return row ? toEntity(row) : null
+	}
+
+	async travarCpf(cpf: string, tx: Transaction): Promise<void> {
+		// `xact`: solta sozinho no commit ou no rollback, sem unlock esquecido segurando o CPF.
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`consulta_serasa:${cpf}`}, 0))`)
 	}
 
 	async pendentesVencidas(

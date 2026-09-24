@@ -33,6 +33,43 @@ describe('consulta_serasa', () => {
 		).rejects.toThrow()
 	})
 
+	it('uma FALHOU por CPF, mas qualquer número de respondidas e FALHOU de outro CPF', async () => {
+		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU' }))
+		await db.insert(consultaSerasa).values(linha({ resultado: 'LIBERADO' }))
+		await db.insert(consultaSerasa).values(linha({ resultado: 'LIBERADO' }))
+		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU', cpf: '11144477735' }))
+		await expect(
+			Promise.resolve(db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU' }))),
+		).rejects.toThrow()
+	})
+
+	it('recusa valida_ate antes de consultada_em', async () => {
+		const agora = new Date()
+		await expect(
+			Promise.resolve(
+				db
+					.insert(consultaSerasa)
+					.values(linha({ consultadaEm: agora, validaAte: new Date(agora.getTime() - 1000) })),
+			),
+		).rejects.toThrow()
+	})
+
+	it('erro só em FALHOU, e FALHOU sem erro é aceita', async () => {
+		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU', erro: 'BUREAU_INDISPONIVEL' }))
+		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU', cpf: '11144477735' }))
+		await expect(
+			Promise.resolve(db.insert(consultaSerasa).values(linha({ erro: 'BUREAU_INDISPONIVEL' }))),
+		).rejects.toThrow()
+	})
+
+	it('consentimento só true ou nulo', async () => {
+		await db.insert(consultaSerasa).values(linha({ consentimento: true }))
+		await db.insert(consultaSerasa).values(linha({ consentimento: null }))
+		await expect(
+			Promise.resolve(db.insert(consultaSerasa).values(linha({ consentimento: false }))),
+		).rejects.toThrow()
+	})
+
 	it('recusa CPF que não tem 11 dígitos', async () => {
 		await expect(
 			Promise.resolve(db.insert(consultaSerasa).values(linha({ cpf: '529.982.247-25' }))),

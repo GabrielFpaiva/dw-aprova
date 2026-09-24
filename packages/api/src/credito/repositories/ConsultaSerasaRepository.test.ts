@@ -95,3 +95,44 @@ for (const [nome, criar] of [
 		})
 	})
 }
+
+// A trava só existe no Postgres: no Mock é no-op, e testá-la lá não afirmaria nada.
+describe('DrizzleConsultaSerasaRepository.travarCpf', () => {
+	it('segura a segunda transação do mesmo CPF até o commit da primeira, e não trava outro CPF', async () => {
+		const repo = new DrizzleConsultaSerasaRepository()
+		const ordem: string[] = []
+		let travou!: () => void
+		const travado = new Promise<void>(r => {
+			travou = r
+		})
+		let soltar!: () => void
+		const segurando = new Promise<void>(r => {
+			soltar = r
+		})
+
+		const primeira = db.transaction(async tx => {
+			await repo.travarCpf(CPF, tx)
+			travou()
+			await segurando
+			ordem.push('primeira')
+		})
+		await travado
+
+		await db.transaction(async tx => {
+			await repo.travarCpf(OUTRO_CPF, tx)
+			ordem.push('outro')
+		})
+
+		const segunda = db.transaction(async tx => {
+			await repo.travarCpf(CPF, tx)
+			ordem.push('segunda')
+		})
+		// Tempo de sobra para a segunda passar, se a trava não a segurasse.
+		await Bun.sleep(500)
+		ordem.push('solta')
+		soltar()
+		await Promise.all([primeira, segunda])
+
+		expect(ordem).toEqual(['outro', 'solta', 'primeira', 'segunda'])
+	})
+})

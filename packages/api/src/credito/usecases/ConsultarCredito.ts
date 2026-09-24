@@ -37,7 +37,13 @@ export const ConsultarCreditoOutputSchema = z.object({
  *   por chamada. `FALHOU` nunca é reusada.
  * - **Falha não lança:** bureau fora do ar ou lento vira linha `FALHOU`, e a rotina reconsulta.
  *   Erro de programação sobe.
- * - **Uma pendência por CPF:** havendo `FALHOU`, a nova tentativa atualiza aquela linha.
+ * - **Uma decisão por CPF de cada vez:** a chamada de rede fica fora da transação, e dentro dela,
+ *   nesta ordem: trava o CPF (`travarCpf`, que vale até o commit, mesmo sem linha nenhuma); havendo
+ *   `FALHOU`, a resposta vira mais uma tentativa daquela linha; senão, se outra requisição resolveu
+ *   o CPF enquanto esperávamos o bureau, devolve a dela como reuso e descarta a nossa; senão grava
+ *   consulta nova. Sem a trava, duas falhas simultâneas abriam duas `FALHOU`, e uma falha podia
+ *   nascer ao lado da `LIBERADO` que a outra acabara de gravar. O índice único parcial em
+ *   `consulta_serasa` é a última linha de defesa.
  * - **Fora da transação de quem chama:** a chamada de rede acontece antes, e a gravação é uma
  *   transação curta própria. Quem chama não passa `tx`. A linha sobrevive se o cadastro falhar
  *   depois — o bureau cobrou, e a consulta fica reusável.
@@ -77,25 +83,44 @@ export class ConsultarCredito extends Handler<
 		}
 
 		const resposta = await this.perguntarAoBureau(input.cpf)
+		const tentativa = { ...resposta, em: agora, janelaDias: JANELA_DE_REUSO_DIAS }
 
 		return this.withTransaction(ctx, async tx => {
+			await this.consultas.travarCpf(input.cpf, tx)
+
 			const pendente = await this.consultas.findPendente(input.cpf, tx)
-			const consulta =
-				pendente ??
+			if (pendente) {
+				pendente.registrarTentativa(tentativa)
+				return this.gravar(tx, ctx, pendente)
+			}
+
+			const resolvida = await this.consultas.findValida(input.cpf, agora, tx)
+			if (resolvida) {
+				await this.registrar(tx, ctx, resolvida, true)
+				return { consultaId: resolvida.id.value, resultado: resolvida.resultado, reusada: true }
+			}
+
+			return this.gravar(
+				tx,
+				ctx,
 				ConsultaSerasa.registrar({
 					cpf: input.cpf,
-					...resposta,
-					em: agora,
-					janelaDias: JANELA_DE_REUSO_DIAS,
+					...tentativa,
 					autorId: ctx.usuario?.id ?? null,
 					consentimento: input.consentimento ?? null,
-				})
-			if (pendente) pendente.registrarTentativa({ ...resposta, em: agora, janelaDias: JANELA_DE_REUSO_DIAS })
-
-			await this.consultas.save(consulta, tx)
-			await this.registrar(tx, ctx, consulta, false)
-			return { consultaId: consulta.id.value, resultado: consulta.resultado, reusada: false }
+				}),
+			)
 		})
+	}
+
+	private async gravar(
+		tx: Transaction,
+		ctx: ExecutionContext,
+		consulta: ConsultaSerasa,
+	): Promise<this['output']> {
+		await this.consultas.save(consulta, tx)
+		await this.registrar(tx, ctx, consulta, false)
+		return { consultaId: consulta.id.value, resultado: consulta.resultado, reusada: false }
 	}
 
 	private async perguntarAoBureau(
