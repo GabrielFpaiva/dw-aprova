@@ -280,6 +280,32 @@ A bateria desta entrega roda num schema só dela, para não truncar a de outra s
 - **Política de retenção** — P.O. 7.1: sai sem, guarda por tempo indeterminado. Quem define e até
   quando está pendente com a DW.
 
+## O que a implementação mudou
+
+- **`evento_pedido_titular.ordem`** (identity): dois eventos da mesma ação têm o mesmo `em` — a
+  correção e o aviso —, e ordenar só por `em` embaralhava o histórico. A leitura ordena por
+  `em, ordem`.
+- **O aviso da correção vai ao correspondente e ao corretor** da negociação ativa, os que estiverem
+  ativos; nenhum dos dois, aos administradores gerais. Quem corrigiu sai da lista. Quem resolve é
+  `avisadosDaCorrecao` (`shared/notificacao/regras.ts`), chamado pelo usecase **antes** de gravar o
+  histórico: `AVISO_ENVIADO` só existe quando alguém foi avisado de fato, e guarda os papéis
+  ("Correspondente e corretor avisados"). A auditoria leva `{ campos, avisados }` (ids), e a regra
+  só repassa a lista. Pedido da orquestração de 23/09 (spec `hub-sem-admin`).
+- **`QUEM_ATENDE_O_TITULAR`** (`titular/papeis.ts`, e o equivalente em `rotulosDoPedido.ts` no site)
+  concentra o papel: na fase 2 de hub-sem-admin o administrador geral vira o Dono, e a troca é uma
+  linha.
+- **`exigirCorrecaoEmAnalise()`** é público na entidade: o usecase confere o pedido antes de mexer
+  no cadastro, que é outro agregado.
+- **Situação do titular** no detalhe (`DetalheDoPedidoDoTitular.titular.situacao`): negociação ativa
+  e etapa, processo mais recente na Caixa, contrato assinado em qualquer negociação, corretor (o da
+  negociação, ou o da carteira) e correspondente — é com isso que quem atende justifica uma recusa.
+- **Telas desenhadas nesta entrega**, com os nós do pen: `A15.1` j7t56h, `A16.1` c41Nn, `A16.2`
+  YnG4w, `A16.3` B4eprU, `A16.4` RJzqU, `A16.5` rSouz, `A16.6` LLkFO, `A16.7` iYymZ, `A16.8`
+  aF8MN (comentário interno, que o pen não tinha), o bloco "Situação do titular" nas A16 e
+  `G · Menu do perfil` cjkut. A entrada da A15 é o menu do avatar, cujos itens por papel o
+  `ExigePapel` fornece por contexto.
+- **Recusa de titular sem e-mail** pede o canal de entrega, como a resposta.
+
 ## Decisões do P.O. (23/09)
 
 | # | Pergunta | Resposta |

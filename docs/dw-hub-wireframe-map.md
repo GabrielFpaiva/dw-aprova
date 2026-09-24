@@ -230,8 +230,8 @@ ambiente controlado por desenho. O que se pode fazer é registrar essa saída:
 - **O arquivo que passou pelo WhatsApp continua no celular do corretor** e o Hub não tem
   como apagar. Dá para orientar e registrar a origem, não mais que isso.
 
-Fora do escopo por ora, e registrado no backlog: eliminação por prazo de guarda e canal de
-pedidos do titular (acesso, correção e eliminação).
+Fora do escopo por ora, e registrado no backlog: eliminação por prazo de guarda. O canal de
+pedidos do titular virou as telas `A15`/`A16` (ver "Telas que nasceram depois deste mapa").
 
 ### 09. Empreendimentos e unidades
 
@@ -324,6 +324,13 @@ Vieram de revisão do desenho, não do brainstorm original:
 - **`A14` criar novo cliente** — o item 17 do mapa não tinha tela. Junto vieram os quatro
   estados do fluxo: `A14.1` CPF já cadastrado, `A14.2` erro de validação, `A14.3` cliente
   criado e `A14.4` criando cliente.
+- **`A15` pedidos do titular** e **`A16` pedido do titular** — o canal LGPD de cópia,
+  correção, eliminação e "com quem compartilhamos", com prazo de 15 dias corridos. O P.O.
+  desenhou a fila e o detalhe de uma eliminação; os estados e diálogos vieram na entrega 1
+  (23/09): `A15.1` registrar, `A16.1` confirmar identidade, `A16.2` pausar, `A16.3` correção,
+  `A16.4` responder, `A16.5` recusar, `A16.6` recebido, `A16.7` envio falhou, `A16.8`
+  comentar, o bloco "Situação do titular" e **`G · Menu do perfil`** (`cjkut`), por onde se
+  chega à A15. Spec: `2026-09-23-pedidos-do-titular-design.md`.
 
 ## Estados transversais a desenhar
 
