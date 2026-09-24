@@ -23,6 +23,9 @@ const MENSAGEM: Record<string, string> = {
 		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o administrador.',
 	DOCUMENTACAO_INCOMPLETA:
 		'Ainda faltam documentos obrigatórios (RG/CPF e comprovante de residência). Veja o que falta em Documentos do cliente.',
+	/** Fase 1D: o corretor não abre o processo direto; ele nasce da sinalização. */
+	USE_A_SINALIZACAO:
+		'O processo na Caixa nasce da documentação anexada. Use "Documentação anexada" na negociação.',
 	ENTRADA_INVALIDA: 'Escreva o motivo.',
 }
 

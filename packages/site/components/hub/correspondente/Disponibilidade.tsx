@@ -37,13 +37,15 @@ export interface DisponibilidadeProps {
 	tempoMedio: { valor: string; detalhe: string }
 	disponivel: boolean
 	/**
-	 * Os outros dois interruptores do pen ainda não têm fonte (lacuna 5 da spec): `null` desenha o
-	 * interruptor desligado e sem ação.
+	 * O aviso por e-mail de processo novo é a preferência `PROCESSO_ATRIBUIDO` da G04 (fase 1E). Fora
+	 * do horário ainda não tem fonte (lacuna 5 da spec). `null` desenha o interruptor desligado e
+	 * sem ação.
 	 */
 	avisarPorEmail: boolean | null
 	foraDoHorario: boolean | null
 	salvando?: boolean
 	aoAlternarDisponivel?: () => void
+	aoAlternarAvisarPorEmail?: () => void
 	equipe: { id: string; nome: string; iniciais: string; processos: number; voce: boolean }[]
 	/** Mostra o aviso de maior carga e pinta a sua barra de alerta. */
 	maiorCarga: boolean
@@ -146,7 +148,8 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 							titulo="Avisar por e-mail a cada novo processo"
 							detalhe="Além da notificação no Hub"
 							ligado={props.avisarPorEmail ?? false}
-							desabilitado={props.avisarPorEmail === null}
+							desabilitado={props.avisarPorEmail === null || props.salvando}
+							aoAlternar={props.aoAlternarAvisarPorEmail}
 						/>
 						<Interruptor
 							titulo="Receber processos fora do horário"
