@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { db } from '@shared/db/drizzle'
 import { truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { consultaSerasa } from './credito'
 
 const linha = (extra: Partial<typeof consultaSerasa.$inferInsert> = {}) => ({
@@ -25,12 +26,12 @@ describe('consulta_serasa', () => {
 	})
 
 	it('recusa resultado fora da lista e tentativas abaixo de 1', async () => {
-		await expect(
-			Promise.resolve(db.insert(consultaSerasa).values(linha({ resultado: 'TALVEZ' }))),
-		).rejects.toThrow()
-		await expect(
-			Promise.resolve(db.insert(consultaSerasa).values(linha({ tentativas: 0 }))),
-		).rejects.toThrow()
+		expect(
+			await erroDe(Promise.resolve(db.insert(consultaSerasa).values(linha({ resultado: 'TALVEZ' })))),
+		).toBeInstanceOf(Error)
+		expect(
+			await erroDe(Promise.resolve(db.insert(consultaSerasa).values(linha({ tentativas: 0 })))),
+		).toBeInstanceOf(Error)
 	})
 
 	it('uma FALHOU por CPF, mas qualquer número de respondidas e FALHOU de outro CPF', async () => {
@@ -38,41 +39,42 @@ describe('consulta_serasa', () => {
 		await db.insert(consultaSerasa).values(linha({ resultado: 'LIBERADO' }))
 		await db.insert(consultaSerasa).values(linha({ resultado: 'LIBERADO' }))
 		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU', cpf: '11144477735' }))
-		await expect(
-			Promise.resolve(db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU' }))),
-		).rejects.toThrow()
+		expect(
+			await erroDe(Promise.resolve(db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU' })))),
+		).toBeInstanceOf(Error)
 	})
 
 	it('recusa valida_ate antes de consultada_em', async () => {
 		const agora = new Date()
-		await expect(
-			Promise.resolve(
-				db
-					.insert(consultaSerasa)
-					.values(linha({ consultadaEm: agora, validaAte: new Date(agora.getTime() - 1000) })),
+		const antesDaConsulta = new Date(agora.getTime() - 1000)
+		expect(
+			await erroDe(
+				Promise.resolve(
+					db.insert(consultaSerasa).values(linha({ consultadaEm: agora, validaAte: antesDaConsulta })),
+				),
 			),
-		).rejects.toThrow()
+		).toBeInstanceOf(Error)
 	})
 
 	it('erro só em FALHOU, e FALHOU sem erro é aceita', async () => {
 		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU', erro: 'BUREAU_INDISPONIVEL' }))
 		await db.insert(consultaSerasa).values(linha({ resultado: 'FALHOU', cpf: '11144477735' }))
-		await expect(
-			Promise.resolve(db.insert(consultaSerasa).values(linha({ erro: 'BUREAU_INDISPONIVEL' }))),
-		).rejects.toThrow()
+		expect(
+			await erroDe(Promise.resolve(db.insert(consultaSerasa).values(linha({ erro: 'BUREAU_INDISPONIVEL' })))),
+		).toBeInstanceOf(Error)
 	})
 
 	it('consentimento só true ou nulo', async () => {
 		await db.insert(consultaSerasa).values(linha({ consentimento: true }))
 		await db.insert(consultaSerasa).values(linha({ consentimento: null }))
-		await expect(
-			Promise.resolve(db.insert(consultaSerasa).values(linha({ consentimento: false }))),
-		).rejects.toThrow()
+		expect(
+			await erroDe(Promise.resolve(db.insert(consultaSerasa).values(linha({ consentimento: false })))),
+		).toBeInstanceOf(Error)
 	})
 
 	it('recusa CPF que não tem 11 dígitos', async () => {
-		await expect(
-			Promise.resolve(db.insert(consultaSerasa).values(linha({ cpf: '529.982.247-25' }))),
-		).rejects.toThrow()
+		expect(
+			await erroDe(Promise.resolve(db.insert(consultaSerasa).values(linha({ cpf: '529.982.247-25' })))),
+		).toBeInstanceOf(Error)
 	})
 })

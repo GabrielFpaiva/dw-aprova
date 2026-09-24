@@ -16,6 +16,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { ConsultarCredito } from './ConsultarCredito'
 
 const CPF = '52998224725'
@@ -148,7 +149,7 @@ describe('ConsultarCredito', () => {
 			throw new TypeError('quebrou')
 		}
 		try {
-			await expect(usecase.execute({ cpf: CPF }, corretor)).rejects.toThrow('quebrou')
+			expect((await erroDe(usecase.execute({ cpf: CPF }, corretor))).message).toBe('quebrou')
 		} finally {
 			delete (bureau as { consultar?: unknown }).consultar
 		}
