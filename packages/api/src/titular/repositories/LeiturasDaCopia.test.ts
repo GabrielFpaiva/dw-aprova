@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
 	acessoDocumento,
+	consultaSerasa,
 	dispositivo,
 	eventoDocumento,
 	eventoPedidoTitular,
@@ -99,6 +100,17 @@ async function titularCompleto(marca: string) {
 	await db
 		.insert(dispositivo)
 		.values({ clienteId: cliente.id, token: `token-${marca}`, plataforma: 'ANDROID' })
+	// A consulta é do CPF, sem cliente_id: a da Ana libera, a do Bruno bloqueia — a leitura da Ana não
+	// pode trazer um BLOQUEADO.
+	await db.insert(consultaSerasa).values({
+		id: randomUUID(),
+		cpf: cliente.cpf,
+		resultado: marca === 'ana' ? 'LIBERADO' : 'BLOQUEADO',
+		consultadaEm: new Date('2026-09-05T12:00:00Z'),
+		validaAte: new Date('2026-10-05T12:00:00Z'),
+		autorId: CORRETOR_ID,
+		consentimento: true,
+	})
 	// A jornada e a concessão de acesso levam a marca também: são duas das seções que o teste de
 	// vazamento precisa ver do segundo titular (review do #67).
 	await db
@@ -188,6 +200,9 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.registroDeAcoes[0]).toMatchObject({ acao: 'registrar_contato', quem: 'Autor ana' })
 		expect(dados?.aparelhos).toEqual([{ plataforma: 'ANDROID', registradoEm: expect.any(Date) }])
 		expect(dados?.jornada.map(j => j.estado)).toEqual(['ETAPA_ANA'])
+		expect(dados?.consultasDeCredito).toEqual([
+			{ em: new Date('2026-09-05T12:00:00Z'), resultado: 'LIBERADO', quem: 'Corretor de Teste' },
+		])
 		expect(dados?.concessoesDeAcesso).toEqual([
 			{ quem: 'Corretor de Teste', motivo: 'acesso de ana', ate: expect.any(Date) },
 		])
@@ -207,6 +222,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		const texto = JSON.stringify(await leituras.dadosDoTitular(ana))
 		expect(texto).not.toContain('bruno')
 		expect(texto).not.toContain('BRUNO')
+		expect(texto).not.toContain('BLOQUEADO')
 		expect(texto).not.toContain('token-ana')
 		expect(texto).not.toContain('interno ana')
 	})

@@ -49,6 +49,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			processos,
 			simulacoes,
 			retornos,
+			consultas,
 			documentos,
 			acessos,
 			concessoes,
@@ -85,6 +86,12 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select r.processo_id, r.tipo, r.descricao, r.recebido_em
 				from retorno_caixa r join processo_caixa p on p.id = r.processo_id join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by r.recebido_em`),
+			// A consulta é de um CPF, sem `cliente_id` (nasce antes do cliente): liga pelo CPF, que é
+			// único em `cliente`. Nunca o `erro` nem nada do bureau.
+			linhas(sql`select cs.consultada_em, cs.resultado, u.nome as quem
+				from consulta_serasa cs join cliente c on c.cpf = cs.cpf
+				left join usuario u on u.id = cs.autor_id
+				where c.id = ${clienteId} order by cs.consultada_em`),
 			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em from documento
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.em
@@ -178,6 +185,11 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 						descricao: texto(r.descricao),
 						recebidoEm: data(r.recebido_em),
 					})),
+			})),
+			consultasDeCredito: consultas.map(c => ({
+				em: data(c.consultada_em),
+				resultado: String(c.resultado),
+				quem: texto(c.quem),
 			})),
 			documentos: documentos.map(d => ({
 				tipo: String(d.tipo),

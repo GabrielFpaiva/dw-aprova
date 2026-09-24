@@ -43,6 +43,13 @@ function porExtenso(valor: string): string {
 	return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/** O desfecho como o titular lê; o que o bureau respondeu não é guardado, então não entra. */
+const RESULTADO_DA_CONSULTA: Record<string, string> = {
+	LIBERADO: 'Crédito liberado para seguir',
+	BLOQUEADO: 'Crédito com restrição',
+	FALHOU: 'Consulta não concluída',
+}
+
 const TIPO_DO_PEDIDO: Record<string, string> = {
 	COPIA: 'Cópia dos dados',
 	CORRECAO: 'Correção de dados',
@@ -141,6 +148,16 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Desde', quando(n.desde)),
 					par('Encerrada em', quando(n.encerradaEm)),
 					par('Motivo do encerramento', n.motivoEncerramento && porExtenso(n.motivoEncerramento)),
+				]),
+			),
+		},
+		{
+			titulo: 'Consultas de crédito',
+			itens: d.consultasDeCredito.map(c =>
+				limpo([
+					RESULTADO_DA_CONSULTA[c.resultado] ?? porExtenso(c.resultado),
+					par('Quando', quando(c.em)),
+					par('Pedida por', c.quem ?? 'Reconsulta automática do Hub'),
 				]),
 			),
 		},

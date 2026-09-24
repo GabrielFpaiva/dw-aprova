@@ -63,6 +63,11 @@ export interface DadosDoTitular {
 		}[]
 		retornos: { tipo: string; descricao: string | null; recebidoEm: Date }[]
 	}[]
+	/**
+	 * As consultas de crédito do CPF do titular: quando, o desfecho e quem pediu (nulo na reconsulta
+	 * automática). Nunca o `erro` (diagnóstico interno) nem nada do bureau — a tabela nem guarda.
+	 */
+	consultasDeCredito: { em: Date; resultado: string; quem: string | null }[]
 	documentos: {
 		tipo: string
 		situacao: string

@@ -30,6 +30,7 @@ function secoesComDado(dados: DadosDoTitular): number {
 		dados.interesses,
 		dados.visitas,
 		dados.negociacoes,
+		dados.consultasDeCredito,
 		dados.financiamento,
 		dados.documentos,
 		[...dados.acessosAosDocumentos, ...dados.concessoesDeAcesso],

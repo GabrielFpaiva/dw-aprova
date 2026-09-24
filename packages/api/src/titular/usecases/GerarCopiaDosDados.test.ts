@@ -37,6 +37,7 @@ const DADOS: DadosDoTitular = {
 	visitas: [],
 	negociacoes: [],
 	financiamento: [],
+	consultasDeCredito: [],
 	documentos: [
 		{
 			tipo: 'RG_CPF',

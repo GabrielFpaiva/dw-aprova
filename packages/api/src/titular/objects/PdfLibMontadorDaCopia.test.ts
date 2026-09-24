@@ -13,6 +13,7 @@ const SECOES = [
 	'Interesses',
 	'Visitas',
 	'Negociações',
+	'Consultas de crédito',
 	'Financiamento',
 	'Documentos',
 	'Quem acessou os documentos',
@@ -40,6 +41,7 @@ function vazio(): DadosDoTitular {
 		visitas: [],
 		negociacoes: [],
 		financiamento: [],
+		consultasDeCredito: [],
 		documentos: [],
 		acessosAosDocumentos: [],
 		concessoesDeAcesso: [],
@@ -85,6 +87,7 @@ function cheio(): DadosDoTitular {
 				motivoEncerramento: null,
 			},
 		],
+		consultasDeCredito: [{ em: DIA, resultado: 'LIBERADO', quem: null }],
 		financiamento: [
 			{
 				etapa: 'EM_ANALISE',
@@ -148,7 +151,7 @@ const bytesDe = async (stream: ReadableStream<Uint8Array>) =>
 describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 	const montador = new PdfLibMontadorDaCopia()
 
-	it('abre no pdf-lib e tem as 12 seções, na ordem', async () => {
+	it('abre no pdf-lib e tem as 13 seções, na ordem', async () => {
 		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA))
 		const titulos = texto.filter(t => SECOES.includes(t))
 		expect(titulos).toEqual(SECOES)
@@ -176,6 +179,8 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(texto).not.toContain(NADA_REGISTRADO)
 		expect(texto).toContain('Observação: quer varanda ?')
 		expect(texto).toContain('Registrar contato')
+		expect(texto).toContain('Crédito liberado para seguir')
+		expect(texto).toContain('Pedida por: Reconsulta automática do Hub')
 		// A simulação sai com todos os valores guardados (o texto quebra de linha nos espaços).
 		const corrido = texto.join(' ')
 		for (const valor of [

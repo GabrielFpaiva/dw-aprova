@@ -220,3 +220,12 @@ cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen dep
 - `COPIA_GRANDE_DEMAIS` chega intacto do stream ao usecase; a varredura pagina a listagem do
   bucket; as leituras da cópia rodam numa transação só de leitura (`repeatable read`).
 - **Pendência de deploy:** validar em staging o upload em streaming contra o Supabase Storage.
+
+## Rebase final (24/09): consultas de crédito
+
+Com o crédito (#65) na integração, o `dados.pdf` passou a ter **13 seções**: "Consultas de crédito"
+entra antes de "Financiamento", com a data, o desfecho ("Crédito liberado para seguir", "Crédito
+com restrição", "Consulta não concluída") e quem pediu — "Reconsulta automática do Hub" quando não
+há autor. `consulta_serasa` não tem `cliente_id` (nasce antes do cliente): a leitura liga pelo CPF,
+único em `cliente`. O `erro` fica de fora, e nada do bureau entra — a tabela não guarda. A migration
+da cópia virou a `0033_copia_dos_dados`, gerada de novo em cima das da integração.
