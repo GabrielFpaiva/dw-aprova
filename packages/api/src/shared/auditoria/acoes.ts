@@ -66,9 +66,18 @@ export const DADOS_POR_ACAO = {
 	convidar_usuario: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
 	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
-	desativar_usuario: z.object({ ativo: z.boolean() }),
+	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
+	desativar_usuario: z.object({ ativo: z.boolean(), destinoId: z.string().optional() }),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
+	/** A origem é a `entidade_id`; as contagens dizem o que mudou de mãos (fase 2B). */
+	transferir_carteira: z.object({
+		destinoId: z.string(),
+		clientes: z.number(),
+		negociacoes: z.number(),
+		interesses: z.number(),
+		visitas: z.number(),
+	}),
 	// documento — `retomada` marca o pedido repetido que não mudou estado
 	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
 	confirmar_anexo: z.object({ tipo: z.string(), situacao: z.string() }),

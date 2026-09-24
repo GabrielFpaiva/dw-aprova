@@ -1,6 +1,6 @@
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -36,7 +36,10 @@ export class EditarPermissoes extends Handler<
 	readonly inputSchema = EditarPermissoesInputSchema
 	readonly outputSchema = EditarPermissoesOutputSchema
 
-	constructor(private readonly usuarioRepository: UsuarioRepository) {
+	constructor(
+		private readonly usuarioRepository: UsuarioRepository,
+		private readonly carteira: CarteiraDoCorretor,
+	) {
 		super()
 	}
 
@@ -50,6 +53,18 @@ export class EditarPermissoes extends Handler<
 			/** Rebaixar o último Dono deixa a casa sem Dono, igual a desativá-lo. */
 			if (input.papel !== Papel.DONO) {
 				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
+			}
+
+			/**
+			 * Corretor que deixa de ser corretor não alcança mais a carteira, e ninguém mais a alcança
+			 * (plano da fase 2B, decisão 3): o Dono transfere antes (`POST /equipe/:id/carteira`).
+			 */
+			if (
+				alvo.papel === Papel.CORRETOR &&
+				input.papel !== Papel.CORRETOR &&
+				(await this.carteira.tamanho(alvo.id.value, transaction)) > 0
+			) {
+				throw new BaseError<ApplicationErrors>('CARTEIRA_NAO_VAZIA')
 			}
 
 			const de = alvo.papel
