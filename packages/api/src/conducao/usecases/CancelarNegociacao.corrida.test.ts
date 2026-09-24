@@ -141,7 +141,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		expect(processo?.encerradoEm).toBeInstanceOf(Date)
 		const avisos = await db.select().from(notificacao).where(eq(notificacao.tipo, 'NEGOCIACAO_CANCELADA'))
 		expect(avisos.map(a => [a.destinatarioId, a.entidade, a.entidadeId])).toEqual([
-			[correspondente.usuario.id, 'negociacao', env.n.id.value],
+			[correspondente.usuario.id, 'processo_caixa', id],
 		])
 	})
 })

@@ -48,8 +48,16 @@ export interface Aviso {
 /**
  * Uma regra lê o que precisa pela transação da ação e diz o aviso — ou `null` quando a ação não
  * avisa ninguém desta vez. Linha que não existe (repositório Mock, sem banco) também é `null`.
+ *
+ * Uma lista de avisos é para quando o mesmo evento leva destinatários diferentes a lugares
+ * diferentes (o `alvo` de cada um): o cancelamento manda o correspondente ao processo e o corretor
+ * à negociação. As demais regras devolvem um aviso só, como sempre.
  */
-type Regra = (evento: EventoPendente, autor: AutorDoEvento, tx: Transaction) => Promise<Aviso | null>
+type Regra = (
+	evento: EventoPendente,
+	autor: AutorDoEvento,
+	tx: Transaction,
+) => Promise<Aviso | readonly Aviso[] | null>
 
 async function administradoresAtivos(tx: Transaction): Promise<string[]> {
 	const linhas = await tx
@@ -207,26 +215,49 @@ const desistenciaAvisada: Regra = async (evento, autor, tx) => {
 }
 
 /**
- * O cancelamento que encerrou um processo na Caixa avisa quem o conduzia. Sem processo encerrado
- * (`processoId` nulo) não há trabalho do correspondente a largar, e ninguém é avisado.
- * Correspondente inativo passa o aviso aos administradores, como o retorno da Caixa.
+ * O cancelamento avisa quem perde trabalho com ele, cada um levado ao que é seu:
+ * - O correspondente, quando o cancelamento encerrou um processo na Caixa — o aviso abre o
+ *   processo (a C02), que é onde ele trabalha; a negociação ele não abre. Sem processo encerrado
+ *   (`processoId` nulo) não há trabalho dele a largar.
+ * - O corretor, quando quem cancelou foi o Dono: em `CONTRATO_ASSINADO` só o Dono cancela
+ *   (decisão 7a), e o corretor, que avisou a desistência, precisa saber que ela foi acatada. O
+ *   aviso abre a negociação, a entidade do evento. Antes disso quem cancela é o próprio corretor, e
+ *   ninguém se avisa da própria ação.
+ * Responsável inativo passa o aviso aos administradores, como o retorno da Caixa.
  */
-const negociacaoCancelada: Regra = async (evento, _autor, tx) => {
-	const { processoId } = evento.dados as { processoId: string | null }
-	if (!processoId) return null
+const negociacaoCancelada: Regra = async (evento, autor, tx) => {
+	const { de, motivo, processoId } = evento.dados as {
+		de: string
+		motivo: string
+		processoId: string | null
+	}
+	const peloDono = de === 'CONTRATO_ASSINADO'
+	if (!processoId && !peloDono) return null
 
 	const [linha] = await tx
-		.select({ correspondenteId: negociacao.correspondenteId })
+		.select({ correspondenteId: negociacao.correspondenteId, corretorId: negociacao.corretorId })
 		.from(negociacao)
 		.where(eq(negociacao.id, evento.entidadeId))
 	if (!linha) return null
 
-	return {
-		tipo: 'NEGOCIACAO_CANCELADA',
-		titulo: 'Negociação cancelada',
-		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · processo na Caixa encerrado por desistência`,
-		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
-	}
+	const nome = await nomeDoCliente(evento.clienteId, tx)
+	const avisos: Aviso[] = []
+	if (processoId)
+		avisos.push({
+			tipo: 'NEGOCIACAO_CANCELADA',
+			titulo: 'Negociação cancelada',
+			descricao: `${nome} · processo na Caixa encerrado por desistência`,
+			destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
+			alvo: { entidade: 'processo_caixa', entidadeId: processoId },
+		})
+	if (peloDono)
+		avisos.push({
+			tipo: 'NEGOCIACAO_CANCELADA',
+			titulo: 'Negociação cancelada',
+			descricao: `${autor.nome ?? 'O Dono'} cancelou a venda de ${nome}: ${motivo}`,
+			destinatarios: await responsavelOuAdministradores(linha.corretorId, tx),
+		})
+	return avisos
 }
 
 /**

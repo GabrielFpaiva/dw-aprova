@@ -148,22 +148,18 @@ describe('notificação · derivada do evento de auditoria', () => {
 			})
 		})
 
-		it('o cancelamento que encerrou um processo avisa o correspondente', async () => {
+		it('o cancelamento que encerrou um processo avisa o correspondente, e leva ao processo', async () => {
 			await db
 				.update(negociacao)
 				.set({ correspondenteId: CORRESPONDENTE_ID })
 				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processoId = randomUUID()
 
 			await gravar(
 				'cancelar_negociacao',
 				'negociacao',
 				NEGOCIACAO_ID,
-				{
-					de: 'FINANCIAMENTO_EM_ANDAMENTO',
-					para: 'CANCELADA',
-					motivo: 'cliente desistiu',
-					processoId: randomUUID(),
-				},
+				{ de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId },
 				corretor,
 			)
 
@@ -174,9 +170,65 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas[0]).toMatchObject({
 				titulo: 'Negociação cancelada',
 				descricao: 'Thiago Souza · processo na Caixa encerrado por desistência',
+				entidade: 'processo_caixa',
+				entidadeId: processoId,
+			})
+		})
+
+		it('o Dono cancelando depois do contrato assinado avisa o corretor, e leva à negociação', async () => {
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'NEGOCIACAO_CANCELADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Negociação cancelada',
+				descricao: 'Admin Geral de Teste cancelou a venda de Thiago Souza: cliente desistiu',
 				entidade: 'negociacao',
 				entidadeId: NEGOCIACAO_ID,
 			})
+		})
+
+		it('no mesmo cancelamento, cada destinatário vai ao seu alvo', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processoId = randomUUID()
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			const alvos = new Map(linhas.map(l => [l.destinatarioId, [l.entidade, l.entidadeId]]))
+			expect(linhas).toHaveLength(2)
+			expect(alvos.get(CORRESPONDENTE_ID)).toEqual(['processo_caixa', processoId])
+			expect(alvos.get(CORRETOR_ID)).toEqual(['negociacao', NEGOCIACAO_ID])
+		})
+
+		it('corretor inativo não recebe o aviso do Dono', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).not.toContain(CORRETOR_ID)
 		})
 
 		it('cancelamento sem processo encerrado não avisa ninguém', async () => {
