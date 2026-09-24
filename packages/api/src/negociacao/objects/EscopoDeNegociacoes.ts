@@ -17,14 +17,13 @@ export type EscopoDeNegociacoes =
 
 export function escopoDeNegociacoes(usuario: AuthenticatedUser): EscopoDeNegociacoes {
 	switch (usuario.papel) {
-		case Papel.ADMIN_GERAL:
+		case Papel.DONO:
 			return { tipo: 'TODAS' }
 		case Papel.CORRETOR:
 			return { tipo: 'DO_CORRETOR', corretorId: usuario.id }
 		case Papel.CORRESPONDENTE:
 			return { tipo: 'DO_CORRESPONDENTE', correspondenteId: usuario.id }
-		/** O de imóveis cuida do estoque; o cliente usa o app, e lê a dele por outra rota. */
-		case Papel.ADMIN_IMOVEIS:
+		/** O cliente usa o app, e lê a dele por outra rota. */
 		case Papel.CLIENTE:
 			return { tipo: 'NENHUMA' }
 		/**

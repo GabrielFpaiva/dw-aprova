@@ -5,8 +5,8 @@ import { Papel } from '@shared/auth'
 const usuario = (papel: Papel) => ({ id: 'u1', email: 'quem@dw.com', papel })
 
 describe('escopoDeNegociacoes', () => {
-	it('o administrador geral vê todas', () => {
-		expect(escopoDeNegociacoes(usuario(Papel.ADMIN_GERAL))).toEqual({ tipo: 'TODAS' })
+	it('o Dono vê todas as negociações', () => {
+		expect(escopoDeNegociacoes(usuario(Papel.DONO))).toEqual({ tipo: 'TODAS' })
 	})
 
 	it('o corretor vê as suas', () => {
@@ -23,8 +23,7 @@ describe('escopoDeNegociacoes', () => {
 		})
 	})
 
-	it('o administrador de imóveis e o cliente não veem nenhuma', () => {
-		expect(escopoDeNegociacoes(usuario(Papel.ADMIN_IMOVEIS))).toEqual({ tipo: 'NENHUMA' })
+	it('o cliente não vê nenhuma', () => {
 		expect(escopoDeNegociacoes(usuario(Papel.CLIENTE))).toEqual({ tipo: 'NENHUMA' })
 	})
 })
