@@ -2,7 +2,13 @@ import 'reflect-metadata'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
-import { dispositivo, eventoDocumento, eventoPedidoTitular } from '@shared/db/drizzle/schema'
+import {
+	acessoDocumento,
+	dispositivo,
+	eventoDocumento,
+	eventoPedidoTitular,
+	jornada,
+} from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -93,6 +99,19 @@ async function titularCompleto(marca: string) {
 	await db
 		.insert(dispositivo)
 		.values({ clienteId: cliente.id, token: `token-${marca}`, plataforma: 'ANDROID' })
+	// A jornada e a concessão de acesso levam a marca também: são duas das seções que o teste de
+	// vazamento precisa ver do segundo titular (review do #67).
+	await db
+		.insert(jornada)
+		.values({ id: randomUUID(), clienteId: cliente.id, estado: `ETAPA_${marca.toUpperCase()}` })
+	await db.insert(acessoDocumento).values({
+		id: randomUUID(),
+		negociacaoId: negociacao.id,
+		concedidoA: CORRETOR_ID,
+		concedidoPor: ADMIN_ID,
+		motivo: `acesso de ${marca}`,
+		expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000),
+	})
 	const pedido = await criarPedidoTitular({
 		clienteId: cliente.id,
 		registradoPor: ADMIN_ID,
@@ -156,6 +175,10 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		})
 		expect(dados?.registroDeAcoes[0]).toMatchObject({ acao: 'registrar_contato', quem: 'Autor ana' })
 		expect(dados?.aparelhos).toEqual([{ plataforma: 'ANDROID', registradoEm: expect.any(Date) }])
+		expect(dados?.jornada.map(j => j.estado)).toEqual(['ETAPA_ANA'])
+		expect(dados?.concessoesDeAcesso).toEqual([
+			{ quem: 'Corretor de Teste', motivo: 'acesso de ana', ate: expect.any(Date) },
+		])
 		expect(dados?.pedidos[0]?.respostas.map(r => r.texto)).toEqual(['resposta ana'])
 	})
 
@@ -171,6 +194,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 
 		const texto = JSON.stringify(await leituras.dadosDoTitular(ana))
 		expect(texto).not.toContain('bruno')
+		expect(texto).not.toContain('BRUNO')
 		expect(texto).not.toContain('token-ana')
 		expect(texto).not.toContain('interno ana')
 	})

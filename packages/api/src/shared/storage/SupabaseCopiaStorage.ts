@@ -131,14 +131,24 @@ export class SupabaseCopiaStorage extends CopiaStorage {
 		if (!resposta.ok) throw await this.falha(resposta, chaves.join(','))
 	}
 
+	/**
+	 * Página por página: a API de storage devolve no máximo `POR_PAGINA` itens por chamada, e parar
+	 * na primeira deixaria a varredura cega para o que vem depois do milésimo pedido.
+	 */
 	async listar(prefixo: string): Promise<ItemDoBucketDeCopias[]> {
-		const resposta = await this.pedir(`/object/list/${this.bucket}`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ prefix: prefixo, limit: 1000, offset: 0 }),
-		})
-		if (!resposta.ok) throw await this.falha(resposta, prefixo)
-		const itens = (await resposta.json()) as { name: string; created_at: string | null }[]
-		return itens.map(i => ({ nome: i.name, criadoEm: i.created_at ? new Date(i.created_at) : null }))
+		const POR_PAGINA = 1000
+		const todos: ItemDoBucketDeCopias[] = []
+		for (let offset = 0; ; offset += POR_PAGINA) {
+			const resposta = await this.pedir(`/object/list/${this.bucket}`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ prefix: prefixo, limit: POR_PAGINA, offset }),
+			})
+			if (!resposta.ok) throw await this.falha(resposta, prefixo)
+			const itens = (await resposta.json()) as { name: string; created_at: string | null }[]
+			for (const i of itens)
+				todos.push({ nome: i.name, criadoEm: i.created_at ? new Date(i.created_at) : null })
+			if (itens.length < POR_PAGINA) return todos
+		}
 	}
 }

@@ -13,18 +13,27 @@ const texto = (valor: unknown): string | null =>
 /** "Reserva do Vale · A · 704": o imóvel como o titular o reconhece. */
 const IMOVEL = sql`e.nome || ' · ' || u.bloco || ' · ' || u.numero`
 
-async function linhas(consulta: ReturnType<typeof sql>): Promise<Linha[]> {
-	const { rows } = await db.execute<Linha>(consulta)
-	return rows
-}
+type Leitor = Pick<typeof db, 'execute'>
 
 /**
  * As seções da cópia, uma consulta cada, todas presas ao `cliente_id` — o teste semeia um segundo
  * titular para provar que nada dele aparece. Ordem cronológica dentro de cada seção.
+ *
+ * Todas numa transação só de leitura, em `repeatable read`: as quinze consultas veem o mesmo
+ * instante do banco, e a cópia não mistura uma negociação de antes com um documento de depois.
  */
 @injectable()
 export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 	async dadosDoTitular(clienteId: string): Promise<DadosDoTitular | null> {
+		return db.transaction(tx => this.ler(tx, clienteId), {
+			isolationLevel: 'repeatable read',
+			accessMode: 'read only',
+		})
+	}
+
+	private async ler(leitor: Leitor, clienteId: string): Promise<DadosDoTitular | null> {
+		const linhas = async (consulta: ReturnType<typeof sql>): Promise<Linha[]> =>
+			(await leitor.execute<Linha>(consulta)).rows
 		const [c] = await linhas(sql`
 			select nome, cpf, email, telefone, endereco, origem, created_at from cliente where id = ${clienteId}
 		`)

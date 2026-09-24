@@ -45,6 +45,21 @@ describe('SupabaseCopiaStorage · o erro do stream chega como ele é', () => {
 		expect(erro.code).toBe('COPIA_GRANDE_DEMAIS')
 	})
 
+	it('listar passa de página até a última', async () => {
+		const offsets: number[] = []
+		globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+			const { offset } = JSON.parse(String(init?.body)) as { offset: number }
+			offsets.push(offset)
+			const quantos = offset < 2000 ? 1000 : 3
+			const itens = Array.from({ length: quantos }, (_, i) => ({ name: `p${offset + i}`, created_at: null }))
+			return new Response(JSON.stringify(itens), { status: 200 })
+		}) as typeof fetch
+
+		const itens = await new SupabaseCopiaStorage().listar('copia/')
+		expect(offsets).toEqual([0, 1000, 2000])
+		expect(itens).toHaveLength(2003)
+	})
+
 	it('a rede fora do ar continua FALHA_NO_ARMAZENAMENTO', async () => {
 		globalThis.fetch = (async () => {
 			throw new TypeError('fetch failed')
