@@ -23,6 +23,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	NEGOCIACAO_ID,
+	OUTRO_CORRETOR,
 	semearCliente,
 	semearEquipeCompleta,
 	semearNegociacao,
@@ -360,7 +361,48 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 
-		it('sem negociação, vai para os administradores e diz que veio do cliente', async () => {
+		it('sem negociação, vai para o correspondente da negociação ativa do cliente', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const doc = await semearDocumento(null)
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{ ...dados, retomada: false },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+		})
+
+		it('sem negociação e com a do cliente encerrada, o correspondente dela não é avisado', async () => {
+			await db.update(negociacao).set({
+				correspondenteId: CORRESPONDENTE_ID,
+				etapa: 'CANCELADA',
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			const doc = await semearDocumento(null)
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{ ...dados, retomada: false },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+
+		it('sem negociação e sem correspondente na ativa, vai para os administradores e diz que veio do cliente', async () => {
 			const doc = await semearDocumento(null)
 			await gravar(
 				'confirmar_documento_do_onboarding',
@@ -387,6 +429,69 @@ describe('notificação · derivada do evento de auditoria', () => {
 				true,
 			)
 			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	/**
+	 * O "Solicitar correção" da C03 promete "o corretor é avisado na hora". Usa o tipo
+	 * `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa: é tarefa do corretor que veio
+	 * do correspondente.
+	 */
+	describe('correção pedida pelo correspondente', () => {
+		const dados = {
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivo: 'Ilegível na parte do endereço.',
+		}
+
+		it('avisa o corretor da negociação, com o motivo', async () => {
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
+			])
+			expect(linhas[0]?.titulo).toBe('Correção de documento pedida')
+			expect(linhas[0]?.descricao).toBe(
+				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
+			)
+			// Leva à B09 do cliente, onde a correção aparece — não ao documento solto.
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
+		})
+
+		/** Um dono só no onboarding: o corretor da negociação ativa, mesmo com a carteira noutro nome. */
+		it('documento do onboarding avisa o corretor da negociação ativa, não o da carteira', async () => {
+			await db.update(cliente).set({ corretorId: OUTRO_CORRETOR }).where(eq(cliente.id, CLIENTE_ID))
+			const doc = await semearDocumento(null)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([CORRETOR_ID])
+		})
+
+		/** Sem negociação ativa não há onde reanexar; a devolução entra na fila quando a negociação nascer. */
+		it('documento do onboarding sem negociação ativa não avisa ninguém', async () => {
+			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+			await db.update(negociacao).set({
+				etapa: 'CANCELADA',
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			const doc = await semearDocumento(null)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('corretor inativo: vai para os administradores', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 	})
 

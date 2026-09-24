@@ -47,6 +47,8 @@ export class ConcessoesDeAcessoAoDocumento extends ConcessoesDeAcesso {
 				corretorDaNegociacaoId: negociacao.corretorId.value,
 				correspondenteDaNegociacaoId: negociacao.correspondenteId?.value ?? null,
 				corretorDaCarteiraId: null,
+				corretorDoClienteId: null,
+				correspondenteDoClienteId: null,
 				temConcessaoViva: false,
 			},
 			agora,

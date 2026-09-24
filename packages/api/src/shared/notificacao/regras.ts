@@ -4,6 +4,7 @@ import { Papel, type PapelInterno } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
+	ETAPAS_ENCERRADAS,
 	empreendimento,
 	interesse,
 	negociacao,
@@ -12,7 +13,7 @@ import {
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
@@ -102,9 +103,25 @@ async function unidadeDescrita(unidadeId: string, tx: Transaction): Promise<stri
 }
 
 /**
- * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação, ou o
- * administrador geral. Sem negociação (onboarding), sem correspondente ou com ele inativo, sobra o
- * administrador.
+ * O corretor e o correspondente da negociação **ativa** do cliente — os donos do documento sem
+ * negociação, o mesmo recorte de `AcessoAoDocumento`. `shared` não importa `@negociacao`, então
+ * "ativa" vem de `ETAPAS_ENCERRADAS`, do schema, como em `DrizzleClienteRepository`.
+ */
+async function negociacaoAtivaDoCliente(
+	clienteId: string,
+	tx: Transaction,
+): Promise<{ corretorId: string; correspondenteId: string | null } | null> {
+	const [linha] = await tx
+		.select({ corretorId: negociacao.corretorId, correspondenteId: negociacao.correspondenteId })
+		.from(negociacao)
+		.where(and(eq(negociacao.clienteId, clienteId), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])))
+	return linha ?? null
+}
+
+/**
+ * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação e, sem
+ * negociação (onboarding), o correspondente da negociação ativa do cliente (fase 1B). Sem
+ * correspondente, ou com ele inativo, sobra o administrador.
  * Pedido repetido (`retomada`) e anexo que não chegou à revisão não avisam.
  */
 const documentoParaRevisar: Regra = async (evento, autor, tx) => {
@@ -112,11 +129,19 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 	if (situacao !== 'AGUARDANDO_REVISAO' || retomada === true) return null
 
 	const [linha] = await tx
-		.select({ correspondenteId: negociacao.correspondenteId })
+		.select({
+			negociacaoId: documento.negociacaoId,
+			clienteId: documento.clienteId,
+			correspondenteId: negociacao.correspondenteId,
+		})
 		.from(documento)
 		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
 		.where(eq(documento.id, evento.entidadeId))
 	if (!linha) return null
+
+	const correspondenteId = linha.negociacaoId
+		? linha.correspondenteId
+		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.correspondenteId ?? null)
 
 	const quem =
 		autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
@@ -124,7 +149,48 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Documento para revisar',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
-		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
+		destinatarios: await responsavelOuAdministradores(correspondenteId, tx),
+	}
+}
+
+/**
+ * O "Solicitar correção" da C03 (`DevolverDocumento`): o motivo vira tarefa do corretor, e a tela
+ * promete que ele "é avisado na hora". Vai ao corretor da negociação do documento; sem negociação
+ * (onboarding), ao da negociação **ativa** do cliente — um dono só, o mesmo do acesso e da fila.
+ * Sem negociação ativa não há onde reanexar: ninguém é avisado, e a devolução entra na fila quando
+ * a negociação nascer. Corretor inativo passa o aviso aos administradores.
+ *
+ * O `alvo` é o cliente, não o documento: o corretor vê a correção na B09 (documentos do cliente) e
+ * na B08, e não abre documento solto.
+ *
+ * O tipo é `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa em `retornoDaCaixa`: é
+ * tarefa do corretor que veio do correspondente, e um tipo novo pediria migration de enum e uma
+ * linha a mais na G04 para dizer a mesma coisa.
+ */
+const documentoDevolvido: Regra = async (evento, _autor, tx) => {
+	const { tipo, motivo } = evento.dados as { tipo: string; motivo: string }
+	const [linha] = await tx
+		.select({
+			clienteId: documento.clienteId,
+			negociacaoId: documento.negociacaoId,
+			corretorDaNegociacao: negociacao.corretorId,
+		})
+		.from(documento)
+		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
+		.where(eq(documento.id, evento.entidadeId))
+	if (!linha) return null
+
+	const corretorId = linha.negociacaoId
+		? linha.corretorDaNegociacao
+		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.corretorId ?? null)
+	if (!corretorId) return null
+
+	return {
+		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+		titulo: 'Correção de documento pedida',
+		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
+		destinatarios: await responsavelOuAdministradores(corretorId, tx),
+		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
 	}
 }
 
@@ -409,6 +475,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
 	confirmar_documento_do_onboarding: documentoParaRevisar,
+	devolver_documento: documentoDevolvido,
 	registrar_retorno: retornoDaCaixa,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,

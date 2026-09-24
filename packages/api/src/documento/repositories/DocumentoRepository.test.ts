@@ -6,6 +6,7 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	NEGOCIACAO_ID,
+	PAGINA_INTEIRA,
 	semearCliente,
 	semearCorretores,
 	semearNegociacao,
@@ -13,11 +14,12 @@ import {
 	TABELAS,
 	truncar,
 } from '@test/support'
-import type { DocumentoRepository } from './DocumentoRepository'
+import type { DocumentoRepository, RecorteDeDocumentos } from './DocumentoRepository'
 import { DrizzleDocumentoRepository } from './DrizzleDocumentoRepository'
 import { MockDocumentoRepository } from './MockDocumentoRepository'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
+const OUTRO_CLIENTE = '6d1e9f42-8a3b-4c75-9e20-5b7a3d1f8c46'
 
 const criar = (parcial: Partial<Parameters<typeof Documento.criar>[0]> = {}) =>
 	Documento.criar({
@@ -109,6 +111,182 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 			expect(await repo.findVivoDoTipo(CLIENTE_ID, TipoDocumento.CONTRACHEQUE, NEGOCIACAO_ID)).toBeNull()
 			expect(await repo.findVivoDoTipo(CLIENTE_ID, TipoDocumento.CONTRACHEQUE, null)).not.toBeNull()
 		})
+
+		it('a fila de revisão recorta pela negociação e, sem negociação, pelo cliente', async () => {
+			const repo = repositorio()
+			const onboarding = (clienteId: string) =>
+				criar({
+					clienteId,
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					anexadoPor: null,
+				})
+			const daNegociacao = criar()
+			const doCliente = onboarding(CLIENTE_ID)
+			const deOutroCliente = onboarding(OUTRO_CLIENTE)
+			for (const documento of [daNegociacao, doCliente, deOutroCliente]) {
+				documento.confirmarEnvio()
+				await repo.save(documento)
+			}
+
+			const fila = async (recorte?: RecorteDeDocumentos) =>
+				(
+					await repo.findPorSituacao(
+						[SituacaoDocumento.AGUARDANDO_REVISAO],
+						PAGINA_INTEIRA,
+						undefined,
+						recorte,
+					)
+				)
+					.map(d => d.id.value)
+					.sort()
+
+			expect(await fila({ negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] })).toEqual(
+				[daNegociacao.id.value, doCliente.id.value].sort(),
+			)
+			expect(await fila({ negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [] })).toEqual([
+				daNegociacao.id.value,
+			])
+			// O cliente na lista não traz o documento da negociação dele: esse ramo é só do onboarding.
+			expect(await fila({ negociacaoIds: [], clienteIdsDoOnboarding: [CLIENTE_ID] })).toEqual([
+				doCliente.id.value,
+			])
+			expect(await fila({ negociacaoIds: [], clienteIdsDoOnboarding: [] })).toEqual([])
+			expect(await fila()).toHaveLength(3)
+		})
+
+		it('a fila de correções larga o devolvido que já foi reanexado', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [] }
+			const devolvido = criar()
+			devolvido.confirmarEnvio()
+			devolvido.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(devolvido)
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				devolvido.id.value,
+			])
+
+			// Upload começado não fecha: o arquivo ainda não chegou.
+			const enviando = criar({ tentativa: 2 })
+			await repo.save(enviando)
+			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toHaveLength(1)
+
+			enviando.confirmarEnvio()
+			await repo.save(enviando)
+			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		/**
+		 * O corretor só anexa pela negociação (`IniciarAnexo`), então a correção do documento do
+		 * onboarding volta em outro par. É por isso que "chegou depois" compara cliente e tipo, não o par.
+		 */
+		it('o devolvido do onboarding entra pelo cliente e fecha com o reenvio na negociação', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const doOnboarding = criar({ negociacaoId: null, origem: OrigemDocumento.APP, anexadoPor: null })
+			doOnboarding.confirmarEnvio()
+			doOnboarding.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(doOnboarding)
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				doOnboarding.id.value,
+			])
+			expect(
+				await repo.findDevolvidosEmAberto(
+					{ negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [] },
+					PAGINA_INTEIRA,
+				),
+			).toEqual([])
+
+			const reenvio = criar()
+			reenvio.confirmarEnvio()
+			await repo.save(reenvio)
+			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		/**
+		 * O onboarding pede quatro contracheques do mesmo tipo (`QUANTIDADE_NO_ONBOARDING`): os três
+		 * que vieram depois do devolvido não são reenvio dele. Só documento com negociação fecha.
+		 */
+		it('quatro contracheques do onboarding com o primeiro devolvido: a devolução fica aberta', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const contracheque = () =>
+				criar({
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					anexadoPor: null,
+				})
+			const primeiro = contracheque()
+			primeiro.confirmarEnvio()
+			primeiro.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(primeiro)
+			for (let i = 0; i < 3; i++) {
+				const outro = contracheque()
+				outro.confirmarEnvio()
+				await repo.save(outro)
+			}
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				primeiro.id.value,
+			])
+		})
+
+		/**
+		 * Review do Codex no #69: conta o momento da devolução (`revisado_em`), não a criação do
+		 * devolvido. O anexo que chegou antes de o correspondente devolver não corrige aquela devolução.
+		 */
+		it('anexo na negociação antes da devolução não a fecha', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const doOnboarding = criar({ negociacaoId: null, origem: OrigemDocumento.APP, anexadoPor: null })
+			doOnboarding.confirmarEnvio()
+			await repo.save(doOnboarding)
+
+			const antes = criar()
+			antes.confirmarEnvio()
+			await repo.save(antes)
+			await Bun.sleep(5)
+
+			const lido = await repo.findById(doOnboarding.id.value)
+			lido?.devolver(CORRETOR_ID, 'ilegível')
+			if (lido) await repo.save(lido)
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				doOnboarding.id.value,
+			])
+			// "Depois da devolução, fecha" é o teste do reenvio acima; aqui o índice de vivos do par da
+			// negociação recusaria um segundo anexo enquanto o `antes` está em revisão.
+		})
+
+		it('duas devoluções e um reenvio: fecha só a mais antiga', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const devolvidoDoOnboarding = () => {
+				const d = criar({
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					anexadoPor: null,
+				})
+				d.confirmarEnvio()
+				d.devolver(CORRETOR_ID, 'ilegível')
+				return d
+			}
+			const primeira = devolvidoDoOnboarding()
+			await repo.save(primeira)
+			const segunda = devolvidoDoOnboarding()
+			await repo.save(segunda)
+			const reenvio = criar({ tipo: TipoDocumento.CONTRACHEQUE })
+			reenvio.confirmarEnvio()
+			await repo.save(reenvio)
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				segunda.id.value,
+			])
+		})
 	})
 }
 
@@ -121,6 +299,7 @@ contrato(
 		await truncar(TABELAS)
 		await semearCorretores()
 		await semearCliente()
+		await semearCliente(OUTRO_CLIENTE, '15350946056')
 		await semearUnidade(UNIDADE)
 		await semearNegociacao(UNIDADE)
 	},

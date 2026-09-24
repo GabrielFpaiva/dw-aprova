@@ -177,6 +177,13 @@ negociação **ativa** do cliente, o mesmo recorte de `EscopoDeClientes`. Quando
 encerra, ele deixa de alcançar esse documento. O documento da negociação ele continua alcançando
 depois do fim, como já era.
 
+**Um dono só no onboarding (revisão do #69, 24/09):** do lado do corretor, o documento do
+onboarding é do corretor da negociação **ativa** do cliente, nas três pontas: acesso, aviso da
+correção e fila de correções. Se a carteira está com outro corretor, esse outro deixa de alcançar.
+Sem negociação ativa, o corretor não é avisado da correção, porque não há onde reanexar (anexar
+exige negociação), e a devolução entra na fila dele quando a negociação nascer. Até lá, o corretor
+da carteira só lê.
+
 **Pedido de correção (decisão 4, fechada em 24/09):**
 - **Pedido de correção = devolver na C03.** É o campo "Motivo da correção", com o documento em
   revisão, em qualquer etapa do processo. `DevolverDocumento` já existe; o que falta é o aviso ao

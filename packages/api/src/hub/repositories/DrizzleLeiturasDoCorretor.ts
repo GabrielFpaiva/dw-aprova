@@ -1,8 +1,10 @@
-import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
+import { EXIGIDOS_NO_PROCESSO, type SituacaoDocumento } from '@documento/enums'
+import { devolucoesEmAberto } from '@documento/objects'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
-import { sql } from 'drizzle-orm'
+import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { type SQL, sql } from 'drizzle-orm'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
@@ -28,6 +30,8 @@ import {
  */
 
 const DIA_MS = 24 * 60 * 60 * 1000
+
+const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
 /** A B01 mostra seis itens; o resto fica atrás do "Ver tudo". */
 const LINHAS_DA_FILA = 6
 /** A visita entra na fila do dia quando começa nas próximas 36 h ("amanhã às 15 h", no pen). */
@@ -41,6 +45,45 @@ const arrayDeTexto = (valores: readonly string[]) =>
 		valores.map(v => sql`${v}`),
 		sql`, `,
 	)}]::text[]`
+
+/**
+ * As devoluções **em aberto** dos clientes que `clientes` (uma subconsulta de ids) seleciona — o
+ * mesmo pareamento um a um de `DocumentoRepository.findDevolvidosEmAberto` (`devolucoesEmAberto`,
+ * em `documento/objects`), sobre a linha do tempo de documentos deles. Sem ele, a pendência do
+ * corretor não fecha nunca: o reenvio é documento novo e o devolvido fica `DEVOLVIDO`.
+ */
+async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
+	const { rows } = await db.execute<{
+		id: string
+		cliente_id: string
+		tipo: string
+		com_negociacao: boolean
+		situacao: string
+		created_at: string | Date
+		revisado_em: string | Date | null
+	}>(sql`
+		select d.id, d.cliente_id, d.tipo::text as tipo, d.negociacao_id is not null as com_negociacao,
+			d.situacao::text as situacao, d.created_at, d.revisado_em
+		from documento d
+		where d.cliente_id in (${clientes})
+	`)
+	return [
+		...devolucoesEmAberto(
+			rows.map(r => ({
+				id: r.id,
+				clienteId: r.cliente_id,
+				tipo: r.tipo,
+				comNegociacao: r.com_negociacao,
+				situacao: r.situacao as SituacaoDocumento,
+				criadoEm: new Date(r.created_at).getTime(),
+				devolvidoEm: r.situacao === 'DEVOLVIDO' && r.revisado_em ? new Date(r.revisado_em).getTime() : null,
+			})),
+		),
+	]
+}
+
+/** O documento de alias `d` é uma das devoluções em aberto. */
+const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTexto(abertas)})`
 
 /** Os tipos que o processo exige, para o `unnest` da carteira. */
 const exigidos = arrayDeTexto(EXIGIDOS_NO_PROCESSO)
@@ -56,6 +99,9 @@ const etapasDa = (aba: AbaDaCarteiraDoCorretor) => arrayDeTexto(ABAS_DA_CARTEIRA
  */
 async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoCorretor[]> {
 	const limiteDaVisita = new Date(agora.getTime() + JANELA_DA_VISITA_MS)
+	const abertas = await devolucoesEmAbertoDe(
+		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
+	)
 	const { rows } = await db.execute<{
 		tipo: ItemDaFilaDoCorretor['tipo']
 		cliente_id: string
@@ -95,9 +141,19 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			'Documento devolvido · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
 			'/dwhub/clientes/' || c.id || '/documentos'
 		from documento d
-			join negociacao n on n.id = d.negociacao_id
+			left join negociacao n on n.id = d.negociacao_id
 			join cliente c on c.id = d.cliente_id
-		where n.corretor_id = ${corretorId} and d.situacao = 'DEVOLVIDO'
+		where ${umaDas(abertas)}
+			and (
+				n.corretor_id = ${corretorId}
+				or (
+					d.negociacao_id is null and exists (
+						select 1 from negociacao na
+						where na.cliente_id = d.cliente_id and na.corretor_id = ${corretorId}
+							and na.etapa not in (${ENCERRADAS})
+					)
+				)
+			)
 
 		union all
 		select 'VISITA_AMANHA', c.id, c.nome,
@@ -268,7 +324,7 @@ export async function leadsDoCorretor(
  * As abas saem dessa mesma etapa, de propósito: o que a tabela mostra e o que a aba conta não
  * podem discordar.
  */
-const carteiraDe = (corretorId: string) => sql`
+const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 	with neg as (
 		select distinct on (n.cliente_id)
 			n.id, n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
@@ -278,7 +334,12 @@ const carteiraDe = (corretorId: string) => sql`
 				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
 			) as troca_pendente,
 			exists (
-				select 1 from documento d where d.negociacao_id = n.id and d.situacao = 'DEVOLVIDO'
+				select 1 from documento d
+				where (
+						d.negociacao_id = n.id
+						or (d.negociacao_id is null and d.cliente_id = n.cliente_id and n.etapa not in (${ENCERRADAS}))
+					)
+					and ${umaDas(abertas)}
 			) or exists (
 				select 1 from unnest(${exigidos}) as exigido
 				where not exists (
@@ -333,9 +394,12 @@ export async function carteiraDoCorretor(
 	corretorId: string,
 	aba?: AbaDaCarteiraDoCorretor,
 ): Promise<CarteiraDoCorretorLida> {
+	const abertas = await devolucoesEmAbertoDe(
+		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
+	)
 	const [contagens] = (
 		await db.execute<Record<'TODOS' | AbaDaCarteiraDoCorretor, number>>(sql`
-			${carteiraDe(corretorId)}
+			${carteiraDe(corretorId, abertas)}
 			select count(*)::int as "TODOS",
 				${sql.join(
 					ABAS.map(
@@ -357,7 +421,7 @@ export async function carteiraDoCorretor(
 		atualizado_em: string
 		etapa: EtapaDoCliente
 	}>(sql`
-		${carteiraDe(corretorId)}
+		${carteiraDe(corretorId, abertas)}
 		select carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em,
 			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 			correspondente.nome as correspondente
@@ -549,8 +613,9 @@ export async function negociacaoEhDele(corretorId: string, id: string): Promise<
  * Os dois blocos que só a B08 mostra: o que o correspondente registrou no processo vivo, e a
  * pendência aberta com o corretor.
  *
- * Pendência hoje é documento devolvido, e nada mais — é a única coisa no domínio que espera uma
- * ação do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
+ * Pendência é documento devolvido **em aberto** — da negociação ou, sem negociação, do onboarding
+ * do cliente dela, se ela estiver ativa (fora dela não há onde reanexar). É o "Solicitar correção" da C03, e a única coisa no domínio que espera uma ação
+ * do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
  */
 export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 	financiamento: FinanciamentoDaNegociacaoLido | null
@@ -576,6 +641,9 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 	`)
 	const p = processos[0]
 
+	const abertas = await devolucoesEmAbertoDe(
+		sql`select cliente_id from negociacao where id = ${negociacaoId}`,
+	)
 	const { rows: pendencias } = await db.execute<{
 		id: string
 		motivo_devolucao: string | null
@@ -585,7 +653,16 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por
 		from documento d
 			left join usuario u on u.id = d.revisado_por
-		where d.negociacao_id = ${negociacaoId} and d.situacao = 'DEVOLVIDO'
+		where (
+				d.negociacao_id = ${negociacaoId}
+				or (
+					d.negociacao_id is null and exists (
+						select 1 from negociacao na
+						where na.id = ${negociacaoId} and na.cliente_id = d.cliente_id and na.etapa not in (${ENCERRADAS})
+					)
+				)
+			)
+			and ${umaDas(abertas)}
 		order by d.updated_at desc
 		limit 1
 	`)
