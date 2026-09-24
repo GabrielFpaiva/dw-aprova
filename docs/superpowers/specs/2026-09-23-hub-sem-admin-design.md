@@ -169,9 +169,20 @@ alcança (`AcessoAoDocumento.ts:79`) e `findPorSituacao` filtra por negociação
 - `ListarParaRevisao` do correspondente seleciona por negociação atribuída **ou** por cliente
   dessas negociações com `negociacaoId` nulo;
 - antes da sinalização (decisão 6) ainda não há correspondente, e o documento espera — é o
-  desenho, não um buraco: é a sinalização que entrega a leva.
+  desenho, não um buraco: é a sinalização que entrega a leva. Até a 1D, o `ADMIN_GERAL` continua
+  revisando o documento que ainda não tem correspondente; a 1D fecha isso.
 
-Nasce o usecase do pedido de correção do correspondente ao corretor.
+**Comportamento esperado (24/09):** o correspondente alcança o documento do onboarding pela
+negociação **ativa** do cliente, o mesmo recorte de `EscopoDeClientes`. Quando a negociação
+encerra, ele deixa de alcançar esse documento. O documento da negociação ele continua alcançando
+depois do fim, como já era.
+
+**Pedido de correção (decisão 4, fechada em 24/09):**
+- **Pedido de correção = devolver na C03.** É o campo "Motivo da correção", com o documento em
+  revisão, em qualquer etapa do processo. `DevolverDocumento` já existe; o que falta é o aviso ao
+  corretor e a pendência que fecha quando ele reanexa.
+- **Documento já aprovado que a Caixa recusa = retorno do banco** (inconformidade,
+  `RegistrarRetorno`). Não há ação de correção para documento aprovado.
 
 **Financiamento:**
 - `AbrirProcessoCaixa` e `RegistrarContratoAssinado` passam a `[CORRETOR, CORRESPONDENTE]`. **Não
