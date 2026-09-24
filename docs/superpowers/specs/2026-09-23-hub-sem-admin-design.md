@@ -293,20 +293,29 @@ Tudo passa pelo `dw-hub.pen` antes do código, como manda a régua de fidelidade
 
 Cada fase é uma PR que funciona sozinha.
 
-1. **Corretor direto + WhatsApp.** A varredura da regra-mãe nos usecases de cliente; troca de
-   unidade e cancelamento diretos (com o encerramento do processo); o aviso de desistência depois
-   do contrato; `AvancarEtapa.peloFinanciamento` aceitando o corretor; sinalizar documentação
-   anexada; a fila de revisão do correspondente com os documentos do onboarding; pedido de correção
-   do correspondente; A14 do corretor com o 409 com alcance; botão de WhatsApp. O admin ainda
-   existe e faz o papel do Dono (recebe o aviso de desistência e cancela em `CONTRATO_ASSINADO`),
-   mas perde as outras funções de operação.
+1. **Corretor direto + WhatsApp.** Troca de unidade e cancelamento diretos (com o encerramento do
+   processo); o aviso de desistência depois do contrato; `AvancarEtapa.peloFinanciamento` aceitando
+   o corretor; sinalizar documentação anexada; a fila de revisão do correspondente com os
+   documentos do onboarding; pedido de correção do correspondente; A14 do corretor com o 409 com
+   alcance; botão de WhatsApp. O admin ainda existe e faz o papel do Dono (recebe o aviso de
+   desistência e cancela em `CONTRATO_ASSINADO`). O corretor já está nas listas `papeis` dos
+   usecases de cliente; **tirar o `ADMIN_GERAL` delas é da fase 2**, junto com o `DONO`, quando o
+   `tsc` obriga a varredura inteira de uma vez — fazer na fase 1 seria mexer duas vezes nas mesmas
+   linhas.
+
+   A fase 1 se divide em planos que entram em sequência: **1A** troca, cancelamento e aviso de
+   desistência (`docs/superpowers/plans/2026-09-24-hub-sem-admin-fase-1a.md`); **1B** fila de
+   revisão com os documentos do onboarding e pedido de correção; **1C** A14 com o 409 com alcance;
+   **1D** `AvancarEtapa.peloFinanciamento` e "documentação anexada"; **1E** telas e WhatsApp,
+   depois do pen.
 
    **Solicitações antigas pendentes:** a troca e o cancelamento diretos recusam quando
    `findPendenteDaNegociacao` acha solicitação `PENDENTE` da mesma negociação, com a mensagem "há um
    pedido antigo esperando o admin". Sem isso, o admin aprova a antiga depois e desfaz a escolha do
    corretor, ou age sobre a unidade já trocada (`AprovarSolicitacao.ts:229-251`). O admin zera a
    fila antiga durante a fase 1; a migração da fase 2 recusa se sobrar alguma.
-2. **Dono.** Papel `DONO`, migração de dados, convites e Auth, permissões de `equipe/`,
+2. **Dono.** Papel `DONO`, a varredura da regra-mãe (sai o `ADMIN_GERAL` dos usecases de
+   cliente), migração de dados, convites e Auth, permissões de `equipe/`,
    `estoque/`, G05, auditoria e LGPD, redistribuição de carteira, distribuição do cliente do app,
    notificações, telas do Dono, remoção das telas e leituras órfãs.
 3. **Limpeza.** Pen, `dw-hub-wireframe-map.md`, specs antigas que citam o admin, pasta
