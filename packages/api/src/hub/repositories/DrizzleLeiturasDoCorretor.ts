@@ -2,6 +2,7 @@ import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
+import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { sql } from 'drizzle-orm'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
@@ -28,6 +29,21 @@ import {
  */
 
 const DIA_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Devolvido **em aberto**, sobre um `documento` de alias `d`: nenhum documento do mesmo cliente e
+ * tipo chegou depois dele. É a regra de `DocumentoRepository.findDevolvidosEmAberto` — o porquê
+ * está lá. Sem ela, a pendência do corretor não fecha nunca: o reenvio é documento novo e o
+ * devolvido fica `DEVOLVIDO`.
+ */
+const DEVOLVIDO_EM_ABERTO = sql`d.situacao = 'DEVOLVIDO' and not exists (
+	select 1 from documento posterior
+	where posterior.cliente_id = d.cliente_id and posterior.tipo = d.tipo
+		and posterior.created_at > d.created_at
+		and posterior.situacao in ('AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO')
+)`
+
+const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
 /** A B01 mostra seis itens; o resto fica atrás do "Ver tudo". */
 const LINHAS_DA_FILA = 6
 /** A visita entra na fila do dia quando começa nas próximas 36 h ("amanhã às 15 h", no pen). */
@@ -95,9 +111,19 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			'Documento devolvido · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
 			'/dwhub/clientes/' || c.id || '/documentos'
 		from documento d
-			join negociacao n on n.id = d.negociacao_id
+			left join negociacao n on n.id = d.negociacao_id
 			join cliente c on c.id = d.cliente_id
-		where n.corretor_id = ${corretorId} and d.situacao = 'DEVOLVIDO'
+		where ${DEVOLVIDO_EM_ABERTO}
+			and (
+				n.corretor_id = ${corretorId}
+				or (
+					d.negociacao_id is null and exists (
+						select 1 from negociacao na
+						where na.cliente_id = d.cliente_id and na.corretor_id = ${corretorId}
+							and na.etapa not in (${ENCERRADAS})
+					)
+				)
+			)
 
 		union all
 		select 'VISITA_AMANHA', c.id, c.nome,
@@ -278,7 +304,9 @@ const carteiraDe = (corretorId: string) => sql`
 				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
 			) as troca_pendente,
 			exists (
-				select 1 from documento d where d.negociacao_id = n.id and d.situacao = 'DEVOLVIDO'
+				select 1 from documento d
+				where (d.negociacao_id = n.id or (d.negociacao_id is null and d.cliente_id = n.cliente_id))
+					and ${DEVOLVIDO_EM_ABERTO}
 			) or exists (
 				select 1 from unnest(${exigidos}) as exigido
 				where not exists (
@@ -549,8 +577,9 @@ export async function negociacaoEhDele(corretorId: string, id: string): Promise<
  * Os dois blocos que só a B08 mostra: o que o correspondente registrou no processo vivo, e a
  * pendência aberta com o corretor.
  *
- * Pendência hoje é documento devolvido, e nada mais — é a única coisa no domínio que espera uma
- * ação do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
+ * Pendência é documento devolvido **em aberto** — da negociação ou, sem negociação, do onboarding
+ * do cliente dela. É o "Solicitar correção" da C03, e a única coisa no domínio que espera uma ação
+ * do corretor dentro da negociação. Quando houver outra fonte, ela entra aqui.
  */
 export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 	financiamento: FinanciamentoDaNegociacaoLido | null
@@ -585,7 +614,11 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por
 		from documento d
 			left join usuario u on u.id = d.revisado_por
-		where d.negociacao_id = ${negociacaoId} and d.situacao = 'DEVOLVIDO'
+		where (
+				d.negociacao_id = ${negociacaoId}
+				or (d.negociacao_id is null and d.cliente_id = (select cliente_id from negociacao where id = ${negociacaoId}))
+			)
+			and ${DEVOLVIDO_EM_ABERTO}
 		order by d.updated_at desc
 		limit 1
 	`)

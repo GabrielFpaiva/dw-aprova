@@ -16,6 +16,7 @@ import {
 	criarSimulacao,
 	criarSolicitacao,
 	criarUnidade,
+	diasAtras,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
@@ -137,6 +138,45 @@ describe('hub · B08 negociação do corretor', () => {
 
 		expect(pendencia?.texto).toBe('Comprovante de residência ilegível.')
 		expect(pendencia?.documentoId).not.toBeNull()
+	})
+
+	it('a correção reanexada fecha a pendência', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Comprovante de residência ilegível.',
+			createdAt: diasAtras(2),
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'AGUARDANDO_REVISAO',
+			tentativa: 2,
+		})
+
+		const { pendencia } = await ler(negociacao.id)
+
+		expect(pendencia).toBeNull()
+	})
+
+	it('o documento do onboarding devolvido também é pendência da negociação do cliente', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'RG_CPF',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Foto cortada.',
+		})
+
+		const { pendencia } = await ler(negociacao.id)
+
+		expect(pendencia?.texto).toBe('Foto cortada.')
 	})
 
 	it('o pedido pendente aparece, para a tela não oferecer pedir de novo', async () => {

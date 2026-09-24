@@ -151,4 +151,34 @@ describe('hub · B01 visão geral do corretor', () => {
 		expect(fila[0]?.cliente).toBe('Cliente 7')
 		expect(precisaDeVoce.total).toBe(8)
 	})
+
+	it('a correção reanexada sai da fila', async () => {
+		const bia = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia Souza' })
+		const negociacao = await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: (
+				await criarUnidade((await criarEmpreendimento({ nome: 'Vista Norte' })).id, { numero: '303' })
+			).id,
+			corretorId: CORRETOR_ID,
+		})
+		await criarDocumento({
+			clienteId: bia.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'comprovante ilegível',
+			createdAt: diasAtras(2),
+		})
+		await criarDocumento({
+			clienteId: bia.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'AGUARDANDO_REVISAO',
+			tentativa: 2,
+		})
+
+		const { fila } = await ler()
+
+		expect(fila.map(i => i.tipo)).not.toContain('DOCUMENTO_DEVOLVIDO')
+	})
 })
