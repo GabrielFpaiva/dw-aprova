@@ -20,6 +20,7 @@ function lerCenario(valor: string | undefined): CenarioDoMock {
  */
 @injectable()
 export class MockConsultaCreditoProvider extends ConsultaCreditoProvider {
+	readonly configurado = true
 	cenario: CenarioDoMock = lerCenario(process.env.CONSULTA_CREDITO_CENARIO)
 	readonly consultados: string[] = []
 

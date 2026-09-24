@@ -3,8 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { ConsultaSerasa } from '@credito/entities'
+import { ResultadoConsulta } from '@credito/enums'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
-import { INTERVALO_ENTRE_TENTATIVAS_MS, TETO_DE_TENTATIVAS } from '@credito/regras'
+import { INTERVALO_ENTRE_TENTATIVAS_MS, JANELA_DE_REUSO_DIAS, TETO_DE_TENTATIVAS } from '@credito/regras'
+import { ConsultaSerasaRepository } from '@credito/repositories'
 import { ConsultarCredito } from '@credito/usecases'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
@@ -17,6 +20,7 @@ import { db } from '@shared/db/drizzle'
 import { consultaSerasa, notificacao } from '@shared/db/drizzle/schema'
 import {
 	BUREAU_MOCK_REGISTRY,
+	BUREAU_NAO_CONFIGURADO_REGISTRY,
 	CORRETOR_ID,
 	relogioControlavel,
 	semearEquipeCompleta,
@@ -103,5 +107,66 @@ describe('ReconsultarCreditoPendente', () => {
 
 	it('só o agendador executa', async () => {
 		expect((await rotina.execute({}, { clienteId }).catch(e => e)).code).toBe('NAO_AUTENTICADO')
+	})
+})
+
+/**
+ * Sem a credencial do Serasa a rotina não tenta nada: cada tentativa contra o bureau ausente
+ * queimaria o teto de um CPF que o Serasa, quando chegar, ainda pode responder.
+ */
+describe('ReconsultarCreditoPendente sem bureau configurado', () => {
+	let bed: TestBed
+	let rotina: ReconsultarCreditoPendente
+	let relogio: ReturnType<typeof relogioControlavel>
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [
+				INSTANCE_REGISTRY,
+				CREDITO_REGISTRY,
+				JORNADA_REGISTRY,
+				CLIENTE_REGISTRY,
+				LEAD_REGISTRY,
+				BUREAU_NAO_CONFIGURADO_REGISTRY,
+			],
+			tables: TABELAS,
+		})
+		relogio = relogioControlavel(bed.container, new Date('2026-09-23T12:00:00Z'))
+		rotina = bed.resolve(ReconsultarCreditoPendente)
+	})
+
+	/** A `FALHOU` vem direto do repositório: sem bureau, nenhum usecase a gravaria. */
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		const cliente = Cliente.create({ cpf: CPF, corretorId: CORRETOR_ID })
+		await bed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
+		await bed
+			.resolve<JornadaRepository>(JornadaRepository)
+			.save(Jornada.create({ clienteId: cliente.id.value }))
+		await bed.resolve<ConsultaSerasaRepository>(ConsultaSerasaRepository).save(
+			ConsultaSerasa.registrar({
+				cpf: CPF,
+				resultado: ResultadoConsulta.FALHOU,
+				em: relogio.agora,
+				janelaDias: JANELA_DE_REUSO_DIAS,
+				erro: 'BUREAU_INDISPONIVEL',
+				autorId: null,
+				consentimento: null,
+			}),
+		)
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	it('volta zerada, sem ir ao bureau nem contar tentativa', async () => {
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+
+		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0 })
+		const [linha] = await db.select().from(consultaSerasa)
+		expect(linha).toMatchObject({ resultado: 'FALHOU', tentativas: 1 })
 	})
 })

@@ -13,11 +13,14 @@ import type { CreditoErrors } from './CreditoErrors'
  *
  * Quando chegar: `consultar` faz a chamada com `fetch`, traduz a resposta para `VeredictoDoBureau`,
  * e todo erro de rede ou HTTP vira `BUREAU_INDISPONIVEL` (o `ConsultarCredito` já põe o teto de
- * tempo). Depois o `SHARED_REGISTRY.real` troca `ConsultaCreditoNaoConfigurada` por esta classe
- * quando `SERASA_CLIENT_ID` existir, como o push faz com `FCM_SERVICE_ACCOUNT`.
+ * tempo). O `SHARED_REGISTRY.real` já troca `ConsultaCreditoNaoConfigurada` por esta classe quando
+ * `SERASA_CLIENT_ID` existe, como o push faz com `FCM_SERVICE_ACCOUNT`.
  */
 @injectable()
 export class SerasaConsultaCreditoProvider extends ConsultaCreditoProvider {
+	/** O construtor já exige a credencial: se a instância existe, o bureau está configurado. */
+	readonly configurado = true
+
 	constructor() {
 		super()
 		// Só a presença é conferida agora. Nada é guardado: sem uso, um campo seria erro do

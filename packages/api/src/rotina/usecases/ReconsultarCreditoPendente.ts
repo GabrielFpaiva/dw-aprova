@@ -12,6 +12,8 @@ import { Relogio } from '@hub/objects'
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AplicarResultadoDeCredito } from '@jornada/usecases'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaCreditoProvider } from '@shared/credito'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -34,6 +36,10 @@ export const ReconsultarCreditoPendenteOutputSchema = z.object({
  * resultado na jornada. É o que tira da fila o cliente que o bureau fora do ar deixou em
  * `CPF_INFORMADO` — no app e no Hub.
  *
+ * Sem bureau configurado, volta na hora com tudo zerado: nenhuma chamada, nenhuma tentativa contada.
+ * Tentar contra `ConsultaCreditoNaoConfigurada` só queimaria o teto de CPFs que o bureau, quando
+ * chegar, ainda pode responder.
+ *
  * Na forma do `RodarLembretes`: um item por vez, e falha de um não para os outros. `somente-leitura`
  * porque quem grava e audita são o `ConsultarCredito` e o `AplicarResultadoDeCredito`.
  */
@@ -55,12 +61,15 @@ export class ReconsultarCreditoPendente extends Handler<
 		private readonly consultarCredito: ConsultarCredito,
 		private readonly aplicarResultado: AplicarResultadoDeCredito,
 		private readonly relogio: Relogio,
+		private readonly bureau: ConsultaCreditoProvider,
 	) {
 		super()
 	}
 
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const contagem = { resolvidas: 0, falhas: 0, semJornada: 0 }
+		if (!this.bureau.configurado) return contagem
+
 		const pendentes = await this.consultas.pendentesVencidas(this.relogio.agora(), {
 			teto: TETO_DE_TENTATIVAS,
 			intervaloMs: INTERVALO_ENTRE_TENTATIVAS_MS,

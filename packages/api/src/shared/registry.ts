@@ -12,6 +12,7 @@ import {
 	ConsultaCreditoNaoConfigurada,
 	ConsultaCreditoProvider,
 	MockConsultaCreditoProvider,
+	SerasaConsultaCreditoProvider,
 } from './credito'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
@@ -25,9 +26,19 @@ import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from
  * modo existe justamente para exercitar o serviço de verdade.
  *
  * A consulta de crédito vai de mock em `integration` para a bateria não depender de bureau. O
- * Serasa de verdade tem teste próprio, pulado sem credencial. Em `real` é
- * `ConsultaCreditoNaoConfigurada` até o contrato existir: ver `SerasaConsultaCreditoProvider`.
+ * Serasa de verdade tem teste próprio, pulado sem credencial.
  */
+
+/**
+ * A consulta de crédito se liga sozinha quando `SERASA_*` entra no ambiente, como o push abaixo.
+ * Sem a credencial fica `ConsultaCreditoNaoConfigurada` (`configurado = false`), e o Hub e o app
+ * se comportam como antes da consulta existir: cadastro do Hub sem jornada, jornada do app parada
+ * em `CPF_INFORMADO`. Decisão A do produto (24/09): sem isso, todo cadastro do Hub ficaria
+ * pendente até o contrato do Serasa sair.
+ */
+const creditoDeProducao = process.env.SERASA_CLIENT_ID
+	? SerasaConsultaCreditoProvider
+	: ConsultaCreditoNaoConfigurada
 
 /**
  * O push só vira FCM quando a credencial existir no ambiente.
@@ -74,6 +85,6 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: EmailProvider, instance: ResendEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
-		{ token: ConsultaCreditoProvider, instance: ConsultaCreditoNaoConfigurada },
+		{ token: ConsultaCreditoProvider, instance: creditoDeProducao },
 	],
 }

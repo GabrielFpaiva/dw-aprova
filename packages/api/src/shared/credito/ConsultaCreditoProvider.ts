@@ -13,6 +13,13 @@ export type VeredictoDoBureau = 'LIBERADO' | 'BLOQUEADO'
  * linha `FALHOU`.
  */
 export abstract class ConsultaCreditoProvider {
+	/**
+	 * Se há bureau de verdade por trás. É a única fonte dessa decisão, sem flag à parte: sem bureau,
+	 * o Hub cadastra sem jornada e o app fica em `CPF_INFORMADO`, como antes da consulta existir
+	 * (decisão A do produto, 24/09). Deixar tudo `FALHOU` travaria todo cadastro do Hub até a
+	 * credencial do Serasa chegar.
+	 */
+	abstract readonly configurado: boolean
 	abstract consultar(cpf: string): Promise<VeredictoDoBureau>
 }
 

@@ -12,12 +12,13 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { Papel } from '@shared/auth/Papel'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
-import { cliente, consultaSerasa, lead, usuario } from '@shared/db/drizzle/schema'
+import { cliente, consultaSerasa, jornada, lead, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
 	BUREAU_MOCK_REGISTRY,
+	BUREAU_NAO_CONFIGURADO_REGISTRY,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	eventosDe,
@@ -182,7 +183,7 @@ describe('CadastrarCliente', () => {
 		expect(Object.keys(saida).sort()).toEqual(['clienteId', 'leadId', 'resultado'])
 		const [evento] = await eventosDe('cadastrar_cliente')
 		expect(evento?.clienteId).toBe(saida.clienteId)
-		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID })
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: true })
 		expect(evento?.autorId).toBe(ADMIN_ID)
 	})
 
@@ -234,5 +235,71 @@ describe('CadastrarCliente', () => {
 			await tryCatchAsync(() => usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin))
 			expect(bureau.consultados).toHaveLength(0)
 		})
+	})
+})
+
+/**
+ * Produção sem a credencial do Serasa (decisão A do produto): o cadastro de antes da consulta.
+ * TestBed próprio, fora do `describe` de cima, para não herdar o `beforeEach` do bureau de mentira.
+ */
+describe('CadastrarCliente sem bureau configurado', () => {
+	let bed: TestBed
+	let usecase: CadastrarCliente
+	let clientes: ClienteRepository
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [
+				INSTANCE_REGISTRY,
+				EQUIPE_REGISTRY,
+				JORNADA_REGISTRY,
+				LEAD_REGISTRY,
+				CREDITO_REGISTRY,
+				BUREAU_NAO_CONFIGURADO_REGISTRY,
+			],
+			tables: TABELAS,
+		})
+		usecase = bed.resolve(CadastrarCliente)
+		clientes = bed.resolve(ClienteRepository)
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	it('cadastra o cliente do Hub sem jornada e sem consulta, e registra o consentimento', async () => {
+		const saida = await usecase.execute(pedido(), corretor)
+
+		expect(saida).toEqual({ clienteId: saida.clienteId, resultado: null, leadId: null })
+		const salvo = await clientes.findById(saida.clienteId)
+		expect(salvo?.origem).toBe('HUB')
+		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
+		expect(await db.select().from(jornada)).toHaveLength(0)
+		expect(await db.select().from(consultaSerasa)).toHaveLength(0)
+		const [evento] = await eventosDe('cadastrar_cliente')
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: true })
+	})
+
+	it('valida como no modo com bureau: consentimento, corretor e CPF repetido', async () => {
+		const semConsentimento = await tryCatchAsync(() =>
+			usecase.execute(pedido({ consentimento: undefined }), corretor),
+		)
+		expect(semConsentimento.error).toBeTruthy()
+
+		const corretorInvalido = await tryCatchAsync(() =>
+			usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin),
+		)
+		expect((corretorInvalido.error as BaseError).code).toBe('CORRETOR_INVALIDO')
+
+		await usecase.execute(pedido(), corretor)
+		const repetido = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
+		expect((repetido.error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+		expect(await db.select().from(cliente)).toHaveLength(1)
 	})
 })

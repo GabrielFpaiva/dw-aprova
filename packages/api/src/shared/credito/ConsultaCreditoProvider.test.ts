@@ -51,6 +51,13 @@ describe('ConsultaCreditoNaoConfigurada', () => {
 	})
 })
 
+describe('configurado', () => {
+	it('só a produção sem credencial se declara não configurada', () => {
+		expect(new MockConsultaCreditoProvider().configurado).toBe(true)
+		expect(new ConsultaCreditoNaoConfigurada().configurado).toBe(false)
+	})
+})
+
 describe('SerasaConsultaCreditoProvider', () => {
 	it('exige a credencial em vez de consultar sem ela', () => {
 		const antes = { ...process.env }

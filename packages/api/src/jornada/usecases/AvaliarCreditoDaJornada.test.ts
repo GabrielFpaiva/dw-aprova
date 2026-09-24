@@ -11,8 +11,15 @@ import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
-import { lead } from '@shared/db/drizzle/schema'
-import { BUREAU_MOCK_REGISTRY, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
+import { consultaSerasa, lead } from '@shared/db/drizzle/schema'
+import {
+	BUREAU_MOCK_REGISTRY,
+	BUREAU_NAO_CONFIGURADO_REGISTRY,
+	eventosDe,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { AvaliarCreditoDaJornada } from './AvaliarCreditoDaJornada'
 
 describe('AvaliarCreditoDaJornada', () => {
@@ -90,5 +97,48 @@ describe('AvaliarCreditoDaJornada', () => {
 		expect((await usecase.execute({}, { clienteId: crypto.randomUUID() }).catch(e => e)).code).toBe(
 			'JORNADA_NAO_ENCONTRADA',
 		)
+	})
+})
+
+/** Sem a credencial do Serasa: o app de antes da consulta, parado na tela de análise. */
+describe('AvaliarCreditoDaJornada sem bureau configurado', () => {
+	let bed: TestBed
+	let usecase: AvaliarCreditoDaJornada
+	let clienteId: string
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [
+				INSTANCE_REGISTRY,
+				CLIENTE_REGISTRY,
+				LEAD_REGISTRY,
+				CREDITO_REGISTRY,
+				BUREAU_NAO_CONFIGURADO_REGISTRY,
+			],
+			tables: TABELAS,
+		})
+		usecase = bed.resolve(AvaliarCreditoDaJornada)
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		const cliente = Cliente.create({ cpf: '52998224725' })
+		await bed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
+		clienteId = cliente.id.value
+		await bed.resolve<JornadaRepository>(JornadaRepository).save(Jornada.create({ clienteId }))
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	it('devolve a jornada em CPF_INFORMADO, sem consulta gravada', async () => {
+		expect(await usecase.execute({}, { clienteId })).toEqual({
+			estado: EstadoJornada.CPF_INFORMADO,
+			telaAtual: TelaId.ANALISANDO,
+		})
+		expect(await db.select().from(consultaSerasa)).toHaveLength(0)
 	})
 })

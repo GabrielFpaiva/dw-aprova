@@ -7,6 +7,8 @@ import type { ApplicationErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth/AuthErrors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaCreditoProvider } from '@shared/credito'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -33,6 +35,9 @@ export const AvaliarCreditoDaJornadaOutputSchema = z.object({
  * O lead do bloqueio fica com o corretor do cliente, quando o link tinha código. Sem código, fica
  * sem responsável e segue a regra de hoje, até a distribuição automática da fase 2 de hub-sem-admin.
  *
+ * Sem bureau configurado, devolve a jornada como está (`CPF_INFORMADO`, tela de análise), sem
+ * consulta: é o app de antes da consulta existir. Gravar `FALHOU` aqui só encheria a fila da rotina.
+ *
  * `somente-leitura`: as escritas e a auditoria são dos dois usecases de dentro, cada um com o seu evento.
  */
 @injectable()
@@ -52,6 +57,7 @@ export class AvaliarCreditoDaJornada extends Handler<
 		private readonly jornadas: JornadaRepository,
 		private readonly consultarCredito: ConsultarCredito,
 		private readonly aplicarResultado: AplicarResultadoDeCredito,
+		private readonly bureau: ConsultaCreditoProvider,
 	) {
 		super()
 	}
@@ -65,7 +71,7 @@ export class AvaliarCreditoDaJornada extends Handler<
 		const cliente = await this.clientes.findById(ctx.clienteId)
 		if (!jornada || !cliente) throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 
-		if (jornada.estado !== EstadoJornada.CPF_INFORMADO) {
+		if (jornada.estado !== EstadoJornada.CPF_INFORMADO || !this.bureau.configurado) {
 			return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
 		}
 

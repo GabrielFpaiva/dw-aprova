@@ -10,6 +10,8 @@ import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaCreditoProvider } from '@shared/credito'
 import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -34,8 +36,11 @@ export const CadastrarClienteInputSchema = z.object({
 
 export const CadastrarClienteOutputSchema = z.object({
 	clienteId: z.string(),
-	/** O desfecho que a tela mostra: liberado, bloqueado (com lead) ou pendente (`FALHOU`). */
-	resultado: z.enum(ResultadoConsulta),
+	/**
+	 * O desfecho que a tela mostra: liberado, bloqueado (com lead) ou pendente (`FALHOU`).
+	 * `null` é pendente de bureau: a consulta não está configurada, e o cliente nasce sem jornada.
+	 */
+	resultado: z.enum(ResultadoConsulta).nullable(),
 	leadId: z.string().nullable(),
 })
 
@@ -55,7 +60,12 @@ export const CadastrarClienteOutputSchema = z.object({
  * resultado (`AplicarResultadoDeCredito`). Liberado segue para negociação. Bloqueado nasce com lead,
  * na carteira do corretor. Sem resposta, o cliente fica em `CPF_INFORMADO` e a rotina reconsulta. O
  * cliente do Hub passa a ter jornada: o ramo "cliente HUB sem jornada" de `AbrirLead` e
- * `LiberarContinuacao` fica só para quem foi cadastrado antes disto.
+ * `LiberarContinuacao` fica para quem foi cadastrado antes disto.
+ *
+ * **Sem bureau configurado** (`ConsultaCreditoProvider.configurado`, decisão A do produto): o
+ * cadastro é o de antes da consulta existir — mesmas validações, cliente `HUB` sem jornada e sem
+ * consulta, `resultado: null`. O corretor segue pelo "Abrir lead" manual. O consentimento continua
+ * obrigatório e vai para a auditoria nos dois modos: é a base legal de uma consulta futura.
  */
 @injectable()
 export class CadastrarCliente extends Handler<
@@ -74,6 +84,7 @@ export class CadastrarCliente extends Handler<
 		private readonly consultarCredito: ConsultarCredito,
 		private readonly iniciarJornada: IniciarJornada,
 		private readonly aplicarResultado: AplicarResultadoDeCredito,
+		private readonly bureau: ConsultaCreditoProvider,
 	) {
 		super()
 	}
@@ -89,6 +100,8 @@ export class CadastrarCliente extends Handler<
 		if (await this.clientes.findByCpf(input.cpf)) {
 			throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
 		}
+
+		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, corretorId, ctx)
 
 		/**
 		 * A chamada de rede fica fora da transação do cadastro, e a consulta grava a própria linha.
@@ -117,9 +130,38 @@ export class CadastrarCliente extends Handler<
 				entidade: 'cliente',
 				entidadeId: novo.id.value,
 				clienteId: novo.id.value,
-				dados: { corretorId },
+				dados: { corretorId, consentimento: input.consentimento },
 			})
 			return { clienteId: novo.id.value, resultado: consulta.resultado, leadId: aplicado.leadId }
+		})
+	}
+
+	/**
+	 * O cadastro de antes da consulta: sem jornada, para o `manualSemJornada` do `AbrirLead` seguir
+	 * valendo. Iniciar a jornada aqui deixaria o cliente parado em `CPF_INFORMADO` sem ninguém para
+	 * tirá-lo de lá, e o "Abrir lead" recusaria com `JORNADA_NAO_BLOQUEADA`.
+	 */
+	private cadastrarSemConsulta(
+		input: this['input'],
+		corretorId: string,
+		ctx: ExecutionContext,
+	): Promise<this['output']> {
+		return this.withTransaction(ctx, async tx => {
+			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
+			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
+
+			const gravado = await this.clientes.insertOrFind(novo, tx)
+			if (gravado.id.value !== novo.id.value) {
+				throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
+			}
+
+			await this.auditar(tx, ctx, {
+				entidade: 'cliente',
+				entidadeId: novo.id.value,
+				clienteId: novo.id.value,
+				dados: { corretorId, consentimento: input.consentimento },
+			})
+			return { clienteId: novo.id.value, resultado: null, leadId: null }
 		})
 	}
 
