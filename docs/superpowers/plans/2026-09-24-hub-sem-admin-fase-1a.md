@@ -96,7 +96,7 @@
 | `packages/api/src/shared/auditoria/cobertura.test.ts` | enxerga `conducao` |
 | `packages/api/src/shared/notificacao/regras.ts` | duas regras |
 | `packages/api/src/shared/notificacao/derivar.test.ts` | as duas regras |
-| `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts` | 7 → 9 tipos |
+| `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts` | 8 → 10 tipos (a integração já tem `CONSULTA_DE_CREDITO`, do #65) |
 | `packages/api/src/index.ts` | registry e rotas de `conducao` |
 | `packages/api/src/negociacao/entities/Negociacao.ts`, `negociacao/usecases/AvancarEtapa.ts` | comentários da regra antiga |
 | `packages/site/components/hub/etapas.ts` | `DESISTENCIA` em `EtapaBancaria` |
@@ -3348,4 +3348,5 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base (`o pg_c
 - **1C** — `AvancarEtapa.peloFinanciamento` aceitando o corretor, `AbrirProcessoCaixa`/`RegistrarContratoAssinado` com `[CORRETOR, CORRESPONDENTE]` e a sinalização "documentação anexada" que atribui o correspondente e abre o processo.
 - **1C** — A14 do corretor com o 409 com alcance (CPF da própria carteira devolve o id; de outro corretor, nada).
 - **1D** — site: diálogos de trocar, cancelar e avisar o Dono na B08 (e "Cancelar" na A06 do admin em `CONTRATO_ASSINADO`) e o botão de WhatsApp — depois de desenhados no pen, com `bun fidelity --group corretor`.
+- **1E** — G04 no pen e no site: `DESISTENCIA_AVISADA` e `NEGOCIACAO_CANCELADA` entram em `TIPOS_COM_PREFERENCIA` (desligáveis, como os outros avisos operacionais), então a tela de preferências ganha dois interruptores. Com `CONSULTA_DE_CREDITO` (#65), os tipos com preferência passam de 8 para 10.
 - Também fora: a varredura da regra-mãe (tirar `ADMIN_GERAL` dos 29 usecases de cliente) e tudo da fase 2 (`Papel.DONO`, migração de papéis, `AprovarSolicitacao`/`RecusarSolicitacao` a `[DONO]`).
