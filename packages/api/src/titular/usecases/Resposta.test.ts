@@ -163,10 +163,16 @@ describe('titular · resposta ao titular', () => {
 	it('reenvia o mesmo texto só depois de falhar', async () => {
 		const id = await emAnalise(await titular(true))
 		const reenviar = () =>
-			new ReenviarResposta(pedidos, clientes, new RespostaAoTitular(email), new MockCopiaStorage()).execute(
-				{ id },
-				admin,
-			)
+			new ReenviarResposta(
+				pedidos,
+				clientes,
+				new RespostaAoTitular(email),
+				new MockCopiaStorage(),
+				new SemLeituras(),
+				new MockMontadorDaCopia(),
+				new MockDocumentoStorage(),
+				new MockCarimbador(),
+			).execute({ id }, admin)
 
 		await responder(id, new EmailQueFalha())
 		const saida = await reenviar()

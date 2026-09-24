@@ -255,7 +255,16 @@ describe('titular · a cópia chega ao titular', () => {
 		await gerar(id)
 		expect((await recusar(id, new EmailQueFalha())).respostaEmail).toBe(EnvioResposta.FALHOU)
 
-		const saida = await new ReenviarResposta(pedidos, clientes, resposta(), copias).execute({ id }, admin)
+		const saida = await new ReenviarResposta(
+			pedidos,
+			clientes,
+			resposta(),
+			copias,
+			new LeiturasVazias(),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id }, admin)
 		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
 		expect(email.enviados[0]?.html).not.toContain('storage.local')
 	})
@@ -263,8 +272,126 @@ describe('titular · a cópia chega ao titular', () => {
 	it('recusa sem cópia gerada e com e-mail que falhou também é reenviada', async () => {
 		const id = await pedidoDeCopia(true)
 		await recusar(id, new EmailQueFalha())
-		const saida = await new ReenviarResposta(pedidos, clientes, resposta(), copias).execute({ id }, admin)
+		const saida = await new ReenviarResposta(
+			pedidos,
+			clientes,
+			resposta(),
+			copias,
+			new LeiturasVazias(),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id }, admin)
 		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+	})
+
+	/** Leva a cópia do pedido para ontem: vencida, e a rotina ainda não passou. */
+	const vencer = async (id: string) => {
+		const props = ((await pedidos.findById(id)) as PedidoDoTitular).props()
+		const copia = props.copia as NonNullable<typeof props.copia>
+		await pedidos.save(
+			PedidoDoTitular.restore({ ...props, copia: { ...copia, expiraEm: new Date(Date.now() - DIA_MS) } }),
+		)
+	}
+
+	/**
+	 * A leitura da cópia é o passo longo: aqui ela corrige o e-mail do titular no meio, como uma
+	 * correção LGPD concluída enquanto a cópia é gerada de novo.
+	 */
+	const corrigindoNoMeio = (clienteId: string) =>
+		new (class extends LeiturasVazias {
+			override async dadosDoTitular(): Promise<DadosDoTitular | null> {
+				await clientes.save(
+					Cliente.restore({
+						id: clienteId,
+						cpf: '52998224725',
+						nome: 'Ana',
+						email: 'ana.nova@dw.com',
+						telefone: '83999990000',
+						corretorId: null,
+					}),
+				)
+				return super.dadosDoTitular()
+			}
+		})()
+
+	const clienteDo = async (id: string) => ((await pedidos.findById(id)) as PedidoDoTitular).clienteId.value
+
+	it('reenviar a resposta falha de um pedido de cópia vencida gera a cópia de novo e manda os links', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await new ResponderPedido(
+			pedidos,
+			clientes,
+			new RespostaAoTitular(new EmailQueFalha()),
+			copias,
+			new LeiturasVazias(),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id, texto: 'Segue a cópia.' }, admin)
+		await vencer(id)
+
+		const saida = await new ReenviarResposta(
+			pedidos,
+			clientes,
+			resposta(),
+			copias,
+			corrigindoNoMeio(await clienteDo(id)),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id }, admin)
+
+		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+		const viva = (await pedidos.findById(id))?.copiaViva()
+		expect(viva).not.toBeNull()
+		expect(email.enviados.at(-1)?.html).toContain(viva?.chavePdf ?? 'sem-chave')
+		// O e-mail foi corrigido enquanto a cópia era gerada: os links vão ao endereço novo.
+		expect(email.enviados.at(-1)?.para).toBe('ana.nova@dw.com')
+	})
+
+	it('reenviar o link com a cópia vencida manda ao e-mail corrigido durante a geração', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await responder(id)
+		await vencer(id)
+
+		await new ReenviarLinkDaCopia(
+			pedidos,
+			clientes,
+			resposta(),
+			corrigindoNoMeio(await clienteDo(id)),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+			copias,
+		).execute({ id }, admin)
+
+		expect(email.enviados.at(-1)?.para).toBe('ana.nova@dw.com')
+	})
+
+	it('responder com a cópia perto de expirar manda ao e-mail corrigido durante a renovação', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		const props = ((await pedidos.findById(id)) as PedidoDoTitular).props()
+		const copia = props.copia as NonNullable<typeof props.copia>
+		await pedidos.save(
+			PedidoDoTitular.restore({ ...props, copia: { ...copia, expiraEm: new Date(Date.now() + DIA_MS) } }),
+		)
+
+		await new ResponderPedido(
+			pedidos,
+			clientes,
+			resposta(),
+			copias,
+			corrigindoNoMeio(await clienteDo(id)),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id, texto: 'Segue a cópia.' }, admin)
+
+		expect(email.enviados.at(-1)?.para).toBe('ana.nova@dw.com')
 	})
 })
 

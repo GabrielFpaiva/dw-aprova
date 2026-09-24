@@ -19,6 +19,7 @@ import { LeiturasDaCopia, PedidoDoTitularRepository } from '@titular/repositorie
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
+import { emailAtual } from './entregarResposta'
 import { linksDaCopia } from './linksDaCopia'
 import { descartarCopia, montarESubirCopia, type OficinaDaCopia } from './montarCopia'
 
@@ -88,7 +89,6 @@ export class ReenviarLinkDaCopia extends Handler<
 			return {
 				id: pedido.id.value,
 				clienteId: pedido.clienteId.value,
-				para: cliente.email,
 				vencida: pedido.copiaViva(agora) === null,
 			}
 		})
@@ -96,10 +96,13 @@ export class ReenviarLinkDaCopia extends Handler<
 		const gerada = alvo.vencida ? await montarESubirCopia(this.oficina, alvo, agora) : null
 
 		let viva: CopiaDoPedido
+		let para: string
 		let substituida: { chavePdf: string; chaveZip: string } | null = null
 		try {
-			;({ viva, substituida } = await this.withTransaction(ctx, async tx => {
+			;({ viva, para, substituida } = await this.withTransaction(ctx, async tx => {
 				const pedido = await carregarPedido(this.pedidos, input.id, tx)
+				// Relido aqui, depois da geração: o e-mail pode ter sido corrigido enquanto ela rodava.
+				const para = await emailAtual(this.clientes, pedido.clienteId.value, tx)
 				const substituida = gerada ? pedido.registrarCopia(gerada, usuario.id, agora) : null
 				pedido.registrarLinkReenviado(usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
@@ -109,7 +112,7 @@ export class ReenviarLinkDaCopia extends Handler<
 					clienteId: pedido.clienteId.value,
 					dados: { regerada: gerada !== null },
 				})
-				return { viva: pedido.exigirCopiaViva(agora), substituida }
+				return { viva: pedido.exigirCopiaViva(agora), para, substituida }
 			}))
 		} catch (erro) {
 			if (gerada) await descartarCopia(this.copias, [gerada.chavePdf, gerada.chaveZip])
@@ -120,7 +123,7 @@ export class ReenviarLinkDaCopia extends Handler<
 		return {
 			regerada: gerada !== null,
 			expiraEm: viva.expiraEm,
-			envio: await this.mandar(alvo.para, viva, ctx),
+			envio: await this.mandar(para, viva, ctx),
 		}
 	}
 

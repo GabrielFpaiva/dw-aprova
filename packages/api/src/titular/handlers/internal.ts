@@ -65,7 +65,13 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.post('/titular/pedidos/:id/reenvio', ReenviarResposta, {
-		erros: { ...DO_PEDIDO, ...DA_COPIA, CLIENTE_NAO_ENCONTRADO: 404, REENVIO_SEM_FALHA: 409 },
+		erros: {
+			...DO_PEDIDO,
+			...DA_COPIA,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			REENVIO_SEM_FALHA: 409,
+			TITULAR_SEM_EMAIL: 422,
+		},
 	})
 	rota.post('/titular/pedidos/:id/copia', GerarCopiaDosDados, {
 		status: 201,

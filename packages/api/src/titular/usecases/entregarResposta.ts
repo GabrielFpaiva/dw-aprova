@@ -1,8 +1,10 @@
 import type { Cliente } from '@cliente/entities'
+import type { ClienteRepository } from '@cliente/repositories'
 import { db } from '@shared/db/drizzle'
 import type { CopiaStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import type { CopiaDoPedido } from '@titular/entities'
 import { type CanalResposta, EnvioResposta, EstadoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
@@ -27,6 +29,22 @@ export function entregaPara(
 	if (cliente.email) return { canal: null }
 	if (!canal) throw new BaseError<ApplicationErrors>('RESPOSTA_SEM_CANAL', { clienteId: cliente.id.value })
 	return { canal }
+}
+
+/**
+ * O e-mail do titular **agora**, lido na transação que grava o envio. Gerar a cópia leva tempo, e o
+ * e-mail pode ter sido corrigido nesse meio (é um pedido LGPD de correção, afinal): mandar os links
+ * ao endereço lido antes seria entregar os dados a quem o titular disse que não é ele.
+ */
+export async function emailAtual(
+	clientes: ClienteRepository,
+	clienteId: string,
+	tx: Transaction,
+): Promise<string> {
+	const cliente = await clientes.findById(clienteId, tx)
+	if (!cliente) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: clienteId })
+	if (!cliente.email) throw new BaseError<ApplicationErrors>('TITULAR_SEM_EMAIL', { id: clienteId })
+	return cliente.email
 }
 
 /**
