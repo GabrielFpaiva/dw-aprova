@@ -1,0 +1,82 @@
+import 'reflect-metadata'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { DrizzleDocumentoRepository } from '@documento/repositories'
+import { DrizzleProcessosDoCorrespondente, DrizzleUsuarioRepository } from '@equipe/repositories'
+import { EscolherCorrespondente } from '@equipe/usecases'
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
+import { AbrirProcessoCaixa } from '@financiamento/usecases'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { db } from '@shared/db/drizzle'
+import { negociacao, processoCaixa } from '@shared/db/drizzle/schema'
+import type { BaseError } from '@shared/types/BaseError'
+import { DrizzleSolicitacaoRepository } from '@solicitacao/repositories'
+import { CLIENTE_ID, CORRETOR_ID, criarDocumento, OUTRO_CORRETOR } from '@test/support'
+import { corretor, prepararFinanciamento } from '@test/support/financiamento'
+import { eq } from 'drizzle-orm'
+import { CancelarNegociacao } from './CancelarNegociacao'
+import { SinalizarDocumentacaoAnexada } from './SinalizarDocumentacaoAnexada'
+
+/**
+ * A sinalização abre o processo e só então trava a negociação para atribuir o correspondente —
+ * a ordem do financiamento. `prepararFinanciamento` deixa `OUTRO_CORRETOR` como correspondente
+ * disponível; a negociação volta a ficar sem ele, como `IniciarNegociacao` a deixa desde a 1D.
+ */
+describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
+	let env: Awaited<ReturnType<typeof prepararFinanciamento>>
+	beforeEach(async () => {
+		env = await prepararFinanciamento()
+		await db.update(negociacao).set({ correspondenteId: null }).where(eq(negociacao.id, env.n.id.value))
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA'] as const)
+			await criarDocumento({
+				clienteId: CLIENTE_ID,
+				negociacaoId: env.n.id.value,
+				tipo,
+				situacao: 'AGUARDANDO_REVISAO',
+				origem: 'WHATSAPP',
+				anexadoPor: CORRETOR_ID,
+			})
+	})
+	afterEach(async () => env.bed.destroy())
+
+	const processos = () => env.bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository)
+	const sinalizar = () =>
+		new SinalizarDocumentacaoAnexada(
+			env.ns,
+			new DrizzleDocumentoRepository(),
+			processos(),
+			env.bed.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa),
+			new EscolherCorrespondente(new DrizzleUsuarioRepository(), new DrizzleProcessosDoCorrespondente()),
+		).execute({ id: env.n.id.value }, corretor)
+	const cancelar = () =>
+		new CancelarNegociacao(env.ns, env.us, processos(), new DrizzleSolicitacaoRepository()).execute(
+			{ id: env.n.id.value, motivo: 'cliente desistiu' },
+			corretor,
+		)
+	const codigos = (resultados: PromiseSettledResult<unknown>[]) =>
+		resultados
+			.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+			.map(r => (r.reason as BaseError).code)
+
+	it('duas sinalizações ao mesmo tempo: um processo, um correspondente, a outra recebe 409', async () => {
+		const resultados = await Promise.allSettled([sinalizar(), sinalizar()])
+
+		expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+		const [codigo] = codigos(resultados)
+		expect(['PROCESSO_JA_ABERTO', 'DOCUMENTACAO_JA_SINALIZADA']).toContain(codigo as string)
+		const linhas = await db.select().from(processoCaixa).where(eq(processoCaixa.negociacaoId, env.n.id.value))
+		expect(linhas).toHaveLength(1)
+		const final = await env.ns.findById(env.n.id.value)
+		expect(final?.correspondenteId?.value).toBe(OUTRO_CORRETOR)
+		expect(final?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
+
+	it('sinalizar e cancelar ao mesmo tempo nunca deixam negociação cancelada com processo vivo', async () => {
+		const resultados = await Promise.allSettled([sinalizar(), cancelar()])
+
+		for (const codigo of codigos(resultados))
+			expect(['NEGOCIACAO_ENCERRADA', 'PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO']).toContain(codigo)
+		const cancelada = (await env.ns.findById(env.n.id.value))?.etapa === EtapaNegociacao.CANCELADA
+		const vivo = await processos().findVivoDaNegociacao(env.n.id.value)
+		expect(cancelada && vivo !== null).toBe(false)
+	})
+})
