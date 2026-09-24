@@ -271,7 +271,6 @@ export interface DetalheDoProcessoLido {
 		rendaConsiderada: string
 		entrada: string
 		subsidio: string
-		fgts: string
 		valorFinanciado: string
 		prazoMeses: number
 		parcelaEstimada: string
@@ -641,7 +640,6 @@ export interface SimulacaoLida {
 	rendaConsiderada: string
 	entrada: string
 	subsidio: string
-	fgts: string
 	valorFinanciado: string
 	prazoMeses: number
 	parcelaEstimada: string

@@ -7,7 +7,6 @@ import {
 	HandCoins,
 	Landmark,
 	type LucideIcon,
-	PiggyBank,
 	Receipt,
 	Wallet,
 } from 'lucide-react'
@@ -26,7 +25,6 @@ export type CampoDaSimulacao =
 	| 'rendaConsiderada'
 	| 'entrada'
 	| 'subsidio'
-	| 'fgts'
 	| 'valorFinanciado'
 	| 'prazoMeses'
 	| 'parcelaEstimada'
@@ -40,10 +38,7 @@ const LINHAS: [CampoDaSimulacao, string, LucideIcon][][] = [
 		['entrada', 'Entrada', HandCoins],
 		['subsidio', 'Subsídio', Gift],
 	],
-	[
-		['fgts', 'FGTS', PiggyBank],
-		['valorFinanciado', 'Valor financiado', Landmark],
-	],
+	[['valorFinanciado', 'Valor financiado', Landmark]],
 	[
 		['prazoMeses', 'Prazo', CalendarRange],
 		['parcelaEstimada', 'Parcela estimada', Receipt],

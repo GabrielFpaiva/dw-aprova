@@ -510,7 +510,6 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 						rendaConsiderada: '3500.00',
 						entrada: '28000.00',
 						subsidio: '0.00',
-						fgts: '0.00',
 						valorFinanciado: '230000.00',
 						prazoMeses: 360,
 						parcelaEstimada: '1580.00',

@@ -886,7 +886,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const [sim] = (
 			await db.execute<Record<string, string | number | Date>>(sql`
 				select s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
-					s.entrada::text, s.subsidio::text, s.fgts::text, s.valor_financiado::text, s.prazo_meses, s.parcela_estimada::text
+					s.entrada::text, s.subsidio::text, s.valor_financiado::text, s.prazo_meses, s.parcela_estimada::text
 				from simulacao s join usuario u on u.id = s.registrada_por
 				where s.processo_id = ${id}
 				order by s.registrada_em desc limit 1
@@ -921,7 +921,6 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 						rendaConsiderada: sim.renda_considerada as string,
 						entrada: sim.entrada as string,
 						subsidio: sim.subsidio as string,
-						fgts: sim.fgts as string,
 						valorFinanciado: sim.valor_financiado as string,
 						prazoMeses: Number(sim.prazo_meses),
 						parcelaEstimada: sim.parcela_estimada as string,

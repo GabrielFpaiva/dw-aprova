@@ -39,7 +39,6 @@ export const EmAnalise: StoryObj<typeof ProcessoCaixa> = {
 				{ rotulo: 'Renda considerada', valor: 'R$ 6.400' },
 				{ rotulo: 'Entrada', valor: 'R$ 42.000' },
 				{ rotulo: 'Subsídio', valor: 'R$ 18.500' },
-				{ rotulo: 'FGTS', valor: 'R$ 21.300' },
 				{ rotulo: 'Valor financiado', valor: 'R$ 260.200' },
 				{ rotulo: 'Prazo', valor: '360 meses' },
 				{ rotulo: 'Parcela estimada', valor: 'R$ 1.847' },

@@ -18,7 +18,6 @@ export const Padrao: StoryObj<typeof CadastrarSimulacao> = {
 			rendaConsiderada: 'R$ 6.400',
 			entrada: 'R$ 42.000',
 			subsidio: 'R$ 18.500',
-			fgts: 'R$ 21.300',
 			valorFinanciado: 'R$ 260.200',
 			prazoMeses: '360 meses',
 			parcelaEstimada: 'R$ 1.847',

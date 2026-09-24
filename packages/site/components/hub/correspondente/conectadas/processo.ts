@@ -39,7 +39,6 @@ export interface ProcessoLido {
 		rendaConsiderada: string
 		entrada: string
 		subsidio: string
-		fgts: string
 		valorFinanciado: string
 		prazoMeses: number
 		parcelaEstimada: string

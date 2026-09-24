@@ -262,13 +262,12 @@ export async function processoDoCorrespondente(
 			renda_considerada: string
 			entrada: string
 			subsidio: string
-			fgts: string
 			valor_financiado: string
 			prazo_meses: number
 			parcela_estimada: string
 		}>(sql`
 			select s.id, s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
-				s.entrada::text, s.subsidio::text, s.fgts::text, s.valor_financiado::text, s.prazo_meses,
+				s.entrada::text, s.subsidio::text, s.valor_financiado::text, s.prazo_meses,
 				s.parcela_estimada::text
 			from simulacao s join usuario u on u.id = s.registrada_por
 			where s.processo_id = ${id}
@@ -282,7 +281,6 @@ export async function processoDoCorrespondente(
 		rendaConsiderada: s.renda_considerada,
 		entrada: s.entrada,
 		subsidio: s.subsidio,
-		fgts: s.fgts,
 		valorFinanciado: s.valor_financiado,
 		prazoMeses: Number(s.prazo_meses),
 		parcelaEstimada: s.parcela_estimada,

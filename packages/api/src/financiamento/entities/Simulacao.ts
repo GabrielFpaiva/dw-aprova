@@ -5,7 +5,6 @@ export interface ValoresSimulacao {
 	rendaConsiderada: string
 	entrada: string
 	subsidio: string
-	fgts: string
 	valorFinanciado: string
 	prazoMeses: number
 	parcelaEstimada: string
@@ -28,7 +27,6 @@ export class Simulacao {
 			'rendaConsiderada',
 			'entrada',
 			'subsidio',
-			'fgts',
 			'valorFinanciado',
 			'parcelaEstimada',
 		] as const) {

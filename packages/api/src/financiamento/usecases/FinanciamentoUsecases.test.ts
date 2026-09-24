@@ -34,7 +34,6 @@ const numeros = {
 	rendaConsiderada: '3500.00',
 	entrada: '10000.00',
 	subsidio: '30000.00',
-	fgts: '0.00',
 	valorFinanciado: '145000.00',
 	prazoMeses: 420,
 	parcelaEstimada: '850.00',

@@ -46,7 +46,6 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 			rendaConsiderada: z.string(),
 			entrada: z.string(),
 			subsidio: z.string(),
-			fgts: z.string(),
 			valorFinanciado: z.string(),
 			prazoMeses: z.number(),
 			parcelaEstimada: z.string(),

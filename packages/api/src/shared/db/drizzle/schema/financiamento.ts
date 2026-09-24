@@ -97,7 +97,8 @@ export const simulacao = pgTable(
 		rendaConsiderada: dinheiro('renda_considerada'),
 		entrada: dinheiro('entrada'),
 		subsidio: dinheiro('subsidio'),
-		fgts: dinheiro('fgts'),
+		/** Sai na migration 0035 (o FGTS é documento do cliente); até lá o default cobre os inserts. */
+		fgts: dinheiro('fgts').$defaultFn(() => '0'),
 		valorFinanciado: dinheiro('valor_financiado'),
 		prazoMeses: integer('prazo_meses').notNull(),
 		parcelaEstimada: dinheiro('parcela_estimada'),

@@ -15,7 +15,6 @@ export const numeros = {
 	rendaConsiderada: '3500.00',
 	entrada: '10000.00',
 	subsidio: '30000.00',
-	fgts: '0.00',
 	valorFinanciado: '145000.00',
 	prazoMeses: 420,
 	parcelaEstimada: '850.00',
@@ -136,6 +135,11 @@ describe('ProcessoCaixa · desistência', () => {
 	})
 })
 describe('Simulacao', () => {
+	/** Gabriel, 23/09: "o fgts eh enviado do cliente, n tem nada a ver com a simulacao". */
+	it('não tem fgts: o FGTS é documento do cliente, não valor da operação', () =>
+		expect('fgts' in Simulacao.criar({ ...numeros, processoId: id(), registradaPor: id() }).toProps()).toBe(
+			false,
+		))
 	it('aceita os números da Caixa sem fechar a conta', () =>
 		expect(Simulacao.criar({ ...numeros, processoId: id(), registradaPor: id() }).valorFinanciado).toBe(
 			'145000.00',
@@ -145,7 +149,6 @@ describe('Simulacao', () => {
 		'rendaConsiderada',
 		'entrada',
 		'subsidio',
-		'fgts',
 		'valorFinanciado',
 		'parcelaEstimada',
 	])

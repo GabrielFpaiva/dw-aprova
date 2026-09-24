@@ -16,7 +16,6 @@ const VAZIO: Valores = {
 	rendaConsiderada: '',
 	entrada: '',
 	subsidio: '',
-	fgts: '',
 	valorFinanciado: '',
 	prazoMeses: '',
 	parcelaEstimada: '',
@@ -27,7 +26,6 @@ const DINHEIRO: Exclude<CampoDaSimulacao, 'prazoMeses'>[] = [
 	'rendaConsiderada',
 	'entrada',
 	'subsidio',
-	'fgts',
 	'valorFinanciado',
 	'parcelaEstimada',
 ]
