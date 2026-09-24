@@ -69,6 +69,22 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 	const [erro, setErro] = useState<string | undefined>()
 	const [empreendimentoId, setEmpreendimentoId] = useState<string | null>(null)
 	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
+	const [enviandoFinanciamento, setEnviandoFinanciamento] = useState(false)
+	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
+
+	/** As duas ações da 1D, sem diálogo: o erro vai no aviso flutuante. */
+	async function agirNoFinanciamento(caminho: string) {
+		setEnviandoFinanciamento(true)
+		setErroDaTela(undefined)
+		try {
+			await chamarApi(caminho, { metodo: 'POST', corpo: {} })
+			leitura.recarregar()
+		} catch (e) {
+			setErroDaTela(mensagemDoErro(e))
+		} finally {
+			setEnviandoFinanciamento(false)
+		}
+	}
 	/** As rotas que o corretor já lê (B10), só com o diálogo da troca aberto. */
 	const empreendimentos = useLeitura<{ empreendimentos: { id: string; nome: string; publicado: boolean }[] }>(
 		aberto === 'trocar' ? '/hub/admin/imoveis' : null,
@@ -212,6 +228,12 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			aoTrocar={() => abrir('trocar')}
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
+			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
+			aoRegistrarContrato={() =>
+				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/contrato-assinado`)
+			}
+			enviandoFinanciamento={enviandoFinanciamento}
+			erro={erroDaTela}
 			dialogo={dialogo}
 			aoTrocarAba={setAba}
 			aoAnexar={() => {

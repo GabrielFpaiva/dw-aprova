@@ -19,11 +19,17 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * quando há pedido antigo. Pedido antigo pendente desliga troca e cancelamento, que o domínio
  * recusaria (`PEDIDO_ANTIGO_PENDENTE`); processo vivo esconde a troca
  * (`TROCA_COM_FINANCIAMENTO_VIVO`).
+ *
+ * Os dois da 1D (fase 1E-b): "Documentação anexada" antes do contrato e sem processo vivo — a
+ * sinalização não olha pedido antigo, então não desliga por ele —; "Registrar contrato assinado" com
+ * o processo em `CONTRATO_EMITIDO`, de onde `ProcessoCaixa` admite `CONTRATO_ASSINADO`.
  */
 export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	trocar: EstadoDoBotao
 	cancelar: EstadoDoBotao
 	avisarDesistencia: boolean
+	sinalizarDocumentacao: EstadoDoBotao
+	registrarContrato: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
 	const pedido = leitura.solicitacao !== null
@@ -31,5 +37,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		trocar: !antes || leitura.financiamento !== null ? 'oculto' : pedido ? 'desligado' : 'ligado',
 		cancelar: !antes ? 'oculto' : pedido ? 'desligado' : 'ligado',
 		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
+		sinalizarDocumentacao: antes && leitura.financiamento === null ? 'ligado' : 'oculto',
+		registrarContrato: leitura.financiamento?.etapa === 'CONTRATO_EMITIDO',
 	}
 }

@@ -2773,3 +2773,9 @@ button.dwhub-painel-acao {
 	font-size: 14px;
 	white-space: nowrap;
 }
+
+/* B08.5 · O botão abaixo dos dados do financiamento (nIIZA): sem a divisória do painel entre os dois. */
+.dwhub-painel-corpo > .dwhub-pendencia[data-continua] {
+	border-top: 0;
+	padding-top: 0;
+}
