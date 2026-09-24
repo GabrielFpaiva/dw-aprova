@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** o corretor sinaliza que a documentação obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo na Caixa nasce. O corretor também abre o processo e registra o contrato assinado, como o correspondente. A negociação deixa de nascer com correspondente.
+**Goal:** o corretor sinaliza que a documentação obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo na Caixa nasce. O corretor também abre o processo e registra o contrato assinado, como o correspondente. A negociação deixa de nascer com correspondente, e o passo comercial deixa de levá-la ao financiamento: só a sinalização leva.
 
 **Architecture:**
 - **A ação nova mora em `conducao/`**, o módulo-folha da 1A: `SinalizarDocumentacaoAnexada`, na rota `POST /negociacoes/:id/documentacao-anexada`.
@@ -12,6 +12,7 @@
   - O processo é gravado primeiro. Depois a negociação é travada e, só então, recebe o correspondente.
   - Assim a ordem de travas do financiamento (processo antes da negociação) continua valendo.
   - A abertura direta passa a exigir negociação com correspondente, e processo vivo deixa de nascer sem ninguém para trabalhá-lo.
+- **O passo comercial (`AvancarEtapa.handle`) para de levar `INICIADA → FINANCIAMENTO_EM_ANDAMENTO`** e responde `FINANCIAMENTO_SO_PELA_SINALIZACAO` (409). Entrar no financiamento fica só com `peloFinanciamento`, que `AbrirProcessoCaixa` chama: pela sinalização e, para quem já tem correspondente, pela abertura direta. As duas abrem processo junto.
 - `AvancarEtapa.peloFinanciamento` aceita o corretor. `AbrirProcessoCaixa` e `RegistrarContratoAssinado` passam a `[CORRETOR, CORRESPONDENTE]`.
 - `IniciarNegociacao` para de sortear correspondente.
 - Nasce o tipo de notificação `PROCESSO_ATRIBUIDO`, com migration. O documento anexado antes da sinalização passa a esperar sem avisar ninguém.
@@ -32,7 +33,7 @@ Leitura cruzada, e o que prevalece quando há conflito:
 - `docs/fluxo-do-correspondente-2026-09-23.md`, itens 1, 2, 3, 10, 12, 13 e 20.
 
 **Base de código:** `origin/integracao/2026-09-24` em `ba14262` (com a 1A, PR #68). Todos os nomes deste plano foram conferidos nessa base.
-- **Pré-requisito: a 1B mergeada na integração.** A Task 8 mexe em `documentoParaRevisar` na forma que a 1B deixou (`correspondenteDaNegociacaoAtiva`) e reescreve dois testes que a 1B criou em `derivar.test.ts`. Os nomes da 1B foram conferidos em `feat/hub-sem-admin-fase-1b` (`9dc72cc`). A Task 0 confere que a 1B entrou.
+- **Pré-requisito: a 1B mergeada na integração.** A Task 9 mexe em `documentoParaRevisar` na forma que a 1B deixou (`correspondenteDaNegociacaoAtiva`) e reescreve dois testes que a 1B criou em `derivar.test.ts`. Os nomes da 1B foram conferidos em `feat/hub-sem-admin-fase-1b` (`9dc72cc`). A Task 0 confere que a 1B entrou.
 - A 1C (A14 com o 409 com alcance) corre em paralelo. As duas se cruzam só em `shared/auditoria/acoes.ts` e `AuditoriaConectada.tsx`. No rebase, mantenha os dois lados.
 
 ## Global Constraints
@@ -64,10 +65,11 @@ Leitura cruzada, e o que prevalece quando há conflito:
    - Toda fila e leitura do processo parte de `negociacao.correspondente_id` (`DrizzleLeiturasDoCorrespondente.ts`, `ListarProcessos`, `ObterProcesso`). Processo sem correspondente não aparece para ninguém.
    - Com o corretor em `AbrirProcessoCaixa`, sem esta guarda, o `POST /processos-caixa` dele abriria processo pulando a sinalização e a atribuição.
    - A guarda é cobrada como a etapa: antes do `INSERT` (pela mensagem) e depois da trava (pela verdade).
-4. **A documentação obrigatória, nesta fase, é `RG_CPF` e `COMPROVANTE_RESIDENCIA`** (`EXIGIDOS_NA_SINALIZACAO` em `documento/enums/TipoDocumento.ts`).
+4. **A documentação obrigatória, nesta fase, é `RG_CPF` e `COMPROVANTE_RESIDENCIA`** (`EXIGIDOS_NA_SINALIZACAO` em `documento/enums/TipoDocumento.ts`). Decidido em 24/09, PR #70.
+   - **É provisória até a task `86e3cunh8`.** A constante diz isso no próprio JSDoc (Task 5), para ninguém a tomar por lista definitiva.
    - É a parte da primeira leva que vale para todo cliente (`2026-09-16-documento-design.md`, "`TipoDocumento`"; `reuniao-correspondente-2026-09-22.md`, item 1).
    - Os contracheques dependem do tipo de renda. O tipo só existe na `jornada` do app (`jornada.tipo_renda`), e cliente cadastrado pelo Hub não tem. Cobrá-los agora travaria o informal, que não manda documento de renda nessa leva.
-   - A task [`API · Documentos em duas levas`](https://app.clickup.com/t/86e3cunh8) troca a lista por `exigidosPara(leva, tipoRenda)`. Ver o ponto em aberto 1.
+   - A task [`API · Documentos em duas levas`](https://app.clickup.com/t/86e3cunh8) troca a lista por `exigidosPara(leva, tipoRenda)`. O corretor não declara o tipo de renda na sinalização.
    - **"Anexado" é `AGUARDANDO_REVISAO` ou `APROVADO`.** `ENVIANDO` ainda não chegou; `DEVOLVIDO` e `ABANDONADO` não ocupam a vaga.
    - Conta o documento da própria negociação e o do onboarding (`negociacao_id` nulo), que é do mesmo cliente. Documento de negociação anterior do cliente não conta.
    - A resposta de falta é só o código (`DOCUMENTACAO_INCOMPLETA`); `toHttpResponse` não manda `details`. O que falta a tela já mostra na B09.
@@ -77,9 +79,12 @@ Leitura cruzada, e o que prevalece quando há conflito:
    - A B08 já recebe `financiamento` (o processo vivo) em `NegociacaoDoCorretor`, e é por ele que a 1E decide mostrar o botão. Nenhuma leitura muda.
 6. **Negociação que já tem correspondente mantém o dele.** É a negociação atribuída por `IniciarNegociacao` antes desta fase, ou pelo `RedistribuirProcessos` do admin. A sinalização não sorteia de novo e grava `atribuido: false`.
    - Sem migration de dados: essas negociações seguem como estão. O correspondente continua podendo abrir o processo delas na mão, como hoje, e o corretor pode sinalizar.
-7. **Sem correspondente disponível, a sinalização recusa** (`SEM_CORRESPONDENTE_DISPONIVEL`, 409) e nada muda.
+7. **Sem correspondente disponível, a sinalização recusa com 409 (`SEM_CORRESPONDENTE_DISPONIVEL`), nada muda e ninguém é avisado.** Decidido em 24/09, PR #70.
+   - A transação cai inteira: a negociação continua sem correspondente, nenhum processo nasce, nenhum evento é gravado. Sem evento, nenhuma regra de `shared/notificacao/regras.ts` roda.
+   - **Nenhum aviso novo:** nem aos administradores, nem ao Dono, nem tipo de notificação, nem migration. Os testes provam isso (Task 7, no Mock; Task 9, no Postgres, sem nenhuma linha em `notificacao`).
+   - A API responde só o código, como toda rota (`toHttpResponse` devolve `{ error }`). O texto que o corretor lê é da tela, e fica fixado aqui para a 1E usar como está: **"Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente sinalizar de novo mais tarde."**
    - Hoje `IniciarNegociacao` engole esse erro e deixa a negociação "na fila de decisão do administrador". Essa fila não existe em leitura nenhuma.
-   - Abrir processo sem correspondente cairia na decisão 3. O corretor tenta de novo quando houver alguém disponível. Ver o ponto em aberto 2.
+   - Abrir processo sem correspondente cairia na decisão 3. O corretor tenta de novo quando houver alguém disponível.
 8. **`IniciarNegociacao` deixa de atribuir.** Sai `EscolherCorrespondente` do construtor, sai `correspondenteId` da saída e de `dados` de `iniciar_negociacao`.
    - O site não lê esse campo (`grep correspondenteId packages/site` vazio).
    - Eventos antigos guardam o campo e ficam como estão: a gravação valida com `.strict()` só na escrita (`shared/auditoria/gravar.ts:100`).
@@ -110,6 +115,14 @@ Leitura cruzada, e o que prevalece quando há conflito:
     - Continua em `financiamento`, dependendo do processo, e exigindo o processo em `CONTRATO_EMITIDO` (`TRANSICOES`: `CONTRATO_EMITIDO → CONTRATO_ASSINADO`).
     - `CONTRATO_EMITIDO` é, hoje, o "Caixa liberou" que a decisão 9 chama de `CONFORME`.
     - Trocar a pré-condição por `CONFORME`, tirar `CONTRATO_ASSINADO` das etapas do processo e decidir se o usecase vira de `negociacao` é da task `86e3de9g5` (ver "Sobreposição com `86e3de9g5`").
+14. **O passo comercial deixa de levar a negociação ao financiamento** (`FINANCIAMENTO_SO_PELA_SINALIZACAO`, 409). Decidido em 24/09, PR #70.
+    - Hoje `AvancarEtapa.handle` (rota `PATCH /negociacoes/:id/etapa`) leva `INICIADA → FINANCIAMENTO_EM_ANDAMENTO` sem processo e sem correspondente. Essa negociação some de toda fila do correspondente (decisão 3) e pula a sinalização.
+    - Entrar no financiamento passa a ser só pela entrada interna `AvancarEtapa.peloFinanciamento`. Quem a chama é `AbrirProcessoCaixa`: pela sinalização (`naSinalizacao`) e pela abertura direta de negociação que já tem correspondente (decisão 6). As duas abrem processo junto.
+    - A guarda vale para quem chama a rota: corretor e administrador geral (o `AvancarEtapa` só perde o admin na fase 2, decisão 9). Fica depois da carga no alcance, então fora da carteira continua 404.
+    - O resto do passo comercial não muda: a entrega (`CONTRATO_ASSINADO → IMOVEL_ENTREGUE`) segue pela rota, e `FINANCIAMENTO_EM_ANDAMENTO → CONTRATO_ASSINADO` segue recusado pela guarda que já existe.
+    - A sinalização continua aceitando `FINANCIAMENTO_EM_ANDAMENTO` sem processo vivo (Task 7, "em financiamento sem processo"). É a negociação que o passo comercial levou até lá antes desta fase, e a que ficou sem processo depois de um `RECUSADO`.
+    - No site, só a A06 do administrador chama a rota. Numa negociação em `INICIADA` o botão "Avançar etapa" passa a receber 409, sem mensagem na tela. A mudança de tela é da 1E (Task 1, Step 6; "Fora do escopo").
+    - O texto que a 1E mostra: **"O financiamento começa quando o corretor sinaliza a documentação anexada."**
 
 ## Sobreposição com `86e3de9g5` (API · Conformidade e inconformidade)
 
@@ -130,7 +143,7 @@ A task está no Backlog (`docs/sprint-atual.md`, "O que a entrevista de 23/09 co
 | Ordem de travas | a sinalização respeita a regra vigente (decisão 2) | se `RegistrarContratoAssinado` deixar de travar o processo, revisar o comentário de `AbrirProcessoCaixa` que cita a ordem |
 | Etapa terminal de cancelamento | nada (a 1A já criou `DESISTENCIA`) | a spec de financiamento fala em `CANCELADO`; alinhar o nome com a `DESISTENCIA` que já está no banco |
 
-Consequência para quem pegar a `86e3de9g5`: os testes que esta fase escreve para o corretor registrar o contrato (Task 2) avançam o processo por `APROVACAO` e `CONTRATO_EMITIDO`. Eles serão reescritos junto com os tipos de retorno.
+Consequência para quem pegar a `86e3de9g5`: os testes que esta fase escreve para o corretor registrar o contrato (Task 3) avançam o processo por `APROVACAO` e `CONTRATO_EMITIDO`. Eles serão reescritos junto com os tipos de retorno.
 
 ## File Structure
 
@@ -142,15 +155,18 @@ Consequência para quem pegar a `86e3de9g5`: os testes que esta fase escreve par
 | `packages/api/src/documento/objects/DocumentacaoAnexada.test.ts` | o que conta como anexado |
 | `packages/api/src/conducao/usecases/SinalizarDocumentacaoAnexada.ts` | a ação do corretor |
 | `packages/api/src/conducao/usecases/SinalizarDocumentacaoAnexada.test.ts` | regras (Mock) |
-| `packages/api/src/conducao/usecases/SinalizarDocumentacaoAnexada.corrida.test.ts` | duas sinalizações; sinalizar × cancelar (Postgres) |
+| `packages/api/src/conducao/usecases/SinalizarDocumentacaoAnexada.corrida.test.ts` | duas sinalizações; sinalizar × cancelar; sem correspondente, ninguém é avisado (Postgres) |
+| `packages/api/src/negociacao/handlers/Negociacao.http.test.ts` | o passo comercial para o financiamento é 409; a entrega continua |
 | `packages/api/src/shared/db/drizzle/migrations/0033_processo_atribuido.sql` (+ snapshot, journal) | gerada: `PROCESSO_ATRIBUIDO` |
 
 **Modificados**
 
 | Arquivo | O quê |
 |---|---|
-| `packages/api/src/negociacao/usecases/AvancarEtapa.ts` | `peloFinanciamento` aceita `CORRETOR` e `CORRESPONDENTE` |
-| `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts` | o corretor pelo financiamento; o admin recusado |
+| `packages/api/src/negociacao/usecases/AvancarEtapa.ts` | o passo comercial não leva ao financiamento (`FINANCIAMENTO_SO_PELA_SINALIZACAO`); `peloFinanciamento` aceita `CORRETOR` e `CORRESPONDENTE` |
+| `packages/api/src/negociacao/errors/index.ts` | `FINANCIAMENTO_SO_PELA_SINALIZACAO` |
+| `packages/api/src/negociacao/handlers/internal.ts` | `FINANCIAMENTO_SO_PELA_SINALIZACAO: 409` |
+| `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts` | a recusa do passo comercial; os testes que chegavam ao financiamento por ele passam por `levarAoFinanciamento`; o corretor pelo financiamento; o admin recusado |
 | `packages/api/src/financiamento/usecases/RegistrarContratoAssinado.ts` | `papeis` |
 | `packages/api/src/financiamento/usecases/AbrirProcessoCaixa.ts` | `papeis`, `NEGOCIACAO_SEM_CORRESPONDENTE`, `naSinalizacao` |
 | `packages/api/src/financiamento/usecases/AbrirProcessoCaixa.corrida.test.ts` | o contrato pelo corretor; outro corretor não registra |
@@ -195,7 +211,7 @@ cd C:/Users/detup/Desktop/dw-aprova-fase-1d && bun install
 grep -n "correspondenteDaNegociacaoAtiva\|documentoDevolvido" C:/Users/detup/Desktop/dw-aprova-fase-1d/packages/api/src/shared/notificacao/regras.ts
 ```
 
-Expected: as duas funções aparecem. Se não aparecerem, **pare**: a 1B ainda não está na integração, e a Task 8 foi escrita sobre ela.
+Expected: as duas funções aparecem. Se não aparecerem, **pare**: a 1B ainda não está na integração, e a Task 9 foi escrita sobre ela.
 
 - [ ] **Step 3: Schema próprio para esta branch**
 
@@ -210,16 +226,414 @@ Expected: termina com `schema "dw_aprova_fase_1d" em dia`.
 - [ ] **Step 4: Linha de base**
 
 ```bash
-bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao src/financiamento src/conducao src/documento/objects src/shared/notificacao src/notificacao --sem-esperar
+bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao src/financiamento src/conducao src/solicitacao src/documento/objects src/shared/notificacao src/notificacao tests/casos-limite-do-wireframe.test.ts --sem-esperar
 ```
 
 Expected: tudo OK. Se algo falhar aqui, pare e reporte: não é desta branch.
 
 ---
 
-### Task 1: `AvancarEtapa.peloFinanciamento` aceita o corretor
+### Task 1: O passo comercial não leva mais ao financiamento
 
-Hoje a entrada interna recusa quem não é correspondente ou admin (`AvancarEtapa.ts:91`). Com o corretor em `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois dariam `NAO_AUTORIZADO` (spec, Financiamento). O admin sai junto (decisão 9).
+Decisão 14. Hoje a rota comercial (`PATCH /negociacoes/:id/etapa`, `AvancarEtapa.handle`) leva `INICIADA → FINANCIAMENTO_EM_ANDAMENTO` sem processo e sem correspondente. Daqui em diante, entrar no financiamento é só pela entrada interna `peloFinanciamento`, que `AbrirProcessoCaixa` chama: pela sinalização "documentação anexada" (`naSinalizacao`, Task 4) e pela abertura direta de quem já tem correspondente. A rota comercial recusa com `FINANCIAMENTO_SO_PELA_SINALIZACAO` (409). A entrega (`CONTRATO_ASSINADO → IMOVEL_ENTREGUE`) continua sendo o passo comercial, e `FINANCIAMENTO_EM_ANDAMENTO → CONTRATO_ASSINADO` continua recusado pela guarda que já existe (`TRANSICAO_DE_NEGOCIACAO_INVALIDA`).
+
+**Os testes que hoje chegam ao financiamento pelo passo comercial.** Conferido em `origin/integracao/2026-09-24` (`grep -rn "AvancarEtapa" src tests` e `grep -rn "negociacoes/.*etapa" src tests`):
+- **Mudam (todos em `src/negociacao/usecases/NegociacaoUsecases.test.ts`, que chamam `avancar()` a partir de `INICIADA`):**
+  - `'avança para o financiamento sem mexer na unidade'`;
+  - `'deixa o evento de auditoria com a etapa de onde saiu e para onde foi'`;
+  - `'o contrato assinado pelo financiamento reserva a unidade, e a entrega vende'`;
+  - `'a entrega grava o fim do acesso do corretor com o prazo salvo na G05'`;
+  - `'não avança depois de entregue'`;
+  - `'a rota comercial não assina o contrato nem aceitando um campo de origem'`.
+
+  Eles passam a chegar ao financiamento por `levarAoFinanciamento()`, a entrada interna com o correspondente da negociação. Os três testes que a Task 2 acrescenta a esse arquivo já nascem com o mesmo auxiliar.
+- **Não mudam, porque não passam pelo passo comercial:**
+  - `tests/support/conducao.ts` (`avancarAte`) e `src/solicitacao/usecases/SolicitacaoUsecases.test.ts` (`avancarNegociacao`) avançam direto na entidade;
+  - `tests/casos-limite-do-wireframe.test.ts` semeia a etapa na tabela (`criarNegociacao({ etapa })`);
+  - `src/financiamento/usecases/FinanciamentoUsecases.test.ts` e `AbrirProcessoCaixa.corrida.test.ts` chegam lá por `AbrirProcessoCaixa`, isto é, por `peloFinanciamento`;
+  - os testes de `src/hub` gravam o evento `avancar_etapa` direto em `evento_auditoria`;
+  - nenhum teste HTTP chama `PATCH /negociacoes/:id/etapa` hoje. Esta task cria o primeiro.
+
+**Files:**
+- Modify: `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts`
+- Create: `packages/api/src/negociacao/handlers/Negociacao.http.test.ts`
+- Modify: `packages/api/src/negociacao/errors/index.ts`
+- Modify: `packages/api/src/negociacao/usecases/AvancarEtapa.ts`
+- Modify: `packages/api/src/negociacao/handlers/internal.ts`
+
+- [ ] **Step 1: Os testes do usecase**
+
+Em `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts`, logo depois de
+
+```ts
+	const avancar = (ctx = corretor) =>
+		new AvancarEtapa(negociacoes, unidades).execute({ id: negociacaoId }, ctx)
+```
+
+acrescentar:
+
+```ts
+
+	/**
+	 * Fase 1D: o financiamento começa pela sinalização "documentação anexada", que abre o processo e
+	 * chama `peloFinanciamento`. Aqui, a entrada interna direto, pelo correspondente da negociação.
+	 */
+	const levarAoFinanciamento = () =>
+		new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			correspondente,
+		)
+```
+
+Trocar o teste inteiro
+
+```ts
+	it('avança para o financiamento sem mexer na unidade', async () => {
+		const { etapa } = await avancar()
+
+		expect(etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+```
+
+por
+
+```ts
+	/** Decisão 14 do plano da 1D: só a sinalização "documentação anexada" leva ao financiamento. */
+	it('a rota comercial não leva ao financiamento, nem pelo corretor nem pelo administrador, e nada muda', async () => {
+		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+		for (const ctx of [corretor, admin]) {
+			const erro = await erroDe(avancar(ctx))
+			expect(erro.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
+		}
+
+		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		expect(await eventosDe('avancar_etapa')).toHaveLength(0)
+	})
+
+	it('pelo financiamento, avança para o financiamento sem mexer na unidade', async () => {
+		const { etapa } = await levarAoFinanciamento()
+
+		expect(etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+	})
+```
+
+Trocar as duas primeiras linhas do teste
+
+```ts
+	it('deixa o evento de auditoria com a etapa de onde saiu e para onde foi', async () => {
+		await avancar()
+```
+
+(o resto do teste fica como está) por
+
+```ts
+	it('pelo financiamento, deixa o evento de auditoria com a etapa de onde saiu e para onde foi', async () => {
+		await levarAoFinanciamento()
+```
+
+Trocar o teste inteiro
+
+```ts
+	it('o contrato assinado pelo financiamento reserva a unidade, e a entrega vende', async () => {
+		await avancar()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.RESERVADA)
+
+		await avancar()
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.VENDIDA)
+	})
+```
+
+por
+
+```ts
+	it('o contrato assinado pelo financiamento reserva a unidade, e a entrega vende', async () => {
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.RESERVADA)
+
+		// A entrega continua sendo o passo comercial.
+		await avancar()
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.VENDIDA)
+	})
+```
+
+Trocar as quatro primeiras linhas do teste
+
+```ts
+	it('a entrega grava o fim do acesso do corretor com o prazo salvo na G05', async () => {
+		await db.insert(regraOperacional).values({ acessoAposFimDias: 15 })
+		await avancar()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+```
+
+(o resto do teste fica como está) por
+
+```ts
+	it('a entrega grava o fim do acesso do corretor com o prazo salvo na G05', async () => {
+		await db.insert(regraOperacional).values({ acessoAposFimDias: 15 })
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+```
+
+Trocar o teste inteiro
+
+```ts
+	it('não avança depois de entregue', async () => {
+		await avancar()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		await avancar()
+
+		const { error } = await tryCatchAsync(() => avancar())
+
+		expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+	})
+```
+
+por
+
+```ts
+	it('não avança depois de entregue', async () => {
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		await avancar()
+
+		const { error } = await tryCatchAsync(() => avancar())
+
+		expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+	})
+```
+
+Trocar as duas primeiras linhas do teste
+
+```ts
+	it('a rota comercial não assina o contrato nem aceitando um campo de origem', async () => {
+		await avancar()
+```
+
+(o resto do teste fica como está) por
+
+```ts
+	it('a rota comercial não assina o contrato nem aceitando um campo de origem', async () => {
+		await levarAoFinanciamento()
+```
+
+Depois das trocas, `grep -n "await avancar()" src/negociacao/usecases/NegociacaoUsecases.test.ts` só acha as linhas da entrega (depois de `CONTRATO_ASSINADO`) e a de `'não avança depois de entregue'`; nenhuma parte de `INICIADA`.
+
+- [ ] **Step 2: O teste HTTP**
+
+`packages/api/src/negociacao/handlers/Negociacao.http.test.ts`:
+
+```ts
+import 'reflect-metadata'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { AvancarEtapa } from '@negociacao/usecases'
+import type { AuthenticatedUser } from '@shared/auth'
+import type { HonoEnv } from '@shared/http/HonoEnv'
+import { createRouter } from '@shared/http/Router'
+import { registerAll } from '@shared/types/Registry'
+import { correspondente, corretor, prepararFinanciamento } from '@test/support/financiamento'
+import { Hono } from 'hono'
+import { container } from 'tsyringe-neo'
+import { INSTANCE_REGISTRY } from '../registry'
+import { rotasInternas } from './index'
+
+// Handlers e Router reais; só a identidade já autenticada vem do teste.
+describe('negociacao · HTTP', () => {
+	let env: Awaited<ReturnType<typeof prepararFinanciamento>>
+	let app: Hono<HonoEnv>
+	let usuario: AuthenticatedUser
+	beforeEach(async () => {
+		env = await prepararFinanciamento('mock')
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		for (const entry of INSTANCE_REGISTRY.mock)
+			container.registerInstance(entry.token as any, env.bed.resolve(entry.token))
+		app = new Hono<HonoEnv>()
+		usuario = corretor.usuario
+		app.use('*', async (c, next) => {
+			c.set('usuario', usuario)
+			await next()
+		})
+		rotasInternas(createRouter(app))
+	})
+	afterEach(async () => {
+		await env.bed.destroy()
+		registerAll(container, INSTANCE_REGISTRY.mock)
+		container.clearInstances()
+	})
+	const avancar = async () => {
+		const response = await app.request(`/negociacoes/${env.n.id.value}/etapa`, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({}),
+		})
+		return { status: response.status, body: await response.json() }
+	}
+
+	/** Decisão 14 do plano da 1D: o financiamento começa pela sinalização, não pelo passo comercial. */
+	it('o passo comercial para o financiamento é 409 com código próprio; a entrega continua', async () => {
+		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		expect((await avancar()).status).toBe(404)
+
+		usuario = corretor.usuario
+		expect(await avancar()).toEqual({ status: 409, body: { error: 'FINANCIAMENTO_SO_PELA_SINALIZACAO' } })
+
+		const pelaEntradaInterna = env.bed.resolve<AvancarEtapa>(AvancarEtapa)
+		await pelaEntradaInterna.peloFinanciamento(
+			env.n.id.value,
+			EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			correspondente,
+		)
+		await pelaEntradaInterna.peloFinanciamento(env.n.id.value, EtapaNegociacao.CONTRATO_ASSINADO, correspondente)
+
+		expect(await avancar()).toEqual({ status: 200, body: { etapa: 'IMOVEL_ENTREGUE' } })
+	})
+})
+```
+
+(`prepararFinanciamento('mock')` deixa a negociação em `INICIADA`, com `OUTRO_CORRETOR` de correspondente — o `correspondente` do suporte — e a unidade `EM_NEGOCIACAO` no `MockUnidadeRepository`, que o contrato reserva e a entrega vende.)
+
+- [ ] **Step 3: Rodar e ver falhar**
+
+Run (de `packages/api`): `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao/usecases/NegociacaoUsecases.test.ts src/negociacao/handlers --sem-esperar`
+Expected: FALHOU:
+- `'a rota comercial não leva ao financiamento...'` sai com "a promessa resolveu, e o teste esperava que ela rejeitasse" (o passo comercial ainda avança);
+- o teste HTTP recebe `200` com `{ etapa: 'FINANCIAMENTO_EM_ANDAMENTO' }` em vez do 409.
+
+Os testes reescritos com `levarAoFinanciamento()` já passam: o correspondente sempre pôde usar `peloFinanciamento`.
+
+- [ ] **Step 4: O código de erro, a guarda e a rota**
+
+Em `packages/api/src/negociacao/errors/index.ts`, acrescentar ao fim do union `ApplicationErrors` (depois de `| 'ETAPA_NAO_ADMITE_TROCA'`):
+
+```ts
+	/**
+	 * Fase 1D: o passo comercial não leva `INICIADA → FINANCIAMENTO_EM_ANDAMENTO`. Quem leva é a
+	 * sinalização "documentação anexada" (`conducao/usecases/SinalizarDocumentacaoAnexada`), que
+	 * atribui o correspondente e abre o processo na Caixa. Sem ela, a negociação chegaria ao
+	 * financiamento sem processo e sem ninguém para trabalhá-lo.
+	 */
+	| 'FINANCIAMENTO_SO_PELA_SINALIZACAO'
+```
+
+Em `packages/api/src/negociacao/usecases/AvancarEtapa.ts`, trocar
+
+```ts
+			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, id, usuario, transaction, true)
+
+			if (!destino && negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
+```
+
+por
+
+```ts
+			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, id, usuario, transaction, true)
+
+			/**
+			 * O passo comercial não entra no financiamento (decisão 14 do plano da 1D). Entrar é a
+			 * sinalização "documentação anexada", que chega por `peloFinanciamento`, com `destino`.
+			 * Depois da carga no alcance de propósito: fora da carteira continua 404, e não 409.
+			 */
+			if (!destino && negociacao.etapa === EtapaNegociacao.INICIADA) {
+				throw new BaseError<ApplicationErrors>('FINANCIAMENTO_SO_PELA_SINALIZACAO', {
+					etapa: negociacao.etapa,
+				})
+			}
+			if (!destino && negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
+```
+
+e trocar o comentário da classe
+
+```ts
+/**
+ * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
+ *
+ * Não produz `CANCELADA`: cancelar é `CancelarNegociacao` (`conducao`), com motivo, com o prazo
+ * de acesso da G05 e com o encerramento do processo na Caixa.
+ */
+```
+
+por
+
+```ts
+/**
+ * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
+ *
+ * Desde a fase 1D, o único passo comercial é a entrega (`CONTRATO_ASSINADO → IMOVEL_ENTREGUE`).
+ * Entrar no financiamento é da sinalização "documentação anexada" e sair dele é do contrato
+ * registrado; os dois chegam pela entrada interna `peloFinanciamento`, que só `AbrirProcessoCaixa`
+ * e `RegistrarContratoAssinado` chamam.
+ *
+ * Não produz `CANCELADA`: cancelar é `CancelarNegociacao` (`conducao`), com motivo, com o prazo
+ * de acesso da G05 e com o encerramento do processo na Caixa.
+ */
+```
+
+A primeira linha do comentário continua a mesma: é a âncora da Task 2.
+
+Em `packages/api/src/negociacao/handlers/internal.ts`, na rota `rota.patch('/negociacoes/:id/etapa', AvancarEtapa, {`, depois de `TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,`:
+
+```ts
+			FINANCIAMENTO_SO_PELA_SINALIZACAO: 409,
+```
+
+- [ ] **Step 5: Rodar e ver passar**
+
+```bash
+bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao src/financiamento src/conducao src/solicitacao tests/casos-limite-do-wireframe.test.ts --sem-esperar
+bun run tsc
+```
+
+Expected: OK. `src/financiamento`, `src/conducao`, `src/solicitacao` e os casos-limite entram na bateria para provar a lista de "não mudam" acima: nenhum deles chega ao financiamento pelo passo comercial.
+
+- [ ] **Step 6: O site (conferência, sem código)**
+
+```bash
+grep -rn "negociacoes/\${.*}/etapa" C:/Users/detup/Desktop/dw-aprova-fase-1d/packages/site --include=*.tsx --include=*.ts
+```
+
+Expected: uma linha só, `components/hub/admin/conectadas/NegociacaoConectada.tsx`, a `avancar()` da A06 (o botão "Avançar etapa" do administrador em `components/hub/admin/Negociacao.tsx`). Conferido na base:
+- Numa negociação em `INICIADA`, o botão passa a receber 409 `FINANCIAMENTO_SO_PELA_SINALIZACAO`. A `avancar()` não trata erro: o `chamarApi` lança `ErroDaApi`, a promessa rejeita sem mensagem na tela e a leitura não recarrega. Nada é gravado.
+- Na B08 do corretor, o "Atualizar etapa" da navbar (`components/hub/corretor/conectadas/NegociacaoConectada.tsx`) não tem `aoClicar`: não chama a API hoje, e não muda.
+- Esconder ou explicar o botão da A06 é da 1E ("Fora do escopo"). Esta task não mexe no site.
+
+- [ ] **Step 7: Commit**
+
+```bash
+bun x biome check --write src/negociacao/usecases/AvancarEtapa.ts src/negociacao/usecases/NegociacaoUsecases.test.ts src/negociacao/errors/index.ts src/negociacao/handlers/internal.ts src/negociacao/handlers/Negociacao.http.test.ts
+git add src/negociacao/usecases/AvancarEtapa.ts src/negociacao/usecases/NegociacaoUsecases.test.ts src/negociacao/errors/index.ts src/negociacao/handlers/internal.ts src/negociacao/handlers/Negociacao.http.test.ts
+git commit -m "feat(negociacao): stop the commercial step from starting the financing"
+```
+
+(Conferir no diff que os dois `biome-ignore` de `AvancarEtapa.ts` continuam em cima dos imports de token.)
+
+---
+
+### Task 2: `AvancarEtapa.peloFinanciamento` aceita o corretor
+
+Hoje a entrada interna recusa quem não é correspondente ou admin (o `if` de papéis em `peloFinanciamento`). Com o corretor em `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois dariam `NAO_AUTORIZADO` (spec, Financiamento). O admin sai junto (decisão 9). Os testes chegam ao financiamento por `levarAoFinanciamento()`, o auxiliar da Task 1.
 
 **Files:**
 - Modify: `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts`
@@ -232,7 +646,7 @@ Em `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts`, inserir im
 ```ts
 	/** Fase 1D: o corretor abre o processo e registra o contrato, então avança pelo financiamento. */
 	it('pelo financiamento, o corretor da carteira leva ao contrato e reserva a unidade', async () => {
-		await avancar()
+		await levarAoFinanciamento()
 		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 			negociacaoId,
 			EtapaNegociacao.CONTRATO_ASSINADO,
@@ -244,7 +658,7 @@ Em `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts`, inserir im
 	})
 
 	it('pelo financiamento, o corretor de outra carteira não alcança a negociação', async () => {
-		await avancar()
+		await levarAoFinanciamento()
 
 		const erro = await erroDe(
 			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
@@ -259,7 +673,7 @@ Em `packages/api/src/negociacao/usecases/NegociacaoUsecases.test.ts`, inserir im
 
 	/** Decisão 9 do plano da 1D: o administrador geral não opera o financiamento. */
 	it('pelo financiamento, o administrador geral não avança mais', async () => {
-		await avancar()
+		await levarAoFinanciamento()
 		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
 
 		const erro = await erroDe(
@@ -336,7 +750,7 @@ bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao/useca
 bun run tsc
 ```
 
-Expected: `NegociacaoUsecases.test.ts` OK. Em `src/financiamento`, `AbrirProcessoCaixa.corrida.test.ts` › "assinar o contrato reserva a unidade pela regra comercial" **falha** com `NAO_AUTORIZADO`: ele usa `admin`, e a Task 2 o troca pelo corretor. O resto passa. `tsc` sem erro.
+Expected: `NegociacaoUsecases.test.ts` OK. Em `src/financiamento`, `AbrirProcessoCaixa.corrida.test.ts` › "assinar o contrato reserva a unidade pela regra comercial" **falha** com `NAO_AUTORIZADO`: ele usa `admin`, e a Task 3 o troca pelo corretor. O resto passa. `tsc` sem erro.
 
 - [ ] **Step 5: Commit**
 
@@ -348,7 +762,7 @@ git commit -m "feat(negociacao): let the broker advance the negotiation through 
 
 ---
 
-### Task 2: O corretor registra o contrato assinado
+### Task 3: O corretor registra o contrato assinado
 
 **Files:**
 - Modify: `packages/api/src/financiamento/usecases/AbrirProcessoCaixa.corrida.test.ts`
@@ -467,7 +881,7 @@ git commit -m "feat(financiamento): let the broker record the signed contract"
 
 ---
 
-### Task 3: `AbrirProcessoCaixa` aceita o corretor e ganha a entrada da sinalização
+### Task 4: `AbrirProcessoCaixa` aceita o corretor e ganha a entrada da sinalização
 
 **Files:**
 - Modify: `packages/api/src/financiamento/usecases/FinanciamentoUsecases.test.ts`
@@ -812,7 +1226,7 @@ git commit -m "feat(financiamento): let the broker open the Caixa process and as
 
 ---
 
-### Task 4: O que conta como documentação anexada
+### Task 5: O que conta como documentação anexada
 
 **Files:**
 - Create: `packages/api/src/documento/objects/DocumentacaoAnexada.test.ts`
@@ -927,10 +1341,12 @@ Em `packages/api/src/documento/enums/TipoDocumento.ts`, acrescentar depois do bl
  * O que a sinalização "documentação anexada" confere antes de atribuir o correspondente e abrir o
  * processo (fase 1D da spec `2026-09-23-hub-sem-admin-design.md`, decisão 6).
  *
+ * **Provisória até a task `86e3cunh8`** (documentos em duas levas), que troca esta lista por uma
+ * função da leva e do tipo de renda. Mínimo decidido em 24/09 (PR #70).
+ *
  * É a parte da primeira leva que vale para todo cliente: identidade e comprovante de residência.
  * Os contracheques dependem do tipo de renda, que só a `jornada` do app guarda; cobrá-los aqui
- * travaria o informal e o cliente cadastrado pelo Hub. A task `86e3cunh8` (documentos em duas
- * levas) troca esta lista por uma função da leva e do tipo de renda.
+ * travaria o informal e o cliente cadastrado pelo Hub.
  */
 export const EXIGIDOS_NA_SINALIZACAO: readonly TipoDocumento[] = [
 	TipoDocumento.RG_CPF,
@@ -1003,7 +1419,7 @@ git commit -m "feat(documento): define the documentation the broker must attach 
 
 ---
 
-### Task 5: A negociação nasce sem correspondente
+### Task 6: A negociação nasce sem correspondente
 
 **Files:**
 - Modify: `packages/api/src/negociacao/usecases/IniciarNegociacao.test.ts`
@@ -1295,7 +1711,7 @@ git commit -m "feat(negociacao): open the negotiation without a correspondent"
 
 ---
 
-### Task 6: A sinalização "documentação anexada"
+### Task 7: A sinalização "documentação anexada"
 
 **Files:**
 - Create: `packages/api/src/conducao/usecases/SinalizarDocumentacaoAnexada.test.ts`
@@ -1488,6 +1904,10 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 		expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({ atribuido: false })
 	})
 
+	/**
+	 * Desde a fase 1D o passo comercial não chega aqui (`FINANCIAMENTO_SO_PELA_SINALIZACAO`). Sobra a
+	 * negociação que ele levou antes da fase, e a que ficou sem processo depois de um `RECUSADO`.
+	 */
 	it('em financiamento sem processo, abre sem avançar a negociação', async () => {
 		const c = await montar()
 		await c.anexarLevaCompleta()
@@ -1507,13 +1927,18 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 		expect((await erroDe(c.sinalizar())).code).toBe('DOCUMENTACAO_JA_SINALIZADA')
 	})
 
-	it('sem correspondente disponível, recusa e nada muda', async () => {
+	/** Decisão 7: recusa sem efeito e sem evento. Sem evento, nenhuma regra de notificação roda. */
+	it('sem correspondente disponível, recusa, nada muda e nada é registrado', async () => {
 		const c = await montar({ equipeVazia: true })
 		await c.anexarLevaCompleta()
 
 		expect((await erroDe(c.sinalizar())).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
-		expect((await c.negociacoes.findById(c.negociacaoId))?.correspondenteId).toBeNull()
+		const negociacao = await c.negociacoes.findById(c.negociacaoId)
+		expect(negociacao?.correspondenteId).toBeNull()
+		expect(negociacao?.etapa).toBe(EtapaNegociacao.INICIADA)
 		expect(await c.processos.findVivoDaNegociacao(c.negociacaoId)).toBeNull()
+		expect(await eventosDe('sinalizar_documentacao_anexada')).toHaveLength(0)
+		expect(await eventosDe('abrir_processo_caixa')).toHaveLength(0)
 	})
 
 	it('depois do contrato assinado não há o que sinalizar', async () => {
@@ -1671,7 +2096,9 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 			/**
 			 * Quem já tem correspondente fica com ele (atribuído antes da fase 1D, ou redistribuído
 			 * pelo admin). Sem ninguém disponível, `SEM_CORRESPONDENTE_DISPONIVEL` sobe e a transação
-			 * cai inteira: processo sem correspondente não aparece em fila nenhuma.
+			 * cai inteira: processo sem correspondente não aparece em fila nenhuma. A rota responde
+			 * 409, e ninguém é avisado, nem administrador nem Dono: sem evento, nenhuma regra de
+			 * notificação roda (decidido em 24/09). O corretor tenta de novo quando houver alguém.
 			 */
 			const escolhido =
 				negociacao.correspondenteId?.value ??
@@ -1766,7 +2193,7 @@ git commit -m "feat(conducao): let the broker hand the attached documentation to
 
 ---
 
-### Task 7: Corrida no Postgres
+### Task 8: Corrida no Postgres
 
 A ordem de travas é a razão de a sinalização passar por `naSinalizacao`. Estes testes garantem duas coisas:
 - duas sinalizações não criam dois processos;
@@ -1867,7 +2294,7 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 - [ ] **Step 2: Rodar**
 
 Run: `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/conducao/usecases/SinalizarDocumentacaoAnexada.corrida.test.ts --sem-esperar`
-Expected: OK. A lógica já existe (Tasks 3 e 6), e este teste prova a ordem das travas contra o Postgres.
+Expected: OK. A lógica já existe (Tasks 4 e 7), e este teste prova a ordem das travas contra o Postgres.
 - Se aparecer um código fora da lista (por exemplo `40P01`, deadlock), a sinalização está travando a negociação antes do `INSERT`. Corrija `SinalizarDocumentacaoAnexada`/`naSinalizacao`, não o teste.
 - Para ver o teste reprovar, troque temporariamente, em `SinalizarDocumentacaoAnexada.handle`, o `carregarNegociacaoNoAlcance(..., transaction)` por `carregarNegociacaoNoAlcance(..., transaction, true)` (trava a negociação antes do processo), rode, veja o deadlock ou a espera, e desfaça.
 
@@ -1881,7 +2308,7 @@ git commit -m "test(conducao): race the documentation hand-over against itself a
 
 ---
 
-### Task 8: Notificações — processo atribuído, e o documento que espera
+### Task 9: Notificações — processo atribuído, e o documento que espera
 
 **Files:**
 - Modify: `packages/api/src/shared/notificacao/derivar.test.ts`
@@ -2003,7 +2430,13 @@ import { negociacao, processoCaixa } from '@shared/db/drizzle/schema'
 por
 
 ```ts
-import { negociacao, notificacao, processoCaixa } from '@shared/db/drizzle/schema'
+import { negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
+```
+
+acrescentar, logo antes da linha `import { corretor, prepararFinanciamento } from '@test/support/financiamento'` (a ordem que o `biome` pede):
+
+```ts
+import { erroDe } from '@test/support/erro'
 ```
 
 e acrescentar, depois do último `it(...)`:
@@ -2017,7 +2450,23 @@ e acrescentar, depois do último `it(...)`:
 			[OUTRO_CORRETOR, 'processo_caixa', processoId],
 		])
 	})
+
+	/**
+	 * Decisão 7 (decidida em 24/09): sem correspondente disponível, a sinalização recusa e ninguém é
+	 * avisado — nem administrador, nem Dono. Contra as regras reais, no Postgres: nenhuma linha em
+	 * `notificacao`, de tipo nenhum.
+	 */
+	it('sem correspondente disponível: recusa, nada muda e ninguém é avisado', async () => {
+		await db.update(usuario).set({ disponivel: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+
+		expect((await erroDe(sinalizar())).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
+		expect((await env.ns.findById(env.n.id.value))?.correspondenteId).toBeNull()
+		expect(await processos().findVivoDaNegociacao(env.n.id.value)).toBeNull()
+		expect(await db.select().from(notificacao)).toEqual([])
+	})
 ```
+
+(`prepararFinanciamento` trunca `notificacao` a cada teste, e `OUTRO_CORRETOR` é o único correspondente da equipe semeada.)
 
 Em `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`, trocar
 
@@ -2040,6 +2489,8 @@ Expected: FALHOU:
 - os documentos sem correspondente ainda avisam `ADMIN_ID`;
 - nenhuma linha `PROCESSO_ATRIBUIDO`;
 - `toHaveLength(11)` recebe 10.
+
+`'sem correspondente disponível: recusa, nada muda e ninguém é avisado'` já passa aqui e continua passando depois do Step 4: é a guarda contra alguém acrescentar um aviso para esse caso.
 
 - [ ] **Step 3: O tipo no schema e a migration**
 
@@ -2146,7 +2597,7 @@ git commit -m "feat(notificacao): tell the correspondent about the handed-over p
 
 ---
 
-### Task 9: A rota
+### Task 10: A rota
 
 `src/index.ts` já registra `CONDUCAO_REGISTRY`, `DOCUMENTO_REGISTRY` e `EQUIPE_REGISTRY` e monta `conducaoInterno`. Basta a rota.
 
@@ -2277,6 +2728,11 @@ Acrescentar, antes do `}` que fecha `rotasInternas`:
 			ETAPA_NAO_ADMITE_SINALIZACAO: 409,
 			DOCUMENTACAO_JA_SINALIZADA: 409,
 			DOCUMENTACAO_INCOMPLETA: 409,
+			/**
+			 * Nada muda e ninguém é avisado (decisão 7 do plano da 1D). A B08 mostra: "Nenhum
+			 * correspondente está disponível agora. A documentação continua anexada e nada foi
+			 * alterado. Tente sinalizar de novo mais tarde."
+			 */
 			SEM_CORRESPONDENTE_DISPONIVEL: 409,
 			PROCESSO_JA_ABERTO: 409,
 			TRANSICAO_DE_PROCESSO_INVALIDA: 409,
@@ -2304,7 +2760,7 @@ git commit -m "feat(conducao): expose the documentation hand-over route"
 
 ---
 
-### Task 10: Comentários do chamador antigo e rótulo da auditoria
+### Task 11: Comentários do chamador antigo e rótulo da auditoria
 
 **Files:**
 - Modify: `packages/api/src/equipe/usecases/EscolherCorrespondente.ts`
@@ -2359,9 +2815,9 @@ por
 
 ```ts
 		/**
-		 * Estado real, não exceção esquecida. A sinalização recusa e nada muda: o corretor tenta
-		 * de novo quando houver alguém disponível — atribuir a alguém inativo para "não travar"
-		 * mandaria o processo para quem não vai olhar para ele.
+		 * Estado real, não exceção esquecida. A sinalização recusa e nada muda, e ninguém é
+		 * avisado: o corretor tenta de novo quando houver alguém disponível — atribuir a alguém
+		 * inativo para "não travar" mandaria o processo para quem não vai olhar para ele.
 		 */
 ```
 
@@ -2394,7 +2850,7 @@ git commit -m "docs: point the correspondent choice at the hand-over and label i
 
 ---
 
-### Task 11: Gate final
+### Task 12: Gate final
 
 - [ ] **Step 1: Tipos e lint (o que o CI roda)**
 
@@ -2412,7 +2868,7 @@ Expected: nenhum erro. No `grep`, só tipos, nunca um token de DI. `bun run lint
 De `packages/api`:
 
 ```bash
-bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao src/financiamento src/conducao src/documento src/equipe src/hub src/shared src/notificacao tests/casos-limite-do-wireframe.test.ts --sem-esperar
+bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/negociacao src/financiamento src/conducao src/solicitacao src/documento src/equipe src/hub src/shared src/notificacao tests/casos-limite-do-wireframe.test.ts --sem-esperar
 ```
 
 Expected: tudo OK, menos o que já falha nesse ambiente também na base: `ConfirmarAnexo.corrida` (Storage), o `pg_cron` e o que depender deles. Qualquer outra falha é desta branch. A suíte inteira é o CI (verify).
@@ -2421,30 +2877,38 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
 
 ---
 
-## Pontos em aberto (para a orquestradora)
+## Pontos em aberto (para a orquestradora) — todos resolvidos
 
-1. **A lista mínima da sinalização** é `RG_CPF` + `COMPROVANTE_RESIDENCIA` (decisão 4).
-   - Os contracheques da renda formal não são cobrados, porque o Hub não sabe o tipo de renda do cliente que ele mesmo cadastrou.
-   - Confirmar com o P.O. que o mínimo serve até a `86e3cunh8`, ou decidir se o corretor declara o tipo de renda na sinalização.
-2. **Sem correspondente disponível, a sinalização recusa** (decisão 7). Ninguém é avisado de que a equipe de correspondentes está toda indisponível.
-   - Hoje isso também não avisa (a "fila de decisão do administrador" não existe em leitura nenhuma).
-   - Vale um aviso aos administradores (ao Dono, na fase 2)? Seria tipo novo e outra migration.
-3. **A etapa comercial ainda pula a sinalização.** `AvancarEtapa` (rota do corretor, item 16 da entrevista) leva `INICIADA → FINANCIAMENTO_EM_ANDAMENTO` sem processo nem correspondente.
-   - Esta fase aceita sinalizar nessa etapa (teste "em financiamento sem processo").
-   - Recusar o avanço comercial para `FINANCIAMENTO_EM_ANDAMENTO`, e deixar a sinalização como o único caminho, mexe em `AvancarEtapa.handle` e no botão da B08. É uma decisão, não um detalhe.
-4. **O admin ainda pode revisar o documento antes da sinalização**, pela `ListarParaRevisao` com escopo `TODAS`, até a fase 2 (1B, decisão 7). Esta fase só para de chamá-lo por notificação (decisão 10).
-   - Se o P.O. quiser o buraco fechado já, é tirar `ADMIN_GERAL` de `AprovarDocumento`, `DevolverDocumento` e `ListarParaRevisao` aqui, contra a decisão 7 da 1B.
-5. **Depois de um `RECUSADO`, o botão "Documentação anexada" volta**, porque a B08 só enxerga processo vivo. Sinalizar de novo reabre o processo com o mesmo correspondente.
+**Decididos em 24/09, PR #70** (viraram decisões deste plano):
+
+1. **A lista mínima da sinalização é `RG_CPF` + `COMPROVANTE_RESIDENCIA`, provisória até a `86e3cunh8`.** Decidido em 24/09, PR #70. Ver decisão 4.
+   - Os contracheques da renda formal não são cobrados, porque o Hub não sabe o tipo de renda do cliente que ele mesmo cadastrou. O corretor não declara o tipo de renda na sinalização.
+   - A lista mora numa constante só (`EXIGIDOS_NA_SINALIZACAO`), e o JSDoc dela diz que é provisória (Task 5).
+2. **Sem correspondente disponível, a sinalização responde 409 e ninguém é avisado.** Decidido em 24/09, PR #70. Ver decisão 7.
+   - Sem notificação nova: nem aos administradores, nem ao Dono. Sem tipo novo, sem migration.
+   - O texto da tela fica fixado na decisão 7, para a 1E.
+   - Testes: Task 7 (Mock, sem evento) e Task 9 (Postgres, nenhuma linha em `notificacao`). Rota: Task 10.
+3. **O passo comercial deixa de levar a negociação ao financiamento.** Decidido em 24/09, PR #70. Ver decisão 14 e a Task 1.
+   - `AvancarEtapa.handle` recusa `INICIADA → FINANCIAMENTO_EM_ANDAMENTO` com `FINANCIAMENTO_SO_PELA_SINALIZACAO` (409). `peloFinanciamento`, e com ele a sinalização, continua levando.
+   - A sinalização continua aceitando `FINANCIAMENTO_EM_ANDAMENTO` sem processo (Task 7, "em financiamento sem processo"): a negociação levada até lá antes desta fase, e a que ficou sem processo depois de um `RECUSADO`.
+   - O botão da A06 (admin) que chama a rota recebe o 409 sem mensagem até a 1E. A B08 não chama a rota (Task 1, Step 6).
+
+**Aceitos como escritos:**
+
+4. **Aceito como escrito.** O admin ainda pode revisar o documento antes da sinalização, pela `ListarParaRevisao` com escopo `TODAS`, até a fase 2 (1B, decisão 7). Esta fase só para de chamá-lo por notificação (decisão 10).
+   - Fechar o buraco já seria tirar `ADMIN_GERAL` de `AprovarDocumento`, `DevolverDocumento` e `ListarParaRevisao` aqui, contra a decisão 7 da 1B. Não se faz.
+5. **Aceito como escrito.** Depois de um `RECUSADO`, o botão "Documentação anexada" volta, porque a B08 só enxerga processo vivo. Sinalizar de novo reabre o processo com o mesmo correspondente.
    - É coerente com a spec de financiamento ("reabrir"), mas a tela pode preferir outro texto.
    - Some com a `86e3de9g5`, que tira o `RECUSADO`.
-6. **Numeração e cruzamentos.**
-   - A migration é `0033` só se a 1C não trouxer uma antes.
+6. **Aceito como escrito.** Numeração e cruzamentos:
+   - a migration é `0033` só se a 1C não trouxer uma antes;
    - `acoes.ts`, `AuditoriaConectada.tsx` e a contagem de `TIPOS_COM_PREFERENCIA` podem conflitar com a 1C no rebase.
-7. **A 1E herda daqui:**
+7. **Aceito como escrito.** A 1E herda daqui:
    - o botão "Documentação anexada" e "Registrar contrato assinado" na B08 (spec, Telas; pen antes);
    - o interruptor de `PROCESSO_ATRIBUIDO` na G04 e o da C06;
    - o texto de `DOCUMENTACAO_INCOMPLETA` (a tela aponta a B09);
-   - o texto de `SEM_CORRESPONDENTE_DISPONIVEL`.
+   - o texto de `SEM_CORRESPONDENTE_DISPONIVEL`, já fixado na decisão 7;
+   - acrescentado pela decisão 14: o botão "Avançar etapa" da A06, que em `INICIADA` recebe `FINANCIAMENTO_SO_PELA_SINALIZACAO`. Esconder nessa etapa ou mostrar o texto da decisão 14.
 
 ## Self-Review
 
@@ -2452,23 +2916,26 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
 
 | Requisito | Task |
 |---|---|
-| Decisão 6: o corretor sinaliza a documentação obrigatória **anexada**; nesse ato o correspondente é atribuído e o processo nasce | 4, 6, 9 |
-| Decisão 9: abrir o processo e registrar o contrato, corretor e correspondente | 2, 3 |
-| "O que isto substitui", linha 1: o processo nasce na sinalização, não pela mão do correspondente | 3 (`naSinalizacao`), 6 |
-| "O que isto substitui", linha 2: a atribuição na sinalização vira código | 5 (sai de `IniciarNegociacao`), 6 |
-| Financiamento: `AbrirProcessoCaixa` e `RegistrarContratoAssinado` passam a `[CORRETOR, CORRESPONDENTE]` | 2, 3 |
-| Financiamento: `AvancarEtapa.peloFinanciamento` aceita o corretor (senão os dois dariam `NAO_AUTORIZADO`) | 1 |
-| Financiamento: a ordem de travas documentada em `AbrirProcessoCaixa` (processo antes da negociação) | 3, 6, 7 |
-| Domínio → Documento: "antes da sinalização ainda não há correspondente, e o documento espera — a 1D fecha isso" | 8 (`documentoParaRevisar`), decisão 10 |
-| Notificações: `DOCUMENTO_PARA_REVISAR` continua indo ao correspondente | 8 (inativo segue aos administradores) |
-| Mapa de wireframes, alerta "processo novo atribuído ao correspondente" | 8 |
-| Notas de implementação: o alcance por carteira já existe (`carregarNegociacaoNoAlcance`, `carregarProcessoDoCliente`) | 1, 2, 3, 6 (testes de outra carteira) |
-| Testes: cada usecase que muda de papel ganha o teste do papel novo e o da recusa do que saiu | 1, 2, 3 (+ tabela literal do HTTP), 6 |
-| Testes: corretor não age sobre cliente de outro corretor | 1, 2, 3, 6 |
-| Testes: corridas contra o Postgres, no molde de `AbrirProcessoCaixa.corrida.test.ts` | 7 |
-| Impacto (Cauet): abrir processo e registrar contrato aceitam o corretor, com a correção de `peloFinanciamento` | 1, 2, 3 |
+| Decisão 6: o corretor sinaliza a documentação obrigatória **anexada**; nesse ato o correspondente é atribuído e o processo nasce | 5, 7, 10 |
+| Decisão 9: abrir o processo e registrar o contrato, corretor e correspondente | 3, 4 |
+| "O que isto substitui", linha 1: o processo nasce na sinalização, não pela mão do correspondente | 4 (`naSinalizacao`), 7 |
+| "O que isto substitui", linha 2: a atribuição na sinalização vira código | 6 (sai de `IniciarNegociacao`), 7 |
+| Financiamento: `AbrirProcessoCaixa` e `RegistrarContratoAssinado` passam a `[CORRETOR, CORRESPONDENTE]` | 3, 4 |
+| Financiamento: `AvancarEtapa.peloFinanciamento` aceita o corretor (senão os dois dariam `NAO_AUTORIZADO`) | 2 |
+| Financiamento: a ordem de travas documentada em `AbrirProcessoCaixa` (processo antes da negociação) | 4, 7, 8 |
+| Domínio → Documento: "antes da sinalização ainda não há correspondente, e o documento espera — a 1D fecha isso" | 9 (`documentoParaRevisar`), decisão 10 |
+| Notificações: `DOCUMENTO_PARA_REVISAR` continua indo ao correspondente | 9 (inativo segue aos administradores) |
+| Mapa de wireframes, alerta "processo novo atribuído ao correspondente" | 9 |
+| Notas de implementação: o alcance por carteira já existe (`carregarNegociacaoNoAlcance`, `carregarProcessoDoCliente`) | 1, 2, 3, 4, 7 (testes de outra carteira) |
+| Testes: cada usecase que muda de papel ganha o teste do papel novo e o da recusa do que saiu | 2, 3, 4 (+ tabela literal do HTTP), 7 |
+| Testes: corretor não age sobre cliente de outro corretor | 1, 2, 3, 4, 7 |
+| Testes: corridas contra o Postgres, no molde de `AbrirProcessoCaixa.corrida.test.ts` | 8, 9 |
+| Impacto (Cauet): abrir processo e registrar contrato aceitam o corretor, com a correção de `peloFinanciamento` | 2, 3, 4 |
 | Entrevista, itens 2 e 3: a carga da distribuição continua sendo negociação atribuída, e passa a contar um conjunto menor | decisão 12 (sem código) |
-| Entrevista, item 13: o corretor marca a assinatura (`RegistrarContratoAssinado`) | 2 |
+| Entrevista, item 13: o corretor marca a assinatura (`RegistrarContratoAssinado`) | 3 |
+| Decidido em 24/09 (PR #70), ponto 1: lista mínima `RG_CPF` + `COMPROVANTE_RESIDENCIA` numa constante, provisória até a `86e3cunh8` | 5 (decisão 4) |
+| Decidido em 24/09 (PR #70), ponto 2: sem correspondente disponível, 409 e nenhum aviso | 7 (Mock, sem evento), 9 (Postgres, sem notificação), 10 (rota) (decisão 7) |
+| Decidido em 24/09 (PR #70), ponto 3: o passo comercial não leva ao financiamento; `peloFinanciamento` e a sinalização levam | 1 (decisão 14) |
 
 **Varredura de placeholder:** nenhum "TBD" nem "similar à Task N"; todo passo de código traz o código. O SQL da migration é gerado pelo drizzle-kit, e o plano diz a linha que conferir nele.
 
@@ -2479,6 +2946,7 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
   - `NEGOCIACAO_SEM_CORRESPONDENTE` (financiamento), `ETAPA_NAO_ADMITE_SINALIZACAO`, `DOCUMENTACAO_JA_SINALIZADA` e `DOCUMENTACAO_INCOMPLETA` (conducao);
   - `EXIGIDOS_NA_SINALIZACAO`, `documentacaoQueFalta(documentos, negociacaoId)`;
   - `QUEM_AVANCA_PELO_FINANCIAMENTO`;
+  - `FINANCIAMENTO_SO_PELA_SINALIZACAO` (negociacao, 409 em `PATCH /negociacoes/:id/etapa`), o auxiliar de teste `levarAoFinanciamento()` e `negociacao/handlers/Negociacao.http.test.ts`;
   - `PROCESSO_ATRIBUIDO` e a regra `processoAtribuido`;
   - a rota `POST /negociacoes/:id/documentacao-anexada`.
 - **Conferidos em `origin/integracao/2026-09-24` (`ba14262`):**
@@ -2490,11 +2958,17 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base: `Confir
   - `prepararFinanciamento`, `corretor`/`correspondente`/`admin` (`@test/support/financiamento`), `criarDocumento`, `CLIENTE_ID`, `CORRETOR_ID`, `OUTRO_CORRETOR`, `eventosDe`, `truncar`, `erroDe`;
   - `responsavelOuAdministradores`, `nomeDoCliente`, `REGRAS_POR_ACAO`, `Aviso.alvo`;
   - `ERROS_FINANCIAMENTO`, `toHttpResponse` (só `{ error }`);
-  - `DADOS_POR_ACAO` validado com `.strict()` na gravação.
+  - `DADOS_POR_ACAO` validado com `.strict()` na gravação;
+  - `AvancarEtapa.handle` → `avancar(id, ctx, destino?)`, a guarda existente de `FINANCIAMENTO_EM_ANDAMENTO` sem `destino`, `EtapaNegociacao.INICIADA`, `ORDEM`, o union `ApplicationErrors` de `negociacao/errors` (termina em `ETAPA_NAO_ADMITE_TROCA`), `rotasInternas` de `negociacao/handlers` com o mapa de `PATCH /negociacoes/:id/etapa`;
+  - os seis testes de `NegociacaoUsecases.test.ts` que chamam `avancar()` a partir de `INICIADA`, e os que não passam pelo passo comercial (`tests/support/conducao.ts`, `SolicitacaoUsecases.test.ts`, `casos-limite-do-wireframe.test.ts`, `FinanciamentoUsecases.test.ts`, `AbrirProcessoCaixa.corrida.test.ts`, `src/hub`);
+  - `prepararFinanciamento('mock')` (negociação `INICIADA`, correspondente `OUTRO_CORRETOR`, unidade `EM_NEGOCIACAO`), `createRouter`, `registerAll`, `INSTANCE_REGISTRY` de `negociacao/registry`, a coluna `usuario.disponivel`;
+  - no site: a única chamada a `PATCH /negociacoes/:id/etapa` é a `avancar()` de `components/hub/admin/conectadas/NegociacaoConectada.tsx` (A06), sem tratamento de erro; o "Atualizar etapa" da navbar da B08 não tem `aoClicar`.
 - **Da 1B**, conferidos em `feat/hub-sem-admin-fase-1b` (`9dc72cc`): `correspondenteDaNegociacaoAtiva`, `documentoDevolvido` e os testes `'sem negociação e com a do cliente encerrada, o correspondente dela não é avisado'` e `'sem negociação e sem correspondente na ativa, vai para os administradores e diz que veio do cliente'`.
 
 **Fora do escopo desta fase:**
-- **1E:** telas (os botões da B08, a G04 e a C06 com `PROCESSO_ATRIBUIDO`, os textos de erro) — depois do pen, com `bun fidelity --group corretor`.
+- **1E:** telas (os botões da B08, a G04 e a C06 com `PROCESSO_ATRIBUIDO`, os textos de erro) — depois do pen, com `bun fidelity --group corretor`. Inclui:
+  - o texto de `SEM_CORRESPONDENTE_DISPONIVEL` fixado na decisão 7;
+  - o botão "Avançar etapa" da A06 (`components/hub/admin/conectadas/NegociacaoConectada.tsx`), que em `INICIADA` recebe 409 `FINANCIAMENTO_SO_PELA_SINALIZACAO` e hoje o engole sem mensagem. Esconder nessa etapa ou mostrar o texto da decisão 14. Esta fase não mexe no site por isso (Task 1, Step 6).
 - **`86e3de9g5`:** `CONFORME`, `TipoRetorno` em dois valores, o destino de `RegistrarContratoAssinado` e a dependência dele do processo. Ver "Sobreposição com `86e3de9g5`".
 - **`86e3cunh8`:** a lista da sinalização por leva e tipo de renda.
 - **Fase 2:** `ADMIN_GERAL` fora de `AvancarEtapa` (rota comercial), de `IniciarNegociacao`, dos três usecases de documento e das leituras de financiamento (`carregarProcessoDoCliente`, `ListarProcessos`, `ObterProcesso` → `DONO`); `RedistribuirProcessos` → `[DONO]`.
