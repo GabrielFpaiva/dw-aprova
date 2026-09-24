@@ -79,6 +79,22 @@ describe('Usuario', () => {
 		expect((error as BaseError).code).toBe('DISPONIBILIDADE_NAO_SE_APLICA')
 	})
 
+	/**
+	 * A migration 0035 deixa a conta inativa `ADMIN_IMOVEIS` como estava. Reativá-la daria uma
+	 * conta "ativa" que não entra no Hub: o papel não existe mais. Primeiro um papel atual.
+	 */
+	it('não reativa quem ficou com papel que o Hub não tem mais', () => {
+		const antiga = novo('ADMIN_IMOVEIS' as Papel)
+		antiga.desativar()
+
+		expect(() => antiga.reativar()).toThrow('PAPEL_SEM_USO')
+		expect(antiga.ativo).toBe(false)
+
+		antiga.trocarPapel(Papel.CORRETOR)
+		antiga.reativar()
+		expect(antiga.ativo).toBe(true)
+	})
+
 	it('restore revalida o que vem do banco em vez de confiar na linha', async () => {
 		const { error } = await tryCatchAsync(async () =>
 			Usuario.restore({

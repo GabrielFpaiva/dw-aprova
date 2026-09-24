@@ -50,7 +50,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/equipe', ListarEquipe)
 	rota.get('/equipe/me', MeuPerfil, { erros: { USUARIO_NAO_ENCONTRADO: 404 } })
 	rota.patch('/equipe/:id/ativo', DesativarUsuario, {
-		erros: { ...NAO_ENCONTRADO, ULTIMO_DONO: 409, NAO_PODE_DESATIVAR_A_SI_MESMO: 422 },
+		erros: { ...NAO_ENCONTRADO, ULTIMO_DONO: 409, NAO_PODE_DESATIVAR_A_SI_MESMO: 422, PAPEL_SEM_USO: 409 },
 	})
 	rota.patch('/equipe/:id/papel', EditarPermissoes, {
 		erros: { ...NAO_ENCONTRADO, ULTIMO_DONO: 409 },

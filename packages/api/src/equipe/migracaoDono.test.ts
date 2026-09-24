@@ -75,6 +75,32 @@ describe('migration 0035 · ADMIN_GERAL vira DONO', () => {
 	})
 
 	/**
+	 * O claim do token precisa ser um papel conhecido, e `EditarPermissoes` só troca o papel em
+	 * `usuario`. Quem foi `ADMIN_IMOVEIS` e o admin promoveu ou rebaixou antes da fase 2 ainda
+	 * carrega `ADMIN_IMOVEIS` no Auth: sem acompanhar o banco, o `verifyToken` o recusaria para sempre.
+	 */
+	it('no Auth, o claim de admin antigo passa a ser o papel do banco', async () => {
+		const claim = (id: string) =>
+			db.execute(sql`
+				update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"papel":"ADMIN_IMOVEIS"}'::jsonb
+				where id = ${id}`)
+		await db.execute(sql`update usuario set papel = 'ADMIN_GERAL' where id = ${ADMIN_ID}`)
+		await claim(ADMIN_ID)
+		await claim(CORRETOR_ID)
+
+		await migrar()
+
+		const papelNoAuth = async (id: string) =>
+			(
+				await db.execute<{ papel: string }>(
+					sql`select raw_app_meta_data->>'papel' as papel from auth.users where id = ${id}`,
+				)
+			).rows[0]?.papel
+		expect(await papelNoAuth(ADMIN_ID)).toBe('DONO')
+		expect(await papelNoAuth(CORRETOR_ID)).toBe('CORRETOR')
+	})
+
+	/**
 	 * Review Focus 5: a migração não pode quebrar num Postgres sem `auth`. Renomear o schema
 	 * `auth` do banco de teste não dá — a role `postgres` não é dona dele (é `supabase_admin`),
 	 * então `ALTER SCHEMA auth RENAME` falha com `must be owner of schema auth`. Em vez disso,

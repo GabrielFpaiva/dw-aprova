@@ -10,6 +10,7 @@ export type DomainErrors =
 	| 'CONVITE_EXPIRADO'
 	| 'CONVITE_JA_UTILIZADO'
 	| 'DISPONIBILIDADE_NAO_SE_APLICA'
+	| 'PAPEL_SEM_USO'
 
 /**
  * O que só se descobre consultando o banco ou outro serviço.

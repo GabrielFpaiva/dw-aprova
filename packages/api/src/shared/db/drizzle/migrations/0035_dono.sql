@@ -8,7 +8,7 @@
 DO $$
 BEGIN
 	IF EXISTS (SELECT 1 FROM usuario WHERE papel = 'ADMIN_IMOVEIS' AND ativo) THEN
-		RAISE EXCEPTION 'Ainda há usuário ativo ADMIN_IMOVEIS: edite para DONO ou desative antes da fase 2';
+		RAISE EXCEPTION 'Ainda há usuário ativo ADMIN_IMOVEIS: troque o papel (ADMIN_GERAL vira DONO) ou desative antes da fase 2';
 	END IF;
 	IF EXISTS (SELECT 1 FROM convite WHERE papel = 'ADMIN_IMOVEIS' AND aceito_em IS NULL AND expira_em > now()) THEN
 		RAISE EXCEPTION 'Ainda há convite pendente ADMIN_IMOVEIS: revogue ou reconvide com outro papel';
@@ -31,6 +31,16 @@ BEGIN
 	IF EXISTS (
 		SELECT 1 FROM information_schema.tables WHERE table_schema = 'auth' AND table_name = 'users'
 	) THEN
+		-- EditarPermissoes troca o papel só em usuario: quem era admin e foi promovido ou rebaixado
+		-- ainda leva o papel antigo no Auth. O claim de admin antigo passa a ser o papel do banco
+		-- (já DONO para quem era ADMIN_GERAL). A conta inativa ADMIN_IMOVEIS fica como está.
+		UPDATE auth.users a
+		SET raw_app_meta_data = jsonb_set(a.raw_app_meta_data, '{papel}', to_jsonb(u.papel::text))
+		FROM usuario u
+		WHERE u.id = a.id
+			AND a.raw_app_meta_data->>'papel' IN ('ADMIN_GERAL', 'ADMIN_IMOVEIS')
+			AND u.papel <> a.raw_app_meta_data->>'papel';
+		-- Conta no Auth sem linha em usuario: não entra no Hub de qualquer jeito, mas não fica ADMIN_GERAL.
 		UPDATE auth.users
 		SET raw_app_meta_data = jsonb_set(raw_app_meta_data, '{papel}', '"DONO"')
 		WHERE raw_app_meta_data->>'papel' = 'ADMIN_GERAL';

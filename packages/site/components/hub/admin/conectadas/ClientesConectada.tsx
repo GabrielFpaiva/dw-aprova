@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator, UserPlus } from 'lucide-react'
+import { Calculator } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
@@ -32,17 +32,10 @@ interface CarteiraLida {
  */
 export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
 	const correspondente = papel === 'CORRESPONDENTE'
-	/** O "Novo cliente" abre o cadastro manual (A14), que é do administrador. */
-	const novoCliente = {
-		rotulo: 'Novo cliente',
-		icone: UserPlus,
-		aoClicar: () => {
-			window.location.href = '/dwhub/clientes/novo'
-		},
-	}
+	/** O cadastro (B14) é só do corretor, que tem a própria carteira (B04): o Dono não ganha ação. */
 	const navbarDoPapel = correspondente
 		? { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }
-		: { acao: novoCliente }
+		: { acao: undefined }
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
 		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,

@@ -40,8 +40,11 @@ export interface NavbarProps {
 	/** Só para a story do menu aberto (cjkut): os itens e o menu já aberto. */
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
 	temNotificacao?: boolean
-	/** O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). */
-	acao: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
+	/**
+	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
+	 * oferece ação a quem só lê — o Dono vê, não opera.
+	 */
+	acao?: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
 }
 
 /** C · Navbar (b001Qn). */
@@ -88,9 +91,11 @@ export function Navbar({
 					<Bell size={19} />
 					{temNotificacao ? <span className="dwhub-notificacoes-marcador" /> : null}
 				</button>
-				<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
-					{acao.rotulo}
-				</Botao>
+				{acao ? (
+					<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
+						{acao.rotulo}
+					</Botao>
+				) : null}
 				<MenuDePerfil
 					iniciais={iniciais}
 					perfilHref={perfilHref}
