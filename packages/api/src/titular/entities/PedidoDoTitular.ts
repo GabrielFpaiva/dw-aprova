@@ -440,20 +440,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		autorId: string,
 		agora = new Date(),
 	): { chavePdf: string; chaveZip: string } | null {
-		if (this.tipo !== TipoPedido.COPIA) {
-			throw new BaseError<DomainErrors>('COPIA_EM_PEDIDO_DE_OUTRO_TIPO', {
-				id: this.id.value,
-				tipo: this.tipo,
-			})
-		}
-		const regerarDepoisDeResponder =
-			this.estadoAtual === EstadoPedido.RESPONDIDO && this.copiaViva(agora) === null
-		if (this.estadoAtual !== EstadoPedido.EM_ANALISE && !regerarDepoisDeResponder) {
-			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
-				id: this.id.value,
-				estado: this.estadoAtual,
-			})
-		}
+		this.exigirQuePodeGerarCopia(agora)
 		const substituida = this.copiaAtual
 			? { chavePdf: this.copiaAtual.chavePdf, chaveZip: this.copiaAtual.chaveZip }
 			: null
@@ -469,6 +456,27 @@ export class PedidoDoTitular extends AggregateRoot {
 			bytes: gerada.bytes,
 		})
 		return substituida
+	}
+
+	/**
+	 * A mesma regra de `registrarCopia`, para o usecase recusar **antes** de ler, carimbar e subir
+	 * tudo — gerar é o passo caro, e descobrir o estado inválido só no fim desperdiçaria o trabalho.
+	 */
+	exigirQuePodeGerarCopia(agora = new Date()): void {
+		if (this.tipo !== TipoPedido.COPIA) {
+			throw new BaseError<DomainErrors>('COPIA_EM_PEDIDO_DE_OUTRO_TIPO', {
+				id: this.id.value,
+				tipo: this.tipo,
+			})
+		}
+		const regerarDepoisDeResponder =
+			this.estadoAtual === EstadoPedido.RESPONDIDO && this.copiaViva(agora) === null
+		if (this.estadoAtual !== EstadoPedido.EM_ANALISE && !regerarDepoisDeResponder) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+			})
+		}
 	}
 
 	/** O link foi mandado de novo ao e-mail do titular: URL nova, o mesmo arquivo. */

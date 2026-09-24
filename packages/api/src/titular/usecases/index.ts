@@ -1,6 +1,7 @@
 export * from './ComentarPedido'
 export * from './ConfirmarIdentidade'
 export * from './CorrigirDados'
+export * from './GerarCopiaDosDados'
 export * from './IniciarAnalise'
 export * from './PausarPedido'
 export * from './RecusarPedido'

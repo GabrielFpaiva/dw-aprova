@@ -11,6 +11,7 @@ import {
 	ComentarPedido,
 	ConfirmarIdentidade,
 	CorrigirDados,
+	GerarCopiaDosDados,
 	IniciarAnalise,
 	PausarPedido,
 	RecusarPedido,
@@ -34,6 +35,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: ResponderPedido, instance: ResponderPedido },
 	{ token: RecusarPedido, instance: RecusarPedido },
 	{ token: ReenviarResposta, instance: ReenviarResposta },
+	{ token: GerarCopiaDosDados, instance: GerarCopiaDosDados },
 ]
 
 /** Só os tokens deste módulo; cliente, negociação e e-mail vêm dos registries de origem. */

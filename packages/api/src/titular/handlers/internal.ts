@@ -3,6 +3,7 @@ import {
 	ComentarPedido,
 	ConfirmarIdentidade,
 	CorrigirDados,
+	GerarCopiaDosDados,
 	IniciarAnalise,
 	PausarPedido,
 	RecusarPedido,
@@ -55,5 +56,14 @@ export const rotasInternas: RouteRegistrar = rota => {
 	})
 	rota.post('/titular/pedidos/:id/reenvio', ReenviarResposta, {
 		erros: { ...DO_PEDIDO, CLIENTE_NAO_ENCONTRADO: 404, REENVIO_SEM_FALHA: 409 },
+	})
+	rota.post('/titular/pedidos/:id/copia', GerarCopiaDosDados, {
+		status: 201,
+		erros: {
+			...DO_PEDIDO,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			COPIA_EM_PEDIDO_DE_OUTRO_TIPO: 409,
+			COPIA_GRANDE_DEMAIS: 422,
+		},
 	})
 }
