@@ -21,6 +21,9 @@ BEGIN
 	END IF;
 
 	UPDATE usuario SET papel = 'DONO' WHERE papel = 'ADMIN_GERAL';
+	-- Diferente da guarda de ADMIN_IMOVEIS acima, aqui não filtra por expira_em: um convite
+	-- ADMIN_GERAL expirado e não aceito também vira DONO de propósito — é inofensivo (ninguém
+	-- aceita convite vencido) e evita sobrar ADMIN_GERAL solto na tabela.
 	UPDATE convite SET papel = 'DONO' WHERE papel = 'ADMIN_GERAL' AND aceito_em IS NULL;
 
 	-- Onde há Supabase Auth (a 0003 faz o mesmo teste). O banco decide o papel da requisição; o

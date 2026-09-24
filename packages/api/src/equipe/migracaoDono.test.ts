@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
-import { db } from '@shared/db/drizzle'
+import { db, pool } from '@shared/db/drizzle'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
@@ -70,6 +70,28 @@ describe('migration 0035 · ADMIN_GERAL vira DONO', () => {
 			)
 		).rows
 		expect(u?.papel).toBe('DONO')
+	})
+
+	/**
+	 * Review Focus 5: a migração não pode quebrar num Postgres sem `auth` — só testável de fato
+	 * renomeando o schema numa transação isolada e dando ROLLBACK. Aqui a role `postgres` não é
+	 * dona do schema `auth` (é `supabase_admin`), então `ALTER SCHEMA auth RENAME` falha com
+	 * `must be owner of schema auth` (confirmado via psql direto no container local) — forçar
+	 * isso trocaria dono/permissão de infra local compartilhada, o que não é seguro para um
+	 * teste fazer. Mantido `skip` documentando o motivo em vez de forçar ou pular em silêncio.
+	 */
+	it.skip('sem o schema auth, a migração não quebra', async () => {
+		const client = await pool.connect()
+		try {
+			await client.query('BEGIN')
+			await client.query('ALTER SCHEMA auth RENAME TO auth_fora_do_ar')
+			await db.execute(sql`update usuario set papel = 'ADMIN_GERAL' where id = ${ADMIN_ID}`)
+			await migrar()
+			expect(await papelDe(ADMIN_ID)).toBe('DONO')
+		} finally {
+			await client.query('ROLLBACK')
+			client.release()
+		}
 	})
 
 	it('rodar de novo não muda nada', async () => {
