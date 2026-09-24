@@ -10,7 +10,9 @@ import type { Transaction } from '@shared/types/UnitOfWork'
  * limite, para a tela escrever "até N MB" — spec `2026-09-24-limite-de-arquivo-editavel-design.md`.
  *
  * Só no início: a confirmação confere o tamanho real contra o declarado (que passou por aqui) e
- * contra o teto, para quem começou dentro do limite não ser reprovado se ele baixar no meio.
+ * contra o teto, para quem já terminou o upload dentro do limite não ser reprovado se ele baixar
+ * antes de confirmar. Quem ainda não subiu o arquivo quando o limite baixa é barrado pelo bucket,
+ * que a G05 atualiza na mesma transação.
  */
 export async function exigirDentroDoLimite(tamanhoBytes: number, tx: Transaction): Promise<void> {
 	const limiteMb = await limiteDeArquivoVigenteMb(tx)

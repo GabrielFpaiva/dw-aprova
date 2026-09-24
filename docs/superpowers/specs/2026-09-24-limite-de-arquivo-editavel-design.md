@@ -46,7 +46,7 @@
 | Como o Salvar mexe no bucket | **`UPDATE storage.buckets` na mesma transação da regra** | é o que a migration 0011 já faz com a mesma conexão; uma transação só cumpre o critério 5 sem compensação — o `UPDATE` falhou, o `ROLLBACK` leva a regra junto. Chamar a API HTTP do Storage exigiria desfazer a tabela à mão |
 | Postgres sem schema `storage` | **o `UPDATE` do bucket é pulado**, como na 0011 | o banco de teste compartilhado (Railway) não tem Supabase; em todo ambiente real o schema existe |
 | Iniciar o anexo | **o Zod fica no teto; o usecase confere o limite vigente** e recusa com `ARQUIVO_ACIMA_DO_LIMITE` (422, com o limite) | o Zod não lê banco; um erro próprio deixa a tela dizer "até 15 MB" em vez de "entrada inválida" |
-| Confirmar o anexo | **continua conferindo contra o teto e contra o tamanho declarado** | o declarado já passou pelo limite vigente ao iniciar, e a confirmação exige tamanho real = declarado; baixar o limite entre iniciar e confirmar não pode reprovar quem começou dentro dele |
+| Confirmar o anexo | **continua conferindo contra o teto e contra o tamanho declarado** | o declarado já passou pelo limite vigente ao iniciar, e a confirmação exige tamanho real = declarado. A garantia vale para quem **já terminou o upload** dentro do limite: baixar o limite depois não o reprova. Quem ainda não subiu o arquivo quando o limite baixa é barrado pelo bucket, atualizado na mesma transação |
 | Download | **teto** | critério 4 |
 | B09 | `ListarDocumentosDoCliente` devolve `limiteDeArquivoMb`; o texto "até N MB" sai dele | o corretor não lê `/regras-operacionais` (é de `QUEM_CONFIGURA`) |
 | Onde vive a regra | **`RegraOperacional` ganha `limiteDeArquivoMb`**, validado à parte dos prazos (1 a teto, não 1 a 365) | é outra grandeza: não é prazo, não é dia |
@@ -81,7 +81,7 @@
    porta lança, a regra não muda e nada é auditado; acima do teto, `REGRA_FORA_DO_INTERVALO`.
 3. `IniciarAnexo` e `EnviarDocumentoDoOnboarding`: com 5 MB salvos, 6 MB é recusado com
    `ARQUIVO_ACIMA_DO_LIMITE` e 4 MB passa; sem linha, vale 10.
-4. Confirmar: documento iniciado dentro do limite continua confirmável depois de o limite baixar.
+4. Confirmar: upload terminado dentro do limite continua confirmável depois de o limite baixar.
 5. Download pelo teto: é código do `SupabaseDocumentoStorage`, exercitado só com o Storage de verdade
    (CI com Supabase local).
 6. Constraint: `CHECK` recusa 0 e teto + 1.

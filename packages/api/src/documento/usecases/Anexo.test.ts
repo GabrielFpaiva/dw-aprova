@@ -203,18 +203,21 @@ describe('anexo de documento', () => {
 		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
 	})
 
-	/** Quem começou dentro do limite não é reprovado se o limite baixar antes de confirmar. */
-	it('anexo iniciado dentro do limite continua confirmável depois de o limite baixar', async () => {
+	/**
+	 * Quem já terminou o upload dentro do limite não é reprovado se o limite baixar antes de confirmar.
+	 * O upload feito depois de o limite baixar o bucket já recusa — a garantia é só para o que subiu.
+	 */
+	it('upload terminado dentro do limite continua confirmável depois de o limite baixar', async () => {
 		const MB = 1024 * 1024
 		const { documentoId } = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
 			{ negociacaoId, ...entrada(), tamanhoBytes: 8 * MB },
 			corretor,
 		)
-		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 5 })
 		storage.enviados.set(`documento/${documentoId}`, {
 			bytes: new Uint8Array(8 * MB),
 			contentType: 'application/pdf',
 		})
+		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 5 })
 
 		await confirmar(documentoId)
 
