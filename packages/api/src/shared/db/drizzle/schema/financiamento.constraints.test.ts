@@ -101,7 +101,11 @@ describe('financiamento · constraints no Postgres', () => {
 	})
 	it('as três tabelas têm RLS', async () => {
 		const result = await db.execute(
-			sql`select relname,relrowsecurity from pg_class where relname in ('processo_caixa','simulacao','retorno_caixa')`,
+			// O Postgres de teste é compartilhado: cada worktree tem o seu schema com as mesmas tabelas.
+			sql`select c.relname, c.relrowsecurity from pg_class c
+				join pg_namespace n on n.oid = c.relnamespace
+				where n.nspname = current_schema()
+					and c.relname in ('processo_caixa','simulacao','retorno_caixa')`,
 		)
 		expect(result.rows).toHaveLength(3)
 		expect(result.rows.every(r => r.relrowsecurity)).toBe(true)
