@@ -29,9 +29,13 @@ export const CadastrarClienteInputSchema = z.object({
 	corretorId: z.uuid().optional(),
 	/**
 	 * A confirmação da tela: quem está na frente do corretor autorizou a consulta de crédito. É a
-	 * base legal presencial — sem ela o cadastro não sai, e o valor fica gravado com a consulta.
+	 * base legal presencial, e o valor fica gravado com a consulta e na auditoria.
+	 *
+	 * Opcional no schema porque só é exigida com o bureau configurado (`CONSENTIMENTO_OBRIGATORIO`):
+	 * a caixa de confirmação da A14 chega com a task da tela (86e3cugk4), e até lá o site não a manda.
+	 * Sem bureau não há consulta, e o cadastro segue como antes, gravando o consentimento quando vier.
 	 */
-	consentimento: z.literal(true),
+	consentimento: z.literal(true).optional(),
 })
 
 export const CadastrarClienteOutputSchema = z.object({
@@ -64,8 +68,8 @@ export const CadastrarClienteOutputSchema = z.object({
  *
  * **Sem bureau configurado** (`ConsultaCreditoProvider.configurado`, decisão A do produto): o
  * cadastro é o de antes da consulta existir — mesmas validações, cliente `HUB` sem jornada e sem
- * consulta, `resultado: null`. O corretor segue pelo "Abrir lead" manual. O consentimento continua
- * obrigatório e vai para a auditoria nos dois modos: é a base legal de uma consulta futura.
+ * consulta, `resultado: null`. O corretor segue pelo "Abrir lead" manual. O consentimento só é
+ * exigido com o bureau configurado; nos dois modos vai para a auditoria quando vier.
  */
 @injectable()
 export class CadastrarCliente extends Handler<
@@ -100,6 +104,9 @@ export class CadastrarCliente extends Handler<
 		if (await this.clientes.findByCpf(input.cpf)) {
 			throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
 		}
+		if (this.bureau.configurado && !input.consentimento) {
+			throw new BaseError<ApplicationErrors>('CONSENTIMENTO_OBRIGATORIO')
+		}
 
 		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, corretorId, ctx)
 
@@ -130,7 +137,7 @@ export class CadastrarCliente extends Handler<
 				entidade: 'cliente',
 				entidadeId: novo.id.value,
 				clienteId: novo.id.value,
-				dados: { corretorId, consentimento: input.consentimento },
+				dados: { corretorId, consentimento: input.consentimento === true },
 			})
 			return { clienteId: novo.id.value, resultado: consulta.resultado, leadId: aplicado.leadId }
 		})
@@ -159,7 +166,7 @@ export class CadastrarCliente extends Handler<
 				entidade: 'cliente',
 				entidadeId: novo.id.value,
 				clienteId: novo.id.value,
-				dados: { corretorId, consentimento: input.consentimento },
+				dados: { corretorId, consentimento: input.consentimento === true },
 			})
 			return { clienteId: novo.id.value, resultado: null, leadId: null }
 		})

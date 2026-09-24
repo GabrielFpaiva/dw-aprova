@@ -223,10 +223,12 @@ describe('CadastrarCliente', () => {
 		})
 
 		it('sem consentimento não consulta nem cadastra', async () => {
-			for (const consentimento of [undefined, false]) {
-				const { error } = await tryCatchAsync(() => usecase.execute(pedido({ consentimento }), corretor))
-				expect(error).toBeTruthy()
-			}
+			const semCampo = await tryCatchAsync(() =>
+				usecase.execute(pedido({ consentimento: undefined }), corretor),
+			)
+			expect((semCampo.error as BaseError).code).toBe('CONSENTIMENTO_OBRIGATORIO')
+			const falso = await tryCatchAsync(() => usecase.execute(pedido({ consentimento: false }), corretor))
+			expect(falso.error).toBeTruthy()
 			expect(bureau.consultados).toHaveLength(0)
 			expect(await db.select().from(cliente)).toHaveLength(0)
 		})
@@ -286,12 +288,15 @@ describe('CadastrarCliente sem bureau configurado', () => {
 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: true })
 	})
 
-	it('valida como no modo com bureau: consentimento, corretor e CPF repetido', async () => {
-		const semConsentimento = await tryCatchAsync(() =>
-			usecase.execute(pedido({ consentimento: undefined }), corretor),
-		)
-		expect(semConsentimento.error).toBeTruthy()
+	it('sem consentimento cadastra do mesmo jeito, e a auditoria registra que não veio', async () => {
+		const saida = await usecase.execute(pedido({ consentimento: undefined }), corretor)
 
+		expect(saida.resultado).toBeNull()
+		const [evento] = await eventosDe('cadastrar_cliente')
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: false })
+	})
+
+	it('valida como no modo com bureau: corretor e CPF repetido', async () => {
 		const corretorInvalido = await tryCatchAsync(() =>
 			usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin),
 		)
