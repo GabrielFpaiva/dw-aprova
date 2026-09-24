@@ -15,6 +15,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { exigirDentroDoLimite } from './exigirDentroDoLimite'
 
 export const EnviarDocumentoDoOnboardingInputSchema = ArquivoDocumentoSchema
 export const EnviarDocumentoDoOnboardingOutputSchema = z.object({
@@ -50,6 +51,7 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 		}
 
 		const { documento, documentosEnviados } = await this.withTransaction(ctx, async transaction => {
+			await exigirDentroDoLimite(input.tamanhoBytes, transaction)
 			const clienteId = ctx.clienteId as string
 
 			const jornada = await this.jornadas.findByClienteId(clienteId, transaction)

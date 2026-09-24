@@ -13,6 +13,8 @@ import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -178,6 +180,16 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 			expect(aprovados).toBe(1)
 			expect(exigidos).toBe(9)
+		})
+
+		/** A B09 escreve "até N MB" com o limite da G05 que vale agora; sem linha, os 10 do pen. */
+		it('devolve o tamanho máximo por arquivo que vale agora', async () => {
+			await truncar(['regra_operacional'])
+			expect((await listarDoCliente(corretor)).limiteDeArquivoMb).toBe(10)
+
+			await db.insert(regraOperacional).values({ tamanhoMaximoMb: 15 })
+			expect((await listarDoCliente(corretor)).limiteDeArquivoMb).toBe(15)
+			await truncar(['regra_operacional'])
 		})
 
 		/**
