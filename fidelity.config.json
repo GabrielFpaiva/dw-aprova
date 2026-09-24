@@ -94,7 +94,7 @@
 			},
 			{
 				"node": "Gaig5",
-				"label": "A14.3 · Cliente criado"
+				"label": "A14.3 · Cliente criado e liberado"
 			},
 			{
 				"node": "u4qiOd",
@@ -103,6 +103,14 @@
 			{
 				"node": "RbIGx",
 				"label": "G05 · Regras operacionais"
+			},
+			{
+				"node": "hFTFk",
+				"label": "A14.5 · Cliente criado e bloqueado"
+			},
+			{
+				"node": "XSMky",
+				"label": "A14.6 · Consulta sem resposta"
 			}
 		],
 		"corretor": [
@@ -181,6 +189,14 @@
 			{
 				"node": "wcGVg",
 				"label": "B10 · Imóveis"
+			},
+			{
+				"node": "dKog9",
+				"label": "B14 · Novo cliente"
+			},
+			{
+				"node": "TpWaq",
+				"label": "B15 · Cliente criado e bloqueado"
 			}
 		],
 		"correspondente": [
