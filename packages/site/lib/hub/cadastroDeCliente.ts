@@ -76,3 +76,36 @@ export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoDoCli
 
 	return erros
 }
+
+/**
+ * O erro do campo CPF quando ele é de outra carteira. O texto é o da spec
+ * (`2026-09-23-hub-sem-admin-design.md`, A14.1): nenhum dado do cliente, nem de quem é. O estado
+ * desenhado no pen chega com a A14 do corretor (86e3cugk4); até lá, a tela usa o erro de campo da
+ * A14.2.
+ */
+export const CPF_DE_OUTRA_CARTEIRA: ErroDoCampo = {
+	mensagem: 'CPF já cadastrado com outro corretor.',
+	pendencia: 'CPF de outra carteira',
+}
+
+/** O que a A14 faz com o CPF repetido: abrir o cliente, dizer que é de outra carteira, ou avisar que não dá. */
+export type CpfRepetido =
+	| { tipo: 'na-carteira'; clienteId: string }
+	| { tipo: 'fora-da-carteira' }
+	| { tipo: 'sem-id' }
+
+/**
+ * Lê o 409 do cadastro (fase 1C). `CLIENTE_JA_CADASTRADO` é o CPF no alcance de quem cadastra, e
+ * traz o `clienteId`; `CLIENTE_FORA_DA_CARTEIRA` não traz nada. Sem `clienteId` no primeiro, a API
+ * é a de antes da 1C, e a tela não tem o que abrir. Outro código não é CPF repetido.
+ */
+export function cpfRepetido(
+	codigo: string | null,
+	detalhes: Readonly<Record<string, unknown>>,
+): CpfRepetido | null {
+	if (codigo === 'CLIENTE_FORA_DA_CARTEIRA') return { tipo: 'fora-da-carteira' }
+	if (codigo !== 'CLIENTE_JA_CADASTRADO') return null
+	return typeof detalhes.clienteId === 'string'
+		? { tipo: 'na-carteira', clienteId: detalhes.clienteId }
+		: { tipo: 'sem-id' }
+}

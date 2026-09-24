@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { mascararCpf, mascararTelefone, somenteDigitos, validarCadastro } from './cadastroDeCliente'
+import {
+	CPF_DE_OUTRA_CARTEIRA,
+	cpfRepetido,
+	mascararCpf,
+	mascararTelefone,
+	somenteDigitos,
+	validarCadastro,
+} from './cadastroDeCliente'
 
 const valido = {
 	nome: 'Ana Paula Santos',
@@ -73,5 +80,30 @@ describe('cadastro de cliente · máscaras', () => {
 
 	it('somenteDigitos tira a máscara', () => {
 		expect(somenteDigitos('(83) 9 9912-4477')).toBe('83999124477')
+	})
+})
+
+describe('cadastro de cliente · CPF já cadastrado (A14.1)', () => {
+	it('da carteira de quem cadastra: abre o cliente pelo id que veio no 409', () => {
+		expect(cpfRepetido('CLIENTE_JA_CADASTRADO', { clienteId: 'c1' })).toEqual({
+			tipo: 'na-carteira',
+			clienteId: 'c1',
+		})
+	})
+
+	it('de outro corretor: o texto da spec, sem dado nenhum', () => {
+		expect(cpfRepetido('CLIENTE_FORA_DA_CARTEIRA', {})).toEqual({ tipo: 'fora-da-carteira' })
+		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado com outro corretor.')
+	})
+
+	/** A API de antes da fase 1C, se o site subir primeiro: o 409 vem sem id. */
+	it('409 sem id: a tela não tem o que abrir', () => {
+		expect(cpfRepetido('CLIENTE_JA_CADASTRADO', {})).toEqual({ tipo: 'sem-id' })
+		expect(cpfRepetido('CLIENTE_JA_CADASTRADO', { clienteId: 42 })).toEqual({ tipo: 'sem-id' })
+	})
+
+	it('outro código não é CPF repetido', () => {
+		expect(cpfRepetido('CORRETOR_INVALIDO', {})).toBeNull()
+		expect(cpfRepetido(null, {})).toBeNull()
 	})
 })

@@ -2,7 +2,8 @@ import { BaseError } from '@shared/types/BaseError'
 import { ZodError } from 'zod'
 
 export interface HttpErrorResponse {
-	body: { error: string }
+	/** O código, e os `publicDetails` do erro quando a rota o mapeou. */
+	body: { error: string } & Readonly<Record<string, string>>
 	status: number
 }
 
@@ -13,6 +14,9 @@ export interface HttpErrorResponse {
  * falha de banco, bug de programação e erro desconhecido são problema do servidor, e
  * devolvê-los como 400 esconderia a falha do monitoramento e impediria proxy e cliente
  * de aplicarem o retry que eles já fazem para 5xx.
+ *
+ * O erro mapeado leva ao corpo os `publicDetails` dele, e nunca o `details`, que é interno. O
+ * código vai por último, para nenhum detalhe o sobrescrever.
  */
 export function toHttpResponse(error: unknown, statusByCode: Record<string, number>): HttpErrorResponse {
 	if (error instanceof ZodError) {
@@ -22,7 +26,7 @@ export function toHttpResponse(error: unknown, statusByCode: Record<string, numb
 	if (error instanceof BaseError) {
 		const status = statusByCode[error.code]
 		if (status !== undefined) {
-			return { body: { error: error.code }, status }
+			return { body: { ...error.publicDetails, error: error.code }, status }
 		}
 	}
 

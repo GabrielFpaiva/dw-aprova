@@ -4,12 +4,16 @@ import type { RouteRegistrar } from '@shared/http/App'
 /**
  * Rotas que o Hub chama. `POST /clientes` é o cadastro manual (botão `Novo cliente`); o app
  * continua entrando por `POST /clientes/identificacao`, em `external.ts`.
+ *
+ * O CPF repetido responde 409 com o alcance de quem cadastra: `CLIENTE_JA_CADASTRADO` leva o
+ * `clienteId` no corpo; `CLIENTE_FORA_DA_CARTEIRA` não leva nada além do código.
  */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/clientes', CadastrarCliente, {
 		status: 201,
 		erros: {
 			CLIENTE_JA_CADASTRADO: 409,
+			CLIENTE_FORA_DA_CARTEIRA: 409,
 			CORRETOR_INVALIDO: 422,
 			CORRETOR_DE_OUTRA_CARTEIRA: 403,
 			CONSENTIMENTO_OBRIGATORIO: 422,
