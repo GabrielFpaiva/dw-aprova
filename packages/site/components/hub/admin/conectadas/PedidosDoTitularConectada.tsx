@@ -7,6 +7,7 @@ import { diaMes } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
 import { type EstadoDoPedido, TIPO_DO_PEDIDO, type TipoDoPedido } from '../rotulosDoPedido'
+import { RegistrarPedidoConectado } from './RegistrarPedidoConectado'
 
 /** O que `GET /hub/admin/pedidos-do-titular` devolve (FilaDePedidosDoTitularOutputSchema, na API). */
 interface FilaLida {
@@ -54,15 +55,18 @@ function prazo(p: FilaLida['pedidos'][number]): { prazo: string; tomDoPrazo?: 'u
 
 /**
  * A15 ligada à API. O filtro de tipo passa pelos quatro tipos a cada clique — o pen desenha o
- * gatilho, não o menu. "Registrar pedido" abre o diálogo A15.1 (`aoRegistrar`).
+ * gatilho, não o menu. "Registrar pedido" abre o diálogo A15.1; `registrar` já abre com ele (é
+ * como o detalhe A16 manda de volta para cá).
  */
 export function PedidosDoTitularConectada({
 	iniciais,
-	aoRegistrar,
+	registrar = false,
 }: {
 	iniciais: string
-	aoRegistrar?: () => void
+	registrar?: boolean
 }) {
+	const [registrando, setRegistrando] = useState(registrar)
+	const aoRegistrar = () => setRegistrando(true)
 	const [aba, setAba] = useState<AbaDePedidos>('TODOS')
 	const [tipo, setTipo] = useState<TipoDoPedido | null>(null)
 	const [busca, setBusca] = useState('')
@@ -85,6 +89,7 @@ export function PedidosDoTitularConectada({
 			filtroDeTipo={tipo ? TIPO_DO_PEDIDO[tipo] : 'Todos os tipos'}
 			aoFiltrarTipo={proximoTipo}
 			aoRegistrar={aoRegistrar}
+			dialogo={registrando ? <RegistrarPedidoConectado aoFechar={() => setRegistrando(false)} /> : null}
 			abertos={{
 				valor: i.abertos,
 				detalhe: `${i.aguardandoTitular} aguardando resposta do titular`,
@@ -92,7 +97,7 @@ export function PedidosDoTitularConectada({
 			vencendo={{
 				valor: i.vencemEmAte3Dias,
 				detalhe: i.proximoVencimento
-					? `O mais antigo vence ${diaDaSemana(i.proximoVencimento)}`
+					? `O mais antigo vence ${diaDaSemana(new Date(i.proximoVencimento))}`
 					: 'Nenhum pedido correndo',
 			}}
 			respondidosNoMes={{

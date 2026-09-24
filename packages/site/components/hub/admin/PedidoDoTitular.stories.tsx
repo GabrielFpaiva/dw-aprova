@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Ban, Pause, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { CorrecaoDeDados, DescricaoDoPedido, RespostaEnviada } from './ColunaDoPedido'
-import { ConfirmarIdentidade, PausarPedido, RecusarPedido, ResponderPedido } from './DialogosDoPedido'
+import {
+	ComentarPedido,
+	ConfirmarIdentidade,
+	PausarPedido,
+	RecusarPedido,
+	ResponderPedido,
+} from './DialogosDoPedido'
 import { PedidoDoTitular } from './PedidoDoTitular'
 
 const meta: Meta<typeof PedidoDoTitular> = {
@@ -175,6 +181,20 @@ export const Recusando: StoryObj<typeof PedidoDoTitular> = {
 				motivo="OBRIGACAO_LEGAL"
 				complemento="O nome precisa seguir o documento enviado à Caixa."
 				texto="Olá, Bruna. Não conseguimos corrigir o nome agora: ele precisa seguir o documento do processo."
+			/>
+		),
+	},
+}
+
+export const Comentando: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.8 Comentar',
+	parameters: { fidelity: { pen: 'aF8MN', kind: 'screens' } },
+	args: {
+		...recebido,
+		dialogo: (
+			<ComentarPedido
+				titular="Rafael Menezes · CPF •••.521.•••-••"
+				texto="Titular ligou perguntando do prazo. Expliquei que a resposta sai até 06/10."
 			/>
 		),
 	},

@@ -1,0 +1,468 @@
+'use client'
+
+import { Ban, Pause, Play, Plus, RotateCcw, Send, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { data, diaMes, iniciais } from '@/lib/hub/formatar'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { ItemDoHistorico } from '../../Historico'
+import type { TomSelo } from '../../Selo'
+import { CorrecaoDeDados, type DadosCorrigiveis, DescricaoDoPedido, RespostaEnviada } from '../ColunaDoPedido'
+import {
+	type CanalDaResposta,
+	ComentarPedido,
+	ConfirmarIdentidade,
+	type MeioDeConfirmacao,
+	type MotivoDaRecusa,
+	PausarPedido,
+	RecusarPedido,
+	ResponderPedido,
+} from '../DialogosDoPedido'
+import { type AcaoDoPedido, PedidoDoTitular } from '../PedidoDoTitular'
+import {
+	CANAL_DO_PEDIDO,
+	type EstadoDoPedido,
+	MEIO_DE_CONFIRMACAO,
+	TIPO_DO_PEDIDO,
+	TITULO_DO_PEDIDO,
+	type TipoDoPedido,
+} from '../rotulosDoPedido'
+
+type TipoDeEvento =
+	| 'RECEBIDO'
+	| 'IDENTIDADE_CONFIRMADA'
+	| 'ANALISE_INICIADA'
+	| 'PAUSADO'
+	| 'RETOMADO'
+	| 'COMENTARIO'
+	| 'DADOS_CORRIGIDOS'
+	| 'AVISO_ENVIADO'
+	| 'RESPONDIDO'
+	| 'RECUSADO'
+	| 'RESPOSTA_REENVIADA'
+
+/** O que `GET /hub/admin/pedidos-do-titular/:id` devolve (DetalheDoPedidoDoTitularOutputSchema). */
+interface DetalheLido {
+	pedido: {
+		id: string
+		tipo: TipoDoPedido
+		canal: keyof typeof CANAL_DO_PEDIDO
+		estado: EstadoDoPedido
+		descricao: string
+		recebidoEm: Date
+		venceEm: Date
+		diasRestantes: number | null
+		meioConfirmacao: MeioDeConfirmacao | null
+		motivoRecusa: MotivoDaRecusa | null
+		respostaEmail: 'PENDENTE' | 'ENVIADO' | 'FALHOU' | 'SEM_EMAIL' | null
+		respostaCanal: CanalDaResposta | null
+		registradoPor: string | null
+		encerradoEm: Date | null
+	}
+	titular: {
+		clienteId: string
+		nome: string | null
+		cpf: string
+		email: string | null
+		telefone: string | null
+		endereco: string | null
+		ehLead: boolean
+		temProcessoAtivo: boolean
+	}
+	respostaSugerida: string | null
+	historico: {
+		id: string
+		tipo: TipoDeEvento
+		em: Date
+		autor: string | null
+		texto: string | null
+		dados: Record<string, unknown>
+	}[]
+}
+
+type Dialogo = 'identidade' | 'pausa' | 'resposta' | 'recusa' | 'comentario' | null
+
+const URGENTE_EM_DIAS = 3
+
+const ERRO: Record<string, string> = {
+	PEDIDO_EM_ESTADO_INVALIDO: 'O pedido mudou enquanto você estava aqui. Recarregue a página.',
+	RESPOSTA_SEM_CANAL: 'O titular não tem e-mail: escolha por onde a resposta foi entregue.',
+	CORRECAO_SEM_CAMPOS: 'Nada mudou: altere pelo menos um campo antes de salvar.',
+	CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO: 'Só pedido de correção altera o cadastro.',
+	RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO:
+		'Sem identidade confirmada, ou com o prazo pausado, só dá para recusar por identidade não confirmada.',
+	REENVIO_SEM_FALHA: 'A resposta já foi entregue.',
+}
+
+const mensagem = (falha: unknown) =>
+	(falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
+	'Não foi possível concluir. Tente de novo.'
+
+const IDENTIDADE_POR_EXTENSO: Record<MeioDeConfirmacao, string> = {
+	CONTATO_CADASTRADO: 'identidade conferida pelo contato cadastrado',
+	DOCUMENTO_CONFERIDO: 'identidade conferida por documento',
+}
+
+function situacao(d: DetalheLido): { texto: string; tom: TomSelo } {
+	const p = d.pedido
+	if (p.estado === 'AGUARDANDO_TITULAR') return { texto: 'Aguardando titular', tom: 'warn' }
+	if (p.estado === 'RESPONDIDO' || p.estado === 'RECUSADO') {
+		if (p.respostaEmail === 'FALHOU') return { texto: 'Envio falhou', tom: 'danger' }
+		const quando = p.encerradoEm ? diaMes(new Date(p.encerradoEm)) : ''
+		return p.estado === 'RESPONDIDO'
+			? { texto: `Respondido em ${quando}`, tom: 'green' }
+			: { texto: `Recusado em ${quando}`, tom: 'danger' }
+	}
+	const dias = p.diasRestantes ?? 0
+	const vence = diaMes(p.venceEm)
+	if (dias < 0) return { texto: `Venceu em ${vence}`, tom: 'danger' }
+	const texto = `Vence em ${dias === 1 ? '1 dia' : `${dias} dias`} · ${vence}`
+	if (dias <= URGENTE_EM_DIAS) return { texto, tom: 'danger' }
+	return { texto, tom: p.estado === 'EM_ANALISE' ? 'info' : 'neutro' }
+}
+
+function acoes(d: DetalheLido, abrir: (dialogo: Dialogo) => void, reenviar: () => void): AcaoDoPedido[] {
+	const pausar: AcaoDoPedido = {
+		rotulo: 'Pausar',
+		icone: Pause,
+		variante: 'secundario',
+		aoClicar: () => abrir('pausa'),
+	}
+	const recusar: AcaoDoPedido = {
+		rotulo: 'Recusar pedido',
+		icone: Ban,
+		variante: 'secundario',
+		aoClicar: () => abrir('recusa'),
+	}
+	switch (d.pedido.estado) {
+		case 'RECEBIDO':
+			return [
+				pausar,
+				{
+					rotulo: 'Confirmar identidade',
+					icone: ShieldCheck,
+					variante: 'primario',
+					aoClicar: () => abrir('identidade'),
+				},
+			]
+		case 'IDENTIDADE_CONFIRMADA':
+			return [pausar, recusar, { rotulo: 'Iniciar análise', icone: Play, variante: 'primario' }]
+		case 'EM_ANALISE':
+			return [
+				pausar,
+				recusar,
+				{ rotulo: 'Enviar resposta', icone: Send, variante: 'primario', aoClicar: () => abrir('resposta') },
+			]
+		case 'AGUARDANDO_TITULAR':
+			return [recusar, { rotulo: 'Retomar', icone: Play, variante: 'primario' }]
+		default:
+			return d.pedido.respostaEmail === 'FALHOU'
+				? [{ rotulo: 'Reenviar resposta', icone: RotateCcw, variante: 'primario', aoClicar: reenviar }]
+				: []
+	}
+}
+
+const ROTULO_DO_EVENTO: Record<TipoDeEvento, string> = {
+	RECEBIDO: 'Recebido',
+	IDENTIDADE_CONFIRMADA: 'Identidade confirmada',
+	ANALISE_INICIADA: 'Em análise',
+	PAUSADO: 'Aguardando titular',
+	RETOMADO: 'Prazo retomado',
+	COMENTARIO: 'Comentário',
+	DADOS_CORRIGIDOS: 'Dados corrigidos',
+	AVISO_ENVIADO: 'Correspondente avisado',
+	RESPONDIDO: 'Resposta enviada',
+	RECUSADO: 'Pedido recusado',
+	RESPOSTA_REENVIADA: 'Resposta reenviada',
+}
+
+const CAMPO_POR_EXTENSO: Record<string, string> = {
+	nome: 'nome',
+	email: 'e-mail',
+	telefone: 'telefone',
+	endereco: 'endereço',
+}
+
+function historico(d: DetalheLido): ItemDoHistorico[] {
+	const { estado, respostaEmail } = d.pedido
+	const itens: ItemDoHistorico[] = d.historico.map((e, i) => {
+		const ultimo = i === d.historico.length - 1
+		const quando = diaMes(e.em)
+		const base = { id: e.id, rotulo: ROTULO_DO_EVENTO[e.tipo], quando }
+		switch (e.tipo) {
+			case 'ANALISE_INICIADA':
+				return { ...base, tom: estado === 'EM_ANALISE' ? 'atual' : 'feito' }
+			case 'PAUSADO':
+				return {
+					...base,
+					tom: estado === 'AGUARDANDO_TITULAR' && ultimo ? 'pausa' : 'feito',
+					texto: e.texto ?? undefined,
+				}
+			case 'COMENTARIO':
+				return {
+					...base,
+					rotulo: `Comentário de ${e.autor ?? 'alguém da equipe'}`,
+					tom: 'comentario',
+					texto: e.texto ?? undefined,
+				}
+			case 'DADOS_CORRIGIDOS': {
+				const campos = ((e.dados.campos as string[]) ?? []).map(c => CAMPO_POR_EXTENSO[c] ?? c)
+				return { ...base, rotulo: `Dados corrigidos: ${campos.join(', ')}`, tom: 'feito' }
+			}
+			case 'RESPONDIDO':
+			case 'RECUSADO':
+				return {
+					...base,
+					tom: respostaEmail === 'FALHOU' ? 'falha' : 'feito',
+					quando: respostaEmail === 'FALHOU' ? 'falhou' : quando,
+				}
+			default:
+				return { ...base, tom: 'feito' }
+		}
+	})
+	if (estado !== 'RESPONDIDO' && estado !== 'RECUSADO') {
+		if (!d.pedido.meioConfirmacao) {
+			itens.push({
+				id: 'identidade',
+				rotulo: 'Identidade confirmada',
+				quando: 'pendente',
+				tom: 'pendente',
+				icone: ShieldCheck,
+			})
+		}
+		itens.push({ id: 'resposta', rotulo: 'Resposta ao titular', quando: 'pendente', tom: 'pendente' })
+	}
+	return itens
+}
+
+/** A16 ligada à API: o detalhe, as ações do estado e os diálogos A16.1, A16.2, A16.4, A16.5 e A16.8. */
+export function PedidoDoTitularConectada({
+	id,
+	iniciais: suasIniciais,
+	aoRegistrar,
+}: {
+	id: string
+	iniciais: string
+	aoRegistrar?: () => void
+}) {
+	const leitura = useLeitura<DetalheLido>(`/hub/admin/pedidos-do-titular/${id}`)
+	const [dialogo, setDialogo] = useState<Dialogo>(null)
+	const [enviando, setEnviando] = useState(false)
+	const [erro, setErro] = useState<string>()
+	const [meio, setMeio] = useState<MeioDeConfirmacao | null>(null)
+	const [texto, setTexto] = useState('')
+	const [motivo, setMotivo] = useState<MotivoDaRecusa | null>(null)
+	const [complemento, setComplemento] = useState('')
+	const [canal, setCanal] = useState<CanalDaResposta | null>(null)
+	const [correcao, setCorrecao] = useState<DadosCorrigiveis | null>(null)
+
+	const navbar = {
+		iniciais: suasIniciais,
+		acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: aoRegistrar },
+	}
+	if (leitura.estado !== 'pronta')
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+
+	const d = leitura.dados
+	const p = d.pedido
+	const nome = d.titular.nome ?? 'Titular sem nome'
+	const titular = `${nome} · CPF ${d.titular.cpf}`
+
+	const abrir = (qual: Dialogo) => {
+		setErro(undefined)
+		setMeio(null)
+		setMotivo(null)
+		setComplemento('')
+		setCanal(null)
+		setTexto(qual === 'resposta' ? (d.respostaSugerida ?? '') : '')
+		setDialogo(qual)
+	}
+	const fechar = () => setDialogo(null)
+
+	/** POST numa ação do pedido; deu certo, fecha o diálogo e relê o detalhe. */
+	const agir = async (acao: string, corpo: object = {}) => {
+		setEnviando(true)
+		setErro(undefined)
+		try {
+			await chamarApi(`/titular/pedidos/${p.id}/${acao}`, { metodo: 'POST', corpo })
+			setDialogo(null)
+			setCorrecao(null)
+			leitura.recarregar()
+		} catch (falha) {
+			setErro(mensagem(falha))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	const valoresDaCorrecao: DadosCorrigiveis = correcao ?? {
+		nome: d.titular.nome ?? '',
+		email: d.titular.email ?? '',
+		telefone: d.titular.telefone ?? '',
+		endereco: d.titular.endereco ?? '',
+	}
+	/** Só o que mudou vai para a API; campo vazio não apaga dado. */
+	const salvarCorrecao = () => {
+		const atual = {
+			nome: d.titular.nome ?? '',
+			email: d.titular.email ?? '',
+			telefone: d.titular.telefone ?? '',
+			endereco: d.titular.endereco ?? '',
+		}
+		const mudou = Object.fromEntries(
+			(Object.keys(atual) as (keyof DadosCorrigiveis)[])
+				.filter(c => valoresDaCorrecao[c].trim() && valoresDaCorrecao[c] !== atual[c])
+				.map(c => [c, valoresDaCorrecao[c]]),
+		)
+		void agir('correcao', mudou)
+	}
+
+	const ultimaResposta = d.historico.findLast(e => e.tipo === 'RESPONDIDO' || e.tipo === 'RECUSADO')
+	const coluna =
+		p.estado === 'RESPONDIDO' || p.estado === 'RECUSADO' ? (
+			<RespostaEnviada
+				subtitulo={`Anexada ao pedido em ${p.encerradoEm ? diaMes(new Date(p.encerradoEm)) : ''} · ${
+					p.respostaCanal ? `entregue por ${p.respostaCanal.toLowerCase()}` : `para ${d.titular.email ?? ''}`
+				}`}
+				texto={ultimaResposta?.texto ?? ''}
+				falhou={p.respostaEmail === 'FALHOU'}
+			/>
+		) : p.tipo === 'CORRECAO' && p.estado === 'EM_ANALISE' ? (
+			<CorrecaoDeDados
+				valores={valoresDaCorrecao}
+				aviso={
+					d.titular.temProcessoAtivo
+						? 'O correspondente do processo será avisado: há processo ativo na Caixa. O aviso fica no histórico.'
+						: null
+				}
+				salvando={enviando && dialogo === null}
+				erro={dialogo === null ? erro : undefined}
+				aoMudar={(campo, valor) => setCorrecao({ ...valoresDaCorrecao, [campo]: valor })}
+				aoSalvar={salvarCorrecao}
+			/>
+		) : (
+			<DescricaoDoPedido
+				subtitulo={`Como chegou por ${CANAL_DO_PEDIDO[p.canal]}, nas palavras dele`}
+				descricao={p.descricao}
+				nota={
+					p.meioConfirmacao
+						? undefined
+						: 'Confirme a identidade antes de responder: pelo contato cadastrado ou conferindo um documento.'
+				}
+			/>
+		)
+
+	const todasAcoes = acoes(d, abrir, () => void agir('reenvio')).map(a =>
+		a.rotulo === 'Iniciar análise'
+			? { ...a, aoClicar: () => void agir('analise') }
+			: a.rotulo === 'Retomar'
+				? { ...a, aoClicar: () => void agir('retomada') }
+				: a,
+	)
+
+	const urgente = p.diasRestantes !== null && p.diasRestantes <= URGENTE_EM_DIAS
+
+	return (
+		<PedidoDoTitular
+			iniciais={suasIniciais}
+			aoRegistrar={aoRegistrar}
+			titular={{ iniciais: iniciais(nome) }}
+			titulo={`${TITULO_DO_PEDIDO[p.tipo]} · ${nome}`}
+			situacao={situacao(d)}
+			dados={[
+				`Recebido em ${diaMes(p.recebidoEm)} por ${CANAL_DO_PEDIDO[p.canal]}`,
+				`registrado por ${p.registradoPor ?? '—'}`,
+				p.meioConfirmacao ? IDENTIDADE_POR_EXTENSO[p.meioConfirmacao] : 'identidade ainda não conferida',
+			].join('  ·  ')}
+			acoes={todasAcoes}
+			pedido={[
+				{ rotulo: 'Tipo', valor: TIPO_DO_PEDIDO[p.tipo] },
+				{ rotulo: 'Canal', valor: CANAL_DO_PEDIDO[p.canal] },
+				{
+					rotulo: 'Identidade',
+					valor: p.meioConfirmacao ? MEIO_DE_CONFIRMACAO[p.meioConfirmacao] : 'Não conferida',
+					tom: p.meioConfirmacao ? undefined : 'apagado',
+				},
+				{ rotulo: 'Recebido em', valor: data(p.recebidoEm) },
+				{ rotulo: 'Prazo', valor: data(p.venceEm), tom: urgente ? 'danger' : undefined },
+				{ rotulo: 'Titular', valor: `${d.titular.ehLead ? 'Lead' : 'Cliente'} · CPF ${d.titular.cpf}` },
+			]}
+			historico={historico(d)}
+			aoComentar={() => abrir('comentario')}
+			dialogo={
+				dialogo === 'identidade' ? (
+					<ConfirmarIdentidade
+						titular={titular}
+						meio={meio}
+						confirmando={enviando}
+						erro={erro}
+						aoEscolher={setMeio}
+						aoCancelar={fechar}
+						aoConfirmar={() => void agir('identidade', { meio })}
+					/>
+				) : dialogo === 'pausa' ? (
+					<PausarPedido
+						titular={titular}
+						texto={texto}
+						aviso={`Hoje ${p.diasRestantes === 1 ? 'falta 1 dia' : `faltam ${p.diasRestantes ?? 0} dias`}. Ao retomar, o vencimento anda o tempo em que o pedido ficou parado.`}
+						pausando={enviando}
+						erro={erro}
+						aoEscrever={setTexto}
+						aoCancelar={fechar}
+						aoPausar={() => void agir('pausa', { texto })}
+					/>
+				) : dialogo === 'resposta' ? (
+					<ResponderPedido
+						titular={titular}
+						email={d.titular.email}
+						texto={texto}
+						canal={canal}
+						enviando={enviando}
+						erro={erro}
+						aoEscrever={setTexto}
+						aoEscolherCanal={setCanal}
+						aoCancelar={fechar}
+						aoEnviar={() => void agir('resposta', { texto, ...(canal ? { canal } : {}) })}
+					/>
+				) : dialogo === 'recusa' ? (
+					<RecusarPedido
+						titular={titular}
+						motivo={motivo}
+						complemento={complemento}
+						texto={texto}
+						soIdentidade={!p.meioConfirmacao || p.estado === 'AGUARDANDO_TITULAR'}
+						semEmail={!d.titular.email}
+						canal={canal}
+						aoEscolherCanal={setCanal}
+						recusando={enviando}
+						erro={erro}
+						aoEscolher={setMotivo}
+						aoComplementar={setComplemento}
+						aoEscrever={setTexto}
+						aoCancelar={fechar}
+						aoRecusar={() =>
+							void agir('recusa', {
+								motivo,
+								complemento,
+								texto,
+								...(canal ? { canal } : {}),
+							})
+						}
+					/>
+				) : dialogo === 'comentario' ? (
+					<ComentarPedido
+						titular={titular}
+						texto={texto}
+						comentando={enviando}
+						erro={erro}
+						aoEscrever={setTexto}
+						aoCancelar={fechar}
+						aoComentar={() => void agir('comentarios', { texto })}
+					/>
+				) : null
+			}
+		>
+			{coluna}
+		</PedidoDoTitular>
+	)
+}

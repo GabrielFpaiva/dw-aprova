@@ -2717,3 +2717,7 @@ button.dwhub-painel-acao {
 .dwhub-sugestoes li + li {
 	border-top: 1px solid var(--border-soft);
 }
+
+.dwhub-fundo-escurecido[data-topo="253"] {
+	padding-top: 253px;
+}

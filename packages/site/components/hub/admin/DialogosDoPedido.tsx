@@ -9,6 +9,7 @@ import {
 	type LucideIcon,
 	Mail,
 	MessageCircle,
+	MessageSquare,
 	MessageSquareText,
 	Pause,
 	Plus,
@@ -36,7 +37,7 @@ type TomDoIcone = 'navy' | 'warn' | 'green' | 'danger'
 
 interface CascaProps {
 	/** Onde o pen põe o diálogo (`data-topo`). */
-	topo: 79 | 107 | 161 | 199 | 203
+	topo: 79 | 107 | 161 | 199 | 203 | 253
 	icone: LucideIcon
 	tom: TomDoIcone
 	titulo: string
@@ -414,6 +415,10 @@ export function RecusarPedido(props: {
 	texto: string
 	/** Antes da identidade confirmada, ou com o prazo pausado, só vale "Identidade não confirmada". */
 	soIdentidade?: boolean
+	/** Titular sem e-mail: a recusa pede o canal por onde foi entregue (fora do pen, só nesse caso). */
+	semEmail?: boolean
+	canal?: CanalDaResposta | null
+	aoEscolherCanal?: (canal: CanalDaResposta) => void
 	recusando?: boolean
 	erro?: string
 	aoEscolher?: (motivo: MotivoDaRecusa) => void
@@ -437,7 +442,12 @@ export function RecusarPedido(props: {
 			primario={{
 				rotulo: props.recusando ? 'Recusando…' : 'Recusar e responder',
 				icone: Ban,
-				desabilitado: !props.motivo || !props.complemento.trim() || !props.texto.trim() || props.recusando,
+				desabilitado:
+					!props.motivo ||
+					!props.complemento.trim() ||
+					!props.texto.trim() ||
+					(props.semEmail && !props.canal) ||
+					props.recusando,
 				aoClicar: props.aoRecusar,
 			}}
 		>
@@ -454,8 +464,60 @@ export function RecusarPedido(props: {
 				value={props.complemento}
 				onChange={e => props.aoComplementar?.(e.target.value)}
 			/>
+			{props.semEmail ? (
+				<CampoDeEscolha
+					rotulo="Entregue por"
+					icone={MessageCircle}
+					opcoes={opcoesDe(CANAL_DA_RESPOSTA)}
+					vazio="Escolha o canal"
+					value={props.canal ?? ''}
+					onChange={e => props.aoEscolherCanal?.(e.target.value as CanalDaResposta)}
+				/>
+			) : null}
 			<AreaDeTexto
 				rotulo="Resposta ao titular"
+				icone={MessageSquareText}
+				altura={88}
+				value={props.texto}
+				onChange={e => props.aoEscrever?.(e.target.value)}
+			/>
+		</Casca>
+	)
+}
+
+// ── A16.8 ──────────────────────────────────────────────────────────────────────────────────
+
+/** A16.8 · Comentário interno (aF8MN): entra no histórico; o titular não vê. */
+export function ComentarPedido(props: {
+	titular: string
+	texto: string
+	comentando?: boolean
+	erro?: string
+	aoEscrever?: (texto: string) => void
+	aoCancelar?: () => void
+	aoComentar?: () => void
+}) {
+	return (
+		<Casca
+			topo={253}
+			icone={MessageSquare}
+			tom="navy"
+			titulo="Comentário interno"
+			subtitulo={props.titular}
+			erro={props.erro}
+			aoCancelar={props.aoCancelar}
+			primario={{
+				rotulo: props.comentando ? 'Comentando…' : 'Comentar',
+				icone: MessageSquare,
+				desabilitado: !props.texto.trim() || props.comentando,
+				aoClicar: props.aoComentar,
+			}}
+		>
+			<p className="dwhub-dialogo-explicacao">
+				Fica no histórico do atendimento. O titular não vê comentários internos.
+			</p>
+			<AreaDeTexto
+				rotulo="Comentário (obrigatório)"
 				icone={MessageSquareText}
 				altura={88}
 				value={props.texto}
