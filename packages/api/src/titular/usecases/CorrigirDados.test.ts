@@ -1,21 +1,29 @@
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { notificacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { ADMIN_ID, CORRESPONDENTE_ID, eventosDe, semearEquipeCompleta, TABELAS, truncar } from '@test/support'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	eventosDe,
+	semearEquipeCompleta,
+	TABELAS,
+	truncar,
+} from '@test/support'
 import { PedidoDoTitular } from '@titular/entities'
 import { CanalPedido, MeioConfirmacao, TipoEventoPedido, TipoPedido } from '@titular/enums'
 import { MockPedidoDoTitularRepository } from '@titular/repositories'
 import { CorrigirDados } from './CorrigirDados'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const codigo = (erro: unknown) => (erro as BaseError<string>).code
 
 describe('titular · CorrigirDados', () => {
@@ -60,7 +68,7 @@ describe('titular · CorrigirDados', () => {
 		const negociacao = Negociacao.criar({
 			clienteId: cliente.id.value,
 			unidadeId: '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03',
-			corretorId: '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f',
+			corretorId: CORRETOR_ID,
 			interesseId: '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d',
 			correspondenteId,
 		})
@@ -75,7 +83,7 @@ describe('titular · CorrigirDados', () => {
 		const id = await pedidoEmAnalise()
 		const saida = await corrigir(id, { email: ' Ana.Paula@DW.com ', endereco: 'Rua das Trincheiras, 100' })
 
-		expect(saida).toEqual({ campos: ['email', 'endereco'], correspondenteAvisado: false })
+		expect(saida).toEqual({ campos: ['email', 'endereco'], avisados: [] })
 		const lido = await clientes.findById(cliente.id.value)
 		expect(lido?.email).toBe('ana.paula@dw.com')
 		expect(lido?.endereco).toBe('Rua das Trincheiras, 100')
@@ -88,18 +96,28 @@ describe('titular · CorrigirDados', () => {
 		expect(tudo).not.toContain('Trincheiras')
 	})
 
-	it('com processo ativo e correspondente, avisa e registra o aviso', async () => {
+	it('com processo ativo, avisa o correspondente e o corretor e registra quem foi avisado', async () => {
 		await negociar(CORRESPONDENTE_ID)
 		const id = await pedidoEmAnalise()
 		const saida = await corrigir(id, { telefone: '(83) 98888-7777' })
 
-		expect(saida.correspondenteAvisado).toBe(true)
+		expect(saida.avisados).toEqual(['CORRESPONDENTE', 'CORRETOR'])
 		const ultimo = (await pedidos.eventos(id)).at(-1)
 		expect(ultimo?.tipo).toBe(TipoEventoPedido.AVISO_ENVIADO)
-		expect(ultimo?.dados).toEqual({ destinatarioId: CORRESPONDENTE_ID })
+		expect(ultimo?.dados).toEqual({
+			avisados: [
+				{ id: CORRESPONDENTE_ID, papel: 'CORRESPONDENTE' },
+				{ id: CORRETOR_ID, papel: 'CORRETOR' },
+			],
+		})
 
-		const avisos = await db.select().from(notificacao)
-		expect(avisos.map(a => [a.destinatarioId, a.tipo])).toEqual([[CORRESPONDENTE_ID, 'AVISO_LGPD']])
+		const avisos = await db.select().from(notificacao).orderBy(notificacao.destinatarioId)
+		expect(avisos.map(a => [a.destinatarioId, a.tipo]).sort()).toEqual(
+			[
+				[CORRESPONDENTE_ID, 'AVISO_LGPD'],
+				[CORRETOR_ID, 'AVISO_LGPD'],
+			].sort(),
+		)
 	})
 
 	it('negociação cancelada não avisa ninguém', async () => {
@@ -108,8 +126,9 @@ describe('titular · CorrigirDados', () => {
 		await negociacoes.save(negociacao)
 		const id = await pedidoEmAnalise()
 
-		expect((await corrigir(id, { nome: 'Ana Paula Santos' })).correspondenteAvisado).toBe(false)
+		expect((await corrigir(id, { nome: 'Ana Paula Santos' })).avisados).toEqual([])
 		expect(await db.select().from(notificacao)).toEqual([])
+		expect((await pedidos.eventos(id)).map(e => e.tipo)).not.toContain(TipoEventoPedido.AVISO_ENVIADO)
 	})
 
 	it('nada mudou é erro, e não deixa rastro', async () => {

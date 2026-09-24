@@ -12,7 +12,7 @@ import {
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
@@ -215,26 +215,73 @@ const clienteSemContato: Regra = async (evento, _autor, tx) => {
 	}
 }
 
+export interface AvisadoDaCorrecao {
+	id: string
+	papel: 'CORRESPONDENTE' | 'CORRETOR' | 'ADMIN_GERAL'
+}
+
 /**
- * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
- * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
+ * Quem recebe o aviso da correção a pedido do titular (P.O., 5.2): o correspondente **e** o corretor
+ * da negociação ativa, os que estiverem ativos. Nenhum dos dois disponível, vai aos administradores
+ * gerais. Quem corrigiu não é avisado da própria ação — sai da lista aqui, e não só na derivação,
+ * porque o usecase grava no histórico do pedido quem foi avisado de fato.
+ *
+ * Mora aqui, e não na regra, porque o usecase precisa da lista **antes** de gravar o histórico; a
+ * regra só lê de `dados` o que ele decidiu.
  */
+export async function avisadosDaCorrecao(
+	negociacao: { correspondenteId: string | null; corretorId: string },
+	autorId: string,
+	tx: Transaction,
+): Promise<AvisadoDaCorrecao[]> {
+	const candidatos = [
+		...(negociacao.correspondenteId
+			? [{ id: negociacao.correspondenteId, papel: 'CORRESPONDENTE' as const }]
+			: []),
+		{ id: negociacao.corretorId, papel: 'CORRETOR' as const },
+	].filter(c => c.id !== autorId)
+	const ativos = candidatos.length
+		? await tx
+				.select({ id: usuario.id })
+				.from(usuario)
+				.where(
+					and(
+						inArray(
+							usuario.id,
+							candidatos.map(c => c.id),
+						),
+						eq(usuario.ativo, true),
+					),
+				)
+		: []
+	const daNegociacao = candidatos.filter(c => ativos.some(a => a.id === c.id))
+	if (daNegociacao.length > 0) return daNegociacao
+	return (await administradoresAtivos(tx))
+		.filter(id => id !== autorId)
+		.map(id => ({ id, papel: 'ADMIN_GERAL' as const }))
+}
+
 /**
- * A correção a pedido do titular com processo ativo: o correspondente precisa atualizar na Caixa o
- * que já mandou (P.O., 5.2). Diz quais campos, não os valores — ele abre o cliente para ver. Quem é
- * o correspondente o usecase já decidiu e gravou em `dados`; sem ele, ninguém é avisado.
+ * A correção a pedido do titular com processo ativo: quem está na negociação precisa atualizar na
+ * Caixa o que já mandou. Diz quais campos, não os valores — abre o cliente para ver. Os
+ * destinatários o usecase já resolveu (`avisadosDaCorrecao`) e gravou em `dados`; lista vazia,
+ * ninguém é avisado.
  */
 const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
-	const { campos, correspondenteId } = evento.dados as { campos: string[]; correspondenteId: string | null }
-	if (!correspondenteId) return null
+	const { campos, avisados } = evento.dados as { campos: string[]; avisados: string[] }
+	if (avisados.length === 0) return null
 	return {
 		tipo: 'AVISO_LGPD',
 		titulo: 'Dados do cliente corrigidos',
 		descricao: `${await nomeDoCliente(evento.clienteId, tx)}: ${listarCampos(campos)} corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.`,
-		destinatarios: await responsavelOuAdministradores(correspondenteId, tx),
+		destinatarios: avisados,
 	}
 }
 
+/**
+ * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
+ * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
+ */
 export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,

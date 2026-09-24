@@ -118,10 +118,10 @@ export const DADOS_POR_ACAO = {
 	pausar_pedido_titular: z.object({}),
 	retomar_pedido_titular: z.object({}),
 	comentar_pedido_titular: z.object({}),
-	/** Os nomes dos campos, nunca os valores. `correspondenteId` é quem a regra avisa (`AVISO_LGPD`). */
+	/** Os nomes dos campos, nunca os valores. `avisados`: os ids que a regra avisa (`AVISO_LGPD`). */
 	corrigir_dados_do_titular: z.object({
 		campos: z.array(z.string()),
-		correspondenteId: z.string().nullable(),
+		avisados: z.array(z.string()),
 	}),
 	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),

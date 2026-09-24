@@ -70,7 +70,7 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			pedido.confirmarIdentidade(MeioConfirmacao.CONTATO_CADASTRADO, CORRETOR_ID, AGORA)
 			pedido.iniciarAnalise(CORRETOR_ID, AGORA)
 			pedido.registrarCorrecao(['email'], CORRETOR_ID, AGORA)
-			pedido.registrarAviso(CORRETOR_ID, CORRETOR_ID, AGORA)
+			pedido.registrarAviso([{ id: CORRETOR_ID, papel: 'CORRETOR' }], CORRETOR_ID, AGORA)
 			await repository.save(pedido)
 			await repository.save(pedido)
 

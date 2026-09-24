@@ -3,12 +3,13 @@ import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
-import { Papel } from '@shared/auth/Papel'
+import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import { EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { ApplicationErrors } from '@titular/errors'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -26,16 +27,18 @@ export const CorrigirDadosInputSchema = z.object({
 
 export const CorrigirDadosOutputSchema = z.object({
 	campos: z.array(z.enum(['nome', 'email', 'telefone', 'endereco'])),
-	correspondenteAvisado: z.boolean(),
+	/** Os papéis de quem foi avisado: correspondente e corretor, ou os administradores no lugar deles. */
+	avisados: z.array(z.enum(['CORRESPONDENTE', 'CORRETOR', 'ADMIN_GERAL'])),
 })
 
 /**
  * A correção a pedido do titular (P.O., 5.1): nome, e-mail, telefone e endereço. CPF não — é a
  * identidade da pessoa no sistema.
  *
- * Com negociação ativa e correspondente atribuído, o correspondente é avisado (P.O., 5.2): o dado
- * pode já ter ido para a Caixa. O aviso é o `AVISO_LGPD` que a regra de `corrigir_dados_do_titular`
- * deriva do evento de auditoria, e fica registrado também no histórico do pedido.
+ * Com negociação ativa, o correspondente e o corretor dela são avisados (P.O., 5.2): o dado pode já
+ * ter ido para a Caixa. Nenhum dos dois disponível, vão os administradores (`avisadosDaCorrecao`). O
+ * aviso é o `AVISO_LGPD` que a regra de `corrigir_dados_do_titular` deriva do evento de auditoria, e
+ * fica no histórico do pedido só quando alguém foi avisado de fato.
  */
 @injectable()
 export class CorrigirDados extends Handler<
@@ -44,7 +47,7 @@ export class CorrigirDados extends Handler<
 > {
 	readonly name = 'corrigir_dados_do_titular'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = QUEM_ATENDE_O_TITULAR
 	readonly inputSchema = CorrigirDadosInputSchema
 	readonly outputSchema = CorrigirDadosOutputSchema
 
@@ -72,8 +75,17 @@ export class CorrigirDados extends Handler<
 			pedido.registrarCorrecao(campos, usuario.id)
 
 			const negociacao = await this.negociacoes.findAtivaDoCliente(cliente.id.value, tx)
-			const correspondenteId = negociacao?.correspondenteId?.value ?? null
-			if (correspondenteId) pedido.registrarAviso(correspondenteId, usuario.id)
+			const avisados = negociacao
+				? await avisadosDaCorrecao(
+						{
+							correspondenteId: negociacao.correspondenteId?.value ?? null,
+							corretorId: negociacao.corretorId.value,
+						},
+						usuario.id,
+						tx,
+					)
+				: []
+			pedido.registrarAviso(avisados, usuario.id)
 
 			await this.clientes.save(cliente, tx)
 			await this.pedidos.save(pedido, tx)
@@ -81,10 +93,10 @@ export class CorrigirDados extends Handler<
 				entidade: 'pedido_titular',
 				entidadeId: pedido.id.value,
 				clienteId: cliente.id.value,
-				dados: { campos, correspondenteId },
+				dados: { campos, avisados: avisados.map(a => a.id) },
 			})
 
-			return { campos, correspondenteAvisado: correspondenteId !== null }
+			return { campos, avisados: avisados.map(a => a.papel) }
 		})
 	}
 }

@@ -170,7 +170,7 @@ const ROTULO_DO_EVENTO: Record<TipoDeEvento, string> = {
 	RETOMADO: 'Prazo retomado',
 	COMENTARIO: 'Comentário',
 	DADOS_CORRIGIDOS: 'Dados corrigidos',
-	AVISO_ENVIADO: 'Correspondente avisado',
+	AVISO_ENVIADO: 'Aviso enviado',
 	RESPONDIDO: 'Resposta enviada',
 	RECUSADO: 'Pedido recusado',
 	RESPOSTA_REENVIADA: 'Resposta reenviada',
@@ -181,6 +181,24 @@ const CAMPO_POR_EXTENSO: Record<string, string> = {
 	email: 'e-mail',
 	telefone: 'telefone',
 	endereco: 'endereço',
+}
+
+const PAPEL_AVISADO: Record<string, string> = {
+	CORRESPONDENTE: 'correspondente',
+	CORRETOR: 'corretor',
+	ADMIN_GERAL: 'administração',
+}
+
+/** "Correspondente e corretor avisados", "Corretor avisado" — quem recebeu o aviso de fato. */
+function quemFoiAvisado(dados: Record<string, unknown>): string {
+	const papeis = [
+		...new Set(((dados.avisados as { papel: string }[]) ?? []).map(a => PAPEL_AVISADO[a.papel] ?? a.papel)),
+	]
+	const lista =
+		papeis.length > 1 ? `${papeis.slice(0, -1).join(', ')} e ${papeis.at(-1)}` : (papeis[0] ?? 'ninguém')
+	const frase = lista.charAt(0).toUpperCase() + lista.slice(1)
+	if (papeis.length === 1 && papeis[0] === 'administração') return 'Administração avisada'
+	return `${frase} ${papeis.length > 1 ? 'avisados' : 'avisado'}`
 }
 
 function historico(d: DetalheLido): ItemDoHistorico[] {
@@ -205,6 +223,8 @@ function historico(d: DetalheLido): ItemDoHistorico[] {
 					tom: 'comentario',
 					texto: e.texto ?? undefined,
 				}
+			case 'AVISO_ENVIADO':
+				return { ...base, rotulo: quemFoiAvisado(e.dados), tom: 'feito' }
 			case 'DADOS_CORRIGIDOS': {
 				const campos = ((e.dados.campos as string[]) ?? []).map(c => CAMPO_POR_EXTENSO[c] ?? c)
 				return { ...base, rotulo: `Dados corrigidos: ${campos.join(', ')}`, tom: 'feito' }

@@ -287,10 +287,18 @@ describe('PedidoDoTitular · correção, aviso e comentário', () => {
 		expect(erro(() => pedido().registrarCorrecao(['nome'], ADMIN, AGORA))).toBe('PEDIDO_EM_ESTADO_INVALIDO')
 	})
 
-	it('registra o aviso ao destinatário', () => {
+	it('registra quem foi avisado, com o papel', () => {
 		const p = emAnalise()
-		p.registrarAviso('4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71', ADMIN, AGORA)
-		expect(p.eventosNovos.at(-1)?.dados).toEqual({ destinatarioId: '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71' })
+		const avisados = [{ id: '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71', papel: 'CORRESPONDENTE' }]
+		p.registrarAviso(avisados, ADMIN, AGORA)
+		expect(p.eventosNovos.at(-1)?.dados).toEqual({ avisados })
+	})
+
+	it('sem destinatário não registra aviso nenhum', () => {
+		const p = emAnalise()
+		const antes = p.eventosNovos.length
+		p.registrarAviso([], ADMIN, AGORA)
+		expect(p.eventosNovos).toHaveLength(antes)
 	})
 
 	it('aceita comentário até em pedido encerrado', () => {

@@ -14,6 +14,7 @@ import {
 	processoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
+import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -326,7 +327,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			await db
 				.insert(preferenciaNotificacao)
 				.values({ usuarioId: CORRESPONDENTE_ID, tiposSemEmail: ['AVISO_LGPD'], frequencia: 'RESUMO_DIARIO' })
-			const dados = { campos: ['email', 'endereco'], correspondenteId: CORRESPONDENTE_ID }
+			const dados = { campos: ['email', 'endereco'], avisados: [CORRESPONDENTE_ID] }
 			const pendentes = await gravar(
 				'corrigir_dados_do_titular',
 				'pedido_titular',
@@ -346,10 +347,50 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(pendentes).toEqual([linhas[0]?.id as string])
 		})
 
-		it('sem correspondente, não avisa ninguém', async () => {
-			const dados = { campos: ['nome'], correspondenteId: null }
+		it('sem ninguém para avisar, não avisa', async () => {
+			const dados = { campos: ['nome'], avisados: [] }
 			await gravar('corrigir_dados_do_titular', 'pedido_titular', randomUUID(), dados, admin)
 			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	describe('quem recebe o aviso da correção', () => {
+		const negociacao: { correspondenteId: string | null; corretorId: string } = {
+			correspondenteId: CORRESPONDENTE_ID,
+			corretorId: CORRETOR_ID,
+		}
+		const avisados = (autorId: string, n = negociacao) =>
+			db.transaction(tx => avisadosDaCorrecao(n, autorId, tx))
+		const inativar = (id: string) => db.update(usuario).set({ ativo: false }).where(eq(usuario.id, id))
+
+		it('o correspondente e o corretor da negociação', async () => {
+			expect(await avisados(ADMIN_ID)).toEqual([
+				{ id: CORRESPONDENTE_ID, papel: 'CORRESPONDENTE' },
+				{ id: CORRETOR_ID, papel: 'CORRETOR' },
+			])
+		})
+
+		it('correspondente inativo: só o corretor', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			expect(await avisados(ADMIN_ID)).toEqual([{ id: CORRETOR_ID, papel: 'CORRETOR' }])
+		})
+
+		it('negociação sem correspondente: só o corretor', async () => {
+			expect(await avisados(ADMIN_ID, { correspondenteId: null, corretorId: CORRETOR_ID })).toEqual([
+				{ id: CORRETOR_ID, papel: 'CORRETOR' },
+			])
+		})
+
+		it('os dois inativos: os administradores gerais', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: 'ADMIN_GERAL' }])
+		})
+
+		it('quem corrigiu não é avisado da própria ação, nem como administrador', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			expect(await avisados(ADMIN_ID)).toEqual([])
 		})
 	})
 })

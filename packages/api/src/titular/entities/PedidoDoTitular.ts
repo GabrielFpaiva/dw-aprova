@@ -290,8 +290,19 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.anotar(TipoEventoPedido.DADOS_CORRIGIDOS, autorId, agora, null, { campos: [...campos] })
 	}
 
-	registrarAviso(destinatarioId: string, autorId: string, agora = new Date()): void {
-		this.anotar(TipoEventoPedido.AVISO_ENVIADO, autorId, agora, null, { destinatarioId })
+	/**
+	 * Quem foi avisado de fato, com o papel — é o que a A16 escreve ("Correspondente e corretor
+	 * avisados"). Sem destinatário não há evento: o histórico não diz que avisou ninguém.
+	 */
+	registrarAviso(
+		avisados: readonly { id: string; papel: string }[],
+		autorId: string,
+		agora = new Date(),
+	): void {
+		if (avisados.length === 0) return
+		this.anotar(TipoEventoPedido.AVISO_ENVIADO, autorId, agora, null, {
+			avisados: avisados.map(({ id, papel }) => ({ id, papel })),
+		})
 	}
 
 	responder(texto: string, entrega: EntregaDaResposta, autorId: string, agora = new Date()): void {
