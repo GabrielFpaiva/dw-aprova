@@ -9,10 +9,13 @@ import {
 	CORRETOR_ID,
 	criarCorrespondente,
 	criarDocumento,
+	criarEmpreendimento,
 	criarEvento,
+	criarNegociacao,
 	criarProcessoCompleto,
 	criarRetorno,
 	criarSimulacao,
+	criarUnidade,
 	diasAtras,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
@@ -293,6 +296,32 @@ describe('hub · C02 processo do correspondente', () => {
 				'PROCESSO_NAO_ENCONTRADO',
 				'PROCESSO_NAO_ENCONTRADO',
 			])
+		},
+		LENTO,
+	)
+
+	it(
+		'a lista de documentos do processo não traz os de outra negociação do mesmo cliente',
+		async () => {
+			const { c, n, p } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const antiga = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId: (await criarUnidade((await criarEmpreendimento()).id)).id,
+				corretorId: CORRETOR_ID,
+				etapa: 'CANCELADA',
+				encerradaEm: diasAtras(30, AGORA),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			await criarDocumento({ clienteId: c.id, negociacaoId: antiga.id, tipo: 'FGTS', situacao: 'APROVADO' })
+			await criarDocumento({ clienteId: c.id, negociacaoId: n.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
+			await criarDocumento({ clienteId: c.id, tipo: 'CONTRACHEQUE', situacao: 'AGUARDANDO_REVISAO' })
+
+			const { documentos } = await ler(p.id)
+
+			expect(documentos.map(d => d.tipo).sort()).toEqual(['CONTRACHEQUE', 'RG_CPF'])
 		},
 		LENTO,
 	)

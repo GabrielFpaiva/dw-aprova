@@ -1,5 +1,6 @@
 import { mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
+import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import {
 	type AcaoDoProcesso,
@@ -25,6 +26,9 @@ const DIA_MS = 24 * 60 * 60 * 1000
 const PENDENCIA_PARADA_MS = 3 * DIA_MS
 /** A C01 mostra as seis primeiras; o resto fica atrás do "Ver todos", que é a A07 recortada. */
 const LINHAS_DA_VISAO_GERAL = 6
+
+/** As etapas em que a negociação não está mais ativa, para o recorte do onboarding. */
+const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
 
 /** `db.execute` cru devolve timestamp como texto; o builder do Drizzle devolveria Date. */
 const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
@@ -219,8 +223,11 @@ export async function processoDoCorrespondente(
 			criado_em: string | Date
 			unidade: string
 			corretor: string
+			negociacao_id: string
+			negociacao_ativa: boolean
 		}>(sql`
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
+				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
 				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em,
 				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 				cor.nome as corretor
@@ -234,6 +241,15 @@ export async function processoDoCorrespondente(
 		`)
 	).rows
 	if (!p) return null
+
+	/**
+	 * Os documentos que este processo mostra: os da negociação dele e, com ela ativa, os do
+	 * onboarding do cliente — o mesmo recorte de `AcessoAoDocumento`. Documento de outra negociação
+	 * do mesmo cliente não é deste processo, e a C03 nem o abriria.
+	 */
+	const doProcesso = sql`(d.negociacao_id = ${p.negociacao_id}${
+		p.negociacao_ativa ? sql` or d.negociacao_id is null` : sql``
+	})`
 
 	const { etapas, quando } = await etapasDoProcesso(p.id, p.etapa, p.criado_em)
 
@@ -301,18 +317,19 @@ export async function processoDoCorrespondente(
 			situacao: SituacaoDeDocumentoLida
 			enviado_em: string | Date
 		}>(sql`
-			select distinct on (tipo) id, tipo, situacao, enviado_em from documento
-			where cliente_id = ${p.cliente_id} and situacao <> 'ENVIANDO'
-			order by tipo, enviado_em desc, tentativa desc
+			select distinct on (d.tipo) d.id, d.tipo, d.situacao, d.enviado_em from documento d
+			where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
+			order by d.tipo, d.enviado_em desc, d.tentativa desc
 		`)
 	).rows.map(d => ({ id: d.id, tipo: d.tipo, situacao: d.situacao, enviadoEm: data(d.enviado_em) as Date }))
 
 	const [docs] = (
 		await db.execute<{ quantidade: number; ultimo_anexado_por: string | null }>(sql`
 			select
-				(select count(*) from documento where cliente_id = ${p.cliente_id} and situacao <> 'ENVIANDO')::int as quantidade,
+				(select count(*) from documento d
+					where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso})::int as quantidade,
 				(select a.nome from documento d left join usuario a on a.id = d.anexado_por
-					where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO'
+					where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
 					order by d.enviado_em desc limit 1) as ultimo_anexado_por
 		`)
 	).rows
@@ -366,13 +383,17 @@ export async function documentoEmRevisao(
 			processo_id: string | null
 		}>(sql`
 			select d.id, d.tipo, d.situacao, coalesce(c.nome, 'Cliente sem nome') as cliente, a.nome as anexado_por,
-				d.origem, d.enviado_em, d.tamanho_bytes, d.nome_arquivo, d.tentativa,
-				-- A tentativa anterior é a do mesmo par (cliente, tipo, negociação) que conta a tentativa.
-				(select coalesce(ant.revisado_em, ant.updated_at) from documento ant
-					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo
-					and ant.negociacao_id is not distinct from d.negociacao_id
-					and ant.tentativa < d.tentativa and ant.situacao = 'DEVOLVIDO'
-					order by ant.tentativa desc limit 1) as anterior_devolvida_em,
+				d.origem, d.enviado_em, d.tamanho_bytes, d.nome_arquivo,
+				-- A tentativa conta as devoluções do mesmo cliente e tipo feitas antes deste documento —
+				-- em qualquer par, porque a correção do onboarding volta anexada na negociação (fase 1E).
+				(select count(*) from documento ant
+					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo and ant.id <> d.id
+					and ant.situacao = 'DEVOLVIDO'
+					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at)::int + 1 as tentativa,
+				(select max(coalesce(ant.revisado_em, ant.updated_at)) from documento ant
+					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo and ant.id <> d.id
+					and ant.situacao = 'DEVOLVIDO'
+					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at) as anterior_devolvida_em,
 				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
 					where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
 					order by p.criado_em desc limit 1) as processo_id
@@ -380,8 +401,19 @@ export async function documentoEmRevisao(
 			join cliente c on c.id = d.cliente_id
 			left join usuario a on a.id = d.anexado_por
 			where d.id = ${id} and d.situacao <> 'ENVIANDO'
-			and exists (
-				select 1 from negociacao n where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+			-- O recorte de AcessoAoDocumento: a negociação do documento é dele, ou, sem negociação
+			-- (onboarding), o cliente tem negociação ativa com ele.
+			and (
+				exists (
+					select 1 from negociacao n where n.id = d.negociacao_id and n.correspondente_id = ${correspondenteId}
+				)
+				or (
+					d.negociacao_id is null and exists (
+						select 1 from negociacao n
+						where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+							and n.etapa not in (${ENCERRADAS})
+					)
+				)
 			)
 		`)
 	).rows
