@@ -351,6 +351,14 @@ describe('notificação · derivada do evento de auditoria', () => {
 			)
 		})
 
+		/** Fase 1D: a sinalização "documentação anexada" é que entrega a leva ao correspondente. */
+		it('documento da negociação ainda sem correspondente espera a sinalização: ninguém é avisado', async () => {
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('confirmar_anexo', 'documento', doc, dados, corretor)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
 		it('correspondente inativo não deixa o documento sem revisor: vai para os administradores', async () => {
 			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
@@ -380,7 +388,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
 		})
 
-		it('sem negociação e com a do cliente encerrada, o correspondente dela não é avisado', async () => {
+		it('sem negociação e com a do cliente encerrada, o documento espera: ninguém é avisado', async () => {
 			await db.update(negociacao).set({
 				correspondenteId: CORRESPONDENTE_ID,
 				etapa: 'CANCELADA',
@@ -399,10 +407,10 @@ describe('notificação · derivada do evento de auditoria', () => {
 			)
 
 			const linhas = await notificacoes()
-			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+			expect(linhas).toEqual([])
 		})
 
-		it('sem negociação e sem correspondente na ativa, vai para os administradores e diz que veio do cliente', async () => {
+		it('sem negociação e sem correspondente na ativa, o documento espera: ninguém é avisado', async () => {
 			const doc = await semearDocumento(null)
 			await gravar(
 				'confirmar_documento_do_onboarding',
@@ -413,9 +421,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				true,
 			)
 
-			const [linha] = await notificacoes()
-			expect(linha?.destinatarioId).toBe(ADMIN_ID)
-			expect(linha?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+			expect(await notificacoes()).toEqual([])
 		})
 
 		it('pedido repetido não avisa de novo', async () => {
@@ -492,6 +498,47 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+	})
+
+	describe('documentação anexada (fase 1D)', () => {
+		it('avisa o correspondente atribuído, e leva ao processo', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const processoId = await semearProcesso()
+
+			await gravar(
+				'sinalizar_documentacao_anexada',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: true },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
+				[CORRESPONDENTE_ID, 'PROCESSO_ATRIBUIDO', 'processo_caixa', processoId],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Processo novo',
+				descricao: 'Thiago Souza · documentação anexada por Corretor de Teste',
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('correspondente inativo: vai para os administradores', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			const processoId = await semearProcesso()
+
+			await gravar(
+				'sinalizar_documentacao_anexada',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: false },
+				corretor,
+			)
+
+			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 	})
 

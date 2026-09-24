@@ -7,10 +7,11 @@ import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { db } from '@shared/db/drizzle'
-import { negociacao, processoCaixa } from '@shared/db/drizzle/schema'
+import { negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { DrizzleSolicitacaoRepository } from '@solicitacao/repositories'
 import { CLIENTE_ID, CORRETOR_ID, criarDocumento, OUTRO_CORRETOR } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { corretor, prepararFinanciamento } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { CancelarNegociacao } from './CancelarNegociacao'
@@ -78,5 +79,28 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 		const cancelada = (await env.ns.findById(env.n.id.value))?.etapa === EtapaNegociacao.CANCELADA
 		const vivo = await processos().findVivoDaNegociacao(env.n.id.value)
 		expect(cancelada && vivo !== null).toBe(false)
+	})
+
+	it('a sinalização avisa o correspondente, e o aviso abre o processo', async () => {
+		const { processoId } = await sinalizar()
+
+		const avisos = await db.select().from(notificacao).where(eq(notificacao.tipo, 'PROCESSO_ATRIBUIDO'))
+		expect(avisos.map(a => [a.destinatarioId, a.entidade, a.entidadeId])).toEqual([
+			[OUTRO_CORRETOR, 'processo_caixa', processoId],
+		])
+	})
+
+	/**
+	 * Decisão 7 (decidida em 24/09): sem correspondente disponível, a sinalização recusa e ninguém é
+	 * avisado — nem administrador, nem Dono. Contra as regras reais, no Postgres: nenhuma linha em
+	 * `notificacao`, de tipo nenhum.
+	 */
+	it('sem correspondente disponível: recusa, nada muda e ninguém é avisado', async () => {
+		await db.update(usuario).set({ disponivel: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+
+		expect((await erroDe(sinalizar())).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
+		expect((await env.ns.findById(env.n.id.value))?.correspondenteId).toBeNull()
+		expect(await processos().findVivoDaNegociacao(env.n.id.value)).toBeNull()
+		expect(await db.select().from(notificacao)).toEqual([])
 	})
 })

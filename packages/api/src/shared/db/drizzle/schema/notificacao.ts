@@ -25,6 +25,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 */
 	'AVISO_LGPD',
 	'CONSULTA_DE_CREDITO',
+	/**
+	 * Processo novo atribuído ao correspondente (fase 1D): a sinalização "documentação anexada" do
+	 * corretor. É o interruptor que sobrevive na C06, e desligável como os outros.
+	 */
+	'PROCESSO_ATRIBUIDO',
 ])
 
 /**
