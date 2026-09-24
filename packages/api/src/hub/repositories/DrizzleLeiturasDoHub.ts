@@ -889,7 +889,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					s.entrada::text, s.subsidio::text, s.valor_financiado::text, s.prazo_meses, s.parcela_estimada::text
 				from simulacao s join usuario u on u.id = s.registrada_por
 				where s.processo_id = ${id}
-				order by s.registrada_em desc limit 1
+				order by s.registrada_em desc, s.id desc limit 1
 			`)
 		).rows
 

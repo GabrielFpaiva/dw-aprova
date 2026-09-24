@@ -37,6 +37,7 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 		analise: z.object({ desdeEm: z.date().nullable(), ultimoRetornoEm: z.date().nullable() }),
 	}),
 	acoes: z.array(z.enum(ACOES_DO_PROCESSO)),
+	limiteDeArquivoMb: z.number(),
 	simulacoes: z.array(
 		z.object({
 			id: z.string(),

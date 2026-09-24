@@ -463,14 +463,16 @@ export interface LeadsDoCorretorLidos {
 }
 
 /**
- * A etapa de um cliente na carteira do corretor (B04): a mesma da A03 mais os três refinamentos
- * que o pen pede — ver `carteiraDe` em `DrizzleLeiturasDoCorretor`.
+ * A etapa de um cliente na carteira do corretor (B04): a mesma da A03 mais os refinamentos que o
+ * pen pede — ver `carteiraDe` em `DrizzleLeiturasDoCorretor`. `SIMULACAO_PRONTA` é da simulação por
+ * PDF (spec `2026-09-24-simulacao-pdf-caixa-design.md`, §5): o processo vivo está em `SIMULACAO`.
  */
 export const ETAPAS_DO_CLIENTE = [
 	...ETAPAS_COMERCIAIS,
 	'SEM_CONTATO',
 	'TROCA_SOLICITADA',
 	'DOCUMENTOS',
+	'SIMULACAO_PRONTA',
 ] as const
 export type EtapaDoCliente = (typeof ETAPAS_DO_CLIENTE)[number]
 
@@ -478,6 +480,7 @@ export type EtapaDoCliente = (typeof ETAPAS_DO_CLIENTE)[number]
 export const ABAS_DA_CARTEIRA_DO_CORRETOR = {
 	EM_NEGOCIACAO: [
 		'NEGOCIACAO_INICIADA',
+		'SIMULACAO_PRONTA',
 		'FINANCIAMENTO',
 		'PENDENCIA',
 		'TROCA_SOLICITADA',
@@ -578,10 +581,12 @@ export interface FinanciamentoDaNegociacaoLido {
 	processoId: string
 	correspondente: string | null
 	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
-	/** Decimais da última simulação; null quando ainda não houve uma. */
+	/** Decimais da simulação vigente; null quando ainda não houve uma. */
 	parcelaEstimada: string | null
 	entrada: string | null
 	atualizadoEm: Date
+	/** A vigente (`registrada_em desc, id desc`): "Ver PDF" e "Baixar PDF" chamam por ela. */
+	simulacao: { id: string; registradaEm: Date; temPdf: boolean } | null
 }
 
 /** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */
@@ -671,6 +676,8 @@ export interface ProcessoDoCorrespondenteLido {
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
 	}
 	acoes: AcaoDoProcesso[]
+	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
+	limiteDeArquivoMb: number
 	simulacoes: SimulacaoLida[]
 	retornos: {
 		id: string

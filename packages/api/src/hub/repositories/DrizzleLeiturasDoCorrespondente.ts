@@ -1,4 +1,5 @@
 import { mesCivil } from '@hub/objects'
+import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
@@ -271,7 +272,7 @@ export async function processoDoCorrespondente(
 				s.parcela_estimada::text
 			from simulacao s join usuario u on u.id = s.registrada_por
 			where s.processo_id = ${id}
-			order by s.registrada_em desc, s.id
+			order by s.registrada_em desc, s.id desc
 		`)
 	).rows.map((s, i) => ({
 		id: s.id,
@@ -355,6 +356,7 @@ export async function processoDoCorrespondente(
 			},
 		},
 		acoes: [...(ACOES_DA_ETAPA[p.etapa] ?? [])],
+		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,
 		retornos,
 		documentos,
