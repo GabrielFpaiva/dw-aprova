@@ -178,9 +178,59 @@ describe('titular · a cópia chega ao titular', () => {
 		expect(saida).toMatchObject({ regerada: false, envio: EnvioResposta.ENVIADO })
 		expect(email.enviados).toHaveLength(2)
 		expect(email.enviados[1]?.html).not.toBe(primeiro)
-		expect((await pedidos.eventos(id)).at(-1)?.tipo).toBe(TipoEventoPedido.LINK_REENVIADO)
+		expect((await pedidos.eventos(id)).at(-1)).toMatchObject({
+			tipo: TipoEventoPedido.LINK_REENVIADO,
+			dados: { envio: 'ENVIADO' },
+		})
 		const [auditado] = await eventosDe('reenviar_link_da_copia')
-		expect(auditado?.dados).toEqual({ regerada: false })
+		expect(auditado?.dados).toEqual({ regerada: false, envio: 'ENVIADO' })
+	})
+
+	/**
+	 * Review do Codex no #74: o reenvio que não chega ao titular não pode ficar no histórico como
+	 * "link reenviado". Ele é gravado depois do envio, com o resultado.
+	 */
+	it('reenviar o link com o e-mail fora do ar: o histórico grava o reenvio como falho', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await responder(id)
+
+		const saida = await new ReenviarLinkDaCopia(
+			pedidos,
+			clientes,
+			new RespostaAoTitular(new EmailQueFalha()),
+			...oficina(),
+		).execute({ id }, admin)
+
+		expect(saida.envio).toBe(EnvioResposta.FALHOU)
+		const reenvios = (await pedidos.eventos(id)).filter(e => e.tipo === TipoEventoPedido.LINK_REENVIADO)
+		expect(reenvios.map(e => e.dados)).toEqual([{ envio: 'FALHOU' }])
+		const [auditado] = await eventosDe('reenviar_link_da_copia')
+		expect(auditado?.dados).toEqual({ regerada: false, envio: 'FALHOU' })
+	})
+
+	it('reenviar o link com a assinatura falhando: também fica como falho, e nenhum e-mail sai', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await responder(id)
+		const enviadosAntes = email.enviados.length
+		const assinar = copias.urlAssinada.bind(copias)
+		copias.urlAssinada = async () => {
+			throw new Error('storage fora do ar')
+		}
+
+		try {
+			const saida = await reenviarLink(id)
+			expect(saida.envio).toBe(EnvioResposta.FALHOU)
+		} finally {
+			copias.urlAssinada = assinar
+		}
+
+		expect(email.enviados).toHaveLength(enviadosAntes)
+		expect((await pedidos.eventos(id)).at(-1)).toMatchObject({
+			tipo: TipoEventoPedido.LINK_REENVIADO,
+			dados: { envio: 'FALHOU' },
+		})
 	})
 
 	it('reenviar com a cópia vencida gera de novo antes de mandar', async () => {

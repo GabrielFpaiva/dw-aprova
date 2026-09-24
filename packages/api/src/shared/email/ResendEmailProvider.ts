@@ -37,7 +37,9 @@ export class ResendEmailProvider extends EmailProvider {
 				headers: {
 					authorization: `Bearer ${this.apiKey}`,
 					'content-type': 'application/json',
+					...(envio.idempotencia ? { 'idempotency-key': envio.idempotencia } : {}),
 				},
+				signal: envio.sinal,
 				body: JSON.stringify({
 					from: this.remetente,
 					to: envio.para,

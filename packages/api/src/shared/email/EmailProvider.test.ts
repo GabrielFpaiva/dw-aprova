@@ -43,4 +43,39 @@ describe('ResendEmailProvider', () => {
 			if (remetente !== undefined) process.env.RESEND_FROM_EMAIL = remetente
 		}
 	})
+
+	/** Review do Codex no #74: a chave de idempotência e o cancelamento chegam ao provedor. */
+	it('manda a chave de idempotência no cabeçalho e o sinal de cancelamento ao fetch', async () => {
+		const ambiente = { chave: process.env.RESEND_API_KEY, remetente: process.env.RESEND_FROM_EMAIL }
+		const fetchDeVerdade = globalThis.fetch
+		process.env.RESEND_API_KEY = 're_teste'
+		process.env.RESEND_FROM_EMAIL = 'hub@dw.com'
+		let pedido: RequestInit | undefined
+		globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+			pedido = init
+			return new Response('{}', { status: 200 })
+		}) as typeof fetch
+		const controle = new AbortController()
+
+		try {
+			await new ResendEmailProvider().enviar({
+				para: 'ana@dw.com',
+				assunto: 'x',
+				html: '<p>x</p>',
+				idempotencia: 'titular/p1/resposta/abc',
+				sinal: controle.signal,
+			})
+		} finally {
+			globalThis.fetch = fetchDeVerdade
+			// `process.env.X = undefined` gravaria a string "undefined": o que não existia volta a não existir.
+			if (ambiente.chave === undefined) delete process.env.RESEND_API_KEY
+			else process.env.RESEND_API_KEY = ambiente.chave
+			if (ambiente.remetente === undefined) delete process.env.RESEND_FROM_EMAIL
+			else process.env.RESEND_FROM_EMAIL = ambiente.remetente
+		}
+
+		const cabecalhos = (pedido?.headers ?? {}) as Record<string, string>
+		expect(cabecalhos['idempotency-key']).toBe('titular/p1/resposta/abc')
+		expect(pedido?.signal).toBe(controle.signal)
+	})
 })

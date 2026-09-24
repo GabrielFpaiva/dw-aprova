@@ -184,4 +184,86 @@ describe('titular · resposta ao titular', () => {
 		const { error } = await tryCatchAsync(reenviar)
 		expect(codigo(error)).toBe('REENVIO_SEM_FALHA')
 	})
+	/**
+	 * Review do Codex no #74: o reenvio de uma resposta que o provedor aceitou tarde não pode chegar
+	 * em dobro. A resposta e o reenvio dela são o mesmo envio lógico: a mesma chave de idempotência.
+	 */
+	it('o reenvio da mesma resposta usa a mesma chave de idempotência da primeira tentativa', async () => {
+		const id = await emAnalise(await titular(true))
+		const provedor = new EmailQueFalhaUmaVez()
+
+		await responder(id, provedor)
+		await new ReenviarResposta(
+			pedidos,
+			clientes,
+			new RespostaAoTitular(provedor),
+			new MockCopiaStorage(),
+			new SemLeituras(),
+			new MockMontadorDaCopia(),
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id }, admin)
+
+		const [primeira, reenvio] = provedor.tentativas
+		expect(primeira?.idempotencia).toStartWith(`titular/${id}/resposta/`)
+		expect(reenvio?.idempotencia).toBe(primeira?.idempotencia)
+		// A chave não carrega dado pessoal: só o pedido e um resumo do conteúdo.
+		expect(primeira?.idempotencia).not.toContain('ana@dw.com')
+	})
 })
+
+describe('titular · o envio da resposta não fica correndo solto', () => {
+	it('esgotado o tempo, a requisição ao provedor é cancelada, e o resultado é FALHOU', async () => {
+		const lento = new EmailQueSoTerminaCancelado()
+		const resposta = new RespostaAoTitular(lento)
+		resposta.limiteDoEnvioMs = 20
+
+		const resultado = await resposta.enviar({
+			para: 'ana@dw.com',
+			texto: 'Oi.',
+			idDoEnvio: 'titular/p1/resposta',
+		})
+
+		expect(resultado).toBe(EnvioResposta.FALHOU)
+		expect(lento.sinal?.aborted).toBe(true)
+	})
+
+	it('o mesmo conteúdo leva a mesma chave; outro destinatário ou outros links, outra chave', async () => {
+		const email = new MockEmailProvider()
+		const resposta = new RespostaAoTitular(email)
+		const base = { para: 'ana@dw.com', texto: 'Oi.', idDoEnvio: 'titular/p1/resposta' }
+		const links = { pdf: 'https://x/a', zip: 'https://x/b', validoAte: new Date('2026-09-27T12:00:00Z') }
+
+		await resposta.enviar(base)
+		await resposta.enviar(base)
+		await resposta.enviar({ ...base, para: 'ana.nova@dw.com' })
+		await resposta.enviar({ ...base, links })
+
+		const [um, dois, outroEmail, comLinks] = email.enviados.map(e => e.idempotencia)
+		expect(dois).toBe(um)
+		// Com a mesma chave e outro conteúdo, o Resend recusaria com 409: aqui a chave muda junto.
+		expect(outroEmail).not.toBe(um)
+		expect(comLinks).not.toBe(um)
+	})
+})
+
+/** Falha na primeira tentativa e entrega nas seguintes; guarda o que recebeu em cada uma. */
+class EmailQueFalhaUmaVez extends MockEmailProvider {
+	readonly tentativas: EnvioDeEmail[] = []
+	override async enviar(envio: EnvioDeEmail): Promise<void> {
+		this.tentativas.push(envio)
+		if (this.tentativas.length === 1) throw new Error('Resend fora do ar')
+		return super.enviar(envio)
+	}
+}
+
+/** Um provedor que não responde: a requisição só termina quando é cancelada. */
+class EmailQueSoTerminaCancelado extends EmailProvider {
+	sinal: AbortSignal | undefined
+	async enviar(envio: EnvioDeEmail): Promise<void> {
+		this.sinal = envio.sinal
+		await new Promise<never>((_, rejeitar) => {
+			envio.sinal?.addEventListener('abort', () => rejeitar(new Error('cancelado')))
+		})
+	}
+}
