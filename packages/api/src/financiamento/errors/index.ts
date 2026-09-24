@@ -4,6 +4,8 @@ export type DomainErrors =
 	| 'SIMULACAO_INVALIDA'
 	| 'RETORNO_NAO_ADMITE_RESOLUCAO'
 export type ApplicationErrors =
+	/** O arquivo não é o PDF do simulador da Caixa: sem o título, ou com texto em mais de uma página. */
+	| 'PDF_NAO_RECONHECIDO'
 	| 'PROCESSO_NAO_ENCONTRADO'
 	| 'PROCESSO_JA_ABERTO'
 	| 'NEGOCIACAO_NAO_ENCONTRADA'
