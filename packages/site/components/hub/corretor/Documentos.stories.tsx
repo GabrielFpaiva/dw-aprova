@@ -15,6 +15,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 		cliente: 'Ana Paula Santos',
 		resumo: '7 de 9 aprovados pelo correspondente',
 		prazo: 'Acesso ativo enquanto a negociação estiver aberta',
+		limiteDeArquivoMb: 10,
 		tipoEscolhido: 'Comprovante de residência',
 		arquivo: null,
 		documentos: [

@@ -12,8 +12,9 @@ const meta: Meta<typeof RegrasOperacionais> = {
 			processoParadoDias: '10',
 			clienteSemContatoDias: '7',
 			acessoAposFimDias: '30',
+			limiteDeArquivoMb: '10',
 		},
-		fixos: { prazoExigenciaDias: 5, tamanhoMaximoMb: 10 },
+		fixos: { prazoExigenciaDias: 5 },
 		distribuicao: {
 			correspondenteAutomatico: true,
 			corretorTrocaCorrespondente: false,
@@ -40,6 +41,7 @@ export const G05Conflito: Story = {
 			processoParadoDias: '12',
 			clienteSemContatoDias: '7',
 			acessoAposFimDias: '30',
+			limiteDeArquivoMb: '10',
 		},
 		podeSalvar: true,
 		retorno: {

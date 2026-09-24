@@ -62,6 +62,8 @@ interface DocumentosLidos {
 	}[]
 	aprovados: number
 	exigidos: number
+	/** O tamanho máximo por arquivo que vale agora, em MB (G05). */
+	limiteDeArquivoMb: number
 }
 
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
@@ -116,7 +118,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
-	const { cliente, itens, aprovados, exigidos } = leitura.dados
+	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb } = leitura.dados
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
@@ -206,6 +208,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			iniciais={iniciais}
 			cliente={cliente.nome}
 			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+			limiteDeArquivoMb={limiteDeArquivoMb}
 			prazo={
 				expirado
 					? 'Alguns documentos já saíram do seu acesso'

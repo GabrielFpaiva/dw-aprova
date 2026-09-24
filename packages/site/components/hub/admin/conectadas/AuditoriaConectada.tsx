@@ -59,15 +59,19 @@ const NOME_DO_PRAZO: Record<string, string> = {
 	processoParadoDias: 'processo parado',
 	clienteSemContatoDias: 'cliente sem contato',
 	acessoAposFimDias: 'acesso do corretor após o fim',
+	limiteDeArquivoMb: 'tamanho máximo por arquivo',
 }
 
-/** "processo parado 10 → 14 dias": só os prazos que mudaram, como a auditoria grava. */
+/** A unidade de cada valor da G05: os prazos são dias; o tamanho por arquivo, MB. */
+const unidadeDe = (campo: string) => (campo === 'limiteDeArquivoMb' ? 'MB' : 'dias')
+
+/** "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. */
 function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
 	const antes = dados.antes as Record<string, number> | undefined
 	const depois = dados.depois as Record<string, number> | undefined
 	if (!antes || !depois) return undefined
 	return Object.keys(depois)
-		.map(campo => `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} dias`)
+		.map(campo => `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} ${unidadeDe(campo)}`)
 		.join(', ')
 }
 
