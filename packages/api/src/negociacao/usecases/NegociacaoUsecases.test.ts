@@ -173,16 +173,16 @@ describe('negociacao · usecases', () => {
 		expect(erro.code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
 	})
 
-	/** Decisão 9 do plano da 1D: o administrador geral não opera o financiamento. */
-	it('pelo financiamento, o administrador geral não avança mais', async () => {
+	/** Decisão 9 do plano da 1D: quem vê tudo não opera o financiamento — hoje, o Dono. */
+	it('pelo financiamento, o Dono não avança', async () => {
 		await levarAoFinanciamento()
-		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+		const dono = { usuario: { id: OUTRO_CORRETOR, email: 'dono@dw.com', papel: Papel.DONO } }
 
 		const erro = await erroDe(
 			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 				negociacaoId,
 				EtapaNegociacao.CONTRATO_ASSINADO,
-				admin,
+				dono,
 			),
 		)
 

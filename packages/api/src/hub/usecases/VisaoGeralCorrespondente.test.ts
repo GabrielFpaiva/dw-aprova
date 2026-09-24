@@ -21,7 +21,7 @@ import { VisaoGeralCorrespondente } from './VisaoGeralCorrespondente'
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 /** Banco remoto: semear uma dúzia de linhas passa dos 5 s padrão. */
 const LENTO = 60_000
 const AGORA = new Date('2026-09-22T15:00:00-03:00')
@@ -132,7 +132,7 @@ describe('hub · C01 visão geral do correspondente', () => {
 				total: 0,
 				processos: [],
 			})
-			expect(await erroDe(ler(admin))).toMatchObject({ code: 'NAO_AUTORIZADO' })
+			expect(await erroDe(ler(dono))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 		},
 		LENTO,
 	)
