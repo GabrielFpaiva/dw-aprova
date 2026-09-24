@@ -21,6 +21,15 @@
  * Roda os usecases in-process, com um container tsyringe montado à mão (nada de `TestBed`,
  * que faz `TRUNCATE` — aqui o banco é o remoto compartilhado e os dados são para ficar).
  *
+ * **Só age como o correspondente de teste.** A sinalização escolhe por menor carga, com sorteio no
+ * empate. Antes de sinalizar, o script lê os candidatos e a carga pelas mesmas portas de
+ * `EscolherCorrespondente` e aborta se o correspondente de teste não for o único com a menor carga.
+ * Depois de sinalizar, confere quem ficou com a negociação e para ali se não for ele. O script
+ * nunca conduz o processo de outro correspondente.
+ *
+ * Pré-requisito: a migration `0033_processo_atribuido` (valor `PROCESSO_ATRIBUIDO` do enum
+ * `tipo_notificacao`) aplicada no banco. Sem ela, o aviso que a sinalização grava falha.
+ *
  * Uso, a partir de `packages/api`:
  *   bun --env-file=../../.env scripts/seed-demo-correspondente.ts
  */
@@ -36,7 +45,7 @@ import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
 import { ConfirmarAnexo, IniciarAnexo } from '@documento/usecases'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
-import { UsuarioRepository } from '@equipe/repositories'
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { CriarEmpreendimento, CriarUnidade } from '@estoque/usecases'
@@ -188,31 +197,25 @@ async function main() {
 	const processos = repositorio(ProcessoCaixaRepository)
 	const vivo = await processos.findVivoDaNegociacao(negociacaoId)
 	let processoCaixaId: string
-	let correspondenteId: string
 	if (vivo) {
 		processoCaixaId = vivo.id.value
 		const atribuido = (await negociacoes.findById(negociacaoId))?.correspondenteId?.value
-		if (!atribuido) throw new Error(`processo ${processoCaixaId} vivo com negociação sem correspondente`)
-		correspondenteId = atribuido
-		console.log(`processo Caixa reaproveitado: ${processoCaixaId} (correspondente ${correspondenteId})`)
+		exigirCorrespondenteDeTeste(atribuido, `o processo ${processoCaixaId}, já aberto,`)
+		console.log(`processo Caixa reaproveitado: ${processoCaixaId}`)
 	} else {
+		await exigirQueASinalizacaoEscolhaOCorrespondenteDeTeste(negociacaoId)
 		const sinalizar = container.resolve(SinalizarDocumentacaoAnexada)
-		;({ processoId: processoCaixaId, correspondenteId } = await sinalizar.execute(
-			{ id: negociacaoId },
-			ctxCorretor,
-		))
-		console.log(`documentação sinalizada: processo ${processoCaixaId}, correspondente ${correspondenteId}`)
-	}
-	if (correspondenteId !== CORRESPONDENTE_TESTE_ID) {
-		console.warn(
-			`o rodízio escolheu ${correspondenteId}, não o correspondente de teste — a demo segue com quem foi escolhido.`,
+		const saida = await sinalizar.execute({ id: negociacaoId }, ctxCorretor)
+		processoCaixaId = saida.processoId
+		console.log(
+			`documentação sinalizada: processo ${processoCaixaId}, correspondente ${saida.correspondenteId}`,
 		)
+		// Cinto e suspensório: a leitura de cima não trava nada, e a carga pode ter mudado até a escolha.
+		exigirCorrespondenteDeTeste(saida.correspondenteId, `a sinalização (processo ${processoCaixaId})`)
 	}
 
-	const correspondente = await repositorio(UsuarioRepository).findById(correspondenteId)
-	if (!correspondente) throw new Error(`correspondente ${correspondenteId} não existe em usuario`)
 	const ctxCorrespondente: ExecutionContext = {
-		usuario: { id: correspondenteId, email: correspondente.email, papel: Papel.CORRESPONDENTE },
+		usuario: { id: CORRESPONDENTE_TESTE_ID, email: CORRESPONDENTE_TESTE_EMAIL, papel: Papel.CORRESPONDENTE },
 	}
 
 	// 9. O trabalho do correspondente, a partir da etapa em que o processo estiver: simulação,
@@ -240,11 +243,53 @@ async function main() {
 	console.log(`documento:      ${documentoId}  ->  /dwhub/documentos/${documentoId}`)
 
 	// --- Verificação via API HTTP real (best-effort) ----------------------------------------
-	if (correspondenteId === CORRESPONDENTE_TESTE_ID) {
-		await verificarViaHttp(processoCaixaId, documentoId)
-	} else {
-		console.warn(
-			'verificação HTTP pulada: ela entra com o correspondente de teste, que não recebeu o processo',
+	await verificarViaHttp(processoCaixaId, documentoId)
+}
+
+/**
+ * O script só conduz o processo como o correspondente de teste. Qualquer outro recebeu o processo
+ * de verdade, e agir por ele seria trabalhar a fila de outra pessoa.
+ */
+function exigirCorrespondenteDeTeste(correspondenteId: string | undefined, onde: string): void {
+	if (correspondenteId === CORRESPONDENTE_TESTE_ID) return
+	throw new Error(
+		`${onde} ficou com o correspondente ${correspondenteId ?? '(nenhum)'}, não com o de teste ` +
+			`(${CORRESPONDENTE_TESTE_ID}). O script para aqui e não conduz o processo de outro correspondente.`,
+	)
+}
+
+/**
+ * Antes de sinalizar, prevê a escolha. A negociação que já tem correspondente ativo e disponível
+ * fica com ele; sem um, ou com um que saiu, `EscolherCorrespondente` sorteia entre os de menor
+ * carga. Lê os candidatos e a carga pelas mesmas portas que ele (`findCorrespondentesDisponiveis`
+ * e `contarAbertosPorCorrespondente`) e aborta, antes de qualquer escrita, se o correspondente de
+ * teste não for o único com a menor carga.
+ */
+async function exigirQueASinalizacaoEscolhaOCorrespondenteDeTeste(negociacaoId: string): Promise<void> {
+	const candidatos = (await repositorio(UsuarioRepository).findCorrespondentesDisponiveis()).map(
+		pessoa => pessoa.id.value,
+	)
+	const atual = (await repositorio(NegociacaoRepository).findById(negociacaoId))?.correspondenteId?.value
+	if (atual && candidatos.includes(atual)) {
+		exigirCorrespondenteDeTeste(atual, `a negociação ${negociacaoId}`)
+		return
+	}
+
+	if (!candidatos.includes(CORRESPONDENTE_TESTE_ID)) {
+		throw new Error(
+			`o correspondente de teste (${CORRESPONDENTE_TESTE_ID}) não está entre os disponíveis — abortado antes de sinalizar`,
+		)
+	}
+	const carga = await repositorio(ProcessosDoCorrespondente).contarAbertosPorCorrespondente(candidatos)
+	const doTeste = carga.get(CORRESPONDENTE_TESTE_ID) ?? 0
+	const empatadosOuMenores = candidatos.filter(
+		id => id !== CORRESPONDENTE_TESTE_ID && (carga.get(id) ?? 0) <= doTeste,
+	)
+	if (empatadosOuMenores.length > 0) {
+		const lista = empatadosOuMenores.map(id => `${id} (${carga.get(id) ?? 0})`).join(', ')
+		throw new Error(
+			`o correspondente de teste tem carga ${doTeste} e não é o único com a menor: ${lista}. ` +
+				'A sinalização poderia escolher outro — abortado antes de sinalizar.',
 		)
 	}
 }
