@@ -36,6 +36,16 @@ const toEntity = (row: Row): PedidoDoTitular =>
 		respostaCanal: row.respostaCanal as CanalResposta | null,
 		registradoPor: row.registradoPor,
 		encerradoEm: row.encerradoEm,
+		/** O CHECK `pedido_titular_copia_inteira` garante as quatro juntas; basta olhar uma. */
+		copia:
+			row.copiaChavePdf && row.copiaChaveZip && row.copiaGeradaEm && row.copiaExpiraEm
+				? {
+						chavePdf: row.copiaChavePdf,
+						chaveZip: row.copiaChaveZip,
+						geradaEm: row.copiaGeradaEm,
+						expiraEm: row.copiaExpiraEm,
+					}
+				: null,
 	})
 
 @injectable()
@@ -58,8 +68,16 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 	async save(pedido: PedidoDoTitular, tx?: Transaction): Promise<void> {
 		if (!tx) return db.transaction(t => this.save(pedido, t))
 
-		const { id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, ...mutaveis } = pedido.props()
-		const valores = { ...mutaveis, updatedAt: new Date() }
+		const { id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, copia, ...mutaveis } =
+			pedido.props()
+		const valores = {
+			...mutaveis,
+			copiaChavePdf: copia?.chavePdf ?? null,
+			copiaChaveZip: copia?.chaveZip ?? null,
+			copiaGeradaEm: copia?.geradaEm ?? null,
+			copiaExpiraEm: copia?.expiraEm ?? null,
+			updatedAt: new Date(),
+		}
 		await tx
 			.insert(pedidoTitular)
 			.values({ id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, ...valores })

@@ -7,6 +7,7 @@ import {
 	ENVIO_ESQUECIDO_MS,
 	EnvioResposta,
 	EstadoPedido,
+	GUARDA_DA_COPIA_DIAS,
 	MeioConfirmacao,
 	MotivoRecusa,
 	TipoEventoPedido,
@@ -354,5 +355,108 @@ describe('PedidoDoTitular · restore', () => {
 	it('devolve o que recebeu', () => {
 		const p = emAnalise()
 		expect(PedidoDoTitular.restore(p.props()).props()).toEqual(p.props())
+	})
+})
+
+describe('PedidoDoTitular · cópia dos dados', () => {
+	const gerada = {
+		chavePdf: 'copia/p/1.pdf',
+		chaveZip: 'copia/p/1.zip',
+		secoes: 12,
+		arquivos: 3,
+		bytes: 2048,
+	}
+
+	it('gera a cópia só em pedido de cópia em análise, guardada por 7 dias', () => {
+		expect(erro(() => emAnalise(TipoPedido.CORRECAO).registrarCopia(gerada, ADMIN, AGORA))).toBe(
+			'COPIA_EM_PEDIDO_DE_OUTRO_TIPO',
+		)
+		expect(erro(() => pedido(TipoPedido.COPIA).registrarCopia(gerada, ADMIN, AGORA))).toBe(
+			'PEDIDO_EM_ESTADO_INVALIDO',
+		)
+
+		const p = emAnalise(TipoPedido.COPIA)
+		p.registrarCopia(gerada, ADMIN, AGORA)
+		expect(p.copiaViva(AGORA)).toEqual({
+			chavePdf: 'copia/p/1.pdf',
+			chaveZip: 'copia/p/1.zip',
+			geradaEm: AGORA,
+			expiraEm: depois(GUARDA_DA_COPIA_DIAS * DIA),
+		})
+		const evento = p.eventosNovos.at(-1)
+		expect(evento?.tipo).toBe(TipoEventoPedido.COPIA_GERADA)
+		expect(evento?.dados).toEqual({ secoes: 12, arquivos: 3, bytes: 2048 })
+		expect(evento?.texto).toBeNull()
+	})
+
+	it('a resposta de um pedido de cópia exige a cópia viva', () => {
+		const p = emAnalise(TipoPedido.COPIA)
+		expect(erro(() => p.responder('segue', { canal: null }, ADMIN, AGORA))).toBe('COPIA_NAO_GERADA')
+
+		p.registrarCopia(gerada, ADMIN, AGORA)
+		const vencida = depois(GUARDA_DA_COPIA_DIAS * DIA)
+		expect(erro(() => p.responder('segue', { canal: null }, ADMIN, vencida))).toBe('COPIA_EXPIRADA')
+
+		p.responder('segue', { canal: null }, ADMIN, depois(HORA))
+		expect(p.estado).toBe(EstadoPedido.RESPONDIDO)
+	})
+
+	it('gerar de novo substitui a anterior e devolve as chaves velhas para apagar', () => {
+		const p = emAnalise(TipoPedido.COPIA)
+		p.registrarCopia(gerada, ADMIN, AGORA)
+		const antigas = p.registrarCopia(
+			{ ...gerada, chavePdf: 'copia/p/2.pdf', chaveZip: 'copia/p/2.zip' },
+			ADMIN,
+			depois(HORA),
+		)
+		expect(antigas).toEqual({ chavePdf: 'copia/p/1.pdf', chaveZip: 'copia/p/1.zip' })
+		expect(p.copiaViva(depois(HORA))?.chavePdf).toBe('copia/p/2.pdf')
+	})
+
+	it('respondido, gera de novo quando a cópia expirou, e só então', () => {
+		const p = emAnalise(TipoPedido.COPIA)
+		p.registrarCopia(gerada, ADMIN, AGORA)
+		p.responder('segue', { canal: null }, ADMIN, AGORA)
+		expect(erro(() => p.registrarCopia(gerada, ADMIN, depois(HORA)))).toBe('PEDIDO_EM_ESTADO_INVALIDO')
+		p.registrarCopia(gerada, ADMIN, depois(GUARDA_DA_COPIA_DIAS * DIA))
+		expect(p.copiaViva(depois(GUARDA_DA_COPIA_DIAS * DIA))).not.toBeNull()
+	})
+
+	it('link reenviado e link copiado entram no histórico sem URL', () => {
+		const p = emAnalise(TipoPedido.COPIA)
+		p.registrarCopia(gerada, ADMIN, AGORA)
+		p.registrarLinkCopiado(ADMIN, AGORA)
+		expect(p.eventosNovos.at(-1)).toMatchObject({
+			tipo: TipoEventoPedido.LINK_COPIADO,
+			texto: null,
+			dados: { canal: 'TELEFONE' },
+		})
+		p.responder('segue', { canal: CanalResposta.TELEFONE }, ADMIN, AGORA)
+		p.registrarLinkReenviado(ADMIN, AGORA)
+		expect(p.eventosNovos.at(-1)?.tipo).toBe(TipoEventoPedido.LINK_REENVIADO)
+		expect(erro(() => emAnalise(TipoPedido.COPIA).registrarLinkCopiado(ADMIN, AGORA))).toBe(
+			'COPIA_NAO_GERADA',
+		)
+	})
+
+	it('a rotina expira a cópia vencida, sem autor, e ignora a que ainda vale', () => {
+		const p = emAnalise(TipoPedido.COPIA)
+		p.registrarCopia(gerada, ADMIN, AGORA)
+		expect(p.expirarCopia(depois(HORA))).toBeNull()
+
+		const expiradas = p.expirarCopia(depois(GUARDA_DA_COPIA_DIAS * DIA))
+		expect(expiradas).toEqual({ chavePdf: 'copia/p/1.pdf', chaveZip: 'copia/p/1.zip' })
+		expect(p.copiaViva(depois(GUARDA_DA_COPIA_DIAS * DIA))).toBeNull()
+		expect(p.eventosNovos.at(-1)).toMatchObject({ tipo: TipoEventoPedido.COPIA_EXPIRADA, autorId: null })
+		expect(PedidoDoTitular.restore(p.props()).props()).toEqual(p.props())
+	})
+
+	it('restore recusa cópia em pedido de outro tipo', () => {
+		const restaurar = () =>
+			PedidoDoTitular.restore({
+				...emAnalise(TipoPedido.CORRECAO).props(),
+				copia: { chavePdf: 'a', chaveZip: 'b', geradaEm: AGORA, expiraEm: depois(DIA) },
+			})
+		expect(erro(restaurar)).toBe('PEDIDO_CORROMPIDO')
 	})
 })

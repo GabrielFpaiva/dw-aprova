@@ -86,6 +86,21 @@ export const ESTADOS_PAUSAVEIS: ReadonlySet<EstadoPedido> = new Set([
 export const PRAZO_EM_DIAS = 15
 
 /**
+ * A cópia dos dados (entrega 2) fica no bucket de cópias por este tempo — o bastante para reenviar
+ * o link sem gerar de novo. Depois a rotina apaga. É a cópia que some, não o original.
+ */
+export const GUARDA_DA_COPIA_DIAS = 7
+
+/** Cada link assinado da cópia vale isto; reenviar gera outro, sem regerar o arquivo. */
+export const VALIDADE_DO_LINK_HORAS = 72
+
+/**
+ * Teto do `.zip` da cópia. O zip sobe em streaming e não fica inteiro na memória, mas se o stream
+ * não for honrado, este teto é o que impede a instância do Render de cair.
+ */
+export const MAXIMO_DA_COPIA_BYTES = 200 * 1024 * 1024
+
+/**
  * Resposta que continua `PENDENTE` depois disto ficou para trás: o envio tem 10 s
  * (`RespostaAoTitular.limiteDoEnvioMs`), e passado um minuto ninguém mais vai gravar o resultado —
  * a requisição caiu entre o commit e o envio. A partir daí o reenvio vale, como no `FALHOU`.
