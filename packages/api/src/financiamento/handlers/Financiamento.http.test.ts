@@ -92,6 +92,32 @@ describe('financiamento · HTTP e permissões', () => {
 		)
 		expect(publico.body).toMatchObject({ situacao: 'APROVADO', entrada: '10000.00' })
 	})
+	it('o PDF da simulação: a URL de envio e a leitura, com os erros do arquivo', async () => {
+		const id = await abrir()
+		const inicio = await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: 1000,
+		})
+		expect(inicio.status).toBe(201)
+		const { chave } = inicio.body as { chave: string }
+		expect(await chamar(`/processos-caixa/${id}/simulacoes/pdf/leitura`, { chave })).toEqual({
+			status: 409,
+			body: { error: 'PDF_NAO_ENVIADO' },
+		})
+		const deOutro = `simulacao/${crypto.randomUUID()}/${crypto.randomUUID()}.pdf`
+		expect(await chamar(`/processos-caixa/${id}/simulacoes/pdf/leitura`, { chave: deOutro })).toEqual({
+			status: 422,
+			body: { error: 'PDF_INVALIDO' },
+		})
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+					contentType: 'application/pdf',
+					tamanhoBytes: 11e6,
+				})
+			).status,
+		).toBe(422)
+	})
 	it('401/403/404/409/422 mapeiam falhas do fluxo', async () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)

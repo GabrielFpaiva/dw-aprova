@@ -6,6 +6,21 @@ export type DomainErrors =
 export type ApplicationErrors =
 	/** O arquivo não é o PDF do simulador da Caixa: sem o título, ou com texto em mais de uma página. */
 	| 'PDF_NAO_RECONHECIDO'
+	/**
+	 * O arquivo não serve: a chave não é deste processo (o PDF do cliente A nunca vira do cliente B),
+	 * o tipo não é PDF, o tamanho passa do teto, ou os bytes não começam por `%PDF-`.
+	 */
+	| 'PDF_INVALIDO'
+	/** A URL de envio foi pedida, mas o arquivo não chegou ao storage. */
+	| 'PDF_NAO_ENVIADO'
+	/** O mesmo arquivo já é de outra simulação: o "Salvar" foi repetido. */
+	| 'PDF_JA_USADO'
+	/** A simulação é de antes do PDF (até 24/09/2026) e não tem arquivo para baixar. */
+	| 'PDF_DA_SIMULACAO_INEXISTENTE'
+	/** A simulação aponta para um arquivo que sumiu do storage. */
+	| 'ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO'
+	/** O tamanho declarado passa do limite da G05. */
+	| 'ARQUIVO_ACIMA_DO_LIMITE'
 	| 'PROCESSO_NAO_ENCONTRADO'
 	| 'PROCESSO_JA_ABERTO'
 	| 'NEGOCIACAO_NAO_ENCONTRADA'

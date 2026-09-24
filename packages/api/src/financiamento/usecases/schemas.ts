@@ -9,7 +9,8 @@ export const EtapaOutput = z.object({ etapa: z.enum(EtapaProcesso) })
  * dinheiro e percentual chegam como texto decimal, e quem recusa valor mal formado é a entidade —
  * do mesmo jeito venha ele do leitor ou da mão, com `SIMULACAO_INVALIDA` e o `campo`.
  */
-const opcional = <T extends z.ZodType>(t: T) => t.nullable().default(null)
+/** Opcional no PDF: a C04 manda `null` quando o campo não tem valor. */
+const opcional = <T extends z.ZodType>(t: T) => t.nullable()
 export const ValoresInput = z.object({
 	valorAvaliacao: z.string(),
 	valorUnidade: z.string(),

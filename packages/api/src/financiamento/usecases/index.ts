@@ -1,5 +1,7 @@
 export * from './AbrirProcessoCaixa'
 export * from './AvancarEtapaBancaria'
+export * from './IniciarPdfDaSimulacao'
+export * from './LerPdfDaSimulacao'
 export * from './ListarPendencias'
 export * from './ListarProcessos'
 export * from './ObterMeuFinanciamento'

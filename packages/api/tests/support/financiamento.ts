@@ -10,6 +10,7 @@ import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { unidade, usuario } from '@shared/db/drizzle/schema'
+import { SHARED_REGISTRY } from '@shared/registry'
 import { eq } from 'drizzle-orm'
 import {
 	CLIENTE_ID,
@@ -80,7 +81,7 @@ export const pdfDoProcesso = (processoId: string, arquivoId: string = crypto.ran
 })
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
-		registries: [FINANCIAMENTO, NEGOCIACAO, ESTOQUE],
+		registries: [SHARED_REGISTRY, FINANCIAMENTO, NEGOCIACAO, ESTOQUE],
 		tables: TABELAS,
 	})
 	await bed.reset()

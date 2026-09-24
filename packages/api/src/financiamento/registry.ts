@@ -1,5 +1,10 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
+	LeitorDeSimulacaoCaixa,
+	MockLeitorDeSimulacaoCaixa,
+	UnpdfLeitorDeSimulacaoCaixa,
+} from './objects/leitor'
+import {
 	DrizzleProcessoCaixaRepository,
 	DrizzleRetornoCaixaRepository,
 	DrizzleSimulacaoRepository,
@@ -13,6 +18,8 @@ import {
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	IniciarPdfDaSimulacao,
+	LerPdfDaSimulacao,
 	ListarPendencias,
 	ListarProcessos,
 	ObterMeuFinanciamento,
@@ -26,6 +33,8 @@ import {
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirProcessoCaixa, instance: AbrirProcessoCaixa },
+	{ token: IniciarPdfDaSimulacao, instance: IniciarPdfDaSimulacao },
+	{ token: LerPdfDaSimulacao, instance: LerPdfDaSimulacao },
 	{ token: RegistrarSimulacao, instance: RegistrarSimulacao },
 	{ token: RegistrarEnvioACaixa, instance: RegistrarEnvioACaixa },
 	{ token: AvancarEtapaBancaria, instance: AvancarEtapaBancaria },
@@ -42,18 +51,23 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: ProcessoCaixaRepository, instance: MockProcessoCaixaRepository },
 		{ token: SimulacaoRepository, instance: MockSimulacaoRepository },
 		{ token: RetornoCaixaRepository, instance: MockRetornoCaixaRepository },
+		{ token: LeitorDeSimulacaoCaixa, instance: MockLeitorDeSimulacaoCaixa },
 		...usecases,
 	],
 	integration: [
 		{ token: ProcessoCaixaRepository, instance: DrizzleProcessoCaixaRepository },
 		{ token: SimulacaoRepository, instance: DrizzleSimulacaoRepository },
 		{ token: RetornoCaixaRepository, instance: DrizzleRetornoCaixaRepository },
+		// O leitor não tem rede nem banco: o de verdade serve à integração também.
+		{ token: LeitorDeSimulacaoCaixa, instance: UnpdfLeitorDeSimulacaoCaixa },
 		...usecases,
 	],
 	real: [
 		{ token: ProcessoCaixaRepository, instance: DrizzleProcessoCaixaRepository },
 		{ token: SimulacaoRepository, instance: DrizzleSimulacaoRepository },
 		{ token: RetornoCaixaRepository, instance: DrizzleRetornoCaixaRepository },
+		// O leitor não tem rede nem banco: o de verdade serve à integração também.
+		{ token: LeitorDeSimulacaoCaixa, instance: UnpdfLeitorDeSimulacaoCaixa },
 		...usecases,
 	],
 }

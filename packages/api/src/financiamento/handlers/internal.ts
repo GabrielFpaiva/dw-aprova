@@ -2,6 +2,8 @@ import type { RouteRegistrar } from '@shared/http/App'
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	IniciarPdfDaSimulacao,
+	LerPdfDaSimulacao,
 	ListarPendencias,
 	ListarProcessos,
 	ObterProcesso,
@@ -28,6 +30,11 @@ export const ERROS_FINANCIAMENTO = {
 	TRANSICAO_DE_NEGOCIACAO_INVALIDA: 422,
 	TRANSICAO_DE_UNIDADE_INVALIDA: 422,
 	UNIDADE_INDISPONIVEL: 409,
+	PDF_INVALIDO: 422,
+	PDF_NAO_RECONHECIDO: 422,
+	PDF_NAO_ENVIADO: 409,
+	PDF_JA_USADO: 409,
+	ARQUIVO_ACIMA_DO_LIMITE: 422,
 }
 export const rotasInternas: RouteRegistrar = rota => {
 	const opcoes = { erros: ERROS_FINANCIAMENTO }
@@ -35,6 +42,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/processos-caixa', ListarProcessos, opcoes)
 	rota.get('/processos-caixa/pendencias', ListarPendencias, opcoes)
 	rota.get('/processos-caixa/:id', ObterProcesso, opcoes)
+	/** Os passos 1 e 3 da C04: a URL de envio do PDF do simulador e a leitura dos campos dele. */
+	rota.post('/processos-caixa/:id/simulacoes/pdf', IniciarPdfDaSimulacao, { ...opcoes, status: 201 })
+	rota.post('/processos-caixa/:id/simulacoes/pdf/leitura', LerPdfDaSimulacao, opcoes)
 	rota.post('/processos-caixa/:id/simulacoes', RegistrarSimulacao, { ...opcoes, status: 201 })
 	rota.post('/processos-caixa/:id/envio', RegistrarEnvioACaixa, opcoes)
 	rota.patch('/processos-caixa/:id/etapa', AvancarEtapaBancaria, opcoes)
