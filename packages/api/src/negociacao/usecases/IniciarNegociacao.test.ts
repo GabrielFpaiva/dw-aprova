@@ -2,9 +2,6 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { Usuario } from '@equipe/entities'
-import { MockProcessosDoCorrespondente, MockUsuarioRepository } from '@equipe/repositories'
-import { EscolherCorrespondente } from '@equipe/usecases'
 import { Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
 import { MockUnidadeRepository } from '@estoque/repositories'
@@ -33,8 +30,6 @@ describe('IniciarNegociacao', () => {
 	let interesses: MockInteresseRepository
 	let unidades: MockUnidadeRepository
 	let clientes: MockClienteRepository
-	let usuarios: MockUsuarioRepository
-	let processos: MockProcessosDoCorrespondente
 	let clienteId: string
 	let unidadeId: string
 
@@ -55,8 +50,7 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () =>
-		new IniciarNegociacao(negociacoes, interesses, unidades, new EscolherCorrespondente(usuarios, processos))
+	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
@@ -65,8 +59,6 @@ describe('IniciarNegociacao', () => {
 		interesses = new MockInteresseRepository()
 		unidades = new MockUnidadeRepository()
 		clientes = new MockClienteRepository()
-		usuarios = new MockUsuarioRepository()
-		processos = new MockProcessosDoCorrespondente()
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
 		await clientes.save(cliente)
@@ -84,18 +76,6 @@ describe('IniciarNegociacao', () => {
 		})
 		await unidades.save(unidade)
 		unidadeId = unidade.id.value
-
-		await usuarios.save(
-			Usuario.restore({
-				id: CORRESPONDENTE,
-				nome: 'Correspondente',
-				email: 'corresp@dwimoveisjp.com.br',
-				papel: Papel.CORRESPONDENTE,
-				codigoCorretor: null,
-				ativo: true,
-				disponivel: true,
-			}),
-		)
 	})
 
 	it('bloqueia a unidade e nasce INICIADA', async () => {
@@ -115,43 +95,28 @@ describe('IniciarNegociacao', () => {
 		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.CONVERTIDO)
 	})
 
-	it('atribui o correspondente disponível', async () => {
+	/**
+	 * Fase 1D: o correspondente entra quando o corretor sinaliza a documentação anexada
+	 * (`conducao/usecases/SinalizarDocumentacaoAnexada`), não quando a negociação abre.
+	 */
+	it('nasce sem correspondente', async () => {
 		const interesseId = await cenario()
 
-		const { correspondenteId } = await usecase().execute({ interesseId }, corretor)
+		const saida = await usecase().execute({ interesseId }, corretor)
 
-		expect(correspondenteId).toBe(CORRESPONDENTE)
+		expect(saida).toEqual({ id: saida.id })
+		expect((await negociacoes.findById(saida.id))?.correspondenteId).toBeNull()
 	})
 
-	it('deixa o evento de auditoria com a unidade e o correspondente atribuído', async () => {
+	it('deixa o evento de auditoria com a unidade, e não sorteia correspondente', async () => {
 		const interesseId = await cenario()
 
 		const { id } = await usecase().execute({ interesseId }, corretor)
 
 		const [evento] = await eventosDe('iniciar_negociacao')
-		expect(evento).toMatchObject({
-			entidade: 'negociacao',
-			entidadeId: id,
-			dados: { unidadeId, correspondenteId: CORRESPONDENTE },
-		})
-		// O sorteio do correspondente é leitura: não deixa evento próprio.
+		expect(evento).toMatchObject({ entidade: 'negociacao', entidadeId: id })
+		expect(evento?.dados).toEqual({ unidadeId })
 		expect(await eventosDe('escolher_correspondente')).toHaveLength(0)
-	})
-
-	/** A venda não para porque a equipe interna está incompleta: vai para a fila do admin. */
-	it('sem correspondente disponível, a negociação nasce sem dono', async () => {
-		const semNinguem = new MockUsuarioRepository()
-		const interesseId = await cenario()
-
-		const { id, correspondenteId } = await new IniciarNegociacao(
-			negociacoes,
-			interesses,
-			unidades,
-			new EscolherCorrespondente(semNinguem, processos),
-		).execute({ interesseId }, corretor)
-
-		expect(correspondenteId).toBeNull()
-		expect((await negociacoes.findById(id))?.correspondenteId).toBeNull()
 	})
 
 	it('recusa interesse que ainda não chegou em UNIDADE_ESCOLHIDA', async () => {

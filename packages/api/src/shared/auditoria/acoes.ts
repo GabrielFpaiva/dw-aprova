@@ -39,7 +39,8 @@ export const DADOS_POR_ACAO = {
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	// negociação
-	iniciar_negociacao: z.object({ unidadeId: z.string(), correspondenteId: z.string().nullable() }),
+	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
+	iniciar_negociacao: z.object({ unidadeId: z.string() }),
 	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
