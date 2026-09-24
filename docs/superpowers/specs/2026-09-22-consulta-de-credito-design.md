@@ -83,8 +83,8 @@ vira linha `FALHOU`, e a rotina reconsulta. Erro de programação continua subin
 `handle`. Os papéis ficam `[ADMIN_GERAL, CORRETOR]` como estão, sem papel novo, até a fase 2 de
 hub-sem-admin. O responsável é o corretor autenticado: para o `CORRETOR`, o `corretorId` sai do
 input. Só o `ADMIN_GERAL` ainda o informa, até a fase 2. A entrada ganha `consentimento: true`
-obrigatório. O site do `NovoCliente` (commit 2674e75) já o envia, e o schema de hoje o descarta
-calado (`CadastrarCliente.ts:21-28`).
+opcional, exigido só com bureau configurado (decisão B, ver "Sem credencial do Serasa"): a caixa
+que o envia chega com a `A14` (task 86e3cugk4).
 
 Numa transação: cria o `Cliente`, inicia a jornada em `CPF_INFORMADO`, chama `ConsultarCredito`
 com o autor e o consentimento, e entrega o resultado a `AplicarResultadoDeCredito` com o corretor
@@ -146,7 +146,9 @@ a autorização de quem estava na frente dele. Vem sempre `true` do Hub, porque 
 configurado o cadastro recusa quem não confirma (`CONSENTIMENTO_OBRIGATORIO`), e nulo do app, onde o
 aceite mora nos termos. Sem bureau configurado não há consulta, e o consentimento é opcional: a caixa
 de confirmação da `A14` chega com a task da tela (86e3cugk4), e até lá o cadastro grava na auditoria
-se ele veio.
+se ele veio. Uma nova tentativa sobre uma `FALHOU` que traz autor ou consentimento os grava por
+cima (a `FALHOU` aberta pelo app e reconsultada por um cadastro do Hub do mesmo CPF passa a mostrar
+o corretor); a que vem sem eles, como a da rotina, não apaga o que já estava.
 
 Índice em `(cpf, valida_ate)`, que é a busca da janela. Migration nova pelo Drizzle, gerada
 com o drizzle-kit e nunca à mão: a `0029_consulta_de_credito`, gerada depois do rebase sobre a
@@ -156,8 +158,8 @@ kit não gera, é a `0030_cron_reconsulta_de_credito` (`generate --custom`, no f
 Retenção e LGPD:
 
 - `consulta_serasa` fica enquanto a jornada viver.
-- Na eliminação do titular, o CPF da linha é anonimizado.
-- O pedido de acesso do titular inclui as consultas.
+- Na eliminação do titular, as linhas do CPF saem; no pedido de acesso, entram. Nenhum dos dois
+  está implementado: o `titular/` só registra o pedido e a resposta (ver "Em aberto").
 - A auditoria não leva CPF em `dados`.
 
 ## Testes
@@ -166,7 +168,7 @@ Retenção e LGPD:
   de tempo dispara
 - `AplicarResultadoDeCredito`: os três resultados, e bloqueio repetido sem segundo lead
 - `CadastrarCliente`: os três resultados, CPF já cadastrado, papéis, responsável = corretor
-  autenticado, consentimento obrigatório, e a corrida de duplo clique que o `insertOrFind` trata
+  autenticado, consentimento exigido só com bureau configurado, e a corrida de duplo clique que o `insertOrFind` trata
 - `AvaliarCreditoDaJornada`: mesmos resultados, lead com o responsável quando há código de
   corretor e pela regra atual quando não há, aviso ao corretor no bloqueio
 - `ReconsultarCreditoPendente`: teto de tentativas, e reconsulta bem-sucedida transicionando
@@ -184,10 +186,17 @@ deixar todo cadastro do Hub pendente para sempre.
 - **Hub e app ficam como hoje.** O Hub cadastra o cliente `HUB` sem jornada e sem consulta
   (`resultado: null`), e o corretor segue pelo "Abrir lead" manual. O app fica em
   `CPF_INFORMADO`, na tela de análise, sem gravar consulta. A rotina volta zerada, sem tentar.
-  O consentimento continua obrigatório no Hub e vai para a auditoria nos dois modos.
-- **A consulta se liga sozinha** quando `SERASA_*` entra no ambiente: `SHARED_REGISTRY.real`
-  escolhe `SerasaConsultaCreditoProvider` se `SERASA_CLIENT_ID` existe, como o push faz com o
-  FCM. A decisão mora em `ConsultaCreditoProvider.configurado`, sem flag à parte.
+- **Consentimento só com bureau configurado** (decisão B, 24/09). A caixa de consentimento da
+  `A14` ainda não existe (task 86e3cugk4) e o site não a manda. Com bureau configurado, cadastro
+  do Hub sem consentimento é `CONSENTIMENTO_OBRIGATORIO`, antes de ir ao bureau; sem bureau o
+  cadastro segue como hoje, e a auditoria grava `consentimento` como veio (`true` ou `false`).
+  Quando a caixa entrar, a exigência pode deixar de depender do bureau.
+- **A consulta liga quando duas coisas existem:** `SERASA_*` no ambiente **e** o `consultar` do
+  adaptador escrito. `SHARED_REGISTRY.real` já escolhe `SerasaConsultaCreditoProvider` se
+  `SERASA_CLIENT_ID` existe, como o push faz com o FCM, mas a classe fica em
+  `configurado = false` até o `fetch` do contrato chegar — a credencial sozinha não liga nada, e
+  ligar sem o `fetch` deixaria todo cadastro em `FALHOU`. A decisão mora em
+  `ConsultaCreditoProvider.configurado`, sem flag à parte.
 - **Quem foi cadastrado antes fica sem jornada.** Nada migra: o cliente do Hub criado sem bureau
   segue pelo ramo "cliente HUB sem jornada" do `AbrirLead` e do `LiberarContinuacao`.
 
@@ -215,16 +224,25 @@ chamadores (Hub, app, `pg_cron`) e o aviso `CONSULTA_DE_CREDITO`. O que segue pe
   em 23/09 (repo, histórico do git, e-mail, Drive, Notion) não achou nada além da palavra
   "contratado" na spec de 02/09. O ClickUp do DW não pôde ser lido. Até haver resposta,
   `SerasaConsultaCreditoProvider` fica só como o lugar do contrato — exige a credencial no
-  construtor e recusa toda consulta com `CONTRATO_DO_SERASA_PENDENTE`. Sem a credencial, `real`
-  usa `ConsultaCreditoNaoConfigurada` (ver "Sem credencial do Serasa") e nunca recebe o mock. O
-  teste de integração do Serasa fica em `skip` sem credencial.
+  construtor, declara `configurado = false` e recusa toda consulta com
+  `CONTRATO_DO_SERASA_PENDENTE`. Sem a credencial, `real` usa `ConsultaCreditoNaoConfigurada`
+  (ver "Sem credencial do Serasa") e nunca recebe o mock. O teste de integração do Serasa fica em
+  `skip` sem credencial.
+- **O `fetch` do Serasa precisa aceitar `AbortSignal`.** Quando o `consultar` for escrito, ele
+  recebe um `AbortSignal` e o repassa ao `fetch`, e o `comLimite` do `ConsultarCredito` aborta a
+  requisição ao estourar o tempo. Hoje o limite só para de esperar: a promessa do bureau segue
+  viva, a conexão continua aberta, e a consulta pode ser cobrada depois de já gravada como
+  `FALHOU` (`SEM_RESPOSTA`).
 - **Colunas da G05 para as constantes:** teto de tentativas (5), intervalo entre tentativas (1 h),
   janela de reuso (30 dias) e frequência do `pg_cron` (30 min) estão em constantes de
   `credito/regras.ts`, como `despacho.ts` faz com o reenvio de e-mail. Viram colunas de
   `regra_operacional` quando a G05 entrar na `main` — uma coluna por regra, e só entra o que
   algum código lê.
-- **Anonimização do CPF em `titular/`:** o módulo `titular/` ainda não está na `main`, então a
-  eliminação de `consulta_serasa` na retenção/LGPD não tem implementação. Atenção ao integrar: o
+- **Eliminação e cópia de `consulta_serasa` no `titular/`:** o módulo `titular/` já está na
+  branch de integração, mas só registra o pedido do titular (inclusive `ELIMINACAO`) e a resposta
+  em texto que o atendente escreve — não apaga, não anonimiza e não exporta dado de tabela
+  nenhuma, e não conhece `consulta_serasa`. A eliminação destas linhas e a inclusão delas na
+  cópia seguem pendentes lá; hoje é trabalho manual de quem atende o pedido. Atenção ao integrar: o
   CHECK `consulta_serasa_cpf_so_digitos` e o `ConsultaSerasa.restore` (que valida o CPF)
   recusam um valor fake sobrescrevendo a coluna — a anonimização precisa apagar a linha ou
   tornar a coluna nula, não trocar o CPF por um placeholder.

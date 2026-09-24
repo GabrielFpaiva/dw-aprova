@@ -14,7 +14,10 @@ import { z } from 'zod'
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	identificar_cliente: z.object({ novo: z.boolean() }),
-	/** `consentimento` sempre `true`: a base legal fica registrada mesmo sem bureau configurado. */
+	/**
+	 * `consentimento` como veio no cadastro. Só é exigido com bureau configurado (decisão B, até a
+	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
+	 */
 	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean() }),
 	iniciar_jornada: z.object({}),
 	// lead
