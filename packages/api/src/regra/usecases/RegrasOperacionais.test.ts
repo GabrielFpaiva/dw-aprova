@@ -2,10 +2,11 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { QUEM_CONFIGURA } from '@regra/papeis'
 import { INSTANCE_REGISTRY } from '@regra/registry'
+import { RegrasOperacionais } from '@regra/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
-import { LimiteDoBucket, MockLimiteDoBucket } from '@shared/storage'
+import { MockLimiteDoBucket } from '@shared/storage'
 import { BYTES_POR_MB, TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -18,7 +19,6 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import type { InjectionToken } from 'tsyringe-neo'
 import { REGRA_OPERACIONAL_ID } from '../entities'
 import { EditarRegrasOperacionais } from './EditarRegrasOperacionais'
 import { VerRegrasOperacionais } from './VerRegrasOperacionais'
@@ -177,15 +177,22 @@ describe('regra · G05 regras operacionais', () => {
 	describe('limite de arquivo e o bucket', () => {
 		let bucket: MockLimiteDoBucket
 
+		/**
+		 * Montado à mão com o mock, e não trocado no container: o `registerAll` registra singletons, e o
+		 * `EditarRegrasOperacionais` que outro teste já resolveu guardaria a porta Drizzle.
+		 */
+		const editarComBucket = (input: object) =>
+			new EditarRegrasOperacionais(bed.resolve<RegrasOperacionais>(RegrasOperacionais), bucket).execute(
+				{ limiteDeArquivoMb: 10, ...input },
+				quemConfigura,
+			)
+
 		beforeEach(() => {
 			bucket = new MockLimiteDoBucket()
-			bed.container.register(LimiteDoBucket as unknown as InjectionToken<LimiteDoBucket>, {
-				useValue: bucket,
-			})
 		})
 
 		it('o Salvar leva o limite ao bucket, em bytes, na mesma transação, e grava a regra', async () => {
-			const salvo = await editar({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null })
+			const salvo = await editarComBucket({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null })
 
 			expect(salvo.limiteDeArquivoMb).toBe(15)
 			expect(bucket.aplicados.map(a => a.bytes)).toEqual([15 * BYTES_POR_MB])
@@ -197,14 +204,14 @@ describe('regra · G05 regras operacionais', () => {
 		})
 
 		it('mudar só um prazo não mexe no bucket', async () => {
-			await editar({ ...PADRAO, processoParadoDias: 12, atualizadaEm: null })
+			await editarComBucket({ ...PADRAO, processoParadoDias: 12, atualizadaEm: null })
 			expect(bucket.aplicados).toHaveLength(0)
 		})
 
 		it('se o bucket falha, a regra não muda e nada é auditado', async () => {
 			bucket.falhar = true
 			const { error } = await tryCatchAsync(() =>
-				editar({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null }),
+				editarComBucket({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null }),
 			)
 
 			expect(error).toBeTruthy()
@@ -214,7 +221,7 @@ describe('regra · G05 regras operacionais', () => {
 
 		it('acima do teto: REGRA_FORA_DO_INTERVALO, sem tocar no bucket', async () => {
 			const { error } = await tryCatchAsync(() =>
-				editar({ ...PADRAO, limiteDeArquivoMb: TETO_DE_ARQUIVO_MB + 1, atualizadaEm: null }),
+				editarComBucket({ ...PADRAO, limiteDeArquivoMb: TETO_DE_ARQUIVO_MB + 1, atualizadaEm: null }),
 			)
 			expect((error as BaseError).code).toBe('REGRA_FORA_DO_INTERVALO')
 			expect(bucket.aplicados).toHaveLength(0)
