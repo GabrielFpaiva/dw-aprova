@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { QUEM_CONFIGURA } from '@regra/papeis'
 import { INSTANCE_REGISTRY } from '@regra/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
@@ -19,14 +20,21 @@ import { REGRA_OPERACIONAL_ID } from '../entities'
 import { EditarRegrasOperacionais } from './EditarRegrasOperacionais'
 import { VerRegrasOperacionais } from './VerRegrasOperacionais'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
-const PADRAO = { leadSemContatoDias: 2, processoParadoDias: 10, clienteSemContatoDias: 7 }
+/** O contexto autorizado sai da constante do módulo: a fase 2 troca o papel lá, e o teste segue. */
+const quemConfigura = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_CONFIGURA[0] } }
+const OUTROS_PAPEIS = Object.values(Papel).filter(p => !(QUEM_CONFIGURA as readonly Papel[]).includes(p))
+const PADRAO = {
+	leadSemContatoDias: 2,
+	processoParadoDias: 10,
+	clienteSemContatoDias: 7,
+	acessoAposFimDias: 30,
+}
 
 describe('regra · G05 regras operacionais', () => {
 	let bed: TestBed
-	const ver = (ctx: object = admin) =>
+	const ver = (ctx: object = quemConfigura) =>
 		bed.resolve<VerRegrasOperacionais>(VerRegrasOperacionais).execute({}, ctx)
-	const editar = (input: object, ctx: object = admin) =>
+	const editar = (input: object, ctx: object = quemConfigura) =>
 		bed.resolve<EditarRegrasOperacionais>(EditarRegrasOperacionais).execute(input, ctx)
 
 	beforeAll(async () => {
@@ -47,7 +55,7 @@ describe('regra · G05 regras operacionais', () => {
 			expect(lida.prazos).toEqual(PADRAO)
 			expect(lida.atualizadaEm).toBeNull()
 			expect(lida.atualizadaPor).toBeNull()
-			expect(lida.fixos).toEqual({ prazoExigenciaDias: 5, acessoAposFimDias: 30, tamanhoMaximoMb: 10 })
+			expect(lida.fixos).toEqual({ prazoExigenciaDias: 5, tamanhoMaximoMb: 10 })
 			expect(lida.distribuicao).toEqual({
 				correspondenteAutomatico: true,
 				corretorTrocaCorrespondente: false,
@@ -56,8 +64,8 @@ describe('regra · G05 regras operacionais', () => {
 			})
 		})
 
-		it('só o administrador geral lê', async () => {
-			for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.ADMIN_IMOVEIS]) {
+		it('só quem configura lê', async () => {
+			for (const papel of OUTROS_PAPEIS) {
 				const { error } = await tryCatchAsync(() =>
 					ver({ usuario: { id: CORRETOR_ID, email: 'x@dw.com', papel } }),
 				)
@@ -97,6 +105,7 @@ describe('regra · G05 regras operacionais', () => {
 				leadSemContatoDias: 3,
 				processoParadoDias: 10,
 				clienteSemContatoDias: 9,
+				acessoAposFimDias: 30,
 			})
 			expect(await eventosDe('editar_regras_operacionais')).toHaveLength(2)
 		})
@@ -138,12 +147,9 @@ describe('regra · G05 regras operacionais', () => {
 			expect((error as BaseError).code).toBe('REGRA_FORA_DO_INTERVALO')
 		})
 
-		it('só o administrador geral edita', async () => {
-			for (const [id, papel] of [
-				[CORRETOR_ID, Papel.CORRETOR],
-				[CORRESPONDENTE_ID, Papel.CORRESPONDENTE],
-				[ADMIN_ID, Papel.ADMIN_IMOVEIS],
-			] as const) {
+		it('só quem configura edita', async () => {
+			for (const papel of OUTROS_PAPEIS) {
+				const id = CORRESPONDENTE_ID
 				const { error } = await tryCatchAsync(() =>
 					editar(
 						{ ...PADRAO, processoParadoDias: 20, atualizadaEm: null },

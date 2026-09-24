@@ -1,6 +1,6 @@
+import { QUEM_CONFIGURA } from '@regra/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
-import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -27,7 +27,7 @@ export class EditarRegrasOperacionais extends Handler<
 > {
 	readonly name = 'editar_regras_operacionais'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL]
+	override readonly papeis = QUEM_CONFIGURA
 	readonly inputSchema = EditarRegrasOperacionaisInputSchema
 	readonly outputSchema = RegrasOperacionaisSchema
 

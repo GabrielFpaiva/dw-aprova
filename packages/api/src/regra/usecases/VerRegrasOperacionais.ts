@@ -1,7 +1,6 @@
-import { DIAS_DE_ACESSO_APOS_ENCERRAMENTO } from '@documento/objects'
+import { QUEM_CONFIGURA } from '@regra/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
-import { Papel } from '@shared/auth/Papel'
 import { TAMANHO_MAXIMO_DOCUMENTO } from '@shared/storage/LimitesDocumento'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -24,6 +23,7 @@ export const PrazosSchema = z.object({
 	leadSemContatoDias: z.number(),
 	processoParadoDias: z.number(),
 	clienteSemContatoDias: z.number(),
+	acessoAposFimDias: z.number(),
 })
 
 const prazo = z.number().int().min(PRAZO_MINIMO_DIAS).max(PRAZO_MAXIMO_DIAS)
@@ -34,11 +34,11 @@ export const RegrasOperacionaisSchema = z.object({
 		leadSemContatoDias: prazo,
 		processoParadoDias: prazo,
 		clienteSemContatoDias: prazo,
+		acessoAposFimDias: prazo,
 	}),
 	/** Bloqueados na tela, com o valor que o sistema usa hoje (spec, "O que cada valor da G05 vira"). */
 	fixos: z.object({
 		prazoExigenciaDias: z.number(),
-		acessoAposFimDias: z.number(),
 		tamanhoMaximoMb: z.number(),
 	}),
 	/** Os interruptores da `G05`, no estado em que o sistema de fato se comporta. */
@@ -60,7 +60,6 @@ export function paraTela(regra: RegraOperacional, atualizadaPorNome: string | nu
 		prazos: regra.prazos,
 		fixos: {
 			prazoExigenciaDias: PRAZO_EXIGENCIA_DIAS_DO_PEN,
-			acessoAposFimDias: DIAS_DE_ACESSO_APOS_ENCERRAMENTO,
 			tamanhoMaximoMb: TAMANHO_MAXIMO_DOCUMENTO / (1024 * 1024),
 		},
 		distribuicao: {
@@ -88,7 +87,7 @@ export class VerRegrasOperacionais extends Handler<
 > {
 	readonly name = 'ver_regras_operacionais'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL]
+	override readonly papeis = QUEM_CONFIGURA
 	readonly inputSchema = VerRegrasOperacionaisInputSchema
 	readonly outputSchema = RegrasOperacionaisSchema
 
