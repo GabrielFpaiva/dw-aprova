@@ -88,17 +88,32 @@ export class MockDocumentoRepository extends DocumentoRepository {
 		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
 	}
 
-	async findDevolvidosDasNegociacoes(negociacaoIds: string[], pagina: Pagina): Promise<Documento[]> {
-		const filtrados = [...this.registros.values()]
-			.reverse()
-			.filter(
-				d =>
-					d.situacao === SituacaoDocumento.DEVOLVIDO &&
-					d.negociacaoId !== null &&
-					negociacaoIds.includes(d.negociacaoId.value),
-			)
+	/**
+	 * "Chegou depois" é a ordem de inserção no `Map` — `save` de um id que já existe mantém a
+	 * posição, como o `created_at` de uma linha que o upsert atualiza.
+	 */
+	async findDevolvidosEmAberto(recorte: RecorteDeDocumentos, pagina: Pagina): Promise<Documento[]> {
+		const todos = [...this.registros.values()]
+		const fecham: SituacaoDocumento[] = [
+			SituacaoDocumento.AGUARDANDO_REVISAO,
+			SituacaoDocumento.APROVADO,
+			SituacaoDocumento.DEVOLVIDO,
+		]
+		const emAberto = todos.filter(
+			(d, i) =>
+				d.situacao === SituacaoDocumento.DEVOLVIDO &&
+				noRecorte(d, recorte) &&
+				!todos
+					.slice(i + 1)
+					.some(
+						p => p.clienteId.value === d.clienteId.value && p.tipo === d.tipo && fecham.includes(p.situacao),
+					),
+		)
 
-		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+		return emAberto
+			.reverse()
+			.slice(pagina.offset, pagina.offset + pagina.limite)
+			.map(copiar)
 	}
 
 	/** `max(tentativa)` sobre o par, devolvidos inclusive — é o que o reenvio incrementa. */

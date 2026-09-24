@@ -37,7 +37,7 @@ export abstract class NegociacaoRepository {
 	 * encerrada, todas contam. Existe para `ListarDevolvidosDoCorretor`: a fila de correções
 	 * do corretor não pode truncar em silêncio um corretor com muitas negociações na história,
 	 * então ela pede ids, não entidades — o mesmo raciocínio que já deu a
-	 * `DocumentoRepository.findDevolvidosDasNegociacoes` um parâmetro de lista de ids.
+	 * `DocumentoRepository.findDevolvidosEmAberto` um parâmetro de lista de ids.
 	 */
 	abstract findIdsDoCorretor(corretorId: string, tx?: Transaction): Promise<string[]>
 

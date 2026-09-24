@@ -449,6 +449,15 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(fila[0]?.id).toBe(doCorretor)
 		})
 
+		it('a correção reanexada sai da fila', async () => {
+			const devolvido = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await devolver(devolvido, 'ilegível')
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([devolvido])
+
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+			expect((await listarDevolvidos(corretor)).documentos).toEqual([])
+		})
+
 		it('corretor sem devolvidos recebe fila vazia, não erro', async () => {
 			const { documentos: fila } = await listarDevolvidos(corretor)
 			expect(fila).toEqual([])
@@ -489,6 +498,17 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 			await encerrarANegociacao()
 			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).not.toContain(id)
+		})
+
+		it('devolvido, vira tarefa do corretor e volta pela negociação', async () => {
+			const id = await doOnboarding(TipoDocumento.RG_CPF)
+			await devolver(id, 'foto cortada')
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
+			expect((await listarDevolvidos(outroCorretor)).documentos).toEqual([])
+
+			const reenvio = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			expect((await listarDevolvidos(corretor)).documentos).toEqual([])
+			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).toContain(reenvio)
 		})
 	})
 })

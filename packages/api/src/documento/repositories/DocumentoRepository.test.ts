@@ -155,6 +155,56 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 			expect(await fila({ negociacaoIds: [], clienteIdsDoOnboarding: [] })).toEqual([])
 			expect(await fila()).toHaveLength(3)
 		})
+
+		it('a fila de correções larga o devolvido que já foi reanexado', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [] }
+			const devolvido = criar()
+			devolvido.confirmarEnvio()
+			devolvido.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(devolvido)
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				devolvido.id.value,
+			])
+
+			// Upload começado não fecha: o arquivo ainda não chegou.
+			const enviando = criar({ tentativa: 2 })
+			await repo.save(enviando)
+			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toHaveLength(1)
+
+			enviando.confirmarEnvio()
+			await repo.save(enviando)
+			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		/**
+		 * O corretor só anexa pela negociação (`IniciarAnexo`), então a correção do documento do
+		 * onboarding volta em outro par. É por isso que "chegou depois" compara cliente e tipo, não o par.
+		 */
+		it('o devolvido do onboarding entra pelo cliente e fecha com o reenvio na negociação', async () => {
+			const repo = repositorio()
+			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
+			const doOnboarding = criar({ negociacaoId: null, origem: OrigemDocumento.APP, anexadoPor: null })
+			doOnboarding.confirmarEnvio()
+			doOnboarding.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(doOnboarding)
+
+			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
+				doOnboarding.id.value,
+			])
+			expect(
+				await repo.findDevolvidosEmAberto(
+					{ negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [] },
+					PAGINA_INTEIRA,
+				),
+			).toEqual([])
+
+			const reenvio = criar()
+			reenvio.confirmarEnvio()
+			await repo.save(reenvio)
+			expect(await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).toEqual([])
+		})
 	})
 }
 
