@@ -170,6 +170,8 @@ const ERRO: Record<string, string> = {
 }
 
 /** Mesmo tom do "envio falhou" da A16.7: o que aconteceu e o que fazer. */
+const LINKS_ANTIGOS_VALENDO = 'Os links antigos podem continuar válidos até a limpeza diária.'
+
 const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não respondeu. Tente reenviar o link.'
 
 const mensagem = (falha: unknown) =>
@@ -484,6 +486,15 @@ export function PedidoDoTitularConectada({
 	}
 
 	/**
+	 * Gerar (ou gerar de novo). Se a cópia antiga não saiu do bucket agora, os links dela ainda valem
+	 * até a limpeza diária — e o painel prometeu que deixariam de valer: a tela diz isso.
+	 */
+	const gerarCopia = async () => {
+		const resultado = await agir<{ linksAntigosValendo: boolean }>('copia')
+		if (resultado?.linksAntigosValendo) setErro(LINKS_ANTIGOS_VALENDO)
+	}
+
+	/**
 	 * O reenvio fica no histórico mesmo quando o e-mail não sai: a API responde 200 com `envio`, e é
 	 * ele que diz se o titular recebeu. Sem ler, a tela daria sucesso a um link que não chegou.
 	 */
@@ -557,7 +568,7 @@ export function PedidoDoTitularConectada({
 			<CopiaDosDados
 				copia={estadoDaCopia(d.copia)}
 				semEmail={!d.titular.email}
-				acao={acaoCopia ? { ...acaoCopia, aoClicar: () => void agir('copia') } : undefined}
+				acao={acaoCopia ? { ...acaoCopia, aoClicar: () => void gerarCopia() } : undefined}
 				ocupado={enviando && dialogo === null}
 				erro={dialogo === null ? erro : undefined}
 				respondido={p.estado === 'RESPONDIDO'}
@@ -602,7 +613,7 @@ export function PedidoDoTitularConectada({
 			: a.rotulo === 'Retomar'
 				? { ...a, aoClicar: () => void agir('retomada') }
 				: a.rotulo === 'Reenviar link'
-					? { ...a, aoClicar: () => void reenviarLink() }
+					? { ...a, desabilitado: enviando, aoClicar: () => void reenviarLink() }
 					: a,
 	)
 

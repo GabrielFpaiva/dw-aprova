@@ -107,8 +107,8 @@ const LINKS: { arquivo: ArquivoDaCopia; nome: string }[] = [
 
 const SECOES =
 	'Entram: cadastro, jornada no app, acompanhamento comercial, interesses, visitas, negociações, ' +
-	'financiamento, documentos, quem acessou os documentos, registro de ações, aparelhos e pedidos ' +
-	'sobre os dados.'
+	'consultas de crédito, financiamento, documentos, quem acessou os documentos, registro de ações, ' +
+	'aparelhos e pedidos sobre os dados.'
 
 /** A nota do painel, pelo estado: a guarda e o link, o telefone do titular sem e-mail, ou a expiração. */
 function notaDaCopia(
