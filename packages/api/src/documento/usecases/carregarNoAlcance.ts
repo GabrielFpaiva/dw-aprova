@@ -93,16 +93,27 @@ export async function contextoDoDocumento(
 		? await negociacoes.findById(documento.negociacaoId.value, tx)
 		: null
 
+	/**
+	 * Sem negociação, o documento é do corretor e do correspondente da negociação ativa do cliente
+	 * (fase 1B). Só se pergunta nesse caso: com negociação, valem os dela, e a leitura a mais seria
+	 * desperdício em toda abertura de documento.
+	 */
+	const ativaDoCliente = documento.negociacaoId
+		? null
+		: await negociacoes.findAtivaDoCliente(documento.clienteId.value, tx)
+
 	const temConcessaoViva = negociacao
 		? await acessos.temConcessaoViva(negociacao.id.value, usuarioId, new Date(), tx)
 		: false
 
 	return {
 		clienteId: documento.clienteId.value,
-		negociacaoEncerradaEm: negociacao?.encerradaEm ?? null,
+		acessoDoCorretorAte: negociacao?.acessoCorretorAte ?? null,
 		corretorDaNegociacaoId: negociacao?.corretorId.value ?? null,
 		correspondenteDaNegociacaoId: negociacao?.correspondenteId?.value ?? null,
 		corretorDaCarteiraId,
+		corretorDoClienteId: ativaDoCliente?.corretorId.value ?? null,
+		correspondenteDoClienteId: ativaDoCliente?.correspondenteId?.value ?? null,
 		temConcessaoViva,
 	}
 }

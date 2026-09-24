@@ -9,6 +9,7 @@ import { alcanca, montarChecklist } from '@documento/objects'
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -96,10 +97,29 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 			documento: DocumentoResumoSchema.nullable(),
 			/** Nulo quando não há documento — não existe acesso a motivar quando não há o quê ver. */
 			acesso: MotivoDeAcessoSchema.nullable(),
+			/**
+			 * Até quando o corretor da negociação deste documento o alcança — a data gravada no
+			 * encerramento. Nula com a negociação aberta ou sem negociação. A B09 escreve "Acesso até
+			 * 25/10" e "acesso expirou em 01/09" com ela, em vez de um "30 dias" fixo que o prazo
+			 * editável da G05 faria mentir. O nome termina em `Em` para o site revivê-la como data.
+			 */
+			acessoTerminaEm: z.date().nullable(),
 		}),
 	),
 	aprovados: z.number(),
 	exigidos: z.number(),
+	/** O tamanho máximo por arquivo que vale agora, em MB: a B09 escreve "até N MB" com ele. */
+	limiteDeArquivoMb: z.number(),
+	/**
+	 * A negociação ativa do cliente, onde o anexo do corretor pendura. A B09 não pode deduzi-la dos
+	 * documentos: o cliente que só tem documentos do onboarding não tem nenhum com negociação.
+	 */
+	negociacaoAtivaId: z.string().nullable(),
+	/**
+	 * O telefone completo, para o WhatsApp do cabeçalho da B09 (fase 1E). Só chega a quem passou no
+	 * gate do cliente (`findNoEscopo`), como o resto da tela.
+	 */
+	telefone: z.string().nullable(),
 })
 
 /**
@@ -144,7 +164,7 @@ export class ListarDocumentosDoCliente extends Handler<
 
 		const itens = await Promise.all(
 			checklist.map(async item => {
-				if (!item.documento) return { tipo: item.tipo, documento: null, acesso: null }
+				if (!item.documento) return { tipo: item.tipo, documento: null, acesso: null, acessoTerminaEm: null }
 
 				/**
 				 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
@@ -161,7 +181,14 @@ export class ListarDocumentosDoCliente extends Handler<
 					ctx.tx,
 				)
 				const motivo = alcanca(usuario, contexto)
-				return { tipo: item.tipo, documento: paraResumo(item.documento), acesso: motivo }
+				return {
+					tipo: item.tipo,
+					documento: paraResumo(item.documento),
+					acesso: motivo,
+					/** Prazo de negociação alheia não é da conta de quem lê: só o motivo vai. */
+					acessoTerminaEm:
+						!motivo.alcanca && motivo.porque === 'FORA_DE_ESCOPO' ? null : contexto.acessoDoCorretorAte,
+				}
 			}),
 		)
 
@@ -175,6 +202,10 @@ export class ListarDocumentosDoCliente extends Handler<
 			itens,
 			aprovados,
 			exigidos: EXIGIDOS_NO_PROCESSO.length,
+			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
+			negociacaoAtivaId:
+				(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null,
+			telefone: cliente.telefone,
 		}
 	}
 }

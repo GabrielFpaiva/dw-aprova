@@ -1,8 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
-import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
-import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
 import { EstadoUnidade } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
@@ -15,10 +14,7 @@ import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
-import type { InstanceRegistry } from '@shared/types/Registry'
-import { TipoSolicitacao } from '@solicitacao/enums'
-import { INSTANCE_REGISTRY } from '@solicitacao/registry'
-import { ConcessoesDeAcesso, MockConcessoesDeAcesso } from '@solicitacao/repositories'
+import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -28,25 +24,18 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { AbrirSolicitacao } from './AbrirSolicitacao'
+import { TrocarUnidade } from './TrocarUnidade'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 
 /**
- * `AbrirSolicitacao` depende de `ConcessoesDeAcesso`, o port que este módulo declara e
- * `documento` implementa (`ConcessoesDeAcessoAoDocumento`). Este teste não exercita
- * `LIBERACAO_DE_ACESSO` — só a corrida de troca —, então o fake deste módulo resolve o
- * token sem puxar `documento` para dentro de um teste de `solicitacao`.
+ * A corrida que era do pré-bloqueio em `AbrirSolicitacao.corrida.test.ts`, agora na troca direta:
+ * duas negociações querem a mesma unidade livre. Quem decide é o compare-and-set de
+ * `moverUnidade` na unidade nova, que roda antes de qualquer outra escrita.
  */
-const CONCESSOES_DE_ACESSO_REGISTRY: InstanceRegistry = {
-	mock: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
-	integration: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
-	real: [{ token: ConcessoesDeAcesso, instance: MockConcessoesDeAcesso }],
-}
-
-describe('AbrirSolicitacao · corrida', () => {
+describe('TrocarUnidade · corrida no Postgres', () => {
 	let testBed: TestBed
-	let usecase: AbrirSolicitacao
+	let usecase: TrocarUnidade
 	let interesses: InteresseRepository
 	let negociacoes: NegociacaoRepository
 	let unidades: UnidadeRepository
@@ -55,18 +44,16 @@ describe('AbrirSolicitacao · corrida', () => {
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
 			registries: [
-				INSTANCE_REGISTRY,
+				CONDUCAO_REGISTRY,
+				SOLICITACAO_REGISTRY,
 				NEGOCIACAO_REGISTRY,
 				INTERESSE_REGISTRY,
 				ESTOQUE_REGISTRY,
-				CLIENTE_REGISTRY,
-				EQUIPE_REGISTRY,
 				FINANCIAMENTO_REGISTRY,
-				CONCESSOES_DE_ACESSO_REGISTRY,
 			],
 			tables: TABELAS,
 		})
-		usecase = testBed.resolve(AbrirSolicitacao)
+		usecase = testBed.resolve(TrocarUnidade)
 		interesses = testBed.resolve(InteresseRepository)
 		negociacoes = testBed.resolve(NegociacaoRepository)
 		unidades = testBed.resolve(UnidadeRepository)
@@ -83,7 +70,7 @@ describe('AbrirSolicitacao · corrida', () => {
 		await testBed.destroy()
 	})
 
-	/** Uma negociação ativa, com a unidade dela já bloqueada, como estaria na vida real. */
+	/** Uma negociação ativa, com a unidade dela já presa, como estaria na vida real. */
 	const negociacaoAtiva = async (clienteId: string, numero: string) => {
 		const unidadeId = await semearUnidade(randomUUID(), { numero })
 		await unidades.updateState(unidadeId, EstadoUnidade.DISPONIVEL, EstadoUnidade.EM_NEGOCIACAO, null)
@@ -102,30 +89,30 @@ describe('AbrirSolicitacao · corrida', () => {
 		return negociacao.id.value
 	}
 
-	it('duas trocas simultâneas para a mesma unidade nova: uma abre, a outra recebe erro de negócio', async () => {
+	it('duas trocas diretas para a mesma unidade livre: uma vence, a outra recebe erro de negócio', async () => {
 		const outroCliente = await semearCliente(randomUUID(), '15350946056')
 		const primeira = await negociacaoAtiva(CLIENTE_ID, '101')
 		const segunda = await negociacaoAtiva(outroCliente, '102')
 
-		const pedido = (negociacaoId: string) =>
+		const trocar = (id: string) =>
 			usecase.execute(
-				{
-					negociacaoId,
-					tipo: TipoSolicitacao.TROCA_DE_UNIDADE,
-					motivo: 'cliente preferiu o andar mais alto',
-					unidadeNovaId: unidadeLivre,
-				},
+				{ id, unidadeNovaId: unidadeLivre, motivo: 'cliente preferiu o andar mais alto' },
 				corretor,
 			)
 
-		const resultados = await Promise.allSettled([pedido(primeira), pedido(segunda)])
+		const resultados = await Promise.allSettled([trocar(primeira), trocar(segunda)])
 
 		expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
-
-		const perdeu = resultados.filter(r => r.status === 'rejected')
+		const perdeu = resultados.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
 		expect(perdeu).toHaveLength(1)
+		expect(['UNIDADE_INDISPONIVEL', 'UNIDADE_JA_EM_NEGOCIACAO']).toContain(
+			((perdeu[0] as PromiseRejectedResult).reason as BaseError).code,
+		)
 
-		const codigo = ((perdeu[0] as PromiseRejectedResult).reason as BaseError).code
-		expect(['UNIDADE_JA_EM_NEGOCIACAO', 'UNIDADE_INDISPONIVEL']).toContain(codigo)
+		expect((await unidades.findById(unidadeLivre))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		const apontando = [await negociacoes.findById(primeira), await negociacoes.findById(segunda)].filter(
+			n => n?.unidadeId.value === unidadeLivre,
+		)
+		expect(apontando).toHaveLength(1)
 	})
 })

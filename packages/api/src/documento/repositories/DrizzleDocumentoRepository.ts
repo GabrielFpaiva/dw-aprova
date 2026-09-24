@@ -1,13 +1,14 @@
 import { Documento } from '@documento/entities'
 import type { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { SituacaoDocumento } from '@documento/enums'
+import { devolucoesEmAberto } from '@documento/objects'
 import { db } from '@shared/db/drizzle'
 import { documento as documentoTable, SITUACOES_NAO_VIVAS } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, max, notInArray, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { DocumentoRepository } from './DocumentoRepository'
+import { DocumentoRepository, type RecorteDeDocumentos } from './DocumentoRepository'
 
 type Row = typeof documentoTable.$inferSelect
 
@@ -42,6 +43,27 @@ const NAO_VIVAS = [...SITUACOES_NAO_VIVAS]
  */
 const daNegociacao = (negociacaoId: string | null) =>
 	negociacaoId === null ? isNull(documentoTable.negociacaoId) : eq(documentoTable.negociacaoId, negociacaoId)
+
+/** Recorte sem nenhum id: a fila é vazia, e não se pergunta ao banco. */
+const recorteVazio = (recorte: RecorteDeDocumentos) =>
+	recorte.negociacaoIds.length === 0 && recorte.clienteIdsDoOnboarding.length === 0
+
+/**
+ * Os dois ramos de `RecorteDeDocumentos`. O ramo sem ids fica de fora do `or` — `inArray` com
+ * lista vazia não é o "nenhum" que a fila quer dizer em todas as versões do Drizzle.
+ */
+const noRecorte = (recorte: RecorteDeDocumentos) =>
+	or(
+		recorte.negociacaoIds.length > 0
+			? inArray(documentoTable.negociacaoId, [...recorte.negociacaoIds])
+			: undefined,
+		recorte.clienteIdsDoOnboarding.length > 0
+			? and(
+					isNull(documentoTable.negociacaoId),
+					inArray(documentoTable.clienteId, [...recorte.clienteIdsDoOnboarding]),
+				)
+			: undefined,
+	)
 
 @injectable()
 export class DrizzleDocumentoRepository extends DocumentoRepository {
@@ -95,25 +117,20 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		return rows.map(toEntity)
 	}
 
-	/** A fila da tela 46. */
+	/** A fila de revisão (C03). Sem recorte, a do administrador geral. */
 	async findPorSituacao(
 		situacoes: SituacaoDocumento[],
 		pagina: Pagina,
 		tx?: Transaction,
-		negociacaoIds?: string[],
+		recorte?: RecorteDeDocumentos,
 	): Promise<Documento[]> {
-		if (situacoes.length === 0 || negociacaoIds?.length === 0) return []
+		if (situacoes.length === 0 || (recorte && recorteVazio(recorte))) return []
 
 		const conn = tx ?? db
 		const rows = await conn
 			.select()
 			.from(documentoTable)
-			.where(
-				and(
-					inArray(documentoTable.situacao, situacoes),
-					negociacaoIds === undefined ? undefined : inArray(documentoTable.negociacaoId, negociacaoIds),
-				),
-			)
+			.where(and(inArray(documentoTable.situacao, situacoes), recorte ? noRecorte(recorte) : undefined))
 			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
@@ -121,29 +138,55 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		return rows.map(toEntity)
 	}
 
-	/** A fila de correções do Hub. Recebe a lista de negociações do corretor pronta — ver a nota em `DocumentoRepository.ts`. */
-	async findDevolvidosDasNegociacoes(
-		negociacaoIds: string[],
+	/**
+	 * A fila de correções do Hub. O pareamento de devolução e reenvio é `devolucoesEmAberto`, em
+	 * TypeScript, sobre a linha do tempo dos clientes das devoluções candidatas — são poucos
+	 * documentos por cliente, e é a mesma função que o Mock e as leituras do Hub usam. A página sai
+	 * depois do pareamento: paginar antes cortaria devolução aberta.
+	 */
+	async findDevolvidosEmAberto(
+		recorte: RecorteDeDocumentos,
 		pagina: Pagina,
 		tx?: Transaction,
 	): Promise<Documento[]> {
-		if (negociacaoIds.length === 0) return []
+		if (recorteVazio(recorte)) return []
 
 		const conn = tx ?? db
-		const rows = await conn
+		const candidatas = await conn
 			.select()
 			.from(documentoTable)
-			.where(
-				and(
-					eq(documentoTable.situacao, SituacaoDocumento.DEVOLVIDO),
-					inArray(documentoTable.negociacaoId, negociacaoIds),
-				),
-			)
+			.where(and(eq(documentoTable.situacao, SituacaoDocumento.DEVOLVIDO), noRecorte(recorte)))
 			.orderBy(desc(documentoTable.createdAt), desc(documentoTable.id))
-			.limit(pagina.limite)
-			.offset(pagina.offset)
+		if (candidatas.length === 0) return []
 
-		return rows.map(toEntity)
+		const linhaDoTempo = await conn
+			.select({
+				id: documentoTable.id,
+				clienteId: documentoTable.clienteId,
+				tipo: documentoTable.tipo,
+				negociacaoId: documentoTable.negociacaoId,
+				situacao: documentoTable.situacao,
+				createdAt: documentoTable.createdAt,
+				revisadoEm: documentoTable.revisadoEm,
+			})
+			.from(documentoTable)
+			.where(inArray(documentoTable.clienteId, [...new Set(candidatas.map(c => c.clienteId))]))
+		const abertas = devolucoesEmAberto(
+			linhaDoTempo.map(l => ({
+				id: l.id,
+				clienteId: l.clienteId,
+				tipo: l.tipo,
+				comNegociacao: l.negociacaoId !== null,
+				situacao: l.situacao as SituacaoDocumento,
+				criadoEm: l.createdAt.getTime(),
+				devolvidoEm: l.revisadoEm?.getTime() ?? null,
+			})),
+		)
+
+		return candidatas
+			.filter(c => abertas.has(c.id))
+			.slice(pagina.offset, pagina.offset + pagina.limite)
+			.map(toEntity)
 	}
 
 	/** `max(tentativa)` sobre o par inteiro, devolvidos inclusive, e `0` quando não há nenhum. */
@@ -192,6 +235,12 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				tentativa: entity.tentativa,
 				anexadoPor: entity.anexadoPor?.value ?? null,
 				enviadoEm: entity.enviadoEm,
+				/**
+				 * `created_at` no relógio da aplicação, o mesmo de `revisado_em` (`Documento.devolver`):
+				 * o pareamento de devolução e reenvio compara os dois, e o `defaultNow()` do banco é
+				 * outro relógio. Só no insert — o update do upsert não toca.
+				 */
+				createdAt: new Date(),
 				...valores,
 			})
 			.onConflictDoUpdate({ target: documentoTable.id, set: valores })

@@ -139,9 +139,10 @@ export const documento = pgTable(
 /**
  * A liberação de acesso concedida pelo administrador, e **só ela**.
  *
- * A regra dos 30 dias não mora aqui: ela é calculada de `negociacao.encerrada_em` na leitura,
- * em `documento/objects/AcessoAoDocumento.ts`. O que esta tabela guarda é a exceção — o
- * administrador devolveu o acesso a alguém, depois do prazo, por um motivo escrito.
+ * O prazo comum não mora aqui: é `negociacao.acesso_corretor_ate`, gravado no encerramento com o
+ * prazo da G05 daquele instante e lido em `documento/objects/AcessoAoDocumento.ts`. O que esta
+ * tabela guarda é a exceção — alguém devolveu o acesso depois do prazo, por um motivo escrito, e a
+ * concessão dura o prazo da G05 vigente quando foi dada.
  *
  * Append-only, como a `redistribuicao`: sem `UPDATE` e sem `DELETE`. Revogar seria editar
  * linha de auditoria; quem não deve mais alcançar espera a concessão expirar, e o prazo é

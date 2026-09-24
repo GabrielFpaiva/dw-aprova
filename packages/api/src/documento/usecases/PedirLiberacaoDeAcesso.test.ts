@@ -16,11 +16,14 @@ import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { TipoSolicitacao } from '@solicitacao/enums'
 import { MockSolicitacaoRepository } from '@solicitacao/repositories'
 import { AbrirSolicitacao, AprovarSolicitacao } from '@solicitacao/usecases'
+import { truncar } from '@test/support'
 import { ObterDocumento } from './ObterDocumento'
 import { PedirLiberacaoDeAcesso } from './PedirLiberacaoDeAcesso'
 
@@ -62,7 +65,7 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 		acessos = new MockAcessoDocumentoRepository()
 		concessoes = new ConcessoesDeAcessoAoDocumento(acessos)
 		processos = new MockProcessoCaixaRepository(negociacoes)
-		abrirSolicitacao = new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos)
+		abrirSolicitacao = new AbrirSolicitacao(solicitacoes, negociacoes, concessoes)
 		pedirLiberacaoDeAcesso = new PedirLiberacaoDeAcesso(abrirSolicitacao)
 	})
 
@@ -76,6 +79,8 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 			correspondenteId: null,
 			etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 			encerradaEm: new Date(Date.now() - dias * DIA),
+			// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+			acessoCorretorAte: new Date(new Date(Date.now() - dias * DIA).getTime() + 30 * 24 * 60 * 60 * 1000),
 			motivoEncerramento: null,
 		})
 		await negociacoes.save(negociacao)
@@ -202,5 +207,28 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 
 		const depois = await obter()
 		expect(depois.id).toBe(documento.id.value)
+	})
+
+	/**
+	 * Critério da spec `2026-09-23-prazo-de-acesso-editavel-design.md`: a concessão usa o prazo
+	 * salvo na G05 no momento em que é dada. Com 10 dias, vale no dia 9 e não no dia 11.
+	 */
+	it('a concessão expira com o prazo salvo na G05 naquele momento', async () => {
+		await truncar(['regra_operacional'])
+		await db.insert(regraOperacional).values({ acessoAposFimDias: 10 })
+		const negociacaoId = await negociacaoEncerradaHa(90)
+
+		await concessoes.conceder({
+			negociacaoId,
+			concedidoA: CORRETOR,
+			concedidoPor: ADMIN,
+			motivo: 'preciso conferir um dado com a Caixa',
+		})
+		await truncar(['regra_operacional'])
+
+		expect(await acessos.temConcessaoViva(negociacaoId, CORRETOR, new Date(Date.now() + 9 * DIA))).toBe(true)
+		expect(await acessos.temConcessaoViva(negociacaoId, CORRETOR, new Date(Date.now() + 11 * DIA))).toBe(
+			false,
+		)
 	})
 })

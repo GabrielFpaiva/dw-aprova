@@ -1,0 +1,267 @@
+import { describe, expect, it } from 'bun:test'
+import { erroDe } from '@test/support/erro'
+import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
+import { unzipSync } from 'fflate'
+import { decodePDFRawStream, PDFDocument, PDFRawStream } from 'pdf-lib'
+import { nomeNoZip } from './MontadorDaCopia'
+import { NADA_REGISTRADO, PdfLibMontadorDaCopia, TITULO_DO_QUE_FALTOU } from './PdfLibMontadorDaCopia'
+
+const SECOES = [
+	'Cadastro',
+	'Jornada no app',
+	'Acompanhamento comercial',
+	'Interesses',
+	'Visitas',
+	'Negociações',
+	'Consultas de crédito',
+	'Financiamento',
+	'Documentos',
+	'Quem acessou os documentos',
+	'Registro de ações',
+	'Aparelhos',
+	'Pedidos sobre seus dados',
+]
+
+const DIA = new Date('2026-09-10T15:00:00Z')
+
+function vazio(): DadosDoTitular {
+	return {
+		cadastro: {
+			nome: 'Ana Souza',
+			cpf: '52998224725',
+			email: 'ana@dw.com',
+			telefone: null,
+			endereco: null,
+			origem: 'APP',
+			desde: DIA,
+		},
+		jornada: [],
+		lead: [],
+		interesses: [],
+		visitas: [],
+		negociacoes: [],
+		financiamento: [],
+		consultasDeCredito: [],
+		documentos: [],
+		acessosAosDocumentos: [],
+		concessoesDeAcesso: [],
+		registroDeAcoes: [],
+		aparelhos: [],
+		pedidos: [],
+		arquivos: [],
+	}
+}
+
+function cheio(): DadosDoTitular {
+	return {
+		...vazio(),
+		jornada: [{ estado: 'DOCUMENTOS', tipoRenda: 'CLT', documentosEnviados: 3, desde: DIA }],
+		lead: [{ estado: 'NOVO', motivoLiberacao: null, liberadoEm: null, desde: DIA }],
+		interesses: [
+			{
+				imovel: 'Reserva · A · 704',
+				estado: 'ATIVO',
+				observacao: 'quer varanda 🌿',
+				desde: DIA,
+				encerradoEm: null,
+			},
+		],
+		visitas: [
+			{
+				imovel: 'Reserva · A · 704',
+				inicio: DIA,
+				local: 'stand',
+				desfecho: null,
+				encerradaEm: null,
+				remarcacoes: [{ de: DIA, para: DIA, motivo: 'chuva' }],
+			},
+		],
+		negociacoes: [
+			{
+				imovel: 'Reserva · A · 704',
+				etapa: 'PROPOSTA',
+				corretor: 'Corretor',
+				correspondente: null,
+				desde: DIA,
+				encerradaEm: null,
+				motivoEncerramento: null,
+			},
+		],
+		consultasDeCredito: [{ em: DIA, resultado: 'LIBERADO', quem: null }],
+		financiamento: [
+			{
+				etapa: 'EM_ANALISE',
+				protocolo: 'P-1',
+				desde: DIA,
+				simulacoes: [
+					{
+						valorUnidade: '250000.00',
+						rendaConsiderada: '6000.00',
+						entrada: '30000.00',
+						subsidio: '12000.00',
+						fgts: '8000.00',
+						valorFinanciado: '200000.00',
+						parcela: '1500.00',
+						prazoMeses: 360,
+						em: DIA,
+					},
+				],
+				retornos: [
+					{
+						tipo: 'EXIGENCIA',
+						descricao: 'comprovante novo',
+						recebidoEm: DIA,
+						resolvidoEm: DIA,
+						resolvidoPor: 'Rodrigo',
+					},
+				],
+			},
+		],
+		documentos: [
+			{
+				tipo: 'RG_CPF',
+				situacao: 'DEVOLVIDO',
+				origem: 'APP',
+				nomeArquivo: 'rg.pdf',
+				enviadoEm: DIA,
+				motivoDevolucao: 'foto ilegível',
+			},
+		],
+		acessosAosDocumentos: [
+			{
+				documento: 'RG_CPF',
+				quem: 'Correspondente',
+				acao: 'DOWNLOAD',
+				finalidade: 'OUTRO',
+				descricao: 'pedido do cartório',
+				em: DIA,
+			},
+		],
+		registroDeAcoes: [{ acao: 'registrar_contato', quem: null, papel: null, em: DIA }],
+		aparelhos: [{ plataforma: 'ANDROID', registradoEm: DIA }],
+		pedidos: [
+			{ tipo: 'COPIA', estado: 'RESPONDIDO', recebidoEm: DIA, respostas: [{ texto: 'Segue.', em: DIA }] },
+		],
+	}
+}
+
+/** O texto corrido: as linhas quebram nos espaços, e juntá-las devolve a frase inteira. */
+const corridoDe = (texto: string[]) => texto.join(' ')
+
+/**
+ * O texto que o PDF desenha: cada `<hex> Tj` dos streams de conteúdo, em WinAnsi. O `pdf-lib`
+ * não extrai texto; isto basta para ver títulos e frases curtas (as longas quebram de linha).
+ */
+async function textoDoPdf(bytes: Uint8Array): Promise<string[]> {
+	const documento = await PDFDocument.load(bytes)
+	const winAnsi = new TextDecoder('windows-1252')
+	const trechos: string[] = []
+	for (const [, objeto] of documento.context.enumerateIndirectObjects()) {
+		if (!(objeto instanceof PDFRawStream)) continue
+		const conteudo = winAnsi.decode(decodePDFRawStream(objeto).decode())
+		for (const [, hex] of conteudo.matchAll(/<([0-9A-Fa-f]*)> Tj/g)) {
+			trechos.push(winAnsi.decode(Uint8Array.from(hex?.match(/../g) ?? [], par => Number.parseInt(par, 16))))
+		}
+	}
+	return trechos
+}
+
+async function* deLista(arquivos: { nome: string; bytes: Uint8Array }[]) {
+	for (const arquivo of arquivos) yield arquivo
+}
+
+const bytesDe = async (stream: ReadableStream<Uint8Array>) =>
+	new Uint8Array(await new Response(stream).arrayBuffer())
+
+describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
+	const montador = new PdfLibMontadorDaCopia()
+
+	it('abre no pdf-lib e tem as 13 seções, na ordem', async () => {
+		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA))
+		const titulos = texto.filter(t => SECOES.includes(t))
+		expect(titulos).toEqual(SECOES)
+	})
+
+	it('seção vazia diz "nada registrado" em vez de sumir', async () => {
+		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA))
+		// Todas menos o cadastro, que sempre existe.
+		expect(texto.filter(t => t === NADA_REGISTRADO)).toHaveLength(SECOES.length - 1)
+		expect(texto).toContain('CPF: 52998224725')
+	})
+
+	it('o documento que não entrou no zip aparece no PDF, com o motivo e sem o conteúdo', async () => {
+		const faltou = { tipo: 'FGTS', nomeArquivo: 'fgts.pdf', motivo: 'o arquivo não foi encontrado.' }
+		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA, [faltou]))
+		expect(texto).toContain(TITULO_DO_QUE_FALTOU)
+		expect(texto).toContain('Extrato do FGTS · fgts.pdf: o arquivo não foi encontrado.')
+
+		const semFalta = await textoDoPdf(await montador.pdf(vazio(), DIA))
+		expect(semFalta).not.toContain(TITULO_DO_QUE_FALTOU)
+	})
+
+	it('com tudo preenchido, nenhuma seção vazia; o que a fonte não desenha vira "?"', async () => {
+		const texto = await textoDoPdf(await montador.pdf(cheio(), DIA))
+		expect(texto).not.toContain(NADA_REGISTRADO)
+		expect(texto).toContain('Observação: quer varanda ?')
+		expect(texto).toContain('Registrar contato')
+		expect(texto).toContain('Crédito liberado para seguir')
+		expect(texto).toContain('Motivo da devolução: foto ilegível')
+		expect(corridoDe(texto)).toContain('resolvida em')
+		expect(corridoDe(texto)).toContain('por Rodrigo')
+		// Download por "outro" motivo leva a descrição que quem baixou escreveu.
+		expect(texto).toContain('Finalidade: Outro · pedido do cartório')
+		expect(texto).toContain('Pedida por: Reconsulta automática do Hub')
+		// A simulação sai com todos os valores guardados (o texto quebra de linha nos espaços).
+		const corrido = texto.join(' ')
+		for (const valor of [
+			'imóvel de R$ 250.000,00',
+			'renda considerada de R$ 6.000,00',
+			'entrada de R$ 30.000,00',
+			'subsídio de R$ 12.000,00',
+			'FGTS de R$ 8.000,00',
+			'financiamento de R$ 200.000,00',
+			'parcela de R$ 1.500,00',
+		])
+			expect(corrido).toContain(valor)
+		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)
+	})
+})
+
+describe('PdfLibMontadorDaCopia · o documentos.zip', () => {
+	const montador = new PdfLibMontadorDaCopia()
+
+	it('abre no fflate com os nomes e os bytes que entraram', async () => {
+		const um = new TextEncoder().encode('primeiro documento')
+		const dois = new TextEncoder().encode('segundo documento')
+		const zip = await bytesDe(
+			montador.zip(
+				deLista([
+					{ nome: '01-RG_CPF-rg.pdf', bytes: um },
+					{ nome: '02-FGTS-extrato.pdf', bytes: dois },
+				]),
+			),
+		)
+		const aberto = unzipSync(zip)
+		expect(Object.keys(aberto)).toEqual(['01-RG_CPF-rg.pdf', '02-FGTS-extrato.pdf'])
+		expect(aberto['02-FGTS-extrato.pdf']).toEqual(dois)
+	})
+
+	it('sem arquivo nenhum, é um zip vazio válido', async () => {
+		expect(unzipSync(await bytesDe(montador.zip(deLista([]))))).toEqual({})
+	})
+
+	it('passou do limite, o stream falha com COPIA_GRANDE_DEMAIS', async () => {
+		const ruido = crypto.getRandomValues(new Uint8Array(4096))
+		const erro = await erroDe(bytesDe(montador.zip(deLista([{ nome: 'a.pdf', bytes: ruido }]), 1000)))
+		expect(erro.code).toBe('COPIA_GRANDE_DEMAIS')
+	})
+})
+
+describe('nomeNoZip', () => {
+	it('ordem com dois dígitos, tipo, nome sem acento nem extensão, sempre .pdf', () => {
+		expect(nomeNoZip(2, 'RG_CPF', 'Foto da frente (1).JPG')).toBe('03-RG_CPF-Foto-da-frente-1.pdf')
+		expect(nomeNoZip(0, 'FGTS', 'extrato de maio.pdf')).toBe('01-FGTS-extrato-de-maio.pdf')
+		expect(nomeNoZip(9, 'FGTS', 'ção.png')).toBe('10-FGTS-cao.pdf')
+		expect(nomeNoZip(0, 'FGTS', '.pdf')).toBe('01-FGTS-documento.pdf')
+	})
+})

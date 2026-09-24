@@ -2,6 +2,7 @@ import { db } from '@shared/db/drizzle'
 import { notificacao, usuario } from '@shared/db/drizzle/schema'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { comLimite } from '@shared/utils/comLimite'
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { emailDaNotificacao, emailDoResumo } from './email'
@@ -10,15 +11,6 @@ import { emailDaNotificacao, emailDoResumo } from './email'
 const PENDENTE_ESQUECIDO_MS = 5 * 60_000
 const INTERVALO_ENTRE_TENTATIVAS_MS = 15 * 60_000
 const MAXIMO_DE_TENTATIVAS = 3
-
-/** A promessa, ou um erro se ela não terminar a tempo. */
-function comLimite<T>(promessa: Promise<T>, ms: number): Promise<T> {
-	let relogio: ReturnType<typeof setTimeout> | undefined
-	const esgotou = new Promise<never>((_, rejeitar) => {
-		relogio = setTimeout(() => rejeitar(new Error(`envio sem resposta em ${ms} ms`)), ms)
-	})
-	return Promise.race([promessa, esgotou]).finally(() => clearTimeout(relogio))
-}
 
 /**
  * Envia o e-mail das notificações `PENDENTE`, depois do commit da ação que as criou.

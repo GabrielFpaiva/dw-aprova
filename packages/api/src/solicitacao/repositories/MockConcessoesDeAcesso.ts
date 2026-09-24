@@ -3,7 +3,7 @@ import { injectable } from 'tsyringe-neo'
 import { ConcessoesDeAcesso, type NovaConcessaoDeAcesso } from './ConcessoesDeAcesso'
 
 /**
- * O fake deste módulo para o port de `documento`. Não recalcula a regra dos 30 dias — isso
+ * O fake deste módulo para o port de `documento`. Não recalcula a regra do prazo de acesso — isso
  * pertenceria à implementação de `documento`, não a este teste — só guarda, em memória, se o
  * teste marcou o prazo como expirado e o que foi concedido, para os usecases de `solicitacao`
  * serem testados sem depender de `documento` estar presente.

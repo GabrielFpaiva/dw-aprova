@@ -99,6 +99,10 @@
 			{
 				"node": "u4qiOd",
 				"label": "A14.4 · Criando cliente"
+			},
+			{
+				"node": "RbIGx",
+				"label": "G05 · Regras operacionais"
 			}
 		],
 		"corretor": [
@@ -147,6 +151,30 @@
 				"label": "B08 · Negociação"
 			},
 			{
+				"node": "XHcq3",
+				"label": "B08 · Negociação em contrato assinado"
+			},
+			{
+				"node": "TEUzt",
+				"label": "B08.1 · Trocar unidade"
+			},
+			{
+				"node": "wJ9yy",
+				"label": "B08.2 · Cancelar negociação"
+			},
+			{
+				"node": "dpig6",
+				"label": "B08.3 · Avisar o Dono"
+			},
+			{
+				"node": "zq3Jp",
+				"label": "B08.4 · Documentação anexada (sem processo)"
+			},
+			{
+				"node": "bLAhK",
+				"label": "B08.5 · Registrar contrato (contrato emitido)"
+			},
+			{
 				"node": "UpAcZ",
 				"label": "B09 · Documentos"
 			},
@@ -183,6 +211,70 @@
 			{
 				"node": "EZdkb",
 				"label": "C07 · Baixar documento (LGPD)"
+			}
+		],
+		"titular": [
+			{
+				"node": "LlKRv",
+				"label": "A15 · Pedidos do titular"
+			},
+			{
+				"node": "j7t56h",
+				"label": "A15.1 · Registrar pedido"
+			},
+			{
+				"node": "LLkFO",
+				"label": "A16.6 · Pedido recebido"
+			},
+			{
+				"node": "c41Nn",
+				"label": "A16.1 · Confirmar identidade"
+			},
+			{
+				"node": "YnG4w",
+				"label": "A16.2 · Pausar pedido"
+			},
+			{
+				"node": "B4eprU",
+				"label": "A16.3 · Pedido de correção"
+			},
+			{
+				"node": "RJzqU",
+				"label": "A16.4 · Enviar resposta"
+			},
+			{
+				"node": "rSouz",
+				"label": "A16.5 · Recusar pedido"
+			},
+			{
+				"node": "iYymZ",
+				"label": "A16.7 · Envio falhou"
+			},
+			{
+				"node": "aF8MN",
+				"label": "A16.8 · Comentar"
+			},
+			{
+				"node": "jdUei",
+				"label": "A16.9 · Cópia dos dados (não gerada)"
+			},
+			{
+				"node": "oJTDe",
+				"label": "A16.10 · Cópia gerada (titular sem e-mail)"
+			},
+			{
+				"node": "C73IXm",
+				"label": "A16.11 · Cópia expirada (respondido)"
+			},
+			{
+				"node": "cjkut",
+				"label": "G · Menu do perfil"
+			}
+		],
+		"perfil": [
+			{
+				"node": "ANxCt",
+				"label": "G04 · Alertas por e-mail"
 			}
 		]
 	}

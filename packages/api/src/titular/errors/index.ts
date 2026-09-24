@@ -1,0 +1,30 @@
+export type DomainErrors =
+	| 'PEDIDO_EM_ESTADO_INVALIDO'
+	/** Recusar antes de a identidade estar confirmada só vale pelo motivo `IDENTIDADE_NAO_CONFIRMADA`. */
+	| 'RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO'
+	| 'CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO'
+	| 'RECEBIDO_EM_NO_FUTURO'
+	| 'TEXTO_OBRIGATORIO'
+	| 'REENVIO_SEM_FALHA'
+	| 'PEDIDO_CORROMPIDO'
+	/** Pedido de cópia sem cópia gerada: responder ou mandar o link exige gerar antes. */
+	| 'COPIA_NAO_GERADA'
+	/** A cópia passou de `GUARDA_DA_COPIA_DIAS` e a rotina já a apagou (ou vai apagar). */
+	| 'COPIA_EXPIRADA'
+	| 'COPIA_EM_PEDIDO_DE_OUTRO_TIPO'
+
+export type ApplicationErrors =
+	| 'PEDIDO_NAO_ENCONTRADO'
+	| 'CLIENTE_NAO_ENCONTRADO'
+	/** Nada a corrigir: nenhum campo veio, ou todos vieram iguais ao cadastro. */
+	| 'CORRECAO_SEM_CAMPOS'
+	/** O titular não tem e-mail, e a resposta não disse por onde foi entregue. */
+	| 'RESPOSTA_SEM_CANAL'
+	/** O `.zip` passou de `MAXIMO_DA_COPIA_BYTES`. */
+	| 'COPIA_GRANDE_DEMAIS'
+	/** O link para copiar existe só para titular sem e-mail; com e-mail, o link vai pela resposta. */
+	| 'TITULAR_TEM_EMAIL'
+	/** O "Reenviar link" manda por e-mail; sem e-mail, o caminho é copiar o link (`LINK_COPIADO`). */
+	| 'TITULAR_SEM_EMAIL'
+	/** A rotina chegou e a cópia já não estava vencida (expirada por outra execução, ou gerada de novo). */
+	| 'COPIA_JA_EXPIRADA'

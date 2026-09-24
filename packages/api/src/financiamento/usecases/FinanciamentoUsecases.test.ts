@@ -6,7 +6,9 @@ import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -111,12 +113,12 @@ describe('financiamento · usecases', () => {
 	it('não deixa outro correspondente ler nem gravar', async () => {
 		const { id } = await abrir()
 		const estranho = { usuario: { ...dono.usuario, id: crypto.randomUUID() } }
-		await expect(new ObterProcesso(ps, ns, ss, rs).execute({ id }, estranho)).rejects.toThrow(
+		expect((await erroDe(new ObterProcesso(ps, ns, ss, rs).execute({ id }, estranho))).message).toContain(
 			'PROCESSO_NAO_ENCONTRADO',
 		)
-		await expect(new RegistrarSimulacao(ps, ns, ss).execute({ id, ...numeros }, estranho)).rejects.toThrow(
-			'PROCESSO_NAO_ENCONTRADO',
-		)
+		expect(
+			(await erroDe(new RegistrarSimulacao(ps, ns, ss).execute({ id, ...numeros }, estranho))).message,
+		).toContain('PROCESSO_NAO_ENCONTRADO')
 	})
 	it('só volta à análise quando todas as exigências forem resolvidas', async () => {
 		const id = await analisar()
@@ -127,7 +129,9 @@ describe('financiamento · usecases', () => {
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.PENDENCIA)
 		await resolver.execute({ id, retornoId: b.id }, dono)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
-		await expect(resolver.execute({ id, retornoId: b.id }, dono)).rejects.toThrow('PENDENCIA_JA_RESOLVIDA')
+		expect((await erroDe(resolver.execute({ id, retornoId: b.id }, dono))).message).toContain(
+			'PENDENCIA_JA_RESOLVIDA',
+		)
 	})
 	it('registrar retorno e resolver pendência deixam evento, sem o texto livre do retorno', async () => {
 		const id = await analisar()
@@ -153,19 +157,120 @@ describe('financiamento · usecases', () => {
 		expect(
 			(await new ObterMeuFinanciamento(ps, ss).execute({}, { clienteId: n.clienteId.value })).situacao,
 		).toBe(SituacaoNoApp.RECUSADO)
-		await expect(simular(id)).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(simular(id))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 	})
 	it('não anexa retorno de transição inválida', async () => {
 		const { id } = await abrir()
-		await expect(retorno(id, 'APROVACAO')).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(retorno(id, 'APROVACAO'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await rs.listarDoProcesso(id)).toHaveLength(0)
 	})
 	it('app ignora clienteId recebido no corpo e exige a identidade do contexto', async () => {
 		await abrir()
 		const uc = new ObterMeuFinanciamento(ps, ss)
-		await expect(uc.execute({ clienteId: n.clienteId.value })).rejects.toThrow('NAO_AUTENTICADO')
-		await expect(uc.execute({ clienteId: n.clienteId.value }, { clienteId: id() })).rejects.toThrow(
-			'PROCESSO_NAO_ENCONTRADO',
-		)
+		expect((await erroDe(uc.execute({ clienteId: n.clienteId.value }))).message).toContain('NAO_AUTENTICADO')
+		expect(
+			(await erroDe(uc.execute({ clienteId: n.clienteId.value }, { clienteId: id() }))).message,
+		).toContain('PROCESSO_NAO_ENCONTRADO')
+	})
+	describe('abrir pelo corretor e pela sinalização (fase 1D)', () => {
+		const abrirComo = (negociacaoId: string, ctx: ExecutionContext) =>
+			new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
+				{ negociacaoId },
+				ctx,
+			)
+		const naSinalizacao = (
+			negociacaoId: string,
+			correspondenteId: string,
+			ctx: ExecutionContext,
+			substitui: string | null = null,
+		) =>
+			new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).naSinalizacao(
+				negociacaoId,
+				correspondenteId,
+				ctx,
+				substitui,
+			)
+		/** A negociação como `IniciarNegociacao` a deixa desde a 1D: sem correspondente. */
+		const semCorrespondente = async () => {
+			const semDono = Negociacao.criar({
+				clienteId: id(),
+				unidadeId: id(),
+				interesseId: id(),
+				corretorId: corretor.usuario.id,
+				correspondenteId: null,
+			})
+			await ns.save(semDono)
+			return semDono.id.value
+		}
+
+		/** Decidido na review interna de 24/09: o corretor abre sempre pela sinalização. */
+		it('o corretor não abre direto, com ou sem correspondente, e nada nasce', async () => {
+			const semDono = await semCorrespondente()
+
+			for (const negociacaoId of [n.id.value, semDono]) {
+				expect((await erroDe(abrirComo(negociacaoId, corretor))).message).toContain('USE_A_SINALIZACAO')
+				expect(await ps.findVivoDaNegociacao(negociacaoId)).toBeNull()
+				expect((await ns.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
+			}
+			expect(await eventosDe('abrir_processo_caixa')).toHaveLength(0)
+		})
+
+		it('o correspondente da negociação continua abrindo direto', async () => {
+			const { id: processoId } = await abrirComo(n.id.value, dono)
+
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
+			expect((await ns.findById(n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		})
+
+		it('pela sinalização, atribui o correspondente e avança a negociação', async () => {
+			const semDono = await semCorrespondente()
+
+			const { id: processoId } = await naSinalizacao(semDono, dono.usuario.id, corretor)
+
+			const negociacao = await ns.findById(semDono)
+			expect(negociacao?.correspondenteId?.value).toBe(dono.usuario.id)
+			expect(negociacao?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+			expect((await ps.findVivoDaNegociacao(semDono))?.id.value).toBe(processoId)
+			expect((await eventosDe('abrir_processo_caixa'))[0]).toMatchObject({ entidadeId: processoId })
+		})
+
+		it('pela sinalização, quem já tem correspondente fica com ele', async () => {
+			await naSinalizacao(n.id.value, id(), corretor)
+
+			expect((await ns.findById(n.id.value))?.correspondenteId?.value).toBe(dono.usuario.id)
+		})
+
+		it('pela sinalização, troca só o correspondente que ela mandou substituir', async () => {
+			const novo = id()
+			await naSinalizacao(n.id.value, novo, corretor, dono.usuario.id)
+			expect((await ns.findById(n.id.value))?.correspondenteId?.value).toBe(novo)
+
+			// Travada, a negociação está com outro, não com o que a sinalização viu: uma redistribuição no meio fica.
+			const redistribuida = await semCorrespondente()
+			const negociacao = await ns.findById(redistribuida)
+			negociacao?.atribuirCorrespondente(dono.usuario.id)
+			if (negociacao) await ns.save(negociacao)
+			await naSinalizacao(redistribuida, novo, corretor, id())
+			expect((await ns.findById(redistribuida))?.correspondenteId?.value).toBe(dono.usuario.id)
+		})
+
+		it('a entrada da sinalização é só do corretor, e o administrador geral não abre mais', async () => {
+			const semDono = await semCorrespondente()
+			expect((await erroDe(naSinalizacao(semDono, dono.usuario.id, dono))).message).toContain(
+				'NAO_AUTORIZADO',
+			)
+
+			const admin = { usuario: { id: id(), email: 'a@dw.com', papel: Papel.ADMIN_GERAL } }
+			expect((await erroDe(abrirComo(n.id.value, admin))).message).toContain('NAO_AUTORIZADO')
+		})
+
+		it('o corretor de outra carteira não abre pela sinalização', async () => {
+			const semDono = await semCorrespondente()
+			const estranho = { usuario: { ...corretor.usuario, id: id() } }
+
+			expect((await erroDe(naSinalizacao(semDono, dono.usuario.id, estranho))).message).toContain(
+				'NEGOCIACAO_NAO_ENCONTRADA',
+			)
+		})
 	})
 })

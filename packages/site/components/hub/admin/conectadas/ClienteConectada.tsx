@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
+import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { Cliente } from '../Cliente'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
@@ -66,7 +66,7 @@ export function ClienteConectada({ id, iniciais }: { id: string; iniciais: strin
 				nome: cliente.nome,
 				iniciais: iniciaisDe(cliente.nome),
 				dados,
-				etapa: ETAPA_CLIENTE[cliente.etapa],
+				etapa: rotuloNoCabecalho(cliente.etapa, ETAPA_CLIENTE[cliente.etapa]),
 			}}
 			contagem={{
 				INTERESSES: contagem.interesses,

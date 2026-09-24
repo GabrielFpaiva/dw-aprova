@@ -14,20 +14,49 @@ import { z } from 'zod'
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	identificar_cliente: z.object({ novo: z.boolean() }),
-	cadastrar_cliente: z.object({ corretorId: z.string() }),
+	/**
+	 * `consentimento` como veio no cadastro. Só é exigido com bureau configurado (decisão B, até a
+	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
+	 */
+	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean() }),
 	iniciar_jornada: z.object({}),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
 	registrar_contato: z.object({ estado: z.string() }),
-	liberar_continuacao: z.object({ motivo: z.string() }),
+	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` com a consulta esgotada, sem resposta do bureau. */
+	liberar_continuacao: z.object({ motivo: z.string(), semConsulta: z.boolean().optional() }),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
+	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
+	aplicar_resultado_de_credito: z.object({
+		resultado: z.string(),
+		reconsulta: z.boolean(),
+		aplicado: z.boolean(),
+		leadId: z.string().nullable(),
+	}),
 	// interesse
 	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	// negociação
-	iniciar_negociacao: z.object({ unidadeId: z.string(), correspondenteId: z.string().nullable() }),
+	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
+	iniciar_negociacao: z.object({ unidadeId: z.string() }),
 	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
+	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
+	cancelar_negociacao: z.object({
+		de: z.string(),
+		para: z.string(),
+		motivo: z.string(),
+		processoId: z.string().nullable(),
+	}),
+	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
+	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
+	sinalizar_documentacao_anexada: z.object({
+		processoId: z.string(),
+		correspondenteId: z.string(),
+		atribuido: z.boolean(),
+	}),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
@@ -105,6 +134,32 @@ export const DADOS_POR_ACAO = {
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),
 	}),
+	// regras operacionais (G05) — só os prazos que mudaram, antes e depois
+	editar_regras_operacionais: z.object({
+		antes: z.record(z.string(), z.number()),
+		depois: z.record(z.string(), z.number()),
+	}),
+	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
+	// do pedido, e o complemento da recusa também
+	registrar_pedido_titular: z.object({ tipo: z.string(), canal: z.string() }),
+	confirmar_identidade_do_titular: z.object({ meio: z.string() }),
+	iniciar_analise_do_pedido: z.object({}),
+	pausar_pedido_titular: z.object({}),
+	retomar_pedido_titular: z.object({}),
+	comentar_pedido_titular: z.object({}),
+	/** Os nomes dos campos, nunca os valores. `avisados`: os ids que a regra avisa (`AVISO_LGPD`). */
+	corrigir_dados_do_titular: z.object({
+		campos: z.array(z.string()),
+		avisados: z.array(z.string()),
+	}),
+	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
+	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
+	reenviar_resposta_ao_titular: z.object({}),
+	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram
+	gerar_copia_do_titular: z.object({ secoes: z.number(), arquivos: z.number(), faltaram: z.number() }),
+	reenviar_link_da_copia: z.object({ regerada: z.boolean(), envio: z.string() }),
+	registrar_link_copiado: z.object({}),
+	expirar_copia_do_titular: z.object({}),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO

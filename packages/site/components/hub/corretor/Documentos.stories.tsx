@@ -11,10 +11,12 @@ export default meta
 export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 	parameters: { fidelity: { pen: 'UpAcZ', kind: 'screens' } },
 	args: {
+		telefone: '83999994821',
 		iniciais: 'MS',
 		cliente: 'Ana Paula Santos',
 		resumo: '7 de 9 aprovados pelo correspondente',
 		prazo: 'Acesso ativo enquanto a negociação estiver aberta',
+		limiteDeArquivoMb: 10,
 		tipoEscolhido: 'Comprovante de residência',
 		arquivo: null,
 		documentos: [
@@ -62,4 +64,13 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 			},
 		],
 	},
+}
+
+/**
+ * Negociação já encerrada: o selo mostra a data real em que o acesso termina, gravada no
+ * encerramento com o prazo da G05 daquele instante. Sem régua: o pen desenha só a aberta.
+ */
+export const NegociacaoEncerrada: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09 · Negociação encerrada, acesso até a data',
+	args: { ...Padrao.args, prazo: 'Acesso até 25/10' },
 }

@@ -2,7 +2,7 @@ import { Negociacao } from '@negociacao/entities'
 import type { EscopoDeNegociacoes } from '@negociacao/objects'
 import type { Pagina } from '@shared/objects'
 import { injectable } from 'tsyringe-neo'
-import { NegociacaoRepository } from './NegociacaoRepository'
+import { type DonoDeNegociacoes, NegociacaoRepository } from './NegociacaoRepository'
 
 /** Copia na escrita e na leitura, pelo caminho do `restore`. Ver a nota no mock do interesse. */
 const copiar = (negociacao: Negociacao): Negociacao =>
@@ -15,6 +15,7 @@ const copiar = (negociacao: Negociacao): Negociacao =>
 		correspondenteId: negociacao.correspondenteId?.value ?? null,
 		etapa: negociacao.etapa,
 		encerradaEm: negociacao.encerradaEm,
+		acessoCorretorAte: negociacao.acessoCorretorAte,
 		motivoEncerramento: negociacao.motivoEncerramento,
 	})
 
@@ -73,6 +74,18 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 		return [...this.registros.values()]
 			.filter(n => n.correspondenteId?.value === correspondenteId)
 			.map(n => n.id.value)
+	}
+
+	async findClienteIdsComNegociacaoAtiva(dono: DonoDeNegociacoes): Promise<string[]> {
+		return [...this.registros.values()]
+			.filter(
+				n =>
+					n.estaAtiva &&
+					(dono.tipo === 'DO_CORRETOR'
+						? n.corretorId.value === dono.corretorId
+						: n.correspondenteId?.value === dono.correspondenteId),
+			)
+			.map(n => n.clienteId.value)
 	}
 
 	async save(negociacao: Negociacao): Promise<void> {

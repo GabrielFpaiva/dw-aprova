@@ -121,6 +121,7 @@ describe('constraints do fluxo comercial', () => {
 			interesseId,
 			etapa: 'CANCELADA',
 			encerradaEm: new Date(),
+			acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 		})
 
 		const { error } = await tryCatchAsync(() =>
@@ -134,6 +135,36 @@ describe('constraints do fluxo comercial', () => {
 		)
 
 		expect(error).toBeNull()
+	})
+
+	/**
+	 * `negociacao_acesso_do_corretor_no_encerramento`: encerrada sem a data do fim do acesso seria
+	 * acesso eterno ou nenhum, conforme quem lê; aberta com ela seria um prazo correndo antes do fim.
+	 */
+	it('recusa negociação encerrada sem a data do fim do acesso, e aberta com ela', async () => {
+		const base = await db.insert(interesse).values(umInteresse(UNIDADE_A)).returning({ id: interesse.id })
+		const interesseId = base[0]?.id as string
+		const linha = { clienteId: CLIENTE_ID, unidadeId: UNIDADE_A, corretorId: CORRETOR_ID, interesseId }
+
+		const encerradaSemData = await tryCatchAsync(() =>
+			db.insert(negociacao).values({
+				...linha,
+				id: randomUUID(),
+				etapa: 'CANCELADA',
+				encerradaEm: new Date(),
+				acessoCorretorAte: null,
+			}),
+		)
+		expect(encerradaSemData.error).toBeTruthy()
+
+		const abertaComData = await tryCatchAsync(() =>
+			db.insert(negociacao).values({
+				...linha,
+				id: randomUUID(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+			}),
+		)
+		expect(abertaComData.error).toBeTruthy()
 	})
 
 	it('recusa duas solicitações pendentes na mesma negociação, e duas pela mesma unidade nova', async () => {

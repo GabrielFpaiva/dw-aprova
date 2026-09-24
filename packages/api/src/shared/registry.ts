@@ -8,17 +8,46 @@ import {
 } from '@shared/auth'
 import { Carimbador, MockCarimbador, PdfLibCarimbador } from '@shared/pdf'
 import type { InstanceRegistry } from '@shared/types/Registry'
+import {
+	ConsultaCreditoNaoConfigurada,
+	ConsultaCreditoProvider,
+	MockConsultaCreditoProvider,
+	SerasaConsultaCreditoProvider,
+} from './credito'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
 import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
-import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from './storage'
+import {
+	CopiaStorage,
+	DocumentoStorage,
+	MockCopiaStorage,
+	MockDocumentoStorage,
+	SupabaseCopiaStorage,
+	SupabaseDocumentoStorage,
+} from './storage'
 
 /**
  * O que é de infraestrutura e não pertence a um agregado só.
  *
  * `integration` usa a implementação real, como o registry da jornada faz com o Drizzle: o
  * modo existe justamente para exercitar o serviço de verdade.
+ *
+ * A consulta de crédito vai de mock em `integration` para a bateria não depender de bureau. O
+ * Serasa de verdade tem teste próprio, pulado sem credencial.
  */
+
+/**
+ * A consulta de crédito liga quando as duas coisas existem: `SERASA_*` no ambiente **e** o
+ * `consultar` do adaptador escrito. Com `SERASA_CLIENT_ID` o registry já entrega o
+ * `SerasaConsultaCreditoProvider`, mas ele segue `configurado = false` até o `fetch` chegar — a
+ * credencial sozinha não liga nada. Sem a credencial fica `ConsultaCreditoNaoConfigurada`, também
+ * `configurado = false`. Nos dois casos o Hub e o app se comportam como antes da consulta existir:
+ * cadastro do Hub sem jornada, jornada do app parada em `CPF_INFORMADO`. Decisão A do produto
+ * (24/09): sem isso, todo cadastro do Hub ficaria pendente até o contrato do Serasa sair.
+ */
+const creditoDeProducao = process.env.SERASA_CLIENT_ID
+	? SerasaConsultaCreditoProvider
+	: ConsultaCreditoNaoConfigurada
 
 /**
  * O push só vira FCM quando a credencial existir no ambiente.
@@ -40,28 +69,34 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: MockDocumentoStorage },
+		{ token: CopiaStorage, instance: MockCopiaStorage },
 		{ token: ContasDeAcesso, instance: MockContasDeAcesso },
 		{ token: Carimbador, instance: MockCarimbador },
 		{ token: EmailProvider, instance: MockEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: MockRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
+		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
 	],
 	integration: [
 		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: CopiaStorage, instance: SupabaseCopiaStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },
 		{ token: EmailProvider, instance: MockEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
+		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
 	],
 	real: [
 		{ token: PushProvider, instance: pushDeProducao },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: CopiaStorage, instance: SupabaseCopiaStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },
 		{ token: EmailProvider, instance: ResendEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
+		{ token: ConsultaCreditoProvider, instance: creditoDeProducao },
 	],
 }

@@ -24,6 +24,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
 import { DetalheDoProcesso } from './DetalheDoProcesso'
 import { FilaDeProcessos } from './FilaDeProcessos'
@@ -259,6 +260,6 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 	}, 60_000)
 
 	it('processo que não existe é 404 com nome', async () => {
-		await expect(detalhar(randomUUID())).rejects.toMatchObject({ code: 'PROCESSO_NAO_ENCONTRADO' })
+		expect(await erroDe(detalhar(randomUUID()))).toMatchObject({ code: 'PROCESSO_NAO_ENCONTRADO' })
 	})
 })

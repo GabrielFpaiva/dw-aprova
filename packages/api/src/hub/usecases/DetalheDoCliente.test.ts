@@ -19,6 +19,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { DetalheDoCliente } from './DetalheDoCliente'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
@@ -170,6 +171,6 @@ describe('hub · A04 cliente, jornada única', () => {
 	})
 
 	it('cliente que não existe é 404 com nome, não tela vazia', async () => {
-		await expect(ler(randomUUID())).rejects.toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
+		expect(await erroDe(ler(randomUUID()))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
 	})
 })

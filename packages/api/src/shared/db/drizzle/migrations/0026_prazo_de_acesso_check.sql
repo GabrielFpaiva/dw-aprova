@@ -1,0 +1,1 @@
+ALTER TABLE "negociacao" ADD CONSTRAINT "negociacao_acesso_do_corretor_no_encerramento" CHECK (("negociacao"."encerrada_em" is null) = ("negociacao"."acesso_corretor_ate" is null));

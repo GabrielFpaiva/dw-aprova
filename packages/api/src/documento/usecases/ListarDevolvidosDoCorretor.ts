@@ -19,22 +19,20 @@ export const ListarDevolvidosDoCorretorOutputSchema = z.object({
 })
 
 /**
- * A fila de correções do corretor: documento `DEVOLVIDO` cuja negociação é dele.
+ * A fila de correções do corretor: documento `DEVOLVIDO` **em aberto** das negociações dele e,
+ * sem negociação (onboarding), dos clientes com negociação ativa dele. Em aberto é o que ainda
+ * não foi reanexado — ver `DocumentoRepository.findDevolvidosEmAberto`.
  *
- * `Notificacao` não existe ainda — task `86e34a8w1` — e inventar uma fila paralela aqui
- * recriaria a taxonomia dupla que a auditoria de 08/09 desfez. O devolvido *é* a tarefa: lido
- * direto, por rota própria, sem aviso ativo (e-mail/push), que fica para quando
- * `Notificacao` nascer.
- *
- * `DocumentoRepository.findDevolvidosDasNegociacoes` recebe uma lista de ids de propósito:
- * o repositório de documento não conhece a tabela de negociação. Por isso este usecase
- * pergunta primeiro a `NegociacaoRepository.findIdsDoCorretor` quais são as negociações do
- * corretor, e só depois passa os ids adiante.
+ * O repositório de documento não conhece a tabela de negociação, então este usecase pergunta
+ * primeiro a `NegociacaoRepository` quais são as negociações e os clientes do corretor, e só
+ * depois passa o recorte adiante.
  *
  * `findIdsDoCorretor` não pagina — a fila é a promessa de que nada some em silêncio: um
  * corretor com muitas negociações na história não pode perder devolvido de fila sem erro
- * nenhum. O que pagina é `input`, na chamada a `findDevolvidosDasNegociacoes` — a fila de
- * devolvidos, não a lista de negociações, que só serve para filtrar.
+ * nenhum. O que pagina é `input`, na chamada ao repositório de documento.
+ *
+ * O aviso ativo, que este comentário antes dizia que não existia, nasceu na fase 1B:
+ * `devolver_documento` avisa o corretor (`shared/notificacao/regras.ts`).
  */
 @injectable()
 export class ListarDevolvidosDoCorretor extends Handler<
@@ -57,8 +55,14 @@ export class ListarDevolvidosDoCorretor extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		const negociacaoIds = await this.negociacoes.findIdsDoCorretor(usuario.id, ctx.tx)
-		const devolvidos = await this.documentos.findDevolvidosDasNegociacoes(negociacaoIds, input, ctx.tx)
+		const recorte = {
+			negociacaoIds: await this.negociacoes.findIdsDoCorretor(usuario.id, ctx.tx),
+			clienteIdsDoOnboarding: await this.negociacoes.findClienteIdsComNegociacaoAtiva(
+				{ tipo: 'DO_CORRETOR', corretorId: usuario.id },
+				ctx.tx,
+			),
+		}
+		const devolvidos = await this.documentos.findDevolvidosEmAberto(recorte, input, ctx.tx)
 
 		return { documentos: devolvidos.map(paraResumo), limite: input.limite, offset: input.offset }
 	}

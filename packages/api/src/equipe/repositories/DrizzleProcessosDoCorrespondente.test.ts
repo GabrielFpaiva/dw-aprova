@@ -97,7 +97,7 @@ describe('DrizzleProcessosDoCorrespondente', () => {
 	it('conta só as negociações ativas de cada correspondente', async () => {
 		await negociacaoDe(CORRESPONDENTE_A, '101')
 		const encerrada = await negociacaoDe(CORRESPONDENTE_A, '102')
-		encerrada.cancelar('cliente desistiu')
+		encerrada.cancelar('cliente desistiu', 30)
 		await negociacoes.save(encerrada)
 		await negociacaoDe(CORRESPONDENTE_B, '103')
 
@@ -146,7 +146,7 @@ describe('DrizzleProcessosDoCorrespondente', () => {
 
 	it('negociação encerrada não se redistribui', async () => {
 		const encerrada = await negociacaoDe(CORRESPONDENTE_A, '101')
-		encerrada.cancelar('cliente desistiu')
+		encerrada.cancelar('cliente desistiu', 30)
 		await negociacoes.save(encerrada)
 
 		const { error } = await tryCatchAsync(() => processos.transferir([encerrada.id.value], CORRESPONDENTE_B))

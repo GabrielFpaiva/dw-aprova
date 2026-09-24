@@ -1,11 +1,13 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { Negociacao } from '@negociacao/entities'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { admin, correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
@@ -94,8 +96,10 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
-		usuario = corretor.usuario
+		usuario = admin.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
+		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
+		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
 		usuario = correspondente.usuario
 		const id = await abrir()
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(409)
@@ -147,15 +151,37 @@ describe('financiamento · HTTP e permissões', () => {
 			409,
 		)
 	})
+	/** Decidido na review interna de 24/09: o corretor abre sempre pela sinalização. */
+	it('o corretor recebe 409 na abertura direta, com ou sem correspondente; o correspondente abre', async () => {
+		const semDono = Negociacao.criar({
+			clienteId: crypto.randomUUID(),
+			unidadeId: crypto.randomUUID(),
+			interesseId: crypto.randomUUID(),
+			corretorId: corretor.usuario.id,
+			correspondenteId: null,
+		})
+		await env.ns.save(semDono)
+		usuario = corretor.usuario
+
+		for (const negociacaoId of [semDono.id.value, env.n.id.value])
+			expect(await chamar('/processos-caixa', { negociacaoId })).toEqual({
+				status: 409,
+				body: { error: 'USE_A_SINALIZACAO' },
+			})
+
+		usuario = correspondente.usuario
+		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(201)
+	})
+
 	it('todos os usecases internos exigem os papéis literais da spec', async () => {
 		const permitidos: Record<string, readonly Papel[]> = {
-			AbrirProcessoCaixa: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarSimulacao: [Papel.CORRESPONDENTE],
 			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE],
 			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
 			RegistrarRetorno: [Papel.CORRESPONDENTE],
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			RegistrarContratoAssinado: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
 			ObterProcesso: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
 			ListarPendencias: [Papel.CORRETOR, Papel.ADMIN_GERAL],
@@ -171,9 +197,9 @@ describe('financiamento · HTTP e permissões', () => {
 			expect(uc.papeis).toEqual(permitidos[nome]!)
 			for (const papel of Object.values(Papel))
 				if (!permitidos[nome]!.includes(papel))
-					await expect(uc.execute({}, { usuario: { ...corretor.usuario, papel } })).rejects.toThrow(
-						'NAO_AUTORIZADO',
-					)
+					expect(
+						(await erroDe(uc.execute({}, { usuario: { ...corretor.usuario, papel } }))).message,
+					).toContain('NAO_AUTORIZADO')
 		}
 	})
 })

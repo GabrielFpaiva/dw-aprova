@@ -33,6 +33,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { eq } from 'drizzle-orm'
 import { RodarReenvio } from './RodarReenvio'
 import { RodarRotinaDiaria } from './RodarRotinaDiaria'
@@ -104,7 +105,7 @@ describe('rotinas periódicas', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, INSTANCE_REGISTRY, RELOGIO_FIXO],
+			registries: [SHARED_REGISTRY, TITULAR_REGISTRY, INSTANCE_REGISTRY, RELOGIO_FIXO],
 			tables: TABELAS,
 		})
 		diaria = bed.resolve(RodarRotinaDiaria)

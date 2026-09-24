@@ -14,6 +14,7 @@ import {
 	processoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
+import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -22,6 +23,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	NEGOCIACAO_ID,
+	OUTRO_CORRETOR,
 	semearCliente,
 	semearEquipeCompleta,
 	semearNegociacao,
@@ -122,6 +124,128 @@ describe('notificação · derivada do evento de auditoria', () => {
 		it('não avisa usuário inativo', async () => {
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, ADMIN_ID))
 			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	describe('condução direta (fase 1A)', () => {
+		it('o aviso de desistência chega aos administradores gerais e abre a negociação', async () => {
+			await gravar(
+				'avisar_desistencia',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'cliente perdeu o emprego' },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'DESISTENCIA_AVISADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Cliente quer desistir',
+				descricao: 'Corretor de Teste avisou que Thiago Souza quer desistir: cliente perdeu o emprego',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('o cancelamento que encerrou um processo avisa o correspondente, e leva ao processo', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processoId = randomUUID()
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'NEGOCIACAO_CANCELADA'],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Negociação cancelada',
+				descricao: 'Thiago Souza · processo na Caixa encerrado por desistência',
+				entidade: 'processo_caixa',
+				entidadeId: processoId,
+			})
+		})
+
+		it('o Dono cancelando depois do contrato assinado avisa o corretor, e leva à negociação', async () => {
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'NEGOCIACAO_CANCELADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Negociação cancelada',
+				descricao: 'Admin Geral de Teste cancelou a venda de Thiago Souza: cliente desistiu',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+			})
+		})
+
+		it('no mesmo cancelamento, cada destinatário vai ao seu alvo', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processoId = randomUUID()
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			const alvos = new Map(linhas.map(l => [l.destinatarioId, [l.entidade, l.entidadeId]]))
+			expect(linhas).toHaveLength(2)
+			expect(alvos.get(CORRESPONDENTE_ID)).toEqual(['processo_caixa', processoId])
+			expect(alvos.get(CORRETOR_ID)).toEqual(['negociacao', NEGOCIACAO_ID])
+		})
+
+		it('corretor inativo não recebe o aviso do Dono', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).not.toContain(CORRETOR_ID)
+		})
+
+		it('cancelamento sem processo encerrado não avisa ninguém', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'INICIADA', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				corretor,
+			)
+
 			expect(await notificacoes()).toEqual([])
 		})
 	})
@@ -227,6 +351,14 @@ describe('notificação · derivada do evento de auditoria', () => {
 			)
 		})
 
+		/** Fase 1D: a sinalização "documentação anexada" é que entrega a leva ao correspondente. */
+		it('documento da negociação ainda sem correspondente espera a sinalização: ninguém é avisado', async () => {
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('confirmar_anexo', 'documento', doc, dados, corretor)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
 		it('correspondente inativo não deixa o documento sem revisor: vai para os administradores', async () => {
 			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
@@ -237,7 +369,8 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 
-		it('sem negociação, vai para os administradores e diz que veio do cliente', async () => {
+		it('sem negociação, vai para o correspondente da negociação ativa do cliente', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
 			const doc = await semearDocumento(null)
 			await gravar(
 				'confirmar_documento_do_onboarding',
@@ -248,9 +381,47 @@ describe('notificação · derivada do evento de auditoria', () => {
 				true,
 			)
 
-			const [linha] = await notificacoes()
-			expect(linha?.destinatarioId).toBe(ADMIN_ID)
-			expect(linha?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+		})
+
+		it('sem negociação e com a do cliente encerrada, o documento espera: ninguém é avisado', async () => {
+			await db.update(negociacao).set({
+				correspondenteId: CORRESPONDENTE_ID,
+				etapa: 'CANCELADA',
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			const doc = await semearDocumento(null)
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{ ...dados, retomada: false },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas).toEqual([])
+		})
+
+		it('sem negociação e sem correspondente na ativa, o documento espera: ninguém é avisado', async () => {
+			const doc = await semearDocumento(null)
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{ ...dados, retomada: false },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			expect(await notificacoes()).toEqual([])
 		})
 
 		it('pedido repetido não avisa de novo', async () => {
@@ -264,6 +435,110 @@ describe('notificação · derivada do evento de auditoria', () => {
 				true,
 			)
 			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	/**
+	 * O "Solicitar correção" da C03 promete "o corretor é avisado na hora". Usa o tipo
+	 * `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa: é tarefa do corretor que veio
+	 * do correspondente.
+	 */
+	describe('correção pedida pelo correspondente', () => {
+		const dados = {
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivo: 'Ilegível na parte do endereço.',
+		}
+
+		it('avisa o corretor da negociação, com o motivo', async () => {
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
+			])
+			expect(linhas[0]?.titulo).toBe('Correção de documento pedida')
+			expect(linhas[0]?.descricao).toBe(
+				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
+			)
+			// Leva à B09 do cliente, onde a correção aparece — não ao documento solto.
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
+		})
+
+		/** Um dono só no onboarding: o corretor da negociação ativa, mesmo com a carteira noutro nome. */
+		it('documento do onboarding avisa o corretor da negociação ativa, não o da carteira', async () => {
+			await db.update(cliente).set({ corretorId: OUTRO_CORRETOR }).where(eq(cliente.id, CLIENTE_ID))
+			const doc = await semearDocumento(null)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([CORRETOR_ID])
+		})
+
+		/** Sem negociação ativa não há onde reanexar; a devolução entra na fila quando a negociação nascer. */
+		it('documento do onboarding sem negociação ativa não avisa ninguém', async () => {
+			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+			await db.update(negociacao).set({
+				etapa: 'CANCELADA',
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			const doc = await semearDocumento(null)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('corretor inativo: vai para os administradores', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+	})
+
+	describe('documentação anexada (fase 1D)', () => {
+		it('avisa o correspondente atribuído, e leva ao processo', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const processoId = await semearProcesso()
+
+			await gravar(
+				'sinalizar_documentacao_anexada',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: true },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
+				[CORRESPONDENTE_ID, 'PROCESSO_ATRIBUIDO', 'processo_caixa', processoId],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Processo novo',
+				descricao: 'Thiago Souza · documentação anexada por Corretor de Teste',
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('correspondente inativo: vai para os administradores', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			const processoId = await semearProcesso()
+
+			await gravar(
+				'sinalizar_documentacao_anexada',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: false },
+				corretor,
+			)
+
+			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 	})
 
@@ -319,5 +594,79 @@ describe('notificação · derivada do evento de auditoria', () => {
 	it('ação sem regra não notifica ninguém', async () => {
 		await gravar('liberar_continuacao', 'lead', randomUUID(), { motivo: 'quitou' }, corretor)
 		expect(await notificacoes()).toEqual([])
+	})
+
+	describe('correção de dados a pedido do titular', () => {
+		it('avisa o correspondente, com e-mail mesmo com o tipo desligado', async () => {
+			await db
+				.insert(preferenciaNotificacao)
+				.values({ usuarioId: CORRESPONDENTE_ID, tiposSemEmail: ['AVISO_LGPD'], frequencia: 'RESUMO_DIARIO' })
+			const dados = { campos: ['email', 'endereco'], avisados: [CORRESPONDENTE_ID] }
+			const pendentes = await gravar(
+				'corrigir_dados_do_titular',
+				'pedido_titular',
+				randomUUID(),
+				dados,
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.email])).toEqual([
+				[CORRESPONDENTE_ID, 'AVISO_LGPD', 'PENDENTE'],
+			])
+			expect(linhas[0]?.titulo).toBe('Dados do cliente corrigidos')
+			/** Leva ao cliente, que corretor e correspondente abrem — não ao pedido, que é só de quem atende. */
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
+			expect(linhas[0]?.descricao).toBe(
+				'Thiago Souza: e-mail e endereço corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.',
+			)
+			expect(pendentes).toEqual([linhas[0]?.id as string])
+		})
+
+		it('sem ninguém para avisar, não avisa', async () => {
+			const dados = { campos: ['nome'], avisados: [] }
+			await gravar('corrigir_dados_do_titular', 'pedido_titular', randomUUID(), dados, admin)
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
+	describe('quem recebe o aviso da correção', () => {
+		const negociacao: { correspondenteId: string | null; corretorId: string } = {
+			correspondenteId: CORRESPONDENTE_ID,
+			corretorId: CORRETOR_ID,
+		}
+		const avisados = (autorId: string, n = negociacao) =>
+			db.transaction(tx => avisadosDaCorrecao(n, autorId, tx))
+		const inativar = (id: string) => db.update(usuario).set({ ativo: false }).where(eq(usuario.id, id))
+
+		it('o correspondente e o corretor da negociação', async () => {
+			expect(await avisados(ADMIN_ID)).toEqual([
+				{ id: CORRESPONDENTE_ID, papel: Papel.CORRESPONDENTE },
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
+			])
+		})
+
+		it('correspondente inativo: só o corretor', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			expect(await avisados(ADMIN_ID)).toEqual([{ id: CORRETOR_ID, papel: Papel.CORRETOR }])
+		})
+
+		it('negociação sem correspondente: só o corretor', async () => {
+			expect(await avisados(ADMIN_ID, { correspondenteId: null, corretorId: CORRETOR_ID })).toEqual([
+				{ id: CORRETOR_ID, papel: Papel.CORRETOR },
+			])
+		})
+
+		it('os dois inativos: os administradores gerais', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.ADMIN_GERAL }])
+		})
+
+		it('quem corrigiu não é avisado da própria ação, nem como administrador', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			expect(await avisados(ADMIN_ID)).toEqual([])
+		})
 	})
 })

@@ -44,12 +44,42 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	iniciar_negociacao: { titulo: 'Negociação iniciada', tipo: 'NEGOCIACAO_INICIADA' },
 	avancar_etapa: { titulo: 'Etapa da negociação avançada', tipo: 'NEGOCIACAO_INICIADA' },
+	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
+	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
+	avisar_desistencia: { titulo: 'Aviso de desistência ao Dono', tipo: 'ACESSO_NEGADO' },
+	sinalizar_documentacao_anexada: {
+		titulo: 'Documentação anexada pelo corretor',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
 	redistribuir_processos: { titulo: 'Processos redistribuídos', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	convidar_usuario: { titulo: 'Usuário convidado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	desativar_usuario: { titulo: 'Acesso desativado', tipo: 'ACESSO_NEGADO' },
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
 	liberar_unidade: { titulo: 'Unidade liberada', tipo: 'TROCA_APROVADA' },
 	agendar_visita: { titulo: 'Visita agendada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+}
+
+/** Os prazos da G05, como a tela os nomeia, para a linha de `editar_regras_operacionais`. */
+const NOME_DO_PRAZO: Record<string, string> = {
+	leadSemContatoDias: 'lead sem contato',
+	processoParadoDias: 'processo parado',
+	clienteSemContatoDias: 'cliente sem contato',
+	acessoAposFimDias: 'acesso do corretor após o fim',
+	limiteDeArquivoMb: 'tamanho máximo por arquivo',
+}
+
+/** A unidade de cada valor da G05: os prazos são dias; o tamanho por arquivo, MB. */
+const unidadeDe = (campo: string) => (campo === 'limiteDeArquivoMb' ? 'MB' : 'dias')
+
+/** "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. */
+function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
+	const antes = dados.antes as Record<string, number> | undefined
+	const depois = dados.depois as Record<string, number> | undefined
+	if (!antes || !depois) return undefined
+	return Object.keys(depois)
+		.map(campo => `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} ${unidadeDe(campo)}`)
+		.join(', ')
 }
 
 /** O complemento da linha: sobre quem e sobre o quê o evento foi. */
@@ -57,6 +87,7 @@ function alvo(evento: TrilhaLida['eventos'][number]): string {
 	const dados = evento.dados as Record<string, string | undefined>
 	const partes = [
 		evento.cliente,
+		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,
 		dados.motivo,
 		dados.de && dados.para ? `${dados.de} → ${dados.para}` : dados.para ? `para ${dados.para}` : undefined,

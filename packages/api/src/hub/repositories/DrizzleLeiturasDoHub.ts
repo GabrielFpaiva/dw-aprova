@@ -1,4 +1,5 @@
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
+import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import {
 	cliente,
@@ -16,6 +17,7 @@ import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
+import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
@@ -29,6 +31,7 @@ import {
 	type DecisaoPendenteLida,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
+	type DetalheDoPedidoLido,
 	type DetalheDoProcessoLido,
 	type DisponibilidadeLida,
 	type DocumentoEmRevisaoLido,
@@ -40,14 +43,17 @@ import {
 	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
 	type FilaDeLeadsLida,
+	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
+	type FiltroDePedidos,
 	LeiturasDoHub,
 	type ListaDeNegociacoesLida,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
+	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
@@ -56,8 +62,6 @@ import {
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
-/** Aproximação declarada do prazo de contato do lead, que o domínio ainda não tem. */
-const PRAZO_DE_CONTATO_MS = 2 * DIA_MS
 
 const contar = (condicao: SQL) => sql<number>`count(*) filter (where ${condicao})`.mapWith(Number)
 
@@ -219,6 +223,7 @@ const TEXTO_DA_ETAPA_BANCARIA: Record<string, string> = {
 	CONTRATO_EMITIDO: 'contrato emitido',
 	CONTRATO_ASSINADO: 'contrato assinado',
 	RECUSADO: 'recusado pela Caixa',
+	DESISTENCIA: 'encerrado por desistência',
 }
 
 const paraNegociacao = (l: LinhaNegociacao): NegociacaoNaListaLida => ({
@@ -281,6 +286,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	}
 
 	async filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida> {
+		/** O prazo de contato da `G05` — o mesmo que a B01 usa (`visaoGeralDoCorretor`). */
+		const { leadSemContatoDias } = await prazosVigentes()
 		/**
 		 * Quem já tem negociação viva não está mais "para recuperar". A fila deriva do estágio
 		 * real do cliente, e não da linha do lead sozinha: sem isto a mesma pessoa aparecia
@@ -317,7 +324,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				contatoParado: contar(
 					and(
 						eq(lead.estado, 'CONTATO_PENDENTE'),
-						lt(lead.updatedAt, new Date(agora.getTime() - PRAZO_DE_CONTATO_MS)),
+						lt(lead.updatedAt, new Date(agora.getTime() - leadSemContatoDias * DIA_MS)),
 						semNegociacaoViva,
 					) as SQL,
 				),
@@ -1182,7 +1189,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const base = await this.detalheDaNegociacao(id)
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
-		return { ...base, financiamento, pendencia }
+		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
+		return { ...base, etapa, telefone, financiamento, pendencia }
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
@@ -1251,5 +1259,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida> {
 		return doCorrespondente.disponibilidade(agora, correspondenteId)
+	}
+
+	filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida> {
+		return doTitular.filaDePedidosDoTitular(agora, filtro)
+	}
+
+	titularesParaPedido(busca: string): Promise<TitularLido[]> {
+		return doTitular.titularesParaPedido(busca)
+	}
+
+	detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+		return doTitular.detalheDoPedidoDoTitular(agora, id)
 	}
 }

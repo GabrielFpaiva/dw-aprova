@@ -14,6 +14,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
 import { VisaoGeralCorrespondente } from './VisaoGeralCorrespondente'
 
@@ -131,7 +132,7 @@ describe('hub · C01 visão geral do correspondente', () => {
 				total: 0,
 				processos: [],
 			})
-			await expect(ler(admin)).rejects.toMatchObject({ code: 'NAO_AUTORIZADO' })
+			expect(await erroDe(ler(admin))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 		},
 		LENTO,
 	)

@@ -11,6 +11,7 @@ import {
 	Upload,
 } from 'lucide-react'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
 import { Colunas } from '../Colunas'
@@ -52,12 +53,18 @@ export interface DocumentosDoClienteProps {
 	resumo: string
 	/** "Acesso ativo enquanto a negociação estiver aberta" */
 	prazo: string
+	/** O tamanho máximo por arquivo que vale agora (G05), em MB: "até N MB" na área de envio. */
+	limiteDeArquivoMb: number
+	/** Completo, para o WhatsApp do cabeçalho; sem ele, não há botão. */
+	telefone: string | null
 	documentos: DocumentoNaChecklist[]
 	/** O tipo escolhido no formulário de anexo. */
 	tipoEscolhido: string
 	/** O arquivo já escolhido; null enquanto não há. */
 	arquivo: string | null
 	anexando?: boolean
+	/** Sem negociação ativa, o anexo não tem onde pendurar: o botão desliga com esta dica. */
+	dicaSemNegociacao?: string
 	erro?: string
 	aoAgir?: (tipo: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
@@ -80,12 +87,14 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 			<Cabecalho
 				titulo={`Documentos de ${props.cliente}`}
 				subtitulo="Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui"
-			/>
+			>
+				<BotaoWhatsApp telefone={props.telefone} />
+			</Cabecalho>
 			<p className="dwhub-regra">
 				<ClockFading size={19} />
 				<span>
-					Você vê estes documentos enquanto a negociação estiver aberta. O acesso encerra 30 dias depois que
-					ela for concluída ou cancelada — depois disso, só o administrador libera.
+					Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
+					cancelada, o acesso vai até a data ao lado — depois disso, só o administrador libera.
 				</span>
 				<span className="dwhub-regra-prazo">{props.prazo}</span>
 			</p>
@@ -105,7 +114,7 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 								/>
 								<Upload size={26} />
 								<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
-								<small>PDF, JPG ou PNG · até 10 MB</small>
+								<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
 							</label>
 							<Campo
 								rotulo="Tipo do documento"
@@ -118,7 +127,8 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 							<Botao
 								variante="primario"
 								icone={Paperclip}
-								desabilitado={!props.arquivo || props.anexando}
+								desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
+								dica={props.dicaSemNegociacao}
 								aoClicar={props.aoAnexar}
 							>
 								{props.anexando ? 'Anexando…' : 'Anexar ao processo'}

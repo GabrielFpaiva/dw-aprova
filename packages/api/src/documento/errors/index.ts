@@ -9,6 +9,8 @@ export type ApplicationErrors =
 	| 'DOCUMENTO_JA_ANEXADO'
 	| 'DOCUMENTO_NAO_ENVIADO'
 	| 'ARQUIVO_DO_DOCUMENTO_INVALIDO'
+	/** Maior que o tamanho máximo por arquivo que a G05 define hoje; os detalhes trazem o limite. */
+	| 'ARQUIVO_ACIMA_DO_LIMITE'
 	| 'ACESSO_AO_DOCUMENTO_EXPIRADO'
 	| 'TIPO_NAO_EXIGIDO'
 	| 'NEGOCIACAO_NAO_ENCERRADA'

@@ -9,6 +9,7 @@ import {
 	interesse,
 	lead,
 	negociacao,
+	pedidoTitular,
 	processoCaixa,
 	retornoCaixa,
 	simulacao,
@@ -108,9 +109,16 @@ export async function criarNegociacao(
 		dados.interesseId ??
 		(await criarInteresse({ clienteId: dados.clienteId, unidadeId: dados.unidadeId, estado: 'CONVERTIDO' }))
 			.id
+	/**
+	 * Encerrada sem data de acesso recebe a que o backfill da migration 0024 daria (30 dias depois
+	 * do fim): o `CHECK` exige as duas juntas, e o teste que se importa com o prazo passa a sua.
+	 */
+	const acessoCorretorAte =
+		dados.acessoCorretorAte ??
+		(dados.encerradaEm ? new Date(new Date(dados.encerradaEm).getTime() + 30 * 24 * 60 * 60 * 1000) : null)
 	const [linha] = await db
 		.insert(negociacao)
-		.values({ id: randomUUID(), ...dados, interesseId })
+		.values({ id: randomUUID(), ...dados, acessoCorretorAte, interesseId })
 		.returning()
 	return linha as typeof negociacao.$inferSelect
 }
@@ -312,4 +320,25 @@ export async function criarProcessoCompleto(dados: {
 		...dados.processo,
 	})
 	return { c, u, n, p }
+}
+
+/** Um pedido do titular no estado que o teste pede. Os CHECKs de `pedido_titular` continuam valendo. */
+export async function criarPedidoTitular(
+	dados: Partial<typeof pedidoTitular.$inferInsert> & { clienteId: string; registradoPor: string },
+) {
+	const recebidoEm = dados.recebidoEm ?? new Date()
+	const [linha] = await db
+		.insert(pedidoTitular)
+		.values({
+			id: randomUUID(),
+			tipo: 'COPIA',
+			estado: 'RECEBIDO',
+			canal: 'WHATSAPP',
+			descricao: 'pedido de teste',
+			venceEm: new Date(recebidoEm.getTime() + 15 * 24 * 60 * 60 * 1000),
+			...dados,
+			recebidoEm,
+		})
+		.returning()
+	return linha as typeof pedidoTitular.$inferSelect
 }

@@ -1,0 +1,4 @@
+ALTER TABLE "regra_operacional" DROP CONSTRAINT "regra_operacional_prazos_positivos";--> statement-breakpoint
+ALTER TABLE "negociacao" ADD COLUMN "acesso_corretor_ate" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "regra_operacional" ADD COLUMN "acesso_apos_fim_dias" integer DEFAULT 30 NOT NULL;--> statement-breakpoint
+ALTER TABLE "regra_operacional" ADD CONSTRAINT "regra_operacional_prazos_positivos" CHECK ("regra_operacional"."lead_sem_contato_dias" between 1 and 365 and "regra_operacional"."processo_parado_dias" between 1 and 365 and "regra_operacional"."cliente_sem_contato_dias" between 1 and 365 and "regra_operacional"."acesso_apos_fim_dias" between 1 and 365);

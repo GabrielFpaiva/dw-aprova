@@ -1,0 +1,30 @@
+import { PedidoDoTitular } from '@titular/entities'
+import { injectable } from 'tsyringe-neo'
+import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
+
+/** Copia na escrita e na leitura, pelo caminho do `restore`. Ver a nota no mock do interesse. */
+const copiar = (pedido: PedidoDoTitular): PedidoDoTitular => PedidoDoTitular.restore(pedido.props())
+
+@injectable()
+export class MockPedidoDoTitularRepository extends PedidoDoTitularRepository {
+	private readonly registros = new Map<string, PedidoDoTitular>()
+	private readonly historico: (EventoGravado & { pedidoId: string })[] = []
+
+	async findById(id: string): Promise<PedidoDoTitular | null> {
+		const guardado = this.registros.get(id)
+		return guardado ? copiar(guardado) : null
+	}
+
+	async save(pedido: PedidoDoTitular): Promise<void> {
+		this.registros.set(pedido.id.value, copiar(pedido))
+		for (const evento of pedido.eventosNovos) this.historico.push({ ...evento, pedidoId: pedido.id.value })
+		pedido.marcarEventosGravados()
+	}
+
+	async eventos(pedidoId: string): Promise<EventoGravado[]> {
+		return this.historico
+			.filter(evento => evento.pedidoId === pedidoId)
+			.map(({ pedidoId: _, ...evento }) => evento)
+			.sort((a, b) => a.em.getTime() - b.em.getTime())
+	}
+}

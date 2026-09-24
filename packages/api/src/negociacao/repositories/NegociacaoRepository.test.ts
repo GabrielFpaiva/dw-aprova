@@ -10,11 +10,12 @@ import { db } from '@shared/db/drizzle'
 import { negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
 import {
 	CLIENTE_ID,
+	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
 	PAGINA_INTEIRA,
 	semearCliente,
-	semearCorretores,
+	semearEquipeCompleta,
 	semearUnidade,
 	TABELAS,
 	TestBed,
@@ -42,7 +43,7 @@ describe('NegociacaoRepository', () => {
 
 	beforeEach(async () => {
 		await testBed.reset()
-		await semearCorretores()
+		await semearEquipeCompleta()
 		await semearCliente()
 		await semearUnidade(UNIDADE_A, { numero: '101' })
 		await semearUnidade(UNIDADE_B, { numero: '102' })
@@ -86,7 +87,7 @@ describe('NegociacaoRepository', () => {
 	it('a cancelada some das buscas por ativa, e a unidade fica livre para outra', async () => {
 		const negociacao = await nova(UNIDADE_A)
 		await repository.save(negociacao)
-		negociacao.cancelar('cliente desistiu')
+		negociacao.cancelar('cliente desistiu', 30)
 		await repository.save(negociacao)
 
 		expect(await repository.findAtivaDaUnidade(UNIDADE_A)).toBeNull()
@@ -194,7 +195,7 @@ describe('NegociacaoRepository', () => {
 
 		const encerrada = await nova(UNIDADE_B, outroCliente, CORRETOR_ID)
 		await repository.save(encerrada)
-		encerrada.cancelar('cliente desistiu')
+		encerrada.cancelar('cliente desistiu', 30)
 		await repository.save(encerrada)
 
 		// Unidade livre de novo depois do cancelamento — usada aqui pela negociação de outro corretor.
@@ -204,6 +205,48 @@ describe('NegociacaoRepository', () => {
 		const ids = await repository.findIdsDoCorretor(CORRETOR_ID)
 
 		expect(ids.sort()).toEqual([aberta.id.value, encerrada.id.value].sort())
+	})
+
+	/**
+	 * O ramo do onboarding das filas de documento (fase 1B): o documento sem negociação entra pelo
+	 * cliente, e o cliente conta só enquanto a negociação dele com aquela pessoa está ativa — o mesmo
+	 * recorte de `EscopoDeClientes` (`ATRIBUIDOS`).
+	 */
+	it('lista os clientes com negociação ativa do corretor e do correspondente, e não os da encerrada', async () => {
+		const outroCliente = await semearCliente(randomUUID(), '15350946056')
+
+		const ativa = Negociacao.criar({
+			clienteId: CLIENTE_ID,
+			unidadeId: UNIDADE_A,
+			corretorId: CORRETOR_ID,
+			interesseId: await comInteresse(UNIDADE_A),
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		await repository.save(ativa)
+
+		const encerrada = Negociacao.criar({
+			clienteId: outroCliente,
+			unidadeId: UNIDADE_B,
+			corretorId: CORRETOR_ID,
+			interesseId: await comInteresse(UNIDADE_B, outroCliente),
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		await repository.save(encerrada)
+		encerrada.cancelar('cliente desistiu', 30)
+		await repository.save(encerrada)
+
+		expect(
+			await repository.findClienteIdsComNegociacaoAtiva({ tipo: 'DO_CORRETOR', corretorId: CORRETOR_ID }),
+		).toEqual([CLIENTE_ID])
+		expect(
+			await repository.findClienteIdsComNegociacaoAtiva({
+				tipo: 'DO_CORRESPONDENTE',
+				correspondenteId: CORRESPONDENTE_ID,
+			}),
+		).toEqual([CLIENTE_ID])
+		expect(
+			await repository.findClienteIdsComNegociacaoAtiva({ tipo: 'DO_CORRETOR', corretorId: OUTRO_CORRETOR }),
+		).toEqual([])
 	})
 })
 
@@ -223,7 +266,7 @@ describe('MockNegociacaoRepository · findIdsDoCorretor', () => {
 			interesseId: randomUUID(),
 			correspondenteId: null,
 		})
-		if (encerrar) negociacao.cancelar('cliente desistiu')
+		if (encerrar) negociacao.cancelar('cliente desistiu', 30)
 		return negociacao
 	}
 
@@ -244,5 +287,39 @@ describe('MockNegociacaoRepository · findIdsDoCorretor', () => {
 		const repo = new MockNegociacaoRepository()
 
 		expect(await repo.findIdsDoCorretor(CORRETOR_ID)).toEqual([])
+	})
+})
+
+describe('MockNegociacaoRepository · findClienteIdsComNegociacaoAtiva', () => {
+	it('conta só a ativa, pelo corretor ou pelo correspondente', async () => {
+		const repo = new MockNegociacaoRepository()
+		const cliente = randomUUID()
+		const ativa = Negociacao.criar({
+			clienteId: cliente,
+			unidadeId: randomUUID(),
+			corretorId: CORRETOR_ID,
+			interesseId: randomUUID(),
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const encerrada = Negociacao.criar({
+			clienteId: randomUUID(),
+			unidadeId: randomUUID(),
+			corretorId: CORRETOR_ID,
+			interesseId: randomUUID(),
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		encerrada.cancelar('cliente desistiu', 30)
+		await repo.save(ativa)
+		await repo.save(encerrada)
+
+		expect(
+			await repo.findClienteIdsComNegociacaoAtiva({ tipo: 'DO_CORRETOR', corretorId: CORRETOR_ID }),
+		).toEqual([cliente])
+		expect(
+			await repo.findClienteIdsComNegociacaoAtiva({
+				tipo: 'DO_CORRESPONDENTE',
+				correspondenteId: CORRESPONDENTE_ID,
+			}),
+		).toEqual([cliente])
 	})
 })

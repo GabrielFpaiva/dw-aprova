@@ -34,6 +34,8 @@ services:
         sync: false
       - key: SUPABASE_BUCKET_DOCUMENTOS
         value: documentos
+      - key: SUPABASE_BUCKET_COPIAS
+        value: copias-titular
       - key: CORS_ORIGINS
         sync: false
       # Render fica na frente da API com o próprio proxy: um salto confiável.

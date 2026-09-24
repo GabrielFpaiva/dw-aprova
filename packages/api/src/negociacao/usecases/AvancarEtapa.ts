@@ -6,6 +6,7 @@ import type { ApplicationErrors } from '@negociacao/errors'
 import { escopoDeNegociacoes, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { prazosVigentes } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -55,11 +56,19 @@ export async function carregarNegociacaoNoAlcance(
 	return negociacao
 }
 
+/** Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. */
+const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.CORRESPONDENTE]
+
 /**
  * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
  *
- * Não produz `CANCELADA`: cancelar depois de iniciada passa pelo administrador, que é a
- * decisão que a DW quis fora da mão do corretor.
+ * Desde a fase 1D, o único passo comercial é a entrega (`CONTRATO_ASSINADO → IMOVEL_ENTREGUE`).
+ * Entrar no financiamento é da sinalização "documentação anexada" e sair dele é do contrato
+ * registrado; os dois chegam pela entrada interna `peloFinanciamento`, que só `AbrirProcessoCaixa`
+ * e `RegistrarContratoAssinado` chamam.
+ *
+ * Não produz `CANCELADA`: cancelar é `CancelarNegociacao` (`conducao`), com motivo, com o prazo
+ * de acesso da G05 e com o encerramento do processo na Caixa.
  */
 @injectable()
 export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof AvancarEtapaOutputSchema> {
@@ -80,15 +89,21 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 		return this.avancar(input.id, ctx)
 	}
 
-	/** Entrada interna: o financiamento é a fonte do contrato; não é campo aceito no HTTP. */
+	/**
+	 * Entrada interna: o financiamento é a fonte do contrato; não é campo aceito no HTTP.
+	 *
+	 * Quem chega aqui são `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, e os papéis são os
+	 * deles: corretor e correspondente (decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`). O
+	 * administrador geral saiu na fase 1D, junto com os dois usecases. O alcance continua sendo o de
+	 * `carregarNegociacaoNoAlcance`: o corretor só avança a própria carteira.
+	 */
 	async peloFinanciamento(
 		id: string,
 		destino: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO | EtapaNegociacao.CONTRATO_ASSINADO,
 		ctx: ExecutionContext,
 	): Promise<this['output']> {
 		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
-		if (![Papel.CORRESPONDENTE, Papel.ADMIN_GERAL].includes(ctx.usuario.papel))
-			throw new BaseError('NAO_AUTORIZADO')
+		if (!QUEM_AVANCA_PELO_FINANCIAMENTO.includes(ctx.usuario.papel)) throw new BaseError('NAO_AUTORIZADO')
 		return this.avancar(id, ctx, destino)
 	}
 
@@ -101,13 +116,25 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 		return this.withTransaction(ctx, async transaction => {
 			const negociacao = await carregarNegociacaoNoAlcance(this.negociacoes, id, usuario, transaction, true)
 
+			/**
+			 * O passo comercial não entra no financiamento (decisão 14 do plano da 1D). Entrar é a
+			 * sinalização "documentação anexada", que chega por `peloFinanciamento`, com `destino`.
+			 * Depois da carga no alcance de propósito: fora da carteira continua 404, e não 409.
+			 */
+			if (!destino && negociacao.etapa === EtapaNegociacao.INICIADA) {
+				throw new BaseError<ApplicationErrors>('FINANCIAMENTO_SO_PELA_SINALIZACAO', {
+					etapa: negociacao.etapa,
+				})
+			}
 			if (!destino && negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
 				throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {
 					motivo: 'contrato deve ser registrado pelo financiamento',
 				})
 			}
 			const de = negociacao.etapa
-			negociacao.avancar()
+			/** O prazo de acesso da `G05` que vale agora; só pesa se este passo encerrar. */
+			const { acessoAposFimDias } = await prazosVigentes(transaction)
+			negociacao.avancar(acessoAposFimDias)
 			if (destino && negociacao.etapa !== destino) throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
 			await this.negociacoes.save(negociacao, transaction)
 

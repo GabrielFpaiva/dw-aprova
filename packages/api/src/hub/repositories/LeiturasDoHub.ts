@@ -1,3 +1,18 @@
+import type { etapaNegociacao } from '@shared/db/drizzle/schema'
+import type {
+	CanalPedido,
+	CanalResposta,
+	EnvioResposta,
+	EstadoPedido,
+	MeioConfirmacao,
+	MotivoRecusa,
+	TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+
+/** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
+export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
+
 /**
  * As consultas das telas do administrador (A01–A12) e do correspondente (C01–C07). Uma por tela, cada uma devolvendo a
  * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
@@ -491,6 +506,8 @@ export interface ClienteDoCorretorLido {
 	correspondente: string | null
 	atualizadoEm: Date
 	etapa: EtapaDoCliente
+	/** Completo: é a carteira dele (WhatsApp). */
+	telefone: string | null
 }
 
 export interface CarteiraDoCorretorLida {
@@ -558,6 +575,8 @@ export interface NovaNegociacaoLida {
 
 /** O bloco "Financiamento" da B08: o que o correspondente registrou, visto pelo corretor. */
 export interface FinanciamentoDaNegociacaoLido {
+	/** O processo vivo — "Registrar contrato assinado" chama por ele. */
+	processoId: string
 	correspondente: string | null
 	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
 	/** Decimais da última simulação; null quando ainda não houve uma. */
@@ -576,6 +595,9 @@ export interface PendenciaDoCorretorLida {
 }
 
 export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
+	etapa: EtapaDaNegociacaoLida
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null
 }
@@ -690,6 +712,123 @@ export interface DisponibilidadeLida {
 	equipe: { id: string; nome: string; processos: number; voce: boolean }[]
 }
 
+/** As abas da `A15`. "Abertos" inclui os que aguardam o titular; a aba dele é o recorte. */
+export const ABAS_DE_PEDIDOS = ['TODOS', 'ABERTOS', 'AGUARDANDO_TITULAR', 'RESPONDIDOS', 'RECUSADOS'] as const
+export type AbaDePedidos = (typeof ABAS_DE_PEDIDOS)[number]
+
+export interface FiltroDePedidos {
+	aba?: AbaDePedidos
+	tipo?: TipoPedido
+	/** Nome (contém) ou CPF (os dígitos, exatos). */
+	busca?: string
+}
+
+export interface PedidoNaFilaLido {
+	id: string
+	titular: string | null
+	ehLead: boolean
+	tipo: TipoPedido
+	canal: CanalPedido
+	recebidoEm: Date
+	/** Dias civis até o vencimento, em Fortaleza; negativo é vencido. Nulo se pausado ou encerrado. */
+	diasRestantes: number | null
+	pausado: boolean
+	estado: EstadoPedido
+	respostaEmail: EnvioResposta | null
+}
+
+export interface FilaDePedidosLida {
+	indicadores: {
+		abertos: number
+		aguardandoTitular: number
+		vencemEmAte3Dias: number
+		proximoVencimento: Date | null
+		respondidosNoMes: number
+		recusadosNoMes: number
+	}
+	abas: Record<AbaDePedidos, number>
+	pedidos: PedidoNaFilaLido[]
+}
+
+export interface TitularLido {
+	clienteId: string
+	nome: string | null
+	cpf: string
+	ehLead: boolean
+}
+
+export interface SituacaoDoTitularLida {
+	/** A negociação ativa; nula quando não há. */
+	negociacao: { id: string; etapa: string } | null
+	/** O processo mais recente da negociação ativa na Caixa. */
+	processo: { id: string; etapa: string; protocolo: string | null } | null
+	/** Alguma negociação do titular chegou ao contrato assinado — ativa ou já entregue. */
+	contratoAssinado: boolean
+	/** O corretor da negociação ativa, ou o da carteira quando não há negociação. */
+	corretor: string | null
+	correspondente: string | null
+}
+
+export interface CopiaLida {
+	geradaEm: Date
+	expiraEm: Date
+	/** Passou da guarda: a rotina já apagou, ou vai apagar na próxima rodada. */
+	expirada: boolean
+	secoes: number
+	arquivos: number
+	bytes: number
+}
+
+export interface DetalheDoPedidoLido {
+	pedido: {
+		id: string
+		tipo: TipoPedido
+		canal: CanalPedido
+		estado: EstadoPedido
+		descricao: string
+		recebidoEm: Date
+		venceEm: Date
+		diasRestantes: number | null
+		meioConfirmacao: MeioConfirmacao | null
+		motivoRecusa: MotivoRecusa | null
+		respostaEmail: EnvioResposta | null
+		respostaCanal: CanalResposta | null
+		registradoPor: string | null
+		encerradoEm: Date | null
+	}
+	titular: {
+		clienteId: string
+		nome: string | null
+		cpf: string
+		email: string | null
+		telefone: string | null
+		endereco: string | null
+		ehLead: boolean
+		/** Há negociação ativa: a correção avisa o correspondente e o corretor dela (`avisadosDaCorrecao`). */
+		negociacaoAtiva: boolean
+		/**
+		 * Onde o titular está no negócio — é com isso que quem atende justifica uma recusa (negociação
+		 * em andamento, processo na Caixa, contrato com guarda). Só leitura.
+		 */
+		situacao: SituacaoDoTitularLida
+	}
+	/** Só em "com quem compartilhamos": o texto fixo que o diálogo de resposta já traz preenchido. */
+	respostaSugerida: string | null
+	/**
+	 * Só em pedido `COPIA`, depois da primeira geração: o painel "Cópia dos dados" da `A16`. As
+	 * contagens vêm do último `COPIA_GERADA`; o link nunca — ele não existe fora do e-mail.
+	 */
+	copia: CopiaLida | null
+	historico: {
+		id: string
+		tipo: TipoEventoPedido
+		em: Date
+		autor: string | null
+		texto: string | null
+		dados: Record<string, unknown>
+	}[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
 	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
@@ -739,4 +878,7 @@ export abstract class LeiturasDoHub {
 	/** null quando o documento não existe ou é de cliente sem negociação com ele. */
 	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
+	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
+	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
+	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
 }

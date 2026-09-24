@@ -13,6 +13,8 @@ import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -39,11 +41,15 @@ const OUTRO_CLIENTE = '7e2a4c81-3f5d-4b96-8c02-1a7e5f3d9b64'
 const UNIDADE_2 = '2b6d8a13-5c9e-4f27-8a41-3d6b9c2e5f80'
 const INTERESSE_2 = '8c3e5a92-4d7f-4b16-9e38-2c5a8f1d3e64'
 const NEGOCIACAO_ANTIGA_ID = '6e2f8a71-4c9d-4b83-9a02-7d1e6f4c8b30'
+const OUTRO_CORRESPONDENTE = '5f8a2b61-9d3c-4e7a-8b15-6c2d4e9f1a37'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+const outroCorrespondente = {
+	usuario: { id: OUTRO_CORRESPONDENTE, email: 'outro-correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 
 const entrada = (tipo: TipoDocumento) => ({
@@ -129,6 +135,33 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	const listarDevolvidos = (ctx = corretor) =>
 		new ListarDevolvidosDoCorretor(documentos, negociacoes).execute({}, ctx)
 
+	/**
+	 * O documento que o cliente mandou pelo app antes de haver negociação: `negociacaoId` nulo, sem
+	 * quem anexou. Direto no repositório, porque `EnviarDocumentoDoOnboarding` pede a jornada.
+	 */
+	const doOnboarding = async (tipo = TipoDocumento.RG_CPF) => {
+		const documento = Documento.criar({
+			clienteId: CLIENTE,
+			negociacaoId: null,
+			tipo,
+			origem: OrigemDocumento.APP,
+			nomeArquivo: 'rg.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1_000,
+			anexadoPor: null,
+			tentativa: 1,
+		})
+		documento.confirmarEnvio()
+		await documentos.save(documento)
+		return documento.id.value
+	}
+
+	const encerrarANegociacao = async () => {
+		const negociacao = await negociacoes.findById(negociacaoId)
+		negociacao?.cancelar('cliente desistiu', 30)
+		if (negociacao) await negociacoes.save(negociacao)
+	}
+
 	it('filtra o correspondente antes da paginação e mantém a visão global do admin', async () => {
 		const proprio = await anexarEConfirmar(TipoDocumento.RG_CPF)
 		const outra = Negociacao.criar({
@@ -152,6 +185,33 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	})
 
 	describe('ListarDocumentosDoCliente — B09', () => {
+		/** Cliente só com documentos do onboarding: a B09 precisa saber onde anexar a correção. */
+		it('traz a negociação ativa do cliente, e nula depois de encerrada', async () => {
+			expect((await listarDoCliente(corretor)).negociacaoAtivaId).toBe(negociacaoId)
+
+			await encerrarANegociacao()
+
+			expect((await listarDoCliente(corretor)).negociacaoAtivaId).toBeNull()
+		})
+
+		/** O WhatsApp do cabeçalho da B09: o telefone completo, para quem passou no gate do cliente. */
+		it('traz o telefone do cliente', async () => {
+			expect((await listarDoCliente(corretor)).telefone).toBeNull()
+
+			await clientes.save(
+				Cliente.restore({
+					id: CLIENTE,
+					cpf: '52998224725',
+					nome: null,
+					email: null,
+					telefone: '83999994821',
+					corretorId: CORRETOR,
+				}),
+			)
+
+			expect((await listarDoCliente(corretor)).telefone).toBe('83999994821')
+		})
+
 		it('a B09 devolve o motivo do acesso por documento, não um booleano', async () => {
 			await anexarEConfirmar(TipoDocumento.RG_CPF)
 
@@ -180,6 +240,16 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(exigidos).toBe(9)
 		})
 
+		/** A B09 escreve "até N MB" com o limite da G05 que vale agora; sem linha, os 10 do pen. */
+		it('devolve o tamanho máximo por arquivo que vale agora', async () => {
+			await truncar(['regra_operacional'])
+			expect((await listarDoCliente(corretor)).limiteDeArquivoMb).toBe(10)
+
+			await db.insert(regraOperacional).values({ tamanhoMaximoMb: 15 })
+			expect((await listarDoCliente(corretor)).limiteDeArquivoMb).toBe(15)
+			await truncar(['regra_operacional'])
+		})
+
 		/**
 		 * Nota 2 do brief: a tela precisa da diferença entre "acesso expirou, dá pra pedir ao
 		 * admin" e "você não tem nada a ver com este cliente". Um documento de negociação
@@ -197,6 +267,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				correspondenteId: null,
 				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 				encerradaEm: noventaDiasAtras,
+				// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+				acessoCorretorAte: new Date(noventaDiasAtras.getTime() + 30 * 24 * 60 * 60 * 1000),
 				motivoEncerramento: null,
 			})
 			await negociacoes.save(negociacaoAntiga)
@@ -248,6 +320,15 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				alcanca: false,
 				porque: 'FORA_DE_ESCOPO',
 			})
+
+			/**
+			 * A B09 escreve "acesso expirou em 01/09" com a data gravada no encerramento, não com um
+			 * "30 dias" fixo; a negociação aberta não tem data.
+			 */
+			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acessoTerminaEm).toEqual(
+				negociacaoAntiga.acessoCorretorAte,
+			)
+			expect(itens.find(i => i.tipo === TipoDocumento.IMPOSTO_RENDA)?.acessoTerminaEm).toBeNull()
 		})
 
 		it('corretor de outra carteira não vê a lista do cliente', async () => {
@@ -283,6 +364,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				correspondenteId: CORRESPONDENTE,
 				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 				encerradaEm: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
+				// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+				acessoCorretorAte: new Date(
+					new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).getTime() + 30 * 24 * 60 * 60 * 1000,
+				),
 				motivoEncerramento: null,
 			})
 			await negociacoes.save(encerrada)
@@ -310,6 +395,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				correspondenteId: CORRESPONDENTE,
 				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 				encerradaEm: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+				// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+				acessoCorretorAte: new Date(
+					new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).getTime() + 30 * 24 * 60 * 60 * 1000,
+				),
 				motivoEncerramento: null,
 			})
 			await negociacoes.save(encerrada)
@@ -387,9 +476,77 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(fila[0]?.id).toBe(doCorretor)
 		})
 
+		it('a correção reanexada sai da fila', async () => {
+			const devolvido = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await devolver(devolvido, 'ilegível')
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([devolvido])
+
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+			expect((await listarDevolvidos(corretor)).documentos).toEqual([])
+		})
+
 		it('corretor sem devolvidos recebe fila vazia, não erro', async () => {
 			const { documentos: fila } = await listarDevolvidos(corretor)
 			expect(fila).toEqual([])
+		})
+	})
+
+	describe('documento do onboarding — fase 1B', () => {
+		it('o correspondente da negociação ativa do cliente lê, aprova e devolve', async () => {
+			const lido = await doOnboarding(TipoDocumento.RG_CPF)
+			const aprovado = await doOnboarding(TipoDocumento.COMPROVANTE_RENDA)
+			const devolvido = await doOnboarding(TipoDocumento.COMPROVANTE_RESIDENCIA)
+
+			expect((await obter(lido)).id).toBe(lido)
+			expect((await aprovar(aprovado)).situacao).toBe(SituacaoDocumento.APROVADO)
+			expect((await devolver(devolvido, 'ilegível')).situacao).toBe(SituacaoDocumento.DEVOLVIDO)
+		})
+
+		it('outro correspondente não alcança — responde como se não existisse', async () => {
+			const id = await doOnboarding()
+
+			const { error } = await tryCatchAsync(() => aprovar(id, outroCorrespondente))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		})
+
+		it('com a negociação encerrada, o correspondente deixa de alcançar', async () => {
+			const id = await doOnboarding()
+			await encerrarANegociacao()
+
+			const { error } = await tryCatchAsync(() => aprovar(id))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		})
+
+		it('entra na fila de revisão do correspondente da negociação ativa, e só na dele', async () => {
+			const id = await doOnboarding()
+
+			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).toContain(id)
+			expect((await listarParaRevisao(outroCorrespondente)).documentos.map(d => d.id)).not.toContain(id)
+
+			await encerrarANegociacao()
+			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).not.toContain(id)
+		})
+
+		/** O anexo que já estava na negociação quando o correspondente devolveu não corrige a devolução. */
+		it('devolvido depois de um anexo na negociação, continua na fila do corretor', async () => {
+			const id = await doOnboarding(TipoDocumento.RG_CPF)
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await Bun.sleep(5)
+
+			await devolver(id, 'foto cortada')
+
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
+		})
+
+		it('devolvido, vira tarefa do corretor e volta pela negociação', async () => {
+			const id = await doOnboarding(TipoDocumento.RG_CPF)
+			await devolver(id, 'foto cortada')
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
+			expect((await listarDevolvidos(outroCorretor)).documentos).toEqual([])
+
+			const reenvio = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			expect((await listarDevolvidos(corretor)).documentos).toEqual([])
+			expect((await listarParaRevisao(correspondente)).documentos.map(d => d.id)).toContain(reenvio)
 		})
 	})
 })

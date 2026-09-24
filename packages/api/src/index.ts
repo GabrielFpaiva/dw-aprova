@@ -1,6 +1,9 @@
 import 'reflect-metadata'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { rotasInternas as conducaoInterno } from '@conducao/handlers'
+import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
 import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
 import { rotasExternas as documentoExterno, rotasInternas as documentoInterno } from '@documento/handlers'
@@ -29,6 +32,8 @@ import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno 
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
 import { INSTANCE_REGISTRY as NOTIFICACAO_REGISTRY } from '@notificacao/registry'
+import { rotasInternas as regraInterno } from '@regra/handlers'
+import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
 import { rotasInternas as rotinaInterno } from '@rotina/handlers'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import { createApp } from '@shared/http/App'
@@ -37,12 +42,15 @@ import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
 import { rotasInternas as solicitacaoInterno } from '@solicitacao/handlers'
 import { INSTANCE_REGISTRY as SOLICITACAO_REGISTRY } from '@solicitacao/registry'
+import { rotasInternas as titularInterno } from '@titular/handlers'
+import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { rotasInternas as visitaInterno } from '@visita/handlers'
 import { INSTANCE_REGISTRY as VISITA_REGISTRY } from '@visita/registry'
 import { container } from 'tsyringe-neo'
 
 registerAll(container, SHARED_REGISTRY.real)
 registerAll(container, INSTANCE_REGISTRY.real)
+registerAll(container, CREDITO_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
 registerAll(container, DISPOSITIVO_REGISTRY.real)
 registerAll(container, DOCUMENTO_REGISTRY.real)
@@ -52,10 +60,13 @@ registerAll(container, EQUIPE_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
+registerAll(container, CONDUCAO_REGISTRY.real)
+registerAll(container, TITULAR_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
+registerAll(container, REGRA_REGISTRY.real)
 registerAll(container, ROTINA_REGISTRY.real)
 definirDespacho(() => container.resolve(DespachoDeNotificacoes))
 
@@ -77,11 +88,14 @@ const app = createApp(
 		negociacaoExterno,
 		negociacaoInterno,
 		solicitacaoInterno,
+		conducaoInterno,
+		titularInterno,
 		financiamentoInterno,
 		financiamentoExterno,
 		visitaInterno,
 		hubInterno,
 		notificacaoInterno,
+		regraInterno,
 		rotinaInterno,
 	],
 	{ origens },

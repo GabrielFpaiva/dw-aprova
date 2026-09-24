@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import { eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { TABELAS, truncar } from '@test/support'
 import { sql } from 'drizzle-orm'
@@ -66,16 +67,64 @@ describe('rotinas · constraints', () => {
 		expect(error).toBeTruthy()
 	})
 
+	it('regra_operacional recusa prazo fora de 1 a 365 dias, em todas as colunas de prazo', async () => {
+		for (const coluna of [
+			'leadSemContatoDias',
+			'processoParadoDias',
+			'clienteSemContatoDias',
+			'acessoAposFimDias',
+		] as const) {
+			for (const valor of [0, 366]) {
+				await truncar(['regra_operacional'])
+				const { error } = await tryCatchAsync(() => db.insert(regraOperacional).values({ [coluna]: valor }))
+				expect({ coluna, valor, recusou: Boolean(error) }).toEqual({ coluna, valor, recusou: true })
+			}
+		}
+	})
+
+	/** O tamanho por arquivo tem outro intervalo: 1 MB até o teto do Storage de produção. */
+	it('regra_operacional recusa tamanho de arquivo fora de 1 MB ao teto, e aceita os extremos', async () => {
+		for (const valor of [0, TETO_DE_ARQUIVO_MB + 1]) {
+			await truncar(['regra_operacional'])
+			const { error } = await tryCatchAsync(() =>
+				db.insert(regraOperacional).values({ tamanhoMaximoMb: valor }),
+			)
+			expect({ valor, recusou: Boolean(error) }).toEqual({ valor, recusou: true })
+		}
+		for (const valor of [1, TETO_DE_ARQUIVO_MB]) {
+			await truncar(['regra_operacional'])
+			const { error } = await tryCatchAsync(() =>
+				db.insert(regraOperacional).values({ tamanhoMaximoMb: valor }),
+			)
+			expect({ valor, recusou: Boolean(error) }).toEqual({ valor, recusou: false })
+		}
+		await truncar(['regra_operacional'])
+	})
+
+	it('regra_operacional aceita os extremos 1 e 365, e nasce com os padrões do pen', async () => {
+		await db.insert(regraOperacional).values({ leadSemContatoDias: 1, processoParadoDias: 365 })
+		await truncar(['regra_operacional'])
+		await db.insert(regraOperacional).values({})
+		const [linha] = await db.select().from(regraOperacional)
+		expect(linha).toMatchObject({
+			leadSemContatoDias: 2,
+			processoParadoDias: 10,
+			clienteSemContatoDias: 7,
+			atualizadaPor: null,
+		})
+	})
+
 	/**
 	 * A frequência faz parte do contrato, não é detalhe: o aviso de visita tem hora marcada, e
 	 * pendurá-lo na diária faria o corte de seis horas do consumidor descartar quase tudo.
 	 */
-	it('o pg_cron tem os três jobs, no horário da spec', async () => {
+	it('o pg_cron tem os quatro jobs, no horário da spec', async () => {
 		const jobs = await db.execute<{ jobname: string; schedule: string }>(
 			sql`select jobname, schedule from cron.job where jobname like 'dw-%' order by jobname`,
 		)
 		expect(jobs.rows).toEqual([
 			{ jobname: 'dw-lembretes-de-visita', schedule: '*/10 * * * *' },
+			{ jobname: 'dw-reconsulta-de-credito', schedule: '*/30 * * * *' },
 			{ jobname: 'dw-reenvio-de-emails', schedule: '*/15 * * * *' },
 			{ jobname: 'dw-rotina-diaria', schedule: '0 11 * * *' },
 		])

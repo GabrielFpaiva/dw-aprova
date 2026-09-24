@@ -1,5 +1,6 @@
 export * from './EnviarLembreteDeVisita'
 export * from './RecolherAnexoAbandonado'
+export * from './ReconsultarCreditoPendente'
 export * from './RodarLembretes'
 export * from './RodarReenvio'
 export * from './RodarRotinaDiaria'

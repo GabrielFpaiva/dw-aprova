@@ -21,10 +21,25 @@ describe('financiamento · constraints no Postgres', () => {
 		const novo = () => ({ ...p.toProps(), id: crypto.randomUUID() })
 		const { error } = await tryCatchAsync(() => db.insert(processoCaixa).values(novo()))
 		expect(ehViolacaoDeUnicidade(error, 'processo_caixa_negociacao_vivo_unico')).toBe(true)
-		for (const etapa of [EtapaProcesso.RECUSADO, EtapaProcesso.CONTRATO_ASSINADO]) {
+		for (const etapa of [
+			EtapaProcesso.RECUSADO,
+			EtapaProcesso.CONTRATO_ASSINADO,
+			EtapaProcesso.DESISTENCIA,
+		]) {
 			await db.update(processoCaixa).set({ etapa, encerradoEm: new Date() })
 			await db.insert(processoCaixa).values(novo())
 		}
+	})
+	it('desistência sem data de encerramento fere o CHECK, como os outros terminais', async () => {
+		const { error } = await tryCatchAsync(() =>
+			db
+				.update(processoCaixa)
+				.set({ etapa: EtapaProcesso.DESISTENCIA })
+				.where(eq(processoCaixa.id, p.id.value)),
+		)
+		expect((error as { cause: { constraint: string } }).cause.constraint).toBe(
+			'processo_caixa_encerramento_check',
+		)
 	})
 	it('o protocolo não pode se repetir nem em processos encerrados; nulos podem', async () => {
 		await db
@@ -86,7 +101,11 @@ describe('financiamento · constraints no Postgres', () => {
 	})
 	it('as três tabelas têm RLS', async () => {
 		const result = await db.execute(
-			sql`select relname,relrowsecurity from pg_class where relname in ('processo_caixa','simulacao','retorno_caixa')`,
+			// O Postgres de teste é compartilhado: cada worktree tem o seu schema com as mesmas tabelas.
+			sql`select c.relname, c.relrowsecurity from pg_class c
+				join pg_namespace n on n.oid = c.relnamespace
+				where n.nspname = current_schema()
+					and c.relname in ('processo_caixa','simulacao','retorno_caixa')`,
 		)
 		expect(result.rows).toHaveLength(3)
 		expect(result.rows.every(r => r.relrowsecurity)).toBe(true)

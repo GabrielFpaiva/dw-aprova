@@ -19,6 +19,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { exigirDentroDoLimite } from './exigirDentroDoLimite'
 
 export const IniciarAnexoInputSchema = ArquivoDocumentoSchema.extend({
 	negociacaoId: z.uuid(),
@@ -57,6 +58,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 		const usuario = ctx.usuario as AuthenticatedUser
 
 		const documento = await this.withTransaction(ctx, async transaction => {
+			await exigirDentroDoLimite(input.tamanhoBytes, transaction)
 			/**
 			 * Ainda não existe documento — o que existe é a negociação. É a mesma pergunta que
 			 * `carregarNoAlcance` faz para um documento já existente, feita aqui direto pela
@@ -79,10 +81,13 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 
 			const contexto: ContextoDoDocumento = {
 				clienteId: negociacao.clienteId.value,
-				negociacaoEncerradaEm: negociacao.encerradaEm,
+				acessoDoCorretorAte: negociacao.acessoCorretorAte,
 				corretorDaNegociacaoId: negociacao.corretorId.value,
 				correspondenteDaNegociacaoId: negociacao.correspondenteId?.value ?? null,
 				corretorDaCarteiraId: cliente?.corretorId?.value ?? null,
+				// Anexar parte sempre de uma negociação: o do onboarding não se aplica.
+				corretorDoClienteId: null,
+				correspondenteDoClienteId: null,
 				// Fixo em `false` até a task da concessão construir o repositório de concessões.
 				temConcessaoViva: false,
 			}
@@ -95,7 +100,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * E também `DOCUMENTO_NAO_ENCONTRADO` para `PRAZO_EXPIRADO`, sem distinguir os dois
 			 * — de propósito, não por descuido. Anexar é escrita, não leitura: não existe aqui
 			 * o "Pedir ao admin" que a tela B09 oferece para documento já enviado, e uma
-			 * negociação encerrada há mais de 30 dias não deveria ganhar anexo novo. Falhar
+			 * negociação encerrada com o prazo de acesso vencido não deveria ganhar anexo novo. Falhar
 			 * fechado é a escolha certa neste caminho.
 			 */
 			if (!alcanca(usuario, contexto).alcanca) {

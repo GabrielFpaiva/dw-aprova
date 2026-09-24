@@ -8,7 +8,8 @@ import { db } from '@shared/db/drizzle'
 import { retornoCaixa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
-import { admin, correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
+import { erroDe } from '@test/support/erro'
+import { correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { EtapaProcesso } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
@@ -87,7 +88,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 
 			const cancelamento = db.transaction(async tx => {
 				const n = (await ns.findById(env.n.id.value, tx))!
-				n.cancelar('cliente desistiu')
+				n.cancelar('cliente desistiu', 30)
 				await gravar(n, tx)
 			})
 
@@ -100,11 +101,12 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CANCELADA)
 	})
-	it('assinar o contrato reserva a unidade pela regra comercial', async () => {
+	/** Decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`: quem registra é o corretor, na carteira dele. */
+	it('o corretor assina o contrato e reserva a unidade pela regra comercial', async () => {
 		const id = await analisar()
 		await retorno(id, 'APROVACAO')
 		await retorno(id, 'CONTRATO_EMITIDO')
-		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, admin)
+		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor)
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_ASSINADO)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
 		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.RESERVADA)
@@ -119,6 +121,20 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			para: EtapaNegociacao.CONTRATO_ASSINADO,
 		})
 	})
+	it('o corretor de outra carteira não registra o contrato', async () => {
+		const id = await analisar()
+		await retorno(id, 'APROVACAO')
+		await retorno(id, 'CONTRATO_EMITIDO')
+		const estranho = { usuario: { ...corretor.usuario, id: crypto.randomUUID() } }
+
+		const erro = await erroDe(
+			env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, estranho),
+		)
+
+		expect(erro.message).toContain('PROCESSO_NAO_ENCONTRADO')
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
 	it('falha ao reservar reverte processo e negociação', async () => {
 		const id = await analisar()
 		await retorno(id, 'APROVACAO')
@@ -126,9 +142,15 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		const u = (await env.us.findById(env.n.unidadeId.value))!
 		u.reservar()
 		await env.us.save(u)
-		await expect(
-			env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, correspondente),
-		).rejects.toThrow('TRANSICAO_DE_UNIDADE_INVALIDA')
+		expect(
+			(
+				await erroDe(
+					env.bed
+						.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado)
+						.execute({ id }, correspondente),
+				)
+			).message,
+		).toContain('TRANSICAO_DE_UNIDADE_INVALIDA')
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		// Nem o contrato nem a etapa ficam na auditoria: caíram junto com a ação.
@@ -140,7 +162,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 	})
 	it('retorno inválido não grava o filho; falha após INSERT reverte filho e raiz', async () => {
 		const { id } = await abrir()
-		await expect(retorno(id, 'APROVACAO')).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(retorno(id, 'APROVACAO'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
 		const ps = processos()
 		const original = ps.salvar.bind(ps)
@@ -148,9 +170,15 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			throw new Error('falha de persistência')
 		}
 		try {
-			await expect(
-				env.bed.resolve<RegistrarSimulacao>(RegistrarSimulacao).execute({ id, ...valores }, correspondente),
-			).rejects.toThrow('falha de persistência')
+			expect(
+				(
+					await erroDe(
+						env.bed
+							.resolve<RegistrarSimulacao>(RegistrarSimulacao)
+							.execute({ id, ...valores }, correspondente),
+					)
+				).message,
+			).toContain('falha de persistência')
 		} finally {
 			ps.salvar = original
 		}

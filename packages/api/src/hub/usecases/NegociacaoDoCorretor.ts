@@ -1,6 +1,7 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ETAPAS_DO_PROCESSO, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { etapaNegociacao } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -11,8 +12,13 @@ import { DetalheDaNegociacaoOutputSchema } from './DetalheDaNegociacao'
 export const NegociacaoDoCorretorInputSchema = z.object({ id: z.uuid() })
 
 export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.extend({
+	/** A etapa crua: a `situacao` derivada some sob um pedido antigo, e os botões dependem dela. */
+	etapa: z.enum(etapaNegociacao.enumValues),
+	/** Completo — é a carteira dele — para o WhatsApp. */
+	telefone: z.string().nullable(),
 	financiamento: z
 		.object({
+			processoId: z.string(),
 			correspondente: z.string().nullable(),
 			etapa: z.enum(ETAPAS_DO_PROCESSO),
 			parcelaEstimada: z.string().nullable(),

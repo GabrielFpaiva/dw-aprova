@@ -1,5 +1,6 @@
-import { alcanca, DIAS_DE_ACESSO_APOS_ENCERRAMENTO, MS_POR_DIA } from '@documento/objects'
+import { alcanca, MS_POR_DIA } from '@documento/objects'
 import type { Negociacao } from '@negociacao/entities'
+import { prazosVigentes } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -11,7 +12,7 @@ import { AcessoDocumentoRepository } from './AcessoDocumentoRepository'
 
 /**
  * A implementação de `documento` para o port `ConcessoesDeAcesso`, que `solicitacao`
- * declara. Mora aqui porque a regra dos 30 dias (`alcanca`) e a tabela `acesso_documento`
+ * declara. Mora aqui porque a regra de acesso (`alcanca`) e a tabela `acesso_documento`
  * moram aqui — `AbrirSolicitacao`/`AprovarSolicitacao` só enxergam a pergunta e a escrita,
  * nunca `alcanca` nem `AcessoDocumentoRepository` diretamente.
  *
@@ -42,10 +43,12 @@ export class ConcessoesDeAcessoAoDocumento extends ConcessoesDeAcesso {
 			usuario,
 			{
 				clienteId: negociacao.clienteId.value,
-				negociacaoEncerradaEm: negociacao.encerradaEm,
+				acessoDoCorretorAte: negociacao.acessoCorretorAte,
 				corretorDaNegociacaoId: negociacao.corretorId.value,
 				correspondenteDaNegociacaoId: negociacao.correspondenteId?.value ?? null,
 				corretorDaCarteiraId: null,
+				corretorDoClienteId: null,
+				correspondenteDoClienteId: null,
 				temConcessaoViva: false,
 			},
 			agora,
@@ -54,12 +57,17 @@ export class ConcessoesDeAcessoAoDocumento extends ConcessoesDeAcesso {
 		return !motivo.alcanca && motivo.porque === 'PRAZO_EXPIRADO'
 	}
 
-	/** O prazo da concessão é decisão daqui, não de quem chama — ver a nota no port. */
+	/**
+	 * O prazo da concessão é decisão daqui, não de quem chama — ver a nota no port. É o prazo de
+	 * acesso da `G05` que vale **agora**; a concessão grava a própria `expira_em`, então mudar o
+	 * prazo depois não mexe nas já dadas.
+	 */
 	async conceder(concessao: NovaConcessaoDeAcesso, tx?: Transaction): Promise<void> {
+		const { acessoAposFimDias } = await prazosVigentes(tx)
 		await this.acessos.conceder(
 			{
 				...concessao,
-				expiraEm: new Date(Date.now() + DIAS_DE_ACESSO_APOS_ENCERRAMENTO * MS_POR_DIA),
+				expiraEm: new Date(Date.now() + acessoAposFimDias * MS_POR_DIA),
 			},
 			tx,
 		)

@@ -1,9 +1,11 @@
 import { Relogio, RelogioDoSistema } from '@hub/objects'
+import { DrizzleRegrasOperacionais, RegrasOperacionais } from '@regra/repositories'
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { Candidatos, DrizzleCandidatos, DrizzleRegrasOperacionais, RegrasOperacionais } from './repositories'
+import { Candidatos, DrizzleCandidatos } from './repositories'
 import {
 	EnviarLembreteDeVisita,
 	RecolherAnexoAbandonado,
+	ReconsultarCreditoPendente,
 	RodarLembretes,
 	RodarReenvio,
 	RodarRotinaDiaria,
@@ -24,6 +26,7 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: RecolherAnexoAbandonado, instance: RecolherAnexoAbandonado },
 	{ token: EnviarLembreteDeVisita, instance: EnviarLembreteDeVisita },
 	{ token: RodarLembretes, instance: RodarLembretes },
+	{ token: ReconsultarCreditoPendente, instance: ReconsultarCreditoPendente },
 	{ token: RodarRotinaDiaria, instance: RodarRotinaDiaria },
 	{ token: RodarReenvio, instance: RodarReenvio },
 ]

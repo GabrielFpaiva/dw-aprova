@@ -20,6 +20,7 @@ interface CarteiraLida {
 		correspondente: string | null
 		atualizadoEm: Date
 		etapa: EtapaDoCliente
+		telefone: string | null
 	}[]
 }
 
@@ -51,6 +52,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 			correspondente: c.correspondente,
 			atualizado: tempoDesde(c.atualizadoEm, agora),
 			etapa: c.etapa,
+			telefone: c.telefone,
 		}))
 
 	return (

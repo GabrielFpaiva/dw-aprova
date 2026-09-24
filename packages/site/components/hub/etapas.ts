@@ -56,6 +56,18 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 }
 
 /**
+ * O rótulo da etapa no cabeçalho de uma tela de detalhe (A04, A06, B08). O pen escreve o nome curto
+ * nas listas (A03, A05, B04: "Financiamento") e o longo no cabeçalho, onde há espaço ("Financiamento
+ * em andamento"). O tom é o mesmo; só o texto do financiamento muda.
+ */
+export function rotuloNoCabecalho(
+	chave: string,
+	selo: { rotulo: string; tom: TomSelo },
+): { rotulo: string; tom: TomSelo } {
+	return chave === 'FINANCIAMENTO' ? { ...selo, rotulo: 'Financiamento em andamento' } : selo
+}
+
+/**
  * A etapa bancária de um processo (A07): a `EtapaProcesso` da API, mais `AGUARDANDO_TROCA`, que
  * não é etapa da Caixa — é o processo parado porque a negociação tem uma troca pendente.
  */
@@ -69,6 +81,7 @@ export type EtapaBancaria =
 	| 'CONTRATO_EMITIDO'
 	| 'CONTRATO_ASSINADO'
 	| 'RECUSADO'
+	| 'DESISTENCIA'
 	| 'AGUARDANDO_TROCA'
 
 export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSelo }> = {
@@ -81,5 +94,6 @@ export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSel
 	CONTRATO_EMITIDO: { rotulo: 'Contrato emitido', tom: 'green' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
 	RECUSADO: { rotulo: 'Recusado', tom: 'danger' },
+	DESISTENCIA: { rotulo: 'Desistência', tom: 'neutro' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
 }

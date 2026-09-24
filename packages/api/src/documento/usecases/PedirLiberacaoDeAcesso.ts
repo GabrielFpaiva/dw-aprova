@@ -53,7 +53,6 @@ export class PedirLiberacaoDeAcesso extends Handler<
 				negociacaoId: input.negociacaoId,
 				tipo: TipoSolicitacao.LIBERACAO_DE_ACESSO,
 				motivo: input.motivo,
-				unidadeNovaId: null,
 			},
 			ctx,
 		)

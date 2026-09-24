@@ -2,7 +2,7 @@
 
 import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
@@ -53,9 +53,21 @@ type Acesso =
 /** O que `GET /clientes/:id/documentos` devolve (ListarDocumentosDoClienteOutputSchema, na API). */
 interface DocumentosLidos {
 	cliente: { id: string; nome: string }
-	itens: { tipo: Tipo; documento: Resumo | null; acesso: Acesso | null }[]
+	itens: {
+		tipo: Tipo
+		documento: Resumo | null
+		acesso: Acesso | null
+		/** Até quando o acesso do corretor vai, gravado no encerramento da negociação; nulo se aberta. */
+		acessoTerminaEm: Date | null
+	}[]
 	aprovados: number
 	exigidos: number
+	/** O tamanho máximo por arquivo que vale agora, em MB (G05). */
+	limiteDeArquivoMb: number
+	/** A negociação ativa do cliente, onde o anexo pendura (fase 1E, decisão 4). */
+	negociacaoAtivaId: string | null
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 }
 
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
@@ -73,7 +85,7 @@ function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChec
 function detalheDaLinha(item: DocumentosLidos['itens'][number]): string {
 	if (item.acesso && !item.acesso.alcanca)
 		return item.acesso.porque === 'PRAZO_EXPIRADO'
-			? 'Negociação anterior encerrada · o acesso a este documento expirou'
+			? `Negociação anterior encerrada · acesso expirou${item.acessoTerminaEm ? ` em ${diaMes(item.acessoTerminaEm)}` : ''}`
 			: 'Este documento é de outra negociação'
 	if (!item.documento) return 'Aguardando envio do cliente'
 	const d = item.documento
@@ -110,11 +122,23 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
-	const { cliente, itens, aprovados, exigidos } = leitura.dados
+	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb, negociacaoAtivaId, telefone } =
+		leitura.dados
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
 	const expirado = itens.some(i => i.acesso?.alcanca === false)
+	/**
+	 * A data real em que o acesso desta negociação termina, gravada no encerramento com o prazo da
+	 * G05 daquele instante — nunca um "30 dias" fixo. Enquanto algum documento for de negociação
+	 * aberta, o acesso não tem fim marcado e o selo diz isso; a data só aparece quando nenhum for.
+	 */
+	const temNegociacaoAberta = itens.some(
+		i => i.acesso?.alcanca === true && i.acesso.porque === 'NEGOCIACAO_ABERTA',
+	)
+	const fimDoAcesso = temNegociacaoAberta
+		? null
+		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map(item => {
 		const situacao = situacaoDaLinha(item)
@@ -151,7 +175,21 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	 * assinada, o navegador envia, e só então `ConfirmarAnexo` abre o documento para revisão.
 	 */
 	const anexar = async () => {
-		if (!arquivo || !negociacaoId) return
+		if (!arquivo) return
+		/**
+		 * O anexo pendura na negociação ativa, que a leitura diz — e não na dos documentos que já
+		 * existem: a correção do onboarding volta anexada na negociação, e o cliente que só tem
+		 * documentos do onboarding não tem nenhum com negociação.
+		 */
+		if (!negociacaoAtivaId) {
+			setErro('Sem negociação ativa, não há onde anexar.')
+			return
+		}
+		/** O limite da G05 recusa aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
+		if (arquivo.size > limiteDeArquivoMb * 1024 * 1024) {
+			setErro(`O arquivo passa do limite de ${limiteDeArquivoMb} MB.`)
+			return
+		}
 		setAnexando(true)
 		setErro(undefined)
 		try {
@@ -160,7 +198,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 				{
 					metodo: 'POST',
 					corpo: {
-						negociacaoId,
+						negociacaoId: negociacaoAtivaId,
 						tipo: tipoEscolhido,
 						nomeArquivo: arquivo.name,
 						contentType: arquivo.type,
@@ -177,8 +215,20 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
 			setArquivo(null)
 			leitura.recarregar()
-		} catch {
-			setErro('Não foi possível anexar agora. Tente de novo.')
+		} catch (e) {
+			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.
+			if (e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE') {
+				// A resposta de erro da API só traz o código: o limite novo vem da própria leitura da B09.
+				const atual = await chamarApi<DocumentosLidos>(`/clientes/${clienteId}/documentos`).catch(() => null)
+				leitura.recarregar()
+				setErro(
+					atual
+						? `O arquivo passa do limite de ${atual.limiteDeArquivoMb} MB.`
+						: 'O arquivo passa do limite de tamanho por arquivo. Recarregue a página para ver o limite atual.',
+				)
+			} else {
+				setErro('Não foi possível anexar agora. Tente de novo.')
+			}
 		} finally {
 			setAnexando(false)
 		}
@@ -189,10 +239,15 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			iniciais={iniciais}
 			cliente={cliente.nome}
 			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+			limiteDeArquivoMb={limiteDeArquivoMb}
+			telefone={telefone}
+			dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
 			prazo={
 				expirado
 					? 'Alguns documentos já saíram do seu acesso'
-					: 'Acesso ativo enquanto a negociação estiver aberta'
+					: fimDoAcesso
+						? `Acesso até ${diaMes(fimDoAcesso)}`
+						: 'Acesso ativo enquanto a negociação estiver aberta'
 			}
 			documentos={documentos}
 			tipoEscolhido={NOME[tipoEscolhido]}

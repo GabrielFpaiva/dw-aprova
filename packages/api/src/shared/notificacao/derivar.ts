@@ -5,7 +5,7 @@ import { notificacao, preferenciaNotificacao, usuario } from '@shared/db/drizzle
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, eq, inArray } from 'drizzle-orm'
 import { decidirEmail } from './preferencia'
-import { type AutorDoEvento, REGRAS_POR_ACAO } from './regras'
+import { type AutorDoEvento, type Aviso, REGRAS_POR_ACAO } from './regras'
 
 /**
  * As notificações de um evento de auditoria, gravadas na transação da ação — ela desfeita, elas
@@ -13,6 +13,10 @@ import { type AutorDoEvento, REGRAS_POR_ACAO } from './regras'
  *
  * Quem agiu não é avisado da própria ação, e só usuário ativo recebe. Devolve os ids que ficaram
  * `PENDENTE`: são os que o `Handler` despacha depois do commit.
+ *
+ * Uma regra pode devolver mais de um aviso, cada um com o seu alvo; quem aparece em dois recebe só
+ * o primeiro — um evento, uma notificação por pessoa (o fallback aos administradores de dois
+ * responsáveis inativos não duplica).
  */
 export async function derivarNotificacoes(
 	evento: EventoPendente,
@@ -23,41 +27,49 @@ export async function derivarNotificacoes(
 	const regra = REGRAS_POR_ACAO[evento.acao as AcaoAuditada]
 	if (!regra) return []
 
-	const aviso = await regra(evento, autor, tx)
-	if (!aviso) return []
+	const resultado = await regra(evento, autor, tx)
+	const avisos: readonly Aviso[] = resultado === null ? [] : 'tipo' in resultado ? [resultado] : resultado
 
-	const candidatos = [...new Set(aviso.destinatarios)].filter(id => id !== autor.id)
-	if (candidatos.length === 0) return []
+	const vistos = new Set<string>()
+	const porAviso = avisos.map(aviso => {
+		const candidatos = [...new Set(aviso.destinatarios)].filter(id => id !== autor.id && !vistos.has(id))
+		for (const id of candidatos) vistos.add(id)
+		return { aviso, candidatos }
+	})
+	if (vistos.size === 0) return []
 
-	const ativos = await tx
-		.select({ id: usuario.id })
-		.from(usuario)
-		.where(and(inArray(usuario.id, candidatos), eq(usuario.ativo, true)))
-	if (ativos.length === 0) return []
+	const ativos = new Set(
+		(
+			await tx
+				.select({ id: usuario.id })
+				.from(usuario)
+				.where(and(inArray(usuario.id, [...vistos]), eq(usuario.ativo, true)))
+		).map(ativo => ativo.id),
+	)
+	if (ativos.size === 0) return []
 
 	const preferencias = await tx
 		.select()
 		.from(preferenciaNotificacao)
-		.where(
-			inArray(
-				preferenciaNotificacao.usuarioId,
-				ativos.map(ativo => ativo.id),
-			),
-		)
+		.where(inArray(preferenciaNotificacao.usuarioId, [...ativos]))
 	const porUsuario = new Map(preferencias.map(preferencia => [preferencia.usuarioId, preferencia]))
 
-	const linhas = ativos.map(({ id }) => ({
-		id: randomUUID(),
-		destinatarioId: id,
-		tipo: aviso.tipo,
-		titulo: aviso.titulo,
-		descricao: aviso.descricao,
-		entidade: evento.entidade,
-		entidadeId: evento.entidadeId,
-		clienteId: evento.clienteId,
-		eventoAuditoriaId: eventoId,
-		email: decidirEmail(aviso.tipo, porUsuario.get(id)),
-	}))
+	const linhas = porAviso.flatMap(({ aviso, candidatos }) =>
+		candidatos
+			.filter(id => ativos.has(id))
+			.map(id => ({
+				id: randomUUID(),
+				destinatarioId: id,
+				tipo: aviso.tipo,
+				titulo: aviso.titulo,
+				descricao: aviso.descricao,
+				entidade: aviso.alvo?.entidade ?? evento.entidade,
+				entidadeId: aviso.alvo?.entidadeId ?? evento.entidadeId,
+				clienteId: evento.clienteId,
+				eventoAuditoriaId: eventoId,
+				email: decidirEmail(aviso.tipo, porUsuario.get(id)),
+			})),
+	)
 	await tx.insert(notificacao).values(linhas)
 
 	return linhas.filter(linha => linha.email === 'PENDENTE').map(linha => linha.id)

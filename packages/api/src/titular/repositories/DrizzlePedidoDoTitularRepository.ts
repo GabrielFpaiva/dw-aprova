@@ -1,0 +1,106 @@
+import { db } from '@shared/db/drizzle'
+import { eventoPedidoTitular, pedidoTitular } from '@shared/db/drizzle/schema'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { PedidoDoTitular } from '@titular/entities'
+import type {
+	CanalPedido,
+	CanalResposta,
+	EnvioResposta,
+	EstadoPedido,
+	MeioConfirmacao,
+	MotivoRecusa,
+	TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+import { asc, eq } from 'drizzle-orm'
+import { injectable } from 'tsyringe-neo'
+import { type EventoGravado, PedidoDoTitularRepository } from './PedidoDoTitularRepository'
+
+type Row = typeof pedidoTitular.$inferSelect
+
+const toEntity = (row: Row): PedidoDoTitular =>
+	PedidoDoTitular.restore({
+		id: row.id,
+		clienteId: row.clienteId,
+		tipo: row.tipo as TipoPedido,
+		estado: row.estado as EstadoPedido,
+		canal: row.canal as CanalPedido,
+		descricao: row.descricao,
+		recebidoEm: row.recebidoEm,
+		venceEm: row.venceEm,
+		meioConfirmacao: row.meioConfirmacao as MeioConfirmacao | null,
+		pausadoEm: row.pausadoEm,
+		estadoAntesDaPausa: row.estadoAntesDaPausa as EstadoPedido | null,
+		motivoRecusa: row.motivoRecusa as MotivoRecusa | null,
+		respostaEmail: row.respostaEmail as EnvioResposta | null,
+		respostaCanal: row.respostaCanal as CanalResposta | null,
+		registradoPor: row.registradoPor,
+		encerradoEm: row.encerradoEm,
+		/** O CHECK `pedido_titular_copia_inteira` garante as quatro juntas; basta olhar uma. */
+		copia:
+			row.copiaChavePdf && row.copiaChaveZip && row.copiaGeradaEm && row.copiaExpiraEm
+				? {
+						chavePdf: row.copiaChavePdf,
+						chaveZip: row.copiaChaveZip,
+						geradaEm: row.copiaGeradaEm,
+						expiraEm: row.copiaExpiraEm,
+					}
+				: null,
+	})
+
+@injectable()
+export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository {
+	async findById(id: string, tx?: Transaction): Promise<PedidoDoTitular | null> {
+		const conn = tx ?? db
+		const [row] = await conn.select().from(pedidoTitular).where(eq(pedidoTitular.id, id)).limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	override async findByIdForUpdate(id: string, tx: Transaction): Promise<PedidoDoTitular | null> {
+		const [row] = await tx.select().from(pedidoTitular).where(eq(pedidoTitular.id, id)).limit(1).for('update')
+		return row ? toEntity(row) : null
+	}
+
+	/**
+	 * Conflita no `id`: o pedido nasce uma vez e depois só anda de estado. Sem transação de fora,
+	 * abre uma — pedido e histórico caem ou ficam juntos.
+	 */
+	async save(pedido: PedidoDoTitular, tx?: Transaction): Promise<void> {
+		if (!tx) return db.transaction(t => this.save(pedido, t))
+
+		const { id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, copia, ...mutaveis } =
+			pedido.props()
+		const valores = {
+			...mutaveis,
+			copiaChavePdf: copia?.chavePdf ?? null,
+			copiaChaveZip: copia?.chaveZip ?? null,
+			copiaGeradaEm: copia?.geradaEm ?? null,
+			copiaExpiraEm: copia?.expiraEm ?? null,
+			updatedAt: new Date(),
+		}
+		await tx
+			.insert(pedidoTitular)
+			.values({ id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, ...valores })
+			.onConflictDoUpdate({ target: pedidoTitular.id, set: valores })
+
+		if (pedido.eventosNovos.length > 0) {
+			await tx
+				.insert(eventoPedidoTitular)
+				.values(pedido.eventosNovos.map(evento => ({ ...evento, pedidoId: id })))
+		}
+		pedido.marcarEventosGravados()
+	}
+
+	async eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]> {
+		const conn = tx ?? db
+		const rows = await conn
+			.select()
+			.from(eventoPedidoTitular)
+			.where(eq(eventoPedidoTitular.pedidoId, pedidoId))
+			.orderBy(asc(eventoPedidoTitular.em), asc(eventoPedidoTitular.ordem))
+		return rows.map(({ pedidoId: _, ordem: __, tipo, ...evento }) => ({
+			...evento,
+			tipo: tipo as TipoEventoPedido,
+		}))
+	}
+}

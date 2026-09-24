@@ -21,6 +21,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			DOCUMENTO_NAO_ENCONTRADO: 404,
 			DOCUMENTO_JA_ANEXADO: 409,
 			TIPO_NAO_EXIGIDO: 409,
+			ARQUIVO_ACIMA_DO_LIMITE: 422,
 		},
 	})
 

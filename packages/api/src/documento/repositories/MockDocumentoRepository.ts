@@ -1,9 +1,10 @@
 import { Documento } from '@documento/entities'
 import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
+import { devolucoesEmAberto } from '@documento/objects'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
-import { DocumentoRepository } from './DocumentoRepository'
+import { DocumentoRepository, type RecorteDeDocumentos } from './DocumentoRepository'
 
 /**
  * Copia na escrita e na leitura, pelo caminho do `restore` — o mesmo que o Drizzle percorre
@@ -34,9 +35,21 @@ const copiar = (documento: Documento): Documento =>
 const mesmaNegociacao = (documento: Documento, negociacaoId: string | null): boolean =>
 	(documento.negociacaoId?.value ?? null) === negociacaoId
 
+/** O mesmo recorte de dois ramos do Drizzle: pela negociação, ou, sem ela, pelo cliente. */
+const noRecorte = (documento: Documento, recorte: RecorteDeDocumentos): boolean =>
+	documento.negociacaoId === null
+		? recorte.clienteIdsDoOnboarding.includes(documento.clienteId.value)
+		: recorte.negociacaoIds.includes(documento.negociacaoId.value)
+
 @injectable()
 export class MockDocumentoRepository extends DocumentoRepository {
 	private readonly registros = new Map<string, Documento>()
+	/**
+	 * O `created_at` de cada documento, no relógio da aplicação, como o Drizzle grava. Estritamente
+	 * crescente, para dois `save` no mesmo milissegundo não empatarem e trocarem de ordem.
+	 */
+	private readonly criadoEm = new Map<string, number>()
+	private ultimoCriadoEm = 0
 
 	async findById(id: string): Promise<Documento | null> {
 		const guardado = this.registros.get(id)
@@ -73,31 +86,39 @@ export class MockDocumentoRepository extends DocumentoRepository {
 		situacoes: SituacaoDocumento[],
 		pagina: Pagina,
 		_tx?: Transaction,
-		negociacaoIds?: string[],
+		recorte?: RecorteDeDocumentos,
 	): Promise<Documento[]> {
 		const filtrados = [...this.registros.values()]
 			.reverse()
-			.filter(
-				d =>
-					situacoes.includes(d.situacao) &&
-					(negociacaoIds === undefined ||
-						(d.negociacaoId !== null && negociacaoIds.includes(d.negociacaoId.value))),
-			)
+			.filter(d => situacoes.includes(d.situacao) && (recorte === undefined || noRecorte(d, recorte)))
 
 		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
 	}
 
-	async findDevolvidosDasNegociacoes(negociacaoIds: string[], pagina: Pagina): Promise<Documento[]> {
-		const filtrados = [...this.registros.values()]
-			.reverse()
-			.filter(
-				d =>
-					d.situacao === SituacaoDocumento.DEVOLVIDO &&
-					d.negociacaoId !== null &&
-					negociacaoIds.includes(d.negociacaoId.value),
-			)
+	/**
+	 * O mesmo pareamento do Drizzle (`devolucoesEmAberto`), com o `criadoEm` que o `save` registrou.
+	 */
+	async findDevolvidosEmAberto(recorte: RecorteDeDocumentos, pagina: Pagina): Promise<Documento[]> {
+		const todos = [...this.registros.values()]
+		const abertas = devolucoesEmAberto(
+			todos.map(d => ({
+				id: d.id.value,
+				clienteId: d.clienteId.value,
+				tipo: d.tipo,
+				comNegociacao: d.negociacaoId !== null,
+				situacao: d.situacao,
+				criadoEm: this.criadoEm.get(d.id.value) ?? 0,
+				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,
+			})),
+		)
+		const emAberto = todos.filter(
+			d => d.situacao === SituacaoDocumento.DEVOLVIDO && noRecorte(d, recorte) && abertas.has(d.id.value),
+		)
 
-		return filtrados.slice(pagina.offset, pagina.offset + pagina.limite).map(copiar)
+		return emAberto
+			.reverse()
+			.slice(pagina.offset, pagina.offset + pagina.limite)
+			.map(copiar)
 	}
 
 	/** `max(tentativa)` sobre o par, devolvidos inclusive — é o que o reenvio incrementa. */
@@ -114,6 +135,10 @@ export class MockDocumentoRepository extends DocumentoRepository {
 	}
 
 	async save(documento: Documento): Promise<void> {
+		if (!this.criadoEm.has(documento.id.value)) {
+			this.ultimoCriadoEm = Math.max(Date.now(), this.ultimoCriadoEm + 1)
+			this.criadoEm.set(documento.id.value, this.ultimoCriadoEm)
+		}
 		this.registros.set(documento.id.value, copiar(documento))
 	}
 }

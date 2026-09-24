@@ -19,7 +19,13 @@ const Output = EtapaOutput
 export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_contrato_assinado'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	/**
+	 * Corretor e correspondente (decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`); o
+	 * administrador geral saiu na fase 1D. A pré-condição é a Caixa ter liberado: hoje o processo em
+	 * `CONTRATO_EMITIDO`. Trocar por `CONFORME` e decidir se este usecase sai de `financiamento` é da
+	 * task `86e3de9g5`.
+	 */
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

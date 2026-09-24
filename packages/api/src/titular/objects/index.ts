@@ -1,0 +1,6 @@
+export * from './codigoDoErro'
+export * from './MockMontadorDaCopia'
+export * from './MontadorDaCopia'
+export * from './PdfLibMontadorDaCopia'
+export * from './RespostaAoTitular'
+export * from './textos'

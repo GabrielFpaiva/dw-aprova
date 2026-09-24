@@ -7,7 +7,8 @@ export function ListaDados({
 	peso = 700,
 	rotuloFixo = false,
 }: {
-	dados: { rotulo: string; valor: string }[]
+	/** `tom`: o valor em $danger (o prazo vencendo da A16) ou $text-muted (o que ainda falta). */
+	dados: { rotulo: string; valor: string; tom?: 'danger' | 'apagado' }[]
 	respiro?: 8 | 11
 	/** Peso do valor: 700 no A04/A08, 600 na C03 ("Sobre o arquivo"). */
 	peso?: 600 | 700
@@ -26,7 +27,7 @@ export function ListaDados({
 			{dados.map(dado => (
 				<div key={dado.rotulo} className="dwhub-dado">
 					<dt>{dado.rotulo}</dt>
-					<dd>{dado.valor}</dd>
+					<dd data-tom={dado.tom}>{dado.valor}</dd>
 				</div>
 			))}
 		</dl>

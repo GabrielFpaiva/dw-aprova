@@ -2191,6 +2191,28 @@ button.dwhub-painel-acao {
 	padding-top: 159px;
 }
 
+/* B08.1 · Trocar unidade (TEUzt, deytM): o diálogo com o par de seletores. */
+.dwhub-fundo-escurecido[data-topo="204"] {
+	padding-top: 204px;
+}
+
+/* B08.2/B08.3 · Cancelar negociação e avisar o Dono (p0kEt, eBU2G). */
+.dwhub-fundo-escurecido[data-topo="251"] {
+	padding-top: 251px;
+}
+
+/* B04 · CONTATO (GEpDd): o WhatsApp da linha, ícone 17 e texto 14 verdes. */
+.dwhub-link-whatsapp {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	color: var(--green-dark);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
 /* A regra do topo em tom de alerta (B07 · Aviso) */
 .dwhub-regra[data-tom="warn"] {
 	background: var(--warn-soft);
@@ -2325,7 +2347,7 @@ button.dwhub-painel-acao {
 	gap: 12px;
 	padding: 20px;
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: 14px;
 	line-height: 1.5;
 }
 
@@ -2469,4 +2491,319 @@ button.dwhub-painel-acao {
 .dwhub-cartao-conteudo p {
 	color: var(--text-secondary);
 	font-size: 14px;
+}
+
+/* G05 · Regras operacionais (RbIGx): linha de prazo e de interruptor, padding 13 20 */
+.dwhub-g05-linha {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 13px 20px;
+}
+
+.dwhub-g05-linha[data-interruptor] {
+	gap: 12px;
+}
+
+/* G05 · Título da linha 15/700 (o da linha de ação padrão é 14) */
+.dwhub-g05-linha strong {
+	font-size: 15px;
+}
+
+/* G05 · Valor: 130×48, padding 0 14, raio ctrl, contorno border; número 15/700, unidade 14 muted */
+.dwhub-g05-valor {
+	display: flex;
+	flex-shrink: 0;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	width: 130px;
+	height: 48px;
+	padding: 0 14px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-g05-valor input {
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	background: transparent;
+	border: 0;
+	outline: none;
+}
+
+.dwhub-g05-valor span {
+	color: var(--text-muted);
+	font-size: 14px;
+}
+
+.dwhub-g05-valor:focus-within {
+	border-color: var(--navy);
+}
+
+.dwhub-g05-valor[data-erro] {
+	border-color: var(--danger);
+}
+
+.dwhub-g05-valor[data-fixo] input {
+	cursor: not-allowed;
+}
+
+/* G05 · Interruptor: 52×30, raio 15, bola 24 — maior que o da C06 (48×28) */
+.dwhub-interruptor[data-tamanho="g05"] {
+	width: 52px;
+	height: 30px;
+	border-radius: 15px;
+	background: var(--border) radial-gradient(circle 12px at 15px 50%, var(--surface) 11.5px, transparent 12px);
+	cursor: not-allowed;
+}
+
+.dwhub-interruptor[data-tamanho="g05"]:checked {
+	background: var(--green) radial-gradient(circle 12px at 37px 50%, var(--surface) 11.5px, transparent 12px);
+}
+
+/* G05 · Aviso: padding 16, gap 12, raio card, texto 14 com 1.5 */
+.dwhub-aviso[data-g05] {
+	gap: 12px;
+	padding: 16px;
+	border-radius: var(--radius-card);
+	line-height: 1.5;
+}
+
+/* ── Pedidos do titular (A15, A16) ────────────────────────────────────────────────────── */
+
+/* A15 · coluna PRAZO: vermelho e negrito até 3 dias (ou vencido), apagado na pausa */
+.dwhub-prazo[data-tom="urgente"] {
+	color: var(--danger);
+	font-weight: 700;
+}
+
+.dwhub-prazo[data-tom="pausado"] {
+	color: var(--text-muted);
+	font-weight: 600;
+}
+
+.dwhub-dado dd[data-tom="danger"] {
+	color: var(--danger);
+}
+
+/* A16 · Histórico do atendimento (Itens): marca de 22, rótulo e data à direita */
+.dwhub-historico-item {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	padding: 10px 20px;
+	font-size: 14px;
+}
+
+.dwhub-historico-marca {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+	background: var(--bg);
+	color: var(--text-muted);
+}
+
+.dwhub-historico-marca[data-tom="feito"] {
+	background: var(--green-soft);
+	color: var(--green);
+}
+
+.dwhub-historico-marca[data-tom="atual"] {
+	background: var(--info-soft);
+	color: var(--info);
+}
+
+.dwhub-historico-marca[data-tom="pausa"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+.dwhub-historico-marca[data-tom="falha"] {
+	background: var(--danger-soft);
+	color: var(--danger);
+}
+
+.dwhub-historico-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-primary);
+}
+
+.dwhub-historico-copy p {
+	margin: 0;
+	color: var(--text-secondary);
+	white-space: pre-line;
+}
+
+.dwhub-historico-quando {
+	color: var(--text-secondary);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.dwhub-historico-quando[data-tom="atual"] {
+	color: var(--info);
+}
+
+.dwhub-historico-quando[data-tom="pendente"] {
+	color: var(--text-muted);
+}
+
+/* A16.2 · Aviso e A16.7 · Aviso: o C07 · Aviso ($warn) no formato da nota */
+.dwhub-nota[data-tom="warn"] {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
+/* A16.6 · O que o titular pediu (Corpo): o B03 · Corpo dentro de um painel — padding 24, gap 18 */
+.dwhub-pedido-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 24px;
+}
+
+.dwhub-pedido-corpo > p:first-child {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: 15px;
+	line-height: 1.55;
+	white-space: pre-line;
+}
+
+/* A16.3 · o "Salvar correção" logo abaixo do aviso, do tamanho do texto */
+.dwhub-formulario > .dwhub-botao {
+	align-self: flex-start;
+}
+
+/* A16.9–A16.11 · Cópia dos dados (GZYzk): valores, divisória, e o corpo com o que entra em 14 */
+.dwhub-copia > .dwhub-pedido-corpo {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-copia .dwhub-pedido-corpo > p:first-child {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+.dwhub-copia-acao {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	align-self: flex-start;
+}
+
+/* A16.10 · o aviso do "Gerar de novo", no estilo do "link de 72 horas" */
+.dwhub-copia-acao > span {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
+
+/* A16.10 · a linha de cada link: o prazo em peso normal, e o "Copiar" à direita */
+.dwhub-dado[data-link] dd {
+	color: var(--text-secondary);
+	font-weight: 400;
+}
+
+/* Onde o pen põe cada diálogo dos pedidos do titular (A15.1, A16.1, A16.2, A16.4, A16.5) */
+.dwhub-fundo-escurecido[data-topo="107"] {
+	padding-top: 107px;
+}
+
+.dwhub-fundo-escurecido[data-topo="203"] {
+	padding-top: 203px;
+}
+
+.dwhub-fundo-escurecido[data-topo="199"] {
+	padding-top: 199px;
+}
+
+.dwhub-fundo-escurecido[data-topo="161"] {
+	padding-top: 161px;
+}
+
+.dwhub-fundo-escurecido[data-topo="79"] {
+	padding-top: 79px;
+}
+
+.dwhub-dado dd[data-tom="apagado"] {
+	color: var(--text-muted);
+}
+
+/* A15.1 · os titulares achados pela busca, logo abaixo do campo */
+.dwhub-sugestoes {
+	display: flex;
+	flex-direction: column;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-sugestoes button {
+	width: 100%;
+	padding: 10px 16px;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 14px;
+	text-align: left;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+}
+
+.dwhub-sugestoes li + li {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-fundo-escurecido[data-topo="253"] {
+	padding-top: 253px;
+}
+
+/* G04 · Linha de alerta (ANxCt, Wn7NV): padding 13/20 e gap 14 — um ponto a mais que a do C06. */
+.dwhub-interruptor-linha[data-respiro="13"] {
+	gap: 14px;
+	padding: 13px 20px;
+}
+
+/* G04 · Opções da frequência (l38Mzv): padding 20, gap 10, cada opção com 64 (título e detalhe). */
+.dwhub-opcoes[data-respiro="20"] {
+	gap: 10px;
+	padding: 20px;
+}
+
+.dwhub-opcoes[data-respiro="20"] .dwhub-opcao {
+	height: 64px;
+}
+
+/* G04 · Regra (InPpX): padding 16. */
+.dwhub-regra[data-respiro="16"] {
+	padding: 16px;
+}
+
+/* Cabeçalho da B08/B09 sem telefone: o texto da spec no lugar do botão de WhatsApp. */
+.dwhub-sem-telefone {
+	color: var(--text-secondary);
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+/* B08.5 · O botão abaixo dos dados do financiamento (nIIZA): sem a divisória do painel entre os dois. */
+.dwhub-painel-corpo > .dwhub-pendencia[data-continua] {
+	border-top: 0;
 }

@@ -2,6 +2,9 @@ import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaSerasaRepository } from '@credito/repositories'
+import { EstadoJornada } from '@jornada/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import { EstadoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
@@ -30,6 +33,11 @@ export const LiberarContinuacaoOutputSchema = z.object({
  *
  * Lead e jornada mudam na mesma transação: metade disso é pior que nada. Lead recuperado com
  * jornada travada deixa o cliente olhando uma tela dizendo que ele não pode continuar.
+ *
+ * Dois pontos de partida da jornada: o bloqueio do bureau (`BLOQUEADO_CORRETOR`, o caminho de
+ * sempre) e a consulta que nunca respondeu (`CPF_INFORMADO` com a consulta esgotada, o lead que o
+ * `AbrirLead` aceita desde a consulta de crédito). Abaixo do teto a reconsulta ainda pode
+ * responder, e liberar antes dela é recusado como antes.
  */
 @injectable()
 export class LiberarContinuacao extends Handler<
@@ -46,6 +54,7 @@ export class LiberarContinuacao extends Handler<
 		private readonly leadRepository: LeadRepository,
 		private readonly jornadaRepository: JornadaRepository,
 		private readonly clienteRepository: ClienteRepository,
+		private readonly consultas: ConsultaSerasaRepository,
 	) {
 		super()
 	}
@@ -66,7 +75,15 @@ export class LiberarContinuacao extends Handler<
 			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })
 
 			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
-			if (jornada) {
+			let semConsulta = false
+			if (jornada?.estado === EstadoJornada.CPF_INFORMADO) {
+				const cliente = await this.clienteRepository.findById(lead.clienteId.value, transaction)
+				const pendente = cliente ? await this.consultas.findPendente(cliente.cpf.value, transaction) : null
+				if (!pendente?.esgotou()) throw new BaseError<ApplicationErrors>('JORNADA_NAO_BLOQUEADA')
+				jornada.liberadaSemConsulta()
+				semConsulta = true
+				await this.jornadaRepository.save(jornada, transaction)
+			} else if (jornada) {
 				jornada.liberadaPeloCorretor()
 				await this.jornadaRepository.save(jornada, transaction)
 			} else {
@@ -96,7 +113,7 @@ export class LiberarContinuacao extends Handler<
 				entidade: 'lead',
 				entidadeId: lead.id.value,
 				clienteId: lead.clienteId.value,
-				dados: { motivo: lead.motivoLiberacao ?? input.motivo },
+				dados: { motivo: lead.motivoLiberacao ?? input.motivo, semConsulta },
 			})
 
 			return { estado: lead.estado }

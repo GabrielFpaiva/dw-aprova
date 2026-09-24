@@ -162,6 +162,90 @@
       "when": 1790193893885,
       "tag": "0022_numerous_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790197223530,
+      "tag": "0023_many_roulette",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790224664864,
+      "tag": "0024_prazo_de_acesso_colunas",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790224673189,
+      "tag": "0025_prazo_de_acesso_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790224681105,
+      "tag": "0026_prazo_de_acesso_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1790226903616,
+      "tag": "0027_pedidos_do_titular",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1790226910720,
+      "tag": "0028_evento_pedido_titular_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790235601870,
+      "tag": "0029_consulta_de_credito",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1790235615698,
+      "tag": "0030_cron_reconsulta_de_credito",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790239870618,
+      "tag": "0031_limite_de_arquivo",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790253309002,
+      "tag": "0032_conducao_direta",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1790262240529,
+      "tag": "0033_processo_atribuido",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790265721683,
+      "tag": "0034_copia_dos_dados",
+      "breakpoints": true
     }
   ]
 }

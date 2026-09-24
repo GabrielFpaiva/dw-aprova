@@ -1,0 +1,159 @@
+import type { ApplicationErrors } from '@conducao/errors'
+import { exigirSemPedidoAntigo } from '@conducao/objects'
+import { PAPEL_DO_DONO } from '@conducao/papeis'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { moverUnidade } from '@negociacao/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { carregarNegociacaoNoAlcance } from '@negociacao/usecases'
+import { prazosVigentes } from '@regra/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth/Papel'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { SolicitacaoRepository } from '@solicitacao/repositories'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const CancelarNegociacaoInputSchema = z.object({
+	id: z.uuid(),
+	motivo: z.string().trim().min(1).max(500),
+})
+
+export const CancelarNegociacaoOutputSchema = z.object({
+	etapa: z.enum(EtapaNegociacao),
+	/** O processo da Caixa encerrado como desistência nesta mesma transação, quando havia um vivo. */
+	processoEncerradoId: z.string().nullable(),
+})
+
+/**
+ * Decisões 7 e 7a da spec `2026-09-23-hub-sem-admin-design.md`. O corretor cancela até o
+ * financiamento. Depois do contrato assinado, desfazer contrato no banco não é gesto de corretor:
+ * ele avisa (`AvisarDesistencia`) e quem cancela é o Dono. Nas etapas do corretor o Dono não
+ * cancela — é trabalho de quem está com o cliente. A entidade aceita cancelar em qualquer etapa
+ * ativa; a restrição mora aqui.
+ */
+const ETAPAS_EM_QUE_CANCELA = {
+	CORRETOR: new Set([EtapaNegociacao.INICIADA, EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO]),
+	DONO: new Set([EtapaNegociacao.CONTRATO_ASSINADO]),
+} as const satisfies Record<string, ReadonlySet<EtapaNegociacao>>
+
+function exigirEtapaEmQueCancela(papel: Papel, etapa: EtapaNegociacao): void {
+	const etapas: ReadonlySet<EtapaNegociacao> =
+		papel === Papel.CORRETOR ? ETAPAS_EM_QUE_CANCELA.CORRETOR : ETAPAS_EM_QUE_CANCELA.DONO
+	if (!etapas.has(etapa)) {
+		throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_CANCELAMENTO', { etapa, papel })
+	}
+}
+
+/**
+ * Cancelar a negociação: encerra com o motivo e o prazo de acesso da G05 de agora, devolve a
+ * unidade ao estoque e encerra o processo vivo da Caixa como desistência, tudo numa transação. O
+ * aviso ao correspondente sai do evento de auditoria (`shared/notificacao/regras.ts`).
+ */
+@injectable()
+export class CancelarNegociacao extends Handler<
+	typeof CancelarNegociacaoInputSchema,
+	typeof CancelarNegociacaoOutputSchema
+> {
+	readonly name = 'cancelar_negociacao'
+	readonly auditoria = 'registra'
+	override readonly papeis = [Papel.CORRETOR, PAPEL_DO_DONO] as const
+	readonly inputSchema = CancelarNegociacaoInputSchema
+	readonly outputSchema = CancelarNegociacaoOutputSchema
+
+	constructor(
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly unidades: UnidadeRepository,
+		private readonly processos: ProcessoCaixaRepository,
+		private readonly solicitacoes: SolicitacaoRepository,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const usuario = ctx.usuario as AuthenticatedUser
+
+		return this.withTransaction(ctx, async transaction => {
+			/** Alcance primeiro, sem trava: fora da carteira responde 404 antes de travar qualquer linha. */
+			const lida = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, transaction)
+
+			/**
+			 * Ordem das travas: **processo antes da negociação**, a do financiamento
+			 * (`AbrirProcessoCaixa` trava a negociação depois do `INSERT` do processo;
+			 * `RegistrarContratoAssinado` trava o processo e depois a negociação). Travar na ordem
+			 * inversa fecharia o ciclo de deadlock com o registro do contrato. `findById` com
+			 * transação é `SELECT ... FOR UPDATE`.
+			 */
+			const vivo = await this.processos.findVivoDaNegociacao(lida.id.value, transaction)
+			const processo = vivo ? await this.processos.findById(vivo.id.value, transaction) : null
+
+			const negociacao = await carregarNegociacaoNoAlcance(
+				this.negociacoes,
+				input.id,
+				usuario,
+				transaction,
+				true,
+			)
+			if (!negociacao.estaAtiva) {
+				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
+			}
+			exigirEtapaEmQueCancela(usuario.papel, negociacao.etapa)
+			await exigirSemPedidoAntigo(this.solicitacoes, negociacao.id.value, transaction)
+
+			/**
+			 * Um processo aberto entre a leitura de cima e a trava da negociação não foi travado por
+			 * nós, e travá-lo agora inverteria a ordem. Cancelar deixando-o vivo seria negociação
+			 * cancelada com processo na fila da Caixa; então recusa, e a nova tentativa já o encontra
+			 * na primeira leitura (`CancelarNegociacao.corrida.test.ts`).
+			 */
+			const vivoAgora = await this.processos.findVivoDaNegociacao(negociacao.id.value, transaction)
+			if (vivoAgora && vivoAgora.id.value !== processo?.id.value) {
+				throw new BaseError<ApplicationErrors>('PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO', {
+					processoId: vivoAgora.id.value,
+				})
+			}
+
+			const de = negociacao.etapa
+			const { acessoAposFimDias } = await prazosVigentes(transaction)
+			negociacao.cancelar(input.motivo, acessoAposFimDias)
+
+			const unidade = await this.unidades.findById(negociacao.unidadeId.value, transaction)
+			if (!unidade) {
+				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
+					unidadeId: negociacao.unidadeId.value,
+				})
+			}
+			await moverUnidade(
+				this.unidades,
+				unidade,
+				u => u.cancelarNegociacao(),
+				{ usuarioId: usuario.id, motivo: 'negociação cancelada' },
+				transaction,
+			)
+			await this.negociacoes.save(negociacao, transaction)
+
+			let processoEncerradoId: string | null = null
+			if (processo?.estaVivo) {
+				processo.registrarDesistencia()
+				await this.processos.salvar(processo, transaction)
+				processoEncerradoId = processo.id.value
+			}
+
+			await this.auditar(transaction, ctx, {
+				entidade: 'negociacao',
+				entidadeId: negociacao.id.value,
+				clienteId: negociacao.clienteId.value,
+				dados: { de, para: negociacao.etapa, motivo: input.motivo, processoId: processoEncerradoId },
+			})
+
+			return { etapa: negociacao.etapa, processoEncerradoId }
+		})
+	}
+}

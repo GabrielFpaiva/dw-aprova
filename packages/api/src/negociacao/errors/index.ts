@@ -7,3 +7,15 @@ export type ApplicationErrors =
 	| 'CLIENTE_JA_NEGOCIA'
 	| 'INTERESSE_NAO_ENCONTRADO'
 	| 'INTERESSE_NAO_ESTA_PRONTO'
+	/**
+	 * Depois de `CONTRATO_ASSINADO`, o contrato é de um imóvel específico — trocar vira
+	 * cancelar e abrir outra negociação. Cobrada na troca direta e na aprovação de pedido antigo.
+	 */
+	| 'ETAPA_NAO_ADMITE_TROCA'
+	/**
+	 * Fase 1D: o passo comercial não leva `INICIADA → FINANCIAMENTO_EM_ANDAMENTO`. Quem leva é a
+	 * sinalização "documentação anexada" (`conducao/usecases/SinalizarDocumentacaoAnexada`), que
+	 * atribui o correspondente e abre o processo na Caixa. Sem ela, a negociação chegaria ao
+	 * financiamento sem processo e sem ninguém para trabalhá-lo.
+	 */
+	| 'FINANCIAMENTO_SO_PELA_SINALIZACAO'

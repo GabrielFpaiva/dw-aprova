@@ -7,7 +7,7 @@ import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, asc, desc, eq, notInArray, type SQL } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { NegociacaoRepository } from './NegociacaoRepository'
+import { type DonoDeNegociacoes, NegociacaoRepository } from './NegociacaoRepository'
 
 type Row = typeof negociacaoTable.$inferSelect
 
@@ -21,6 +21,7 @@ const toEntity = (row: Row): Negociacao =>
 		correspondenteId: row.correspondenteId,
 		etapa: row.etapa as EtapaNegociacao,
 		encerradaEm: row.encerradaEm,
+		acessoCorretorAte: row.acessoCorretorAte,
 		motivoEncerramento: row.motivoEncerramento,
 	})
 
@@ -100,6 +101,23 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 		return rows.map(row => row.id)
 	}
 
+	async findClienteIdsComNegociacaoAtiva(dono: DonoDeNegociacoes, tx?: Transaction): Promise<string[]> {
+		const conn = tx ?? db
+		const rows = await conn
+			.select({ clienteId: negociacaoTable.clienteId })
+			.from(negociacaoTable)
+			.where(
+				and(
+					dono.tipo === 'DO_CORRETOR'
+						? eq(negociacaoTable.corretorId, dono.corretorId)
+						: eq(negociacaoTable.correspondenteId, dono.correspondenteId),
+					notInArray(negociacaoTable.etapa, TERMINAIS),
+				),
+			)
+
+		return rows.map(row => row.clienteId)
+	}
+
 	async save(entity: Negociacao, tx?: Transaction): Promise<void> {
 		const conn = tx ?? db
 		const valores = {
@@ -107,6 +125,7 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 			correspondenteId: entity.correspondenteId?.value ?? null,
 			etapa: entity.etapa,
 			encerradaEm: entity.encerradaEm,
+			acessoCorretorAte: entity.acessoCorretorAte,
 			motivoEncerramento: entity.motivoEncerramento,
 			updatedAt: new Date(),
 		}

@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
+import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../etapas'
 import { NegociacaoDoCorretor } from './Negociacao'
 
 const meta: Meta<typeof NegociacaoDoCorretor> = {
@@ -13,11 +15,18 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 	args: {
 		iniciais: 'MS',
 		cliente: { iniciais: 'AS', nome: 'Ana Paula Santos' },
-		etapa: { rotulo: 'Financiamento', tom: 'info' },
+		etapa: rotuloNoCabecalho('FINANCIAMENTO', SITUACAO_NEGOCIACAO.FINANCIAMENTO),
 		dados: 'Reserva do Vale · T2 · 704  ·  R$ 342.000  ·  negociação iniciada em 18/08',
 		abaAtiva: 'JORNADA',
 		contagem: { documentos: 7, visitas: 2 },
-		podePedir: true,
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: false,
+		},
+		telefone: '83999994821',
 		passos: [
 			{ titulo: 'Interesse recebido', detalhe: '12/08', estado: 'feito' },
 			{ titulo: 'Contato realizado', detalhe: '12/08', estado: 'feito' },
@@ -43,5 +52,138 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 			subtitulo: 'Criada por Rodrigo Caldas há 1 dia',
 			texto: 'Comprovante de residência ilegível. Peça um novo ao cliente pelo WhatsApp e anexe aqui.',
 		},
+	},
+}
+
+const SUBTITULO = 'Ana Paula Santos · Reserva do Vale · T2 · 704'
+
+/** XHcq3: depois do contrato, só o WhatsApp e o aviso ao Dono (decisão 7a). */
+export const ContratoAssinado: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'XHcq3', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		etapa: { rotulo: 'Contrato assinado', tom: 'green' },
+		acoes: {
+			trocar: 'oculto',
+			cancelar: 'oculto',
+			avisarDesistencia: true,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: false,
+		},
+	},
+}
+
+/** TEUzt · B08.1 Trocar unidade. */
+export const TrocandoUnidade: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'TEUzt', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		dialogo: (
+			<TrocarUnidade
+				subtitulo="Hoje: Reserva do Vale · T2 · 704"
+				empreendimentos={[{ id: 'e1', nome: 'Reserva do Vale' }]}
+				empreendimentoId="e1"
+				unidades={[{ id: 'u1', rotulo: 'T3 · 1102' }]}
+				unidadeNovaId="u1"
+				motivo="O cliente prefere o andar mais alto."
+			/>
+		),
+	},
+}
+
+/** wJ9yy · B08.2 Cancelar negociação. */
+export const CancelandoNegociacao: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'wJ9yy', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		dialogo: <CancelarNegociacao subtitulo={SUBTITULO} motivo="O cliente desistiu da compra." />,
+	},
+}
+
+/** dpig6 · B08.3 Avisar o Dono, sobre a B08 em contrato assinado. */
+export const AvisandoDesistencia: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'dpig6', kind: 'screens' } },
+	args: {
+		...ContratoAssinado.args,
+		dialogo: <AvisarDesistencia subtitulo={SUBTITULO} motivo="O cliente perdeu o emprego e quer desistir." />,
+	},
+}
+
+/** Pedido antigo pendente: troca e cancelamento aparecem desligados, com a dica. */
+export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...Padrao.args,
+		acoes: {
+			trocar: 'desligado',
+			cancelar: 'desligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: false,
+		},
+		dicaDesligado:
+			'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
+	},
+}
+
+/** O erro da API no diálogo, no `dwhub-erro` abaixo da nota. */
+export const CancelandoComErro: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...Padrao.args,
+		dialogo: (
+			<CancelarNegociacao
+				subtitulo={SUBTITULO}
+				motivo="O cliente desistiu da compra."
+				erro="Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes."
+			/>
+		),
+	},
+}
+
+/** Cliente sem telefone: o cabeçalho diz "sem telefone cadastrado" no lugar do WhatsApp. */
+export const SemTelefone: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: { ...Padrao.args, telefone: null },
+}
+
+/** zq3Jp · B08.4: sem processo ainda, o painel do financiamento pede a sinalização (fase 1D). */
+export const SemProcesso: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'zq3Jp', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		etapa: SITUACAO_NEGOCIACAO.INICIADA,
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'ligado',
+			registrarContrato: false,
+		},
+		passos: (Padrao.args?.passos ?? []).map(p =>
+			p.titulo === 'Negociação iniciada'
+				? { ...p, estado: 'atual' as const }
+				: p.titulo === 'Financiamento em andamento'
+					? { ...p, detalhe: '—', estado: 'futuro' as const }
+					: p,
+		),
+		financiamento: null,
+		pendencia: null,
+	},
+}
+
+/** bLAhK · B08.5: o processo em contrato emitido, com "Registrar contrato assinado" abaixo dos dados. */
+export const ContratoEmitido: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'bLAhK', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			registrarContrato: true,
+		},
+		financiamento: (Padrao.args?.financiamento ?? []).map(d =>
+			d.rotulo === 'Situação' ? { ...d, valor: 'Contrato emitido' } : d,
+		),
+		pendencia: null,
 	},
 }

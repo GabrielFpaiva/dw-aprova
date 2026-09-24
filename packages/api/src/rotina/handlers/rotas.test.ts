@@ -34,7 +34,7 @@ describe('rotas das rotinas', () => {
 		app.request(caminho, { method: 'POST', headers })
 
 	it('sem token, 401', async () => {
-		for (const caminho of ['/rotinas/diaria', '/rotinas/reenvio']) {
+		for (const caminho of ['/rotinas/diaria', '/rotinas/reenvio', '/rotinas/reconsulta-de-credito']) {
 			expect((await chamar(caminho)).status).toBe(401)
 		}
 	})
@@ -61,7 +61,16 @@ describe('rotas das rotinas', () => {
 		const diaria = await chamar('/rotinas/diaria', { 'x-rotinas-token': TOKEN })
 		expect(diaria.status).toBe(200)
 		expect(Object.keys((await diaria.json()) as object).sort()).toEqual(
-			['anexosRecolhidos', 'clientesSemContato', 'falhas', 'processosParados', 'pulados', 'resumos'].sort(),
+			[
+				'anexosRecolhidos',
+				'clientesSemContato',
+				'copiasExpiradas',
+				'copiasOrfas',
+				'falhas',
+				'processosParados',
+				'pulados',
+				'resumos',
+			].sort(),
 		)
 
 		const lembretes = await chamar('/rotinas/lembretes', { 'x-rotinas-token': TOKEN })

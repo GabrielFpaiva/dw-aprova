@@ -6,6 +6,15 @@ export interface EnvioDeEmail {
 	readonly para: string
 	readonly assunto: string
 	readonly html: string
+	/**
+	 * A mesma chave para o mesmo envio lógico: o provedor entrega uma vez só, mesmo que a
+	 * requisição se repita (Resend: cabeçalho `Idempotency-Key`, guardado por 24 h). Quem chama
+	 * garante que a mesma chave só volta com o mesmo conteúdo — outro conteúdo com a mesma chave o
+	 * Resend recusa (409).
+	 */
+	readonly idempotencia?: string
+	/** Cancela a requisição ao provedor: quem desiste de esperar não deixa o envio correndo solto. */
+	readonly sinal?: AbortSignal
 }
 
 export function validarDestinatario(para: string): void {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { inflateSync } from 'node:zlib'
+import { erroDe } from '@test/support/erro'
 import { PDFArray, PDFDocument, type PDFPage, StandardFonts } from 'pdf-lib'
 import { PdfLibCarimbador } from './PdfLibCarimbador'
 
@@ -165,6 +166,6 @@ describe('PdfLibCarimbador', () => {
 
 	it('recusa o que não sabe carimbar em vez de devolver o arquivo cru', async () => {
 		const promessa = new PdfLibCarimbador().carimbar(PNG_1X1, 'application/zip', MARCA)
-		await expect(promessa).rejects.toThrow()
+		expect(await erroDe(promessa)).toBeInstanceOf(Error)
 	})
 })

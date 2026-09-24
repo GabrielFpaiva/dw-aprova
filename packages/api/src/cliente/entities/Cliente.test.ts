@@ -68,4 +68,33 @@ describe('Cliente', () => {
 			expect(cliente.corretorId?.value).toBe(CORRETOR_ID)
 		})
 	})
+
+	describe('corrigirDados', () => {
+		const comDados = () =>
+			Cliente.restore({
+				id: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731',
+				cpf: CPF_VALIDO,
+				nome: 'Ana Paula',
+				email: 'ana@dw.com',
+				telefone: '83999990000',
+				corretorId: null,
+			})
+
+		it('devolve só os campos que mudaram de fato', () => {
+			const cliente = comDados()
+
+			expect(cliente.corrigirDados({ email: 'ana@dw.com' })).toEqual([])
+			expect(
+				cliente.corrigirDados({ nome: 'Ana Paula Santos', endereco: 'Rua das Trincheiras, 100' }),
+			).toEqual(['nome', 'endereco'])
+			expect(cliente.nome).toBe('Ana Paula Santos')
+			expect(cliente.endereco).toBe('Rua das Trincheiras, 100')
+			expect(cliente.email).toBe('ana@dw.com')
+		})
+
+		it('restaura o endereço guardado, e nasce sem', () => {
+			expect(Cliente.create({ cpf: CPF_VALIDO }).endereco).toBeNull()
+			expect(Cliente.restore({ ...comDados().props(), endereco: 'Rua A, 1' }).endereco).toBe('Rua A, 1')
+		})
+	})
 })

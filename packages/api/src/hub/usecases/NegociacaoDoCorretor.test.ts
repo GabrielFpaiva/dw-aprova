@@ -16,6 +16,7 @@ import {
 	criarSimulacao,
 	criarSolicitacao,
 	criarUnidade,
+	diasAtras,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
@@ -123,6 +124,34 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(financiamento).toBeNull()
 	})
 
+	it('traz a etapa crua da negociação e o telefone completo do cliente', async () => {
+		const cliente = await criarCliente({
+			corretorId: CORRETOR_ID,
+			nome: 'Ana Paula Santos',
+			telefone: '83999994821',
+		})
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+
+		const lida = await ler(negociacao.id)
+
+		expect(lida.etapa).toBe('FINANCIAMENTO_EM_ANDAMENTO')
+		expect(lida.telefone).toBe('83999994821')
+	})
+
+	it('o financiamento traz o id do processo vivo', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const { financiamento } = await ler(negociacao.id)
+
+		expect(financiamento?.processoId).toBe(processo.id)
+	})
+
 	it('documento devolvido vira a pendência com o corretor', async () => {
 		const { cliente, negociacao } = await negociacaoDele()
 		await criarDocumento({
@@ -137,6 +166,108 @@ describe('hub · B08 negociação do corretor', () => {
 
 		expect(pendencia?.texto).toBe('Comprovante de residência ilegível.')
 		expect(pendencia?.documentoId).not.toBeNull()
+	})
+
+	it('a correção reanexada fecha a pendência', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Comprovante de residência ilegível.',
+			createdAt: diasAtras(2),
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'AGUARDANDO_REVISAO',
+			tentativa: 2,
+		})
+
+		const { pendencia } = await ler(negociacao.id)
+
+		expect(pendencia).toBeNull()
+	})
+
+	it('o documento do onboarding devolvido também é pendência da negociação do cliente', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'RG_CPF',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Foto cortada.',
+		})
+
+		const { pendencia } = await ler(negociacao.id)
+
+		expect(pendencia?.texto).toBe('Foto cortada.')
+	})
+
+	/** Fora da negociação ativa não há onde reanexar: o devolvido do onboarding não é pendência dela. */
+	/**
+	 * Review do Codex no #69: a correção do onboarding é da negociação ativa. A B08 de uma negociação
+	 * antiga do mesmo cliente (outro corretor) não a mostra — o "Anexar documento" dali associaria o
+	 * reenvio à negociação errada.
+	 */
+	it('a correção do onboarding aparece só na B08 da negociação ativa, não na da antiga', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
+		const antiga = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: OUTRO_CORRETOR,
+			etapa: 'CANCELADA',
+			encerradaEm: diasAtras(10),
+			motivoEncerramento: 'cliente desistiu',
+		})
+		const ativa = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'RG_CPF',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Foto cortada.',
+		})
+		const corretorAntigo = {
+			usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
+		}
+
+		expect((await ler(ativa.id)).pendencia?.texto).toBe('Foto cortada.')
+		expect((await ler(antiga.id, corretorAntigo)).pendencia).toBeNull()
+	})
+
+	it('com a negociação encerrada, o devolvido do onboarding não é pendência', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
+		const encerrada = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'CANCELADA',
+			encerradaEm: diasAtras(1),
+			motivoEncerramento: 'cliente desistiu',
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: null,
+			origem: 'APP',
+			tipo: 'RG_CPF',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Foto cortada.',
+		})
+
+		const { pendencia } = await ler(encerrada.id)
+
+		expect(pendencia).toBeNull()
 	})
 
 	it('o pedido pendente aparece, para a tela não oferecer pedir de novo', async () => {

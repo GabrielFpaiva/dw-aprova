@@ -1,9 +1,12 @@
 'use client'
 
 import { CircleArrowRight } from 'lucide-react'
+import { useState } from 'react'
 import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
+import { CancelarNegociacao } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
 import { Negociacao } from '../Negociacao'
@@ -50,9 +53,18 @@ interface DetalheLido {
 /** "Vista Norte · T1 · 302" → "302". O aviso fala da unidade pelo número, como o pen. */
 const numero = (unidade: string) => unidade.split(' · ').at(-1) ?? unidade
 
-/** A06 ligada à API. "Cancelar negociação" não tem usecase para o admin (só o corretor pede). */
+/**
+ * A06 ligada à API. O erro das ações vai no aviso flutuante (fase 1E): antes, a rejeição do
+ * "Avançar etapa" sumia calada. "Cancelar negociação" é do Dono — hoje o admin — só em
+ * `CONTRATO_ASSINADO` (decisão 7a), pela mesma rota do corretor.
+ */
 export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/negociacoes/${id}`)
+	const [erro, setErro] = useState<string | undefined>()
+	const [cancelando, setCancelando] = useState(false)
+	const [motivo, setMotivo] = useState('')
+	const [enviando, setEnviando] = useState(false)
+	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const navbar = {
 		ativa: 'negociacoes' as const,
 		iniciais,
@@ -65,8 +77,26 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const agora = new Date()
 
 	async function avancar() {
-		await chamarApi(`/negociacoes/${id}/etapa`, { metodo: 'PATCH', corpo: {} })
-		leitura.recarregar()
+		setErro(undefined)
+		try {
+			await chamarApi(`/negociacoes/${id}/etapa`, { metodo: 'PATCH', corpo: {} })
+			leitura.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErro(e))
+		}
+	}
+	async function cancelar() {
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/negociacoes/${id}/cancelamento`, { metodo: 'POST', corpo: { motivo: motivo.trim() } })
+			setCancelando(false)
+			leitura.recarregar()
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErro(e))
+		} finally {
+			setEnviando(false)
+		}
 	}
 	async function decidir(solicitacaoId: string, decisao: 'aprovar' | 'recusar') {
 		if (await decidirSolicitacao(solicitacaoId, decisao)) leitura.recarregar()
@@ -116,6 +146,32 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			}}
 			aoDecidir={decidir}
 			aoAvancar={avancar}
+			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
+			aoCancelar={() => {
+				setMotivo('')
+				setErroDoDialogo(undefined)
+				setCancelando(true)
+			}}
+			sobreposicao={
+				<>
+					{cancelando ? (
+						<CancelarNegociacao
+							subtitulo={`${n.cliente} · ${n.unidade}`}
+							motivo={motivo}
+							enviando={enviando}
+							erro={erroDoDialogo}
+							aoMudarMotivo={setMotivo}
+							aoVoltar={() => setCancelando(false)}
+							aoConfirmar={cancelar}
+						/>
+					) : null}
+					{erro ? (
+						<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+							{erro}
+						</p>
+					) : null}
+				</>
+			}
 		/>
 	)
 }
