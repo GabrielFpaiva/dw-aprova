@@ -107,10 +107,16 @@ describe('titular · a cópia chega ao titular', () => {
 
 	const gerar = (id: string) => new GerarCopiaDosDados(pedidos, ...oficina()).execute({ id }, admin)
 	const responder = (id: string, canal?: CanalResposta) =>
-		new ResponderPedido(pedidos, clientes, resposta(), copias).execute(
-			{ id, texto: 'Segue a cópia.', canal },
-			admin,
-		)
+		new ResponderPedido(
+			pedidos,
+			clientes,
+			resposta(),
+			copias,
+			new LeiturasVazias(),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id, texto: 'Segue a cópia.', canal }, admin)
 	const reenviarLink = (id: string) =>
 		new ReenviarLinkDaCopia(pedidos, clientes, resposta(), ...oficina()).execute({ id }, admin)
 	const copiarLink = (id: string) =>
@@ -132,6 +138,25 @@ describe('titular · a cópia chega ao titular', () => {
 		const respondido = (await pedidos.eventos(id)).find(e => e.tipo === TipoEventoPedido.RESPONDIDO)
 		expect(respondido?.texto).toBe('Segue a cópia.')
 		expect(JSON.stringify(await pedidos.eventos(id))).not.toContain('storage.local')
+	})
+
+	it('responder com a cópia a menos de 72 h de expirar gera de novo antes: o link não aponta para arquivo apagado', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		const pedido = (await pedidos.findById(id)) as PedidoDoTitular
+		const props = pedido.props()
+		const antiga = props.copia as NonNullable<typeof props.copia>
+		await pedidos.save(
+			PedidoDoTitular.restore({ ...props, copia: { ...antiga, expiraEm: new Date(Date.now() + DIA_MS) } }),
+		)
+
+		await responder(id)
+
+		const nova = (await pedidos.findById(id))?.copiaViva()
+		expect(nova?.chavePdf).not.toBe(antiga.chavePdf)
+		expect((nova?.expiraEm.getTime() ?? 0) - Date.now()).toBeGreaterThan(6 * DIA_MS)
+		expect(copias.guardadas.has(antiga.chavePdf)).toBe(false)
+		expect(email.enviados[0]?.html).toContain(nova?.chavePdf ?? 'sem-chave')
 	})
 
 	it('reenviar o link: URLs novas, LINK_REENVIADO, e a resposta continua como estava', async () => {

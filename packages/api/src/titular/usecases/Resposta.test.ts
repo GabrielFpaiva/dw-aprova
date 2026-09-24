@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
-import { MockCopiaStorage } from '@shared/storage'
+import { MockCarimbador } from '@shared/pdf'
+import { MockCopiaStorage, MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
@@ -19,12 +20,19 @@ import {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
-import { RespostaAoTitular } from '@titular/objects'
-import { MockPedidoDoTitularRepository } from '@titular/repositories'
+import { MockMontadorDaCopia, RespostaAoTitular } from '@titular/objects'
+import { LeiturasDaCopia, MockPedidoDoTitularRepository } from '@titular/repositories'
 import { RecusarPedido, ReenviarResposta, ResponderPedido } from './index'
 
 const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
 const codigo = (erro: unknown) => (erro as BaseError<string>).code
+
+/** Estes pedidos não são de cópia: a leitura da cópia nunca é chamada. */
+class SemLeituras extends LeiturasDaCopia {
+	async dadosDoTitular() {
+		return null
+	}
+}
 
 /** O Resend fora do ar: o `enviar` lança, e a resposta tem de continuar gravada. */
 class EmailQueFalha extends EmailProvider {
@@ -76,10 +84,16 @@ describe('titular · resposta ao titular', () => {
 	}
 
 	const responder = (id: string, provedor: EmailProvider = email, canal?: CanalResposta) =>
-		new ResponderPedido(pedidos, clientes, new RespostaAoTitular(provedor), new MockCopiaStorage()).execute(
-			{ id, texto: 'Compartilhamos com a Caixa.\n\nMais ninguém.', canal },
-			admin,
-		)
+		new ResponderPedido(
+			pedidos,
+			clientes,
+			new RespostaAoTitular(provedor),
+			new MockCopiaStorage(),
+			new SemLeituras(),
+			new MockMontadorDaCopia(),
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id, texto: 'Compartilhamos com a Caixa.\n\nMais ninguém.', canal }, admin)
 
 	it('manda a resposta ao e-mail do titular e anexa o texto ao pedido', async () => {
 		const id = await emAnalise(await titular(true))
