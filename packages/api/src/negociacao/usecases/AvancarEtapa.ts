@@ -56,6 +56,9 @@ export async function carregarNegociacaoNoAlcance(
 	return negociacao
 }
 
+/** Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. */
+const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.CORRESPONDENTE]
+
 /**
  * O passo comercial da tela 31 do Hub, e o efeito dele no estoque.
  *
@@ -86,15 +89,21 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 		return this.avancar(input.id, ctx)
 	}
 
-	/** Entrada interna: o financiamento é a fonte do contrato; não é campo aceito no HTTP. */
+	/**
+	 * Entrada interna: o financiamento é a fonte do contrato; não é campo aceito no HTTP.
+	 *
+	 * Quem chega aqui são `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, e os papéis são os
+	 * deles: corretor e correspondente (decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`). O
+	 * administrador geral saiu na fase 1D, junto com os dois usecases. O alcance continua sendo o de
+	 * `carregarNegociacaoNoAlcance`: o corretor só avança a própria carteira.
+	 */
 	async peloFinanciamento(
 		id: string,
 		destino: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO | EtapaNegociacao.CONTRATO_ASSINADO,
 		ctx: ExecutionContext,
 	): Promise<this['output']> {
 		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
-		if (![Papel.CORRESPONDENTE, Papel.ADMIN_GERAL].includes(ctx.usuario.papel))
-			throw new BaseError('NAO_AUTORIZADO')
+		if (!QUEM_AVANCA_PELO_FINANCIAMENTO.includes(ctx.usuario.papel)) throw new BaseError('NAO_AUTORIZADO')
 		return this.avancar(id, ctx, destino)
 	}
 

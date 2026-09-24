@@ -142,6 +142,50 @@ describe('negociacao · usecases', () => {
 		expect(negociacao?.acessoCorretorAte?.getTime()).toBe(encerrada.getTime() + 15 * 24 * 60 * 60 * 1000)
 	})
 
+	/** Fase 1D: o corretor abre o processo e registra o contrato, então avança pelo financiamento. */
+	it('pelo financiamento, o corretor da carteira leva ao contrato e reserva a unidade', async () => {
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			corretor,
+		)
+
+		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.RESERVADA)
+	})
+
+	it('pelo financiamento, o corretor de outra carteira não alcança a negociação', async () => {
+		await levarAoFinanciamento()
+
+		const erro = await erroDe(
+			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+				negociacaoId,
+				EtapaNegociacao.CONTRATO_ASSINADO,
+				outroCorretor,
+			),
+		)
+
+		expect(erro.code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
+	})
+
+	/** Decisão 9 do plano da 1D: o administrador geral não opera o financiamento. */
+	it('pelo financiamento, o administrador geral não avança mais', async () => {
+		await levarAoFinanciamento()
+		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+
+		const erro = await erroDe(
+			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+				negociacaoId,
+				EtapaNegociacao.CONTRATO_ASSINADO,
+				admin,
+			),
+		)
+
+		expect(erro.code).toBe('NAO_AUTORIZADO')
+		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
+
 	it('não avança depois de entregue', async () => {
 		await levarAoFinanciamento()
 		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
