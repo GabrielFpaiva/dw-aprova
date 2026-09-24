@@ -11,14 +11,23 @@ import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
-/** A etapa da A03 mais as três que a B04 precisa distinguir. */
-export type EtapaDoCliente = EtapaCliente | 'SEM_CONTATO' | 'TROCA_SOLICITADA' | 'DOCUMENTOS'
+/**
+ * A etapa da A03 mais as que a B04 precisa distinguir. `SIMULACAO_PRONTA` é da simulação por PDF:
+ * o processo vivo está em `SIMULACAO`, e o corretor já pode mostrar a simulação ao cliente.
+ */
+export type EtapaDoCliente =
+	| EtapaCliente
+	| 'SEM_CONTATO'
+	| 'TROCA_SOLICITADA'
+	| 'DOCUMENTOS'
+	| 'SIMULACAO_PRONTA'
 
 const ETAPA: Record<EtapaDoCliente, { rotulo: string; tom: TomSelo }> = {
 	...ETAPA_CLIENTE,
 	SEM_CONTATO: { rotulo: 'Sem contato', tom: 'danger' },
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
 	DOCUMENTOS: { rotulo: 'Documentos', tom: 'warn' },
+	SIMULACAO_PRONTA: { rotulo: 'Simulação pronta', tom: 'info' },
 }
 
 export type AbaDeClientes = 'TODOS' | 'EM_NEGOCIACAO' | 'AGUARDANDO_DOCUMENTO' | 'SEM_NEGOCIACAO'

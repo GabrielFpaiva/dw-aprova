@@ -353,3 +353,26 @@ export function rotuloDoCampo(chave: string): string {
 	if (pergunta) return pergunta.rotulo
 	return CAMPOS_DA_SIMULACAO.find(c => c.campo === chave)?.rotulo ?? chave
 }
+
+/** A simulação vigente no painel "Financiamento" da B08. */
+export interface SimulacaoNoPainel {
+	id: string
+	registradaEm: Date
+	temPdf: boolean
+}
+
+/** "Simulação pronta" na B08: o processo está em `SIMULACAO` e já há simulação registrada. */
+export function simulacaoPronta(financiamento: {
+	etapa: string
+	simulacao: SimulacaoNoPainel | null
+}): boolean {
+	return financiamento.etapa === 'SIMULACAO' && financiamento.simulacao !== null
+}
+
+/**
+ * O nome do arquivo baixado na B08. O `content-disposition` da API não passa pelo CORS, então quem
+ * nomeia é a tela — nunca com o nome original, que é o nome do cliente.
+ */
+export function nomeDoPdfDaSimulacao(simulacao: SimulacaoNoPainel): string {
+	return `simulacao-${simulacao.registradaEm.toISOString().slice(0, 10)}.pdf`
+}

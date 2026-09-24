@@ -3,9 +3,10 @@
 import { CircleArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
+import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
@@ -41,6 +42,8 @@ interface NegociacaoLida {
 		parcelaEstimada: string | null
 		entrada: string | null
 		atualizadoEm: Date
+		/** A vigente; "Ver PDF" e "Baixar PDF" vão por ela. */
+		simulacao: SimulacaoNoPainel | null
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 }
@@ -88,6 +91,34 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			if (e instanceof ErroDaApi && e.status === 409) leitura.recarregar()
 		} finally {
 			setEnviandoFinanciamento(false)
+		}
+	}
+	const [abrindoPdf, setAbrindoPdf] = useState(false)
+	/**
+	 * O PDF da simulação (spec da simulação por PDF, §4): `POST /simulacoes/:id/pdf`, sem finalidade
+	 * e sem carimbo, e mesmo assim auditado. "Ver" abre numa aba; a aba nasce antes do `await`, senão
+	 * o navegador a trata como pop-up.
+	 */
+	async function abrirPdf(simulacao: SimulacaoNoPainel, modo: 'ver' | 'baixar') {
+		if (abrindoPdf) return
+		setAbrindoPdf(true)
+		setErroDaTela(undefined)
+		const aba = modo === 'ver' ? window.open('', '_blank') : null
+		try {
+			const url = URL.createObjectURL(await baixarArquivo(`/simulacoes/${simulacao.id}/pdf`, {}))
+			if (aba) aba.location.href = url
+			else {
+				const link = document.createElement('a')
+				link.href = url
+				link.download = nomeDoPdfDaSimulacao(simulacao)
+				link.click()
+			}
+			setTimeout(() => URL.revokeObjectURL(url), 60_000)
+		} catch (e) {
+			aba?.close()
+			setErroDaTela(mensagemDoErro(e))
+		} finally {
+			setAbrindoPdf(false)
 		}
 	}
 	/** As rotas que o corretor já lê (B10), só com o diálogo da troca aberto. */
@@ -203,7 +234,12 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 				financiamento
 					? [
 							{ rotulo: 'Correspondente', valor: financiamento.correspondente ?? '—' },
-							{ rotulo: 'Situação', valor: ETAPA_BANCARIA[financiamento.etapa].rotulo },
+							{
+								rotulo: 'Situação',
+								valor: simulacaoPronta(financiamento)
+									? 'Simulação pronta'
+									: ETAPA_BANCARIA[financiamento.etapa].rotulo,
+							},
 							{
 								rotulo: 'Parcela estimada',
 								valor: financiamento.parcelaEstimada ? dinheiro(financiamento.parcelaEstimada) : '—',
@@ -239,6 +275,15 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/contrato-assinado`)
 			}
 			enviandoFinanciamento={enviandoFinanciamento}
+			pdfDaSimulacao={
+				financiamento?.simulacao?.temPdf
+					? {
+							abrindo: abrindoPdf,
+							aoVer: () => financiamento.simulacao && abrirPdf(financiamento.simulacao, 'ver'),
+							aoBaixar: () => financiamento.simulacao && abrirPdf(financiamento.simulacao, 'baixar'),
+						}
+					: undefined
+			}
 			erro={erroDaTela}
 			dialogo={dialogo}
 			aoTrocarAba={setAba}

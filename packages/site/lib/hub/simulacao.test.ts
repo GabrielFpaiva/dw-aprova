@@ -7,8 +7,10 @@ import {
 	formularioDaLeitura,
 	formularioVazio,
 	mensagemDoErroDoPdf,
+	nomeDoPdfDaSimulacao,
 	PERGUNTAS_DA_SIMULACAO,
 	rotuloDoCampo,
+	simulacaoPronta,
 } from './simulacao'
 
 /** O que `POST /processos-caixa/:id/simulacoes/pdf/leitura` devolveu, com dois campos faltando. */
@@ -155,4 +157,16 @@ describe('hub · C04 · o que faltou na leitura', () => {
 		expect(rotuloDoCampo('proponentes')).toBe('Proponentes')
 		expect(rotuloDoCampo('perguntas.servidorPublico')).toBe('Algum dos participantes é servidor público?')
 	})
+})
+
+describe('hub · B08 · simulação pronta', () => {
+	const simulacao = { id: 's', registradaEm: new Date('2026-09-20T12:00:00Z'), temPdf: true }
+	it('processo em simulação com simulação vigente: pronta', () =>
+		expect(simulacaoPronta({ etapa: 'SIMULACAO', simulacao })).toBe(true))
+	it('sem simulação, ou depois do envio à Caixa, não', () => {
+		expect(simulacaoPronta({ etapa: 'SIMULACAO', simulacao: null })).toBe(false)
+		expect(simulacaoPronta({ etapa: 'DOCUMENTACAO_ENVIADA', simulacao })).toBe(false)
+	})
+	it('o arquivo baixado leva o dia em que a simulação foi registrada, nunca o nome do cliente', () =>
+		expect(nomeDoPdfDaSimulacao(simulacao)).toBe('simulacao-2026-09-20.pdf'))
 })

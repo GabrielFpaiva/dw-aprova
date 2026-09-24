@@ -89,3 +89,16 @@ export const Padrao: StoryObj<typeof ClientesDoCorretor> = {
 		],
 	},
 }
+
+/**
+ * O selo "Simulação pronta" (spec da simulação por PDF, §5): o processo vivo está em `SIMULACAO`.
+ * Sem `fidelity`: o pen (nHnV7) ainda não desenha esse estado.
+ */
+export const ComSimulacaoPronta: StoryObj<typeof ClientesDoCorretor> = {
+	args: {
+		...Padrao.args,
+		clientes: (Padrao.args?.clientes ?? []).map((c, i) =>
+			i === 0 ? { ...c, etapa: 'SIMULACAO_PRONTA' } : c,
+		),
+	},
+}
