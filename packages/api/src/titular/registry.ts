@@ -11,6 +11,7 @@ import {
 	ComentarPedido,
 	ConfirmarIdentidade,
 	CorrigirDados,
+	ExpirarCopiaDoTitular,
 	GerarCopiaDosDados,
 	IniciarAnalise,
 	PausarPedido,
@@ -21,6 +22,7 @@ import {
 	RegistrarPedido,
 	ResponderPedido,
 	RetomarPedido,
+	VarrerCopiasOrfas,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
@@ -40,6 +42,8 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: GerarCopiaDosDados, instance: GerarCopiaDosDados },
 	{ token: ReenviarLinkDaCopia, instance: ReenviarLinkDaCopia },
 	{ token: RegistrarLinkCopiado, instance: RegistrarLinkCopiado },
+	{ token: ExpirarCopiaDoTitular, instance: ExpirarCopiaDoTitular },
+	{ token: VarrerCopiasOrfas, instance: VarrerCopiasOrfas },
 ]
 
 /** Só os tokens deste módulo; cliente, negociação e e-mail vêm dos registries de origem. */

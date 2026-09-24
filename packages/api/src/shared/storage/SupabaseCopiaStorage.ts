@@ -30,29 +30,36 @@ function contador(): { passagem: TransformStream<Uint8Array, Uint8Array>; total:
  */
 @injectable()
 export class SupabaseCopiaStorage extends CopiaStorage {
-	private readonly baseUrl: string
-	private readonly serviceRoleKey: string
-	private readonly bucket: string
+	private readonly bucket = process.env.SUPABASE_BUCKET_COPIAS ?? 'copias-titular'
 
-	constructor() {
-		super()
+	/**
+	 * Lido no uso, e não no construtor: a rotina diária depende deste adaptador (expira as cópias),
+	 * e ela tem de nascer e rodar o resto mesmo sem Supabase configurado — cada cópia falha e conta
+	 * como falha, como o resumo sem Resend fica para a próxima rodada.
+	 */
+	private get acesso(): { baseUrl: string; serviceRoleKey: string } {
 		const url = process.env.SUPABASE_URL
 		const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 		if (!url || !serviceRoleKey) {
-			throw new Error('Defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY para guardar as cópias do titular')
+			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
+				motivo: 'SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não definidos',
+			})
 		}
-		this.baseUrl = `${url.replace(/\/+$/, '')}/storage/v1`
-		this.serviceRoleKey = serviceRoleKey
-		this.bucket = process.env.SUPABASE_BUCKET_COPIAS ?? 'copias-titular'
+		return { baseUrl: `${url.replace(/\/+$/, '')}/storage/v1`, serviceRoleKey }
+	}
+
+	private get baseUrl(): string {
+		return this.acesso.baseUrl
 	}
 
 	private async pedir(caminho: string, init: RequestInit & { duplex?: 'half' }): Promise<Response> {
+		const { baseUrl, serviceRoleKey } = this.acesso
 		const resposta = await tryCatchAsync(() =>
-			fetch(`${this.baseUrl}${caminho}`, {
+			fetch(`${baseUrl}${caminho}`, {
 				...init,
 				headers: {
-					apikey: this.serviceRoleKey,
-					authorization: `Bearer ${this.serviceRoleKey}`,
+					apikey: serviceRoleKey,
+					authorization: `Bearer ${serviceRoleKey}`,
 					...init.headers,
 				},
 			}),

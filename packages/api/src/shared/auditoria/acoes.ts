@@ -159,6 +159,7 @@ export const DADOS_POR_ACAO = {
 	gerar_copia_do_titular: z.object({ secoes: z.number(), arquivos: z.number() }),
 	reenviar_link_da_copia: z.object({ regerada: z.boolean() }),
 	registrar_link_copiado: z.object({}),
+	expirar_copia_do_titular: z.object({}),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO
