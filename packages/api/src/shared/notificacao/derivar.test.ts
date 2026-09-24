@@ -431,6 +431,51 @@ describe('notificação · derivada do evento de auditoria', () => {
 		})
 	})
 
+	/**
+	 * O "Solicitar correção" da C03 promete "o corretor é avisado na hora". Usa o tipo
+	 * `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa: é tarefa do corretor que veio
+	 * do correspondente.
+	 */
+	describe('correção pedida pelo correspondente', () => {
+		const dados = {
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivo: 'Ilegível na parte do endereço.',
+		}
+
+		it('avisa o corretor da negociação, com o motivo', async () => {
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
+			])
+			expect(linhas[0]?.titulo).toBe('Correção pedida pelo correspondente')
+			expect(linhas[0]?.descricao).toBe(
+				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
+			)
+		})
+
+		it('documento do onboarding avisa o corretor da carteira', async () => {
+			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+			const doc = await semearDocumento(null)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([CORRETOR_ID])
+		})
+
+		it('corretor inativo: vai para os administradores', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+	})
+
 	describe('preferência', () => {
 		const dados = { tipo: 'CANCELAMENTO', estado: 'PENDENTE' }
 

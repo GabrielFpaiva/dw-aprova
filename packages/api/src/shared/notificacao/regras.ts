@@ -151,6 +151,36 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * O "Solicitar correção" da C03 (`DevolverDocumento`): o motivo vira tarefa do corretor, e a tela
+ * promete que ele "é avisado na hora". Vai ao corretor da negociação do documento; sem negociação
+ * (onboarding), ao da carteira do cliente. Corretor inativo passa o aviso aos administradores.
+ *
+ * O tipo é `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa em `retornoDaCaixa`: é
+ * tarefa do corretor que veio do correspondente, e um tipo novo pediria migration de enum e uma
+ * linha a mais na G04 para dizer a mesma coisa.
+ */
+const documentoDevolvido: Regra = async (evento, _autor, tx) => {
+	const { tipo, motivo } = evento.dados as { tipo: string; motivo: string }
+	const [linha] = await tx
+		.select({ corretorDaNegociacao: negociacao.corretorId, corretorDaCarteira: cliente.corretorId })
+		.from(documento)
+		.innerJoin(cliente, eq(cliente.id, documento.clienteId))
+		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
+		.where(eq(documento.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+		titulo: 'Correção pedida pelo correspondente',
+		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
+		destinatarios: await responsavelOuAdministradores(
+			linha.corretorDaNegociacao ?? linha.corretorDaCarteira,
+			tx,
+		),
+	}
+}
+
+/**
  * O retorno avisa o corretor da negociação. A exigência é a tarefa dele ("pendência do
  * correspondente") e gera só esse aviso — um evento, um aviso por pessoa. Corretor inativo passa
  * o aviso aos administradores.
@@ -431,6 +461,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
 	confirmar_documento_do_onboarding: documentoParaRevisar,
+	devolver_documento: documentoDevolvido,
 	registrar_retorno: retornoDaCaixa,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
