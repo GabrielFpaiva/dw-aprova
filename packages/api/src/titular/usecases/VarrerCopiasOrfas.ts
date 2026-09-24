@@ -1,5 +1,5 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { CopiaStorage } from '@shared/storage'
+import { CopiaStorage, REMOCAO_MAXIMA } from '@shared/storage'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -54,7 +54,11 @@ export class VarrerCopiasOrfas extends Handler<
 				if (antigo && !vivas.has(chave)) orfas.push(chave)
 			}
 		}
-		if (orfas.length > 0) await this.copias.remover(orfas)
+		// Em lotes: o storage recusa mais de `REMOCAO_MAXIMA` caminhos por remoção, e sem lote um
+		// bucket com muitos órfãos faria a varredura falhar todo dia, para sempre.
+		for (let inicio = 0; inicio < orfas.length; inicio += REMOCAO_MAXIMA) {
+			await this.copias.remover(orfas.slice(inicio, inicio + REMOCAO_MAXIMA))
+		}
 		return { removidas: orfas.length }
 	}
 }

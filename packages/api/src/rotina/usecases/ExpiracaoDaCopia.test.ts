@@ -127,6 +127,25 @@ describe('rotina diária · a cópia do titular expira', () => {
 		expect(await eventosDe('expirar_copia_do_titular')).toHaveLength(1)
 	})
 
+	it('mais de mil órfãos saem em lotes de até mil — o storage recusa remoção maior', async () => {
+		const pasta = `copia/${crypto.randomUUID()}`
+		const antigo = new Date(AGORA.getTime() - 2 * DIA)
+		for (let i = 0; i < 2500; i++) {
+			bucket.guardadas.set(`${pasta}/g${i}.pdf`, {
+				bytes: new Uint8Array([1]),
+				contentType: 'application/pdf',
+				criadoEm: antigo,
+			})
+		}
+		bucket.removidas.length = 0
+
+		const saida = await diaria.execute({}, sistema)
+
+		expect(saida.copiasOrfas).toBe(2500)
+		expect(bucket.removidas).toEqual([1000, 1000, 500])
+		expect(bucket.guardadas.size).toBe(0)
+	})
+
 	it('a segunda rodada não expira de novo', async () => {
 		await respondidoComCopia(8)
 		await diaria.execute({}, sistema)

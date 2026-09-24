@@ -1,6 +1,6 @@
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
-import { CopiaStorage, type ItemDoBucketDeCopias } from './CopiaStorage'
+import { CopiaStorage, type ItemDoBucketDeCopias, REMOCAO_MAXIMA } from './CopiaStorage'
 import { type SignedUrl, validarChave } from './DocumentoStorage'
 import type { StorageErrors } from './StorageErrors'
 
@@ -24,6 +24,8 @@ export class MockCopiaStorage extends CopiaStorage {
 	readonly guardadas = new Map<string, CopiaGuardada>()
 	/** Liga para simular o Supabase recusando o envio — o usecase tem de limpar o que já subiu. */
 	falharAoSubir: string | null = null
+	/** O tamanho de cada lote removido, para o teste ver que ninguém passou do teto. */
+	readonly removidas: number[] = []
 
 	async subir(chave: string, corpo: ReadableStream<Uint8Array> | Uint8Array, contentType: string) {
 		validarChave(chave)
@@ -45,6 +47,14 @@ export class MockCopiaStorage extends CopiaStorage {
 	}
 
 	async remover(chaves: readonly string[]): Promise<void> {
+		// O teto do Supabase, repetido aqui: sem ele o mock aceitaria a remoção que o storage recusa.
+		if (chaves.length > REMOCAO_MAXIMA) {
+			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
+				chaves: chaves.length,
+				maximo: REMOCAO_MAXIMA,
+			})
+		}
+		this.removidas.push(chaves.length)
 		for (const chave of chaves) this.guardadas.delete(chave)
 	}
 

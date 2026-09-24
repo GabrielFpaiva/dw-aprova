@@ -17,6 +17,9 @@ export interface ItemDoBucketDeCopias {
  * `subir` aceita stream para o `.zip` não ficar inteiro na memória — o `fetch` do Supabase sobe o
  * corpo conforme ele é produzido.
  */
+/** Quantos caminhos a API de storage do Supabase aceita numa remoção só. */
+export const REMOCAO_MAXIMA = 1000
+
 export abstract class CopiaStorage {
 	/** Devolve quantos bytes subiram, contados no caminho. */
 	abstract subir(
@@ -27,7 +30,11 @@ export abstract class CopiaStorage {
 
 	abstract urlAssinada(chave: string, segundos: number): Promise<SignedUrl>
 
-	/** Remove as chaves que existem; chave que já não está lá não é erro (a rotina pode repetir). */
+	/**
+	 * Remove as chaves que existem; chave que já não está lá não é erro (a rotina pode repetir). No
+	 * máximo `REMOCAO_MAXIMA` por chamada — é o teto da API de storage do Supabase; quem tem mais
+	 * divide em lotes.
+	 */
 	abstract remover(chaves: readonly string[]): Promise<void>
 
 	/** Um nível do bucket sob `prefixo` (terminado em `/`). A varredura de órfãos desce pasta por pasta. */
