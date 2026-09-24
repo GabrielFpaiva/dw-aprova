@@ -34,7 +34,7 @@ describe('rotas das rotinas', () => {
 		app.request(caminho, { method: 'POST', headers })
 
 	it('sem token, 401', async () => {
-		for (const caminho of ['/rotinas/diaria', '/rotinas/reenvio']) {
+		for (const caminho of ['/rotinas/diaria', '/rotinas/reenvio', '/rotinas/reconsulta-de-credito']) {
 			expect((await chamar(caminho)).status).toBe(401)
 		}
 	})

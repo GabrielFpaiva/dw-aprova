@@ -211,6 +211,13 @@
       "when": 1790216684710,
       "tag": "0024_consulta_serasa_integridade",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790219567625,
+      "tag": "0025_cron_reconsulta_de_credito",
+      "breakpoints": true
     }
   ]
 }

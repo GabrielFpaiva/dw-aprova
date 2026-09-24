@@ -1,0 +1,107 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { INTERVALO_ENTRE_TENTATIVAS_MS, TETO_DE_TENTATIVAS } from '@credito/regras'
+import { ConsultarCredito } from '@credito/usecases'
+import { Jornada } from '@jornada/entities'
+import { EstadoJornada } from '@jornada/enums'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { INSTANCE_REGISTRY } from '@rotina/registry'
+import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
+import { db } from '@shared/db/drizzle'
+import { consultaSerasa, notificacao } from '@shared/db/drizzle/schema'
+import {
+	BUREAU_MOCK_REGISTRY,
+	CORRETOR_ID,
+	relogioControlavel,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { ReconsultarCreditoPendente } from './ReconsultarCreditoPendente'
+
+const CPF = '52998224725'
+const sistema = { sistema: true as const }
+
+describe('ReconsultarCreditoPendente', () => {
+	let bed: TestBed
+	let rotina: ReconsultarCreditoPendente
+	let bureau: MockConsultaCreditoProvider
+	let relogio: ReturnType<typeof relogioControlavel>
+	let jornadas: JornadaRepository
+	let clienteId: string
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [
+				INSTANCE_REGISTRY,
+				CREDITO_REGISTRY,
+				JORNADA_REGISTRY,
+				CLIENTE_REGISTRY,
+				LEAD_REGISTRY,
+				BUREAU_MOCK_REGISTRY,
+			],
+			tables: TABELAS,
+		})
+		relogio = relogioControlavel(bed.container, new Date('2026-09-23T12:00:00Z'))
+		rotina = bed.resolve(ReconsultarCreditoPendente)
+		bureau = bed.resolve(ConsultaCreditoProvider)
+		jornadas = bed.resolve(JornadaRepository)
+	})
+
+	/** Um cliente do app, em CPF_INFORMADO, cuja consulta ficou sem resposta. */
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		const cliente = Cliente.create({ cpf: CPF, corretorId: CORRETOR_ID })
+		await bed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
+		clienteId = cliente.id.value
+		await jornadas.save(Jornada.create({ clienteId }))
+		bureau.cenario = 'FALHA'
+		await bed.resolve<ConsultarCredito>(ConsultarCredito).execute({ cpf: CPF }, { clienteId })
+		bureau.consultados.length = 0
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	it('antes do intervalo não reconsulta', async () => {
+		bureau.cenario = 'LIBERA'
+		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0 })
+		expect(bureau.consultados).toHaveLength(0)
+	})
+
+	it('reconsulta bem-sucedida transiciona a jornada e avisa o corretor', async () => {
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		bureau.cenario = 'LIBERA'
+
+		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 1, falhas: 0, semJornada: 0 })
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+		const [aviso] = await db.select().from(notificacao)
+		expect(aviso).toMatchObject({ destinatarioId: CORRETOR_ID, titulo: 'Consulta de crédito liberada' })
+	})
+
+	it('falha de novo conta a tentativa, e para no teto', async () => {
+		for (let i = 1; i < TETO_DE_TENTATIVAS; i++) {
+			relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+			expect((await rotina.execute({}, sistema)).falhas).toBe(1)
+		}
+		const [linha] = await db.select().from(consultaSerasa)
+		expect(linha?.tentativas).toBe(TETO_DE_TENTATIVAS)
+
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0 })
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.CPF_INFORMADO)
+	})
+
+	it('só o agendador executa', async () => {
+		expect((await rotina.execute({}, { clienteId }).catch(e => e)).code).toBe('NAO_AUTENTICADO')
+	})
+})
