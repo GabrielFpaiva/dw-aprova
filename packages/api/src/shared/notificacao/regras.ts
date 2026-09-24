@@ -4,6 +4,7 @@ import { Papel, type PapelInterno } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
+	ETAPAS_ENCERRADAS,
 	empreendimento,
 	interesse,
 	negociacao,
@@ -12,7 +13,7 @@ import {
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
@@ -102,9 +103,22 @@ async function unidadeDescrita(unidadeId: string, tx: Transaction): Promise<stri
 }
 
 /**
- * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação, ou o
- * administrador geral. Sem negociação (onboarding), sem correspondente ou com ele inativo, sobra o
- * administrador.
+ * O correspondente da negociação **ativa** do cliente — o mesmo recorte que `AcessoAoDocumento`
+ * usa para o documento sem negociação. `shared` não importa `@negociacao`, então "ativa" vem de
+ * `ETAPAS_ENCERRADAS`, do schema, como em `DrizzleClienteRepository`.
+ */
+async function correspondenteDaNegociacaoAtiva(clienteId: string, tx: Transaction): Promise<string | null> {
+	const [linha] = await tx
+		.select({ id: negociacao.correspondenteId })
+		.from(negociacao)
+		.where(and(eq(negociacao.clienteId, clienteId), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])))
+	return linha?.id ?? null
+}
+
+/**
+ * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação e, sem
+ * negociação (onboarding), o correspondente da negociação ativa do cliente (fase 1B). Sem
+ * correspondente, ou com ele inativo, sobra o administrador.
  * Pedido repetido (`retomada`) e anexo que não chegou à revisão não avisam.
  */
 const documentoParaRevisar: Regra = async (evento, autor, tx) => {
@@ -112,11 +126,19 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 	if (situacao !== 'AGUARDANDO_REVISAO' || retomada === true) return null
 
 	const [linha] = await tx
-		.select({ correspondenteId: negociacao.correspondenteId })
+		.select({
+			negociacaoId: documento.negociacaoId,
+			clienteId: documento.clienteId,
+			correspondenteId: negociacao.correspondenteId,
+		})
 		.from(documento)
 		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
 		.where(eq(documento.id, evento.entidadeId))
 	if (!linha) return null
+
+	const correspondenteId = linha.negociacaoId
+		? linha.correspondenteId
+		: await correspondenteDaNegociacaoAtiva(linha.clienteId, tx)
 
 	const quem =
 		autor.tipo === 'USUARIO' ? `anexado por ${autor.nome ?? 'alguém da equipe'}` : 'enviado pelo cliente'
@@ -124,7 +146,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Documento para revisar',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
-		destinatarios: await responsavelOuAdministradores(linha.correspondenteId, tx),
+		destinatarios: await responsavelOuAdministradores(correspondenteId, tx),
 	}
 }
 
