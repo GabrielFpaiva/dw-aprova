@@ -212,7 +212,7 @@ describe('hub · C02 processo do correspondente', () => {
 	)
 
 	it(
-		'processo encerrado por desistência para a linha na última etapa que a trilha viu',
+		'processo encerrado por desistência para a linha na etapa mais recente da trilha',
 		async () => {
 			const linha = async (protocolo: string, trilha: string[]) => {
 				const { p } = await processo('DESISTENCIA', {
@@ -244,6 +244,20 @@ describe('hub · C02 processo do correspondente', () => {
 			])
 			// Desistiu tarde: a trilha chegou à análise, e é lá que a linha para.
 			expect(await linha('P-8', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE'])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito'],
+				['SIMULACAO', 'feito'],
+				['DOCUMENTACAO_ENVIADA', 'feito'],
+				['EM_ANALISE', 'atual'],
+				['PENDENCIA', 'futuro'],
+				['APROVADO', 'futuro'],
+				['CONTRATO_EMITIDO', 'futuro'],
+				['CONTRATO_ASSINADO', 'futuro'],
+			])
+			// Voltou da pendência para a análise e desistiu lá: vale a etapa mais recente da trilha,
+			// não a mais adiante — a pendência já tinha sido resolvida.
+			expect(
+				await linha('P-10', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'PENDENCIA', 'EM_ANALISE']),
+			).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito'],
 				['SIMULACAO', 'feito'],
 				['DOCUMENTACAO_ENVIADA', 'feito'],
