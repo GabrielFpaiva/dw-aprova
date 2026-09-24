@@ -1,7 +1,7 @@
 # Consulta de crédito — o Serasa ligado no Hub e no app
 
-> Desenhado em 2026-09-22. Sem task no ClickUp ainda: busca por "serasa" no espaço devolve
-> zero. Fecha o passo 5 da arquitetura de 2026-09-02 (`credito` com Serasa real), que foi
+> Desenhado em 2026-09-22; revisto em 2026-09-23 pela spec `2026-09-23-hub-sem-admin-design.md`
+> (o corretor cadastra, o admin sai do fluxo). Task no ClickUp: 86e3cu3de. Fecha o passo 5 da arquitetura de 2026-09-02 (`credito` com Serasa real), que foi
 > pulado — `packages/api/src/credito/` nunca existiu.
 > Telas consumidoras: `A14` e variantes em `design/dw-hub.pen`, e o passo de CPF do app.
 
@@ -15,21 +15,22 @@ A consequência passa despercebida. `BLOQUEADO_CORRETOR` é o estado de onde o `
 sem consulta ninguém chega nele sozinho. Toda a esteira de recuperação depende hoje de alguém
 apertar um botão no Hub, porque o gatilho automático que a arquitetura previu está desligado.
 
-No cadastro manual pelo Hub o problema aparece de outro jeito: o admin digita o CPF, cria o
-cliente e um corretor é gasto em cima de alguém que talvez nem passe na análise.
+No cadastro manual pelo Hub o problema aparece de outro jeito: o corretor digita o CPF, cria o
+cliente e segue para negociação e documentos com alguém que talvez nem passe na análise. O tempo
+do corretor é o recurso caro, e a consulta existe para ele não gastá-lo com quem trava.
 
 ## Decisões
 
 | Decisão | Escolha | Por quê |
 |---|---|---|
-| Para que serve | **triar antes de gastar corretor**: o resultado decide o encaminhamento na hora do cadastro | quem passa segue para negociação, quem trava nasce como lead de recuperação |
+| Para que serve | **triar antes de gastar o tempo do corretor**: o resultado decide o encaminhamento na hora do cadastro | quem passa segue para negociação, quem trava nasce como lead de recuperação |
 | Quando bloqueia | **cria o cliente e abre o lead**, igual ao app | uma porta só e um fluxo só; o Hub vira outra entrada da mesma jornada, não um caminho paralelo |
-| Momento da consulta | **síncrono**, com `FALHOU` gravado e fila de reconsulta | o admin precisa do resultado na tela, que é o ponto da triagem; bureau fora do ar não pode travar cadastro |
+| Momento da consulta | **síncrono**, com `FALHOU` gravado e fila de reconsulta | o corretor precisa do resultado na tela, que é o ponto da triagem; bureau fora do ar não pode travar cadastro |
 | Escopo | **Hub e app na mesma entrega** | fecha o passo 5 inteiro e evita porta usada por um lado só |
 | Onde mora o provider | **`shared/credito/`**, não `credito/services/` | é o que o repo faz hoje com `EmailProvider`, `DocumentoStorage` e `Carimbador`; a spec de 02/09 dizia `services/` e o código foi por outro caminho |
 | Quem aplica o resultado | **`jornada/usecases/AplicarResultadoDeCredito`** | três chamadores precisam do mesmo passo; o dono das transições é a jornada |
-| Base legal | **presencial**, com confirmação registrada | a pessoa entrega o CPF na frente do admin; o registro é o que torna isso demonstrável depois |
-| Reuso | **janela de 30 dias**, configurável | bureau cobra por consulta e recadastro do mesmo CPF é comum |
+| Base legal | **presencial**, com confirmação registrada | a pessoa entrega o CPF na frente do corretor; o registro é o que torna isso demonstrável depois |
+| Reuso | **janela de 30 dias**, editável na G05 | bureau cobra por consulta e recadastro do mesmo CPF é comum; é regra própria, não o prazo de acesso ao documento |
 
 Descartados:
 
@@ -78,13 +79,22 @@ vira linha `FALHOU`, e a rotina reconsulta. Erro de programação continua subin
 
 ## As três portas
 
-**`cliente/usecases/CadastrarCliente`** — papéis `ADMIN_GERAL` e `CORRETOR`. Numa transação:
-acha ou cria o `Cliente`, inicia a jornada em `CPF_INFORMADO`, chama `ConsultarCredito` com o
-autor e o consentimento, e entrega o resultado a `AplicarResultadoDeCredito` com o corretor do
-formulário. CPF já cadastrado devolve o existente sem criar segundo.
+**`cliente/usecases/CadastrarCliente`** — o usecase já existe, com o ponto de entrada marcado no
+`handle`. Os papéis ficam `[ADMIN_GERAL, CORRETOR]` como estão, sem papel novo, até a fase 2 de
+hub-sem-admin. O responsável é o corretor autenticado: para o `CORRETOR`, o `corretorId` sai do
+input. Só o `ADMIN_GERAL` ainda o informa, até a fase 2. A entrada ganha `consentimento: true`
+obrigatório. O site do `NovoCliente` (commit 2674e75) já o envia, e o schema de hoje o descarta
+calado (`CadastrarCliente.ts:21-28`).
+
+Numa transação: cria o `Cliente`, inicia a jornada em `CPF_INFORMADO`, chama `ConsultarCredito`
+com o autor e o consentimento, e entrega o resultado a `AplicarResultadoDeCredito` com o corretor
+responsável. CPF já cadastrado continua `CLIENTE_JA_CADASTRADO`, decidido pelo `insertOrFind`,
+porque é um estado próprio da `A14`.
 
 **`jornada/usecases/AvaliarCreditoDaJornada`** — chamado pelo app logo depois de
-`IniciarJornada`. Mesma sequência, sem dono no lead: a distribuição padrão resolve.
+`IniciarJornada`. Mesma sequência. O lead nasce com o corretor responsável do cliente quando há
+um (código de corretor). Enquanto a distribuição automática da fase 2 não existe, o cliente do app
+sem código fica sem responsável e o lead segue a regra atual.
 
 A consulta fica fora do `IniciarJornada` de propósito. O comentário do `IdentificarCliente`
 registra que juntar passos muda o contrato do agregado, e que a decisão é de quem constrói o
@@ -101,11 +111,25 @@ Um passo, três chamadores, uma escrita só:
 | Resultado | Jornada | Lead |
 |---|---|---|
 | `LIBERADO` | `serasaLiberou()` → `PODE_CONTINUAR` | nenhum |
-| `BLOQUEADO` | `serasaBloqueou()` → `BLOQUEADO_CORRETOR` | `AbrirLead`, com dono quando veio do Hub |
+| `BLOQUEADO` | `serasaBloqueou()` → `BLOQUEADO_CORRETOR` | abre, com o corretor responsável |
 | `FALHOU` | fica em `CPF_INFORMADO` | nenhum |
+
+O lead é aberto pela entidade `Lead` e pelo repositório (`insertOrFind`), com auditoria própria.
+**Não** pelo usecase `AbrirLead`: os papéis e o alcance dele barram o app e a rotina, que também
+chamam este passo.
 
 Aplicar `BLOQUEADO` duas vezes para a mesma jornada não abre dois leads. A guarda existe
 porque a reconsulta pode correr junto de um callback atrasado.
+
+## Notificações
+
+- Bloqueio vindo do app ou da rotina avisa o corretor responsável, e reconsulta resolvida
+  (`FALHOU` → `LIBERADO` ou `BLOQUEADO`) também. O recurso quando o responsável está inativo é o de
+  `responsavelOuAdministradores` (`shared/notificacao/regras.ts`).
+- `BLOQUEADO` no Hub não gera aviso: o corretor está na tela e vê o desfecho ali.
+- O corretor vê só o desfecho: liberado, bloqueado ou pendente. Nada do bureau vai para a tela.
+- Liberar à mão um cliente bloqueado (`LiberarContinuacao`) continua sem aprovação, com motivo
+  obrigatório.
 
 ## Dados
 
@@ -117,29 +141,42 @@ autor_id · consentimento · tentativas · erro
 ```
 
 `autor_id` é o usuário do Hub que cadastrou, e fica nulo quando a consulta nasceu do app —
-ali o autor é a própria pessoa. `consentimento` é booleano: registra que o admin confirmou ter
+ali o autor é a própria pessoa. `consentimento` é booleano: registra que o corretor confirmou ter
 a autorização de quem estava na frente dele. Vem sempre `true` do Hub, porque o formulário não
 envia sem a confirmação, e nulo do app, onde o aceite mora nos termos.
 
-Índice em `(cpf, valida_ate)`, que é a busca da janela. Migration nova pelo Drizzle, seguindo
-as 16 existentes.
+Índice em `(cpf, valida_ate)`, que é a busca da janela. Migration nova pelo Drizzle, gerada
+com o drizzle-kit e nunca à mão. Na `main` de 23/09 há 23 migrations (até a `0022`), e G05 e
+pedidos do titular trazem cada uma a sua `0023`. A numeração final sai do rebase de quem entrar
+por último.
+
+Retenção e LGPD:
+
+- `consulta_serasa` fica enquanto a jornada viver.
+- Na eliminação do titular, o CPF da linha é anonimizado.
+- O pedido de acesso do titular inclui as consultas.
+- A auditoria não leva CPF em `dados`.
 
 ## Testes
 
 - `ConsultarCredito`: reusa dentro da janela, consulta fora dela, falha não lança, teto
   de tempo dispara
 - `AplicarResultadoDeCredito`: os três resultados, e bloqueio repetido sem segundo lead
-- `CadastrarCliente`: os três resultados, CPF já cadastrado, papéis, e a corrida de duplo
-  clique que o `IdentificarCliente` já trata com `insertOrFind`
-- `AvaliarCreditoDaJornada`: mesmos resultados, lead sem dono
+- `CadastrarCliente`: os três resultados, CPF já cadastrado, papéis, responsável = corretor
+  autenticado, consentimento obrigatório, e a corrida de duplo clique que o `insertOrFind` trata
+- `AvaliarCreditoDaJornada`: mesmos resultados, lead com o responsável quando há código de
+  corretor e pela regra atual quando não há, aviso ao corretor no bloqueio
 - `ReconsultarCreditoPendente`: teto de tentativas, e reconsulta bem-sucedida transicionando
-- um de integração contra o Serasa real em modo `integration`, como o `EmailProvider` tem
+  e avisando o corretor
+- um de integração contra o Serasa real em modo `integration`, como o `EmailProvider` tem —
+  com `skip` enquanto não houver credencial
 
 `Jornada.test.ts` não muda: as transições estão cobertas desde 02/09.
 
 ## O que isto obriga no desenho
 
-O `A14` desenhado em 2026-09-22 não cobre este fluxo. Duas telas faltam:
+O `A14` desenhado em 2026-09-22 não cobre este fluxo. Os `A14.x` são redesenhados já na versão
+do corretor, sem seletor de corretor (task do Gabriel 86e3cugk4). Duas telas faltam:
 
 - **consulta sem resposta** — cliente criado, análise pendente, reconsulta em curso. Não é
   nenhum dos estados `A14.1` a `A14.4`.
@@ -148,11 +185,15 @@ O `A14` desenhado em 2026-09-22 não cobre este fluxo. Duas telas faltam:
 
 E o formulário ganha a confirmação de consentimento, gravada junto da consulta.
 
-Isso muda o escopo da task de implementação do `A14`, que está com outra pessoa desde
-2026-09-22. Decidir se entra lá ou vira segunda leva antes de começar.
+As telas ficam fora desta task: entram na implementação do `A14` (86e3an9t9).
 
 ## Em aberto
 
-- Contrato do Serasa: qual produto, qual endpoint e o que conta como bloqueio. A spec de
-  02/09 marca o fornecedor como "contratado"; falta confirmar se a credencial existe.
-- Teto de tentativas e intervalo da reconsulta, para caber nas regras operacionais da `G05`.
+- **Contrato do Serasa:** produto, endpoint, credencial e o que conta como bloqueio. Uma busca
+  em 23/09 (repo, histórico do git, e-mail, Drive, Notion) não achou nada além da palavra
+  "contratado" na spec de 02/09. O ClickUp do DW não pôde ser lido. Até haver resposta, o padrão
+  é o mock, o adapter do Serasa fica atrás da porta, e o teste de integração fica em `skip`.
+- **Teto de tentativas e intervalo da reconsulta:** a G05 não tem regra para eles. Até a G05
+  entrar na `main`, ficam em constantes do módulo, como `despacho.ts` faz com o reenvio de
+  e-mail. Depois viram colunas da `regra_operacional`, junto com a janela de reuso, no padrão da
+  G05: uma coluna por regra, e só entra o que algum código lê.
