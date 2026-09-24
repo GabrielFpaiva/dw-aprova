@@ -4,7 +4,7 @@ import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { type CanalResposta, EnvioResposta, EstadoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
-import type { Resposta, RespostaAoTitular } from '@titular/objects'
+import { codigoDoErro, type Resposta, type RespostaAoTitular } from '@titular/objects'
 import type { PedidoDoTitularRepository } from '@titular/repositories'
 import { z } from 'zod'
 
@@ -40,14 +40,23 @@ export async function entregarResposta(
 ): Promise<EnvioResposta> {
 	if (ctx.tx) return EnvioResposta.PENDENTE
 
-	const resultado = await resposta.enviar(envio)
-	return db.transaction(async tx => {
-		const pedido = await pedidos.findByIdForUpdate(pedidoId, tx)
-		if (!pedido || pedido.respostaEmail !== EnvioResposta.PENDENTE) {
-			return pedido?.respostaEmail ?? EnvioResposta.PENDENTE
-		}
-		pedido.registrarEnvio(resultado)
-		await pedidos.save(pedido, tx)
-		return resultado
-	})
+	/**
+	 * A resposta já está gravada: nada daqui para a frente vira erro da requisição. Se gravar o
+	 * resultado falhar, o pedido fica `PENDENTE` e o reenvio vale depois de `ENVIO_ESQUECIDO_MS`.
+	 */
+	try {
+		const resultado = await resposta.enviar(envio)
+		return await db.transaction(async tx => {
+			const pedido = await pedidos.findByIdForUpdate(pedidoId, tx)
+			if (!pedido || pedido.respostaEmail !== EnvioResposta.PENDENTE) {
+				return pedido?.respostaEmail ?? EnvioResposta.PENDENTE
+			}
+			pedido.registrarEnvio(resultado)
+			await pedidos.save(pedido, tx)
+			return resultado
+		})
+	} catch (erro) {
+		console.error('titular: resultado do envio não gravado', { pedidoId, codigo: codigoDoErro(erro) })
+		return EnvioResposta.PENDENTE
+	}
 }

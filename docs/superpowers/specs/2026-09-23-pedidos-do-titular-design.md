@@ -124,9 +124,11 @@ RECEBIDO ──confirmar identidade──▶ IDENTIDADE_CONFIRMADA ──iniciar
 
 - **Pausar** vale em `RECEBIDO`, `IDENTIDADE_CONFIRMADA` e `EM_ANALISE`. Guarda o estado de onde saiu.
 - **Retomar** volta ao estado guardado e faz `vence_em += agora − pausado_em` (P.O. 3.2).
-- **Recusar** vale em `IDENTIDADE_CONFIRMADA` e `EM_ANALISE`. De `RECEBIDO` ou de
-  `AGUARDANDO_TITULAR`, só com o motivo `IDENTIDADE_NAO_CONFIRMADA` — é o titular que não provou
-  quem é. Recusar a partir da pausa encerra a pausa: `vence_em` não muda mais, porque o pedido
+- **Recusar** vale em `IDENTIDADE_CONFIRMADA` e `EM_ANALISE`. De `RECEBIDO`, ou de
+  `AGUARDANDO_TITULAR` **pausado a partir de `RECEBIDO`**, só com o motivo
+  `IDENTIDADE_NAO_CONFIRMADA` — é o titular que não provou quem é. Pausado depois da identidade
+  confirmada, não se recusa da pausa: retoma-se e recusa pelo motivo real (decisão da review do #63,
+  24/09). Recusar a partir da pausa encerra a pausa: `vence_em` não muda mais, porque o pedido
   terminou.
 - **Responder** só em `EM_ANALISE`.
 - **Comentar** em qualquer estado, inclusive encerrado.
@@ -211,9 +213,9 @@ correção, `temEmail`, se é lead), `temProcessoAtivo` (para o aviso do diálog
 | `PEDIDO_EM_ESTADO_INVALIDO` | 409 |
 | `RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO` | 409 |
 | `CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO` | 409 |
-| `CORRECAO_SEM_CAMPOS` | 400 |
-| `RECEBIDO_EM_NO_FUTURO` | 400 |
-| `RESPOSTA_SEM_CANAL` | 400 |
+| `CORRECAO_SEM_CAMPOS` | 422 |
+| `RECEBIDO_EM_NO_FUTURO` | 422 |
+| `RESPOSTA_SEM_CANAL` | 422 |
 | `REENVIO_SEM_FALHA` | 409 |
 
 **Auditoria.** Entram em `DADOS_POR_ACAO`: `registrar_pedido_titular` `{ tipo, canal }`,
@@ -305,6 +307,15 @@ A bateria desta entrega roda num schema só dela, para não truncar a de outra s
   `G · Menu do perfil` cjkut. A entrada da A15 é o menu do avatar, cujos itens por papel o
   `ExigePapel` fornece por contexto.
 - **Recusa de titular sem e-mail** pede o canal de entrega, como a resposta.
+- **Review do #63 (24/09):** o reenvio vale também para a resposta que ficou `PENDENTE` além de
+  `ENVIO_ESQUECIDO_MS` (60 s), e o passo depois do commit nunca vira 500 — falhou, fica `PENDENTE`;
+  a A16 mostra "Envio pendente" com "Reenviar resposta". O log do envio leva só o código do erro. O
+  `AVISO_LGPD` aponta para o **cliente** (`Aviso.alvo`), que corretor e correspondente abrem, e o
+  papel de cada avisado vem do cadastro. A leitura troca `temProcessoAtivo` por `negociacaoAtiva`,
+  pelo critério do aviso, e a nota da correção diz quem será avisado. O cliente da correção é lido
+  com `FOR UPDATE`. No A15.1, o pedido de **hoje** não manda `recebidoEm` (a API usa o instante do
+  registro; o meio-dia de hoje seria futuro de manhã). O menu do avatar lê o papel em
+  `GET /equipe/me` quando abre, e não depende mais do `ExigePapel` — o item aparece na A01.
 
 ## Decisões do P.O. (23/09)
 

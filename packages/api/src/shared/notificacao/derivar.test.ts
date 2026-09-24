@@ -341,6 +341,8 @@ describe('notificação · derivada do evento de auditoria', () => {
 				[CORRESPONDENTE_ID, 'AVISO_LGPD', 'PENDENTE'],
 			])
 			expect(linhas[0]?.titulo).toBe('Dados do cliente corrigidos')
+			/** Leva ao cliente, que corretor e correspondente abrem — não ao pedido, que é só de quem atende. */
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
 			expect(linhas[0]?.descricao).toBe(
 				'Thiago Souza: e-mail e endereço corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.',
 			)

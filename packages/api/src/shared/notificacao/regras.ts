@@ -38,6 +38,11 @@ export interface Aviso {
 	titulo: string
 	descricao: string
 	destinatarios: readonly string[]
+	/**
+	 * Para onde a notificação leva, quando não é a entidade do evento: o aviso da correção nasce de um
+	 * pedido do titular, que corretor e correspondente não abrem — ele aponta para o cliente.
+	 */
+	alvo?: { entidade: string; entidadeId: string }
 }
 
 /**
@@ -234,31 +239,27 @@ export async function avisadosDaCorrecao(
 	autorId: string,
 	tx: Transaction,
 ): Promise<AvisadoDaCorrecao[]> {
-	const candidatos: AvisadoDaCorrecao[] = [
-		...(negociacao.correspondenteId
-			? [{ id: negociacao.correspondenteId, papel: Papel.CORRESPONDENTE as const }]
-			: []),
-		{ id: negociacao.corretorId, papel: Papel.CORRETOR as const },
-	].filter(c => c.id !== autorId)
-	const ativos = candidatos.length
+	/** O correspondente antes do corretor: é a ordem em que a A16 escreve quem foi avisado. */
+	const candidatos = [negociacao.correspondenteId, negociacao.corretorId].filter(
+		(id): id is string => id !== null && id !== autorId,
+	)
+	/** O papel vem do cadastro, na mesma consulta — não é afirmado aqui. */
+	const lidos = candidatos.length
 		? await tx
-				.select({ id: usuario.id })
+				.select({ id: usuario.id, papel: usuario.papel })
 				.from(usuario)
-				.where(
-					and(
-						inArray(
-							usuario.id,
-							candidatos.map(c => c.id),
-						),
-						eq(usuario.ativo, true),
-					),
-				)
+				.where(and(inArray(usuario.id, candidatos), eq(usuario.ativo, true)))
 		: []
-	const daNegociacao = candidatos.filter(c => ativos.some(a => a.id === c.id))
-	if (daNegociacao.length > 0) return daNegociacao
-	return (await administradoresAtivos(tx))
-		.filter(id => id !== autorId)
-		.map(id => ({ id, papel: Papel.ADMIN_GERAL as const }))
+	const daNegociacao = candidatos.flatMap(id => lidos.filter(l => l.id === id))
+	if (daNegociacao.length > 0) return daNegociacao.map(l => ({ id: l.id, papel: l.papel as PapelInterno }))
+
+	const administradores = await tx
+		.select({ id: usuario.id, papel: usuario.papel })
+		.from(usuario)
+		.where(and(eq(usuario.papel, Papel.ADMIN_GERAL), eq(usuario.ativo, true)))
+	return administradores
+		.filter(a => a.id !== autorId)
+		.map(a => ({ id: a.id, papel: a.papel as PapelInterno }))
 }
 
 /**
@@ -275,6 +276,7 @@ const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
 		titulo: 'Dados do cliente corrigidos',
 		descricao: `${await nomeDoCliente(evento.clienteId, tx)}: ${listarCampos(campos)} corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.`,
 		destinatarios: avisados,
+		alvo: evento.clienteId ? { entidade: 'cliente', entidadeId: evento.clienteId } : undefined,
 	}
 }
 

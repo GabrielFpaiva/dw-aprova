@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, LogOut, type LucideIcon, UserRound } from 'lucide-react'
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Avatar } from './Avatar'
 
 /**
@@ -42,11 +42,25 @@ export interface ItemDoMenuDePerfil {
 }
 
 /**
- * Os itens que o papel de quem está logado ganha no menu. Quem preenche é o `ExigePapel`, que já
- * sabe o papel; assim o item aparece em toda tela do papel sem cada tela repassar a lista. Fora do
- * provider (stories, telas sem guard), a lista é vazia.
+ * Os itens do papel de quem está logado, lidos quando o menu abre: `GET /equipe/me` por `import()`
+ * tardio, pelo mesmo motivo do "Sair" (o cliente da API carrega o SDK do Supabase). Assim o item
+ * aparece em toda tela do papel — inclusive a A01, que não passa pelo `ExigePapel` — sem cada tela
+ * repassar a lista. Guardado no módulo: a segunda abertura não busca de novo. Falhou, sem itens.
  */
-export const ItensDoMenuDePerfil = createContext<readonly ItemDoMenuDePerfil[]>([])
+let itensDoPapel: Promise<ItemDoMenuDePerfil[]> | null = null
+function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
+	itensDoPapel ??= Promise.all([import('@/lib/hub/api'), import('./menuDoPerfil')])
+		.then(([{ chamarApi }, { itensDoMenuDePerfil }]) =>
+			chamarApi<{ papel: Parameters<typeof itensDoMenuDePerfil>[0] }>('/equipe/me').then(perfil =>
+				itensDoMenuDePerfil(perfil.papel),
+			),
+		)
+		.catch(() => {
+			itensDoPapel = null
+			return []
+		})
+	return itensDoPapel
+}
 
 export function MenuDePerfil({
 	iniciais,
@@ -58,14 +72,23 @@ export function MenuDePerfil({
 	iniciais: string
 	perfilHref?: string
 	perfilRotulo?: string
-	/** Sobrepõe os itens do contexto — a story da cjkut passa a lista direto. */
+	/** Dispensa a leitura do papel — a story da cjkut passa a lista direto. */
 	itens?: readonly ItemDoMenuDePerfil[]
 	/** Só para a story da cjkut: o menu já aberto. */
 	abertoDeInicio?: boolean
 }) {
-	const doPapel = useContext(ItensDoMenuDePerfil)
-	const lista = itens ?? doPapel
 	const [aberto, setAberto] = useState(abertoDeInicio)
+	const [doPapel, setDoPapel] = useState<readonly ItemDoMenuDePerfil[]>([])
+	const lista = itens ?? doPapel
+
+	useEffect(() => {
+		if (!aberto || itens) return
+		let cancelado = false
+		void carregarItensDoPapel().then(lidos => !cancelado && setDoPapel(lidos))
+		return () => {
+			cancelado = true
+		}
+	}, [aberto, itens])
 	const [saindo, setSaindo] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
 	const gatilho = useRef<HTMLButtonElement>(null)

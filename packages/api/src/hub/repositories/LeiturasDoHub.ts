@@ -783,8 +783,8 @@ export interface DetalheDoPedidoLido {
 		telefone: string | null
 		endereco: string | null
 		ehLead: boolean
-		/** Há negociação ativa com correspondente: a correção avisa ele. */
-		temProcessoAtivo: boolean
+		/** Há negociação ativa: a correção avisa o correspondente e o corretor dela (`avisadosDaCorrecao`). */
+		negociacaoAtiva: boolean
 		/**
 		 * Onde o titular está no negócio — é com isso que quem atende justifica uma recusa (negociação
 		 * em andamento, processo na Caixa, contrato com guarda). Só leitura.

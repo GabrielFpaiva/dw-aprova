@@ -5,6 +5,14 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 
 export abstract class ClienteRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Cliente | null>
+
+	/**
+	 * Trava a linha até o commit: a correção a pedido do titular lê o cadastro, decide o que mudou e
+	 * grava — duas correções simultâneas não podem ler o mesmo antes.
+	 */
+	findByIdForUpdate(id: string, tx: Transaction): Promise<Cliente | null> {
+		return this.findById(id, tx)
+	}
 	abstract findByCpf(cpf: string, tx?: Transaction): Promise<Cliente | null>
 	/**
 	 * A página é obrigatória: `findMany` sem teto devolve a tabela inteira, e esta tabela

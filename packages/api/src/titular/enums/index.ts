@@ -81,4 +81,11 @@ export const ESTADOS_PAUSAVEIS: ReadonlySet<EstadoPedido> = new Set([
 /** Dias corridos, iguais para todos os tipos (P.O., 3.1). */
 export const PRAZO_EM_DIAS = 15
 
+/**
+ * Resposta que continua `PENDENTE` depois disto ficou para trás: o envio tem 10 s
+ * (`RespostaAoTitular.limiteDoEnvioMs`), e passado um minuto ninguém mais vai gravar o resultado —
+ * a requisição caiu entre o commit e o envio. A partir daí o reenvio vale, como no `FALHOU`.
+ */
+export const ENVIO_ESQUECIDO_MS = 60_000
+
 export type { CampoDoCadastro as CampoCorrigivel } from '@cliente/entities'

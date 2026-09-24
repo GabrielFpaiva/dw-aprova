@@ -4,6 +4,7 @@ import { tryCatch } from '@shared/utils/TryCatch'
 import {
 	CanalPedido,
 	CanalResposta,
+	ENVIO_ESQUECIDO_MS,
 	EnvioResposta,
 	EstadoPedido,
 	MeioConfirmacao,
@@ -218,12 +219,17 @@ describe('PedidoDoTitular · recusa', () => {
 		expect(p.venceEm.getTime()).toBe(vence)
 	})
 
-	it('pausado em análise, recusar por outro motivo exige retomar antes', () => {
+	it('pausado depois da identidade, não recusa da pausa — nem por identidade: retoma antes', () => {
 		const p = emAnalise()
 		p.pausar('esclarecer o pedido', ADMIN, AGORA)
 		expect(
 			erro(() => p.recusar(MotivoRecusa.OBRIGACAO_LEGAL, 'x', 'texto', { canal: null }, ADMIN, AGORA)),
-		).toBe('RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO')
+		).toBe('PEDIDO_EM_ESTADO_INVALIDO')
+		expect(
+			erro(() =>
+				p.recusar(MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA, 'x', 'texto', { canal: null }, ADMIN, AGORA),
+			),
+		).toBe('PEDIDO_EM_ESTADO_INVALIDO')
 
 		p.retomar(ADMIN, depois(HORA))
 		p.recusar(MotivoRecusa.OBRIGACAO_LEGAL, 'x', 'texto', { canal: null }, ADMIN, depois(HORA))
@@ -243,6 +249,18 @@ describe('PedidoDoTitular · resposta', () => {
 		expect(p.estado).toBe(EstadoPedido.RESPONDIDO)
 		expect(p.respostaEmail).toBe(EnvioResposta.PENDENTE)
 		expect(p.eventosNovos.at(-1)?.texto).toBe('Seus dados foram corrigidos.')
+	})
+
+	it('reenvia a resposta que ficou PENDENTE além do limite, mas não a que acabou de sair', () => {
+		const p = emAnalise()
+		p.responder('feito', { canal: null }, ADMIN, AGORA)
+
+		expect(erro(() => p.registrarReenvio(ADMIN, depois(30 * 1000)))).toBe('REENVIO_SEM_FALHA')
+		expect(p.envioEsquecido(depois(ENVIO_ESQUECIDO_MS))).toBe(true)
+
+		p.registrarReenvio(ADMIN, depois(ENVIO_ESQUECIDO_MS))
+		expect(p.respostaEmail).toBe(EnvioResposta.PENDENTE)
+		expect(tiposDosEventos(p).at(-1)).toBe(TipoEventoPedido.RESPOSTA_REENVIADA)
 	})
 
 	it('sem e-mail, registra o canal por onde a resposta saiu', () => {

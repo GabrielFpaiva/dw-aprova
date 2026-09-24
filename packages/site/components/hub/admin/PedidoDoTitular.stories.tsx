@@ -105,7 +105,7 @@ const correcao: Props = {
 				telefone: '(83) 9 8841-2207',
 				endereco: 'Rua das Trincheiras, 100 · Centro',
 			}}
-			aviso="Rodrigo Caldas, o correspondente, será avisado: há processo ativo na Caixa. O aviso fica no histórico."
+			aviso="Rodrigo Caldas (correspondente) e Fernanda Melo (corretor) serão avisados: há negociação ativa. O aviso fica no histórico."
 		/>
 	),
 }

@@ -130,7 +130,7 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 		telefone: z.string().nullable(),
 		endereco: z.string().nullable(),
 		ehLead: z.boolean(),
-		temProcessoAtivo: z.boolean(),
+		negociacaoAtiva: z.boolean(),
 		situacao: z.object({
 			negociacao: z.object({ id: z.string(), etapa: z.string() }).nullable(),
 			processo: z.object({ id: z.string(), etapa: z.string(), protocolo: z.string().nullable() }).nullable(),

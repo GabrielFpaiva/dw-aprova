@@ -62,7 +62,7 @@ export function CorrecaoDeDados(props: {
 				{props.aviso ? (
 					<Nota icone={BellRing}>{props.aviso}</Nota>
 				) : (
-					<Nota icone={ShieldCheck}>Sem processo ativo: ninguém mais precisa ser avisado.</Nota>
+					<Nota icone={ShieldCheck}>Sem negociação ativa: ninguém precisa ser avisado.</Nota>
 				)}
 				{props.erro ? (
 					<p className="dwhub-erro" role="alert">

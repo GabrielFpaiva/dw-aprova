@@ -5,6 +5,7 @@ import {
 	type CampoCorrigivel,
 	type CanalPedido,
 	type CanalResposta,
+	ENVIO_ESQUECIDO_MS,
 	EnvioResposta,
 	ESTADOS_FINAIS,
 	ESTADOS_PAUSAVEIS,
@@ -313,10 +314,10 @@ export class PedidoDoTitular extends AggregateRoot {
 	}
 
 	/**
-	 * De `IDENTIDADE_CONFIRMADA` ou `EM_ANALISE`, por qualquer motivo. De `RECEBIDO` ou da pausa, só
-	 * por `IDENTIDADE_NAO_CONFIRMADA`: é o titular que não provou quem é, ou que sumiu enquanto a DW
-	 * esperava. Para recusar por outro motivo, retoma-se antes. Recusar da pausa encerra a pausa; o
-	 * vencimento não anda mais.
+	 * De `IDENTIDADE_CONFIRMADA` ou `EM_ANALISE`, por qualquer motivo. De `RECEBIDO`, ou da pausa que
+	 * começou em `RECEBIDO`, só por `IDENTIDADE_NAO_CONFIRMADA`: é o titular que não provou quem é, ou
+	 * que sumiu enquanto a DW esperava a prova. Pausado depois da identidade confirmada, não recusa:
+	 * retoma-se e recusa pelo motivo real. Recusar da pausa encerra a pausa; o vencimento não anda mais.
 	 */
 	recusar(
 		motivo: MotivoRecusa,
@@ -332,8 +333,19 @@ export class PedidoDoTitular extends AggregateRoot {
 			EstadoPedido.EM_ANALISE,
 			EstadoPedido.AGUARDANDO_TITULAR,
 		])
-		const soPorIdentidade = this.meio === null || this.prazoPausado
-		if (soPorIdentidade && motivo !== MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA) {
+		/**
+		 * Pausado depois de a identidade estar confirmada, a recusa não sai da pausa: quem atende
+		 * retoma e recusa pelo motivo real. O atalho da pausa é só o do titular que sumiu antes de
+		 * provar quem é (decisão da review do #63, 24/09).
+		 */
+		if (this.prazoPausado && this.estadoGuardado !== EstadoPedido.RECEBIDO) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+				pausadoDe: this.estadoGuardado,
+			})
+		}
+		if (this.meio === null && motivo !== MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA) {
 			throw new BaseError<DomainErrors>('RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO', { id: this.id.value, motivo })
 		}
 		exigirTexto(texto)
@@ -352,8 +364,17 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.envio = resultado
 	}
 
+	/** O envio ficou `PENDENTE` além de `ENVIO_ESQUECIDO_MS` — ninguém mais vai concluí-lo. */
+	envioEsquecido(agora = new Date()): boolean {
+		return (
+			this.envio === EnvioResposta.PENDENTE &&
+			this.encerrado !== null &&
+			agora.getTime() - this.encerrado.getTime() >= ENVIO_ESQUECIDO_MS
+		)
+	}
+
 	registrarReenvio(autorId: string, agora = new Date()): void {
-		if (this.envio !== EnvioResposta.FALHOU) {
+		if (this.envio !== EnvioResposta.FALHOU && !this.envioEsquecido(agora)) {
 			throw new BaseError<DomainErrors>('REENVIO_SEM_FALHA', { id: this.id.value, envio: this.envio })
 		}
 		this.envio = EnvioResposta.PENDENTE

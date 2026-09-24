@@ -2,6 +2,7 @@
 import { EmailProvider } from '@shared/email'
 import { EnvioResposta, type MotivoRecusa } from '@titular/enums'
 import { injectable } from 'tsyringe-neo'
+import { codigoDoErro } from './codigoDoErro'
 import { ASSUNTO_DA_RESPOSTA, MOTIVO_POR_EXTENSO } from './textos'
 
 export interface Resposta {
@@ -64,7 +65,7 @@ export class RespostaAoTitular {
 			])
 			return EnvioResposta.ENVIADO
 		} catch (erro) {
-			console.error('titular: falha no envio da resposta', { erro })
+			console.error('titular: falha no envio da resposta', { codigo: codigoDoErro(erro) })
 			return EnvioResposta.FALHOU
 		} finally {
 			clearTimeout(relogio)

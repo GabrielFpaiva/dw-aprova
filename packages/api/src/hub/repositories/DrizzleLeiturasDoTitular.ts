@@ -247,16 +247,16 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 		telefone: string | null
 		endereco: string | null
 		eh_lead: boolean
-		tem_processo_ativo: boolean
+		negociacao_ativa: boolean
 	}>(sql`
 		select p.id, p.tipo, p.canal, p.estado, p.descricao, p.recebido_em, p.vence_em, p.meio_confirmacao,
 			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
 			c.id as cliente_id, c.nome, c.cpf, c.email, c.telefone, c.endereco, ${EH_LEAD} as eh_lead,
 			exists (
 				select 1 from negociacao n
-				where n.cliente_id = c.id and n.correspondente_id is not null
+				where n.cliente_id = c.id
 					and n.etapa not in (${encerradas})
-			) as tem_processo_ativo
+			) as negociacao_ativa
 		from pedido_titular p
 		join cliente c on c.id = p.cliente_id
 		left join usuario u on u.id = p.registrado_por
@@ -304,7 +304,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 			telefone: p.telefone,
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
-			temProcessoAtivo: p.tem_processo_ativo,
+			negociacaoAtiva: p.negociacao_ativa,
 			situacao: await situacaoDoTitular(p.cliente_id),
 		},
 		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,

@@ -3,8 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useEffect } from 'react'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
-import { ItensDoMenuDePerfil } from '../../MenuDePerfil'
-import { itensDoMenuDePerfil } from '../../menuDoPerfil'
 
 /**
  * O guard de papel por rota que o layout `(protegido)` deixou para quando houvesse rota com
@@ -31,9 +29,5 @@ export function ExigePapel({
 		}
 	}, [carregando, permitido, pagina, papeis, router])
 
-	return permitido && perfil ? (
-		<ItensDoMenuDePerfil.Provider value={itensDoMenuDePerfil(perfil.papel)}>
-			{children(iniciais, perfil)}
-		</ItensDoMenuDePerfil.Provider>
-	) : null
+	return permitido && perfil ? children(iniciais, perfil) : null
 }

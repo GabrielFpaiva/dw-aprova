@@ -67,7 +67,7 @@ interface DetalheLido {
 		telefone: string | null
 		endereco: string | null
 		ehLead: boolean
-		temProcessoAtivo: boolean
+		negociacaoAtiva: boolean
 		situacao: {
 			negociacao: { id: string; etapa: string } | null
 			processo: { id: string; etapa: string; protocolo: string | null } | null
@@ -152,11 +152,41 @@ const IDENTIDADE_POR_EXTENSO: Record<MeioDeConfirmacao, string> = {
 	DOCUMENTO_CONFERIDO: 'identidade conferida por documento',
 }
 
+/**
+ * A nota da correção (A16.3): quem da negociação ativa recebe o aviso — o correspondente e o
+ * corretor, pelo mesmo critério de `avisadosDaCorrecao` na API. Sem nenhum dos dois ativos, a API
+ * avisa a administração.
+ */
+function quemSeraAvisado(s: DetalheLido['titular']['situacao']): string {
+	const pessoas = [
+		s.correspondente ? `${s.correspondente} (correspondente)` : null,
+		s.corretor ? `${s.corretor} (corretor)` : null,
+	].filter((p): p is string => p !== null)
+	if (pessoas.length === 0)
+		return 'A administração será avisada: há negociação ativa. O aviso fica no histórico.'
+	const lista = pessoas.join(' e ')
+	return `${lista} ${pessoas.length > 1 ? 'serão avisados' : 'será avisado'}: há negociação ativa. O aviso fica no histórico.`
+}
+
+/** O `ENVIO_ESQUECIDO_MS` da API (`titular/enums`): passado disso, ninguém mais conclui o envio. */
+const ENVIO_ESQUECIDO_MS = 60_000
+
+/** Resposta que ficou `PENDENTE` além do limite: a A16 mostra "Envio pendente" e oferece reenviar. */
+function envioEsquecido(d: DetalheLido): boolean {
+	const { respostaEmail, encerradoEm } = d.pedido
+	return (
+		respostaEmail === 'PENDENTE' &&
+		encerradoEm !== null &&
+		Date.now() - new Date(encerradoEm).getTime() >= ENVIO_ESQUECIDO_MS
+	)
+}
+
 function situacao(d: DetalheLido): { texto: string; tom: TomSelo } {
 	const p = d.pedido
 	if (p.estado === 'AGUARDANDO_TITULAR') return { texto: 'Aguardando titular', tom: 'warn' }
 	if (p.estado === 'RESPONDIDO' || p.estado === 'RECUSADO') {
 		if (p.respostaEmail === 'FALHOU') return { texto: 'Envio falhou', tom: 'danger' }
+		if (envioEsquecido(d)) return { texto: 'Envio pendente', tom: 'warn' }
 		const quando = p.encerradoEm ? diaMes(new Date(p.encerradoEm)) : ''
 		return p.estado === 'RESPONDIDO'
 			? { texto: `Respondido em ${quando}`, tom: 'green' }
@@ -203,9 +233,12 @@ function acoes(d: DetalheLido, abrir: (dialogo: Dialogo) => void, reenviar: () =
 				{ rotulo: 'Enviar resposta', icone: Send, variante: 'primario', aoClicar: () => abrir('resposta') },
 			]
 		case 'AGUARDANDO_TITULAR':
-			return [recusar, { rotulo: 'Retomar', icone: Play, variante: 'primario' }]
+			// Pausado depois da identidade confirmada não recusa da pausa: retoma e recusa pelo motivo real.
+			return d.pedido.meioConfirmacao
+				? [{ rotulo: 'Retomar', icone: Play, variante: 'primario' }]
+				: [recusar, { rotulo: 'Retomar', icone: Play, variante: 'primario' }]
 		default:
-			return d.pedido.respostaEmail === 'FALHOU'
+			return d.pedido.respostaEmail === 'FALHOU' || envioEsquecido(d)
 				? [{ rotulo: 'Reenviar resposta', icone: RotateCcw, variante: 'primario', aoClicar: reenviar }]
 				: []
 	}
@@ -283,7 +316,7 @@ function historico(d: DetalheLido): ItemDoHistorico[] {
 				return {
 					...base,
 					tom: respostaEmail === 'FALHOU' ? 'falha' : 'feito',
-					quando: respostaEmail === 'FALHOU' ? 'falhou' : quando,
+					quando: respostaEmail === 'FALHOU' ? 'falhou' : envioEsquecido(d) ? 'pendente' : quando,
 				}
 			default:
 				return { ...base, tom: 'feito' }
@@ -399,11 +432,7 @@ export function PedidoDoTitularConectada({
 		) : p.tipo === 'CORRECAO' && p.estado === 'EM_ANALISE' ? (
 			<CorrecaoDeDados
 				valores={valoresDaCorrecao}
-				aviso={
-					d.titular.temProcessoAtivo
-						? 'O correspondente do processo será avisado: há processo ativo na Caixa. O aviso fica no histórico.'
-						: null
-				}
+				aviso={d.titular.negociacaoAtiva ? quemSeraAvisado(d.titular.situacao) : null}
 				salvando={enviando && dialogo === null}
 				erro={dialogo === null ? erro : undefined}
 				aoMudar={(campo, valor) => setCorrecao({ ...valoresDaCorrecao, [campo]: valor })}
@@ -501,7 +530,7 @@ export function PedidoDoTitularConectada({
 						motivo={motivo}
 						complemento={complemento}
 						texto={texto}
-						soIdentidade={!p.meioConfirmacao || p.estado === 'AGUARDANDO_TITULAR'}
+						soIdentidade={!p.meioConfirmacao}
 						semEmail={!d.titular.email}
 						canal={canal}
 						aoEscolherCanal={setCanal}

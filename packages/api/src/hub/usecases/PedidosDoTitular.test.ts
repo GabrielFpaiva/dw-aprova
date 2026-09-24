@@ -216,7 +216,7 @@ describe('hub · A15/A16 pedidos do titular', () => {
 		expect(detalhe.titular).toMatchObject({
 			nome: 'Ana Paula Santos',
 			cpf: '•••.982.•••-••',
-			temProcessoAtivo: true,
+			negociacaoAtiva: true,
 			situacao: {
 				negociacao: { id: negociacao.id, etapa: 'FINANCIAMENTO_EM_ANDAMENTO' },
 				processo: { id: processo.id, etapa: 'EM_ANALISE', protocolo: '2026-0841' },

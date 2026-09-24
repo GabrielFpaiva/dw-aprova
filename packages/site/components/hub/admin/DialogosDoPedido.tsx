@@ -413,7 +413,7 @@ export function RecusarPedido(props: {
 	motivo: MotivoDaRecusa | null
 	complemento: string
 	texto: string
-	/** Antes da identidade confirmada, ou com o prazo pausado, só vale "Identidade não confirmada". */
+	/** Antes da identidade confirmada (também pausado de lá), só vale "Identidade não confirmada". */
 	soIdentidade?: boolean
 	/** Titular sem e-mail: a recusa pede o canal por onde foi entregue (fora do pen, só nesse caso). */
 	semEmail?: boolean

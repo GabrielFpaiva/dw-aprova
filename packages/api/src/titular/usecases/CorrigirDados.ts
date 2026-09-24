@@ -67,7 +67,7 @@ export class CorrigirDados extends Handler<
 		return this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, id, tx)
 			pedido.exigirCorrecaoEmAnalise()
-			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
+			const cliente = await this.clientes.findByIdForUpdate(pedido.clienteId.value, tx)
 			if (!cliente)
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
 
