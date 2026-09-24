@@ -1623,6 +1623,20 @@
 	outline-color: var(--navy);
 }
 
+/* A14 · Confirmação de consentimento: a mesma linha, com marca quadrada e o rótulo sempre em negrito. */
+.dwhub-opcao[data-tipo="confirmacao"] {
+	font-weight: 700;
+}
+
+.dwhub-opcao[data-tipo="confirmacao"] .dwhub-opcao-marca {
+	border-radius: 6px;
+}
+
+.dwhub-opcao[data-tipo="confirmacao"][data-erro],
+.dwhub-opcao[data-tipo="confirmacao"][data-erro] .dwhub-opcao-marca {
+	outline-color: var(--danger);
+}
+
 .dwhub-opcao-descricao {
 	padding: 10px 0 0 32px;
 }

@@ -1,6 +1,19 @@
-import type { CampoDoCliente, ErroDoCampo } from '@/components/hub/admin/NovoCliente'
+import type {
+	CampoComErro,
+	CampoDoCliente,
+	ClienteExistente,
+	ErroDoCampo,
+} from '@/components/hub/admin/NovoCliente'
+import { ETAPA_CLIENTE, type EtapaCliente } from '@/components/hub/etapas'
+import { data } from './formatar'
 
-export type ValoresDoCadastro = Record<CampoDoCliente, string>
+export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
+	/** A caixa "Confirmo que a pessoa autorizou a consulta do CPF". */
+	consentimento: boolean
+}
+
+/** Quem cadastra: o administrador escolhe o corretor; o corretor cadastra na própria carteira (B14). */
+export type QuemCadastra = 'ADMIN_GERAL' | 'CORRETOR'
 
 export function somenteDigitos(valor: string): string {
 	return valor.replace(/\D/g, '')
@@ -42,8 +55,11 @@ function cpfConfere(digitos: string): boolean {
  * Onde o pen escreveu a mensagem (CPF incompleto, e-mail sem domínio), é a dele. A API confere de
  * novo — isto só evita mandar o que ela vai recusar.
  */
-export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoDoCliente, ErroDoCampo>> {
-	const erros: Partial<Record<CampoDoCliente, ErroDoCampo>> = {}
+export function validarCadastro(
+	v: ValoresDoCadastro,
+	quem: QuemCadastra = 'ADMIN_GERAL',
+): Partial<Record<CampoComErro, ErroDoCampo>> {
+	const erros: Partial<Record<CampoComErro, ErroDoCampo>> = {}
 
 	if (v.nome.trim().length < 2)
 		erros.nome = { mensagem: 'Informe o nome completo.', pendencia: 'Nome em branco' }
@@ -71,10 +87,36 @@ export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoDoCli
 	else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
 		erros.email = { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' }
 
-	if (!v.corretorId)
+	if (quem === 'ADMIN_GERAL' && !v.corretorId)
 		erros.corretorId = { mensagem: 'Escolha o corretor responsável.', pendencia: 'Sem corretor' }
 
+	/**
+	 * Obrigatória sempre, com ou sem bureau configurado: a API só a exige com o Serasa ligado
+	 * (`CONSENTIMENTO_OBRIGATORIO`), mas a spec de crédito deixa a exigência deixar de depender do
+	 * bureau quando a caixa existir — e a tela não sabe se o bureau está ligado.
+	 */
+	if (!v.consentimento)
+		erros.consentimento = {
+			mensagem: 'Confirme que a pessoa autorizou a consulta do CPF.',
+			pendencia: 'Falta confirmar',
+		}
+
 	return erros
+}
+
+/**
+ * O corpo do `POST /clientes`, sem máscara. O corretor não manda `corretorId`: a API pega o dele do
+ * login, e recusa um de outra carteira.
+ */
+export function corpoDoCadastro(v: ValoresDoCadastro, quem: QuemCadastra) {
+	return {
+		nome: v.nome.trim(),
+		cpf: somenteDigitos(v.cpf),
+		telefone: somenteDigitos(v.telefone),
+		email: v.email.trim(),
+		...(quem === 'ADMIN_GERAL' ? { corretorId: v.corretorId } : {}),
+		consentimento: true as const,
+	}
 }
 
 /**
@@ -108,4 +150,29 @@ export function cpfRepetido(
 	return typeof detalhes.clienteId === 'string'
 		? { tipo: 'na-carteira', clienteId: detalhes.clienteId }
 		: { tipo: 'sem-id' }
+}
+
+/** Um cliente de `GET /hub/corretor/clientes`, no que o cartão usa. */
+export interface ClienteDaCarteira {
+	id: string
+	nome: string
+	cpf: string
+	unidade: string | null
+	atualizadoEm: Date
+	etapa: EtapaCliente
+}
+
+/**
+ * A14.1 na tela do corretor: o 409 traz o id de um cliente da carteira dele, e a carteira é o que ele
+ * lê — o detalhe do administrador (`/hub/admin/clientes/:id`) não é dele. A carteira não tem a data
+ * do cadastro nem os interesses, então o cartão diz o que ela tem.
+ */
+export function cartaoDaCarteira(c: ClienteDaCarteira): ClienteExistente {
+	return {
+		nome: c.nome,
+		detalhe: `${c.cpf} · na sua carteira`,
+		quando: `Atualizado em ${data(c.atualizadoEm)}`,
+		resumo: c.unidade ? `Unidade ${c.unidade}` : 'Sem unidade em vista',
+		etapa: ETAPA_CLIENTE[c.etapa].rotulo,
+	}
 }

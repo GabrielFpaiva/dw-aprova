@@ -33,7 +33,13 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Novo cliente', icone: UserPlus },
+		acao: {
+			rotulo: 'Novo cliente',
+			icone: UserPlus,
+			aoClicar: () => {
+				window.location.href = '/dwhub/clientes/novo'
+			},
+		},
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />

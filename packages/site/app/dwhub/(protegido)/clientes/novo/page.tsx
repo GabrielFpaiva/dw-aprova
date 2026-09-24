@@ -3,11 +3,16 @@
 import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { NovoClienteConectada } from '@/components/hub/admin/conectadas/NovoClienteConectada'
 
-/** A14 · criar novo cliente: só o administrador geral, como no pen. */
+/** A14 (administrador) e B14 (corretor): criar novo cliente. */
 export default function NovoClientePage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL']} pagina="Novo cliente">
-			{iniciais => <NovoClienteConectada iniciais={iniciais} />}
+		<ExigePapel papeis={['ADMIN_GERAL', 'CORRETOR']} pagina="Novo cliente">
+			{(iniciais, perfil) => (
+				<NovoClienteConectada
+					iniciais={iniciais}
+					quem={perfil.papel === 'CORRETOR' ? 'CORRETOR' : 'ADMIN_GERAL'}
+				/>
+			)}
 		</ExigePapel>
 	)
 }
