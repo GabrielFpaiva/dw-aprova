@@ -12,6 +12,7 @@ import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { ConfirmarAnexo, IniciarAnexo } from './index'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -145,7 +146,7 @@ describe('anexo de documento', () => {
 		storage.signedUploadUrl = async () => {
 			throw new Error('storage indisponível')
 		}
-		await expect(iniciar()).rejects.toThrow('storage indisponível')
+		expect((await erroDe(iniciar())).message).toContain('storage indisponível')
 		const [pendente] = await documentos.findDoCliente(CLIENTE)
 		storage.signedUploadUrl = assinar
 		const retomado = await iniciar()
@@ -159,7 +160,9 @@ describe('anexo de documento', () => {
 			bytes: new Uint8Array(1_400_000),
 			contentType: 'image/heic',
 		})
-		await expect(confirmar(documentoId)).rejects.toMatchObject({ code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO' })
+		expect(await erroDe(confirmar(documentoId))).toMatchObject({
+			code: 'ARQUIVO_DO_DOCUMENTO_INVALIDO',
+		})
 		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
 	})
 
@@ -170,7 +173,9 @@ describe('anexo de documento', () => {
 			{ contentType: 'text/html' },
 			{ tamanhoBytes: 10 * 1024 * 1024 + 1 },
 		]) {
-			await expect(handler.execute({ negociacaoId, ...entrada(), ...invalido }, corretor)).rejects.toThrow()
+			expect(
+				await erroDe(handler.execute({ negociacaoId, ...entrada(), ...invalido }, corretor)),
+			).toBeInstanceOf(Error)
 		}
 		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
 	})

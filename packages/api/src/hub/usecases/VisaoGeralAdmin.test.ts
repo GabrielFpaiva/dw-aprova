@@ -17,6 +17,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
 import { VisaoGeralAdmin } from './VisaoGeralAdmin'
 
@@ -43,7 +44,7 @@ describe('hub · A01 visão geral do administrador', () => {
 	afterAll(() => bed.destroy())
 
 	it('só o administrador geral lê', async () => {
-		await expect(ler(corretor)).rejects.toMatchObject({ code: 'NAO_AUTORIZADO' })
+		expect(await erroDe(ler(corretor))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 
 	it('conta as negociações vivas e as iniciadas na semana; encerrada não entra', async () => {

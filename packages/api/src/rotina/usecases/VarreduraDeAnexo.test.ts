@@ -26,6 +26,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
 import { RodarRotinaDiaria } from './RodarRotinaDiaria'
 
@@ -151,7 +152,7 @@ describe('varredura de anexo abandonado', () => {
 			tamanhoBytes: 820_000,
 		}
 
-		await expect(iniciar.execute(outroArquivo, corretor)).rejects.toMatchObject({
+		expect(await erroDe(iniciar.execute(outroArquivo, corretor))).toMatchObject({
 			code: 'DOCUMENTO_JA_ANEXADO',
 		})
 

@@ -17,6 +17,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { DetalheDaNegociacao } from './DetalheDaNegociacao'
 import { ListaDeNegociacoes } from './ListaDeNegociacoes'
 
@@ -140,6 +141,6 @@ describe('hub · A05/A06 negociações', () => {
 		const thiago = negociacoes.find(n => n.cliente === 'Thiago Souza')
 
 		expect((await detalhar(thiago?.id as string)).solicitacao).toBeNull()
-		await expect(detalhar(randomUUID())).rejects.toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
+		expect(await erroDe(detalhar(randomUUID()))).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
 	})
 })

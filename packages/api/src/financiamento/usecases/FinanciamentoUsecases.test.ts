@@ -7,6 +7,7 @@ import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -111,12 +112,12 @@ describe('financiamento · usecases', () => {
 	it('não deixa outro correspondente ler nem gravar', async () => {
 		const { id } = await abrir()
 		const estranho = { usuario: { ...dono.usuario, id: crypto.randomUUID() } }
-		await expect(new ObterProcesso(ps, ns, ss, rs).execute({ id }, estranho)).rejects.toThrow(
+		expect((await erroDe(new ObterProcesso(ps, ns, ss, rs).execute({ id }, estranho))).message).toContain(
 			'PROCESSO_NAO_ENCONTRADO',
 		)
-		await expect(new RegistrarSimulacao(ps, ns, ss).execute({ id, ...numeros }, estranho)).rejects.toThrow(
-			'PROCESSO_NAO_ENCONTRADO',
-		)
+		expect(
+			(await erroDe(new RegistrarSimulacao(ps, ns, ss).execute({ id, ...numeros }, estranho))).message,
+		).toContain('PROCESSO_NAO_ENCONTRADO')
 	})
 	it('só volta à análise quando todas as exigências forem resolvidas', async () => {
 		const id = await analisar()
@@ -127,7 +128,9 @@ describe('financiamento · usecases', () => {
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.PENDENCIA)
 		await resolver.execute({ id, retornoId: b.id }, dono)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
-		await expect(resolver.execute({ id, retornoId: b.id }, dono)).rejects.toThrow('PENDENCIA_JA_RESOLVIDA')
+		expect((await erroDe(resolver.execute({ id, retornoId: b.id }, dono))).message).toContain(
+			'PENDENCIA_JA_RESOLVIDA',
+		)
 	})
 	it('registrar retorno e resolver pendência deixam evento, sem o texto livre do retorno', async () => {
 		const id = await analisar()
@@ -153,19 +156,19 @@ describe('financiamento · usecases', () => {
 		expect(
 			(await new ObterMeuFinanciamento(ps, ss).execute({}, { clienteId: n.clienteId.value })).situacao,
 		).toBe(SituacaoNoApp.RECUSADO)
-		await expect(simular(id)).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(simular(id))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 	})
 	it('não anexa retorno de transição inválida', async () => {
 		const { id } = await abrir()
-		await expect(retorno(id, 'APROVACAO')).rejects.toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(retorno(id, 'APROVACAO'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await rs.listarDoProcesso(id)).toHaveLength(0)
 	})
 	it('app ignora clienteId recebido no corpo e exige a identidade do contexto', async () => {
 		await abrir()
 		const uc = new ObterMeuFinanciamento(ps, ss)
-		await expect(uc.execute({ clienteId: n.clienteId.value })).rejects.toThrow('NAO_AUTENTICADO')
-		await expect(uc.execute({ clienteId: n.clienteId.value }, { clienteId: id() })).rejects.toThrow(
-			'PROCESSO_NAO_ENCONTRADO',
-		)
+		expect((await erroDe(uc.execute({ clienteId: n.clienteId.value }))).message).toContain('NAO_AUTENTICADO')
+		expect(
+			(await erroDe(uc.execute({ clienteId: n.clienteId.value }, { clienteId: id() }))).message,
+		).toContain('PROCESSO_NAO_ENCONTRADO')
 	})
 })

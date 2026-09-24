@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { CLIENTE_ID, CORRETOR_ID, PAGINA_INTEIRA } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { correspondente, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
 import { EtapaProcesso as E, TipoRetorno } from '../enums'
@@ -55,7 +56,7 @@ for (const mode of ['mock', 'integration'] as const)
 		})
 		it('unicidade do vivo e protocolo, encerramento e nova tentativa', async () => {
 			const novo = ProcessoCaixa.criar({ negociacaoId: env.n.id.value, abertoPor: correspondente.usuario.id })
-			await expect(ps.salvar(novo)).rejects.toThrow('PROCESSO_JA_ABERTO')
+			expect((await erroDe(ps.salvar(novo))).message).toContain('PROCESSO_JA_ABERTO')
 			p.registrarSimulacao()
 			p.registrarEnvio('protocolo-unico', new Date())
 			p.avancar(E.EM_ANALISE)
@@ -66,7 +67,7 @@ for (const mode of ['mock', 'integration'] as const)
 			await ps.salvar(novo)
 			novo.registrarSimulacao()
 			novo.registrarEnvio('protocolo-unico', new Date())
-			await expect(ps.salvar(novo)).rejects.toThrow('PROTOCOLO_JA_USADO')
+			expect((await erroDe(ps.salvar(novo))).message).toContain('PROTOCOLO_JA_USADO')
 			expect(await ps.listar({}, PAGINA_INTEIRA)).toHaveLength(1)
 			expect(await ps.listar({ etapa: E.RECUSADO }, PAGINA_INTEIRA)).toHaveLength(1)
 			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.id.value).toBe(novo.id.value)
@@ -97,7 +98,7 @@ for (const mode of ['mock', 'integration'] as const)
 				nova.id.value,
 				antiga.id.value,
 			])
-			await expect(ss.anexar(antiga)).rejects.toThrow()
+			expect(await erroDe(ss.anexar(antiga))).toBeInstanceOf(Error)
 			expect(await ss.listarDoProcesso(crypto.randomUUID())).toHaveLength(0)
 		})
 		it('retornos em ordem, pendências por corretor, resolução sem mudar o histórico', async () => {
@@ -116,9 +117,9 @@ for (const mode of ['mock', 'integration'] as const)
 			await rs.marcarResolvido(a)
 			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(0)
 			expect((await rs.listarDoProcesso(p.id.value))[0]?.toProps()).toEqual(a.toProps())
-			await expect(rs.marcarResolvido(a)).rejects.toThrow('PENDENCIA_JA_RESOLVIDA')
-			await expect(rs.marcarResolvido(b)).rejects.toThrow('RETORNO_NAO_ADMITE_RESOLUCAO')
-			await expect(rs.anexar(b)).rejects.toThrow()
+			expect((await erroDe(rs.marcarResolvido(a))).message).toContain('PENDENCIA_JA_RESOLVIDA')
+			expect((await erroDe(rs.marcarResolvido(b))).message).toContain('RETORNO_NAO_ADMITE_RESOLUCAO')
+			expect(await erroDe(rs.anexar(b))).toBeInstanceOf(Error)
 		})
 		/**
 		 * `PENDENCIA → APROVADO` e `PENDENCIA → RECUSADO` são transições legítimas: a Caixa
