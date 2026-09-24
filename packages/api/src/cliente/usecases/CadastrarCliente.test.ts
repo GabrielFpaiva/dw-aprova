@@ -2,14 +2,22 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { ResultadoConsulta } from '@credito/enums'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { EstadoJornada } from '@jornada/enums'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { Papel } from '@shared/auth/Papel'
+import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
-import { cliente, usuario } from '@shared/db/drizzle/schema'
+import { cliente, consultaSerasa, lead, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
+	BUREAU_MOCK_REGISTRY,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	eventosDe,
@@ -35,6 +43,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 	telefone: '(83) 99876-5432',
 	email: 'Thiago@Exemplo.com',
 	corretorId: CORRETOR_ID,
+	consentimento: true,
 	...extra,
 })
 
@@ -42,19 +51,32 @@ describe('CadastrarCliente', () => {
 	let bed: TestBed
 	let usecase: CadastrarCliente
 	let clientes: ClienteRepository
+	let jornadas: JornadaRepository
+	let bureau: MockConsultaCreditoProvider
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, EQUIPE_REGISTRY],
+			registries: [
+				INSTANCE_REGISTRY,
+				EQUIPE_REGISTRY,
+				JORNADA_REGISTRY,
+				LEAD_REGISTRY,
+				CREDITO_REGISTRY,
+				BUREAU_MOCK_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		usecase = bed.resolve(CadastrarCliente)
 		clientes = bed.resolve(ClienteRepository)
+		jornadas = bed.resolve(JornadaRepository)
+		bureau = bed.resolve(ConsultaCreditoProvider)
 	})
 
 	beforeEach(async () => {
 		await bed.reset()
 		await semearEquipeCompleta()
+		bureau.cenario = 'LIBERA'
+		bureau.consultados.length = 0
 	})
 
 	afterAll(async () => {
@@ -157,10 +179,60 @@ describe('CadastrarCliente', () => {
 	it('audita o cadastro, sem o CPF, e não devolve token do app', async () => {
 		const saida = await usecase.execute(pedido(), admin)
 
-		expect(Object.keys(saida)).toEqual(['clienteId'])
+		expect(Object.keys(saida).sort()).toEqual(['clienteId', 'leadId', 'resultado'])
 		const [evento] = await eventosDe('cadastrar_cliente')
 		expect(evento?.clienteId).toBe(saida.clienteId)
 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID })
 		expect(evento?.autorId).toBe(ADMIN_ID)
+	})
+
+	describe('consulta de crédito', () => {
+		it('liberado: jornada em PODE_CONTINUAR, sem lead', async () => {
+			const saida = await usecase.execute(pedido(), corretor)
+
+			expect(saida).toMatchObject({ resultado: 'LIBERADO', leadId: null })
+			expect((await jornadas.findByClienteId(saida.clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+		})
+
+		it('bloqueado: cliente criado, jornada travada e lead aberto na carteira do corretor', async () => {
+			bureau.cenario = 'BLOQUEIA'
+			const saida = await usecase.execute(pedido(), corretor)
+
+			expect(saida.resultado).toBe(ResultadoConsulta.BLOQUEADO)
+			const [aberto] = await db.select().from(lead).where(eq(lead.clienteId, saida.clienteId))
+			expect(saida.leadId).toBe(aberto?.id ?? '')
+			expect((await clientes.findById(saida.clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
+		})
+
+		it('sem resposta: cliente criado em CPF_INFORMADO, e a consulta fica FALHOU para a rotina', async () => {
+			bureau.cenario = 'FALHA'
+			const saida = await usecase.execute(pedido(), corretor)
+
+			expect(saida).toMatchObject({ resultado: 'FALHOU', leadId: null })
+			expect((await jornadas.findByClienteId(saida.clienteId))?.estado).toBe(EstadoJornada.CPF_INFORMADO)
+			const [consulta] = await db.select().from(consultaSerasa)
+			expect(consulta).toMatchObject({ resultado: 'FALHOU', autorId: CORRETOR_ID, consentimento: true })
+		})
+
+		it('CPF já cadastrado é recusado antes de ir ao bureau', async () => {
+			await usecase.execute(pedido(), corretor)
+			await usecase.execute(pedido({ nome: 'De novo' }), corretor).catch(() => {})
+
+			expect(bureau.consultados).toHaveLength(1)
+		})
+
+		it('sem consentimento não consulta nem cadastra', async () => {
+			for (const consentimento of [undefined, false]) {
+				const { error } = await tryCatchAsync(() => usecase.execute(pedido({ consentimento }), corretor))
+				expect(error).toBeTruthy()
+			}
+			expect(bureau.consultados).toHaveLength(0)
+			expect(await db.select().from(cliente)).toHaveLength(0)
+		})
+
+		it('corretor inválido é recusado antes de ir ao bureau', async () => {
+			await tryCatchAsync(() => usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin))
+			expect(bureau.consultados).toHaveLength(0)
+		})
 	})
 })
