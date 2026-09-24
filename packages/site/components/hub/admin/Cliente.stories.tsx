@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ETAPA_CLIENTE, rotuloNoCabecalho } from '../etapas'
 import { Cliente } from './Cliente'
 
 const meta: Meta<typeof Cliente> = {
@@ -16,7 +17,7 @@ export const Padrao: StoryObj<typeof Cliente> = {
 			nome: 'Ana Paula Santos',
 			iniciais: 'AS',
 			dados: 'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  cliente desde 12/08/2026',
-			etapa: { rotulo: 'Financiamento em andamento', tom: 'info' },
+			etapa: rotuloNoCabecalho('FINANCIAMENTO', ETAPA_CLIENTE.FINANCIAMENTO),
 		},
 		contagem: { INTERESSES: 3, DOCUMENTOS: 7, VISITAS: 2, HISTORICO: 41 },
 		abaAtiva: 'RESUMO',

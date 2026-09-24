@@ -1,0 +1,47 @@
+/**
+ * Espelho de `TIPOS_COM_PREFERENCIA` (api, `shared/notificacao/enums.ts`), na ordem do pen. Site e
+ * API sobem separados, então a lista não importa a API: a conectada da G04 filtra por ela as chaves
+ * que o `GET /notificacoes/preferencias` devolveu, e monta o `PUT` a partir do que ele trouxe.
+ */
+export const TIPOS_DA_G04 = [
+	'DOCUMENTO_PARA_REVISAR',
+	'PENDENCIA_DO_CORRESPONDENTE',
+	'INTERESSE_NOVO',
+	'SOLICITACAO_ADMINISTRATIVA',
+	'PROCESSO_PARADO',
+	'RETORNO_DA_CAIXA',
+	'CLIENTE_SEM_CONTATO',
+	'CONSULTA_DE_CREDITO',
+	'DESISTENCIA_AVISADA',
+	'NEGOCIACAO_CANCELADA',
+] as const
+export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
+
+/** Os rótulos da G04 (pen `ANxCt`; fase 1E, decisão 11). */
+export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
+	DOCUMENTO_PARA_REVISAR: {
+		titulo: 'Documento para revisar',
+		detalhe: 'Um arquivo foi anexado e espera sua revisão',
+	},
+	PENDENCIA_DO_CORRESPONDENTE: {
+		titulo: 'Pendência do correspondente',
+		detalhe: 'O correspondente ou o banco pediu correção e a tarefa é sua',
+	},
+	INTERESSE_NOVO: { titulo: 'Interesse novo', detalhe: 'Um cliente marcou interesse numa unidade sua' },
+	SOLICITACAO_ADMINISTRATIVA: {
+		titulo: 'Solicitação administrativa',
+		detalhe: 'Liberação de acesso esperando decisão',
+	},
+	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
+	RETORNO_DA_CAIXA: { titulo: 'Retorno da Caixa', detalhe: 'Exigência, aprovação, recusa ou contrato' },
+	CLIENTE_SEM_CONTATO: { titulo: 'Cliente sem contato', detalhe: 'Passou do prazo desde o último registro' },
+	CONSULTA_DE_CREDITO: {
+		titulo: 'Consulta de crédito',
+		detalhe: 'Resultado da consulta de um cliente seu, quando sai depois do cadastro',
+	},
+	DESISTENCIA_AVISADA: {
+		titulo: 'Desistência avisada',
+		detalhe: 'O corretor avisou que o cliente quer desistir depois do contrato',
+	},
+	NEGOCIACAO_CANCELADA: { titulo: 'Negociação cancelada', detalhe: 'Uma negociação sua foi cancelada' },
+}

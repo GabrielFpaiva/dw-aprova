@@ -181,4 +181,14 @@ describe('hub · B04 carteira do corretor', () => {
 		expect(clientes[0]?.etapa).toBe('UNIDADE_ESCOLHIDA')
 		expect(clientes[0]?.unidade).toContain('Reserva do Vale')
 	})
+
+	it('a linha traz o telefone completo do cliente, para o WhatsApp', async () => {
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos', telefone: '83999994821' })
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem Telefone' })
+
+		const { clientes } = await ler()
+
+		expect(clientes.find(c => c.nome === 'Ana Paula Santos')?.telefone).toBe('83999994821')
+		expect(clientes.find(c => c.nome === 'Sem Telefone')?.telefone).toBeNull()
+	})
 })

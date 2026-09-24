@@ -27,6 +27,8 @@ export const CarteiraDoCorretorOutputSchema = z.object({
 			correspondente: z.string().nullable(),
 			atualizadoEm: z.date(),
 			etapa: z.enum(ETAPAS_DO_CLIENTE),
+			/** Completo — é a carteira dele — para o WhatsApp. */
+			telefone: z.string().nullable(),
 		}),
 	),
 })

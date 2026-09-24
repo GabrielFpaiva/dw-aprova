@@ -1189,7 +1189,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const base = await this.detalheDaNegociacao(id)
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
-		return { ...base, financiamento, pendencia }
+		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
+		return { ...base, etapa, telefone, financiamento, pendencia }
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

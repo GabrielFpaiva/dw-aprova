@@ -4,17 +4,24 @@ import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { negociacao } from '@shared/db/drizzle/schema'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCorrespondente,
 	criarDocumento,
+	criarEmpreendimento,
+	criarNegociacao,
 	criarProcessoCompleto,
+	criarUnidade,
 	diasAtras,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { DocumentoEmRevisao } from './DocumentoEmRevisao'
 
@@ -128,6 +135,97 @@ describe('hub · C03/C07 documento em revisão', () => {
 					),
 				)
 			expect(codigos).toEqual(['DOCUMENTO_NAO_ENCONTRADO', 'DOCUMENTO_NAO_ENCONTRADO'])
+		},
+		LENTO,
+	)
+
+	it(
+		'documento de uma negociação antiga do cliente, de outro correspondente, não abre',
+		async () => {
+			const outro = await criarCorrespondente()
+			const { c } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const antiga = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId: (await criarUnidade((await criarEmpreendimento()).id)).id,
+				corretorId: CORRETOR_ID,
+				correspondenteId: outro.id,
+				etapa: 'CANCELADA',
+				encerradaEm: diasAtras(30, AGORA),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			const daAntiga = await criarDocumento({
+				clienteId: c.id,
+				negociacaoId: antiga.id,
+				tipo: 'RG_CPF',
+				situacao: 'APROVADO',
+			})
+
+			expect(await erroDe(ler(daAntiga.id))).toMatchObject({ code: 'DOCUMENTO_NAO_ENCONTRADO' })
+		},
+		LENTO,
+	)
+
+	it(
+		'documento do onboarding abre com a negociação dele ativa, e não depois de encerrada',
+		async () => {
+			const { c, n } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const doOnboarding = await criarDocumento({
+				clienteId: c.id,
+				tipo: 'RG_CPF',
+				situacao: 'AGUARDANDO_REVISAO',
+			})
+
+			expect((await ler(doOnboarding.id)).id).toBe(doOnboarding.id)
+
+			await db
+				.update(negociacao)
+				.set({
+					etapa: 'CANCELADA',
+					encerradaEm: AGORA,
+					acessoCorretorAte: AGORA,
+					motivoEncerramento: 'desistiu',
+				})
+				.where(eq(negociacao.id, n.id))
+
+			expect(await erroDe(ler(doOnboarding.id))).toMatchObject({ code: 'DOCUMENTO_NAO_ENCONTRADO' })
+		},
+		LENTO,
+	)
+
+	it(
+		'o reenvio da correção do onboarding é a 2ª tentativa, com a data da devolução',
+		async () => {
+			const { c, n } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			await criarDocumento({
+				clienteId: c.id,
+				tipo: 'RG_CPF',
+				situacao: 'DEVOLVIDO',
+				revisadoEm: diasAtras(3, AGORA),
+				revisadoPor: CORRESPONDENTE_ID,
+				motivoDevolucao: 'foto cortada',
+			})
+			const reenvio = await criarDocumento({
+				clienteId: c.id,
+				negociacaoId: n.id,
+				tipo: 'RG_CPF',
+				situacao: 'AGUARDANDO_REVISAO',
+				anexadoPor: CORRETOR_ID,
+				origem: 'WHATSAPP',
+			})
+
+			const lido = await ler(reenvio.id)
+
+			expect(lido.tentativa).toBe(2)
+			expect(lido.anteriorDevolvidaEm).toEqual(diasAtras(3, AGORA))
 		},
 		LENTO,
 	)

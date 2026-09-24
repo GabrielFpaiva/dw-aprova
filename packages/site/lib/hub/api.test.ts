@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { codigoDoErro, detalhesDoErro, reviverDatas } from './api'
+import { codigoDoErro, detalhesDoErro, estadoAoLer, reviverDatas } from './api'
 
 const ler = (json: string) => JSON.parse(json, reviverDatas)
 
@@ -46,5 +46,23 @@ describe('hub · o que o erro da API traz além do código', () => {
 		expect(detalhesDoErro(null)).toEqual({})
 		expect(detalhesDoErro('erro')).toEqual({})
 		expect(detalhesDoErro([1, 2])).toEqual({})
+	})
+})
+
+describe('hub · o estado enquanto a leitura refaz', () => {
+	const pronta = { estado: 'pronta' as const, dados: { unidades: ['A-101'] } }
+
+	/** O `recarregar` depois de uma ação: o dado continua na tela até o novo chegar. */
+	it('o mesmo caminho mantém o dado pronto', () => {
+		expect(estadoAoLer(pronta, true)).toBe(pronta)
+	})
+
+	/**
+	 * Caminho novo (outro empreendimento na troca de unidade da B08): o dado anterior é de outra
+	 * coisa e sai da tela, para ninguém escolher a unidade de A com B selecionado.
+	 */
+	it('caminho novo, ou nulo, volta a carregando', () => {
+		expect(estadoAoLer(pronta, false)).toEqual({ estado: 'carregando' })
+		expect(estadoAoLer({ estado: 'carregando' }, true)).toEqual({ estado: 'carregando' })
 	})
 })

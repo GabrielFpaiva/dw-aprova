@@ -2191,6 +2191,28 @@ button.dwhub-painel-acao {
 	padding-top: 159px;
 }
 
+/* B08.1 · Trocar unidade (TEUzt, deytM): o diálogo com o par de seletores. */
+.dwhub-fundo-escurecido[data-topo="204"] {
+	padding-top: 204px;
+}
+
+/* B08.2/B08.3 · Cancelar negociação e avisar o Dono (p0kEt, eBU2G). */
+.dwhub-fundo-escurecido[data-topo="251"] {
+	padding-top: 251px;
+}
+
+/* B04 · CONTATO (GEpDd): o WhatsApp da linha, ícone 17 e texto 14 verdes. */
+.dwhub-link-whatsapp {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	color: var(--green-dark);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
 /* A regra do topo em tom de alerta (B07 · Aviso) */
 .dwhub-regra[data-tom="warn"] {
 	background: var(--warn-soft);
@@ -2722,4 +2744,32 @@ button.dwhub-painel-acao {
 
 .dwhub-fundo-escurecido[data-topo="253"] {
 	padding-top: 253px;
+}
+
+/* G04 · Linha de alerta (ANxCt, Wn7NV): padding 13/20 e gap 14 — um ponto a mais que a do C06. */
+.dwhub-interruptor-linha[data-respiro="13"] {
+	gap: 14px;
+	padding: 13px 20px;
+}
+
+/* G04 · Opções da frequência (l38Mzv): padding 20, gap 10, cada opção com 64 (título e detalhe). */
+.dwhub-opcoes[data-respiro="20"] {
+	gap: 10px;
+	padding: 20px;
+}
+
+.dwhub-opcoes[data-respiro="20"] .dwhub-opcao {
+	height: 64px;
+}
+
+/* G04 · Regra (InPpX): padding 16. */
+.dwhub-regra[data-respiro="16"] {
+	padding: 16px;
+}
+
+/* Cabeçalho da B08/B09 sem telefone: o texto da spec no lugar do botão de WhatsApp. */
+.dwhub-sem-telefone {
+	color: var(--text-secondary);
+	font-size: 14px;
+	white-space: nowrap;
 }

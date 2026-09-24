@@ -1,0 +1,35 @@
+export type EtapaDaNegociacao =
+	| 'INICIADA'
+	| 'FINANCIAMENTO_EM_ANDAMENTO'
+	| 'CONTRATO_ASSINADO'
+	| 'IMOVEL_ENTREGUE'
+	| 'CANCELADA'
+export type EstadoDoBotao = 'ligado' | 'desligado' | 'oculto'
+
+export interface LeituraParaAcoes {
+	etapa: EtapaDaNegociacao
+	financiamento: { etapa: string } | null
+	solicitacao: { tipo: string } | null
+}
+
+const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'])
+
+/**
+ * Os botões da B08 (fase 1E, decisão 13). A etapa é a crua: a `situacao` derivada esconde a etapa
+ * quando há pedido antigo. Pedido antigo pendente desliga troca e cancelamento, que o domínio
+ * recusaria (`PEDIDO_ANTIGO_PENDENTE`); processo vivo esconde a troca
+ * (`TROCA_COM_FINANCIAMENTO_VIVO`).
+ */
+export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
+	trocar: EstadoDoBotao
+	cancelar: EstadoDoBotao
+	avisarDesistencia: boolean
+} {
+	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
+	const pedido = leitura.solicitacao !== null
+	return {
+		trocar: !antes || leitura.financiamento !== null ? 'oculto' : pedido ? 'desligado' : 'ligado',
+		cancelar: !antes ? 'oculto' : pedido ? 'desligado' : 'ligado',
+		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
+	}
+}

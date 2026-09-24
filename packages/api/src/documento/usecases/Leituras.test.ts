@@ -185,6 +185,33 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	})
 
 	describe('ListarDocumentosDoCliente — B09', () => {
+		/** Cliente só com documentos do onboarding: a B09 precisa saber onde anexar a correção. */
+		it('traz a negociação ativa do cliente, e nula depois de encerrada', async () => {
+			expect((await listarDoCliente(corretor)).negociacaoAtivaId).toBe(negociacaoId)
+
+			await encerrarANegociacao()
+
+			expect((await listarDoCliente(corretor)).negociacaoAtivaId).toBeNull()
+		})
+
+		/** O WhatsApp do cabeçalho da B09: o telefone completo, para quem passou no gate do cliente. */
+		it('traz o telefone do cliente', async () => {
+			expect((await listarDoCliente(corretor)).telefone).toBeNull()
+
+			await clientes.save(
+				Cliente.restore({
+					id: CLIENTE,
+					cpf: '52998224725',
+					nome: null,
+					email: null,
+					telefone: '83999994821',
+					corretorId: CORRETOR,
+				}),
+			)
+
+			expect((await listarDoCliente(corretor)).telefone).toBe('83999994821')
+		})
+
 		it('a B09 devolve o motivo do acesso por documento, não um booleano', async () => {
 			await anexarEConfirmar(TipoDocumento.RG_CPF)
 

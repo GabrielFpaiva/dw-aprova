@@ -1,0 +1,229 @@
+import {
+	Building2,
+	CircleX,
+	DoorOpen,
+	Info,
+	type LucideIcon,
+	MessageSquareText,
+	Repeat,
+	Send,
+	TriangleAlert,
+} from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AreaDeTexto } from './AreaDeTexto'
+import { Botao } from './Botao'
+import { CampoDeEscolha } from './CampoDeEscolha'
+
+/**
+ * Os três diálogos da B08 (fase 1E; pen TEUzt, wJ9yy, dpig6). São da família do B13 (`p63D6Y`):
+ * cabeçalho com ícone tonal, corpo com o motivo e a nota, rodapé "Voltar" e a ação. A casca é a
+ * mesma do `Visita` (B13), e não a do `Dialogo` compartilhado, porque é dela que o pen copia.
+ * Mora em `components/hub/`, e não em `corretor/`, porque a A06 do Dono usa o de cancelar.
+ */
+interface CascaProps {
+	/** Onde o pen põe o diálogo (`data-topo`): 204 com o par de seletores, 251 sem ele. */
+	topo: 204 | 251
+	icone: LucideIcon
+	/** Tom do ícone do cabeçalho; sem tom é o navy padrão. */
+	tomIcone?: 'danger' | 'warn'
+	titulo: string
+	subtitulo: string
+	motivo: string
+	nota: { tom: 'info' | 'danger' | 'warn'; icone: LucideIcon; texto: string }
+	acao: { rotulo: string; icone: LucideIcon; variante: 'primario' | 'destrutivo'; desabilitado: boolean }
+	enviando?: boolean
+	erro?: string
+	aoMudarMotivo?: (motivo: string) => void
+	aoVoltar?: () => void
+	aoConfirmar?: () => void
+	/** O que vem antes do motivo (o par de seletores da troca). */
+	children?: ReactNode
+}
+
+function Casca(props: CascaProps) {
+	const Icone = props.icone
+	const IconeNota = props.nota.icone
+	return (
+		<div className="dwhub-fundo-escurecido" data-topo={props.topo}>
+			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+				<header className="dwhub-dialogo-cabecalho">
+					<span className="dwhub-dialogo-icone" data-tom={props.tomIcone}>
+						<Icone size={21} />
+					</span>
+					<div className="dwhub-dialogo-copy">
+						<h2 id="dwhub-dialogo-titulo">{props.titulo}</h2>
+						<p>{props.subtitulo}</p>
+					</div>
+				</header>
+				<div className="dwhub-dialogo-corpo">
+					{props.children}
+					<AreaDeTexto
+						rotulo="Motivo (fica na auditoria)"
+						icone={MessageSquareText}
+						altura={72}
+						maxLength={500}
+						value={props.motivo}
+						onChange={e => props.aoMudarMotivo?.(e.target.value)}
+					/>
+					<p className="dwhub-nota" data-tom={props.nota.tom} role="note">
+						<IconeNota size={18} />
+						<span>{props.nota.texto}</span>
+					</p>
+					{props.erro ? (
+						<p className="dwhub-erro" role="alert">
+							{props.erro}
+						</p>
+					) : null}
+				</div>
+				<footer className="dwhub-dialogo-rodape">
+					<Botao variante="secundario" aoClicar={props.aoVoltar}>
+						Voltar
+					</Botao>
+					<Botao
+						variante={props.acao.variante}
+						icone={props.acao.icone}
+						desabilitado={props.acao.desabilitado || props.enviando}
+						aoClicar={props.aoConfirmar}
+					>
+						{props.enviando ? 'Enviando…' : props.acao.rotulo}
+					</Botao>
+				</footer>
+			</div>
+		</div>
+	)
+}
+
+interface ComMotivo {
+	/** "Ana Paula Santos · Reserva do Vale · T2 · 704" */
+	subtitulo: string
+	motivo: string
+	enviando?: boolean
+	/** O texto do erro da API (`mensagemDoErro`), abaixo da nota, como o `Dialogo` faz. */
+	erro?: string
+	aoMudarMotivo?: (motivo: string) => void
+	aoVoltar?: () => void
+	aoConfirmar?: () => void
+}
+
+const semMotivo = (motivo: string) => !motivo.trim()
+
+export interface TrocarUnidadeProps extends ComMotivo {
+	empreendimentos: { id: string; nome: string }[]
+	empreendimentoId: string | null
+	/** As unidades disponíveis do empreendimento escolhido, rotuladas "T3 · 1102". */
+	unidades: { id: string; rotulo: string }[]
+	unidadeNovaId: string | null
+	aoEscolherEmpreendimento?: (id: string) => void
+	aoEscolherUnidade?: (id: string) => void
+}
+
+/** B08.1 · Trocar unidade (TEUzt). Trocar não aprova o crédito para a unidade nova (spec, decisão 8). */
+export function TrocarUnidade(props: TrocarUnidadeProps) {
+	return (
+		<Casca
+			topo={204}
+			icone={Repeat}
+			titulo="Trocar unidade"
+			subtitulo={props.subtitulo}
+			motivo={props.motivo}
+			nota={{
+				tom: 'info',
+				icone: Info,
+				texto:
+					'Trocar de unidade não aprova o crédito para ela: a análise do banco continua valendo para a unidade nova.',
+			}}
+			acao={{
+				rotulo: 'Trocar unidade',
+				icone: Repeat,
+				variante: 'primario',
+				desabilitado: !props.unidadeNovaId || semMotivo(props.motivo),
+			}}
+			enviando={props.enviando}
+			erro={props.erro}
+			aoMudarMotivo={props.aoMudarMotivo}
+			aoVoltar={props.aoVoltar}
+			aoConfirmar={props.aoConfirmar}
+		>
+			<div className="dwhub-dialogo-par">
+				<CampoDeEscolha
+					rotulo="Empreendimento"
+					icone={Building2}
+					vazio="Escolha"
+					opcoes={props.empreendimentos.map(e => ({ valor: e.id, rotulo: e.nome }))}
+					value={props.empreendimentoId ?? ''}
+					onChange={e => props.aoEscolherEmpreendimento?.(e.target.value)}
+				/>
+				<CampoDeEscolha
+					rotulo="Unidade disponível"
+					icone={DoorOpen}
+					vazio="Escolha"
+					opcoes={props.unidades.map(u => ({ valor: u.id, rotulo: u.rotulo }))}
+					value={props.unidadeNovaId ?? ''}
+					disabled={!props.empreendimentoId}
+					onChange={e => props.aoEscolherUnidade?.(e.target.value)}
+				/>
+			</div>
+		</Casca>
+	)
+}
+
+/** B08.2 · Cancelar negociação (wJ9yy). */
+export function CancelarNegociacao(props: ComMotivo) {
+	return (
+		<Casca
+			topo={251}
+			icone={CircleX}
+			tomIcone="danger"
+			titulo="Cancelar negociação"
+			subtitulo={props.subtitulo}
+			motivo={props.motivo}
+			nota={{
+				tom: 'danger',
+				icone: TriangleAlert,
+				texto:
+					'A unidade volta a ficar disponível. Se houver processo aberto na Caixa, ele é encerrado e o correspondente é avisado.',
+			}}
+			acao={{
+				rotulo: 'Cancelar negociação',
+				icone: CircleX,
+				variante: 'destrutivo',
+				desabilitado: semMotivo(props.motivo),
+			}}
+			enviando={props.enviando}
+			erro={props.erro}
+			aoMudarMotivo={props.aoMudarMotivo}
+			aoVoltar={props.aoVoltar}
+			aoConfirmar={props.aoConfirmar}
+		/>
+	)
+}
+
+/** B08.3 · Avisar o Dono que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). */
+export function AvisarDesistencia(props: ComMotivo) {
+	return (
+		<Casca
+			topo={251}
+			icone={TriangleAlert}
+			tomIcone="warn"
+			titulo="Avisar o Dono que o cliente quer desistir"
+			subtitulo={props.subtitulo}
+			motivo={props.motivo}
+			nota={{
+				tom: 'warn',
+				icone: TriangleAlert,
+				texto: 'O Dono é avisado e decide o cancelamento. Nada muda na negociação agora.',
+			}}
+			acao={{
+				rotulo: 'Avisar o Dono',
+				icone: Send,
+				variante: 'primario',
+				desabilitado: semMotivo(props.motivo),
+			}}
+			enviando={props.enviando}
+			erro={props.erro}
+			aoMudarMotivo={props.aoMudarMotivo}
+			aoVoltar={props.aoVoltar}
+			aoConfirmar={props.aoConfirmar}
+		/>
+	)
+}

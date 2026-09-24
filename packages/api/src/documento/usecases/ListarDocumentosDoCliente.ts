@@ -110,6 +110,16 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	exigidos: z.number(),
 	/** O tamanho máximo por arquivo que vale agora, em MB: a B09 escreve "até N MB" com ele. */
 	limiteDeArquivoMb: z.number(),
+	/**
+	 * A negociação ativa do cliente, onde o anexo do corretor pendura. A B09 não pode deduzi-la dos
+	 * documentos: o cliente que só tem documentos do onboarding não tem nenhum com negociação.
+	 */
+	negociacaoAtivaId: z.string().nullable(),
+	/**
+	 * O telefone completo, para o WhatsApp do cabeçalho da B09 (fase 1E). Só chega a quem passou no
+	 * gate do cliente (`findNoEscopo`), como o resto da tela.
+	 */
+	telefone: z.string().nullable(),
 })
 
 /**
@@ -193,6 +203,9 @@ export class ListarDocumentosDoCliente extends Handler<
 			aprovados,
 			exigidos: EXIGIDOS_NO_PROCESSO.length,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
+			negociacaoAtivaId:
+				(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null,
+			telefone: cliente.telefone,
 		}
 	}
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { obterClienteAuth } from '../auth'
 
 /**
@@ -111,15 +111,35 @@ export type Leitura<T> =
 	| { estado: 'erro'; erro: Error }
 	| { estado: 'pronta'; dados: T }
 
-/** Lê uma rota do Hub e devolve o estado da leitura, com `recarregar` para depois de uma ação. */
-export function useLeitura<T>(caminho: string): Leitura<T> & { recarregar: () => void } {
+/**
+ * O estado enquanto a leitura refaz. O mesmo caminho (o `recarregar` depois de uma ação) mantém o
+ * dado na tela até o novo chegar; caminho novo, não — o dado anterior é de outra coisa (outro
+ * empreendimento na troca de unidade da B08), e mostrá-lo deixaria escolher o que não vale mais.
+ */
+export function estadoAoLer<T>(anterior: Leitura<T>, mesmoCaminho: boolean): Leitura<T> {
+	return mesmoCaminho && anterior.estado === 'pronta' ? anterior : { estado: 'carregando' }
+}
+
+/**
+ * Lê uma rota do Hub e devolve o estado da leitura, com `recarregar` para depois de uma ação.
+ * Caminho `null` não lê nada e fica em `carregando` — a leitura que só existe com um diálogo aberto
+ * (as unidades da troca, na B08).
+ */
+export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => void } {
 	const [leitura, setLeitura] = useState<Leitura<T>>({ estado: 'carregando' })
 	const [versao, setVersao] = useState(0)
+	const ultimoCaminho = useRef(caminho)
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `versao` é o gatilho do `recarregar` — mudar ela é o que refaz a leitura
 	useEffect(() => {
 		let cancelado = false
-		setLeitura(anterior => (anterior.estado === 'pronta' ? anterior : { estado: 'carregando' }))
+		const mesmoCaminho = ultimoCaminho.current === caminho
+		ultimoCaminho.current = caminho
+		if (caminho === null) {
+			setLeitura({ estado: 'carregando' })
+			return
+		}
+		setLeitura(anterior => estadoAoLer(anterior, mesmoCaminho))
 		chamarApi<T>(caminho)
 			.then(dados => !cancelado && setLeitura({ estado: 'pronta', dados }))
 			.catch(erro => !cancelado && setLeitura({ estado: 'erro', erro }))

@@ -1,6 +1,9 @@
-import { CircleArrowRight, CircleX, Paperclip, Repeat } from 'lucide-react'
+import { CircleArrowRight, CircleX, Paperclip, Repeat, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
+import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
@@ -25,12 +28,19 @@ export interface NegociacaoDoCorretorProps {
 	financiamento: { rotulo: string; valor: string }[] | null
 	/** A pendência aberta com o corretor; null quando não há. */
 	pendencia: { subtitulo: string; texto: string } | null
-	/** Desligado quando já existe pedido pendente — o domínio recusaria o segundo. */
-	podePedir: boolean
+	/** Os botões pela etapa crua (`acoesDaNegociacao`, fase 1E, decisão 13). */
+	acoes: { trocar: EstadoDoBotao; cancelar: EstadoDoBotao; avisarDesistencia: boolean }
+	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
+	dicaDesligado?: string
+	/** Completo, para o WhatsApp; sem ele, não há botão. */
+	telefone: string | null
 	aoTrocarAba?: (aba: AbaDaNegociacao) => void
-	aoPedirCancelamento?: () => void
-	aoPedirTroca?: () => void
+	aoTrocar?: () => void
+	aoCancelar?: () => void
+	aoAvisarDesistencia?: () => void
 	aoAnexar?: () => void
+	/** O diálogo aberto, desenhado por cima da tela (TEUzt, wJ9yy, dpig6). */
+	dialogo?: ReactNode
 }
 
 const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
@@ -41,7 +51,7 @@ const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
 	{ id: 'HISTORICO', rotulo: 'Histórico' },
 ]
 
-/** B08 · Corretor — negociação (P8i5D). */
+/** B08 · Corretor — negociação (P8i5D; em contrato assinado, XHcq3). */
 export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	return (
 		<TelaHub
@@ -59,22 +69,34 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				selo={<Selo tom={props.etapa.tom}>{props.etapa.rotulo}</Selo>}
 				dados={props.dados}
 			>
-				<Botao
-					variante="secundario"
-					icone={CircleX}
-					desabilitado={!props.podePedir}
-					aoClicar={props.aoPedirCancelamento}
-				>
-					Pedir cancelamento
-				</Botao>
-				<Botao
-					variante="secundario"
-					icone={Repeat}
-					desabilitado={!props.podePedir}
-					aoClicar={props.aoPedirTroca}
-				>
-					Pedir troca de unidade
-				</Botao>
+				<BotaoWhatsApp telefone={props.telefone} />
+				{props.acoes.trocar === 'oculto' ? null : (
+					<Botao
+						variante="secundario"
+						icone={Repeat}
+						desabilitado={props.acoes.trocar === 'desligado'}
+						dica={props.acoes.trocar === 'desligado' ? props.dicaDesligado : undefined}
+						aoClicar={props.aoTrocar}
+					>
+						Trocar unidade
+					</Botao>
+				)}
+				{props.acoes.cancelar === 'oculto' ? null : (
+					<Botao
+						variante="secundario"
+						icone={CircleX}
+						desabilitado={props.acoes.cancelar === 'desligado'}
+						dica={props.acoes.cancelar === 'desligado' ? props.dicaDesligado : undefined}
+						aoClicar={props.aoCancelar}
+					>
+						Cancelar negociação
+					</Botao>
+				)}
+				{props.acoes.avisarDesistencia ? (
+					<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
+						Avisar o Dono que o cliente quer desistir
+					</Botao>
+				) : null}
 			</CabecalhoEntidade>
 			<Abas
 				ativa={props.abaAtiva}
@@ -123,6 +145,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					<LinhaDoTempo passos={props.passos} />
 				</Painel>
 			</Colunas>
+			{props.dialogo}
 		</TelaHub>
 	)
 }
