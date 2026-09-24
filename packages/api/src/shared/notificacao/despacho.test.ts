@@ -199,7 +199,7 @@ describe('notificação · e-mail depois do commit', () => {
 			id: SEGUNDO_ADMIN_ID,
 			nome: 'Segunda Admin',
 			email: 'admin2@dwimoveisjp.com.br',
-			papel: Papel.ADMIN_GERAL,
+			papel: Papel.DONO,
 		})
 		const lento = new EmailQueDemora()
 		definirDespacho(() => new DespachoDeNotificacoes(lento))

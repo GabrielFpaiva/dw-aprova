@@ -19,16 +19,16 @@ import { papelLegivel } from './mapaPapeis'
  * Nenhuma outra tela ainda redireciona para cá com parâmetros — isso é trabalho da task 12
  * (guards de rota). O formato escolhido aqui, para quem for implementar esses guards:
  *
- *   /dwhub/sem-permissao?pagina=Clientes&exigido=ADMIN_GERAL
+ *   /dwhub/sem-permissao?pagina=Clientes&exigido=DONO
  *
  * - `pagina` (opcional): nome legível, em português, da área que o usuário tentou abrir —
  *   o mesmo texto que aparece num item de menu (“Clientes”, “Financiamento”, “Estoque”…).
  *   Ausente → o subtítulo cai para "esta área", sem citar nenhuma página específica.
  * - `exigido` (opcional): o papel exigido pela rota negada, como o enum `PapelInterno` do
- *   backend (`CORRETOR` | `CORRESPONDENTE` | `ADMIN_IMOVEIS` | `ADMIN_GERAL`). Não é usado no
+ *   backend (`CORRETOR` | `CORRESPONDENTE` | `DONO`). Não é usado no
  *   texto hoje (o subtítulo fala do papel do usuário, não do papel exigido), mas fica no
  *   contrato porque o guard de rota já sabe esse valor no momento do redirect, e telas
- *   futuras (ex.: mensagem "peça a um Administrador geral") podem querer.
+ *   futuras (ex.: mensagem "peça ao Dono") podem querer.
  *
  * ## Como o perfil real é obtido
  *

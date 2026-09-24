@@ -96,7 +96,7 @@ const NOME_EMPREENDIMENTO = 'Residencial Demo Correspondente'
 const BLOCO = 'E'
 const NUMERO = '101'
 
-const ctxAdmin: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.ADMIN_GERAL } }
+const ctxDono: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.DONO } }
 const ctxCorretor: ExecutionContext = {
 	usuario: { id: CORRETOR_ID, email: CORRETOR_EMAIL, papel: Papel.CORRETOR },
 }
@@ -383,7 +383,7 @@ async function garantirUnidade(): Promise<string> {
 				caracteristicas: ['Piscina', 'Portaria 24h'],
 				galeria: [],
 			},
-			ctxAdmin,
+			ctxDono,
 		))
 		console.log(`empreendimento criado: ${empreendimentoId}`)
 	}
@@ -400,7 +400,7 @@ async function garantirUnidade(): Promise<string> {
 			metragem: 48,
 			valor: '280000.00',
 		},
-		ctxAdmin,
+		ctxDono,
 	)
 	console.log(`unidade criada: ${unidade.id} (${unidade.bloco}/${unidade.numero})`)
 	return unidade.id

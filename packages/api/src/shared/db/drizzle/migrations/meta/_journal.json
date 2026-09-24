@@ -246,6 +246,20 @@
       "when": 1790265721683,
       "tag": "0034_copia_dos_dados",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1790277454274,
+      "tag": "0035_dono",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1790285603348,
+      "tag": "0036_papel_no_auth",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 
 export default function EquipePage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL']} pagina="Equipe">
+		<ExigePapel papeis={['DONO']} pagina="Equipe">
 			{iniciais => <EquipeConectada iniciais={iniciais} />}
 		</ExigePapel>
 	)

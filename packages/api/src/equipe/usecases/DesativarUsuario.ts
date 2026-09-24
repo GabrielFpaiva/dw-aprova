@@ -25,24 +25,24 @@ export const DesativarUsuarioOutputSchema = z.object({
 /**
  * Recusa deixar a equipe sem quem a administre.
  *
- * A contagem trava as linhas antes de contar. Sem o lock, dois administradores saindo ao
+ * A contagem trava as linhas antes de contar. Sem o lock, dois Donos saindo ao
  * mesmo tempo leem "somos dois", os dois passam, e o sistema fica sem nenhum — ninguém para
  * convidar, trocar papel ou redistribuir, e sem caminho de volta pela própria API.
  *
  * Mora aqui, e é chamada também por `EditarPermissoes`, porque rebaixar o último
- * administrador produz exatamente o mesmo estado que desativá-lo. Duas cópias desta regra é
+ * Dono produz exatamente o mesmo estado que desativá-lo. Duas cópias desta regra é
  * como uma delas acaba mais permissiva que a outra.
  */
-export async function garantirQueNaoEOUltimoAdmin(
+export async function garantirQueNaoEOUltimoDono(
 	usuarios: UsuarioRepository,
 	alvo: Usuario,
 	transaction: Transaction,
 ): Promise<void> {
-	if (alvo.papel !== Papel.ADMIN_GERAL || !alvo.ativo) return
+	if (alvo.papel !== Papel.DONO || !alvo.ativo) return
 
-	const ativos = await usuarios.travarAdminsGeraisAtivos(transaction)
+	const ativos = await usuarios.travarDonosAtivos(transaction)
 	if (ativos.length <= 1) {
-		throw new BaseError<ApplicationErrors>('ULTIMO_ADMIN_GERAL')
+		throw new BaseError<ApplicationErrors>('ULTIMO_DONO')
 	}
 }
 
@@ -53,7 +53,7 @@ export class DesativarUsuario extends Handler<
 > {
 	readonly name = 'desativar_usuario'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = DesativarUsuarioInputSchema
 	readonly outputSchema = DesativarUsuarioOutputSchema
 
@@ -80,7 +80,7 @@ export class DesativarUsuario extends Handler<
 			if (input.ativo) {
 				alvo.reativar()
 			} else {
-				await garantirQueNaoEOUltimoAdmin(this.usuarioRepository, alvo, transaction)
+				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
 				alvo.desativar()
 			}
 

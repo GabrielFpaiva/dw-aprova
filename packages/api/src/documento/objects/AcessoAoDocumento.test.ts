@@ -34,15 +34,9 @@ const contexto = (parcial: Partial<ContextoDoDocumento> = {}): ContextoDoDocumen
 })
 
 describe('AcessoAoDocumento', () => {
-	it('o administrador geral sempre alcança', () => {
-		const r = alcanca(como(ADMIN, Papel.ADMIN_GERAL), contexto(), AGORA)
-		expect(r).toEqual({ alcanca: true, porque: 'ADMIN' })
-	})
-
-	/** O infra backlog é explícito: "sem acesso a clientes, CPF, documentos ou financiamento". */
-	it('o administrador de imóveis NUNCA alcança — ele cuida de estoque', () => {
-		const r = alcanca(como(ADMIN, Papel.ADMIN_IMOVEIS), contexto(), AGORA)
-		expect(r).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
+	it('o Dono alcança qualquer documento, e o motivo diz que foi ele', () => {
+		const r = alcanca(como(ADMIN, Papel.DONO), contexto(), AGORA)
+		expect(r).toEqual({ alcanca: true, porque: 'DONO' })
 	})
 
 	it('o correspondente alcança os documentos das negociações atribuídas a ele', () => {

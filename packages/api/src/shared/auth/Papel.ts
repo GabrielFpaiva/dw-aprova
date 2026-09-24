@@ -2,17 +2,12 @@ export enum Papel {
 	CLIENTE = 'CLIENTE',
 	CORRETOR = 'CORRETOR',
 	CORRESPONDENTE = 'CORRESPONDENTE',
-	ADMIN_IMOVEIS = 'ADMIN_IMOVEIS',
-	ADMIN_GERAL = 'ADMIN_GERAL',
+	/** Cuida da casa e vê todos os clientes, só leitura (spec hub-sem-admin, decisões 10 e 11). */
+	DONO = 'DONO',
 }
 
 /** Perfis que operam o Hub. O cliente só usa o app. */
-export const PAPEIS_INTERNOS = [
-	Papel.CORRETOR,
-	Papel.CORRESPONDENTE,
-	Papel.ADMIN_IMOVEIS,
-	Papel.ADMIN_GERAL,
-] as const
+export const PAPEIS_INTERNOS = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.DONO] as const
 
 /**
  * Os papéis que o Hub aceita, como tipo. `Papel` inclui `CLIENTE`, que não opera o Hub —

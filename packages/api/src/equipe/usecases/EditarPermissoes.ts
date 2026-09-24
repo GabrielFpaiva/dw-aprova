@@ -7,7 +7,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { garantirQueNaoEOUltimoAdmin } from './DesativarUsuario'
+import { garantirQueNaoEOUltimoDono } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
@@ -32,7 +32,7 @@ export class EditarPermissoes extends Handler<
 > {
 	readonly name = 'editar_permissoes'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = EditarPermissoesInputSchema
 	readonly outputSchema = EditarPermissoesOutputSchema
 
@@ -47,9 +47,9 @@ export class EditarPermissoes extends Handler<
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
-			/** Rebaixar o último administrador deixa a equipe sem administração, igual a desativá-lo. */
-			if (input.papel !== Papel.ADMIN_GERAL) {
-				await garantirQueNaoEOUltimoAdmin(this.usuarioRepository, alvo, transaction)
+			/** Rebaixar o último Dono deixa a casa sem Dono, igual a desativá-lo. */
+			if (input.papel !== Papel.DONO) {
+				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
 			}
 
 			const de = alvo.papel

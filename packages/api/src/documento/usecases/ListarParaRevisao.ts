@@ -24,7 +24,8 @@ export const ListarParaRevisaoOutputSchema = z.object({
 /**
  * A fila do correspondente: o que aguarda revisão nas negociações atribuídas a ele e, sem
  * negociação (onboarding), nos clientes com negociação ativa dele — fase 1B da spec
- * `2026-09-23-hub-sem-admin-design.md`. O administrador geral vê a fila inteira até a fase 2.
+ * `2026-09-23-hub-sem-admin-design.md`. Desde a fase 2 a revisão é só do correspondente: o Dono vê
+ * os documentos pelo cliente, não pela fila.
  */
 @injectable()
 export class ListarParaRevisao extends Handler<
@@ -33,7 +34,7 @@ export class ListarParaRevisao extends Handler<
 > {
 	readonly name = 'listar_para_revisao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ListarParaRevisaoInputSchema
 	readonly outputSchema = ListarParaRevisaoOutputSchema
 
@@ -46,16 +47,13 @@ export class ListarParaRevisao extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
-		const recorte =
-			usuario.papel === Papel.ADMIN_GERAL
-				? undefined
-				: {
-						negociacaoIds: await this.negociacoes.findIdsDoCorrespondente(usuario.id, ctx.tx),
-						clienteIdsDoOnboarding: await this.negociacoes.findClienteIdsComNegociacaoAtiva(
-							{ tipo: 'DO_CORRESPONDENTE', correspondenteId: usuario.id },
-							ctx.tx,
-						),
-					}
+		const recorte = {
+			negociacaoIds: await this.negociacoes.findIdsDoCorrespondente(usuario.id, ctx.tx),
+			clienteIdsDoOnboarding: await this.negociacoes.findClienteIdsComNegociacaoAtiva(
+				{ tipo: 'DO_CORRESPONDENTE', correspondenteId: usuario.id },
+				ctx.tx,
+			),
+		}
 		const encontrados = await this.documentos.findPorSituacao(
 			[SituacaoDocumento.AGUARDANDO_REVISAO],
 			input,

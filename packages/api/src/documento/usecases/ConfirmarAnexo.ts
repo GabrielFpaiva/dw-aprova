@@ -37,7 +37,7 @@ export class ConfirmarAnexo extends Handler<
 > {
 	readonly name = 'confirmar_anexo'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = ConfirmarAnexoInputSchema
 	readonly outputSchema = ConfirmarAnexoOutputSchema
 

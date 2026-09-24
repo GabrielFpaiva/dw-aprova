@@ -29,7 +29,7 @@ export class ClientePorCpf extends Handler<
 > {
 	readonly name = 'hub_cliente_por_cpf'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = ClientePorCpfInputSchema
 	readonly outputSchema = ClientePorCpfOutputSchema
 

@@ -40,7 +40,7 @@ const correspondente: ExecutionContext = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 const admin: ExecutionContext = {
-	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL },
+	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.DONO },
 }
 
 /** Grava o evento como o `Handler` grava: na transação de uma ação, e devolve os ids pendentes. */
@@ -660,7 +660,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 		it('os dois inativos: os administradores gerais', async () => {
 			await inativar(CORRESPONDENTE_ID)
 			await inativar(CORRETOR_ID)
-			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.ADMIN_GERAL }])
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.DONO }])
 		})
 
 		it('quem corrigiu não é avisado da própria ação, nem como administrador', async () => {

@@ -41,7 +41,7 @@ export const IniciarAnexoOutputSchema = z.object({
 export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof IniciarAnexoOutputSchema> {
 	readonly name = 'iniciar_anexo'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = IniciarAnexoInputSchema
 	readonly outputSchema = IniciarAnexoOutputSchema
 

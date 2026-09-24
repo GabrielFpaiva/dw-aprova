@@ -9,7 +9,7 @@ import { ProcessoCorrespondenteConectada } from '@/components/hub/correspondente
 export default function ProcessoPage() {
 	const { id } = useParams<{ id: string }>()
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'CORRESPONDENTE']} pagina="Financiamentos">
+		<ExigePapel papeis={['DONO', 'CORRESPONDENTE']} pagina="Financiamentos">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRESPONDENTE' ? (
 					<ProcessoCorrespondenteConectada id={id} iniciais={iniciais} />

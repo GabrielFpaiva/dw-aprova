@@ -18,12 +18,13 @@ import {
 import type { InjectionToken } from 'tsyringe-neo'
 import { FilaDeLeads } from './FilaDeLeads'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A02 leads para recuperar', () => {
 	let bed: TestBed
-	const ler = (input: object = {}) => bed.resolve<FilaDeLeads>(FilaDeLeads).execute(input, admin)
+	const ler = (input: object = {}) => bed.resolve<FilaDeLeads>(FilaDeLeads).execute(input, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })

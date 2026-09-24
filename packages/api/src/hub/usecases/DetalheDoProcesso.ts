@@ -53,7 +53,7 @@ export class DetalheDoProcesso extends Handler<
 > {
 	readonly name = 'hub_detalhe_do_processo'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = DetalheDoProcessoInputSchema
 	readonly outputSchema = DetalheDoProcessoOutputSchema
 

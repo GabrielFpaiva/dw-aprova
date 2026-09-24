@@ -44,7 +44,7 @@ describe('ConvidarUsuario', () => {
 	it('envia o convite por e-mail para o endereço convidado', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		expect(email.enviados).toHaveLength(1)
@@ -55,7 +55,7 @@ describe('ConvidarUsuario', () => {
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		const html = email.enviados[0]?.html ?? ''
@@ -67,7 +67,7 @@ describe('ConvidarUsuario', () => {
 	it('devolve o token uma vez, e guarda só o hash', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		const guardado = await convites.findByTokenHash(hashDeToken(token))
@@ -78,7 +78,7 @@ describe('ConvidarUsuario', () => {
 	it('deixa o evento com o papel convidado, sem o token', async () => {
 		const { id, token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		const [evento] = await eventosDe('convidar_usuario')
@@ -94,7 +94,7 @@ describe('ConvidarUsuario', () => {
 	it('o convite nasce pendente e com prazo no futuro', async () => {
 		const { expiraEm } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRESPONDENTE },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		expect(expiraEm.getTime()).toBeGreaterThan(Date.now())
@@ -102,10 +102,10 @@ describe('ConvidarUsuario', () => {
 	})
 
 	it('recusa convidar quem já tem convite pendente', async () => {
-		await convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.ADMIN_GERAL))
+		await convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO))
 
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.ADMIN_GERAL)),
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO)),
 		)
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CONVIDADO')
@@ -117,7 +117,7 @@ describe('ConvidarUsuario', () => {
 		const { error } = await tryCatchAsync(() =>
 			convidar.execute(
 				{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
-				como(Papel.ADMIN_GERAL),
+				como(Papel.DONO),
 			),
 		)
 
@@ -137,14 +137,14 @@ describe('ConvidarUsuario', () => {
 
 		const { token } = await convidar.execute(
 			{ nome: 'Ex', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		expect(await convites.findByTokenHash(hashDeToken(token))).not.toBeNull()
 	})
 
-	it('só o administrador geral convida', async () => {
-		for (const papel of [Papel.ADMIN_IMOVEIS, Papel.CORRETOR, Papel.CORRESPONDENTE]) {
+	it('só o Dono convida', async () => {
+		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() =>
 				convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(papel)),
 			)
@@ -155,7 +155,7 @@ describe('ConvidarUsuario', () => {
 
 	it('recusa convidar alguém como CLIENTE: o cliente não opera o Hub', async () => {
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CLIENTE }, como(Papel.ADMIN_GERAL)),
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CLIENTE }, como(Papel.DONO)),
 		)
 
 		expect((error as Error).name).toBe('ZodError')

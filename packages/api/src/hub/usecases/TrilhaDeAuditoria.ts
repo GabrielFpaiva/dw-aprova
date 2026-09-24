@@ -15,7 +15,11 @@ export const TrilhaDeAuditoriaInputSchema = z.object({
 	de: z.coerce.date().optional(),
 	ate: z.coerce.date().optional(),
 	autorId: z.uuid().optional(),
-	papel: z.enum(PAPEIS_INTERNOS).optional(),
+	/**
+	 * Os papéis de hoje e os de admin de antes da fase 2: a migration 0035 não toca
+	 * `evento_auditoria`, que guarda o papel da época.
+	 */
+	papel: z.enum([...PAPEIS_INTERNOS, 'ADMIN_GERAL', 'ADMIN_IMOVEIS']).optional(),
 })
 
 export const TrilhaDeAuditoriaOutputSchema = z.object({
@@ -46,7 +50,7 @@ export class TrilhaDeAuditoria extends Handler<
 > {
 	readonly name = 'hub_trilha_de_auditoria'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = TrilhaDeAuditoriaInputSchema
 	readonly outputSchema = TrilhaDeAuditoriaOutputSchema
 

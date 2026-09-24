@@ -59,7 +59,7 @@ describe('RedistribuirProcessos', () => {
 
 		const { movidos } = await redistribuir.execute(
 			{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: destino.id.value },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		expect(movidos).toBe(1)
@@ -88,7 +88,7 @@ describe('RedistribuirProcessos', () => {
 				processoIds: ['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000002'],
 				destinoId: destino.id.value,
 			},
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		const carga = await processos.contarAbertosPorCorrespondente([origem.id.value, destino.id.value])
@@ -107,7 +107,7 @@ describe('RedistribuirProcessos', () => {
 					processoIds: ['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-00000000dead'],
 					destinoId: destino.id.value,
 				},
-				como(Papel.ADMIN_GERAL),
+				como(Papel.DONO),
 			),
 		)
 
@@ -131,7 +131,7 @@ describe('RedistribuirProcessos', () => {
 				processoIds: ['11111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000002'],
 				destinoId: destino.id.value,
 			},
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		const carga = await processos.contarAbertosPorCorrespondente([origem.id.value, destino.id.value])
@@ -146,7 +146,7 @@ describe('RedistribuirProcessos', () => {
 		const { error } = await tryCatchAsync(() =>
 			redistribuir.execute(
 				{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: randomUUID() },
-				como(Papel.ADMIN_GERAL),
+				como(Papel.DONO),
 			),
 		)
 
@@ -163,7 +163,7 @@ describe('RedistribuirProcessos', () => {
 			const { error } = await tryCatchAsync(() =>
 				redistribuir.execute(
 					{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: destino.id.value },
-					como(Papel.ADMIN_GERAL),
+					como(Papel.DONO),
 				),
 			)
 
@@ -179,16 +179,16 @@ describe('RedistribuirProcessos', () => {
 
 		const { movidos } = await redistribuir.execute(
 			{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: ferias.id.value },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		expect(movidos).toBe(1)
 	})
 
-	it('só o administrador geral redistribui', async () => {
+	it('só o Dono redistribui', async () => {
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
 
-		for (const papel of [Papel.ADMIN_IMOVEIS, Papel.CORRETOR, Papel.CORRESPONDENTE]) {
+		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() =>
 				redistribuir.execute(
 					{ processoIds: ['11111111-1111-4111-8111-000000000001'], destinoId: destino.id.value },
@@ -208,7 +208,7 @@ describe('RedistribuirProcessos', () => {
 
 		const { movidos } = await redistribuir.execute(
 			{ processoIds: [P1, P1], destinoId: destino.id.value },
-			como(Papel.ADMIN_GERAL),
+			como(Papel.DONO),
 		)
 
 		expect(movidos).toBe(1)
@@ -219,7 +219,7 @@ describe('RedistribuirProcessos', () => {
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
 
 		const { error } = await tryCatchAsync(() =>
-			redistribuir.execute({ processoIds: ['p1'], destinoId: destino.id.value }, como(Papel.ADMIN_GERAL)),
+			redistribuir.execute({ processoIds: ['p1'], destinoId: destino.id.value }, como(Papel.DONO)),
 		)
 
 		expect((error as Error).name).toBe('ZodError')
@@ -229,7 +229,7 @@ describe('RedistribuirProcessos', () => {
 		const destino = await criar(Papel.CORRESPONDENTE, 'destino')
 
 		const { error } = await tryCatchAsync(() =>
-			redistribuir.execute({ processoIds: [], destinoId: destino.id.value }, como(Papel.ADMIN_GERAL)),
+			redistribuir.execute({ processoIds: [], destinoId: destino.id.value }, como(Papel.DONO)),
 		)
 
 		expect((error as Error).name).toBe('ZodError')

@@ -6,7 +6,7 @@ import { ImoveisConectada as ImoveisDoCorretorConectada } from '@/components/hub
 
 export default function ImoveisPage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'ADMIN_IMOVEIS', 'CORRETOR']} pagina="Imóveis">
+		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Imóveis">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
 					<ImoveisDoCorretorConectada iniciais={iniciais} />

@@ -29,7 +29,8 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { DetalheDoProcesso } from './DetalheDoProcesso'
 import { FilaDeProcessos } from './FilaDeProcessos'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -37,9 +38,9 @@ const correspondente = {
 
 describe('hub · A07/A08 financiamentos Caixa', () => {
 	let bed: TestBed
-	const listar = (input: object = {}, ctx: typeof admin = admin) =>
+	const listar = (input: object = {}, ctx: typeof dono = dono) =>
 		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, ctx)
-	const detalhar = (id: string) => bed.resolve<DetalheDoProcesso>(DetalheDoProcesso).execute({ id }, admin)
+	const detalhar = (id: string) => bed.resolve<DetalheDoProcesso>(DetalheDoProcesso).execute({ id }, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -223,7 +224,7 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 		])
 	})
 
-	it('para o correspondente, a fila e os indicadores são só dos processos dele; o admin vê todos', async () => {
+	it('para o correspondente, a fila e os indicadores são só dos processos dele; o Dono vê todos', async () => {
 		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
 		const { p: meu } = await processo('Meu', 'PENDENCIA', 3)
 		await processo('Meu em análise', 'EM_ANALISE', 10)

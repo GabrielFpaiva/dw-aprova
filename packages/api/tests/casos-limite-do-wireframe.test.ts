@@ -79,7 +79,7 @@ import type { InjectionToken } from 'tsyringe-neo'
  * teste afirma é a coerência **entre** eles, que nenhum teste de agregado enxerga sozinho.
  * Tudo contra o Postgres, porque três dos cinco só existem na consulta.
  */
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 

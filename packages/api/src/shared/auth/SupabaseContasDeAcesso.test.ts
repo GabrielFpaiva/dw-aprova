@@ -44,14 +44,14 @@ describe('SupabaseContasDeAcesso', () => {
 	 */
 	it('grava o papel em app_metadata, de onde verifyToken lê', async () => {
 		const contas = new SupabaseContasDeAcesso()
-		const id = await contas.criar({ email: emailNovo(), senha: SENHA, papel: Papel.ADMIN_GERAL })
+		const id = await contas.criar({ email: emailNovo(), senha: SENHA, papel: Papel.DONO })
 
 		const { db } = await import('@shared/db/drizzle')
 		const { sql } = await import('drizzle-orm')
 		const linhas = await db.execute(sql`select raw_app_meta_data from auth.users where id = ${id}`)
 
 		expect((linhas.rows[0] as { raw_app_meta_data: { papel?: string } }).raw_app_meta_data.papel).toBe(
-			Papel.ADMIN_GERAL,
+			Papel.DONO,
 		)
 	})
 

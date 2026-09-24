@@ -21,14 +21,15 @@ import {
 import type { InjectionToken } from 'tsyringe-neo'
 import { CarteiraDeClientes } from './CarteiraDeClientes'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 
 describe('hub · A03 carteira de clientes', () => {
 	let bed: TestBed
-	const ler = (input: object = {}, ctx: typeof admin = admin) =>
+	const ler = (input: object = {}, ctx: typeof dono = dono) =>
 		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, ctx)
 
 	beforeAll(async () => {

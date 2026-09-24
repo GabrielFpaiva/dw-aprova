@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { Documento } from '@documento/entities'
-import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
@@ -32,7 +32,7 @@ import { eq } from 'drizzle-orm'
 import { AprovarDocumento } from './AprovarDocumento'
 import { DevolverDocumento } from './DevolverDocumento'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -87,7 +87,7 @@ describe('decisões concorrentes · Postgres', () => {
 		const id = documento.id.value
 		const resultados = await Promise.allSettled([
 			bed.resolve<AprovarDocumento>(AprovarDocumento).execute({ id }, correspondente),
-			bed.resolve<DevolverDocumento>(DevolverDocumento).execute({ id, motivo: 'ilegível' }, admin),
+			bed.resolve<DevolverDocumento>(DevolverDocumento).execute({ id, motivo: 'ilegível' }, correspondente),
 		])
 		const ganhos = resultados.filter(r => r.status === 'fulfilled')
 		expect(ganhos).toHaveLength(1)
@@ -96,9 +96,7 @@ describe('decisões concorrentes · Postgres', () => {
 		expect(perdas[0]?.reason.code).toBe('TRANSICAO_DE_DOCUMENTO_INVALIDA')
 		const persistido = await repo.findById(id)
 		expect(persistido?.situacao).toBe(ganhos[0]?.value.situacao)
-		expect(persistido?.revisadoPor?.value).toBe(
-			persistido?.situacao === SituacaoDocumento.APROVADO ? CORRESPONDENTE_ID : ADMIN_ID,
-		)
+		expect(persistido?.revisadoPor?.value).toBe(CORRESPONDENTE_ID)
 	})
 
 	for (const concorrente of ['aprovar', 'recusar', 'cancelar'] as const) {
@@ -115,14 +113,14 @@ describe('decisões concorrentes · Postgres', () => {
 			const id = solicitacao.id.value
 			const segunda = () =>
 				concorrente === 'aprovar'
-					? bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, admin)
+					? bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, dono)
 					: concorrente === 'recusar'
 						? bed
 								.resolve<RecusarSolicitacao>(RecusarSolicitacao)
-								.execute({ id, motivo: 'sem necessidade' }, admin)
+								.execute({ id, motivo: 'sem necessidade' }, dono)
 						: bed.resolve<CancelarSolicitacao>(CancelarSolicitacao).execute({ id }, corretor)
 			const resultados = await Promise.allSettled([
-				bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, admin),
+				bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, dono),
 				segunda(),
 			])
 			expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)

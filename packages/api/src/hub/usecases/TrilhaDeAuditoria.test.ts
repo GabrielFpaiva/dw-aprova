@@ -16,12 +16,13 @@ import {
 import type { InjectionToken } from 'tsyringe-neo'
 import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A12 auditoria', () => {
 	let bed: TestBed
-	const ler = (input: object = {}) => bed.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria).execute(input, admin)
+	const ler = (input: object = {}) => bed.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria).execute(input, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -91,7 +92,7 @@ describe('hub · A12 auditoria', () => {
 			acao: 'aprovar_documento',
 			autorTipo: 'USUARIO',
 			autorId: ADMIN_ID,
-			autorPapel: 'ADMIN_GERAL',
+			autorPapel: 'DONO',
 			em: diasAtras(10, AGORA),
 		})
 
@@ -99,6 +100,21 @@ describe('hub · A12 auditoria', () => {
 
 		expect((await ler(periodo)).eventos).toHaveLength(2)
 		expect((await ler({ ...periodo, autorId: CORRETOR_ID })).eventos).toHaveLength(1)
+		expect((await ler({ ...periodo, papel: 'DONO' })).eventos).toHaveLength(1)
+	})
+
+	/** A 0035 não toca `evento_auditoria`: o evento de antes da fase 2 guarda o papel da época. */
+	it('filtra também pelo papel de admin que os eventos antigos guardaram', async () => {
+		await criarEvento({
+			acao: 'aprovar_documento',
+			autorTipo: 'USUARIO',
+			autorId: ADMIN_ID,
+			autorPapel: 'ADMIN_GERAL',
+			em: diasAtras(10, AGORA),
+		})
+		const periodo = { de: diasAtras(15, AGORA).toISOString(), ate: AGORA.toISOString() }
+
 		expect((await ler({ ...periodo, papel: 'ADMIN_GERAL' })).eventos).toHaveLength(1)
+		expect((await ler({ ...periodo, papel: 'ADMIN_IMOVEIS' })).eventos).toHaveLength(0)
 	})
 })

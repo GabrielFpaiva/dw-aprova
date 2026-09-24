@@ -59,6 +59,6 @@ export const CANAL_DA_RESPOSTA = {
 
 /**
  * Quem registra e atende pedido do titular — o `QUEM_ATENDE_O_TITULAR` da API
- * (`packages/api/src/titular/papeis.ts`). Na fase 2 de hub-sem-admin vira o Dono: troca esta linha.
+ * (`packages/api/src/titular/papeis.ts`): o Dono.
  */
-export const QUEM_ATENDE_O_TITULAR: 'ADMIN_GERAL'[] = ['ADMIN_GERAL']
+export const QUEM_ATENDE_O_TITULAR: 'DONO'[] = ['DONO']

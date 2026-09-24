@@ -61,10 +61,10 @@ describe('verifyToken', () => {
 		const token = await assinar({
 			sub: ID,
 			email: 'ana@dwaprova.com.br',
-			app_metadata: { papel: Papel.ADMIN_GERAL, provider: 'email' },
+			app_metadata: { papel: Papel.CORRETOR, provider: 'email' },
 		})
 
-		expect((await verifyToken(token)).papel).toBe(Papel.ADMIN_GERAL)
+		expect((await verifyToken(token)).papel).toBe(Papel.CORRETOR)
 	})
 
 	it('prefere o papel do topo quando os dois vêm', async () => {
@@ -72,7 +72,7 @@ describe('verifyToken', () => {
 			sub: ID,
 			email: 'ana@dwaprova.com.br',
 			papel: Papel.CORRETOR,
-			app_metadata: { papel: Papel.ADMIN_GERAL },
+			app_metadata: { papel: Papel.DONO },
 		})
 
 		expect((await verifyToken(token)).papel).toBe(Papel.CORRETOR)
@@ -107,7 +107,7 @@ describe('verifyToken', () => {
 	})
 
 	it('recusa papel que não existe', async () => {
-		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: 'DONO' })
+		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: 'PAPEL_INVALIDO' })
 
 		const { error } = await tryCatchAsync(() => verifyToken(token))
 
@@ -164,5 +164,22 @@ describe('verifyToken', () => {
 
 		expect(codigo(error)).not.toBe('NAO_AUTENTICADO')
 		expect((error as Error).message).toContain('AUTH_JWT_SECRET')
+	})
+
+	/** Hub sem admin, fase 2: token emitido antes da migration ainda diz ADMIN_GERAL. */
+	it('aceita o ADMIN_GERAL de um token antigo como Dono', async () => {
+		const token = await assinar({ sub: ID, email: 'dono@dw.com', app_metadata: { papel: 'ADMIN_GERAL' } })
+		expect((await verifyToken(token)).papel).toBe(Papel.DONO)
+	})
+
+	it('recusa ADMIN_IMOVEIS, que não vira Dono', async () => {
+		const token = await assinar({ sub: ID, email: 'x@dw.com', app_metadata: { papel: 'ADMIN_IMOVEIS' } })
+		const { error } = await tryCatchAsync(() => verifyToken(token))
+		expect(codigo(error)).toBe('NAO_AUTENTICADO')
+	})
+
+	it('aceita DONO', async () => {
+		const token = await assinar({ sub: ID, email: 'dono@dw.com', app_metadata: { papel: 'DONO' } })
+		expect((await verifyToken(token)).papel).toBe(Papel.DONO)
 	})
 })

@@ -7,13 +7,12 @@
  *
  * Uso, a partir de `packages/api`:
  *   bun --env-file=../../.env scripts/gerar-convite-teste.ts
- *   bun --env-file=../../.env scripts/gerar-convite-teste.ts novo@teste.dev ADMIN_GERAL teste@teste.dev
+ *   bun --env-file=../../.env scripts/gerar-convite-teste.ts novo@teste.dev DONO teste@teste.dev
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import pg from 'pg'
 
-const [email = 'convidado@teste.dev', papel = 'ADMIN_GERAL', criador = 'teste@teste.dev'] =
-	process.argv.slice(2)
+const [email = 'convidado@teste.dev', papel = 'DONO', criador = 'teste@teste.dev'] = process.argv.slice(2)
 const { DATABASE_URL } = process.env
 if (!DATABASE_URL) throw new Error('Defina DATABASE_URL (rode com --env-file=../../.env)')
 

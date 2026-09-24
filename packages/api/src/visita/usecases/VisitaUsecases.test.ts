@@ -7,7 +7,7 @@ import { MockInteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, truncar } from '@test/support'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import { Visita } from '@visita/entities'
 import { TipoLembrete } from '@visita/enums'
 import { MockLembreteRepository, MockVisitaRepository } from '@visita/repositories'
@@ -26,6 +26,8 @@ const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', pa
 const correspondente = {
 	usuario: { id: CORRESPONDENTE, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
 }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 const daquiA = (horas: number) => new Date(Date.now() + horas * 60 * 60 * 1000)
 
@@ -180,13 +182,13 @@ describe('visita · usecases', () => {
 		expect((error as BaseError<string>).code).toBe('VISITA_NO_PASSADO')
 	})
 
-	it('o admin geral agenda em interesse de qualquer corretor', async () => {
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não agenda visita', async () => {
 		const interesse = await comContato(OUTRO_CORRETOR)
-		const admin = { usuario: { id: randomUUID(), email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
 
-		const saida = await agendar.execute(entrada(interesse.id.value), admin)
+		const { error } = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), dono))
 
-		expect((await visitas.findById(saida.id))?.corretorId?.value).toBe(OUTRO_CORRETOR)
+		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('reagendar move a visita, grava o histórico e troca a fila', async () => {
@@ -351,5 +353,15 @@ describe('visita · usecases', () => {
 		const { error } = await tryCatchAsync(() => listar.execute({}, correspondente))
 
 		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
+	})
+
+	/** Hub sem admin: o Dono lê a agenda de qualquer carteira (decisão 11). */
+	it('o Dono lista as visitas de qualquer carteira', async () => {
+		const interesse = await comContato()
+		await agendar.execute(entrada(interesse.id.value), corretor)
+
+		const lidas = await listar.execute({}, dono)
+
+		expect(Array.isArray(lidas.visitas)).toBe(true)
 	})
 })

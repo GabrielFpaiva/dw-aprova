@@ -50,7 +50,7 @@ export class FilaDeProcessos extends Handler<
 > {
 	readonly name = 'hub_fila_de_processos'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.DONO, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = FilaDeProcessosInputSchema
 	readonly outputSchema = FilaDeProcessosOutputSchema
 

@@ -7,7 +7,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * O bug que originou estes testes: as telas do administrador e do correspondente usam a
  * `C · Navbar`, cujo controle de perfil era um `<button>` sem `onClick` — a seta prometia um
  * menu que não existia, e o único `signOut` de botão vivia na `PortaProvisoria`, que some
- * assim que o papel tem tela própria. Resultado: entrando como `ADMIN_GERAL` ou
+ * assim que o papel tem tela própria. Resultado: entrando como administrador (hoje `DONO`) ou
  * `CORRESPONDENTE` não havia como encerrar a sessão sem limpar o `localStorage` na mão.
  *
  * `packages/api` não roda neste ambiente, então tanto `GET /equipe/me` (que decide qual tela a
@@ -18,7 +18,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * deste arquivo, que escondeu o `perfilRotulo` não chegando à C01.
  */
 
-const PERFIL_ADMIN = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'ADMIN_GERAL' }
+const PERFIL_ADMIN = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'DONO' }
 const PERFIL_CORRESPONDENTE = { id: 'corresp-e2e', nome: 'Bruno Sales', papel: 'CORRESPONDENTE' }
 
 const VISAO_GERAL_ADMIN = {
@@ -44,7 +44,7 @@ function json(page: Page, caminho: string | RegExp, corpo: unknown) {
 }
 
 async function entrarNoHub(page: Page, perfil: typeof PERFIL_ADMIN) {
-	const admin = perfil.papel === 'ADMIN_GERAL'
+	const admin = perfil.papel === 'DONO'
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await json(page, '**/equipe/me', perfil)
 	await json(

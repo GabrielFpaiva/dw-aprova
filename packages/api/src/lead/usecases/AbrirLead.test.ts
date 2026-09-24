@@ -18,6 +18,7 @@ import { consultaSerasa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
+	ADMIN_ID,
 	CORRETOR_ID,
 	eventosDe,
 	OUTRO_CORRETOR,
@@ -34,6 +35,9 @@ const CPF_A = '52998224725'
 const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
+
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 /** Um CPF válido a mais, para o cliente do cadastro manual. */
 const CPF_MANUAL = '11144477735'
@@ -78,7 +82,7 @@ describe('AbrirLead', () => {
 	it('abre o lead em NOVO para quem foi bloqueado', async () => {
 		await jornadaBloqueada()
 
-		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
 
 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 	})
@@ -86,7 +90,7 @@ describe('AbrirLead', () => {
 	it('deixa o evento de auditoria no cliente do lead', async () => {
 		await jornadaBloqueada()
 
-		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+		const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
 
 		const [evento] = await eventosDe('abrir_lead')
 		expect(evento).toMatchObject({
@@ -99,7 +103,7 @@ describe('AbrirLead', () => {
 
 	it('recusa cliente que não existe', async () => {
 		const { error } = await tryCatchAsync(() =>
-			abrirLead.execute({ clienteId: '00000000-0000-4000-8000-000000000000' }, como(Papel.ADMIN_GERAL)),
+			abrirLead.execute({ clienteId: '00000000-0000-4000-8000-000000000000' }, como(Papel.CORRETOR)),
 		)
 
 		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
@@ -110,13 +114,13 @@ describe('AbrirLead', () => {
 		jornada.serasaLiberou()
 		await jornadas.save(jornada)
 
-		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
 
 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
 	})
 
 	it('recusa cliente que nem começou a jornada', async () => {
-		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
 
 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
 	})
@@ -129,7 +133,7 @@ describe('AbrirLead', () => {
 		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
 		await clientes.save(manual)
 
-		const { leadId } = await abrirLead.execute({ clienteId: manual.id.value }, como(Papel.ADMIN_GERAL))
+		const { leadId } = await abrirLead.execute({ clienteId: manual.id.value }, como(Papel.CORRETOR))
 
 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 	})
@@ -142,7 +146,7 @@ describe('AbrirLead', () => {
 		await jornadas.save(jornada)
 
 		const { error } = await tryCatchAsync(() =>
-			abrirLead.execute({ clienteId: manual.id.value }, como(Papel.ADMIN_GERAL)),
+			abrirLead.execute({ clienteId: manual.id.value }, como(Papel.CORRETOR)),
 		)
 
 		expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
@@ -175,7 +179,7 @@ describe('AbrirLead', () => {
 	it('abre o lead do cadastrado no Hub cuja consulta esgotou as tentativas', async () => {
 		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS)
 
-		const { leadId } = await abrirLead.execute({ clienteId: manualId }, como(Papel.ADMIN_GERAL))
+		const { leadId } = await abrirLead.execute({ clienteId: manualId }, como(Papel.CORRETOR))
 
 		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 	})
@@ -183,16 +187,16 @@ describe('AbrirLead', () => {
 	it('cadastrado no Hub com a consulta ainda dentro do teto espera a reconsulta', async () => {
 		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS - 1)
 
-		const erro = await erroDe(abrirLead.execute({ clienteId: manualId }, como(Papel.ADMIN_GERAL)))
+		const erro = await erroDe(abrirLead.execute({ clienteId: manualId }, como(Papel.CORRETOR)))
 
 		expect(erro.code).toBe('JORNADA_NAO_BLOQUEADA')
 	})
 
 	it('recusa abrir o segundo lead para o mesmo cliente', async () => {
 		await jornadaBloqueada()
-		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+		await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
 
-		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
 
 		expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
 	})
@@ -223,7 +227,7 @@ describe('AbrirLead', () => {
 	 */
 	it('recusa com LEAD_JA_ABERTO quando o lead nasce entre a checagem e a inserção', async () => {
 		await jornadaBloqueada()
-		await abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL))
+		await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
 
 		const original = leads.findByClienteId.bind(leads)
 		let primeiraChecagem = true
@@ -236,7 +240,7 @@ describe('AbrirLead', () => {
 		}
 
 		try {
-			const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.ADMIN_GERAL)))
+			const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRETOR)))
 
 			expect((error as BaseError).code).toBe('LEAD_JA_ABERTO')
 		} finally {
@@ -252,5 +256,14 @@ describe('AbrirLead', () => {
 		const { error } = await tryCatchAsync(() => abrirLead.execute({ clienteId }, como(Papel.CORRESPONDENTE)))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não abre lead', async () => {
+		await jornadaBloqueada()
+
+		expect(await erroDe(abrirLead.execute({ clienteId }, dono))).toMatchObject({
+			code: 'NAO_AUTORIZADO',
+		})
 	})
 })

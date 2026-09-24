@@ -5,7 +5,7 @@ import { NegociacoesConectada } from '@/components/hub/admin/conectadas/Negociac
 
 export default function NegociacoesPage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL']} pagina="Negociações">
+		<ExigePapel papeis={['DONO']} pagina="Negociações">
 			{iniciais => <NegociacoesConectada iniciais={iniciais} />}
 		</ExigePapel>
 	)

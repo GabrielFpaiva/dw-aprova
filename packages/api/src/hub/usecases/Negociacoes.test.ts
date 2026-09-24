@@ -21,14 +21,14 @@ import { erroDe } from '@test/support/erro'
 import { DetalheDaNegociacao } from './DetalheDaNegociacao'
 import { ListaDeNegociacoes } from './ListaDeNegociacoes'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 describe('hub · A05/A06 negociações', () => {
 	let bed: TestBed
 	const listar = (input: object = {}) =>
-		bed.resolve<ListaDeNegociacoes>(ListaDeNegociacoes).execute(input, admin)
-	const detalhar = (id: string) =>
-		bed.resolve<DetalheDaNegociacao>(DetalheDaNegociacao).execute({ id }, admin)
+		bed.resolve<ListaDeNegociacoes>(ListaDeNegociacoes).execute(input, dono)
+	const detalhar = (id: string) => bed.resolve<DetalheDaNegociacao>(DetalheDaNegociacao).execute({ id }, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })

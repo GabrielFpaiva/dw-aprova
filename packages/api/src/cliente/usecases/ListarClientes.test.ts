@@ -43,8 +43,8 @@ describe('ListarClientes', () => {
 		await testBed.destroy()
 	})
 
-	it('o administrador geral vê todos', async () => {
-		const { clientes } = await listarClientes.execute({}, como(Papel.ADMIN_GERAL))
+	it('o Dono vê todos', async () => {
+		const { clientes } = await listarClientes.execute({}, como(Papel.DONO))
 
 		expect(clientes).toHaveLength(2)
 	})
@@ -58,14 +58,14 @@ describe('ListarClientes', () => {
 
 	/** Sem paginar, o Hub recebe a primeira página — nunca a tabela. */
 	it('aplica o limite padrão quando ninguém pede página', async () => {
-		const { limite, offset } = await listarClientes.execute({}, como(Papel.ADMIN_GERAL))
+		const { limite, offset } = await listarClientes.execute({}, como(Papel.DONO))
 
 		expect(limite).toBe(LIMITE_PADRAO)
 		expect(offset).toBe(0)
 	})
 
 	it('respeita o limite pedido e devolve a página junto', async () => {
-		const saida = await listarClientes.execute({ limite: 1 }, como(Papel.ADMIN_GERAL))
+		const saida = await listarClientes.execute({ limite: 1 }, como(Papel.DONO))
 
 		expect(saida.clientes).toHaveLength(1)
 		expect(saida.limite).toBe(1)
@@ -73,7 +73,7 @@ describe('ListarClientes', () => {
 
 	/** A query string entrega número como texto; sem `coerce` isto seria 400. */
 	it('aceita limite e offset como texto, que é como chegam na query', async () => {
-		const saida = await listarClientes.execute({ limite: '1', offset: '1' }, como(Papel.ADMIN_GERAL))
+		const saida = await listarClientes.execute({ limite: '1', offset: '1' }, como(Papel.DONO))
 
 		expect(saida.clientes).toHaveLength(1)
 		expect(saida.offset).toBe(1)
@@ -82,7 +82,7 @@ describe('ListarClientes', () => {
 	/** O teto é do schema, então quem pede mais leva 400 — não a tabela inteira. */
 	it('recusa limite acima do teto em vez de devolver a tabela', async () => {
 		const { error } = await tryCatchAsync(() =>
-			listarClientes.execute({ limite: LIMITE_MAXIMO + 1 }, como(Papel.ADMIN_GERAL)),
+			listarClientes.execute({ limite: LIMITE_MAXIMO + 1 }, como(Papel.DONO)),
 		)
 
 		expect(error).toBeInstanceOf(ZodError)
@@ -97,12 +97,6 @@ describe('ListarClientes', () => {
 		const { clientes } = await listarClientes.execute({}, como(Papel.CORRESPONDENTE))
 
 		expect(clientes).toEqual([])
-	})
-
-	it('o administrador de imóveis é barrado antes de chegar ao domínio', async () => {
-		const { error } = await tryCatchAsync(() => listarClientes.execute({}, como(Papel.ADMIN_IMOVEIS)))
-
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('sem sessão não passa', async () => {

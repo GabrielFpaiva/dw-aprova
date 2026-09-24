@@ -22,7 +22,7 @@ import {
 import { LeadsDoCorretor } from './LeadsDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 describe('hub · B02 leads do corretor', () => {
 	let bed: TestBed
@@ -48,7 +48,7 @@ describe('hub · B02 leads do corretor', () => {
 
 	it('só o corretor lê', async () => {
 		for (const ctx of [
-			admin,
+			dono,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler({}, ctx))
