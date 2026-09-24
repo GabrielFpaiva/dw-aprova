@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** o corretor sinaliza que a documentação obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo na Caixa nasce. O corretor também abre o processo e registra o contrato assinado, como o correspondente. A negociação deixa de nascer com correspondente, e o passo comercial deixa de levá-la ao financiamento: só a sinalização leva.
+**Goal:** o corretor sinaliza que a documentação obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo na Caixa nasce. O corretor também registra o contrato assinado, como o correspondente; o processo ele abre só pela sinalização (decisão 1). A negociação deixa de nascer com correspondente, e o passo comercial deixa de levá-la ao financiamento: só a sinalização leva.
 
 **Architecture:**
 - **A ação nova mora em `conducao/`**, o módulo-folha da 1A: `SinalizarDocumentacaoAnexada`, na rota `POST /negociacoes/:id/documentacao-anexada`.
@@ -53,7 +53,8 @@ Leitura cruzada, e o que prevalece quando há conflito:
 1. **O processo nasce na sinalização, automaticamente.** O correspondente não abre na mão.
    - A spec desta mudança substitui o item 1 da entrevista ("O que isto substitui", linha 1). A spec de financiamento revisada decidiu o mesmo (seção 1, 🔶).
    - O motivo da abertura manual era não encher a fila com processo que ainda não é trabalho. Com o gatilho novo, a atribuição acontece exatamente quando os documentos chegaram, e esse motivo some.
-   - `AbrirProcessoCaixa` continua exposto em `POST /processos-caixa` para o correspondente e para o corretor. Serve para reabrir depois de um `RECUSADO` e para a negociação que ganhou correspondente antes desta fase (decisão 6).
+   - `AbrirProcessoCaixa` continua exposto em `POST /processos-caixa` para o correspondente. Serve para reabrir depois de um `RECUSADO` e para a negociação que ganhou correspondente antes desta fase (decisão 6).
+   - **O corretor abre sempre pela sinalização** (decidido na review interna de 24/09). Na rota direta ele recebe `USE_A_SINALIZACAO` (409): a abertura direta pularia a conferência da leva e o aviso ao correspondente. `papeis` continua `[CORRETOR, CORRESPONDENTE]` para ele receber o 409 que explica, e não um 403; a recusa é no `handle`. A entrada interna `naSinalizacao` não passa pelo `handle` e segue só do corretor.
    - O item 2 da entrevista marcava o gatilho como provisório. A spec o confirmou ("O que isto substitui", linha 2: "Confirmada. Pode virar código e migration").
 2. **A ação é um usecase novo em `conducao`, e abre o processo pela entrada interna `AbrirProcessoCaixa.naSinalizacao`.**
    - Em `conducao`, porque a ação precisa de `documento`, `equipe`, `financiamento` e `negociacao`, e só a folha pode importar os quatro sem ciclo.
@@ -63,7 +64,7 @@ Leitura cruzada, e o que prevalece quando há conflito:
    - `naSinalizacao` não passa pelo `execute`: confere o papel na mão (só `CORRETOR`), e a auditoria dela conta na execução de quem chamou, como `peloFinanciamento`.
 3. **Processo vivo exige negociação com correspondente** (`NEGOCIACAO_SEM_CORRESPONDENTE`, 409).
    - Toda fila e leitura do processo parte de `negociacao.correspondente_id` (`DrizzleLeiturasDoCorrespondente.ts`, `ListarProcessos`, `ObterProcesso`). Processo sem correspondente não aparece para ninguém.
-   - Com o corretor em `AbrirProcessoCaixa`, sem esta guarda, o `POST /processos-caixa` dele abriria processo pulando a sinalização e a atribuição.
+   - Com o corretor em `AbrirProcessoCaixa`, sem esta guarda, o `POST /processos-caixa` dele abriria processo pulando a sinalização e a atribuição. Desde a review interna de 24/09 o corretor nem chega aqui pela rota (`USE_A_SINALIZACAO`, decisão 1); a guarda fica como segunda linha.
    - A guarda é cobrada como a etapa: antes do `INSERT` (pela mensagem) e depois da trava (pela verdade).
 4. **A documentação obrigatória, nesta fase, é `RG_CPF` e `COMPROVANTE_RESIDENCIA`** (`EXIGIDOS_NA_SINALIZACAO` em `documento/enums/TipoDocumento.ts`). Decidido em 24/09, PR #70.
    - **É provisória até a task `86e3cunh8`.** A constante diz isso no próprio JSDoc (Task 5), para ninguém a tomar por lista definitiva.

@@ -12,6 +12,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { ProcessoCaixa } from '../entities'
+import type { ApplicationErrors } from '../errors'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
 import { IdOutput } from './schemas'
@@ -39,9 +40,14 @@ const Output = IdOutput
  * O processo nasce. Corretor e correspondente abrem (decisão 9 da spec
  * `2026-09-23-hub-sem-admin-design.md`); o administrador geral saiu na fase 1D.
  *
- * O caminho comum é a sinalização do corretor (`conducao/usecases/SinalizarDocumentacaoAnexada`),
- * pela entrada `naSinalizacao`. A rota `POST /processos-caixa` fica para reabrir depois de um
- * `RECUSADO` e para a negociação que ganhou correspondente antes da fase 1D.
+ * **O corretor abre só pela sinalização** (`conducao/usecases/SinalizarDocumentacaoAnexada`), pela
+ * entrada `naSinalizacao`. A rota `POST /processos-caixa` é do correspondente: reabrir depois de um
+ * `RECUSADO` e a negociação que ganhou correspondente antes da fase 1D. O corretor que a chama
+ * recebe `USE_A_SINALIZACAO` (409), porque a abertura direta pularia a conferência da leva e o
+ * aviso ao correspondente (review interna de 24/09).
+ *
+ * `papeis` mantém o corretor de propósito: sem ele, a rota responderia 403, que diz "você não pode"
+ * quando o certo é "abra pela sinalização". A recusa é no `handle`, que só a rota alcança.
  */
 @injectable()
 export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
@@ -58,6 +64,7 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (ctx.usuario?.papel === Papel.CORRETOR) throw new BaseError<ApplicationErrors>('USE_A_SINALIZACAO')
 		return this.abrir(input.negociacaoId, ctx, null)
 	}
 

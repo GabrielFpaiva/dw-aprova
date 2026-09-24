@@ -197,19 +197,23 @@ describe('financiamento · usecases', () => {
 			return semDono.id.value
 		}
 
-		it('o corretor da carteira abre quando a negociação já tem correspondente', async () => {
-			const { id: processoId } = await abrirComo(n.id.value, corretor)
+		/** Decidido na review interna de 24/09: o corretor abre sempre pela sinalização. */
+		it('o corretor não abre direto, com ou sem correspondente, e nada nasce', async () => {
+			const semDono = await semCorrespondente()
+
+			for (const negociacaoId of [n.id.value, semDono]) {
+				expect((await erroDe(abrirComo(negociacaoId, corretor))).message).toContain('USE_A_SINALIZACAO')
+				expect(await ps.findVivoDaNegociacao(negociacaoId)).toBeNull()
+				expect((await ns.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
+			}
+			expect(await eventosDe('abrir_processo_caixa')).toHaveLength(0)
+		})
+
+		it('o correspondente da negociação continua abrindo direto', async () => {
+			const { id: processoId } = await abrirComo(n.id.value, dono)
 
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
 			expect((await ns.findById(n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
-		})
-
-		it('sem correspondente na negociação, a abertura direta recusa e nada nasce', async () => {
-			const semDono = await semCorrespondente()
-
-			expect((await erroDe(abrirComo(semDono, corretor))).message).toContain('NEGOCIACAO_SEM_CORRESPONDENTE')
-			expect(await ps.findVivoDaNegociacao(semDono)).toBeNull()
-			expect((await ns.findById(semDono))?.etapa).toBe(EtapaNegociacao.INICIADA)
 		})
 
 		it('pela sinalização, atribui o correspondente e avança a negociação', async () => {
@@ -240,10 +244,13 @@ describe('financiamento · usecases', () => {
 			expect((await erroDe(abrirComo(n.id.value, admin))).message).toContain('NAO_AUTORIZADO')
 		})
 
-		it('o corretor de outra carteira não abre', async () => {
+		it('o corretor de outra carteira não abre pela sinalização', async () => {
+			const semDono = await semCorrespondente()
 			const estranho = { usuario: { ...corretor.usuario, id: id() } }
 
-			expect((await erroDe(abrirComo(n.id.value, estranho))).message).toContain('NEGOCIACAO_NAO_ENCONTRADA')
+			expect((await erroDe(naSinalizacao(semDono, dono.usuario.id, estranho))).message).toContain(
+				'NEGOCIACAO_NAO_ENCONTRADA',
+			)
 		})
 	})
 })

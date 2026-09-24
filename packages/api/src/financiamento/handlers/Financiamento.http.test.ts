@@ -98,7 +98,7 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
 		usuario = admin.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
-		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
 		usuario = correspondente.usuario
 		const id = await abrir()
@@ -151,7 +151,8 @@ describe('financiamento · HTTP e permissões', () => {
 			409,
 		)
 	})
-	it('o corretor abre com correspondente na negociação; sem ele, 409', async () => {
+	/** Decidido na review interna de 24/09: o corretor abre sempre pela sinalização. */
+	it('o corretor recebe 409 na abertura direta, com ou sem correspondente; o correspondente abre', async () => {
 		const semDono = Negociacao.criar({
 			clienteId: crypto.randomUUID(),
 			unidadeId: crypto.randomUUID(),
@@ -162,10 +163,13 @@ describe('financiamento · HTTP e permissões', () => {
 		await env.ns.save(semDono)
 		usuario = corretor.usuario
 
-		expect(await chamar('/processos-caixa', { negociacaoId: semDono.id.value })).toEqual({
-			status: 409,
-			body: { error: 'NEGOCIACAO_SEM_CORRESPONDENTE' },
-		})
+		for (const negociacaoId of [semDono.id.value, env.n.id.value])
+			expect(await chamar('/processos-caixa', { negociacaoId })).toEqual({
+				status: 409,
+				body: { error: 'USE_A_SINALIZACAO' },
+			})
+
+		usuario = correspondente.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(201)
 	})
 
