@@ -1,0 +1,401 @@
+import { etapaDoProcesso, juntar, rotuloDocumento, tituloDoRetorno } from '@shared/notificacao/textos'
+import { BaseError } from '@shared/types/BaseError'
+import { MAXIMO_DA_COPIA_BYTES } from '@titular/enums'
+import type { ApplicationErrors } from '@titular/errors'
+import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
+import { Zip, ZipDeflate } from 'fflate'
+import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib'
+import { injectable } from 'tsyringe-neo'
+import { type ArquivoDaCopia, MontadorDaCopia } from './MontadorDaCopia'
+
+export const NADA_REGISTRADO = 'Nada registrado.'
+
+/**
+ * O que fica de fora, dito no fim do PDF (spec, "Fora da cópia, e por quê"). Sem a nota, a
+ * ausência pareceria esquecimento.
+ */
+export const NOTA_DO_QUE_FICA_DE_FORA =
+	'Fora desta cópia: as notificações internas da equipe, que são mensagens entre funcionários e ' +
+	'cujo conteúdo já aparece em "Registro de ações"; os comentários internos dos seus pedidos; e o ' +
+	'código de notificação dos seus aparelhos, que é técnico e não diz nada sobre você. Os ' +
+	'documentos que você enviou estão no arquivo documentos.zip, que acompanha esta cópia.'
+
+/** DW Imóveis opera em João Pessoa, como no carimbo. */
+const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
+	timeZone: 'America/Fortaleza',
+	dateStyle: 'short',
+	timeStyle: 'short',
+})
+
+const quando = (instante: Date | null): string | null => (instante ? DATA_E_HORA.format(instante) : null)
+
+/** Valor de enum sem rótulo conhecido: `EM_ANALISE` vira "Em analise" — legível, ainda que sem acento. */
+function porExtenso(valor: string): string {
+	const texto = valor.toLowerCase().replaceAll('_', ' ')
+	return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+const TIPO_DO_PEDIDO: Record<string, string> = {
+	COPIA: 'Cópia dos dados',
+	CORRECAO: 'Correção de dados',
+	ELIMINACAO: 'Eliminação de dados',
+	COMPARTILHAMENTO: 'Com quem compartilhamos',
+}
+
+/** Par rótulo-valor; o valor vazio some da linha em vez de escrever "null". */
+const par = (rotulo: string, valor: string | number | null): string | null =>
+	valor === null || valor === '' ? null : `${rotulo}: ${valor}`
+
+/** Um item da seção: as linhas que ele ocupa, a primeira em negrito. */
+type Item = string[]
+
+interface Secao {
+	titulo: string
+	itens: Item[]
+}
+
+/**
+ * As seções, na ordem em que o titular viveu o processo. É uma lista, não um `if` por fonte: a
+ * consulta ao Serasa entra aqui quando chegar (spec, "Consultas ao Serasa").
+ */
+function secoes(d: DadosDoTitular): Secao[] {
+	const c = d.cadastro
+	const limpo = (linhas: (string | null)[]): Item => linhas.filter((l): l is string => l !== null)
+	return [
+		{
+			titulo: 'Cadastro',
+			itens: [
+				limpo([
+					par('Nome', c.nome),
+					par('CPF', c.cpf),
+					par('E-mail', c.email),
+					par('Telefone', c.telefone),
+					par('Endereço', c.endereco),
+					par('Como chegou', porExtenso(c.origem)),
+					par('Desde', quando(c.desde)),
+				]),
+			],
+		},
+		{
+			titulo: 'Jornada no app',
+			itens: d.jornada.map(j =>
+				limpo([
+					porExtenso(j.estado),
+					par('Tipo de renda', j.tipoRenda && porExtenso(j.tipoRenda)),
+					par('Documentos enviados', j.documentosEnviados),
+					par('Desde', quando(j.desde)),
+				]),
+			),
+		},
+		{
+			titulo: 'Acompanhamento comercial',
+			itens: d.lead.map(l =>
+				limpo([
+					porExtenso(l.estado),
+					par('Desde', quando(l.desde)),
+					par('Liberado em', quando(l.liberadoEm)),
+					par('Motivo da liberação', l.motivoLiberacao && porExtenso(l.motivoLiberacao)),
+				]),
+			),
+		},
+		{
+			titulo: 'Interesses',
+			itens: d.interesses.map(i =>
+				limpo([
+					i.imovel,
+					par('Situação', porExtenso(i.estado)),
+					par('Desde', quando(i.desde)),
+					par('Encerrado em', quando(i.encerradoEm)),
+					par('Observação', i.observacao),
+				]),
+			),
+		},
+		{
+			titulo: 'Visitas',
+			itens: d.visitas.map(v =>
+				limpo([
+					juntar(v.imovel, quando(v.inicio)),
+					par('Local', v.local),
+					par('Desfecho', v.desfecho && porExtenso(v.desfecho)),
+					par('Encerrada em', quando(v.encerradaEm)),
+					...v.remarcacoes.map(r => juntar(`Remarcada de ${quando(r.de)} para ${quando(r.para)}`, r.motivo)),
+				]),
+			),
+		},
+		{
+			titulo: 'Negociações',
+			itens: d.negociacoes.map(n =>
+				limpo([
+					n.imovel,
+					par('Etapa', porExtenso(n.etapa)),
+					par('Corretor', n.corretor),
+					par('Correspondente', n.correspondente),
+					par('Desde', quando(n.desde)),
+					par('Encerrada em', quando(n.encerradaEm)),
+					par('Motivo do encerramento', n.motivoEncerramento && porExtenso(n.motivoEncerramento)),
+				]),
+			),
+		},
+		{
+			titulo: 'Financiamento',
+			itens: d.financiamento.map(p =>
+				limpo([
+					`Processo ${etapaDoProcesso(p.etapa)}`,
+					par('Protocolo', p.protocolo),
+					par('Desde', quando(p.desde)),
+					...p.simulacoes.map(
+						s =>
+							`Simulação de ${quando(s.em)}: financiamento de R$ ${s.valorFinanciado}, parcela de R$ ${s.parcela}, ${s.prazoMeses} meses`,
+					),
+					...p.retornos.map(r =>
+						juntar(`${tituloDoRetorno(r.tipo)} em ${quando(r.recebidoEm)}`, r.descricao),
+					),
+				]),
+			),
+		},
+		{
+			titulo: 'Documentos',
+			itens: d.documentos.map(doc =>
+				limpo([
+					rotuloDocumento(doc.tipo),
+					par('Arquivo', doc.nomeArquivo),
+					par('Situação', porExtenso(doc.situacao)),
+					par('Enviado por', porExtenso(doc.origem)),
+					par('Enviado em', quando(doc.enviadoEm)),
+				]),
+			),
+		},
+		{
+			titulo: 'Quem acessou os documentos',
+			itens: [
+				...d.acessosAosDocumentos.map(a =>
+					limpo([
+						juntar(rotuloDocumento(a.documento), porExtenso(a.acao)),
+						par('Quem', a.quem ?? 'Sistema'),
+						par('Quando', quando(a.em)),
+						par('Finalidade', a.finalidade && porExtenso(a.finalidade)),
+					]),
+				),
+				...d.concessoesDeAcesso.map(a =>
+					limpo([
+						'Acesso concedido aos documentos',
+						par('A quem', a.quem),
+						par('Motivo', a.motivo),
+						par('Até', quando(a.ate)),
+					]),
+				),
+			],
+		},
+		{
+			titulo: 'Registro de ações',
+			itens: d.registroDeAcoes.map(a =>
+				limpo([
+					porExtenso(a.acao),
+					par('Quem', juntar(a.quem ?? 'Sistema', a.papel && porExtenso(a.papel))),
+					par('Quando', quando(a.em)),
+				]),
+			),
+		},
+		{
+			titulo: 'Aparelhos',
+			itens: d.aparelhos.map(a =>
+				limpo([porExtenso(a.plataforma), par('Registrado em', quando(a.registradoEm))]),
+			),
+		},
+		{
+			titulo: 'Pedidos sobre seus dados',
+			itens: d.pedidos.map(p =>
+				limpo([
+					TIPO_DO_PEDIDO[p.tipo] ?? porExtenso(p.tipo),
+					par('Situação', porExtenso(p.estado)),
+					par('Recebido em', quando(p.recebidoEm)),
+					...p.respostas.map(r => `Resposta de ${quando(r.em)}: ${r.texto}`),
+				]),
+			),
+		},
+	]
+}
+
+const A4: [number, number] = [595, 842]
+const MARGEM = 48
+const LARGURA_UTIL = A4[0] - MARGEM * 2
+const CORPO = 9.5
+const ENTRELINHA = 13
+const PRETO = rgb(0.1, 0.1, 0.1)
+const CINZA = rgb(0.4, 0.4, 0.4)
+
+/**
+ * Página e cursor. `linha` quebra por largura e pula de página sozinha — é o renderizador de texto
+ * simples que a spec pede, sem tabela nem layout.
+ */
+class Folha {
+	private pagina: PDFPage
+	private y = 0
+	private readonly conjuntos = new Map<PDFFont, Set<number>>()
+
+	constructor(
+		private readonly documento: PDFDocument,
+		private readonly fonte: PDFFont,
+		private readonly negrito: PDFFont,
+	) {
+		this.pagina = this.novaPagina()
+	}
+
+	private novaPagina(): PDFPage {
+		this.pagina = this.documento.addPage(A4)
+		this.y = A4[1] - MARGEM
+		return this.pagina
+	}
+
+	/**
+	 * A Helvetica padrão só desenha o que o WinAnsi tem; um emoji no nome ou na observação
+	 * derrubaria a cópia inteira. O que ela não sabe desenhar vira `?`.
+	 */
+	private desenhavel(texto: string, fonte: PDFFont): string {
+		const conhecidos = this.caracteres(fonte)
+		return Array.from(texto.replace(/\s+/g, ' '))
+			.map(caractere => (conhecidos.has(caractere.codePointAt(0) ?? 0) ? caractere : '?'))
+			.join('')
+	}
+
+	private caracteres(fonte: PDFFont): Set<number> {
+		const conhecido = this.conjuntos.get(fonte)
+		if (conhecido) return conhecido
+		const novo = new Set(fonte.getCharacterSet())
+		this.conjuntos.set(fonte, novo)
+		return novo
+	}
+
+	private quebrar(texto: string, fonte: PDFFont, tamanho: number): string[] {
+		const linhas: string[] = []
+		let atual = ''
+		for (const palavra of texto.split(' ')) {
+			const tentativa = atual ? `${atual} ${palavra}` : palavra
+			if (fonte.widthOfTextAtSize(tentativa, tamanho) <= LARGURA_UTIL) {
+				atual = tentativa
+				continue
+			}
+			if (atual) linhas.push(atual)
+			// Palavra maior que a linha (um UUID, um e-mail longo) é cortada por caractere.
+			atual = ''
+			for (const caractere of palavra) {
+				if (atual && fonte.widthOfTextAtSize(atual + caractere, tamanho) > LARGURA_UTIL) {
+					linhas.push(atual)
+					atual = ''
+				}
+				atual += caractere
+			}
+		}
+		if (atual) linhas.push(atual)
+		return linhas
+	}
+
+	linha(texto: string, opcoes: { negrito?: boolean; tamanho?: number; cor?: typeof PRETO } = {}): void {
+		const fonte = opcoes.negrito ? this.negrito : this.fonte
+		const tamanho = opcoes.tamanho ?? CORPO
+		const altura = Math.max(ENTRELINHA, tamanho * 1.35)
+		for (const pedaco of this.quebrar(this.desenhavel(texto, fonte), fonte, tamanho)) {
+			if (this.y - altura < MARGEM) this.novaPagina()
+			this.y -= altura
+			this.pagina.drawText(pedaco, {
+				x: MARGEM,
+				y: this.y,
+				size: tamanho,
+				font: fonte,
+				color: opcoes.cor ?? PRETO,
+			})
+		}
+	}
+
+	espaco(pontos: number): void {
+		this.y -= pontos
+	}
+}
+
+/**
+ * O `dados.pdf` com `pdf-lib` e o `documentos.zip` com `fflate` em streaming (`Zip` + `ZipDeflate`).
+ */
+@injectable()
+export class PdfLibMontadorDaCopia extends MontadorDaCopia {
+	async pdf(dados: DadosDoTitular, geradoEm: Date): Promise<Uint8Array> {
+		const documento = await PDFDocument.create()
+		documento.setTitle('Cópia dos seus dados — DW Imóveis')
+		documento.setCreationDate(geradoEm)
+		const folha = new Folha(
+			documento,
+			await documento.embedFont(StandardFonts.Helvetica),
+			await documento.embedFont(StandardFonts.HelveticaBold),
+		)
+
+		folha.linha('Cópia dos seus dados', { negrito: true, tamanho: 18 })
+		folha.linha(`DW Imóveis · gerada em ${quando(geradoEm)}`, { cor: CINZA })
+		folha.espaco(8)
+
+		for (const secao of secoes(dados)) {
+			folha.espaco(10)
+			folha.linha(secao.titulo, { negrito: true, tamanho: 12.5 })
+			folha.espaco(2)
+			if (secao.itens.length === 0) folha.linha(NADA_REGISTRADO, { cor: CINZA })
+			for (const [indice, item] of secao.itens.entries()) {
+				if (indice > 0) folha.espaco(5)
+				for (const [n, texto] of item.entries()) folha.linha(texto, { negrito: n === 0 && item.length > 1 })
+			}
+		}
+
+		folha.espaco(16)
+		folha.linha(NOTA_DO_QUE_FICA_DE_FORA, { cor: CINZA, tamanho: 8.5 })
+
+		return documento.save()
+	}
+
+	zip(arquivos: AsyncIterable<ArquivoDaCopia>, limite = MAXIMO_DA_COPIA_BYTES): ReadableStream<Uint8Array> {
+		const iterador = arquivos[Symbol.asyncIterator]()
+		let prontos: Uint8Array[] = []
+		let total = 0
+		let terminou = false
+		// Objeto, e não `let`: o TS estreitaria um `let` a `null` dentro do `pull`.
+		const estado: { falha: Error | null } = { falha: null }
+		// `ZipDeflate` é síncrono: o `push` de um arquivo já entrega os pedaços compactados aqui.
+		const zip = new Zip((erro, pedaco, final) => {
+			if (erro) {
+				estado.falha = erro
+				return
+			}
+			prontos.push(pedaco)
+			total += pedaco.byteLength
+			if (final) terminou = true
+		})
+
+		return new ReadableStream<Uint8Array>({
+			async pull(controle) {
+				while (prontos.length === 0 && !terminou && !estado.falha) {
+					const proximo = await iterador.next()
+					if (proximo.done) {
+						zip.end()
+						break
+					}
+					const entrada = new ZipDeflate(proximo.value.nome, { level: 6 })
+					zip.add(entrada)
+					entrada.push(proximo.value.bytes, true)
+					if (total > limite) break
+				}
+				if (estado.falha) {
+					controle.error(estado.falha)
+					return
+				}
+				if (total > limite) {
+					await iterador.return?.()
+					controle.error(new BaseError<ApplicationErrors>('COPIA_GRANDE_DEMAIS', { limite }))
+					return
+				}
+				for (const pedaco of prontos) controle.enqueue(pedaco)
+				prontos = []
+				if (terminou) controle.close()
+			},
+			async cancel() {
+				zip.terminate()
+				await iterador.return?.()
+			},
+		})
+	}
+}

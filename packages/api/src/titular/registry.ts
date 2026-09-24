@@ -1,5 +1,5 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { RespostaAoTitular } from './objects'
+import { MockMontadorDaCopia, MontadorDaCopia, PdfLibMontadorDaCopia, RespostaAoTitular } from './objects'
 import {
 	DrizzleLeiturasDaCopia,
 	DrizzlePedidoDoTitularRepository,
@@ -38,10 +38,19 @@ const usecases: InstanceRegistry['mock'] = [
 
 /** Só os tokens deste módulo; cliente, negociação e e-mail vêm dos registries de origem. */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: PedidoDoTitularRepository, instance: MockPedidoDoTitularRepository }, ...usecases],
-	integration: [
-		{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository },
+	mock: [
+		{ token: PedidoDoTitularRepository, instance: MockPedidoDoTitularRepository },
+		{ token: MontadorDaCopia, instance: MockMontadorDaCopia },
 		...usecases,
 	],
-	real: [{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository }, ...usecases],
+	integration: [
+		{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository },
+		{ token: MontadorDaCopia, instance: PdfLibMontadorDaCopia },
+		...usecases,
+	],
+	real: [
+		{ token: PedidoDoTitularRepository, instance: DrizzlePedidoDoTitularRepository },
+		{ token: MontadorDaCopia, instance: PdfLibMontadorDaCopia },
+		...usecases,
+	],
 }
