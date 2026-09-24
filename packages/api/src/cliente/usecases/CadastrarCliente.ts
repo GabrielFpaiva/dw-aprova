@@ -1,5 +1,6 @@
 import { Cliente } from '@cliente/entities'
 import type { ApplicationErrors } from '@cliente/errors'
+import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
@@ -9,6 +10,7 @@ import { ConsultarCredito } from '@credito/usecases'
 import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
+import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConsultaCreditoProvider } from '@shared/credito'
@@ -54,8 +56,9 @@ export const CadastrarClienteOutputSchema = z.object({
  *
  * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, devolve o cliente que já
  * existe sem erro (resposta diferente diria de fora quem é cliente) e emite o token da jornada. Aqui
- * quem cadastra é alguém da equipe: CPF repetido **é** erro (`CLIENTE_JA_CADASTRADO`, o estado
- * "CPF já cadastrado" da tela), e nenhum token do app sai para o Hub.
+ * quem cadastra é alguém da equipe: CPF repetido **é** erro, e nenhum token do app sai para o Hub.
+ * O erro tem o alcance de quem cadastra (`cpfJaCadastrado`): da carteira dele, `CLIENTE_JA_CADASTRADO`
+ * com o id, e a tela abre o cliente (A14.1); de outra, `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum.
  *
  * O CPF repetido é decidido pelo `insertOrFind`, na mesma operação que insere: dois cadastros
  * simultâneos do mesmo CPF não passam os dois pela consulta e caem na unicidade do banco.
@@ -101,9 +104,8 @@ export class CadastrarCliente extends Handler<
 		if (!responsavel || !responsavel.ativo || responsavel.papel !== Papel.CORRETOR) {
 			throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
 		}
-		if (await this.clientes.findByCpf(input.cpf)) {
-			throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
-		}
+		const existente = await this.clientes.findByCpf(input.cpf)
+		if (existente) throw this.cpfJaCadastrado(existente, ctx)
 		if (this.bureau.configurado && !input.consentimento) {
 			throw new BaseError<ApplicationErrors>('CONSENTIMENTO_OBRIGATORIO')
 		}
@@ -121,9 +123,7 @@ export class CadastrarCliente extends Handler<
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
-			if (gravado.id.value !== novo.id.value) {
-				throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
-			}
+			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)
 
 			// O Hub vira outra entrada da mesma jornada: mesmo passo do app, na mesma transação.
 			await this.iniciarJornada.execute({ clienteId: novo.id.value }, { ...ctx, tx })
@@ -158,9 +158,7 @@ export class CadastrarCliente extends Handler<
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
-			if (gravado.id.value !== novo.id.value) {
-				throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
-			}
+			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)
 
 			await this.auditar(tx, ctx, {
 				entidade: 'cliente',
@@ -170,6 +168,28 @@ export class CadastrarCliente extends Handler<
 			})
 			return { clienteId: novo.id.value, resultado: null, leadId: null }
 		})
+	}
+
+	/**
+	 * O CPF repetido, com o alcance de quem cadastra (fase 1C da spec
+	 * `2026-09-23-hub-sem-admin-design.md`, estado A14.1).
+	 *
+	 * A pergunta é de carteira: os papéis deste usecase são o administrador (`TODOS`) e o corretor
+	 * (`CARTEIRA`), e `alcanca` responde exatamente isso, com o cliente já na mão. O
+	 * `findNoEscopo` do repositório existe para o correspondente, que alcança pela negociação e não
+	 * cadastra.
+	 *
+	 * No alcance, o 409 leva o id em `publicDetails` e a tela abre o cliente. Fora dele (cliente de
+	 * outro corretor, ou ainda sem corretor), o 409 diz só que o CPF já é cliente. Isso quem cadastra
+	 * já sabia antes desta fase; o que não sai é id, nome, corretor ou etapa.
+	 */
+	private cpfJaCadastrado(existente: Cliente, ctx: ExecutionContext): BaseError<ApplicationErrors> {
+		if (alcanca(escopoDe(ctx.usuario as AuthenticatedUser), existente.corretorId?.value ?? null)) {
+			return new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO', undefined, {
+				clienteId: existente.id.value,
+			})
+		}
+		return new BaseError<ApplicationErrors>('CLIENTE_FORA_DA_CARTEIRA')
 	}
 
 	/**
