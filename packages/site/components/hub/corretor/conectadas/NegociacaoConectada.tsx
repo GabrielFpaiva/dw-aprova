@@ -2,11 +2,14 @@
 
 import { CircleArrowRight } from 'lucide-react'
 import { useState } from 'react'
-import { useLeitura } from '@/lib/hub/api'
+import { acoesDaNegociacao, type EtapaDaNegociacao } from '@/lib/hub/acoesDaNegociacao'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
+import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
 import type { AbaDaNegociacao } from '../Negociacao'
 import { NegociacaoDoCorretor } from '../Negociacao'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -24,10 +27,15 @@ interface NegociacaoLida {
 		situacao: keyof typeof SITUACAO_NEGOCIACAO
 		iniciadaEm: Date
 	}
+	/** A etapa crua: os botões dependem dela, e a `situacao` some sob um pedido antigo. */
+	etapa: EtapaDaNegociacao
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 	jornada: Passo[]
 	solicitacao: { tipo: 'TROCA_DE_UNIDADE' | 'CANCELAMENTO' } | null
 	unidade: { empreendimento: string; bloco: string; numero: string }
 	financiamento: {
+		processoId: string
 		correspondente: string | null
 		etapa: EtapaBancaria
 		parcelaEstimada: string | null
@@ -49,10 +57,49 @@ const TITULO: Record<string, string> = {
 	IMOVEL_ENTREGUE: 'Imóvel entregue',
 }
 
+type Aberto = 'trocar' | 'cancelar' | 'avisar' | null
+
 /** B08 ligada à API. */
 export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: string; id: string }) {
 	const [aba, setAba] = useState<AbaDaNegociacao>('JORNADA')
 	const leitura = useLeitura<NegociacaoLida>(`/hub/corretor/negociacoes/${id}`)
+	const [aberto, setAberto] = useState<Aberto>(null)
+	const [motivo, setMotivo] = useState('')
+	const [enviando, setEnviando] = useState(false)
+	const [erro, setErro] = useState<string | undefined>()
+	const [empreendimentoId, setEmpreendimentoId] = useState<string | null>(null)
+	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
+	/** As rotas que o corretor já lê (B10), só com o diálogo da troca aberto. */
+	const empreendimentos = useLeitura<{ empreendimentos: { id: string; nome: string; publicado: boolean }[] }>(
+		aberto === 'trocar' ? '/hub/admin/imoveis' : null,
+	)
+	const unidades = useLeitura<{ unidades: { id: string; bloco: string; numero: string }[] }>(
+		aberto === 'trocar' && empreendimentoId
+			? `/hub/admin/imoveis/${empreendimentoId}?estado=DISPONIVEL`
+			: null,
+	)
+
+	function abrir(qual: Exclude<Aberto, null>) {
+		setAberto(qual)
+		setMotivo('')
+		setErro(undefined)
+		setEmpreendimentoId(null)
+		setUnidadeNovaId(null)
+	}
+
+	async function enviar(caminho: string, corpo: Record<string, string>) {
+		setEnviando(true)
+		setErro(undefined)
+		try {
+			await chamarApi(caminho, { metodo: 'POST', corpo })
+			setAberto(null)
+			leitura.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErro(e))
+		} finally {
+			setEnviando(false)
+		}
+	}
 	const navbar = {
 		ativa: 'negociacoes' as const,
 		iniciais,
@@ -62,7 +109,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
-	const { negociacao, jornada, financiamento, pendencia } = leitura.dados
+	const { negociacao, jornada, financiamento, pendencia, telefone } = leitura.dados
 	const agora = new Date()
 	const situacao = SITUACAO_NEGOCIACAO[negociacao.situacao]
 
@@ -71,6 +118,54 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 		detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
 		estado: p.estado,
 	}))
+
+	const subtitulo = `${negociacao.cliente} · ${negociacao.unidade}`
+	const comMotivo = {
+		subtitulo,
+		motivo,
+		enviando,
+		erro,
+		aoMudarMotivo: setMotivo,
+		aoVoltar: () => setAberto(null),
+	}
+	const dialogo =
+		aberto === 'trocar' ? (
+			<TrocarUnidade
+				{...comMotivo}
+				subtitulo={`Hoje: ${negociacao.unidade}`}
+				empreendimentos={
+					empreendimentos.estado === 'pronta'
+						? empreendimentos.dados.empreendimentos.filter(e => e.publicado)
+						: []
+				}
+				empreendimentoId={empreendimentoId}
+				unidades={
+					unidades.estado === 'pronta'
+						? unidades.dados.unidades.map(u => ({ id: u.id, rotulo: `${u.bloco} · ${u.numero}` }))
+						: []
+				}
+				unidadeNovaId={unidadeNovaId}
+				aoEscolherEmpreendimento={escolhido => {
+					setEmpreendimentoId(escolhido || null)
+					setUnidadeNovaId(null)
+				}}
+				aoEscolherUnidade={escolhida => setUnidadeNovaId(escolhida || null)}
+				aoConfirmar={() =>
+					unidadeNovaId &&
+					enviar(`/negociacoes/${id}/troca-de-unidade`, { unidadeNovaId, motivo: motivo.trim() })
+				}
+			/>
+		) : aberto === 'cancelar' ? (
+			<CancelarNegociacao
+				{...comMotivo}
+				aoConfirmar={() => enviar(`/negociacoes/${id}/cancelamento`, { motivo: motivo.trim() })}
+			/>
+		) : aberto === 'avisar' ? (
+			<AvisarDesistencia
+				{...comMotivo}
+				aoConfirmar={() => enviar(`/negociacoes/${id}/aviso-de-desistencia`, { motivo: motivo.trim() })}
+			/>
+		) : null
 
 	return (
 		<NegociacaoDoCorretor
@@ -111,15 +206,13 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 						}
 					: null
 			}
-			/**
-			 * Desligado sempre, por ora. Troca e cancelamento não são mais pedido ao admin: são diretos,
-			 * por `TrocarUnidade` (`POST /negociacoes/:id/troca-de-unidade`) e `CancelarNegociacao`
-			 * (`POST /negociacoes/:id/cancelamento`), e `AbrirSolicitacao` só abre liberação de acesso.
-			 * Os dois exigem motivo (e a troca, a unidade nova), e o pen não desenhou esse diálogo em
-			 * nenhuma das treze telas do corretor — lacuna 8 da spec. Com pedido antigo de troca ou
-			 * cancelamento ainda pendente, o domínio recusa a ação direta de qualquer forma.
-			 */
-			podePedir={false}
+			acoes={acoesDaNegociacao(leitura.dados)}
+			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
+			telefone={telefone}
+			aoTrocar={() => abrir('trocar')}
+			aoCancelar={() => abrir('cancelar')}
+			aoAvisarDesistencia={() => abrir('avisar')}
+			dialogo={dialogo}
 			aoTrocarAba={setAba}
 			aoAnexar={() => {
 				window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`

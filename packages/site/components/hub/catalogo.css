@@ -2191,6 +2191,28 @@ button.dwhub-painel-acao {
 	padding-top: 159px;
 }
 
+/* B08.1 · Trocar unidade (TEUzt, deytM): o diálogo com o par de seletores. */
+.dwhub-fundo-escurecido[data-topo="204"] {
+	padding-top: 204px;
+}
+
+/* B08.2/B08.3 · Cancelar negociação e avisar o Dono (p0kEt, eBU2G). */
+.dwhub-fundo-escurecido[data-topo="251"] {
+	padding-top: 251px;
+}
+
+/* B04 · CONTATO (GEpDd): o WhatsApp da linha, ícone 17 e texto 14 verdes. */
+.dwhub-link-whatsapp {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	color: var(--green-dark);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
 /* A regra do topo em tom de alerta (B07 · Aviso) */
 .dwhub-regra[data-tom="warn"] {
 	background: var(--warn-soft);

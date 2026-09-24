@@ -111,14 +111,22 @@ export type Leitura<T> =
 	| { estado: 'erro'; erro: Error }
 	| { estado: 'pronta'; dados: T }
 
-/** Lê uma rota do Hub e devolve o estado da leitura, com `recarregar` para depois de uma ação. */
-export function useLeitura<T>(caminho: string): Leitura<T> & { recarregar: () => void } {
+/**
+ * Lê uma rota do Hub e devolve o estado da leitura, com `recarregar` para depois de uma ação.
+ * Caminho `null` não lê nada e fica em `carregando` — a leitura que só existe com um diálogo aberto
+ * (as unidades da troca, na B08).
+ */
+export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => void } {
 	const [leitura, setLeitura] = useState<Leitura<T>>({ estado: 'carregando' })
 	const [versao, setVersao] = useState(0)
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `versao` é o gatilho do `recarregar` — mudar ela é o que refaz a leitura
 	useEffect(() => {
 		let cancelado = false
+		if (caminho === null) {
+			setLeitura({ estado: 'carregando' })
+			return
+		}
 		setLeitura(anterior => (anterior.estado === 'pronta' ? anterior : { estado: 'carregando' }))
 		chamarApi<T>(caminho)
 			.then(dados => !cancelado && setLeitura({ estado: 'pronta', dados }))
