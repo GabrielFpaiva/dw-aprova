@@ -14,13 +14,26 @@ import { z } from 'zod'
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	identificar_cliente: z.object({ novo: z.boolean() }),
-	cadastrar_cliente: z.object({ corretorId: z.string() }),
+	/**
+	 * `consentimento` como veio no cadastro. Só é exigido com bureau configurado (decisão B, até a
+	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
+	 */
+	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean() }),
 	iniciar_jornada: z.object({}),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
 	registrar_contato: z.object({ estado: z.string() }),
-	liberar_continuacao: z.object({ motivo: z.string() }),
+	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` com a consulta esgotada, sem resposta do bureau. */
+	liberar_continuacao: z.object({ motivo: z.string(), semConsulta: z.boolean().optional() }),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
+	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
+	aplicar_resultado_de_credito: z.object({
+		resultado: z.string(),
+		reconsulta: z.boolean(),
+		aplicado: z.boolean(),
+		leadId: z.string().nullable(),
+	}),
 	// interesse
 	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),

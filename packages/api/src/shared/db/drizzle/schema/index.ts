@@ -1,6 +1,7 @@
 export * from './acessoNegado'
 export * from './auditoria'
 export * from './cliente'
+export * from './credito'
 export * from './dispositivo'
 export * from './documento'
 export * from './equipe'

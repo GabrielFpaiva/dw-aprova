@@ -133,6 +133,25 @@ describe('Jornada', () => {
 		})
 	})
 
+	describe('liberação sem consulta', () => {
+		it('vai de CPF_INFORMADO para PODE_CONTINUAR', () => {
+			const j = novaJornada()
+			j.liberadaSemConsulta()
+
+			expect(j.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+		})
+
+		it('só a partir de CPF_INFORMADO: não serve para o bloqueio nem para quem já andou', () => {
+			const bloqueada = novaJornada()
+			bloqueada.serasaBloqueou()
+			expect(() => bloqueada.liberadaSemConsulta()).toThrow(BaseError)
+
+			const liberada = novaJornada()
+			liberada.serasaLiberou()
+			expect(() => liberada.liberadaSemConsulta()).toThrow(BaseError)
+		})
+	})
+
 	describe('confirmação de identidade', () => {
 		it('vai de PODE_CONTINUAR para DOCUMENTO_ENVIADO', () => {
 			const j = novaJornada()

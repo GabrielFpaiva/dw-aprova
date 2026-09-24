@@ -14,7 +14,7 @@ import { z } from 'zod'
 
 /**
  * O formato da `G04`: um liga/desliga por tipo e a frequência. `z.record` com chave enum exige os
- * sete tipos configuráveis (`AVISO_LGPD` é obrigatório e fica fora) — a tela sempre manda a lista inteira, e o que faltasse seria desligado sem querer.
+ * oito tipos configuráveis (`AVISO_LGPD` é obrigatório e fica fora) — a tela sempre manda a lista inteira, e o que faltasse seria desligado sem querer.
  */
 export const PreferenciasSchema = z.object({
 	emailPorTipo: z.record(z.enum(TIPOS_COM_PREFERENCIA), z.boolean()),

@@ -204,6 +204,20 @@
       "when": 1790226910720,
       "tag": "0028_evento_pedido_titular_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790235601870,
+      "tag": "0029_consulta_de_credito",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1790235615698,
+      "tag": "0030_cron_reconsulta_de_credito",
+      "breakpoints": true
     }
   ]
 }

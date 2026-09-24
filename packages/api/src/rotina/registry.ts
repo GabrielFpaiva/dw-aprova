@@ -5,6 +5,7 @@ import { Candidatos, DrizzleCandidatos } from './repositories'
 import {
 	EnviarLembreteDeVisita,
 	RecolherAnexoAbandonado,
+	ReconsultarCreditoPendente,
 	RodarLembretes,
 	RodarReenvio,
 	RodarRotinaDiaria,
@@ -25,6 +26,7 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: RecolherAnexoAbandonado, instance: RecolherAnexoAbandonado },
 	{ token: EnviarLembreteDeVisita, instance: EnviarLembreteDeVisita },
 	{ token: RodarLembretes, instance: RodarLembretes },
+	{ token: ReconsultarCreditoPendente, instance: ReconsultarCreditoPendente },
 	{ token: RodarRotinaDiaria, instance: RodarRotinaDiaria },
 	{ token: RodarReenvio, instance: RodarReenvio },
 ]

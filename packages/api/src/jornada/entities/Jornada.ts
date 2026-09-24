@@ -198,6 +198,22 @@ export class Jornada extends AggregateRoot {
 		this.transicionar(EstadoJornada.PODE_CONTINUAR)
 	}
 
+	/**
+	 * O corretor destravou na mão um cliente cuja consulta de crédito nunca respondeu: o bureau
+	 * falhou até o teto de tentativas, e a jornada ficou em `CPF_INFORMADO` sem ninguém para tirá-la
+	 * de lá. Só a partir de `CPF_INFORMADO`, e só pelo `LiberarContinuacao`, que confere a consulta
+	 * esgotada e exige o motivo no lead.
+	 *
+	 * Método à parte, e não `liberadaPeloCorretor()` aceitando mais uma origem: aquele é a volta de
+	 * um bloqueio do bureau, este é seguir sem resposta dele — a auditoria registra a diferença.
+	 */
+	liberadaSemConsulta(): void {
+		if (this.estadoAtual !== EstadoJornada.CPF_INFORMADO) {
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		}
+		this.transicionar(EstadoJornada.PODE_CONTINUAR)
+	}
+
 	documentoEnviado(): void {
 		this.transicionar(EstadoJornada.DOCUMENTO_ENVIADO)
 	}

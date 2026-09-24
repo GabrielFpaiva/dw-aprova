@@ -14,3 +14,5 @@ export type ApplicationErrors =
 	| 'CORRETOR_INVALIDO'
 	/** O corretor tentou cadastrar na carteira de outro; isso é redistribuição, do administrador. */
 	| 'CORRETOR_DE_OUTRA_CARTEIRA'
+	/** Com o bureau configurado, o cadastro consulta o crédito, e isso exige a confirmação da tela. */
+	| 'CONSENTIMENTO_OBRIGATORIO'

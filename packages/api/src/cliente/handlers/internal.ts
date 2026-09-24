@@ -8,7 +8,12 @@ import type { RouteRegistrar } from '@shared/http/App'
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/clientes', CadastrarCliente, {
 		status: 201,
-		erros: { CLIENTE_JA_CADASTRADO: 409, CORRETOR_INVALIDO: 422, CORRETOR_DE_OUTRA_CARTEIRA: 403 },
+		erros: {
+			CLIENTE_JA_CADASTRADO: 409,
+			CORRETOR_INVALIDO: 422,
+			CORRETOR_DE_OUTRA_CARTEIRA: 403,
+			CONSENTIMENTO_OBRIGATORIO: 422,
+		},
 	})
 	rota.get('/clientes', ListarClientes)
 	rota.get('/clientes/:id', ObterCliente, {

@@ -2,9 +2,16 @@ import { Cliente } from '@cliente/entities'
 import type { ApplicationErrors } from '@cliente/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+import { ResultadoConsulta } from '@credito/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultarCredito } from '@credito/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaCreditoProvider } from '@shared/credito'
 import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -20,9 +27,26 @@ export const CadastrarClienteInputSchema = z.object({
 	email: EmailSchema,
 	/** Obrigatório para o administrador; o corretor, se não mandar, cadastra na própria carteira. */
 	corretorId: z.uuid().optional(),
+	/**
+	 * A confirmação da tela: quem está na frente do corretor autorizou a consulta de crédito. É a
+	 * base legal presencial, e o valor fica gravado com a consulta e na auditoria.
+	 *
+	 * Opcional no schema porque só é exigida com o bureau configurado (`CONSENTIMENTO_OBRIGATORIO`):
+	 * a caixa de confirmação da A14 chega com a task da tela (86e3cugk4), e até lá o site não a manda.
+	 * Sem bureau não há consulta, e o cadastro segue como antes, gravando o consentimento quando vier.
+	 */
+	consentimento: z.literal(true).optional(),
 })
 
-export const CadastrarClienteOutputSchema = z.object({ clienteId: z.string() })
+export const CadastrarClienteOutputSchema = z.object({
+	clienteId: z.string(),
+	/**
+	 * O desfecho que a tela mostra: liberado, bloqueado (com lead) ou pendente (`FALHOU`).
+	 * `null` é pendente de bureau: a consulta não está configurada, e o cliente nasce sem jornada.
+	 */
+	resultado: z.enum(ResultadoConsulta).nullable(),
+	leadId: z.string().nullable(),
+})
 
 /**
  * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail e
@@ -36,19 +60,16 @@ export const CadastrarClienteOutputSchema = z.object({ clienteId: z.string() })
  * O CPF repetido é decidido pelo `insertOrFind`, na mesma operação que insere: dois cadastros
  * simultâneos do mesmo CPF não passam os dois pela consulta e caem na unicidade do banco.
  *
- * ## A consulta de crédito entra aqui (task 86e3cu3de)
+ * O cadastro consulta o crédito (`ConsultarCredito`, fora da transação), inicia a jornada e aplica o
+ * resultado (`AplicarResultadoDeCredito`). Liberado segue para negociação. Bloqueado nasce com lead,
+ * na carteira do corretor. Sem resposta, o cliente fica em `CPF_INFORMADO` e a rotina reconsulta. O
+ * cliente do Hub passa a ter jornada: o ramo "cliente HUB sem jornada" de `AbrirLead` e
+ * `LiberarContinuacao` fica para quem foi cadastrado antes disto.
  *
- * A spec `2026-09-22-consulta-de-credito-design.md` põe este usecase como a porta do Hub: depois de
- * gravar o cliente, ele inicia a jornada, consulta o Serasa e aplica o resultado. O ponto de entrada
- * está marcado no `handle`, e o que muda em volta é:
- *
- * - **entrada:** mais um campo, a confirmação de consentimento do titular (base legal presencial);
- * - **saída:** além do `clienteId`, o resultado (`LIBERADO` · `BLOQUEADO` · `FALHOU`) e o `leadId`
- *   quando bloqueou — é o que a tela precisa para separar os desfechos (task 86e3cugk4);
- * - **transação:** tudo na mesma; falha de bureau vira linha `FALHOU`, nunca exceção, para o
- *   cadastro não se perder;
- * - **lead:** deixa de ser um botão na tela e passa a nascer do bloqueio, com o corretor do
- *   formulário como dono.
+ * **Sem bureau configurado** (`ConsultaCreditoProvider.configurado`, decisão A do produto): o
+ * cadastro é o de antes da consulta existir — mesmas validações, cliente `HUB` sem jornada e sem
+ * consulta, `resultado: null`. O corretor segue pelo "Abrir lead" manual. O consentimento só é
+ * exigido com o bureau configurado; nos dois modos vai para a auditoria quando vier.
  */
 @injectable()
 export class CadastrarCliente extends Handler<
@@ -64,6 +85,10 @@ export class CadastrarCliente extends Handler<
 	constructor(
 		private readonly clientes: ClienteRepository,
 		private readonly usuarios: UsuarioRepository,
+		private readonly consultarCredito: ConsultarCredito,
+		private readonly iniciarJornada: IniciarJornada,
+		private readonly aplicarResultado: AplicarResultadoDeCredito,
+		private readonly bureau: ConsultaCreditoProvider,
 	) {
 		super()
 	}
@@ -71,12 +96,27 @@ export class CadastrarCliente extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const corretorId = this.corretorResponsavel(input.corretorId, ctx)
 
-		return this.withTransaction(ctx, async tx => {
-			const responsavel = await this.usuarios.findById(corretorId, tx)
-			if (!responsavel || !responsavel.ativo || responsavel.papel !== Papel.CORRETOR) {
-				throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
-			}
+		// Tudo o que recusa o formulário vem antes do bureau: consulta recusada depois ainda é cobrada.
+		const responsavel = await this.usuarios.findById(corretorId)
+		if (!responsavel || !responsavel.ativo || responsavel.papel !== Papel.CORRETOR) {
+			throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
+		}
+		if (await this.clientes.findByCpf(input.cpf)) {
+			throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
+		}
+		if (this.bureau.configurado && !input.consentimento) {
+			throw new BaseError<ApplicationErrors>('CONSENTIMENTO_OBRIGATORIO')
+		}
 
+		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, corretorId, ctx)
+
+		/**
+		 * A chamada de rede fica fora da transação do cadastro, e a consulta grava a própria linha.
+		 * Se o cadastro cair depois (a corrida do CPF), a consulta paga fica reusável pela janela.
+		 */
+		const consulta = await this.consultarCredito.execute({ cpf: input.cpf, consentimento: true }, ctx)
+
+		return this.withTransaction(ctx, async tx => {
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
@@ -85,34 +125,50 @@ export class CadastrarCliente extends Handler<
 				throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
 			}
 
-			/**
-			 * ⬇ A consulta de crédito entra **aqui**, com o cliente já gravado e dentro da mesma
-			 * transação (task 86e3cu3de):
-			 *
-			 * ```ts
-			 * await this.iniciarJornada.execute({ clienteId: novo.id.value }, { ...ctx, tx })
-			 * const resultado = await this.consultarCredito.execute(
-			 *   { cpf: input.cpf, clienteId: novo.id.value, consentimento: input.consentimento },
-			 *   { ...ctx, tx },
-			 * )
-			 * await this.aplicarResultado.execute(
-			 *   { clienteId: novo.id.value, resultado, corretorId },
-			 *   { ...ctx, tx },
-			 * )
-			 * ```
-			 *
-			 * Antes do `auditar`: o evento do cadastro é o desta ação, e os da jornada e do lead saem
-			 * dos usecases deles, cada um com o seu.
-			 */
+			// O Hub vira outra entrada da mesma jornada: mesmo passo do app, na mesma transação.
+			await this.iniciarJornada.execute({ clienteId: novo.id.value }, { ...ctx, tx })
+			const aplicado = await this.aplicarResultado.execute(
+				{ clienteId: novo.id.value, resultado: consulta.resultado },
+				{ ...ctx, tx },
+			)
 
 			// Sem CPF, nome, telefone nem e-mail: o cliente já está em `cliente_id`.
 			await this.auditar(tx, ctx, {
 				entidade: 'cliente',
 				entidadeId: novo.id.value,
 				clienteId: novo.id.value,
-				dados: { corretorId },
+				dados: { corretorId, consentimento: input.consentimento === true },
 			})
-			return { clienteId: novo.id.value }
+			return { clienteId: novo.id.value, resultado: consulta.resultado, leadId: aplicado.leadId }
+		})
+	}
+
+	/**
+	 * O cadastro de antes da consulta: sem jornada, para o `manualSemJornada` do `AbrirLead` seguir
+	 * valendo. Iniciar a jornada aqui deixaria o cliente parado em `CPF_INFORMADO` sem ninguém para
+	 * tirá-lo de lá, e o "Abrir lead" recusaria com `JORNADA_NAO_BLOQUEADA`.
+	 */
+	private cadastrarSemConsulta(
+		input: this['input'],
+		corretorId: string,
+		ctx: ExecutionContext,
+	): Promise<this['output']> {
+		return this.withTransaction(ctx, async tx => {
+			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
+			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
+
+			const gravado = await this.clientes.insertOrFind(novo, tx)
+			if (gravado.id.value !== novo.id.value) {
+				throw new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO')
+			}
+
+			await this.auditar(tx, ctx, {
+				entidade: 'cliente',
+				entidadeId: novo.id.value,
+				clienteId: novo.id.value,
+				dados: { corretorId, consentimento: input.consentimento === true },
+			})
+			return { clienteId: novo.id.value, resultado: null, leadId: null }
 		})
 	}
 
