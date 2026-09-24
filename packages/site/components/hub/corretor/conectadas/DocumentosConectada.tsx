@@ -123,9 +123,15 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	const expirado = itens.some(i => i.acesso?.alcanca === false)
 	/**
 	 * A data real em que o acesso desta negociação termina, gravada no encerramento com o prazo da
-	 * G05 daquele instante — nunca um "30 dias" fixo. Nula enquanto a negociação está aberta.
+	 * G05 daquele instante — nunca um "30 dias" fixo. Enquanto algum documento for de negociação
+	 * aberta, o acesso não tem fim marcado e o selo diz isso; a data só aparece quando nenhum for.
 	 */
-	const fimDoAcesso = itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null
+	const temNegociacaoAberta = itens.some(
+		i => i.acesso?.alcanca === true && i.acesso.porque === 'NEGOCIACAO_ABERTA',
+	)
+	const fimDoAcesso = temNegociacaoAberta
+		? null
+		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map(item => {
 		const situacao = situacaoDaLinha(item)
