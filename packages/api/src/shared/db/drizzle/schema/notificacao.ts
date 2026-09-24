@@ -4,8 +4,8 @@ import { eventoAuditoria } from './auditoria'
 import { usuario } from './usuario'
 
 /**
- * Os alertas da central (`G02`). Os sete primeiros têm chave na `G04`; `AVISO_LGPD` é obrigatório;
- * `CONSULTA_DE_CREDITO` nasce do resultado da consulta de crédito.
+ * Os alertas da central (`G02`). Todos têm chave na `G04` menos `AVISO_LGPD`, que é obrigatório.
+ * `CONSULTA_DE_CREDITO` nasce do resultado da consulta de crédito e é desligável como os outros.
  */
 export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	'DOCUMENTO_PARA_REVISAR',
