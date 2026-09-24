@@ -186,8 +186,8 @@ const encerradas = sql.join(
  * A negociação ativa do titular com o processo mais recente dela, o contrato assinado em qualquer
  * negociação, e as pessoas. Sem negociação ativa, o corretor é o da carteira.
  */
-async function situacaoDoTitular(clienteId: string): Promise<SituacaoDoTitularLida> {
-	const { rows } = await db.execute<{
+async function situacaoDoTitular(leitor: Leitor, clienteId: string): Promise<SituacaoDoTitularLida> {
+	const { rows } = await leitor.execute<{
 		negociacao_id: string | null
 		etapa: string | null
 		processo_id: string | null
@@ -250,8 +250,22 @@ function copiaDoPedido(
 	}
 }
 
-export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
-	const { rows } = await db.execute<{
+type Leitor = Pick<typeof db, 'execute'>
+
+/**
+ * O pedido, o histórico e a situação numa transação só de leitura, em `repeatable read`: lidos em
+ * consultas soltas, uma geração da cópia entre elas mostraria a cópia nova com o prazo da antiga — e
+ * ela apareceria expirada (review do Codex no #67).
+ */
+export function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+	return db.transaction(tx => lerDetalhe(tx, agora, id), {
+		isolationLevel: 'repeatable read',
+		accessMode: 'read only',
+	})
+}
+
+async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+	const { rows } = await leitor.execute<{
 		id: string
 		tipo: TipoPedido
 		canal: CanalPedido
@@ -292,7 +306,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 	const p = rows[0]
 	if (!p) return null
 
-	const { rows: eventos } = await db.execute<{
+	const { rows: eventos } = await leitor.execute<{
 		id: string
 		tipo: TipoEventoPedido
 		em: string
@@ -332,7 +346,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
 			negociacaoAtiva: p.negociacao_ativa,
-			situacao: await situacaoDoTitular(p.cliente_id),
+			situacao: await situacaoDoTitular(leitor, p.cliente_id),
 		},
 		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
 		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
