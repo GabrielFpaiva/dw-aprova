@@ -3,6 +3,7 @@
 import { Plus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { ofereceAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
@@ -80,9 +81,10 @@ export function ClienteConectada({
 		<Cliente
 			iniciaisUsuario={iniciais}
 			doCorretor={doCorretor}
-			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela.
+			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
+			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 			aoAbrirNegociacao={
-				doCorretor
+				doCorretor && ofereceAbrirNegociacao(cliente.etapa)
 					? () => {
 							window.location.href = `/dwhub/negociacoes/nova?cliente=${id}`
 						}

@@ -16,6 +16,7 @@ import {
 	UserX,
 } from 'lucide-react'
 import type { QuemCadastra, ValoresDoCadastro } from '@/lib/hub/cadastroDeCliente'
+import { ofereceAbrirLead } from '@/lib/hub/leadDoCadastro'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
@@ -318,12 +319,17 @@ export function NovoCliente(props: NovoClienteProps) {
 								},
 							]
 						: [
-								{
-									titulo: 'Abrir um lead',
-									detalhe: 'Para acompanhar no funil comercial',
-									selo: estado.leadAberto ? ['green', 'Aberto'] : ['green', 'Sugerido'],
-									aoClicar: estado.leadAberto ? undefined : props.aoAbrirLead,
-								},
+								// Liberado ou sem resposta, o `AbrirLead` recusaria: só o cadastro sem consulta tem lead.
+								...(ofereceAbrirLead(estado.credito)
+									? [
+											{
+												titulo: 'Abrir um lead',
+												detalhe: 'Para acompanhar no funil comercial',
+												selo: estado.leadAberto ? ['green', 'Aberto'] : ['green', 'Sugerido'],
+												aoClicar: estado.leadAberto ? undefined : props.aoAbrirLead,
+											} satisfies Passo,
+										]
+									: []),
 								{
 									titulo: 'Registrar um interesse',
 									detalhe: 'Quando o cliente já tem unidade em vista',

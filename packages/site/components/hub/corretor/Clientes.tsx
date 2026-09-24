@@ -55,6 +55,8 @@ export interface ClientesDoCorretorProps {
 	clientes: ClienteDoCorretor[]
 	aoTrocarAba?: (aba: AbaDeClientes) => void
 	aoBuscar?: (texto: string) => void
+	/** O botão da navbar, que leva à B14. */
+	aoNovoCliente?: () => void
 }
 
 /** B04 · Corretor — meus clientes (nHnV7). */
@@ -66,7 +68,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Novo cliente', icone: UserPlus },
+				acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente },
 			}}
 		>
 			<Cabecalho
