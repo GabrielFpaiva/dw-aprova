@@ -586,7 +586,8 @@ export interface FinanciamentoDaNegociacaoLido {
 	entrada: string | null
 	atualizadoEm: Date
 	/** A vigente (`registrada_em desc, id desc`): "Ver PDF" e "Baixar PDF" chamam por ela. */
-	simulacao: { id: string; registradaEm: Date; temPdf: boolean } | null
+	/** `dataSimulacao` (aaaa-mm-dd) é o dia que a Caixa simulou: dá o nome do PDF baixado na B08. */
+	simulacao: { id: string; registradaEm: Date; dataSimulacao: string | null; temPdf: boolean } | null
 }
 
 /** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */

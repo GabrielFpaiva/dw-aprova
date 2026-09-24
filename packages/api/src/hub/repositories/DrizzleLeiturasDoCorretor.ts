@@ -654,14 +654,15 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		simulacao_id: string | null
 		registrada_em: string | null
 		tem_pdf: boolean | null
+		data_simulacao: string | null
 	}>(sql`
 		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada,
-			s.id as simulacao_id, s.registrada_em, s.pdf_chave is not null as tem_pdf
+			s.id as simulacao_id, s.registrada_em, s.pdf_chave is not null as tem_pdf, s.data_simulacao::text as data_simulacao
 		from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			left join usuario u on u.id = n.correspondente_id
 			left join lateral (
-				select s.id, s.registrada_em, s.parcela_estimada, s.entrada, s.pdf_chave from simulacao s
+				select s.id, s.registrada_em, s.parcela_estimada, s.entrada, s.pdf_chave, s.data_simulacao from simulacao s
 				where s.processo_id = p.id order by s.registrada_em desc, s.id desc limit 1
 			) s on true
 		where p.negociacao_id = ${negociacaoId} and p.encerrado_em is null
@@ -709,6 +710,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 						? {
 								id: p.simulacao_id,
 								registradaEm: data(p.registrada_em) as Date,
+								dataSimulacao: p.data_simulacao,
 								temPdf: p.tem_pdf === true,
 							}
 						: null,

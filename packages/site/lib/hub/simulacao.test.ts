@@ -161,15 +161,26 @@ describe('hub · C04 · o que faltou na leitura', () => {
 })
 
 describe('hub · B08 · simulação pronta', () => {
-	const simulacao = { id: 's', registradaEm: new Date('2026-09-20T12:00:00Z'), temPdf: true }
+	const simulacao = {
+		id: 's',
+		registradaEm: new Date('2026-09-24T12:00:00Z'),
+		dataSimulacao: '2026-09-20',
+		temPdf: true,
+	}
 	it('processo em simulação com simulação vigente: pronta', () =>
 		expect(simulacaoPronta({ etapa: 'SIMULACAO', simulacao })).toBe(true))
 	it('sem simulação, ou depois do envio à Caixa, não', () => {
 		expect(simulacaoPronta({ etapa: 'SIMULACAO', simulacao: null })).toBe(false)
 		expect(simulacaoPronta({ etapa: 'DOCUMENTACAO_ENVIADA', simulacao })).toBe(false)
 	})
-	it('o arquivo baixado leva o dia em que a simulação foi registrada, nunca o nome do cliente', () =>
+	/**
+	 * Review do PR #78: o nome é o mesmo que a API dá (`BaixarPdfDaSimulacao`) — o dia em que a Caixa
+	 * simulou, não o dia em que foi lançada no Hub. Nunca o nome do cliente.
+	 */
+	it('o arquivo baixado leva o dia da simulação, como a API', () =>
 		expect(nomeDoPdfDaSimulacao(simulacao)).toBe('simulacao-2026-09-20.pdf'))
+	it('simulação sem data do PDF: o dia do registro, como a API', () =>
+		expect(nomeDoPdfDaSimulacao({ ...simulacao, dataSimulacao: null })).toBe('simulacao-2026-09-24.pdf'))
 })
 
 describe('hub · C04 · o input de arquivo', () => {

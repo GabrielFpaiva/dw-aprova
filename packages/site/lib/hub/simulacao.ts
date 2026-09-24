@@ -358,6 +358,8 @@ export function rotuloDoCampo(chave: string): string {
 export interface SimulacaoNoPainel {
 	id: string
 	registradaEm: Date
+	/** Quando a Caixa simulou (aaaa-mm-dd), lido do PDF; nulo na simulação antiga, sem PDF. */
+	dataSimulacao: string | null
 	temPdf: boolean
 }
 
@@ -371,10 +373,12 @@ export function simulacaoPronta(financiamento: {
 
 /**
  * O nome do arquivo baixado na B08. O `content-disposition` da API não passa pelo CORS, então quem
- * nomeia é a tela — nunca com o nome original, que é o nome do cliente.
+ * nomeia é a tela — nunca com o nome original, que é o nome do cliente. A regra é a mesma do
+ * `BaixarPdfDaSimulacao`: o dia da simulação e, sem ele, o dia do registro.
  */
 export function nomeDoPdfDaSimulacao(simulacao: SimulacaoNoPainel): string {
-	return `simulacao-${simulacao.registradaEm.toISOString().slice(0, 10)}.pdf`
+	const dia = simulacao.dataSimulacao ?? simulacao.registradaEm.toISOString().slice(0, 10)
+	return `simulacao-${dia}.pdf`
 }
 
 /**

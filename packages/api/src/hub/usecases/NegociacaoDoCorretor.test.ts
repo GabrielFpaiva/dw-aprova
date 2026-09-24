@@ -135,6 +135,7 @@ describe('hub · B08 negociação do corretor', () => {
 				registradaPor: CORRESPONDENTE_ID,
 				registradaEm: em,
 				parcelaEstimada: '2000.00',
+				dataSimulacao: '2026-09-18',
 				pdfChave: `simulacao/${processo.id}/${crypto.randomUUID()}.pdf`,
 				pdfTipo: 'application/pdf',
 				pdfTamanhoBytes: 1000,
@@ -150,6 +151,7 @@ describe('hub · B08 negociação do corretor', () => {
 			expect(financiamento?.simulacao).toEqual({
 				id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
 				registradaEm: em,
+				dataSimulacao: '2026-09-18',
 				temPdf: true,
 			})
 			expect(financiamento?.parcelaEstimada).toBe('2000.00')
@@ -157,7 +159,9 @@ describe('hub · B08 negociação do corretor', () => {
 		it('a simulação de antes do PDF: temPdf falso', async () => {
 			const { negociacao, processo } = await emSimulacao()
 			await criarSimulacao({ processoId: processo.id, registradaPor: CORRESPONDENTE_ID })
-			expect((await ler(negociacao.id)).financiamento?.simulacao?.temPdf).toBe(false)
+			const { simulacao } = (await ler(negociacao.id)).financiamento ?? {}
+			expect(simulacao?.temPdf).toBe(false)
+			expect(simulacao?.dataSimulacao).toBeNull()
 		})
 		it('processo sem simulação: simulacao nula', async () => {
 			const { negociacao } = await emSimulacao()
