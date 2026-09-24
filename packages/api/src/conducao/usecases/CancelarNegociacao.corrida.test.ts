@@ -40,6 +40,24 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 			.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa)
 			.execute({ negociacaoId: env.n.id.value }, correspondente)
 
+	/**
+	 * Espera a primeira transação chegar ao portão — ou falhar antes dele. Sem a segunda saída, um
+	 * erro antes do `save` (conexão caída, regra recusando) deixava `noPortao` pendurado para sempre,
+	 * e o teste estourava os 60 s sem dizer por quê.
+	 */
+	const ateOPortao = (noPortao: Promise<void>, primeira: Promise<unknown>) =>
+		Promise.race([
+			noPortao,
+			primeira.then(
+				() => {
+					throw new Error('a primeira transação terminou sem passar pelo portão')
+				},
+				(erro: unknown) => {
+					throw erro
+				},
+			),
+		])
+
 	const portaoNoSave = () => {
 		const gravar = env.ns.save.bind(env.ns)
 		let chegou: () => void = () => {}
@@ -67,7 +85,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		let resultados: PromiseSettledResult<unknown>[] = []
 		try {
 			const cancelamento = cancelar()
-			await p.noPortao
+			await ateOPortao(p.noPortao, cancelamento)
 			const abertura = abrir()
 			await Bun.sleep(200)
 			p.soltar()
@@ -88,7 +106,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		let resultados: PromiseSettledResult<unknown>[] = []
 		try {
 			const abertura = abrir()
-			await p.noPortao
+			await ateOPortao(p.noPortao, abertura)
 			const cancelamento = cancelar()
 			await Bun.sleep(200)
 			p.soltar()
