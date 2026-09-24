@@ -3,6 +3,9 @@ import type { EscopoDeNegociacoes } from '@negociacao/objects'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
+/** De quem são as negociações: o corretor ou o correspondente delas. */
+export type DonoDeNegociacoes = Extract<EscopoDeNegociacoes, { tipo: 'DO_CORRETOR' | 'DO_CORRESPONDENTE' }>
+
 export abstract class NegociacaoRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Negociacao | null>
 
@@ -39,6 +42,17 @@ export abstract class NegociacaoRepository {
 	abstract findIdsDoCorretor(corretorId: string, tx?: Transaction): Promise<string[]>
 
 	abstract findIdsDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<string[]>
+
+	/**
+	 * Os clientes com negociação **ativa** do corretor ou do correspondente, sem paginação — como
+	 * `findIdsDoCorretor`, é o filtro de uma fila, não a fila. Existe para o documento do
+	 * onboarding (sem negociação) entrar na fila de revisão do correspondente e na de correções do
+	 * corretor: sem negociação a comparar, o recorte é pelo cliente. Ativa, e não "qualquer uma",
+	 * pelo mesmo motivo de `EscopoDeClientes` (`ATRIBUIDOS`): acabada a venda, quem trabalhou nela
+	 * não segue com o cliente. O índice único de negociação ativa por cliente garante que não há
+	 * repetição.
+	 */
+	abstract findClienteIdsComNegociacaoAtiva(dono: DonoDeNegociacoes, tx?: Transaction): Promise<string[]>
 
 	abstract save(negociacao: Negociacao, tx?: Transaction): Promise<void>
 }
