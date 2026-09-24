@@ -28,7 +28,7 @@ export class RecusarSolicitacao extends Handler<
 > {
 	readonly name = 'recusar_solicitacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = RecusarSolicitacaoInputSchema
 	readonly outputSchema = RecusarSolicitacaoOutputSchema
 

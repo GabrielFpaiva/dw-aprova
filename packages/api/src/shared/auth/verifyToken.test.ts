@@ -72,7 +72,7 @@ describe('verifyToken', () => {
 			sub: ID,
 			email: 'ana@dwaprova.com.br',
 			papel: Papel.CORRETOR,
-			app_metadata: { papel: Papel.ADMIN_GERAL },
+			app_metadata: { papel: Papel.DONO },
 		})
 
 		expect((await verifyToken(token)).papel).toBe(Papel.CORRETOR)

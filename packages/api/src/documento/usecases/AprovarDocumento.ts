@@ -32,7 +32,7 @@ export class AprovarDocumento extends Handler<
 > {
 	readonly name = 'aprovar_documento'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRESPONDENTE] as const
 	readonly inputSchema = AprovarDocumentoInputSchema
 	readonly outputSchema = AprovarDocumentoOutputSchema
 

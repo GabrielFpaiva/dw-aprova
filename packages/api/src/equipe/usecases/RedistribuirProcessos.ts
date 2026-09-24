@@ -54,7 +54,7 @@ export class RedistribuirProcessos extends Handler<
 > {
 	readonly name = 'redistribuir_processos'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = RedistribuirProcessosInputSchema
 	readonly outputSchema = RedistribuirProcessosOutputSchema
 

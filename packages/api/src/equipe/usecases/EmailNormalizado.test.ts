@@ -39,10 +39,10 @@ describe('e-mail é o mesmo em qualquer caixa', () => {
 			id: randomUUID(),
 			nome: 'Admin',
 			email: `admin-${randomUUID()}@dw.com`,
-			papel: Papel.ADMIN_GERAL,
+			papel: Papel.DONO,
 		})
 		await usuarios.insert(a)
-		admin = { usuario: { id: a.id.value, email: a.email, papel: Papel.ADMIN_GERAL } }
+		admin = { usuario: { id: a.id.value, email: a.email, papel: Papel.DONO } }
 	})
 
 	afterAll(async () => {

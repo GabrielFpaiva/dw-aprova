@@ -145,6 +145,17 @@ describe('revisão de documento', () => {
 		expect((error as BaseError).code).toBe('TRANSICAO_DE_DOCUMENTO_INVALIDA')
 	})
 
+	/** Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"). */
+	it('o Dono não aprova nem devolve', async () => {
+		const dono = {
+			usuario: { id: '2d7c9e14-3b5a-4f8e-9a61-7c2b4d6e8f10', email: 'dono@dw.com', papel: Papel.DONO },
+		}
+		expect(((await tryCatchAsync(() => aprovar(dono))).error as BaseError).code).toBe('NAO_AUTORIZADO')
+		expect(((await tryCatchAsync(() => devolver('ilegível', dono))).error as BaseError).code).toBe(
+			'NAO_AUTORIZADO',
+		)
+	})
+
 	it('o corretor não revisa o próprio anexo', async () => {
 		const { error } = await tryCatchAsync(() => aprovar(corretor))
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')

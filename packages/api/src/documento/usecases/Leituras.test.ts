@@ -164,7 +164,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		if (negociacao) await negociacoes.save(negociacao)
 	}
 
-	it('filtra o correspondente antes da paginação e mantém a visão global do admin', async () => {
+	it('filtra o correspondente antes da paginação', async () => {
 		const proprio = await anexarEConfirmar(TipoDocumento.RG_CPF)
 		const outra = Negociacao.criar({
 			clienteId: OUTRO_CLIENTE,
@@ -178,12 +178,17 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		const handler = new ListarParaRevisao(documentos, negociacoes)
 		const fila = await handler.execute({ limite: 1, offset: 0 }, correspondente)
 		expect(fila.documentos.map(d => d.id)).toEqual([proprio])
-		const global = await handler.execute(
-			{},
-			{ usuario: { ...correspondente.usuario, papel: Papel.ADMIN_GERAL } },
+		const inteira = await handler.execute({}, correspondente)
+		expect(inteira.documentos.map(d => d.id)).not.toContain(alheio)
+	})
+
+	/** Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"). */
+	it('o Dono não revisa documento, nem vê a fila', async () => {
+		const handler = new ListarParaRevisao(documentos, negociacoes)
+		const { error } = await tryCatchAsync(() =>
+			handler.execute({}, { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }),
 		)
-		expect(global.documentos.map(d => d.id)).toContain(alheio)
-		expect(global.documentos).toHaveLength(2)
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	describe('ListarDocumentosDoCliente — B09', () => {
