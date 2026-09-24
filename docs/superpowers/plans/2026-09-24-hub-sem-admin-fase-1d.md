@@ -82,7 +82,7 @@ Leitura cruzada, e o que prevalece quando há conflito:
 7. **Sem correspondente disponível, a sinalização recusa com 409 (`SEM_CORRESPONDENTE_DISPONIVEL`), nada muda e ninguém é avisado.** Decidido em 24/09, PR #70.
    - A transação cai inteira: a negociação continua sem correspondente, nenhum processo nasce, nenhum evento é gravado. Sem evento, nenhuma regra de `shared/notificacao/regras.ts` roda.
    - **Nenhum aviso novo:** nem aos administradores, nem ao Dono, nem tipo de notificação, nem migration. Os testes provam isso (Task 7, no Mock; Task 9, no Postgres, sem nenhuma linha em `notificacao`).
-   - A API responde só o código, como toda rota (`toHttpResponse` devolve `{ error }`). O texto que o corretor lê é da tela, e fica fixado aqui para a 1E usar como está: **"Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente sinalizar de novo mais tarde."**
+   - A API responde só o código, como toda rota (`toHttpResponse` devolve `{ error }`). O texto que o corretor lê é da tela, e fica fixado aqui para a 1E usar como está: **"Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o administrador."**
    - Hoje `IniciarNegociacao` engole esse erro e deixa a negociação "na fila de decisão do administrador". Essa fila não existe em leitura nenhuma.
    - Abrir processo sem correspondente cairia na decisão 3. O corretor tenta de novo quando houver alguém disponível.
 8. **`IniciarNegociacao` deixa de atribuir.** Sai `EscolherCorrespondente` do construtor, sai `correspondenteId` da saída e de `dados` de `iniciar_negociacao`.
@@ -2731,7 +2731,7 @@ Acrescentar, antes do `}` que fecha `rotasInternas`:
 			/**
 			 * Nada muda e ninguém é avisado (decisão 7 do plano da 1D). A B08 mostra: "Nenhum
 			 * correspondente está disponível agora. A documentação continua anexada e nada foi
-			 * alterado. Tente sinalizar de novo mais tarde."
+			 * alterado. Tente de novo mais tarde ou avise o administrador."
 			 */
 			SEM_CORRESPONDENTE_DISPONIVEL: 409,
 			PROCESSO_JA_ABERTO: 409,
