@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
 import * as cliente from '@cliente/usecases'
+import * as credito from '@credito/usecases'
 import * as dispositivo from '@dispositivo/usecases'
 import * as documento from '@documento/usecases'
 import * as equipe from '@equipe/usecases'
@@ -22,6 +23,7 @@ import { DADOS_POR_ACAO } from './acoes'
 
 const MODULOS = [
 	cliente,
+	credito,
 	dispositivo,
 	documento,
 	equipe,
@@ -62,7 +64,7 @@ describe('auditoria · cobertura do catálogo', () => {
 	const todos = usecases()
 	const registram = todos.filter(u => u.auditoria === 'registra').map(u => u.name)
 
-	it('enxerga os usecases dos catorze módulos', () => {
+	it('enxerga os usecases dos quinze módulos', () => {
 		// Se um módulo sumir da lista de cima, o teste passa sem olhar nada — este número acusa.
 		expect(todos.length).toBeGreaterThanOrEqual(60)
 	})

@@ -1,0 +1,145 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { ResultadoConsulta } from '@credito/enums'
+import { INSTANCE_REGISTRY } from '@credito/registry'
+import { JANELA_DE_REUSO_DIAS } from '@credito/regras'
+import { Papel } from '@shared/auth/Papel'
+import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
+import { db } from '@shared/db/drizzle'
+import { consultaSerasa } from '@shared/db/drizzle/schema'
+import {
+	BUREAU_MOCK_REGISTRY,
+	CORRETOR_ID,
+	eventosDe,
+	relogioControlavel,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { ConsultarCredito } from './ConsultarCredito'
+
+const CPF = '52998224725'
+const DIA = 24 * 60 * 60 * 1000
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+
+describe('ConsultarCredito', () => {
+	let bed: TestBed
+	let usecase: ConsultarCredito
+	let bureau: MockConsultaCreditoProvider
+	let relogio: ReturnType<typeof relogioControlavel>
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, BUREAU_MOCK_REGISTRY],
+			tables: TABELAS,
+		})
+		relogio = relogioControlavel(bed.container, new Date('2026-09-23T12:00:00Z'))
+		usecase = bed.resolve(ConsultarCredito)
+		bureau = bed.resolve(ConsultaCreditoProvider)
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		bureau.cenario = 'LIBERA'
+		bureau.consultados.length = 0
+		usecase.limiteMs = 8_000
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	it('consulta, grava com autor e consentimento, e audita sem CPF', async () => {
+		const saida = await usecase.execute({ cpf: '529.982.247-25', consentimento: true }, corretor)
+
+		expect(saida).toMatchObject({ resultado: ResultadoConsulta.LIBERADO, reusada: false })
+		const [linha] = await db.select().from(consultaSerasa)
+		expect(linha).toMatchObject({
+			cpf: CPF,
+			resultado: 'LIBERADO',
+			autorId: CORRETOR_ID,
+			consentimento: true,
+			tentativas: 1,
+		})
+		const [evento] = await eventosDe('consultar_credito')
+		expect(evento?.dados).toEqual({ resultado: 'LIBERADO', reusada: false, tentativas: 1 })
+		expect(evento?.clienteId).toBeNull()
+	})
+
+	it('reusa dentro da janela sem chamar o bureau nem gravar linha nova', async () => {
+		bureau.cenario = 'BLOQUEIA'
+		const primeira = await usecase.execute({ cpf: CPF }, corretor)
+		relogio.avancar((JANELA_DE_REUSO_DIAS - 1) * DIA)
+		bureau.cenario = 'LIBERA'
+
+		const segunda = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(segunda).toEqual({
+			consultaId: primeira.consultaId,
+			resultado: ResultadoConsulta.BLOQUEADO,
+			reusada: true,
+		})
+		expect(bureau.consultados).toHaveLength(1)
+		expect(await db.select().from(consultaSerasa)).toHaveLength(1)
+	})
+
+	it('fora da janela consulta de novo', async () => {
+		await usecase.execute({ cpf: CPF }, corretor)
+		relogio.avancar(JANELA_DE_REUSO_DIAS * DIA)
+
+		const segunda = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(segunda.reusada).toBe(false)
+		expect(bureau.consultados).toHaveLength(2)
+	})
+
+	it('falha do bureau não lança: grava FALHOU com o código', async () => {
+		bureau.cenario = 'FALHA'
+		const saida = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(saida.resultado).toBe(ResultadoConsulta.FALHOU)
+		const [linha] = await db.select().from(consultaSerasa)
+		expect(linha).toMatchObject({ resultado: 'FALHOU', erro: 'BUREAU_INDISPONIVEL' })
+	})
+
+	it('o teto de tempo dispara e vira FALHOU', async () => {
+		bureau.cenario = 'SEM_RESPOSTA'
+		usecase.limiteMs = 20
+
+		const saida = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(saida.resultado).toBe(ResultadoConsulta.FALHOU)
+		const [linha] = await db.select().from(consultaSerasa)
+		expect(linha?.erro).toBe('SEM_RESPOSTA')
+	})
+
+	it('FALHOU não é reusada, e a consulta seguinte atualiza a pendente em vez de abrir outra', async () => {
+		bureau.cenario = 'FALHA'
+		const primeira = await usecase.execute({ cpf: CPF }, corretor)
+		bureau.cenario = 'LIBERA'
+
+		const segunda = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(segunda).toMatchObject({
+			consultaId: primeira.consultaId,
+			resultado: ResultadoConsulta.LIBERADO,
+			reusada: false,
+		})
+		const linhas = await db.select().from(consultaSerasa)
+		expect(linhas).toHaveLength(1)
+		expect(linhas[0]).toMatchObject({ resultado: 'LIBERADO', tentativas: 2, erro: null })
+	})
+
+	it('erro de programação no provider sobe', async () => {
+		bureau.consultar = async () => {
+			throw new TypeError('quebrou')
+		}
+		try {
+			await expect(usecase.execute({ cpf: CPF }, corretor)).rejects.toThrow('quebrou')
+		} finally {
+			delete (bureau as { consultar?: unknown }).consultar
+		}
+	})
+})

@@ -21,6 +21,14 @@ export const DADOS_POR_ACAO = {
 	registrar_contato: z.object({ estado: z.string() }),
 	liberar_continuacao: z.object({ motivo: z.string() }),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
+	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
+	aplicar_resultado_de_credito: z.object({
+		resultado: z.string(),
+		reconsulta: z.boolean(),
+		aplicado: z.boolean(),
+		leadId: z.string().nullable(),
+	}),
 	// interesse
 	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
