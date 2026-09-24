@@ -155,6 +155,11 @@ export const DADOS_POR_ACAO = {
 	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),
 	reenviar_resposta_ao_titular: z.object({}),
+	// cópia dos dados (LGPD, entrega 2) — só contagens; o conteúdo e os links nunca entram
+	gerar_copia_do_titular: z.object({ secoes: z.number(), arquivos: z.number(), faltaram: z.number() }),
+	reenviar_link_da_copia: z.object({ regerada: z.boolean() }),
+	registrar_link_copiado: z.object({}),
+	expirar_copia_do_titular: z.object({}),
 } as const
 
 export type AcaoAuditada = keyof typeof DADOS_POR_ACAO

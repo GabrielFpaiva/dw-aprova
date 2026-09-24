@@ -1,3 +1,5 @@
+export * from './DrizzleLeiturasDaCopia'
 export * from './DrizzlePedidoDoTitularRepository'
+export * from './LeiturasDaCopia'
 export * from './MockPedidoDoTitularRepository'
 export * from './PedidoDoTitularRepository'

@@ -47,6 +47,8 @@ export abstract class Candidatos {
 	abstract clientesSemContato(limite: Date): Promise<ClienteSemContato[]>
 	/** Os `ENVIANDO` nascidos antes de `limite` — uploads que o navegador nunca confirmou. */
 	abstract anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]>
+	/** Os pedidos do titular com cópia vencida em `agora` — a guarda de 7 dias acabou. */
+	abstract copiasVencidas(agora: Date): Promise<string[]>
 	/**
 	 * Os avisos de visita devidos: os `PENDENTE` com `enviar_em` vencido, mais os `ENVIANDO` que
 	 * alguém tomou antes de `limiteDaReivindicacao` e nunca concluiu — processo que caiu no meio.
@@ -118,6 +120,15 @@ export class DrizzleCandidatos extends Candidatos {
 	 * Não há exclusão de "já tratado" aqui, ao contrário dos dois sinais acima: recolher tira a
 	 * linha de `ENVIANDO`, então ela deixa de ser candidata por construção.
 	 */
+	async copiasVencidas(agora: Date): Promise<string[]> {
+		const { rows } = await db.execute<{ id: string }>(sql`
+			select id from pedido_titular
+			where copia_expira_em is not null and copia_expira_em <= ${agora.toISOString()}
+			order by copia_expira_em asc
+		`)
+		return rows.map(linha => linha.id)
+	}
+
 	async anexosAbandonados(limite: Date): Promise<AnexoAbandonado[]> {
 		const { rows } = await db.execute<{ id: string; cliente_id: string; enviado_em: string }>(sql`
 			select id, cliente_id, enviado_em

@@ -16,3 +16,14 @@ export const MOTIVO_POR_EXTENSO: Record<MotivoRecusa, string> = {
 }
 
 export const ASSUNTO_DA_RESPOSTA = 'Resposta ao seu pedido sobre dados pessoais — DW Imóveis'
+
+export const ROTULO_DO_LINK_PDF = 'Baixar seus dados (PDF)'
+export const ROTULO_DO_LINK_ZIP = 'Baixar seus documentos (.zip)'
+
+/** Abaixo dos links da cópia. Depois da validade, basta pedir à DW que mande de novo. */
+export const avisoDaValidade = (validoAte: string) =>
+	`Os links valem até ${validoAte}. Depois disso, fale com a DW Imóveis e enviaremos novos links.`
+
+/** O texto do "Reenviar link": curto, porque a resposta completa já chegou antes. */
+export const TEXTO_DO_REENVIO_DO_LINK =
+	'Conforme pedido, enviamos novamente os links para a cópia dos seus dados pessoais e dos documentos que você nos enviou.'

@@ -1,7 +1,7 @@
 import { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { decodeJwt } from 'jose'
 import { injectable } from 'tsyringe-neo'
+import { encodePath, expiracaoDoToken, tokenDaUrl } from './caminhoDoStorage'
 import { DocumentoStorage, type SignedUrl, validarChave } from './DocumentoStorage'
 import { TETO_DE_ARQUIVO_BYTES, TETO_DE_ARQUIVO_MB } from './LimitesDocumento'
 import type { StorageErrors } from './StorageErrors'
@@ -10,39 +10,6 @@ interface RespostaDeErro {
 	code?: string
 	statusCode?: string
 	message?: string
-}
-
-/**
- * Codifica cada segmento e preserva as barras: o caminho é hierárquico
- * (`negociacao/<id>/rg.pdf`), então barra é estrutura e não caractere de nome.
- */
-function encodePath(path: string): string {
-	return path.split('/').map(encodeURIComponent).join('/')
-}
-
-function tokenDaUrl(urlRelativa: string): string {
-	const token = new URL(urlRelativa, 'http://storage.local').searchParams.get('token')
-	if (!token) {
-		throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { motivo: 'URL assinada sem token' })
-	}
-
-	return token
-}
-
-/**
- * Lê o prazo do próprio token devolvido, em vez de repetir aqui a conta que o servidor fez.
- *
- * `decodeJwt` não confere assinatura, e não precisa: o token acabou de ser emitido pelo
- * storage a nosso pedido, e o que se quer dele é a data para mostrar na tela, não uma
- * decisão de acesso. Quem valida é o próprio storage, na hora em que a URL for usada.
- */
-function expiracaoDoToken(token: string): Date {
-	const { exp } = decodeJwt(token)
-	if (!exp) {
-		throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { motivo: 'token assinado sem exp' })
-	}
-
-	return new Date(exp * 1000)
 }
 
 @injectable()

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Ban, Pause, RotateCcw, Send, ShieldCheck } from 'lucide-react'
+import { Ban, FileDown, Pause, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import type { ComponentProps } from 'react'
-import { CorrecaoDeDados, DescricaoDoPedido, RespostaEnviada } from './ColunaDoPedido'
+import { CopiaDosDados, CorrecaoDeDados, DescricaoDoPedido, RespostaEnviada } from './ColunaDoPedido'
 import {
 	ComentarPedido,
 	ConfirmarIdentidade,
@@ -214,6 +214,94 @@ export const Comentando: StoryObj<typeof PedidoDoTitular> = {
 				titular="Rafael Menezes · CPF •••.521.•••-••"
 				texto="Titular ligou perguntando do prazo. Expliquei que a resposta sai até 06/10."
 			/>
+		),
+	},
+}
+
+/** A16.9–A16.11: o mesmo pedido de correção da Bruna, agora um pedido de cópia dos dados. */
+const copia: Props = {
+	...correcao,
+	titulo: 'Cópia dos dados · Bruna Ferraz',
+	pedido: correcao.pedido.map(linha =>
+		linha.rotulo === 'Tipo' ? { ...linha, valor: 'Cópia dos dados' } : linha,
+	),
+}
+
+const descricaoDaCopia = (
+	<DescricaoDoPedido
+		subtitulo="Como chegou pelo telefone, nas palavras dele"
+		descricao="Quero uma cópia de tudo o que vocês têm sobre mim: meus dados e os documentos que mandei."
+	/>
+)
+
+export const CopiaNaoGerada: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.9 Cópia dos dados (não gerada)',
+	parameters: { fidelity: { pen: 'jdUei', kind: 'screens' } },
+	args: {
+		...copia,
+		children: (
+			<>
+				{descricaoDaCopia}
+				<CopiaDosDados
+					copia={{ tipo: 'nao-gerada' }}
+					semEmail={false}
+					acao={{ rotulo: 'Gerar cópia', icone: FileDown, variante: 'primario' }}
+				/>
+			</>
+		),
+	},
+}
+
+export const CopiaGerada: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.10 Cópia gerada (titular sem e-mail)',
+	parameters: { fidelity: { pen: 'oJTDe', kind: 'screens' } },
+	args: {
+		...copia,
+		children: (
+			<>
+				{descricaoDaCopia}
+				<CopiaDosDados
+					copia={{
+						tipo: 'gerada',
+						geradaEm: '24/09',
+						expiraEm: '01/10',
+						conteudo: '5 seções com dados · 3 documentos · 4,2 MB',
+					}}
+					semEmail
+					acao={{
+						rotulo: 'Gerar de novo',
+						icone: RefreshCw,
+						variante: 'secundario',
+						aviso: 'Os links já copiados deixam de valer.',
+					}}
+				/>
+			</>
+		),
+	},
+}
+
+export const CopiaExpirada: StoryObj<typeof PedidoDoTitular> = {
+	name: 'A16.11 Cópia expirada (respondido)',
+	parameters: { fidelity: { pen: 'C73IXm', kind: 'screens' } },
+	args: {
+		...copia,
+		situacao: { texto: 'Respondido em 24/09', tom: 'green' },
+		acoes: [{ rotulo: 'Reenviar link', icone: Send, variante: 'primario' }],
+		historico: [
+			{ id: '1', rotulo: 'Recebido', quando: '13/09', tom: 'feito' },
+			{ id: '2', rotulo: 'Identidade confirmada', quando: '13/09', tom: 'feito' },
+			{ id: '3', rotulo: 'Em análise', quando: '14/09', tom: 'feito' },
+			{ id: '4', rotulo: 'Resposta ao titular', quando: '24/09', tom: 'feito' },
+		],
+		children: (
+			<>
+				<RespostaEnviada
+					subtitulo="Anexada ao pedido em 24/09 · para bruna.ferraz@gmail.com"
+					texto="Olá, Bruna. Segue a cópia dos seus dados e dos documentos que você nos enviou. Os links estão logo abaixo deste texto."
+					falhou={false}
+				/>
+				<CopiaDosDados copia={{ tipo: 'expirada', expirouEm: '01/10' }} semEmail={false} respondido />
+			</>
 		),
 	},
 }

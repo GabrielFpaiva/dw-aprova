@@ -46,6 +46,7 @@ de deploy.
 | `SUPABASE_URL` | `http://127.0.0.1:54321` | `https://bdvpuehruuycahqejnps.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | chave local do CLI | service role do projeto — **só no servidor** |
 | `SUPABASE_BUCKET_DOCUMENTOS` | `documentos` | `documentos` |
+| `SUPABASE_BUCKET_COPIAS` | `copias-titular` | `copias-titular` (privado; criar no painel, como o de documentos) |
 | `AUTH_JWKS_URL` | vazio | `https://bdvpuehruuycahqejnps.supabase.co/auth/v1/.well-known/jwks.json` |
 | `AUTH_JWT_SECRET` | segredo que o `supabase start` imprime | não usar; a JWKS tem precedência |
 | `CORS_ORIGINS` | `http://localhost:3000` | domínio do site e do Hub |

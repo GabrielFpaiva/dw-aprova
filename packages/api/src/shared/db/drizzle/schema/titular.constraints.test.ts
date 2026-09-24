@@ -119,6 +119,53 @@ describe('pedido_titular · constraints', () => {
 		})
 		expect(await db.select().from(pedidoTitular)).toHaveLength(1)
 	})
+
+	const copia = {
+		copiaChavePdf: 'copia/p/g.pdf',
+		copiaChaveZip: 'copia/p/g.zip',
+		copiaGeradaEm: new Date('2026-09-20T12:00:00Z'),
+		copiaExpiraEm: new Date('2026-09-27T12:00:00Z'),
+	}
+
+	it('aceita a cópia inteira num pedido de cópia', async () => {
+		await db.insert(pedidoTitular).values({ ...recebido(), tipo: 'COPIA', ...copia })
+		expect(await db.select().from(pedidoTitular)).toHaveLength(1)
+	})
+
+	it('recusa a cópia pela metade', async () => {
+		await falhaNoCheck({ ...recebido(), tipo: 'COPIA', ...copia, copiaExpiraEm: null })
+	})
+
+	it('recusa cópia em pedido de outro tipo', async () => {
+		await falhaNoCheck({ ...recebido(), tipo: 'CORRECAO', ...copia })
+	})
+})
+
+describe('evento_pedido_titular · autor', () => {
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearCorretores()
+		clienteId = await semearCliente()
+	})
+
+	afterAll(async () => {
+		await truncar(TABELAS)
+	})
+
+	it('só a expiração da cópia, que é da rotina, fica sem autor', async () => {
+		const pedido = { ...recebido(), tipo: 'COPIA' as const }
+		await db.insert(pedidoTitular).values(pedido)
+		const evento = (tipo: 'COPIA_EXPIRADA' | 'COMENTARIO') => ({
+			id: randomUUID(),
+			pedidoId: pedido.id as string,
+			tipo,
+			autorId: null,
+		})
+
+		await db.insert(eventoPedidoTitular).values(evento('COPIA_EXPIRADA'))
+		const { error } = await tryCatchAsync(() => db.insert(eventoPedidoTitular).values(evento('COMENTARIO')))
+		expect(codigoPostgres(error)).toBe(CHECK)
+	})
 })
 
 describe('evento_pedido_titular · append-only', () => {

@@ -64,6 +64,10 @@ export enum TipoEventoPedido {
 	RESPONDIDO = 'RESPONDIDO',
 	RECUSADO = 'RECUSADO',
 	RESPOSTA_REENVIADA = 'RESPOSTA_REENVIADA',
+	COPIA_GERADA = 'COPIA_GERADA',
+	LINK_REENVIADO = 'LINK_REENVIADO',
+	LINK_COPIADO = 'LINK_COPIADO',
+	COPIA_EXPIRADA = 'COPIA_EXPIRADA',
 }
 
 export const ESTADOS_FINAIS: ReadonlySet<EstadoPedido> = new Set([
@@ -80,6 +84,26 @@ export const ESTADOS_PAUSAVEIS: ReadonlySet<EstadoPedido> = new Set([
 
 /** Dias corridos, iguais para todos os tipos (P.O., 3.1). */
 export const PRAZO_EM_DIAS = 15
+
+/**
+ * A cópia dos dados (entrega 2) fica no bucket de cópias por este tempo — o bastante para reenviar
+ * o link sem gerar de novo. Depois a rotina apaga. É a cópia que some, não o original.
+ */
+export const GUARDA_DA_COPIA_DIAS = 7
+
+/** Cada link assinado da cópia vale isto; reenviar gera outro, sem regerar o arquivo. */
+export const VALIDADE_DO_LINK_HORAS = 72
+
+/**
+ * Teto do `.zip` da cópia. O zip sobe em streaming e não fica inteiro na memória, mas se o stream
+ * não for honrado, este teto é o que impede a instância do Render de cair.
+ *
+ * Acompanha o limite global de upload do projeto Supabase (50 MiB, `supabase/config.toml` e o
+ * plano): com 200 MB, como a spec começou, um zip entre 50 e 200 MB passaria daqui e morreria no
+ * upload com um `FALHA_NO_ARMAZENAMENTO` genérico, em vez do `COPIA_GRANDE_DEMAIS` que a tela
+ * explica. Subiu o limite do projeto, sobe este número junto — é o único lugar.
+ */
+export const MAXIMO_DA_COPIA_BYTES = 50 * 1024 * 1024
 
 /**
  * Resposta que continua `PENDENTE` depois disto ficou para trás: o envio tem 10 s

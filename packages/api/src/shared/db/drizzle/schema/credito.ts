@@ -29,10 +29,10 @@ import { usuario } from './usuario'
  * `erro`, e `consentimento` é `true` ou nulo. Não há "FALHOU exige erro": o código da falha é
  * diagnóstico, e faltar não torna a linha incoerente.
  *
- * Retenção: fica enquanto a jornada viver. A eliminação destas linhas e a inclusão delas na cópia
- * dos dados do titular ainda não existem: o `titular/` só registra o pedido e a resposta, sem mexer
- * em tabela nenhuma (ver "Em aberto" na spec). Quando existir, não pode trocar o CPF por um valor
- * de mentira: o CHECK de dígitos e o `restore` o recusam, e a coluna é `not null`.
+ * Retenção: fica enquanto a jornada viver. A cópia dos dados do titular (LGPD, entrega 2) já as
+ * inclui — data, desfecho e quem pediu, pelo CPF do cliente, nunca o `erro`. A eliminação (entrega
+ * 3) ainda não existe; quando existir, não pode trocar o CPF por um valor de mentira: o CHECK de
+ * dígitos e o `restore` o recusam, e a coluna é `not null` — a linha é apagada ou anulada inteira.
  */
 export const consultaSerasa = pgTable(
 	'consulta_serasa',

@@ -27,6 +27,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { eq } from 'drizzle-orm'
 import { RodarRotinaDiaria } from './RodarRotinaDiaria'
 
@@ -83,6 +84,7 @@ describe('varredura de anexo abandonado', () => {
 				DOCUMENTO_REGISTRY,
 				NEGOCIACAO_REGISTRY,
 				CLIENTE_REGISTRY,
+				TITULAR_REGISTRY,
 				INSTANCE_REGISTRY,
 				RELOGIO_FIXO,
 				STORAGE_MOCK,

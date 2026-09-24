@@ -4,21 +4,24 @@ import { BaseError } from '@shared/types/BaseError'
 import {
 	type CampoCorrigivel,
 	type CanalPedido,
-	type CanalResposta,
+	CanalResposta,
 	ENVIO_ESQUECIDO_MS,
 	EnvioResposta,
 	ESTADOS_FINAIS,
 	ESTADOS_PAUSAVEIS,
 	EstadoPedido,
+	GUARDA_DA_COPIA_DIAS,
 	type MeioConfirmacao,
 	MotivoRecusa,
 	PRAZO_EM_DIAS,
 	TipoEventoPedido,
 	TipoPedido,
+	VALIDADE_DO_LINK_HORAS,
 } from '@titular/enums'
 import type { DomainErrors } from '@titular/errors'
 
-const DIA_MS = 24 * 60 * 60 * 1000
+const HORA_MS = 60 * 60 * 1000
+const DIA_MS = 24 * HORA_MS
 
 export interface PedidoDoTitularProps {
 	id: string
@@ -37,6 +40,28 @@ export interface PedidoDoTitularProps {
 	respostaCanal: CanalResposta | null
 	registradoPor: string
 	encerradoEm: Date | null
+	/** A cópia viva do pedido `COPIA` (entrega 2); nula antes de gerar e depois que a rotina apaga. */
+	copia: CopiaDoPedido | null
+}
+
+/** As chaves da cópia no bucket de cópias. A URL assinada nunca entra aqui. */
+export interface CopiaDoPedido {
+	chavePdf: string
+	chaveZip: string
+	geradaEm: Date
+	expiraEm: Date
+}
+
+/** O que `registrarCopia` recebe: as chaves e só contagens — nada do conteúdo. */
+export interface CopiaGerada {
+	chavePdf: string
+	chaveZip: string
+	secoes: number
+	/** Os documentos que entraram no `.zip`. */
+	arquivos: number
+	/** Os que não entraram (sumidos do storage, protegidos, corrompidos): o PDF lista quais. */
+	faltaram: number
+	bytes: number
 }
 
 export type NovoPedido = Pick<
@@ -48,7 +73,7 @@ export type NovoPedido = Pick<
 export interface EventoNovo {
 	readonly id: string
 	readonly tipo: TipoEventoPedido
-	readonly autorId: string
+	readonly autorId: string | null
 	readonly texto: string | null
 	readonly dados: Record<string, unknown>
 	readonly em: Date
@@ -88,6 +113,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		private envio: EnvioResposta | null,
 		private canalDaResposta: CanalResposta | null,
 		private encerrado: Date | null,
+		private copiaAtual: CopiaDoPedido | null,
 	) {
 		super(id)
 	}
@@ -110,6 +136,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			respostaEmail: null,
 			respostaCanal: null,
 			encerradoEm: null,
+			copia: null,
 		})
 		pedido.anotar(TipoEventoPedido.RECEBIDO, novo.registradoPor, agora)
 		return pedido
@@ -147,6 +174,9 @@ export class PedidoDoTitular extends AggregateRoot {
 		if (props.meioConfirmacao === null && !semIdentidadeValida) {
 			corromper('estado exige identidade confirmada', props.estado)
 		}
+		if (props.copia !== null && props.tipo !== TipoPedido.COPIA) {
+			corromper('só pedido de cópia tem cópia', props.tipo)
+		}
 
 		return new PedidoDoTitular(
 			new Id(props.id),
@@ -165,6 +195,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			props.respostaEmail,
 			props.respostaCanal,
 			props.encerradoEm,
+			props.copia,
 		)
 	}
 
@@ -186,6 +217,7 @@ export class PedidoDoTitular extends AggregateRoot {
 			respostaCanal: this.canalDaResposta,
 			registradoPor: this.registradoPor.value,
 			encerradoEm: this.encerrado,
+			copia: this.copiaAtual,
 		}
 	}
 
@@ -309,6 +341,8 @@ export class PedidoDoTitular extends AggregateRoot {
 	responder(texto: string, entrega: EntregaDaResposta, autorId: string, agora = new Date()): void {
 		this.exigir([EstadoPedido.EM_ANALISE])
 		exigirTexto(texto)
+		/** A resposta de um pedido de cópia leva os links: sem cópia viva, não há o que entregar. */
+		if (this.tipo === TipoPedido.COPIA) this.exigirCopiaViva(agora)
 		this.encerrar(EstadoPedido.RESPONDIDO, entrega, agora)
 		this.anotar(TipoEventoPedido.RESPONDIDO, autorId, agora, texto)
 	}
@@ -326,7 +360,7 @@ export class PedidoDoTitular extends AggregateRoot {
 		entrega: EntregaDaResposta,
 		autorId: string,
 		agora = new Date(),
-	): void {
+	): { chavePdf: string; chaveZip: string } | null {
 		this.exigir([
 			EstadoPedido.RECEBIDO,
 			EstadoPedido.IDENTIDADE_CONFIRMADA,
@@ -354,6 +388,15 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.motivo = motivo
 		this.encerrar(EstadoPedido.RECUSADO, entrega, agora)
 		this.anotar(TipoEventoPedido.RECUSADO, autorId, agora, texto, { motivo, complemento })
+		/**
+		 * Pedido de cópia recusado não guarda a cópia: sem ela, nenhum link se assina depois da
+		 * recusa. Devolve as chaves para o usecase apagar do bucket depois do commit.
+		 */
+		const descartada = this.copiaAtual
+			? { chavePdf: this.copiaAtual.chavePdf, chaveZip: this.copiaAtual.chaveZip }
+			: null
+		this.copiaAtual = null
+		return descartada
 	}
 
 	/** O resultado do e-mail, depois do commit. Não gera evento: o histórico já tem a resposta. */
@@ -381,6 +424,119 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.anotar(TipoEventoPedido.RESPOSTA_REENVIADA, autorId, agora)
 	}
 
+	/**
+	 * A cópia existe, mas não aguenta um link inteiro: já venceu, ou vence antes de
+	 * `VALIDADE_DO_LINK_HORAS`. Assinar assim daria um link mais curto que o prometido, ou apontando
+	 * para um arquivo que a rotina vai apagar — então quem assina gera a cópia de novo antes (review
+	 * do Codex no #67). Sem cópia nenhuma é outra coisa: `COPIA_NAO_GERADA`, e ninguém gera por tabela.
+	 */
+	copiaPrecisaRenovar(agora = new Date()): boolean {
+		if (!this.copiaAtual) return false
+		return this.copiaAtual.expiraEm.getTime() - agora.getTime() < VALIDADE_DO_LINK_HORAS * HORA_MS
+	}
+
+	/** A cópia que ainda vale em `agora`; a vencida conta como nenhuma, mesmo antes de a rotina apagar. */
+	copiaViva(agora = new Date()): CopiaDoPedido | null {
+		if (!this.copiaAtual) return null
+		return this.copiaAtual.expiraEm.getTime() > agora.getTime() ? { ...this.copiaAtual } : null
+	}
+
+	exigirCopiaViva(agora = new Date()): CopiaDoPedido {
+		if (this.tipo !== TipoPedido.COPIA) {
+			throw new BaseError<DomainErrors>('COPIA_EM_PEDIDO_DE_OUTRO_TIPO', {
+				id: this.id.value,
+				tipo: this.tipo,
+			})
+		}
+		const viva = this.copiaViva(agora)
+		if (viva) return viva
+		throw new BaseError<DomainErrors>(this.copiaAtual ? 'COPIA_EXPIRADA' : 'COPIA_NAO_GERADA', {
+			id: this.id.value,
+		})
+	}
+
+	/**
+	 * Registra a cópia gerada (entrega 2): em análise, ou já respondido quando a anterior expirou —
+	 * é o caminho do reenvio depois dos 7 dias. Devolve as chaves da cópia que ela substitui, para o
+	 * usecase apagar do bucket; o histórico guarda só contagens, nunca conteúdo.
+	 */
+	registrarCopia(
+		gerada: CopiaGerada,
+		autorId: string,
+		agora = new Date(),
+	): { chavePdf: string; chaveZip: string } | null {
+		this.exigirQuePodeGerarCopia(agora)
+		const substituida = this.copiaAtual
+			? { chavePdf: this.copiaAtual.chavePdf, chaveZip: this.copiaAtual.chaveZip }
+			: null
+		this.copiaAtual = {
+			chavePdf: gerada.chavePdf,
+			chaveZip: gerada.chaveZip,
+			geradaEm: agora,
+			expiraEm: new Date(agora.getTime() + GUARDA_DA_COPIA_DIAS * DIA_MS),
+		}
+		this.anotar(TipoEventoPedido.COPIA_GERADA, autorId, agora, null, {
+			secoes: gerada.secoes,
+			arquivos: gerada.arquivos,
+			faltaram: gerada.faltaram,
+			bytes: gerada.bytes,
+		})
+		return substituida
+	}
+
+	/**
+	 * A mesma regra de `registrarCopia`, para o usecase recusar **antes** de ler, carimbar e subir
+	 * tudo — gerar é o passo caro, e descobrir o estado inválido só no fim desperdiçaria o trabalho.
+	 */
+	exigirQuePodeGerarCopia(agora = new Date()): void {
+		if (this.tipo !== TipoPedido.COPIA) {
+			throw new BaseError<DomainErrors>('COPIA_EM_PEDIDO_DE_OUTRO_TIPO', {
+				id: this.id.value,
+				tipo: this.tipo,
+			})
+		}
+		// Depois da resposta, só a cópia que não aguenta mais um link se gera de novo (vencida ou quase).
+		const regerarDepoisDeResponder =
+			this.estadoAtual === EstadoPedido.RESPONDIDO &&
+			(this.copiaViva(agora) === null || this.copiaPrecisaRenovar(agora))
+		if (this.estadoAtual !== EstadoPedido.EM_ANALISE && !regerarDepoisDeResponder) {
+			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
+				id: this.id.value,
+				estado: this.estadoAtual,
+			})
+		}
+	}
+
+	/** O link foi mandado de novo ao e-mail do titular: URL nova, o mesmo arquivo. */
+	registrarLinkReenviado(autorId: string, agora = new Date()): void {
+		// Antes da resposta não há o que reenviar: o primeiro link vai com ela.
+		this.exigir([EstadoPedido.RESPONDIDO])
+		this.exigirCopiaViva(agora)
+		this.anotar(TipoEventoPedido.LINK_REENVIADO, autorId, agora)
+	}
+
+	/**
+	 * Quem atende copiou o link para mandar ao telefone cadastrado do titular sem e-mail. Grava o
+	 * canal, **nunca a URL** — o histórico é imutável, e um link nele seria um link eterno.
+	 */
+	registrarLinkCopiado(autorId: string, agora = new Date()): void {
+		this.exigir([EstadoPedido.EM_ANALISE, EstadoPedido.RESPONDIDO])
+		this.exigirCopiaViva(agora)
+		this.anotar(TipoEventoPedido.LINK_COPIADO, autorId, agora, null, { canal: CanalResposta.TELEFONE })
+	}
+
+	/**
+	 * A rotina diária: a cópia vencida sai do pedido e o evento fica sem autor. Devolve as chaves a
+	 * apagar do bucket, ou `null` se não havia o que expirar.
+	 */
+	expirarCopia(agora = new Date()): { chavePdf: string; chaveZip: string } | null {
+		if (!this.copiaAtual || this.copiaAtual.expiraEm.getTime() > agora.getTime()) return null
+		const { chavePdf, chaveZip } = this.copiaAtual
+		this.copiaAtual = null
+		this.anotar(TipoEventoPedido.COPIA_EXPIRADA, null, agora)
+		return { chavePdf, chaveZip }
+	}
+
 	private encerrar(estado: EstadoPedido, entrega: EntregaDaResposta, agora: Date): void {
 		this.estadoAtual = estado
 		this.encerrado = agora
@@ -405,7 +561,8 @@ export class PedidoDoTitular extends AggregateRoot {
 
 	private anotar(
 		tipo: TipoEventoPedido,
-		autorId: string,
+		/** Nulo só no evento da rotina (`COPIA_EXPIRADA`). */
+		autorId: string | null,
 		em: Date,
 		texto: string | null = null,
 		dados: Record<string, unknown> = {},

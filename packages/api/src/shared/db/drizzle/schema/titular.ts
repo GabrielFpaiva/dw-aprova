@@ -62,6 +62,13 @@ export const tipoEventoPedidoTitular = pgEnum('tipo_evento_pedido_titular', [
 	'RESPONDIDO',
 	'RECUSADO',
 	'RESPOSTA_REENVIADA',
+	/** Entrega 2 (cópia dos dados): `dados` leva só contagens, nunca conteúdo. */
+	'COPIA_GERADA',
+	'LINK_REENVIADO',
+	/** Quem atende copiou o link para o titular sem e-mail; nunca guarda a URL. */
+	'LINK_COPIADO',
+	/** Gravado pela rotina diária — o único evento sem autor. */
+	'COPIA_EXPIRADA',
 ])
 
 /**
@@ -97,6 +104,14 @@ export const pedidoTitular = pgTable(
 			.notNull()
 			.references(() => usuario.id),
 		encerradoEm: timestamp('encerrado_em', { withTimezone: true }),
+		/**
+		 * A cópia viva (entrega 2): as chaves no bucket de cópias, não no de documentos. Nulas quando
+		 * não há cópia, ou depois que a rotina a apaga. A URL assinada nunca é gravada.
+		 */
+		copiaChavePdf: text('copia_chave_pdf'),
+		copiaChaveZip: text('copia_chave_zip'),
+		copiaGeradaEm: timestamp('copia_gerada_em', { withTimezone: true }),
+		copiaExpiraEm: timestamp('copia_expira_em', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
@@ -127,6 +142,11 @@ export const pedidoTitular = pgTable(
 			'pedido_titular_identidade_confirmada',
 			sql`${t.meioConfirmacao} is not null or ${t.estado} = 'RECEBIDO' or (${t.estado} = 'AGUARDANDO_TITULAR' and ${t.estadoAntesDaPausa} is not distinct from 'RECEBIDO') or ${t.motivoRecusa} is not distinct from 'IDENTIDADE_NAO_CONFIRMADA'`,
 		),
+		check(
+			'pedido_titular_copia_inteira',
+			sql`(${t.copiaChavePdf} is null and ${t.copiaChaveZip} is null and ${t.copiaGeradaEm} is null and ${t.copiaExpiraEm} is null) or (${t.copiaChavePdf} is not null and ${t.copiaChaveZip} is not null and ${t.copiaGeradaEm} is not null and ${t.copiaExpiraEm} is not null)`,
+		),
+		check('pedido_titular_copia_so_de_copia', sql`${t.copiaChavePdf} is null or ${t.tipo} = 'COPIA'`),
 	],
 ).enableRLS()
 
@@ -149,14 +169,22 @@ export const eventoPedidoTitular = pgTable(
 			.notNull()
 			.references(() => pedidoTitular.id),
 		tipo: tipoEventoPedidoTitular('tipo').notNull(),
-		autorId: uuid('autor_id')
-			.notNull()
-			.references(() => usuario.id),
+		/** Nulo só em `COPIA_EXPIRADA`, que é da rotina (CHECK `evento_pedido_titular_autor`). */
+		autorId: uuid('autor_id').references(() => usuario.id),
 		texto: text('texto'),
 		dados: jsonb('dados').$type<Record<string, unknown>>().notNull().default({}),
 		em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
 		/** Desempata eventos do mesmo instante — a correção e o aviso nascem na mesma ação. */
 		ordem: bigint('ordem', { mode: 'number' }).generatedAlwaysAsIdentity(),
 	},
-	t => [index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em, t.ordem)],
+	/**
+	 * `::text` não é enfeite, como no `visita_lembrete_enviado_em`: `COPIA_EXPIRADA` nasce na mesma
+	 * migration, e o `drizzle-kit migrate` do deploy sobe **todas** as pendentes numa transação só.
+	 * Comparar direto com o rótulo daria `55P04 unsafe use of new value` no remoto — e separar em dois
+	 * arquivos, como a primeira versão fez, não adianta. Com o cast não há uso inseguro.
+	 */
+	t => [
+		index('evento_pedido_titular_pedido_idx').on(t.pedidoId, t.em, t.ordem),
+		check('evento_pedido_titular_autor', sql`${t.autorId} is not null or ${t.tipo}::text = 'COPIA_EXPIRADA'`),
+	],
 ).enableRLS()

@@ -140,6 +140,16 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 		}),
 	}),
 	respostaSugerida: z.string().nullable(),
+	copia: z
+		.object({
+			geradaEm: z.date(),
+			expiraEm: z.date(),
+			expirada: z.boolean(),
+			secoes: z.number(),
+			arquivos: z.number(),
+			bytes: z.number(),
+		})
+		.nullable(),
 	historico: z.array(
 		z.object({
 			id: z.string(),

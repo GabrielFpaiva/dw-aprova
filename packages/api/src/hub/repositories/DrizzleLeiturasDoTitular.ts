@@ -7,15 +7,17 @@ import {
 	type EnvioResposta,
 	ESTADOS_FINAIS,
 	EstadoPedido,
+	GUARDA_DA_COPIA_DIAS,
 	type MeioConfirmacao,
 	type MotivoRecusa,
-	type TipoEventoPedido,
+	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
 import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
 import { sql } from 'drizzle-orm'
 import type {
 	AbaDePedidos,
+	CopiaLida,
 	DetalheDoPedidoLido,
 	FilaDePedidosLida,
 	FiltroDePedidos,
@@ -184,8 +186,8 @@ const encerradas = sql.join(
  * A negociação ativa do titular com o processo mais recente dela, o contrato assinado em qualquer
  * negociação, e as pessoas. Sem negociação ativa, o corretor é o da carteira.
  */
-async function situacaoDoTitular(clienteId: string): Promise<SituacaoDoTitularLida> {
-	const { rows } = await db.execute<{
+async function situacaoDoTitular(leitor: Leitor, clienteId: string): Promise<SituacaoDoTitularLida> {
+	const { rows } = await leitor.execute<{
 		negociacao_id: string | null
 		etapa: string | null
 		processo_id: string | null
@@ -225,8 +227,45 @@ async function situacaoDoTitular(clienteId: string): Promise<SituacaoDoTitularLi
 	}
 }
 
-export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
-	const { rows } = await db.execute<{
+/**
+ * O estado da cópia a partir do último `COPIA_GERADA` e da coluna de expiração. Sem a coluna (a
+ * rotina já apagou), a cópia existiu e está expirada; o prazo mostrado é o da guarda que ela teve.
+ */
+function copiaDoPedido(
+	agora: Date,
+	eventos: { tipo: TipoEventoPedido; em: string; dados: Record<string, unknown> }[],
+	expiraEmDaColuna: Date | null,
+): CopiaLida | null {
+	const gerada = eventos.findLast(e => e.tipo === TipoEventoPedido.COPIA_GERADA)
+	if (!gerada) return null
+	const geradaEm = data(gerada.em)
+	const expiraEm = expiraEmDaColuna ?? new Date(geradaEm.getTime() + GUARDA_DA_COPIA_DIAS * DIA_MS)
+	return {
+		geradaEm,
+		expiraEm,
+		expirada: expiraEmDaColuna === null || expiraEm.getTime() <= agora.getTime(),
+		secoes: Number(gerada.dados.secoes ?? 0),
+		arquivos: Number(gerada.dados.arquivos ?? 0),
+		bytes: Number(gerada.dados.bytes ?? 0),
+	}
+}
+
+type Leitor = Pick<typeof db, 'execute'>
+
+/**
+ * O pedido, o histórico e a situação numa transação só de leitura, em `repeatable read`: lidos em
+ * consultas soltas, uma geração da cópia entre elas mostraria a cópia nova com o prazo da antiga — e
+ * ela apareceria expirada (review do Codex no #67).
+ */
+export function detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+	return db.transaction(tx => lerDetalhe(tx, agora, id), {
+		isolationLevel: 'repeatable read',
+		accessMode: 'read only',
+	})
+}
+
+async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
+	const { rows } = await leitor.execute<{
 		id: string
 		tipo: TipoPedido
 		canal: CanalPedido
@@ -248,6 +287,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 		endereco: string | null
 		eh_lead: boolean
 		negociacao_ativa: boolean
+		copia_expira_em: string | null
 	}>(sql`
 		select p.id, p.tipo, p.canal, p.estado, p.descricao, p.recebido_em, p.vence_em, p.meio_confirmacao,
 			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
@@ -256,7 +296,8 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 				select 1 from negociacao n
 				where n.cliente_id = c.id
 					and n.etapa not in (${encerradas})
-			) as negociacao_ativa
+			) as negociacao_ativa,
+			p.copia_expira_em
 		from pedido_titular p
 		join cliente c on c.id = p.cliente_id
 		left join usuario u on u.id = p.registrado_por
@@ -265,7 +306,7 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 	const p = rows[0]
 	if (!p) return null
 
-	const { rows: eventos } = await db.execute<{
+	const { rows: eventos } = await leitor.execute<{
 		id: string
 		tipo: TipoEventoPedido
 		em: string
@@ -305,9 +346,10 @@ export async function detalheDoPedidoDoTitular(agora: Date, id: string): Promise
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
 			negociacaoAtiva: p.negociacao_ativa,
-			situacao: await situacaoDoTitular(p.cliente_id),
+			situacao: await situacaoDoTitular(leitor, p.cliente_id),
 		},
 		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
+		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
 		historico: eventos.map(e => ({
 			id: e.id,
 			tipo: e.tipo,

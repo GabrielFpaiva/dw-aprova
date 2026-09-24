@@ -3,10 +3,13 @@ import {
 	ComentarPedido,
 	ConfirmarIdentidade,
 	CorrigirDados,
+	GerarCopiaDosDados,
 	IniciarAnalise,
 	PausarPedido,
 	RecusarPedido,
+	ReenviarLinkDaCopia,
 	ReenviarResposta,
+	RegistrarLinkCopiado,
 	RegistrarPedido,
 	ResponderPedido,
 	RetomarPedido,
@@ -17,6 +20,14 @@ const DO_PEDIDO = {
 	PEDIDO_NAO_ENCONTRADO: 404,
 	PEDIDO_EM_ESTADO_INVALIDO: 409,
 	TEXTO_OBRIGATORIO: 422,
+} as const
+
+/** Os erros das ações que tocam a cópia dos dados (entrega 2). */
+const DA_COPIA = {
+	COPIA_EM_PEDIDO_DE_OUTRO_TIPO: 409,
+	COPIA_NAO_GERADA: 409,
+	COPIA_EXPIRADA: 409,
+	COPIA_GRANDE_DEMAIS: 422,
 } as const
 
 /**
@@ -43,7 +54,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.post('/titular/pedidos/:id/resposta', ResponderPedido, {
-		erros: { ...DO_PEDIDO, CLIENTE_NAO_ENCONTRADO: 404, RESPOSTA_SEM_CANAL: 422 },
+		erros: { ...DO_PEDIDO, ...DA_COPIA, CLIENTE_NAO_ENCONTRADO: 404, RESPOSTA_SEM_CANAL: 422 },
 	})
 	rota.post('/titular/pedidos/:id/recusa', RecusarPedido, {
 		erros: {
@@ -54,6 +65,22 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.post('/titular/pedidos/:id/reenvio', ReenviarResposta, {
-		erros: { ...DO_PEDIDO, CLIENTE_NAO_ENCONTRADO: 404, REENVIO_SEM_FALHA: 409 },
+		erros: {
+			...DO_PEDIDO,
+			...DA_COPIA,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			REENVIO_SEM_FALHA: 409,
+			TITULAR_SEM_EMAIL: 422,
+		},
+	})
+	rota.post('/titular/pedidos/:id/copia', GerarCopiaDosDados, {
+		status: 201,
+		erros: { ...DO_PEDIDO, ...DA_COPIA, CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	rota.post('/titular/pedidos/:id/copia/reenvio', ReenviarLinkDaCopia, {
+		erros: { ...DO_PEDIDO, ...DA_COPIA, CLIENTE_NAO_ENCONTRADO: 404, TITULAR_SEM_EMAIL: 422 },
+	})
+	rota.post('/titular/pedidos/:id/copia/links', RegistrarLinkCopiado, {
+		erros: { ...DO_PEDIDO, ...DA_COPIA, CLIENTE_NAO_ENCONTRADO: 404, TITULAR_TEM_EMAIL: 422 },
 	})
 }

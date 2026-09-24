@@ -1,0 +1,107 @@
+/**
+ * Tudo o que o Hub guarda sobre um titular, para a cópia dos dados (LGPD, entrega 2; P.O. 4.1:
+ * "tudo, inclusive quem acessou os documentos"). Uma seção por assunto, na ordem em que o titular
+ * viveu o processo; seção vazia é `[]`, e o PDF escreve "nada registrado" — seção sumida pareceria
+ * dado escondido.
+ *
+ * O que **não** entra, de propósito: `dados` da auditoria (é interno), token de aparelho, comentário
+ * interno do pedido, notificações da equipe. O PDF diz isso numa nota.
+ *
+ * Não há Mock: a leitura é a consulta, e um mock provaria o mock (como `LeiturasDoHub`).
+ */
+export interface DadosDoTitular {
+	cadastro: {
+		nome: string | null
+		cpf: string
+		email: string | null
+		telefone: string | null
+		endereco: string | null
+		origem: string
+		desde: Date
+	}
+	jornada: { estado: string; tipoRenda: string | null; documentosEnviados: number; desde: Date }[]
+	lead: { estado: string; motivoLiberacao: string | null; liberadoEm: Date | null; desde: Date }[]
+	interesses: {
+		imovel: string
+		estado: string
+		observacao: string | null
+		desde: Date
+		encerradoEm: Date | null
+	}[]
+	visitas: {
+		imovel: string
+		inicio: Date
+		local: string
+		desfecho: string | null
+		encerradaEm: Date | null
+		remarcacoes: { de: Date; para: Date; motivo: string | null }[]
+	}[]
+	negociacoes: {
+		imovel: string
+		etapa: string
+		corretor: string | null
+		correspondente: string | null
+		desde: Date
+		encerradaEm: Date | null
+		motivoEncerramento: string | null
+	}[]
+	financiamento: {
+		etapa: string
+		protocolo: string | null
+		desde: Date
+		/** Todos os valores que a simulação guarda (review do Codex no #67): em reais, como gravados. */
+		simulacoes: {
+			valorUnidade: string
+			rendaConsiderada: string
+			entrada: string
+			subsidio: string
+			fgts: string
+			valorFinanciado: string
+			parcela: string
+			prazoMeses: number
+			em: Date
+		}[]
+		retornos: {
+			tipo: string
+			descricao: string | null
+			recebidoEm: Date
+			/** Só na exigência resolvida: quando e quem resolveu. */
+			resolvidoEm: Date | null
+			resolvidoPor: string | null
+		}[]
+	}[]
+	/**
+	 * As consultas de crédito do CPF do titular: quando, o desfecho e quem pediu (nulo na reconsulta
+	 * automática). Nunca o `erro` (diagnóstico interno) nem nada do bureau — a tabela nem guarda.
+	 */
+	consultasDeCredito: { em: Date; resultado: string; quem: string | null }[]
+	documentos: {
+		tipo: string
+		situacao: string
+		origem: string
+		nomeArquivo: string
+		enviadoEm: Date | null
+		/** Só no documento devolvido: o motivo que o titular recebeu para mandar de novo. */
+		motivoDevolucao: string | null
+	}[]
+	acessosAosDocumentos: {
+		documento: string
+		quem: string | null
+		acao: string
+		finalidade: string | null
+		/** Obrigatória na finalidade `OUTRO` (CHECK `evento_documento_finalidade_consistente`): sem ela, "Outro" não diz nada. */
+		descricao: string | null
+		em: Date
+	}[]
+	concessoesDeAcesso: { quem: string | null; motivo: string; ate: Date }[]
+	registroDeAcoes: { acao: string; quem: string | null; papel: string | null; em: Date }[]
+	aparelhos: { plataforma: string; registradoEm: Date }[]
+	pedidos: { tipo: string; estado: string; recebidoEm: Date; respostas: { texto: string; em: Date }[] }[]
+	/** O que vai para o `.zip`: os arquivos que existem no storage (fora de `ENVIANDO` e `ABANDONADO`). */
+	arquivos: { chave: string; tipo: string; nomeArquivo: string; contentType: string }[]
+}
+
+export abstract class LeiturasDaCopia {
+	/** `null` quando o cliente não existe. */
+	abstract dadosDoTitular(clienteId: string): Promise<DadosDoTitular | null>
+}

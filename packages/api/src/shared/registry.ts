@@ -17,7 +17,14 @@ import {
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
 import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
-import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from './storage'
+import {
+	CopiaStorage,
+	DocumentoStorage,
+	MockCopiaStorage,
+	MockDocumentoStorage,
+	SupabaseCopiaStorage,
+	SupabaseDocumentoStorage,
+} from './storage'
 
 /**
  * O que é de infraestrutura e não pertence a um agregado só.
@@ -62,6 +69,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: MockDocumentoStorage },
+		{ token: CopiaStorage, instance: MockCopiaStorage },
 		{ token: ContasDeAcesso, instance: MockContasDeAcesso },
 		{ token: Carimbador, instance: MockCarimbador },
 		{ token: EmailProvider, instance: MockEmailProvider },
@@ -72,6 +80,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	integration: [
 		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: CopiaStorage, instance: SupabaseCopiaStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },
 		{ token: EmailProvider, instance: MockEmailProvider },
@@ -82,6 +91,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	real: [
 		{ token: PushProvider, instance: pushDeProducao },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: CopiaStorage, instance: SupabaseCopiaStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },
 		{ token: EmailProvider, instance: ResendEmailProvider },

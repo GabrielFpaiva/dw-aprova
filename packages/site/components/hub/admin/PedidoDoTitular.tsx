@@ -15,6 +15,8 @@ export interface AcaoDoPedido {
 	icone: LucideIcon
 	variante: Extract<VarianteBotao, 'primario' | 'secundario'>
 	aoClicar?: () => void
+	/** Enquanto a chamada anda: o segundo clique não manda o mesmo e-mail duas vezes. */
+	desabilitado?: boolean
 }
 
 export interface PedidoDoTitularProps {
@@ -59,7 +61,13 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 				dados={props.dados}
 			>
 				{props.acoes.map(acao => (
-					<Botao key={acao.rotulo} variante={acao.variante} icone={acao.icone} aoClicar={acao.aoClicar}>
+					<Botao
+						key={acao.rotulo}
+						variante={acao.variante}
+						icone={acao.icone}
+						desabilitado={acao.desabilitado}
+						aoClicar={acao.aoClicar}
+					>
 						{acao.rotulo}
 					</Botao>
 				))}
