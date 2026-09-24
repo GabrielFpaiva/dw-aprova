@@ -250,22 +250,29 @@
     {
       "idx": 35,
       "version": "7",
-      "when": 1790277454274,
-      "tag": "0035_dono",
+      "when": 1790277526897,
+      "tag": "0035_simulacao_pdf",
       "breakpoints": true
     },
     {
       "idx": 36,
       "version": "7",
-      "when": 1790285603348,
-      "tag": "0036_papel_no_auth",
+      "when": 1790292098300,
+      "tag": "0036_dono",
       "breakpoints": true
     },
     {
       "idx": 37,
       "version": "7",
-      "when": 1790289859674,
-      "tag": "0037_carteira_de_corretor_ativo",
+      "when": 1790292099258,
+      "tag": "0037_papel_no_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1790292100145,
+      "tag": "0038_carteira_de_corretor_ativo",
       "breakpoints": true
     }
   ]

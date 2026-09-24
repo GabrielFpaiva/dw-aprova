@@ -204,7 +204,6 @@ export async function criarSimulacao(
 			rendaConsiderada: '6400.00',
 			entrada: '42000.00',
 			subsidio: '18500.00',
-			fgts: '21300.00',
 			valorFinanciado: '260200.00',
 			prazoMeses: 360,
 			parcelaEstimada: '1847.00',

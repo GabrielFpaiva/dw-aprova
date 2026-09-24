@@ -1,6 +1,6 @@
 {
-  "id": "8c2654b7-49ce-4191-bf41-b8f790c8738a",
-  "prevId": "cd542e1a-e710-4566-8c95-e2b9d4f4ede4",
+  "id": "863f0d76-ab3e-4457-9590-bce21f2a4c54",
+  "prevId": "c5c95ea8-9fcf-4376-80b8-8d7519859a2f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1865,7 +1865,7 @@
           "name": "fgts",
           "type": "numeric(12, 2)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "valor_financiado": {
           "name": "valor_financiado",
@@ -1897,6 +1897,168 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "valor_avaliacao": {
+          "name": "valor_avaliacao",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cota_maxima_pct": {
+          "name": "cota_maxima_pct",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comprometimento_renda_pct": {
+          "name": "comprometimento_renda_pct",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prazo_maximo_meses": {
+          "name": "prazo_maximo_meses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carencia_meses": {
+          "name": "carencia_meses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sistema_amortizacao": {
+          "name": "sistema_amortizacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seguradora": {
+          "name": "seguradora",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo_pagamento": {
+          "name": "tipo_pagamento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "juros_nominais": {
+          "name": "juros_nominais",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "juros_efetivos": {
+          "name": "juros_efetivos",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "desconto_juros_pct": {
+          "name": "desconto_juros_pct",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo_pessoa": {
+          "name": "tipo_pessoa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo_financiamento": {
+          "name": "tipo_financiamento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cidade": {
+          "name": "cidade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item_produto": {
+          "name": "item_produto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prazo_construcao_meses": {
+          "name": "prazo_construcao_meses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_simulacao": {
+          "name": "data_simulacao",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fgts_tres_anos": {
+          "name": "fgts_tres_anos",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subsidio_anterior": {
+          "name": "subsidio_anterior",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "relacionamento_caixa": {
+          "name": "relacionamento_caixa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "servidor_publico": {
+          "name": "servidor_publico",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credito_salario_ou_previdencia": {
+          "name": "credito_salario_ou_previdencia",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mais_de_um_comprador": {
+          "name": "mais_de_um_comprador",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lote_alienado": {
+          "name": "lote_alienado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf_chave": {
+          "name": "pdf_chave",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf_tipo": {
+          "name": "pdf_tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf_tamanho_bytes": {
+          "name": "pdf_tamanho_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1919,6 +2081,22 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "simulacao_pdf_chave_unico": {
+          "name": "simulacao_pdf_chave_unico",
+          "columns": [
+            {
+              "expression": "pdf_chave",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"simulacao\".\"pdf_chave\" is not null",
           "concurrently": false
         }
       },
@@ -1956,7 +2134,97 @@
       "checkConstraints": {
         "simulacao_valores_check": {
           "name": "simulacao_valores_check",
-          "value": "\"simulacao\".\"valor_unidade\" >= 0 and \"simulacao\".\"renda_considerada\" >= 0 and \"simulacao\".\"entrada\" >= 0 and \"simulacao\".\"subsidio\" >= 0 and \"simulacao\".\"fgts\" >= 0 and \"simulacao\".\"valor_financiado\" > 0 and \"simulacao\".\"parcela_estimada\" > 0 and \"simulacao\".\"prazo_meses\" between 1 and 420"
+          "value": "\"simulacao\".\"valor_unidade\" >= 0 and \"simulacao\".\"renda_considerada\" >= 0 and \"simulacao\".\"entrada\" >= 0 and \"simulacao\".\"subsidio\" >= 0 and \"simulacao\".\"valor_financiado\" > 0 and \"simulacao\".\"parcela_estimada\" > 0 and \"simulacao\".\"prazo_meses\" between 1 and 420"
+        },
+        "simulacao_campos_do_pdf_check": {
+          "name": "simulacao_campos_do_pdf_check",
+          "value": "(\"simulacao\".\"valor_avaliacao\" is null or \"simulacao\".\"valor_avaliacao\" >= 0)\n\t\t\t\tand (\"simulacao\".\"cota_maxima_pct\" is null or \"simulacao\".\"cota_maxima_pct\" between 0 and 100)\n\t\t\t\tand (\"simulacao\".\"comprometimento_renda_pct\" is null or \"simulacao\".\"comprometimento_renda_pct\" between 0 and 100)\n\t\t\t\tand (\"simulacao\".\"desconto_juros_pct\" is null or \"simulacao\".\"desconto_juros_pct\" between 0 and 100)\n\t\t\t\tand (\"simulacao\".\"prazo_maximo_meses\" is null or \"simulacao\".\"prazo_maximo_meses\" between 1 and 420)\n\t\t\t\tand (\"simulacao\".\"carencia_meses\" is null or \"simulacao\".\"carencia_meses\" between 0 and 420)\n\t\t\t\tand (\"simulacao\".\"prazo_construcao_meses\" is null or \"simulacao\".\"prazo_construcao_meses\" between 0 and 420)"
+        },
+        "simulacao_textos_check": {
+          "name": "simulacao_textos_check",
+          "value": "(\"sistema_amortizacao\" is null or (length(\"sistema_amortizacao\") between 1 and 120 and \"sistema_amortizacao\" = btrim(\"sistema_amortizacao\"))) and (\"seguradora\" is null or (length(\"seguradora\") between 1 and 120 and \"seguradora\" = btrim(\"seguradora\"))) and (\"tipo_pagamento\" is null or (length(\"tipo_pagamento\") between 1 and 120 and \"tipo_pagamento\" = btrim(\"tipo_pagamento\"))) and (\"juros_nominais\" is null or (length(\"juros_nominais\") between 1 and 120 and \"juros_nominais\" = btrim(\"juros_nominais\"))) and (\"juros_efetivos\" is null or (length(\"juros_efetivos\") between 1 and 120 and \"juros_efetivos\" = btrim(\"juros_efetivos\"))) and (\"tipo_pessoa\" is null or (length(\"tipo_pessoa\") between 1 and 120 and \"tipo_pessoa\" = btrim(\"tipo_pessoa\"))) and (\"tipo_financiamento\" is null or (length(\"tipo_financiamento\") between 1 and 120 and \"tipo_financiamento\" = btrim(\"tipo_financiamento\"))) and (\"cidade\" is null or (length(\"cidade\") between 1 and 120 and \"cidade\" = btrim(\"cidade\"))) and (\"item_produto\" is null or (length(\"item_produto\") between 1 and 120 and \"item_produto\" = btrim(\"item_produto\")))"
+        },
+        "simulacao_perguntas_check": {
+          "name": "simulacao_perguntas_check",
+          "value": "(\"fgts_tres_anos\" is null and \"subsidio_anterior\" is null and \"relacionamento_caixa\" is null and \"servidor_publico\" is null and \"credito_salario_ou_previdencia\" is null and \"mais_de_um_comprador\" is null and \"lote_alienado\" is null) or (\"fgts_tres_anos\" is not null and \"subsidio_anterior\" is not null and \"relacionamento_caixa\" is not null and \"servidor_publico\" is not null and \"credito_salario_ou_previdencia\" is not null and \"mais_de_um_comprador\" is not null and \"lote_alienado\" is not null)"
+        },
+        "simulacao_pdf_check": {
+          "name": "simulacao_pdf_check",
+          "value": "(\"simulacao\".\"pdf_chave\" is null and \"simulacao\".\"pdf_tipo\" is null and \"simulacao\".\"pdf_tamanho_bytes\" is null)\n\t\t\t\tor (\"simulacao\".\"pdf_chave\" is not null and \"simulacao\".\"pdf_tipo\" is not null and \"simulacao\".\"pdf_tamanho_bytes\" is not null\n\t\t\t\t\tand \"simulacao\".\"pdf_tipo\" = 'application/pdf' and \"simulacao\".\"pdf_tamanho_bytes\" > 0)"
+        },
+        "simulacao_pdf_do_processo": {
+          "name": "simulacao_pdf_do_processo",
+          "value": "\"simulacao\".\"pdf_chave\" is null or \"simulacao\".\"pdf_chave\" like 'simulacao/' || \"simulacao\".\"processo_id\"::text || '/%'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.simulacao_proponente": {
+      "name": "simulacao_proponente",
+      "schema": "",
+      "columns": {
+        "simulacao_id": {
+          "name": "simulacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordem": {
+          "name": "ordem",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nascimento": {
+          "name": "nascimento",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "renda": {
+          "name": "renda",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participacao_pct": {
+          "name": "participacao_pct",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "simulacao_proponente_simulacao_id_simulacao_id_fk": {
+          "name": "simulacao_proponente_simulacao_id_simulacao_id_fk",
+          "tableFrom": "simulacao_proponente",
+          "columnsFrom": [
+            "simulacao_id"
+          ],
+          "tableTo": "simulacao",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "simulacao_proponente_simulacao_id_ordem_pk": {
+          "name": "simulacao_proponente_simulacao_id_ordem_pk",
+          "columns": [
+            "simulacao_id",
+            "ordem"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "simulacao_proponente_check": {
+          "name": "simulacao_proponente_check",
+          "value": "\"simulacao_proponente\".\"ordem\" >= 1 and \"simulacao_proponente\".\"renda\" >= 0 and \"simulacao_proponente\".\"participacao_pct\" > 0 and \"simulacao_proponente\".\"participacao_pct\" <= 100"
         }
       },
       "isRLSEnabled": true
@@ -4165,7 +4433,8 @@
         "NEGOCIACAO_CANCELADA",
         "AVISO_LGPD",
         "CONSULTA_DE_CREDITO",
-        "PROCESSO_ATRIBUIDO"
+        "PROCESSO_ATRIBUIDO",
+        "SIMULACAO_PRONTA"
       ]
     },
     "public.estado_solicitacao": {

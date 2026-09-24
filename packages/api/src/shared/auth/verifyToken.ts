@@ -76,7 +76,7 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
 	const bruto = payload.papel ?? (isRecord(metadata) ? metadata.papel : undefined)
 	/**
 	 * Tolerância da fase 2 (spec hub-sem-admin, "Migração de dados"): o token emitido antes da
-	 * migration `0035` ainda diz `ADMIN_GERAL` até a sessão renovar. O papel que vale é o do banco
+	 * migration `0036` ainda diz `ADMIN_GERAL` até a sessão renovar. O papel que vale é o do banco
 	 * (`Authentication.ts`); aqui só não pode ser recusado como desconhecido. Sai numa PR posterior.
 	 * `ADMIN_IMOVEIS` não entra: a migration não deixa nenhum ativo.
 	 */

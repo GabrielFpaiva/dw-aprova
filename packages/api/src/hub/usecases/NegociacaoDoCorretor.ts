@@ -24,6 +24,15 @@ export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.
 			parcelaEstimada: z.string().nullable(),
 			entrada: z.string().nullable(),
 			atualizadoEm: z.date(),
+			/** A vigente; "Ver PDF" e "Baixar PDF" vão por `POST /simulacoes/:id/pdf`. */
+			simulacao: z
+				.object({
+					id: z.string(),
+					registradaEm: z.date(),
+					dataSimulacao: z.string().nullable(),
+					temPdf: z.boolean(),
+				})
+				.nullable(),
 		})
 		.nullable(),
 	pendencia: z

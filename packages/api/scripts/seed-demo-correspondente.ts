@@ -54,6 +54,7 @@ import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/regi
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
 	AvancarEtapaBancaria,
+	IniciarPdfDaSimulacao,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
@@ -502,23 +503,62 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 	for (;;) {
 		const etapa = (await processos.findById(processoCaixaId))?.etapa
 		switch (etapa) {
-			case EtapaProcesso.DOCUMENTOS_RECEBIDOS:
+			case EtapaProcesso.DOCUMENTOS_RECEBIDOS: {
+				// Desde 24/09 a simulação nasce com o PDF do simulador: sobe um PDF de demo pela URL assinada.
+				const pdf = pdfMinimoValido()
+				const { chave, url } = await container
+					.resolve(IniciarPdfDaSimulacao)
+					.execute({ id: processoCaixaId, contentType: 'application/pdf', tamanhoBytes: pdf.byteLength }, ctx)
+				const envio = await fetch(url, {
+					method: 'PUT',
+					headers: { 'content-type': 'application/pdf' },
+					body: pdf,
+				})
+				if (!envio.ok) throw new Error(`upload do PDF da simulação falhou: ${envio.status}`)
 				await container.resolve(RegistrarSimulacao).execute(
 					{
 						id: processoCaixaId,
+						pdf: chave,
+						valorAvaliacao: '285000.00',
 						valorUnidade: '280000.00',
-						rendaConsiderada: '3500.00',
+						valorFinanciado: '230000.00',
 						entrada: '28000.00',
 						subsidio: '0.00',
-						fgts: '0.00',
-						valorFinanciado: '230000.00',
+						cotaMaximaPct: '80.00',
+						comprometimentoRendaPct: '29.87',
 						prazoMeses: 360,
+						prazoMaximoMeses: 420,
+						carenciaMeses: null,
+						sistemaAmortizacao: 'PRICE / TR',
+						seguradora: 'CAIXA SEGURADORA',
+						tipoPagamento: 'Débito em conta',
 						parcelaEstimada: '1580.00',
+						jurosNominais: 'TR + 4.5000% a.a.',
+						jurosEfetivos: 'TR + 4.5941% a.a.',
+						descontoJurosPct: null,
+						tipoPessoa: 'Física',
+						tipoFinanciamento: 'Aquisição de imóvel novo',
+						cidade: 'JOAO PESSOA - PB',
+						itemProduto: 'NPMCMV - Imóvel Novo Individual',
+						rendaConsiderada: '3500.00',
+						prazoConstrucaoMeses: null,
+						dataSimulacao: new Date().toISOString().slice(0, 10),
+						proponentes: [{ nascimento: '1990-01-01', renda: '3500.00', participacaoPct: '100.00' }],
+						perguntas: {
+							fgtsTresAnos: true,
+							subsidioAnterior: false,
+							relacionamentoCaixa: true,
+							servidorPublico: false,
+							creditoSalarioOuPrevidencia: false,
+							maisDeUmComprador: false,
+							loteAlienado: false,
+						},
 					},
 					ctx,
 				)
 				console.log('simulação registrada')
 				break
+			}
 			case EtapaProcesso.SIMULACAO:
 				await container
 					.resolve(RegistrarEnvioACaixa)

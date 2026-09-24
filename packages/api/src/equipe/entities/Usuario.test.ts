@@ -80,7 +80,7 @@ describe('Usuario', () => {
 	})
 
 	/**
-	 * A migration 0035 deixa a conta inativa `ADMIN_IMOVEIS` como estava. Reativá-la daria uma
+	 * A migration 0036 deixa a conta inativa `ADMIN_IMOVEIS` como estava. Reativá-la daria uma
 	 * conta "ativa" que não entra no Hub: o papel não existe mais. Primeiro um papel atual.
 	 */
 	it('não reativa quem ficou com papel que o Hub não tem mais', () => {

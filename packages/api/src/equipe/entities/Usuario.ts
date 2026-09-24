@@ -104,7 +104,7 @@ export class Usuario extends AggregateRoot {
 	}
 
 	/**
-	 * Só volta quem tem papel que o Hub reconhece. A migration 0035 deixa a conta inativa
+	 * Só volta quem tem papel que o Hub reconhece. A migration 0036 deixa a conta inativa
 	 * `ADMIN_IMOVEIS` como estava; reativada assim, ela ficaria "ativa" e sem conseguir entrar.
 	 */
 	reativar(): void {

@@ -9,7 +9,7 @@ import { retornoCaixa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { correspondente, corretor, prepararFinanciamento, valores } from '@test/support/financiamento'
+import { correspondente, corretor, prepararFinanciamento, simulacaoComPdf } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { EtapaProcesso } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
@@ -41,7 +41,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			.execute({ id, tipo, descricao: 'Resposta Caixa', recebidoEm: new Date() }, correspondente)
 	const analisar = async () => {
 		const { id } = await abrir()
-		await env.bed.resolve<RegistrarSimulacao>(RegistrarSimulacao).execute({ id, ...valores }, correspondente)
+		await env.bed
+			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
+			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
 		await env.bed
 			.resolve<RegistrarEnvioACaixa>(RegistrarEnvioACaixa)
 			.execute({ id, protocolo: 'protocolo-' + id, enviadoEm: new Date() }, correspondente)
@@ -175,7 +177,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 					await erroDe(
 						env.bed
 							.resolve<RegistrarSimulacao>(RegistrarSimulacao)
-							.execute({ id, ...valores }, correspondente),
+							.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente),
 					)
 				).message,
 			).toContain('falha de persistência')

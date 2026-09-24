@@ -350,6 +350,33 @@ const processoAtribuido: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * A simulação ficou pronta (spec da simulação por PDF, decisão 10): o corretor mostra ao cliente.
+ * Toda simulação registrada avisa — inclusive uma nova no mesmo processo. O aviso abre a
+ * negociação (a B08, onde estão "Ver PDF" e "Baixar PDF"); o processo (a C02) é do correspondente.
+ * Corretor inativo passa o aviso aos Donos, como o retorno da Caixa.
+ */
+const simulacaoPronta: Regra = async (evento, _autor, tx) => {
+	const [linha] = await tx
+		.select({
+			negociacaoId: negociacao.id,
+			corretorId: negociacao.corretorId,
+			unidadeId: negociacao.unidadeId,
+		})
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'SIMULACAO_PRONTA',
+		titulo: 'Simulação pronta',
+		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
+		destinatarios: await responsavelOuDonos(linha.corretorId, tx),
+		alvo: { entidade: 'negociacao', entidadeId: linha.negociacaoId },
+	}
+}
+
+/**
  * O sinal da rotina diária (autor `SISTEMA`): o processo não se move há `dias`. Vai para quem
  * movimenta a Caixa, o correspondente; ausente ou inativo, os Donos.
  */
@@ -498,6 +525,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	confirmar_documento_do_onboarding: documentoParaRevisar,
 	devolver_documento: documentoDevolvido,
 	registrar_retorno: retornoDaCaixa,
+	registrar_simulacao: simulacaoPronta,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
 	avisar_desistencia: desistenciaAvisada,

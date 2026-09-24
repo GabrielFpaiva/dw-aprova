@@ -27,8 +27,8 @@ import { Client } from 'pg'
  */
 const CRIA_BANCO = 60_000
 
-/** O corpo da 0035, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). */
-const MIGRATION = readFileSync(join(import.meta.dir, '../shared/db/drizzle/migrations/0035_dono.sql'), 'utf8')
+/** O corpo da 0036, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). */
+const MIGRATION = readFileSync(join(import.meta.dir, '../shared/db/drizzle/migrations/0036_dono.sql'), 'utf8')
 const migrar = () => db.execute(sql.raw(MIGRATION.replaceAll('--> statement-breakpoint', '')))
 async function umaNegociacao() {
 	const c = await criarCliente({ corretorId: CORRETOR_ID })
@@ -38,7 +38,7 @@ async function umaNegociacao() {
 const papelDe = async (id: string) =>
 	(await db.execute<{ papel: string }>(sql`select papel from usuario where id = ${id}`)).rows[0]?.papel
 
-describe('migration 0035 · ADMIN_GERAL vira DONO', () => {
+describe('migration 0036 · ADMIN_GERAL vira DONO', () => {
 	let bed: TestBed
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -111,7 +111,7 @@ describe('migration 0035 · ADMIN_GERAL vira DONO', () => {
 	 * `auth` do banco de teste não dá — a role `postgres` não é dona dele (é `supabase_admin`),
 	 * então `ALTER SCHEMA auth RENAME` falha com `must be owner of schema auth`. Em vez disso,
 	 * cria-se um banco descartável do zero no mesmo servidor local (127.0.0.1:5437): sem `auth`
-	 * porque nunca rodou o `supabase start` nele, só as três tabelas mínimas que a 0035 toca.
+	 * porque nunca rodou o `supabase start` nele, só as três tabelas mínimas que a 0036 toca.
 	 * `DROP DATABASE` sempre roda no `finally`, mesmo se a asserção falhar.
 	 */
 	it(

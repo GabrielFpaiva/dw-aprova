@@ -55,7 +55,6 @@ export interface DadosDoTitular {
 			rendaConsiderada: string
 			entrada: string
 			subsidio: string
-			fgts: string
 			valorFinanciado: string
 			parcela: string
 			prazoMeses: number

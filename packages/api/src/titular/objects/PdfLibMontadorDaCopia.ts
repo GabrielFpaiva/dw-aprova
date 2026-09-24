@@ -172,7 +172,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 						s =>
 							`Simulação de ${quando(s.em)}: imóvel de ${reais(s.valorUnidade)}, renda considerada de ` +
 							`${reais(s.rendaConsiderada)}, entrada de ${reais(s.entrada)}, subsídio de ${reais(s.subsidio)}, ` +
-							`FGTS de ${reais(s.fgts)}, financiamento de ${reais(s.valorFinanciado)}, parcela de ` +
+							`financiamento de ${reais(s.valorFinanciado)}, parcela de ` +
 							`${reais(s.parcela)}, ${s.prazoMeses} meses`,
 					),
 					...p.retornos.map(r =>

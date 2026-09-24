@@ -5,7 +5,7 @@
 -- ganhasse papel atual e fosse reativada continuaria barrada pelo claim velho (review da #76).
 -- O trigger copia o papel na mesma transação da troca, sem chamada HTTP ao Auth.
 --
--- Onde não há schema auth (Postgres puro), a função não faz nada — o mesmo teste da 0003 e da 0035.
+-- Onde não há schema auth (Postgres puro), a função não faz nada — o mesmo teste da 0003 e da 0036.
 -- SECURITY DEFINER: quem escreve em auth.users é o dono da função (quem roda a migration), não a
 -- conexão da aplicação.
 CREATE OR REPLACE FUNCTION sincronizar_papel_no_auth() RETURNS trigger
