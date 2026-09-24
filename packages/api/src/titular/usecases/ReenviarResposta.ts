@@ -70,7 +70,8 @@ export class ReenviarResposta extends Handler<
 		const alvo = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
 			pedido.registrarReenvio(usuario.id, agora)
-			return levaLinks(pedido) && !pedido.copiaViva(agora)
+			// Vencida ou perto de vencer: o link de 72 h não pode sair mais curto (`copiaPrecisaRenovar`).
+			return levaLinks(pedido) && (!pedido.copiaViva(agora) || pedido.copiaPrecisaRenovar(agora))
 				? { id: pedido.id.value, clienteId: pedido.clienteId.value }
 				: null
 		})

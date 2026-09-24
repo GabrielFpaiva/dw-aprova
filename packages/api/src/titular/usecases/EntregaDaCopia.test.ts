@@ -121,7 +121,15 @@ describe('titular · a cópia chega ao titular', () => {
 	const reenviarLink = (id: string) =>
 		new ReenviarLinkDaCopia(pedidos, clientes, resposta(), ...oficina()).execute({ id }, admin)
 	const copiarLink = (id: string) =>
-		new RegistrarLinkCopiado(pedidos, clientes, copias).execute({ id }, admin)
+		new RegistrarLinkCopiado(
+			pedidos,
+			clientes,
+			copias,
+			new LeiturasVazias(),
+			montador,
+			new MockDocumentoStorage(),
+			new MockCarimbador(),
+		).execute({ id }, admin)
 
 	it('responder sem cópia gerada é recusado', async () => {
 		const id = await pedidoDeCopia(true)
@@ -287,13 +295,45 @@ describe('titular · a cópia chega ao titular', () => {
 	})
 
 	/** Leva a cópia do pedido para ontem: vencida, e a rotina ainda não passou. */
-	const vencer = async (id: string) => {
+	const vencer = (id: string) => expirarEm(id, new Date(Date.now() - DIA_MS))
+
+	/** Leva a expiração da cópia para `expiraEm`, e devolve a cópia de antes. */
+	const expirarEm = async (id: string, expiraEm: Date) => {
 		const props = ((await pedidos.findById(id)) as PedidoDoTitular).props()
 		const copia = props.copia as NonNullable<typeof props.copia>
-		await pedidos.save(
-			PedidoDoTitular.restore({ ...props, copia: { ...copia, expiraEm: new Date(Date.now() - DIA_MS) } }),
-		)
+		await pedidos.save(PedidoDoTitular.restore({ ...props, copia: { ...copia, expiraEm } }))
+		return copia
 	}
+
+	const MINUTO_MS = 60 * 1000
+	const LINK_INTEIRO_MS = 72 * 60 * MINUTO_MS
+
+	it('reenviar o link com a cópia a 10 min de expirar gera de novo: o link sai com as 72 h', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await responder(id)
+		const antiga = await expirarEm(id, new Date(Date.now() + 10 * MINUTO_MS))
+
+		const saida = await reenviarLink(id)
+
+		expect(saida.regerada).toBe(true)
+		const nova = (await pedidos.findById(id))?.copiaViva()
+		expect(nova?.chavePdf).not.toBe(antiga.chavePdf)
+		expect(copias.guardadas.has(antiga.chavePdf)).toBe(false)
+		expect(email.enviados.at(-1)?.html).toContain(nova?.chavePdf ?? 'sem-chave')
+	})
+
+	it('copiar o link com a cópia a 10 min de expirar gera de novo: o link vale as 72 h inteiras', async () => {
+		const id = await pedidoDeCopia(false)
+		await gerar(id)
+		const antiga = await expirarEm(id, new Date(Date.now() + 10 * MINUTO_MS))
+
+		const links = await copiarLink(id)
+
+		expect(links.validoAte.getTime() - Date.now()).toBeGreaterThan(LINK_INTEIRO_MS - MINUTO_MS)
+		expect(links.pdf).not.toContain(antiga.chavePdf)
+		expect(copias.guardadas.has(antiga.chavePdf)).toBe(false)
+	})
 
 	/**
 	 * A leitura da cópia é o passo longo: aqui ela corrige o e-mail do titular no meio, como uma

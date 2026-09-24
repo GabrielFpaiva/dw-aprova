@@ -16,10 +16,12 @@ import {
 	PRAZO_EM_DIAS,
 	TipoEventoPedido,
 	TipoPedido,
+	VALIDADE_DO_LINK_HORAS,
 } from '@titular/enums'
 import type { DomainErrors } from '@titular/errors'
 
-const DIA_MS = 24 * 60 * 60 * 1000
+const HORA_MS = 60 * 60 * 1000
+const DIA_MS = 24 * HORA_MS
 
 export interface PedidoDoTitularProps {
 	id: string
@@ -422,6 +424,17 @@ export class PedidoDoTitular extends AggregateRoot {
 		this.anotar(TipoEventoPedido.RESPOSTA_REENVIADA, autorId, agora)
 	}
 
+	/**
+	 * A cópia existe, mas não aguenta um link inteiro: já venceu, ou vence antes de
+	 * `VALIDADE_DO_LINK_HORAS`. Assinar assim daria um link mais curto que o prometido, ou apontando
+	 * para um arquivo que a rotina vai apagar — então quem assina gera a cópia de novo antes (review
+	 * do Codex no #67). Sem cópia nenhuma é outra coisa: `COPIA_NAO_GERADA`, e ninguém gera por tabela.
+	 */
+	copiaPrecisaRenovar(agora = new Date()): boolean {
+		if (!this.copiaAtual) return false
+		return this.copiaAtual.expiraEm.getTime() - agora.getTime() < VALIDADE_DO_LINK_HORAS * HORA_MS
+	}
+
 	/** A cópia que ainda vale em `agora`; a vencida conta como nenhuma, mesmo antes de a rotina apagar. */
 	copiaViva(agora = new Date()): CopiaDoPedido | null {
 		if (!this.copiaAtual) return null
@@ -482,8 +495,10 @@ export class PedidoDoTitular extends AggregateRoot {
 				tipo: this.tipo,
 			})
 		}
+		// Depois da resposta, só a cópia que não aguenta mais um link se gera de novo (vencida ou quase).
 		const regerarDepoisDeResponder =
-			this.estadoAtual === EstadoPedido.RESPONDIDO && this.copiaViva(agora) === null
+			this.estadoAtual === EstadoPedido.RESPONDIDO &&
+			(this.copiaViva(agora) === null || this.copiaPrecisaRenovar(agora))
 		if (this.estadoAtual !== EstadoPedido.EM_ANALISE && !regerarDepoisDeResponder) {
 			throw new BaseError<DomainErrors>('PEDIDO_EM_ESTADO_INVALIDO', {
 				id: this.id.value,

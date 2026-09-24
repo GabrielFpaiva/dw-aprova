@@ -9,13 +9,7 @@ import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { PedidoDoTitular } from '@titular/entities'
-import {
-	CanalResposta,
-	EnvioResposta,
-	EstadoPedido,
-	TipoPedido,
-	VALIDADE_DO_LINK_HORAS,
-} from '@titular/enums'
+import { CanalResposta, EnvioResposta, EstadoPedido, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { MontadorDaCopia, RespostaAoTitular } from '@titular/objects'
@@ -28,16 +22,14 @@ import { carregarPedido } from './carregarPedido'
 import { entregaPara, entregarResposta, RespostaEnviadaSchema } from './entregarResposta'
 import { descartarCopia, montarESubirCopia, type OficinaDaCopia } from './montarCopia'
 
-const LINK_MS = VALIDADE_DO_LINK_HORAS * 60 * 60 * 1000
-
 /**
- * A cópia viva que sai do bucket antes de o link da resposta vencer: o titular clicaria num link de
- * 72 h que aponta para um arquivo apagado. Aí a resposta gera a cópia de novo antes de sair.
+ * A cópia que não aguenta o link da resposta (`copiaPrecisaRenovar`: vencida, ou vence antes das
+ * 72 h): o titular clicaria num link mais curto que o prometido, ou num arquivo apagado. Aí a
+ * resposta gera a cópia de novo antes de sair.
  */
 function copiaPertoDeExpirar(pedido: PedidoDoTitular, agora: Date): boolean {
 	if (pedido.tipo !== TipoPedido.COPIA || pedido.estado !== EstadoPedido.EM_ANALISE) return false
-	const viva = pedido.copiaViva(agora)
-	return viva !== null && viva.expiraEm.getTime() - agora.getTime() < LINK_MS
+	return pedido.copiaPrecisaRenovar(agora)
 }
 
 export const ResponderPedidoInputSchema = z.object({

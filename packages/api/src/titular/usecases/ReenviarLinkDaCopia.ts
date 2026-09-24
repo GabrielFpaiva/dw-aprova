@@ -34,8 +34,8 @@ export const LinkReenviadoSchema = z.object({
 
 /**
  * O "Reenviar link" da `A16`, num pedido de cópia já respondido: o titular perdeu o e-mail, ou o
- * link de 72 h passou. Cópia viva ganha URLs novas; cópia vencida é gerada de novo (os passos do
- * `GerarCopiaDosDados`) e só então vai o e-mail.
+ * link de 72 h passou. Cópia viva ganha URLs novas; cópia vencida, ou que vence antes das 72 h do
+ * link, é gerada de novo (os passos do `GerarCopiaDosDados`) e só então vai o e-mail.
  *
  * O resultado do envio não mexe em `respostaEmail`: aquilo é da resposta, que chegou. Falhou aqui,
  * o administrador tenta de novo pelo mesmo botão.
@@ -85,15 +85,17 @@ export class ReenviarLinkDaCopia extends Handler<
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
 			}
 			if (!cliente.email) throw new BaseError<ApplicationErrors>('TITULAR_SEM_EMAIL', { id: input.id })
-			if (!pedido.copiaViva(agora)) pedido.exigirQuePodeGerarCopia(agora)
+			// Vencida, ou vence antes das 72 h do link: gera de novo, para o link sair inteiro.
+			const renovar = !pedido.copiaViva(agora) || pedido.copiaPrecisaRenovar(agora)
+			if (renovar) pedido.exigirQuePodeGerarCopia(agora)
 			return {
 				id: pedido.id.value,
 				clienteId: pedido.clienteId.value,
-				vencida: pedido.copiaViva(agora) === null,
+				renovar,
 			}
 		})
 
-		const gerada = alvo.vencida ? await montarESubirCopia(this.oficina, alvo, agora) : null
+		const gerada = alvo.renovar ? await montarESubirCopia(this.oficina, alvo, agora) : null
 
 		let viva: CopiaDoPedido
 		let para: string
