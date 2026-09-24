@@ -1,0 +1,158 @@
+# Pedidos do titular — entrega 2: cópia dos dados
+
+> Desenhado em 2026-09-24. Task: [LGPD · Pedidos do titular](https://app.clickup.com/t/86e34a927).
+> Continua a entrega 1 (`2026-09-23-pedidos-do-titular-design.md`, PR #63, já na
+> `integracao/2026-09-24`). Respostas do P.O. que esta entrega cumpre: 4.1–4.4.
+> Desenho do armazenamento aprovado pela orquestração (`dw-aprova-e1`) em 24/09.
+
+## O problema
+
+Na entrega 1, um pedido `COPIA` entra na fila, tem prazo e pode ser respondido — mas a resposta é
+um texto escrito à mão. O titular pediu os dados dele, e o Hub não tem como juntá-los nem entregá-los.
+
+O P.O. decidiu (4.1–4.4): **tudo**, inclusive quem acessou os documentos; **dois formatos**, um PDF
+legível e um `.zip` com os arquivos; entrega por **link de validade curta** ao contato cadastrado,
+**nunca anexo no WhatsApp**; os documentos saem **com marca d'água**.
+
+## Decisões
+
+| Decisão | Escolha | Por quê |
+|---|---|---|
+| Onde a cópia mora | **bucket privado próprio** (`SUPABASE_BUCKET_COPIAS`, padrão `copias-titular`), separado de `documentos` | aprovado pela orquestração; a cópia tem outro ciclo de vida (morre em dias) e não pode se misturar com o original, que é guardado por tempo indeterminado |
+| Como sai | **só URL assinada** de validade curta, gerada a cada envio | o arquivo nunca tem URL pública; o link que vazar morre sozinho |
+| Quanto tempo | o **arquivo fica 7 dias**; cada **link vale 72 h** | 72 h cobre um fim de semana; 7 dias deixam reenviar o link sem regerar a cópia (a orquestração pediu: reenvio gera URL nova, não arquivo novo, enquanto ele não expirou). *Aprovar os números.* |
+| Quem apaga | **rotina diária** (`RodarRotinaDiaria`) remove do bucket o que passou de 7 dias e registra no histórico | apagar a **cópia** não contraria a guarda indeterminada: o original continua onde está |
+| Dois arquivos | **`dados.pdf`** (leitura) e **`documentos.zip`** (os arquivos carimbados), cada um com o próprio link | é o "os dois" da 4.2; o PDF abre no celular sem descompactar nada |
+| Marca d'água | o **`Carimbador`** da C07, com `nome: "Cópia do titular"`, `papel: "Pedido do titular"` e `registroId` = id do pedido | 4.4; o ponteiro do rodapé leva ao pedido que gerou a cópia, como o da C07 leva ao download |
+| Zip | dependência nova **`fflate`** (MIT, sem dependências, só JS) | a API não tem biblioteca de zip; `fflate` compacta em memória sem tocar em disco. *Aprovar a dependência.* |
+| PDF legível | **`pdf-lib`**, que a API já usa no carimbo | nada novo; um renderizador de texto simples (título, seções, pares rótulo-valor, tabelas curtas) |
+| Onde se gera | **fora da transação** do pedido; e-mail **só depois do commit**, no molde da resposta da entrega 1 | aprovado pela orquestração; gerar e subir arquivo leva segundos e não pode prender conexão |
+| Log e auditoria | **nunca** com conteúdo da cópia — só contagens (quantas seções, quantos arquivos) e o id do pedido | aprovado pela orquestração |
+| Titular sem e-mail | o Hub **mostra o link** na A16 para quem atende copiar e mandar ao **telefone cadastrado** — o link, não o arquivo; registra o canal, como `SEM_EMAIL` na entrega 1 | 4.3 proíbe anexo no WhatsApp, não o link; sem isto, titular sem e-mail ficaria sem cópia. *Aprovar.* |
+| Evento de sistema | `evento_pedido_titular.autor_id` passa a **aceitar nulo**, só para eventos da rotina (`COPIA_EXPIRADA`) | a expiração não tem pessoa por trás; inventar um usuário "sistema" seria pior |
+
+## O que entra na cópia (4.1: "tudo")
+
+O PDF tem uma seção por assunto, na ordem em que o titular viveu o processo. Cada seção diz
+"nada registrado" quando vazia — seção sumida pareceria dado escondido.
+
+| Seção | De onde vem | O que mostra |
+|---|---|---|
+| Cadastro | `cliente` | nome, **CPF inteiro** (é dele), e-mail, telefone, endereço, origem, desde quando |
+| Jornada no app | `jornada` | estado, tipo de renda, documentos enviados |
+| Acompanhamento comercial | `lead` | estado, datas, motivo da liberação |
+| Interesses | `interesse` + unidade | imóvel (empreendimento · bloco · número), estado, datas, observação |
+| Visitas | `visita` + `visita_historico` | data, local, desfecho, remarcações |
+| Negociações | `negociacao` | imóvel, etapa, datas, corretor e correspondente (nome) |
+| Financiamento | `processo_caixa`, `simulacao`, `retorno_caixa` | etapa, protocolo, simulações (valores), retornos (tipo, descrição) |
+| Documentos | `documento` | tipo, situação, origem, datas, nome original do arquivo |
+| Quem acessou os documentos | `evento_documento`, `acesso_documento` | quem abriu e baixou, quando, com que finalidade; quem teve acesso concedido e até quando |
+| Registro de ações | `evento_auditoria` onde `cliente_id` é o titular | a ação por extenso, quem fez (nome e papel) e quando — **sem** `dados` |
+| Aparelhos | `dispositivo` | plataforma e data de registro — **sem** o token |
+| Pedidos do titular | `pedido_titular` + histórico | tipo, datas, respostas enviadas — **sem** comentários internos |
+
+**Fora da cópia, e por quê** (dito numa nota no fim do PDF): as notificações internas da equipe
+(são mensagens entre funcionários, e o que elas registram já está em "Registro de ações"); os
+comentários internos do pedido; os tokens de aparelho.
+
+**Consultas ao Serasa** entram quando a task de consulta de crédito chegar à integração (a spec
+dela já diz que o pedido de acesso inclui as consultas). Esta entrega deixa a seção pronta para
+receber, e a lista de seções é um array, não um `if` por fonte.
+
+O `.zip` leva os **arquivos dos documentos** que existem no storage (situação diferente de
+`ENVIANDO` e `ABANDONADO`), cada um carimbado, com nome `NN-tipo-nome-original.pdf`.
+
+## O fluxo
+
+```
+Pedido COPIA em EM_ANALISE
+  └─ "Gerar cópia" (GerarCopiaDosDados)
+       1. lê os dados (transação só de leitura)
+       2. monta dados.pdf, baixa e carimba cada documento, monta documentos.zip   ← fora de transação
+       3. sobe os dois ao bucket de cópias: copia/{pedidoId}/{geracaoId}.pdf|.zip  ← fora de transação
+       4. transação curta: pedido.registrarCopia(chaves, expiraEm = agora + 7 dias) + COPIA_GERADA + auditoria
+  └─ "Enviar resposta" (ResponderPedido, da entrega 1)
+       · pedido COPIA exige cópia gerada e não expirada (COPIA_NAO_GERADA / COPIA_EXPIRADA)
+       · o texto da resposta fica no histórico SEM os links
+       · depois do commit: duas URLs assinadas de 72 h, anexadas ao e-mail abaixo do texto
+  └─ "Reenviar link" (ReenviarLinkDaCopia), em RESPONDIDO
+       · arquivo não expirou: URLs novas, e-mail de novo, LINK_REENVIADO
+       · arquivo expirou: gera de novo (passos 1–4) e envia
+Rotina diária
+  └─ ExpirarCopias: copia_expira_em < agora → remove os dois objetos, limpa as chaves, COPIA_EXPIRADA
+```
+
+Se o upload do passo 3 der certo e a transação do passo 4 falhar, sobram objetos sem pedido: a
+rotina também varre o prefixo `copia/` e remove o que não aparece em nenhum pedido e tem mais de
+um dia.
+
+## O modelo
+
+`pedido_titular` ganha:
+
+| Coluna | Observação |
+|---|---|
+| `copia_chave_pdf`, `copia_chave_zip` | as chaves no bucket de cópias; nulas quando não há cópia viva |
+| `copia_gerada_em`, `copia_expira_em` | nulas junto com as chaves |
+
+CHECK: as quatro são todas nulas ou todas preenchidas; só `tipo = COPIA` tem cópia.
+
+`evento_pedido_titular.tipo` ganha `COPIA_GERADA`, `LINK_REENVIADO` e `COPIA_EXPIRADA`;
+`autor_id` passa a aceitar nulo (só a rotina grava sem autor). `dados` de `COPIA_GERADA`:
+`{ secoes, arquivos, bytes }` — contagens, nada de conteúdo.
+
+## A API
+
+| Usecase | Rota | Papéis |
+|---|---|---|
+| `GerarCopiaDosDados` | `POST /titular/pedidos/:id/copia` | `QUEM_ATENDE_O_TITULAR` |
+| `ReenviarLinkDaCopia` | `POST /titular/pedidos/:id/copia/reenvio` | `QUEM_ATENDE_O_TITULAR` |
+| `ExpirarCopias` | — (dentro de `RodarRotinaDiaria`) | `sistema` |
+
+`ResponderPedido` passa a exigir a cópia viva em pedido `COPIA` e a anexar os links no e-mail. O
+detalhe da A16 ganha `copia: { geradaEm, expiraEm, arquivos, bytes } | null` e, **só quando o titular
+não tem e-mail**, as URLs para copiar (`linksParaCopiar`).
+
+**Portas novas** (em `shared/`): `CopiaStorage` (`subir`, `urlAssinada`, `remover`, `listar`) com
+`SupabaseCopiaStorage` e `MockCopiaStorage`; `MontadorDaCopia` (`pdf(dados)`, `zip(arquivos)`) com
+a implementação `pdf-lib` + `fflate` e um mock. A leitura dos dados é
+`LeiturasDaCopia.dadosDoTitular(clienteId)` — SQL direto, como as leituras do `hub/`.
+
+**Erros:** `COPIA_NAO_GERADA` (409), `COPIA_EXPIRADA` (409), `COPIA_EM_PEDIDO_DE_OUTRO_TIPO` (409),
+`COPIA_GRANDE_DEMAIS` (422, se o `.zip` passar de 100 MB).
+
+**Auditoria:** `gerar_copia_do_titular` `{ secoes, arquivos }`, `reenviar_link_da_copia` `{}`,
+`expirar_copia_do_titular` `{}` (autor `SISTEMA`).
+
+## As telas
+
+Pedido `COPIA`: a coluna esquerda da A16 ganha o painel **"Cópia dos dados"** — o que entra (as
+seções), o estado (não gerada · gerada em DD/MM, expira em DD/MM · expirada), o botão "Gerar cópia"
+e, no titular sem e-mail, os dois links com "Copiar". Em `RESPONDIDO`, "Reenviar link" no
+cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen depois da aprovação desta spec.
+
+## Testes
+
+- Entidade: `registrarCopia` só em `COPIA` e `EM_ANALISE`; `COPIA_GERADA` sem conteúdo; expiração;
+  reenvio de link não regera arquivo vivo e regera o expirado.
+- `MontadorDaCopia` real (sem banco): o PDF abre no `pdf-lib`, tem as seções e "nada registrado"
+  nas vazias; o zip abre no `fflate` com os nomes esperados.
+- Usecases com `MockCopiaStorage` e `MockMontadorDaCopia`: ordem (subir antes do commit, e-mail
+  depois), nada de conteúdo em auditoria/histórico, links só no e-mail, `COPIA_EXPIRADA`.
+- `LeiturasDaCopia` no Postgres de teste: cada seção lê do dono certo e **não vaza de outro
+  cliente** (um segundo titular semeado, cujo nada pode aparecer).
+- `SupabaseCopiaStorage` entra na lista de ambiente (sem Supabase local), coberto pelo port e pelo
+  mock, como pediu a orquestração.
+
+## Fora de escopo
+
+- Eliminação — entrega 3, esperando o P.O. (6.1, 7.1).
+- Consultas ao Serasa — quando a task de crédito chegar.
+- Portabilidade em formato estruturado (JSON/CSV) — o P.O. escolheu PDF e `.zip` (4.2).
+
+## Para aprovar antes do plano
+
+1. Dependência `fflate`.
+2. Arquivo 7 dias, link 72 h.
+3. Titular sem e-mail: link mostrado na A16 para envio ao telefone cadastrado.
+4. `autor_id` nulo nos eventos da rotina.
