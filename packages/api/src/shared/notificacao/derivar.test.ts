@@ -14,6 +14,7 @@ import {
 	processoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
+import { emailDaNotificacao } from '@shared/notificacao/email'
 import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -331,6 +332,56 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linha?.tipo).toBe('RETORNO_DA_CAIXA')
 			expect(linha?.titulo).toBe('Financiamento aprovado')
 			expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
+		})
+	})
+
+	describe('simulação pronta (spec da simulação por PDF, decisão 10)', () => {
+		const registrar = (processo: string) =>
+			gravar(
+				'registrar_simulacao',
+				'processo_caixa',
+				processo,
+				{ etapa: 'SIMULACAO', comPdf: true },
+				correspondente,
+			)
+
+		it('avisa o corretor da negociação, e leva à negociação — ele não abre a C02', async () => {
+			const processo = await semearProcesso()
+			await registrar(processo)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'SIMULACAO_PRONTA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Simulação pronta',
+				descricao: 'Thiago Souza · Parque das Flores · A · 101',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('toda simulação registrada avisa de novo', async () => {
+			const processo = await semearProcesso()
+			await registrar(processo)
+			await registrar(processo)
+			expect(await notificacoes()).toHaveLength(2)
+		})
+
+		it('corretor inativo: vai para os administradores', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			await registrar(await semearProcesso())
+			expect((await notificacoes()).map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[ADMIN_ID, 'SIMULACAO_PRONTA'],
+			])
+		})
+
+		it('o e-mail leva só o título: nem o nome do cliente nem a unidade', async () => {
+			await registrar(await semearProcesso())
+			const [linha] = await notificacoes()
+			const { html, assunto } = emailDaNotificacao('corretor@dw.com', linha?.titulo as string)
+			expect(`${assunto} ${html}`).toContain('Simulação pronta')
+			expect(`${assunto} ${html}`).not.toContain('Thiago')
+			expect(`${assunto} ${html}`).not.toContain('Parque das Flores')
 		})
 	})
 
