@@ -9,7 +9,7 @@ import { MockInteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, truncar } from '@test/support'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import {
 	AvancarInteresse,
 	carregarNoAlcance,
@@ -27,7 +27,8 @@ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Pap
 const outroCorretor = {
 	usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
 }
-const admin = { usuario: { id: CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 const novaUnidade = () =>
 	Unidade.criar({
@@ -117,12 +118,13 @@ describe('interesse · usecases', () => {
 		expect((error as BaseError).code).toBe('INTERESSE_NAO_ENCONTRADO')
 	})
 
-	it('o administrador geral alcança qualquer interesse', async () => {
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não avança interesse', async () => {
 		const { id } = await registrar()
 
-		const { estado } = await new AvancarInteresse(interesses).execute({ id }, admin)
+		const { error } = await tryCatchAsync(() => new AvancarInteresse(interesses).execute({ id }, dono))
 
-		expect(estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	/**
@@ -194,5 +196,14 @@ describe('interesse · usecases', () => {
 
 		expect(fila).toHaveLength(1)
 		expect(fila[0]?.unidadeId).toBe(unidadeId)
+	})
+
+	/** Hub sem admin: o Dono lê a fila de qualquer carteira (decisão 11). */
+	it('o Dono lista os interesses de qualquer carteira', async () => {
+		await registrar()
+
+		const lidos = await new ListarInteresses(interesses).execute({}, dono)
+
+		expect(Array.isArray(lidos.interesses)).toBe(true)
 	})
 })

@@ -20,7 +20,7 @@ export class EncerrarInteresse extends Handler<
 > {
 	readonly name = 'encerrar_interesse'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = EncerrarInteresseInputSchema
 	readonly outputSchema = EncerrarInteresseOutputSchema
 
