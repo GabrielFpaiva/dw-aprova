@@ -1,0 +1,2 @@
+ALTER TABLE "regra_operacional" ADD COLUMN "tamanho_maximo_mb" integer DEFAULT 10 NOT NULL;--> statement-breakpoint
+ALTER TABLE "regra_operacional" ADD CONSTRAINT "regra_operacional_tamanho_de_arquivo" CHECK ("regra_operacional"."tamanho_maximo_mb" between 1 and 50);

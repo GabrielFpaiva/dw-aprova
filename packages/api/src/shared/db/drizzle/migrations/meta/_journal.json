@@ -218,6 +218,13 @@
       "when": 1790235615698,
       "tag": "0030_cron_reconsulta_de_credito",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790239870618,
+      "tag": "0031_limite_de_arquivo",
+      "breakpoints": true
     }
   ]
 }

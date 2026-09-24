@@ -1,7 +1,7 @@
 import { QUEM_CONFIGURA } from '@regra/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
-import { TAMANHO_MAXIMO_DOCUMENTO } from '@shared/storage/LimitesDocumento'
+import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -26,6 +26,9 @@ export const PrazosSchema = z.object({
 	acessoAposFimDias: z.number(),
 })
 
+/** Tudo o que a G05 grava: os prazos e o tamanho máximo por arquivo. O intervalo é da entidade. */
+export const ValoresDaRegraSchema = PrazosSchema.extend({ limiteDeArquivoMb: z.number() })
+
 const prazo = z.number().int().min(PRAZO_MINIMO_DIAS).max(PRAZO_MAXIMO_DIAS)
 
 export const RegrasOperacionaisSchema = z.object({
@@ -36,10 +39,13 @@ export const RegrasOperacionaisSchema = z.object({
 		clienteSemContatoDias: prazo,
 		acessoAposFimDias: prazo,
 	}),
+	/** O tamanho máximo por arquivo, em MB. Editável: o anexo e o bucket leem daqui. */
+	limiteDeArquivoMb: z.number().int().min(1).max(TETO_DE_ARQUIVO_MB),
+	/** O teto técnico do limite (o Storage de produção), para a tela dizer "de 1 a N MB". */
+	tetoDeArquivoMb: z.number(),
 	/** Bloqueados na tela, com o valor que o sistema usa hoje (spec, "O que cada valor da G05 vira"). */
 	fixos: z.object({
 		prazoExigenciaDias: z.number(),
-		tamanhoMaximoMb: z.number(),
 	}),
 	/** Os interruptores da `G05`, no estado em que o sistema de fato se comporta. */
 	distribuicao: z.object({
@@ -58,10 +64,9 @@ export type RegrasOperacionaisLidas = z.infer<typeof RegrasOperacionaisSchema>
 export function paraTela(regra: RegraOperacional, atualizadaPorNome: string | null): RegrasOperacionaisLidas {
 	return {
 		prazos: regra.prazos,
-		fixos: {
-			prazoExigenciaDias: PRAZO_EXIGENCIA_DIAS_DO_PEN,
-			tamanhoMaximoMb: TAMANHO_MAXIMO_DOCUMENTO / (1024 * 1024),
-		},
+		limiteDeArquivoMb: regra.limiteDeArquivoMb,
+		tetoDeArquivoMb: TETO_DE_ARQUIVO_MB,
+		fixos: { prazoExigenciaDias: PRAZO_EXIGENCIA_DIAS_DO_PEN },
 		distribuicao: {
 			// `EscolherCorrespondente` sempre distribui para quem tem menos processos.
 			correspondenteAutomatico: true,

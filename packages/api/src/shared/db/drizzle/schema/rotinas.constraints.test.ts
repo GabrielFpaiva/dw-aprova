@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import { eventoAuditoria, regraOperacional } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { TABELAS, truncar } from '@test/support'
 import { sql } from 'drizzle-orm'
@@ -79,6 +80,25 @@ describe('rotinas · constraints', () => {
 				expect({ coluna, valor, recusou: Boolean(error) }).toEqual({ coluna, valor, recusou: true })
 			}
 		}
+	})
+
+	/** O tamanho por arquivo tem outro intervalo: 1 MB até o teto do Storage de produção. */
+	it('regra_operacional recusa tamanho de arquivo fora de 1 MB ao teto, e aceita os extremos', async () => {
+		for (const valor of [0, TETO_DE_ARQUIVO_MB + 1]) {
+			await truncar(['regra_operacional'])
+			const { error } = await tryCatchAsync(() =>
+				db.insert(regraOperacional).values({ tamanhoMaximoMb: valor }),
+			)
+			expect({ valor, recusou: Boolean(error) }).toEqual({ valor, recusou: true })
+		}
+		for (const valor of [1, TETO_DE_ARQUIVO_MB]) {
+			await truncar(['regra_operacional'])
+			const { error } = await tryCatchAsync(() =>
+				db.insert(regraOperacional).values({ tamanhoMaximoMb: valor }),
+			)
+			expect({ valor, recusou: Boolean(error) }).toEqual({ valor, recusou: false })
+		}
+		await truncar(['regra_operacional'])
 	})
 
 	it('regra_operacional aceita os extremos 1 e 365, e nasce com os padrões do pen', async () => {

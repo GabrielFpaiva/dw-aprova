@@ -5,6 +5,8 @@ import { INSTANCE_REGISTRY } from '@regra/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
+import { LimiteDoBucket, MockLimiteDoBucket } from '@shared/storage'
+import { BYTES_POR_MB, TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -16,6 +18,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import type { InjectionToken } from 'tsyringe-neo'
 import { REGRA_OPERACIONAL_ID } from '../entities'
 import { EditarRegrasOperacionais } from './EditarRegrasOperacionais'
 import { VerRegrasOperacionais } from './VerRegrasOperacionais'
@@ -34,8 +37,11 @@ describe('regra · G05 regras operacionais', () => {
 	let bed: TestBed
 	const ver = (ctx: object = quemConfigura) =>
 		bed.resolve<VerRegrasOperacionais>(VerRegrasOperacionais).execute({}, ctx)
+	/** O limite de arquivo entra no padrão do pen (10 MB) quando o teste não fala dele. */
 	const editar = (input: object, ctx: object = quemConfigura) =>
-		bed.resolve<EditarRegrasOperacionais>(EditarRegrasOperacionais).execute(input, ctx)
+		bed
+			.resolve<EditarRegrasOperacionais>(EditarRegrasOperacionais)
+			.execute({ limiteDeArquivoMb: 10, ...input }, ctx)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -55,7 +61,9 @@ describe('regra · G05 regras operacionais', () => {
 			expect(lida.prazos).toEqual(PADRAO)
 			expect(lida.atualizadaEm).toBeNull()
 			expect(lida.atualizadaPor).toBeNull()
-			expect(lida.fixos).toEqual({ prazoExigenciaDias: 5, tamanhoMaximoMb: 10 })
+			expect(lida.fixos).toEqual({ prazoExigenciaDias: 5 })
+			expect(lida.limiteDeArquivoMb).toBe(10)
+			expect(lida.tetoDeArquivoMb).toBe(TETO_DE_ARQUIVO_MB)
 			expect(lida.distribuicao).toEqual({
 				correspondenteAutomatico: true,
 				corretorTrocaCorrespondente: false,
@@ -158,6 +166,58 @@ describe('regra · G05 regras operacionais', () => {
 				)
 				expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 			}
+		})
+	})
+
+	/**
+	 * O bucket anda junto com a regra (spec `2026-09-24-limite-de-arquivo-editavel-design.md`). Aqui
+	 * a porta é um mock: o banco de teste não tem o schema `storage`, e fora do próprio schema não se
+	 * cria nada.
+	 */
+	describe('limite de arquivo e o bucket', () => {
+		let bucket: MockLimiteDoBucket
+
+		beforeEach(() => {
+			bucket = new MockLimiteDoBucket()
+			bed.container.register(LimiteDoBucket as unknown as InjectionToken<LimiteDoBucket>, {
+				useValue: bucket,
+			})
+		})
+
+		it('o Salvar leva o limite ao bucket, em bytes, na mesma transação, e grava a regra', async () => {
+			const salvo = await editar({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null })
+
+			expect(salvo.limiteDeArquivoMb).toBe(15)
+			expect(bucket.aplicados.map(a => a.bytes)).toEqual([15 * BYTES_POR_MB])
+			expect(bucket.aplicados[0]?.tx).toBeDefined()
+			const [linha] = await db.select().from(regraOperacional)
+			expect(linha?.tamanhoMaximoMb).toBe(15)
+			const [evento] = await eventosDe('editar_regras_operacionais')
+			expect(evento?.dados).toEqual({ antes: { limiteDeArquivoMb: 10 }, depois: { limiteDeArquivoMb: 15 } })
+		})
+
+		it('mudar só um prazo não mexe no bucket', async () => {
+			await editar({ ...PADRAO, processoParadoDias: 12, atualizadaEm: null })
+			expect(bucket.aplicados).toHaveLength(0)
+		})
+
+		it('se o bucket falha, a regra não muda e nada é auditado', async () => {
+			bucket.falhar = true
+			const { error } = await tryCatchAsync(() =>
+				editar({ ...PADRAO, limiteDeArquivoMb: 15, atualizadaEm: null }),
+			)
+
+			expect(error).toBeTruthy()
+			expect(await db.select().from(regraOperacional)).toHaveLength(0)
+			expect(await eventosDe('editar_regras_operacionais')).toHaveLength(0)
+		})
+
+		it('acima do teto: REGRA_FORA_DO_INTERVALO, sem tocar no bucket', async () => {
+			const { error } = await tryCatchAsync(() =>
+				editar({ ...PADRAO, limiteDeArquivoMb: TETO_DE_ARQUIVO_MB + 1, atualizadaEm: null }),
+			)
+			expect((error as BaseError).code).toBe('REGRA_FORA_DO_INTERVALO')
+			expect(bucket.aplicados).toHaveLength(0)
 		})
 	})
 })

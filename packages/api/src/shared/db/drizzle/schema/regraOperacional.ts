@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, integer, pgTable, smallint, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { TETO_DE_ARQUIVO_MB } from '../../../storage/LimitesDocumento'
 import { usuario } from './usuario'
 
 /**
@@ -13,6 +14,11 @@ import { usuario } from './usuario'
  * O teto de 365 dias não é arbitrário: prazo de alerta acima de um ano não é regra operacional, é
  * desligar o alerta — e isso é a `G04`.
  *
+ * `tamanho_maximo_mb` é o tamanho máximo por arquivo de documento, em MB (1 MB = 1024 × 1024
+ * bytes), padrão 10 como no pen. O teto do `CHECK` é o limite global de upload do Storage de
+ * produção (`TETO_DE_ARQUIVO_MB`): acima dele o storage recusaria o que a API aceitou. Spec
+ * `2026-09-24-limite-de-arquivo-editavel-design.md`.
+ *
  * `atualizada_por` é nulo enquanto ninguém salvou a tela. Sem cascata: quem saiu da equipe
  * continua sendo quem alterou (o nome também fica no evento de auditoria).
  */
@@ -24,6 +30,7 @@ export const regraOperacional = pgTable(
 		processoParadoDias: integer('processo_parado_dias').notNull().default(10),
 		clienteSemContatoDias: integer('cliente_sem_contato_dias').notNull().default(7),
 		acessoAposFimDias: integer('acesso_apos_fim_dias').notNull().default(30),
+		tamanhoMaximoMb: integer('tamanho_maximo_mb').notNull().default(10),
 		atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
 		atualizadaPor: uuid('atualizada_por').references(() => usuario.id),
 	},
@@ -32,6 +39,10 @@ export const regraOperacional = pgTable(
 		check(
 			'regra_operacional_prazos_positivos',
 			sql`${t.leadSemContatoDias} between 1 and 365 and ${t.processoParadoDias} between 1 and 365 and ${t.clienteSemContatoDias} between 1 and 365 and ${t.acessoAposFimDias} between 1 and 365`,
+		),
+		check(
+			'regra_operacional_tamanho_de_arquivo',
+			sql`${t.tamanhoMaximoMb} between 1 and ${sql.raw(String(TETO_DE_ARQUIVO_MB))}`,
 		),
 	],
 ).enableRLS()

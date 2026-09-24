@@ -3,7 +3,7 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { decodeJwt } from 'jose'
 import { injectable } from 'tsyringe-neo'
 import { DocumentoStorage, type SignedUrl, validarChave } from './DocumentoStorage'
-import { TAMANHO_MAXIMO_DOCUMENTO } from './LimitesDocumento'
+import { TETO_DE_ARQUIVO_BYTES, TETO_DE_ARQUIVO_MB } from './LimitesDocumento'
 import type { StorageErrors } from './StorageErrors'
 
 interface RespostaDeErro {
@@ -193,7 +193,8 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 
 		if (!resposta.ok) throw await this.erroDe(resposta, path)
 
-		// Limita também a leitura de objetos antigos, mesmo se o bucket ainda não foi atualizado.
+		// Limita pelo teto, não pelo limite da G05: baixar o limite depois não pode deixar ilegível o que
+		// entrou quando ele era maior. O teto também barra objeto antigo de bucket nunca atualizado.
 		const reader = resposta.body?.getReader()
 		if (!reader) throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { path })
 		const partes: Uint8Array[] = []
@@ -203,11 +204,11 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 				const { done, value } = await reader.read()
 				if (done) break
 				total += value.byteLength
-				if (total > TAMANHO_MAXIMO_DOCUMENTO) {
+				if (total > TETO_DE_ARQUIVO_BYTES) {
 					await reader.cancel()
 					throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
 						path,
-						motivo: 'arquivo acima de 10 MiB',
+						motivo: `arquivo acima de ${TETO_DE_ARQUIVO_MB} MiB`,
 					})
 				}
 				partes.push(value)

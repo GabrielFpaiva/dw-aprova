@@ -1,4 +1,5 @@
 export * from './DocumentoStorage'
+export * from './LimiteDoBucket'
 export * from './MockDocumentoStorage'
 export * from './StorageErrors'
 export * from './SupabaseDocumentoStorage'
