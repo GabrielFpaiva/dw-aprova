@@ -32,6 +32,11 @@ const DATA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
 
 const quando = (instante: Date | null): string | null => (instante ? DATA_E_HORA.format(instante) : null)
 
+const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** "R$ 200.000,00". O `numeric` chega como texto; o espaço fino do Intl vira espaço comum na fonte. */
+const reais = (valor: string): string => REAIS.format(Number(valor)).replace(/\s/g, ' ')
+
 /** Valor de enum sem rótulo conhecido: `EM_ANALISE` vira "Em analise" — legível, ainda que sem acento. */
 function porExtenso(valor: string): string {
 	const texto = valor.toLowerCase().replaceAll('_', ' ')
@@ -148,7 +153,10 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Desde', quando(p.desde)),
 					...p.simulacoes.map(
 						s =>
-							`Simulação de ${quando(s.em)}: financiamento de R$ ${s.valorFinanciado}, parcela de R$ ${s.parcela}, ${s.prazoMeses} meses`,
+							`Simulação de ${quando(s.em)}: imóvel de ${reais(s.valorUnidade)}, renda considerada de ` +
+							`${reais(s.rendaConsiderada)}, entrada de ${reais(s.entrada)}, subsídio de ${reais(s.subsidio)}, ` +
+							`FGTS de ${reais(s.fgts)}, financiamento de ${reais(s.valorFinanciado)}, parcela de ` +
+							`${reais(s.parcela)}, ${s.prazoMeses} meses`,
 					),
 					...p.retornos.map(r =>
 						juntar(`${tituloDoRetorno(r.tipo)} em ${quando(r.recebidoEm)}`, r.descricao),

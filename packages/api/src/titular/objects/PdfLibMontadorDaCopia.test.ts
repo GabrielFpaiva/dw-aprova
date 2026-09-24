@@ -90,7 +90,19 @@ function cheio(): DadosDoTitular {
 				etapa: 'EM_ANALISE',
 				protocolo: 'P-1',
 				desde: DIA,
-				simulacoes: [{ valorFinanciado: '200000.00', parcela: '1500.00', prazoMeses: 360, em: DIA }],
+				simulacoes: [
+					{
+						valorUnidade: '250000.00',
+						rendaConsiderada: '6000.00',
+						entrada: '30000.00',
+						subsidio: '12000.00',
+						fgts: '8000.00',
+						valorFinanciado: '200000.00',
+						parcela: '1500.00',
+						prazoMeses: 360,
+						em: DIA,
+					},
+				],
 				retornos: [{ tipo: 'APROVACAO', descricao: null, recebidoEm: DIA }],
 			},
 		],
@@ -164,6 +176,18 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(texto).not.toContain(NADA_REGISTRADO)
 		expect(texto).toContain('Observação: quer varanda ?')
 		expect(texto).toContain('Registrar contato')
+		// A simulação sai com todos os valores guardados (o texto quebra de linha nos espaços).
+		const corrido = texto.join(' ')
+		for (const valor of [
+			'imóvel de R$ 250.000,00',
+			'renda considerada de R$ 6.000,00',
+			'entrada de R$ 30.000,00',
+			'subsídio de R$ 12.000,00',
+			'FGTS de R$ 8.000,00',
+			'financiamento de R$ 200.000,00',
+			'parcela de R$ 1.500,00',
+		])
+			expect(corrido).toContain(valor)
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)
 	})
 })

@@ -78,7 +78,8 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em
 				from processo_caixa p join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by p.criado_em`),
-			linhas(sql`select s.processo_id, s.valor_financiado, s.parcela_estimada, s.prazo_meses, s.registrada_em
+			linhas(sql`select s.processo_id, s.valor_unidade, s.renda_considerada, s.entrada, s.subsidio, s.fgts,
+					s.valor_financiado, s.parcela_estimada, s.prazo_meses, s.registrada_em
 				from simulacao s join processo_caixa p on p.id = s.processo_id join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by s.registrada_em`),
 			linhas(sql`select r.processo_id, r.tipo, r.descricao, r.recebido_em
@@ -160,6 +161,11 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				simulacoes: simulacoes
 					.filter(s => s.processo_id === p.id)
 					.map(s => ({
+						valorUnidade: String(s.valor_unidade),
+						rendaConsiderada: String(s.renda_considerada),
+						entrada: String(s.entrada),
+						subsidio: String(s.subsidio),
+						fgts: String(s.fgts),
 						valorFinanciado: String(s.valor_financiado),
 						parcela: String(s.parcela_estimada),
 						prazoMeses: Number(s.prazo_meses),

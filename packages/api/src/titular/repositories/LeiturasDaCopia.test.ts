@@ -166,7 +166,19 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			correspondente: 'Correspondente de Teste',
 		})
 		expect(dados?.financiamento[0]?.protocolo).toBe('ana')
-		expect(dados?.financiamento[0]?.simulacoes).toHaveLength(1)
+		expect(dados?.financiamento[0]?.simulacoes).toEqual([
+			{
+				valorUnidade: '342000.00',
+				rendaConsiderada: '6400.00',
+				entrada: '42000.00',
+				subsidio: '18500.00',
+				fgts: '21300.00',
+				valorFinanciado: '260200.00',
+				parcela: '1847.00',
+				prazoMeses: 360,
+				em: expect.any(Date),
+			},
+		])
 		expect(dados?.financiamento[0]?.retornos[0]?.descricao).toBe('exigência ana')
 		expect(dados?.documentos).toHaveLength(2)
 		expect(dados?.acessosAosDocumentos[0]).toMatchObject({

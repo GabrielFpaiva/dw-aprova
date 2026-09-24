@@ -49,7 +49,18 @@ export interface DadosDoTitular {
 		etapa: string
 		protocolo: string | null
 		desde: Date
-		simulacoes: { valorFinanciado: string; parcela: string; prazoMeses: number; em: Date }[]
+		/** Todos os valores que a simulação guarda (review do Codex no #67): em reais, como gravados. */
+		simulacoes: {
+			valorUnidade: string
+			rendaConsiderada: string
+			entrada: string
+			subsidio: string
+			fgts: string
+			valorFinanciado: string
+			parcela: string
+			prazoMeses: number
+			em: Date
+		}[]
 		retornos: { tipo: string; descricao: string | null; recebidoEm: Date }[]
 	}[]
 	documentos: {
