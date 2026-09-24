@@ -156,7 +156,7 @@ describe('financiamento · HTTP e permissões', () => {
 			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
 			RegistrarRetorno: [Papel.CORRESPONDENTE],
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			RegistrarContratoAssinado: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
+			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
 			ObterProcesso: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
 			ListarPendencias: [Papel.CORRETOR, Papel.ADMIN_GERAL],
