@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
@@ -18,6 +19,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { sql } from 'drizzle-orm'
+import { Client } from 'pg'
 
 /** O corpo da 0035, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). */
 const MIGRATION = readFileSync(join(import.meta.dir, '../shared/db/drizzle/migrations/0035_dono.sql'), 'utf8')
@@ -73,24 +75,44 @@ describe('migration 0035 · ADMIN_GERAL vira DONO', () => {
 	})
 
 	/**
-	 * Review Focus 5: a migração não pode quebrar num Postgres sem `auth` — só testável de fato
-	 * renomeando o schema numa transação isolada e dando ROLLBACK. Aqui a role `postgres` não é
-	 * dona do schema `auth` (é `supabase_admin`), então `ALTER SCHEMA auth RENAME` falha com
-	 * `must be owner of schema auth` (confirmado via psql direto no container local) — forçar
-	 * isso trocaria dono/permissão de infra local compartilhada, o que não é seguro para um
-	 * teste fazer. Mantido `skip` documentando o motivo em vez de forçar ou pular em silêncio.
+	 * Review Focus 5: a migração não pode quebrar num Postgres sem `auth`. Renomear o schema
+	 * `auth` do banco de teste não dá — a role `postgres` não é dona dele (é `supabase_admin`),
+	 * então `ALTER SCHEMA auth RENAME` falha com `must be owner of schema auth`. Em vez disso,
+	 * cria-se um banco descartável do zero no mesmo servidor local (127.0.0.1:5437): sem `auth`
+	 * porque nunca rodou o `supabase start` nele, só as três tabelas mínimas que a 0035 toca.
+	 * `DROP DATABASE` sempre roda no `finally`, mesmo se a asserção falhar.
 	 */
-	it.skip('sem o schema auth, a migração não quebra', async () => {
-		const client = await pool.connect()
+	it('sem o schema auth, a migração não quebra', async () => {
+		const nomeBanco = `dono_sem_auth_${randomUUID().replaceAll('-', '').slice(0, 16)}`
+		const admin = await pool.connect()
+		let cliente: Client | undefined
 		try {
-			await client.query('BEGIN')
-			await client.query('ALTER SCHEMA auth RENAME TO auth_fora_do_ar')
-			await db.execute(sql`update usuario set papel = 'ADMIN_GERAL' where id = ${ADMIN_ID}`)
-			await migrar()
-			expect(await papelDe(ADMIN_ID)).toBe('DONO')
+			await admin.query(`CREATE DATABASE ${nomeBanco}`)
+
+			const url = new URL(process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5437/postgres')
+			url.pathname = `/${nomeBanco}`
+			cliente = new Client({ connectionString: url.toString() })
+			await cliente.connect()
+
+			await cliente.query(
+				'create table usuario (id uuid primary key, papel varchar(24) not null, ativo boolean not null default true)',
+			)
+			await cliente.query(
+				'create table convite (papel varchar(24) not null, aceito_em timestamptz, expira_em timestamptz)',
+			)
+			await cliente.query('create table solicitacao (tipo text not null, estado text not null)')
+			await cliente.query("insert into usuario (id, papel) values ($1, 'ADMIN_GERAL')", [ADMIN_ID])
+
+			await cliente.query(MIGRATION.replaceAll('--> statement-breakpoint', ''))
+
+			const { rows } = await cliente.query<{ papel: string }>('select papel from usuario where id = $1', [
+				ADMIN_ID,
+			])
+			expect(rows[0]?.papel).toBe('DONO')
 		} finally {
-			await client.query('ROLLBACK')
-			client.release()
+			await cliente?.end()
+			await admin.query(`DROP DATABASE IF EXISTS ${nomeBanco}`)
+			admin.release()
 		}
 	})
 
