@@ -17,7 +17,7 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
-import { consultaSerasa, notificacao } from '@shared/db/drizzle/schema'
+import { consultaSerasa, jornada, notificacao } from '@shared/db/drizzle/schema'
 import {
 	BUREAU_MOCK_REGISTRY,
 	BUREAU_NAO_CONFIGURADO_REGISTRY,
@@ -27,6 +27,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { ReconsultarCreditoPendente } from './ReconsultarCreditoPendente'
 
 const CPF = '52998224725'
@@ -78,7 +79,12 @@ describe('ReconsultarCreditoPendente', () => {
 
 	it('antes do intervalo não reconsulta', async () => {
 		bureau.cenario = 'LIBERA'
-		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0 })
+		expect(await rotina.execute({}, sistema)).toEqual({
+			resolvidas: 0,
+			falhas: 0,
+			semJornada: 0,
+			semEfeito: 0,
+		})
 		expect(bureau.consultados).toHaveLength(0)
 	})
 
@@ -86,7 +92,12 @@ describe('ReconsultarCreditoPendente', () => {
 		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
 		bureau.cenario = 'LIBERA'
 
-		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 1, falhas: 0, semJornada: 0 })
+		expect(await rotina.execute({}, sistema)).toEqual({
+			resolvidas: 1,
+			falhas: 0,
+			semJornada: 0,
+			semEfeito: 0,
+		})
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
 		const [aviso] = await db.select().from(notificacao)
 		expect(aviso).toMatchObject({ destinatarioId: CORRETOR_ID, titulo: 'Consulta de crédito liberada' })
@@ -101,8 +112,45 @@ describe('ReconsultarCreditoPendente', () => {
 		expect(linha?.tentativas).toBe(TETO_DE_TENTATIVAS)
 
 		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
-		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0 })
+		expect(await rotina.execute({}, sistema)).toEqual({
+			resolvidas: 0,
+			falhas: 0,
+			semJornada: 0,
+			semEfeito: 0,
+		})
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.CPF_INFORMADO)
+	})
+
+	it('sem jornada: não vai ao bureau nem conta tentativa', async () => {
+		await db.delete(jornada).where(eq(jornada.clienteId, clienteId))
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		bureau.cenario = 'LIBERA'
+
+		expect(await rotina.execute({}, sistema)).toEqual({
+			resolvidas: 0,
+			falhas: 0,
+			semJornada: 1,
+			semEfeito: 0,
+		})
+		expect(bureau.consultados).toHaveLength(0)
+		expect((await db.select().from(consultaSerasa))[0]?.tentativas).toBe(1)
+	})
+
+	it('jornada que já saiu de CPF_INFORMADO: sem efeito, e sem ir ao bureau', async () => {
+		const atual = await jornadas.findByClienteId(clienteId)
+		if (!atual) throw new Error('a jornada do beforeEach sumiu')
+		atual.serasaLiberou()
+		await jornadas.save(atual)
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		bureau.cenario = 'LIBERA'
+
+		expect(await rotina.execute({}, sistema)).toEqual({
+			resolvidas: 0,
+			falhas: 0,
+			semJornada: 0,
+			semEfeito: 1,
+		})
+		expect(bureau.consultados).toHaveLength(0)
 	})
 
 	it('só o agendador executa', async () => {
@@ -165,7 +213,12 @@ describe('ReconsultarCreditoPendente sem bureau configurado', () => {
 	it('volta zerada, sem ir ao bureau nem contar tentativa', async () => {
 		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
 
-		expect(await rotina.execute({}, sistema)).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0 })
+		expect(await rotina.execute({}, sistema)).toEqual({
+			resolvidas: 0,
+			falhas: 0,
+			semJornada: 0,
+			semEfeito: 0,
+		})
 		const [linha] = await db.select().from(consultaSerasa)
 		expect(linha).toMatchObject({ resultado: 'FALHOU', tentativas: 1 })
 	})

@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { ResultadoConsulta } from '@credito/enums'
 import { INSTANCE_REGISTRY } from '@credito/registry'
-import { JANELA_DE_REUSO_DIAS } from '@credito/regras'
+import { INTERVALO_ENTRE_TENTATIVAS_MS, JANELA_DE_REUSO_DIAS } from '@credito/regras'
 import { Papel } from '@shared/auth/Papel'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
@@ -120,6 +120,7 @@ describe('ConsultarCredito', () => {
 		bureau.cenario = 'FALHA'
 		const primeira = await usecase.execute({ cpf: CPF }, corretor)
 		bureau.cenario = 'LIBERA'
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
 
 		const segunda = await usecase.execute({ cpf: CPF }, corretor)
 
@@ -131,6 +132,36 @@ describe('ConsultarCredito', () => {
 		const linhas = await db.select().from(consultaSerasa)
 		expect(linhas).toHaveLength(1)
 		expect(linhas[0]).toMatchObject({ resultado: 'LIBERADO', tentativas: 2, erro: null })
+	})
+
+	// O app repete a chamada enquanto mostra "analisando": cada repetição pagava o bureau e gastava o teto.
+	it('dentro do intervalo, a repetição devolve a FALHOU sem ir ao bureau nem contar tentativa', async () => {
+		bureau.cenario = 'FALHA'
+		const primeira = await usecase.execute({ cpf: CPF }, corretor)
+
+		const segunda = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(segunda).toEqual({
+			consultaId: primeira.consultaId,
+			resultado: ResultadoConsulta.FALHOU,
+			reusada: true,
+		})
+		expect(bureau.consultados).toHaveLength(1)
+		expect((await db.select().from(consultaSerasa))[0]?.tentativas).toBe(1)
+
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		const terceira = await usecase.execute({ cpf: CPF }, corretor)
+
+		expect(terceira.reusada).toBe(false)
+		expect(bureau.consultados).toHaveLength(2)
+		expect((await db.select().from(consultaSerasa))[0]?.tentativas).toBe(2)
+	})
+
+	it('recusa rodar dentro da transação de quem chama, antes de ir ao bureau', async () => {
+		const erro = await db.transaction(tx => erroDe(usecase.execute({ cpf: CPF }, { ...corretor, tx })))
+
+		expect(erro.code).toBe('CONSULTA_DENTRO_DE_TRANSACAO')
+		expect(bureau.consultados).toHaveLength(0)
 	})
 
 	// Sem a trava por CPF, as duas não achavam pendente e abriam duas FALHOU.
