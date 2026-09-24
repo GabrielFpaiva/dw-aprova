@@ -3,13 +3,42 @@ import { EmailProvider } from '@shared/email'
 import { EnvioResposta, type MotivoRecusa } from '@titular/enums'
 import { injectable } from 'tsyringe-neo'
 import { codigoDoErro } from './codigoDoErro'
-import { ASSUNTO_DA_RESPOSTA, MOTIVO_POR_EXTENSO } from './textos'
+import {
+	ASSUNTO_DA_RESPOSTA,
+	avisoDaValidade,
+	MOTIVO_POR_EXTENSO,
+	ROTULO_DO_LINK_PDF,
+	ROTULO_DO_LINK_ZIP,
+} from './textos'
 
 export interface Resposta {
 	para: string
 	texto: string
 	/** Só na recusa: o motivo vai por extenso na resposta, seguido do complemento (P.O., 6.2). */
 	recusa?: { motivo: MotivoRecusa; complemento: string }
+	/** Só na cópia dos dados: as URLs assinadas vão no e-mail e **nunca** no histórico do pedido. */
+	links?: LinksDaCopia
+}
+
+export interface LinksDaCopia {
+	pdf: string
+	zip: string
+	validoAte: Date
+}
+
+const VALIDO_ATE = new Intl.DateTimeFormat('pt-BR', {
+	timeZone: 'America/Fortaleza',
+	dateStyle: 'short',
+	timeStyle: 'short',
+})
+
+/** Os dois links, abaixo do texto da resposta, e até quando valem. */
+export function blocoDosLinks(links: LinksDaCopia): string {
+	return [
+		`<p><a href="${escaparHtml(links.pdf)}">${ROTULO_DO_LINK_PDF}</a><br>`,
+		`<a href="${escaparHtml(links.zip)}">${ROTULO_DO_LINK_ZIP}</a></p>`,
+		`<p>${escaparHtml(avisoDaValidade(VALIDO_ATE.format(links.validoAte)))}</p>`,
+	].join('\n')
 }
 
 function escaparHtml(texto: string): string {
@@ -59,7 +88,9 @@ export class RespostaAoTitular {
 				this.email.enviar({
 					para: resposta.para,
 					assunto: ASSUNTO_DA_RESPOSTA,
-					html: paragrafos(`${resposta.texto}${motivo}`),
+					html: [paragrafos(`${resposta.texto}${motivo}`), resposta.links && blocoDosLinks(resposta.links)]
+						.filter(Boolean)
+						.join('\n'),
 				}),
 				esgotou,
 			])

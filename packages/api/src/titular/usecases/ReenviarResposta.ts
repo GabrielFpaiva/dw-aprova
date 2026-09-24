@@ -1,10 +1,12 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { CopiaStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import { type MotivoRecusa, TipoEventoPedido } from '@titular/enums'
+import { type MotivoRecusa, TipoEventoPedido, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RespostaAoTitular } from '@titular/objects'
@@ -37,6 +39,7 @@ export class ReenviarResposta extends Handler<
 		private readonly pedidos: PedidoDoTitularRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly resposta: RespostaAoTitular,
+		private readonly copias: CopiaStorage,
 	) {
 		super()
 	}
@@ -44,9 +47,11 @@ export class ReenviarResposta extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		const { pedido, envio } = await this.withTransaction(ctx, async tx => {
+		const { pedido, viva, envio } = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
 			pedido.registrarReenvio(usuario.id)
+			// Resposta de cópia sem cópia viva não tem link a mandar: o caminho é o "Reenviar link".
+			const viva = pedido.tipo === TipoPedido.COPIA ? pedido.exigirCopiaViva() : null
 
 			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
 			if (!cliente?.email) {
@@ -68,10 +73,18 @@ export class ReenviarResposta extends Handler<
 
 			const { motivo, complemento } = enviada.dados as { motivo?: MotivoRecusa; complemento?: string }
 			const recusa = motivo && complemento ? { motivo, complemento } : undefined
-			return { pedido, envio: { para: cliente.email, texto: enviada.texto, recusa } }
+			return { pedido, viva, envio: { para: cliente.email, texto: enviada.texto, recusa } }
 		})
 
-		const respostaEmail = await entregarResposta(this.pedidos, this.resposta, pedido.id.value, envio, ctx)
+		const copia = viva ? { copias: this.copias, viva } : undefined
+		const respostaEmail = await entregarResposta(
+			this.pedidos,
+			this.resposta,
+			pedido.id.value,
+			envio,
+			ctx,
+			copia,
+		)
 		return { estado: pedido.estado, respostaEmail }
 	}
 }

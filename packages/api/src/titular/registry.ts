@@ -15,7 +15,9 @@ import {
 	IniciarAnalise,
 	PausarPedido,
 	RecusarPedido,
+	ReenviarLinkDaCopia,
 	ReenviarResposta,
+	RegistrarLinkCopiado,
 	RegistrarPedido,
 	ResponderPedido,
 	RetomarPedido,
@@ -36,6 +38,8 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: RecusarPedido, instance: RecusarPedido },
 	{ token: ReenviarResposta, instance: ReenviarResposta },
 	{ token: GerarCopiaDosDados, instance: GerarCopiaDosDados },
+	{ token: ReenviarLinkDaCopia, instance: ReenviarLinkDaCopia },
+	{ token: RegistrarLinkCopiado, instance: RegistrarLinkCopiado },
 ]
 
 /** Só os tokens deste módulo; cliente, negociação e e-mail vêm dos registries de origem. */

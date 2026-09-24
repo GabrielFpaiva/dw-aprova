@@ -24,3 +24,5 @@ export type ApplicationErrors =
 	| 'COPIA_GRANDE_DEMAIS'
 	/** O link para copiar existe só para titular sem e-mail; com e-mail, o link vai pela resposta. */
 	| 'TITULAR_TEM_EMAIL'
+	/** O "Reenviar link" manda por e-mail; sem e-mail, o caminho é copiar o link (`LINK_COPIADO`). */
+	| 'TITULAR_SEM_EMAIL'

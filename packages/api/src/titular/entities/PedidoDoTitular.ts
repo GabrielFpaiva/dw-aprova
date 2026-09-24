@@ -481,6 +481,8 @@ export class PedidoDoTitular extends AggregateRoot {
 
 	/** O link foi mandado de novo ao e-mail do titular: URL nova, o mesmo arquivo. */
 	registrarLinkReenviado(autorId: string, agora = new Date()): void {
+		// Antes da resposta não há o que reenviar: o primeiro link vai com ela.
+		this.exigir([EstadoPedido.RESPONDIDO])
 		this.exigirCopiaViva(agora)
 		this.anotar(TipoEventoPedido.LINK_REENVIADO, autorId, agora)
 	}

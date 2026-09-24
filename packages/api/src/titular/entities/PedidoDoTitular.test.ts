@@ -431,6 +431,8 @@ describe('PedidoDoTitular · cópia dos dados', () => {
 			texto: null,
 			dados: { canal: 'TELEFONE' },
 		})
+		// O primeiro link vai com a resposta; reenviar antes dela não existe.
+		expect(erro(() => p.registrarLinkReenviado(ADMIN, AGORA))).toBe('PEDIDO_EM_ESTADO_INVALIDO')
 		p.responder('segue', { canal: CanalResposta.TELEFONE }, ADMIN, AGORA)
 		p.registrarLinkReenviado(ADMIN, AGORA)
 		expect(p.eventosNovos.at(-1)?.tipo).toBe(TipoEventoPedido.LINK_REENVIADO)

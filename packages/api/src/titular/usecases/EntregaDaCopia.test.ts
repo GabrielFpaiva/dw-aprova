@@ -1,0 +1,189 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { MockClienteRepository } from '@cliente/repositories'
+import { MockEmailProvider } from '@shared/email'
+import { MockCarimbador } from '@shared/pdf'
+import { MockCopiaStorage, MockDocumentoStorage } from '@shared/storage'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { PedidoDoTitular } from '@titular/entities'
+import {
+	CanalPedido,
+	CanalResposta,
+	EnvioResposta,
+	MeioConfirmacao,
+	TipoEventoPedido,
+	TipoPedido,
+} from '@titular/enums'
+import { MockMontadorDaCopia, RespostaAoTitular } from '@titular/objects'
+import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
+import { type DadosDoTitular, LeiturasDaCopia, MockPedidoDoTitularRepository } from '@titular/repositories'
+import { GerarCopiaDosDados, ReenviarLinkDaCopia, RegistrarLinkCopiado, ResponderPedido } from './index'
+
+const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_ATENDE_O_TITULAR[0] } }
+const DIA_MS = 24 * 60 * 60 * 1000
+
+class LeiturasVazias extends LeiturasDaCopia {
+	async dadosDoTitular(): Promise<DadosDoTitular | null> {
+		return {
+			cadastro: {
+				nome: 'Ana',
+				cpf: '52998224725',
+				email: null,
+				telefone: null,
+				endereco: null,
+				origem: 'APP',
+				desde: new Date(),
+			},
+			jornada: [],
+			lead: [],
+			interesses: [],
+			visitas: [],
+			negociacoes: [],
+			financiamento: [],
+			documentos: [],
+			acessosAosDocumentos: [],
+			concessoesDeAcesso: [],
+			registroDeAcoes: [],
+			aparelhos: [],
+			pedidos: [],
+			arquivos: [],
+		}
+	}
+}
+
+describe('titular · a cópia chega ao titular', () => {
+	let pedidos: MockPedidoDoTitularRepository
+	let clientes: MockClienteRepository
+	let email: MockEmailProvider
+	let copias: MockCopiaStorage
+	let montador: MockMontadorDaCopia
+
+	beforeEach(async () => {
+		await truncar(['evento_auditoria'])
+		pedidos = new MockPedidoDoTitularRepository()
+		clientes = new MockClienteRepository()
+		email = new MockEmailProvider()
+		copias = new MockCopiaStorage()
+		montador = new MockMontadorDaCopia()
+	})
+
+	const resposta = () => new RespostaAoTitular(email)
+	const oficina = () =>
+		[new LeiturasVazias(), montador, new MockDocumentoStorage(), new MockCarimbador(), copias] as const
+
+	const pedidoDeCopia = async (comEmail: boolean) => {
+		const cliente = Cliente.restore({
+			id: crypto.randomUUID(),
+			cpf: '52998224725',
+			nome: 'Ana',
+			email: comEmail ? 'ana@dw.com' : null,
+			telefone: '83999990000',
+			corretorId: null,
+		})
+		await clientes.save(cliente)
+		const pedido = PedidoDoTitular.registrar({
+			clienteId: cliente.id.value,
+			tipo: TipoPedido.COPIA,
+			canal: CanalPedido.EMAIL,
+			descricao: 'quero meus dados',
+			recebidoEm: new Date(),
+			registradoPor: ADMIN_ID,
+		})
+		pedido.confirmarIdentidade(MeioConfirmacao.CONTATO_CADASTRADO, ADMIN_ID)
+		pedido.iniciarAnalise(ADMIN_ID)
+		await pedidos.save(pedido)
+		return pedido.id.value
+	}
+
+	const gerar = (id: string) => new GerarCopiaDosDados(pedidos, ...oficina()).execute({ id }, admin)
+	const responder = (id: string, canal?: CanalResposta) =>
+		new ResponderPedido(pedidos, clientes, resposta(), copias).execute(
+			{ id, texto: 'Segue a cópia.', canal },
+			admin,
+		)
+	const reenviarLink = (id: string) =>
+		new ReenviarLinkDaCopia(pedidos, clientes, resposta(), ...oficina()).execute({ id }, admin)
+	const copiarLink = (id: string) =>
+		new RegistrarLinkCopiado(pedidos, clientes, copias).execute({ id }, admin)
+
+	it('responder sem cópia gerada é recusado', async () => {
+		const id = await pedidoDeCopia(true)
+		expect((await erroDe(responder(id))).code).toBe('COPIA_NAO_GERADA')
+	})
+
+	it('a resposta leva os dois links no e-mail, e o histórico guarda só o texto', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		const saida = await responder(id)
+
+		expect(saida.respostaEmail).toBe(EnvioResposta.ENVIADO)
+		const html = email.enviados[0]?.html ?? ''
+		expect(html.match(/href="https:\/\/storage\.local\/copias\/copia\//g)).toHaveLength(2)
+		const respondido = (await pedidos.eventos(id)).find(e => e.tipo === TipoEventoPedido.RESPONDIDO)
+		expect(respondido?.texto).toBe('Segue a cópia.')
+		expect(JSON.stringify(await pedidos.eventos(id))).not.toContain('storage.local')
+	})
+
+	it('reenviar o link: URLs novas, LINK_REENVIADO, e a resposta continua como estava', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await responder(id)
+		const primeiro = email.enviados[0]?.html
+
+		const saida = await reenviarLink(id)
+		expect(saida).toMatchObject({ regerada: false, envio: EnvioResposta.ENVIADO })
+		expect(email.enviados).toHaveLength(2)
+		expect(email.enviados[1]?.html).not.toBe(primeiro)
+		expect((await pedidos.eventos(id)).at(-1)?.tipo).toBe(TipoEventoPedido.LINK_REENVIADO)
+		const [auditado] = await eventosDe('reenviar_link_da_copia')
+		expect(auditado?.dados).toEqual({ regerada: false })
+	})
+
+	it('reenviar com a cópia vencida gera de novo antes de mandar', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		await responder(id)
+		const pedido = (await pedidos.findById(id)) as PedidoDoTitular
+		const props = pedido.props()
+		const copia = props.copia as NonNullable<typeof props.copia>
+		await pedidos.save(
+			PedidoDoTitular.restore({ ...props, copia: { ...copia, expiraEm: new Date(Date.now() - DIA_MS) } }),
+		)
+
+		const saida = await reenviarLink(id)
+		expect(saida.regerada).toBe(true)
+		expect(saida.expiraEm.getTime()).toBeGreaterThan(Date.now())
+		expect(copias.guardadas.has(copia.chavePdf)).toBe(false)
+		expect(copias.guardadas.size).toBe(2)
+	})
+
+	it('reenviar antes de responder é recusado', async () => {
+		const id = await pedidoDeCopia(true)
+		await gerar(id)
+		expect((await erroDe(reenviarLink(id))).code).toBe('PEDIDO_EM_ESTADO_INVALIDO')
+	})
+
+	it('copiar o link: só para titular sem e-mail, e o histórico grava o canal, não a URL', async () => {
+		const comEmail = await pedidoDeCopia(true)
+		await gerar(comEmail)
+		expect((await erroDe(copiarLink(comEmail))).code).toBe('TITULAR_TEM_EMAIL')
+
+		const semEmail = await pedidoDeCopia(false)
+		await gerar(semEmail)
+		const links = await copiarLink(semEmail)
+		expect(links.pdf).toContain(`copia/${semEmail}/`)
+		expect(links.validoAte.getTime()).toBeGreaterThan(Date.now())
+
+		const ultimo = (await pedidos.eventos(semEmail)).at(-1)
+		expect(ultimo).toMatchObject({
+			tipo: TipoEventoPedido.LINK_COPIADO,
+			dados: { canal: CanalResposta.TELEFONE },
+		})
+		expect(JSON.stringify(ultimo)).not.toContain('storage.local')
+
+		// Depois de copiar, a resposta sai pelo canal informado, sem e-mail.
+		expect((await responder(semEmail, CanalResposta.WHATSAPP)).respostaEmail).toBe(EnvioResposta.SEM_EMAIL)
+	})
+})

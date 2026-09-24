@@ -1,10 +1,13 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { CopiaStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import { CanalResposta, EnvioResposta } from '@titular/enums'
+import type { PedidoDoTitular } from '@titular/entities'
+import { CanalResposta, EnvioResposta, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RespostaAoTitular } from '@titular/objects'
@@ -42,6 +45,7 @@ export class ResponderPedido extends Handler<
 		private readonly pedidos: PedidoDoTitularRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly resposta: RespostaAoTitular,
+		private readonly copias: CopiaStorage,
 	) {
 		super()
 	}
@@ -76,7 +80,14 @@ export class ResponderPedido extends Handler<
 			pedido.id.value,
 			{ para, texto: input.texto },
 			ctx,
+			this.daCopia(pedido),
 		)
 		return { estado: pedido.estado, respostaEmail }
+	}
+
+	/** O `responder` da entidade já exigiu a cópia viva; aqui só se pega o que assinar. */
+	private daCopia(pedido: PedidoDoTitular) {
+		const viva = pedido.tipo === TipoPedido.COPIA ? pedido.copiaViva() : null
+		return viva ? { copias: this.copias, viva } : undefined
 	}
 }

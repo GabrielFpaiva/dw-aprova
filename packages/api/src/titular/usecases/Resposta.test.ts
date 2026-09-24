@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
+import { MockCopiaStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
@@ -75,7 +76,7 @@ describe('titular · resposta ao titular', () => {
 	}
 
 	const responder = (id: string, provedor: EmailProvider = email, canal?: CanalResposta) =>
-		new ResponderPedido(pedidos, clientes, new RespostaAoTitular(provedor)).execute(
+		new ResponderPedido(pedidos, clientes, new RespostaAoTitular(provedor), new MockCopiaStorage()).execute(
 			{ id, texto: 'Compartilhamos com a Caixa.\n\nMais ninguém.', canal },
 			admin,
 		)
@@ -143,7 +144,10 @@ describe('titular · resposta ao titular', () => {
 	it('reenvia o mesmo texto só depois de falhar', async () => {
 		const id = await emAnalise(await titular(true))
 		const reenviar = () =>
-			new ReenviarResposta(pedidos, clientes, new RespostaAoTitular(email)).execute({ id }, admin)
+			new ReenviarResposta(pedidos, clientes, new RespostaAoTitular(email), new MockCopiaStorage()).execute(
+				{ id },
+				admin,
+			)
 
 		await responder(id, new EmailQueFalha())
 		const saida = await reenviar()
