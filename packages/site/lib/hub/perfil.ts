@@ -6,7 +6,7 @@ import { iniciais } from './formatar'
 export interface Perfil {
 	id: string
 	nome: string
-	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'ADMIN_IMOVEIS' | 'ADMIN_GERAL'
+	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'DONO'
 }
 
 /** Quem está no Hub (`GET /equipe/me`) e as iniciais da navbar. */

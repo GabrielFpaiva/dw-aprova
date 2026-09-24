@@ -5,7 +5,7 @@ import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 
 export default function AuditoriaPage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL']} pagina="Auditoria">
+		<ExigePapel papeis={['DONO']} pagina="Auditoria">
 			{iniciais => <AuditoriaConectada iniciais={iniciais} />}
 		</ExigePapel>
 	)

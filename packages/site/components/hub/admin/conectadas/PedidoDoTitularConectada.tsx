@@ -306,6 +306,8 @@ const CAMPO_POR_EXTENSO: Record<string, string> = {
 const PAPEL_AVISADO: Record<string, string> = {
 	CORRESPONDENTE: 'correspondente',
 	CORRETOR: 'corretor',
+	DONO: 'Dono',
+	/** O histórico guarda o papel da época: pedidos avisados antes da fase 2 dizem ADMIN_GERAL. */
 	ADMIN_GERAL: 'administração',
 }
 

@@ -8,7 +8,7 @@ import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 export default function ClientePage() {
 	const { id } = useParams<{ id: string }>()
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'CORRETOR']} pagina="Clientes">
+		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Clientes">
 			{(iniciais, perfil) => (
 				<ClienteConectada id={id} iniciais={iniciais} doCorretor={perfil.papel === 'CORRETOR'} />
 			)}

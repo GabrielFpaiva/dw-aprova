@@ -1,5 +1,5 @@
 /**
- * Mesmos 4 papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
+ * Mesmos 3 papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
  * traduzidos para o texto que aparece nas telas do Hub.
  *
  * Duplicado a partir de `app/dwhub/sem-permissao/mapaPapeis.ts` (mesmo conteúdo), não
@@ -15,8 +15,7 @@
 export const PAPEL_LEGIVEL: Record<string, string> = {
 	CORRETOR: 'Corretor',
 	CORRESPONDENTE: 'Correspondente',
-	ADMIN_IMOVEIS: 'Administrador de imóveis',
-	ADMIN_GERAL: 'Administrador geral',
+	DONO: 'Dono',
 }
 
 export function papelLegivel(papel: string): string {

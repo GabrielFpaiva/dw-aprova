@@ -6,7 +6,7 @@ import { LeadsDoCorretorConectada } from '@/components/hub/corretor/conectadas/L
 
 export default function LeadsPage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'CORRETOR']} pagina="Leads">
+		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Leads">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
 					<LeadsDoCorretorConectada iniciais={iniciais} nome={perfil.nome} />

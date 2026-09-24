@@ -3,16 +3,11 @@
 import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { NovoClienteConectada } from '@/components/hub/admin/conectadas/NovoClienteConectada'
 
-/** A14 (administrador) e B14 (corretor): criar novo cliente. */
+/** B14: criar novo cliente. O cliente nasce na carteira de quem cadastra — só o corretor cadastra. */
 export default function NovoClientePage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'CORRETOR']} pagina="Novo cliente">
-			{(iniciais, perfil) => (
-				<NovoClienteConectada
-					iniciais={iniciais}
-					quem={perfil.papel === 'CORRETOR' ? 'CORRETOR' : 'ADMIN_GERAL'}
-				/>
-			)}
+		<ExigePapel papeis={['CORRETOR']} pagina="Novo cliente">
+			{iniciais => <NovoClienteConectada iniciais={iniciais} quem="CORRETOR" />}
 		</ExigePapel>
 	)
 }
