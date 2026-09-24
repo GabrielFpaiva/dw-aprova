@@ -66,8 +66,13 @@ describe('rotinas · constraints', () => {
 		expect(error).toBeTruthy()
 	})
 
-	it('regra_operacional recusa prazo fora de 1 a 365 dias, nas três colunas', async () => {
-		for (const coluna of ['leadSemContatoDias', 'processoParadoDias', 'clienteSemContatoDias'] as const) {
+	it('regra_operacional recusa prazo fora de 1 a 365 dias, em todas as colunas de prazo', async () => {
+		for (const coluna of [
+			'leadSemContatoDias',
+			'processoParadoDias',
+			'clienteSemContatoDias',
+			'acessoAposFimDias',
+		] as const) {
 			for (const valor of [0, 366]) {
 				await truncar(['regra_operacional'])
 				const { error } = await tryCatchAsync(() => db.insert(regraOperacional).values({ [coluna]: valor }))
