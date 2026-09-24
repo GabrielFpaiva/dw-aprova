@@ -41,6 +41,15 @@ export const DADOS_POR_ACAO = {
 	// negociação
 	iniciar_negociacao: z.object({ unidadeId: z.string(), correspondenteId: z.string().nullable() }),
 	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
+	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
+	cancelar_negociacao: z.object({
+		de: z.string(),
+		para: z.string(),
+		motivo: z.string(),
+		processoId: z.string().nullable(),
+	}),
+	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	aprovar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),

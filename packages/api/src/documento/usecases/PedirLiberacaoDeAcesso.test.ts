@@ -65,7 +65,7 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 		acessos = new MockAcessoDocumentoRepository()
 		concessoes = new ConcessoesDeAcessoAoDocumento(acessos)
 		processos = new MockProcessoCaixaRepository(negociacoes)
-		abrirSolicitacao = new AbrirSolicitacao(solicitacoes, negociacoes, unidades, concessoes, processos)
+		abrirSolicitacao = new AbrirSolicitacao(solicitacoes, negociacoes, concessoes)
 		pedirLiberacaoDeAcesso = new PedirLiberacaoDeAcesso(abrirSolicitacao)
 	})
 

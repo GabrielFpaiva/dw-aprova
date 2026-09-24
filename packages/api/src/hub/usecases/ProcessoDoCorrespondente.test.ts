@@ -212,6 +212,66 @@ describe('hub · C02 processo do correspondente', () => {
 	)
 
 	it(
+		'processo encerrado por desistência para a linha na etapa mais recente da trilha',
+		async () => {
+			const linha = async (protocolo: string, trilha: string[]) => {
+				const { p } = await processo('DESISTENCIA', {
+					protocolo,
+					criadoEm: diasAtras(10, AGORA),
+					encerradoEm: diasAtras(1, AGORA),
+				})
+				for (const [i, etapa] of trilha.entries())
+					await criarEvento({
+						acao: 'avancar_etapa_bancaria',
+						entidade: 'processo_caixa',
+						entidadeId: p.id,
+						dados: { etapa },
+						em: diasAtras(9 - i, AGORA),
+					})
+				return (await ler(p.id)).etapas.map(e => [e.etapa, e.estado])
+			}
+
+			// Desistiu cedo: a trilha só tem a abertura, e a linha para em Documentos.
+			expect(await linha('P-7', [])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'atual'],
+				['SIMULACAO', 'futuro'],
+				['DOCUMENTACAO_ENVIADA', 'futuro'],
+				['EM_ANALISE', 'futuro'],
+				['PENDENCIA', 'futuro'],
+				['APROVADO', 'futuro'],
+				['CONTRATO_EMITIDO', 'futuro'],
+				['CONTRATO_ASSINADO', 'futuro'],
+			])
+			// Desistiu tarde: a trilha chegou à análise, e é lá que a linha para.
+			expect(await linha('P-8', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE'])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito'],
+				['SIMULACAO', 'feito'],
+				['DOCUMENTACAO_ENVIADA', 'feito'],
+				['EM_ANALISE', 'atual'],
+				['PENDENCIA', 'futuro'],
+				['APROVADO', 'futuro'],
+				['CONTRATO_EMITIDO', 'futuro'],
+				['CONTRATO_ASSINADO', 'futuro'],
+			])
+			// Voltou da pendência para a análise e desistiu lá: vale a etapa mais recente da trilha,
+			// não a mais adiante — a pendência já tinha sido resolvida.
+			expect(
+				await linha('P-10', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'PENDENCIA', 'EM_ANALISE']),
+			).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito'],
+				['SIMULACAO', 'feito'],
+				['DOCUMENTACAO_ENVIADA', 'feito'],
+				['EM_ANALISE', 'atual'],
+				['PENDENCIA', 'futuro'],
+				['APROVADO', 'futuro'],
+				['CONTRATO_EMITIDO', 'futuro'],
+				['CONTRATO_ASSINADO', 'futuro'],
+			])
+		},
+		LENTO,
+	)
+
+	it(
 		'processo de outro correspondente, sem dono ou inexistente é 404, não 403',
 		async () => {
 			const outro = await criarCorrespondente()

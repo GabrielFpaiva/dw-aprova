@@ -223,6 +223,7 @@ const TEXTO_DA_ETAPA_BANCARIA: Record<string, string> = {
 	CONTRATO_EMITIDO: 'contrato emitido',
 	CONTRATO_ASSINADO: 'contrato assinado',
 	RECUSADO: 'recusado pela Caixa',
+	DESISTENCIA: 'encerrado por desistência',
 }
 
 const paraNegociacao = (l: LinhaNegociacao): NegociacaoNaListaLida => ({

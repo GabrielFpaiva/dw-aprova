@@ -23,6 +23,7 @@ export const etapaProcesso = pgEnum('etapa_processo_caixa', [
 	'CONTRATO_EMITIDO',
 	'CONTRATO_ASSINADO',
 	'RECUSADO',
+	'DESISTENCIA',
 ])
 export const tipoRetorno = pgEnum('tipo_retorno_caixa', [
 	'EXIGENCIA',
@@ -30,8 +31,31 @@ export const tipoRetorno = pgEnum('tipo_retorno_caixa', [
 	'RECUSA',
 	'CONTRATO_EMITIDO',
 ])
-export const ETAPAS_ENCERRADAS_PROCESSO = ['CONTRATO_ASSINADO', 'RECUSADO'] as const
-const encerradas = sql.raw(ETAPAS_ENCERRADAS_PROCESSO.map(e => `'${e}'`).join(', '))
+export const ETAPAS_ENCERRADAS_PROCESSO = [
+	'CONTRATO_ASSINADO',
+	'RECUSADO',
+	'DESISTENCIA',
+] as const satisfies readonly (typeof etapaProcesso.enumValues)[number][]
+
+/**
+ * O complemento de `ETAPAS_ENCERRADAS_PROCESSO`: o processo que ocupa a vaga de "vivo" da
+ * negociação. O índice e o CHECK abaixo saem **desta** lista, na forma positiva, pelo motivo
+ * registrado em `documento.ts` (`SITUACOES_VIVAS_NO_INDICE`): `ALTER TYPE ... ADD VALUE` e o uso do
+ * rótulo novo não cabem na mesma transação (`check_safe_enum_use`), e `::text` não serve em
+ * predicado de índice. Escrito como `in (…vivas…)`, o predicado só cita rótulos que já existiam,
+ * e acrescentar uma etapa terminal (como `DESISTENCIA`, 24/09) é migration comum.
+ * `Financiamento.test.ts` prova que as duas listas particionam o enum.
+ */
+export const ETAPAS_VIVAS_PROCESSO = [
+	'DOCUMENTOS_RECEBIDOS',
+	'SIMULACAO',
+	'DOCUMENTACAO_ENVIADA',
+	'EM_ANALISE',
+	'PENDENCIA',
+	'APROVADO',
+	'CONTRATO_EMITIDO',
+] as const satisfies readonly (typeof etapaProcesso.enumValues)[number][]
+const vivas = sql.raw(ETAPAS_VIVAS_PROCESSO.map(e => `'${e}'`).join(', '))
 export const processoCaixa = pgTable(
 	'processo_caixa',
 	{
@@ -52,12 +76,9 @@ export const processoCaixa = pgTable(
 	t => [
 		uniqueIndex('processo_caixa_negociacao_vivo_unico')
 			.on(t.negociacaoId)
-			.where(sql`${t.etapa} not in (${encerradas})`),
+			.where(sql`${t.etapa} in (${vivas})`),
 		uniqueIndex('processo_caixa_protocolo_unico').on(t.protocolo).where(sql`${t.protocolo} is not null`),
-		check(
-			'processo_caixa_encerramento_check',
-			sql`(${t.etapa} in (${encerradas})) = (${t.encerradoEm} is not null)`,
-		),
+		check('processo_caixa_encerramento_check', sql`(${t.etapa} in (${vivas})) = (${t.encerradoEm} is null)`),
 		check(
 			'processo_caixa_envio_check',
 			sql`(${t.enviadoEm} is null or ${t.protocolo} is not null) and (${t.protocolo} is null or length(trim(${t.protocolo})) > 0)`,

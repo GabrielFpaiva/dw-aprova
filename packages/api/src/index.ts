@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { rotasInternas as conducaoInterno } from '@conducao/handlers'
+import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
 import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
@@ -58,6 +60,7 @@ registerAll(container, EQUIPE_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
+registerAll(container, CONDUCAO_REGISTRY.real)
 registerAll(container, TITULAR_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
@@ -85,6 +88,7 @@ const app = createApp(
 		negociacaoExterno,
 		negociacaoInterno,
 		solicitacaoInterno,
+		conducaoInterno,
 		titularInterno,
 		financiamentoInterno,
 		financiamentoExterno,

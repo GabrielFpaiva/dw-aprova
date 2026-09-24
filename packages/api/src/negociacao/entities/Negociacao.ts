@@ -169,7 +169,11 @@ export class Negociacao extends AggregateRoot {
 		if (ETAPAS_TERMINAIS.has(proxima)) this.encerrar(prazoDeAcessoDias)
 	}
 
-	/** Chamado por `AprovarSolicitacao`, nunca direto pelo corretor. */
+	/**
+	 * Chamado por `CancelarNegociacao` (o corretor até o financiamento; o Dono depois do contrato) e,
+	 * até a fase 2, por `AprovarSolicitacao` para pedidos antigos. A entidade aceita qualquer etapa
+	 * ativa; quem cancela em qual etapa é regra do usecase.
+	 */
 	cancelar(motivo: string, prazoDeAcessoDias: number): void {
 		this.exigirAtiva(EtapaNegociacao.CANCELADA)
 

@@ -41,19 +41,38 @@ export async function etapasDoProcesso(
 	criadoEm: Date | string,
 ): Promise<{ etapas: DetalheDoProcessoLido['etapas']; quando: Map<string, Date | null> }> {
 	const marcos = (
-		await db.execute<{ etapa: string; em: string | Date }>(sql`
-			select dados ->> 'etapa' as etapa, min(em) as em from evento_auditoria
+		await db.execute<{ etapa: string; em: string | Date; ultima: string | Date }>(sql`
+			select dados ->> 'etapa' as etapa, min(em) as em, max(em) as ultima from evento_auditoria
 			where entidade = 'processo_caixa' and entidade_id = ${id}
 			group by dados ->> 'etapa'
 		`)
 	).rows
 	const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
 	quando.set('DOCUMENTOS_RECEBIDOS', data(criadoEm))
-	// Recusado não é um passo da linha: o processo parou na análise.
-	const atual = Math.max(
-		0,
-		ETAPAS_DO_PROCESSO.indexOf((etapaAtual === 'RECUSADO' ? 'EM_ANALISE' : etapaAtual) as Etapa),
-	)
+	/**
+	 * Recusado e desistência não são passos da linha: são fins fora dela, e sem desvio o `indexOf`
+	 * dá -1, o `Math.max` vira 0 e a C02 mostraria "Documentos" como a etapa atual de qualquer
+	 * processo encerrado.
+	 * - Recusado só nasce de um retorno da Caixa, então a linha para na análise.
+	 * - Desistência pode vir de qualquer etapa viva (o cancelamento da negociação encerra o processo
+	 *   onde ele estiver), então a linha para na etapa do evento mais recente da trilha — não na
+	 *   mais adiante: a trilha anda para trás (análise → pendência → análise), e quem desistiu depois
+	 *   de resolver a pendência estava na análise. Só contam as etapas da linha; o próprio evento de
+	 *   encerramento não é uma delas. Sem nada na trilha, fica em documentos recebidos, que é a
+	 *   abertura.
+	 */
+	const ultimaDaTrilha = (): Etapa => {
+		let mais: { etapa: Etapa; em: number } | null = null
+		for (const m of marcos) {
+			const etapa = ETAPAS_DO_PROCESSO.find(e => e === m.etapa)
+			const em = data(m.ultima)?.getTime()
+			if (etapa && em !== undefined && (!mais || em > mais.em)) mais = { etapa, em }
+		}
+		return mais?.etapa ?? 'DOCUMENTOS_RECEBIDOS'
+	}
+	const naLinha =
+		etapaAtual === 'RECUSADO' ? 'EM_ANALISE' : etapaAtual === 'DESISTENCIA' ? ultimaDaTrilha() : etapaAtual
+	const atual = Math.max(0, ETAPAS_DO_PROCESSO.indexOf(naLinha as Etapa))
 	const fim = ETAPAS_DO_PROCESSO.length - 1
 	const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
 		etapa,

@@ -23,6 +23,9 @@
   titular (que ocupam `0027`/`0028`) e da consulta de crédito na integração, e o drizzle-kit dá o
   próximo número livre. Onde o plano diz `0027_desistencia_do_processo`, leia "a primeira
   migration desta fase"; `0028_avisos_da_conducao`, "a segunda".
+  Na execução as duas viraram uma só, `0032_conducao_direta`, regenerada pelo drizzle-kit no rebase
+  sobre a integração de 24/09 (depois da `0031_limite_de_arquivo`); `DESISTENCIA` segue aparecendo
+  só no `ADD VALUE`.
 - Teste nunca usa `.rejects`/`.resolves` (há um teste-guarda, `tests/sem-expect-assincrono.test.ts`); erro esperado sai de `erroDe()` de `@test/support/erro`.
 - Teste roda de dentro de `packages/api`, pela bateria: `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts <filtro...>`. Nunca `bun test` puro, nunca `bun run test` na raiz (o `.env` da raiz é o banco remoto).
 - Commits em inglês, conventional, **sem** `Co-Authored-By`. Commite ao fim de cada task, como o passo manda.
@@ -35,8 +38,9 @@
 4. **Ordem das travas no cancelamento: processo antes da negociação**, como documentado em `AbrirProcessoCaixa.ts` (comentário antes do `findByIdTravada`) e praticado por `RegistrarContratoAssinado`. Um processo aberto entre a leitura e a trava da negociação não é travado fora de ordem: o cancelamento recusa com `PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO` (409) e a segunda tentativa encerra o processo normalmente.
 5. **`PAPEL_DO_DONO = Papel.ADMIN_GERAL`** em `conducao/papeis.ts`, no molde de `regra/papeis.ts` (`QUEM_CONFIGURA`). A fase 2 troca essa linha. A notificação da desistência usa `administradoresAtivos` de `shared/notificacao/regras.ts` (`shared` não importa módulo); a fase 2 já troca esse helper por "donos ativos".
 6. **Dois tipos novos de notificação** (`DESISTENCIA_AVISADA`, `NEGOCIACAO_CANCELADA`), que são valores do enum `tipo_notificacao` do Postgres: segunda migration.
-7. **`AprovarSolicitacao` de um `CANCELAMENTO` antigo com processo vivo continua sem encerrar o processo**, como hoje. Encerrar ali exigiria travar o processo depois da negociação, que `AprovarSolicitacao` já travou — a ordem invertida da decisão 4, com risco de deadlock contra `AbrirProcessoCaixa`. Fica registrado; o admin zera a fila na fase 1, e a migração da fase 2 recusa se sobrar pedido.
+7. **`AprovarSolicitacao` de um `CANCELAMENTO` antigo com processo vivo recusa com `CANCELAMENTO_COM_PROCESSO_VIVO` (409)**, e nada se move: a negociação fica na etapa, o pedido fica `PENDENTE`, a unidade não muda. Aprovar como antes deixaria negociação cancelada com processo na fila da Caixa; encerrar o processo ali exigiria travá-lo depois da negociação, que `AprovarSolicitacao` já travou — a ordem invertida da decisão 4, com risco de deadlock contra `AbrirProcessoCaixa`. A checagem é `findVivoDaNegociacao`, um `SELECT` sem `FOR UPDATE` (não `findById`, que trava com transação), feita depois da trava da negociação, então a ordem não se inverte; um processo aberto depois da leitura esbarra na trava da negociação e recusa ao reler a etapa cancelada. Sem processo vivo, aprova como sempre. A saída é recusar o pedido e cancelar pela ação direta; o admin zera a fila na fase 1, e a migração da fase 2 recusa se sobrar pedido.
 8. **A varredura da regra-mãe (tirar `ADMIN_GERAL` dos usecases de cliente) não é desta fase**: vai para a fase 2, junto com o `DONO` (spec, "Fases").
+9. **`DESISTENCIA` na linha do tempo do correspondente para na etapa mais recente da trilha.** `DrizzleLeiturasDoCorrespondente` monta a C02 com `ETAPAS_DO_PROCESSO.indexOf(...)`, que só tratava `RECUSADO` à parte: um processo encerrado por desistência caía no índice 0 e aparecia como "Documentos". Achado na execução da Task 2. A primeira correção (d4c86eb) o lia como `RECUSADO`, parado na análise — errado para quem desiste antes do envio. Decidido em 24/09: a etapa atual de um processo em `DESISTENCIA` é a do evento de etapa **mais recente** do `processo_caixa` na auditoria (maior `em`, só entre as etapas da linha), com `DOCUMENTOS_RECEBIDOS` quando a trilha está vazia; `RECUSADO` segue parado na análise. Não é a mais adiante: a trilha anda para trás (Em análise → Pendência → Em análise), e quem desiste depois de resolver a pendência estava na análise. Teste de leitura com desistência cedo (trilha só em Documentos → Documentos), tarde (trilha até Em análise → Em análise) e de volta da pendência (Em análise → Pendência → Em análise → Em análise).
 
 ## File Structure
 
@@ -96,7 +100,7 @@
 | `packages/api/src/shared/auditoria/cobertura.test.ts` | enxerga `conducao` |
 | `packages/api/src/shared/notificacao/regras.ts` | duas regras |
 | `packages/api/src/shared/notificacao/derivar.test.ts` | as duas regras |
-| `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts` | 7 → 9 tipos |
+| `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts` | 8 → 10 tipos (a integração já tem `CONSULTA_DE_CREDITO`, do #65) |
 | `packages/api/src/index.ts` | registry e rotas de `conducao` |
 | `packages/api/src/negociacao/entities/Negociacao.ts`, `negociacao/usecases/AvancarEtapa.ts` | comentários da regra antiga |
 | `packages/site/components/hub/etapas.ts` | `DESISTENCIA` em `EtapaBancaria` |
@@ -2954,13 +2958,30 @@ describe('solicitacao · usecases', () => {
 			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		})
 
-		it('o cancelamento antigo continua passando com processo vivo', async () => {
+		it('o cancelamento antigo com processo vivo é recusado e nada se move', async () => {
 			await abrirProcesso()
 			const { id } = await cancelamento()
 
-			await aprovar(id)
+			expect((await erroDe(aprovar(id))).code).toBe('CANCELAMENTO_COM_PROCESSO_VIVO')
+			expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(
+				EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			)
+			expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.PENDENTE)
+			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		})
 
-			expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.CANCELADA)
+		it('o cancelamento antigo sem processo vivo aprova como sempre', async () => {
+			await avancarNegociacao(1)
+			const { id } = await cancelamento()
+
+			const resultado = await aprovar(id)
+
+			expect(resultado).toEqual({
+				estado: EstadoSolicitacao.APROVADA,
+				etapa: EtapaNegociacao.CANCELADA,
+			})
+			expect((await solicitacoes.findById(id))?.estado).toBe(EstadoSolicitacao.APROVADA)
+			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		})
 
 		it('processo aberto depois do pedido barra a troca na aprovação', async () => {
@@ -3348,4 +3369,5 @@ Expected: tudo OK, menos o que já falha nesse ambiente também na base (`o pg_c
 - **1C** — `AvancarEtapa.peloFinanciamento` aceitando o corretor, `AbrirProcessoCaixa`/`RegistrarContratoAssinado` com `[CORRETOR, CORRESPONDENTE]` e a sinalização "documentação anexada" que atribui o correspondente e abre o processo.
 - **1C** — A14 do corretor com o 409 com alcance (CPF da própria carteira devolve o id; de outro corretor, nada).
 - **1D** — site: diálogos de trocar, cancelar e avisar o Dono na B08 (e "Cancelar" na A06 do admin em `CONTRATO_ASSINADO`) e o botão de WhatsApp — depois de desenhados no pen, com `bun fidelity --group corretor`.
+- **1E** — G04 no pen e no site: `DESISTENCIA_AVISADA` e `NEGOCIACAO_CANCELADA` entram em `TIPOS_COM_PREFERENCIA` (desligáveis, como os outros avisos operacionais), então a tela de preferências ganha dois interruptores. Com `CONSULTA_DE_CREDITO` (#65), os tipos com preferência passam de 8 para 10.
 - Também fora: a varredura da regra-mãe (tirar `ADMIN_GERAL` dos 29 usecases de cliente) e tudo da fase 2 (`Papel.DONO`, migração de papéis, `AprovarSolicitacao`/`RecusarSolicitacao` a `[DONO]`).

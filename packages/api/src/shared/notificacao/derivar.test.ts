@@ -127,6 +127,128 @@ describe('notificação · derivada do evento de auditoria', () => {
 		})
 	})
 
+	describe('condução direta (fase 1A)', () => {
+		it('o aviso de desistência chega aos administradores gerais e abre a negociação', async () => {
+			await gravar(
+				'avisar_desistencia',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'cliente perdeu o emprego' },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'DESISTENCIA_AVISADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Cliente quer desistir',
+				descricao: 'Corretor de Teste avisou que Thiago Souza quer desistir: cliente perdeu o emprego',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('o cancelamento que encerrou um processo avisa o correspondente, e leva ao processo', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processoId = randomUUID()
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId },
+				corretor,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'NEGOCIACAO_CANCELADA'],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Negociação cancelada',
+				descricao: 'Thiago Souza · processo na Caixa encerrado por desistência',
+				entidade: 'processo_caixa',
+				entidadeId: processoId,
+			})
+		})
+
+		it('o Dono cancelando depois do contrato assinado avisa o corretor, e leva à negociação', async () => {
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'NEGOCIACAO_CANCELADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Negociação cancelada',
+				descricao: 'Admin Geral de Teste cancelou a venda de Thiago Souza: cliente desistiu',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+			})
+		})
+
+		it('no mesmo cancelamento, cada destinatário vai ao seu alvo', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processoId = randomUUID()
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			const alvos = new Map(linhas.map(l => [l.destinatarioId, [l.entidade, l.entidadeId]]))
+			expect(linhas).toHaveLength(2)
+			expect(alvos.get(CORRESPONDENTE_ID)).toEqual(['processo_caixa', processoId])
+			expect(alvos.get(CORRETOR_ID)).toEqual(['negociacao', NEGOCIACAO_ID])
+		})
+
+		it('corretor inativo não recebe o aviso do Dono', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'CONTRATO_ASSINADO', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => l.destinatarioId)).not.toContain(CORRETOR_ID)
+		})
+
+		it('cancelamento sem processo encerrado não avisa ninguém', async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+
+			await gravar(
+				'cancelar_negociacao',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ de: 'INICIADA', para: 'CANCELADA', motivo: 'cliente desistiu', processoId: null },
+				corretor,
+			)
+
+			expect(await notificacoes()).toEqual([])
+		})
+	})
+
 	it('interesse novo avisa o corretor do interesse, com a unidade', async () => {
 		const [interesse] = await db.select({ id: negociacao.interesseId }).from(negociacao)
 		await gravar(

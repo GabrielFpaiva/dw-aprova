@@ -6,6 +6,8 @@ import { usuario } from './usuario'
 /**
  * Os alertas da central (`G02`). Todos têm chave na `G04` menos `AVISO_LGPD`, que é obrigatório.
  * `CONSULTA_DE_CREDITO` nasce do resultado da consulta de crédito e é desligável como os outros.
+ * `DESISTENCIA_AVISADA` e `NEGOCIACAO_CANCELADA` nascem da condução direta (fase 1A), também
+ * desligáveis: o aviso de desistência aos administradores e o cancelamento ao correspondente.
  */
 export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	'DOCUMENTO_PARA_REVISAR',
@@ -15,6 +17,8 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	'RETORNO_DA_CAIXA',
 	'PROCESSO_PARADO',
 	'CLIENTE_SEM_CONTATO',
+	'DESISTENCIA_AVISADA',
+	'NEGOCIACAO_CANCELADA',
 	/**
 	 * Obrigatório, fora da `G04`: cumpre obrigação da LGPD e fica registrado, então a preferência não
 	 * desliga o e-mail. Nasce da correção de dados a pedido do titular (`corrigir_dados_do_titular`).
