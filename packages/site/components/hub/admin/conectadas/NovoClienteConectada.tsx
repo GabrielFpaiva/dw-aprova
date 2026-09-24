@@ -4,9 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
-	type ClienteDaCarteira,
 	CPF_DE_OUTRA_CARTEIRA,
-	cartaoDaCarteira,
 	corpoDoCadastro,
 	cpfRepetido,
 	mascararCpf,
@@ -134,21 +132,13 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 
 	/**
 	 * A14.1 · o cartão do cliente que já tem o CPF. O id vem no próprio 409 do cadastro (fase 1C),
-	 * e a tela não procura mais pelo CPF. O administrador lê a A04 (`/hub/admin/clientes/:id`); o
-	 * corretor, a própria carteira, que é o que ele alcança.
+	 * e a tela não procura mais pelo CPF. O cartão sai da leitura da A04, que o corretor também lê
+	 * na carteira dele (B16).
 	 */
 	const mostrarExistente = async (id: string) => {
-		let existente: ClienteExistente
-		if (doCorretor) {
-			const carteira = await chamarApi<{ clientes: ClienteDaCarteira[] }>('/hub/corretor/clientes')
-			const cliente = carteira.clientes.find(c => c.id === id)
-			if (!cliente) throw new Error('cliente fora da carteira lida')
-			existente = cartaoDaCarteira(cliente)
-		} else {
-			existente = cartaoDoExistente(await chamarApi<DetalheLido>(`/hub/admin/clientes/${id}`), valores.cpf)
-		}
+		const detalhe = await chamarApi<DetalheLido>(`/hub/admin/clientes/${id}`)
 		setExistenteId(id)
-		setEstado({ tipo: 'cpf-existente', existente })
+		setEstado({ tipo: 'cpf-existente', existente: cartaoDoExistente(detalhe, valores.cpf) })
 	}
 
 	const criar = async () => {
@@ -218,12 +208,7 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 	const leadAberto = (atual: EstadoDoCadastro): EstadoDoCadastro =>
 		atual.tipo === 'criado' ? { ...atual, leadAberto: true } : atual
 
-	/**
-	 * O detalhe do cliente (`/dwhub/clientes/:id`) ainda é só do administrador; o corretor volta para a
-	 * carteira, onde o cliente recém-criado aparece.
-	 */
-	const irParaCliente = (id: string | undefined) =>
-		id && irPara(doCorretor ? '/dwhub/clientes' : `/dwhub/clientes/${id}`)
+	const irParaCliente = (id: string | undefined) => id && irPara(`/dwhub/clientes/${id}`)
 
 	const abrirLead = async () => {
 		if (!clienteId) return

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
 	CPF_DE_OUTRA_CARTEIRA,
-	cartaoDaCarteira,
 	corpoDoCadastro,
 	cpfRepetido,
 	mascararCpf,
@@ -137,32 +136,5 @@ describe('cadastro de cliente · CPF já cadastrado (A14.1)', () => {
 	it('outro código não é CPF repetido', () => {
 		expect(cpfRepetido('CORRETOR_INVALIDO', {})).toBeNull()
 		expect(cpfRepetido(null, {})).toBeNull()
-	})
-})
-
-describe('cadastro de cliente · o cartão do CPF que já está na carteira do corretor (B14)', () => {
-	const daCarteira = {
-		id: 'c1',
-		nome: 'Ana Paula Santos',
-		cpf: '312.884.705-19',
-		unidade: 'Torre A · 104',
-		correspondente: null,
-		atualizadoEm: new Date('2026-03-04T12:00:00'),
-		etapa: 'NEGOCIACAO_INICIADA' as const,
-		telefone: null,
-	}
-
-	it('diz que é da carteira dele e mostra a última atualização, não um cadastro que ele não sabe', () => {
-		expect(cartaoDaCarteira(daCarteira)).toEqual({
-			nome: 'Ana Paula Santos',
-			detalhe: '312.884.705-19 · na sua carteira',
-			quando: 'Atualizado em 04/03/2026',
-			resumo: 'Unidade Torre A · 104',
-			etapa: 'Negociação iniciada',
-		})
-	})
-
-	it('sem unidade', () => {
-		expect(cartaoDaCarteira({ ...daCarteira, unidade: null }).resumo).toBe('Sem unidade em vista')
 	})
 })

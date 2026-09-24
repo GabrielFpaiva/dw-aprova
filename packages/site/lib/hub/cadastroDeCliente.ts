@@ -1,11 +1,4 @@
-import type {
-	CampoComErro,
-	CampoDoCliente,
-	ClienteExistente,
-	ErroDoCampo,
-} from '@/components/hub/admin/NovoCliente'
-import { ETAPA_CLIENTE, type EtapaCliente } from '@/components/hub/etapas'
-import { data } from './formatar'
+import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/admin/NovoCliente'
 
 export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
 	/** A caixa "Confirmo que a pessoa autorizou a consulta do CPF". */
@@ -150,29 +143,4 @@ export function cpfRepetido(
 	return typeof detalhes.clienteId === 'string'
 		? { tipo: 'na-carteira', clienteId: detalhes.clienteId }
 		: { tipo: 'sem-id' }
-}
-
-/** Um cliente de `GET /hub/corretor/clientes`, no que o cartão usa. */
-export interface ClienteDaCarteira {
-	id: string
-	nome: string
-	cpf: string
-	unidade: string | null
-	atualizadoEm: Date
-	etapa: EtapaCliente
-}
-
-/**
- * A14.1 na tela do corretor: o 409 traz o id de um cliente da carteira dele, e a carteira é o que ele
- * lê — o detalhe do administrador (`/hub/admin/clientes/:id`) não é dele. A carteira não tem a data
- * do cadastro nem os interesses, então o cartão diz o que ela tem.
- */
-export function cartaoDaCarteira(c: ClienteDaCarteira): ClienteExistente {
-	return {
-		nome: c.nome,
-		detalhe: `${c.cpf} · na sua carteira`,
-		quando: `Atualizado em ${data(c.atualizadoEm)}`,
-		resumo: c.unidade ? `Unidade ${c.unidade}` : 'Sem unidade em vista',
-		etapa: ETAPA_CLIENTE[c.etapa].rotulo,
-	}
 }

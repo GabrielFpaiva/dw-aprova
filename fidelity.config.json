@@ -197,6 +197,10 @@
 			{
 				"node": "TpWaq",
 				"label": "B15 · Cliente criado e bloqueado"
+			},
+			{
+				"node": "RAxNU",
+				"label": "B16 · Cliente (detalhe)"
 			}
 		],
 		"correspondente": [
