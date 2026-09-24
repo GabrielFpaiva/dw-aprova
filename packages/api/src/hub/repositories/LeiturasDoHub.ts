@@ -1,3 +1,4 @@
+import type { etapaNegociacao } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
 	CanalResposta,
@@ -8,6 +9,9 @@ import type {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
+
+/** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
+export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
 
 /**
  * As consultas das telas do administrador (A01–A12) e do correspondente (C01–C07). Uma por tela, cada uma devolvendo a
@@ -502,6 +506,8 @@ export interface ClienteDoCorretorLido {
 	correspondente: string | null
 	atualizadoEm: Date
 	etapa: EtapaDoCliente
+	/** Completo: é a carteira dele (WhatsApp). */
+	telefone: string | null
 }
 
 export interface CarteiraDoCorretorLida {
@@ -569,6 +575,8 @@ export interface NovaNegociacaoLida {
 
 /** O bloco "Financiamento" da B08: o que o correspondente registrou, visto pelo corretor. */
 export interface FinanciamentoDaNegociacaoLido {
+	/** O processo vivo — "Registrar contrato assinado" chama por ele. */
+	processoId: string
 	correspondente: string | null
 	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
 	/** Decimais da última simulação; null quando ainda não houve uma. */
@@ -587,6 +595,9 @@ export interface PendenciaDoCorretorLida {
 }
 
 export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
+	etapa: EtapaDaNegociacaoLida
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null
 }

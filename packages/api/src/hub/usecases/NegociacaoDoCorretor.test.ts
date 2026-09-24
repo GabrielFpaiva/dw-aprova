@@ -124,6 +124,34 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(financiamento).toBeNull()
 	})
 
+	it('traz a etapa crua da negociação e o telefone completo do cliente', async () => {
+		const cliente = await criarCliente({
+			corretorId: CORRETOR_ID,
+			nome: 'Ana Paula Santos',
+			telefone: '83999994821',
+		})
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+
+		const lida = await ler(negociacao.id)
+
+		expect(lida.etapa).toBe('FINANCIAMENTO_EM_ANDAMENTO')
+		expect(lida.telefone).toBe('83999994821')
+	})
+
+	it('o financiamento traz o id do processo vivo', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const { financiamento } = await ler(negociacao.id)
+
+		expect(financiamento?.processoId).toBe(processo.id)
+	})
+
 	it('documento devolvido vira a pendência com o corretor', async () => {
 		const { cliente, negociacao } = await negociacaoDele()
 		await criarDocumento({
