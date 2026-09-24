@@ -12,6 +12,7 @@ import { db } from '@shared/db/drizzle'
 import { unidade, usuario } from '@shared/db/drizzle/schema'
 import { eq } from 'drizzle-orm'
 import {
+	ADMIN_ID,
 	CLIENTE_ID,
 	CORRETOR_ID,
 	EMPREENDIMENTO_ID,
@@ -27,7 +28,8 @@ export const correspondente = {
 	usuario: { id: OUTRO_CORRETOR, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 export const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-export const admin = { usuario: { id: CORRETOR_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
+export const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 export const valores = {
 	valorUnidade: '180000.00',
 	rendaConsiderada: '3500.00',
