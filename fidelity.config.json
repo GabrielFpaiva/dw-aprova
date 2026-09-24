@@ -151,6 +151,22 @@
 				"label": "B08 · Negociação"
 			},
 			{
+				"node": "XHcq3",
+				"label": "B08 · Negociação em contrato assinado"
+			},
+			{
+				"node": "TEUzt",
+				"label": "B08.1 · Trocar unidade"
+			},
+			{
+				"node": "wJ9yy",
+				"label": "B08.2 · Cancelar negociação"
+			},
+			{
+				"node": "dpig6",
+				"label": "B08.3 · Avisar o Dono"
+			},
+			{
 				"node": "UpAcZ",
 				"label": "B09 · Documentos"
 			},
@@ -233,6 +249,12 @@
 			{
 				"node": "cjkut",
 				"label": "G · Menu do perfil"
+			}
+		],
+		"perfil": [
+			{
+				"node": "ANxCt",
+				"label": "G04 · Alertas por e-mail"
 			}
 		]
 	}
