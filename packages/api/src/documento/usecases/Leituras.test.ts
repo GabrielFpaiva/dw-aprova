@@ -197,6 +197,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				correspondenteId: null,
 				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 				encerradaEm: noventaDiasAtras,
+				// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+				acessoCorretorAte: new Date(noventaDiasAtras.getTime() + 30 * 24 * 60 * 60 * 1000),
 				motivoEncerramento: null,
 			})
 			await negociacoes.save(negociacaoAntiga)
@@ -248,6 +250,15 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				alcanca: false,
 				porque: 'FORA_DE_ESCOPO',
 			})
+
+			/**
+			 * A B09 escreve "acesso expirou em 01/09" com a data gravada no encerramento, não com um
+			 * "30 dias" fixo; a negociação aberta não tem data.
+			 */
+			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acessoTerminaEm).toEqual(
+				negociacaoAntiga.acessoCorretorAte,
+			)
+			expect(itens.find(i => i.tipo === TipoDocumento.IMPOSTO_RENDA)?.acessoTerminaEm).toBeNull()
 		})
 
 		it('corretor de outra carteira não vê a lista do cliente', async () => {
@@ -283,6 +294,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				correspondenteId: CORRESPONDENTE,
 				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 				encerradaEm: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
+				// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+				acessoCorretorAte: new Date(
+					new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).getTime() + 30 * 24 * 60 * 60 * 1000,
+				),
 				motivoEncerramento: null,
 			})
 			await negociacoes.save(encerrada)
@@ -310,6 +325,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				correspondenteId: CORRESPONDENTE,
 				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
 				encerradaEm: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+				// o que a negociação teria gravado ao encerrar: o prazo padrão, 30 dias
+				acessoCorretorAte: new Date(
+					new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).getTime() + 30 * 24 * 60 * 60 * 1000,
+				),
 				motivoEncerramento: null,
 			})
 			await negociacoes.save(encerrada)

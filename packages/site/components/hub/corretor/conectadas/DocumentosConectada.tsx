@@ -53,7 +53,13 @@ type Acesso =
 /** O que `GET /clientes/:id/documentos` devolve (ListarDocumentosDoClienteOutputSchema, na API). */
 interface DocumentosLidos {
 	cliente: { id: string; nome: string }
-	itens: { tipo: Tipo; documento: Resumo | null; acesso: Acesso | null }[]
+	itens: {
+		tipo: Tipo
+		documento: Resumo | null
+		acesso: Acesso | null
+		/** Até quando o acesso do corretor vai, gravado no encerramento da negociação; nulo se aberta. */
+		acessoTerminaEm: Date | null
+	}[]
 	aprovados: number
 	exigidos: number
 }
@@ -73,7 +79,7 @@ function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChec
 function detalheDaLinha(item: DocumentosLidos['itens'][number]): string {
 	if (item.acesso && !item.acesso.alcanca)
 		return item.acesso.porque === 'PRAZO_EXPIRADO'
-			? 'Negociação anterior encerrada · o acesso a este documento expirou'
+			? `Negociação anterior encerrada · acesso expirou${item.acessoTerminaEm ? ` em ${diaMes(item.acessoTerminaEm)}` : ''}`
 			: 'Este documento é de outra negociação'
 	if (!item.documento) return 'Aguardando envio do cliente'
 	const d = item.documento
@@ -115,6 +121,11 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
 	const expirado = itens.some(i => i.acesso?.alcanca === false)
+	/**
+	 * A data real em que o acesso desta negociação termina, gravada no encerramento com o prazo da
+	 * G05 daquele instante — nunca um "30 dias" fixo. Nula enquanto a negociação está aberta.
+	 */
+	const fimDoAcesso = itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null
 
 	const documentos: DocumentoNaChecklist[] = itens.map(item => {
 		const situacao = situacaoDaLinha(item)
@@ -192,7 +203,9 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			prazo={
 				expirado
 					? 'Alguns documentos já saíram do seu acesso'
-					: 'Acesso ativo enquanto a negociação estiver aberta'
+					: fimDoAcesso
+						? `Acesso até ${diaMes(fimDoAcesso)}`
+						: 'Acesso ativo enquanto a negociação estiver aberta'
 			}
 			documentos={documentos}
 			tipoEscolhido={NOME[tipoEscolhido]}

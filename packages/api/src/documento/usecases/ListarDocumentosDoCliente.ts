@@ -96,6 +96,13 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 			documento: DocumentoResumoSchema.nullable(),
 			/** Nulo quando não há documento — não existe acesso a motivar quando não há o quê ver. */
 			acesso: MotivoDeAcessoSchema.nullable(),
+			/**
+			 * Até quando o corretor da negociação deste documento o alcança — a data gravada no
+			 * encerramento. Nula com a negociação aberta ou sem negociação. A B09 escreve "Acesso até
+			 * 25/10" e "acesso expirou em 01/09" com ela, em vez de um "30 dias" fixo que o prazo
+			 * editável da G05 faria mentir. O nome termina em `Em` para o site revivê-la como data.
+			 */
+			acessoTerminaEm: z.date().nullable(),
 		}),
 	),
 	aprovados: z.number(),
@@ -144,7 +151,7 @@ export class ListarDocumentosDoCliente extends Handler<
 
 		const itens = await Promise.all(
 			checklist.map(async item => {
-				if (!item.documento) return { tipo: item.tipo, documento: null, acesso: null }
+				if (!item.documento) return { tipo: item.tipo, documento: null, acesso: null, acessoTerminaEm: null }
 
 				/**
 				 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
@@ -161,7 +168,12 @@ export class ListarDocumentosDoCliente extends Handler<
 					ctx.tx,
 				)
 				const motivo = alcanca(usuario, contexto)
-				return { tipo: item.tipo, documento: paraResumo(item.documento), acesso: motivo }
+				return {
+					tipo: item.tipo,
+					documento: paraResumo(item.documento),
+					acesso: motivo,
+					acessoTerminaEm: contexto.acessoDoCorretorAte,
+				}
 			}),
 		)
 
