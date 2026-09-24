@@ -8,6 +8,11 @@ import {
 } from '@shared/auth'
 import { Carimbador, MockCarimbador, PdfLibCarimbador } from '@shared/pdf'
 import type { InstanceRegistry } from '@shared/types/Registry'
+import {
+	ConsultaCreditoNaoConfigurada,
+	ConsultaCreditoProvider,
+	MockConsultaCreditoProvider,
+} from './credito'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
 import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
@@ -18,6 +23,10 @@ import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from
  *
  * `integration` usa a implementação real, como o registry da jornada faz com o Drizzle: o
  * modo existe justamente para exercitar o serviço de verdade.
+ *
+ * A consulta de crédito vai de mock em `integration` para a bateria não depender de bureau. O
+ * Serasa de verdade tem teste próprio, pulado sem credencial. Em `real` é
+ * `ConsultaCreditoNaoConfigurada` até o contrato existir: ver `SerasaConsultaCreditoProvider`.
  */
 
 /**
@@ -45,6 +54,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: EmailProvider, instance: MockEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: MockRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
+		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
 	],
 	integration: [
 		{ token: PushProvider, instance: MockPushProvider },
@@ -54,6 +64,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: EmailProvider, instance: MockEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
+		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
 	],
 	real: [
 		{ token: PushProvider, instance: pushDeProducao },
@@ -63,5 +74,6 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: EmailProvider, instance: ResendEmailProvider },
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
+		{ token: ConsultaCreditoProvider, instance: ConsultaCreditoNaoConfigurada },
 	],
 }
