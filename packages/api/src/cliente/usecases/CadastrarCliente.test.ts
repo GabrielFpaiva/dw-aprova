@@ -229,6 +229,48 @@ describe('CadastrarCliente', () => {
 
 			expect(bureau.consultados).toHaveLength(1)
 		})
+
+		/**
+		 * A corrida entre dois corretores, no banco (review interna da 1C): quem perde recebe
+		 * `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum. É o ramo do `insertOrFind`: a barreira no
+		 * `findByCpf` faz os dois passarem por ele antes de qualquer um gravar — sem ela, o segundo
+		 * poderia só esbarrar no `findByCpf` do começo, e o teste não provaria a corrida.
+		 */
+		it('dois corretores com o mesmo CPF ao mesmo tempo: quem perde não recebe dado nenhum', async () => {
+			const findByCpf = clientes.findByCpf.bind(clientes)
+			let chegaram = 0
+			let liberar = () => {}
+			const osDois = new Promise<void>(resolver => {
+				liberar = resolver
+			})
+			// Guarda para o teste não travar se só um chegar: aí ele falha no `chegaram`, não no timeout.
+			const guarda = setTimeout(liberar, 5000)
+			clientes.findByCpf = async (...args: Parameters<typeof findByCpf>) => {
+				const achado = await findByCpf(...args)
+				chegaram += 1
+				if (chegaram >= 2) liberar()
+				await osDois
+				return achado
+			}
+
+			try {
+				const resultados = await Promise.allSettled([
+					usecase.execute(pedido({ corretorId: undefined }), corretor),
+					usecase.execute(pedido({ corretorId: undefined, nome: 'Outro Nome' }), outroCorretor),
+				])
+
+				expect(chegaram).toBeGreaterThanOrEqual(2)
+				expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+				const recusa = resultados.find(r => r.status === 'rejected') as PromiseRejectedResult
+				expect((recusa.reason as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+				expect((recusa.reason as BaseError).publicDetails).toBeUndefined()
+				expect((recusa.reason as BaseError).details).toBeUndefined()
+				expect(await db.select().from(cliente)).toHaveLength(1)
+			} finally {
+				clearTimeout(guarda)
+				clientes.findByCpf = findByCpf
+			}
+		})
 	})
 
 	it('correspondente não cadastra cliente', async () => {

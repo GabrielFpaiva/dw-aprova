@@ -285,6 +285,11 @@ main (as três trazem migrations, e duas delas são `0023`):
   outros corretores. A resposta do 409 passa a dizer se o CPF é da carteira de quem cadastra: se
   for, traz o id e o cartão leva ao cliente dele; se não, a tela diz "CPF já cadastrado com outro
   corretor", sem nenhum dado. Isso entra na fase 1.
+  *Custo aceito (review interna da 1C):* com o bureau ligado, dois corretores que cadastram o mesmo
+  CPF ao mesmo tempo passam os dois pela consulta de crédito antes de o cadastro decidir quem
+  fica. Quem perde a corrida recebe `CLIENTE_FORA_DA_CARTEIRA` e já pagou a consulta, que fica
+  registrada no contexto dele sem resultado devolvido. Não é vazamento — nada do cliente nem do
+  bureau volta a ele —, é o custo de uma consulta a mais numa corrida rara.
 - Textos "Pedir ao admin" e "ao administrador" saem (`DocumentosConectada.tsx:93`, login, convite,
   sem-permissão, `RegistrarRetorno.tsx:80`, `Leads.tsx:200`).
 
