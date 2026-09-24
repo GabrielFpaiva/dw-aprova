@@ -44,7 +44,7 @@ produção antes da 2D/2E.
    aceita — é assim que se destrava a carteira de quem saiu antes desta fase.
 5. **Concorrência (review da #79).** Sair, trocar de papel, dar e receber carteira travam a linha do
    usuário (`findByIdTravado`, `for update`; origem e destino na ordem do id). E o banco recusa
-   carteira nova em nome de quem não é corretor ativo (migration `0037`, trigger com `for share`
+   carteira nova em nome de quem não é corretor ativo (migration `0038`, trigger com `for share`
    em `cliente`, `negociacao`, `interesse` e `visita`): o cadastro em andamento espera a saída, e
    gravado depois dela, é recusado. No banco e não em cada usecase porque são quatro tabelas e
    vários caminhos de escrita.

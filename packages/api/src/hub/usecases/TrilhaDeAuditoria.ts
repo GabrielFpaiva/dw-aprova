@@ -16,7 +16,7 @@ export const TrilhaDeAuditoriaInputSchema = z.object({
 	ate: z.coerce.date().optional(),
 	autorId: z.uuid().optional(),
 	/**
-	 * Os papéis de hoje e os de admin de antes da fase 2: a migration 0035 não toca
+	 * Os papéis de hoje e os de admin de antes da fase 2: a migration 0036 não toca
 	 * `evento_auditoria`, que guarda o papel da época.
 	 */
 	papel: z.enum([...PAPEIS_INTERNOS, 'ADMIN_GERAL', 'ADMIN_IMOVEIS']).optional(),

@@ -99,7 +99,6 @@ function cheio(): DadosDoTitular {
 						rendaConsiderada: '6000.00',
 						entrada: '30000.00',
 						subsidio: '12000.00',
-						fgts: '8000.00',
 						valorFinanciado: '200000.00',
 						parcela: '1500.00',
 						prazoMeses: 360,
@@ -218,11 +217,12 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 			'renda considerada de R$ 6.000,00',
 			'entrada de R$ 30.000,00',
 			'subsídio de R$ 12.000,00',
-			'FGTS de R$ 8.000,00',
 			'financiamento de R$ 200.000,00',
 			'parcela de R$ 1.500,00',
 		])
 			expect(corrido).toContain(valor)
+		// O FGTS é documento do cliente, não valor da simulação (Gabriel, 23/09).
+		expect(corrido).not.toContain('FGTS de')
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)
 	})
 })

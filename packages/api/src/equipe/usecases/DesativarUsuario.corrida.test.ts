@@ -27,7 +27,7 @@ const cpfNovo = () => String(Math.floor(Math.random() * 1e11)).padStart(11, '7')
 /**
  * Review da #79: a carteira não pode ganhar linha nova de um corretor que está saindo, nem ir para
  * um destino que está saindo. A desativação e a transferência travam a linha do usuário, e o banco
- * recusa carteira em nome de corretor inativo (migration 0037).
+ * recusa carteira em nome de corretor inativo (migration 0038).
  */
 describe('carteira e saída do corretor · Postgres', () => {
 	let bed: TestBed

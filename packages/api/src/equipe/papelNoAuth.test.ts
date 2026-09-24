@@ -19,7 +19,7 @@ const papelNoAuth = async (id: string) =>
 
 /**
  * O `verifyToken` recusa token cujo claim de papel não é conhecido, antes de o banco dizer o papel
- * que vale. Então o claim no Auth acompanha o `usuario` a cada troca (migration 0036) — é o que
+ * que vale. Então o claim no Auth acompanha o `usuario` a cada troca (migration 0037) — é o que
  * deixa voltar ao Hub a conta antiga `ADMIN_IMOVEIS` que ganhou papel atual e foi reativada.
  */
 describe('o papel no Auth acompanha o usuario', () => {

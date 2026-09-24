@@ -103,7 +103,7 @@ describe('hub · A12 auditoria', () => {
 		expect((await ler({ ...periodo, papel: 'DONO' })).eventos).toHaveLength(1)
 	})
 
-	/** A 0035 não toca `evento_auditoria`: o evento de antes da fase 2 guarda o papel da época. */
+	/** A 0036 não toca `evento_auditoria`: o evento de antes da fase 2 guarda o papel da época. */
 	it('filtra também pelo papel de admin que os eventos antigos guardaram', async () => {
 		await criarEvento({
 			acao: 'aprovar_documento',

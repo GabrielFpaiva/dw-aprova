@@ -376,6 +376,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 				when neg.troca_pendente then 'TROCA_SOLICITADA'
 				when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA'
 				when neg.espera_documento then 'DOCUMENTOS'
+				when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO_PRONTA'
 				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
 				when neg.etapa is not null then 'NEGOCIACAO_INICIADA'
 				when int.estado = 'UNIDADE_ESCOLHIDA' then 'UNIDADE_ESCOLHIDA'
@@ -650,14 +651,19 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		correspondente: string | null
 		parcela_estimada: string | null
 		entrada: string | null
+		simulacao_id: string | null
+		registrada_em: string | null
+		tem_pdf: boolean | null
+		data_simulacao: string | null
 	}>(sql`
-		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada
+		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada,
+			s.id as simulacao_id, s.registrada_em, s.pdf_chave is not null as tem_pdf, s.data_simulacao::text as data_simulacao
 		from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			left join usuario u on u.id = n.correspondente_id
 			left join lateral (
-				select s.parcela_estimada, s.entrada from simulacao s
-				where s.processo_id = p.id order by s.registrada_em desc limit 1
+				select s.id, s.registrada_em, s.parcela_estimada, s.entrada, s.pdf_chave, s.data_simulacao from simulacao s
+				where s.processo_id = p.id order by s.registrada_em desc, s.id desc limit 1
 			) s on true
 		where p.negociacao_id = ${negociacaoId} and p.encerrado_em is null
 		limit 1
@@ -700,6 +706,14 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 					parcelaEstimada: p.parcela_estimada,
 					entrada: p.entrada,
 					atualizadoEm: data(p.atualizado_em) as Date,
+					simulacao: p.simulacao_id
+						? {
+								id: p.simulacao_id,
+								registradaEm: data(p.registrada_em) as Date,
+								dataSimulacao: p.data_simulacao,
+								temPdf: p.tem_pdf === true,
+							}
+						: null,
 				}
 			: null,
 		pendencia: d

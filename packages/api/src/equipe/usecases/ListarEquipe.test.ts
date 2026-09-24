@@ -129,7 +129,7 @@ describe('ListarEquipe com papel que não é do Hub', () => {
 		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
 	})
 
-	/** A migration 0035 deixa a conta inativa `ADMIN_IMOVEIS` como estava: o papel sumiu do enum. */
+	/** A migration 0036 deixa a conta inativa `ADMIN_IMOVEIS` como estava: o papel sumiu do enum. */
 	it('uma conta antiga ADMIN_IMOVEIS, inativa, não derruba a lista', async () => {
 		const antiga = Usuario.create({
 			id: randomUUID(),

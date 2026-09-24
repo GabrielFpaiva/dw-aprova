@@ -8,7 +8,13 @@ import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { correspondente, corretor, dono, prepararFinanciamento, valores } from '@test/support/financiamento'
+import {
+	correspondente,
+	corretor,
+	dono,
+	prepararFinanciamento,
+	simulacaoComPdf,
+} from '@test/support/financiamento'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 import { INSTANCE_REGISTRY } from '../registry'
@@ -58,7 +64,7 @@ describe('financiamento · HTTP e permissões', () => {
 	}
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
-		expect((await chamar(`/processos-caixa/${id}/simulacoes`, valores)).status).toBe(201)
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/envio`, {
@@ -92,6 +98,52 @@ describe('financiamento · HTTP e permissões', () => {
 		)
 		expect(publico.body).toMatchObject({ situacao: 'APROVADO', entrada: '10000.00' })
 	})
+	it('valor recusado volta com o nome do campo, e nunca com o valor: a C04 marca o campo', async () => {
+		const id = await abrir()
+		const resposta = await chamar(`/processos-caixa/${id}/simulacoes`, {
+			...simulacaoComPdf(env.bed, id),
+			proponentes: [{ nascimento: '1990-01-01', renda: '-5.00', participacaoPct: '100' }],
+		})
+		expect(resposta).toEqual({
+			status: 422,
+			body: { error: 'SIMULACAO_INVALIDA', campo: 'proponentes.0.renda' },
+		})
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+					contentType: 'application/pdf',
+					tamanhoBytes: 11e6,
+				})
+			).body,
+		).toEqual({ error: 'ARQUIVO_ACIMA_DO_LIMITE', limiteMb: '10' })
+	})
+
+	it('o PDF da simulação: a URL de envio e a leitura, com os erros do arquivo', async () => {
+		const id = await abrir()
+		const inicio = await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: 1000,
+		})
+		expect(inicio.status).toBe(201)
+		const { chave } = inicio.body as { chave: string }
+		expect(await chamar(`/processos-caixa/${id}/simulacoes/pdf/leitura`, { chave })).toEqual({
+			status: 409,
+			body: { error: 'PDF_NAO_ENVIADO' },
+		})
+		const deOutro = `simulacao/${crypto.randomUUID()}/${crypto.randomUUID()}.pdf`
+		expect(await chamar(`/processos-caixa/${id}/simulacoes/pdf/leitura`, { chave: deOutro })).toEqual({
+			status: 422,
+			body: { error: 'PDF_INVALIDO' },
+		})
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+					contentType: 'application/pdf',
+					tamanhoBytes: 11e6,
+				})
+			).status,
+		).toBe(422)
+	})
 	it('401/403/404/409/422 mapeiam falhas do fluxo', async () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
@@ -104,9 +156,14 @@ describe('financiamento · HTTP e permissões', () => {
 		const id = await abrir()
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(409)
 		expect((await chamar(`/processos-caixa/${crypto.randomUUID()}`)).status).toBe(404)
-		expect((await chamar(`/processos-caixa/${id}/simulacoes`, { ...valores, entrada: '-1.00' })).status).toBe(
-			422,
-		)
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes`, {
+					...simulacaoComPdf(env.bed, id),
+					entrada: '-1.00',
+				})
+			).status,
+		).toBe(422)
 		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(422)
 	})
 	it('a query não amplia a fila do correspondente; outro dono não lê o detalhe', async () => {
@@ -123,7 +180,7 @@ describe('financiamento · HTTP e permissões', () => {
 	/** Hub sem admin: pendências continuam só do corretor da carteira — o Dono não lê nem resolve (decisão 11). */
 	it('rota de pendências não é capturada por :id; o Dono não lê nem resolve', async () => {
 		const id = await abrir()
-		await chamar(`/processos-caixa/${id}/simulacoes`, valores)
+		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
 		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
 		const r = await chamar(`/processos-caixa/${id}/retornos`, {
@@ -172,6 +229,30 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(201)
 	})
 
+	it('o corretor abre o processo da negociação dele e baixa o PDF; o de outro corretor é 404, nunca 403', async () => {
+		const id = await abrir()
+		const { id: simulacaoId } = (
+			await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
+		).body as { id: string }
+		usuario = corretor.usuario
+		const processo = await chamar(`/processos-caixa/${id}`)
+		expect(processo.status).toBe(200)
+		expect(processo.body).toMatchObject({ simulacaoVigente: { id: simulacaoId, temPdf: true } })
+		expect(JSON.stringify(processo.body)).not.toContain('simulacao/')
+
+		const download = await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })
+		expect(download.status).toBe(200)
+		expect(download.headers.get('content-type')).toBe('application/pdf')
+		expect(download.headers.get('content-disposition')).toContain('simulacao-2026-09-20.pdf')
+
+		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		expect(await chamar(`/processos-caixa/${id}`)).toEqual({
+			status: 404,
+			body: { error: 'PROCESSO_NAO_ENCONTRADO' },
+		})
+		expect((await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })).status).toBe(404)
+	})
+
 	it('todos os usecases internos exigem os papéis literais da spec', async () => {
 		const permitidos: Record<string, readonly Papel[]> = {
 			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
@@ -182,8 +263,12 @@ describe('financiamento · HTTP e permissões', () => {
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.DONO],
-			ObterProcesso: [Papel.CORRESPONDENTE, Papel.DONO],
+			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Dono lê tudo. */
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
 			ListarPendencias: [Papel.CORRETOR],
+			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE],
+			LerPdfDaSimulacao: [Papel.CORRESPONDENTE],
+			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			if (!('name' in entry.instance)) continue
