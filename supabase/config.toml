@@ -135,6 +135,14 @@ public = false
 file_size_limit = "10MiB"
 allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/jpg"]
 
+# Copia dos dados do titular (LGPD): o dados.pdf e o documentos.zip de cada pedido. Bucket
+# proprio e privado, porque o ciclo de vida e outro — a copia morre em 7 dias, o original fica.
+# O teto e o `MAXIMO_DA_COPIA_BYTES` da API (200 MB); o limite global acima corta antes dele.
+[storage.buckets.copias-titular]
+public = false
+file_size_limit = "50MiB"
+allowed_mime_types = ["application/pdf", "application/zip"]
+
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]
 # public = false
