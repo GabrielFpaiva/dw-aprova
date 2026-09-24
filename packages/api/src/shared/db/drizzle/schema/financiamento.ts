@@ -114,7 +114,8 @@ const PERGUNTAS_DA_SIMULACAO = [
 /**
  * Uma linha por simulação, append-only. As colunas do PDF (spec `2026-09-24-simulacao-pdf-caixa-design.md`)
  * aceitam nulo: a simulação registrada antes delas continua válida, e a obrigatoriedade é da entidade.
- * O `fgts` saiu na 0035: FGTS é documento do cliente (`TipoDocumento.FGTS`), não valor da operação.
+ * O `fgts` saiu do modelo na 0035: FGTS é documento do cliente (`TipoDocumento.FGTS`), não valor da
+ * operação.
  */
 export const simulacao = pgTable(
 	'simulacao',
@@ -127,6 +128,12 @@ export const simulacao = pgTable(
 		rendaConsiderada: dinheiro('renda_considerada'),
 		entrada: dinheiro('entrada'),
 		subsidio: dinheiro('subsidio'),
+		/**
+		 * Em desuso: nenhum código desta versão lê ou grava. A coluna fica, nula, porque a migration roda
+		 * no `preDeployCommand` enquanto a versão anterior ainda atende e ainda lê `s.fgts` (review do
+		 * PR #78). Apagar a coluna é uma migration própria, num deploy depois deste.
+		 */
+		fgts: numeric('fgts', { precision: 12, scale: 2 }),
 		valorFinanciado: dinheiro('valor_financiado'),
 		prazoMeses: integer('prazo_meses').notNull(),
 		parcelaEstimada: dinheiro('parcela_estimada'),

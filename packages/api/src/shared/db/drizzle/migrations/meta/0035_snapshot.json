@@ -1861,6 +1861,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "fgts": {
+          "name": "fgts",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "valor_financiado": {
           "name": "valor_financiado",
           "type": "numeric(12, 2)",

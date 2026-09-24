@@ -1,5 +1,5 @@
 ALTER TABLE "simulacao" DROP CONSTRAINT "simulacao_valores_check";--> statement-breakpoint
-ALTER TABLE "simulacao" DROP COLUMN "fgts";--> statement-breakpoint
+ALTER TABLE "simulacao" ALTER COLUMN "fgts" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "simulacao" ADD CONSTRAINT "simulacao_valores_check" CHECK ("simulacao"."valor_unidade" >= 0 and "simulacao"."renda_considerada" >= 0 and "simulacao"."entrada" >= 0 and "simulacao"."subsidio" >= 0 and "simulacao"."valor_financiado" > 0 and "simulacao"."parcela_estimada" > 0 and "simulacao"."prazo_meses" between 1 and 420);--> statement-breakpoint
 ALTER TYPE "public"."tipo_notificacao" ADD VALUE 'SIMULACAO_PRONTA';--> statement-breakpoint
 CREATE TABLE "simulacao_proponente" (

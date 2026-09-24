@@ -30,6 +30,9 @@ export function paraLinha(s: Simulacao): typeof tabela.$inferInsert {
 
 function daLinha(l: Linha, dela: SimulacaoProps['proponentes']): Simulacao {
 	const {
+		// A coluna ainda existe só para a versão anterior da API durante o deploy (schema/financiamento.ts):
+		// não é campo do modelo e não pode voltar para a entidade.
+		fgts: _fgtsEmDesuso,
 		fgtsTresAnos,
 		subsidioAnterior,
 		relacionamentoCaixa,
