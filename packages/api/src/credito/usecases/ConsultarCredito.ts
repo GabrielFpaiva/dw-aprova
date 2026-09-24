@@ -92,9 +92,18 @@ export class ConsultarCredito extends Handler<
 		 * Leitura sem trava: duas chamadas juntas podem passar as duas por aqui e ir as duas ao
 		 * bureau, e a transação abaixo conta as duas tentativas. O que esta checagem evita é a
 		 * repetição do app, uma depois da outra.
+		 *
+		 * A pendente esgotada (`esgotou()`, o teto de `credito/regras.ts`) também não volta ao
+		 * bureau, passado ou não o intervalo. O teto não é só da rotina: esgotada, ela abre o caminho
+		 * manual (`AbrirLead`, `LiberarContinuacao`), e uma consulta nova pelo app pagaria de novo
+		 * e poderia mover a jornada por cima do lead já aberto.
 		 */
 		const pendente = await this.consultas.findPendente(input.cpf)
-		if (pendente && pendente.consultadaEm.getTime() + INTERVALO_ENTRE_TENTATIVAS_MS > agora.getTime()) {
+		if (
+			pendente &&
+			(pendente.esgotou() ||
+				pendente.consultadaEm.getTime() + INTERVALO_ENTRE_TENTATIVAS_MS > agora.getTime())
+		) {
 			await this.withTransaction(ctx, tx => this.registrar(tx, ctx, pendente, true))
 			return { consultaId: pendente.id.value, resultado: ResultadoConsulta.FALHOU, reusada: true }
 		}
@@ -106,6 +115,14 @@ export class ConsultarCredito extends Handler<
 			await this.consultas.travarCpf(input.cpf, tx)
 
 			const travada = await this.consultas.findPendente(input.cpf, tx)
+			/**
+			 * A mesma regra sob a trava: a pendente pode ter esgotado enquanto esta chamada esperava
+			 * o bureau (a rotina, outra chamada). A resposta que chegou tarde é descartada.
+			 */
+			if (travada?.esgotou()) {
+				await this.registrar(tx, ctx, travada, true)
+				return { consultaId: travada.id.value, resultado: ResultadoConsulta.FALHOU, reusada: true }
+			}
 			if (travada) {
 				travada.registrarTentativa({
 					...tentativa,
