@@ -1,13 +1,11 @@
 import {
 	ArrowRight,
 	CircleCheckBig,
-	Clock3,
 	IdCard,
 	LoaderCircle,
 	type LucideIcon,
 	Mail,
 	Phone,
-	ShieldAlert,
 	ShieldCheck,
 	TriangleAlert,
 	User,
@@ -18,41 +16,15 @@ import {
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
-import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
-import { AREAS_DO_CORRETOR } from '../Navbar'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 
-/** Os campos escritos do cadastro manual, na ordem do pen, com os nomes do `POST /clientes`. */
-export type CampoDeTexto = 'nome' | 'cpf' | 'telefone' | 'email' | 'corretorId'
-
-/** Os campos escritos mais a confirmação do consentimento, que é a última linha do formulário. */
-export type CampoDoCliente = CampoDeTexto | 'consentimento'
-
-/** O que o formulário guarda. O consentimento é booleano: marcado ou não. */
-export type ValoresDoCliente = Record<CampoDeTexto, string> & { consentimento: boolean }
-
-/**
- * Quem está cadastrando. O corretor não escolhe responsável — o cliente nasce na carteira de quem
- * cadastrou —, então a tela dele não tem o campo e a validação não o cobra.
- */
-export type ModoDoCadastro = 'admin' | 'corretor'
-
-/** O que a consulta de crédito devolveu, do ponto de vista da tela. */
-export type ResultadoDeCredito = 'LIBERADO' | 'BLOQUEADO' | 'SEM_RESPOSTA'
-
-/**
- * O desfecho do cadastro. `BLOQUEADO` abre um lead sozinho, e a tela precisa dizer de quem é a
- * fila; os outros dois só oferecem o lead, que segue sendo ato de quem cadastrou.
- */
-export type CreditoDoCadastro =
-	| { resultado: 'LIBERADO'; leadAberto?: boolean }
-	| { resultado: 'BLOQUEADO'; leadDe: string }
-	| { resultado: 'SEM_RESPOSTA'; leadAberto?: boolean }
+/** Os campos do cadastro manual, na ordem do pen, com os nomes do `POST /clientes`. */
+export type CampoDoCliente = 'nome' | 'cpf' | 'telefone' | 'email' | 'corretorId'
 
 export const ROTULO_DO_CAMPO: Record<CampoDoCliente, string> = {
 	nome: 'Nome completo',
@@ -60,11 +32,7 @@ export const ROTULO_DO_CAMPO: Record<CampoDoCliente, string> = {
 	telefone: 'Telefone',
 	email: 'E-mail',
 	corretorId: 'Corretor responsável',
-	consentimento: 'Autorização da consulta',
 }
-
-/** A frase que o admin ou o corretor confirma antes de o CPF ir ao bureau. */
-export const CONFIRMACAO_DE_CONSENTIMENTO = 'Confirmo que a pessoa autorizou a consulta do CPF'
 
 /** Um campo errado: a mensagem embaixo do campo e o resumo na lista de Pendências (A14.2). */
 export interface ErroDoCampo {
@@ -92,20 +60,17 @@ export type EstadoDoCadastro =
 	| { tipo: 'criando' }
 	| { tipo: 'invalido'; erros: Partial<Record<CampoDoCliente, ErroDoCampo>> }
 	| { tipo: 'cpf-existente'; existente: ClienteExistente }
-	| { tipo: 'criado'; credito: CreditoDoCadastro }
+	| { tipo: 'criado'; leadAberto?: boolean }
 
 export interface NovoClienteProps {
 	iniciais: string
 	perfilHref?: string
-	valores: ValoresDoCliente
+	valores: Record<CampoDoCliente, string>
 	corretores: { valor: string; rotulo: string }[]
 	estado: EstadoDoCadastro
-	/** Quem está cadastrando. Sem isto, a tela é a do administrador. */
-	modo?: ModoDoCadastro
 	/** Uma falha que não é de campo (rede, servidor), embaixo dos botões. */
 	erro?: string
-	aoMudar?: (campo: CampoDeTexto, valor: string) => void
-	aoConsentir?: (marcado: boolean) => void
+	aoMudar?: (campo: CampoDoCliente, valor: string) => void
 	aoCriar?: () => void
 	aoCancelar?: () => void
 	aoAbrirExistente?: () => void
@@ -160,26 +125,21 @@ function Passos({ passos }: { passos: Passo[] }) {
 	)
 }
 
-const ICONE_DO_CAMPO: Record<Exclude<CampoDeTexto, 'corretorId'>, LucideIcon> = {
+const ICONE_DO_CAMPO: Record<Exclude<CampoDoCliente, 'corretorId'>, LucideIcon> = {
 	nome: User,
 	cpf: IdCard,
 	telefone: Phone,
 	email: Mail,
 }
 
-const AJUDA: Partial<Record<CampoDeTexto, string>> = {
+const AJUDA: Partial<Record<CampoDoCliente, string>> = {
 	cpf: 'Conferido contra a base antes de salvar.',
 	corretorId: 'Define de quem é a carteira. Dá para trocar depois.',
 }
 
-/**
- * A14 · criar novo cliente, com os estados A14.1 a A14.6. O administrador vê o CBEL2 e escolhe o
- * corretor responsável; o corretor vê o B14, sem esse campo, porque o cliente nasce na carteira
- * dele.
- */
+/** A14 · Admin — criar novo cliente (CBEL2), com os estados A14.1 a A14.4. */
 export function NovoCliente(props: NovoClienteProps) {
 	const { estado } = props
-	const modo = props.modo ?? 'admin'
 	const criando = estado.tipo === 'criando'
 	const criado = estado.tipo === 'criado'
 	const erros = estado.tipo === 'invalido' ? estado.erros : {}
@@ -190,7 +150,7 @@ export function NovoCliente(props: NovoClienteProps) {
 		return erros[campo]?.mensagem
 	}
 
-	const campo = (nome: Exclude<CampoDeTexto, 'corretorId'>) => (
+	const campo = (nome: Exclude<CampoDoCliente, 'corretorId'>) => (
 		<Campo
 			key={nome}
 			rotulo={ROTULO_DO_CAMPO[nome]}
@@ -226,42 +186,23 @@ export function NovoCliente(props: NovoClienteProps) {
 					</Nota>
 				)
 			}
-			case 'criado': {
-				const c = estado.credito
-				if (c.resultado === 'BLOQUEADO')
-					return (
-						<Nota tom="warn" icone={ShieldAlert}>
-							{`Cliente criado, mas a consulta de crédito bloqueou a continuação. O lead abriu ${
-								modo === 'corretor' ? 'na sua fila' : `na fila de ${c.leadDe}`
-							}.`}
-						</Nota>
-					)
-				if (c.resultado === 'SEM_RESPOSTA')
-					return (
-						<Nota tom="info" icone={Clock3}>
-							Cliente criado. A consulta de crédito não respondeu a tempo e o Hub vai tentar de novo sozinho.
-						</Nota>
-					)
+			case 'criado':
 				return (
 					<Nota tom="green" icone={CircleCheckBig}>
-						{`Cliente criado e já ${
-							modo === 'corretor' ? 'na sua carteira' : `na carteira de ${corretor}`
-						}. O cadastro foi registrado na auditoria com o seu nome.`}
+						{`Cliente criado e já na carteira de ${corretor}. O cadastro foi registrado na auditoria com o seu nome.`}
 					</Nota>
 				)
-			}
 			case 'criando':
 				return (
 					<Nota tom="info" icone={LoaderCircle}>
-						Criando o cadastro e consultando o crédito. Não feche a tela — leva alguns segundos.
+						Criando o cadastro e conferindo o CPF. Não feche a tela — leva alguns segundos.
 					</Nota>
 				)
 			default:
 				return (
 					<Nota icone={ShieldCheck}>
-						{modo === 'corretor'
-							? 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente nasce na sua carteira.'
-							: 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente só aparece no app depois que tiver uma negociação.'}
+						O cadastro entra na auditoria com o seu nome. O cliente só aparece no app depois que tiver uma
+						negociação.
 					</Nota>
 				)
 		}
@@ -298,66 +239,29 @@ export function NovoCliente(props: NovoClienteProps) {
 						{ rotulo: 'Cancelar', aoClicar: props.aoCancelar },
 					],
 				}
-			case 'criado': {
-				const c = estado.credito
-				const consulta: Passo =
-					c.resultado === 'LIBERADO'
-						? {
-								titulo: 'Consulta de crédito',
-								detalhe: 'Liberou a continuação',
-								selo: ['green', 'Liberado'],
-							}
-						: c.resultado === 'BLOQUEADO'
-							? {
-									titulo: 'Consulta de crédito',
-									detalhe: 'Bloqueou a continuação',
-									selo: ['danger', 'Bloqueado'],
-								}
-							: {
-									titulo: 'Consulta de crédito',
-									detalhe: 'Sem resposta do bureau. O Hub reconsulta sozinho.',
-									selo: ['neutro', 'Na fila'],
-								}
-				// Bloqueado já abriu o lead sozinho: a tela diz de quem é a fila em vez de oferecer o que
-				// já aconteceu, e registrar interesse não cabe em quem não pode continuar.
-				const passos: Passo[] =
-					c.resultado === 'BLOQUEADO'
-						? [
-								consulta,
-								{
-									titulo: modo === 'corretor' ? 'Lead na sua fila' : `Lead na fila de ${c.leadDe}`,
-									detalhe:
-										modo === 'corretor'
-											? 'A recuperação começa por você'
-											: 'Quem recebeu começa a recuperação',
-									selo: ['warn', 'Aberto'],
-								},
-							]
-						: [
-								consulta,
-								{
-									titulo: 'Abrir um lead',
-									detalhe: 'Para acompanhar no funil comercial',
-									selo: c.leadAberto ? ['green', 'Aberto'] : ['green', 'Sugerido'],
-									aoClicar: c.leadAberto ? undefined : props.aoAbrirLead,
-								},
-								{
-									titulo: 'Registrar um interesse',
-									detalhe: 'Quando o cliente já tem unidade em vista',
-									selo: ['neutro', 'Opcional'],
-									aoClicar: props.aoRegistrarInteresse,
-								},
-							]
+			case 'criado':
 				return {
 					titulo: 'Próximos passos',
 					subtitulo: 'O que dá para fazer agora',
-					passos,
+					passos: [
+						{
+							titulo: 'Abrir um lead',
+							detalhe: 'Para acompanhar no funil comercial',
+							selo: estado.leadAberto ? ['green', 'Aberto'] : ['green', 'Sugerido'],
+							aoClicar: estado.leadAberto ? undefined : props.aoAbrirLead,
+						},
+						{
+							titulo: 'Registrar um interesse',
+							detalhe: 'Quando o cliente já tem unidade em vista',
+							selo: ['neutro', 'Opcional'],
+							aoClicar: props.aoRegistrarInteresse,
+						},
+					] satisfies Passo[],
 					botoes: [
 						{ rotulo: 'Abrir cliente', icone: ArrowRight, aoClicar: props.aoAbrirCliente },
 						{ rotulo: 'Cadastrar outro', aoClicar: props.aoCadastrarOutro },
 					],
 				}
-			}
 			case 'criando':
 				return {
 					titulo: 'O que o Hub faz',
@@ -369,8 +273,8 @@ export function NovoCliente(props: NovoClienteProps) {
 							selo: ['info', 'Em curso'],
 						},
 						{
-							titulo: 'Consulta o crédito',
-							detalhe: 'Decide se segue para negociação ou vira lead',
+							titulo: 'Oferece abrir um lead',
+							detalhe: 'Assim que o cliente for criado',
 							selo: ['neutro', 'Na fila'],
 						},
 					] satisfies Passo[],
@@ -389,16 +293,6 @@ export function NovoCliente(props: NovoClienteProps) {
 							detalhe: 'Se já existir, abre o cliente em vez de criar outro',
 							selo: ['info-neutro', 'Automático'],
 						},
-						// O corretor não escolheu responsável, então a tela dele diz onde o cliente vai parar.
-						...(modo === 'corretor'
-							? [
-									{
-										titulo: 'Entra na sua carteira',
-										detalhe: 'Sem escolher responsável — quem cadastra fica com o cliente',
-										selo: ['info-neutro', 'Automático'],
-									} satisfies Passo,
-								]
-							: []),
 						{
 							titulo: 'Oferece abrir um lead',
 							detalhe: 'Para acompanhar o cliente no funil comercial',
@@ -417,7 +311,6 @@ export function NovoCliente(props: NovoClienteProps) {
 		<TelaHub
 			navbar={{
 				ativa: 'clientes',
-				...(modo === 'corretor' ? { areas: AREAS_DO_CORRETOR } : {}),
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				temNotificacao: true,
@@ -429,9 +322,7 @@ export function NovoCliente(props: NovoClienteProps) {
 				subtitulo={
 					criado
 						? `${props.valores.nome} · cadastro feito agora`
-						: modo === 'corretor'
-							? 'Cadastro manual · Meus clientes · Corretor'
-							: 'Cadastro manual · Clientes · Administrador geral'
+						: 'Cadastro manual · Clientes · Administrador geral'
 				}
 			/>
 			<Colunas
@@ -487,38 +378,28 @@ export function NovoCliente(props: NovoClienteProps) {
 							{campo('telefone')}
 							{campo('email')}
 						</div>
-						{/* O corretor não escolhe responsável: o cliente nasce na carteira dele (B14, B15). */}
-						{modo === 'admin' ? (
-							<div className="dwhub-formulario-linha">
-								{criado ? (
-									<Campo
-										rotulo={ROTULO_DO_CAMPO.corretorId}
-										icone={UserRoundCheck}
-										ajuda={AJUDA.corretorId}
-										value={corretor}
-										readOnly
-									/>
-								) : (
-									<CampoDeEscolha
-										rotulo={ROTULO_DO_CAMPO.corretorId}
-										icone={UserRoundCheck}
-										ajuda={AJUDA.corretorId}
-										opcoes={props.corretores}
-										vazio="Escolha o corretor"
-										value={props.valores.corretorId}
-										disabled={criando}
-										onChange={e => props.aoMudar?.('corretorId', e.target.value)}
-									/>
-								)}
-							</div>
-						) : null}
-						<CampoDeConfirmacao
-							rotulo={CONFIRMACAO_DE_CONSENTIMENTO}
-							marcado={props.valores.consentimento}
-							erro={erroDoCampo('consentimento')}
-							desabilitado={criando || criado}
-							aoMarcar={props.aoConsentir}
-						/>
+						<div className="dwhub-formulario-linha">
+							{criado ? (
+								<Campo
+									rotulo={ROTULO_DO_CAMPO.corretorId}
+									icone={UserRoundCheck}
+									ajuda={AJUDA.corretorId}
+									value={corretor}
+									readOnly
+								/>
+							) : (
+								<CampoDeEscolha
+									rotulo={ROTULO_DO_CAMPO.corretorId}
+									icone={UserRoundCheck}
+									ajuda={AJUDA.corretorId}
+									opcoes={props.corretores}
+									vazio="Escolha o corretor"
+									value={props.valores.corretorId}
+									disabled={criando}
+									onChange={e => props.aoMudar?.('corretorId', e.target.value)}
+								/>
+							)}
+						</div>
 						{nota}
 					</form>
 				</Painel>
