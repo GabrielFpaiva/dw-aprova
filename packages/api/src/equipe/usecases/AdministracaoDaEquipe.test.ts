@@ -2,13 +2,13 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
-import { UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { DesativarUsuario, EditarPermissoes } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { criarCliente, eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
 
 const como = (id: string, papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'quem@dwimoveisjp.com.br', papel },
@@ -174,5 +174,88 @@ describe('administração da equipe', () => {
 			)
 			expect((tambemNegado.error as BaseError).code).toBe('NAO_AUTORIZADO')
 		}
+	})
+
+	/** Spec do Hub sem admin: nenhuma carteira fica presa a uma conta inativa (fase 2B). */
+	describe('corretor com carteira', () => {
+		const carteira = () => testBed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor)
+
+		it('desativar sem destino é recusado, e nada muda', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute({ id: corretor.id.value, ativo: false }, como(dono.id.value, Papel.DONO)),
+			)
+
+			expect((error as BaseError).code).toBe('CARTEIRA_SEM_DESTINO')
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
+			expect(await carteira().tamanho(corretor.id.value)).toBe(1)
+		})
+
+		it('com destino, a carteira muda inteira e a conta fica inativa, na mesma ação', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			const destino = await criar(Papel.CORRETOR, 'destino')
+			await criarCliente({ corretorId: corretor.id.value })
+			await criarCliente({ corretorId: corretor.id.value })
+
+			await desativar.execute(
+				{ id: corretor.id.value, ativo: false, destinoId: destino.id.value },
+				como(dono.id.value, Papel.DONO),
+			)
+
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
+			expect(await carteira().tamanho(corretor.id.value)).toBe(0)
+			expect(await carteira().tamanho(destino.id.value)).toBe(2)
+			expect((await eventosDe('desativar_usuario'))[0]?.dados).toMatchObject({
+				ativo: false,
+				destinoId: destino.id.value,
+			})
+		})
+
+		it('destino inválido recusa a desativação inteira', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute(
+					{ id: corretor.id.value, ativo: false, destinoId: correspondente.id.value },
+					como(dono.id.value, Papel.DONO),
+				),
+			)
+
+			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
+		})
+
+		it('corretor sem carteira desativa sem destino', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+
+			await desativar.execute({ id: corretor.id.value, ativo: false }, como(dono.id.value, Papel.DONO))
+
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
+		})
+
+		/** Trocar o papel deixaria a carteira com quem não é mais corretor e não alcança nada dela. */
+		it('rebaixar corretor com carteira é recusado: primeiro a transferência', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				editar.execute(
+					{ id: corretor.id.value, papel: Papel.CORRESPONDENTE },
+					como(dono.id.value, Papel.DONO),
+				),
+			)
+
+			expect((error as BaseError).code).toBe('CARTEIRA_NAO_VAZIA')
+			expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+		})
 	})
 })

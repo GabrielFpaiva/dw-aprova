@@ -4,6 +4,11 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 
 export abstract class UsuarioRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Usuario | null>
+	/**
+	 * Como `findById`, com a linha travada (`for update`) até o fim da transação. É o que serializa
+	 * as ações sobre a mesma pessoa: sair, trocar de papel, dar ou receber carteira (review da #79).
+	 */
+	abstract findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null>
 	abstract findByEmail(email: string, tx?: Transaction): Promise<Usuario | null>
 	/** O caminho do link que atribui o lead direto ao corretor. */
 	abstract findByCodigoCorretor(codigo: string, tx?: Transaction): Promise<Usuario | null>

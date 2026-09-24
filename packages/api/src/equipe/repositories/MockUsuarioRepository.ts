@@ -29,6 +29,11 @@ export class MockUsuarioRepository extends UsuarioRepository {
 		return achado ? copiar(achado) : null
 	}
 
+	/** Sem lock a que se agarrar aqui: devolve o mesmo que `findById`. */
+	async findByIdTravado(id: string): Promise<Usuario | null> {
+		return this.findById(id)
+	}
+
 	async findByEmail(email: string): Promise<Usuario | null> {
 		for (const pessoa of this.registros.values()) {
 			if (pessoa.email === email) return copiar(pessoa)

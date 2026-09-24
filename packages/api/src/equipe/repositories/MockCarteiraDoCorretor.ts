@@ -1,0 +1,26 @@
+import { injectable } from 'tsyringe-neo'
+import { CarteiraDoCorretor, type CarteiraMovida } from './CarteiraDoCorretor'
+
+/**
+ * Sem as tabelas de cliente aqui: o teste diz quanto cada corretor atende (`definir`), e a
+ * transferência soma no destino. A regra de o que é vivo mora na versão Drizzle, provada no Postgres.
+ */
+@injectable()
+export class MockCarteiraDoCorretor extends CarteiraDoCorretor {
+	private readonly tamanhos = new Map<string, number>()
+
+	definir(corretorId: string, tamanho: number): void {
+		this.tamanhos.set(corretorId, tamanho)
+	}
+
+	async tamanho(corretorId: string): Promise<number> {
+		return this.tamanhos.get(corretorId) ?? 0
+	}
+
+	async transferir(origemId: string, destinoId: string): Promise<CarteiraMovida> {
+		const movidos = this.tamanhos.get(origemId) ?? 0
+		this.tamanhos.set(destinoId, (this.tamanhos.get(destinoId) ?? 0) + movidos)
+		this.tamanhos.set(origemId, 0)
+		return { clientes: movidos, negociacoes: 0, interesses: 0, visitas: 0 }
+	}
+}

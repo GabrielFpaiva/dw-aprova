@@ -1,7 +1,7 @@
 import type { Usuario } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { BooleanoSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -10,11 +10,17 @@ import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { transferirCarteira } from './TransferirCarteira'
 
 export const DesativarUsuarioInputSchema = z.object({
 	id: z.uuid(),
 	/** Um endpoint só para os dois sentidos: a tela A11 tem um interruptor, não dois botões. */
 	ativo: BooleanoSchema,
+	/**
+	 * Para quem vai a carteira do corretor que sai (fase 2B). Obrigatório quando ele ainda atende
+	 * alguém: nenhuma carteira fica presa a uma conta inativa.
+	 */
+	destinoId: z.uuid().optional(),
 })
 
 export const DesativarUsuarioOutputSchema = z.object({
@@ -57,7 +63,10 @@ export class DesativarUsuario extends Handler<
 	readonly inputSchema = DesativarUsuarioInputSchema
 	readonly outputSchema = DesativarUsuarioOutputSchema
 
-	constructor(private readonly usuarioRepository: UsuarioRepository) {
+	constructor(
+		private readonly usuarioRepository: UsuarioRepository,
+		private readonly carteira: CarteiraDoCorretor,
+	) {
 		super()
 	}
 
@@ -72,15 +81,18 @@ export class DesativarUsuario extends Handler<
 				throw new BaseError<ApplicationErrors>('NAO_PODE_DESATIVAR_A_SI_MESMO')
 			}
 
-			const alvo = await this.usuarioRepository.findById(input.id, transaction)
+			/** Travado: a saída ou a troca de papel espera uma transferência em andamento, e vê a carteira. */
+			const alvo = await this.usuarioRepository.findByIdTravado(input.id, transaction)
 			if (!alvo) {
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
+			let levouACarteiraPara: { destinoId: string; destinoNome: string } | null = null
 			if (input.ativo) {
 				alvo.reativar()
 			} else {
 				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
+				levouACarteiraPara = await this.levarACarteira(alvo, input.destinoId, transaction)
 				alvo.desativar()
 			}
 
@@ -90,10 +102,32 @@ export class DesativarUsuario extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { ativo: alvo.ativo },
+				dados: { ativo: alvo.ativo, ...levouACarteiraPara },
 			})
 
 			return { id: alvo.id.value, ativo: alvo.ativo }
 		})
+	}
+
+	/**
+	 * O corretor que ainda atende alguém só sai passando a carteira, na mesma transação. Devolve o
+	 * destino quando houve transferência — é o que a auditoria da desativação registra.
+	 */
+	private async levarACarteira(
+		alvo: Usuario,
+		destinoId: string | undefined,
+		transaction: Transaction,
+	): Promise<{ destinoId: string; destinoNome: string } | null> {
+		if (alvo.papel !== Papel.CORRETOR) return null
+		if ((await this.carteira.tamanho(alvo.id.value, transaction)) === 0) return null
+		if (!destinoId) throw new BaseError<ApplicationErrors>('CARTEIRA_SEM_DESTINO')
+		const { destinoNome } = await transferirCarteira(
+			this.usuarioRepository,
+			this.carteira,
+			alvo.id.value,
+			destinoId,
+			transaction,
+		)
+		return { destinoId, destinoNome }
 	}
 }

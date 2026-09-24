@@ -52,6 +52,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
 	},
 	redistribuir_processos: { titulo: 'Processos redistribuídos', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	transferir_carteira: { titulo: 'Carteira transferida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	convidar_usuario: { titulo: 'Usuário convidado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	desativar_usuario: { titulo: 'Acesso desativado', tipo: 'ACESSO_NEGADO' },
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
@@ -83,9 +84,20 @@ function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
 }
 
 /** O complemento da linha: sobre quem e sobre o quê o evento foi. */
+/** "Ana → Bruno · 12 clientes": a carteira que mudou de mãos (fase 2B), sem outra leitura. */
+function carteiraMovida(dados: Record<string, unknown>): string | undefined {
+	if (typeof dados.origemNome !== 'string' || typeof dados.destinoNome !== 'string') return undefined
+	const clientes = typeof dados.clientes === 'number' ? dados.clientes : 0
+	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
+}
+
 function alvo(evento: TrilhaLida['eventos'][number]): string {
 	const dados = evento.dados as Record<string, string | undefined>
 	const partes = [
+		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
+		evento.acao === 'desativar_usuario' && dados.destinoNome
+			? `carteira para ${dados.destinoNome}`
+			: undefined,
 		evento.cliente,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,

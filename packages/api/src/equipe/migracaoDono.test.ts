@@ -21,6 +21,12 @@ import {
 import { sql } from 'drizzle-orm'
 import { Client } from 'pg'
 
+/**
+ * `CREATE DATABASE` e `DROP DATABASE` forçam um checkpoint: com a bateria inteira rodando, passam dos
+ * 5 s padrão do `bun test` sem nada de errado com a migração.
+ */
+const CRIA_BANCO = 60_000
+
 /** O corpo da 0035, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). */
 const MIGRATION = readFileSync(join(import.meta.dir, '../shared/db/drizzle/migrations/0035_dono.sql'), 'utf8')
 const migrar = () => db.execute(sql.raw(MIGRATION.replaceAll('--> statement-breakpoint', '')))
@@ -108,39 +114,45 @@ describe('migration 0035 · ADMIN_GERAL vira DONO', () => {
 	 * porque nunca rodou o `supabase start` nele, só as três tabelas mínimas que a 0035 toca.
 	 * `DROP DATABASE` sempre roda no `finally`, mesmo se a asserção falhar.
 	 */
-	it('sem o schema auth, a migração não quebra', async () => {
-		const nomeBanco = `dono_sem_auth_${randomUUID().replaceAll('-', '').slice(0, 16)}`
-		const admin = await pool.connect()
-		let cliente: Client | undefined
-		try {
-			await admin.query(`CREATE DATABASE ${nomeBanco}`)
+	it(
+		'sem o schema auth, a migração não quebra',
+		async () => {
+			const nomeBanco = `dono_sem_auth_${randomUUID().replaceAll('-', '').slice(0, 16)}`
+			const admin = await pool.connect()
+			let cliente: Client | undefined
+			try {
+				await admin.query(`CREATE DATABASE ${nomeBanco}`)
 
-			const url = new URL(process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5437/postgres')
-			url.pathname = `/${nomeBanco}`
-			cliente = new Client({ connectionString: url.toString() })
-			await cliente.connect()
+				const url = new URL(
+					process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5437/postgres',
+				)
+				url.pathname = `/${nomeBanco}`
+				cliente = new Client({ connectionString: url.toString() })
+				await cliente.connect()
 
-			await cliente.query(
-				'create table usuario (id uuid primary key, papel varchar(24) not null, ativo boolean not null default true)',
-			)
-			await cliente.query(
-				'create table convite (papel varchar(24) not null, aceito_em timestamptz, expira_em timestamptz)',
-			)
-			await cliente.query('create table solicitacao (tipo text not null, estado text not null)')
-			await cliente.query("insert into usuario (id, papel) values ($1, 'ADMIN_GERAL')", [ADMIN_ID])
+				await cliente.query(
+					'create table usuario (id uuid primary key, papel varchar(24) not null, ativo boolean not null default true)',
+				)
+				await cliente.query(
+					'create table convite (papel varchar(24) not null, aceito_em timestamptz, expira_em timestamptz)',
+				)
+				await cliente.query('create table solicitacao (tipo text not null, estado text not null)')
+				await cliente.query("insert into usuario (id, papel) values ($1, 'ADMIN_GERAL')", [ADMIN_ID])
 
-			await cliente.query(MIGRATION.replaceAll('--> statement-breakpoint', ''))
+				await cliente.query(MIGRATION.replaceAll('--> statement-breakpoint', ''))
 
-			const { rows } = await cliente.query<{ papel: string }>('select papel from usuario where id = $1', [
-				ADMIN_ID,
-			])
-			expect(rows[0]?.papel).toBe('DONO')
-		} finally {
-			await cliente?.end()
-			await admin.query(`DROP DATABASE IF EXISTS ${nomeBanco}`)
-			admin.release()
-		}
-	})
+				const { rows } = await cliente.query<{ papel: string }>('select papel from usuario where id = $1', [
+					ADMIN_ID,
+				])
+				expect(rows[0]?.papel).toBe('DONO')
+			} finally {
+				await cliente?.end()
+				await admin.query(`DROP DATABASE IF EXISTS ${nomeBanco}`)
+				admin.release()
+			}
+		},
+		CRIA_BANCO,
+	)
 
 	it('rodar de novo não muda nada', async () => {
 		await migrar()
