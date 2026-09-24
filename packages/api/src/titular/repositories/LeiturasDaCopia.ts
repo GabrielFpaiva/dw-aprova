@@ -80,6 +80,8 @@ export interface DadosDoTitular {
 		quem: string | null
 		acao: string
 		finalidade: string | null
+		/** Obrigatória na finalidade `OUTRO` (CHECK `evento_documento_finalidade_consistente`): sem ela, "Outro" não diz nada. */
+		descricao: string | null
 		em: Date
 	}[]
 	concessoesDeAcesso: { quem: string | null; motivo: string; ate: Date }[]

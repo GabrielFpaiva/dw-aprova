@@ -94,7 +94,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				where c.id = ${clienteId} order by cs.consultada_em`),
 			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em from documento
 				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.em
+			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.descricao, ev.em
 				from evento_documento ev join documento d on d.id = ev.documento_id
 				left join usuario u on u.id = ev.usuario_id
 				where d.cliente_id = ${clienteId} order by ev.em`),
@@ -203,6 +203,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				quem: texto(a.quem),
 				acao: String(a.acao),
 				finalidade: texto(a.finalidade),
+				descricao: texto(a.descricao),
 				em: data(a.em),
 			})),
 			concessoesDeAcesso: concessoes.map(a => ({

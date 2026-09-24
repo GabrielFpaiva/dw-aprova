@@ -94,7 +94,8 @@ async function titularCompleto(marca: string) {
 		documentoId: documento.id,
 		usuarioId: CORRESPONDENTE_ID,
 		acao: 'DOWNLOAD',
-		finalidade: 'ENVIAR_CAIXA',
+		finalidade: 'OUTRO',
+		descricao: `cartório de ${marca}`,
 	})
 	await criarEvento({ acao: 'registrar_contato', clienteId: cliente.id, autorNome: `Autor ${marca}` })
 	await db
@@ -196,6 +197,8 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.acessosAosDocumentos[0]).toMatchObject({
 			quem: 'Correspondente de Teste',
 			acao: 'DOWNLOAD',
+			finalidade: 'OUTRO',
+			descricao: 'cartório de ana',
 		})
 		expect(dados?.registroDeAcoes[0]).toMatchObject({ acao: 'registrar_contato', quem: 'Autor ana' })
 		expect(dados?.aparelhos).toEqual([{ plataforma: 'ANDROID', registradoEm: expect.any(Date) }])

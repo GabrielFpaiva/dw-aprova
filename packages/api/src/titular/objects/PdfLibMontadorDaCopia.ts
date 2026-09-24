@@ -201,7 +201,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 						juntar(rotuloDocumento(a.documento), porExtenso(a.acao)),
 						par('Quem', a.quem ?? 'Sistema'),
 						par('Quando', quando(a.em)),
-						par('Finalidade', a.finalidade && porExtenso(a.finalidade)),
+						par('Finalidade', a.finalidade && juntar(porExtenso(a.finalidade), a.descricao)),
 					]),
 				),
 				...d.concessoesDeAcesso.map(a =>

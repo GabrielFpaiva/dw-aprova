@@ -113,7 +113,14 @@ function cheio(): DadosDoTitular {
 			{ tipo: 'RG_CPF', situacao: 'APROVADO', origem: 'APP', nomeArquivo: 'rg.pdf', enviadoEm: DIA },
 		],
 		acessosAosDocumentos: [
-			{ documento: 'RG_CPF', quem: 'Correspondente', acao: 'DOWNLOAD', finalidade: null, em: DIA },
+			{
+				documento: 'RG_CPF',
+				quem: 'Correspondente',
+				acao: 'DOWNLOAD',
+				finalidade: 'OUTRO',
+				descricao: 'pedido do cartório',
+				em: DIA,
+			},
 		],
 		registroDeAcoes: [{ acao: 'registrar_contato', quem: null, papel: null, em: DIA }],
 		aparelhos: [{ plataforma: 'ANDROID', registradoEm: DIA }],
@@ -180,6 +187,8 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(texto).toContain('Observação: quer varanda ?')
 		expect(texto).toContain('Registrar contato')
 		expect(texto).toContain('Crédito liberado para seguir')
+		// Download por "outro" motivo leva a descrição que quem baixou escreveu.
+		expect(texto).toContain('Finalidade: Outro · pedido do cartório')
 		expect(texto).toContain('Pedida por: Reconsulta automática do Hub')
 		// A simulação sai com todos os valores guardados (o texto quebra de linha nos espaços).
 		const corrido = texto.join(' ')
