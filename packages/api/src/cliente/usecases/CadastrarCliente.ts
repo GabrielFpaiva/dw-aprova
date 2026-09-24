@@ -7,8 +7,6 @@ import { ResultadoConsulta } from '@credito/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConsultarCredito } from '@credito/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UsuarioRepository } from '@equipe/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
@@ -27,8 +25,6 @@ export const CadastrarClienteInputSchema = z.object({
 	/** Os cinco campos são obrigatórios na tela A14 ("Todos os campos são obrigatórios"). */
 	telefone: TelefoneSchema,
 	email: EmailSchema,
-	/** Obrigatório para o administrador; o corretor, se não mandar, cadastra na própria carteira. */
-	corretorId: z.uuid().optional(),
 	/**
 	 * A confirmação da tela: quem está na frente do corretor autorizou a consulta de crédito. É a
 	 * base legal presencial, e o valor fica gravado com a consulta e na auditoria.
@@ -51,8 +47,8 @@ export const CadastrarClienteOutputSchema = z.object({
 })
 
 /**
- * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail e
- * corretor responsável.
+ * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone e e-mail.
+ * O corretor responsável é sempre quem cadastra — não é um campo do pedido (spec hub-sem-admin).
  *
  * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, devolve o cliente que já
  * existe sem erro (resposta diferente diria de fora quem é cliente) e emite o token da jornada. Aqui
@@ -81,13 +77,12 @@ export class CadastrarCliente extends Handler<
 > {
 	readonly name = 'cadastrar_cliente'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = CadastrarClienteInputSchema
 	readonly outputSchema = CadastrarClienteOutputSchema
 
 	constructor(
 		private readonly clientes: ClienteRepository,
-		private readonly usuarios: UsuarioRepository,
 		private readonly consultarCredito: ConsultarCredito,
 		private readonly iniciarJornada: IniciarJornada,
 		private readonly aplicarResultado: AplicarResultadoDeCredito,
@@ -97,13 +92,9 @@ export class CadastrarCliente extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const corretorId = this.corretorResponsavel(input.corretorId, ctx)
+		const corretorId = this.corretorResponsavel(ctx)
 
 		// Tudo o que recusa o formulário vem antes do bureau: consulta recusada depois ainda é cobrada.
-		const responsavel = await this.usuarios.findById(corretorId)
-		if (!responsavel || !responsavel.ativo || responsavel.papel !== Papel.CORRETOR) {
-			throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
-		}
 		const existente = await this.clientes.findByCpf(input.cpf)
 		if (existente) throw this.cpfJaCadastrado(existente, ctx)
 		if (this.bureau.configurado && !input.consentimento) {
@@ -174,10 +165,9 @@ export class CadastrarCliente extends Handler<
 	 * O CPF repetido, com o alcance de quem cadastra (fase 1C da spec
 	 * `2026-09-23-hub-sem-admin-design.md`, estado A14.1).
 	 *
-	 * A pergunta é de carteira: os papéis deste usecase são o administrador (`TODOS`) e o corretor
-	 * (`CARTEIRA`), e `alcanca` responde exatamente isso, com o cliente já na mão. O
-	 * `findNoEscopo` do repositório existe para o correspondente, que alcança pela negociação e não
-	 * cadastra.
+	 * A pergunta é de carteira: o único papel deste usecase é o corretor (`CARTEIRA`), e `alcanca`
+	 * responde exatamente isso, com o cliente já na mão. O `findNoEscopo` do repositório existe
+	 * para o correspondente, que alcança pela negociação e não cadastra.
 	 *
 	 * No alcance, o 409 leva o id em `publicDetails` e a tela abre o cliente. Fora dele (cliente de
 	 * outro corretor, ou ainda sem corretor), o 409 diz só que o CPF já é cliente. Isso quem cadastra
@@ -192,17 +182,8 @@ export class CadastrarCliente extends Handler<
 		return new BaseError<ApplicationErrors>('CLIENTE_FORA_DA_CARTEIRA')
 	}
 
-	/**
-	 * O corretor só cadastra na própria carteira — trocar o dono de um cliente é redistribuição, ação
-	 * de administrador. O administrador escolhe qualquer corretor ativo, e precisa escolher.
-	 */
-	private corretorResponsavel(pedido: string | undefined, ctx: ExecutionContext): string {
-		const quem = ctx.usuario!
-		if (quem.papel === Papel.CORRETOR) {
-			if (pedido && pedido !== quem.id) throw new BaseError<ApplicationErrors>('CORRETOR_DE_OUTRA_CARTEIRA')
-			return quem.id
-		}
-		if (!pedido) throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
-		return pedido
+	/** A14 é só do corretor (spec hub-sem-admin): o cliente nasce na carteira de quem cadastra. */
+	private corretorResponsavel(ctx: ExecutionContext): string {
+		return ctx.usuario!.id
 	}
 }

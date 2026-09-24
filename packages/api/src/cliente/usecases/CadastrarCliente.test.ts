@@ -12,7 +12,7 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { Papel } from '@shared/auth/Papel'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
-import { cliente, consultaSerasa, jornada, lead, usuario } from '@shared/db/drizzle/schema'
+import { cliente, consultaSerasa, jornada, lead } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -33,7 +33,8 @@ import { CadastrarCliente } from './CadastrarCliente'
 
 const CPF_VALIDO = '52998224725'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
@@ -45,7 +46,6 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 	cpf: '529.982.247-25',
 	telefone: '(83) 99876-5432',
 	email: 'Thiago@Exemplo.com',
-	corretorId: CORRETOR_ID,
 	consentimento: true,
 	...extra,
 })
@@ -87,8 +87,8 @@ describe('CadastrarCliente', () => {
 		await bed.destroy()
 	})
 
-	it('o administrador cadastra o cliente com os cinco campos, já normalizados', async () => {
-		const { clienteId } = await usecase.execute(pedido(), admin)
+	it('o corretor cadastra o cliente com os quatro campos, já normalizados', async () => {
+		const { clienteId } = await usecase.execute(pedido(), corretor)
 
 		const salvo = await clientes.findById(clienteId)
 		expect(salvo?.cpf.value).toBe(CPF_VALIDO)
@@ -102,21 +102,19 @@ describe('CadastrarCliente', () => {
 	/** O A14 diz "Todos os campos são obrigatórios". */
 	it('telefone e e-mail são obrigatórios', async () => {
 		for (const faltando of [{ telefone: undefined }, { email: undefined }]) {
-			const { error } = await tryCatchAsync(() => usecase.execute(pedido(faltando), admin))
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido(faltando), corretor))
 			expect(error).toBeTruthy()
 		}
 		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 
 	it('CPF já cadastrado é recusado, e o cliente existente não muda', async () => {
-		const { clienteId } = await usecase.execute(pedido(), admin)
+		const { clienteId } = await usecase.execute(pedido(), corretor)
 
-		const { error } = await tryCatchAsync(() =>
-			usecase.execute(pedido({ nome: 'Outro Nome', corretorId: OUTRO_CORRETOR }), admin),
-		)
+		const { error } = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'Outro Nome' }), corretor))
 
 		expect((error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
-		// O administrador alcança todos: a recusa leva o id, e a A14.1 abre o cliente.
+		// Na própria carteira: a recusa leva o id, e a A14.1 abre o cliente.
 		expect((error as BaseError).publicDetails).toEqual({ clienteId })
 		const [linha] = await db.select().from(cliente).where(eq(cliente.id, clienteId))
 		expect(linha?.nome).toBe('Thiago Souza')
@@ -125,8 +123,8 @@ describe('CadastrarCliente', () => {
 
 	it('dois cadastros simultâneos do mesmo CPF: um entra, o outro recebe CPF já cadastrado com o id de quem entrou', async () => {
 		const resultados = await Promise.allSettled([
-			usecase.execute(pedido(), admin),
-			usecase.execute(pedido({ nome: 'Concorrente' }), admin),
+			usecase.execute(pedido(), corretor),
+			usecase.execute(pedido({ nome: 'Concorrente' }), corretor),
 		])
 
 		expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
@@ -140,44 +138,28 @@ describe('CadastrarCliente', () => {
 	})
 
 	it('CPF inválido é erro de entrada', async () => {
-		const { error } = await tryCatchAsync(() => usecase.execute(pedido({ cpf: '111.111.111-11' }), admin))
+		const { error } = await tryCatchAsync(() => usecase.execute(pedido({ cpf: '111.111.111-11' }), corretor))
 		expect(error).toBeTruthy()
 		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 
 	it('nome em branco e telefone curto são erro de entrada', async () => {
 		for (const errado of [{ nome: '   ' }, { telefone: '9999' }, { email: 'sem-arroba' }]) {
-			const { error } = await tryCatchAsync(() => usecase.execute(pedido(errado), admin))
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido(errado), corretor))
 			expect(error).toBeTruthy()
 		}
 	})
 
-	describe('corretor responsável', () => {
-		it('precisa ser um corretor ativo', async () => {
-			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+	/** Hub sem admin: o corretor só cadastra na própria carteira — não é mais uma escolha. */
+	it('o cliente sempre nasce na carteira de quem cadastra', async () => {
+		const { clienteId } = await usecase.execute(pedido(), outroCorretor)
+		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
+	})
 
-			for (const corretorId of [OUTRO_CORRETOR, CORRESPONDENTE_ID, crypto.randomUUID()]) {
-				const { error } = await tryCatchAsync(() => usecase.execute(pedido({ corretorId }), admin))
-				expect((error as BaseError).code).toBe('CORRETOR_INVALIDO')
-			}
-		})
-
-		it('o corretor cadastra na própria carteira, mesmo sem mandar o campo', async () => {
-			const { clienteId } = await usecase.execute(pedido({ corretorId: undefined }), corretor)
-			expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
-		})
-
-		it('o corretor não cadastra na carteira de outro', async () => {
-			const { error } = await tryCatchAsync(() =>
-				usecase.execute(pedido({ corretorId: OUTRO_CORRETOR }), corretor),
-			)
-			expect((error as BaseError).code).toBe('CORRETOR_DE_OUTRA_CARTEIRA')
-		})
-
-		it('o administrador precisa escolher o corretor', async () => {
-			const { error } = await tryCatchAsync(() => usecase.execute(pedido({ corretorId: undefined }), admin))
-			expect((error as BaseError).code).toBe('CORRETOR_INVALIDO')
-		})
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não cadastra cliente', async () => {
+		const { error } = await tryCatchAsync(() => usecase.execute(pedido(), dono))
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	/**
@@ -186,21 +168,19 @@ describe('CadastrarCliente', () => {
 	 */
 	describe('CPF já cadastrado, com o alcance de quem cadastra', () => {
 		it('na carteira do corretor: a recusa leva o id do cliente', async () => {
-			const { clienteId } = await usecase.execute(pedido({ corretorId: undefined }), corretor)
+			const { clienteId } = await usecase.execute(pedido(), corretor)
 
-			const { error } = await tryCatchAsync(() =>
-				usecase.execute(pedido({ corretorId: undefined, nome: 'De novo' }), corretor),
-			)
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
 
 			expect((error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
 			expect((error as BaseError).publicDetails).toEqual({ clienteId })
 		})
 
 		it('na carteira de outro corretor: CLIENTE_FORA_DA_CARTEIRA, sem dado nenhum', async () => {
-			const { clienteId } = await usecase.execute(pedido({ corretorId: undefined }), corretor)
+			const { clienteId } = await usecase.execute(pedido(), corretor)
 
 			const { error } = await tryCatchAsync(() =>
-				usecase.execute(pedido({ corretorId: undefined, nome: 'Outro Nome' }), outroCorretor),
+				usecase.execute(pedido({ nome: 'Outro Nome' }), outroCorretor),
 			)
 
 			expect((error as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
@@ -215,17 +195,15 @@ describe('CadastrarCliente', () => {
 		it('cliente ainda sem corretor também está fora da carteira', async () => {
 			await criarCliente({ cpf: CPF_VALIDO, corretorId: null })
 
-			const { error } = await tryCatchAsync(() =>
-				usecase.execute(pedido({ corretorId: undefined }), corretor),
-			)
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido(), corretor))
 
 			expect((error as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
 			expect((error as BaseError).publicDetails).toBeUndefined()
 		})
 
 		it('fora da carteira é recusado antes de ir ao bureau', async () => {
-			await usecase.execute(pedido({ corretorId: undefined }), corretor)
-			await tryCatchAsync(() => usecase.execute(pedido({ corretorId: undefined }), outroCorretor))
+			await usecase.execute(pedido(), corretor)
+			await tryCatchAsync(() => usecase.execute(pedido(), outroCorretor))
 
 			expect(bureau.consultados).toHaveLength(1)
 		})
@@ -255,8 +233,8 @@ describe('CadastrarCliente', () => {
 
 			try {
 				const resultados = await Promise.allSettled([
-					usecase.execute(pedido({ corretorId: undefined }), corretor),
-					usecase.execute(pedido({ corretorId: undefined, nome: 'Outro Nome' }), outroCorretor),
+					usecase.execute(pedido(), corretor),
+					usecase.execute(pedido({ nome: 'Outro Nome' }), outroCorretor),
 				])
 
 				expect(chegaram).toBeGreaterThanOrEqual(2)
@@ -279,13 +257,13 @@ describe('CadastrarCliente', () => {
 	})
 
 	it('audita o cadastro, sem o CPF, e não devolve token do app', async () => {
-		const saida = await usecase.execute(pedido(), admin)
+		const saida = await usecase.execute(pedido(), corretor)
 
 		expect(Object.keys(saida).sort()).toEqual(['clienteId', 'leadId', 'resultado'])
 		const [evento] = await eventosDe('cadastrar_cliente')
 		expect(evento?.clienteId).toBe(saida.clienteId)
 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: true })
-		expect(evento?.autorId).toBe(ADMIN_ID)
+		expect(evento?.autorId).toBe(CORRETOR_ID)
 	})
 
 	describe('consulta de crédito', () => {
@@ -332,11 +310,6 @@ describe('CadastrarCliente', () => {
 			expect(falso.error).toBeTruthy()
 			expect(bureau.consultados).toHaveLength(0)
 			expect(await db.select().from(cliente)).toHaveLength(0)
-		})
-
-		it('corretor inválido é recusado antes de ir ao bureau', async () => {
-			await tryCatchAsync(() => usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin))
-			expect(bureau.consultados).toHaveLength(0)
 		})
 	})
 })
@@ -397,12 +370,7 @@ describe('CadastrarCliente sem bureau configurado', () => {
 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: false })
 	})
 
-	it('valida como no modo com bureau: corretor e CPF repetido', async () => {
-		const corretorInvalido = await tryCatchAsync(() =>
-			usecase.execute(pedido({ corretorId: CORRESPONDENTE_ID }), admin),
-		)
-		expect((corretorInvalido.error as BaseError).code).toBe('CORRETOR_INVALIDO')
-
+	it('valida como no modo com bureau: CPF repetido', async () => {
 		await usecase.execute(pedido(), corretor)
 		const repetido = await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
 		expect((repetido.error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
@@ -416,9 +384,7 @@ describe('CadastrarCliente sem bureau configurado', () => {
 		expect((daCarteira.error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
 		expect((daCarteira.error as BaseError).publicDetails).toEqual({ clienteId })
 
-		const deOutra = await tryCatchAsync(() =>
-			usecase.execute(pedido({ corretorId: undefined }), outroCorretor),
-		)
+		const deOutra = await tryCatchAsync(() => usecase.execute(pedido(), outroCorretor))
 		expect((deOutra.error as BaseError).code).toBe('CLIENTE_FORA_DA_CARTEIRA')
 		expect((deOutra.error as BaseError).publicDetails).toBeUndefined()
 	})

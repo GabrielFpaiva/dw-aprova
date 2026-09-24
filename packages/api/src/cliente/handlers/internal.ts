@@ -14,8 +14,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			CLIENTE_JA_CADASTRADO: 409,
 			CLIENTE_FORA_DA_CARTEIRA: 409,
-			CORRETOR_INVALIDO: 422,
-			CORRETOR_DE_OUTRA_CARTEIRA: 403,
 			CONSENTIMENTO_OBRIGATORIO: 422,
 		},
 	})

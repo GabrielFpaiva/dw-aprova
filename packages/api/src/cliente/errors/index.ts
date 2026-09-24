@@ -19,9 +19,5 @@ export type ApplicationErrors =
 	 * `2026-09-23-hub-sem-admin-design.md`: "CPF já cadastrado com outro corretor", sem dado nenhum).
 	 */
 	| 'CLIENTE_FORA_DA_CARTEIRA'
-	/** O responsável não existe, não está ativo ou não é corretor. */
-	| 'CORRETOR_INVALIDO'
-	/** O corretor tentou cadastrar na carteira de outro; isso é redistribuição, do administrador. */
-	| 'CORRETOR_DE_OUTRA_CARTEIRA'
 	/** Com o bureau configurado, o cadastro consulta o crédito, e isso exige a confirmação da tela. */
 	| 'CONSENTIMENTO_OBRIGATORIO'
