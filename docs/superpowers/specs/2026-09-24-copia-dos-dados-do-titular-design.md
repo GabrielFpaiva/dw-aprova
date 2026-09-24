@@ -201,3 +201,22 @@ cabeçalho. **O desenho vem do pen antes do código** — peço a vez no pen dep
   promete ("o pedido de acesso inclui as consultas"), e a lista de seções já é um array para isso.
   Entra com teste de leitura no `LeiturasDaCopia.test.ts` (inclusive o de não vazar de outro
   titular) e com o título na lista do teste do montador.
+
+## O que a review do #67 mudou (24/09)
+
+- **Uma migration só, com cast.** O CHECK do autor compara `tipo::text = 'COPIA_EXPIRADA'`: o
+  `drizzle-kit migrate` do deploy sobe todas as pendentes numa transação só, e o rótulo novo sem
+  cast daria `55P04`. Separar em duas migrations não resolvia. No rebase final, as migrations desta
+  branch são apagadas e geradas de novo (os `when` precisam ser maiores que os da integração).
+- **Recusa e cópia.** Recusar um pedido de cópia descarta a cópia (o bucket é limpo depois do
+  commit) e a recusa sai sem links; o `ReenviarResposta` só exige a cópia viva de pedido
+  `RESPONDIDO`. Copiar links só em `EM_ANALISE` e `RESPONDIDO`.
+- **Documento que não sai não derruba a cópia.** Sumido do storage, protegido por senha ou
+  corrompido: fica fora do zip, e o `dados.pdf` ganha o bloco "Documentos que não entraram no
+  documentos.zip", com o motivo e sem conteúdo. Por isso o zip sobe **antes** do PDF. Histórico e
+  auditoria levam `faltaram` (contagem).
+- **Resposta com cópia perto de expirar.** Faltando menos de 72 h, a resposta gera a cópia de novo
+  antes de sair — o link não aponta para arquivo que a rotina vai apagar.
+- `COPIA_GRANDE_DEMAIS` chega intacto do stream ao usecase; a varredura pagina a listagem do
+  bucket; as leituras da cópia rodam numa transação só de leitura (`repeatable read`).
+- **Pendência de deploy:** validar em staging o upload em streaming contra o Supabase Storage.
