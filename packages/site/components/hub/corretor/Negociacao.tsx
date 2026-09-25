@@ -87,7 +87,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 		<TelaHub
 			navbar={{
 				...NAVBAR_DO_CORRETOR,
-				ativa: 'negociacoes',
+				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
 				acao: { rotulo: 'Atualizar etapa', icone: CircleArrowRight },

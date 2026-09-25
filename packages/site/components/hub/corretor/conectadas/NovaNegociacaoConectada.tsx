@@ -40,7 +40,7 @@ export function NovaNegociacaoConectada({ iniciais, clienteId }: { iniciais: str
 		`/hub/corretor/negociacao/nova?clienteId=${encodeURIComponent(clienteId)}`,
 	)
 	const navbar = {
-		ativa: 'negociacoes' as const,
+		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Handshake },

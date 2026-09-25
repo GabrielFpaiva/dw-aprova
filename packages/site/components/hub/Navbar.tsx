@@ -8,34 +8,19 @@ import { Busca } from './Busca'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
-export type AreaHub =
-	| 'visao-geral'
-	| 'leads'
-	| 'clientes'
-	| 'negociacoes'
-	| 'financiamentos'
-	| 'equipe'
-	| 'imoveis'
+export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'financiamentos' | 'equipe' | 'imoveis'
 
 const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub' },
 	{ area: 'leads', rotulo: 'Leads', href: '/dwhub/leads' },
 	{ area: 'clientes', rotulo: 'Clientes', href: '/dwhub/clientes' },
-	{ area: 'negociacoes', rotulo: 'Negociações', href: '/dwhub/negociacoes' },
 	{ area: 'financiamentos', rotulo: 'Financiamentos', href: '/dwhub/financiamentos' },
 	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe' },
 	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
 ]
 
 /** O menu do administrador, o desenho original do C · Navbar: sem Equipe, que ele abria por fora. */
-const AREAS_DO_ADMIN: AreaHub[] = [
-	'visao-geral',
-	'leads',
-	'clientes',
-	'negociacoes',
-	'financiamentos',
-	'imoveis',
-]
+const AREAS_DO_ADMIN: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'financiamentos', 'imoveis']
 
 /**
  * O Dono vê, não opera o dia a dia (spec do Hub sem admin, "Telas › Dono"): Visão geral · Clientes ·
@@ -48,9 +33,11 @@ export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'f
 
 /**
  * O corretor vê tudo menos Financiamentos — o pen desliga esse item nas treze telas dele
- * (`Lv10o: { enabled: false }`). Quem conduz o processo na Caixa é o correspondente.
+ * (`Lv10o: { enabled: false }`). Quem conduz o processo na Caixa é o correspondente. Negociações
+ * também não: a lista era do admin (A05) e saiu com ele (fase 2E); o corretor chega à negociação
+ * pelo cliente, e as telas dela (B07, B08) destacam Clientes.
  */
-export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'negociacoes', 'imoveis']
+export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'imoveis']
 
 export interface NavbarProps {
 	/** Área em destaque no menu. Telas fora do menu (Equipe, Auditoria) não destacam nenhuma. */
