@@ -2785,3 +2785,66 @@ button.dwhub-painel-acao {
 .dwhub-fundo-escurecido[data-topo="235"] {
 	padding-top: 235px;
 }
+
+.dwhub-link[data-tom="info"] {
+	color: var(--info);
+}
+
+/*
+ * G06 · Ainda não implementado (DzIRS produção, E5xGb prévia): o corpo dentro do Painel da
+ * pendência (Corpo, g6ibfN/bU6sM). `[data-avulso]` é o mesmo bloco sem Painel em volta — o
+ * aviso da aba em construção (Em construção, SRyIu no B08 LigPx e no D05 FZBr5, Task 5), que
+ * precisa desenhar o próprio cartão.
+ */
+.dwhub-em-construcao {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+	color: var(--text-primary);
+	font-size: 15px;
+}
+
+.dwhub-em-construcao[data-avulso] {
+	overflow: hidden;
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-em-construcao > .dwhub-botao {
+	align-self: flex-start;
+}
+
+/* O par "Telas" / "O que falta" (Detalhe, KAQLz/mGvdg): gap 6, menor que o do corpo. */
+.dwhub-em-construcao-detalhe {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	color: var(--text-secondary);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+/* G06.1 · O que falta construir (wJTBY): uma linha por pendência (z99KME); a divisória entre
+   elas já vem de `.dwhub-painel-corpo > * + *`. */
+.dwhub-em-construcao-linha {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 14px 20px;
+}
+
+/* A "Copy" da linha (DBRTW) reaproveita o `.dwhub-em-construcao`, com o respiro dela. */
+.dwhub-em-construcao-linha .dwhub-em-construcao {
+	flex: 1;
+	min-width: 0;
+	gap: 3px;
+	padding: 0;
+}
+
+.dwhub-em-construcao-linha .dwhub-em-construcao p {
+	color: var(--text-secondary);
+	font-size: 14px;
+}
