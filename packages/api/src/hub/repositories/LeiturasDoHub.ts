@@ -14,12 +14,13 @@ import type {
 export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
 
 /**
- * As consultas das telas do administrador (A01–A12) e do correspondente (C01–C07). Uma por tela, cada uma devolvendo a
+ * As consultas das telas do Hub: do Dono, do corretor e do correspondente. Uma por tela, cada uma devolvendo a
  * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
  * docs/superpowers/specs/2026-09-21-hub-admin-leitura-design.md.
  *
  * Não há Mock: a leitura é a consulta SQL, e um mock provaria o mock.
  */
+/** Troca ou cancelamento pedido ao admin antes da fase 1 e ainda sem decisão: trava a B08. */
 export interface DecisaoPendenteLida {
 	id: string
 	negociacaoId: string
@@ -32,12 +33,6 @@ export interface DecisaoPendenteLida {
 	criadaEm: Date
 }
 
-export interface VisaoGeralLida {
-	negociacoesAtivas: { total: number; iniciadasNaSemana: number }
-	vendas: { noMes: number; noMesAnterior: number }
-	decisoes: DecisaoPendenteLida[]
-}
-
 export const ESTADOS_DA_FILA = [
 	'NOVO',
 	'CONTATO_PENDENTE',
@@ -46,31 +41,6 @@ export const ESTADOS_DA_FILA = [
 	'RECUPERADO',
 ] as const
 export type EstadoNaFila = (typeof ESTADOS_DA_FILA)[number]
-
-export interface FilaDeLeadsLida {
-	indicadores: {
-		naFila: number
-		novosNaSemana: number
-		contatoPendente: number
-		/** Em CONTATO_PENDENTE há mais de 2 dias — o "vencendo o prazo" (prazo não existe; ver a spec). */
-		contatoParado: number
-		recuperadosNoMes: number
-		/** % de RECUPERADO entre os que já passaram do contato. */
-		recuperadosSobreContatados: number
-	}
-	contagem: Record<'TODOS' | EstadoNaFila, number>
-	leads: {
-		id: string
-		clienteId: string
-		nome: string
-		cpf: string
-		/** Sem fonte no domínio — ver a spec. */
-		motivo: null
-		corretor: string | null
-		desdeEm: Date
-		estado: EstadoNaFila
-	}[]
-}
 
 export const ETAPAS_COMERCIAIS = [
 	'SEM_NEGOCIACAO',
@@ -168,9 +138,6 @@ export const SITUACOES_DA_NEGOCIACAO = [
 ] as const
 export type SituacaoDaNegociacao = (typeof SITUACOES_DA_NEGOCIACAO)[number]
 
-export const ABAS_DE_NEGOCIACOES = ['ATIVAS', 'AGUARDANDO_DECISAO', 'CONCLUIDAS', 'CANCELADAS'] as const
-export type AbaDeNegociacoes = (typeof ABAS_DE_NEGOCIACOES)[number]
-
 export interface NegociacaoNaListaLida {
 	id: string
 	clienteId: string
@@ -180,11 +147,6 @@ export interface NegociacaoNaListaLida {
 	valor: string
 	atualizadoEm: Date
 	situacao: SituacaoDaNegociacao
-}
-
-export interface ListaDeNegociacoesLida {
-	contagem: Record<AbaDeNegociacoes, number>
-	negociacoes: NegociacaoNaListaLida[]
 }
 
 export interface DetalheDaNegociacaoLido {
@@ -248,34 +210,11 @@ export interface FilaDeProcessosLida {
 	}[]
 }
 
-export interface DetalheDoProcessoLido {
-	processo: {
-		id: string
-		protocolo: string | null
-		cliente: string
-		unidade: string
-		correspondente: string | null
-		enviadoEm: Date | null
-		etapa: string
-		naEtapaDesdeEm: Date
-	}
-	etapas: {
-		etapa: (typeof ETAPAS_DO_PROCESSO)[number]
-		estado: 'feito' | 'atual' | 'futuro'
-		em: Date | null
-	}[]
-	simulacao: {
-		registradaEm: Date
-		registradaPor: string
-		valorUnidade: string
-		rendaConsiderada: string
-		entrada: string
-		subsidio: string
-		valorFinanciado: string
-		prazoMeses: number
-		parcelaEstimada: string
-	} | null
-	documentos: { tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }[]
+/** Uma das oito etapas do processo, com a data em que a trilha a viu. C02 e B08 desenham a régua. */
+export interface EtapaDoProcessoLida {
+	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+	estado: 'feito' | 'atual' | 'futuro'
+	em: Date | null
 }
 
 export const ESTADOS_DE_UNIDADE = [
@@ -864,8 +803,6 @@ export interface VisaoGeralDoDonoLida {
 
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
-	abstract visaoGeral(agora: Date): Promise<VisaoGeralLida>
-	abstract filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
 	abstract carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
@@ -873,17 +810,14 @@ export abstract class LeiturasDoHub {
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
-	abstract negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida>
 	/** null quando a negociação não existe. */
 	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
-	/** Com `correspondenteId`, só os processos cuja negociação é dele (A07 recortada). */
+	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
 	abstract filaDeProcessos(
 		agora: Date,
+		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
-		correspondenteId?: string,
 	): Promise<FilaDeProcessosLida>
-	/** null quando o processo não existe. */
-	abstract detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null>
 	abstract estoque(agora: Date): Promise<EstoqueLido>
 	/** null quando o empreendimento não existe. */
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>

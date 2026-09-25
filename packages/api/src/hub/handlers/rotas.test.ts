@@ -20,17 +20,14 @@ describe('rotas de leitura do Hub', () => {
 	})
 
 	/** 401 prova que a rota existe e monta o usecase: ausente seria 404, dependência faltando 500. */
-	it('toda leitura do administrador e do correspondente existe e exige sessão', async () => {
+	it('toda leitura do Dono e do correspondente existe e exige sessão', async () => {
 		const rotas = [
-			'/hub/admin/visao-geral',
-			'/hub/admin/leads',
+			'/hub/dono/visao-geral',
 			'/hub/admin/clientes',
 			'/hub/admin/clientes/por-cpf?cpf=52998224725',
 			`/hub/admin/clientes/${randomUUID()}`,
-			'/hub/admin/negociacoes',
 			`/hub/admin/negociacoes/${randomUUID()}`,
 			'/hub/admin/financiamentos',
-			`/hub/admin/financiamentos/${randomUUID()}`,
 			'/hub/admin/imoveis',
 			`/hub/admin/imoveis/${randomUUID()}`,
 			'/hub/admin/equipe',
@@ -44,6 +41,21 @@ describe('rotas de leitura do Hub', () => {
 		for (const caminho of rotas) {
 			const resposta = await app.request(caminho)
 			expect({ caminho, status: resposta.status }).toEqual({ caminho, status: 401 })
+		}
+	})
+
+	/** Hub sem admin, fase 2E: as leituras que só o admin tinha saíram com as telas dele. */
+	it('as leituras órfãs do admin não existem mais', async () => {
+		const rotas = [
+			'/hub/admin/visao-geral',
+			'/hub/admin/leads',
+			'/hub/admin/negociacoes',
+			`/hub/admin/financiamentos/${randomUUID()}`,
+		]
+
+		for (const caminho of rotas) {
+			const resposta = await app.request(caminho)
+			expect({ caminho, status: resposta.status }).toEqual({ caminho, status: 404 })
 		}
 	})
 })
