@@ -5,6 +5,7 @@
 // com Save manual e sobrescreveria o arquivo com o documento que tem em memória.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { type Modo, TEXTO } from '../../packages/site/lib/hub/escala'
 import { gravarBlocoDeTokens, sobrasNoCss, tokenizarCss } from './css'
 import { gravarVariaveis, type Pen, serializarPen, sobrasNoPen, tokenizarPen } from './pen'
 
@@ -31,17 +32,23 @@ export interface Relatorio {
 	trocasPen: number
 }
 
+/** A escala em vigor, lida das variáveis do pen: tokenizar de novo não pode desfazer um `escalar`. */
+function modoAtual(pen: Pen): Modo {
+	return pen.variables?.['texto-1']?.value === TEXTO[0]?.depois ? 'depois' : 'antes'
+}
+
 export function tokenizar(fs: Arquivos): Relatorio {
+	const pen = JSON.parse(fs.ler(PEN)) as Pen
+	const modo = modoAtual(pen)
 	let trocasCss = 0
 	for (const caminho of ARQUIVOS_CSS) {
 		const { saida, trocas } = tokenizarCss(fs.ler(caminho))
 		trocasCss += trocas
 		fs.gravar(caminho, saida)
 	}
-	fs.gravar(TOKENS_CSS, gravarBlocoDeTokens(fs.ler(TOKENS_CSS), 'antes'))
-	const pen = JSON.parse(fs.ler(PEN)) as Pen
+	fs.gravar(TOKENS_CSS, gravarBlocoDeTokens(fs.ler(TOKENS_CSS), modo))
 	const trocasPen = tokenizarPen(pen)
-	gravarVariaveis(pen, 'antes')
+	gravarVariaveis(pen, modo)
 	fs.gravar(PEN, serializarPen(pen))
 	return { trocasCss, trocasPen }
 }

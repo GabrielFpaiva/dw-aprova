@@ -48,4 +48,15 @@ describe('escala · CLI', () => {
 		expect(() => escalar(fs)).toThrow('rode `bun escala tokenizar` antes')
 		expect(fs.dados).toEqual(antes)
 	})
+
+	it('tokenizar depois de escalar mantém a escala nova (não volta para os valores de antes)', () => {
+		const fs = memoria()
+		tokenizar(fs)
+		escalar(fs)
+		fs.gravar(ARQUIVOS_CSS[0] as string, '.a {\n\tgap: var(--espaco-4);\n\tpadding: 16px;\n}\n')
+		tokenizar(fs)
+		expect(fs.dados.get(TOKENS_CSS)).toContain('--texto-3: 16px;')
+		expect(JSON.parse(fs.dados.get(PEN) as string).variables['espaco-4'].value).toBe(9)
+		expect(fs.dados.get(ARQUIVOS_CSS[0] as string)).toContain('padding: var(--espaco-8);')
+	})
 })
