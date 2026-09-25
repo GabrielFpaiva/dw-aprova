@@ -13,6 +13,15 @@ export abstract class ClienteRepository {
 	findByIdForUpdate(id: string, tx: Transaction): Promise<Cliente | null> {
 		return this.findById(id, tx)
 	}
+
+	/**
+	 * Trava a linha em modo compartilhado até o commit: quem cria filho copiando o corretor do
+	 * cliente espera uma atribuição em andamento (`atribuirCorretorSeVazio`), e a atribuição espera
+	 * o filho gravado, e então o leva junto (review da #84).
+	 */
+	findByIdCompartilhado(id: string, tx: Transaction): Promise<Cliente | null> {
+		return this.findById(id, tx)
+	}
 	abstract findByCpf(cpf: string, tx?: Transaction): Promise<Cliente | null>
 	/**
 	 * A página é obrigatória: `findMany` sem teto devolve a tabela inteira, e esta tabela
