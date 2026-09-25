@@ -60,8 +60,14 @@ export interface NavbarProps {
 	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
 	 * oferece ação a quem só lê — o Dono vê, não opera.
 	 */
-	acao?: { rotulo: string; icone: LucideIcon; aoClicar?: () => void; desabilitado?: true; dica?: string }
+	acao?: AcaoDaNavbar
 }
+
+/** Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). */
+export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
+	| { aoClicar: () => void; desabilitado?: never; dica?: never }
+	| { desabilitado: true; dica?: string; aoClicar?: never }
+)
 
 /** C · Navbar (b001Qn). */
 export function Navbar({

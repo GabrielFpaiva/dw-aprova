@@ -15,6 +15,8 @@ const meta: Meta<typeof PedidoDoTitular> = {
 	title: 'Hub/Admin/A16 Pedido do titular',
 	component: PedidoDoTitular,
 	parameters: { layout: 'fullscreen' },
+	// Ligada, navega de volta à A15 com o A15.1 aberto; aqui é só o botão da navbar existir.
+	args: { aoRegistrar: () => {} },
 }
 export default meta
 
@@ -23,6 +25,7 @@ type Props = ComponentProps<typeof PedidoDoTitular>
 /** A16.6: "Com quem compartilhamos", recém-recebido, identidade ainda não conferida. */
 const recebido: Props = {
 	iniciais: 'GF',
+	aoRegistrar: () => {},
 	titular: { iniciais: 'RM' },
 	titulo: 'Com quem compartilhamos · Rafael Menezes',
 	situacao: { texto: 'Vence em 13 dias · 06/10', tom: 'neutro' },
@@ -65,6 +68,7 @@ const recebido: Props = {
 /** A16.3: correção em análise, com processo ativo na Caixa. */
 const correcao: Props = {
 	iniciais: 'GF',
+	aoRegistrar: () => {},
 	titular: { iniciais: 'BF' },
 	titulo: 'Correção de dados · Bruna Ferraz',
 	situacao: { texto: 'Vence em 5 dias · 28/09', tom: 'info' },

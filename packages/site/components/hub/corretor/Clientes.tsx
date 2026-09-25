@@ -65,8 +65,8 @@ export interface ClientesDoCorretorProps {
 	clientes: ClienteDoCorretor[]
 	aoTrocarAba?: (aba: AbaDeClientes) => void
 	aoBuscar?: (texto: string) => void
-	/** O botão da navbar, que leva à B14. */
-	aoNovoCliente?: () => void
+	/** O botão da navbar, que leva à B14: nunca falta, o botão sempre age (spec 2026-09-25, decisão 3). */
+	aoNovoCliente: () => void
 }
 
 /** B04 · Corretor — meus clientes (nHnV7). */

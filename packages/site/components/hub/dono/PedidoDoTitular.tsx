@@ -37,7 +37,8 @@ export interface PedidoDoTitularProps {
 	hrefDoCliente: string
 	historico: ItemDoHistorico[]
 	aoComentar?: () => void
-	aoRegistrar?: () => void
+	/** Abre o A15.1: nunca falta, o botão da navbar sempre age (spec 2026-09-25, decisão 3). */
+	aoRegistrar: () => void
 	/** Um dos diálogos (A16.1, A16.2, A16.4, A16.5), por cima da tela. */
 	dialogo?: ReactNode
 	/** A coluna da esquerda: a descrição do pedido, ou o formulário da correção (A16.3). */
