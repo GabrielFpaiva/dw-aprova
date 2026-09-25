@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -27,6 +28,7 @@ const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A09/A10 estoque', () => {
 	let bed: TestBed
+	const storage = new MockDocumentoStorage()
 	const estoque = (ctx = dono) =>
 		bed.resolve<EstoquePorEmpreendimento>(EstoquePorEmpreendimento).execute({}, ctx)
 	const unidades = (input: object) =>
@@ -36,6 +38,9 @@ describe('hub · A09/A10 estoque', () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
 		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
 			useValue: { agora: () => AGORA },
+		})
+		bed.container.register(DocumentoStorage as unknown as InjectionToken<DocumentoStorage>, {
+			useValue: storage,
 		})
 	})
 	beforeEach(async () => {
@@ -111,6 +116,28 @@ describe('hub · A09/A10 estoque', () => {
 				publicado: true,
 			}),
 		])
+	})
+
+	/**
+	 * A capa é a primeira imagem da galeria que existe no storage, já assinada: a galeria guarda
+	 * chaves de um bucket privado. Chave que não é de galeria nunca é assinada, e arquivo que
+	 * sumiu é pulado, como na leitura do app.
+	 */
+	it('A09/B10: a capa é a primeira imagem da galeria que existe, assinada; sem imagem, null', async () => {
+		storage.enviados.clear()
+		storage.enviados.set('galeria/capa.png', { bytes: new Uint8Array(), contentType: 'image/png' })
+		storage.enviados.set('negociacao/123/rg.pdf', { bytes: new Uint8Array(), contentType: 'application/pdf' })
+		await criarEmpreendimento({
+			nome: 'Reserva do Vale',
+			galeria: ['negociacao/123/rg.pdf', 'galeria/ausente.jpg', 'galeria/capa.png'],
+		})
+		await criarEmpreendimento({ nome: 'Alto da Serra', galeria: [] })
+
+		const { empreendimentos } = await estoque(corretor)
+
+		const capa = (nome: string) => empreendimentos.find(e => e.nome === nome)?.capa
+		expect(capa('Reserva do Vale')).toContain('/galeria/capa.png')
+		expect(capa('Alto da Serra')).toBeNull()
 	})
 
 	it('A09: indicadores e as unidades bloqueadas com motivo e desde quando', async () => {

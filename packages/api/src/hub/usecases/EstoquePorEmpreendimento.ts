@@ -1,8 +1,11 @@
+import { assinarCapa } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { DocumentoStorage } from '@shared/storage'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -29,6 +32,8 @@ export const EstoquePorEmpreendimentoOutputSchema = z.object({
 			vendidas: z.number(),
 			bloqueadas: z.number(),
 			publicado: z.boolean(),
+			/** A primeira imagem da galeria que existe, assinada por 1 h; `null` sem imagem. */
+			capa: z.string().nullable(),
 		}),
 	),
 	bloqueadas: z.array(
@@ -55,11 +60,19 @@ export class EstoquePorEmpreendimento extends Handler<
 	constructor(
 		private readonly leituras: LeiturasDoHub,
 		private readonly relogio: Relogio,
+		private readonly storage: DocumentoStorage,
 	) {
 		super()
 	}
 
-	protected handle(): Promise<this['output']> {
-		return this.leituras.estoque(this.relogio.agora())
+	protected async handle(): Promise<this['output']> {
+		const lido = await this.leituras.estoque(this.relogio.agora())
+		const empreendimentos = await Promise.all(
+			lido.empreendimentos.map(async ({ galeria, ...e }) => ({
+				...e,
+				capa: await assinarCapa(galeria, this.storage),
+			})),
+		)
+		return { ...lido, empreendimentos }
 	}
 }

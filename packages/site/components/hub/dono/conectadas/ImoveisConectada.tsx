@@ -26,6 +26,7 @@ interface EstoqueLido {
 		vendidas: number
 		bloqueadas: number
 		publicado: boolean
+		capa: string | null
 	}[]
 	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
 }
@@ -64,6 +65,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 				id: e.id,
 				nome: e.nome,
 				href: `/dwhub/imoveis/${e.id}`,
+				capa: e.capa,
 				unidades: e.unidades,
 				disponiveis: e.disponiveis,
 				emNegociacao: e.emNegociacao,

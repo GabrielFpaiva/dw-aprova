@@ -1201,6 +1201,48 @@
 	text-decoration: underline;
 }
 
+/* Capa do empreendimento: miniatura na A09, que abre o detalhe, e faixa na B10 */
+.dwhub-empreendimento {
+	display: inline-flex;
+	gap: 12px;
+	align-items: center;
+}
+
+.dwhub-capa-mini {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 64px;
+	height: 44px;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--navy-soft);
+	color: var(--navy);
+}
+
+.dwhub-capa-mini img,
+.dwhub-capa-faixa {
+	object-fit: cover;
+}
+
+.dwhub-capa-mini img {
+	width: 100%;
+	height: 100%;
+}
+
+a.dwhub-capa-mini:focus-visible {
+	outline: 2px solid var(--navy);
+	outline-offset: 2px;
+}
+
+.dwhub-capa-faixa {
+	display: block;
+	width: 100%;
+	height: 180px;
+	border-radius: var(--radius-card);
+}
+
 /* ── Correspondente (C01–C07) ─────────────────────────────────────────────────────────── */
 
 /* Ícone tonal 30, raio 10 (C02 · Últimos retornos, xGmBF) */

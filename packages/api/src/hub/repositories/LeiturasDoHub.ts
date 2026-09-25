@@ -231,6 +231,8 @@ export interface EstoqueLido {
 		vendidas: number
 		bloqueadas: number
 		publicado: boolean
+		/** As chaves cruas da galeria; quem assina a capa é o usecase, que tem o storage. */
+		galeria: string[]
 	}[]
 	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
 }
