@@ -287,6 +287,18 @@
 			{
 				"node": "ANxCt",
 				"label": "G04 · Alertas por e-mail"
+			},
+			{
+				"node": "DzIRS",
+				"label": "G06 · Ainda não implementado (produção)"
+			},
+			{
+				"node": "E5xGb",
+				"label": "G06 · Ainda não implementado (prévia, sem task)"
+			},
+			{
+				"node": "wJTBY",
+				"label": "G06.1 · O que falta construir"
 			}
 		],
 		"dono": [
