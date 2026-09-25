@@ -131,7 +131,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 									key="etapa"
 									className="dwhub-celula-link"
 									href={cliente.negociacaoHref}
-									aria-label={`Abrir a negociação de ${cliente.nome}`}
+									aria-label={`${ETAPA[cliente.etapa].rotulo}: abrir a negociação de ${cliente.nome}`}
 								>
 									<Selo tom={ETAPA[cliente.etapa].tom}>{ETAPA[cliente.etapa].rotulo}</Selo>
 								</a>
