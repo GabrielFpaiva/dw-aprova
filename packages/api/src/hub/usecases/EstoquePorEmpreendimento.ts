@@ -1,4 +1,4 @@
-import { assinarGaleria } from '@estoque/objects'
+import { assinarCapa } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
@@ -70,7 +70,7 @@ export class EstoquePorEmpreendimento extends Handler<
 		const empreendimentos = await Promise.all(
 			lido.empreendimentos.map(async ({ galeria, ...e }) => ({
 				...e,
-				capa: (await assinarGaleria(galeria, this.storage))[0] ?? null,
+				capa: await assinarCapa(galeria, this.storage),
 			})),
 		)
 		return { ...lido, empreendimentos }
