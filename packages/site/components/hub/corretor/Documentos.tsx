@@ -71,7 +71,6 @@ export interface DocumentosDoClienteProps {
 	erro?: string
 	aoAgir?: (tipo: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
-	aoEscolherTipo?: (tipo: string) => void
 	aoAnexar?: () => void
 }
 
@@ -133,7 +132,8 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 									icone={FileText}
 									value={props.tipoEscolhido}
 									erro={props.erro}
-									onChange={e => props.aoEscolherTipo?.(e.target.value)}
+									readOnly
+									title="O tipo vem da linha: use 'Anexar' no documento"
 								/>
 								<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
 								<Botao

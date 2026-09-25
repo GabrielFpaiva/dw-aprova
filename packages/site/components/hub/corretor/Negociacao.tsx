@@ -72,6 +72,12 @@ export interface NegociacaoDoCorretorProps {
 	dialogo?: ReactNode
 	/** Pendente em CONTRATO_ASSINADO; fora dele, desabilitado (a etapa avança pelo financiamento). */
 	aoAtualizarEtapa?: () => void
+	/**
+	 * A dica do botão desligado, quando a etapa não é a de contrato assinado. Nas etapas anteriores
+	 * é "a etapa avança pelo financiamento"; nas de fim (imóvel entregue, cancelada), esse texto é
+	 * falso — o `Conectada` manda o texto certo para cada uma.
+	 */
+	dicaDaEtapa?: string
 	/** O corpo de hoje é só da aba Jornada; nas outras, o aviso de "ainda não implementado". */
 	conteudoDaAba?: ReactNode
 }
@@ -99,7 +105,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 							rotulo: 'Atualizar etapa',
 							icone: CircleArrowRight,
 							desabilitado: true,
-							dica: 'A etapa avança pelo financiamento',
+							dica: props.dicaDaEtapa ?? 'A etapa avança pelo financiamento',
 						},
 			}}
 		>

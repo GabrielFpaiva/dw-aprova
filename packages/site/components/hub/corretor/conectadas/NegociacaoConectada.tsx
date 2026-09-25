@@ -292,6 +292,13 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			aoAtualizarEtapa={
 				leitura.dados.etapa === 'CONTRATO_ASSINADO' ? pendente('registrar-entrega-do-imovel') : undefined
 			}
+			dicaDaEtapa={
+				leitura.dados.etapa === 'IMOVEL_ENTREGUE'
+					? 'O imóvel já foi entregue'
+					: leitura.dados.etapa === 'CANCELADA'
+						? 'A negociação já foi encerrada'
+						: undefined
+			}
 			conteudoDaAba={aba === 'JORNADA' ? undefined : <AvisoEmConstrucao id="abas-da-negociacao" />}
 		/>
 	)

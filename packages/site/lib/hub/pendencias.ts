@@ -62,7 +62,7 @@ export const PENDENCIAS = {
 	},
 	'nova-acao-sem-definicao': {
 		titulo: 'Nova ação',
-		telas: ['G04', 'G05', 'B16'],
+		telas: ['G04', 'G05', 'B16', 'A03'],
 		falta: 'O pen desenhou o botão e ninguém definiu o que ele faz.',
 		task: null,
 		talvezRemover: true,

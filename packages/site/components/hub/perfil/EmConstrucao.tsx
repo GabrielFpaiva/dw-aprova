@@ -97,13 +97,16 @@ export function ListaDoQueFalta(props: {
 export function AvisoEmConstrucao({
 	id,
 	producao = ehProducao(),
+	avulso = true,
 }: {
 	id: IdDaPendencia
 	producao?: boolean
+	/** Falso quando já está dentro de um `Painel`: sem cartão próprio, para não aninhar dois. */
+	avulso?: boolean
 }) {
 	const p = pendenciaPorId(id)
 	return (
-		<div className="dwhub-em-construcao" data-avulso data-slot="em-construcao">
+		<div className="dwhub-em-construcao" data-avulso={avulso || undefined} data-slot="em-construcao">
 			<p>Esta parte ainda está sendo construída.</p>
 			{!producao && p ? <Detalhe p={p} /> : null}
 		</div>

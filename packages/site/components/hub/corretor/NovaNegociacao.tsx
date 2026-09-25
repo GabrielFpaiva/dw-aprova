@@ -76,7 +76,12 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 								rotulo: 'Iniciar negociação',
 								icone: Handshake,
 								desabilitado: true,
-								dica: 'Escolha a unidade primeiro',
+								// Bloqueando, o desligado já fala por si — nada de dica com uma causa que já passou.
+								dica: props.confirmando
+									? undefined
+									: !marcado
+										? 'Escolha a unidade primeiro'
+										: 'Esta unidade não está disponível',
 							},
 			}}
 		>

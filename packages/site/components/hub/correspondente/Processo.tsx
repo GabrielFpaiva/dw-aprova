@@ -213,7 +213,7 @@ function ConteudoDaAba(props: ProcessoProps) {
 		case 'HISTORICO':
 			return (
 				<Painel titulo="Histórico" subtitulo="A trilha completa fica na auditoria, com o administrador">
-					<AvisoEmConstrucao id="historico-do-processo" />
+					<AvisoEmConstrucao id="historico-do-processo" avulso={false} />
 				</Painel>
 			)
 		default:

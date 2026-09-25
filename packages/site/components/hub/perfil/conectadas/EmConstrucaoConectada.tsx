@@ -36,7 +36,7 @@ export function EmConstrucaoConectada({
 			idPedido={id}
 			producao={ehProducao()}
 			aoVoltar={() => {
-				const destino = destinoDoVoltar(window.history.length)
+				const destino = destinoDoVoltar(window.history.length, document.referrer, window.location.origin)
 				if (destino === 'voltar') router.back()
 				else router.push(destino)
 			}}
