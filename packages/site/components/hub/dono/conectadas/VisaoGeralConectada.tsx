@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components/hub/admin/rotulosDoPedido'
+import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components/hub/dono/rotulosDoPedido'
 import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
 import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/dono'

@@ -1,8 +1,8 @@
 'use client'
 
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
-import { ImoveisConectada } from '@/components/hub/admin/conectadas/ImoveisConectada'
 import { ImoveisConectada as ImoveisDoCorretorConectada } from '@/components/hub/corretor/conectadas/ImoveisConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { ImoveisConectada } from '@/components/hub/dono/conectadas/ImoveisConectada'
 
 export default function ImoveisPage() {
 	return (

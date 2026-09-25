@@ -1,7 +1,7 @@
 'use client'
 
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { DisponibilidadeConectada } from '@/components/hub/correspondente/conectadas/DisponibilidadeConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 export default function DisponibilidadePage() {
 	return (

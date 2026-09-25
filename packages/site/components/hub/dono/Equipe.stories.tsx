@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Equipe, type EquipeProps } from '../admin/Equipe'
-import { Padrao as DoAdmin } from '../admin/Equipe.stories'
 import { DesativarCorretor } from './DesativarCorretor'
+import { Equipe, type EquipeProps } from './Equipe'
+import { Padrao as DoAdmin } from './Equipe.a11.stories'
 
 const meta: Meta<typeof Equipe> = {
 	title: 'Hub/Dono/D03 Equipe',

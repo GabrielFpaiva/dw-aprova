@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Cliente, type ClienteProps } from '../admin/Cliente'
-import { Padrao as ClienteDoAdmin } from '../admin/Cliente.stories'
-import { Clientes, type ClientesProps } from '../admin/Clientes'
-import { Padrao as ClientesDoAdmin } from '../admin/Clientes.stories'
+import { Cliente, type ClienteProps } from './Cliente'
+import { Padrao as ClienteDoAdmin } from './Cliente.stories'
+import { Clientes, type ClientesProps } from './Clientes'
+import { Padrao as ClientesDoAdmin } from './Clientes.a03.stories'
 import { NAVBAR_DO_DONO } from './navbar'
 
 const meta: Meta = {

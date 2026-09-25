@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Negociacao, type NegociacaoProps } from '../admin/Negociacao'
+import { Negociacao, type NegociacaoProps } from './Negociacao'
 
 const meta: Meta<typeof Negociacao> = {
 	title: 'Hub/Dono/D06 Negociação',

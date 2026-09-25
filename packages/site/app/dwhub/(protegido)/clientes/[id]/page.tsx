@@ -1,8 +1,8 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { ClienteConectada } from '@/components/hub/admin/conectadas/ClienteConectada'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
+import { ClienteConectada } from '@/components/hub/dono/conectadas/ClienteConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 /** A04 (administrador) e B16 (corretor, só a carteira dele). */
 export default function ClientePage() {

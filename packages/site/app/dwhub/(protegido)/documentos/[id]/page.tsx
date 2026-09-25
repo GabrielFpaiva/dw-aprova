@@ -1,8 +1,8 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { DocumentoConectada } from '@/components/hub/correspondente/conectadas/DocumentoConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 export default function DocumentoPage() {
 	const { id } = useParams<{ id: string }>()

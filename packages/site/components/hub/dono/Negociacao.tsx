@@ -3,13 +3,13 @@ import type { ReactNode } from 'react'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
-import { NAVBAR_DO_DONO } from '../dono/navbar'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
 import { Selo } from '../Selo'
 import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_DONO } from './navbar'
 
 export interface NegociacaoProps {
 	iniciaisUsuario: string

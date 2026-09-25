@@ -1,8 +1,8 @@
 'use client'
 
-import { ClientesConectada } from '@/components/hub/admin/conectadas/ClientesConectada'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { ClientesDoCorretorConectada } from '@/components/hub/corretor/conectadas/ClientesConectada'
+import { ClientesConectada } from '@/components/hub/dono/conectadas/ClientesConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 export default function ClientesPage() {
 	return (

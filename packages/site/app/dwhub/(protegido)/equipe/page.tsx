@@ -1,7 +1,7 @@
 'use client'
 
-import { EquipeConectada } from '@/components/hub/admin/conectadas/EquipeConectada'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
+import { EquipeConectada } from '@/components/hub/dono/conectadas/EquipeConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 export default function EquipePage() {
 	return (
