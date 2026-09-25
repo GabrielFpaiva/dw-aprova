@@ -98593,7 +98593,7 @@
           "name": "Colunas",
           "width": "fill_container",
           "height": "fill_container",
-          "gap": 20,
+          "gap": 16,
           "children": [
             {
               "type": "frame",
@@ -98601,7 +98601,7 @@
               "name": "Principal",
               "width": "fill_container",
               "layout": "vertical",
-              "gap": 20,
+              "gap": 16,
               "children": [
                 {
                   "type": "frame",
@@ -99620,7 +99620,7 @@
           "name": "Colunas",
           "width": "fill_container",
           "height": "fill_container",
-          "gap": 20,
+          "gap": 16,
           "children": [
             {
               "type": "frame",
@@ -99628,7 +99628,7 @@
               "name": "Principal",
               "width": "fill_container",
               "layout": "vertical",
-              "gap": 20,
+              "gap": 16,
               "children": [
                 {
                   "type": "frame",
@@ -100149,7 +100149,7 @@
           "name": "Colunas",
           "width": "fill_container",
           "height": "fill_container",
-          "gap": 20,
+          "gap": 16,
           "children": [
             {
               "type": "frame",
@@ -100157,7 +100157,7 @@
               "name": "Principal",
               "width": "fill_container",
               "layout": "vertical",
-              "gap": 20,
+              "gap": 16,
               "children": [
                 {
                   "type": "frame",
