@@ -1996,6 +1996,8 @@ a.dwhub-linha-acao:hover {
 	outline: 0;
 	color: var(--text-primary);
 	font-size: var(--texto-4);
+	/* o texto do C · Campo esticado não tem lineHeight no pen: vale a métrica da fonte, não o 1,5 da caixa simples */
+	line-height: normal;
 }
 
 /* Diálogo sobre uma lista (B03): o pen o põe mais alto que o da C07 */
