@@ -1582,7 +1582,8 @@ a.dwhub-capa-mini:focus-visible {
 }
 
 .dwhub-opcoes legend {
-	margin-bottom: 8px;
+	/* o pen põe as opções a $espaco-2 do rótulo (B11, B13); o C05, em linha, usa $espaco-1 */
+	margin-bottom: var(--espaco-2);
 	padding: 0;
 	color: var(--text-secondary);
 	font-size: var(--texto-3);
@@ -1784,7 +1785,7 @@ a.dwhub-capa-mini:focus-visible {
 
 /* Opções lado a lado, sem marca (C05 · Tipo do retorno, yeCwq) */
 .dwhub-opcoes[data-direcao="linha"] legend {
-	margin-bottom: 8px;
+	margin-bottom: var(--espaco-1);
 }
 
 .dwhub-opcoes-linha {
@@ -2764,7 +2765,7 @@ button.dwhub-painel-acao {
 .dwhub-sugestoes {
 	display: flex;
 	flex-direction: column;
-	margin: 8px 0 0;
+	margin: var(--espaco-1) 0 0;
 	padding: 0;
 	list-style: none;
 	border: 1px solid var(--border-soft);

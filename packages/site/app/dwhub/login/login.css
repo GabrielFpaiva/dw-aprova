@@ -8,7 +8,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--espaco-1);
-	margin-bottom: 26px;
+	margin-bottom: var(--espaco-13);
 }
 
 .dwhub-login-copy h1 {
@@ -166,7 +166,7 @@
 }
 
 .dwhub-login-rodape {
-	margin: 26px 0 0;
+	margin: var(--espaco-13) 0 0;
 	color: #5c6679; /* $text-secondary */
 	font-size: var(--texto-3);
 	font-weight: 400;

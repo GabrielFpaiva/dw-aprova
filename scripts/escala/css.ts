@@ -1,8 +1,9 @@
 // Tokeniza o CSS do Hub pela tabela de packages/site/lib/hub/escala.ts. Só olha declarações de
-// font-size, gap e padding; dentro delas, só troca o px que é `antes` de algum degrau.
+// font-size, gap, padding e margin (que o site usa onde o pen tem gap); dentro delas, só troca o
+// px que é `antes` de algum degrau.
 import { type Degrau, ESPACO, type Modo, TEXTO } from '../../packages/site/lib/hub/escala'
 
-const DECLARACAO = /^(\s*)(font-size|gap|row-gap|column-gap|padding(?:-[a-z]+)?)(\s*:\s*)([^;]+);/gm
+const DECLARACAO = /^(\s*)(font-size|gap|row-gap|column-gap|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?)(\s*:\s*)([^;]+);/gm
 const PX = /(?<![-\w])(\d+)px\b/g
 
 const mapa = (tabela: readonly Degrau[]) => new Map(tabela.map(d => [d.antes, d.token]))

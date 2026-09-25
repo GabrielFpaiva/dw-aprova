@@ -54,4 +54,10 @@ describe('escala · CSS', () => {
 		expect(duas.match(/escala:inicio/g)).toHaveLength(1)
 		expect(duas).toContain('\t--texto-3: 16px;')
 	})
+
+	it('margin que faz as vezes de gap também entra na escala', () => {
+		const { saida, trocas } = tokenizarCss('.a {\n\tmargin-bottom: 26px;\n\tmargin: 26px 0 0;\n\tmargin: 0 auto;\n\tmargin-top: 4px;\n}\n')
+		expect(saida).toBe('.a {\n\tmargin-bottom: var(--espaco-13);\n\tmargin: var(--espaco-13) 0 0;\n\tmargin: 0 auto;\n\tmargin-top: 4px;\n}\n')
+		expect(trocas).toBe(2)
+	})
 })

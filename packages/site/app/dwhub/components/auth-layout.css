@@ -46,7 +46,7 @@
 }
 
 .dwhub-auth-mensagem h1 {
-	margin: 0 0 12px;
+	margin: 0 0 var(--espaco-4);
 	color: #ffffff;
 	font-size: var(--texto-15);
 	font-weight: 700;

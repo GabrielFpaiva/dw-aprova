@@ -5,7 +5,7 @@
  */
 
 .dwhub-mfa-copy h1 {
-	margin: 0 0 8px;
+	margin: 0 0 var(--espaco-1);
 	color: #16203a; /* $text-primary */
 	font-size: var(--texto-14);
 	font-weight: 700;

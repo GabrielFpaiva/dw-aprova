@@ -49,7 +49,7 @@
 	flex-direction: column;
 	gap: 4px;
 	padding-bottom: var(--espaco-12);
-	margin-bottom: 24px;
+	margin-bottom: var(--espaco-12);
 	border-bottom: 1px solid #ffffff1f;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .hub-conteudo h1 {
-	margin: 0 0 8px;
+	margin: 0 0 var(--espaco-1);
 	color: #16203a; /* $text-primary */
 	font-size: var(--texto-14);
 	font-weight: 700;
@@ -135,7 +135,7 @@
 }
 
 .hub-placeholder {
-	margin-top: 32px;
+	margin-top: var(--espaco-16);
 	padding: var(--espaco-12);
 	border-radius: 16px; /* $radius-card */
 	background: #ffffff; /* $surface */
