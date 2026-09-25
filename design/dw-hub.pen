@@ -242,7 +242,7 @@
       "y": 140,
       "name": "C · Navbar",
       "reusable": true,
-      "width": 1392,
+      "width": "fill_container(1392)",
       "height": 68,
       "fill": "#FFFFFFF2",
       "cornerRadius": 24,
@@ -104532,131 +104532,131 @@
     },
     "texto-1": {
       "type": "number",
-      "value": 12
+      "value": 14
     },
     "texto-2": {
       "type": "number",
-      "value": 13
+      "value": 15
     },
     "texto-3": {
       "type": "number",
-      "value": 14
+      "value": 16
     },
     "texto-4": {
       "type": "number",
-      "value": 15
+      "value": 17
     },
     "texto-5": {
       "type": "number",
-      "value": 16
+      "value": 18
     },
     "texto-6": {
       "type": "number",
-      "value": 17
+      "value": 19
     },
     "texto-7": {
       "type": "number",
-      "value": 18
+      "value": 20
     },
     "texto-8": {
       "type": "number",
-      "value": 19
+      "value": 21
     },
     "texto-9": {
       "type": "number",
-      "value": 20
+      "value": 22
     },
     "texto-10": {
       "type": "number",
-      "value": 21
+      "value": 23
     },
     "texto-11": {
       "type": "number",
-      "value": 23
+      "value": 26
     },
     "texto-12": {
       "type": "number",
-      "value": 24
+      "value": 27
     },
     "texto-13": {
       "type": "number",
-      "value": 26
+      "value": 29
     },
     "texto-14": {
       "type": "number",
-      "value": 30
+      "value": 33
     },
     "texto-15": {
       "type": "number",
-      "value": 34
+      "value": 37
     },
     "texto-16": {
       "type": "number",
-      "value": 36
+      "value": 40
     },
     "espaco-1": {
       "type": "number",
-      "value": 8
+      "value": 6
     },
     "espaco-2": {
       "type": "number",
-      "value": 10
+      "value": 8
     },
     "espaco-3": {
       "type": "number",
-      "value": 11
+      "value": 8
     },
     "espaco-4": {
       "type": "number",
-      "value": 12
+      "value": 9
     },
     "espaco-5": {
       "type": "number",
-      "value": 13
+      "value": 10
     },
     "espaco-6": {
       "type": "number",
-      "value": 14
+      "value": 11
     },
     "espaco-7": {
       "type": "number",
-      "value": 15
+      "value": 11
     },
     "espaco-8": {
       "type": "number",
-      "value": 16
+      "value": 12
     },
     "espaco-9": {
       "type": "number",
-      "value": 18
+      "value": 14
     },
     "espaco-10": {
       "type": "number",
-      "value": 20
+      "value": 15
     },
     "espaco-11": {
       "type": "number",
-      "value": 22
+      "value": 17
     },
     "espaco-12": {
       "type": "number",
-      "value": 24
+      "value": 18
     },
     "espaco-13": {
       "type": "number",
-      "value": 26
+      "value": 20
     },
     "espaco-14": {
       "type": "number",
-      "value": 28
+      "value": 21
     },
     "espaco-15": {
       "type": "number",
-      "value": 30
+      "value": 23
     },
     "espaco-16": {
       "type": "number",
-      "value": 32
+      "value": 24
     }
   },
   "fileToken": "c2d6b47b-6125-4a2d-b78a-88362a2cbebd"
