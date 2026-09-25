@@ -1,4 +1,6 @@
 import { Handshake, Plus, UserRoundCog } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -48,6 +50,8 @@ export interface ClienteProps {
 	aoTrocarAba?: (aba: AbaCliente) => void
 	aoTrocarCorretor?: () => void
 	aoAbrirNegociacao?: () => void
+	/** O corpo de hoje é só da aba Resumo; nas outras, o aviso de "ainda não implementado". */
+	conteudoDaAba?: ReactNode
 }
 
 /** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Dono (m4HQL). */
@@ -61,7 +65,9 @@ export function Cliente(props: ClienteProps) {
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				temNotificacao: true,
-				acao: props.doDono ? undefined : { rotulo: 'Nova ação', icone: Plus },
+				acao: props.doDono
+					? undefined
+					: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>
 			<CabecalhoEntidade
@@ -76,7 +82,13 @@ export function Cliente(props: ClienteProps) {
 					</Botao>
 				)}
 				{props.doDono ? null : (
-					<Botao variante="primario" icone={Handshake} aoClicar={props.aoAbrirNegociacao}>
+					<Botao
+						variante="primario"
+						icone={Handshake}
+						desabilitado={!props.aoAbrirNegociacao}
+						dica={props.aoAbrirNegociacao ? undefined : 'O cliente ainda não escolheu a unidade'}
+						aoClicar={props.aoAbrirNegociacao}
+					>
 						Abrir negociação
 					</Botao>
 				)}
@@ -86,27 +98,31 @@ export function Cliente(props: ClienteProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaCliente)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
 			/>
-			<Colunas
-				lateral={
-					<>
-						<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
-							<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor && !props.doDono} />
-						</Painel>
-						{props.unidade ? (
-							<Painel
-								titulo="Unidade em negociação"
-								acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
-							>
-								<ListaDados dados={props.unidade.dados} />
+			{props.abaAtiva === 'RESUMO' ? (
+				<Colunas
+					lateral={
+						<>
+							<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
+								<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor && !props.doDono} />
 							</Painel>
-						) : null}
-					</>
-				}
-			>
-				<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
-					<LinhaDoTempo passos={props.jornada} />
-				</Painel>
-			</Colunas>
+							{props.unidade ? (
+								<Painel
+									titulo="Unidade em negociação"
+									acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+								>
+									<ListaDados dados={props.unidade.dados} />
+								</Painel>
+							) : null}
+						</>
+					}
+				>
+					<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
+						<LinhaDoTempo passos={props.jornada} />
+					</Painel>
+				</Colunas>
+			) : (
+				props.conteudoDaAba
+			)}
 		</TelaHub>
 	)
 }

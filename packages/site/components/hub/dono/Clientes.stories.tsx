@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
 import { Cliente, type ClienteProps } from './Cliente'
 import { Padrao as ClienteDoAdmin } from './Cliente.stories'
 import { Clientes, type ClientesProps } from './Clientes'
@@ -23,4 +24,16 @@ export const Detalhe: StoryObj<typeof Cliente> = {
 	parameters: { fidelity: { pen: 'm4HQL', kind: 'screens' } },
 	render: args => <Cliente {...args} />,
 	args: { ...(ClienteDoAdmin.args as ClienteProps), doDono: true },
+}
+
+/** FZBr5: a D05 com a aba Interesses ativa, em construção (spec, "Pen"). As contagens continuam. */
+export const AbaInteressesEmConstrucao: StoryObj<typeof Cliente> = {
+	parameters: { fidelity: { pen: 'FZBr5', kind: 'screens' } },
+	render: args => <Cliente {...args} />,
+	args: {
+		...(ClienteDoAdmin.args as ClienteProps),
+		doDono: true,
+		abaAtiva: 'INTERESSES',
+		conteudoDaAba: <AvisoEmConstrucao id="abas-do-cliente" />,
+	},
 }

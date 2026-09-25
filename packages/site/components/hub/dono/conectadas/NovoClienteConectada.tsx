@@ -13,6 +13,7 @@ import {
 	validarCadastro,
 } from '@/lib/hub/cadastroDeCliente'
 import { data } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
 import {
 	type CampoDoCliente,
@@ -183,6 +184,14 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 		}
 	}
 
+	/** "Cadastrar outro" (A14.5) e a mesma ação por trás do botão da navbar quando já se está no cadastro. */
+	const cadastrarOutro = () => {
+		setValores(VAZIO)
+		setClienteId(undefined)
+		setErro(undefined)
+		setEstado({ tipo: 'formulario' })
+	}
+
 	return (
 		<NovoCliente
 			iniciais={iniciais}
@@ -196,15 +205,10 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
 			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
-			// Registrar interesse pelo Hub ainda não tem rota: leva para o cliente, onde ele vai morar.
-			aoRegistrarInteresse={() => irParaCliente(clienteId)}
+			aoRegistrarInteresse={pendente('registrar-interesse-pelo-hub')}
 			aoAbrirCliente={() => irParaCliente(clienteId)}
-			aoCadastrarOutro={() => {
-				setValores(VAZIO)
-				setClienteId(undefined)
-				setErro(undefined)
-				setEstado({ tipo: 'formulario' })
-			}}
+			aoCadastrarOutro={cadastrarOutro}
+			aoNovoCliente={estado.tipo === 'criado' ? cadastrarOutro : undefined}
 		/>
 	)
 }

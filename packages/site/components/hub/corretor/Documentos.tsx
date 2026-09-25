@@ -10,6 +10,7 @@ import {
 	ShieldCheck,
 	Upload,
 } from 'lucide-react'
+import { rotaDaPendencia } from '@/lib/hub/pendencias'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
@@ -44,6 +45,8 @@ export interface DocumentoNaChecklist {
 	situacao: SituacaoNaChecklist
 	/** "Abrir", "Anexar" ou "Pedir ao admin". */
 	acao: string
+	/** Com ela, a ação da linha vem desabilitada com esta dica — hoje só "Pedir ao admin" sem negociação. */
+	dica?: string
 }
 
 export interface DocumentosDoClienteProps {
@@ -81,7 +84,15 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Anexar documento', icone: Paperclip },
+				acao: {
+					rotulo: 'Anexar documento',
+					icone: Paperclip,
+					aoClicar: () => {
+						const alvo = document.getElementById('anexar-documento')
+						alvo?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+						alvo?.querySelector<HTMLElement>('input, select, button')?.focus()
+					},
+				},
 			}}
 		>
 			<Cabecalho
@@ -101,46 +112,48 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 			<Colunas
 				larguraLateral={440}
 				lateral={
-					<Painel titulo="Anexar novo documento" subtitulo="Arquivo recebido pelo WhatsApp">
-						<div className="dwhub-anexo-novo">
-							<label className="dwhub-area-envio" data-slot="area-envio">
-								<input
-									type="file"
-									accept=".pdf,.jpg,.jpeg,.png"
-									onChange={e => {
-										const arquivo = e.target.files?.[0]
-										if (arquivo) props.aoEscolherArquivo?.(arquivo)
-									}}
+					<div id="anexar-documento">
+						<Painel titulo="Anexar novo documento" subtitulo="Arquivo recebido pelo WhatsApp">
+							<div className="dwhub-anexo-novo">
+								<label className="dwhub-area-envio" data-slot="area-envio">
+									<input
+										type="file"
+										accept=".pdf,.jpg,.jpeg,.png"
+										onChange={e => {
+											const arquivo = e.target.files?.[0]
+											if (arquivo) props.aoEscolherArquivo?.(arquivo)
+										}}
+									/>
+									<Upload size={26} />
+									<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
+									<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
+								</label>
+								<Campo
+									rotulo="Tipo do documento"
+									icone={FileText}
+									value={props.tipoEscolhido}
+									erro={props.erro}
+									onChange={e => props.aoEscolherTipo?.(e.target.value)}
 								/>
-								<Upload size={26} />
-								<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
-								<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
-							</label>
-							<Campo
-								rotulo="Tipo do documento"
-								icone={FileText}
-								value={props.tipoEscolhido}
-								erro={props.erro}
-								onChange={e => props.aoEscolherTipo?.(e.target.value)}
-							/>
-							<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
-							<Botao
-								variante="primario"
-								icone={Paperclip}
-								desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
-								dica={props.dicaSemNegociacao}
-								aoClicar={props.aoAnexar}
-							>
-								{props.anexando ? 'Anexando…' : 'Anexar ao processo'}
-							</Botao>
-						</div>
-					</Painel>
+								<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
+								<Botao
+									variante="primario"
+									icone={Paperclip}
+									desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
+									dica={props.dicaSemNegociacao}
+									aoClicar={props.aoAnexar}
+								>
+									{props.anexando ? 'Anexando…' : 'Anexar ao processo'}
+								</Botao>
+							</div>
+						</Painel>
+					</div>
 				}
 			>
 				<Painel
 					titulo="Documentos do processo"
 					subtitulo={props.resumo}
-					acao={{ rotulo: 'Ver histórico', href: '#' }}
+					acao={{ rotulo: 'Ver histórico', href: rotaDaPendencia('historico-de-documentos') }}
 				>
 					<div className="dwhub-lista">
 						{props.documentos.map(doc => {
@@ -159,14 +172,20 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 										<span>{doc.detalhe}</span>
 									</span>
 									<Selo tom={s.tom}>{s.rotulo}</Selo>
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										onClick={() => props.aoAgir?.(doc.tipo, doc.acao)}
-									>
-										{doc.acao}
-									</button>
+									{doc.dica ? (
+										<Botao variante="secundario" compacto desabilitado dica={doc.dica}>
+											{doc.acao}
+										</Botao>
+									) : (
+										<button
+											type="button"
+											className="dwhub-link"
+											data-slot="link"
+											onClick={() => props.aoAgir?.(doc.tipo, doc.acao)}
+										>
+											{doc.acao}
+										</button>
+									)}
 								</div>
 							)
 						})}
