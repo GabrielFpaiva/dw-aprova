@@ -2438,6 +2438,11 @@ button.dwhub-painel-acao {
 }
 
 /* B09 · o tipo cujo acesso expirou fica apagado, com fundo de $bg */
+/* B09: o título e o detalhe do documento ficam a 2 do outro (o B05 usa 3) */
+.dwhub-linha-documento .dwhub-linha-interesse-copy {
+	gap: 2px;
+}
+
 .dwhub-linha-documento[data-sem-acesso] {
 	background: var(--bg);
 }
