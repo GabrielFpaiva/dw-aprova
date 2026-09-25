@@ -2,21 +2,14 @@
 
 import { useParams } from 'next/navigation'
 import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
-import { ProcessoConectada } from '@/components/hub/admin/conectadas/ProcessoConectada'
 import { ProcessoCorrespondenteConectada } from '@/components/hub/correspondente/conectadas/ProcessoConectada'
 
-/** O mesmo processo, duas telas: o administrador acompanha (A08), o correspondente trabalha (C02). */
+/** C02 · Processo Caixa. A versão do admin (A08) saiu: o Dono vê o processo dentro da negociação. */
 export default function ProcessoPage() {
 	const { id } = useParams<{ id: string }>()
 	return (
-		<ExigePapel papeis={['DONO', 'CORRESPONDENTE']} pagina="Financiamentos">
-			{(iniciais, perfil) =>
-				perfil.papel === 'CORRESPONDENTE' ? (
-					<ProcessoCorrespondenteConectada id={id} iniciais={iniciais} />
-				) : (
-					<ProcessoConectada id={id} iniciais={iniciais} />
-				)
-			}
+		<ExigePapel papeis={['CORRESPONDENTE']} pagina="Financiamentos">
+			{iniciais => <ProcessoCorrespondenteConectada id={id} iniciais={iniciais} />}
 		</ExigePapel>
 	)
 }
