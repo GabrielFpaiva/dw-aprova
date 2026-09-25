@@ -115,6 +115,10 @@
 				"label": "B08 · Negociação"
 			},
 			{
+				"node": "LigPx",
+				"label": "B08 · Corretor — negociação (detalhe) (aba Documentos, em construção)"
+			},
+			{
 				"node": "XHcq3",
 				"label": "B08 · Negociação em contrato assinado"
 			},
@@ -333,6 +337,10 @@
 			{
 				"node": "m4HQL",
 				"label": "D05 · Cliente (A04)"
+			},
+			{
+				"node": "FZBr5",
+				"label": "D05 · Dono — cliente (A04) (aba Interesses, em construção)"
 			},
 			{
 				"node": "xU4S6",
