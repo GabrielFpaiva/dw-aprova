@@ -13,6 +13,7 @@ import {
 	User,
 } from 'lucide-react'
 import type { CSSProperties } from 'react'
+import { espaco } from '@/lib/hub/escala'
 import { Botao } from '../Botao'
 import { Campo } from '../Campo'
 import { Nota } from '../Nota'
@@ -184,7 +185,7 @@ export function CopiaDosDados(props: {
 	return (
 		<Painel titulo="Cópia dos dados" subtitulo="Tudo o que o Hub guarda sobre o titular, em dois arquivos">
 			<div className="dwhub-copia">
-				<dl className="dwhub-lista dwhub-dados" style={{ '--dado-respiro': '8px' } as CSSProperties}>
+				<dl className="dwhub-lista dwhub-dados" style={{ '--dado-respiro': espaco(8) } as CSSProperties}>
 					<div className="dwhub-dado">
 						<dt>Arquivos</dt>
 						<dd>dados.pdf · documentos.zip</dd>
