@@ -4,6 +4,7 @@ import {
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
+	mensagemDoErroDaLiberacao,
 	pedeDestino,
 	prazoDoPedido,
 	subtituloDaVisaoGeral,
@@ -108,5 +109,23 @@ describe('hub · a recusa que pede o destino da carteira (A11)', () => {
 		expect(pedeDestino(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(false)
 		expect(pedeDestino(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(false)
 		expect(pedeDestino(new Error('rede'))).toBe(false)
+	})
+})
+
+describe('hub · texto da recusa ao decidir uma liberação de acesso (D01)', () => {
+	it('cada recusa da API tem o seu texto; o resto é a genérica', () => {
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(409, 'SOLICITACAO_JA_DECIDIDA'))).toBe(
+			'Este pedido já foi decidido.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(404, 'SOLICITACAO_NAO_ENCONTRADA'))).toBe(
+			'Este pedido não existe mais.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(404, 'NEGOCIACAO_NAO_ENCONTRADA'))).toBe(
+			'A negociação deste pedido não existe mais.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe(
+			'Escreva o motivo da recusa.',
+		)
+		expect(mensagemDoErroDaLiberacao(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})
 })

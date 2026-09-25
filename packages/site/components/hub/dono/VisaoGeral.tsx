@@ -1,4 +1,6 @@
 import { BriefcaseBusiness, KeyRound, Landmark, type LucideIcon, Mail, ShieldUser, UserX } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
 import { Indicador } from '../Indicador'
@@ -10,8 +12,8 @@ import { NAVBAR_DO_DONO } from './navbar'
 /** Uma linha de um dos três blocos: o que espera o Dono e para onde ela leva. Texto já formatado. */
 export interface PendenciaDoDono {
 	id: string
-	/** A negociação (liberação, desistência) ou o pedido do titular (A16). */
-	href: string
+	/** A negociação (desistência) ou o pedido do titular (A16). A liberação não leva: decide na linha. */
+	href?: string
 	/** O cliente ou o titular. */
 	titulo: string
 	/** "Pedido por Marina Souza · reenviar a matrícula ao cartório" */
@@ -34,6 +36,10 @@ export interface VisaoGeralDonoProps {
 	liberacoes: PendenciaDoDono[]
 	desistencias: PendenciaDoDono[]
 	pedidosDoTitular: PendenciaDoDono[]
+	/** Liberar ou recusar um pedido de liberação de acesso (decisão 12). */
+	aoDecidirLiberacao?: (id: string, decisao: 'aprovar' | 'recusar') => void
+	/** A recusa da API ao decidir, no aviso flutuante. */
+	erro?: string
 	/** Só para a story do menu aberto (D02). */
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
 }
@@ -42,7 +48,8 @@ function Pendencias(props: {
 	itens: PendenciaDoDono[]
 	icone: LucideIcon
 	tom: 'info' | 'danger' | 'warn'
-	acao: string
+	/** O rótulo do link para `href`, ou as ações que a linha mostra no lugar dele. */
+	acao: string | ((item: PendenciaDoDono) => ReactNode)
 	vazio: string
 }) {
 	if (props.itens.length === 0) return <p className="dwhub-vazio">{props.vazio}</p>
@@ -59,9 +66,13 @@ function Pendencias(props: {
 			<span className="dwhub-decisao-meta" data-tom={item.urgente ? 'urgente' : undefined}>
 				{item.quando}
 			</span>
-			<a className="dwhub-painel-acao" href={item.href}>
-				{props.acao}
-			</a>
+			{typeof props.acao === 'string' ? (
+				<a className="dwhub-painel-acao" href={item.href}>
+					{props.acao}
+				</a>
+			) : (
+				props.acao(item)
+			)}
 		</div>
 	))
 }
@@ -69,8 +80,8 @@ function Pendencias(props: {
 /**
  * D01 · Dono — visão geral (GdHgq), no lugar da A01 (spec do Hub sem admin, "Telas › Dono"). O que
  * pede o Dono: a equipe, as liberações de acesso ao documento depois do prazo (decisão 12), os avisos
- * de desistência depois do contrato (7a) e os pedidos do titular que vencem em até 3 dias. Cada linha
- * leva aonde ele age; esta tela não decide nada.
+ * de desistência depois do contrato (7a) e os pedidos do titular que vencem em até 3 dias. A liberação
+ * ele decide na própria linha; as outras levam aonde ele age.
  */
 export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 	const { equipe } = props
@@ -123,15 +134,21 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 					</Painel>
 				}
 			>
-				<Painel
-					titulo="Liberações de acesso"
-					subtitulo="Documentos pedidos depois do prazo · você libera na negociação"
-				>
+				<Painel titulo="Liberações de acesso" subtitulo="Documentos pedidos depois do prazo · só você libera">
 					<Pendencias
 						itens={props.liberacoes}
 						icone={KeyRound}
 						tom="info"
-						acao="Abrir negociação"
+						acao={item => (
+							<div className="dwhub-decisao-acoes">
+								<Botao variante="recusar" aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'recusar')}>
+									Recusar
+								</Botao>
+								<Botao variante="aprovar" aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'aprovar')}>
+									Liberar
+								</Botao>
+							</div>
+						)}
 						vazio="Nenhum corretor pediu acesso a documento depois do prazo."
 					/>
 				</Painel>
@@ -145,6 +162,11 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 					/>
 				</Painel>
 			</Colunas>
+			{props.erro ? (
+				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+					{props.erro}
+				</p>
+			) : null}
 		</TelaHub>
 	)
 }

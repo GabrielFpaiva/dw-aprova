@@ -22,14 +22,12 @@ export const Padrao: StoryObj<typeof VisaoGeralDono> = {
 		liberacoes: [
 			{
 				id: 'l1',
-				href: '/dwhub/negociacoes/n1',
 				titulo: 'Carlos Henrique Lima',
 				detalhe: 'Pedido por Marina Souza · reenviar a matrícula ao cartório',
 				quando: 'há 3 h',
 			},
 			{
 				id: 'l2',
-				href: '/dwhub/negociacoes/n2',
 				titulo: 'Priscila Andrade',
 				detalhe: 'Pedido por Diego Barros · segunda via do contrato para o cliente',
 				quando: 'há 1 d',
@@ -93,4 +91,9 @@ export const NadaEsperando: StoryObj<typeof VisaoGeralDono> = {
 export const MenuDoPerfil: StoryObj<typeof VisaoGeralDono> = {
 	parameters: { fidelity: { pen: 'Vnnm7', kind: 'screens' } },
 	args: { ...Padrao.args, menuDoPerfil: { itens: ITENS_DO_DONO, aberto: true } },
+}
+
+/** A recusa da API ao liberar ou recusar um acesso, no aviso flutuante. O pen não desenha o aviso. */
+export const RecusaDaApi: StoryObj<typeof VisaoGeralDono> = {
+	args: { ...Padrao.args, erro: 'Este pedido já foi decidido.' },
 }

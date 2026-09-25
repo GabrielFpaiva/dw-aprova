@@ -1,8 +1,10 @@
 'use client'
 
+import { useState } from 'react'
 import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components/hub/admin/rotulosDoPedido'
+import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
-import { prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/dono'
+import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/dono'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { NAVBAR_DO_DONO } from '../navbar'
@@ -31,15 +33,29 @@ interface VisaoGeralLida {
 	}[]
 }
 
-/** D01 ligada à API. A tela continua sem saber de onde o dado vem — ver `VisaoGeral.tsx`. */
+/**
+ * D01 ligada à API. A tela continua sem saber de onde o dado vem — ver `VisaoGeral.tsx`. Liberar e
+ * recusar o acesso ao documento vão para `/solicitacoes/:id/aprovar|recusar`, como a A01 antiga.
+ */
 export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<VisaoGeralLida>('/hub/dono/visao-geral')
+	const [erro, setErro] = useState<string | undefined>()
 	const navbar = { ...NAVBAR_DO_DONO, ativa: 'visao-geral' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const { equipe, liberacoes, desistencias, pedidosDoTitular } = leitura.dados
 	const agora = new Date()
+
+	async function decidirLiberacao(id: string, decisao: 'aprovar' | 'recusar') {
+		setErro(undefined)
+		try {
+			if (await decidirSolicitacao(id, decisao)) leitura.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErroDaLiberacao(e))
+		}
+	}
+
 	return (
 		<VisaoGeralDono
 			iniciais={iniciais}
@@ -64,11 +80,12 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 			}}
 			liberacoes={liberacoes.map(l => ({
 				id: l.id,
-				href: `/dwhub/negociacoes/${l.negociacaoId}`,
 				titulo: l.cliente,
 				detalhe: `Pedido por ${l.solicitante} · ${l.motivo}`,
 				quando: tempoDesde(l.criadaEm, agora),
 			}))}
+			aoDecidirLiberacao={decidirLiberacao}
+			erro={erro}
 			desistencias={desistencias.map(d => ({
 				id: d.negociacaoId,
 				href: `/dwhub/negociacoes/${d.negociacaoId}`,

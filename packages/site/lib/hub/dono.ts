@@ -78,3 +78,20 @@ export function mensagemDoErroDaEquipe(erro: unknown, destino?: string): string 
 			return GENERICA
 	}
 }
+
+/** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */
+export function mensagemDoErroDaLiberacao(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'SOLICITACAO_JA_DECIDIDA':
+			return 'Este pedido já foi decidido.'
+		case 'SOLICITACAO_NAO_ENCONTRADA':
+			return 'Este pedido não existe mais.'
+		case 'NEGOCIACAO_NAO_ENCONTRADA':
+			return 'A negociação deste pedido não existe mais.'
+		case 'MOTIVO_OBRIGATORIO':
+			return 'Escreva o motivo da recusa.'
+		default:
+			return GENERICA
+	}
+}
