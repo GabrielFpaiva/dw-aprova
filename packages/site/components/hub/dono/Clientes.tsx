@@ -1,4 +1,5 @@
 import { UserPlus, Users } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -68,7 +69,7 @@ export function Clientes(props: ClientesProps) {
 				titulo="Clientes"
 				subtitulo={`${props.contagem.TODOS} clientes · ${props.escopo ?? 'carteira de todos os corretores'}`}
 			>
-				<Seletor icone={Users} rotulo={props.filtroCorretor} />
+				<Seletor icone={Users} rotulo={props.filtroCorretor} aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}

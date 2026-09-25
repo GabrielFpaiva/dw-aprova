@@ -1,5 +1,6 @@
 import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
 import { Busca } from '../Busca'
@@ -75,7 +76,7 @@ export function Equipe(props: EquipeProps) {
 				titulo="Equipe"
 				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra só quando o imóvel vai para negociação`}
 			>
-				<Seletor icone={Users} rotulo={props.filtroPerfil} />
+				<Seletor icone={Users} rotulo={props.filtroPerfil} aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador

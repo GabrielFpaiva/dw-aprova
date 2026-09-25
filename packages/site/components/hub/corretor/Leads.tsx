@@ -1,4 +1,5 @@
 import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
@@ -86,7 +87,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			}}
 		>
 			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
-				<Seletor icone={Funnel} rotulo="Todos os status" />
+				<Seletor icone={Funnel} rotulo="Todos os status" aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}

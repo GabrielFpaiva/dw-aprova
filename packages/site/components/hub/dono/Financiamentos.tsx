@@ -1,4 +1,5 @@
 import { BadgeCheck, Calculator, FolderOpen, TriangleAlert, Users } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -79,7 +80,11 @@ export function Financiamentos(props: FinanciamentosProps) {
 				titulo="Financiamentos Caixa"
 				subtitulo={`${props.ativos.valor} processos ativos · troca de arquivos com a Caixa acontece fora do Hub`}
 			>
-				<Seletor icone={Users} rotulo={props.filtroCorrespondente} />
+				<Seletor
+					icone={Users}
+					rotulo={props.filtroCorrespondente}
+					aoClicar={pendente('filtros-das-listas')}
+				/>
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador

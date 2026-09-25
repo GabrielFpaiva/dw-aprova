@@ -6,8 +6,12 @@ import { TelaHub } from './TelaHub'
  * estados transversais (G03) fora desta task; isto é o mínimo até ele entrar.
  */
 export function EstadoDaTela({ navbar, erro }: { navbar: NavbarProps; erro?: Error }) {
+	// Carregando e erro não agem: a ação da navbar aparece, mas desenhada desabilitada.
+	const acao = navbar.acao
+		? { rotulo: navbar.acao.rotulo, icone: navbar.acao.icone, desabilitado: true as const }
+		: undefined
 	return (
-		<TelaHub navbar={navbar}>
+		<TelaHub navbar={{ ...navbar, acao }}>
 			<p className="dwhub-estado" role={erro ? 'alert' : 'status'}>
 				{erro
 					? 'Não foi possível carregar esta tela. Recarregue a página para tentar de novo.'

@@ -1,4 +1,5 @@
 import { Funnel, UserPlus } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
@@ -84,7 +85,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 				titulo="Meus clientes"
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
 			>
-				<Seletor icone={Funnel} rotulo="Todas as etapas" />
+				<Seletor icone={Funnel} rotulo="Todas as etapas" aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}

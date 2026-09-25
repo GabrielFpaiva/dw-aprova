@@ -1,4 +1,5 @@
 import { BadgeCheck, Building2, CircleCheck, Funnel, Handshake, Lock } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaComAcao } from '../LinhaComAcao'
@@ -65,7 +66,7 @@ export function Imoveis(props: ImoveisProps) {
 				titulo="Imóveis"
 				subtitulo={`${props.empreendimentos.length} empreendimentos · ${total} unidades · estoque individual por unidade`}
 			>
-				<Seletor icone={Funnel} rotulo={props.filtroSituacao} />
+				<Seletor icone={Funnel} rotulo={props.filtroSituacao} aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
