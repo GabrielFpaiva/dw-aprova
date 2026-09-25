@@ -19,7 +19,7 @@ export interface DialogoProps {
 }
 
 /**
- * A casca dos diálogos do Hub: o diálogo do B03/C07 (rH3fM), corpo com gap 18. Nasceu com os
+ * A casca dos diálogos do Hub (rH3fM), corpo com gap 16, como nos diálogos do titular e no C07. Nasceu com os
  * pedidos do titular (`admin/DialogosDoPedido.tsx`) e passou a ser de todos na fase 1E, com os
  * diálogos da negociação do corretor.
  */
@@ -37,7 +37,7 @@ export function Dialogo(props: DialogoProps) {
 						<p>{props.subtitulo}</p>
 					</div>
 				</header>
-				<div className="dwhub-dialogo-corpo" data-respiro="18">
+				<div className="dwhub-dialogo-corpo">
 					{props.children}
 					{props.erro ? (
 						<p className="dwhub-erro" role="alert">
