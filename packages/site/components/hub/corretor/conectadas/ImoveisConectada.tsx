@@ -11,7 +11,7 @@ import { NAVBAR_DO_CORRETOR } from './navbar'
 
 /** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
 interface EstoqueLido {
-	empreendimentos: { id: string; nome: string; disponiveis: number }[]
+	empreendimentos: { id: string; nome: string; disponiveis: number; capa: string | null }[]
 }
 
 /** O que `GET /hub/admin/imoveis/:empreendimentoId` devolve (UnidadesDoEmpreendimentoOutputSchema). */
@@ -83,6 +83,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 			iniciais={iniciais}
 			subtitulo={`${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do administrador`}
 			empreendimento={unidades.dados.empreendimento.nome}
+			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
 			abaAtiva={aba}
 			contagem={{
 				DISPONIVEL: contagem.DISPONIVEL,
