@@ -3,7 +3,7 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { destinosDaCarteira, exigeDestino, mensagemDoErroDaEquipe } from '@/lib/hub/dono'
+import { destinosDaCarteira, exigeDestino, mensagemDoErroDaEquipe, pedeDestino } from '@/lib/hub/dono'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { papelLegivel } from '@/lib/papeis'
 import { DesativarCorretor } from '../../dono/DesativarCorretor'
@@ -92,12 +92,12 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
 		setErro(undefined)
 		const pessoa = pessoas.find(p => p.id === pessoaId)
-		if (acaoId === 'DESATIVAR' && pessoa && exigeDestino(pessoa)) {
+		const pedirDestino = (quem: EquipeLida['pessoas'][number]) => {
 			setDestinoId('')
 			setErroDoDialogo(undefined)
-			setDesativando(pessoa)
-			return
+			setDesativando(quem)
 		}
+		if (acaoId === 'DESATIVAR' && pessoa && exigeDestino(pessoa)) return pedirDestino(pessoa)
 		try {
 			await chamarApi(`/equipe/${pessoaId}/ativo`, {
 				metodo: 'PATCH',
@@ -105,6 +105,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			})
 			leitura.recarregar()
 		} catch (e) {
+			// A carteira que a tela não conta (negociação, interesse, visita) também exige destino.
+			if (acaoId === 'DESATIVAR' && pessoa && pedeDestino(e)) return pedirDestino(pessoa)
 			setErro(mensagemDoErroDaEquipe(e))
 		}
 	}

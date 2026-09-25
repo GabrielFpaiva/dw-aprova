@@ -4,6 +4,7 @@ import {
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
+	pedeDestino,
 	prazoDoPedido,
 	subtituloDaVisaoGeral,
 } from './dono'
@@ -93,5 +94,19 @@ describe('hub · texto do erro das ações da equipe (A11)', () => {
 			'Você não pode desativar o próprio acesso.',
 		)
 		expect(mensagemDoErroDaEquipe(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})
+
+/**
+ * A A11 abre o diálogo de destino pela carga que a tela conhece (os clientes). A API exige destino
+ * pela carteira inteira (negociações, interesses e visitas também): quando as duas divergem, a
+ * recusa da API é o que abre o diálogo, em vez de um aviso sem saída.
+ */
+describe('hub · a recusa que pede o destino da carteira (A11)', () => {
+	it('CARTEIRA_SEM_DESTINO pede o destino; as outras recusas, não', () => {
+		expect(pedeDestino(new ErroDaApi(422, 'CARTEIRA_SEM_DESTINO'))).toBe(true)
+		expect(pedeDestino(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(false)
+		expect(pedeDestino(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(false)
+		expect(pedeDestino(new Error('rede'))).toBe(false)
 	})
 })

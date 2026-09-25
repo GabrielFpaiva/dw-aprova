@@ -51,6 +51,15 @@ export function exigeDestino(p: PessoaDaEquipe): boolean {
 	return p.papel === 'CORRETOR' && (p.carga ?? 0) > 0
 }
 
+/**
+ * A recusa da API que pede o destino da carteira. A tela abre o diálogo pela carga que conhece (os
+ * clientes); a API exige destino pela carteira inteira (negociações, interesses e visitas também).
+ * Quando as duas divergem, é esta recusa que abre o diálogo — em vez de um aviso sem saída.
+ */
+export function pedeDestino(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo === 'CARTEIRA_SEM_DESTINO'
+}
+
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
 
 /** O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. */
