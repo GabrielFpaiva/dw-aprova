@@ -2821,3 +2821,14 @@ button.dwhub-painel-acao {
 .dwhub-painel-corpo > .dwhub-pendencia[data-continua] {
 	border-top: 0;
 }
+
+/* D01 · Dono — visão geral: o prazo do titular a 3 dias ou vencido, como a A15 pinta */
+.dwhub-decisao-meta[data-tom="urgente"] {
+	color: var(--danger);
+	font-weight: 700;
+}
+
+/* D03.1/D03.2 · Desativar corretor com carteira (xjBPH, MPaej) */
+.dwhub-fundo-escurecido[data-topo="235"] {
+	padding-top: 235px;
+}

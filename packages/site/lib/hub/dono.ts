@@ -1,0 +1,71 @@
+import { ErroDaApi } from './api'
+
+/** O pedido do titular fica urgente a 3 dias do prazo — o mesmo corte da visão geral do Dono. */
+const URGENTE_EM_DIAS = 3
+
+/** O prazo de um pedido do titular como a A15 e a visão geral do Dono escrevem. */
+export function prazoDoPedido(p: { diasRestantes: number | null; pausado: boolean }): {
+	prazo: string
+	tomDoPrazo?: 'urgente' | 'pausado'
+} {
+	if (p.pausado) return { prazo: 'pausado', tomDoPrazo: 'pausado' }
+	if (p.diasRestantes === null) return { prazo: '—' }
+	if (p.diasRestantes < 0) return { prazo: 'vencido', tomDoPrazo: 'urgente' }
+	const texto = `${p.diasRestantes} d`
+	return p.diasRestantes <= URGENTE_EM_DIAS ? { prazo: texto, tomDoPrazo: 'urgente' } : { prazo: texto }
+}
+
+/** "6 pedidos esperam por você": liberações, avisos de desistência e pedidos do titular somados. */
+export function subtituloDaVisaoGeral(esperando: number): string {
+	if (esperando === 0) return 'Nada espera por você'
+	return esperando === 1 ? '1 pedido espera por você' : `${esperando} pedidos esperam por você`
+}
+
+interface PessoaDaEquipe {
+	id: string
+	nome: string
+	papel: string
+	situacao: string
+	carga: number | null
+}
+
+/** Ativo para a API é quem trabalha: sobrecarregado também recebe carteira. */
+const ATIVO = ['ATIVO', 'SOBRECARREGADO']
+
+/**
+ * Para quem a carteira de um corretor pode ir quando ele sai (A11, D03.1): corretores ativos, sem
+ * ele mesmo. A API confere de novo e recusa com `DESTINO_INVALIDO`.
+ */
+export function destinosDaCarteira(
+	pessoas: PessoaDaEquipe[],
+	alvoId: string,
+): { valor: string; rotulo: string }[] {
+	return pessoas
+		.filter(p => p.papel === 'CORRETOR' && ATIVO.includes(p.situacao) && p.id !== alvoId)
+		.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+		.map(p => ({ valor: p.id, rotulo: p.nome }))
+}
+
+/** Só corretor com cliente na carteira precisa de destino; os outros desativam direto. */
+export function exigeDestino(p: PessoaDaEquipe): boolean {
+	return p.papel === 'CORRETOR' && (p.carga ?? 0) > 0
+}
+
+const GENERICA = 'Não foi possível concluir. Tente de novo.'
+
+/** O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. */
+export function mensagemDoErroDaEquipe(erro: unknown, destino?: string): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'CARTEIRA_SEM_DESTINO':
+			return 'Escolha quem recebe a carteira antes de desativar.'
+		case 'DESTINO_INVALIDO':
+			return `${destino ?? 'O corretor escolhido'} não é mais corretor ativo. Escolha outro corretor.`
+		case 'ULTIMO_DONO':
+			return 'Este é o último Dono ativo. Convide outro Dono antes de desativá-lo.'
+		case 'NAO_PODE_DESATIVAR_A_SI_MESMO':
+			return 'Você não pode desativar o próprio acesso.'
+		default:
+			return GENERICA
+	}
+}

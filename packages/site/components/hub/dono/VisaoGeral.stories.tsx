@@ -1,0 +1,96 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ITENS_DO_DONO } from '../menuDoPerfil'
+import { VisaoGeralDono } from './VisaoGeral'
+
+const meta: Meta<typeof VisaoGeralDono> = {
+	title: 'Hub/Dono/D01 Visão geral',
+	component: VisaoGeralDono,
+	parameters: { layout: 'fullscreen' },
+}
+export default meta
+
+export const Padrao: StoryObj<typeof VisaoGeralDono> = {
+	parameters: { fidelity: { pen: 'GdHgq', kind: 'screens' } },
+	args: {
+		iniciais: 'GF',
+		subtitulo: '6 pedidos esperam por você',
+		equipe: {
+			corretores: { valor: 8, detalhe: 'com carteira de clientes' },
+			correspondentes: { valor: 3, detalhe: 'atendendo processos na Caixa' },
+			convites: { valor: 2, detalhe: 'esperando o primeiro acesso' },
+		},
+		liberacoes: [
+			{
+				id: 'l1',
+				href: '/dwhub/negociacoes/n1',
+				titulo: 'Carlos Henrique Lima',
+				detalhe: 'Pedido por Marina Souza · reenviar a matrícula ao cartório',
+				quando: 'há 3 h',
+			},
+			{
+				id: 'l2',
+				href: '/dwhub/negociacoes/n2',
+				titulo: 'Priscila Andrade',
+				detalhe: 'Pedido por Diego Barros · segunda via do contrato para o cliente',
+				quando: 'há 1 d',
+			},
+		],
+		desistencias: [
+			{
+				id: 'd1',
+				href: '/dwhub/negociacoes/n3',
+				titulo: 'Thiago Souza',
+				detalhe: 'Corretor Diego Barros · perdeu o emprego e não consegue arcar com a parcela',
+				quando: 'há 5 h',
+			},
+			{
+				id: 'd2',
+				href: '/dwhub/negociacoes/n4',
+				titulo: 'Letícia Prado',
+				detalhe: 'Corretor Camila Rocha · vai comprar com a família em outra cidade',
+				quando: 'há 2 d',
+			},
+		],
+		pedidosDoTitular: [
+			{
+				id: 'p1',
+				href: '/dwhub/pedidos-do-titular/p1',
+				titulo: 'Juliana Prado',
+				detalhe: 'Eliminação · E-mail',
+				quando: 'vencido',
+				urgente: true,
+			},
+			{
+				id: 'p2',
+				href: '/dwhub/pedidos-do-titular/p2',
+				titulo: 'Ana Paula Santos',
+				detalhe: 'Cópia dos dados · WhatsApp',
+				quando: '2 d',
+				urgente: true,
+			},
+		],
+	},
+}
+
+/** D01.1: nada esperando e equipe zerada — o estado vazio de cada bloco. */
+export const NadaEsperando: StoryObj<typeof VisaoGeralDono> = {
+	parameters: { fidelity: { pen: 'zJlsH', kind: 'screens' } },
+	args: {
+		iniciais: 'GF',
+		subtitulo: 'Nada espera por você',
+		equipe: {
+			corretores: { valor: 0, detalhe: 'convide um corretor em Equipe' },
+			correspondentes: { valor: 0, detalhe: 'convide um correspondente em Equipe' },
+			convites: { valor: 0, detalhe: 'nenhum esperando' },
+		},
+		liberacoes: [],
+		desistencias: [],
+		pedidosDoTitular: [],
+	},
+}
+
+/** D02: o menu do perfil do Dono aberto — auditoria, configurações e pedidos do titular. */
+export const MenuDoPerfil: StoryObj<typeof VisaoGeralDono> = {
+	parameters: { fidelity: { pen: 'Vnnm7', kind: 'screens' } },
+	args: { ...Padrao.args, menuDoPerfil: { itens: ITENS_DO_DONO, aberto: true } },
+}

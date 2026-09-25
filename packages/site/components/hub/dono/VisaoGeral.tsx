@@ -1,0 +1,150 @@
+import { BriefcaseBusiness, KeyRound, Landmark, type LucideIcon, Mail, ShieldUser, UserX } from 'lucide-react'
+import { Cabecalho } from '../Cabecalho'
+import { Colunas } from '../Colunas'
+import { Indicador } from '../Indicador'
+import type { ItemDoMenuDePerfil } from '../MenuDePerfil'
+import { Painel } from '../Painel'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_DONO } from './navbar'
+
+/** Uma linha de um dos três blocos: o que espera o Dono e para onde ela leva. Texto já formatado. */
+export interface PendenciaDoDono {
+	id: string
+	/** A negociação (liberação, desistência) ou o pedido do titular (A16). */
+	href: string
+	/** O cliente ou o titular. */
+	titulo: string
+	/** "Pedido por Marina Souza · reenviar a matrícula ao cartório" */
+	detalhe: string
+	/** "há 3 h", ou o prazo do pedido do titular ("2 d", "vencido"). */
+	quando: string
+	/** Prazo do titular a 3 dias ou vencido: em vermelho. */
+	urgente?: boolean
+}
+
+export interface VisaoGeralDonoProps {
+	iniciais: string
+	/** "6 pedidos esperam por você" */
+	subtitulo: string
+	equipe: {
+		corretores: { valor: number; detalhe: string }
+		correspondentes: { valor: number; detalhe: string }
+		convites: { valor: number; detalhe: string }
+	}
+	liberacoes: PendenciaDoDono[]
+	desistencias: PendenciaDoDono[]
+	pedidosDoTitular: PendenciaDoDono[]
+	/** Só para a story do menu aberto (D02). */
+	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
+}
+
+function Pendencias(props: {
+	itens: PendenciaDoDono[]
+	icone: LucideIcon
+	tom: 'info' | 'danger' | 'warn'
+	acao: string
+	vazio: string
+}) {
+	if (props.itens.length === 0) return <p className="dwhub-vazio">{props.vazio}</p>
+	const Icone = props.icone
+	return props.itens.map(item => (
+		<div key={item.id} className="dwhub-decisao">
+			<span className="dwhub-icone-tonal" data-tom={props.tom}>
+				<Icone size={18} />
+			</span>
+			<div className="dwhub-decisao-copy">
+				<strong>{item.titulo}</strong>
+				<span>{item.detalhe}</span>
+			</div>
+			<span className="dwhub-decisao-meta" data-tom={item.urgente ? 'urgente' : undefined}>
+				{item.quando}
+			</span>
+			<a className="dwhub-painel-acao" href={item.href}>
+				{props.acao}
+			</a>
+		</div>
+	))
+}
+
+/**
+ * D01 · Dono — visão geral (GdHgq), no lugar da A01 (spec do Hub sem admin, "Telas › Dono"). O que
+ * pede o Dono: a equipe, as liberações de acesso ao documento depois do prazo (decisão 12), os avisos
+ * de desistência depois do contrato (7a) e os pedidos do titular que vencem em até 3 dias. Cada linha
+ * leva aonde ele age; esta tela não decide nada.
+ */
+export function VisaoGeralDono(props: VisaoGeralDonoProps) {
+	const { equipe } = props
+	return (
+		<TelaHub
+			navbar={{
+				...NAVBAR_DO_DONO,
+				ativa: 'visao-geral',
+				iniciais: props.iniciais,
+				temNotificacao: true,
+				menuDoPerfil: props.menuDoPerfil,
+			}}
+		>
+			<Cabecalho titulo="Visão geral" subtitulo={props.subtitulo} />
+			<div className="dwhub-indicadores">
+				<Indicador
+					rotulo="CORRETORES ATIVOS"
+					icone={BriefcaseBusiness}
+					valor={String(equipe.corretores.valor)}
+					detalhe={equipe.corretores.detalhe}
+				/>
+				<Indicador
+					rotulo="CORRESPONDENTES ATIVOS"
+					icone={Landmark}
+					valor={String(equipe.correspondentes.valor)}
+					detalhe={equipe.correspondentes.detalhe}
+				/>
+				<Indicador
+					rotulo="CONVITES PENDENTES"
+					icone={Mail}
+					valor={String(equipe.convites.valor)}
+					detalhe={equipe.convites.detalhe}
+				/>
+			</div>
+			<Colunas
+				larguraLateral={460}
+				lateral={
+					<Painel
+						titulo="Pedidos do titular"
+						subtitulo="Vencem em até 3 dias, vencidos primeiro"
+						acao={{ rotulo: 'Ver todos', href: '/dwhub/pedidos-do-titular' }}
+					>
+						<Pendencias
+							itens={props.pedidosDoTitular}
+							icone={ShieldUser}
+							tom="warn"
+							acao="Abrir"
+							vazio="Nenhum pedido vence nos próximos 3 dias."
+						/>
+					</Painel>
+				}
+			>
+				<Painel
+					titulo="Liberações de acesso"
+					subtitulo="Documentos pedidos depois do prazo · você libera na negociação"
+				>
+					<Pendencias
+						itens={props.liberacoes}
+						icone={KeyRound}
+						tom="info"
+						acao="Abrir negociação"
+						vazio="Nenhum corretor pediu acesso a documento depois do prazo."
+					/>
+				</Painel>
+				<Painel titulo="Avisos de desistência" subtitulo="Contrato assinado · só você cancela a negociação">
+					<Pendencias
+						itens={props.desistencias}
+						icone={UserX}
+						tom="danger"
+						acao="Abrir negociação"
+						vazio="Nenhum cliente com contrato assinado quer desistir."
+					/>
+				</Painel>
+			</Colunas>
+		</TelaHub>
+	)
+}
