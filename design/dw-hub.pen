@@ -98655,7 +98655,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Documentos pedidos depois do prazo · você libera na negociação",
+                              "content": "Documentos pedidos depois do prazo · só você libera",
                               "fontFamily": "$font",
                               "fontSize": 14,
                               "fontWeight": "normal"
@@ -98681,7 +98681,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "NANv6",
+                          "id": "KYdE5",
                           "name": "Carlos Henrique Lima",
                           "width": "fill_container",
                           "gap": 14,
@@ -98693,7 +98693,7 @@
                           "children": [
                             {
                               "type": "frame",
-                              "id": "xu9PF",
+                              "id": "X1Tg5",
                               "name": "Ícone",
                               "width": 38,
                               "height": 38,
@@ -98704,7 +98704,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "yBJsO",
+                                  "id": "RvbjX",
                                   "name": "Símbolo",
                                   "width": 18,
                                   "height": 18,
@@ -98716,7 +98716,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "yIX76",
+                              "id": "jwKvs",
                               "name": "Copy",
                               "width": "fill_container",
                               "layout": "vertical",
@@ -98724,7 +98724,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "U9Yuy",
+                                  "id": "DZOB7",
                                   "name": "Título",
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
@@ -98736,7 +98736,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "TC9tt",
+                                  "id": "g6I3U",
                                   "name": "Detalhe",
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
@@ -98750,7 +98750,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "ldo9S",
+                              "id": "q8Zpx7",
                               "name": "Quando",
                               "fill": "$text-muted",
                               "content": "há 3 h",
@@ -98759,14 +98759,71 @@
                               "fontWeight": "normal"
                             },
                             {
-                              "type": "text",
-                              "id": "S1Mph",
-                              "name": "Ação",
-                              "fill": "$green-dark",
-                              "content": "Abrir negociação",
-                              "fontFamily": "$font",
-                              "fontSize": 14,
-                              "fontWeight": "700"
+                              "type": "frame",
+                              "id": "l8AOS",
+                              "name": "Ações",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "odo7h",
+                                  "name": "Recusar",
+                                  "height": 48,
+                                  "fill": "$danger-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$danger-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Dj3Dj",
+                                      "name": "Rótulo",
+                                      "fill": "$danger",
+                                      "content": "Recusar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Q74KS",
+                                  "name": "Liberar",
+                                  "height": 48,
+                                  "fill": "$green-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$green-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "vU93p",
+                                      "name": "Rótulo",
+                                      "fill": "$green-dark",
+                                      "content": "Liberar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                }
+                              ]
                             }
                           ]
                         },
@@ -98780,7 +98837,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "Y8jXmE",
+                          "id": "B4zG13",
                           "name": "Priscila Andrade",
                           "width": "fill_container",
                           "gap": 14,
@@ -98792,7 +98849,7 @@
                           "children": [
                             {
                               "type": "frame",
-                              "id": "zJ6j6",
+                              "id": "rGPh3",
                               "name": "Ícone",
                               "width": 38,
                               "height": 38,
@@ -98803,7 +98860,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "qzwpx",
+                                  "id": "DDRpj",
                                   "name": "Símbolo",
                                   "width": 18,
                                   "height": 18,
@@ -98815,7 +98872,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "YHk3j",
+                              "id": "eaJMB",
                               "name": "Copy",
                               "width": "fill_container",
                               "layout": "vertical",
@@ -98823,7 +98880,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "XvtVB",
+                                  "id": "CyLfV",
                                   "name": "Título",
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
@@ -98835,7 +98892,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "Yba9Z",
+                                  "id": "HXqWw",
                                   "name": "Detalhe",
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
@@ -98849,7 +98906,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "cd0dY",
+                              "id": "f2FtP",
                               "name": "Quando",
                               "fill": "$text-muted",
                               "content": "há 1 d",
@@ -98858,14 +98915,71 @@
                               "fontWeight": "normal"
                             },
                             {
-                              "type": "text",
-                              "id": "TP90M",
-                              "name": "Ação",
-                              "fill": "$green-dark",
-                              "content": "Abrir negociação",
-                              "fontFamily": "$font",
-                              "fontSize": 14,
-                              "fontWeight": "700"
+                              "type": "frame",
+                              "id": "QJAU5",
+                              "name": "Ações",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "r9tYA",
+                                  "name": "Recusar",
+                                  "height": 48,
+                                  "fill": "$danger-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$danger-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "u1Hi9B",
+                                      "name": "Rótulo",
+                                      "fill": "$danger",
+                                      "content": "Recusar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "EioTM",
+                                  "name": "Liberar",
+                                  "height": 48,
+                                  "fill": "$green-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$green-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "ajMmR",
+                                      "name": "Rótulo",
+                                      "fill": "$green-dark",
+                                      "content": "Liberar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                }
+                              ]
                             }
                           ]
                         }
@@ -100211,7 +100325,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Documentos pedidos depois do prazo · você libera na negociação",
+                              "content": "Documentos pedidos depois do prazo · só você libera",
                               "fontFamily": "$font",
                               "fontSize": 14,
                               "fontWeight": "normal"
@@ -100237,7 +100351,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "lkiZE",
+                          "id": "Sg3tT",
                           "name": "Carlos Henrique Lima",
                           "width": "fill_container",
                           "gap": 14,
@@ -100249,7 +100363,7 @@
                           "children": [
                             {
                               "type": "frame",
-                              "id": "GXQvG",
+                              "id": "KU69x",
                               "name": "Ícone",
                               "width": 38,
                               "height": 38,
@@ -100260,7 +100374,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "pLrwp",
+                                  "id": "PJOMN",
                                   "name": "Símbolo",
                                   "width": 18,
                                   "height": 18,
@@ -100272,7 +100386,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "S7zlPI",
+                              "id": "aaHqD",
                               "name": "Copy",
                               "width": "fill_container",
                               "layout": "vertical",
@@ -100280,7 +100394,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "bgai8",
+                                  "id": "yzP09",
                                   "name": "Título",
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
@@ -100292,7 +100406,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "lRxkg",
+                                  "id": "UjlnE",
                                   "name": "Detalhe",
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
@@ -100306,7 +100420,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "lyo44",
+                              "id": "ZlOg8",
                               "name": "Quando",
                               "fill": "$text-muted",
                               "content": "há 3 h",
@@ -100315,14 +100429,71 @@
                               "fontWeight": "normal"
                             },
                             {
-                              "type": "text",
-                              "id": "hb1sA",
-                              "name": "Ação",
-                              "fill": "$green-dark",
-                              "content": "Abrir negociação",
-                              "fontFamily": "$font",
-                              "fontSize": 14,
-                              "fontWeight": "700"
+                              "type": "frame",
+                              "id": "dFMou",
+                              "name": "Ações",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "SkENz",
+                                  "name": "Recusar",
+                                  "height": 48,
+                                  "fill": "$danger-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$danger-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "c0Jnd",
+                                      "name": "Rótulo",
+                                      "fill": "$danger",
+                                      "content": "Recusar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "KNo4p",
+                                  "name": "Liberar",
+                                  "height": 48,
+                                  "fill": "$green-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$green-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "tAwmT",
+                                      "name": "Rótulo",
+                                      "fill": "$green-dark",
+                                      "content": "Liberar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                }
+                              ]
                             }
                           ]
                         },
@@ -100336,7 +100507,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "G8qh9V",
+                          "id": "aJpaR",
                           "name": "Priscila Andrade",
                           "width": "fill_container",
                           "gap": 14,
@@ -100348,7 +100519,7 @@
                           "children": [
                             {
                               "type": "frame",
-                              "id": "QWt7S",
+                              "id": "PvmL5",
                               "name": "Ícone",
                               "width": 38,
                               "height": 38,
@@ -100359,7 +100530,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "C721VG",
+                                  "id": "PSi61",
                                   "name": "Símbolo",
                                   "width": 18,
                                   "height": 18,
@@ -100371,7 +100542,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "Fknln",
+                              "id": "lncHI",
                               "name": "Copy",
                               "width": "fill_container",
                               "layout": "vertical",
@@ -100379,7 +100550,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "YsZhu",
+                                  "id": "RDioJ",
                                   "name": "Título",
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
@@ -100391,7 +100562,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "oEHTv",
+                                  "id": "b616a7",
                                   "name": "Detalhe",
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
@@ -100405,7 +100576,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "TyZUr",
+                              "id": "XC1Jj",
                               "name": "Quando",
                               "fill": "$text-muted",
                               "content": "há 1 d",
@@ -100414,14 +100585,71 @@
                               "fontWeight": "normal"
                             },
                             {
-                              "type": "text",
-                              "id": "X9DZi9",
-                              "name": "Ação",
-                              "fill": "$green-dark",
-                              "content": "Abrir negociação",
-                              "fontFamily": "$font",
-                              "fontSize": 14,
-                              "fontWeight": "700"
+                              "type": "frame",
+                              "id": "EMux9",
+                              "name": "Ações",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "TqPJF",
+                                  "name": "Recusar",
+                                  "height": 48,
+                                  "fill": "$danger-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$danger-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "L72zV5",
+                                      "name": "Rótulo",
+                                      "fill": "$danger",
+                                      "content": "Recusar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "r54H9",
+                                  "name": "Liberar",
+                                  "height": 48,
+                                  "fill": "$green-soft",
+                                  "cornerRadius": 12,
+                                  "stroke": "$green-soft",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "padding": [
+                                    0,
+                                    18
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "obTLI",
+                                      "name": "Rótulo",
+                                      "fill": "$green-dark",
+                                      "content": "Liberar",
+                                      "fontFamily": "$font",
+                                      "fontSize": 14,
+                                      "fontWeight": "700"
+                                    }
+                                  ]
+                                }
+                              ]
                             }
                           ]
                         }
