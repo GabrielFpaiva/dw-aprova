@@ -117,7 +117,7 @@ Legenda: **pendente** leva à G06; **aviso** é o bloco na própria tela; **liga
 | 13 | B05 | Agendar visita | pendente, talvez remover | `agendar-visita-pela-navbar`: falta escolher o interesse; a ação já está na linha | sem task |
 | 14 | B10 | Iniciar negociação | pendente | `iniciar-negociacao-pelo-estoque`: a B07 exige `?cliente=`, e falta escolher o cliente | sem task |
 | 15 | B09 | Anexar documento | **ligar** | rola até o formulário da coluna lateral e foca o primeiro campo | — |
-| 16 | B08 | Atualizar etapa | **ligar** | `PATCH /negociacoes/:id/etapa` (o `AvancarEtapa` aceita o corretor), com o mesmo molde da D06, e recarrega | — |
+| 16 | B08 | Atualizar etapa | **desabilitar / pendente** | Desde a fase 1D, o único passo desta rota (`PATCH /negociacoes/:id/etapa`) é a entrega (`CONTRATO_ASSINADO → IMOVEL_ENTREGUE`); o resto avança pelo financiamento. Fora de `CONTRATO_ASSINADO`: desabilitado, com a dica "A etapa avança pelo financiamento". Em `CONTRATO_ASSINADO`: pendente `registrar-entrega-do-imovel`, porque falta a confirmação (um clique solto marcaria a entrega sem volta). A API está pronta. | sem task |
 | 17 | B07 | Iniciar negociação | **ligar** | a mesma ação de "Confirmar bloqueio" da tela; desabilitado enquanto não há unidade escolhida | — |
 | 18 | B14 | Novo cliente | **ligar / desabilitar** | nos estados "criado": começa outro cadastro, como "Cadastrar outro". No formulário: desabilitado, com a dica "Você já está no cadastro" | — |
 
@@ -203,4 +203,4 @@ Na busca, a pendência dispara no **foco** do campo: o campo não aceita digitar
 
 - Construir qualquer funcionalidade pendente. Esta entrega só dá destino e nome ao que falta.
 - O glossário, que é a entrega 2.
-- Criar as tasks que faltam no ClickUp. A página mostra quais são; criar é um passo à parte, depois do merge. Hoje são 26 pendências: 18 sem task e 8 com task (86e3dbq47, 86e3dbq6d, 86e3dbq8w e 86e3dbq00).
+- Criar as tasks que faltam no ClickUp. A página mostra quais são; criar é um passo à parte, depois do merge. Hoje são 27 pendências: 19 sem task e 8 com task (86e3dbq47, 86e3dbq6d, 86e3dbq8w e 86e3dbq00).
