@@ -52,6 +52,8 @@ export interface ClienteDoCorretor {
 	/** "há 2 h" */
 	atualizado: string
 	etapa: EtapaDoCliente
+	/** Para onde o selo da etapa leva (a negociação, B08); sem ele o selo é só selo. */
+	negociacaoHref?: string
 	/** Completo, para o WhatsApp da coluna CONTATO; sem ele, travessão. */
 	telefone: string | null
 }
@@ -124,9 +126,20 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 							cliente.unidade ?? '—',
 							cliente.correspondente ?? '—',
 							cliente.atualizado,
-							<Selo key="etapa" tom={ETAPA[cliente.etapa].tom}>
-								{ETAPA[cliente.etapa].rotulo}
-							</Selo>,
+							cliente.negociacaoHref ? (
+								<a
+									key="etapa"
+									className="dwhub-celula-link"
+									href={cliente.negociacaoHref}
+									aria-label={`Abrir a negociação de ${cliente.nome}`}
+								>
+									<Selo tom={ETAPA[cliente.etapa].tom}>{ETAPA[cliente.etapa].rotulo}</Selo>
+								</a>
+							) : (
+								<Selo key="etapa" tom={ETAPA[cliente.etapa].tom}>
+									{ETAPA[cliente.etapa].rotulo}
+								</Selo>
+							),
 							<BotaoWhatsApp key="contato" forma="link" telefone={cliente.telefone} />,
 						],
 					}))}
