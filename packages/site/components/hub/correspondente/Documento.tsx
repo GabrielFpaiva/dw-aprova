@@ -119,6 +119,7 @@ export function Documento(props: DocumentoProps) {
 						<button
 							type="button"
 							className="dwhub-visualizador-icone"
+							data-slot="visualizador-diminuir-zoom"
 							aria-label="Diminuir zoom"
 							onClick={pendente('visualizador-de-documento')}
 						>
@@ -127,6 +128,7 @@ export function Documento(props: DocumentoProps) {
 						<button
 							type="button"
 							className="dwhub-visualizador-icone"
+							data-slot="visualizador-aumentar-zoom"
 							aria-label="Aumentar zoom"
 							onClick={pendente('visualizador-de-documento')}
 						>
@@ -135,6 +137,7 @@ export function Documento(props: DocumentoProps) {
 						<button
 							type="button"
 							className="dwhub-visualizador-icone"
+							data-slot="visualizador-girar"
 							aria-label="Girar"
 							onClick={pendente('visualizador-de-documento')}
 						>
