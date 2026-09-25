@@ -2,25 +2,20 @@ import * as leituras from '@hub/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /**
- * As leituras das telas do administrador (A01–A12) e do correspondente (C01–C07). Todas GET,
- * todas `somente-leitura`. A03 e A07 servem os dois papéis: o correspondente recebe o recorte
- * dele pela mesma rota.
+ * As leituras das telas do Hub. Todas GET, todas `somente-leitura`. O prefixo `/hub/admin` ficou do
+ * admin que o Dono substituiu; a A03 serve o Dono e o correspondente, que recebe o recorte dele pela
+ * mesma rota, e a A07 é só do correspondente.
  */
 export const rotasInternas: RouteRegistrar = rota => {
-	rota.get('/hub/admin/visao-geral', leituras.VisaoGeralAdmin)
-	rota.get('/hub/admin/leads', leituras.FilaDeLeads)
+	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralDono)
 	rota.get('/hub/admin/clientes', leituras.CarteiraDeClientes)
 	// Antes de `/:id`: senão "por-cpf" seria lido como o id de um cliente.
 	rota.get('/hub/admin/clientes/por-cpf', leituras.ClientePorCpf, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
 	rota.get('/hub/admin/clientes/:id', leituras.DetalheDoCliente, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
-	rota.get('/hub/admin/negociacoes', leituras.ListaDeNegociacoes)
 	rota.get('/hub/admin/negociacoes/:id', leituras.DetalheDaNegociacao, {
 		erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 },
 	})
 	rota.get('/hub/admin/financiamentos', leituras.FilaDeProcessos)
-	rota.get('/hub/admin/financiamentos/:id', leituras.DetalheDoProcesso, {
-		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
-	})
 	rota.get('/hub/admin/imoveis', leituras.EstoquePorEmpreendimento)
 	rota.get('/hub/admin/imoveis/:empreendimentoId', leituras.UnidadesDoEmpreendimento, {
 		erros: { EMPREENDIMENTO_NAO_ENCONTRADO: 404 },

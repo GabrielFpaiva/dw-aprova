@@ -1,16 +1,26 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { LeiturasDoHub, PASSOS_DA_JORNADA } from '@hub/repositories'
+import { LeiturasDoHub, PASSOS_DA_JORNADA, SITUACOES_DA_NEGOCIACAO } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { NegociacaoNaListaSchema } from './ListaDeNegociacoes'
+
+const NegociacaoLidaSchema = z.object({
+	id: z.string(),
+	clienteId: z.string(),
+	cliente: z.string(),
+	unidade: z.string(),
+	corretor: z.string(),
+	valor: z.string(),
+	atualizadoEm: z.date(),
+	situacao: z.enum(SITUACOES_DA_NEGOCIACAO),
+})
 
 export const DetalheDaNegociacaoInputSchema = z.object({ id: z.uuid() })
 
 export const DetalheDaNegociacaoOutputSchema = z.object({
-	negociacao: NegociacaoNaListaSchema.extend({ iniciadaEm: z.date() }),
+	negociacao: NegociacaoLidaSchema.extend({ iniciadaEm: z.date() }),
 	jornada: z.array(
 		z.object({
 			passo: z.enum(PASSOS_DA_JORNADA),
@@ -44,7 +54,7 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 	}),
 })
 
-/** A06 · Negociação: detalhe, com o pedido pendente em destaque. */
+/** A06 · Negociação, na visão do Dono (D06): só leitura. */
 @injectable()
 export class DetalheDaNegociacao extends Handler<
 	typeof DetalheDaNegociacaoInputSchema,
@@ -52,7 +62,7 @@ export class DetalheDaNegociacao extends Handler<
 > {
 	readonly name = 'hub_detalhe_da_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = DetalheDaNegociacaoInputSchema
 	readonly outputSchema = DetalheDaNegociacaoOutputSchema
 

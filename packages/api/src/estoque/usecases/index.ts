@@ -67,7 +67,7 @@ const unidadeView = {
 	estado: z.enum(EstadoUnidade),
 	motivoBloqueio: z.string().nullable(),
 }
-const admin = [Papel.ADMIN_GERAL, Papel.ADMIN_IMOVEIS] as const
+const dono = [Papel.DONO] as const
 const view = (u: Unidade) => ({
 	id: u.id.value,
 	empreendimentoId: u.empreendimentoId.value,
@@ -116,7 +116,7 @@ export class CriarEmpreendimento extends Handler<
 	readonly auditoria = 'registra'
 	readonly inputSchema = CriarEmpreendimentoInputSchema
 	readonly outputSchema = CriarEmpreendimentoOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(private readonly repo: EmpreendimentoRepository) {
 		super()
 	}
@@ -157,7 +157,7 @@ export class EditarEmpreendimento extends Handler<
 	readonly auditoria = 'registra'
 	readonly inputSchema = EditarEmpreendimentoInputSchema
 	readonly outputSchema = EditarEmpreendimentoOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(private readonly repo: EmpreendimentoRepository) {
 		super()
 	}
@@ -202,7 +202,7 @@ export class PublicarEmpreendimento extends Handler<
 	readonly auditoria = 'registra'
 	readonly inputSchema = PublicacaoInputSchema
 	readonly outputSchema = PublicacaoOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(private readonly repo: EmpreendimentoRepository) {
 		super()
 	}
@@ -297,7 +297,7 @@ export class CriarUnidade extends Handler<typeof CriarUnidadeInputSchema, typeof
 	readonly auditoria = 'registra'
 	readonly inputSchema = CriarUnidadeInputSchema
 	readonly outputSchema = CriarUnidadeOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(
 		private readonly empreendimentos: EmpreendimentoRepository,
 		private readonly repo: UnidadeRepository,
@@ -341,7 +341,7 @@ export class EditarUnidade extends Handler<
 	readonly auditoria = 'registra'
 	readonly inputSchema = EditarUnidadeInputSchema
 	readonly outputSchema = EditarUnidadeOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(
 		private readonly repo: UnidadeRepository,
 		private readonly empreendimentos: EmpreendimentoRepository,
@@ -413,7 +413,7 @@ export class BloquearUnidade extends Handler<typeof BloqueioInputSchema, typeof 
 	readonly auditoria = 'registra'
 	readonly inputSchema = BloqueioInputSchema
 	readonly outputSchema = BloqueioOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(private readonly repo: UnidadeRepository) {
 		super()
 	}
@@ -465,7 +465,7 @@ export class LiberarUnidade extends Handler<typeof BloqueioInputSchema, typeof B
 	readonly auditoria = 'registra'
 	readonly inputSchema = BloqueioInputSchema
 	readonly outputSchema = BloqueioOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(private readonly repo: UnidadeRepository) {
 		super()
 	}
@@ -526,7 +526,7 @@ export class ObterHistoricoDaUnidade extends Handler<
 	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = ObterHistoricoInputSchema
 	readonly outputSchema = ObterHistoricoOutputSchema
-	override readonly papeis = admin
+	override readonly papeis = dono
 	constructor(private readonly unidades: UnidadeRepository) {
 		super()
 	}

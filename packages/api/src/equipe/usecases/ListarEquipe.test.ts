@@ -50,7 +50,7 @@ describe('ListarEquipe', () => {
 	it('lista a equipe com papel e código', async () => {
 		const corretor = await criar(Papel.CORRETOR, 'a')
 
-		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+		const { equipe } = await listar.execute({}, como(Papel.DONO))
 
 		expect(equipe).toHaveLength(1)
 		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
@@ -63,7 +63,7 @@ describe('ListarEquipe', () => {
 		processos.semear('p2', correspondente.id.value)
 		processos.semear('p3', correspondente.id.value, false)
 
-		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+		const { equipe } = await listar.execute({}, como(Papel.DONO))
 
 		expect(equipe[0]?.carga).toBe(2)
 	})
@@ -71,13 +71,13 @@ describe('ListarEquipe', () => {
 	it('quem não é correspondente tem carga zero, não nula', async () => {
 		await criar(Papel.CORRETOR, 'c')
 
-		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+		const { equipe } = await listar.execute({}, como(Papel.DONO))
 
 		expect(equipe[0]?.carga).toBe(0)
 	})
 
-	it('só o administrador geral vê a equipe', async () => {
-		for (const papel of [Papel.ADMIN_IMOVEIS, Papel.CORRETOR, Papel.CORRESPONDENTE]) {
+	it('só o Dono vê a equipe', async () => {
+		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() => listar.execute({}, como(papel)))
 
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
@@ -123,9 +123,33 @@ describe('ListarEquipe com papel que não é do Hub', () => {
 			}),
 		)
 
-		const { equipe } = await listar.execute({}, como(Papel.ADMIN_GERAL))
+		const { equipe } = await listar.execute({}, como(Papel.DONO))
 
 		expect(equipe).toHaveLength(1)
 		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
+	})
+
+	/** A migration 0036 deixa a conta inativa `ADMIN_IMOVEIS` como estava: o papel sumiu do enum. */
+	it('uma conta antiga ADMIN_IMOVEIS, inativa, não derruba a lista', async () => {
+		const antiga = Usuario.create({
+			id: randomUUID(),
+			nome: 'Estoque',
+			email: `e-${randomUUID()}@dw.com`,
+			papel: 'ADMIN_IMOVEIS' as Papel,
+		})
+		antiga.desativar()
+		await usuarios.insert(antiga)
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Dono',
+				email: `d-${randomUUID()}@dw.com`,
+				papel: Papel.DONO,
+			}),
+		)
+
+		const { equipe } = await listar.execute({}, como(Papel.DONO))
+
+		expect(equipe.map(m => m.papel)).toEqual([Papel.DONO])
 	})
 })

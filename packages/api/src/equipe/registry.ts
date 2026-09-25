@@ -1,10 +1,13 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
+	CarteiraDoCorretor,
 	ConviteRepository,
+	DrizzleCarteiraDoCorretor,
 	DrizzleConviteRepository,
 	DrizzleProcessosDoCorrespondente,
 	DrizzleRedistribuicaoRepository,
 	DrizzleUsuarioRepository,
+	MockCarteiraDoCorretor,
 	MockConviteRepository,
 	MockProcessosDoCorrespondente,
 	MockRedistribuicaoRepository,
@@ -20,8 +23,10 @@ import {
 	DesativarUsuario,
 	EditarPermissoes,
 	EscolherCorrespondente,
+	EscolherCorretor,
 	ListarEquipe,
 	RedistribuirProcessos,
+	TransferirCarteira,
 } from './usecases'
 
 const usecases = [
@@ -31,8 +36,10 @@ const usecases = [
 	DesativarUsuario,
 	EditarPermissoes,
 	EscolherCorrespondente,
+	EscolherCorretor,
 	ListarEquipe,
 	RedistribuirProcessos,
+	TransferirCarteira,
 ].map(instance => ({ token: instance, instance }))
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {
@@ -41,6 +48,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: ConviteRepository, instance: MockConviteRepository },
 		{ token: ProcessosDoCorrespondente, instance: MockProcessosDoCorrespondente },
 		{ token: RedistribuicaoRepository, instance: MockRedistribuicaoRepository },
+		{ token: CarteiraDoCorretor, instance: MockCarteiraDoCorretor },
 		...usecases,
 	],
 	integration: [
@@ -48,6 +56,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: ConviteRepository, instance: DrizzleConviteRepository },
 		{ token: ProcessosDoCorrespondente, instance: DrizzleProcessosDoCorrespondente },
 		{ token: RedistribuicaoRepository, instance: DrizzleRedistribuicaoRepository },
+		{ token: CarteiraDoCorretor, instance: DrizzleCarteiraDoCorretor },
 		...usecases,
 	],
 	real: [
@@ -55,6 +64,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: ConviteRepository, instance: DrizzleConviteRepository },
 		{ token: ProcessosDoCorrespondente, instance: DrizzleProcessosDoCorrespondente },
 		{ token: RedistribuicaoRepository, instance: DrizzleRedistribuicaoRepository },
+		{ token: CarteiraDoCorretor, instance: DrizzleCarteiraDoCorretor },
 		...usecases,
 	],
 }

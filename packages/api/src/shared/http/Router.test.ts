@@ -51,7 +51,7 @@ class SoAdmin extends Handler<typeof EcoInput, typeof EcoOutput> {
 	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = EcoInput
 	readonly outputSchema = EcoOutput
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 
 	protected async handle(input: this['input']): Promise<this['output']> {
 		return { id: input.id, nome: input.nome, origem: null }
@@ -193,7 +193,7 @@ describe('createRouter', () => {
 	})
 
 	it('não registra em auditoria quando o papel é aceito', async () => {
-		usuarioAtual = { id: 'u2', email: 'admin@dwaprova.com.br', papel: Papel.ADMIN_GERAL }
+		usuarioAtual = { id: 'u2', email: 'admin@dwaprova.com.br', papel: Papel.DONO }
 		const registro = registroDeAcessoNegado()
 		const antes = registro.registros.length
 
@@ -203,7 +203,7 @@ describe('createRouter', () => {
 	})
 
 	it('deixa passar o papel certo', async () => {
-		usuarioAtual = { id: 'u2', email: 'admin@dwaprova.com.br', papel: Papel.ADMIN_GERAL }
+		usuarioAtual = { id: 'u2', email: 'admin@dwaprova.com.br', papel: Papel.DONO }
 
 		const { status, body } = await chamar('/admin/1', json({ nome: 'Ana' }))
 

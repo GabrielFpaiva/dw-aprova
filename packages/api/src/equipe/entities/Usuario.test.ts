@@ -17,7 +17,7 @@ describe('Usuario', () => {
 	it('emite código só para o corretor', () => {
 		expect(novo(Papel.CORRETOR).codigoCorretor).not.toBeNull()
 		expect(novo(Papel.CORRESPONDENTE).codigoCorretor).toBeNull()
-		expect(novo(Papel.ADMIN_GERAL).codigoCorretor).toBeNull()
+		expect(novo(Papel.DONO).codigoCorretor).toBeNull()
 	})
 
 	it('o código sobrevive a desativar: desativar não libera o código para outra pessoa', () => {
@@ -34,9 +34,9 @@ describe('Usuario', () => {
 		const corretor = novo(Papel.CORRETOR)
 		const emitido = corretor.codigoCorretor?.value
 
-		corretor.trocarPapel(Papel.ADMIN_GERAL)
+		corretor.trocarPapel(Papel.DONO)
 
-		expect(corretor.papel).toBe(Papel.ADMIN_GERAL)
+		expect(corretor.papel).toBe(Papel.DONO)
 		expect(corretor.codigoCorretor?.value).toBe(emitido)
 	})
 
@@ -77,6 +77,22 @@ describe('Usuario', () => {
 		const { error } = await tryCatchAsync(async () => corretor.definirDisponibilidade(false))
 
 		expect((error as BaseError).code).toBe('DISPONIBILIDADE_NAO_SE_APLICA')
+	})
+
+	/**
+	 * A migration 0036 deixa a conta inativa `ADMIN_IMOVEIS` como estava. Reativá-la daria uma
+	 * conta "ativa" que não entra no Hub: o papel não existe mais. Primeiro um papel atual.
+	 */
+	it('não reativa quem ficou com papel que o Hub não tem mais', () => {
+		const antiga = novo('ADMIN_IMOVEIS' as Papel)
+		antiga.desativar()
+
+		expect(() => antiga.reativar()).toThrow('PAPEL_SEM_USO')
+		expect(antiga.ativo).toBe(false)
+
+		antiga.trocarPapel(Papel.CORRETOR)
+		antiga.reativar()
+		expect(antiga.ativo).toBe(true)
 	})
 
 	it('restore revalida o que vem do banco em vez de confiar na linha', async () => {

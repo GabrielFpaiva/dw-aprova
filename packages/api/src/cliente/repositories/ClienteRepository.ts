@@ -13,6 +13,15 @@ export abstract class ClienteRepository {
 	findByIdForUpdate(id: string, tx: Transaction): Promise<Cliente | null> {
 		return this.findById(id, tx)
 	}
+
+	/**
+	 * Trava a linha em modo compartilhado até o commit: quem cria filho copiando o corretor do
+	 * cliente espera uma atribuição em andamento (`atribuirCorretorSeVazio`), e a atribuição espera
+	 * o filho gravado, e então o leva junto (review da #84).
+	 */
+	findByIdCompartilhado(id: string, tx: Transaction): Promise<Cliente | null> {
+		return this.findById(id, tx)
+	}
 	abstract findByCpf(cpf: string, tx?: Transaction): Promise<Cliente | null>
 	/**
 	 * A página é obrigatória: `findMany` sem teto devolve a tabela inteira, e esta tabela
@@ -29,6 +38,13 @@ export abstract class ClienteRepository {
 	 */
 	abstract findNoEscopo(id: string, escopo: EscopoDeClientes, tx?: Transaction): Promise<Cliente | null>
 	abstract save(cliente: Cliente, tx?: Transaction): Promise<void>
+	/**
+	 * Dá corretor ao cliente só se ele ainda não tem (fase 2C, review da #80). Devolve se atribuiu.
+	 * Um `update ... where corretor_id is null`, e não `save`: duas aberturas do app ao mesmo tempo
+	 * escolheriam corretores diferentes, e o `save` da segunda sobrescreveria o da primeira.
+	 * Leva junto o interesse vivo e a visita agendada do cliente que ainda estão sem corretor.
+	 */
+	abstract atribuirCorretorSeVazio(clienteId: string, corretorId: string, tx: Transaction): Promise<boolean>
 	/**
 	 * Insere e devolve quem ficou na tabela: o cliente recebido, ou o que outra chamada
 	 * simultânea já tinha gravado com o mesmo CPF.

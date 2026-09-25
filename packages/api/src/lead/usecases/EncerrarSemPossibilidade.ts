@@ -26,7 +26,7 @@ export class EncerrarSemPossibilidade extends Handler<
 > {
 	readonly name = 'encerrar_sem_possibilidade'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = EncerrarSemPossibilidadeInputSchema
 	readonly outputSchema = EncerrarSemPossibilidadeOutputSchema
 

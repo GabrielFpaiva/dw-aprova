@@ -29,7 +29,8 @@ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Pap
 const correspondente = {
 	usuario: { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
-const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN, email: 'dono@dw.com', papel: Papel.DONO } }
 
 describe('ListarEventos — a auditoria da C07', () => {
 	let documentos: MockDocumentoRepository
@@ -83,7 +84,7 @@ describe('ListarEventos — a auditoria da C07', () => {
 		documentoId = id
 	})
 
-	const listar = (id = documentoId, ctx = admin) =>
+	const listar = (id = documentoId, ctx = dono) =>
 		new ListarEventos(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
 
 	it('lista abertura e download, com a finalidade declarada visível', async () => {
@@ -114,7 +115,7 @@ describe('ListarEventos — a auditoria da C07', () => {
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
-	it('só o administrador geral acessa — corretor é recusado', async () => {
+	it('só o Dono acessa — corretor é recusado', async () => {
 		const { error } = await tryCatchAsync(() => listar(documentoId, corretor))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')

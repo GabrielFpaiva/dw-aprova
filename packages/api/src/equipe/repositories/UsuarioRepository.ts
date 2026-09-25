@@ -4,6 +4,16 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 
 export abstract class UsuarioRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Usuario | null>
+	/**
+	 * Como `findById`, com a linha travada (`for update`) até o fim da transação. É o que serializa
+	 * as ações sobre a mesma pessoa: sair, trocar de papel, dar ou receber carteira (review da #79).
+	 */
+	abstract findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null>
+	/**
+	 * Como `findByIdTravado`, com `for share`: espera quem está mudando a pessoa (sair, trocar de papel)
+	 * e deixa outros leitores passarem. É o que a distribuição do cliente do app usa.
+	 */
+	abstract findByIdCompartilhado(id: string, tx: Transaction): Promise<Usuario | null>
 	abstract findByEmail(email: string, tx?: Transaction): Promise<Usuario | null>
 	/** O caminho do link que atribui o lead direto ao corretor. */
 	abstract findByCodigoCorretor(codigo: string, tx?: Transaction): Promise<Usuario | null>
@@ -15,18 +25,20 @@ export abstract class UsuarioRepository {
 	 * saída recusar a resposta inteira. A tela toda quebraria por causa de uma linha.
 	 */
 	abstract findMany(pagina: Pagina, tx?: Transaction): Promise<Usuario[]>
+	/** Quem pode receber cliente do app agora: corretor ativo (fase 2C). */
+	abstract findCorretoresAtivos(tx?: Transaction): Promise<Usuario[]>
 	/** Quem pode receber processo agora: correspondente, ativo e disponível. */
 	abstract findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]>
 	/**
-	 * Os ids dos administradores gerais ativos, com as linhas travadas até o fim da
+	 * Os ids dos Donos ativos, com as linhas travadas até o fim da
 	 * transação.
 	 *
 	 * Exige `tx` porque um lock fora de transação não dura nada. A contagem existe para
-	 * impedir que o último administrador seja desativado ou rebaixado, e contagem lida sem
-	 * lock mente: dois administradores saindo ao mesmo tempo leem "somos dois" e os dois
+	 * impedir que o último Dono seja desativado ou rebaixado, e contagem lida sem
+	 * lock mente: dois Donos saindo ao mesmo tempo leem "somos dois" e os dois
 	 * passam, deixando o sistema sem ninguém que administre gente.
 	 */
-	abstract travarAdminsGeraisAtivos(tx: Transaction): Promise<string[]>
+	abstract travarDonosAtivos(tx: Transaction): Promise<string[]>
 	/** Insere. A unicidade de e-mail e de código é do banco, e o usecase traduz a violação. */
 	abstract insert(usuario: Usuario, tx?: Transaction): Promise<void>
 	abstract save(usuario: Usuario, tx?: Transaction): Promise<void>

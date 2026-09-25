@@ -2,20 +2,17 @@
 
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
 	CPF_DE_OUTRA_CARTEIRA,
 	corpoDoCadastro,
 	cpfRepetido,
 	mascararCpf,
 	mascararTelefone,
-	type QuemCadastra,
 	type ValoresDoCadastro,
 	validarCadastro,
 } from '@/lib/hub/cadastroDeCliente'
 import { data } from '@/lib/hub/formatar'
-import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
-import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
 import {
 	type CampoDoCliente,
@@ -24,11 +21,6 @@ import {
 	type EstadoDoCadastro,
 	NovoCliente,
 } from '../NovoCliente'
-
-/** O que `GET /equipe` devolve, no que a tela usa (ListarEquipeOutputSchema, na API). */
-interface EquipeLida {
-	equipe: { id: string; nome: string; papel: string; ativo: boolean }[]
-}
 
 /** O que `GET /hub/admin/clientes/:id` devolve, no que o cartão da A14.1 usa. */
 interface DetalheLido {
@@ -49,7 +41,6 @@ const VAZIO: ValoresDoCadastro = {
 	cpf: '',
 	telefone: '',
 	email: '',
-	corretorId: '',
 	consentimento: false,
 }
 
@@ -76,35 +67,15 @@ const irPara = (href: string) => {
 }
 
 /**
- * A14 (administrador) e B14 (corretor) ligadas à API: valida, cria com o consentimento, mostra o
- * desfecho da consulta de crédito, trata o CPF repetido e oferece o lead.
+ * B14 ligada à API: valida, cria com o consentimento, mostra o desfecho da consulta de crédito, trata
+ * o CPF repetido e oferece o lead. O cliente nasce na carteira do corretor que cadastra.
  */
-export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; quem: QuemCadastra }) {
-	const doCorretor = quem === 'CORRETOR'
-	// O corretor não escolhe responsável, e a equipe não é leitura dele.
-	const equipe = useLeitura<EquipeLida>(doCorretor ? null : '/equipe?limite=200')
+export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 	const [valores, setValores] = useState<ValoresDoCadastro>(VAZIO)
 	const [estado, setEstado] = useState<EstadoDoCadastro>({ tipo: 'formulario' })
 	const [erro, setErro] = useState<string>()
 	const [clienteId, setClienteId] = useState<string>()
 	const [existenteId, setExistenteId] = useState<string>()
-
-	const navbar = {
-		ativa: 'clientes' as const,
-		iniciais,
-		...(doCorretor ? NAVBAR_DO_CORRETOR : {}),
-		acao: { rotulo: 'Novo cliente', icone: UserPlus },
-	}
-	if (!doCorretor && equipe.estado !== 'pronta') {
-		return <EstadoDaTela navbar={navbar} erro={equipe.estado === 'erro' ? equipe.erro : undefined} />
-	}
-
-	const corretores =
-		equipe.estado === 'pronta'
-			? equipe.dados.equipe
-					.filter(m => m.papel === 'CORRETOR' && m.ativo)
-					.map(m => ({ valor: m.id, rotulo: m.nome }))
-			: []
 
 	const mudar = (campo: CampoDoCliente, valor: string) => {
 		const mascarado =
@@ -143,7 +114,7 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 
 	const criar = async () => {
 		setErro(undefined)
-		const erros = validarCadastro(valores, quem)
+		const erros = validarCadastro(valores)
 		if (Object.keys(erros).length) {
 			setEstado({ tipo: 'invalido', erros })
 			return
@@ -152,7 +123,7 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 		try {
 			const criado = await chamarApi<CadastroFeito>('/clientes', {
 				metodo: 'POST',
-				corpo: corpoDoCadastro(valores, quem),
+				corpo: corpoDoCadastro(valores),
 			})
 			setClienteId(criado.clienteId)
 			setEstado({ tipo: 'criado', credito: criado.resultado })
@@ -166,7 +137,6 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 				})
 				return
 			}
-			// O administrador alcança todos e não recebe este; o ramo é do corretor, quando a tela for dele.
 			if (repetido?.tipo === 'fora-da-carteira') {
 				setEstado({ tipo: 'invalido', erros: { cpf: CPF_DE_OUTRA_CARTEIRA } })
 				return
@@ -180,19 +150,7 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 			if (codigo === 'CONSENTIMENTO_OBRIGATORIO') {
 				setEstado({
 					tipo: 'invalido',
-					erros: { consentimento: validarCadastro({ ...valores, consentimento: false }, quem).consentimento },
-				})
-				return
-			}
-			if (codigo === 'CORRETOR_INVALIDO') {
-				setEstado({
-					tipo: 'invalido',
-					erros: {
-						corretorId: {
-							mensagem: 'Esse corretor não está mais ativo. Escolha outro.',
-							pendencia: 'Corretor inativo',
-						},
-					},
+					erros: { consentimento: validarCadastro({ ...valores, consentimento: false }).consentimento },
 				})
 				return
 			}
@@ -228,9 +186,7 @@ export function NovoClienteConectada({ iniciais, quem }: { iniciais: string; que
 	return (
 		<NovoCliente
 			iniciais={iniciais}
-			quem={quem}
 			valores={valores}
-			corretores={corretores}
 			estado={estado}
 			erro={erro}
 			aoMudar={mudar}

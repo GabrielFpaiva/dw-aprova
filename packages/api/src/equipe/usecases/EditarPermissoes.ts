@@ -1,13 +1,13 @@
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { garantirQueNaoEOUltimoAdmin } from './DesativarUsuario'
+import { garantirQueNaoEOUltimoDono } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
@@ -32,24 +32,40 @@ export class EditarPermissoes extends Handler<
 > {
 	readonly name = 'editar_permissoes'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = EditarPermissoesInputSchema
 	readonly outputSchema = EditarPermissoesOutputSchema
 
-	constructor(private readonly usuarioRepository: UsuarioRepository) {
+	constructor(
+		private readonly usuarioRepository: UsuarioRepository,
+		private readonly carteira: CarteiraDoCorretor,
+	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const alvo = await this.usuarioRepository.findById(input.id, transaction)
+			/** Travado: a saída ou a troca de papel espera uma transferência em andamento, e vê a carteira. */
+			const alvo = await this.usuarioRepository.findByIdTravado(input.id, transaction)
 			if (!alvo) {
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
-			/** Rebaixar o último administrador deixa a equipe sem administração, igual a desativá-lo. */
-			if (input.papel !== Papel.ADMIN_GERAL) {
-				await garantirQueNaoEOUltimoAdmin(this.usuarioRepository, alvo, transaction)
+			/** Rebaixar o último Dono deixa a casa sem Dono, igual a desativá-lo. */
+			if (input.papel !== Papel.DONO) {
+				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
+			}
+
+			/**
+			 * Corretor que deixa de ser corretor não alcança mais a carteira, e ninguém mais a alcança
+			 * (plano da fase 2B, decisão 3): o Dono transfere antes (`POST /equipe/:id/carteira`).
+			 */
+			if (
+				alvo.papel === Papel.CORRETOR &&
+				input.papel !== Papel.CORRETOR &&
+				(await this.carteira.tamanho(alvo.id.value, transaction)) > 0
+			) {
+				throw new BaseError<ApplicationErrors>('CARTEIRA_NAO_VAZIA')
 			}
 
 			const de = alvo.papel

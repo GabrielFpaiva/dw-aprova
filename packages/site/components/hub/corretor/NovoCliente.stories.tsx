@@ -8,22 +8,28 @@ const meta: Meta<typeof NovoCliente> = {
 	parameters: { layout: 'fullscreen' },
 	args: {
 		iniciais: 'MS',
-		quem: 'CORRETOR',
 		valores: {
 			nome: 'Ana Paula Santos',
 			cpf: '312.884.705-19',
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail.com',
-			corretorId: '',
 			consentimento: false,
 		},
-		corretores: [],
 		estado: { tipo: 'formulario' },
 	},
 }
 export default meta
 
 type Story = StoryObj<typeof NovoCliente>
+
+/** Depois de enviado, a caixa aparece marcada: só se envia com ela. */
+const ENVIADO = {
+	nome: 'Ana Paula Santos',
+	cpf: '312.884.705-19',
+	telefone: '(83) 9 9912-4477',
+	email: 'ana.paula.santos@gmail.com',
+	consentimento: true,
+}
 
 export const B14NovoCliente: Story = {
 	name: 'B14 · Novo cliente',
@@ -33,15 +39,72 @@ export const B14NovoCliente: Story = {
 export const B15ClienteCriadoEBloqueado: Story = {
 	name: 'B15 · Cliente criado e bloqueado',
 	parameters: { fidelity: { pen: 'TpWaq', kind: 'screens' } },
+	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'BLOQUEADO' } },
+}
+
+/*
+ * Os outros estados da A14, na tela do corretor. O pen só os desenhou na versão do admin (A14.1 a
+ * A14.6), que saiu na fase 2E: ficam sem régua de fidelidade até o pen redesenhá-los para a B14.
+ */
+
+export const CpfJaCadastrado: Story = {
+	name: 'B14 · CPF já cadastrado na sua carteira',
+	args: {
+		valores: ENVIADO,
+		estado: {
+			tipo: 'cpf-existente',
+			existente: {
+				nome: 'Ana Paula Santos',
+				detalhe: '312.884.705-19 · carteira de Marina Souza',
+				quando: 'Cadastrado em 04/03/2026',
+				resumo: '1 negociação ativa · 2 interesses',
+				etapa: 'Em negociação',
+			},
+		},
+	},
+}
+
+export const ErroDeValidacao: Story = {
+	name: 'B14 · Erro de validação',
 	args: {
 		valores: {
 			nome: 'Ana Paula Santos',
-			cpf: '312.884.705-19',
+			cpf: '312.884.705-1',
 			telefone: '(83) 9 9912-4477',
-			email: 'ana.paula.santos@gmail.com',
-			corretorId: '',
-			consentimento: true,
+			email: 'ana.paula.santos@gmail',
+			consentimento: false,
 		},
-		estado: { tipo: 'criado', credito: 'BLOQUEADO' },
+		estado: {
+			tipo: 'invalido',
+			erros: {
+				cpf: { mensagem: 'CPF incompleto. Confira os 11 dígitos.', pendencia: 'Faltou um dígito' },
+				email: { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' },
+				consentimento: {
+					mensagem: 'Confirme que a pessoa autorizou a consulta do CPF.',
+					pendencia: 'Falta confirmar',
+				},
+			},
+		},
 	},
+}
+
+export const CriandoCliente: Story = {
+	name: 'B14 · Criando cliente',
+	args: { valores: ENVIADO, estado: { tipo: 'criando' } },
+}
+
+export const ClienteCriado: Story = {
+	name: 'B14 · Cliente criado e liberado',
+	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'LIBERADO' } },
+}
+
+/** Sem bureau configurado: o cliente nasce sem consulta, e a tela não tem linha de crédito. */
+export const SemBureau: Story = {
+	name: 'B14 · Cliente criado sem consulta (bureau desligado)',
+	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: null } },
+}
+
+export const ConsultaSemResposta: Story = {
+	name: 'B14 · Consulta sem resposta',
+	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'FALHOU' } },
 }

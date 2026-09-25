@@ -35,7 +35,7 @@ export class DevolverDocumento extends Handler<
 > {
 	readonly name = 'devolver_documento'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRESPONDENTE] as const
 	readonly inputSchema = DevolverDocumentoInputSchema
 	readonly outputSchema = DevolverDocumentoOutputSchema
 

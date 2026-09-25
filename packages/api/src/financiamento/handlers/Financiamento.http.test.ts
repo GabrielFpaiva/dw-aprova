@@ -9,9 +9,9 @@ import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
-	admin,
 	correspondente,
 	corretor,
+	dono,
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
@@ -148,7 +148,7 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
-		usuario = admin.usuario
+		usuario = dono.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
 		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
@@ -173,11 +173,12 @@ describe('financiamento · HTTP e permissões', () => {
 			processos: [],
 		})
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(404)
-		usuario = admin.usuario
+		usuario = dono.usuario
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(200)
 		expect((await chamar('/processos-caixa')).body).toMatchObject({ processos: [{ id }] })
 	})
-	it('rota de pendências não é capturada por :id; admin lê mas não resolve', async () => {
+	/** Hub sem admin: pendências continuam só do corretor da carteira — o Dono não lê nem resolve (decisão 11). */
+	it('rota de pendências não é capturada por :id; o Dono não lê nem resolve', async () => {
 		const id = await abrir()
 		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
@@ -188,10 +189,8 @@ describe('financiamento · HTTP e permissões', () => {
 			recebidoEm: new Date(),
 		})
 		const retornoId = (r.body as { id: string }).id
-		usuario = admin.usuario
-		expect((await chamar('/processos-caixa/pendencias')).body).toMatchObject({
-			pendencias: [{ id: retornoId }],
-		})
+		usuario = dono.usuario
+		expect((await chamar('/processos-caixa/pendencias')).status).toBe(403)
 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
 			403,
 		)
@@ -263,13 +262,13 @@ describe('financiamento · HTTP e permissões', () => {
 			RegistrarRetorno: [Papel.CORRESPONDENTE],
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			ListarProcessos: [Papel.CORRESPONDENTE, Papel.ADMIN_GERAL],
-			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09). */
-			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL],
-			ListarPendencias: [Papel.CORRETOR, Papel.ADMIN_GERAL],
+			ListarProcessos: [Papel.CORRESPONDENTE, Papel.DONO],
+			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Dono lê tudo. */
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
+			ListarPendencias: [Papel.CORRETOR],
 			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE],
 			LerPdfDaSimulacao: [Papel.CORRESPONDENTE],
-			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL],
+			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			if (!('name' in entry.instance)) continue

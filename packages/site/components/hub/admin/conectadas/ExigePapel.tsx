@@ -3,11 +3,16 @@
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useEffect } from 'react'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
+import { AreasDoPapel } from '../../areasDoPapel'
+import { AREAS_DO_DONO } from '../../Navbar'
 
 /**
  * O guard de papel por rota que o layout `(protegido)` deixou para quando houvesse rota com
  * papel mínimo: segue o contrato de `sem-permissao/page.tsx` (`?pagina=…&exigido=…`). A API
  * recusa do mesmo jeito; isto só evita pintar uma tela que vai responder 403.
+ *
+ * Para o Dono, põe o menu dele em `AreasDoPapel`: as telas do admin que ele abre desenham o menu do
+ * admin, com Leads, Negociações e Financiamentos, que ele não abre.
  */
 export function ExigePapel({
 	papeis,
@@ -29,5 +34,10 @@ export function ExigePapel({
 		}
 	}, [carregando, permitido, pagina, papeis, router])
 
-	return permitido && perfil ? children(iniciais, perfil) : null
+	if (!permitido || !perfil) return null
+	return (
+		<AreasDoPapel.Provider value={perfil.papel === 'DONO' ? AREAS_DO_DONO : undefined}>
+			{children(iniciais, perfil)}
+		</AreasDoPapel.Provider>
+	)
 }

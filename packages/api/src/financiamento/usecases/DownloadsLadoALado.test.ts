@@ -29,7 +29,7 @@ const CLIENTE = id()
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRETOR } }
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
-const admin = { usuario: { id: id(), email: 'a@dw.com', papel: Papel.ADMIN_GERAL } }
+const dono = { usuario: { id: id(), email: 'dono@dw.com', papel: Papel.DONO } }
 
 /**
  * **Dois caminhos de download, diferentes de propósito** (decisão de 23/09, spec da simulação por
@@ -153,8 +153,8 @@ describe('os dois downloads, lado a lado', () => {
 	})
 
 	describe('quem baixa o PDF da simulação', () => {
-		it('o corretor, o correspondente e o administrador da negociação', async () => {
-			for (const quem of [corretor, correspondente, admin])
+		it('o corretor, o correspondente e o Dono', async () => {
+			for (const quem of [corretor, correspondente, dono])
 				expect((await baixarSimulacao(quem)).bytes).toEqual(PDF_MINIMO)
 		})
 		it('o corretor de outra negociação recebe o mesmo não-encontrado de um id que não existe, nunca 403', async () => {

@@ -11,7 +11,7 @@ import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, truncar } from '@test/support'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { AvancarEtapa, ListarNegociacoes, ObterMinhaNegociacao, ObterNegociacao } from './index'
 
@@ -80,17 +80,21 @@ describe('negociacao · usecases', () => {
 		)
 
 	/** Decisão 14 do plano da 1D: só a sinalização "documentação anexada" leva ao financiamento. */
-	it('a rota comercial não leva ao financiamento, nem pelo corretor nem pelo administrador, e nada muda', async () => {
-		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
-
-		for (const ctx of [corretor, admin]) {
-			const erro = await erroDe(avancar(ctx))
-			expect(erro.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
-		}
+	it('a rota comercial não leva ao financiamento, e nada muda', async () => {
+		const erro = await erroDe(avancar())
+		expect(erro.code).toBe('FINANCIAMENTO_SO_PELA_SINALIZACAO')
 
 		expect((await negociacoes.findById(negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		expect(await eventosDe('avancar_etapa')).toHaveLength(0)
+	})
+
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não avança etapa', async () => {
+		const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+
+		const erro = await erroDe(avancar(dono))
+		expect(erro.code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('pelo financiamento, avança para o financiamento sem mexer na unidade', async () => {
@@ -169,16 +173,16 @@ describe('negociacao · usecases', () => {
 		expect(erro.code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
 	})
 
-	/** Decisão 9 do plano da 1D: o administrador geral não opera o financiamento. */
-	it('pelo financiamento, o administrador geral não avança mais', async () => {
+	/** Decisão 9 do plano da 1D: quem vê tudo não opera o financiamento — hoje, o Dono. */
+	it('pelo financiamento, o Dono não avança', async () => {
 		await levarAoFinanciamento()
-		const admin = { usuario: { id: OUTRO_CORRETOR, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+		const dono = { usuario: { id: OUTRO_CORRETOR, email: 'dono@dw.com', papel: Papel.DONO } }
 
 		const erro = await erroDe(
 			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 				negociacaoId,
 				EtapaNegociacao.CONTRATO_ASSINADO,
-				admin,
+				dono,
 			),
 		)
 

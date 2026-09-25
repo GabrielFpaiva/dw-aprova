@@ -36,7 +36,7 @@ export const EstoquePorEmpreendimentoOutputSchema = z.object({
 	),
 })
 
-/** A09 · Imóveis: o estoque por empreendimento. Também o perfil do estoque (ADMIN_IMOVEIS). */
+/** A09 · Imóveis: o estoque por empreendimento. Também o perfil do estoque do Dono. */
 @injectable()
 export class EstoquePorEmpreendimento extends Handler<
 	typeof EstoquePorEmpreendimentoInputSchema,
@@ -45,10 +45,10 @@ export class EstoquePorEmpreendimento extends Handler<
 	readonly name = 'hub_estoque_por_empreendimento'
 	readonly auditoria = 'somente-leitura'
 	/**
-	 * O corretor lê o estoque (B10), mas só lê: quem bloqueia e libera unidade é o administrador
-	 * de imóveis, e esses usecases recusam o papel dele na porta deles.
+	 * O corretor lê o estoque (B10), mas só lê: quem bloqueia e libera unidade é o Dono, e
+	 * esses usecases recusam o papel dele na porta deles.
 	 */
-	override readonly papeis = [Papel.ADMIN_GERAL, Papel.ADMIN_IMOVEIS, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
 	readonly inputSchema = EstoquePorEmpreendimentoInputSchema
 	readonly outputSchema = EstoquePorEmpreendimentoOutputSchema
 

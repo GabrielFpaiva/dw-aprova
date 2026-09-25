@@ -23,14 +23,15 @@ import {
 import { erroDe } from '@test/support/erro'
 import { DetalheDoCliente } from './DetalheDoCliente'
 
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
 
 describe('hub · A04 cliente, jornada única', () => {
 	let bed: TestBed
-	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, admin)
+	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })

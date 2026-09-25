@@ -14,7 +14,7 @@ const Output = z.object({ pendencias: z.array(RetornoOutput) })
 export class ListarPendencias extends Handler<typeof Input, typeof Output> {
 	readonly name = 'listar_pendencias'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(private readonly retornos: RetornoCaixaRepository) {

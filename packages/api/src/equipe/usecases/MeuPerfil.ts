@@ -24,7 +24,7 @@ export const MeuPerfilOutputSchema = z.object({
  *
  * Sem `papeis`: qualquer papel interno pode chamar por si mesmo — é o próprio conceito da
  * tela, não uma exceção a ele. `ListarEquipe` continua sendo a única fonte de perfil alheio,
- * e continua `ADMIN_GERAL`.
+ * e continua do Dono.
  *
  * A entrada é vazia de propósito: "eu" vem só de `ctx.usuario.id`, nunca de um campo que
  * alguém pudesse preencher com o id de outra pessoa.

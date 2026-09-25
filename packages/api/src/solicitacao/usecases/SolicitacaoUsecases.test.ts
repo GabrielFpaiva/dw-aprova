@@ -34,7 +34,7 @@ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.DONO } }
 
 /**
  * Desde a fase 1A da spec `2026-09-23-hub-sem-admin-design.md`, troca e cancelamento são ação

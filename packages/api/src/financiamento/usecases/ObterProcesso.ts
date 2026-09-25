@@ -23,9 +23,10 @@ export class ObterProcesso extends Handler<typeof Input, typeof Output> {
 	readonly auditoria = 'somente-leitura'
 	/**
 	 * O corretor alcança os processos das negociações dele, para ver a simulação e o PDF (Gabriel, 23/09).
-	 * Fora do recorte, `carregarProcesso` responde `PROCESSO_NAO_ENCONTRADO`, nunca 403.
+	 * Fora do recorte, `carregarProcesso` responde `PROCESSO_NAO_ENCONTRADO`, nunca 403. O Dono vê
+	 * todos, só leitura (Hub sem admin, decisão 11).
 	 */
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

@@ -13,7 +13,7 @@ import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, truncar } from '@test/support'
+import { ADMIN_ID, eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { ConfirmarAnexo, IniciarAnexo } from './index'
 
@@ -25,6 +25,8 @@ const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const intruso = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 
 const entrada = (tipo = TipoDocumento.COMPROVANTE_RESIDENCIA) => ({
 	tipo,
@@ -227,6 +229,12 @@ describe('anexo de documento', () => {
 	it('corretor de outra negociação não anexa', async () => {
 		const { error } = await tryCatchAsync(() => iniciar(intruso))
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+	})
+
+	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+	it('o Dono não inicia anexo', async () => {
+		const { error } = await tryCatchAsync(() => iniciar(dono))
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('recusa tipo fora do checklist do processo', async () => {

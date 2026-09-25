@@ -24,7 +24,7 @@ const Output = z.object({
 
 /**
  * O PDF da simulação, para abrir ou baixar: o corretor mostra ao cliente, o correspondente e o
- * administrador conferem.
+ * Dono conferem.
  *
  * 🔴 **Este download NÃO segue o ritual do C07, de propósito.** Decisão de 23/09 (spec da simulação
  * por PDF, decisão 9; fluxo do correspondente, F:69-76), entre três opções: "aberto para quem
@@ -45,7 +45,7 @@ const Output = z.object({
 export class BaixarPdfDaSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'baixar_pdf_da_simulacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

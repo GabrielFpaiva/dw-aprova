@@ -5,9 +5,6 @@ export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
 	consentimento: boolean
 }
 
-/** Quem cadastra: o administrador escolhe o corretor; o corretor cadastra na própria carteira (B14). */
-export type QuemCadastra = 'ADMIN_GERAL' | 'CORRETOR'
-
 export function somenteDigitos(valor: string): string {
 	return valor.replace(/\D/g, '')
 }
@@ -48,10 +45,7 @@ function cpfConfere(digitos: string): boolean {
  * Onde o pen escreveu a mensagem (CPF incompleto, e-mail sem domínio), é a dele. A API confere de
  * novo — isto só evita mandar o que ela vai recusar.
  */
-export function validarCadastro(
-	v: ValoresDoCadastro,
-	quem: QuemCadastra = 'ADMIN_GERAL',
-): Partial<Record<CampoComErro, ErroDoCampo>> {
+export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoComErro, ErroDoCampo>> {
 	const erros: Partial<Record<CampoComErro, ErroDoCampo>> = {}
 
 	if (v.nome.trim().length < 2)
@@ -80,9 +74,6 @@ export function validarCadastro(
 	else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
 		erros.email = { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' }
 
-	if (quem === 'ADMIN_GERAL' && !v.corretorId)
-		erros.corretorId = { mensagem: 'Escolha o corretor responsável.', pendencia: 'Sem corretor' }
-
 	/**
 	 * Obrigatória sempre, com ou sem bureau configurado: a API só a exige com o Serasa ligado
 	 * (`CONSENTIMENTO_OBRIGATORIO`), mas a spec de crédito deixa a exigência deixar de depender do
@@ -98,16 +89,15 @@ export function validarCadastro(
 }
 
 /**
- * O corpo do `POST /clientes`, sem máscara. O corretor não manda `corretorId`: a API pega o dele do
- * login, e recusa um de outra carteira.
+ * O corpo do `POST /clientes`, sem máscara. Sem `corretorId`: só o corretor cadastra, e a API pega o
+ * dele do login.
  */
-export function corpoDoCadastro(v: ValoresDoCadastro, quem: QuemCadastra) {
+export function corpoDoCadastro(v: ValoresDoCadastro) {
 	return {
 		nome: v.nome.trim(),
 		cpf: somenteDigitos(v.cpf),
 		telefone: somenteDigitos(v.telefone),
 		email: v.email.trim(),
-		...(quem === 'ADMIN_GERAL' ? { corretorId: v.corretorId } : {}),
 		consentimento: true as const,
 	}
 }

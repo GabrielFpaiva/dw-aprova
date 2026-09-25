@@ -67,7 +67,7 @@ export class ConvidarUsuario extends Handler<
 > {
 	readonly name = 'convidar_usuario'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = ConvidarUsuarioInputSchema
 	readonly outputSchema = ConvidarUsuarioOutputSchema
 

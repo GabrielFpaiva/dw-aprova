@@ -2,13 +2,13 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
-import { UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { DesativarUsuario, EditarPermissoes } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { criarCliente, eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
 
 const como = (id: string, papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'quem@dwimoveisjp.com.br', papel },
@@ -48,11 +48,11 @@ describe('administração da equipe', () => {
 		await testBed.destroy()
 	})
 
-	it('o administrador desativa alguém da equipe', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
+	it('o Dono desativa alguém da equipe', async () => {
+		const admin = await criar(Papel.DONO, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
-		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
+		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
 		expect((await eventosDe('desativar_usuario'))[0]).toMatchObject({
@@ -62,21 +62,21 @@ describe('administração da equipe', () => {
 	})
 
 	it('e reativa', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
+		const admin = await criar(Papel.DONO, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
-		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
+		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
 
-		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.ADMIN_GERAL))
+		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.DONO))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
 	})
 
-	it('ninguém se desativa: o administrador ficaria trancado do lado de fora', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
-		await criar(Papel.ADMIN_GERAL, 'outro')
+	it('ninguém se desativa: o Dono ficaria trancado do lado de fora', async () => {
+		const admin = await criar(Papel.DONO, 'admin')
+		await criar(Papel.DONO, 'outro')
 
 		const { error } = await tryCatchAsync(() =>
-			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL)),
+			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.DONO)),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_PODE_DESATIVAR_A_SI_MESMO')
@@ -84,51 +84,51 @@ describe('administração da equipe', () => {
 	})
 
 	/**
-	 * Quando resta um administrador ativo, quem tenta desativá-lo é necessariamente ele
-	 * mesmo — qualquer outro ator administrador seria um segundo ativo. Por isso a resposta
-	 * aqui é `NAO_PODE_DESATIVAR_A_SI_MESMO`, e não `ULTIMO_ADMIN_GERAL`: as duas regras
+	 * Quando resta um Dono ativo, quem tenta desativá-lo é necessariamente ele
+	 * mesmo — qualquer outro Dono seria um segundo ativo. Por isso a resposta
+	 * aqui é `NAO_PODE_DESATIVAR_A_SI_MESMO`, e não `ULTIMO_DONO`: as duas regras
 	 * protegem o mesmo estado, e a de si mesmo é verificada primeiro.
 	 */
-	it('o último administrador ativo não consegue sair, e a equipe não fica sem administração', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
-		const unico = await criar(Papel.ADMIN_GERAL, 'unico')
-		await desativar.execute({ id: unico.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
+	it('o último Dono ativo não consegue sair, e a casa não fica sem Dono', async () => {
+		const admin = await criar(Papel.DONO, 'admin')
+		const unico = await criar(Papel.DONO, 'unico')
+		await desativar.execute({ id: unico.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
 
 		const { error } = await tryCatchAsync(() =>
-			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL)),
+			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.DONO)),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_PODE_DESATIVAR_A_SI_MESMO')
 		expect((await usuarios.findById(admin.id.value))?.ativo).toBe(true)
 	})
 
-	it('com dois administradores ativos, um deles pode ser desativado', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
-		const outro = await criar(Papel.ADMIN_GERAL, 'outro')
+	it('com dois Donos ativos, um deles pode ser desativado', async () => {
+		const admin = await criar(Papel.DONO, 'admin')
+		const outro = await criar(Papel.DONO, 'outro')
 
-		await desativar.execute({ id: outro.id.value, ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL))
+		await desativar.execute({ id: outro.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
 
 		expect((await usuarios.findById(outro.id.value))?.ativo).toBe(false)
 	})
 
-	it('rebaixar o último administrador geral tem o mesmo efeito, e a mesma recusa', async () => {
-		const unico = await criar(Papel.ADMIN_GERAL, 'unico')
+	it('rebaixar o último Dono tem o mesmo efeito, e a mesma recusa', async () => {
+		const unico = await criar(Papel.DONO, 'unico')
 
 		const { error } = await tryCatchAsync(() =>
-			editar.execute({ id: unico.id.value, papel: Papel.CORRETOR }, como(unico.id.value, Papel.ADMIN_GERAL)),
+			editar.execute({ id: unico.id.value, papel: Papel.CORRETOR }, como(unico.id.value, Papel.DONO)),
 		)
 
-		expect((error as BaseError).code).toBe('ULTIMO_ADMIN_GERAL')
-		expect((await usuarios.findById(unico.id.value))?.papel).toBe(Papel.ADMIN_GERAL)
+		expect((error as BaseError).code).toBe('ULTIMO_DONO')
+		expect((await usuarios.findById(unico.id.value))?.papel).toBe(Papel.DONO)
 	})
 
-	it('troca o papel de quem não é o último administrador', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
+	it('troca o papel de quem não é o último Dono', async () => {
+		const admin = await criar(Papel.DONO, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
 		await editar.execute(
 			{ id: corretor.id.value, papel: Papel.CORRESPONDENTE },
-			como(admin.id.value, Papel.ADMIN_GERAL),
+			como(admin.id.value, Papel.DONO),
 		)
 
 		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
@@ -140,34 +140,30 @@ describe('administração da equipe', () => {
 	})
 
 	it('trocar de papel não devolve nem retira o código do corretor', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
+		const admin = await criar(Papel.DONO, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 		const codigo = corretor.codigoCorretor?.value
 
-		await editar.execute(
-			{ id: corretor.id.value, papel: Papel.ADMIN_IMOVEIS },
-			como(admin.id.value, Papel.ADMIN_GERAL),
-		)
+		await editar.execute({ id: corretor.id.value, papel: Papel.DONO }, como(admin.id.value, Papel.DONO))
 
 		expect((await usuarios.findById(corretor.id.value))?.codigoCorretor?.value).toBe(codigo)
 	})
 
 	it('recusa quem não existe', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
+		const admin = await criar(Papel.DONO, 'admin')
 
 		const { error } = await tryCatchAsync(() =>
-			desativar.execute({ id: randomUUID(), ativo: false }, como(admin.id.value, Papel.ADMIN_GERAL)),
+			desativar.execute({ id: randomUUID(), ativo: false }, como(admin.id.value, Papel.DONO)),
 		)
 
 		expect((error as BaseError).code).toBe('USUARIO_NAO_ENCONTRADO')
 	})
 
-	/** `ADMIN_IMOVEIS` cuida do estoque. Não é administrador de gente. */
-	it('só o administrador geral administra pessoas', async () => {
-		const admin = await criar(Papel.ADMIN_GERAL, 'admin')
+	it('só o Dono administra pessoas', async () => {
+		const admin = await criar(Papel.DONO, 'admin')
 		const alvo = await criar(Papel.CORRETOR, 'alvo')
 
-		for (const papel of [Papel.ADMIN_IMOVEIS, Papel.CORRETOR, Papel.CORRESPONDENTE]) {
+		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const negado = await tryCatchAsync(() =>
 				editar.execute({ id: alvo.id.value, papel: Papel.CORRESPONDENTE }, como(admin.id.value, papel)),
 			)
@@ -178,5 +174,88 @@ describe('administração da equipe', () => {
 			)
 			expect((tambemNegado.error as BaseError).code).toBe('NAO_AUTORIZADO')
 		}
+	})
+
+	/** Spec do Hub sem admin: nenhuma carteira fica presa a uma conta inativa (fase 2B). */
+	describe('corretor com carteira', () => {
+		const carteira = () => testBed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor)
+
+		it('desativar sem destino é recusado, e nada muda', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute({ id: corretor.id.value, ativo: false }, como(dono.id.value, Papel.DONO)),
+			)
+
+			expect((error as BaseError).code).toBe('CARTEIRA_SEM_DESTINO')
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
+			expect(await carteira().tamanho(corretor.id.value)).toBe(1)
+		})
+
+		it('com destino, a carteira muda inteira e a conta fica inativa, na mesma ação', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			const destino = await criar(Papel.CORRETOR, 'destino')
+			await criarCliente({ corretorId: corretor.id.value })
+			await criarCliente({ corretorId: corretor.id.value })
+
+			await desativar.execute(
+				{ id: corretor.id.value, ativo: false, destinoId: destino.id.value },
+				como(dono.id.value, Papel.DONO),
+			)
+
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
+			expect(await carteira().tamanho(corretor.id.value)).toBe(0)
+			expect(await carteira().tamanho(destino.id.value)).toBe(2)
+			expect((await eventosDe('desativar_usuario'))[0]?.dados).toMatchObject({
+				ativo: false,
+				destinoId: destino.id.value,
+			})
+		})
+
+		it('destino inválido recusa a desativação inteira', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute(
+					{ id: corretor.id.value, ativo: false, destinoId: correspondente.id.value },
+					como(dono.id.value, Papel.DONO),
+				),
+			)
+
+			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
+		})
+
+		it('corretor sem carteira desativa sem destino', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+
+			await desativar.execute({ id: corretor.id.value, ativo: false }, como(dono.id.value, Papel.DONO))
+
+			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
+		})
+
+		/** Trocar o papel deixaria a carteira com quem não é mais corretor e não alcança nada dela. */
+		it('rebaixar corretor com carteira é recusado: primeiro a transferência', async () => {
+			const dono = await criar(Papel.DONO, 'dono')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			await criarCliente({ corretorId: corretor.id.value })
+
+			const { error } = await tryCatchAsync(() =>
+				editar.execute(
+					{ id: corretor.id.value, papel: Papel.CORRESPONDENTE },
+					como(dono.id.value, Papel.DONO),
+				),
+			)
+
+			expect((error as BaseError).code).toBe('CARTEIRA_NAO_VAZIA')
+			expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+		})
 	})
 })

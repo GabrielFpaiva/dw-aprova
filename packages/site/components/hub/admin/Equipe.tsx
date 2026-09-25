@@ -1,8 +1,10 @@
 import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import { NAVBAR_DO_DONO } from '../dono/navbar'
 import { Indicador } from '../Indicador'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -46,16 +48,24 @@ export interface EquipeProps {
 	pessoas: PessoaDaEquipe[]
 	aoTrocarAba?: (aba: AbaEquipe) => void
 	aoAgir?: (pessoaId: string, acaoId: string) => void
+	/**
+	 * A mesma tela vista pelo Dono (D03, Hznv4): o menu dele com Equipe em destaque, e a aba dos
+	 * administradores, que a API já conta como `DONO`, com o nome dele.
+	 */
+	doDono?: boolean
+	/** O diálogo de desativar e o aviso de erro, por cima da tela. */
+	sobreposicao?: ReactNode
 }
 
-/** A11 · Admin — equipe (JK41B). */
+/** A11 · Admin — equipe (JK41B); D03 · Dono (Hznv4). */
 export function Equipe(props: EquipeProps) {
 	return (
-		// O pen destaca "Visão geral" nesta tela, que não é item do menu — achado contra o pen,
-		// espelhado até o desenho decidir.
+		// O pen do admin destaca "Visão geral" nesta tela, que não é item do menu dele — achado contra
+		// o pen, espelhado até o desenho decidir. No menu do Dono, Equipe é item.
 		<TelaHub
 			navbar={{
-				ativa: 'visao-geral',
+				...(props.doDono ? NAVBAR_DO_DONO : {}),
+				ativa: props.doDono ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
 				acao: { rotulo: 'Convidar usuário', icone: UserPlus },
@@ -90,7 +100,11 @@ export function Equipe(props: EquipeProps) {
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaEquipe)}
-				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
+				abas={ABAS.map(aba => ({
+					...aba,
+					rotulo: props.doDono && aba.id === 'ADMINISTRADORES' ? 'Donos' : aba.rotulo,
+					contagem: props.contagem[aba.id],
+				}))}
 			>
 				<Busca placeholder="Buscar pessoa" largura={300} />
 			</Abas>
@@ -143,6 +157,7 @@ export function Equipe(props: EquipeProps) {
 					}))}
 				/>
 			</Painel>
+			{props.sobreposicao}
 		</TelaHub>
 	)
 }

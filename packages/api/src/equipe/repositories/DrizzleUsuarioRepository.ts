@@ -28,6 +28,16 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null> {
+		const [row] = await tx.select().from(usuarioTable).where(eq(usuarioTable.id, id)).limit(1).for('update')
+		return row ? toEntity(row) : null
+	}
+
+	async findByIdCompartilhado(id: string, tx: Transaction): Promise<Usuario | null> {
+		const [row] = await tx.select().from(usuarioTable).where(eq(usuarioTable.id, id)).limit(1).for('share')
+		return row ? toEntity(row) : null
+	}
+
 	async findByEmail(email: string, tx?: Transaction): Promise<Usuario | null> {
 		const [row] = await (tx ?? db).select().from(usuarioTable).where(eq(usuarioTable.email, email)).limit(1)
 		return row ? toEntity(row) : null
@@ -54,6 +64,15 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return rows.map(toEntity)
 	}
 
+	async findCorretoresAtivos(tx?: Transaction): Promise<Usuario[]> {
+		const rows = await (tx ?? db)
+			.select()
+			.from(usuarioTable)
+			.where(and(eq(usuarioTable.papel, Papel.CORRETOR), eq(usuarioTable.ativo, true)))
+			.orderBy(asc(usuarioTable.id))
+		return rows.map(toEntity)
+	}
+
 	async findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]> {
 		const rows = await (tx ?? db)
 			.select()
@@ -70,15 +89,15 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 	}
 
 	/**
-	 * `for update` nas linhas dos administradores ativos. A segunda transação que pedir a
+	 * `for update` nas linhas dos Donos ativos. A segunda transação que pedir a
 	 * mesma contagem espera esta terminar, e então lê o número já com a saída aplicada — que
 	 * é a diferença entre recusar a desativação do último e ficar sem nenhum.
 	 */
-	async travarAdminsGeraisAtivos(tx: Transaction): Promise<string[]> {
+	async travarDonosAtivos(tx: Transaction): Promise<string[]> {
 		const rows = await tx
 			.select({ id: usuarioTable.id })
 			.from(usuarioTable)
-			.where(and(eq(usuarioTable.papel, Papel.ADMIN_GERAL), eq(usuarioTable.ativo, true)))
+			.where(and(eq(usuarioTable.papel, Papel.DONO), eq(usuarioTable.ativo, true)))
 			.orderBy(asc(usuarioTable.id))
 			.for('update')
 		return rows.map(row => row.id)

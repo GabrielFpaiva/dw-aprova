@@ -14,7 +14,6 @@ const valido = {
 	cpf: '529.982.247-25',
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
-	corretorId: 'marina',
 	consentimento: true,
 }
 
@@ -50,11 +49,10 @@ describe('cadastro de cliente · validação da A14.2', () => {
 		expect(validarCadastro({ ...valido, telefone: '9 9912-4477' }).telefone?.pendencia).toBe('Faltam dígitos')
 	})
 
-	it('todos os campos são obrigatórios, corretor incluído', () => {
-		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', corretorId: '', consentimento: false }
+	it('todos os campos são obrigatórios', () => {
+		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', consentimento: false }
 		expect(Object.keys(validarCadastro(vazio)).sort()).toEqual([
 			'consentimento',
-			'corretorId',
 			'cpf',
 			'email',
 			'nome',
@@ -71,27 +69,18 @@ describe('cadastro de cliente · validação da A14.2', () => {
 		expect(Object.keys(erros)).toEqual(['cpf', 'email', 'consentimento'])
 		expect(erros.consentimento?.pendencia).toBe('Falta confirmar')
 	})
-
-	it('o corretor não escolhe responsável: cadastra na própria carteira', () => {
-		expect(validarCadastro({ ...valido, corretorId: '' }, 'CORRETOR')).toEqual({})
-	})
 })
 
 describe('cadastro de cliente · o corpo do POST /clientes', () => {
-	it('sem máscara, com o consentimento e o corretor escolhido pelo administrador', () => {
-		expect(corpoDoCadastro(valido, 'ADMIN_GERAL')).toEqual({
+	/** Sem `corretorId`: só o corretor cadastra, e a API pega o dele do login. */
+	it('sem máscara, com o consentimento, e sem corretor', () => {
+		expect(corpoDoCadastro(valido)).toEqual({
 			nome: 'Ana Paula Santos',
 			cpf: '52998224725',
 			telefone: '83999124477',
 			email: 'ana.paula.santos@gmail.com',
-			corretorId: 'marina',
 			consentimento: true,
 		})
-	})
-
-	/** A API recusa corretor de outra carteira (`CORRETOR_DE_OUTRA_CARTEIRA`) e pega o dele do login. */
-	it('o corretor não manda corretorId', () => {
-		expect(corpoDoCadastro({ ...valido, corretorId: 'marina' }, 'CORRETOR')).not.toHaveProperty('corretorId')
 	})
 })
 

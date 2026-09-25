@@ -65,8 +65,8 @@ describe('ObterCliente', () => {
 		expect(cliente.cpf).toBe(CPF_A)
 	})
 
-	it('o administrador geral alcança qualquer um', async () => {
-		const cliente = await obterCliente.execute({ id: clienteId }, como(Papel.ADMIN_GERAL))
+	it('o Dono alcança qualquer um', async () => {
+		const cliente = await obterCliente.execute({ id: clienteId }, como(Papel.DONO))
 
 		expect(cliente.id).toBe(clienteId)
 	})
@@ -139,7 +139,7 @@ describe('ObterCliente', () => {
 
 	it('id que não existe dá o mesmo erro', async () => {
 		const { error } = await tryCatchAsync(() =>
-			obterCliente.execute({ id: '00000000-0000-4000-8000-000000000000' }, como(Papel.ADMIN_GERAL)),
+			obterCliente.execute({ id: '00000000-0000-4000-8000-000000000000' }, como(Papel.DONO)),
 		)
 
 		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')

@@ -33,14 +33,6 @@
 		],
 		"admin": [
 			{
-				"node": "MiSwS",
-				"label": "A01 · Visão geral"
-			},
-			{
-				"node": "lQNyh",
-				"label": "A02 · Leads para recuperar"
-			},
-			{
 				"node": "pfG6f",
 				"label": "A03 · Clientes"
 			},
@@ -49,20 +41,8 @@
 				"label": "A04 · Cliente (jornada única)"
 			},
 			{
-				"node": "X7RdJC",
-				"label": "A05 · Negociações"
-			},
-			{
-				"node": "BPjFE",
-				"label": "A06 · Negociação (detalhe)"
-			},
-			{
 				"node": "s1u8HC",
 				"label": "A07 · Financiamentos"
-			},
-			{
-				"node": "wv05h",
-				"label": "A08 · Processo Caixa (detalhe)"
 			},
 			{
 				"node": "P3K8d",
@@ -81,36 +61,8 @@
 				"label": "A12 · Auditoria"
 			},
 			{
-				"node": "CBEL2",
-				"label": "A14 · Criar novo cliente"
-			},
-			{
-				"node": "e5KXjt",
-				"label": "A14.1 · CPF já cadastrado"
-			},
-			{
-				"node": "aQuJt",
-				"label": "A14.2 · Erro de validação"
-			},
-			{
-				"node": "Gaig5",
-				"label": "A14.3 · Cliente criado e liberado"
-			},
-			{
-				"node": "u4qiOd",
-				"label": "A14.4 · Criando cliente"
-			},
-			{
 				"node": "RbIGx",
 				"label": "G05 · Regras operacionais"
-			},
-			{
-				"node": "hFTFk",
-				"label": "A14.5 · Cliente criado e bloqueado"
-			},
-			{
-				"node": "XSMky",
-				"label": "A14.6 · Consulta sem resposta"
 			}
 		],
 		"corretor": [
@@ -295,6 +247,48 @@
 			{
 				"node": "ANxCt",
 				"label": "G04 · Alertas por e-mail"
+			}
+		],
+		"dono": [
+			{
+				"node": "GdHgq",
+				"label": "D01 · Visão geral"
+			},
+			{
+				"node": "zJlsH",
+				"label": "D01.1 · Visão geral (nada esperando)"
+			},
+			{
+				"node": "Vnnm7",
+				"label": "D02 · Menu do perfil"
+			},
+			{
+				"node": "Hznv4",
+				"label": "D03 · Equipe (A11)"
+			},
+			{
+				"node": "xjBPH",
+				"label": "D03.1 · Desativar corretor com carteira"
+			},
+			{
+				"node": "MPaej",
+				"label": "D03.2 · Destino da carteira recusado"
+			},
+			{
+				"node": "yr68K",
+				"label": "D04 · Clientes (A03)"
+			},
+			{
+				"node": "m4HQL",
+				"label": "D05 · Cliente (A04)"
+			},
+			{
+				"node": "xU4S6",
+				"label": "D06 · Negociação em contrato assinado (A06)"
+			},
+			{
+				"node": "R3Y4K",
+				"label": "D06.1 · Negociação só leitura (A06)"
 			}
 		]
 	}

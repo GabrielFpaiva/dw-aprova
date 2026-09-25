@@ -14,6 +14,7 @@ import { SHARED_REGISTRY } from '@shared/registry'
 import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
 import { eq } from 'drizzle-orm'
 import {
+	ADMIN_ID,
 	CLIENTE_ID,
 	CORRETOR_ID,
 	EMPREENDIMENTO_ID,
@@ -29,7 +30,8 @@ export const correspondente = {
 	usuario: { id: OUTRO_CORRETOR, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 export const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-export const admin = { usuario: { id: CORRETOR_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+/** Hub sem admin: o Dono vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
+export const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 /**
  * Uma simulação completa, como o correspondente salva depois de conferir a leitura do PDF. Valores
  * inventados: nada aqui vem do PDF real da reunião (spec da simulação por PDF, §11).

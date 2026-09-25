@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
+import {
+	destinosDaCarteira,
+	exigeDestino,
+	mensagemDoErroDaEquipe,
+	mensagemDoErroDaLiberacao,
+	pedeDestino,
+	prazoDoPedido,
+	subtituloDaVisaoGeral,
+} from './dono'
+
+describe('hub · prazo do pedido do titular (A15 e visão geral do Dono)', () => {
+	it('pausado, sem prazo, vencido, urgente e folgado', () => {
+		expect(prazoDoPedido({ diasRestantes: 2, pausado: true })).toEqual({
+			prazo: 'pausado',
+			tomDoPrazo: 'pausado',
+		})
+		expect(prazoDoPedido({ diasRestantes: null, pausado: false })).toEqual({ prazo: '—' })
+		expect(prazoDoPedido({ diasRestantes: -1, pausado: false })).toEqual({
+			prazo: 'vencido',
+			tomDoPrazo: 'urgente',
+		})
+		expect(prazoDoPedido({ diasRestantes: 0, pausado: false })).toEqual({
+			prazo: '0 d',
+			tomDoPrazo: 'urgente',
+		})
+		expect(prazoDoPedido({ diasRestantes: 3, pausado: false })).toEqual({
+			prazo: '3 d',
+			tomDoPrazo: 'urgente',
+		})
+		expect(prazoDoPedido({ diasRestantes: 4, pausado: false })).toEqual({ prazo: '4 d' })
+	})
+})
+
+describe('hub · subtítulo da visão geral do Dono', () => {
+	it('conta o que espera por ele, no singular e no plural', () => {
+		expect(subtituloDaVisaoGeral(0)).toBe('Nada espera por você')
+		expect(subtituloDaVisaoGeral(1)).toBe('1 pedido espera por você')
+		expect(subtituloDaVisaoGeral(6)).toBe('6 pedidos esperam por você')
+	})
+})
+
+const pessoa = (id: string, nome: string, papel: string, situacao: string, carga: number | null = 0) => ({
+	id,
+	nome,
+	papel,
+	situacao,
+	carga,
+})
+
+describe('hub · destino da carteira ao desativar um corretor (A11)', () => {
+	const equipe = [
+		pessoa('m', 'Marina Souza', 'CORRETOR', 'ATIVO', 32),
+		pessoa('d', 'Diego Barros', 'CORRETOR', 'SOBRECARREGADO', 27),
+		pessoa('c', 'Camila Rocha', 'CORRETOR', 'ATIVO', 4),
+		pessoa('p', 'Paulo Nunes', 'CORRETOR', 'CONVITE_PENDENTE', 0),
+		pessoa('x', 'Xavier Lima', 'CORRETOR', 'DESATIVADO', 0),
+		pessoa('r', 'Rodrigo Caldas', 'CORRESPONDENTE', 'ATIVO', 23),
+		pessoa('s', 'Sérgio Prado', 'DONO', 'ATIVO', null),
+	]
+
+	it('só corretores ativos, sem o próprio, em ordem de nome', () => {
+		expect(destinosDaCarteira(equipe, 'm')).toEqual([
+			{ valor: 'c', rotulo: 'Camila Rocha' },
+			{ valor: 'd', rotulo: 'Diego Barros' },
+		])
+	})
+
+	it('pede destino só a corretor com carteira', () => {
+		expect(exigeDestino(equipe[0])).toBe(true)
+		expect(exigeDestino(pessoa('z', 'Zé', 'CORRETOR', 'ATIVO', 0))).toBe(false)
+		expect(exigeDestino(equipe[5])).toBe(false)
+	})
+})
+
+describe('hub · texto do erro das ações da equipe (A11)', () => {
+	it('a carteira sem destino e o destino recusado, com o nome de quem foi escolhido', () => {
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'CARTEIRA_SEM_DESTINO'))).toBe(
+			'Escolha quem recebe a carteira antes de desativar.',
+		)
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'DESTINO_INVALIDO'), 'Diego Barros')).toBe(
+			'Diego Barros não é mais corretor ativo. Escolha outro corretor.',
+		)
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(
+			'O corretor escolhido não é mais corretor ativo. Escolha outro corretor.',
+		)
+	})
+
+	it('o último Dono, a si mesmo e o erro desconhecido', () => {
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(
+			'Este é o último Dono ativo. Convide outro Dono antes de desativá-lo.',
+		)
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'NAO_PODE_DESATIVAR_A_SI_MESMO'))).toBe(
+			'Você não pode desativar o próprio acesso.',
+		)
+		expect(mensagemDoErroDaEquipe(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})
+
+/**
+ * A A11 abre o diálogo de destino pela carga que a tela conhece (os clientes). A API exige destino
+ * pela carteira inteira (negociações, interesses e visitas também): quando as duas divergem, a
+ * recusa da API é o que abre o diálogo, em vez de um aviso sem saída.
+ */
+describe('hub · a recusa que pede o destino da carteira (A11)', () => {
+	it('CARTEIRA_SEM_DESTINO pede o destino; as outras recusas, não', () => {
+		expect(pedeDestino(new ErroDaApi(422, 'CARTEIRA_SEM_DESTINO'))).toBe(true)
+		expect(pedeDestino(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(false)
+		expect(pedeDestino(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(false)
+		expect(pedeDestino(new Error('rede'))).toBe(false)
+	})
+})
+
+describe('hub · texto da recusa ao decidir uma liberação de acesso (D01)', () => {
+	it('cada recusa da API tem o seu texto; o resto é a genérica', () => {
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(409, 'SOLICITACAO_JA_DECIDIDA'))).toBe(
+			'Este pedido já foi decidido.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(404, 'SOLICITACAO_NAO_ENCONTRADA'))).toBe(
+			'Este pedido não existe mais.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(404, 'NEGOCIACAO_NAO_ENCONTRADA'))).toBe(
+			'A negociação deste pedido não existe mais.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe(
+			'Escreva o motivo da recusa.',
+		)
+		expect(mensagemDoErroDaLiberacao(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})

@@ -8,7 +8,7 @@ import { NegociacaoDoCorretorConectada } from '@/components/hub/corretor/conecta
 export default function NegociacaoPage() {
 	const { id } = useParams<{ id: string }>()
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'CORRETOR']} pagina="Negociações">
+		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Negociações">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
 					<NegociacaoDoCorretorConectada id={id} iniciais={iniciais} />

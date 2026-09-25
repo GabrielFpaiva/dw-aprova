@@ -1,33 +1,48 @@
+'use client'
+
 import { Bell, Building2, type LucideIcon } from 'lucide-react'
+import { useContext } from 'react'
+import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
 import { Busca } from './Busca'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
-export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'negociacoes' | 'financiamentos' | 'imoveis'
+export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'financiamentos' | 'equipe' | 'imoveis'
 
 const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub' },
 	{ area: 'leads', rotulo: 'Leads', href: '/dwhub/leads' },
 	{ area: 'clientes', rotulo: 'Clientes', href: '/dwhub/clientes' },
-	{ area: 'negociacoes', rotulo: 'Negociações', href: '/dwhub/negociacoes' },
 	{ area: 'financiamentos', rotulo: 'Financiamentos', href: '/dwhub/financiamentos' },
+	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe' },
 	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
 ]
+
+/** O menu do administrador, o desenho original do C · Navbar: sem Equipe, que ele abria por fora. */
+const AREAS_DO_ADMIN: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'financiamentos', 'imoveis']
+
+/**
+ * O Dono vê, não opera o dia a dia (spec do Hub sem admin, "Telas › Dono"): Visão geral · Clientes ·
+ * Equipe · Imóveis (D01). Auditoria, configurações e pedidos do titular ficam no menu do perfil.
+ */
+export const AREAS_DO_DONO: AreaHub[] = ['visao-geral', 'clientes', 'equipe', 'imoveis']
 
 /** O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07). */
 export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'financiamentos']
 
 /**
  * O corretor vê tudo menos Financiamentos — o pen desliga esse item nas treze telas dele
- * (`Lv10o: { enabled: false }`). Quem conduz o processo na Caixa é o correspondente.
+ * (`Lv10o: { enabled: false }`). Quem conduz o processo na Caixa é o correspondente. Negociações
+ * também não: a lista era do admin (A05) e saiu com ele (fase 2E); o corretor chega à negociação
+ * pelo cliente, e as telas dela (B07, B08) destacam Clientes.
  */
-export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'negociacoes', 'imoveis']
+export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'imoveis']
 
 export interface NavbarProps {
 	/** Área em destaque no menu. Telas fora do menu (Equipe, Auditoria) não destacam nenhuma. */
 	ativa?: AreaHub
-	/** As áreas que o papel alcança; sem elas, o menu inteiro (o do administrador). */
+	/** As áreas que o papel alcança; sem elas, as do `AreasDoPapel` ou, fora dele, as do administrador. */
 	areas?: AreaHub[]
 	iniciais: string
 	/**
@@ -40,8 +55,11 @@ export interface NavbarProps {
 	/** Só para a story do menu aberto (cjkut): os itens e o menu já aberto. */
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
 	temNotificacao?: boolean
-	/** O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). */
-	acao: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
+	/**
+	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
+	 * oferece ação a quem só lê — o Dono vê, não opera.
+	 */
+	acao?: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
 }
 
 /** C · Navbar (b001Qn). */
@@ -55,7 +73,8 @@ export function Navbar({
 	temNotificacao = false,
 	acao,
 }: NavbarProps) {
-	const menu = areas ? MENU.filter(item => areas.includes(item.area)) : MENU
+	const doPapel = useContext(AreasDoPapel)
+	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	return (
 		<nav className="dwhub-navbar" data-slot="navbar" aria-label="Hub">
 			<a className="dwhub-navbar-marca" href="/dwhub">
@@ -88,9 +107,11 @@ export function Navbar({
 					<Bell size={19} />
 					{temNotificacao ? <span className="dwhub-notificacoes-marcador" /> : null}
 				</button>
-				<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
-					{acao.rotulo}
-				</Botao>
+				{acao ? (
+					<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
+						{acao.rotulo}
+					</Botao>
+				) : null}
 				<MenuDePerfil
 					iniciais={iniciais}
 					perfilHref={perfilHref}

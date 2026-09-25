@@ -1,6 +1,6 @@
 import type { DomainErrors } from '@equipe/errors'
 import { CodigoCorretor } from '@equipe/objects'
-import { Papel } from '@shared/auth'
+import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -103,7 +103,14 @@ export class Usuario extends AggregateRoot {
 		this.estaAtivo = false
 	}
 
+	/**
+	 * Só volta quem tem papel que o Hub reconhece. A migration 0036 deixa a conta inativa
+	 * `ADMIN_IMOVEIS` como estava; reativada assim, ela ficaria "ativa" e sem conseguir entrar.
+	 */
 	reativar(): void {
+		if (!(PAPEIS_INTERNOS as readonly Papel[]).includes(this.papelAtual)) {
+			throw new BaseError<DomainErrors>('PAPEL_SEM_USO', { papel: this.papelAtual })
+		}
 		this.estaAtivo = true
 	}
 

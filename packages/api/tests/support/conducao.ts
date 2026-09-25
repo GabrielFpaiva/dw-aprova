@@ -1,4 +1,3 @@
-import { PAPEL_DO_DONO } from '@conducao/papeis'
 import { Unidade } from '@estoque/entities'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { ProcessoCaixa } from '@financiamento/entities'
@@ -32,7 +31,7 @@ export const comoCorrespondente: ExecutionContext = {
 	usuario: { id: CONDUCAO.CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 export const comoDono: ExecutionContext = {
-	usuario: { id: CONDUCAO.DONO, email: 'dono@dw.com', papel: PAPEL_DO_DONO },
+	usuario: { id: CONDUCAO.DONO, email: 'dono@dw.com', papel: Papel.DONO },
 }
 
 /**

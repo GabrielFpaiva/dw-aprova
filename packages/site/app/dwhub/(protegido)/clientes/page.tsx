@@ -6,7 +6,7 @@ import { ClientesDoCorretorConectada } from '@/components/hub/corretor/conectada
 
 export default function ClientesPage() {
 	return (
-		<ExigePapel papeis={['ADMIN_GERAL', 'CORRESPONDENTE', 'CORRETOR']} pagina="Clientes">
+		<ExigePapel papeis={['DONO', 'CORRESPONDENTE', 'CORRETOR']} pagina="Clientes">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
 					<ClientesDoCorretorConectada iniciais={iniciais} />

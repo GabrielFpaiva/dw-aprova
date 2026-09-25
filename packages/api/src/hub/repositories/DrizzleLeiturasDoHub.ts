@@ -1,22 +1,12 @@
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
-import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
-import {
-	cliente,
-	ETAPAS_ENCERRADAS,
-	empreendimento,
-	eventoAuditoria,
-	lead,
-	negociacao,
-	solicitacao,
-	unidade,
-	usuario,
-} from '@shared/db/drizzle/schema'
-import { and, asc, count, eq, gte, inArray, lt, notExists, notInArray, type SQL, sql } from 'drizzle-orm'
+import { cliente, empreendimento, negociacao, solicitacao, unidade, usuario } from '@shared/db/drizzle/schema'
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
+import * as doDono from './DrizzleLeiturasDoDono'
 import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
@@ -25,30 +15,24 @@ import {
 	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
-	type AbaDeNegociacoes,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
 	type DecisaoPendenteLida,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoPedidoLido,
-	type DetalheDoProcessoLido,
 	type DisponibilidadeLida,
 	type DocumentoEmRevisaoLido,
 	type EquipeLida,
-	ESTADOS_DA_FILA,
 	ESTADOS_DE_UNIDADE,
 	type EstadoDeUnidade,
-	type EstadoNaFila,
 	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
-	type FilaDeLeadsLida,
 	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
 	LeiturasDoHub,
-	type ListaDeNegociacoesLida,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	type PassoLido,
@@ -57,13 +41,11 @@ import {
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
-	type VisaoGeralLida,
+	type VisaoGeralDoDonoLida,
 } from './LeiturasDoHub'
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
-
-const contar = (condicao: SQL) => sql<number>`count(*) filter (where ${condicao})`.mapWith(Number)
 
 /** "Vista Norte · T1 · 302" — o jeito como toda tela do Hub nomeia uma unidade. */
 const nomeDaUnidade = (emp: { nome: AnyPgColumn }, uni: { bloco: AnyPgColumn; numero: AnyPgColumn }) =>
@@ -245,147 +227,8 @@ const lista = (etapas: readonly string[]) =>
 
 @injectable()
 export class DrizzleLeiturasDoHub extends LeiturasDoHub {
-	async visaoGeral(agora: Date): Promise<VisaoGeralLida> {
-		const viva = notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])
-		const semana = new Date(agora.getTime() - SEMANA_MS)
-		const [ativas] = await db
-			.select({
-				total: count(),
-				iniciadasNaSemana: sql<number>`count(*) filter (where ${negociacao.createdAt} >= ${semana})`.mapWith(
-					Number,
-				),
-			})
-			.from(negociacao)
-			.where(viva)
-
-		const vendasEntre = async ({ inicio, fim }: { inicio: Date; fim: Date }) => {
-			const [linha] = await db
-				.select({ total: count() })
-				.from(eventoAuditoria)
-				.where(
-					and(
-						eq(eventoAuditoria.acao, 'avancar_etapa'),
-						sql`${eventoAuditoria.dados} ->> 'para' = 'CONTRATO_ASSINADO'`,
-						gte(eventoAuditoria.em, inicio),
-						lt(eventoAuditoria.em, fim),
-					),
-				)
-			return linha?.total ?? 0
-		}
-
-		const decisoes = await this.decisoesPendentes()
-
-		return {
-			negociacoesAtivas: { total: ativas?.total ?? 0, iniciadasNaSemana: ativas?.iniciadasNaSemana ?? 0 },
-			vendas: {
-				noMes: await vendasEntre(mesCivil(agora)),
-				noMesAnterior: await vendasEntre(mesCivil(agora, -1)),
-			},
-			decisoes,
-		}
-	}
-
-	async filaDeLeads(agora: Date, estado?: EstadoNaFila): Promise<FilaDeLeadsLida> {
-		/** O prazo de contato da `G05` — o mesmo que a B01 usa (`visaoGeralDoCorretor`). */
-		const { leadSemContatoDias } = await prazosVigentes()
-		/**
-		 * Quem já tem negociação viva não está mais "para recuperar". A fila deriva do estágio
-		 * real do cliente, e não da linha do lead sozinha: sem isto a mesma pessoa aparecia
-		 * esperando o primeiro contato aqui e com o financiamento andando na carteira (A03).
-		 * É o caso "cliente em dois estágios ao mesmo tempo" que a revisão do wireframe
-		 * expôs, e na operação ele é o corretor ligando para quem já está comprando.
-		 *
-		 * Vale para a lista e para a contagem — as duas saem desta mesma régua, que é a dos
-		 * índices únicos de `negociacao`. Os indicadores de recuperação (`recuperadosNoMes` e
-		 * `recuperadosSobreContatados`) ficam de fora de propósito: medem trabalho feito no
-		 * mês, e zerariam justamente quando o lead recuperado vira venda.
-		 */
-		const semNegociacaoViva = notExists(
-			db
-				.select({ um: sql`1` })
-				.from(negociacao)
-				.where(
-					and(eq(negociacao.clienteId, lead.clienteId), notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS])),
-				),
-		)
-		const naFila = and(inArray(lead.estado, [...ESTADOS_DA_FILA]), semNegociacaoViva) as SQL
-		const mes = mesCivil(agora)
-		const contatados = inArray(lead.estado, [
-			'CONTATO_REALIZADO',
-			'EM_AVALIACAO',
-			'RECUPERADO',
-			'SEM_POSSIBILIDADE',
-		])
-		const [n] = await db
-			.select({
-				naFila: contar(naFila),
-				novosNaSemana: contar(and(naFila, gte(lead.createdAt, new Date(agora.getTime() - SEMANA_MS))) as SQL),
-				contatoPendente: contar(and(eq(lead.estado, 'CONTATO_PENDENTE'), semNegociacaoViva) as SQL),
-				contatoParado: contar(
-					and(
-						eq(lead.estado, 'CONTATO_PENDENTE'),
-						lt(lead.updatedAt, new Date(agora.getTime() - leadSemContatoDias * DIA_MS)),
-						semNegociacaoViva,
-					) as SQL,
-				),
-				recuperadosNoMes: contar(
-					and(
-						eq(lead.estado, 'RECUPERADO'),
-						gte(lead.liberadoEm, mes.inicio),
-						lt(lead.liberadoEm, mes.fim),
-					) as SQL,
-				),
-				recuperados: contar(eq(lead.estado, 'RECUPERADO')),
-				contatados: contar(contatados),
-				...Object.fromEntries(
-					ESTADOS_DA_FILA.map(e => [e, contar(and(eq(lead.estado, e), semNegociacaoViva) as SQL)]),
-				),
-			})
-			.from(lead)
-		const numeros = n as Record<string, number>
-
-		const linhas = await db
-			.select({
-				id: lead.id,
-				clienteId: cliente.id,
-				nome: sql<string>`coalesce(${cliente.nome}, 'Cliente sem nome')`,
-				cpf: cliente.cpf,
-				corretor: usuario.nome,
-				desdeEm: lead.createdAt,
-				estado: lead.estado,
-			})
-			.from(lead)
-			.innerJoin(cliente, eq(cliente.id, lead.clienteId))
-			.leftJoin(usuario, eq(usuario.id, cliente.corretorId))
-			.where(estado ? (and(eq(lead.estado, estado), semNegociacaoViva) as SQL) : naFila)
-			.orderBy(asc(lead.createdAt))
-			.limit(50)
-
-		return {
-			indicadores: {
-				naFila: numeros.naFila ?? 0,
-				novosNaSemana: numeros.novosNaSemana ?? 0,
-				contatoPendente: numeros.contatoPendente ?? 0,
-				contatoParado: numeros.contatoParado ?? 0,
-				recuperadosNoMes: numeros.recuperadosNoMes ?? 0,
-				recuperadosSobreContatados: numeros.contatados
-					? Math.round((100 * (numeros.recuperados ?? 0)) / numeros.contatados)
-					: 0,
-			},
-			contagem: {
-				TODOS: numeros.naFila ?? 0,
-				...(Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, numeros[e] ?? 0])) as Record<
-					EstadoNaFila,
-					number
-				>),
-			},
-			leads: linhas.map(l => ({
-				...l,
-				cpf: mascararCpf(l.cpf),
-				motivo: null,
-				estado: l.estado as EstadoNaFila,
-			})),
-		}
+	visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida> {
+		return doDono.visaoGeralDoDono(() => this.filaDePedidosDoTitular(agora, {}))
 	}
 
 	async carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida> {
@@ -647,8 +490,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	/** Troca e cancelamento pendentes, os mais antigos primeiro (A01), ou só os de uma negociação (A06). */
-	private decisoesPendentes(negociacaoId?: string): Promise<DecisaoPendenteLida[]> {
+	/** Troca ou cancelamento pendente da negociação, pedido antes da fase 1 (B08 e A06). */
+	private decisoesPendentes(negociacaoId: string): Promise<DecisaoPendenteLida[]> {
 		const uAtual = alias(unidade, 'unidade_atual')
 		const eAtual = alias(empreendimento, 'empreendimento_atual')
 		const uNova = alias(unidade, 'unidade_nova')
@@ -679,42 +522,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				and(
 					eq(solicitacao.estado, 'PENDENTE'),
 					inArray(solicitacao.tipo, ['TROCA_DE_UNIDADE', 'CANCELAMENTO']),
-					negociacaoId ? eq(solicitacao.negociacaoId, negociacaoId) : undefined,
+					eq(solicitacao.negociacaoId, negociacaoId),
 				),
 			)
 			.orderBy(asc(solicitacao.createdAt))
 			.limit(50) as Promise<DecisaoPendenteLida[]>
-	}
-
-	async negociacoes(aba: AbaDeNegociacoes): Promise<ListaDeNegociacoesLida> {
-		const [contagem] = (
-			await db.execute<ListaDeNegociacoesLida['contagem']>(sql`
-				${NEGOCIACOES}
-				select
-					count(*) filter (where etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE'))::int as "ATIVAS",
-					count(*) filter (where etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE') and pedido is not null)::int as "AGUARDANDO_DECISAO",
-					count(*) filter (where etapa = 'IMOVEL_ENTREGUE')::int as "CONCLUIDAS",
-					count(*) filter (where etapa = 'CANCELADA')::int as "CANCELADAS"
-				from neg
-			`)
-		).rows
-		const filtro = {
-			ATIVAS: sql`neg.etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE')`,
-			AGUARDANDO_DECISAO: sql`neg.etapa not in ('CANCELADA', 'IMOVEL_ENTREGUE') and neg.pedido is not null`,
-			CONCLUIDAS: sql`neg.etapa = 'IMOVEL_ENTREGUE'`,
-			CANCELADAS: sql`neg.etapa = 'CANCELADA'`,
-		}[aba]
-		const linhas = await db.execute<LinhaNegociacao>(sql`
-			${NEGOCIACOES}
-			${LINHA_DA_NEGOCIACAO}
-			where ${filtro}
-			order by neg.updated_at desc
-			limit 50
-		`)
-		return {
-			contagem: contagem as ListaDeNegociacoesLida['contagem'],
-			negociacoes: linhas.rows.map(paraNegociacao),
-		}
 	}
 
 	async detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null> {
@@ -755,19 +567,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	async filaDeProcessos(
 		agora: Date,
+		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
-		correspondenteId?: string,
 	): Promise<FilaDeProcessosLida> {
 		const mes = mesCivil(agora)
-		// Recorte do correspondente: contagens, indicadores e lista sobre os processos dele.
+		// Só os processos do correspondente: contagens, indicadores e lista.
 		const dele = (processo: SQL) =>
-			correspondenteId
-				? sql`exists (select 1 from negociacao rn where rn.id = ${processo} and rn.correspondente_id = ${correspondenteId})`
-				: sql`true`
-		const eventoDele = correspondenteId
-			? sql`and entidade_id in (select rp.id from processo_caixa rp join negociacao rn on rn.id = rp.negociacao_id
+			sql`exists (select 1 from negociacao rn where rn.id = ${processo} and rn.correspondente_id = ${correspondenteId})`
+		const eventoDele = sql`and entidade_id in (select rp.id from processo_caixa rp join negociacao rn on rn.id = rp.negociacao_id
 				where rn.correspondente_id = ${correspondenteId})`
-			: sql``
 		const abas = Object.entries(ABAS_DE_FINANCIAMENTO) as [AbaDeFinanciamento, string][]
 		const [numeros] = (
 			await db.execute<Record<string, number>>(sql`
@@ -821,7 +629,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			join empreendimento e on e.id = u.empreendimento_id
 			left join usuario cor on cor.id = n.correspondente_id
 			where p.encerrado_em is null ${filtro}
-			${correspondenteId ? sql`and n.correspondente_id = ${correspondenteId}` : sql``}
+			and n.correspondente_id = ${correspondenteId}
 			order by p.atualizado_em asc
 			limit 50
 		`)
@@ -851,83 +659,6 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				paradoDesdeEm: data(l.parado_desde) as Date,
 				etapa: l.etapa,
 			})),
-		}
-	}
-
-	async detalheDoProcesso(id: string): Promise<DetalheDoProcessoLido | null> {
-		const [p] = (
-			await db.execute<{
-				id: string
-				protocolo: string | null
-				cliente_id: string
-				cliente: string
-				unidade: string
-				correspondente: string | null
-				enviado_em: string | Date | null
-				etapa: string
-				atualizado_em: string | Date
-				criado_em: string | Date
-			}>(sql`
-				select p.id, p.protocolo, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente,
-					e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
-					cor.nome as correspondente, p.enviado_em, p.etapa, p.atualizado_em, p.criado_em
-				from processo_caixa p
-				join negociacao n on n.id = p.negociacao_id
-				join cliente c on c.id = n.cliente_id
-				join unidade u on u.id = n.unidade_id
-				join empreendimento e on e.id = u.empreendimento_id
-				left join usuario cor on cor.id = n.correspondente_id
-				where p.id = ${id}
-			`)
-		).rows
-		if (!p) return null
-
-		const { etapas } = await doCorrespondente.etapasDoProcesso(id, p.etapa, p.criado_em)
-
-		const [sim] = (
-			await db.execute<Record<string, string | number | Date>>(sql`
-				select s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
-					s.entrada::text, s.subsidio::text, s.valor_financiado::text, s.prazo_meses, s.parcela_estimada::text
-				from simulacao s join usuario u on u.id = s.registrada_por
-				where s.processo_id = ${id}
-				order by s.registrada_em desc, s.id desc limit 1
-			`)
-		).rows
-
-		const documentos = (
-			await db.execute<{ tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }>(sql`
-				select distinct on (tipo) tipo, situacao from documento
-				where cliente_id = ${p.cliente_id} and situacao <> 'ENVIANDO'
-				order by tipo, enviado_em desc
-			`)
-		).rows
-
-		return {
-			processo: {
-				id: p.id,
-				protocolo: p.protocolo,
-				cliente: p.cliente,
-				unidade: p.unidade,
-				correspondente: p.correspondente,
-				enviadoEm: data(p.enviado_em),
-				etapa: p.etapa,
-				naEtapaDesdeEm: data(p.atualizado_em) as Date,
-			},
-			etapas,
-			simulacao: sim
-				? {
-						registradaEm: data(sim.registrada_em as string) as Date,
-						registradaPor: sim.registrada_por as string,
-						valorUnidade: sim.valor_unidade as string,
-						rendaConsiderada: sim.renda_considerada as string,
-						entrada: sim.entrada as string,
-						subsidio: sim.subsidio as string,
-						valorFinanciado: sim.valor_financiado as string,
-						prazoMeses: Number(sim.prazo_meses),
-						parcelaEstimada: sim.parcela_estimada as string,
-					}
-				: null,
-			documentos,
 		}
 	}
 
@@ -1059,7 +790,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select min(created_at) from convite where aceito_em is null) as "conviteMaisAntigo",
 					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
 					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
-					count(*) filter (where ativo and papel in ('ADMIN_GERAL', 'ADMIN_IMOVEIS'))::int as "ADMINISTRADORES",
+					count(*) filter (where ativo and papel = 'DONO')::int as "ADMINISTRADORES",
 					count(*) filter (where not ativo)::int as "DESATIVADOS"
 				from pessoas
 			`)
@@ -1070,7 +801,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const filtro = {
 			CORRETORES: sql`ativo and papel = 'CORRETOR'`,
 			CORRESPONDENTES: sql`ativo and papel = 'CORRESPONDENTE'`,
-			ADMINISTRADORES: sql`ativo and papel in ('ADMIN_GERAL', 'ADMIN_IMOVEIS')`,
+			ADMINISTRADORES: sql`ativo and papel = 'DONO'`,
 			DESATIVADOS: sql`not ativo`,
 		}
 		const linhas = (
@@ -1094,7 +825,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				: (
 						await db.execute<{ id: string; nome: string; email: string; papel: string }>(sql`
 							select id, nome, email, papel from convite
-							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'ADMIN_GERAL'}` : sql``}
+							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'DONO'}` : sql``}
 							order by nome
 						`)
 					).rows

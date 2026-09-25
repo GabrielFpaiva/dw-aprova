@@ -38,7 +38,7 @@ export type MotivoDeAcesso =
 	| {
 			alcanca: true
 			porque:
-				| 'ADMIN'
+				| 'DONO'
 				| 'NEGOCIACAO_ABERTA'
 				| 'DENTRO_DO_PRAZO'
 				| 'CONCESSAO'
@@ -75,12 +75,9 @@ export function alcanca(
 	agora: Date = new Date(),
 ): MotivoDeAcesso {
 	switch (usuario.papel) {
-		case Papel.ADMIN_GERAL:
-			return SIM('ADMIN')
-
-		/** O de imóveis cuida do estoque. O backlog de infra é explícito. */
-		case Papel.ADMIN_IMOVEIS:
-			return NAO('FORA_DE_ESCOPO')
+		/** O Dono vê todos os clientes, só leitura (decisão 11); o download dele segue auditado. */
+		case Papel.DONO:
+			return SIM('DONO')
 
 		case Papel.CLIENTE:
 			return usuario.id === contexto.clienteId ? SIM('PROPRIO') : NAO('FORA_DE_ESCOPO')

@@ -277,7 +277,7 @@ describe('rotinas periódicas', () => {
 	})
 
 	it('rotina não roda pela sessão de um usuário', async () => {
-		const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.ADMIN_GERAL } }
+		const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.DONO } }
 		const { error } = await tryCatchAsync(() => diaria.execute({}, admin))
 		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')
 	})

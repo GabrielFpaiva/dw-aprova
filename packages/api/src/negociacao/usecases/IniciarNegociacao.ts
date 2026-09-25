@@ -43,7 +43,7 @@ export class IniciarNegociacao extends Handler<
 > {
 	readonly name = 'iniciar_negociacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.ADMIN_GERAL] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = IniciarNegociacaoInputSchema
 	readonly outputSchema = IniciarNegociacaoOutputSchema
 
@@ -89,7 +89,7 @@ export class IniciarNegociacao extends Handler<
 			const negociacao = Negociacao.criar({
 				clienteId: interesse.clienteId.value,
 				unidadeId: interesse.unidadeId.value,
-				// Dono do interesse, não de quem chama: para o ADMIN_GERAL (escopo TODOS) os dois divergem, e é o corretor da carteira quem precisa continuar vendo a negociação.
+				// Dono do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
 				corretorId: interesse.corretorId?.value ?? usuario.id,
 				interesseId: interesse.id.value,
 				correspondenteId: null,

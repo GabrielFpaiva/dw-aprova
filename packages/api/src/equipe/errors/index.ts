@@ -10,6 +10,7 @@ export type DomainErrors =
 	| 'CONVITE_EXPIRADO'
 	| 'CONVITE_JA_UTILIZADO'
 	| 'DISPONIBILIDADE_NAO_SE_APLICA'
+	| 'PAPEL_SEM_USO'
 
 /**
  * O que só se descobre consultando o banco ou outro serviço.
@@ -23,7 +24,10 @@ export type ApplicationErrors =
 	| 'EMAIL_JA_CONVIDADO'
 	| 'EMAIL_JA_CADASTRADO'
 	| 'SEM_CORRESPONDENTE_DISPONIVEL'
-	| 'ULTIMO_ADMIN_GERAL'
+	| 'ULTIMO_DONO'
 	| 'NAO_PODE_DESATIVAR_A_SI_MESMO'
 	| 'PROCESSO_NAO_ENCONTRADO'
 	| 'DESTINO_INVALIDO'
+	| 'ORIGEM_INVALIDA'
+	| 'CARTEIRA_SEM_DESTINO'
+	| 'CARTEIRA_NAO_VAZIA'

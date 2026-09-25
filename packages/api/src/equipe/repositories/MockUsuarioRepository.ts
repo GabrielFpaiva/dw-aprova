@@ -29,6 +29,15 @@ export class MockUsuarioRepository extends UsuarioRepository {
 		return achado ? copiar(achado) : null
 	}
 
+	/** Sem lock a que se agarrar aqui: devolve o mesmo que `findById`. */
+	async findByIdTravado(id: string): Promise<Usuario | null> {
+		return this.findById(id)
+	}
+
+	async findByIdCompartilhado(id: string): Promise<Usuario | null> {
+		return this.findById(id)
+	}
+
 	async findByEmail(email: string): Promise<Usuario | null> {
 		for (const pessoa of this.registros.values()) {
 			if (pessoa.email === email) return copiar(pessoa)
@@ -50,6 +59,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 			.map(copiar)
 	}
 
+	async findCorretoresAtivos(): Promise<Usuario[]> {
+		return [...this.registros.values()].filter(p => p.papel === Papel.CORRETOR && p.ativo).map(copiar)
+	}
+
 	async findCorrespondentesDisponiveis(): Promise<Usuario[]> {
 		return [...this.registros.values()]
 			.filter(p => p.papel === Papel.CORRESPONDENTE && p.ativo && p.disponivel)
@@ -57,10 +70,8 @@ export class MockUsuarioRepository extends UsuarioRepository {
 	}
 
 	/** Sem lock a que se agarrar aqui: o mock só precisa devolver a mesma lista. */
-	async travarAdminsGeraisAtivos(): Promise<string[]> {
-		return [...this.registros.values()]
-			.filter(p => p.papel === Papel.ADMIN_GERAL && p.ativo)
-			.map(p => p.id.value)
+	async travarDonosAtivos(): Promise<string[]> {
+		return [...this.registros.values()].filter(p => p.papel === Papel.DONO && p.ativo).map(p => p.id.value)
 	}
 
 	async insert(usuario: Usuario): Promise<void> {

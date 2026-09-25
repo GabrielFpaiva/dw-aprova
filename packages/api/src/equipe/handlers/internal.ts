@@ -7,6 +7,7 @@ import {
 	ListarEquipe,
 	MeuPerfil,
 	RedistribuirProcessos,
+	TransferirCarteira,
 } from '@equipe/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
@@ -50,15 +51,26 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/equipe', ListarEquipe)
 	rota.get('/equipe/me', MeuPerfil, { erros: { USUARIO_NAO_ENCONTRADO: 404 } })
 	rota.patch('/equipe/:id/ativo', DesativarUsuario, {
-		erros: { ...NAO_ENCONTRADO, ULTIMO_ADMIN_GERAL: 409, NAO_PODE_DESATIVAR_A_SI_MESMO: 422 },
+		erros: {
+			...NAO_ENCONTRADO,
+			ULTIMO_DONO: 409,
+			NAO_PODE_DESATIVAR_A_SI_MESMO: 422,
+			PAPEL_SEM_USO: 409,
+			CARTEIRA_SEM_DESTINO: 422,
+			DESTINO_INVALIDO: 422,
+			ORIGEM_INVALIDA: 422,
+		},
 	})
 	rota.patch('/equipe/:id/papel', EditarPermissoes, {
-		erros: { ...NAO_ENCONTRADO, ULTIMO_ADMIN_GERAL: 409 },
+		erros: { ...NAO_ENCONTRADO, ULTIMO_DONO: 409, CARTEIRA_NAO_VAZIA: 409 },
 	})
 	rota.patch('/equipe/:id/disponibilidade', DefinirDisponibilidade, {
 		erros: { ...NAO_ENCONTRADO, DISPONIBILIDADE_NAO_SE_APLICA: 422 },
 	})
 	rota.post('/equipe/redistribuicao', RedistribuirProcessos, {
 		erros: { ...NAO_ENCONTRADO, PROCESSO_NAO_ENCONTRADO: 404, DESTINO_INVALIDO: 422 },
+	})
+	rota.post('/equipe/:id/carteira', TransferirCarteira, {
+		erros: { ...NAO_ENCONTRADO, DESTINO_INVALIDO: 422, ORIGEM_INVALIDA: 422 },
 	})
 }

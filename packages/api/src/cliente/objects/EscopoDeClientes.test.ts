@@ -13,8 +13,8 @@ const usuario = (papel: Papel): AuthenticatedUser => ({
 })
 
 describe('escopoDe', () => {
-	it('o administrador geral alcança todos', () => {
-		expect(escopoDe(usuario(Papel.ADMIN_GERAL))).toEqual({ tipo: 'TODOS' })
+	it('o Dono vê todos os clientes (decisão 11)', () => {
+		expect(escopoDe(usuario(Papel.DONO))).toEqual({ tipo: 'TODOS' })
 	})
 
 	it('o corretor alcança a própria carteira', () => {
@@ -29,10 +29,6 @@ describe('escopoDe', () => {
 			tipo: 'ATRIBUIDOS',
 			correspondenteId: CORRETOR,
 		})
-	})
-
-	it('o administrador de imóveis não alcança ninguém', () => {
-		expect(escopoDe(usuario(Papel.ADMIN_IMOVEIS))).toEqual({ tipo: 'NENHUM' })
 	})
 
 	it('o cliente não alcança ninguém', () => {
