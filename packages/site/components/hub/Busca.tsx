@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { acaoDaBusca } from '@/lib/hub/acaoDaBusca'
+import { acaoDaBusca, teclaAtivaBusca } from '@/lib/hub/acaoDaBusca'
 import { type IdDaPendencia, pendente } from '@/lib/hub/pendencias'
 
 export interface BuscaProps {
@@ -24,7 +24,14 @@ export function Busca({ placeholder, largura = 340, valor, aoMudar, pendencia }:
 				aria-label={placeholder}
 				value={valor}
 				onChange={acao.tipo === 'filtra' ? evento => aoMudar?.(evento.target.value) : undefined}
-				onFocus={acao.tipo === 'pendente' ? pendente(acao.id) : undefined}
+				onClick={acao.tipo === 'pendente' ? pendente(acao.id) : undefined}
+				onKeyDown={
+					acao.tipo === 'pendente'
+						? evento => {
+								if (teclaAtivaBusca(evento)) pendente(acao.id)()
+							}
+						: undefined
+				}
 				readOnly={acao.tipo === 'pendente'}
 			/>
 		</label>
