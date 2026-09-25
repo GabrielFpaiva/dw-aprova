@@ -6,11 +6,13 @@ import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/l
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
+import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import type { AbaDaNegociacao } from '../Negociacao'
 import { NegociacaoDoCorretor } from '../Negociacao'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -225,8 +227,6 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			etapa={situacao}
 			dados={`${negociacao.unidade}  ·  ${dinheiro(negociacao.valor)}  ·  negociação iniciada em ${diaMes(negociacao.iniciadaEm)}`}
 			abaAtiva={aba}
-			// As contagens das abas ainda não vêm da API: as abas estão fora desta fatia.
-			contagem={{ documentos: 0, visitas: 0 }}
 			passos={passos}
 			// "Trocar" o correspondente some para o corretor: redistribuir é do administrador.
 			financiamento={
@@ -289,6 +289,10 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			aoAnexar={() => {
 				window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`
 			}}
+			aoAtualizarEtapa={
+				leitura.dados.etapa === 'CONTRATO_ASSINADO' ? pendente('registrar-entrega-do-imovel') : undefined
+			}
+			conteudoDaAba={aba === 'JORNADA' ? undefined : <AvisoEmConstrucao id="abas-da-negociacao" />}
 		/>
 	)
 }

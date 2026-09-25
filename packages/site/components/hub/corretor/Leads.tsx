@@ -83,7 +83,11 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				ativa: 'leads',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Registrar contato', icone: PhoneCall },
+				acao: {
+					rotulo: 'Registrar contato',
+					icone: PhoneCall,
+					aoClicar: pendente('registrar-contato-pela-navbar'),
+				},
 			}}
 		>
 			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>

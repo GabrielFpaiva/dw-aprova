@@ -69,7 +69,11 @@ export function Interesses(props: InteressesProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Agendar visita', icone: CalendarPlus },
+				acao: {
+					rotulo: 'Agendar visita',
+					icone: CalendarPlus,
+					aoClicar: pendente('agendar-visita-pela-navbar'),
+				},
 			}}
 		>
 			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo}>

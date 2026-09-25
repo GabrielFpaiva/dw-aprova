@@ -42,7 +42,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Novo lead', icone: UserPlus },
+				acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: pendente('cadastrar-lead') },
 			}}
 		>
 			<Cabecalho
