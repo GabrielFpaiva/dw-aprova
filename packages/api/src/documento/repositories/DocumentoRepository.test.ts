@@ -275,10 +275,14 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 				d.devolver(CORRETOR_ID, 'ilegível')
 				return d
 			}
+			// Um instante entre cada um: no mesmo milissegundo, a ordem cairia no desempate pelo id, que é
+			// aleatório, e "a mais antiga" mudaria de uma execução para outra.
 			const primeira = devolvidoDoOnboarding()
 			await repo.save(primeira)
+			await Bun.sleep(5)
 			const segunda = devolvidoDoOnboarding()
 			await repo.save(segunda)
+			await Bun.sleep(5)
 			const reenvio = criar({ tipo: TipoDocumento.CONTRACHEQUE })
 			reenvio.confirmarEnvio()
 			await repo.save(reenvio)

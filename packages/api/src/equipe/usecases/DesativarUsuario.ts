@@ -81,8 +81,19 @@ export class DesativarUsuario extends Handler<
 				throw new BaseError<ApplicationErrors>('NAO_PODE_DESATIVAR_A_SI_MESMO')
 			}
 
-			/** Travado: a saída ou a troca de papel espera uma transferência em andamento, e vê a carteira. */
-			const alvo = await this.usuarioRepository.findByIdTravado(input.id, transaction)
+			/**
+			 * Travado: a saída ou a troca de papel espera uma transferência em andamento, e vê a carteira.
+			 * Com destino, as duas linhas na ordem do id, a mesma de `transferirCarteira` (review da #83):
+			 * travar quem sai antes, e o destino só dentro da transferência, deixaria esta saída e uma
+			 * transferência do destino para quem sai se esperando em círculo.
+			 */
+			const ordem =
+				!input.ativo && input.destinoId ? [...new Set([input.id, input.destinoId])].sort() : [input.id]
+			let alvo: Usuario | null = null
+			for (const id of ordem) {
+				const travado = await this.usuarioRepository.findByIdTravado(id, transaction)
+				if (id === input.id) alvo = travado
+			}
 			if (!alvo) {
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}

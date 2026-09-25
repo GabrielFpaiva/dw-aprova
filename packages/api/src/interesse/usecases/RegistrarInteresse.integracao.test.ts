@@ -3,9 +3,18 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { INSTANCE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
+import { pool } from '@shared/db/drizzle'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, semearCliente, semearCorretores, semearUnidade, TABELAS, TestBed } from '@test/support'
+import {
+	CLIENTE_ID,
+	CORRETOR_ID,
+	semearCliente,
+	semearCorretores,
+	semearUnidade,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { RegistrarInteresse } from './RegistrarInteresse'
 
 const UNIDADE_ID = '4c6e8a02-3d5f-4b71-9a20-6e8f1a2b3c40'
@@ -83,5 +92,30 @@ describe('RegistrarInteresse · integração', () => {
 		expect(vencedoras).toHaveLength(1)
 		expect(perdedoras).toHaveLength(1)
 		expect((perdedoras[0]?.reason as BaseError | undefined)?.code).toBe('INTERESSE_JA_REGISTRADO')
+	})
+
+	/**
+	 * Review da #84: o cliente sem corretor pode estar ganhando um (`IdentificarCliente`) enquanto
+	 * registra um interesse. Sem a trava, o interesse lia o `null` de antes da atribuição e nascia sem
+	 * dono depois de ela já ter levado os filhos do cliente. Travado, ele espera e copia o corretor.
+	 */
+	it('com a atribuição do corretor em andamento, o interesse espera e nasce com o corretor', async () => {
+		const conexao = await pool.connect()
+		try {
+			await conexao.query('begin')
+			await conexao.query('update cliente set corretor_id = $1 where id = $2 and corretor_id is null', [
+				CORRETOR_ID,
+				CLIENTE_ID,
+			])
+
+			const registro = registrarInteresse.execute({ unidadeId: UNIDADE_ID }, { clienteId: CLIENTE_ID })
+			await new Promise(resolve => setTimeout(resolve, 300))
+			await conexao.query('commit')
+			const { id } = await registro
+
+			expect((await interesses.findById(id))?.corretorId?.value).toBe(CORRETOR_ID)
+		} finally {
+			conexao.release()
+		}
 	})
 })

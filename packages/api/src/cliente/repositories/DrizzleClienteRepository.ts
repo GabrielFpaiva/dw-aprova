@@ -2,7 +2,13 @@ import { Cliente } from '@cliente/entities'
 import type { ApplicationErrors } from '@cliente/errors'
 import type { EscopoDeClientes } from '@cliente/objects'
 import { db } from '@shared/db/drizzle'
-import { cliente as clienteTable, ETAPAS_ENCERRADAS, negociacao } from '@shared/db/drizzle/schema'
+import {
+	cliente as clienteTable,
+	ETAPAS_ENCERRADAS,
+	interesse,
+	negociacao,
+	visita,
+} from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -42,6 +48,11 @@ export class DrizzleClienteRepository extends ClienteRepository {
 
 	override async findByIdForUpdate(id: string, tx: Transaction): Promise<Cliente | null> {
 		const [row] = await tx.select().from(clienteTable).where(eq(clienteTable.id, id)).limit(1).for('update')
+		return row ? toEntity(row) : null
+	}
+
+	override async findByIdCompartilhado(id: string, tx: Transaction): Promise<Cliente | null> {
+		const [row] = await tx.select().from(clienteTable).where(eq(clienteTable.id, id)).limit(1).for('share')
 		return row ? toEntity(row) : null
 	}
 
@@ -156,9 +167,11 @@ export class DrizzleClienteRepository extends ClienteRepository {
 	}
 
 	/**
-	 * `ON CONFLICT (cpf) DO NOTHING` em vez de deixar estourar a violação de unicidade: o
-	 * insert que perde a corrida não devolve linha, e a releitura — que espera a outra
-	 * transação terminar — acha o cliente que ficou. Sem erro, sem transação abortada.
+	 * O interesse e a visita copiam o corretor do cliente ao nascer, e é por essa cópia que o corretor
+	 * os vê e age (`AvancarInteresse`, a fila dele). O cliente que ficou sem corretor pode já ter
+	 * interesse vivo e visita agendada sem dono: eles vão junto, na mesma transação, ou o corretor
+	 * novo recebe o cliente sem conseguir tocar no que ele já pediu (review da #83). É o mesmo recorte
+	 * da carteira que `TransferirCarteira` move.
 	 */
 	async atribuirCorretorSeVazio(clienteId: string, corretorId: string, tx: Transaction): Promise<boolean> {
 		const linhas = await tx
@@ -166,9 +179,30 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			.set({ corretorId, updatedAt: new Date() })
 			.where(and(eq(clienteTable.id, clienteId), isNull(clienteTable.corretorId)))
 			.returning({ id: clienteTable.id })
-		return linhas.length > 0
+		if (linhas.length === 0) return false
+
+		await tx
+			.update(interesse)
+			.set({ corretorId, updatedAt: new Date() })
+			.where(
+				and(
+					eq(interesse.clienteId, clienteId),
+					isNull(interesse.corretorId),
+					notInArray(interesse.estado, ['CONVERTIDO', 'NAO_SELECIONADO']),
+				),
+			)
+		await tx
+			.update(visita)
+			.set({ corretorId, updatedAt: new Date() })
+			.where(and(eq(visita.clienteId, clienteId), isNull(visita.corretorId), eq(visita.estado, 'AGENDADA')))
+		return true
 	}
 
+	/**
+	 * `ON CONFLICT (cpf) DO NOTHING` em vez de deixar estourar a violação de unicidade: o
+	 * insert que perde a corrida não devolve linha, e a releitura — que espera a outra
+	 * transação terminar — acha o cliente que ficou. Sem erro, sem transação abortada.
+	 */
 	async insertOrFind(entity: Cliente, tx?: Transaction): Promise<Cliente> {
 		const conn = tx ?? db
 		const [row] = await conn
