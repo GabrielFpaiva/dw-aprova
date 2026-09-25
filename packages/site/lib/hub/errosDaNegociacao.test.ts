@@ -13,9 +13,6 @@ describe('hub · texto do erro das ações da negociação', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'DOCUMENTACAO_INCOMPLETA'))).toBe(
 			'Ainda faltam documentos obrigatórios (RG/CPF e comprovante de residência). Veja o que falta em Documentos do cliente.',
 		)
-		expect(mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))).toBe(
-			'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
-		)
 	})
 	it('código sem texto próprio, ou erro que não é da API, cai no genérico', () => {
 		expect(mensagemDoErro(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(

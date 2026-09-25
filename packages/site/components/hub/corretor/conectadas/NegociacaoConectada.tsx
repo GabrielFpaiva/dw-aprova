@@ -33,7 +33,6 @@ interface NegociacaoLida {
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	jornada: Passo[]
-	solicitacao: { tipo: 'TROCA_DE_UNIDADE' | 'CANCELAMENTO' } | null
 	unidade: { empreendimento: string; bloco: string; numero: string }
 	financiamento: {
 		processoId: string

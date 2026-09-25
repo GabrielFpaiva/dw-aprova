@@ -8,7 +8,6 @@ import { EtapaNegociacao } from '@negociacao/enums'
 import { db } from '@shared/db/drizzle'
 import { notificacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
-import { DrizzleSolicitacaoRepository } from '@solicitacao/repositories'
 import { correspondente, corretor, prepararFinanciamento } from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { CancelarNegociacao } from './CancelarNegociacao'
@@ -31,7 +30,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 
 	const processos = () => env.bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository)
 	const cancelar = () =>
-		new CancelarNegociacao(env.ns, env.us, processos(), new DrizzleSolicitacaoRepository()).execute(
+		new CancelarNegociacao(env.ns, env.us, processos()).execute(
 			{ id: env.n.id.value, motivo: 'cliente desistiu' },
 			corretor,
 		)

@@ -2,12 +2,6 @@ export type ApplicationErrors =
 	| 'NEGOCIACAO_ENCERRADA'
 	| 'UNIDADE_INDISPONIVEL'
 	| 'TROCA_PELA_MESMA_UNIDADE'
-	/**
-	 * Pedido de troca ou cancelamento aberto antes da fase 1A, ainda pendente na mesma negociação.
-	 * Vale para o corretor e para o Dono: agir por cima dele deixaria a aprovação do antigo desfazer
-	 * depois a escolha de quem agiu, ou mover a unidade já trocada.
-	 */
-	| 'PEDIDO_ANTIGO_PENDENTE'
 	/** O corretor cancela em `INICIADA` e `FINANCIAMENTO_EM_ANDAMENTO`; o Dono, só em `CONTRATO_ASSINADO`. */
 	| 'ETAPA_NAO_ADMITE_CANCELAMENTO'
 	/** O aviso existe só depois do contrato assinado; antes disso o corretor cancela ele mesmo. */

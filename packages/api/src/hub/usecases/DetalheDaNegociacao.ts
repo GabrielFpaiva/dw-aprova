@@ -29,19 +29,6 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			detalhe: z.string().nullable(),
 		}),
 	),
-	solicitacao: z
-		.object({
-			id: z.string(),
-			negociacaoId: z.string(),
-			tipo: z.enum(['TROCA_DE_UNIDADE', 'CANCELAMENTO']),
-			cliente: z.string(),
-			unidadeAtual: z.string(),
-			unidadeNova: z.string().nullable(),
-			motivo: z.string(),
-			solicitante: z.string(),
-			criadaEm: z.date(),
-		})
-		.nullable(),
 	unidade: z.object({
 		empreendimentoId: z.string(),
 		empreendimento: z.string(),

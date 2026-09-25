@@ -1,5 +1,4 @@
 import type { ApplicationErrors } from '@conducao/errors'
-import { exigirSemPedidoAntigo } from '@conducao/objects'
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
@@ -15,8 +14,6 @@ import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -52,7 +49,6 @@ export class TrocarUnidade extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
 		private readonly processos: ProcessoCaixaRepository,
-		private readonly solicitacoes: SolicitacaoRepository,
 	) {
 		super()
 	}
@@ -77,7 +73,6 @@ export class TrocarUnidade extends Handler<
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
 			}
 			exigirEtapaQueAdmiteTroca(negociacao.etapa)
-			await exigirSemPedidoAntigo(this.solicitacoes, negociacao.id.value, transaction)
 			await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 
 			const unidadeDe = negociacao.unidadeId.value

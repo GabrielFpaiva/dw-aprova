@@ -1,5 +1,4 @@
 import type { ApplicationErrors } from '@conducao/errors'
-import { exigirSemPedidoAntigo } from '@conducao/objects'
 import { PAPEL_DO_DONO } from '@conducao/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
@@ -16,8 +15,6 @@ import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { SolicitacaoRepository } from '@solicitacao/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -72,7 +69,6 @@ export class CancelarNegociacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
 		private readonly processos: ProcessoCaixaRepository,
-		private readonly solicitacoes: SolicitacaoRepository,
 	) {
 		super()
 	}
@@ -105,7 +101,6 @@ export class CancelarNegociacao extends Handler<
 				throw new BaseError<ApplicationErrors>('NEGOCIACAO_ENCERRADA', { etapa: negociacao.etapa })
 			}
 			exigirEtapaEmQueCancela(usuario.papel, negociacao.etapa)
-			await exigirSemPedidoAntigo(this.solicitacoes, negociacao.id.value, transaction)
 
 			/**
 			 * Um processo aberto entre a leitura de cima e a trava da negociação não foi travado por

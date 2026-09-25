@@ -20,19 +20,6 @@ export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
  *
  * Não há Mock: a leitura é a consulta SQL, e um mock provaria o mock.
  */
-/** Troca ou cancelamento pedido ao admin antes da fase 1 e ainda sem decisão: trava a B08. */
-export interface DecisaoPendenteLida {
-	id: string
-	negociacaoId: string
-	tipo: 'TROCA_DE_UNIDADE' | 'CANCELAMENTO'
-	cliente: string
-	unidadeAtual: string
-	unidadeNova: string | null
-	motivo: string
-	solicitante: string
-	criadaEm: Date
-}
-
 export const ESTADOS_DA_FILA = [
 	'NOVO',
 	'CONTATO_PENDENTE',
@@ -152,7 +139,6 @@ export interface NegociacaoNaListaLida {
 export interface DetalheDaNegociacaoLido {
 	negociacao: NegociacaoNaListaLida & { iniciadaEm: Date }
 	jornada: PassoLido[]
-	solicitacao: DecisaoPendenteLida | null
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
