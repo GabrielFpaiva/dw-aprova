@@ -7,21 +7,21 @@
 .dwhub-login-copy {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: var(--espaco-1);
 	margin-bottom: 26px;
 }
 
 .dwhub-login-copy h1 {
 	margin: 0;
 	color: #16203a; /* $text-primary */
-	font-size: 30px;
+	font-size: var(--texto-14);
 	font-weight: 700;
 }
 
 .dwhub-login-copy p {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 16px;
+	font-size: var(--texto-5);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -29,7 +29,7 @@
 .dwhub-login-form {
 	display: flex;
 	flex-direction: column;
-	gap: 26px;
+	gap: var(--espaco-13);
 }
 
 .dwhub-login-campo {
@@ -40,16 +40,16 @@
 
 .dwhub-login-campo label {
 	color: #16203a; /* $text-primary */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
 .dwhub-login-input-group {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	border: 1px solid #d7dce5 !important; /* $border */
 	border-radius: 14px !important; /* $radius-ctrl */
 	background: #ffffff !important; /* $surface */
@@ -78,7 +78,7 @@
 	outline: none;
 	background: transparent;
 	color: #16203a; /* $text-primary */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-family: inherit;
 }
 
@@ -89,7 +89,7 @@
 .dwhub-login-ajuda {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 }
 
@@ -97,7 +97,7 @@
 	align-self: flex-end;
 	margin-top: 6px;
 	color: #157a45; /* $green-dark */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	text-decoration: none;
 	background: none;
@@ -114,8 +114,8 @@
 .dwhub-login-erro {
 	display: flex;
 	align-items: flex-start;
-	gap: 10px;
-	padding: 12px 14px;
+	gap: var(--espaco-2);
+	padding: var(--espaco-4) var(--espaco-6);
 	border-radius: 14px;
 	background: #fbeae7; /* $danger-soft */
 }
@@ -133,7 +133,7 @@
 .dwhub-login-erro p {
 	margin: 0;
 	color: #c0392b; /* $danger */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 	line-height: 1.4;
 }
@@ -142,14 +142,14 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px !important;
 	width: 100%;
 	border: none !important;
 	border-radius: 14px !important; /* $radius-ctrl */
 	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%) !important;
 	color: #ffffff !important;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	font-family: inherit;
 	cursor: pointer;
@@ -168,7 +168,7 @@
 .dwhub-login-rodape {
 	margin: 26px 0 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 	text-align: center;
 }

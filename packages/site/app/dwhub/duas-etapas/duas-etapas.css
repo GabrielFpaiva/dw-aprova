@@ -7,14 +7,14 @@
 .dwhub-mfa-copy h1 {
 	margin: 0 0 8px;
 	color: #16203a; /* $text-primary */
-	font-size: 30px;
+	font-size: var(--texto-14);
 	font-weight: 700;
 }
 
 .dwhub-mfa-copy p {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 16px;
+	font-size: var(--texto-5);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -22,12 +22,12 @@
 .dwhub-mfa-form {
 	display: flex;
 	flex-direction: column;
-	gap: 26px;
+	gap: var(--espaco-13);
 }
 
 .dwhub-mfa-digitos {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 }
 
 .dwhub-mfa-digito {
@@ -39,7 +39,7 @@
 	background: #ffffff; /* $surface */
 	color: #16203a; /* $text-primary */
 	font-family: inherit;
-	font-size: 24px;
+	font-size: var(--texto-12);
 	font-weight: 700;
 	text-align: center;
 	outline: none;
@@ -57,7 +57,7 @@
 .dwhub-mfa-ajuda {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -65,8 +65,8 @@
 .dwhub-mfa-erro {
 	display: flex;
 	align-items: flex-start;
-	gap: 10px;
-	padding: 14px 16px;
+	gap: var(--espaco-2);
+	padding: var(--espaco-6) var(--espaco-8);
 	border-radius: 16px; /* $radius-card */
 	background: #fbeae7; /* $danger-soft */
 	color: #c0392b; /* $danger */
@@ -86,7 +86,7 @@
 
 .dwhub-mfa-erro-texto {
 	margin: 0;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -94,14 +94,14 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
+	gap: var(--espaco-1);
 	height: 52px;
 	border-radius: 14px; /* $radius-ctrl */
 	border: none;
 	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%);
 	color: #16203a; /* $text-primary — texto escuro sobre o gradiente, nao branco */
 	font-family: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	cursor: pointer;
 }
@@ -115,7 +115,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	text-align: center;
 }
 
@@ -124,7 +124,7 @@
 	border: none;
 	padding: 0;
 	font-family: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	color: #157a45; /* $green-dark */
 	cursor: pointer;
@@ -140,7 +140,7 @@
 	border: none;
 	padding: 0;
 	font-family: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	color: #8a93a5; /* $text-muted — link desabilitado, sem fluxo de recuperacao nesta spec */
 	text-decoration: none;

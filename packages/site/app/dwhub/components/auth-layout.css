@@ -27,9 +27,9 @@
 .dwhub-auth-marca {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	color: #ffffff;
-	font-size: 19px;
+	font-size: var(--texto-8);
 	font-weight: 700;
 	letter-spacing: 0.8px;
 }
@@ -48,7 +48,7 @@
 .dwhub-auth-mensagem h1 {
 	margin: 0 0 12px;
 	color: #ffffff;
-	font-size: 34px;
+	font-size: var(--texto-15);
 	font-weight: 700;
 	line-height: 1.25;
 }
@@ -56,7 +56,7 @@
 .dwhub-auth-mensagem p {
 	margin: 0;
 	color: #ffffffb8; /* ~72% de opacidade */
-	font-size: 16px;
+	font-size: var(--texto-5);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -64,7 +64,7 @@
 .dwhub-auth-rodape {
 	margin: 0;
 	color: #ffffff80; /* ~50% de opacidade */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 }
 
@@ -91,26 +91,26 @@
 
 	.dwhub-auth-lateral {
 		width: 100%;
-		padding: 32px;
-		gap: 20px;
+		padding: var(--espaco-16);
+		gap: var(--espaco-10);
 	}
 
 	.dwhub-auth-mensagem h1 {
-		font-size: 26px;
+		font-size: var(--texto-13);
 	}
 
 	.dwhub-auth-mensagem p {
-		font-size: 15px;
+		font-size: var(--texto-4);
 	}
 
 	.dwhub-auth-formulario {
-		padding: 48px 32px;
+		padding: 48px var(--espaco-16);
 	}
 }
 
 @media (max-width: 560px) {
 	.dwhub-auth-lateral {
-		padding: 24px;
+		padding: var(--espaco-12);
 	}
 
 	.dwhub-auth-rodape {
@@ -118,6 +118,6 @@
 	}
 
 	.dwhub-auth-formulario {
-		padding: 32px 20px;
+		padding: var(--espaco-16) var(--espaco-10);
 	}
 }
