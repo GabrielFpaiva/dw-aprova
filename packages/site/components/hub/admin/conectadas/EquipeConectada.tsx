@@ -3,8 +3,11 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { destinosDaCarteira, exigeDestino, mensagemDoErroDaEquipe } from '@/lib/hub/dono'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { papelLegivel } from '@/lib/papeis'
+import { DesativarCorretor } from '../../dono/DesativarCorretor'
+import { NAVBAR_DO_DONO } from '../../dono/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { type AbaEquipe, Equipe } from '../Equipe'
@@ -58,15 +61,27 @@ function carga(papel: string, valor: number | null): string | null {
 }
 
 /**
- * A11 ligada à API. Redistribuir, permissões e reenviar convite pedem dados que o pen não
- * desenha (destino, papel novo): só ativar e desativar têm ação.
+ * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir, permissões e
+ * reenviar convite pedem dados que o pen não desenha (papel novo, processos): só ativar e desativar
+ * têm ação. Desativar corretor com carteira pede o destino (D03.1); a recusa da API aparece no
+ * diálogo ou, fora dele, no aviso flutuante — antes, ela sumia calada.
  */
 export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [aba, setAba] = useState<AbaEquipe>('TODOS')
 	const leitura = useLeitura<EquipeLida>(
 		aba === 'TODOS' ? '/hub/admin/equipe' : `/hub/admin/equipe?aba=${aba}`,
 	)
-	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Convidar usuário', icone: UserPlus } }
+	const [erro, setErro] = useState<string | undefined>()
+	const [desativando, setDesativando] = useState<EquipeLida['pessoas'][number] | null>(null)
+	const [destinoId, setDestinoId] = useState('')
+	const [enviando, setEnviando] = useState(false)
+	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	const navbar = {
+		...NAVBAR_DO_DONO,
+		ativa: 'equipe' as const,
+		iniciais,
+		acao: { rotulo: 'Convidar usuário', icone: UserPlus },
+	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
@@ -75,12 +90,46 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 
 	async function agir(pessoaId: string, acaoId: string) {
 		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
-		await chamarApi(`/equipe/${pessoaId}/ativo`, { metodo: 'PATCH', corpo: { ativo: acaoId === 'REATIVAR' } })
-		leitura.recarregar()
+		setErro(undefined)
+		const pessoa = pessoas.find(p => p.id === pessoaId)
+		if (acaoId === 'DESATIVAR' && pessoa && exigeDestino(pessoa)) {
+			setDestinoId('')
+			setErroDoDialogo(undefined)
+			setDesativando(pessoa)
+			return
+		}
+		try {
+			await chamarApi(`/equipe/${pessoaId}/ativo`, {
+				metodo: 'PATCH',
+				corpo: { ativo: acaoId === 'REATIVAR' },
+			})
+			leitura.recarregar()
+		} catch (e) {
+			setErro(mensagemDoErroDaEquipe(e))
+		}
+	}
+
+	async function desativarComDestino() {
+		if (!desativando) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/${desativando.id}/ativo`, {
+				metodo: 'PATCH',
+				corpo: { ativo: false, destinoId },
+			})
+			setDesativando(null)
+			leitura.recarregar()
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome))
+		} finally {
+			setEnviando(false)
+		}
 	}
 
 	return (
 		<Equipe
+			doDono
 			iniciais={iniciais}
 			filtroPerfil="Todos os perfis"
 			corretores={{
@@ -122,6 +171,28 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 					perigosa: acao === 'DESATIVAR',
 				})),
 			}))}
+			sobreposicao={
+				<>
+					{desativando ? (
+						<DesativarCorretor
+							nome={desativando.nome}
+							subtitulo={`${papelLegivel(desativando.papel)} · ${carga(desativando.papel, desativando.carga)} na carteira`}
+							destinos={destinosDaCarteira(pessoas, desativando.id)}
+							destinoId={destinoId}
+							enviando={enviando}
+							erro={erroDoDialogo}
+							aoEscolherDestino={setDestinoId}
+							aoVoltar={() => setDesativando(null)}
+							aoConfirmar={desativarComDestino}
+						/>
+					) : null}
+					{erro ? (
+						<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+							{erro}
+						</p>
+					) : null}
+				</>
+			}
 		/>
 	)
 }
