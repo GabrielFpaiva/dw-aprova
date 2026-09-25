@@ -83,6 +83,10 @@
 				"label": "B04 · Meus clientes"
 			},
 			{
+				"node": "n4Lt8X",
+				"label": "B04 · Meus clientes (simulação pronta)"
+			},
+			{
 				"node": "ywYcV",
 				"label": "B05 · Interesses"
 			},
@@ -135,6 +139,10 @@
 				"label": "B08.5 · Registrar contrato (contrato emitido)"
 			},
 			{
+				"node": "DEwbl",
+				"label": "B08.6 · Simulação pronta (Ver e Baixar PDF)"
+			},
+			{
 				"node": "UpAcZ",
 				"label": "B09 · Documentos"
 			},
@@ -145,6 +153,30 @@
 			{
 				"node": "dKog9",
 				"label": "B14 · Novo cliente"
+			},
+			{
+				"node": "Qy17B",
+				"label": "B14.1 · CPF já cadastrado na sua carteira"
+			},
+			{
+				"node": "k4ziWm",
+				"label": "B14.2 · Erro de validação"
+			},
+			{
+				"node": "i18btP",
+				"label": "B14.3 · Criando cliente"
+			},
+			{
+				"node": "nWxbY",
+				"label": "B14.4 · Cliente criado e liberado"
+			},
+			{
+				"node": "WWQvn",
+				"label": "B14.5 · Cliente criado sem consulta (bureau desligado)"
+			},
+			{
+				"node": "L4JZLu",
+				"label": "B14.6 · Consulta sem resposta"
 			},
 			{
 				"node": "TpWaq",
@@ -171,6 +203,14 @@
 			{
 				"node": "YjEGi",
 				"label": "C04 · Cadastrar simulação"
+			},
+			{
+				"node": "Wmnrt",
+				"label": "C04.1 · PDF da Caixa lido"
+			},
+			{
+				"node": "q9qzN",
+				"label": "C04.2 · PDF não reconhecido"
 			},
 			{
 				"node": "S8M8LB",
