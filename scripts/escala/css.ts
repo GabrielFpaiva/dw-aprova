@@ -3,7 +3,8 @@
 // px que é `antes` de algum degrau.
 import { type Degrau, ESPACO, type Modo, TEXTO } from '../../packages/site/lib/hub/escala'
 
-const DECLARACAO = /^(\s*)(font-size|gap|row-gap|column-gap|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?)(\s*:\s*)([^;]+);/gm
+const DECLARACAO =
+	/^(\s*)(font-size|gap|row-gap|column-gap|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?)(\s*:\s*)([^;]+);/gm
 const PX = /(?<![-\w])(\d+)px\b/g
 
 const mapa = (tabela: readonly Degrau[]) => new Map(tabela.map(d => [d.antes, d.token]))
