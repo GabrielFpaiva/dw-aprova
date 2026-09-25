@@ -10,6 +10,7 @@ import { AREAS_DO_CORRETOR } from '../Navbar'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_DONO } from '../dono/navbar'
 
 export type AbaCliente =
 	| 'RESUMO'
@@ -42,12 +43,14 @@ export interface ClienteProps {
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] } | null
 	/** A mesma tela vista pelo corretor (B16): navbar dele e sem as trocas de responsável. */
 	doCorretor?: boolean
+	/** A mesma tela vista pelo Dono (D05, m4HQL): só leitura, sem botão nem troca de responsável. */
+	doDono?: boolean
 	aoTrocarAba?: (aba: AbaCliente) => void
 	aoTrocarCorretor?: () => void
 	aoAbrirNegociacao?: () => void
 }
 
-/** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU). */
+/** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Dono (m4HQL). */
 export function Cliente(props: ClienteProps) {
 	const { cliente } = props
 	return (
@@ -56,8 +59,9 @@ export function Cliente(props: ClienteProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciaisUsuario,
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
+				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				temNotificacao: true,
-				acao: { rotulo: 'Nova ação', icone: Plus },
+				acao: props.doDono ? undefined : { rotulo: 'Nova ação', icone: Plus },
 			}}
 		>
 			<CabecalhoEntidade
@@ -66,14 +70,16 @@ export function Cliente(props: ClienteProps) {
 				dados={cliente.dados}
 				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
 			>
-				{props.doCorretor ? null : (
+				{props.doCorretor || props.doDono ? null : (
 					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
 						Trocar corretor
 					</Botao>
 				)}
-				<Botao variante="primario" icone={Handshake} aoClicar={props.aoAbrirNegociacao}>
-					Abrir negociação
-				</Botao>
+				{props.doDono ? null : (
+					<Botao variante="primario" icone={Handshake} aoClicar={props.aoAbrirNegociacao}>
+						Abrir negociação
+					</Botao>
+				)}
 			</CabecalhoEntidade>
 			<Abas
 				ativa={props.abaAtiva}
@@ -84,7 +90,7 @@ export function Cliente(props: ClienteProps) {
 				lateral={
 					<>
 						<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
-							<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor} />
+							<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor && !props.doDono} />
 						</Painel>
 						{props.unidade ? (
 							<Painel
