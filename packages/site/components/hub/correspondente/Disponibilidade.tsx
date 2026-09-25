@@ -33,16 +33,14 @@ export interface DisponibilidadeProps {
 	perfilRotulo?: string
 	processosAtivos: { valor: number; detalhe: string }
 	concluidosNoMes: { valor: number; detalhe: string }
-	/** "19 dias"; o detalhe da meta sai vazio enquanto não houver meta (lacuna 6 da spec). */
+	/** "19 dias", da análise ao retorno da Caixa. */
 	tempoMedio: { valor: string; detalhe: string }
 	disponivel: boolean
 	/**
-	 * O aviso por e-mail de processo novo é a preferência `PROCESSO_ATRIBUIDO` da G04 (fase 1E). Fora
-	 * do horário ainda não tem fonte (lacuna 5 da spec). `null` desenha o interruptor desligado e
-	 * sem ação.
+	 * O aviso por e-mail de processo novo é a preferência `PROCESSO_ATRIBUIDO` da G04 (fase 1E).
+	 * `null` desenha o interruptor desligado e sem ação.
 	 */
 	avisarPorEmail: boolean | null
-	foraDoHorario: boolean | null
 	salvando?: boolean
 	/** O erro de um dos dois interruptores, no aviso flutuante. */
 	erro?: string
@@ -152,12 +150,6 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 							ligado={props.avisarPorEmail ?? false}
 							desabilitado={props.avisarPorEmail === null || props.salvando}
 							aoAlternar={props.aoAlternarAvisarPorEmail}
-						/>
-						<Interruptor
-							titulo="Receber processos fora do horário"
-							detalhe="Entre 19 h e 8 h e nos fins de semana"
-							ligado={props.foraDoHorario ?? false}
-							desabilitado={props.foraDoHorario === null}
 						/>
 					</div>
 				</Painel>

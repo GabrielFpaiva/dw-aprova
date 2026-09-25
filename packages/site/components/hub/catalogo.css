@@ -1763,29 +1763,6 @@
 	color: var(--navy);
 }
 
-/* Caixa de anexo (C05 · Arquivo da Caixa, VcVU8) */
-.dwhub-anexo {
-	display: flex;
-	gap: 12px;
-	align-items: center;
-	padding: 16px;
-	background: var(--bg);
-	border-radius: 12px;
-	outline: 1px solid var(--border);
-	outline-offset: -1px;
-	color: var(--text-muted);
-	font-size: 14px;
-}
-
-.dwhub-anexo span {
-	flex: 1;
-	color: var(--text-secondary);
-}
-
-.dwhub-anexo .dwhub-link:disabled {
-	cursor: not-allowed;
-}
-
 .dwhub-linha-acao[data-respiro="10"] {
 	padding-block: 10px;
 }

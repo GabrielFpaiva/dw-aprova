@@ -1,13 +1,4 @@
-import {
-	Calendar,
-	Check,
-	CircleArrowRight,
-	Hash,
-	Landmark,
-	Paperclip,
-	Smartphone,
-	UserRoundCheck,
-} from 'lucide-react'
+import { Calendar, Check, CircleArrowRight, Hash, Landmark, Smartphone, UserRoundCheck } from 'lucide-react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -185,20 +176,6 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 							value={props.descricao}
 							onChange={e => props.aoDescrever?.(e.target.value)}
 						/>
-						{/* RegistrarRetorno não recebe arquivo (lacuna 3 da spec): o campo existe e fica desligado. */}
-						<div className="dwhub-anexo" aria-disabled="true">
-							<Paperclip size={18} />
-							<span>Anexar o retorno recebido da Caixa (PDF)</span>
-							<button
-								type="button"
-								className="dwhub-link"
-								data-slot="link"
-								disabled
-								title="Ainda não disponível"
-							>
-								Escolher arquivo
-							</button>
-						</div>
 					</div>
 				</Painel>
 			</Colunas>

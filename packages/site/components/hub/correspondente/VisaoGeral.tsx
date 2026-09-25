@@ -80,7 +80,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 			</div>
 			<Painel
 				titulo="Sua fila"
-				subtitulo="Priorizada por prazo da Caixa e tempo parado"
+				subtitulo="O que espera você, depois pendência, depois análise; em cada grupo, o parado há mais tempo primeiro"
 				acao={{ rotulo: `Ver todos os ${props.total}`, href: '/dwhub/financiamentos' }}
 			>
 				<Tabela
