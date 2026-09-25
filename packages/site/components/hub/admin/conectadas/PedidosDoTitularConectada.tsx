@@ -3,6 +3,7 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { prazoDoPedido } from '@/lib/hub/dono'
 import { diaMes } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
@@ -33,7 +34,6 @@ interface FilaLida {
 	}[]
 }
 
-const URGENTE_EM_DIAS = 3
 const TIPOS = Object.keys(TIPO_DO_PEDIDO) as TipoDoPedido[]
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
@@ -43,14 +43,6 @@ function diaDaSemana(instante: Date): string {
 		.format(instante)
 		.split('-')[0]
 	return `${semana}, ${diaMes(instante)}`
-}
-
-function prazo(p: FilaLida['pedidos'][number]): { prazo: string; tomDoPrazo?: 'urgente' | 'pausado' } {
-	if (p.pausado) return { prazo: 'pausado', tomDoPrazo: 'pausado' }
-	if (p.diasRestantes === null) return { prazo: '—' }
-	if (p.diasRestantes < 0) return { prazo: 'vencido', tomDoPrazo: 'urgente' }
-	const texto = `${p.diasRestantes} d`
-	return p.diasRestantes <= URGENTE_EM_DIAS ? { prazo: texto, tomDoPrazo: 'urgente' } : { prazo: texto }
 }
 
 /**
@@ -117,7 +109,7 @@ export function PedidosDoTitularConectada({
 				recebidoEm: diaMes(p.recebidoEm),
 				estado: p.estado,
 				href: `/dwhub/pedidos-do-titular/${p.id}`,
-				...prazo(p),
+				...prazoDoPedido(p),
 			}))}
 		/>
 	)

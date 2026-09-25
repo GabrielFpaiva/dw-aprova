@@ -5,6 +5,7 @@ import { useLeitura } from '@/lib/hub/api'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { ofereceAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
+import { NAVBAR_DO_DONO } from '../../dono/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { Cliente } from '../Cliente'
@@ -51,7 +52,7 @@ const SITUACAO_DA_UNIDADE: Record<string, string> = {
 }
 
 /**
- * A04 (administrador) e B16 (corretor, só a carteira dele — a API recorta) ligadas à API. As abas
+ * A04 na visão do Dono (D05, só leitura) e B16 (corretor, só a carteira dele — a API recorta) ligadas à API. As abas
  * além de "Resumo" não têm desenho nesta task: a tela mostra o resumo.
  */
 export function ClienteConectada({
@@ -67,8 +68,7 @@ export function ClienteConectada({
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
-		...(doCorretor ? NAVBAR_DO_CORRETOR : {}),
-		acao: { rotulo: 'Nova ação', icone: Plus },
+		...(doCorretor ? { ...NAVBAR_DO_CORRETOR, acao: { rotulo: 'Nova ação', icone: Plus } } : NAVBAR_DO_DONO),
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
@@ -81,6 +81,7 @@ export function ClienteConectada({
 		<Cliente
 			iniciaisUsuario={iniciais}
 			doCorretor={doCorretor}
+			doDono={!doCorretor}
 			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 			aoAbrirNegociacao={

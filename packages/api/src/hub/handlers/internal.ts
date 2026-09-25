@@ -8,6 +8,8 @@ import type { RouteRegistrar } from '@shared/http/App'
  */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/admin/visao-geral', leituras.VisaoGeralAdmin)
+	/** A do Dono (fase 2D). A de cima sai na 2E, com a A01. */
+	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralDono)
 	rota.get('/hub/admin/leads', leituras.FilaDeLeads)
 	rota.get('/hub/admin/clientes', leituras.CarteiraDeClientes)
 	// Antes de `/:id`: senão "por-cpf" seria lido como o id de um cliente.

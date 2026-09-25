@@ -6,6 +6,7 @@ import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
 import type { Perfil } from '@/lib/hub/perfil'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
+import { NAVBAR_DO_DONO } from '../../dono/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { type AbaClientes, Clientes } from '../Clientes'
@@ -32,10 +33,13 @@ interface CarteiraLida {
  */
 export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
 	const correspondente = papel === 'CORRESPONDENTE'
-	/** O cadastro (B14) é só do corretor, que tem a própria carteira (B04): o Dono não ganha ação. */
+	/**
+	 * O cadastro (B14) é só do corretor, que tem a própria carteira (B04): o Dono só lê, com o menu
+	 * dele (D04) e sem ação.
+	 */
 	const navbarDoPapel = correspondente
 		? { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }
-		: { acao: undefined }
+		: { ...NAVBAR_DO_DONO, acao: undefined }
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
 		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,

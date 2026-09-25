@@ -4,6 +4,7 @@ import { Aviso } from '../Aviso'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
+import { NAVBAR_DO_DONO } from '../dono/navbar'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
@@ -38,20 +39,39 @@ export interface NegociacaoProps {
 	aoAvancar?: () => void
 	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
 	sobreposicao?: ReactNode
+	/**
+	 * A mesma tela vista pelo Dono (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
+	 * API recusa a ele, e "Cancelar negociação" só aparece quando `podeCancelar` (decisão 7a).
+	 */
+	doDono?: boolean
 }
 
-/** A06 · Admin — negociação, detalhe (BPjFE). */
+/** A06 · Admin — negociação, detalhe (BPjFE); D06 · Dono, só leitura (xU4S6, R3Y4K). */
 export function Negociacao(props: NegociacaoProps) {
-	const { negociacao, solicitacao } = props
+	const { negociacao, solicitacao, doDono } = props
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
+	const cancelar = (
+		<Botao
+			variante="secundario"
+			icone={CircleX}
+			desabilitado={!props.podeCancelar}
+			aoClicar={props.aoCancelar}
+		>
+			Cancelar negociação
+		</Botao>
+	)
 	return (
 		<TelaHub
-			navbar={{
-				ativa: 'negociacoes',
-				iniciais: props.iniciaisUsuario,
-				temNotificacao: true,
-				acao: { rotulo: 'Atualizar etapa', icone: CircleArrowRight },
-			}}
+			navbar={
+				doDono
+					? { ...NAVBAR_DO_DONO, ativa: 'clientes', iniciais: props.iniciaisUsuario, temNotificacao: true }
+					: {
+							ativa: 'negociacoes',
+							iniciais: props.iniciaisUsuario,
+							temNotificacao: true,
+							acao: { rotulo: 'Atualizar etapa', icone: CircleArrowRight },
+						}
+			}
 		>
 			<CabecalhoEntidade
 				iniciais={negociacao.iniciais}
@@ -59,17 +79,18 @@ export function Negociacao(props: NegociacaoProps) {
 				dados={negociacao.dados}
 				selo={<Selo tom={situacao.tom}>{situacao.rotulo}</Selo>}
 			>
-				<Botao
-					variante="secundario"
-					icone={CircleX}
-					desabilitado={!props.podeCancelar}
-					aoClicar={props.aoCancelar}
-				>
-					Cancelar negociação
-				</Botao>
-				<Botao variante="primario" icone={CircleArrowRight} aoClicar={props.aoAvancar}>
-					Avançar etapa
-				</Botao>
+				{doDono ? (
+					props.podeCancelar ? (
+						cancelar
+					) : null
+				) : (
+					<>
+						{cancelar}
+						<Botao variante="primario" icone={CircleArrowRight} aoClicar={props.aoAvancar}>
+							Avançar etapa
+						</Botao>
+					</>
+				)}
 			</CabecalhoEntidade>
 			<Colunas
 				larguraLateral={420}

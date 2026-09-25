@@ -18,13 +18,15 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * deste arquivo, que escondeu o `perfilRotulo` não chegando à C01.
  */
 
-const PERFIL_ADMIN = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'DONO' }
+const PERFIL_DONO = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'DONO' }
 const PERFIL_CORRESPONDENTE = { id: 'corresp-e2e', nome: 'Bruno Sales', papel: 'CORRESPONDENTE' }
 
-const VISAO_GERAL_ADMIN = {
-	negociacoesAtivas: { total: 0, iniciadasNaSemana: 0 },
-	vendas: { noMes: 0, noMesAnterior: 0 },
-	decisoes: [],
+/** O que `GET /hub/dono/visao-geral` devolve (D01, fase 2D): a raiz do Hub do Dono. */
+const VISAO_GERAL_DONO = {
+	equipe: { corretoresAtivos: 0, correspondentesAtivos: 0, convitesPendentes: 0 },
+	liberacoes: [],
+	desistencias: [],
+	pedidosDoTitular: [],
 }
 
 const VISAO_GERAL_CORRESPONDENTE = {
@@ -43,14 +45,14 @@ function json(page: Page, caminho: string | RegExp, corpo: unknown) {
 	)
 }
 
-async function entrarNoHub(page: Page, perfil: typeof PERFIL_ADMIN) {
-	const admin = perfil.papel === 'DONO'
+async function entrarNoHub(page: Page, perfil: typeof PERFIL_DONO) {
+	const dono = perfil.papel === 'DONO'
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await json(page, '**/equipe/me', perfil)
 	await json(
 		page,
-		admin ? '**/hub/admin/visao-geral' : '**/hub/correspondente/visao-geral',
-		admin ? VISAO_GERAL_ADMIN : VISAO_GERAL_CORRESPONDENTE,
+		dono ? '**/hub/dono/visao-geral' : '**/hub/correspondente/visao-geral',
+		dono ? VISAO_GERAL_DONO : VISAO_GERAL_CORRESPONDENTE,
 	)
 
 	await page.goto('/dwhub/login')
@@ -77,7 +79,7 @@ function temSessaoGravada(page: Page) {
 
 test.describe('Sair do Hub pelo menu de perfil', () => {
 	test('o menu começa fechado e abre no clique do avatar', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_ADMIN)
+		await entrarNoHub(page, PERFIL_DONO)
 
 		const perfil = page.locator('[data-slot="perfil"]')
 		await expect(perfil).toHaveAttribute('aria-expanded', 'false')
@@ -90,7 +92,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	})
 
 	test('Sair encerra a sessão e volta para o login', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_ADMIN)
+		await entrarNoHub(page, PERFIL_DONO)
 		await mockLogout(page)
 		expect(await temSessaoGravada(page)).toBe(true)
 
@@ -107,7 +109,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	 * acabou de sair, sem rodar nenhum `useEffect` que pudesse expulsar a pessoa.
 	 */
 	test('depois de sair, o Voltar não traz o Hub de volta', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_ADMIN)
+		await entrarNoHub(page, PERFIL_DONO)
 		await mockLogout(page)
 
 		await page.locator('[data-slot="perfil"]').click()
@@ -120,7 +122,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	})
 
 	test('Esc fecha o menu, devolve o foco ao avatar e não encerra a sessão', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_ADMIN)
+		await entrarNoHub(page, PERFIL_DONO)
 
 		const perfil = page.locator('[data-slot="perfil"]')
 		await perfil.click()
@@ -135,7 +137,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	})
 
 	test('um clique fora fecha o menu', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_ADMIN)
+		await entrarNoHub(page, PERFIL_DONO)
 
 		await page.locator('[data-slot="perfil"]').click()
 		await expect(itemSair(page)).toBeVisible()
@@ -164,12 +166,20 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 		await expect(itemSair(page)).toBeVisible()
 	})
 
-	test('o administrador não ganha item de perfil, só o Sair', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_ADMIN)
+	/** D02: o que não é tarefa do dia fica no menu do avatar do Dono, na ordem do pen. */
+	test('o Dono tem auditoria, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
+		page,
+	}) => {
+		await entrarNoHub(page, PERFIL_DONO)
 
 		await page.locator('[data-slot="perfil"]').click()
 
-		await expect(page.locator('.dwhub-perfil-menu a')).toHaveCount(0)
+		await expect(page.locator('.dwhub-perfil-menu a')).toHaveText([
+			'Auditoria',
+			'Configurações',
+			'Pedidos do titular',
+			'Alertas por e-mail',
+		])
 		await expect(itemSair(page)).toBeVisible()
 	})
 })
