@@ -43,12 +43,13 @@ export const B15ClienteCriadoEBloqueado: Story = {
 }
 
 /*
- * Os outros estados da A14, na tela do corretor. O pen só os desenhou na versão do admin (A14.1 a
- * A14.6), que saiu na fase 2E: ficam sem régua de fidelidade até o pen redesenhá-los para a B14.
+ * Os outros estados da B14. O pen os desenhou primeiro na versão do admin (A14.1 a A14.6), que saiu
+ * na fase 2E; na limpeza do pen da fase 3 eles viraram B14.1 a B14.6, na versão do corretor.
  */
 
 export const CpfJaCadastrado: Story = {
 	name: 'B14 · CPF já cadastrado na sua carteira',
+	parameters: { fidelity: { pen: 'Qy17B', kind: 'screens' } },
 	args: {
 		valores: ENVIADO,
 		estado: {
@@ -66,6 +67,7 @@ export const CpfJaCadastrado: Story = {
 
 export const ErroDeValidacao: Story = {
 	name: 'B14 · Erro de validação',
+	parameters: { fidelity: { pen: 'k4ziWm', kind: 'screens' } },
 	args: {
 		valores: {
 			nome: 'Ana Paula Santos',
@@ -90,21 +92,25 @@ export const ErroDeValidacao: Story = {
 
 export const CriandoCliente: Story = {
 	name: 'B14 · Criando cliente',
+	parameters: { fidelity: { pen: 'i18btP', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criando' } },
 }
 
 export const ClienteCriado: Story = {
 	name: 'B14 · Cliente criado e liberado',
+	parameters: { fidelity: { pen: 'nWxbY', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'LIBERADO' } },
 }
 
 /** Sem bureau configurado: o cliente nasce sem consulta, e a tela não tem linha de crédito. */
 export const SemBureau: Story = {
 	name: 'B14 · Cliente criado sem consulta (bureau desligado)',
+	parameters: { fidelity: { pen: 'WWQvn', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: null } },
 }
 
 export const ConsultaSemResposta: Story = {
 	name: 'B14 · Consulta sem resposta',
+	parameters: { fidelity: { pen: 'L4JZLu', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'FALHOU' } },
 }
