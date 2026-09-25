@@ -437,6 +437,8 @@ export interface ClienteDoCorretorLido {
 	etapa: EtapaDoCliente
 	/** Completo: é a carteira dele (WhatsApp). */
 	telefone: string | null
+	/** A negociação que decide a etapa, para o selo abrir a B08; null sem ela ou se é de outro corretor. */
+	negociacaoId: string | null
 }
 
 export interface CarteiraDoCorretorLida {

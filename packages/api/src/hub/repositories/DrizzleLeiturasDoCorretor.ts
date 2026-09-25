@@ -328,7 +328,7 @@ export async function leadsDoCorretor(
 const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 	with neg as (
 		select distinct on (n.cliente_id)
-			n.id, n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
+			n.id, n.cliente_id, n.corretor_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
 			p.etapa as processo_etapa,
 			exists (
 				select 1 from solicitacao s
@@ -370,6 +370,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 			c.telefone,
 			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
 			neg.correspondente_id,
+			case when neg.corretor_id = ${corretorId} then neg.id end as negociacao_id,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
@@ -424,9 +425,11 @@ export async function carteiraDoCorretor(
 		correspondente: string | null
 		atualizado_em: string
 		etapa: EtapaDoCliente
+		negociacao_id: string | null
 	}>(sql`
 		${carteiraDe(corretorId, abertas)}
 		select carteira.id, carteira.nome, carteira.cpf, carteira.telefone, carteira.etapa, carteira.atualizado_em,
+			carteira.negociacao_id,
 			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 			correspondente.nome as correspondente
 		from carteira
@@ -449,6 +452,7 @@ export async function carteiraDoCorretor(
 			atualizadoEm: data(linha.atualizado_em) as Date,
 			etapa: linha.etapa,
 			telefone: linha.telefone,
+			negociacaoId: linha.negociacao_id,
 		})),
 	}
 }
