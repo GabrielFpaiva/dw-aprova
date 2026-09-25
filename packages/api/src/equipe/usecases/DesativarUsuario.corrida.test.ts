@@ -104,4 +104,39 @@ describe('carteira e saída do corretor · Postgres', () => {
 			true,
 		)
 	})
+
+	/**
+	 * Review da #83: a saída com destino trava as duas linhas na ordem do id, como a transferência.
+	 * Aqui uma transação já segura o destino (o de id menor) e depois pede quem sai: se a saída
+	 * travasse quem sai primeiro, as duas se esperariam em círculo e o Postgres mataria uma.
+	 */
+	it('a saída com destino não trava em círculo com uma transferência cruzada', async () => {
+		const [menor, maior] = [CORRETOR_ID, OUTRO_CORRETOR].sort() as [string, string]
+		await criarCliente({ corretorId: maior })
+		const conexao = await pool.connect()
+		try {
+			await conexao.query('begin')
+			await conexao.query("set local lock_timeout = '3s'")
+			await conexao.query('select id from usuario where id = $1 for update', [menor])
+
+			const saida = tryCatchAsync(() =>
+				bed
+					.resolve<DesativarUsuario>(DesativarUsuario)
+					.execute({ id: maior, ativo: false, destinoId: menor }, dono),
+			)
+			await new Promise(resolve => setTimeout(resolve, 300))
+			const cruzada = await tryCatchAsync(() =>
+				conexao.query('select id from usuario where id = $1 for update', [maior]),
+			)
+			await conexao.query(cruzada.error ? 'rollback' : 'commit')
+
+			expect(cruzada.error).toBeNull()
+			expect((await saida).error).toBeNull()
+		} finally {
+			conexao.release()
+		}
+
+		expect(await bed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor).tamanho(maior)).toBe(0)
+		expect((await bed.resolve<UsuarioRepository>(UsuarioRepository).findById(maior))?.ativo).toBe(false)
+	})
 })

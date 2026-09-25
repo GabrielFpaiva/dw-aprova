@@ -9,7 +9,11 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CORRETOR_ID,
 	criarCliente,
+	criarEmpreendimento,
+	criarInteresse,
 	criarLead,
+	criarUnidade,
+	criarVisita,
 	eventosDe,
 	OUTRO_CORRETOR,
 	PAGINA_INTEIRA,
@@ -197,6 +201,42 @@ describe('IdentificarCliente', () => {
 			await identificarCliente.execute({ cpf: CPF_VALIDO })
 
 			expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain((await corretorDe(antigo.id.value)) as string)
+		})
+
+		/**
+		 * O interesse e a visita copiam o corretor do cliente ao nascer: sem corretor, nasceram sem dono.
+		 * Vão junto com o cliente, ou o corretor novo não os vê nem os avança (review da #83).
+		 */
+		it('o cliente antigo leva o interesse vivo e a visita agendada sem dono; o encerrado fica', async () => {
+			const antigo = await criarCliente({ cpf: CPF_VALIDO })
+			const empreendimentoId = (await criarEmpreendimento()).id
+			const unidade = async () => (await criarUnidade(empreendimentoId)).id
+			const vivo = await criarInteresse({ clienteId: antigo.id, unidadeId: await unidade() })
+			const encerrado = await criarInteresse({
+				clienteId: antigo.id,
+				unidadeId: await unidade(),
+				estado: 'NAO_SELECIONADO',
+			})
+			const agendada = await criarVisita({
+				interesseId: vivo.id,
+				clienteId: antigo.id,
+				unidadeId: vivo.unidadeId,
+				inicioEm: new Date(Date.now() + 24 * 60 * 60 * 1000),
+			})
+
+			await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			const corretor = await corretorDe(antigo.id)
+			const donoDe = async (tabela: 'interesse' | 'visita', id: string) =>
+				(
+					await db.execute<{ corretor_id: string | null }>(
+						sql`select corretor_id from ${sql.identifier(tabela)} where id = ${id}`,
+					)
+				).rows[0]?.corretor_id
+			expect(corretor).toBeDefined()
+			expect(await donoDe('interesse', vivo.id)).toBe(corretor)
+			expect(await donoDe('visita', agendada.id)).toBe(corretor)
+			expect(await donoDe('interesse', encerrado.id)).toBeNull()
 		})
 
 		it('cliente com corretor não muda de corretor, nem pelo link de outro', async () => {

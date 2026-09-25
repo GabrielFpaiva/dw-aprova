@@ -33,6 +33,7 @@ export abstract class ClienteRepository {
 	 * Dá corretor ao cliente só se ele ainda não tem (fase 2C, review da #80). Devolve se atribuiu.
 	 * Um `update ... where corretor_id is null`, e não `save`: duas aberturas do app ao mesmo tempo
 	 * escolheriam corretores diferentes, e o `save` da segunda sobrescreveria o da primeira.
+	 * Leva junto o interesse vivo e a visita agendada do cliente que ainda estão sem corretor.
 	 */
 	abstract atribuirCorretorSeVazio(clienteId: string, corretorId: string, tx: Transaction): Promise<boolean>
 	/**

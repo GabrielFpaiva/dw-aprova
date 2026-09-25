@@ -71,6 +71,16 @@ describe('hub · visão geral do Dono', () => {
 		expect(equipe).toEqual({ corretoresAtivos: 2, correspondentesAtivos: 1, convitesPendentes: 1 })
 	})
 
+	/** A mesma régua da Equipe (A11): o convite vencido continua lá, para o Dono reenviar. */
+	it('o convite vencido e não aceito conta como pendente, como na Equipe', async () => {
+		await criarConvite({ criadoPor: ADMIN_ID, expiraEm: new Date(Date.now() - 24 * 60 * 60 * 1000) })
+		await criarConvite({ criadoPor: ADMIN_ID, aceitoEm: new Date() })
+
+		const { equipe } = await ler()
+
+		expect(equipe.convitesPendentes).toBe(1)
+	})
+
 	it('as liberações de acesso pendentes, com o cliente e quem pediu', async () => {
 		const { n } = await negociacaoDe('Ana Paula Santos', 'CANCELADA')
 		await criarSolicitacao({

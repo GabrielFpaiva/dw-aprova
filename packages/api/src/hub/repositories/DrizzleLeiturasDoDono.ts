@@ -18,7 +18,8 @@ export async function visaoGeralDoDono(
 			select
 				(select count(*) from usuario where ativo and papel = 'CORRETOR')::int as "corretoresAtivos",
 				(select count(*) from usuario where ativo and papel = 'CORRESPONDENTE')::int as "correspondentesAtivos",
-				(select count(*) from convite where aceito_em is null and expira_em > now())::int as "convitesPendentes"
+				-- A mesma régua da Equipe (A11), que mostra o convite vencido para o Dono reenviar (review da #83).
+				(select count(*) from convite where aceito_em is null)::int as "convitesPendentes"
 		`)
 	).rows
 
