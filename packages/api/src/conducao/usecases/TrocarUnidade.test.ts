@@ -2,7 +2,6 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { EstadoUnidade } from '@estoque/enums'
 import { EtapaNegociacao } from '@negociacao/enums'
-import type { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import {
@@ -28,7 +27,7 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 	})
 
 	const trocar = (ctx: ExecutionContext = comoCorretor, unidadeNovaId = c.unidadeNova, motivo = MOTIVO) =>
-		new TrocarUnidade(c.negociacoes, c.unidades, c.processos, c.solicitacoes).execute(
+		new TrocarUnidade(c.negociacoes, c.unidades, c.processos).execute(
 			{ id: c.negociacaoId, unidadeNovaId, motivo },
 			ctx,
 		)
@@ -94,17 +93,6 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 		await c.abrirProcesso()
 
 		expect((await erroDe(trocar())).code).toBe('TROCA_COM_FINANCIAMENTO_VIVO')
-		expect((await c.unidades.findById(c.unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
-	})
-
-	it('pedido antigo esperando o admin recusa a troca', async () => {
-		await c.pedidoAntigo()
-
-		const erro = (await erroDe(trocar())) as BaseError
-		expect(erro.code).toBe('PEDIDO_ANTIGO_PENDENTE')
-		expect(erro.details).toMatchObject({
-			mensagem: 'há um pedido antigo pendente nesta negociação; decida-o antes',
-		})
 		expect((await c.unidades.findById(c.unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 

@@ -10,7 +10,6 @@ import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
-import { DrizzleSolicitacaoRepository } from '@solicitacao/repositories'
 import {
 	CLIENTE_ID,
 	CORRESPONDENTE_ID,
@@ -58,7 +57,7 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 			new DrizzleUsuarioRepository(),
 		).execute({ id: env.n.id.value }, corretor)
 	const cancelar = () =>
-		new CancelarNegociacao(env.ns, env.us, processos(), new DrizzleSolicitacaoRepository()).execute(
+		new CancelarNegociacao(env.ns, env.us, processos()).execute(
 			{ id: env.n.id.value, motivo: 'cliente desistiu' },
 			corretor,
 		)

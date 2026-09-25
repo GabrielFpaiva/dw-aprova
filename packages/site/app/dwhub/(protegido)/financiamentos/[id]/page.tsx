@@ -1,8 +1,8 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { ProcessoCorrespondenteConectada } from '@/components/hub/correspondente/conectadas/ProcessoConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 /** C02 · Processo Caixa. A versão do admin (A08) saiu: o Dono vê o processo dentro da negociação. */
 export default function ProcessoPage() {

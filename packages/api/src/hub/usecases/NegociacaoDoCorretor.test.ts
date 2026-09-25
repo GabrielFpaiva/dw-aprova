@@ -14,7 +14,6 @@ import {
 	criarNegociacao,
 	criarProcesso,
 	criarSimulacao,
-	criarSolicitacao,
 	criarUnidade,
 	diasAtras,
 	OUTRO_CORRETOR,
@@ -321,19 +320,5 @@ describe('hub · B08 negociação do corretor', () => {
 		const { pendencia } = await ler(encerrada.id)
 
 		expect(pendencia).toBeNull()
-	})
-
-	it('o pedido pendente aparece, para a tela não oferecer pedir de novo', async () => {
-		const { negociacao } = await negociacaoDele()
-		await criarSolicitacao({
-			negociacaoId: negociacao.id,
-			tipo: 'TROCA_DE_UNIDADE',
-			estado: 'PENDENTE',
-			solicitanteId: CORRETOR_ID,
-		})
-
-		const lida = await ler(negociacao.id)
-
-		expect(lida.solicitacao?.tipo).toBe('TROCA_DE_UNIDADE')
 	})
 })

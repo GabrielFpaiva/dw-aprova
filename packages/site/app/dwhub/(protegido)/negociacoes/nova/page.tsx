@@ -2,8 +2,8 @@
 
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { NovaNegociacaoConectada } from '@/components/hub/corretor/conectadas/NovaNegociacaoConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 /** Quem inicia negociação é o corretor da carteira: `?cliente=` diz de quem. */
 function Tela() {

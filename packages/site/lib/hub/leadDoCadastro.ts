@@ -1,4 +1,4 @@
-import type { CreditoDoCadastro } from '@/components/hub/admin/NovoCliente'
+import type { CreditoDoCadastro } from '@/components/hub/dono/NovoCliente'
 
 /**
  * Se a A14.3 oferece "Abrir um lead". O `AbrirLead` só aceita o cliente do Hub sem jornada (bureau

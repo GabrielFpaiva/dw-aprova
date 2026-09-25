@@ -7,8 +7,6 @@ import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
-import { Solicitacao } from '@solicitacao/entities'
-import { TipoSolicitacao } from '@solicitacao/enums'
 import { MockSolicitacaoRepository } from '@solicitacao/repositories'
 
 export const CONDUCAO = {
@@ -104,19 +102,6 @@ export async function montarCenario() {
 		return processo.id.value
 	}
 
-	/** O pedido que `AbrirSolicitacao` deixava antes da fase 1A, ainda pendente. */
-	const pedidoAntigo = async () => {
-		const solicitacao = Solicitacao.criar({
-			negociacaoId,
-			tipo: TipoSolicitacao.CANCELAMENTO,
-			solicitanteId: CONDUCAO.CORRETOR,
-			motivo: 'pedido de antes da fase 1A',
-			unidadeNovaId: null,
-		})
-		await solicitacoes.save(solicitacao)
-		return solicitacao.id.value
-	}
-
 	return {
 		negociacoes,
 		unidades,
@@ -127,6 +112,5 @@ export async function montarCenario() {
 		unidadeNova: nova.id.value,
 		avancarAte,
 		abrirProcesso,
-		pedidoAntigo,
 	}
 }

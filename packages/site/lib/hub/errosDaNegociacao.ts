@@ -7,8 +7,6 @@ const MUDOU_DE_ETAPA = 'A negociação mudou de etapa. Atualize a página.'
  * plano dela (decisões 7 e 14) e o de `DOCUMENTACAO_INCOMPLETA` pela orquestradora, em 24/09.
  */
 const MENSAGEM: Record<string, string> = {
-	PEDIDO_ANTIGO_PENDENTE:
-		'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
 	TROCA_COM_FINANCIAMENTO_VIVO: 'Com o processo aberto na Caixa, a troca de unidade não é possível.',
 	UNIDADE_INDISPONIVEL: 'Essa unidade não está mais disponível. Escolha outra.',
 	TROCA_PELA_MESMA_UNIDADE: 'Escolha uma unidade diferente da atual.',

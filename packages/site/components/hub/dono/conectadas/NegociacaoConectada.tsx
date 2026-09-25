@@ -5,10 +5,10 @@ import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { CancelarNegociacao } from '../../DialogosDaNegociacao'
-import { NAVBAR_DO_DONO } from '../../dono/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
 import { Negociacao } from '../Negociacao'
+import { NAVBAR_DO_DONO } from '../navbar'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
 /** O que `GET /hub/admin/negociacoes/:id` devolve (DetalheDaNegociacaoOutputSchema, na API). */

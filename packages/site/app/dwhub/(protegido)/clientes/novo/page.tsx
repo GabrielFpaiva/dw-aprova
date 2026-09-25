@@ -1,7 +1,7 @@
 'use client'
 
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
-import { NovoClienteConectada } from '@/components/hub/admin/conectadas/NovoClienteConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { NovoClienteConectada } from '@/components/hub/dono/conectadas/NovoClienteConectada'
 
 /** B14: criar novo cliente. O cliente nasce na carteira de quem cadastra — só o corretor cadastra. */
 export default function NovoClientePage() {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { NovoCliente } from '../admin/NovoCliente'
+import { NovoCliente } from '../dono/NovoCliente'
 
 /** A A14 vista pelo corretor: sem corretor responsável, o cliente nasce na carteira de quem cadastra. */
 const meta: Meta<typeof NovoCliente> = {

@@ -1,6 +1,6 @@
 'use client'
 
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 import { AlertasConectada } from '@/components/hub/perfil/conectadas/AlertasConectada'
 
 /** G04 · alertas por e-mail: de todo papel interno, pelo menu do avatar ("Alertas por e-mail"). */

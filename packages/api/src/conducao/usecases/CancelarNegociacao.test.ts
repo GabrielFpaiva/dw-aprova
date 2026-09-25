@@ -31,7 +31,7 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 	})
 
 	const cancelar = (ctx: ExecutionContext = comoCorretor, motivo = MOTIVO) =>
-		new CancelarNegociacao(c.negociacoes, c.unidades, c.processos, c.solicitacoes).execute(
+		new CancelarNegociacao(c.negociacoes, c.unidades, c.processos).execute(
 			{ id: c.negociacaoId, motivo },
 			ctx,
 		)
@@ -114,13 +114,6 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 		expect((await c.negociacoes.findById(c.negociacaoId))?.etapa).toBe(
 			EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
 		)
-	})
-
-	it('pedido antigo esperando o admin recusa o cancelamento', async () => {
-		await c.pedidoAntigo()
-
-		expect((await erroDe(cancelar())).code).toBe('PEDIDO_ANTIGO_PENDENTE')
-		expect((await c.negociacoes.findById(c.negociacaoId))?.etapa).toBe(EtapaNegociacao.INICIADA)
 	})
 
 	it('negociação já cancelada não cancela de novo', async () => {

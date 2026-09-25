@@ -1,8 +1,8 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { RegistrarRetornoConectada } from '@/components/hub/correspondente/conectadas/RegistrarRetornoConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 export default function RegistrarRetornoPage() {
 	const { id } = useParams<{ id: string }>()

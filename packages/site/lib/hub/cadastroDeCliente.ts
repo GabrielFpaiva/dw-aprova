@@ -1,4 +1,4 @@
-import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/admin/NovoCliente'
+import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/dono/NovoCliente'
 
 export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
 	/** A caixa "Confirmo que a pessoa autorizou a consulta do CPF". */

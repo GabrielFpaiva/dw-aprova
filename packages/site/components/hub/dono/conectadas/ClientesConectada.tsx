@@ -6,10 +6,10 @@ import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
 import type { Perfil } from '@/lib/hub/perfil'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
-import { NAVBAR_DO_DONO } from '../../dono/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { type AbaClientes, Clientes } from '../Clientes'
+import { NAVBAR_DO_DONO } from '../navbar'
 
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
 interface CarteiraLida {

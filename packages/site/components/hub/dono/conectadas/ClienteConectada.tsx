@@ -5,10 +5,10 @@ import { useLeitura } from '@/lib/hub/api'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { ofereceAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
-import { NAVBAR_DO_DONO } from '../../dono/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { Cliente } from '../Cliente'
+import { NAVBAR_DO_DONO } from '../navbar'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
 /** O que `GET /hub/admin/clientes/:id` devolve (DetalheDoClienteOutputSchema, na API). */

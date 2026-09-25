@@ -1,9 +1,9 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
-import { NegociacaoConectada } from '@/components/hub/admin/conectadas/NegociacaoConectada'
 import { NegociacaoDoCorretorConectada } from '@/components/hub/corretor/conectadas/NegociacaoConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { NegociacaoConectada } from '@/components/hub/dono/conectadas/NegociacaoConectada'
 
 export default function NegociacaoPage() {
 	const { id } = useParams<{ id: string }>()

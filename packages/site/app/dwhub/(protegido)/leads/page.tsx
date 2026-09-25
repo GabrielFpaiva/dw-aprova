@@ -1,7 +1,7 @@
 'use client'
 
-import { ExigePapel } from '@/components/hub/admin/conectadas/ExigePapel'
 import { LeadsDoCorretorConectada } from '@/components/hub/corretor/conectadas/LeadsConectada'
+import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
 /** B02 · Meus leads. Não existe lead sem corretor: a fila do admin (A02) saiu com ele. */
 export default function LeadsPage() {

@@ -1,8 +1,7 @@
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
-import { cliente, empreendimento, negociacao, solicitacao, unidade, usuario } from '@shared/db/drizzle/schema'
-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
-import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core'
+import { cliente } from '@shared/db/drizzle/schema'
+import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
@@ -17,7 +16,6 @@ import {
 	type AbaDeFinanciamento,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
-	type DecisaoPendenteLida,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoPedidoLido,
@@ -46,10 +44,6 @@ import {
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
-
-/** "Vista Norte · T1 · 302" — o jeito como toda tela do Hub nomeia uma unidade. */
-const nomeDaUnidade = (emp: { nome: AnyPgColumn }, uni: { bloco: AnyPgColumn; numero: AnyPgColumn }) =>
-	sql<string>`${emp.nome} || ' · ' || ${uni.bloco} || ' · ' || ${uni.numero}`
 
 /**
  * Uma linha por cliente, com a etapa comercial já reduzida. A redução, do mais avançado para
@@ -490,45 +484,6 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	/** Troca ou cancelamento pendente da negociação, pedido antes da fase 1 (B08 e A06). */
-	private decisoesPendentes(negociacaoId: string): Promise<DecisaoPendenteLida[]> {
-		const uAtual = alias(unidade, 'unidade_atual')
-		const eAtual = alias(empreendimento, 'empreendimento_atual')
-		const uNova = alias(unidade, 'unidade_nova')
-		const eNova = alias(empreendimento, 'empreendimento_nova')
-		return db
-			.select({
-				id: solicitacao.id,
-				negociacaoId: solicitacao.negociacaoId,
-				tipo: solicitacao.tipo,
-				cliente: sql<string>`coalesce(${cliente.nome}, 'Cliente sem nome')`,
-				unidadeAtual: nomeDaUnidade(eAtual, uAtual),
-				unidadeNova: sql<
-					string | null
-				>`case when ${uNova.id} is null then null else ${nomeDaUnidade(eNova, uNova)} end`,
-				motivo: solicitacao.motivo,
-				solicitante: usuario.nome,
-				criadaEm: solicitacao.createdAt,
-			})
-			.from(solicitacao)
-			.innerJoin(negociacao, eq(negociacao.id, solicitacao.negociacaoId))
-			.innerJoin(cliente, eq(cliente.id, negociacao.clienteId))
-			.innerJoin(uAtual, eq(uAtual.id, negociacao.unidadeId))
-			.innerJoin(eAtual, eq(eAtual.id, uAtual.empreendimentoId))
-			.leftJoin(uNova, eq(uNova.id, solicitacao.unidadeNovaId))
-			.leftJoin(eNova, eq(eNova.id, uNova.empreendimentoId))
-			.innerJoin(usuario, eq(usuario.id, solicitacao.solicitanteId))
-			.where(
-				and(
-					eq(solicitacao.estado, 'PENDENTE'),
-					inArray(solicitacao.tipo, ['TROCA_DE_UNIDADE', 'CANCELAMENTO']),
-					eq(solicitacao.negociacaoId, negociacaoId),
-				),
-			)
-			.orderBy(asc(solicitacao.createdAt))
-			.limit(50) as Promise<DecisaoPendenteLida[]>
-	}
-
 	async detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null> {
 		const [linha] = (
 			await db.execute<LinhaNegociacao & { created_at: string | Date; corretor_id: string }>(sql`
@@ -540,7 +495,6 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		if (!linha) return null
 
 		const cliente = await this.detalheDoCliente(linha.cliente_id)
-		const [solicitacaoPendente] = await this.decisoesPendentes(id)
 		const [uni] = (
 			await db.execute<{
 				empreendimentoId: string
@@ -560,7 +514,6 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return {
 			negociacao: { ...negociacaoLida, iniciadaEm: data(linha.created_at) as Date },
 			jornada: cliente?.jornada ?? [],
-			solicitacao: solicitacaoPendente ?? null,
 			unidade: { ...(uni as NonNullable<typeof uni>), desdeEm: data(linha.created_at) as Date },
 		}
 	}
