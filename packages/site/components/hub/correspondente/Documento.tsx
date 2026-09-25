@@ -10,6 +10,7 @@ import {
 	ZoomIn,
 	ZoomOut,
 } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -63,11 +64,15 @@ export function Documento(props: DocumentoProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: {
-					rotulo: 'Aprovar documento',
-					icone: Check,
-					aoClicar: props.podeDecidir && !props.ocupado ? props.aoAprovar : undefined,
-				},
+				acao:
+					props.podeDecidir && !props.ocupado && props.aoAprovar
+						? { rotulo: 'Aprovar documento', icone: Check, aoClicar: props.aoAprovar }
+						: {
+								rotulo: 'Aprovar documento',
+								icone: Check,
+								desabilitado: true,
+								dica: props.podeDecidir ? undefined : 'Este documento já foi revisado',
+							},
 			}}
 		>
 			<Cabecalho titulo={props.titulo} subtitulo={props.subtitulo} />
@@ -111,9 +116,30 @@ export function Documento(props: DocumentoProps) {
 					<div className="dwhub-visualizador-barra">
 						<FileText size={18} />
 						<strong>{props.nomeArquivo}</strong>
-						<ZoomOut size={17} aria-hidden />
-						<ZoomIn size={17} aria-hidden />
-						<RotateCw size={17} aria-hidden />
+						<button
+							type="button"
+							className="dwhub-visualizador-icone"
+							aria-label="Diminuir zoom"
+							onClick={pendente('visualizador-de-documento')}
+						>
+							<ZoomOut size={17} aria-hidden />
+						</button>
+						<button
+							type="button"
+							className="dwhub-visualizador-icone"
+							aria-label="Aumentar zoom"
+							onClick={pendente('visualizador-de-documento')}
+						>
+							<ZoomIn size={17} aria-hidden />
+						</button>
+						<button
+							type="button"
+							className="dwhub-visualizador-icone"
+							aria-label="Girar"
+							onClick={pendente('visualizador-de-documento')}
+						>
+							<RotateCw size={17} aria-hidden />
+						</button>
 						<button
 							type="button"
 							className="dwhub-visualizador-baixar"

@@ -50,7 +50,11 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova simulação', icone: Calculator },
+				acao: {
+					rotulo: 'Nova simulação',
+					icone: Calculator,
+					aoClicar: pendente('nova-simulacao-pela-lista'),
+				},
 			}}
 		>
 			<Cabecalho

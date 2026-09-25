@@ -1392,6 +1392,16 @@
 	font-weight: 700;
 }
 
+/* Zoom e girar: eram svg soltos na barra, viram botão sem herdar a aparência de botão. */
+.dwhub-visualizador-icone {
+	display: flex;
+	padding: 0;
+	background: none;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+}
+
 .dwhub-visualizador-baixar {
 	display: inline-flex;
 	gap: 8px;

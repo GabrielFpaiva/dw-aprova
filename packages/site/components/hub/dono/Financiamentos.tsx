@@ -72,7 +72,11 @@ export function Financiamentos(props: FinanciamentosProps) {
 				ativa: 'financiamentos',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova simulação', icone: Calculator },
+				acao: {
+					rotulo: 'Nova simulação',
+					icone: Calculator,
+					aoClicar: pendente('nova-simulacao-pela-lista'),
+				},
 				...props.navbarDoPapel,
 			}}
 		>

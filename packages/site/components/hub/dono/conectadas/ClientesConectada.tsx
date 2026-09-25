@@ -4,6 +4,7 @@ import { Calculator } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import type { Perfil } from '@/lib/hub/perfil'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -38,7 +39,14 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	 * dele (D04) e sem ação.
 	 */
 	const navbarDoPapel = correspondente
-		? { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }
+		? {
+				...NAVBAR_DO_CORRESPONDENTE,
+				acao: {
+					rotulo: 'Nova simulação',
+					icone: Calculator,
+					aoClicar: pendente('nova-simulacao-pela-lista'),
+				},
+			}
 		: { ...NAVBAR_DO_DONO, acao: undefined }
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
