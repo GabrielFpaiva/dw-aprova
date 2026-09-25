@@ -110,7 +110,6 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 			disponivel={d.disponivel}
 			avisarPorEmail={avisarPorEmail}
 			aoAlternarAvisarPorEmail={alternarAvisarPorEmail}
-			foraDoHorario={null}
 			salvando={salvando}
 			erro={erro}
 			aoAlternarDisponivel={alternar}
