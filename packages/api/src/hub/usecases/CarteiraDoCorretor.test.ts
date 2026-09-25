@@ -216,4 +216,26 @@ describe('hub · B04 carteira do corretor', () => {
 		expect(clientes.find(c => c.nome === 'Ana Paula Santos')?.telefone).toBe('83999994821')
 		expect(clientes.find(c => c.nome === 'Sem Telefone')?.telefone).toBeNull()
 	})
+
+	/**
+	 * O selo da ETAPA abre a B08. O id é o da negociação que decide a etapa, então o link sempre
+	 * bate com o selo; negociação de outro corretor não vem, porque a B08 recusaria.
+	 */
+	it('a linha traz a negociação que decide a etapa, só se for dele', async () => {
+		const { negociacao } = await comNegociacao('Com Negociação')
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem Negociação' })
+		const deOutro = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Negociação de Outro' })
+		await criarNegociacao({
+			clienteId: deOutro.id,
+			unidadeId: (await unidade()).id,
+			corretorId: OUTRO_CORRETOR,
+		})
+
+		const { clientes } = await ler()
+
+		const negociacaoDe = (nome: string) => clientes.find(c => c.nome === nome)?.negociacaoId
+		expect(negociacaoDe('Com Negociação')).toBe(negociacao.id)
+		expect(negociacaoDe('Sem Negociação')).toBeNull()
+		expect(negociacaoDe('Negociação de Outro')).toBeNull()
+	})
 })
