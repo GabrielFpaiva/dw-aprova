@@ -41,9 +41,8 @@ interface DetalheLido {
 }
 
 /**
- * A06 ligada à API, na visão do Dono (D06): só leitura. "Avançar etapa" e as solicitações saíram —
- * a API recusa o avanço ao Dono, e troca e cancelamento deixaram de ser pedido. "Cancelar
- * negociação" é dele só em `CONTRATO_ASSINADO` (decisão 7a), pela mesma rota do corretor.
+ * A06 ligada à API, na visão do Dono (D06): só leitura. "Cancelar negociação" é dele só em
+ * `CONTRATO_ASSINADO` (decisão 7a), pela mesma rota do corretor.
  */
 export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/negociacoes/${id}`)
@@ -85,7 +84,6 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
 				estado: p.estado,
 			}))}
-			solicitacao={null}
 			unidade={{
 				href: `/dwhub/imoveis/${u.empreendimentoId}`,
 				dados: [
@@ -95,7 +93,6 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					{ rotulo: 'Bloqueada desde', valor: data(u.desdeEm) },
 				],
 			}}
-			doDono
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
 				setMotivo('')

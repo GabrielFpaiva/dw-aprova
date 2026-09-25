@@ -153,7 +153,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 		}
 	}
 	const navbar = {
-		ativa: 'negociacoes' as const,
+		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Atualizar etapa', icone: CircleArrowRight },

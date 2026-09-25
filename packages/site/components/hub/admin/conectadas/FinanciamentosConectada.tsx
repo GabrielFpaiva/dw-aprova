@@ -4,7 +4,6 @@ import { Calculator } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { duracaoDesde } from '@/lib/hub/formatar'
-import type { Perfil } from '@/lib/hub/perfil'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaBancaria } from '../../etapas'
@@ -34,10 +33,12 @@ interface FilaLida {
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-/** A07 ligada à API. Para o correspondente, a API recorta nos processos dele (o "Ver todos" da C01). */
-export function FinanciamentosConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
-	const correspondente = papel === 'CORRESPONDENTE'
-	const navbarDoPapel = correspondente ? NAVBAR_DO_CORRESPONDENTE : undefined
+/**
+ * A07 ligada à API, na visão do correspondente: a API recorta nos processos dele (o "Ver todos" da
+ * C01). É só dele desde a fase 2E; o Dono vê o processo dentro da negociação.
+ */
+export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
+	const navbarDoPapel = NAVBAR_DO_CORRESPONDENTE
 	const [aba, setAba] = useState<AbaFinanciamentos>('TODOS')
 	const leitura = useLeitura<FilaLida>(
 		aba === 'TODOS' ? '/hub/admin/financiamentos' : `/hub/admin/financiamentos?etapa=${aba}`,
@@ -56,7 +57,7 @@ export function FinanciamentosConectada({ iniciais, papel }: { iniciais: string;
 	return (
 		<Financiamentos
 			iniciais={iniciais}
-			filtroCorrespondente={correspondente ? 'Seus processos' : 'Todos os correspondentes'}
+			filtroCorrespondente="Seus processos"
 			navbarDoPapel={navbarDoPapel}
 			ativos={{
 				valor: i.abertos,

@@ -16,16 +16,10 @@ import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
-	ESTADOS_DA_FILA,
+	ESTADOS_DA_FILA_DO_CORRETOR,
 	ETAPAS_COMERCIAIS,
 } from '@hub/repositories'
-import {
-	CarteiraDeClientes,
-	DetalheDoCliente,
-	FilaDeLeads,
-	FilaDeProcessos,
-	ListaDeNegociacoes,
-} from '@hub/usecases'
+import { CarteiraDeClientes, DetalheDoCliente, FilaDeProcessos, LeadsDoCorretor } from '@hub/usecases'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
@@ -79,8 +73,11 @@ import type { InjectionToken } from 'tsyringe-neo'
  * teste afirma é a coerência **entre** eles, que nenhum teste de agregado enxerga sozinho.
  * Tudo contra o Postgres, porque três dos cinco só existem na consulta.
  */
-const admin = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.DONO } }
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 /** As etapas como as tabelas as aceitam — o enum do domínio não é o literal da coluna. */
@@ -110,14 +107,13 @@ describe('casos-limite que o wireframe expôs', () => {
 	/** Um empreendimento por teste, criado na primeira unidade que alguém pedir. */
 	let empreendimentoDoTeste: string | null = null
 
-	const fila = (input: object = {}) => bed.resolve<FilaDeLeads>(FilaDeLeads).execute(input, admin)
+	/** A fila de leads é a do corretor (B02): a do admin (A02) saiu com ele, e a régua é a mesma. */
+	const fila = (input: object = {}) => bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute(input, corretor)
 	const carteira = (input: object = {}) =>
-		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, admin)
-	const detalhe = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, admin)
+		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, dono)
+	const detalhe = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, dono)
 	const processos = (input: object = {}) =>
-		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, admin)
-	const listaDeNegociacoes = (aba: string) =>
-		bed.resolve<ListaDeNegociacoes>(ListaDeNegociacoes).execute({ aba }, admin)
+		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, correspondente)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
@@ -265,28 +261,18 @@ describe('casos-limite que o wireframe expôs', () => {
 		const empreendimento = async () =>
 			(empreendimentoDoTeste ??= (await criarEmpreendimento({ nome: 'Vista Norte' })).id)
 
-		it('quem já tem negociação viva sai da fila de recuperação — lista, contagem e indicador', async () => {
+		it('quem já tem negociação viva sai da fila de recuperação — lista e contagem', async () => {
 			const santos = await emDoisEstagios('Ana Paula Santos')
 			const moreira = await criarCliente({ nome: 'Ana Paula Moreira', corretorId: CORRETOR_ID })
 			await semearLead(moreira.id, 'CONTATO_PENDENTE')
 
 			const tela = await fila()
 
-			expect(tela.leads.map(l => l.nome)).toEqual(['Ana Paula Moreira'])
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Ana Paula Moreira'])
 			expect(tela.contagem).toMatchObject({ TODOS: 1, CONTATO_PENDENTE: 1 })
-			expect(tela.indicadores).toMatchObject({ naFila: 1, contatoPendente: 1 })
 
 			const { clientes: naCarteira } = await carteira()
 			expect(naCarteira.find(c => c.id === santos.id)?.etapa).toBe('FINANCIAMENTO')
-		})
-
-		it('a recuperação do mês continua contando quem já foi recuperado e está negociando', async () => {
-			await emDoisEstagios('Ana Paula Santos', 'RECUPERADO')
-
-			const tela = await fila()
-
-			expect(tela.contagem).toMatchObject({ TODOS: 0, RECUPERADO: 0 })
-			expect(tela.indicadores.recuperadosNoMes).toBe(1)
 		})
 
 		it('negociação encerrada devolve o lead à fila: ela deriva do estágio, não de uma marca no lead', async () => {
@@ -300,7 +286,7 @@ describe('casos-limite que o wireframe expôs', () => {
 				etapa: 'CANCELADA',
 			})
 
-			expect((await fila()).leads.map(l => l.nome)).toEqual(['Letícia Farias'])
+			expect((await fila()).leads.map(l => l.cliente)).toEqual(['Letícia Farias'])
 		})
 	})
 
@@ -415,12 +401,8 @@ describe('casos-limite que o wireframe expôs', () => {
 	})
 
 	describe('5 · contagem de filtro que não fecha com o total', () => {
-		it('todo estado do lead tem bucket na fila, menos o que a fila exclui de propósito', () => {
-			expect([...ESTADOS_DA_FILA].sort()).toEqual(
-				Object.values(EstadoLead)
-					.filter(estado => estado !== EstadoLead.SEM_POSSIBILIDADE)
-					.sort(),
-			)
+		it('todo estado do lead tem bucket na fila do corretor', () => {
+			expect([...ESTADOS_DA_FILA_DO_CORRETOR].sort()).toEqual(Object.values(EstadoLead).sort())
 		})
 
 		it('toda etapa comercial tem aba na carteira, e nenhuma aba inventa etapa', () => {
@@ -444,8 +426,8 @@ describe('casos-limite que o wireframe expôs', () => {
 			const { TODOS, ...abas } = contagem
 
 			expect(Object.values(abas).reduce((a, b) => a + b, 0)).toBe(TODOS)
-			expect(TODOS).toBe(Object.values(EstadoLead).length - 1)
-			expect(leads.map(l => l.estado)).not.toContain('SEM_POSSIBILIDADE')
+			expect(TODOS).toBe(Object.values(EstadoLead).length)
+			expect(leads).toHaveLength(TODOS)
 		})
 
 		it('a carteira: com um cliente em cada etapa, a soma das abas é o total', async () => {
@@ -513,33 +495,13 @@ describe('casos-limite que o wireframe expôs', () => {
 			expect(TODOS).toBe(Object.values(EtapaProcesso).length - ETAPAS_ENCERRADAS_PROCESSO.size)
 		})
 
-		it('as negociações: ativas, concluídas e canceladas repartem todas, sem sobra nem duplicata', async () => {
-			const empreendimento = await criarEmpreendimento({ nome: 'Vista Norte' })
-			let numero = 900
-			for (const etapa of ETAPAS_DE_NEGOCIACAO) {
-				const cliente = await criarCliente({ nome: `Negociação ${etapa}`, corretorId: CORRETOR_ID })
-				const unidade = await criarUnidade(empreendimento.id, { numero: String(numero++) })
-				await criarNegociacao({
-					clienteId: cliente.id,
-					unidadeId: unidade.id,
-					corretorId: CORRETOR_ID,
-					etapa,
-				})
-			}
-
-			const { contagem } = await listaDeNegociacoes('ATIVAS')
-
-			expect(contagem.ATIVAS + contagem.CONCLUIDAS + contagem.CANCELADAS).toBe(ETAPAS_DE_NEGOCIACAO.length)
-			expect(contagem.AGUARDANDO_DECISAO).toBeLessThanOrEqual(contagem.ATIVAS)
-		})
-
 		it('filtrar por aba devolve exatamente o que a contagem daquela aba diz', async () => {
 			for (const estado of Object.values(EstadoLead)) {
 				const cliente = await criarCliente({ nome: `Lead ${estado}`, corretorId: CORRETOR_ID })
 				await semearLead(cliente.id, estado)
 			}
 
-			for (const estado of ESTADOS_DA_FILA) {
+			for (const estado of ESTADOS_DA_FILA_DO_CORRETOR) {
 				const tela = await fila({ estado })
 				expect(tela.leads).toHaveLength(tela.contagem[estado])
 			}

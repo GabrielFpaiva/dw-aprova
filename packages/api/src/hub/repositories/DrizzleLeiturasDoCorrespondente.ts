@@ -5,10 +5,10 @@ import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import {
 	type AcaoDoProcesso,
-	type DetalheDoProcessoLido,
 	type DisponibilidadeLida,
 	type DocumentoEmRevisaoLido,
 	ETAPAS_DO_PROCESSO,
+	type EtapaDoProcessoLida,
 	type ProcessoDoCorrespondenteLido,
 	type SituacaoDeDocumentoLida,
 	type SituacaoDoCorrespondente,
@@ -38,13 +38,13 @@ type Etapa = (typeof ETAPAS_DO_PROCESSO)[number]
 
 /**
  * As oito etapas com a data de cada uma pela trilha — a primeira vez que a auditoria viu o
- * processo nela; a de documentos recebidos é a abertura. Compartilhada pela A08 e pela C02.
+ * processo nela; a de documentos recebidos é a abertura. Compartilhada pela C02 e pela B08.
  */
 export async function etapasDoProcesso(
 	id: string,
 	etapaAtual: string,
 	criadoEm: Date | string,
-): Promise<{ etapas: DetalheDoProcessoLido['etapas']; quando: Map<string, Date | null> }> {
+): Promise<{ etapas: EtapaDoProcessoLida[]; quando: Map<string, Date | null> }> {
 	const marcos = (
 		await db.execute<{ etapa: string; em: string | Date; ultima: string | Date }>(sql`
 			select dados ->> 'etapa' as etapa, min(em) as em, max(em) as ultima from evento_auditoria

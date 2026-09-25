@@ -7,7 +7,7 @@ import { NovoClienteConectada } from '@/components/hub/admin/conectadas/NovoClie
 export default function NovoClientePage() {
 	return (
 		<ExigePapel papeis={['CORRETOR']} pagina="Novo cliente">
-			{iniciais => <NovoClienteConectada iniciais={iniciais} quem="CORRETOR" />}
+			{iniciais => <NovoClienteConectada iniciais={iniciais} />}
 		</ExigePapel>
 	)
 }

@@ -1,6 +1,5 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
@@ -10,13 +9,11 @@ import {
 	CORRETOR_ID,
 	criarCliente,
 	criarCorrespondente,
-	criarDocumento,
 	criarEmpreendimento,
 	criarEvento,
 	criarNegociacao,
 	criarProcesso,
 	criarRetorno,
-	criarSimulacao,
 	criarSolicitacao,
 	criarUnidade,
 	diasAtras,
@@ -26,21 +23,19 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
-import { DetalheDoProcesso } from './DetalheDoProcesso'
 import { FilaDeProcessos } from './FilaDeProcessos'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+/** Hub sem admin: o Dono não tem a fila; o processo aparece dentro da negociação (A06). */
 const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 
-describe('hub · A07/A08 financiamentos Caixa', () => {
+describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 	let bed: TestBed
-	const listar = (input: object = {}, ctx: typeof dono = dono) =>
+	const listar = (input: object = {}, ctx: typeof dono = correspondente) =>
 		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, ctx)
-	const detalhar = (id: string) => bed.resolve<DetalheDoProcesso>(DetalheDoProcesso).execute({ id }, dono)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -121,8 +116,8 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 	})
 
 	it('indicadores: abertos e média de dias em análise; em pendência e retornos sem resolução; aprovados e contratos emitidos no mês', async () => {
-		await processo('A', 'EM_ANALISE', 10)
-		await processo('B', 'EM_ANALISE', 20)
+		const { p: a } = await processo('A', 'EM_ANALISE', 10)
+		const { p: b } = await processo('B', 'EM_ANALISE', 20)
 		const { p } = await processo('C', 'PENDENCIA', 2)
 		await criarRetorno({ processoId: p.id, registradoPor: CORRESPONDENTE_ID })
 		await criarRetorno({
@@ -134,18 +129,21 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 		await criarEvento({
 			acao: 'avancar_etapa_bancaria',
 			entidade: 'processo_caixa',
+			entidadeId: a.id,
 			dados: { etapa: 'APROVADO' },
 			em: diasAtras(3, AGORA),
 		})
 		await criarEvento({
 			acao: 'avancar_etapa_bancaria',
 			entidade: 'processo_caixa',
+			entidadeId: b.id,
 			dados: { etapa: 'CONTRATO_EMITIDO' },
 			em: diasAtras(2, AGORA),
 		})
 		await criarEvento({
 			acao: 'avancar_etapa_bancaria',
 			entidade: 'processo_caixa',
+			entidadeId: p.id,
 			dados: { etapa: 'APROVADO' },
 			em: diasAtras(40, AGORA),
 		})
@@ -162,90 +160,7 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 		})
 	})
 
-	it('o detalhe: etapas com data pela trilha, a simulação mais recente e os documentos do cliente', async () => {
-		const { c, p } = await processo('Ana Paula Santos', 'EM_ANALISE', 11, {
-			protocolo: '2026-0841',
-			enviadoEm: diasAtras(11, AGORA),
-		})
-		const evento = (etapa: string, dias: number) =>
-			criarEvento({
-				acao: 'avancar_etapa_bancaria',
-				entidade: 'processo_caixa',
-				entidadeId: p.id,
-				dados: { etapa },
-				em: diasAtras(dias, AGORA),
-			})
-		await evento('SIMULACAO', 13)
-		await evento('DOCUMENTACAO_ENVIADA', 11)
-		await evento('EM_ANALISE', 11)
-		await criarSimulacao({
-			processoId: p.id,
-			registradaPor: CORRESPONDENTE_ID,
-			parcelaEstimada: '1500.00',
-			registradaEm: diasAtras(14, AGORA),
-		})
-		await criarSimulacao({
-			processoId: p.id,
-			registradaPor: CORRESPONDENTE_ID,
-			parcelaEstimada: '1847.00',
-			registradaEm: diasAtras(13, AGORA),
-		})
-		await criarDocumento({ clienteId: c.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
-		await criarDocumento({ clienteId: c.id, tipo: 'CERTIDAO_ESTADO_CIVIL', situacao: 'DEVOLVIDO' })
-
-		const tela = await detalhar(p.id)
-
-		expect(tela.processo).toMatchObject({
-			protocolo: '2026-0841',
-			cliente: 'Ana Paula Santos',
-			correspondente: 'Correspondente de Teste',
-			etapa: 'EM_ANALISE',
-		})
-		expect(tela.etapas.map(e => [e.etapa, e.estado])).toEqual([
-			['DOCUMENTOS_RECEBIDOS', 'feito'],
-			['SIMULACAO', 'feito'],
-			['DOCUMENTACAO_ENVIADA', 'feito'],
-			['EM_ANALISE', 'atual'],
-			['PENDENCIA', 'futuro'],
-			['APROVADO', 'futuro'],
-			['CONTRATO_EMITIDO', 'futuro'],
-			['CONTRATO_ASSINADO', 'futuro'],
-		])
-		expect(tela.etapas[1]?.em).toEqual(diasAtras(13, AGORA))
-		expect(tela.simulacao).toMatchObject({
-			parcelaEstimada: '1847.00',
-			prazoMeses: 360,
-			registradaPor: 'Correspondente de Teste',
-		})
-		// Na ordem do enum, que é a do pen: RG e CPF primeiro.
-		expect(tela.documentos).toEqual([
-			{ tipo: 'RG_CPF', situacao: 'APROVADO' },
-			{ tipo: 'CERTIDAO_ESTADO_CIVIL', situacao: 'DEVOLVIDO' },
-		])
-	})
-
-	it('o detalhe: no empate de instante, a simulação vigente é a de maior id (decisão 12)', async () => {
-		const { p } = await processo('Ana Paula Santos', 'SIMULACAO', 1)
-		const em = diasAtras(2, AGORA)
-		// O de maior id primeiro: sem desempate, a varredura do índice devolveria o último inserido.
-		await criarSimulacao({
-			id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
-			processoId: p.id,
-			registradaPor: CORRESPONDENTE_ID,
-			registradaEm: em,
-			parcelaEstimada: '2000.00',
-		})
-		await criarSimulacao({
-			id: '00000000-0000-4000-8000-000000000001',
-			processoId: p.id,
-			registradaPor: CORRESPONDENTE_ID,
-			registradaEm: em,
-			parcelaEstimada: '1000.00',
-		})
-		expect((await detalhar(p.id)).simulacao?.parcelaEstimada).toBe('2000.00')
-	})
-
-	it('para o correspondente, a fila e os indicadores são só dos processos dele; o Dono vê todos', async () => {
+	it('a fila e os indicadores são só dos processos do correspondente', async () => {
 		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
 		const { p: meu } = await processo('Meu', 'PENDENCIA', 3)
 		await processo('Meu em análise', 'EM_ANALISE', 10)
@@ -265,8 +180,7 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 		await aprovado(meu.id)
 		await aprovado(dela.id)
 
-		const dele = await listar({}, correspondente)
-		const todos = await listar()
+		const dele = await listar()
 
 		expect(dele.processos.map(p => p.cliente)).toEqual(['Meu em análise', 'Meu'])
 		expect(dele.contagem).toMatchObject({ TODOS: 2, PENDENCIA: 1, EM_ANALISE: 1 })
@@ -278,10 +192,9 @@ describe('hub · A07/A08 financiamentos Caixa', () => {
 			aprovadosNoMes: 1,
 			contratosNoMes: 0,
 		})
-		expect(todos.indicadores).toMatchObject({ abertos: 4, retornosSemResolucao: 3, aprovadosNoMes: 2 })
 	}, 60_000)
 
-	it('processo que não existe é 404 com nome', async () => {
-		expect(await erroDe(detalhar(randomUUID()))).toMatchObject({ code: 'PROCESSO_NAO_ENCONTRADO' })
+	it('o Dono não abre a fila', async () => {
+		expect(await erroDe(listar({}, dono))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 })
