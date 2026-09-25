@@ -69,7 +69,7 @@ export function Equipe(props: EquipeProps) {
 				ativa: props.doDono ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Convidar usuário', icone: UserPlus },
+				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: pendente('convidar-usuario') },
 			}}
 		>
 			<Cabecalho

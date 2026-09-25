@@ -80,7 +80,11 @@ export function Auditoria(props: AuditoriaProps) {
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Ver detalhe', icone: ScanSearch },
+				acao: {
+					rotulo: 'Ver detalhe',
+					icone: ScanSearch,
+					aoClicar: pendente('detalhe-do-evento-de-auditoria'),
+				},
 			}}
 		>
 			<Cabecalho

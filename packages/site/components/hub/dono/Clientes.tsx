@@ -1,4 +1,4 @@
-import { UserPlus, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
@@ -61,7 +61,6 @@ export function Clientes(props: ClientesProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Novo cliente', icone: UserPlus },
 				...props.navbarDoPapel,
 			}}
 		>

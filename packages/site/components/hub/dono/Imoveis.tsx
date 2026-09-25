@@ -59,7 +59,11 @@ export function Imoveis(props: ImoveisProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Novo empreendimento', icone: Building2 },
+				acao: {
+					rotulo: 'Novo empreendimento',
+					icone: Building2,
+					aoClicar: pendente('cadastrar-empreendimento'),
+				},
 			}}
 		>
 			<Cabecalho

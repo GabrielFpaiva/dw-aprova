@@ -1,4 +1,5 @@
 import { Check, Plus, ShieldAlert } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -118,7 +119,7 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova ação', icone: Plus },
+				acao: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>
 			<Cabecalho

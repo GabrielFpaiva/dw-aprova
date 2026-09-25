@@ -1,4 +1,5 @@
 import { Building2, EyeOff, Pencil, Plus } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
@@ -43,6 +44,8 @@ export interface UnidadesProps {
 	unidades: UnidadeNoEstoque[]
 	aoTrocarAba?: (aba: 'TODAS' | EstadoUnidade) => void
 	aoAgir?: (id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') => void
+	aoOcultarDoApp?: () => void
+	aoEditar?: () => void
 }
 
 /** A10 · Admin — unidades do empreendimento (E7L41C). */
@@ -54,7 +57,7 @@ export function Unidades(props: UnidadesProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova unidade', icone: Plus },
+				acao: { rotulo: 'Nova unidade', icone: Plus, aoClicar: pendente('cadastrar-unidade') },
 			}}
 		>
 			<CabecalhoEntidade
@@ -69,10 +72,10 @@ export function Unidades(props: UnidadesProps) {
 					)
 				}
 			>
-				<Botao variante="secundario" icone={EyeOff}>
+				<Botao variante="secundario" icone={EyeOff} aoClicar={props.aoOcultarDoApp}>
 					Ocultar do app
 				</Botao>
-				<Botao variante="primario" icone={Pencil}>
+				<Botao variante="primario" icone={Pencil} aoClicar={props.aoEditar}>
 					Editar
 				</Botao>
 			</CabecalhoEntidade>

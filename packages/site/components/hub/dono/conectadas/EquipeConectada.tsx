@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { destinosDaCarteira, exigeDestino, mensagemDoErroDaEquipe, pedeDestino } from '@/lib/hub/dono'
 import { duracaoDesde } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
@@ -89,6 +90,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const agora = new Date()
 
 	async function agir(pessoaId: string, acaoId: string) {
+		if (acaoId === 'REDISTRIBUIR') return pendente('redistribuir-carteira-pela-linha')()
+		if (acaoId === 'PERMISSOES') return pendente('permissoes-do-usuario')()
+		if (acaoId === 'REENVIAR_CONVITE') return pendente('convidar-usuario')()
 		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
 		setErro(undefined)
 		const pessoa = pessoas.find(p => p.id === pessoaId)
