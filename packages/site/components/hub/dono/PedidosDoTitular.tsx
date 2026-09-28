@@ -1,4 +1,5 @@
 import { AlarmClock, CircleCheck, Funnel, Inbox, Plus } from 'lucide-react'
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
@@ -130,9 +131,9 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 						id: pedido.id,
 						celulas: [
 							pedido.href ? (
-								<a key="titular" className="dwhub-celula-link" href={pedido.href}>
+								<Link key="titular" className="dwhub-celula-link" href={pedido.href}>
 									{pedido.titular}
-								</a>
+								</Link>
 							) : (
 								pedido.titular
 							),

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 export interface PainelProps {
@@ -33,9 +34,9 @@ export function Painel({ titulo, subtitulo, acao, preencher, destaque, compacto,
 						{acao.rotulo}
 					</button>
 				) : acao ? (
-					<a className="dwhub-painel-acao" href={acao.href}>
+					<Link className="dwhub-painel-acao" href={acao.href}>
 						{acao.rotulo}
-					</a>
+					</Link>
 				) : null}
 			</header>
 			<div className="dwhub-painel-corpo">{children}</div>

@@ -1,4 +1,5 @@
 import { BadgeCheck, Building2, CircleCheck, Funnel, Handshake, Lock } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
@@ -116,9 +117,9 @@ export function Imoveis(props: ImoveisProps) {
 						celulas: [
 							<span key="nome" className="dwhub-empreendimento">
 								{e.href ? (
-									<a className="dwhub-capa-mini" href={e.href} aria-label={`Abrir ${e.nome}`}>
+									<Link className="dwhub-capa-mini" href={e.href} aria-label={`Abrir ${e.nome}`}>
 										<Capa src={e.capa} />
-									</a>
+									</Link>
 								) : (
 									<span className="dwhub-capa-mini">
 										<Capa src={e.capa} />

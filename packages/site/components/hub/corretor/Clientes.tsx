@@ -1,4 +1,5 @@
 import { Funnel, UserPlus } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -117,9 +118,9 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 						id: cliente.id,
 						celulas: [
 							cliente.href ? (
-								<a key="nome" className="dwhub-celula-link" href={cliente.href}>
+								<Link key="nome" className="dwhub-celula-link" href={cliente.href}>
 									{cliente.nome}
-								</a>
+								</Link>
 							) : (
 								cliente.nome
 							),
@@ -128,14 +129,14 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 							cliente.correspondente ?? '—',
 							cliente.atualizado,
 							cliente.negociacaoHref ? (
-								<a
+								<Link
 									key="etapa"
 									className="dwhub-celula-link"
 									href={cliente.negociacaoHref}
 									aria-label={`${ETAPA[cliente.etapa].rotulo}: abrir a negociação de ${cliente.nome}`}
 								>
 									<Selo tom={ETAPA[cliente.etapa].tom}>{ETAPA[cliente.etapa].rotulo}</Selo>
-								</a>
+								</Link>
 							) : (
 								<Selo key="etapa" tom={ETAPA[cliente.etapa].tom}>
 									{ETAPA[cliente.etapa].rotulo}

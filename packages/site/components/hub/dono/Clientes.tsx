@@ -1,4 +1,5 @@
 import { Users } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
@@ -93,9 +94,9 @@ export function Clientes(props: ClientesProps) {
 						id: cliente.id,
 						celulas: [
 							cliente.href ? (
-								<a key="nome" className="dwhub-celula-link" href={cliente.href}>
+								<Link key="nome" className="dwhub-celula-link" href={cliente.href}>
 									{cliente.nome}
-								</a>
+								</Link>
 							) : (
 								cliente.nome
 							),
