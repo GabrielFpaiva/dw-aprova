@@ -69,7 +69,7 @@ describe('financiamento · usecases', () => {
 		await simular(id)
 		await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id }, corretor)
 		await new RegistrarEnvioACaixa(ps, ns).execute({ id, protocolo: '123', enviadoEm: new Date() }, dono)
-		await new AvancarEtapaBancaria(ps, ns).execute({ id }, dono)
+		await new AvancarEtapaBancaria(ps, ns, rs).execute({ id }, dono)
 		return id
 	}
 	const retorno = (id: string, tipo: string) =>
@@ -132,10 +132,14 @@ describe('financiamento · usecases', () => {
 		const a = await retorno(id, 'INCONFORMIDADE')
 		const b = await retorno(id, 'INCONFORMIDADE')
 		const resolver = new ResolverPendencia(ps, ns, rs)
+		const reenviar = () => new AvancarEtapaBancaria(ps, ns, rs).execute({ id }, dono)
 		await resolver.execute({ id, retornoId: a.id }, corretor)
+		// Com uma correção do corretor ainda aberta, reenviar a esconderia da fila dele.
+		expect((await erroDe(reenviar())).message).toContain('CORRECAO_EM_ABERTO')
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
 		await resolver.execute({ id, retornoId: b.id }, corretor)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
-		await new AvancarEtapaBancaria(ps, ns).execute({ id }, dono)
+		await reenviar()
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
 		expect((await erroDe(resolver.execute({ id, retornoId: b.id }, dono))).message).toContain(
 			'PENDENCIA_JA_RESOLVIDA',

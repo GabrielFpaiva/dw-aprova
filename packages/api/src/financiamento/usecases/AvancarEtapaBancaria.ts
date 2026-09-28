@@ -7,7 +7,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { EtapaProcesso } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
-import { ProcessoCaixaRepository } from '../repositories'
+import { ProcessoCaixaRepository, RetornoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
 import { EtapaOutput, IdInput } from './schemas'
 
@@ -23,6 +23,7 @@ export class AvancarEtapaBancaria extends Handler<typeof Input, typeof Output> {
 	constructor(
 		private readonly processos: ProcessoCaixaRepository,
 		private readonly negociacoes: NegociacaoRepository,
+		private readonly retornos: RetornoCaixaRepository,
 	) {
 		super()
 	}
@@ -38,8 +39,15 @@ export class AvancarEtapaBancaria extends Handler<typeof Input, typeof Output> {
 			)
 			// Enviado entra em análise; não conforme, corrigido e reenviado, volta a ela.
 			if (p.etapa === EtapaProcesso.DOCUMENTACAO_ENVIADA) p.avancar(EtapaProcesso.EM_ANALISE)
-			else if (p.etapa === EtapaProcesso.INCONFORME) p.reenviar()
-			else throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: p.etapa })
+			else if (p.etapa === EtapaProcesso.INCONFORME) {
+				// Reenviar com correção do corretor aberta a tiraria da fila dele (que só olha INCONFORME).
+				const abertas = (await this.retornos.listarDoProcesso(p.id.value, tx)).filter(
+					r => r.abrePendencia && !r.resolvidoEm,
+				)
+				if (abertas.length > 0)
+					throw new BaseError('CORRECAO_EM_ABERTO', { retornos: abertas.map(r => r.id.value) })
+				p.reenviar()
+			} else throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: p.etapa })
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
