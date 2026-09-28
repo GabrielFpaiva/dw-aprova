@@ -55,11 +55,19 @@ export function ImoveisConectada({
 	const [escolhido, setEscolhido] = useState<string | null>(null)
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
-	/** O primeiro empreendimento enquanto ninguém escolheu: a tela precisa de um para listar. */
+	/**
+	 * Enquanto ninguém escolheu, o primeiro empreendimento com unidade disponível (teste de 28/09: o
+	 * primeiro da lista estava esgotado e a escolha da unidade abria vazia); sem nenhum, o primeiro.
+	 */
 	const empreendimentoId =
-		escolhido ?? (estoque.estado === 'pronta' ? (estoque.dados.empreendimentos[0]?.id ?? null) : null)
+		escolhido ??
+		(estoque.estado === 'pronta'
+			? (estoque.dados.empreendimentos.find(e => e.disponiveis > 0)?.id ??
+				estoque.dados.empreendimentos[0]?.id ??
+				null)
+			: null)
 	const unidades = useLeitura<UnidadesLidas>(
-		empreendimentoId ? `/hub/admin/imoveis/${empreendimentoId}?estado=${aba}` : '',
+		empreendimentoId ? `/hub/admin/imoveis/${empreendimentoId}?estado=${aba}` : null,
 	)
 
 	const navbar = {
@@ -155,6 +163,11 @@ export function ImoveisConectada({
 					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
 			}
 			empreendimento={unidades.dados.empreendimento.nome}
+			empreendimentos={estoque.dados.empreendimentos.map(e => ({
+				id: e.id,
+				rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
+			}))}
+			aoTrocarEmpreendimento={setEscolhido}
 			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
 			abaAtiva={aba}
 			contagem={{
