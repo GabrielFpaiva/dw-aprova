@@ -56,6 +56,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	redistribuir_processos: { titulo: 'Processos redistribuídos', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	transferir_carteira: { titulo: 'Carteira transferida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	convidar_usuario: { titulo: 'Usuário convidado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	reenviar_convite: { titulo: 'Convite reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	desativar_usuario: { titulo: 'Acesso desativado', tipo: 'ACESSO_NEGADO' },
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
 	liberar_unidade: { titulo: 'Unidade desbloqueada', tipo: 'TROCA_APROVADA' },

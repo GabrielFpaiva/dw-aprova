@@ -42,6 +42,11 @@ export class DrizzleConviteRepository extends ConviteRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async findByIdParaAtualizar(id: string, tx: Transaction): Promise<Convite | null> {
+		const [row] = await tx.select().from(conviteTable).where(eq(conviteTable.id, id)).limit(1).for('update')
+		return row ? toEntity(row) : null
+	}
+
 	async findPendentePorEmail(email: string, tx?: Transaction): Promise<Convite | null> {
 		const [row] = await (tx ?? db)
 			.select()
@@ -65,14 +70,19 @@ export class DrizzleConviteRepository extends ConviteRepository {
 	}
 
 	/**
-	 * Só `aceito_em` muda depois de emitido. Nome, papel, prazo e hash são a decisão de quem
-	 * convidou, e regravá-los aqui permitiria adulterar o convite depois de enviado — trocar
-	 * o papel de um link que já está na caixa de entrada de alguém.
+	 * Depois de emitido, mudam só o aceite e — no reenvio — o hash e o prazo. Nome e papel
+	 * são a decisão de quem convidou, e regravá-los aqui permitiria adulterar o convite
+	 * depois de enviado — trocar o papel de um link que já está na caixa de entrada de alguém.
 	 */
 	async save(entity: Convite, tx?: Transaction): Promise<void> {
 		await (tx ?? db)
 			.update(conviteTable)
-			.set({ aceitoEm: entity.aceitoEm, updatedAt: new Date() })
+			.set({
+				aceitoEm: entity.aceitoEm,
+				tokenHash: entity.tokenHash,
+				expiraEm: entity.expiraEm,
+				updatedAt: new Date(),
+			})
 			.where(eq(conviteTable.id, entity.id.value))
 	}
 }

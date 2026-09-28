@@ -17,6 +17,11 @@ export abstract class ConviteRepository {
 	 * recebeu ao travar a linha que uma transição vai sobrescrever.
 	 */
 	abstract findByTokenHashParaAtualizar(tokenHash: string, tx: Transaction): Promise<Convite | null>
+	/**
+	 * Pelo id, que é o que a linha da equipe carrega, travando a linha: o reenvio troca o
+	 * token, e dois cliques seguidos no "Reenviar convite" não podem se atropelar.
+	 */
+	abstract findByIdParaAtualizar(id: string, tx: Transaction): Promise<Convite | null>
 	/** Só o que ainda não foi aceito. Convite aceito é histórico, não pendência. */
 	abstract findPendentePorEmail(email: string, tx?: Transaction): Promise<Convite | null>
 	abstract insert(convite: Convite, tx?: Transaction): Promise<void>

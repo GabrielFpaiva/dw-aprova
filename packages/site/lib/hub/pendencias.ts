@@ -29,13 +29,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
 		task: null,
 	},
-	'convidar-usuario': {
-		titulo: 'Convidar usuário',
-		telas: ['D03'],
-		falta:
-			'A tela de convite (62 do mapa) e o reenvio. A API já tem ConvidarUsuario; o front só tem o aceite.',
-		task: null,
-	},
 	'cadastrar-empreendimento': {
 		titulo: 'Cadastrar empreendimento',
 		telas: ['A09'],

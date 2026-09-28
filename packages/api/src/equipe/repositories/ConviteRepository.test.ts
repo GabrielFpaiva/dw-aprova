@@ -3,6 +3,8 @@ import { Convite, hashDeToken } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { ConviteRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { CORRETOR_ID, semearCorretores, TABELAS, TestBed, type TestMode } from '@test/support'
 
 const convidar = (email: string, validadeEmHoras?: number) =>
@@ -18,6 +20,10 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 	describe(`ConviteRepository (${modo})`, () => {
 		let testBed: TestBed
 		let convites: ConviteRepository
+
+		/** O lock só existe dentro de transação; o mock não tem banco e ignora o `tx`. */
+		const naTransacao = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> =>
+			modo === 'integration' ? db.transaction(fn) : fn(undefined as unknown as Transaction)
 
 		beforeEach(async () => {
 			testBed = await TestBed.create(modo, { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -83,6 +89,35 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			const lido = await convites.findByTokenHash(hashDeToken(token))
 
 			expect(lido?.expiraEm.getTime()).toBeLessThan(Date.now())
+		})
+
+		it('acha pelo id para atualizar, que é o que a linha da equipe traz', async () => {
+			const { convite } = convidar('fulano@dwimoveisjp.com.br')
+			await convites.insert(convite)
+
+			const lido = await naTransacao(tx => convites.findByIdParaAtualizar(convite.id.value, tx))
+
+			expect(lido?.email).toBe('fulano@dwimoveisjp.com.br')
+		})
+
+		it('não acha por id que não existe', async () => {
+			const lido = await naTransacao(tx =>
+				convites.findByIdParaAtualizar('00000000-0000-4000-8000-000000000000', tx),
+			)
+
+			expect(lido).toBeNull()
+		})
+
+		it('salva a reemissão: o token novo acha o convite, o antigo não', async () => {
+			const { convite, token } = convidar('fulano@dwimoveisjp.com.br', -1)
+			await convites.insert(convite)
+
+			const novo = convite.reemitir()
+			await convites.save(convite)
+
+			expect(await convites.findByTokenHash(hashDeToken(token))).toBeNull()
+			const lido = await convites.findByTokenHash(hashDeToken(novo))
+			expect(lido?.expiraEm.getTime()).toBeGreaterThan(Date.now())
 		})
 	})
 }

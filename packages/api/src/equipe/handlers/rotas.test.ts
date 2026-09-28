@@ -60,6 +60,7 @@ describe('rotas da equipe', () => {
 	it('todas as rotas da spec estão registradas', async () => {
 		const rotas: Array<[string, string]> = [
 			['POST', '/equipe/convites'],
+			['POST', `/equipe/convites/${randomUUID()}/reenvio`],
 			['GET', '/equipe'],
 			['PATCH', `/equipe/${randomUUID()}/ativo`],
 			['PATCH', `/equipe/${randomUUID()}/papel`],
