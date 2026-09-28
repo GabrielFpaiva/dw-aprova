@@ -4,6 +4,9 @@
 > cliente para o corretor, ao invés de ficar no lado, ao clicar em anexar abrir um modal exatamente
 > como está, e avisar quando for carregado". Branch `feat/b09-anexar-em-modal`, saindo da `main`
 > depois da #109 (documentos dentro da aba do cliente).
+>
+> **Implementada** na mesma branch, com as propostas das três perguntas em aberto. Falta só o pen:
+> os frames B09.1 e B09.2 e a `UpAcZ` sem a coluna lateral, para a régua voltar a medir a B09.
 
 ## Como é hoje
 
