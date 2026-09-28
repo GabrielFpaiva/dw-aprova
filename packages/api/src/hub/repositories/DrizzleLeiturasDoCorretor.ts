@@ -1,4 +1,4 @@
-import { EXIGIDOS_NO_PROCESSO, type SituacaoDocumento } from '@documento/enums'
+import { EXIGIDOS_NA_SINALIZACAO, EXIGIDOS_NO_PROCESSO, type SituacaoDocumento } from '@documento/enums'
 import { devolucoesEmAberto } from '@documento/objects'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
@@ -775,4 +775,21 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 				}
 			: null,
 	}
+}
+
+/**
+ * O que falta para a "documentação anexada" da negociação, com a regra da sinalização
+ * (`documento/objects/DocumentacaoAnexada.ts`): conta o que chegou e ninguém recusou, da própria
+ * negociação ou do onboarding do cliente.
+ */
+export async function documentacaoQueFalta(negociacaoId: string): Promise<string[]> {
+	const { rows } = await db.execute<{ tipo: string }>(sql`
+		select distinct d.tipo::text as tipo
+		from documento d join negociacao n on n.cliente_id = d.cliente_id
+		where n.id = ${negociacaoId}
+			and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO')
+			and (d.negociacao_id is null or d.negociacao_id = n.id)
+	`)
+	const anexados = new Set(rows.map(r => r.tipo))
+	return EXIGIDOS_NA_SINALIZACAO.filter(tipo => !anexados.has(tipo))
 }

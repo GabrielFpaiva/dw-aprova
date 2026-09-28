@@ -42,3 +42,21 @@ export const BaixarDocumento: StoryObj<typeof Documento> = {
 		},
 	},
 }
+
+/** Uma foto do celular, como chega pelo WhatsApp: fundo claro e texto, para ver zoom e giro. */
+const FOTO = `data:image/svg+xml,${encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#f4f1ea"/><text x="40" y="80" font-size="32" font-family="sans-serif">Conta de energia</text><text x="40" y="140" font-size="20" font-family="sans-serif">Rua das Trincheiras, 120 · João Pessoa</text></svg>',
+)}`
+
+/** O arquivo de verdade: imagem, com zoom e giro. Fora da régua — o pen mostra a folha esquemática. */
+export const ComImagem: StoryObj<typeof Documento> = {
+	args: {
+		...base,
+		nomeArquivo: 'conta-de-luz.jpg',
+		arquivo: { estado: 'pronto', url: FOTO, como: 'imagem' },
+	},
+}
+
+export const ArquivoIndisponivel: StoryObj<typeof Documento> = {
+	args: { ...base, arquivo: { estado: 'erro', mensagem: 'O arquivo não está mais no armazenamento.' } },
+}

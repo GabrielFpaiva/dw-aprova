@@ -92,6 +92,7 @@ export function Clientes(props: ClientesProps) {
 					]}
 					linhas={props.clientes.map(cliente => ({
 						id: cliente.id,
+						href: cliente.href,
 						celulas: [
 							cliente.href ? (
 								<Link key="nome" className="dwhub-celula-link" href={cliente.href}>

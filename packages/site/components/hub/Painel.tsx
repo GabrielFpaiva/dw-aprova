@@ -4,8 +4,15 @@ import type { ReactNode } from 'react'
 export interface PainelProps {
 	titulo: string
 	subtitulo?: string
-	/** Com `aoClicar`, a ação é um botão no lugar do link — a B05 alterna a lista no mesmo lugar. */
-	acao?: { rotulo: string; href: string; aoClicar?: () => void }
+	/**
+	 * Com `href`, um link; sem ele, um botão — a B05 alterna a lista no mesmo lugar (`aoClicar`).
+	 * `desabilitada` é para o destino que ainda não existe: o controle aparece desligado, com a
+	 * `dica` no `title`, em vez de apontar para uma rota que responde 404.
+	 */
+	acao?:
+		| { rotulo: string; href: string; aoClicar?: never; desabilitada?: never }
+		| { rotulo: string; aoClicar?: () => void; href?: never; desabilitada?: never }
+		| { rotulo: string; desabilitada: true; dica: string; href?: never; aoClicar?: never }
 	/** Painel que ocupa a altura que sobra da coluna (fill_container no pen). */
 	preencher?: boolean
 	/** Contorno de destaque: a solicitação aberta do A06 usa $warn no lugar de $border-soft. */
@@ -29,14 +36,24 @@ export function Painel({ titulo, subtitulo, acao, preencher, destaque, compacto,
 					<h2>{titulo}</h2>
 					{subtitulo ? <p>{subtitulo}</p> : null}
 				</div>
-				{acao?.aoClicar ? (
-					<button type="button" className="dwhub-painel-acao" onClick={acao.aoClicar}>
+				{acao?.desabilitada ? (
+					<button
+						type="button"
+						className="dwhub-painel-acao"
+						data-slot="painel-acao"
+						disabled
+						title={acao.dica}
+					>
 						{acao.rotulo}
 					</button>
-				) : acao ? (
+				) : acao?.href ? (
 					<Link className="dwhub-painel-acao" href={acao.href}>
 						{acao.rotulo}
 					</Link>
+				) : acao ? (
+					<button type="button" className="dwhub-painel-acao" data-slot="painel-acao" onClick={acao.aoClicar}>
+						{acao.rotulo}
+					</button>
 				) : null}
 			</header>
 			<div className="dwhub-painel-corpo">{children}</div>

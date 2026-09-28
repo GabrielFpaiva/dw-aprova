@@ -1,11 +1,12 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { useArquivo } from '../../Visualizador'
 import { Documento, type Finalidade } from '../Documento'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 
@@ -45,9 +46,9 @@ function salvarNoComputador(arquivo: Blob, nome: string) {
 }
 
 /**
- * C03 e C07 ligadas à API. A leitura da tela é `/hub/correspondente/documentos/:id`; a abertura
- * auditada é `GET /documentos/:id`, chamada junto — toda abertura vai para a auditoria. Aprovar,
- * devolver e baixar são as rotas do módulo `documento`.
+ * C03 e C07 ligadas à API. A leitura da tela é `/hub/correspondente/documentos/:id`; o arquivo vem
+ * de `GET /documentos/:id/arquivo`, que também registra a abertura na auditoria. Aprovar, devolver
+ * e baixar são as rotas do módulo `documento`.
  */
 export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciais: string; nome: string }) {
 	const leitura = useLeitura<DocumentoLido>(`/hub/correspondente/documentos/${id}`)
@@ -56,11 +57,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	const [erro, setErro] = useState<string>()
 	const [download, setDownload] = useState<{ finalidade: Finalidade; descricao: string } | null>(null)
 
-	useEffect(() => {
-		chamarApi(`/documentos/${id}`).catch(() => {
-			// A abertura só se registra; se falhar, a tela continua — quem decide o acesso é a leitura acima.
-		})
-	}, [id])
+	const arquivo = useArquivo(id)
 
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -141,6 +138,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 				aoSolicitarCorrecao={() => decidir('devolver')}
 				aoBaixar={() => setDownload({ finalidade: 'ENVIAR_CAIXA', descricao: '' })}
 				ocupado={ocupado}
+				arquivo={arquivo}
 				download={
 					download
 						? {

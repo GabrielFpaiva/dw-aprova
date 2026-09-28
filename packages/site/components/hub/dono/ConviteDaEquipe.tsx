@@ -61,6 +61,7 @@ export function ConvidarUsuario(props: ConvidarUsuarioProps) {
 				icone={Mail}
 				type="email"
 				autoComplete="off"
+				maxLength={160}
 				value={v.email}
 				onChange={e => props.aoMudar?.('email', e.target.value)}
 			/>

@@ -113,6 +113,18 @@ describe('rotas do documento', () => {
 		expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
 	})
 
+	/** O visualizador da C03: a rota existe, exige sessão e chega ao usecase (só ele lança este 404). */
+	it('GET /documentos/:id/arquivo chega em AbrirArquivoDoDocumento', async () => {
+		const url = `/documentos/${randomUUID()}/arquivo`
+		expect((await app.request(url)).status).toBe(401)
+
+		usuarioAtual = { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
+		const resposta = await app.request(url)
+
+		expect(resposta.status).toBe(404)
+		expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
+	})
+
 	it('a confirmação externa exige token de cliente e usa o id da rota', async () => {
 		const app = montarAppComExternaEInterna()
 		const url = `/documentos/onboarding/${randomUUID()}/confirmar`

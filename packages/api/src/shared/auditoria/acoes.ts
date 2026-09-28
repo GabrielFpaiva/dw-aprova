@@ -101,6 +101,7 @@ export const DADOS_POR_ACAO = {
 	aprovar_documento: z.object({ tipo: z.string(), situacao: z.string() }),
 	devolver_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
 	obter_documento: z.object({ tipo: z.string() }),
+	abrir_arquivo_do_documento: z.object({ tipo: z.string() }),
 	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),
 	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui
 	abrir_processo_caixa: z.object({ etapa: z.string() }),

@@ -95,7 +95,6 @@ export function Interesses(props: InteressesProps) {
 				subtitulo="Ordenados pelo tempo desde a manifestação"
 				acao={{
 					rotulo: props.encerrados ? 'Ver ativos' : 'Ver encerrados',
-					href: '#',
 					aoClicar: props.aoAlternarEncerrados,
 				}}
 			>

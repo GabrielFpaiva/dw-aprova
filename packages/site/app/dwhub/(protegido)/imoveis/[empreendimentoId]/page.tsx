@@ -7,8 +7,15 @@ import { UnidadesConectada } from '@/components/hub/dono/conectadas/UnidadesCone
 export default function UnidadesPage() {
 	const { empreendimentoId } = useParams<{ empreendimentoId: string }>()
 	return (
-		<ExigePapel papeis={['DONO']} pagina="Imóveis">
-			{iniciais => <UnidadesConectada empreendimentoId={empreendimentoId} iniciais={iniciais} />}
+		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Imóveis">
+			{(iniciais, perfil) => (
+				<UnidadesConectada
+					empreendimentoId={empreendimentoId}
+					iniciais={iniciais}
+					// o corretor chega pelo "Ver detalhes" da B10, e só lê (UnidadesDoEmpreendimento)
+					consulta={perfil.papel === 'CORRETOR'}
+				/>
+			)}
 		</ExigePapel>
 	)
 }

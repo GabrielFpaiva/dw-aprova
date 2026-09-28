@@ -130,6 +130,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 					]}
 					linhas={props.processos.map(p => ({
 						id: p.id,
+						href: p.href,
 						celulas: [
 							p.href ? (
 								<Link key="cliente" className="dwhub-celula-link" href={p.href}>
