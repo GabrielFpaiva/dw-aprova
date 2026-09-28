@@ -8,7 +8,6 @@ import {
 	numeric,
 	pgEnum,
 	pgTable,
-	primaryKey,
 	text,
 	timestamp,
 	uniqueIndex,
@@ -91,15 +90,6 @@ const TEXTOS_DA_SIMULACAO = [
 	'tipo_financiamento',
 	'cidade',
 	'item_produto',
-] as const
-const PERGUNTAS_DA_SIMULACAO = [
-	'fgts_tres_anos',
-	'subsidio_anterior',
-	'relacionamento_caixa',
-	'servidor_publico',
-	'credito_salario_ou_previdencia',
-	'mais_de_um_comprador',
-	'lote_alienado',
 ] as const
 /**
  * Uma linha por simulação, append-only. As colunas do PDF (spec `2026-09-24-simulacao-pdf-caixa-design.md`)
@@ -188,13 +178,6 @@ export const simulacao = pgTable(
 				).join(' and '),
 			),
 		),
-		/** As sete respostas vêm juntas: ou é simulação do PDF, ou é antiga e não tem nenhuma. */
-		check(
-			'simulacao_perguntas_check',
-			sql.raw(
-				`(${PERGUNTAS_DA_SIMULACAO.map(c => `"${c}" is null`).join(' and ')}) or (${PERGUNTAS_DA_SIMULACAO.map(c => `"${c}" is not null`).join(' and ')})`,
-			),
-		),
 		/** Os `is not null` são de propósito: `pdf_tipo = …` com o tipo nulo dá NULL, e CHECK com NULL passa. */
 		check(
 			'simulacao_pdf_check',
@@ -209,29 +192,6 @@ export const simulacao = pgTable(
 		),
 		/** Um arquivo, uma simulação: o duplo clique no "Salvar" não grava duas. */
 		uniqueIndex('simulacao_pdf_chave_unico').on(t.pdfChave).where(sql`${t.pdfChave} is not null`),
-	],
-).enableRLS()
-/**
- * Os proponentes da tabela do PDF, em ordem. Nascimento e renda são dado pessoal. As participações
- * não precisam somar 100: a entidade não fecha a conta da Caixa.
- */
-export const simulacaoProponente = pgTable(
-	'simulacao_proponente',
-	{
-		simulacaoId: uuid('simulacao_id')
-			.notNull()
-			.references(() => simulacao.id, { onDelete: 'cascade' }),
-		ordem: integer('ordem').notNull(),
-		nascimento: date('nascimento').notNull(),
-		renda: numeric('renda', { precision: 12, scale: 2 }).notNull(),
-		participacaoPct: numeric('participacao_pct', { precision: 5, scale: 2 }).notNull(),
-	},
-	t => [
-		primaryKey({ columns: [t.simulacaoId, t.ordem] }),
-		check(
-			'simulacao_proponente_check',
-			sql`${t.ordem} >= 1 and ${t.renda} >= 0 and ${t.participacaoPct} > 0 and ${t.participacaoPct} <= 100`,
-		),
 	],
 ).enableRLS()
 export const retornoCaixa = pgTable(
