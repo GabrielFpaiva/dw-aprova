@@ -1,9 +1,11 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
+import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
-import { TipoRenda } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
@@ -30,9 +32,21 @@ describe('confirmação do onboarding', () => {
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.escolherTipoRenda(TipoRenda.CLT)
+		jornada.rendaInformada()
 		await jornadas.save(jornada)
-		const inicio = await new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
+		const clientes = new MockClienteRepository()
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: null,
+				renda: { tipo: TipoRenda.FORMAL, valorMensalCentavos: null },
+			}),
+		)
+		const inicio = await new EnviarDocumentoDoOnboarding(documentos, jornadas, storage, clientes).execute(
 			{ nomeArquivo: 'renda.pdf', contentType: 'application/pdf', tamanhoBytes: 1000 },
 			{ clienteId: CLIENTE },
 		)

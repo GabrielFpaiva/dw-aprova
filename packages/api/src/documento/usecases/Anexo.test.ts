@@ -255,9 +255,40 @@ describe('anexo de documento', () => {
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
-	it('recusa tipo fora do checklist do processo', async () => {
-		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.CONTRACHEQUE))
+	it('recusa tipo que a regra das levas não pede', async () => {
+		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.IMPOSTO_RENDA))
 		expect((error as BaseError).code).toBe('TIPO_NAO_EXIGIDO')
+	})
+
+	it('aceita a carteira de trabalho, que é "quando aplicável"', async () => {
+		const { documentoId } = await iniciar(corretor, TipoDocumento.CARTEIRA_TRABALHO)
+		expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.CARTEIRA_TRABALHO)
+	})
+
+	/** A primeira leva de renda formal pede dois contracheques (spec 2026-09-28). */
+	it('anexa dois contracheques na mesma negociação e recusa o terceiro', async () => {
+		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+		storage.enviados.set(`documento/${primeiro.documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
+		await confirmar(primeiro.documentoId)
+		const segundo = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+		expect(segundo.documentoId).not.toBe(primeiro.documentoId)
+		storage.enviados.set(`documento/${segundo.documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
+		await confirmar(segundo.documentoId)
+
+		const { error } = await tryCatchAsync(() => iniciar(corretor, TipoDocumento.CONTRACHEQUE))
+		expect((error as BaseError).code).toBe('DOCUMENTO_JA_ANEXADO')
+	})
+
+	it('o contracheque em envio com o mesmo arquivo é retomado, não vira outro', async () => {
+		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+		const retomado = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+		expect(retomado.documentoId).toBe(primeiro.documentoId)
 	})
 
 	/**

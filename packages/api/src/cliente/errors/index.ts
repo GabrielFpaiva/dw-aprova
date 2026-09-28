@@ -1,4 +1,4 @@
-export type DomainErrors = 'CLIENTE_JA_TEM_CORRETOR'
+export type DomainErrors = 'CLIENTE_JA_TEM_CORRETOR' | 'RENDA_INVALIDA'
 
 /**
  * `CLIENTE_NAO_INSERIDO_NEM_ENCONTRADO` é o fallback do `insertOrFind`: inalcançável em

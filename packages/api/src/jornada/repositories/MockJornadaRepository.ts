@@ -13,7 +13,6 @@ const copiar = (jornada: Jornada): Jornada =>
 		id: jornada.id.value,
 		clienteId: jornada.clienteId.value,
 		estado: jornada.estado,
-		tipoRenda: jornada.tipoRenda,
 		documentosEnviados: jornada.documentosEnviados,
 	})
 

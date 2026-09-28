@@ -2627,6 +2627,13 @@ button.dwhub-painel-acao:disabled {
 	height: 46px;
 }
 
+/* B09 · a coluna lateral empilha a renda do cliente e o anexo */
+.dwhub-coluna-da-b09 {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-8);
+}
+
 /* B09 · a regra de acesso tem o prazo à direita, na mesma faixa */
 .dwhub-regra-prazo {
 	flex-shrink: 0;

@@ -87,6 +87,11 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Telefone', c.telefone),
 					par('Endereço', c.endereco),
 					par('Como chegou', porExtenso(c.origem)),
+					par('Renda declarada', c.renda && porExtenso(c.renda)),
+					par(
+						'Renda mensal declarada',
+						c.rendaValorCentavos === null ? null : reais(String(c.rendaValorCentavos / 100)),
+					),
 					par('Desde', quando(c.desde)),
 				]),
 			],
@@ -96,7 +101,6 @@ function secoes(d: DadosDoTitular): Secao[] {
 			itens: d.jornada.map(j =>
 				limpo([
 					porExtenso(j.estado),
-					par('Tipo de renda', j.tipoRenda && porExtenso(j.tipoRenda)),
 					par('Documentos enviados', j.documentosEnviados),
 					par('Desde', quando(j.desde)),
 				]),

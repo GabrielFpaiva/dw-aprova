@@ -22,6 +22,15 @@ describe('hub · anexo da B09', () => {
 		])
 	})
 
+	/** A leva pode pedir dois do mesmo tipo (dois contracheques, #98): a escolha não repete. */
+	it('um tipo aparece uma vez, mesmo com duas vagas', () => {
+		const duas = [
+			{ tipo: 'CONTRACHEQUE', nome: 'Contracheque', acao: 'Anexar' },
+			{ tipo: 'CONTRACHEQUE', nome: 'Contracheque', acao: 'Anexar' },
+		]
+		expect(tiposParaAnexar(duas)).toEqual([{ valor: 'CONTRACHEQUE', rotulo: 'Contracheque' }])
+	})
+
 	it('aprovado, em revisão e sem acesso não aceitam anexo', () => {
 		expect(tiposParaAnexar(linhas.filter(l => l.acao !== 'Anexar'))).toEqual([])
 	})

@@ -20,7 +20,6 @@ export const jornada = pgTable('jornada', {
 		.unique()
 		.references(() => cliente.id),
 	estado: varchar('estado', { length: 32 }).notNull(),
-	tipoRenda: varchar('tipo_renda', { length: 16 }),
 	documentosEnviados: integer('documentos_enviados').notNull().default(0),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

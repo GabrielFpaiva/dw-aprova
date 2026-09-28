@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback } from 'react'
+import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
-import { comecarAtividade } from './atividade'
 
 /**
  * O cliente HTTP do Hub para a API (`packages/api`): `NEXT_PUBLIC_API_URL` + o token da sessão
@@ -82,7 +82,17 @@ export async function chamarApi<T>(
 	const texto = await resposta.text()
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
 	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+	if (invalidaOCache(init.metodo)) void mutate(() => true)
 	return corpo as T
+}
+
+/**
+ * Uma escrita que deu certo pode mudar qualquer tela já lida (a etapa aparece no detalhe, na lista
+ * e na visão geral), e mapear cada ação às leituras que ela afeta seria frágil. Então toda escrita
+ * invalida o cache inteiro: as telas abertas releem por trás, as outras releem ao abrir.
+ */
+export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | undefined): boolean {
+	return metodo !== undefined && metodo !== 'GET'
 }
 
 /**
@@ -124,28 +134,25 @@ export type Leitura<T> =
 	| { estado: 'erro'; erro: Error }
 	| { estado: 'pronta'; dados: T }
 
-/**
- * O estado enquanto a leitura refaz. O mesmo caminho (o `recarregar` depois de uma ação) mantém o
- * dado na tela até o novo chegar; caminho novo, não — o dado anterior é de outra coisa (outro
- * empreendimento na troca de unidade da B08), e mostrá-lo deixaria escolher o que não vale mais.
- *
- * A exceção é `manterAoTrocar`: a mesma lista com outra aba, filtro ou busca (B02, B10, A03, A15…).
- * Ali o dado anterior é da mesma coisa, só recortado de outro jeito, e voltar ao esqueleto piscava a
- * tela inteira a cada clique numa aba — e desmontava a busca no meio da digitação.
- */
-export function estadoAoLer<T>(
-	anterior: Leitura<T>,
-	mesmoCaminho: boolean,
-	manterAoTrocar = false,
-): Leitura<T> {
-	return (mesmoCaminho || manterAoTrocar) && anterior.estado === 'pronta'
-		? anterior
-		: { estado: 'carregando' }
-}
+/** Quanto tempo uma leitura vale sem ir à API de novo. Passado isso, a tela relê por trás. */
+export const VALIDADE_DA_LEITURA_MS = 60_000
 
-export interface OpcoesDaLeitura {
-	/** Trocar de caminho mantém o dado anterior na tela até o novo chegar (aba, filtro, busca). */
-	manterAoTrocar?: boolean
+/**
+ * O estado da leitura a partir do cache (SWR). Dado no cache aparece na hora, mesmo relendo por
+ * trás. Erro vale enquanto não há nova tentativa em curso: durante ela, a tela volta a carregar —
+ * a releitura do perfil no layout espera a resposta em vez de sair com o erro antigo.
+ *
+ * O cache é por caminho: caminho novo (outro empreendimento na troca de unidade da B08) não herda o
+ * dado do anterior, para ninguém escolher a unidade de A com B selecionado.
+ */
+export function estadoDoCache<T>(cache: {
+	data: T | undefined
+	error: Error | undefined
+	isValidating: boolean
+}): Leitura<T> {
+	if (cache.error && !cache.isValidating) return { estado: 'erro', erro: cache.error }
+	if (cache.data !== undefined) return { estado: 'pronta', dados: cache.data }
+	return { estado: 'carregando' }
 }
 
 /**
@@ -153,67 +160,30 @@ export interface OpcoesDaLeitura {
  * Caminho `null` não lê nada e fica em `carregando` — a leitura que só existe com um diálogo aberto
  * (as unidades da troca, na B08).
  *
- * - `recarregando`: há uma leitura em voo com o dado anterior ainda na tela. Enquanto isso, a barra
- *   do topo (`atividade.ts`) aparece.
- * - `recarregar()` devolve uma promessa que resolve quando o dado novo chega (ou a leitura falha):
- *   quem espera por ela mantém o botão em "carregando" até a tela mostrar o resultado, em vez de
- *   soltar o botão e deixar o valor antigo piscar (o interruptor da C06).
+ * A leitura fica em cache no módulo, por caminho: voltar a uma tela lida há menos de
+ * `VALIDADE_DA_LEITURA_MS` não vai à API, e depois disso mostra o que tinha enquanto relê. Duas
+ * telas pedindo o mesmo caminho juntas fazem uma requisição só. O cache some no "Sair", que
+ * recarrega a página (`lib/auth/sair.ts`).
  */
-export function useLeitura<T>(
-	caminho: string | null,
-	opcoes: OpcoesDaLeitura = {},
-): Leitura<T> & { recarregando: boolean; recarregar: () => Promise<void> } {
-	const [leitura, setLeitura] = useState<Leitura<T>>({ estado: 'carregando' })
-	const [recarregando, setRecarregando] = useState(false)
-	const [versao, setVersao] = useState(0)
-	const ultimoCaminho = useRef(caminho)
-	const esperando = useRef<(() => void)[]>([])
-	/** A leitura desta renderização, para o efeito decidir sem side effect dentro do `setLeitura`. */
-	const atual = useRef(leitura)
-	atual.current = leitura
-	const manterAoTrocar = opcoes.manterAoTrocar ?? false
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `versao` é o gatilho do `recarregar` — mudar ela é o que refaz a leitura
-	useEffect(() => {
-		let cancelado = false
-		const mesmoCaminho = ultimoCaminho.current === caminho
-		ultimoCaminho.current = caminho
-		const soltar = () => {
-			for (const resolver of esperando.current.splice(0)) resolver()
-		}
-		if (caminho === null) {
-			setLeitura({ estado: 'carregando' })
-			soltar()
-			return
-		}
-		const proximo = estadoAoLer(atual.current, mesmoCaminho, manterAoTrocar)
-		setLeitura(proximo)
-		// com o dado anterior na tela, não há esqueleto: quem avisa que está lendo é a barra do topo
-		const terminarAtividade = proximo.estado === 'pronta' ? comecarAtividade() : null
-		setRecarregando(true)
-		const fim = () => {
-			terminarAtividade?.()
-			if (cancelado) return
-			setRecarregando(false)
-			soltar()
-		}
-		chamarApi<T>(caminho)
-			.then(dados => !cancelado && setLeitura({ estado: 'pronta', dados }))
-			.catch(erro => !cancelado && setLeitura({ estado: 'erro', erro }))
-			.finally(fim)
-		return () => {
-			cancelado = true
-			terminarAtividade?.()
-		}
-	}, [caminho, versao])
-
-	const recarregar = useCallback(
-		() =>
-			new Promise<void>(resolver => {
-				esperando.current.push(resolver)
-				setVersao(v => v + 1)
-			}),
-		[],
-	)
-	return { ...leitura, recarregando: recarregando && leitura.estado === 'pronta', recarregar }
+export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => Promise<void> } {
+	const {
+		data,
+		error,
+		isValidating,
+		mutate: reler,
+	} = useSWR<T, Error>(caminho, chamarApi<T>, {
+		dedupingInterval: VALIDADE_DA_LEITURA_MS,
+		revalidateOnFocus: false,
+		// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
+		shouldRetryOnError: false,
+	})
+	/**
+	 * Relê o caminho; a promessa resolve quando o dado novo está no cache (ou a leitura falha). Quem
+	 * espera por ela mantém o botão em "carregando" até a tela mostrar o resultado — o anexo da B09
+	 * só fecha o modal com a linha já em revisão.
+	 */
+	const recarregar = useCallback(async () => {
+		await reler().catch(() => undefined)
+	}, [reler])
+	return { ...estadoDoCache({ data, error, isValidating }), recarregar }
 }

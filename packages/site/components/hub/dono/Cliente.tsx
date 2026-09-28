@@ -54,8 +54,8 @@ export interface ClienteProps {
 	conteudoDaAba?: ReactNode
 	/**
 	 * O próximo passo do corretor com este cliente (teste de 28/09). Com ele, o botão do cabeçalho e
-	 * o verde da navbar viram a ação do passo, e o card "Quem cuida" (inútil para quem cuida) dá
-	 * lugar a ele no resumo.
+	 * o verde da navbar somem — a ação do passo fica só no card, que toma o lugar do "Quem cuida"
+	 * (inútil para quem cuida) no resumo.
 	 */
 	proximoPasso?: {
 		titulo: string
@@ -76,16 +76,11 @@ export function Cliente(props: ClienteProps) {
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				temNotificacao: true,
-				// Com próximo passo (corretor), o verde é a ação dele; carregando ou com erro, nenhum —
-				// o "Nova ação" genérico apareceria no lugar errado (review do Codex na #109).
-				acao: props.doDono
-					? undefined
-					: props.proximoPasso
-						? props.proximoPasso.botao && {
-								rotulo: props.proximoPasso.botao.rotulo,
-								icone: props.proximoPasso.botao.icone,
-								aoClicar: props.proximoPasso.botao.aoClicar,
-							}
+				// Com próximo passo (corretor), a ação dele vive só no card do resumo: repetida no verde da
+				// navbar e no cabeçalho, eram três botões iguais na mesma tela (teste de 28/09).
+				acao:
+					props.doDono || props.proximoPasso
+						? undefined
 						: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>
@@ -100,18 +95,7 @@ export function Cliente(props: ClienteProps) {
 						Trocar corretor
 					</Botao>
 				)}
-				{props.doDono ? null : props.proximoPasso ? (
-					props.proximoPasso.botao ? (
-						<Botao
-							variante="primario"
-							icone={props.proximoPasso.botao.icone}
-							desabilitado={props.proximoPasso.botao.ocupado}
-							aoClicar={props.proximoPasso.botao.aoClicar}
-						>
-							{props.proximoPasso.botao.rotulo}
-						</Botao>
-					) : null
-				) : (
+				{props.doDono || props.proximoPasso ? null : (
 					<Botao
 						variante="primario"
 						icone={Handshake}

@@ -1,9 +1,10 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { ClienteRepository, DrizzleClienteRepository, MockClienteRepository } from './repositories'
-import { CadastrarCliente, IdentificarCliente, ListarClientes, ObterCliente } from './usecases'
+import { CadastrarCliente, DeclararRenda, IdentificarCliente, ListarClientes, ObterCliente } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: CadastrarCliente, instance: CadastrarCliente },
+	{ token: DeclararRenda, instance: DeclararRenda },
 	{ token: IdentificarCliente, instance: IdentificarCliente },
 	{ token: ListarClientes, instance: ListarClientes },
 	{ token: ObterCliente, instance: ObterCliente },

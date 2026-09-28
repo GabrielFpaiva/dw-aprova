@@ -9,6 +9,7 @@ import {
 	Paperclip,
 	ShieldCheck,
 	Upload,
+	Wallet,
 } from 'lucide-react'
 import { rotaDaPendencia } from '@/lib/hub/pendencias'
 import { AvisoFlutuante } from '../AvisoFlutuante'
@@ -17,6 +18,7 @@ import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
+import { Colunas } from '../Colunas'
 import { Dialogo } from '../Dialogo'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
@@ -39,6 +41,8 @@ const SITUACAO: Record<
 }
 
 export interface DocumentoNaChecklist {
+	/** Única por linha: duas vagas do mesmo tipo (dois contracheques) não podem dividir a chave. */
+	chave: string
 	tipo: string
 	/** "RG e CPF" */
 	nome: string
@@ -89,14 +93,20 @@ export interface DocumentosDoClienteProps {
 	erro?: string
 	/** O aviso de sucesso depois de anexar, embaixo da tela. */
 	aviso?: { texto: string; chave: number } | null
-	aoAgir?: (tipo: string, acao: string) => void
-	/** Abre o modal: com `tipo`, já escolhido e só leitura (o "Anexar" da linha); sem, para escolher. */
-	aoAbrirAnexo?: (tipo?: string) => void
+	/** Recebe a chave da linha, não o tipo: o tipo repete quando a leva pede dois do mesmo. */
+	aoAgir?: (chave: string, acao: string) => void
+	/** Abre o modal para escolher o tipo (a navbar); o "Anexar" da linha vem por `aoAgir`. */
+	aoAbrirAnexo?: () => void
 	aoEscolherTipo?: (tipo: string) => void
 	aoFecharAnexo?: () => void
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
 	aoSumirAviso?: () => void
+	/**
+	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
+	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
+	 */
+	renda?: { rotulo: string | null; aoDeclarar?: () => void }
 	/**
 	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
 	 * cabeçalho, que a tela do cliente já tem.
@@ -142,7 +152,10 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 	)
 }
 
-/** A regra de acesso, o anexo e a lista: o corpo da B09, igual na página e dentro da aba. */
+/**
+ * A regra de acesso, a lista e a renda: o corpo da B09, igual na página e dentro da aba. O anexo é um
+ * modal (`AnexarDocumento`); a coluna lateral fica só para a renda, quando ela vem.
+ */
 function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 	return (
 		<>
@@ -154,47 +167,13 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 				</span>
 				<span className="dwhub-regra-prazo">{props.prazo}</span>
 			</p>
-			<Painel
-				titulo="Documentos do processo"
-				subtitulo={props.resumo}
-				acao={{ rotulo: 'Ver histórico', href: rotaDaPendencia('historico-de-documentos') }}
-			>
-				<div className="dwhub-lista">
-					{props.documentos.map(doc => {
-						const s = SITUACAO[doc.situacao]
-						return (
-							<div
-								key={doc.tipo}
-								className="dwhub-linha-documento"
-								data-sem-acesso={doc.situacao === 'SEM_ACESSO' || undefined}
-							>
-								<span className="dwhub-icone-tonal" data-tom={s.iconeTom} data-tamanho="36">
-									<s.icone size={18} />
-								</span>
-								<span className="dwhub-linha-interesse-copy">
-									<strong>{doc.nome}</strong>
-									<span>{doc.detalhe}</span>
-								</span>
-								<Selo tom={s.tom}>{s.rotulo}</Selo>
-								{doc.dica ? (
-									<Botao variante="secundario" compacto desabilitado dica={doc.dica}>
-										{doc.acao}
-									</Botao>
-								) : (
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										onClick={() => props.aoAgir?.(doc.tipo, doc.acao)}
-									>
-										{doc.acao}
-									</button>
-								)}
-							</div>
-						)
-					})}
-				</div>
-			</Painel>
+			{props.renda ? (
+				<Colunas larguraLateral={440} lateral={<PainelDaRenda {...props.renda} />}>
+					<ListaDeDocumentos {...props} />
+				</Colunas>
+			) : (
+				<ListaDeDocumentos {...props} />
+			)}
 			{props.anexo ? <AnexarDocumento {...props} anexo={props.anexo} /> : null}
 			<AvisoFlutuante
 				texto={props.aviso?.texto ?? null}
@@ -202,6 +181,71 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 				aoSumir={props.aoSumirAviso ?? semAviso}
 			/>
 		</>
+	)
+}
+
+/** O checklist: uma linha por vaga da leva, com a ação da linha. */
+function ListaDeDocumentos(props: DocumentosDoClienteProps) {
+	return (
+		<Painel
+			titulo="Documentos do processo"
+			subtitulo={props.resumo}
+			acao={{ rotulo: 'Ver histórico', href: rotaDaPendencia('historico-de-documentos') }}
+		>
+			<div className="dwhub-lista">
+				{props.documentos.map(doc => {
+					const s = SITUACAO[doc.situacao]
+					return (
+						<div
+							key={doc.chave}
+							className="dwhub-linha-documento"
+							data-sem-acesso={doc.situacao === 'SEM_ACESSO' || undefined}
+						>
+							<span className="dwhub-icone-tonal" data-tom={s.iconeTom} data-tamanho="36">
+								<s.icone size={18} />
+							</span>
+							<span className="dwhub-linha-interesse-copy">
+								<strong>{doc.nome}</strong>
+								<span>{doc.detalhe}</span>
+							</span>
+							<Selo tom={s.tom}>{s.rotulo}</Selo>
+							{doc.dica ? (
+								<Botao variante="secundario" compacto desabilitado dica={doc.dica}>
+									{doc.acao}
+								</Botao>
+							) : (
+								<button
+									type="button"
+									className="dwhub-link"
+									data-slot="link"
+									onClick={() => props.aoAgir?.(doc.chave, doc.acao)}
+								>
+									{doc.acao}
+								</button>
+							)}
+						</div>
+					)
+				})}
+			</div>
+		</Painel>
+	)
+}
+
+/** Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". */
+function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void }) {
+	return (
+		<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
+			<div className="dwhub-pendencia">
+				<p>
+					{props.rotulo
+						? 'Formal pede dois contracheques na primeira leva. Troque se a renda do cliente mudou.'
+						: 'A primeira leva depende da renda: sem ela, a documentação anexada não pode ser sinalizada.'}
+				</p>
+				<Botao variante={props.rotulo ? 'secundario' : 'primario'} icone={Wallet} aoClicar={props.aoDeclarar}>
+					{props.rotulo ? 'Trocar' : 'Declarar renda'}
+				</Botao>
+			</div>
+		</Painel>
 	)
 }
 

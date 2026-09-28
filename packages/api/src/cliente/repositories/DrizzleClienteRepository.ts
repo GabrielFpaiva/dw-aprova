@@ -1,4 +1,5 @@
 import { Cliente } from '@cliente/entities'
+import type { TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
 import type { EscopoDeClientes } from '@cliente/objects'
 import { db } from '@shared/db/drizzle'
@@ -36,6 +37,9 @@ const toEntity = (row: Row): Cliente =>
 		endereco: row.endereco,
 		corretorId: row.corretorId,
 		origem: row.origem,
+		renda: row.rendaTipo
+			? { tipo: row.rendaTipo as TipoRenda, valorMensalCentavos: row.rendaValorCentavos }
+			: null,
 	})
 
 @injectable()
@@ -157,6 +161,8 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			telefone: entity.telefone,
 			endereco: entity.endereco,
 			corretorId: entity.corretorId?.value ?? null,
+			rendaTipo: entity.renda?.tipo ?? null,
+			rendaValorCentavos: entity.renda?.valorMensalCentavos ?? null,
 			updatedAt: new Date(),
 		}
 
@@ -216,6 +222,8 @@ export class DrizzleClienteRepository extends ClienteRepository {
 				endereco: entity.endereco,
 				corretorId: entity.corretorId?.value ?? null,
 				origem: entity.origem,
+				rendaTipo: entity.renda?.tipo ?? null,
+				rendaValorCentavos: entity.renda?.valorMensalCentavos ?? null,
 			})
 			.onConflictDoNothing({ target: clienteTable.cpf })
 			.returning()

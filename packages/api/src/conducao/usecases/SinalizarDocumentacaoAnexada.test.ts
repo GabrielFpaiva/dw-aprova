@@ -1,6 +1,9 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
+import { MockClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
@@ -41,6 +44,8 @@ async function montar(
 		/** A negociação já atribuída a `JA_ATRIBUIDO`, com a situação dele na equipe. */
 		jaAtribuido?: { ativo: boolean; disponivel: boolean }
 		equipeVazia?: boolean
+		/** A renda declarada do cliente; `FORMAL` por padrão, que é o caso que pede contracheque. */
+		renda?: TipoRenda | null
 	} = {},
 ) {
 	const negociacoes = new MockNegociacaoRepository()
@@ -48,6 +53,19 @@ async function montar(
 	const processos = new MockProcessoCaixaRepository(negociacoes)
 	const usuarios = new MockUsuarioRepository()
 	const cargas = new MockProcessosDoCorrespondente()
+	const clientes = new MockClienteRepository()
+	const renda = opcoes.renda === undefined ? TipoRenda.FORMAL : opcoes.renda
+	await clientes.save(
+		Cliente.restore({
+			id: CONDUCAO.CLIENTE,
+			cpf: '52998224725',
+			nome: 'Cliente',
+			email: null,
+			telefone: null,
+			corretorId: CONDUCAO.CORRETOR,
+			renda: renda ? { tipo: renda, valorMensalCentavos: null } : null,
+		}),
+	)
 
 	if (!opcoes.equipeVazia)
 		await usuarios.save(
@@ -100,9 +118,12 @@ async function montar(
 		d.confirmarEnvio()
 		await documentos.save(d)
 	}
+	/** A primeira leva de um cliente de renda formal: identidade, residência e dois contracheques. */
 	const anexarLevaCompleta = async () => {
 		await anexar(TipoDocumento.RG_CPF)
 		await anexar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+		await anexar(TipoDocumento.CONTRACHEQUE)
+		await anexar(TipoDocumento.CONTRACHEQUE)
 	}
 
 	/** Direto na entidade, sem `AvancarEtapa`: o que importa é a etapa de partida. */
@@ -133,6 +154,7 @@ async function montar(
 			),
 			new EscolherCorrespondente(usuarios, cargas),
 			usuarios,
+			clientes,
 		).execute({ id: negociacaoId }, ctx)
 
 	return { negociacoes, processos, negociacaoId, anexar, anexarLevaCompleta, levarA, cancelar, sinalizar }
@@ -178,8 +200,37 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 	})
 
 	it('o documento do onboarding conta na leva', async () => {
-		const c = await montar()
+		const c = await montar({ renda: TipoRenda.INFORMAL })
 		await c.anexar(TipoDocumento.RG_CPF, null)
+		await c.anexar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+
+		expect((await c.sinalizar()).correspondenteId).toBe(CONDUCAO.CORRESPONDENTE)
+	})
+
+	it('cliente sem renda declarada é recusado antes de contar documento', async () => {
+		const c = await montar({ renda: null })
+		await c.anexarLevaCompleta()
+
+		const erro = (await erroDe(c.sinalizar())) as BaseError
+		expect(erro.code).toBe('RENDA_NAO_DECLARADA')
+		expect(await c.processos.findVivoDaNegociacao(c.negociacaoId)).toBeNull()
+		expect(await eventosDe('sinalizar_documentacao_anexada')).toHaveLength(0)
+	})
+
+	it('renda formal com um contracheque só: falta 1', async () => {
+		const c = await montar()
+		await c.anexar(TipoDocumento.RG_CPF)
+		await c.anexar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+		await c.anexar(TipoDocumento.CONTRACHEQUE)
+
+		const erro = (await erroDe(c.sinalizar())) as BaseError
+		expect(erro.code).toBe('DOCUMENTACAO_INCOMPLETA')
+		expect(erro.details).toEqual({ faltam: [{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 1 }] })
+	})
+
+	it('renda informal passa sem contracheque', async () => {
+		const c = await montar({ renda: TipoRenda.INFORMAL })
+		await c.anexar(TipoDocumento.RG_CPF)
 		await c.anexar(TipoDocumento.COMPROVANTE_RESIDENCIA)
 
 		expect((await c.sinalizar()).correspondenteId).toBe(CONDUCAO.CORRESPONDENTE)
@@ -191,7 +242,12 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 
 		const erro = (await erroDe(c.sinalizar())) as BaseError
 		expect(erro.code).toBe('DOCUMENTACAO_INCOMPLETA')
-		expect(erro.details).toEqual({ faltam: [TipoDocumento.COMPROVANTE_RESIDENCIA] })
+		expect(erro.details).toEqual({
+			faltam: [
+				{ tipo: TipoDocumento.COMPROVANTE_RESIDENCIA, faltam: 1 },
+				{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 2 },
+			],
+		})
 		const negociacao = await c.negociacoes.findById(c.negociacaoId)
 		expect(negociacao?.correspondenteId).toBeNull()
 		expect(negociacao?.etapa).toBe(EtapaNegociacao.INICIADA)

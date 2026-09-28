@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { AcaoDocumento, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
@@ -128,6 +129,26 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	const listarDoCliente = (ctx = corretor, clienteId = CLIENTE) =>
 		new ListarDocumentosDoCliente(documentos, negociacoes, clientes, acessos).execute({ id: clienteId }, ctx)
 
+	/** Os itens das duas levas e os de fora da regra, numa lista só: quem procura um tipo não liga para a seção. */
+	const todosOsItens = async (ctx = corretor) => {
+		const { levas, outros } = await listarDoCliente(ctx)
+		return [...levas.flatMap(l => l.itens), ...outros]
+	}
+
+	/** A renda declarada do cliente do cenário (spec 2026-09-28). */
+	const declararRenda = (tipo: TipoRenda | null) =>
+		clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: CORRETOR,
+				renda: tipo ? { tipo, valorMensalCentavos: null } : null,
+			}),
+		)
+
 	const obter = (id: string, ctx = correspondente) =>
 		new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
 
@@ -174,7 +195,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			correspondenteId: OUTRO_CORRETOR,
 		})
 		await negociacoes.save(outra)
-		const alheio = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RENDA, outra.id.value)
+		const alheio = await anexarEConfirmar(TipoDocumento.CERTIDAO_NASCIMENTO, outra.id.value)
 		const handler = new ListarParaRevisao(documentos, negociacoes)
 		const fila = await handler.execute({ limite: 1, offset: 0 }, correspondente)
 		expect(fila.documentos.map(d => d.id)).toEqual([proprio])
@@ -222,7 +243,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		it('a B09 devolve o motivo do acesso por documento, não um booleano', async () => {
 			await anexarEConfirmar(TipoDocumento.RG_CPF)
 
-			const { itens } = await listarDoCliente(corretor)
+			const itens = await todosOsItens(corretor)
 			const rg = itens.find(i => i.tipo === TipoDocumento.RG_CPF)
 
 			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'NEGOCIACAO_ABERTA' })
@@ -232,29 +253,139 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		it('o Dono lista os documentos do cliente, com o motivo de acesso DONO', async () => {
 			await anexarEConfirmar(TipoDocumento.RG_CPF)
 
-			const { itens } = await listarDoCliente(dono)
+			const itens = await todosOsItens(dono)
 			const rg = itens.find(i => i.tipo === TipoDocumento.RG_CPF)
 
 			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'DONO' })
 		})
 
 		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {
-			const { itens } = await listarDoCliente(corretor)
-			const extrato = itens.find(i => i.tipo === TipoDocumento.EXTRATO_BANCARIO)
+			const itens = await todosOsItens(corretor)
+			const fgts = itens.find(i => i.tipo === TipoDocumento.FGTS)
 
-			expect(extrato?.documento).toBeNull()
-			expect(extrato?.acesso).toBeNull()
+			expect(fgts?.documento).toBeNull()
+			expect(fgts?.acesso).toBeNull()
 		})
 
-		it('conta os aprovados entre os exigidos', async () => {
+		it('formal: primeira leva com 4 vagas, segunda com 3, e o contador bate com os itens', async () => {
+			await declararRenda(TipoRenda.FORMAL)
 			const rg = await anexarEConfirmar(TipoDocumento.RG_CPF)
 			await aprovar(rg)
-			await anexarEConfirmar(TipoDocumento.COMPROVANTE_RENDA)
+			await anexarEConfirmar(TipoDocumento.CONTRACHEQUE)
+			await anexarEConfirmar(TipoDocumento.CARTEIRA_TRABALHO)
 
-			const { aprovados, exigidos } = await listarDoCliente(corretor)
+			const { levas, outros, renda } = await listarDoCliente(corretor)
+			const [primeira, segunda] = levas
 
-			expect(aprovados).toBe(1)
-			expect(exigidos).toBe(9)
+			expect(renda).toEqual({ tipo: TipoRenda.FORMAL, valorMensalCentavos: null })
+			expect(levas.map(l => l.leva)).toEqual(['PRIMEIRA', 'SEGUNDA'])
+			expect(primeira?.exigidos).toBe(4)
+			expect(primeira?.itens).toHaveLength(4)
+			expect(primeira?.aprovados).toBe(1)
+			expect(primeira?.aprovados).toBe(
+				primeira?.itens.filter(i => i.documento?.situacao === 'APROVADO').length,
+			)
+			expect(
+				primeira?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento !== null),
+			).toEqual([true, false])
+			expect(segunda?.exigidos).toBe(3)
+			expect(segunda?.aprovados).toBe(0)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CARTEIRA_TRABALHO])
+		})
+
+		/**
+		 * Review final da branch: a vaga só aceita o que a sinalização conta (esta negociação ou o
+		 * onboarding). O contracheque de uma negociação anterior não fica verde na leva de agora — vai
+		 * para outros, sem sumir.
+		 */
+		it('contracheque de negociação anterior não ocupa a vaga da atual: vai para outros', async () => {
+			await declararRenda(TipoRenda.FORMAL)
+			const antiga = Negociacao.restore({
+				id: NEGOCIACAO_ANTIGA_ID,
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				etapa: EtapaNegociacao.CANCELADA,
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			await negociacoes.save(antiga)
+			for (let i = 0; i < 2; i++) {
+				const d = Documento.criar({
+					clienteId: CLIENTE,
+					negociacaoId: antiga.id.value,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.WHATSAPP,
+					nomeArquivo: `contracheque-${i}.pdf`,
+					contentType: 'application/pdf',
+					tamanhoBytes: 1_000,
+					anexadoPor: CORRETOR,
+					tentativa: i + 1,
+				})
+				d.confirmarEnvio()
+				d.aprovar(CORRESPONDENTE)
+				await documentos.save(d)
+			}
+
+			const { levas, outros } = await listarDoCliente(corretor)
+
+			expect(
+				levas[0]?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento),
+			).toEqual([null, null])
+			expect(levas[0]?.aprovados).toBe(0)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE, TipoDocumento.CONTRACHEQUE])
+		})
+
+		it('um terceiro contracheque do cliente não some: vai para outros', async () => {
+			await declararRenda(TipoRenda.FORMAL)
+			for (let i = 0; i < 3; i++) {
+				const d = Documento.criar({
+					clienteId: CLIENTE,
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					nomeArquivo: `contracheque-${i}.pdf`,
+					contentType: 'application/pdf',
+					tamanhoBytes: 1_000,
+					anexadoPor: null,
+					tentativa: i + 1,
+				})
+				d.confirmarEnvio()
+				await documentos.save(d)
+			}
+
+			const { levas, outros } = await listarDoCliente(corretor)
+
+			expect(levas[0]?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE && i.documento)).toHaveLength(
+				2,
+			)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE])
+		})
+
+		it('sem renda declarada: primeira leva só com identidade e residência, e renda nula', async () => {
+			const { levas, renda } = await listarDoCliente(corretor)
+
+			expect(renda).toBeNull()
+			expect(levas[0]?.itens.map(i => i.tipo)).toEqual([
+				TipoDocumento.RG_CPF,
+				TipoDocumento.COMPROVANTE_RESIDENCIA,
+			])
+		})
+
+		it('a renda trocou de formal para informal: os contracheques anexados vão para outros, sem sumir', async () => {
+			await declararRenda(TipoRenda.FORMAL)
+			await anexarEConfirmar(TipoDocumento.CONTRACHEQUE)
+			await anexarEConfirmar(TipoDocumento.CONTRACHEQUE)
+			await declararRenda(TipoRenda.INFORMAL)
+
+			const { levas, outros } = await listarDoCliente(corretor)
+
+			expect(levas[0]?.exigidos).toBe(2)
+			expect(levas[1]?.itens.map(i => i.tipo)).toContain(TipoDocumento.EXTRATO_BANCARIO)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE, TipoDocumento.CONTRACHEQUE])
 		})
 
 		/** A B09 escreve "até N MB" com o limite da G05 que vale agora; sem linha, os 10 do pen. */
@@ -327,9 +458,9 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			documentoAlheio.confirmarEnvio()
 			await documentos.save(documentoAlheio)
 
-			const { itens } = await listarDoCliente(corretor)
+			const itens = await todosOsItens(corretor)
 
-			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acesso).toEqual({
+			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO && i.documento)?.acesso).toEqual({
 				alcanca: false,
 				porque: 'PRAZO_EXPIRADO',
 			})
@@ -342,9 +473,9 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			 * A B09 escreve "acesso expirou em 01/09" com a data gravada no encerramento, não com um
 			 * "30 dias" fixo; a negociação aberta não tem data.
 			 */
-			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acessoTerminaEm).toEqual(
-				negociacaoAntiga.acessoCorretorAte,
-			)
+			expect(
+				itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO && i.documento)?.acessoTerminaEm,
+			).toEqual(negociacaoAntiga.acessoCorretorAte)
 			expect(itens.find(i => i.tipo === TipoDocumento.IMPOSTO_RENDA)?.acessoTerminaEm).toBeNull()
 		})
 
@@ -447,7 +578,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	describe('ListarParaRevisao', () => {
 		it('a fila de revisão só traz o que aguarda revisão', async () => {
 			const aguardando = await anexarEConfirmar(TipoDocumento.RG_CPF)
-			const aprovado = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RENDA)
+			const aprovado = await anexarEConfirmar(TipoDocumento.CERTIDAO_NASCIMENTO)
 			await aprovar(aprovado)
 			const devolvido = await anexarEConfirmar(TipoDocumento.COMPROVANTE_RESIDENCIA)
 			await devolver(devolvido, 'ilegível')

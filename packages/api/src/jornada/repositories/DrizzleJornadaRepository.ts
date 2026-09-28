@@ -1,5 +1,5 @@
 import { Jornada } from '@jornada/entities'
-import type { EstadoJornada, TipoRenda } from '@jornada/enums'
+import type { EstadoJornada } from '@jornada/enums'
 import { db } from '@shared/db/drizzle'
 import { jornada as jornadaTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -14,7 +14,6 @@ const toEntity = (row: Row): Jornada =>
 		id: row.id,
 		clienteId: row.clienteId,
 		estado: row.estado as EstadoJornada,
-		tipoRenda: row.tipoRenda as TipoRenda | null,
 		documentosEnviados: row.documentosEnviados,
 	})
 
@@ -50,7 +49,6 @@ export class DrizzleJornadaRepository extends JornadaRepository {
 				id: entity.id.value,
 				clienteId: entity.clienteId.value,
 				estado: entity.estado,
-				tipoRenda: entity.tipoRenda,
 				documentosEnviados: entity.documentosEnviados,
 				updatedAt: new Date(),
 			})
@@ -58,7 +56,6 @@ export class DrizzleJornadaRepository extends JornadaRepository {
 				target: jornadaTable.id,
 				set: {
 					estado: entity.estado,
-					tipoRenda: entity.tipoRenda,
 					documentosEnviados: entity.documentosEnviados,
 					updatedAt: new Date(),
 				},

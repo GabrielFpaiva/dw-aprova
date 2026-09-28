@@ -26,7 +26,6 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { erroDe } from '@test/support/erro'
 import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
 import { eq } from 'drizzle-orm'
 import { RodarRotinaDiaria } from './RodarRotinaDiaria'
@@ -140,9 +139,10 @@ describe('varredura de anexo abandonado', () => {
 	})
 
 	/**
-	 * O motivo de a varredura existir. Antes dela, o `ENVIANDO` abandonado segurava a vaga do
-	 * índice `documento_tipo_vivo_unico`, e o corretor que escaneava o papel de novo — arquivo
-	 * diferente, portanto sem reaproveitamento da linha — batia em `DOCUMENTO_JA_ANEXADO`.
+	 * O motivo de a varredura existir: o `ENVIANDO` abandonado segurava a vaga do índice
+	 * `documento_tipo_vivo_unico`. Desde a #103 o `IniciarAnexo` também abandona o preso quando o
+	 * corretor manda outro arquivo, então este caso não depende mais dela — mas, depois de recolher,
+	 * o tipo continua livre.
 	 */
 	it('depois de recolher, o mesmo tipo pode ser anexado de novo', async () => {
 		await enviando(3)
@@ -153,10 +153,6 @@ describe('varredura de anexo abandonado', () => {
 			contentType: 'application/pdf' as const,
 			tamanhoBytes: 820_000,
 		}
-
-		expect(await erroDe(iniciar.execute(outroArquivo, corretor))).toMatchObject({
-			code: 'DOCUMENTO_JA_ANEXADO',
-		})
 
 		await diaria.execute({}, sistema)
 

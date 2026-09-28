@@ -11,9 +11,15 @@ export interface LinhaParaAnexo {
 	acao: string
 }
 
-/** Os tipos que aceitam anexo agora, na ordem da lista, para escolher no modal aberto pela navbar. */
+/**
+ * Os tipos que aceitam anexo agora, na ordem da lista, para escolher no modal aberto pela navbar. Um
+ * tipo aparece uma vez só, mesmo quando a leva pede dois (dois contracheques): o anexo é por tipo.
+ */
 export function tiposParaAnexar(linhas: readonly LinhaParaAnexo[]): { valor: string; rotulo: string }[] {
-	return linhas.filter(l => l.acao === 'Anexar').map(l => ({ valor: l.tipo, rotulo: l.nome }))
+	const vistos = new Set<string>()
+	return linhas
+		.filter(l => l.acao === 'Anexar' && !vistos.has(l.tipo) && vistos.add(l.tipo))
+		.map(l => ({ valor: l.tipo, rotulo: l.nome }))
 }
 
 export const SEM_NEGOCIACAO_PARA_ANEXAR = 'Sem negociação ativa, não há onde anexar.'

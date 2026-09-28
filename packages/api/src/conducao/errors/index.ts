@@ -16,5 +16,10 @@ export type ApplicationErrors =
 	| 'ETAPA_NAO_ADMITE_SINALIZACAO'
 	/** Já existe processo vivo na Caixa para a negociação: a leva foi entregue. */
 	| 'DOCUMENTACAO_JA_SINALIZADA'
-	/** Falta documento obrigatório (`EXIGIDOS_NA_SINALIZACAO`); `details.faltam` diz quais. */
+	/**
+	 * Falta documento da primeira leva (`exigencias('PRIMEIRA', renda)`); `details.faltam` diz quais e
+	 * quantos, como `{ tipo, faltam }[]`.
+	 */
 	| 'DOCUMENTACAO_INCOMPLETA'
+	/** O cliente não declarou renda, e a primeira leva depende dela (contracheque ou não). */
+	| 'RENDA_NAO_DECLARADA'

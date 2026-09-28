@@ -1,4 +1,5 @@
 import type { DomainErrors } from '@cliente/errors'
+import { RendaDeclarada, type RendaProps } from '@cliente/objects'
 import { AggregateRoot } from '@shared/entities'
 import { CPF, Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -20,6 +21,8 @@ export interface ClienteProps {
 	corretorId: string | null
 	/** Opcional na restauração: quem não diz é cliente do app, como todo cliente de antes da A14. */
 	origem?: OrigemCliente
+	/** Opcional na restauração: quem não diz não declarou renda. */
+	renda?: RendaProps | null
 }
 
 /**
@@ -38,6 +41,7 @@ export class Cliente extends AggregateRoot {
 		private corretorAtual: Id | null,
 		readonly origem: OrigemCliente,
 		private enderecoAtual: string | null,
+		private rendaAtual: RendaDeclarada | null,
 	) {
 		super(id)
 	}
@@ -60,6 +64,7 @@ export class Cliente extends AggregateRoot {
 			corretorId ? new Id(corretorId) : null,
 			origem,
 			null,
+			null,
 		)
 	}
 
@@ -73,6 +78,7 @@ export class Cliente extends AggregateRoot {
 			props.corretorId ? new Id(props.corretorId) : null,
 			props.origem ?? 'APP',
 			props.endereco ?? null,
+			props.renda ? RendaDeclarada.criar(props.renda) : null,
 		)
 	}
 
@@ -86,6 +92,7 @@ export class Cliente extends AggregateRoot {
 			endereco: this.enderecoAtual,
 			corretorId: this.corretorAtual?.value ?? null,
 			origem: this.origem,
+			renda: this.rendaAtual?.props() ?? null,
 		}
 	}
 
@@ -107,6 +114,20 @@ export class Cliente extends AggregateRoot {
 
 	get corretorId(): Id | null {
 		return this.corretorAtual
+	}
+
+	get renda(): RendaDeclarada | null {
+		return this.rendaAtual
+	}
+
+	/**
+	 * Declara ou troca a renda (spec `2026-09-28-documentos-em-duas-levas-design.md`). Trocar é
+	 * permitido: o cliente pode ter declarado errado, ou mudado de emprego. O `de` vai para a auditoria.
+	 */
+	declararRenda(renda: RendaDeclarada): { de: RendaProps | null; para: RendaProps } {
+		const de = this.rendaAtual?.props() ?? null
+		this.rendaAtual = renda
+		return { de, para: renda.props() }
 	}
 
 	/** Os dados chegam aos poucos: no documento, na confirmação de identidade, no contato. */

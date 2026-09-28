@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { codigoDoErro, detalhesDoErro, estadoAoLer, reviverDatas } from './api'
+import { codigoDoErro, detalhesDoErro, estadoDoCache, invalidaOCache, reviverDatas } from './api'
 
 const ler = (json: string) => JSON.parse(json, reviverDatas)
 
@@ -49,20 +49,61 @@ describe('hub · o que o erro da API traz além do código', () => {
 	})
 })
 
-describe('hub · o estado enquanto a leitura refaz', () => {
-	const pronta = { estado: 'pronta' as const, dados: { unidades: ['A-101'] } }
+describe('hub · o estado da leitura a partir do cache', () => {
+	const dados = { unidades: ['A-101'] }
+	const erro = new Error('API respondeu 500')
 
-	/** O `recarregar` depois de uma ação: o dado continua na tela até o novo chegar. */
-	it('o mesmo caminho mantém o dado pronto', () => {
-		expect(estadoAoLer(pronta, true)).toBe(pronta)
+	it('sem dado e sem erro, carregando', () => {
+		expect(estadoDoCache({ data: undefined, error: undefined, isValidating: true })).toEqual({
+			estado: 'carregando',
+		})
+		expect(estadoDoCache({ data: undefined, error: undefined, isValidating: false })).toEqual({
+			estado: 'carregando',
+		})
+	})
+
+	/** Voltar a uma tela já lida, ou o `recarregar` depois de uma ação: o dado fica até o novo chegar. */
+	it('com dado no cache, pronta — mesmo relendo por trás', () => {
+		expect(estadoDoCache({ data: dados, error: undefined, isValidating: true })).toEqual({
+			estado: 'pronta',
+			dados,
+		})
+	})
+
+	it('erro sem nova tentativa em curso, erro', () => {
+		expect(estadoDoCache({ data: undefined, error: erro, isValidating: false })).toEqual({
+			estado: 'erro',
+			erro,
+		})
+		expect(estadoDoCache({ data: dados, error: erro, isValidating: false })).toEqual({ estado: 'erro', erro })
 	})
 
 	/**
-	 * Caminho novo (outro empreendimento na troca de unidade da B08): o dado anterior é de outra
-	 * coisa e sai da tela, para ninguém escolher a unidade de A com B selecionado.
+	 * O layout relê o perfil depois de uma falha e espera a releitura: se o erro antigo continuasse
+	 * valendo durante ela, a splash sairia antes da resposta e o `ExigePapel` mandaria para
+	 * sem-permissão.
 	 */
-	it('caminho novo, ou nulo, volta a carregando', () => {
-		expect(estadoAoLer(pronta, false)).toEqual({ estado: 'carregando' })
-		expect(estadoAoLer({ estado: 'carregando' }, true)).toEqual({ estado: 'carregando' })
+	it('erro com nova tentativa em curso volta a carregando, ou mostra o dado que havia', () => {
+		expect(estadoDoCache({ data: undefined, error: erro, isValidating: true })).toEqual({
+			estado: 'carregando',
+		})
+		expect(estadoDoCache({ data: dados, error: erro, isValidating: true })).toEqual({
+			estado: 'pronta',
+			dados,
+		})
+	})
+})
+
+describe('hub · o que uma chamada faz com o cache', () => {
+	it('leitura não invalida nada', () => {
+		expect(invalidaOCache(undefined)).toBe(false)
+		expect(invalidaOCache('GET')).toBe(false)
+	})
+
+	/** Depois de uma ação que deu certo, toda tela lida pode ter mudado: relê em vez de mostrar o velho. */
+	it('escrita invalida', () => {
+		expect(invalidaOCache('POST')).toBe(true)
+		expect(invalidaOCache('PATCH')).toBe(true)
+		expect(invalidaOCache('PUT')).toBe(true)
 	})
 })

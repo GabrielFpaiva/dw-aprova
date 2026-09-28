@@ -1,5 +1,6 @@
-import { EXIGIDOS_NA_SINALIZACAO, EXIGIDOS_NO_PROCESSO, type SituacaoDocumento } from '@documento/enums'
-import { devolucoesEmAberto } from '@documento/objects'
+import { TipoRenda } from '@cliente/enums'
+import type { SituacaoDocumento } from '@documento/enums'
+import { devolucoesEmAberto, exigencias } from '@documento/objects'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
@@ -86,8 +87,19 @@ async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 /** O documento de alias `d` é uma das devoluções em aberto. */
 const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTexto(abertas)})`
 
-/** Os tipos que o processo exige, para o `unnest` da carteira. */
-const exigidos = arrayDeTexto(EXIGIDOS_NO_PROCESSO)
+/**
+ * As exigências das duas levas por renda (spec 2026-09-28-documentos-em-duas-levas), como tabela
+ * para a carteira: `renda` nula é o cliente que ainda não declarou. Sai de `exigencias`, a mesma
+ * regra da B09 e da sinalização, para as três nunca discordarem.
+ */
+const EXIGENCIAS_POR_RENDA = sql.join(
+	[null, ...Object.values(TipoRenda)].flatMap(renda =>
+		[...exigencias('PRIMEIRA', renda), ...exigencias('SEGUNDA', renda)].map(
+			e => sql`(${renda}::text, ${e.tipo}::text, ${e.quantidade}::int)`,
+		),
+	),
+	sql`, `,
+)
 
 const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as AbaDaCarteiraDoCorretor[]
 const etapasDa = (aba: AbaDaCarteiraDoCorretor) => arrayDeTexto(ABAS_DA_CARTEIRA_DO_CORRETOR[aba])
@@ -362,11 +374,12 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 					)
 					and ${umaDas(abertas)}
 			) or exists (
-				select 1 from unnest(${exigidos}) as exigido
-				where not exists (
-					select 1 from documento d
-					where d.negociacao_id = n.id and d.tipo::text = exigido and d.situacao <> 'DEVOLVIDO'
-				)
+				select 1 from (values ${EXIGENCIAS_POR_RENDA}) as e(renda, tipo, quantidade)
+				where e.renda is not distinct from (select c.renda_tipo::text from cliente c where c.id = n.cliente_id)
+					and (
+						select count(*) from documento d
+						where d.negociacao_id = n.id and d.tipo::text = e.tipo and d.situacao <> 'DEVOLVIDO'
+					) < e.quantidade
 			) as espera_documento
 		from negociacao n
 		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
@@ -778,18 +791,32 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 }
 
 /**
- * O que falta para a "documentação anexada" da negociação, com a regra da sinalização
- * (`documento/objects/DocumentacaoAnexada.ts`): conta o que chegou e ninguém recusou, da própria
- * negociação ou do onboarding do cliente.
+ * O que falta para a "documentação anexada" da negociação, com a regra da sinalização: a primeira
+ * leva conforme a renda do cliente (`exigencias` e `oQueFalta`, em `documento/objects`). Conta o que
+ * chegou e ninguém recusou, da própria negociação ou do onboarding do cliente — um tipo por item,
+ * ainda que faltem dois (os contracheques).
+ *
+ * Sem renda, `RENDA` vem primeiro: a sinalização recusaria com `RENDA_NAO_DECLARADA`, e o que
+ * resolve é o "Declarar renda" da B09, para onde o passo do B08 leva.
  */
 export async function documentacaoQueFalta(negociacaoId: string): Promise<string[]> {
-	const { rows } = await db.execute<{ tipo: string }>(sql`
-		select distinct d.tipo::text as tipo
+	const { rows: clientes } = await db.execute<{ renda: TipoRenda | null }>(sql`
+		select c.renda_tipo::text as renda
+		from negociacao n join cliente c on c.id = n.cliente_id
+		where n.id = ${negociacaoId}
+	`)
+	const renda = clientes[0]?.renda ?? null
+	const { rows } = await db.execute<{ tipo: string; chegados: number }>(sql`
+		select d.tipo::text as tipo, count(*)::int as chegados
 		from documento d join negociacao n on n.cliente_id = d.cliente_id
 		where n.id = ${negociacaoId}
 			and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO')
 			and (d.negociacao_id is null or d.negociacao_id = n.id)
+		group by d.tipo
 	`)
-	const anexados = new Set(rows.map(r => r.tipo))
-	return EXIGIDOS_NA_SINALIZACAO.filter(tipo => !anexados.has(tipo))
+	const chegados = new Map(rows.map(r => [r.tipo, r.chegados]))
+	const documentos = exigencias('PRIMEIRA', renda)
+		.filter(e => (chegados.get(e.tipo) ?? 0) < e.quantidade)
+		.map(e => e.tipo as string)
+	return renda === null ? ['RENDA', ...documentos] : documentos
 }

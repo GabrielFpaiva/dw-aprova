@@ -1,5 +1,6 @@
 import type { Documento } from '@documento/entities'
 import type { TipoDocumento } from '@documento/enums'
+import type { Exigencia } from './Exigencias'
 
 export interface ItemDoChecklist {
 	tipo: TipoDocumento
@@ -7,36 +8,50 @@ export interface ItemDoChecklist {
 }
 
 /**
- * O checklist da B09: uma linha por tipo exigido, com o documento vivo daquele tipo, ou
- * nulo quando ainda não chegou.
+ * O checklist de uma leva da B09: uma linha por vaga exigida (dois contracheques são duas linhas),
+ * com o documento vivo daquele tipo, ou nulo quando ainda não chegou.
  *
  * **A ausência de arquivo não é um estado do documento, é a ausência da linha.** Por isso a
- * função recebe a lista de exigidos e os documentos do cliente, e não uma tabela para
- * consultar: "Aguardando envio do cliente" é o que sobra quando o tipo exigido não tem
- * documento vivo correspondente, calculado aqui, na leitura — nunca gravado.
+ * função recebe as exigências e os documentos do cliente, e não uma tabela para consultar:
+ * "Aguardando envio do cliente" é o que sobra quando a vaga não tem documento vivo, calculado aqui,
+ * na leitura — nunca gravado.
  *
- * Documento devolvido não ocupa a vaga: `estaVivo` já exclui `DEVOLVIDO`, então o tipo volta
- * a aparecer como aguardando, mesmo com uma tentativa anterior na tabela.
+ * Documento devolvido não ocupa a vaga: `estaVivo` já exclui `DEVOLVIDO`, então a vaga volta a
+ * aparecer como aguardando. Os vivos chegam do mais recente para o mais antigo, e os mais recentes
+ * ocupam as vagas.
  *
- * Um documento de tipo fora da lista de exigidos não some — a lista de 9 é provisória e pode
- * encolher, mas o arquivo já está no storage e alguém o anexou. Esses aparecem no fim, na
- * ordem em que chegam nos documentos recebidos.
+ * Com negociação ativa, a vaga aceita o mesmo que a sinalização conta (`oQueFalta`): documento desta
+ * negociação ou do onboarding. O de negociação anterior não fica verde numa leva que a sinalização
+ * recusaria. Sem negociação ativa, vale qualquer vivo do cliente.
  */
 export function montarChecklist(
-	exigidos: readonly TipoDocumento[],
+	exigidas: readonly Exigencia[],
 	documentos: Documento[],
+	negociacaoId: string | null,
 ): ItemDoChecklist[] {
-	const vivoPorTipo = new Map<TipoDocumento, Documento>()
+	const vivosPorTipo = new Map<TipoDocumento, Documento[]>()
 	for (const documento of documentos) {
-		if (documento.estaVivo && !vivoPorTipo.has(documento.tipo)) vivoPorTipo.set(documento.tipo, documento)
+		if (!documento.estaVivo || !contaNaLeva(documento, negociacaoId)) continue
+		vivosPorTipo.set(documento.tipo, [...(vivosPorTipo.get(documento.tipo) ?? []), documento])
 	}
 
-	const tiposExigidos = new Set(exigidos)
-	const itens: ItemDoChecklist[] = exigidos.map(tipo => ({ tipo, documento: vivoPorTipo.get(tipo) ?? null }))
+	return exigidas.flatMap(({ tipo, quantidade }) =>
+		Array.from({ length: quantidade }, (_, i) => ({ tipo, documento: vivosPorTipo.get(tipo)?.[i] ?? null })),
+	)
+}
 
-	for (const [tipo, documento] of vivoPorTipo) {
-		if (!tiposExigidos.has(tipo)) itens.push({ tipo, documento })
-	}
+const contaNaLeva = (documento: Documento, negociacaoId: string | null) =>
+	negociacaoId === null || documento.negociacaoId === null || documento.negociacaoId.value === negociacaoId
 
-	return itens
+/**
+ * Os documentos vivos que não ocupam vaga nenhuma: tipo que a regra não pede a este cliente
+ * (carteira de trabalho, IR, ou o contracheque de quem trocou a renda para informal), o excedente de
+ * um tipo pedido e o de negociação anterior. Não somem: o arquivo está no storage e alguém o anexou.
+ * Um item por documento, na ordem em que chegam.
+ */
+export function foraDasVagas(vagas: readonly ItemDoChecklist[], documentos: Documento[]): ItemDoChecklist[] {
+	const ocupados = new Set(vagas.flatMap(v => (v.documento ? [v.documento.id.value] : [])))
+	return documentos
+		.filter(d => d.estaVivo && !ocupados.has(d.id.value))
+		.map(d => ({ tipo: d.tipo, documento: d }))
 }

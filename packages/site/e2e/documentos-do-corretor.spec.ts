@@ -68,18 +68,20 @@ function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } =
 				acessoTerminaEm: null,
 			}
 		: { tipo: 'COMPROVANTE_RESIDENCIA', documento: null, acesso: null, acessoTerminaEm: null }
+	const itens = [
+		aprovado('RG_CPF'),
+		residencia,
+		{ tipo: 'EXTRATO_BANCARIO', documento: null, acesso: null, acessoTerminaEm: null },
+	]
+	// o formato por leva da #98: a tela achata as levas numa lista só
 	return {
 		cliente: { id: CLIENTE, nome: 'Ana Paula Santos' },
-		itens: [
-			aprovado('RG_CPF'),
-			residencia,
-			{ tipo: 'EXTRATO_BANCARIO', documento: null, acesso: null, acessoTerminaEm: null },
-		],
-		aprovados: opcoes.anexado ? 1 : 1,
-		exigidos: 3,
+		levas: [{ leva: 'PRIMEIRA', itens, aprovados: 1, exigidos: 3 }],
+		outros: [],
 		limiteDeArquivoMb: 1,
 		negociacaoAtivaId: opcoes.negociacaoAtiva === false ? null : NEGOCIACAO,
 		telefone: '83999994821',
+		renda: null,
 	}
 }
 
