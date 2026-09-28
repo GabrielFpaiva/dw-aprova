@@ -114,7 +114,12 @@ export function Equipe(props: EquipeProps) {
 			>
 				<Busca placeholder="Buscar pessoa" largura={300} />
 			</Abas>
-			<Painel titulo="Pessoas" subtitulo="Perfil, carga atual e situação do acesso">
+			<Painel
+				titulo="Pessoas"
+				subtitulo="Perfil, carga atual e situação do acesso"
+				// o mesmo diálogo do "Convidar usuário" da navbar (D03.3); era uma âncora `#convidar` solta
+				acao={{ rotulo: 'Convidar pessoa', aoClicar: props.aoConvidar }}
+			>
 				<Tabela
 					respiro={10}
 					colunas={[

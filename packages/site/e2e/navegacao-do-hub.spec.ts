@@ -72,6 +72,31 @@ async function mockEstoque(page: Page) {
 	})
 }
 
+/** O que `GET /hub/admin/equipe` devolve: uma pessoa, sem ações na linha. */
+const EQUIPE = {
+	indicadores: {
+		corretoresAtivos: 1,
+		corretoresSemLeadNaSemana: 0,
+		correspondentesAtivos: 0,
+		cargaMediaDoCorrespondente: 0,
+		convitesPendentes: 0,
+		conviteMaisAntigoEm: null,
+	},
+	contagem: { TODOS: 1, CORRETORES: 1, CORRESPONDENTES: 0, ADMINISTRADORES: 0, DESATIVADOS: 0 },
+	pessoas: [
+		{
+			id: 'p1',
+			nome: 'Carla Dias',
+			email: 'carla@dwaprova.com.br',
+			papel: 'CORRETOR',
+			carga: 3,
+			ultimoAcessoEm: null,
+			situacao: 'ATIVO',
+			acoes: [],
+		},
+	],
+}
+
 test.describe('Corretor no estoque', () => {
 	test('"Ver detalhes" abre as unidades, sem cair em sem-permissão', async ({ page }) => {
 		await entrar(page, 'CORRETOR')
@@ -172,29 +197,7 @@ test.describe('Linha clicável da Tabela', () => {
 
 	test('no Grupo B, a linha não promete clique nem navega', async ({ page }) => {
 		await entrar(page, 'DONO')
-		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, {
-			indicadores: {
-				corretoresAtivos: 1,
-				corretoresSemLeadNaSemana: 0,
-				correspondentesAtivos: 0,
-				cargaMediaDoCorrespondente: 0,
-				convitesPendentes: 0,
-				conviteMaisAntigoEm: null,
-			},
-			contagem: { TODOS: 1, CORRETORES: 1, CORRESPONDENTES: 0, ADMINISTRADORES: 0, DESATIVADOS: 0 },
-			pessoas: [
-				{
-					id: 'p1',
-					nome: 'Carla Dias',
-					email: 'carla@dwaprova.com.br',
-					papel: 'CORRETOR',
-					carga: 3,
-					ultimoAcessoEm: null,
-					situacao: 'ATIVO',
-					acoes: [],
-				},
-			],
-		})
+		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
 
 		await page.goto('/dwhub/equipe')
 		const linha = page.locator('.dwhub-tabela-linha', { hasText: 'Carla Dias' })
@@ -203,6 +206,18 @@ test.describe('Linha clicável da Tabela', () => {
 
 		await linha.getByText('carla@dwaprova.com.br').click()
 
+		await expect(page).toHaveURL(/\/dwhub\/equipe$/)
+	})
+
+	/** Era uma âncora `#convidar` para lugar nenhum; desde a #101 abre o convite (D03.3). */
+	test('"Convidar pessoa" do painel abre o diálogo de convite', async ({ page }) => {
+		await entrar(page, 'DONO')
+		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
+
+		await page.goto('/dwhub/equipe')
+		await page.getByRole('button', { name: 'Convidar pessoa' }).click()
+
+		await expect(page.getByRole('dialog', { name: 'Convidar usuário' })).toBeVisible()
 		await expect(page).toHaveURL(/\/dwhub\/equipe$/)
 	})
 })
