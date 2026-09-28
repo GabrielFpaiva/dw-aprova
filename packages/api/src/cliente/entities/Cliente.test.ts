@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
+import { RendaDeclarada } from '@cliente/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { Cliente } from './Cliente'
 
@@ -96,5 +98,34 @@ describe('Cliente', () => {
 			expect(Cliente.create({ cpf: CPF_VALIDO }).endereco).toBeNull()
 			expect(Cliente.restore({ ...comDados().props(), endereco: 'Rua A, 1' }).endereco).toBe('Rua A, 1')
 		})
+	})
+})
+
+describe('renda declarada', () => {
+	it('nasce sem renda', () => {
+		expect(Cliente.create({ cpf: CPF_VALIDO }).renda).toBeNull()
+	})
+
+	it('declara e devolve de e para, também na troca', () => {
+		const c = Cliente.create({ cpf: CPF_VALIDO })
+		expect(c.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.FORMAL }))).toEqual({
+			de: null,
+			para: { tipo: TipoRenda.FORMAL, valorMensalCentavos: null },
+		})
+		const troca = c.declararRenda(
+			RendaDeclarada.criar({ tipo: TipoRenda.INFORMAL, valorMensalCentavos: 180000 }),
+		)
+		expect(troca.de).toEqual({ tipo: TipoRenda.FORMAL, valorMensalCentavos: null })
+		expect(c.renda?.props()).toEqual({ tipo: TipoRenda.INFORMAL, valorMensalCentavos: 180000 })
+		expect(c.props().renda).toEqual({ tipo: TipoRenda.INFORMAL, valorMensalCentavos: 180000 })
+	})
+
+	it('restaura com e sem renda', () => {
+		const base = Cliente.create({ cpf: CPF_VALIDO }).props()
+		expect(Cliente.restore({ ...base, renda: null }).renda).toBeNull()
+		expect(
+			Cliente.restore({ ...base, renda: { tipo: TipoRenda.FORMAL_E_INFORMAL, valorMensalCentavos: 1 } }).renda
+				?.tipo,
+		).toBe(TipoRenda.FORMAL_E_INFORMAL)
 	})
 })
