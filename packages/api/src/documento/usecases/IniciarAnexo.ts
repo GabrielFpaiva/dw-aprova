@@ -118,6 +118,11 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: input.tipo })
 			}
 
+			/**
+			 * O contracheque tem duas vagas e sai do índice único: quem decide é `contrachequeParaRetomar`,
+			 * que só devolve o envio do mesmo arquivo. Um contracheque preso em envio ainda ocupa a vaga
+			 * até a rotina de recolhimento — o abandono abaixo vale para os tipos de uma vaga só.
+			 */
 			const existente =
 				input.tipo === TipoDocumento.CONTRACHEQUE
 					? await this.contrachequeParaRetomar(
@@ -132,14 +137,28 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 							negociacao.id.value,
 							transaction,
 						)
-			if (existente) {
+			const mesmoPedido =
+				existente?.situacao === SituacaoDocumento.ENVIANDO &&
+				existente.nomeArquivo === input.nomeArquivo &&
+				existente.contentType === input.contentType &&
+				existente.tamanhoBytes === input.tamanhoBytes
+			if (existente?.situacao === SituacaoDocumento.ENVIANDO && !mesmoPedido) {
+				/**
+				 * Um envio que não terminou não prende o tipo: outro arquivo abandona o preso e segue
+				 * (review do Codex na #103 — o B08 manda anexar, e a B09 tem de conseguir). É a mesma
+				 * saída que a rotina de recolhimento daria, só que agora, porque o corretor está aqui.
+				 */
+				existente.abandonar()
+				await this.documentos.save(existente, transaction)
+				await this.auditar(transaction, ctx, {
+					entidade: 'documento',
+					entidadeId: existente.id.value,
+					clienteId: existente.clienteId.value,
+					dados: { tipo: existente.tipo, situacao: existente.situacao, retomada: false },
+				})
+			} else if (existente) {
 				// Retoma a mesma intenção. A URL não permite sobrescrever objeto já enviado.
-				if (
-					existente.situacao !== SituacaoDocumento.ENVIANDO ||
-					existente.nomeArquivo !== input.nomeArquivo ||
-					existente.contentType !== input.contentType ||
-					existente.tamanhoBytes !== input.tamanhoBytes
-				) {
+				if (!mesmoPedido) {
 					throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', {
 						tipo: input.tipo,
 						documentoId: existente.id.value,

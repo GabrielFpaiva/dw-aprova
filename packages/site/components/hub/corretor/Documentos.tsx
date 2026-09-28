@@ -75,10 +75,38 @@ export interface DocumentosDoClienteProps {
 	aoAgir?: (chave: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
+	/**
+	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
+	 * cabeçalho, que a tela do cliente já tem.
+	 */
+	embutido?: boolean
+}
+
+const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui'
+
+/** Leva ao formulário de anexo e foca nele: o verde da navbar da B09 e o próximo passo da B16. */
+export function irParaOAnexo() {
+	const alvo = document.getElementById('anexar-documento')
+	alvo?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+	alvo?.querySelector<HTMLElement>('input, select, button')?.focus()
 }
 
 /** B09 · Corretor — documentos do cliente (UpAcZ). */
 export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
+	// Na aba do cliente, a moldura e o cabeçalho saem, mas o WhatsApp fica: é por ele que chegam os
+	// arquivos (review do Codex na #109).
+	if (props.embutido)
+		return (
+			<>
+				<div className="dwhub-barra-da-aba">
+					<span>{SUBTITULO}</span>
+					<div className="dwhub-barra-da-aba-acoes">
+						<BotaoWhatsApp telefone={props.telefone} />
+					</div>
+				</div>
+				<CorpoDosDocumentos {...props} />
+			</>
+		)
 	return (
 		<TelaHub
 			navbar={{
@@ -89,25 +117,27 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 				acao: {
 					rotulo: 'Anexar documento',
 					icone: Paperclip,
-					aoClicar: () => {
-						const alvo = document.getElementById('anexar-documento')
-						alvo?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-						alvo?.querySelector<HTMLElement>('input, select, button')?.focus()
-					},
+					aoClicar: irParaOAnexo,
 				},
 			}}
 		>
-			<Cabecalho
-				titulo={`Documentos de ${props.cliente}`}
-				subtitulo="Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui"
-			>
+			<Cabecalho titulo={`Documentos de ${props.cliente}`} subtitulo={SUBTITULO}>
 				<BotaoWhatsApp telefone={props.telefone} />
 			</Cabecalho>
+			<CorpoDosDocumentos {...props} />
+		</TelaHub>
+	)
+}
+
+/** A regra de acesso, o anexo e a lista: o corpo da B09, igual na página e dentro da aba. */
+function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
+	return (
+		<>
 			<p className="dwhub-regra">
 				<ClockFading size={19} />
 				<span>
 					Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
-					cancelada, o acesso vai até a data ao lado — depois disso, só o administrador libera.
+					cancelada, o acesso vai até a data ao lado — depois disso, só o Dono autoriza.
 				</span>
 				<span className="dwhub-regra-prazo">{props.prazo}</span>
 			</p>
@@ -195,6 +225,6 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 					</div>
 				</Painel>
 			</Colunas>
-		</TelaHub>
+		</>
 	)
 }

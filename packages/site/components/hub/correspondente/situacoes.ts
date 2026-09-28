@@ -19,7 +19,7 @@ export const SITUACAO_NA_FILA: Record<SituacaoNaFila, { rotulo: string; tom: Tom
 	ENVIAR: { rotulo: 'Enviar ao banco', tom: 'warn' },
 	SIMULADO: { rotulo: 'Simulado', tom: 'info' },
 	EM_ANALISE: { rotulo: 'Em análise', tom: 'info' },
-	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 }
 
 export type AcaoNaFila = 'CADASTRAR_SIMULACAO' | 'REGISTRAR_ENVIO' | 'REGISTRAR_CONFORMIDADE' | 'ABRIR'

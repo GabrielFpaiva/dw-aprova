@@ -24,8 +24,7 @@ const SEGUNDOS_REENVIO = 30
 const MENSAGENS_ERRO: Record<AuthErrors, string> = {
 	CODIGO_MFA_INVALIDO: 'Código incorreto. Confira os 6 dígitos no aplicativo autenticador e tente de novo.',
 	CODIGO_MFA_EXPIRADO: 'O código expirou. Peça um novo código com "Reenviar" e tente de novo.',
-	FATOR_MFA_NAO_ENCONTRADO:
-		'Não encontramos a verificação em duas etapas da sua conta. Fale com o administrador.',
+	FATOR_MFA_NAO_ENCONTRADO: 'Não encontramos a verificação em duas etapas da sua conta. Fale com o Dono.',
 	MFA_NAO_CONFIGURADO: 'Não foi possível confirmar o código. Tente de novo.',
 	MUITAS_TENTATIVAS: 'Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar de novo.',
 	CREDENCIAIS_INVALIDAS: 'Não foi possível confirmar o código. Tente de novo.',
@@ -184,7 +183,7 @@ export default function DuasEtapasPage() {
 				</div>
 
 				<p className="dwhub-mfa-ajuda">
-					O código muda a cada 30 segundos. Perdeu o acesso ao aplicativo? Fale com o administrador.
+					O código muda a cada 30 segundos. Perdeu o acesso ao aplicativo? Fale com o Dono.
 				</p>
 
 				{erro && (

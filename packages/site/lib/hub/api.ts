@@ -88,7 +88,20 @@ export async function chamarApi<T>(
  * Um POST que devolve arquivo, não JSON (`resposta: 'arquivo'` na API): o download carimbado da
  * C07. O nome vem de quem chama — ler `content-disposition` pediria expor o header no CORS.
  */
-export async function baixarArquivo(caminho: string, corpo: unknown): Promise<Blob> {
+export function baixarArquivo(caminho: string, corpo: unknown): Promise<Blob> {
+	return buscarArquivo(caminho, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(corpo),
+	})
+}
+
+/** O arquivo original para o visualizador (`GET /documentos/:id/arquivo`): sem carimbo, sem corpo. */
+export function abrirArquivo(caminho: string): Promise<Blob> {
+	return buscarArquivo(caminho, { method: 'GET' })
+}
+
+async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
 	const { data } = await obterClienteAuth().auth.getSession()
@@ -96,9 +109,8 @@ export async function baixarArquivo(caminho: string, corpo: unknown): Promise<Bl
 	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
 
 	const resposta = await fetch(`${base}${caminho}`, {
-		method: 'POST',
-		headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-		body: JSON.stringify(corpo),
+		...init,
+		headers: { ...init.headers, Authorization: `Bearer ${token}` },
 	})
 	if (!resposta.ok) {
 		throw new ErroDaApi(resposta.status, codigoDoErro(await resposta.json().catch(() => null)))

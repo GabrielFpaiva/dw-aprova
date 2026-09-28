@@ -19,11 +19,18 @@ import type { ReactNode } from 'react'
  * ainda não exporta. Até lá, entrada só: começa no mesmo quadro do clique e nunca segura a
  * navegação.
  */
+/**
+ * O Hub inteiro divide uma chave só: remontar a árvore a cada rota refazia o guard e a leitura do
+ * perfil (a splash voltava) e desmontava a navbar. Ele anima a troca por conta própria (`TelaHub`).
+ */
+export function chaveDaRota(rota: string): string {
+	return rota === '/dwhub' || rota.startsWith('/dwhub/') ? '/dwhub' : rota
+}
+
 export function TrocaDeRota({ children }: { children: ReactNode }) {
 	const rota = usePathname()
-
 	return (
-		<div key={rota} className="troca-rota">
+		<div key={chaveDaRota(rota)} className="troca-rota">
 			{children}
 		</div>
 	)

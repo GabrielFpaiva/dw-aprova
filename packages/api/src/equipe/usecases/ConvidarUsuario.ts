@@ -28,7 +28,7 @@ function linkDoConvite(token: string, email: string, nome: string): string {
 
 /** O e-mail entrega o que hoje só existia na resposta da API — o administrador copiava e
  * repassava; agora o convidado recebe o link direto, pronto para abrir. */
-function corpoDoConvite(nome: string, token: string, email: string, expiraEm: Date): string {
+export function corpoDoConvite(nome: string, token: string, email: string, expiraEm: Date): string {
 	const link = linkDoConvite(token, email, nome)
 	return `<p>Olá, ${nome}.</p>
 <p>Você foi convidado para a equipe do DW Aprova. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>

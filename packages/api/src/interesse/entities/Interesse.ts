@@ -112,6 +112,21 @@ export class Interesse extends AggregateRoot {
 		this.estadoAtual = proximo
 	}
 
+	/**
+	 * O cliente escolheu a unidade: de qualquer etapa viva anterior, direto para
+	 * `UNIDADE_ESCOLHIDA`. Contato e visita são opcionais e não se registram se não aconteceram.
+	 * Já na unidade escolhida, não muda nada.
+	 */
+	escolherUnidade(): void {
+		if (!this.estaVivo) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_INTERESSE_INVALIDA', {
+				de: this.estadoAtual,
+				para: EstadoInteresse.UNIDADE_ESCOLHIDA,
+			})
+		}
+		this.estadoAtual = EstadoInteresse.UNIDADE_ESCOLHIDA
+	}
+
 	/** O desfecho de quem não levou a unidade. Vale de qualquer etapa viva. */
 	encerrar(): void {
 		this.terminar(EstadoInteresse.NAO_SELECIONADO)

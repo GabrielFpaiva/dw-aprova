@@ -43,6 +43,7 @@ export const DADOS_POR_ACAO = {
 	// interesse
 	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	registrar_interesse_do_corretor: z.object({ unidadeId: z.string(), estado: z.string() }),
+	abrir_negociacao_direta: z.object({ unidadeId: z.string(), estado: z.string() }),
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	// negociação
@@ -71,6 +72,7 @@ export const DADOS_POR_ACAO = {
 	cancelar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	// equipe — nenhuma tem cliente
 	convidar_usuario: z.object({ papel: z.string() }),
+	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
 	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
@@ -104,6 +106,7 @@ export const DADOS_POR_ACAO = {
 	aprovar_documento: z.object({ tipo: z.string(), situacao: z.string() }),
 	devolver_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
 	obter_documento: z.object({ tipo: z.string() }),
+	abrir_arquivo_do_documento: z.object({ tipo: z.string() }),
 	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),
 	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui
 	abrir_processo_caixa: z.object({ etapa: z.string() }),

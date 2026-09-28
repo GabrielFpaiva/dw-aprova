@@ -1,4 +1,5 @@
 import { BadgeCheck, Building2, CircleCheck, Funnel, Handshake, Lock } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
@@ -15,6 +16,16 @@ const SITUACAO: Record<SituacaoEmpreendimento, { rotulo: string; tom: TomSelo }>
 	PUBLICADO: { rotulo: 'Publicado', tom: 'green' },
 	PRE_LANCAMENTO: { rotulo: 'Pré-lançamento', tom: 'info' },
 }
+
+/**
+ * "Ver unidades" e "Gerenciar" levam à lista de todas as unidades, sem empreendimento fixo: a
+ * tela 56 do mapa (docs/dw-hub-wireframe-map.md), que ainda não existe. A `[empreendimentoId]`
+ * não serve, porque é de um empreendimento só. Até a 56 nascer, a ação aparece desligada em vez
+ * de apontar para uma rota que não existe — e não some, para a lacuna continuar à vista.
+ * É a tela 56 que destrava as duas.
+ */
+const SEM_LISTA_DE_UNIDADES = (rotulo: string) =>
+	({ rotulo, desabilitada: true, dica: 'A lista de todas as unidades ainda não existe' }) as const
 
 /** Uma linha do estoque: contagens por `EstadoUnidade`. */
 export interface EmpreendimentoNoEstoque {
@@ -50,6 +61,8 @@ export interface ImoveisProps {
 	empreendimentos: EmpreendimentoNoEstoque[]
 	bloqueadas: UnidadeBloqueada[]
 	aoLiberar?: (id: string) => void
+	/** Sem ela (a story), o botão da navbar sai desligado. */
+	aoNovoEmpreendimento?: () => void
 }
 
 /** A09 · Admin — imóveis (P3K8d). */
@@ -61,11 +74,9 @@ export function Imoveis(props: ImoveisProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: {
-					rotulo: 'Novo empreendimento',
-					icone: Building2,
-					aoClicar: pendente('cadastrar-empreendimento'),
-				},
+				acao: props.aoNovoEmpreendimento
+					? { rotulo: 'Novo empreendimento', icone: Building2, aoClicar: props.aoNovoEmpreendimento }
+					: { rotulo: 'Novo empreendimento', icone: Building2, desabilitado: true },
 			}}
 		>
 			<Cabecalho
@@ -97,7 +108,7 @@ export function Imoveis(props: ImoveisProps) {
 			<Painel
 				titulo="Empreendimentos"
 				subtitulo="Situação das unidades por empreendimento"
-				acao={{ rotulo: 'Ver unidades', href: '/dwhub/imoveis/unidades' }}
+				acao={SEM_LISTA_DE_UNIDADES('Ver unidades')}
 			>
 				<Tabela
 					respiro={12}
@@ -113,12 +124,13 @@ export function Imoveis(props: ImoveisProps) {
 					]}
 					linhas={props.empreendimentos.map(e => ({
 						id: e.id,
+						href: e.href,
 						celulas: [
 							<span key="nome" className="dwhub-empreendimento">
 								{e.href ? (
-									<a className="dwhub-capa-mini" href={e.href} aria-label={`Abrir ${e.nome}`}>
+									<Link className="dwhub-capa-mini" href={e.href} aria-label={`Abrir ${e.nome}`}>
 										<Capa src={e.capa} />
-									</a>
+									</Link>
 								) : (
 									<span className="dwhub-capa-mini">
 										<Capa src={e.capa} />
@@ -141,8 +153,8 @@ export function Imoveis(props: ImoveisProps) {
 			</Painel>
 			<Painel
 				titulo="Unidades bloqueadas"
-				subtitulo="Fora do estoque por decisão administrativa"
-				acao={{ rotulo: 'Gerenciar', href: '/dwhub/imoveis/unidades' }}
+				subtitulo="Fora do estoque por decisão do Dono"
+				acao={SEM_LISTA_DE_UNIDADES('Gerenciar')}
 				compacto
 			>
 				{props.bloqueadas.map(b => (
@@ -153,7 +165,7 @@ export function Imoveis(props: ImoveisProps) {
 						titulo={b.unidade}
 						detalhe={b.motivo}
 						quando={b.quando}
-						acao={{ rotulo: 'Liberar', aoClicar: () => props.aoLiberar?.(b.id) }}
+						acao={{ rotulo: 'Desbloquear', aoClicar: () => props.aoLiberar?.(b.id) }}
 					/>
 				))}
 			</Painel>

@@ -98,7 +98,7 @@ export const AnexoNaoReconhecido: StoryObj<typeof CadastrarSimulacao> = {
 		anexo: {
 			fase: 'erro',
 			arquivo: 'extrato.pdf',
-			mensagem: 'Este PDF não é a simulação do simulador da Caixa.',
+			mensagem: 'Este PDF não é a simulação do simulador do banco.',
 		},
 	},
 }

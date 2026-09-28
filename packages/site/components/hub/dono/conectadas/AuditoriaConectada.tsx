@@ -31,6 +31,7 @@ interface TrilhaLida {
 const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditoria }> = {
 	baixar_documento: { titulo: 'Documento baixado', tipo: 'DOCUMENTO_BAIXADO' },
 	obter_documento: { titulo: 'Documento aberto', tipo: 'DOCUMENTO_BAIXADO' },
+	abrir_arquivo_do_documento: { titulo: 'Documento aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	confirmar_anexo: { titulo: 'Documento anexado', tipo: 'DOCUMENTO_ANEXADO' },
 	enviar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	aprovar_documento: { titulo: 'Documento aprovado', tipo: 'DOCUMENTO_ANEXADO' },
@@ -55,9 +56,10 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	redistribuir_processos: { titulo: 'Processos redistribuídos', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	transferir_carteira: { titulo: 'Carteira transferida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	convidar_usuario: { titulo: 'Usuário convidado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	reenviar_convite: { titulo: 'Convite reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	desativar_usuario: { titulo: 'Acesso desativado', tipo: 'ACESSO_NEGADO' },
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
-	liberar_unidade: { titulo: 'Unidade liberada', tipo: 'TROCA_APROVADA' },
+	liberar_unidade: { titulo: 'Unidade desbloqueada', tipo: 'TROCA_APROVADA' },
 	agendar_visita: { titulo: 'Visita agendada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }

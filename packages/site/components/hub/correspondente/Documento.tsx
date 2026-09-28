@@ -1,16 +1,4 @@
-import {
-	Check,
-	Download,
-	FileText,
-	RotateCcw,
-	RotateCw,
-	ShieldAlert,
-	ShieldCheck,
-	Stamp,
-	ZoomIn,
-	ZoomOut,
-} from 'lucide-react'
-import { pendente } from '@/lib/hub/pendencias'
+import { Check, Download, RotateCcw, ShieldAlert, Stamp } from 'lucide-react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -19,6 +7,7 @@ import { ListaDados } from '../ListaDados'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
+import { type ArquivoNaTela, Visualizador } from '../Visualizador'
 
 /** `FinalidadeDownload` da API: as três opções da C07. `OUTRO` obriga a descrever. */
 export type Finalidade = 'ENVIAR_CAIXA' | 'ANEXAR_EXIGENCIA' | 'OUTRO'
@@ -51,6 +40,7 @@ export interface DocumentoProps {
 	ocupado?: boolean
 	/** C07: o diálogo de download, por cima da C03. */
 	download?: DialogoDownloadProps
+	arquivo?: ArquivoNaTela
 }
 
 /** C03 · Correspondente — documento em revisão (RB0YL); com `download`, a C07 (EZdkb). */
@@ -112,64 +102,11 @@ export function Documento(props: DocumentoProps) {
 					</>
 				}
 			>
-				<section className="dwhub-visualizador" aria-label="Visualizador">
-					<div className="dwhub-visualizador-barra">
-						<FileText size={18} />
-						<strong>{props.nomeArquivo}</strong>
-						<button
-							type="button"
-							className="dwhub-visualizador-icone"
-							data-slot="visualizador-diminuir-zoom"
-							aria-label="Diminuir zoom"
-							onClick={pendente('visualizador-de-documento')}
-						>
-							<ZoomOut size={17} aria-hidden />
-						</button>
-						<button
-							type="button"
-							className="dwhub-visualizador-icone"
-							data-slot="visualizador-aumentar-zoom"
-							aria-label="Aumentar zoom"
-							onClick={pendente('visualizador-de-documento')}
-						>
-							<ZoomIn size={17} aria-hidden />
-						</button>
-						<button
-							type="button"
-							className="dwhub-visualizador-icone"
-							data-slot="visualizador-girar"
-							aria-label="Girar"
-							onClick={pendente('visualizador-de-documento')}
-						>
-							<RotateCw size={17} aria-hidden />
-						</button>
-						<button
-							type="button"
-							className="dwhub-visualizador-baixar"
-							data-slot="visualizador-baixar"
-							onClick={props.aoBaixar}
-							disabled={props.ocupado}
-						>
-							<Download size={15} />
-							Baixar para enviar ao banco
-						</button>
-					</div>
-					{/* Sem rota que devolva o arquivo sem carimbar (lacuna 2 da spec): a página é o esquema do pen. */}
-					<div className="dwhub-visualizador-pagina" aria-hidden>
-						<div className="dwhub-visualizador-folha">
-							<span data-forma="cabecalho" />
-							<span />
-							<span />
-							<span data-forma="borrao" />
-							<span style={{ width: 240 }} />
-							<span style={{ width: 300 }} />
-						</div>
-					</div>
-					<p className="dwhub-visualizador-marca">
-						<ShieldCheck size={15} />
-						Marca d'água com seu nome no arquivo · toda abertura e download vão para a auditoria
-					</p>
-				</section>
+				<Visualizador
+					nomeArquivo={props.nomeArquivo}
+					arquivo={props.arquivo}
+					baixar={{ aoBaixar: props.aoBaixar, ocupado: props.ocupado }}
+				/>
 			</Colunas>
 			{props.download ? <DialogoDownload {...props.download} /> : null}
 		</TelaHub>

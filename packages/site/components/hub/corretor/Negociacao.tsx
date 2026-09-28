@@ -63,6 +63,9 @@ export interface NegociacaoDoCorretorProps {
 	aoCancelar?: () => void
 	aoAvisarDesistencia?: () => void
 	aoSinalizarDocumentacao?: () => void
+	/** Os documentos obrigatórios que faltam (nomes). Com algum faltando, o painel leva a anexá-los. */
+	documentosQueFaltam?: readonly string[]
+	aoAnexarDocumentos?: () => void
 	aoRegistrarContrato?: () => void
 	/** Uma ação do financiamento no ar: os dois botões desligam. */
 	enviandoFinanciamento?: boolean
@@ -86,6 +89,8 @@ export interface NegociacaoDoCorretorProps {
 	dicaDaEtapa?: string
 	/** O corpo de hoje é só da aba Jornada; nas outras, o aviso de "ainda não implementado". */
 	conteudoDaAba?: ReactNode
+	/** Dentro da aba Negociação do cliente (B16): sem moldura, cabeçalho nem abas próprias. */
+	embutido?: boolean
 }
 
 const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
@@ -98,6 +103,187 @@ const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
 
 /** B08 · Corretor — negociação (P8i5D; em contrato assinado, XHcq3). */
 export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
+	const botoes = (
+		<>
+			<BotaoWhatsApp telefone={props.telefone} />
+			{props.acoes.trocar === 'oculto' ? null : (
+				<Botao
+					variante="secundario"
+					icone={Repeat}
+					desabilitado={props.acoes.trocar === 'desligado'}
+					dica={props.acoes.trocar === 'desligado' ? props.dicaDesligado : undefined}
+					aoClicar={props.aoTrocar}
+				>
+					Trocar unidade
+				</Botao>
+			)}
+			{props.acoes.cancelar === 'oculto' ? null : (
+				<Botao
+					variante="secundario"
+					icone={CircleX}
+					desabilitado={props.acoes.cancelar === 'desligado'}
+					dica={props.acoes.cancelar === 'desligado' ? props.dicaDesligado : undefined}
+					aoClicar={props.aoCancelar}
+				>
+					Cancelar negociação
+				</Botao>
+			)}
+			{props.acoes.avisarDesistencia ? (
+				<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
+					Avisar o Dono que o cliente quer desistir
+				</Botao>
+			) : null}
+		</>
+	)
+	const jornada = (
+		<Colunas
+			larguraLateral={400}
+			lateral={
+				<>
+					<Painel titulo="Financiamento" subtitulo="O que o correspondente registrou">
+						{props.financiamento ? (
+							<>
+								<ListaDados dados={props.financiamento} />
+								{props.pdfDaSimulacao ? (
+									<div className="dwhub-pendencia" data-continua>
+										<Botao
+											variante="secundario"
+											icone={Eye}
+											desabilitado={props.pdfDaSimulacao.abrindo}
+											aoClicar={props.pdfDaSimulacao.aoVer}
+										>
+											Ver PDF
+										</Botao>
+										<Botao
+											variante="secundario"
+											icone={Download}
+											desabilitado={props.pdfDaSimulacao.abrindo}
+											aoClicar={props.pdfDaSimulacao.aoBaixar}
+										>
+											Baixar PDF
+										</Botao>
+									</div>
+								) : null}
+								{props.acoes.aceitarSimulacao ? (
+									<div className="dwhub-pendencia" data-continua>
+										<Botao
+											variante="primario"
+											icone={Stamp}
+											desabilitado={props.enviandoFinanciamento}
+											aoClicar={props.aoAceitarSimulacao}
+										>
+											Cliente aceitou a simulação
+										</Botao>
+									</div>
+								) : null}
+								{props.acoes.registrarContrato ? (
+									<div className="dwhub-pendencia" data-continua>
+										<Botao
+											variante="primario"
+											icone={Stamp}
+											desabilitado={props.enviandoFinanciamento}
+											aoClicar={props.aoRegistrarContrato}
+										>
+											Registrar contrato assinado
+										</Botao>
+									</div>
+								) : null}
+							</>
+						) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
+							<p className="dwhub-estado" role="status">
+								{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
+							</p>
+						) : props.documentosQueFaltam?.length ? (
+							<div className="dwhub-pendencia">
+								<p>
+									Para o processo nascer com um correspondente, anexe primeiro:{' '}
+									{props.documentosQueFaltam.join(' e ')}.
+								</p>
+								<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
+									Anexar documentos
+								</Botao>
+							</div>
+						) : (
+							<div className="dwhub-pendencia">
+								<p>
+									A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um
+									correspondente atribuído.
+								</p>
+								<Botao
+									variante="primario"
+									icone={FileCheck}
+									desabilitado={
+										props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento
+									}
+									aoClicar={props.aoSinalizarDocumentacao}
+								>
+									Documentação anexada
+								</Botao>
+							</div>
+						)}
+					</Painel>
+					{props.inconformidade ? (
+						<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
+							<div className="dwhub-pendencia">
+								<p>{props.inconformidade.texto}</p>
+								<Botao
+									variante="primario"
+									icone={FileCheck}
+									desabilitado={props.enviandoFinanciamento}
+									aoClicar={props.aoMarcarCorrigido}
+								>
+									Corrigido
+								</Botao>
+							</div>
+						</Painel>
+					) : null}
+					{props.pendencia ? (
+						<Painel titulo="Pendência com você" subtitulo={props.pendencia.subtitulo}>
+							<div className="dwhub-pendencia">
+								<p>{props.pendencia.texto}</p>
+								<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexar}>
+									Anexar documento
+								</Botao>
+							</div>
+						</Painel>
+					) : null}
+				</>
+			}
+		>
+			<Painel
+				titulo="Etapa comercial"
+				subtitulo="Você atualiza o lado comercial · o banco é com o correspondente"
+			>
+				<LinhaDoTempo passos={props.passos} />
+			</Painel>
+		</Colunas>
+	)
+	const avisos = (
+		<>
+			{props.dialogo}
+			{props.erro ? (
+				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+					{props.erro}
+				</p>
+			) : null}
+		</>
+	)
+	/**
+	 * Dentro da aba Negociação do cliente (B16, teste de 28/09): a negociação do corretor mora no
+	 * cliente. Sem moldura, sem cabeçalho de entidade nem abas próprias — a unidade e os botões numa
+	 * barra, e o corpo da jornada com o financiamento.
+	 */
+	if (props.embutido)
+		return (
+			<>
+				<div className="dwhub-barra-da-aba">
+					<span>{props.dados}</span>
+					<div className="dwhub-barra-da-aba-acoes">{botoes}</div>
+				</div>
+				{jornada}
+				{avisos}
+			</>
+		)
 	return (
 		<TelaHub
 			navbar={{
@@ -121,161 +307,15 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				selo={<Selo tom={props.etapa.tom}>{props.etapa.rotulo}</Selo>}
 				dados={props.dados}
 			>
-				<BotaoWhatsApp telefone={props.telefone} />
-				{props.acoes.trocar === 'oculto' ? null : (
-					<Botao
-						variante="secundario"
-						icone={Repeat}
-						desabilitado={props.acoes.trocar === 'desligado'}
-						dica={props.acoes.trocar === 'desligado' ? props.dicaDesligado : undefined}
-						aoClicar={props.aoTrocar}
-					>
-						Trocar unidade
-					</Botao>
-				)}
-				{props.acoes.cancelar === 'oculto' ? null : (
-					<Botao
-						variante="secundario"
-						icone={CircleX}
-						desabilitado={props.acoes.cancelar === 'desligado'}
-						dica={props.acoes.cancelar === 'desligado' ? props.dicaDesligado : undefined}
-						aoClicar={props.aoCancelar}
-					>
-						Cancelar negociação
-					</Botao>
-				)}
-				{props.acoes.avisarDesistencia ? (
-					<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
-						Avisar o Dono que o cliente quer desistir
-					</Botao>
-				) : null}
+				{botoes}
 			</CabecalhoEntidade>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaNegociacao)}
 				abas={ABAS}
 			/>
-			{props.abaAtiva === 'JORNADA' ? (
-				<Colunas
-					larguraLateral={400}
-					lateral={
-						<>
-							<Painel titulo="Financiamento" subtitulo="O que o correspondente registrou">
-								{props.financiamento ? (
-									<>
-										<ListaDados dados={props.financiamento} />
-										{props.pdfDaSimulacao ? (
-											<div className="dwhub-pendencia" data-continua>
-												<Botao
-													variante="secundario"
-													icone={Eye}
-													desabilitado={props.pdfDaSimulacao.abrindo}
-													aoClicar={props.pdfDaSimulacao.aoVer}
-												>
-													Ver PDF
-												</Botao>
-												<Botao
-													variante="secundario"
-													icone={Download}
-													desabilitado={props.pdfDaSimulacao.abrindo}
-													aoClicar={props.pdfDaSimulacao.aoBaixar}
-												>
-													Baixar PDF
-												</Botao>
-											</div>
-										) : null}
-										{props.acoes.aceitarSimulacao ? (
-											<div className="dwhub-pendencia" data-continua>
-												<Botao
-													variante="primario"
-													icone={Stamp}
-													desabilitado={props.enviandoFinanciamento}
-													aoClicar={props.aoAceitarSimulacao}
-												>
-													Cliente aceitou a simulação
-												</Botao>
-											</div>
-										) : null}
-										{props.acoes.registrarContrato ? (
-											<div className="dwhub-pendencia" data-continua>
-												<Botao
-													variante="primario"
-													icone={Stamp}
-													desabilitado={props.enviandoFinanciamento}
-													aoClicar={props.aoRegistrarContrato}
-												>
-													Registrar contrato assinado
-												</Botao>
-											</div>
-										) : null}
-									</>
-								) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
-									<p className="dwhub-estado" role="status">
-										{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
-									</p>
-								) : (
-									<div className="dwhub-pendencia">
-										<p>
-											A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um
-											correspondente atribuído.
-										</p>
-										<Botao
-											variante="primario"
-											icone={FileCheck}
-											desabilitado={
-												props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento
-											}
-											aoClicar={props.aoSinalizarDocumentacao}
-										>
-											Documentação anexada
-										</Botao>
-									</div>
-								)}
-							</Painel>
-							{props.inconformidade ? (
-								<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
-									<div className="dwhub-pendencia">
-										<p>{props.inconformidade.texto}</p>
-										<Botao
-											variante="primario"
-											icone={FileCheck}
-											desabilitado={props.enviandoFinanciamento}
-											aoClicar={props.aoMarcarCorrigido}
-										>
-											Corrigido
-										</Botao>
-									</div>
-								</Painel>
-							) : null}
-							{props.pendencia ? (
-								<Painel titulo="Pendência com você" subtitulo={props.pendencia.subtitulo}>
-									<div className="dwhub-pendencia">
-										<p>{props.pendencia.texto}</p>
-										<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexar}>
-											Anexar documento
-										</Botao>
-									</div>
-								</Painel>
-							) : null}
-						</>
-					}
-				>
-					<Painel
-						titulo="Etapa comercial"
-						subtitulo="Você atualiza o lado comercial · o banco é com o correspondente"
-					>
-						<LinhaDoTempo passos={props.passos} />
-					</Painel>
-				</Colunas>
-			) : (
-				props.conteudoDaAba
-			)}
-			{props.dialogo}
-			{props.erro ? (
-				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
-					{props.erro}
-				</p>
-			) : null}
+			{props.abaAtiva === 'JORNADA' ? jornada : props.conteudoDaAba}
+			{avisos}
 		</TelaHub>
 	)
 }

@@ -19,7 +19,7 @@ const MENSAGEM: Record<string, string> = {
 	FINANCIAMENTO_SO_PELA_SINALIZACAO:
 		'O financiamento começa quando o corretor sinaliza a documentação anexada.',
 	SEM_CORRESPONDENTE_DISPONIVEL:
-		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o administrador.',
+		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Dono.',
 	/** A primeira leva depende da renda (spec 2026-09-28): identidade, residência e, se formal, dois contracheques. */
 	DOCUMENTACAO_INCOMPLETA:
 		'Ainda faltam documentos da primeira leva. Veja o que falta em Documentos do cliente.',

@@ -33,6 +33,7 @@ import {
 	LeiturasDoHub,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
+	PASSOS_OPCIONAIS,
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
 	type TitularLido,
@@ -278,9 +279,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				created_at: Date
 				etapa: string
 				unidade_id: string | null
+				corretor_id: string | null
 			}>(sql`
 				${CARTEIRA}
-				select id, nome, cpf, telefone, created_at, etapa, unidade_id from carteira
+				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}
 			`)
 		).rows
@@ -303,11 +305,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				created_at: Date
 				etapa: string
 				unidade_id: string
+				corretor_id: string
 				correspondente: string | null
 				processo_em: Date | null
 				processo_etapa: string | null
 			}>(sql`
-				select n.id, n.created_at, n.etapa, n.unidade_id, cor.nome as correspondente,
+				select n.id, n.created_at, n.corretor_id, n.etapa, n.unidade_id, cor.nome as correspondente,
 					p.criado_em as processo_em, p.etapa as processo_etapa
 				from negociacao n
 				left join usuario cor on cor.id = n.correspondente_id
@@ -351,7 +354,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				escolha as (
 					select ev.em, u.bloco || ' · ' || u.numero as unidade
 					from evento_auditoria ev left join unidade u on u.id::text = ev.dados ->> 'unidadeId'
-					where ev.cliente_id = ${id} and ev.acao = 'avancar_interesse' and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
+					where ev.cliente_id = ${id} and ev.acao in ('avancar_interesse', 'abrir_negociacao_direta') and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
 					order by ev.em limit 1
 				),
 				etapa as (
@@ -434,9 +437,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 		const ultimo = PASSOS_DA_JORNADA.reduce((acc, passo, i) => (alcancado[passo].alcancou ? i : acc), -1)
 		const fim = PASSOS_DA_JORNADA.length - 1
+		/**
+		 * Contato e visita são opcionais desde 28/09 (negociação aberta direto do cliente): pulados,
+		 * não aparecem como feitos só por estarem antes do último passo alcançado.
+		 */
+		const pulado = (passo: (typeof PASSOS_DA_JORNADA)[number], i: number) =>
+			i < ultimo && PASSOS_OPCIONAIS.has(passo) && !alcancado[passo].alcancou
 		const jornada: PassoLido[] = PASSOS_DA_JORNADA.map((passo, i) => ({
 			passo,
-			estado: i < ultimo || (i === ultimo && i === fim) ? 'feito' : i === ultimo ? 'atual' : 'futuro',
+			estado: pulado(passo, i)
+				? 'futuro'
+				: i < ultimo || (i === ultimo && i === fim)
+					? 'feito'
+					: i === ultimo
+						? 'atual'
+						: 'futuro',
 			em: i <= ultimo ? alcancado[passo].em : null,
 			detalhe: i <= ultimo ? alcancado[passo].detalhe : null,
 		}))
@@ -483,6 +498,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			jornada,
 			responsaveis,
 			unidade: uni ?? null,
+			// Só a que o corretor da carteira abre: a B08 autoriza pelo corretor da negociação, e a
+			// entregue antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109).
+			negociacaoId: neg && neg.corretor_id === base.corretor_id ? neg.id : null,
 		}
 	}
 
@@ -876,7 +894,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
 		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
-		return { ...base, etapa, telefone, financiamento, pendencia }
+		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
+		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta }
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

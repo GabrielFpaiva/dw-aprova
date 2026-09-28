@@ -112,14 +112,14 @@ export interface NovoClienteProps {
 const QUANTOS = ['Nenhum', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco']
 
 /** Uma linha da coluna da direita: título, detalhe e o selo (A14 · Itens). Com ação, vira botão. */
-interface Passo {
+export interface Passo {
 	titulo: string
 	detalhe: string
 	selo: [TomSelo, string]
 	aoClicar?: () => void
 }
 
-function Passos({ passos }: { passos: Passo[] }) {
+export function Passos({ passos }: { passos: Passo[] }) {
 	return (
 		<div className="dwhub-lista">
 			{passos.map(p => {
@@ -267,7 +267,7 @@ export function NovoCliente(props: NovoClienteProps) {
 			}
 			case 'invalido':
 				return {
-					titulo: 'Pendências',
+					titulo: 'Corrija antes de salvar',
 					subtitulo: 'Corrija para continuar',
 					passos: (Object.entries(estado.erros) as [CampoComErro, ErroDoCampo][]).map(([c, e]) => ({
 						titulo: ROTULO_DA_PENDENCIA[c],

@@ -66,7 +66,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 				nome: 'Certidão de nascimento',
 				detalhe: 'Negociação anterior encerrada em 02/08 · acesso expirou em 01/09',
 				situacao: 'SEM_ACESSO',
-				acao: 'Pedir ao admin',
+				acao: 'Pedir acesso ao Dono',
 			},
 		],
 	},

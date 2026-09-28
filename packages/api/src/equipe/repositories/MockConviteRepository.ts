@@ -31,6 +31,11 @@ export class MockConviteRepository extends ConviteRepository {
 		return this.findByTokenHash(tokenHash)
 	}
 
+	async findByIdParaAtualizar(id: string): Promise<Convite | null> {
+		const convite = this.registros.get(id)
+		return convite ? copiar(convite) : null
+	}
+
 	async findPendentePorEmail(email: string): Promise<Convite | null> {
 		for (const convite of this.registros.values()) {
 			if (convite.email === email && convite.aceitoEm === null) return copiar(convite)

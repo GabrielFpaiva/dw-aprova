@@ -21,6 +21,10 @@ export function hashDeToken(token: string): string {
 	return createHash('sha256').update(token).digest('hex')
 }
 
+const novoToken = (): string => randomBytes(BYTES_DO_TOKEN).toString('base64url')
+
+const prazoDe = (validadeEmHoras: number): Date => new Date(Date.now() + validadeEmHoras * 60 * 60 * 1000)
+
 export interface ConviteProps {
 	id: string
 	nome: string
@@ -44,8 +48,8 @@ export class Convite extends AggregateRoot {
 		readonly nome: string,
 		readonly email: string,
 		readonly papel: Papel,
-		readonly tokenHash: string,
-		readonly expiraEm: Date,
+		private hash: string,
+		private prazo: Date,
 		private aceito: Date | null,
 		readonly criadoPor: Id,
 	) {
@@ -70,8 +74,8 @@ export class Convite extends AggregateRoot {
 		criadoPor: string
 		validadeEmHoras?: number
 	}): { convite: Convite; token: string } {
-		const token = randomBytes(BYTES_DO_TOKEN).toString('base64url')
-		const expiraEm = new Date(Date.now() + validadeEmHoras * 60 * 60 * 1000)
+		const token = novoToken()
+		const expiraEm = prazoDe(validadeEmHoras)
 
 		const convite = new Convite(
 			new Id(),
@@ -100,8 +104,34 @@ export class Convite extends AggregateRoot {
 		)
 	}
 
+	get tokenHash(): string {
+		return this.hash
+	}
+
+	get expiraEm(): Date {
+		return this.prazo
+	}
+
 	get aceitoEm(): Date | null {
 		return this.aceito
+	}
+
+	/**
+	 * O reenvio. Token e prazo novos na mesma vaga: o link antigo para de funcionar, e o
+	 * convite vencido volta a valer sem o Dono ter de apagar e convidar de novo — o índice
+	 * de e-mail pendente nem deixaria. Nome, e-mail e papel ficam como quem convidou decidiu.
+	 *
+	 * Como na criação, o token em claro só existe no retorno.
+	 */
+	reemitir(validadeEmHoras: number = VALIDADE_PADRAO_EM_HORAS): string {
+		if (this.aceito) {
+			throw new BaseError<DomainErrors>('CONVITE_JA_UTILIZADO')
+		}
+
+		const token = novoToken()
+		this.hash = hashDeToken(token)
+		this.prazo = prazoDe(validadeEmHoras)
+		return token
 	}
 
 	/**
@@ -114,7 +144,7 @@ export class Convite extends AggregateRoot {
 			throw new BaseError<DomainErrors>('CONVITE_JA_UTILIZADO')
 		}
 
-		if (this.expiraEm.getTime() <= agora.getTime()) {
+		if (this.prazo.getTime() <= agora.getTime()) {
 			throw new BaseError<DomainErrors>('CONVITE_EXPIRADO')
 		}
 

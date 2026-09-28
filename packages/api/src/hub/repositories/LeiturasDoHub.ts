@@ -78,6 +78,12 @@ export const PASSOS_DA_JORNADA = [
 	'IMOVEL_ENTREGUE',
 ] as const
 
+/** Os passos que a negociação aberta direto do cliente pula (28/09): só contam se aconteceram. */
+export const PASSOS_OPCIONAIS: ReadonlySet<(typeof PASSOS_DA_JORNADA)[number]> = new Set([
+	'CONTATO_REALIZADO',
+	'VISITA_AGENDADA',
+])
+
 export interface PassoLido {
 	passo: (typeof PASSOS_DA_JORNADA)[number]
 	estado: 'feito' | 'atual' | 'futuro'
@@ -99,6 +105,11 @@ export interface DetalheDoClienteLido {
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: PassoLido[]
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
+	/**
+	 * A negociação que conta (a mais recente não cancelada): a B16 do corretor mostra ela na aba
+	 * Negociação e tira dela o próximo passo (teste de 28/09). Null sem negociação.
+	 */
+	negociacaoId: string | null
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
@@ -341,6 +352,7 @@ export interface ItemDaFilaDoCorretor {
 		| 'DOCUMENTO_DEVOLVIDO'
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
+		| 'CLIENTE_NOVO'
 	clienteId: string
 	cliente: string
 	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */
@@ -543,6 +555,11 @@ export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
 	telefone: string | null
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null
+	/**
+	 * Os tipos obrigatórios que ainda faltam para a "documentação anexada", com a regra da
+	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
+	 */
+	documentacaoQueFalta: string[]
 }
 
 export interface VisaoGeralDoCorrespondenteLida {

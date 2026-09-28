@@ -188,6 +188,26 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 		where i.corretor_id = ${corretorId} and i.estado = 'VISITA_AGENDADA'
 			and not exists (select 1 from visita v where v.interesse_id = i.id and v.estado = 'AGENDADA')
 
+		union all
+		-- Cliente da carteira que ainda não tem nada em andamento: o próximo passo é do corretor
+		-- (registrar o interesse ou abrir a negociação). Teste de 28/09.
+		select 'CLIENTE_NOVO', c.id, c.nome,
+			'Cliente novo · registre o interesse ou abra a negociação', c.created_at,
+			'/dwhub/clientes/' || c.id
+		from cliente c
+		where c.corretor_id = ${corretorId}
+			and not exists (
+				select 1 from interesse i
+				where i.cliente_id = c.id and i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
+			)
+			and not exists (
+				select 1 from negociacao n where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
+			)
+			and not exists (
+				select 1 from lead l where l.cliente_id = c.id
+					and l.estado in ('NOVO', 'CONTATO_PENDENTE', 'CONTATO_REALIZADO', 'EM_AVALIACAO')
+			)
+
 		order by desde_em asc
 	`)
 
@@ -768,4 +788,35 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 				}
 			: null,
 	}
+}
+
+/**
+ * O que falta para a "documentação anexada" da negociação, com a regra da sinalização: a primeira
+ * leva conforme a renda do cliente (`exigencias` e `oQueFalta`, em `documento/objects`). Conta o que
+ * chegou e ninguém recusou, da própria negociação ou do onboarding do cliente — um tipo por item,
+ * ainda que faltem dois (os contracheques).
+ *
+ * Sem renda, `RENDA` vem primeiro: a sinalização recusaria com `RENDA_NAO_DECLARADA`, e o que
+ * resolve é o "Declarar renda" da B09, para onde o passo do B08 leva.
+ */
+export async function documentacaoQueFalta(negociacaoId: string): Promise<string[]> {
+	const { rows: clientes } = await db.execute<{ renda: TipoRenda | null }>(sql`
+		select c.renda_tipo::text as renda
+		from negociacao n join cliente c on c.id = n.cliente_id
+		where n.id = ${negociacaoId}
+	`)
+	const renda = clientes[0]?.renda ?? null
+	const { rows } = await db.execute<{ tipo: string; chegados: number }>(sql`
+		select d.tipo::text as tipo, count(*)::int as chegados
+		from documento d join negociacao n on n.cliente_id = d.cliente_id
+		where n.id = ${negociacaoId}
+			and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO')
+			and (d.negociacao_id is null or d.negociacao_id = n.id)
+		group by d.tipo
+	`)
+	const chegados = new Map(rows.map(r => [r.tipo, r.chegados]))
+	const documentos = exigencias('PRIMEIRA', renda)
+		.filter(e => (chegados.get(e.tipo) ?? 0) < e.quantidade)
+		.map(e => e.tipo as string)
+	return renda === null ? ['RENDA', ...documentos] : documentos
 }

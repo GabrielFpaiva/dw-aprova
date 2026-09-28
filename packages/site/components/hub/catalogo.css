@@ -9,6 +9,14 @@
  * fidelidade separa controle do catálogo de controle montado à mão.
  */
 
+/* O corpo animado do TelaHub: repassa o gap do quadro para os filhos, como se não existisse */
+.dwhub-tela-corpo {
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: column;
+	gap: var(--espaco-10);
+}
+
 .dwhub-tela {
 	box-sizing: border-box;
 	display: flex;
@@ -132,10 +140,29 @@
 	text-decoration: none;
 }
 
+.dwhub-item-menu {
+	position: relative;
+	transition: color 0.2s ease;
+}
+
 .dwhub-item-menu[aria-current="page"] {
-	background: var(--navy-soft);
 	color: var(--navy);
 	font-weight: 700;
+}
+
+/* O fundo do ativo é um elemento próprio para deslizar entre os itens (layoutId na Navbar) */
+.dwhub-item-menu-fundo {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	background: var(--navy-soft);
+	border-radius: 12px;
+}
+
+/* Acima do fundo, inclusive do que passa por baixo dos outros itens no meio do deslize */
+.dwhub-item-menu-rotulo {
+	position: relative;
+	z-index: 1;
 }
 
 /* C · Busca (GJprx) */
@@ -714,6 +741,17 @@
 	font-size: var(--texto-3);
 }
 
+/* Só a linha que abre um registro (`href` na `Tabela`) promete clique. No seletor base, as
+   tabelas de ação (equipe, unidades, leads) herdariam cursor e hover sem ter para onde ir. */
+.dwhub-tabela-linha[data-clicavel] {
+	cursor: pointer;
+}
+
+.dwhub-tabela-linha[data-clicavel]:hover,
+.dwhub-tabela-linha[data-clicavel]:focus-within {
+	background: var(--bg);
+}
+
 .dwhub-tabela-linha [data-destaque] {
 	color: var(--text-primary);
 	font-weight: 700;
@@ -953,8 +991,20 @@
 	outline-offset: 2px;
 }
 
-.dwhub-tela .dwhub-busca input:focus-visible {
+/*
+ * Controle cujo foco já aparece na caixa em volta (`:focus-within`): o anel de cima desenharia um
+ * segundo retângulo dentro dela (teste em produção de 28/09, "inputs errados").
+ */
+.dwhub-tela .dwhub-busca input:focus-visible,
+.dwhub-tela .dwhub-campo-caixa input:focus-visible,
+.dwhub-tela .dwhub-area-texto-caixa textarea:focus-visible {
 	outline: 0;
+}
+
+/* A área de texto sem caixa em volta ganha o mesmo foco do campo: por dentro, sem folga. */
+.dwhub-tela .dwhub-area-texto > textarea:focus-visible {
+	outline: 2px solid var(--navy);
+	outline-offset: -1px;
 }
 
 .dwhub-painel[data-destaque="warn"] {
@@ -1497,6 +1547,50 @@ a.dwhub-capa-mini:focus-visible {
 	border-radius: 6px;
 }
 
+/* O arquivo de verdade: imagem com zoom e giro nossos, PDF no leitor do navegador. */
+.dwhub-visualizador-icone:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.dwhub-visualizador-rolagem {
+	align-items: flex-start;
+	/* Centrado pela margem da imagem, não pelo flex: com zoom, o centro do flex joga a sobra para a
+	   esquerda, fora do alcance da rolagem. */
+	justify-content: flex-start;
+	min-height: 640px;
+	overflow: auto;
+}
+
+/* A caixa tem o tamanho da imagem já girada (caixaDaImagem); a imagem gira no centro dela. */
+.dwhub-visualizador-caixa {
+	position: relative;
+	flex-shrink: 0;
+	margin-inline: auto;
+}
+
+.dwhub-visualizador-imagem {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	max-width: none;
+	border-radius: 6px;
+}
+
+.dwhub-visualizador-pdf {
+	flex: 1;
+	width: 100%;
+	min-height: 640px;
+	background: var(--surface);
+	border: 0;
+}
+
+.dwhub-visualizador-aviso {
+	align-self: center;
+	color: #ffffffb8;
+	font-size: var(--texto-3);
+}
+
 .dwhub-visualizador-marca {
 	display: flex;
 	gap: var(--espaco-1);
@@ -1528,6 +1622,44 @@ a.dwhub-capa-mini:focus-visible {
 	background: var(--surface);
 	border-radius: 20px;
 	box-shadow: 0 24px 60px -8px #12284c59;
+}
+
+/* O visualizador em diálogo (B09): largo, quase a altura da tela, e o visualizador ocupa o corpo. */
+.dwhub-fundo-do-visualizador {
+	align-items: center;
+	padding: var(--espaco-8);
+}
+
+.dwhub-dialogo-visualizador {
+	width: min(960px, 100%);
+	height: min(900px, 100%);
+}
+
+.dwhub-dialogo-visualizador .dwhub-visualizador {
+	min-height: 0;
+	border-radius: 0;
+}
+
+/* Em tela baixa, a área de rolagem é o que sobra do diálogo — não os 640px da C03, que passariam
+   da altura e cortariam o fim do documento sem a rolagem alcançar. */
+.dwhub-dialogo-visualizador .dwhub-visualizador-rolagem,
+.dwhub-dialogo-visualizador .dwhub-visualizador-pdf {
+	min-height: 0;
+}
+
+.dwhub-dialogo-visualizador .dwhub-dialogo-copy {
+	flex: 1;
+	min-width: 0;
+}
+
+.dwhub-dialogo-fechar {
+	display: flex;
+	padding: var(--espaco-2);
+	background: none;
+	border: 0;
+	border-radius: 10px;
+	color: var(--text-secondary);
+	cursor: pointer;
 }
 
 .dwhub-dialogo > * + * {
@@ -1786,6 +1918,83 @@ a.dwhub-capa-mini:focus-visible {
 .dwhub-erro {
 	color: var(--danger);
 	font-size: var(--texto-3);
+}
+
+/* Galeria do cadastro de empreendimento (sem nó no pen; segue a C · Campo e a capa da A09) */
+.dwhub-galeria {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: var(--espaco-4);
+	padding: var(--espaco-10);
+}
+
+.dwhub-galeria-item,
+.dwhub-galeria-adicionar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 4 / 3;
+	margin: 0;
+	overflow: hidden;
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-galeria-item {
+	background: var(--navy-soft);
+}
+
+.dwhub-galeria-item img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.dwhub-galeria-sem-previa {
+	color: var(--text-muted);
+	font-size: var(--texto-3);
+}
+
+.dwhub-galeria-remover {
+	position: absolute;
+	top: var(--espaco-2);
+	right: var(--espaco-2);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: none;
+	border-radius: 50%;
+	background: var(--surface);
+	color: var(--danger);
+	cursor: pointer;
+}
+
+.dwhub-galeria-adicionar {
+	flex-direction: column;
+	gap: var(--espaco-2);
+	outline: 1px dashed var(--border);
+	outline-offset: -1px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	cursor: pointer;
+}
+
+.dwhub-galeria-adicionar:focus-within {
+	outline: 2px solid var(--navy);
+}
+
+.dwhub-galeria-adicionar[data-desabilitado] {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.dwhub-galeria-adicionar input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
 }
 
 .dwhub-icone-tonal[data-tom="navy"] {
@@ -2107,6 +2316,12 @@ button.dwhub-painel-acao {
 	border: 0;
 	font: inherit;
 	cursor: pointer;
+}
+
+/* A ação cujo destino ainda não existe (a lista de unidades da A09): desligada, não removida */
+button.dwhub-painel-acao:disabled {
+	color: var(--text-muted);
+	cursor: default;
 }
 
 /* Escolha com título e detalhe (B11 · O que você quer fazer): 64 de altura, marca de 22 */
@@ -2907,4 +3122,169 @@ button.dwhub-painel-acao {
 .dwhub-em-construcao-linha .dwhub-em-construcao p {
 	color: var(--text-secondary);
 	font-size: var(--texto-3);
+}
+
+/* Seletor com lista (B10: trocar o empreendimento). O menu reusa o do avatar. */
+.dwhub-seletor-raiz {
+	position: relative;
+	flex-shrink: 0;
+}
+
+/* A negociação dentro da aba do cliente (B16): unidade e botões numa barra acima da jornada. */
+.dwhub-barra-da-aba {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-4);
+	align-items: center;
+	justify-content: space-between;
+	color: var(--text-secondary);
+	font-size: var(--texto-4);
+}
+
+.dwhub-barra-da-aba-acoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+}
+
+/* Só para leitor de tela */
+.dwhub-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* G03 · Carregando: esqueleto em $border-soft sobre $bg, com um brilho que atravessa */
+.dwhub-esqueleto {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+}
+
+.dwhub-esqueleto-cabecalho {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-5);
+	padding: var(--espaco-2) 4px;
+}
+
+.dwhub-esqueleto-indicadores {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--espaco-10);
+}
+
+.dwhub-esqueleto-painel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+	padding: var(--espaco-12);
+	background: var(--surface);
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-card);
+}
+
+.dwhub-esqueleto-linha {
+	display: flex;
+	gap: var(--espaco-9);
+	align-items: center;
+}
+
+.dwhub-osso {
+	display: block;
+	border-radius: 8px;
+	background:
+		linear-gradient(100deg, var(--border-soft) 40%, #f3f5f9 50%, var(--border-soft) 60%) 0 0 / 250% 100%;
+	animation: dwhub-brilho 1.4s ease-in-out infinite;
+}
+
+.dwhub-osso-cartao {
+	height: 104px;
+	border-radius: var(--radius-card);
+}
+
+@keyframes dwhub-brilho {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+
+/* A entrada do Hub (SplashDoHub) */
+.dwhub-splash {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-12);
+	align-items: center;
+	justify-content: center;
+	background: radial-gradient(circle at 50% 42%, var(--surface) 0%, var(--bg) 60%);
+	font-family: var(--fonte, "Nunito Sans"), system-ui, sans-serif;
+}
+
+.dwhub-splash-marca {
+	display: flex;
+	gap: var(--espaco-8);
+	align-items: center;
+	color: var(--navy);
+	font-size: var(--texto-11);
+	font-weight: 700;
+	letter-spacing: 1.2px;
+}
+
+.dwhub-splash-simbolo {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 52px;
+	height: 52px;
+	background: var(--navy);
+	border-radius: 16px;
+	box-shadow: 0 10px 28px -6px #12284c55;
+	color: #ffffff;
+}
+
+.dwhub-splash-trilho {
+	position: relative;
+	width: 160px;
+	height: 4px;
+	overflow: hidden;
+	background: var(--border-soft);
+	border-radius: 999px;
+}
+
+.dwhub-splash-barra {
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 40%;
+	background: var(--gradiente-acao);
+	border-radius: 999px;
+	animation: dwhub-trilho 1.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes dwhub-trilho {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dwhub-osso,
+	.dwhub-splash-barra {
+		animation: none;
+	}
+	.dwhub-splash-barra {
+		width: 100%;
+		opacity: 0.6;
+	}
 }

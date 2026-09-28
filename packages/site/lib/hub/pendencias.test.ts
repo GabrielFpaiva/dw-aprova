@@ -3,7 +3,7 @@ import { PENDENCIAS, pendenciaPorId, pendenciasEmOrdem, rotaDaPendencia, urlDaTa
 
 describe('hub · pendências', () => {
 	it('a rota da G06 leva o id', () =>
-		expect(rotaDaPendencia('convidar-usuario')).toBe('/dwhub/em-construcao/convidar-usuario'))
+		expect(rotaDaPendencia('permissoes-do-usuario')).toBe('/dwhub/em-construcao/permissoes-do-usuario'))
 	it('id desconhecido não quebra: devolve nulo', () => expect(pendenciaPorId('xyz')).toBeNull())
 	it('id conhecido devolve o item com o id', () =>
 		expect(pendenciaPorId('central-de-notificacoes')).toMatchObject({
@@ -27,9 +27,9 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('são 26, e 18 sem task (registrar interesse pelo Hub saiu em 28/09)', () => {
+	it('são 19, e 15 sem task (convidar usuário, os visualizadores da C03 e da B09 e o cadastro do estoque saíram em 28/09)', () => {
 		const lista = Object.values(PENDENCIAS)
-		expect(lista).toHaveLength(26)
-		expect(lista.filter(p => p.task === null)).toHaveLength(18)
+		expect(lista).toHaveLength(19)
+		expect(lista.filter(p => p.task === null)).toHaveLength(15)
 	})
 })

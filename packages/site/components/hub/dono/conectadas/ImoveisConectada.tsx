@@ -81,6 +81,9 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 				quando: tempoDesde(b.desdeEm, agora),
 			}))}
 			aoLiberar={liberar}
+			aoNovoEmpreendimento={() => {
+				window.location.href = '/dwhub/imoveis/novo'
+			}}
 		/>
 	)
 }

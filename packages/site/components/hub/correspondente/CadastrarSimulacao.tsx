@@ -292,7 +292,7 @@ function Dados(props: CadastrarSimulacaoProps) {
 									compacto
 									aoClicar={() => props.aoRemoverProponente?.(i)}
 								>
-									Remover
+									Remover comprador
 								</Botao>
 							) : null}
 						</div>

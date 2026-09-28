@@ -15,7 +15,7 @@ export const INTERVALO_CAPA = 7200
 export const INTERVALO_IMOVEL = 3800
 
 export const FRASES = [
-	'Saia do aluguel',
+	'Pensamos em sua casa, sua vida',
 	'Sua casa começa aqui',
 	'Encontre seu apartamento com apoio do governo',
 ] as const

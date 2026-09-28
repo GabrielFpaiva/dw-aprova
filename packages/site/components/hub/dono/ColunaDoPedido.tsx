@@ -211,7 +211,7 @@ export function CopiaDosDados(props: {
 										desabilitado={props.ocupado}
 										aoClicar={() => props.aoCopiar?.(link.arquivo)}
 									>
-										Copiar
+										Copiar link
 									</Botao>
 								</div>
 							))

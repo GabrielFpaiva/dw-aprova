@@ -95,3 +95,40 @@ export function mensagemDoErroDaLiberacao(erro: unknown): string {
 			return GENERICA
 	}
 }
+
+/** Os limites de `ConvidarUsuarioInputSchema` e do `EmailSchema`, na API. */
+const MAXIMO_DO_NOME = 120
+const MAXIMO_DO_EMAIL = 160
+
+/**
+ * Nome, e-mail com cara de e-mail e perfil, dentro dos limites da API: o que passa daqui e a API
+ * recusa cairia na mensagem genérica. A API confere o e-mail de verdade.
+ */
+export function conviteCompleto(v: { nome: string; email: string; papel: string }): boolean {
+	const nome = v.nome.trim()
+	const email = v.email.trim()
+	return (
+		nome !== '' &&
+		nome.length <= MAXIMO_DO_NOME &&
+		email.length <= MAXIMO_DO_EMAIL &&
+		/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+		v.papel !== ''
+	)
+}
+
+/** O texto que a D03 mostra quando a API recusa convidar ou reenviar o convite. */
+export function mensagemDoErroDoConvite(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'EMAIL_JA_CADASTRADO':
+			return 'Este e-mail já é de alguém da equipe.'
+		case 'EMAIL_JA_CONVIDADO':
+			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
+		case 'CONVITE_JA_UTILIZADO':
+			return 'Este convite já foi aceito.'
+		case 'CONVITE_NAO_ENCONTRADO':
+			return 'Este convite não existe mais.'
+		default:
+			return GENERICA
+	}
+}

@@ -136,6 +136,8 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 					// `filename*=UTF-8''...`, e não `filename="..."` cru: o nome guarda o acento do
 					// arquivo do usuário, e um byte fora do ASCII cru tornaria o header inválido.
 					c.header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nomeArquivo)}`)
+					// Documento de cliente: nem o navegador nem um proxy no caminho guardam cópia.
+					c.header('cache-control', 'private, no-store')
 					// Hono tipa `body` para não aceitar `Uint8Array` direto nesta sobrecarga, mas
 					// aceita em runtime — é o corpo binário de verdade que ele espera escrever.
 					return c.body(bytes as unknown as ArrayBuffer, (opcoes.status ?? 200) as 200)

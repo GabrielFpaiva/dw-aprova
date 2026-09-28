@@ -1,4 +1,5 @@
 import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
@@ -89,7 +90,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 			</div>
 			<Painel
 				titulo="Sua fila"
-				subtitulo="O que espera você, depois pendência, depois análise; em cada grupo, o parado há mais tempo primeiro"
+				subtitulo="O que espera você, depois o que não está em conformidade, depois análise; em cada grupo, o parado há mais tempo primeiro"
 				acao={{ rotulo: `Ver todos os ${props.total}`, href: '/dwhub/financiamentos' }}
 			>
 				<Tabela
@@ -112,9 +113,15 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 							<Selo key="situacao" tom={SITUACAO_NA_FILA[p.situacao].tom}>
 								{SITUACAO_NA_FILA[p.situacao].rotulo}
 							</Selo>,
-							<a key="acao" className="dwhub-link" data-slot="link" href={p.href}>
-								{ACAO_NA_FILA[p.acao]}
-							</a>,
+							p.href ? (
+								<Link key="acao" className="dwhub-link" data-slot="link" href={p.href}>
+									{ACAO_NA_FILA[p.acao]}
+								</Link>
+							) : (
+								<span key="acao" className="dwhub-link" data-slot="link">
+									{ACAO_NA_FILA[p.acao]}
+								</span>
+							),
 						],
 					}))}
 				/>

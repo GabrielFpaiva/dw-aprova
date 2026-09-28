@@ -15,6 +15,7 @@ type TipoDaFila =
 	| 'DOCUMENTO_DEVOLVIDO'
 	| 'VISITA_AMANHA'
 	| 'VISITA_A_CONFIRMAR'
+	| 'CLIENTE_NOVO'
 
 /** O que `GET /hub/corretor/visao-geral` devolve (VisaoGeralCorretorOutputSchema, na API). */
 interface VisaoGeralLida {
@@ -39,6 +40,7 @@ const SELO: Record<TipoDaFila, { tom: TomSelo; rotulo: string }> = {
 	DOCUMENTO_DEVOLVIDO: { tom: 'danger', rotulo: 'Corrigir documento' },
 	VISITA_AMANHA: { tom: 'info', rotulo: 'Visita agendada' },
 	VISITA_A_CONFIRMAR: { tom: 'warn', rotulo: 'Confirmar visita' },
+	CLIENTE_NOVO: { tom: 'info', rotulo: 'Cliente novo' },
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`

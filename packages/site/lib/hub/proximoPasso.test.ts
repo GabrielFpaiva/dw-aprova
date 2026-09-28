@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'bun:test'
+import { type LeituraParaProximoPasso, proximoPasso } from './proximoPasso'
+
+const base: LeituraParaProximoPasso = {
+	etapa: 'INICIADA',
+	financiamento: null,
+	documentacaoQueFalta: [],
+}
+
+/** Teste de 28/09: a B16 do corretor mostra o próximo passo no lugar do "Abrir negociação". */
+describe('proximoPasso', () => {
+	it('sem negociação, abrir negociação', () => {
+		expect(proximoPasso(null).tipo).toBe('ABRIR_NEGOCIACAO')
+	})
+
+	it('faltando documento obrigatório, anexar documentos', () => {
+		expect(proximoPasso({ ...base, documentacaoQueFalta: ['RG_CPF'] })).toEqual({
+			tipo: 'ANEXAR_DOCUMENTOS',
+			faltam: ['RG_CPF'],
+		})
+	})
+
+	it('com a documentação completa e sem processo, sinalizar', () => {
+		expect(proximoPasso(base).tipo).toBe('SINALIZAR')
+	})
+
+	it('com correção pedida pelo correspondente, corrigir vem antes de tudo', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: {
+				processoId: 'p',
+				etapa: 'INCONFORME',
+				inconformidade: { retornoId: 'r', texto: 'certidão vencida' },
+			},
+		})
+		expect(passo).toEqual({ tipo: 'CORRIGIR', processoId: 'p', retornoId: 'r', texto: 'certidão vencida' })
+	})
+
+	it('documento devolvido no meio do financiamento, anexar de novo em vez de acompanhar', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+			documentacaoQueFalta: ['COMPROVANTE_RENDA'],
+		})
+		expect(passo).toEqual({ tipo: 'ANEXAR_DOCUMENTOS', faltam: ['COMPROVANTE_RENDA'] })
+	})
+
+	it('simulação pronta, registrar o aceite do cliente', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'SIMULACAO', inconformidade: null },
+		})
+		expect(passo).toEqual({ tipo: 'ACEITAR_SIMULACAO', processoId: 'p' })
+	})
+
+	it('em conformidade, registrar o contrato assinado', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'CONFORME', inconformidade: null },
+		})
+		expect(passo).toEqual({ tipo: 'REGISTRAR_CONTRATO', processoId: 'p' })
+	})
+
+	it('com o correspondente trabalhando, só acompanhar', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+		})
+		expect(passo.tipo).toBe('ACOMPANHAR')
+	})
+})

@@ -5,8 +5,8 @@ import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
-import { pendente } from '@/lib/hub/pendencias'
-import { EstadoDaTela } from '../../EstadoDaTela'
+import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
+import { DialogoDoDocumento } from '../../Visualizador'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -41,6 +41,7 @@ interface Resumo {
 	id: string
 	negociacaoId: string | null
 	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' | 'ABANDONADO'
+	nomeArquivo: string
 	origem: 'APP' | 'HUB'
 	revisadoPor: string | null
 	revisadoEm: Date | null
@@ -75,6 +76,20 @@ interface DocumentosLidos {
 	telefone: string | null
 }
 
+/**
+ * Se o documento da linha não conta para a negociação ativa: preso no envio, ou de outra
+ * negociação. O do onboarding (sem negociação) conta, como na sinalização.
+ */
+function naoValeParaAtiva(d: NonNullable<ItemLido['documento']>, ativa: string): boolean {
+	if (d.situacao === 'ENVIANDO') return true
+	return (
+		d.negociacaoId !== null &&
+		d.negociacaoId !== ativa &&
+		d.situacao !== 'DEVOLVIDO' &&
+		d.situacao !== 'ABANDONADO'
+	)
+}
+
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
 function situacaoDaLinha(item: ItemLido): SituacaoNaChecklist {
 	if (item.acesso && !item.acesso.alcanca) return 'SEM_ACESSO'
@@ -107,15 +122,29 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 	EM_REVISAO: 'Abrir',
 	CORRIGIR: 'Anexar',
 	PENDENTE: 'Anexar',
-	SEM_ACESSO: 'Pedir ao admin',
+	SEM_ACESSO: 'Pedir acesso ao Dono',
 }
 
 /** B09 ligada à API. */
-export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string; clienteId: string }) {
+export function DocumentosConectada({
+	iniciais,
+	clienteId,
+	embutido = false,
+	aoMudar,
+}: {
+	iniciais: string
+	clienteId: string
+	/** Dentro da aba Documentos do cliente (B16): sem moldura de página. */
+	embutido?: boolean
+	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
+	aoMudar?: () => void
+}) {
 	const [tipoEscolhido, setTipoEscolhido] = useState<Tipo>('COMPROVANTE_RESIDENCIA')
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** O documento aberto no visualizador, por cima da B09. */
+	const [aberto, setAberto] = useState<{ id: string; tipo: Tipo; nomeArquivo: string } | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	const navbar = {
@@ -125,7 +154,11 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		acao: { rotulo: 'Anexar documento', icone: Paperclip },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return embutido ? (
+			<EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		) : (
+			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		)
 
 	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, telefone } = leitura.dados
 	const { itens, aprovados, exigidos } = achatarLevas(leitura.dados)
@@ -146,10 +179,28 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
+		/**
+		 * O documento da linha não vale para a negociação ativa — é de outra negociação, ou o envio
+		 * não terminou: a linha oferece anexar para esta (review do Codex na #103; o B08 manda para cá
+		 * justamente quando falta).
+		 */
+		if (negociacaoAtivaId && item.documento && naoValeParaAtiva(item.documento, negociacaoAtivaId)) {
+			return {
+				chave: chaveDaLinha(item, indice),
+				tipo: item.tipo,
+				nome: NOME[item.tipo],
+				detalhe:
+					item.documento.situacao === 'ENVIANDO'
+						? 'O envio anterior não terminou · anexe de novo'
+						: 'O que existe é de outra negociação · anexe para esta',
+				situacao: 'PENDENTE' as const,
+				acao: 'Anexar',
+			}
+		}
 		const situacao = situacaoDaLinha(item)
 		const acao = ACAO[situacao]
 		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */
-		const semAlvo = acao === 'Pedir ao admin' && !(item.documento?.negociacaoId ?? negociacaoId)
+		const semAlvo = acao === 'Pedir acesso ao Dono' && !(item.documento?.negociacaoId ?? negociacaoId)
 		return {
 			chave: chaveDaLinha(item, indice),
 			tipo: item.tipo,
@@ -166,11 +217,10 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		if (!item) return
 		const tipo = item.tipo
 		if (acao === 'Abrir' && item?.documento) {
-			// O visualizador (C03) existe só para o correspondente; o corretor ainda não tem um.
-			pendente('ver-documento-pelo-corretor')()
+			setAberto({ id: item.documento.id, tipo: item.tipo, nomeArquivo: item.documento.nomeArquivo })
 			return
 		}
-		if (acao === 'Pedir ao admin') {
+		if (acao === 'Pedir acesso ao Dono') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return
 			await chamarApi(`/negociacoes/${alvo}/liberacao-de-acesso`, {
@@ -228,6 +278,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
 			setArquivo(null)
 			leitura.recarregar()
+			aoMudar?.()
 		} catch (e) {
 			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.
 			if (e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE') {
@@ -248,28 +299,39 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	}
 
 	return (
-		<DocumentosDoCliente
-			iniciais={iniciais}
-			cliente={cliente.nome}
-			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
-			limiteDeArquivoMb={limiteDeArquivoMb}
-			telefone={telefone}
-			dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
-			prazo={
-				expirado
-					? 'Alguns documentos já saíram do seu acesso'
-					: fimDoAcesso
-						? `Acesso até ${diaMes(fimDoAcesso)}`
-						: 'Acesso ativo enquanto a negociação estiver aberta'
-			}
-			documentos={documentos}
-			tipoEscolhido={NOME[tipoEscolhido]}
-			arquivo={arquivo?.name ?? null}
-			anexando={anexando}
-			erro={erro}
-			aoAgir={agir}
-			aoEscolherArquivo={setArquivo}
-			aoAnexar={anexar}
-		/>
+		<>
+			<DocumentosDoCliente
+				embutido={embutido}
+				iniciais={iniciais}
+				cliente={cliente.nome}
+				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+				limiteDeArquivoMb={limiteDeArquivoMb}
+				telefone={telefone}
+				dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
+				prazo={
+					expirado
+						? 'Alguns documentos já saíram do seu acesso'
+						: fimDoAcesso
+							? `Acesso até ${diaMes(fimDoAcesso)}`
+							: 'Acesso ativo enquanto a negociação estiver aberta'
+				}
+				documentos={documentos}
+				tipoEscolhido={NOME[tipoEscolhido]}
+				arquivo={arquivo?.name ?? null}
+				anexando={anexando}
+				erro={erro}
+				aoAgir={agir}
+				aoEscolherArquivo={setArquivo}
+				aoAnexar={anexar}
+			/>
+			{aberto ? (
+				<DialogoDoDocumento
+					id={aberto.id}
+					titulo={NOME[aberto.tipo]}
+					nomeArquivo={aberto.nomeArquivo}
+					aoFechar={() => setAberto(null)}
+				/>
+			) : null}
+		</>
 	)
 }

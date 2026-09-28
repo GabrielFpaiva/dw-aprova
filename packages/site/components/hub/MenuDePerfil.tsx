@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronDown, LogOut, type LucideIcon, UserRound } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Avatar } from './Avatar'
 
@@ -143,16 +144,16 @@ export function MenuDePerfil({
 			{aberto ? (
 				<div className="dwhub-perfil-menu" id={idDoMenu}>
 					{lista.map(({ rotulo, href, icone: Icone }) => (
-						<a key={href} className="dwhub-perfil-item" href={href}>
+						<Link key={href} className="dwhub-perfil-item" href={href}>
 							<Icone size={17} />
 							{rotulo}
-						</a>
+						</Link>
 					))}
 					{perfilHref ? (
-						<a className="dwhub-perfil-item" href={perfilHref}>
+						<Link className="dwhub-perfil-item" href={perfilHref}>
 							<UserRound size={17} />
 							{perfilRotulo}
-						</a>
+						</Link>
 					) : null}
 					<button
 						type="button"

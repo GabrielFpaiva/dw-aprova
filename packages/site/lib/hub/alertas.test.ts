@@ -10,7 +10,7 @@ describe('hub · G04', () => {
 		expect(ALERTAS.PENDENCIA_DO_CORRESPONDENTE.detalhe).toBe(
 			'O correspondente ou o banco pediu correção e a tarefa é sua',
 		)
-		expect(ALERTAS.SOLICITACAO_ADMINISTRATIVA.detalhe).toBe('Liberação de acesso esperando decisão')
+		expect(ALERTAS.SOLICITACAO_ADMINISTRATIVA.detalhe).toBe('Pedido de acesso esperando decisão')
 	})
 })
 

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
+import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoUnidade, Unidades } from '../Unidades'
 
@@ -25,18 +26,26 @@ interface UnidadesLidas {
 	}[]
 }
 
-/** A10 ligada à API. "Histórico", "Ocultar do app" e "Editar" ainda não têm tela; caem em pendente. */
+/**
+ * A10 ligada à API. "Histórico" ainda não tem tela; cai em pendente.
+ *
+ * Com `consulta`, é o corretor vindo do "Ver detalhes" da B10: a mesma leitura, sem nada que escreva.
+ */
 export function UnidadesConectada({
 	empreendimentoId,
 	iniciais,
+	consulta = false,
 }: {
 	empreendimentoId: string
 	iniciais: string
+	consulta?: boolean
 }) {
 	const [aba, setAba] = useState<'TODAS' | EstadoUnidade>('TODAS')
 	const caminho = `/hub/admin/imoveis/${empreendimentoId}${aba === 'TODAS' ? '' : `?estado=${aba}`}`
 	const leitura = useLeitura<UnidadesLidas>(caminho)
-	const navbar = { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
+	const navbar = consulta
+		? { ativa: 'imoveis' as const, iniciais, ...NAVBAR_DO_CORRETOR }
+		: { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
@@ -49,6 +58,19 @@ export function UnidadesConectada({
 		`${contagem.VENDIDA} vendidas`,
 		`${contagem.BLOQUEADA} ${contagem.BLOQUEADA === 1 ? 'bloqueada' : 'bloqueadas'}`,
 	].join(' · ')
+
+	const irPara = (href: string) => {
+		window.location.href = href
+	}
+
+	/** Publicar e ocultar são a mesma rota: o `PATCH` leva o estado que se quer. */
+	async function alternarPublicacao() {
+		await chamarApi(`/empreendimentos/${empreendimentoId}/publicacao`, {
+			metodo: 'PATCH',
+			corpo: { publicado: !empreendimento.publicado },
+		})
+		leitura.recarregar()
+	}
 
 	async function agir(id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') {
 		if (acao === 'HISTORICO') return pendente('historico-da-unidade')()
@@ -65,13 +87,19 @@ export function UnidadesConectada({
 	return (
 		<Unidades
 			iniciais={iniciais}
+			consulta={consulta}
 			empreendimento={{ nome: empreendimento.nome, dados, publicado: empreendimento.publicado }}
 			contagem={contagem}
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
 			aoAgir={agir}
-			aoOcultarDoApp={pendente('publicar-empreendimento-no-app')}
-			aoEditar={pendente('editar-empreendimento')}
+			aoAlternarPublicacao={alternarPublicacao}
+			aoEditar={() => irPara(`/dwhub/imoveis/${empreendimentoId}/editar`)}
+			aoNovaUnidade={() => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
+			// a edição da unidade é só do Dono: para o corretor, o nome fica texto
+			aoEditarUnidade={
+				consulta ? undefined : id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
+			}
 			unidades={unidades.map(u => ({
 				id: u.id,
 				nome: `${u.bloco} · ${u.numero}`,

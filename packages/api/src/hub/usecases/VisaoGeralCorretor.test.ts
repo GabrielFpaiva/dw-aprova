@@ -12,6 +12,7 @@ import {
 	criarDocumento,
 	criarEmpreendimento,
 	criarInteresse,
+	criarLead,
 	criarNegociacao,
 	criarProcesso,
 	criarUnidade,
@@ -131,6 +132,30 @@ describe('hub · B01 visão geral do corretor', () => {
 		expect(fila.map(i => i.tipo).sort()).toEqual(['DOCUMENTO_DEVOLVIDO', 'INTERESSE_NOVO', 'VISITA_AMANHA'])
 		expect(fila.every(i => i.cliente !== 'De outro')).toBe(true)
 		expect(precisaDeVoce.total).toBe(3)
+	})
+
+	/** Teste de 28/09: o cliente recém-criado sumia da visão geral, porque nada ainda esperava ação. */
+	it('cliente novo da carteira, sem interesse nem negociação, entra na fila e leva ao cliente', async () => {
+		const novo = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Cauet Nunes' })
+		const comInteresse = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Com interesse' })
+		await criarInteresse({
+			clienteId: comInteresse.id,
+			unidadeId,
+			corretorId: CORRETOR_ID,
+			estado: 'CONTATO_REALIZADO',
+		})
+		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+		// Lead ainda em atendimento (não só o novo): já está na B02, não é "cliente novo".
+		for (const estado of ['CONTATO_REALIZADO', 'EM_AVALIACAO'] as const) {
+			const comLead = await criarCliente({ corretorId: CORRETOR_ID, nome: `Lead ${estado}` })
+			await criarLead({ clienteId: comLead.id, estado })
+		}
+
+		const { fila } = await ler()
+
+		const novos = fila.filter(i => i.tipo === 'CLIENTE_NOVO')
+		expect(novos.map(i => i.cliente)).toEqual(['Cauet Nunes'])
+		expect(novos[0]?.href).toBe(`/dwhub/clientes/${novo.id}`)
 	})
 
 	it('a fila mostra seis itens, o mais antigo primeiro, e o total conta todos', async () => {

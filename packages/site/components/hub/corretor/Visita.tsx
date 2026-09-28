@@ -45,7 +45,7 @@ export interface VisitaProps {
 
 const ESCOLHAS: { modo: ModoDaVisita; titulo: string; detalhe: string }[] = [
 	{ modo: 'REAGENDAR', titulo: 'Reagendar', detalhe: 'Escolher nova data e hora' },
-	{ modo: 'CANCELAR', titulo: 'Cancelar a visita', detalhe: 'O horário é liberado e o cliente é avisado' },
+	{ modo: 'CANCELAR', titulo: 'Cancelar a visita', detalhe: 'O horário fica livre e o cliente é avisado' },
 ]
 
 /**
@@ -150,7 +150,7 @@ export function Visita(props: VisitaProps) {
 						<p className="dwhub-nota" data-tom="danger" role="alert">
 							<TriangleAlert size={18} />
 							<span>
-								O horário é liberado e o cliente recebe o aviso de cancelamento no app. Marcar de novo exige
+								O horário fica livre e o cliente recebe o aviso de cancelamento no app. Marcar de novo exige
 								nova visita.
 							</span>
 						</p>
