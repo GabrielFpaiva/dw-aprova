@@ -314,6 +314,14 @@ export function mensagemDoErroDoPdf(erro: unknown): string {
 	}
 }
 
+/**
+ * Do que a leitura do PDF não achou, só o que é obrigatório: é o que a C04 marca e pede para
+ * completar. Opcional e pergunta ficam vazios sem cobrança (spec 2026-09-28-simulacao-campos-opcionais).
+ */
+export function obrigatoriosQueFaltaram(naoEncontrados: readonly string[]): string[] {
+	return naoEncontrados.filter(chave => CAMPOS_DA_SIMULACAO.some(c => c.campo === chave && c.obrigatorio))
+}
+
 /** O rótulo da tela para uma chave da API (o "Complete: …" depois da leitura). */
 export function rotuloDoCampo(chave: string): string {
 	const pergunta = PERGUNTAS_DA_SIMULACAO.find(p => `perguntas.${p.pergunta}` === chave)

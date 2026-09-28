@@ -9,6 +9,7 @@ import {
 	formularioVazio,
 	mensagemDoErroDoPdf,
 	nomeDoPdfDaSimulacao,
+	obrigatoriosQueFaltaram,
 	PERGUNTAS_DA_SIMULACAO,
 	rotuloDoCampo,
 	simulacaoPronta,
@@ -137,6 +138,19 @@ describe('hub · C04 · o formulário vira o corpo da API', () => {
 	})
 	it('o formulário vazio não passa', () =>
 		expect('erros' in corpoDoFormulario(formularioVazio(), 'k')).toBe(true))
+})
+
+describe('hub · C04 · o que faltou na leitura do PDF', () => {
+	/** Spec 2026-09-28-simulacao-campos-opcionais: só o que é obrigatório vira pedido de preencher. */
+	it('só os obrigatórios que o PDF não trouxe são cobrados; opcional e pergunta, não', () =>
+		expect(
+			obrigatoriosQueFaltaram([
+				'valorAvaliacao',
+				'valorFinanciado',
+				'perguntas.servidorPublico',
+				'seguradora',
+			]),
+		).toEqual(['valorFinanciado']))
 })
 
 describe('hub · C04 · erros da API', () => {

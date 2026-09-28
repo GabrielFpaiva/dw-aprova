@@ -12,6 +12,7 @@ import {
 	formularioDaLeitura,
 	formularioVazio,
 	mensagemDoErroDoPdf,
+	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
 } from '@/lib/hub/simulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -89,14 +90,15 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			const { formulario: preenchido, doPdf: vieram } = formularioDaLeitura(lido.campos)
 			setFormulario(preenchido)
 			setDoPdf(vieram)
-			setErros(Object.fromEntries(lido.naoEncontrados.map(k => [k, NAO_ENCONTRADO])))
+			const faltaram = obrigatoriosQueFaltaram(lido.naoEncontrados)
+			setErros(Object.fromEntries(faltaram.map(k => [k, NAO_ENCONTRADO])))
 			setChave(envio.chave)
 			setAnexo({
 				fase: 'lido',
 				arquivo: arquivo.name,
 				lidos: lido.total - lido.naoEncontrados.length,
 				total: lido.total,
-				faltaram: lido.naoEncontrados.map(rotuloDoCampo),
+				faltaram: faltaram.map(rotuloDoCampo),
 			})
 			setAba('DADOS')
 		} catch (falha) {
