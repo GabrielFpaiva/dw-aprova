@@ -81,7 +81,12 @@ export interface DocumentosDoClienteProps {
 
 const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui'
 
-/** Leva ao formulário de anexo e foca nele: o verde da navbar da B09 e o próximo passo da B16. */
+/**
+ * Leva ao formulário de anexo e foca nele: o verde da navbar da B09 e o próximo passo da B16.
+ *
+ * O formulário lateral vai virar um modal aberto por todo "Anexar", com aviso de sucesso ao fim do
+ * envio; esta função sai junto. Ver `docs/superpowers/specs/2026-09-28-b09-anexar-em-modal-design.md`.
+ */
 export function irParaOAnexo() {
 	const alvo = document.getElementById('anexar-documento')
 	alvo?.scrollIntoView({ behavior: 'smooth', block: 'start' })
