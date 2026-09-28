@@ -351,7 +351,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				escolha as (
 					select ev.em, u.bloco || ' · ' || u.numero as unidade
 					from evento_auditoria ev left join unidade u on u.id::text = ev.dados ->> 'unidadeId'
-					where ev.cliente_id = ${id} and ev.acao = 'avancar_interesse' and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
+					where ev.cliente_id = ${id} and ev.acao in ('avancar_interesse', 'abrir_negociacao_direta') and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
 					order by ev.em limit 1
 				),
 				etapa as (

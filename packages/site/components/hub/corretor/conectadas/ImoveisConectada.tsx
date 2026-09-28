@@ -36,8 +36,19 @@ interface UnidadesLidas {
  * Com `clienteId` (vindo do detalhe do cliente ou do fim do cadastro), a tela serve para escolher a
  * unidade: cada unidade disponível oferece "Registrar interesse", que registra pelo cliente da
  * carteira e leva à fila de interesses (lacuna 3, fechada em 28/09).
+ *
+ * Com `abrir` (o "Abrir negociação" da B16), a ação vira "Abrir negociação": escolhe a unidade e
+ * abre a negociação num passo (`POST /negociacoes/direta`), e leva à B08.
  */
-export function ImoveisConectada({ iniciais, clienteId }: { iniciais: string; clienteId?: string }) {
+export function ImoveisConectada({
+	iniciais,
+	clienteId,
+	abrir = false,
+}: {
+	iniciais: string
+	clienteId?: string
+	abrir?: boolean
+}) {
 	const [aba, setAba] = useState<AbaDeImoveis>('DISPONIVEL')
 	const [registrando, setRegistrando] = useState(false)
 	const [busca, setBusca] = useState('')
@@ -77,8 +88,36 @@ export function ImoveisConectada({ iniciais, clienteId }: { iniciais: string; cl
 			detalhe: `${u.andar}º andar · ${u.quartos} ${u.quartos === 1 ? 'quarto' : 'quartos'} · ${Number(u.metragem)} m²`,
 			valor: dinheiro(u.valor),
 			estado: u.estado,
-			acao: clienteId ? (u.estado === 'DISPONIVEL' ? 'Registrar interesse' : null) : 'Ver detalhes',
+			acao: clienteId
+				? u.estado === 'DISPONIVEL'
+					? abrir
+						? 'Abrir negociação'
+						: 'Registrar interesse'
+					: null
+				: 'Ver detalhes',
 		}))
+
+	const abrirNegociacao = async (unidadeId: string) => {
+		if (!clienteId || registrando) return
+		setRegistrando(true)
+		try {
+			const { id } = await chamarApi<{ id: string }>('/negociacoes/direta', {
+				metodo: 'POST',
+				corpo: { clienteId, unidadeId },
+			})
+			window.location.href = `/dwhub/negociacoes/${id}`
+		} catch (falha) {
+			setRegistrando(false)
+			const codigo = falha instanceof ErroDaApi ? falha.codigo : null
+			window.alert(
+				codigo === 'UNIDADE_INDISPONIVEL' || codigo === 'UNIDADE_JA_EM_NEGOCIACAO'
+					? 'Essa unidade acabou de sair do estoque. Escolha outra.'
+					: codigo === 'CLIENTE_JA_NEGOCIA'
+						? 'Esse cliente já tem uma negociação aberta.'
+						: 'Não deu para abrir a negociação agora. Tente de novo.',
+			)
+		}
+	}
 
 	const registrarInteresse = async (unidadeId: string) => {
 		if (!clienteId || registrando) return
@@ -106,7 +145,9 @@ export function ImoveisConectada({ iniciais, clienteId }: { iniciais: string; cl
 			iniciais={iniciais}
 			subtitulo={
 				clienteId
-					? 'Escolha a unidade para registrar o interesse do cliente'
+					? abrir
+						? 'Escolha a unidade para abrir a negociação do cliente'
+						: 'Escolha a unidade para registrar o interesse do cliente'
 					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do administrador`
 			}
 			empreendimento={unidades.dados.empreendimento.nome}
@@ -123,7 +164,7 @@ export function ImoveisConectada({ iniciais, clienteId }: { iniciais: string; cl
 			aoTrocarAba={setAba}
 			aoBuscar={setBusca}
 			aoAgir={unidadeId => {
-				if (clienteId) return registrarInteresse(unidadeId)
+				if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
 				setEscolhido(empreendimentoId)
 				window.location.href = `/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`
 			}}

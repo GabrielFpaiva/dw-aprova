@@ -133,6 +133,25 @@ describe('hub · B01 visão geral do corretor', () => {
 		expect(precisaDeVoce.total).toBe(3)
 	})
 
+	/** Teste de 28/09: o cliente recém-criado sumia da visão geral, porque nada ainda esperava ação. */
+	it('cliente novo da carteira, sem interesse nem negociação, entra na fila e leva ao cliente', async () => {
+		const novo = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Cauet Nunes' })
+		const comInteresse = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Com interesse' })
+		await criarInteresse({
+			clienteId: comInteresse.id,
+			unidadeId,
+			corretorId: CORRETOR_ID,
+			estado: 'CONTATO_REALIZADO',
+		})
+		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+
+		const { fila } = await ler()
+
+		const novos = fila.filter(i => i.tipo === 'CLIENTE_NOVO')
+		expect(novos.map(i => i.cliente)).toEqual(['Cauet Nunes'])
+		expect(novos[0]?.href).toBe(`/dwhub/clientes/${novo.id}`)
+	})
+
 	it('a fila mostra seis itens, o mais antigo primeiro, e o total conta todos', async () => {
 		for (let i = 0; i < 8; i++) {
 			const c = await criarCliente({ corretorId: CORRETOR_ID, nome: `Cliente ${i}` })

@@ -238,7 +238,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 								rotulo: 'Situação',
 								valor: simulacaoPronta(financiamento)
 									? 'Simulação pronta'
-									: ETAPA_BANCARIA[financiamento.etapa].rotulo,
+									: rotuloNoCabecalho(financiamento.etapa, ETAPA_BANCARIA[financiamento.etapa]).rotulo,
 							},
 							{
 								rotulo: 'Parcela estimada',

@@ -1,3 +1,4 @@
+export * from './AbrirNegociacaoDireta'
 export * from './AvancarEtapa'
 export * from './IniciarNegociacao'
 export * from './ListarNegociacoes'

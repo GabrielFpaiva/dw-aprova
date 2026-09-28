@@ -341,6 +341,7 @@ export interface ItemDaFilaDoCorretor {
 		| 'DOCUMENTO_DEVOLVIDO'
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
+		| 'CLIENTE_NOVO'
 	clienteId: string
 	cliente: string
 	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */

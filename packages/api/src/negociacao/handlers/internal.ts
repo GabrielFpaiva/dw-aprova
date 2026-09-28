@@ -1,4 +1,10 @@
-import { AvancarEtapa, IniciarNegociacao, ListarNegociacoes, ObterNegociacao } from '@negociacao/usecases'
+import {
+	AbrirNegociacaoDireta,
+	AvancarEtapa,
+	IniciarNegociacao,
+	ListarNegociacoes,
+	ObterNegociacao,
+} from '@negociacao/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /** Rotas que o Hub chama. */
@@ -8,6 +14,18 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			INTERESSE_NAO_ENCONTRADO: 404,
 			INTERESSE_NAO_ESTA_PRONTO: 409,
+			UNIDADE_INDISPONIVEL: 409,
+			UNIDADE_JA_EM_NEGOCIACAO: 409,
+			CLIENTE_JA_NEGOCIA: 409,
+		},
+	})
+	/** B16: o corretor escolhe a unidade e a negociação abre num passo (28/09). */
+	rota.post('/negociacoes/direta', AbrirNegociacaoDireta, {
+		status: 201,
+		erros: {
+			CLIENTE_NAO_ENCONTRADO: 404,
+			INTERESSE_NAO_ENCONTRADO: 404,
+			INTERESSE_JA_REGISTRADO: 409,
 			UNIDADE_INDISPONIVEL: 409,
 			UNIDADE_JA_EM_NEGOCIACAO: 409,
 			CLIENTE_JA_NEGOCIA: 409,
