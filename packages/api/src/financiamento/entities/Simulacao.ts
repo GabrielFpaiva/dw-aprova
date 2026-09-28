@@ -1,15 +1,18 @@
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
-/** As sete perguntas de sim/não do fim do PDF do simulador. */
+/**
+ * As sete perguntas de sim/não do fim do PDF do simulador. Cada uma é opcional sozinha (spec
+ * 2026-09-28-simulacao-campos-opcionais): `null` é "sem resposta".
+ */
 export interface PerguntasDaSimulacao {
-	fgtsTresAnos: boolean
-	subsidioAnterior: boolean
-	relacionamentoCaixa: boolean
-	servidorPublico: boolean
-	creditoSalarioOuPrevidencia: boolean
-	maisDeUmComprador: boolean
-	loteAlienado: boolean
+	fgtsTresAnos: boolean | null
+	subsidioAnterior: boolean | null
+	relacionamentoCaixa: boolean | null
+	servidorPublico: boolean | null
+	creditoSalarioOuPrevidencia: boolean | null
+	maisDeUmComprador: boolean | null
+	loteAlienado: boolean | null
 }
 export const PERGUNTAS = [
 	'fgtsTresAnos',
@@ -21,18 +24,6 @@ export const PERGUNTAS = [
 	'loteAlienado',
 ] as const satisfies readonly (keyof PerguntasDaSimulacao)[]
 
-/**
- * Um proponente da tabela do PDF. Nascimento e renda são dado pessoal: nunca vão para erro, log
- * nem auditoria. As participações **não** precisam somar 100% — a entidade não fecha a conta da
- * Caixa (spec do financiamento, S:229-237).
- */
-export interface ProponenteDaSimulacao {
-	/** `aaaa-mm-dd`. */
-	nascimento: string
-	renda: string
-	participacaoPct: string
-}
-
 /** O arquivo do simulador, no bucket de documentos, sob `simulacao/<processoId>/`. */
 export interface PdfDaSimulacao {
 	chave: string
@@ -42,39 +33,38 @@ export interface PdfDaSimulacao {
 
 /** O que o correspondente confere e salva — e o formato que o leitor do PDF devolve, parcial. */
 export interface ValoresSimulacao {
-	valorAvaliacao: string
+	valorAvaliacao: string | null
 	valorUnidade: string
 	valorFinanciado: string
 	entrada: string
 	subsidio: string
-	cotaMaximaPct: string
-	comprometimentoRendaPct: string
+	cotaMaximaPct: string | null
+	comprometimentoRendaPct: string | null
 	prazoMeses: number
 	prazoMaximoMeses: number | null
 	carenciaMeses: number | null
-	sistemaAmortizacao: string
+	sistemaAmortizacao: string | null
 	seguradora: string | null
 	tipoPagamento: string | null
 	parcelaEstimada: string
 	/** Como o PDF imprime ("TR + 4.0000% a.a."): junta indexador e taxa, e nada no Hub calcula com eles. */
-	jurosNominais: string
-	jurosEfetivos: string
+	jurosNominais: string | null
+	jurosEfetivos: string | null
 	descontoJurosPct: string | null
 	tipoPessoa: string | null
 	tipoFinanciamento: string | null
 	cidade: string | null
-	itemProduto: string
+	itemProduto: string | null
 	rendaConsiderada: string
 	prazoConstrucaoMeses: number | null
 	/** `aaaa-mm-dd`: quando a Caixa simulou. Não é `registradaEm`, que é quando foi lançada no Hub. */
-	dataSimulacao: string
-	proponentes: ProponenteDaSimulacao[]
+	dataSimulacao: string | null
 	perguntas: PerguntasDaSimulacao
 }
 
 /**
- * As colunas novas são nulas: a simulação registrada antes do PDF (até 24/09/2026) continua
- * válida sem elas. A obrigatoriedade é de `criar`, não do banco nem do `restore`.
+ * As colunas do PDF são nulas: a simulação registrada antes dele (até 24/09/2026) continua válida
+ * sem elas, e desde 28/09 só o PDF é exigido a mais que o banco — pelo `criar`.
  */
 export interface SimulacaoProps {
 	id: string
@@ -105,8 +95,7 @@ export interface SimulacaoProps {
 	itemProduto: string | null
 	prazoConstrucaoMeses: number | null
 	dataSimulacao: string | null
-	proponentes: ProponenteDaSimulacao[]
-	perguntas: PerguntasDaSimulacao | null
+	perguntas: PerguntasDaSimulacao
 	pdf: PdfDaSimulacao | null
 }
 
@@ -168,19 +157,9 @@ const TEXTOS = [
 ] as const
 /** Meses e o menor valor aceito; o teto é o prazo máximo da Caixa, 420. */
 const MESES = { prazoMaximoMeses: 1, carenciaMeses: 0, prazoConstrucaoMeses: 0 } as const
-const OBRIGATORIOS_NOVOS = [
-	'valorAvaliacao',
-	'cotaMaximaPct',
-	'comprometimentoRendaPct',
-	'sistemaAmortizacao',
-	'jurosNominais',
-	'jurosEfetivos',
-	'itemProduto',
-	'dataSimulacao',
-] as const
 
 /**
- * `valor` só vai no erro quando é valor da operação — nunca dado do proponente. A resposta HTTP leva
+ * `valor` só vai no erro quando é valor da operação — nunca dado pessoal. A resposta HTTP leva
  * só o nome do `campo` (é o que a C04 precisa para marcar o campo), nunca o valor.
  */
 function invalida(campo: string, valor?: unknown): never {
@@ -220,18 +199,14 @@ function meses(valor: unknown, campo: string, minimo: number): number {
 	return valor
 }
 
-function perguntas(valor: PerguntasDaSimulacao): PerguntasDaSimulacao {
-	for (const p of PERGUNTAS) if (typeof valor?.[p] !== 'boolean') invalida(`perguntas.${p}`)
-	return Object.fromEntries(PERGUNTAS.map(p => [p, valor[p]])) as unknown as PerguntasDaSimulacao
-}
-
-function proponentes(lista: ProponenteDaSimulacao[]): ProponenteDaSimulacao[] {
-	if (!Array.isArray(lista)) invalida('proponentes')
-	return lista.map((p, i) => ({
-		nascimento: data(p?.nascimento, `proponentes.${i}.nascimento`),
-		renda: dinheiro(p?.renda, `proponentes.${i}.renda`, false, false),
-		participacaoPct: percentual(p?.participacaoPct, `proponentes.${i}.participacaoPct`, true),
-	}))
+function perguntas(valor: PerguntasDaSimulacao | null | undefined): PerguntasDaSimulacao {
+	return Object.fromEntries(
+		PERGUNTAS.map(p => {
+			const resposta = valor?.[p] ?? null
+			if (resposta !== null && typeof resposta !== 'boolean') invalida(`perguntas.${p}`)
+			return [p, resposta]
+		}),
+	) as unknown as PerguntasDaSimulacao
 }
 
 function pdf(valor: PdfDaSimulacao, processoId: string): PdfDaSimulacao {
@@ -248,6 +223,11 @@ function pdf(valor: PdfDaSimulacao, processoId: string): PdfDaSimulacao {
 
 export class Simulacao {
 	private constructor(private readonly props: SimulacaoProps) {}
+
+	/** As sete perguntas sem resposta: a simulação antiga e a que ninguém respondeu. */
+	static readonly SEM_PERGUNTAS: PerguntasDaSimulacao = Object.fromEntries(
+		PERGUNTAS.map(p => [p, null]),
+	) as unknown as PerguntasDaSimulacao
 
 	/** Tudo o que o PDF trouxe, nulo: a forma da simulação registrada antes dele. */
 	static readonly SEM_CAMPOS_DO_PDF: CamposDoPdf = {
@@ -268,21 +248,18 @@ export class Simulacao {
 		itemProduto: null,
 		prazoConstrucaoMeses: null,
 		dataSimulacao: null,
-		proponentes: [],
-		perguntas: null,
+		perguntas: Simulacao.SEM_PERGUNTAS,
 		pdf: null,
 	}
 
 	/**
-	 * Uma simulação nova: todos os campos obrigatórios do PDF, pelo menos um proponente e as sete
-	 * respostas. O `pdf` é do processo — **o cliente vem do processo, nunca do PDF**.
+	 * Uma simulação nova. Exigidos só o PDF e os sete valores de base (spec
+	 * 2026-09-28-simulacao-campos-opcionais); os campos do PDF e as perguntas podem vir vazios, e o que
+	 * vier é validado pelo `restore`. O `pdf` é do processo — **o cliente vem do processo, nunca do PDF**.
 	 */
 	static criar(
 		v: ValoresSimulacao & { processoId: string; registradaPor: string; pdf: PdfDaSimulacao },
 	): Simulacao {
-		for (const campo of OBRIGATORIOS_NOVOS) if (v[campo] === null || v[campo] === undefined) invalida(campo)
-		if (!Array.isArray(v.proponentes) || v.proponentes.length === 0) invalida('proponentes')
-		if (!v.perguntas) invalida('perguntas')
 		return Simulacao.restore({
 			...v,
 			id: new Id().value,
@@ -304,8 +281,7 @@ export class Simulacao {
 		for (const [campo, minimo] of Object.entries(MESES) as [keyof typeof MESES, number][])
 			if (props[campo] !== null) c[campo] = meses(props[campo], campo, minimo)
 		if (props.dataSimulacao !== null) c.dataSimulacao = data(props.dataSimulacao, 'dataSimulacao')
-		c.proponentes = proponentes(props.proponentes)
-		c.perguntas = props.perguntas === null ? null : perguntas(props.perguntas)
+		c.perguntas = perguntas(props.perguntas)
 		c.pdf = props.pdf === null ? null : pdf(props.pdf, props.processoId)
 		new Id(props.id)
 		new Id(props.processoId)

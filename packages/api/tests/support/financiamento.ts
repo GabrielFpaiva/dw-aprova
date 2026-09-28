@@ -61,10 +61,6 @@ export const valores = {
 	rendaConsiderada: '3500.00',
 	prazoConstrucaoMeses: null,
 	dataSimulacao: '2026-09-20',
-	proponentes: [
-		{ nascimento: '1990-03-15', renda: '2100.00', participacaoPct: '60.00' },
-		{ nascimento: '1992-07-22', renda: '1400.00', participacaoPct: '40.00' },
-	],
 	perguntas: {
 		fgtsTresAnos: true,
 		subsidioAnterior: false,
