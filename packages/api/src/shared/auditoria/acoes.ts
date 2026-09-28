@@ -66,6 +66,7 @@ export const DADOS_POR_ACAO = {
 	cancelar_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
 	// equipe — nenhuma tem cliente
 	convidar_usuario: z.object({ papel: z.string() }),
+	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
 	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
