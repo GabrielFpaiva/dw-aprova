@@ -13,9 +13,9 @@
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	gap: 20px;
+	gap: var(--espaco-10);
 	min-height: 100vh;
-	padding: 24px;
+	padding: var(--espaco-12);
 	background: var(--bg);
 	color: var(--text-primary);
 	font-family: var(--fonte, "Nunito Sans"), system-ui, sans-serif;
@@ -48,10 +48,10 @@
 .dwhub-navbar {
 	display: flex;
 	flex-shrink: 0;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 	height: 68px;
-	padding: 0 18px;
+	padding: 0 var(--espaco-9);
 	background: #fffffff2;
 	outline: 1px solid var(--border-soft);
 	outline-offset: -1px;
@@ -61,10 +61,10 @@
 
 .dwhub-navbar-marca {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 	color: var(--navy);
-	font-size: 16px;
+	font-size: var(--texto-5);
 	font-weight: 700;
 	letter-spacing: 0.6px;
 	text-decoration: none;
@@ -114,7 +114,7 @@
 
 .dwhub-navbar-acoes {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 }
 
@@ -124,10 +124,10 @@
 	align-items: center;
 	justify-content: center;
 	height: 48px;
-	padding: 0 14px;
+	padding: 0 var(--espaco-6);
 	border-radius: 12px;
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 600;
 	text-decoration: none;
 }
@@ -141,11 +141,11 @@
 /* C · Busca (GJprx) */
 .dwhub-busca {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 	width: 340px;
 	height: 48px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	background: var(--surface);
 	outline: 1px solid var(--border);
 	outline-offset: -1px;
@@ -162,7 +162,7 @@
 	background: transparent;
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 .dwhub-busca input::placeholder {
@@ -242,16 +242,16 @@
 
 .dwhub-perfil-item {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 	width: 100%;
-	padding: 10px 12px;
+	padding: var(--espaco-2) var(--espaco-4);
 	background: transparent;
 	border: 0;
 	border-radius: var(--radius-ctrl);
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	text-align: left;
 	text-decoration: none;
 	cursor: pointer;
@@ -289,7 +289,7 @@
 	background: var(--navy-soft);
 	border-radius: 21px;
 	color: var(--navy);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
@@ -297,15 +297,15 @@
 .dwhub-botao {
 	display: inline-flex;
 	flex-shrink: 0;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	justify-content: center;
 	height: 48px;
-	padding: 0 22px;
+	padding: 0 var(--espaco-11);
 	border: 0;
 	border-radius: var(--radius-ctrl);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	text-decoration: none;
 	white-space: nowrap;
@@ -318,7 +318,7 @@
 }
 
 .dwhub-botao[data-variante="secundario"] {
-	padding: 0 20px;
+	padding: 0 var(--espaco-10);
 	background: var(--surface);
 	outline: 1px solid var(--border);
 	outline-offset: -1px;
@@ -332,9 +332,9 @@
 
 .dwhub-botao[data-variante="recusar"],
 .dwhub-botao[data-variante="aprovar"] {
-	padding: 0 18px;
+	padding: 0 var(--espaco-9);
 	border-radius: 12px;
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-botao[data-variante="recusar"] {
@@ -351,17 +351,17 @@
 .dwhub-seletor {
 	display: inline-flex;
 	flex-shrink: 0;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	height: 48px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	background: var(--surface);
 	outline: 1px solid var(--border);
 	outline-offset: -1px;
 	border-radius: var(--radius-ctrl);
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -377,7 +377,7 @@
 /* Cabeçalho de página (A01 · Cabeçalho, ocl2j) */
 .dwhub-cabecalho {
 	display: flex;
-	gap: 16px;
+	gap: var(--espaco-8);
 	align-items: center;
 	padding: 6px 4px 0;
 }
@@ -390,19 +390,19 @@
 }
 
 .dwhub-cabecalho-copy h1 {
-	font-size: 26px;
+	font-size: var(--texto-13);
 	font-weight: 700;
 }
 
 .dwhub-cabecalho-copy p {
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 /* C · Indicador (swirV) */
 .dwhub-indicadores {
 	display: flex;
-	gap: 16px;
+	gap: var(--espaco-8);
 }
 
 .dwhub-indicador {
@@ -410,7 +410,7 @@
 	flex: 1;
 	flex-direction: column;
 	gap: 6px;
-	padding: 20px;
+	padding: var(--espaco-10);
 	background: var(--surface);
 	outline: 1px solid var(--border-soft);
 	outline-offset: -1px;
@@ -419,7 +419,7 @@
 
 .dwhub-indicador-topo {
 	display: flex;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	color: var(--text-muted);
 }
@@ -427,20 +427,20 @@
 .dwhub-indicador-rotulo {
 	flex: 1;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 	letter-spacing: 0.6px;
 }
 
 .dwhub-indicador-valor {
-	font-size: 36px;
+	font-size: var(--texto-16);
 	font-weight: 700;
 	line-height: 1.1;
 }
 
 .dwhub-indicador-detalhe {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* Painel: cartão com cabeçalho e divisória (A01 · Precisa da sua decisão, SKyvM) */
@@ -456,9 +456,9 @@
 
 .dwhub-painel-cabecalho {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 16px 20px;
+	padding: var(--espaco-8) var(--espaco-10);
 	border-bottom: 1px solid var(--border-soft);
 }
 
@@ -470,18 +470,18 @@
 }
 
 .dwhub-painel-copy h2 {
-	font-size: 17px;
+	font-size: var(--texto-6);
 	font-weight: 700;
 }
 
 .dwhub-painel-copy p {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-painel-acao {
 	color: var(--green-dark);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 	text-decoration: none;
 }
@@ -537,9 +537,9 @@
 	flex-shrink: 0;
 	gap: 7px;
 	align-items: center;
-	padding: 6px 12px;
+	padding: 6px var(--espaco-4);
 	border-radius: 999px;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 	white-space: nowrap;
 }
@@ -588,9 +588,9 @@
 /* Linha de decisão (A01 · Corpo, a1d5K) */
 .dwhub-decisao {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 14px 20px;
+	padding: var(--espaco-6) var(--espaco-10);
 }
 
 .dwhub-decisao-copy {
@@ -602,38 +602,38 @@
 }
 
 .dwhub-decisao-copy strong {
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
 .dwhub-decisao-copy span {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-decisao-meta {
 	color: var(--text-muted);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	white-space: nowrap;
 }
 
 .dwhub-decisao-acoes {
 	display: flex;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 }
 
 /* Linha de abas com C · Aba (f89ylV) */
 .dwhub-abas {
 	display: flex;
-	gap: 26px;
+	gap: var(--espaco-13);
 	align-items: center;
 	padding: 0 4px;
 }
 
 .dwhub-abas-lista {
 	display: flex;
-	gap: 26px;
+	gap: var(--espaco-13);
 	align-items: center;
 }
 
@@ -647,7 +647,7 @@
 	border-bottom: 3px solid transparent;
 	color: var(--text-secondary);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	white-space: pre;
 	cursor: pointer;
@@ -695,23 +695,23 @@
 
 .dwhub-tabela-colunas {
 	display: flex;
-	gap: 12px;
-	padding: 10px 20px;
+	gap: var(--espaco-4);
+	padding: var(--espaco-2) var(--espaco-10);
 	background: var(--bg);
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 	letter-spacing: 0.4px;
 }
 
 .dwhub-tabela-linha {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
 	/* o pen usa 13 na fila de leads e 12 nas carteiras; a tabela recebe o valor do nó */
-	padding: var(--tabela-respiro, 13px) 20px;
+	padding: var(--tabela-respiro, var(--espaco-5)) var(--espaco-10);
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-tabela-linha [data-destaque] {
@@ -730,7 +730,7 @@
 	border: 0;
 	color: var(--green-dark);
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 	text-decoration: none;
 	cursor: pointer;
@@ -740,7 +740,7 @@
 .dwhub-colunas {
 	display: flex;
 	flex: 1;
-	gap: 16px;
+	gap: var(--espaco-8);
 	min-height: 0;
 }
 
@@ -748,7 +748,7 @@
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 16px;
+	gap: var(--espaco-8);
 	min-width: 0;
 }
 
@@ -760,9 +760,9 @@
 /* Cabeçalho de entidade (A04 · faKoF) */
 .dwhub-entidade {
 	display: flex;
-	gap: 18px;
+	gap: var(--espaco-9);
 	align-items: center;
-	padding: 20px;
+	padding: var(--espaco-10);
 	background: var(--surface);
 	outline: 1px solid var(--border-soft);
 	outline-offset: -1px;
@@ -779,24 +779,24 @@
 
 .dwhub-entidade-linha {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 }
 
 .dwhub-entidade-linha h1 {
-	font-size: 23px;
+	font-size: var(--texto-11);
 	font-weight: 700;
 }
 
 .dwhub-entidade-copy p {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	white-space: pre;
 }
 
 .dwhub-entidade-acoes {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 }
 
@@ -805,13 +805,13 @@
 	display: flex;
 	flex-direction: column;
 	margin: 0;
-	padding: 18px 20px;
+	padding: var(--espaco-9) var(--espaco-10);
 	list-style: none;
 }
 
 .dwhub-passo {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 }
 
 .dwhub-passo-trilho {
@@ -858,7 +858,7 @@
 	flex: 1;
 	flex-direction: column;
 	gap: 2px;
-	padding-bottom: 16px;
+	padding-bottom: var(--espaco-8);
 }
 
 .dwhub-passo:last-child .dwhub-passo-copy {
@@ -866,7 +866,7 @@
 }
 
 .dwhub-passo-copy strong {
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 600;
 }
 
@@ -876,7 +876,7 @@
 
 .dwhub-passo-copy span {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-passo[data-estado="futuro"] .dwhub-passo-copy strong,
@@ -897,9 +897,9 @@
 
 .dwhub-pessoa {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 13px 20px;
+	padding: var(--espaco-5) var(--espaco-10);
 }
 
 .dwhub-pessoa-copy {
@@ -908,21 +908,21 @@
 	flex-direction: column;
 	gap: 1px;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-pessoa-copy strong {
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
 .dwhub-dado {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: var(--dado-respiro, 11px) 20px;
-	font-size: 14px;
+	padding: var(--dado-respiro, var(--espaco-3)) var(--espaco-10);
+	font-size: var(--texto-3);
 }
 
 .dwhub-dado dt {
@@ -964,13 +964,13 @@
 /* Aviso tonal (A06 · Aviso, l5O52k) */
 .dwhub-aviso {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
-	padding: 14px;
+	padding: var(--espaco-6);
 	background: var(--warn-soft);
 	border-radius: 12px;
 	color: var(--warn);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-aviso svg {
@@ -978,7 +978,7 @@
 }
 
 .dwhub-painel-cabecalho[data-compacto] {
-	padding: 14px 20px;
+	padding: var(--espaco-6) var(--espaco-10);
 }
 
 .dwhub-documentos {
@@ -989,10 +989,10 @@
 /* Checklist de documentos (A08 · Itens, F47qj) */
 .dwhub-documento {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 10px 20px;
-	font-size: 14px;
+	padding: var(--espaco-2) var(--espaco-10);
+	font-size: var(--texto-3);
 }
 
 .dwhub-documento-marca {
@@ -1049,9 +1049,9 @@
 /* Linha com ação (A09 · Unidades bloqueadas, d3BDyX) */
 .dwhub-linha-acao {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 12px 20px;
+	padding: var(--espaco-4) var(--espaco-10);
 }
 
 .dwhub-linha-acao-copy {
@@ -1061,7 +1061,7 @@
 	gap: 2px;
 	min-width: 0;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-linha-acao-copy strong {
@@ -1087,13 +1087,13 @@
 
 .dwhub-acoes-linha {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 }
 
 /* Célula de pessoa: avatar 34, nome e e-mail (A11 · Célula, bwum2) */
 .dwhub-celula-pessoa {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
 }
 
@@ -1112,7 +1112,7 @@
 }
 
 .dwhub-seletor[data-variante="chip"] {
-	padding: 0 14px;
+	padding: 0 var(--espaco-6);
 	border-radius: 12px;
 	color: var(--text-secondary);
 }
@@ -1130,22 +1130,22 @@
 /* Barra de filtros da auditoria (A12 · Filtros, VyoRs) */
 .dwhub-filtros {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 }
 
 .dwhub-filtros-contagem {
 	color: var(--text-muted);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* Evento de auditoria (A12 · Corpo, MtQl8) */
 .dwhub-evento {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 12px 20px;
-	font-size: 14px;
+	padding: var(--espaco-4) var(--espaco-10);
+	font-size: var(--texto-3);
 }
 
 .dwhub-evento-hora {
@@ -1170,7 +1170,7 @@
 
 .dwhub-evento-copy strong {
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
@@ -1188,7 +1188,7 @@
 .dwhub-estado {
 	padding: 40px 4px;
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 /* Célula que leva ao detalhe: a linha continua com a cara do pen, o nome vira o alvo do clique */
@@ -1199,6 +1199,48 @@
 
 .dwhub-celula-link:hover {
 	text-decoration: underline;
+}
+
+/* Capa do empreendimento: miniatura na A09, que abre o detalhe, e faixa na B10 */
+.dwhub-empreendimento {
+	display: inline-flex;
+	gap: var(--espaco-4);
+	align-items: center;
+}
+
+.dwhub-capa-mini {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 64px;
+	height: 44px;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--navy-soft);
+	color: var(--navy);
+}
+
+.dwhub-capa-mini img,
+.dwhub-capa-faixa {
+	object-fit: cover;
+}
+
+.dwhub-capa-mini img {
+	width: 100%;
+	height: 100%;
+}
+
+a.dwhub-capa-mini:focus-visible {
+	outline: 2px solid var(--navy);
+	outline-offset: 2px;
+}
+
+.dwhub-capa-faixa {
+	display: block;
+	width: 100%;
+	height: 180px;
+	border-radius: var(--radius-card);
 }
 
 /* ── Correspondente (C01–C07) ─────────────────────────────────────────────────────────── */
@@ -1214,8 +1256,8 @@
 .dwhub-acoes-empilhadas {
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-	padding: 20px;
+	gap: var(--espaco-2);
+	padding: var(--espaco-10);
 }
 
 .dwhub-acoes-empilhadas .dwhub-botao {
@@ -1230,9 +1272,9 @@
 
 /* Lista vazia ou nota dentro de um painel */
 .dwhub-vazio {
-	padding: 16px 20px;
+	padding: var(--espaco-8) var(--espaco-10);
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-acoes-empilhadas .dwhub-vazio {
@@ -1250,22 +1292,22 @@
 }
 
 .dwhub-area-texto {
-	gap: 8px;
+	gap: var(--espaco-1);
 }
 
 .dwhub-campo label,
 .dwhub-area-texto label {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
 .dwhub-campo-caixa {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 	height: 52px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	background: var(--surface);
 	border-radius: var(--radius-ctrl);
 	outline: 1px solid var(--border);
@@ -1286,12 +1328,12 @@
 	outline: 0;
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 .dwhub-campo-ajuda {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* Campo com erro (A14.1 CPF já cadastrado, A14.2 erro de validação): contorno, ícone e ajuda em $danger */
@@ -1324,13 +1366,13 @@
 	outline: 0;
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	appearance: none;
 }
 
 .dwhub-area-texto textarea {
 	width: 100%;
-	padding: 14px;
+	padding: var(--espaco-6);
 	resize: none;
 	background: var(--surface);
 	border: 0;
@@ -1339,7 +1381,7 @@
 	outline-offset: -1px;
 	color: var(--text-secondary);
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -1351,8 +1393,8 @@
 .dwhub-decisao-documento {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
-	padding: 20px;
+	gap: var(--espaco-6);
+	padding: var(--espaco-10);
 }
 
 .dwhub-decisao-documento .dwhub-botao {
@@ -1373,9 +1415,9 @@
 
 .dwhub-visualizador-barra {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 12px 18px;
+	padding: var(--espaco-4) var(--espaco-9);
 	background: #ffffff14;
 	color: #ffffffb8;
 }
@@ -1388,7 +1430,7 @@
 	flex: 1;
 	min-width: 0;
 	color: #ffffff;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
@@ -1404,11 +1446,11 @@
 
 .dwhub-visualizador-baixar {
 	display: inline-flex;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	justify-content: center;
 	height: 48px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	background: #ffffff1f;
 	border: 0;
 	border-radius: 10px;
@@ -1416,7 +1458,7 @@
 	outline-offset: -1px;
 	color: #ffffff;
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 	cursor: pointer;
 }
@@ -1425,15 +1467,15 @@
 	display: flex;
 	flex: 1;
 	justify-content: center;
-	padding: 30px;
+	padding: var(--espaco-15);
 }
 
 .dwhub-visualizador-folha {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: var(--espaco-6);
 	width: 400px;
-	padding: 30px;
+	padding: var(--espaco-15);
 	background: var(--surface);
 	border-radius: 6px;
 }
@@ -1457,13 +1499,13 @@
 
 .dwhub-visualizador-marca {
 	display: flex;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	justify-content: center;
-	padding: 10px 18px;
+	padding: var(--espaco-2) var(--espaco-9);
 	background: #ffffff14;
 	color: #ffffffb8;
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* C07 · Fundo escurecido (p73SM2) e Diálogo (rH3fM) */
@@ -1494,9 +1536,9 @@
 
 .dwhub-dialogo-cabecalho {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 22px 24px 18px;
+	padding: var(--espaco-11) var(--espaco-12) var(--espaco-9);
 }
 
 .dwhub-dialogo-icone {
@@ -1518,57 +1560,58 @@
 }
 
 .dwhub-dialogo-copy h2 {
-	font-size: 20px;
+	font-size: var(--texto-9);
 	font-weight: 700;
 }
 
 .dwhub-dialogo-copy p {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-dialogo-corpo {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding: 24px;
+	gap: var(--espaco-8);
+	padding: var(--espaco-12);
 }
 
 .dwhub-dialogo-texto {
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	line-height: 1.55;
 }
 
 .dwhub-opcoes {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: var(--espaco-1);
 	margin: 0;
 	padding: 0;
 	border: 0;
 }
 
 .dwhub-opcoes legend {
-	margin-bottom: 8px;
+	/* o pen põe as opções a $espaco-2 do rótulo (B11, B13); o C05, em linha, usa $espaco-1 */
+	margin-bottom: var(--espaco-2);
 	padding: 0;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
 .dwhub-opcao {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
 	height: 48px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	background: var(--surface);
 	border-radius: var(--radius-ctrl);
 	outline: 1px solid var(--border);
 	outline-offset: -1px;
 	color: var(--text-primary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	cursor: pointer;
 }
 
@@ -1624,7 +1667,7 @@
 }
 
 .dwhub-opcao-descricao {
-	padding: 10px 0 0 32px;
+	padding: var(--espaco-2) 0 0 var(--espaco-16);
 }
 
 .dwhub-opcao-descricao .dwhub-area-texto {
@@ -1634,8 +1677,8 @@
 .dwhub-dialogo-marca {
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-	padding: 16px;
+	gap: var(--espaco-2);
+	padding: var(--espaco-8);
 	background: var(--bg);
 	border-radius: 12px;
 	outline: 1px solid var(--border-soft);
@@ -1644,9 +1687,9 @@
 
 .dwhub-dialogo-marca strong {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
@@ -1656,43 +1699,43 @@
 
 .dwhub-dialogo-marca p {
 	color: var(--text-muted);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
 .dwhub-dialogo-aviso {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
-	padding: 14px;
+	padding: var(--espaco-6);
 	background: var(--warn-soft);
 	border-radius: 12px;
 	color: var(--warn);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-dialogo-rodape {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
 	justify-content: flex-end;
-	padding: 16px 24px;
+	padding: var(--espaco-8) var(--espaco-12);
 }
 
 .dwhub-linha-acao[data-respiro="13"] {
-	padding-block: 13px;
+	padding-block: var(--espaco-5);
 }
 
 /* Nota navy com ícone (C04 · Aviso, KN1YH) */
 .dwhub-nota {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
-	padding: 14px;
+	padding: var(--espaco-6);
 	background: var(--navy-soft);
 	border-radius: 12px;
 	color: var(--navy);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-nota svg {
@@ -1719,20 +1762,20 @@
 .dwhub-formulario {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding: 20px;
+	gap: var(--espaco-8);
+	padding: var(--espaco-10);
 }
 
 .dwhub-formulario-linha {
 	display: flex;
-	gap: 16px;
+	gap: var(--espaco-8);
 }
 
 /* Botões de fim de formulário, em pilha e largura cheia (C04 · Ações, ERBQ1) */
 .dwhub-acoes-do-formulario {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: var(--espaco-4);
 }
 
 .dwhub-acoes-do-formulario .dwhub-botao {
@@ -1742,7 +1785,7 @@
 
 .dwhub-erro {
 	color: var(--danger);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-icone-tonal[data-tom="navy"] {
@@ -1752,18 +1795,18 @@
 
 /* Opções lado a lado, sem marca (C05 · Tipo do retorno, yeCwq) */
 .dwhub-opcoes[data-direcao="linha"] legend {
-	margin-bottom: 8px;
+	margin-bottom: var(--espaco-1);
 }
 
 .dwhub-opcoes-linha {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 }
 
 .dwhub-opcoes-linha .dwhub-opcao {
 	flex: 1;
 	justify-content: center;
-	gap: 8px;
+	gap: var(--espaco-1);
 	padding: 0;
 	color: var(--text-secondary);
 	font-weight: 700;
@@ -1774,20 +1817,20 @@
 }
 
 .dwhub-linha-acao[data-respiro="10"] {
-	padding-block: 10px;
+	padding-block: var(--espaco-2);
 }
 
 /* Interruptor 48×28 (C06 · Interruptor, HNyLz): trilho $green ligado, $border desligado */
 .dwhub-interruptor-linha {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 12px 20px;
+	padding: var(--espaco-4) var(--espaco-10);
 	cursor: pointer;
 }
 
 .dwhub-interruptor-linha strong {
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 .dwhub-interruptor-linha[data-desabilitado] {
@@ -1819,9 +1862,9 @@
 /* Carga da equipe (C06 · Itens, mzouV): avatar 34, nome e valor, trilho de 7 */
 .dwhub-carga {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 13px 20px;
+	padding: var(--espaco-5) var(--espaco-10);
 }
 
 .dwhub-carga-copy {
@@ -1834,10 +1877,10 @@
 
 .dwhub-carga-topo {
 	display: flex;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
@@ -1868,13 +1911,13 @@
 /* Aviso de carga (C06 · Aviso, MNTtC) */
 .dwhub-aviso-carga {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 16px;
+	padding: var(--espaco-8);
 	background: var(--warn-soft);
 	border-radius: var(--radius-card);
 	color: var(--warn);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -1888,7 +1931,7 @@
 	bottom: 24px;
 	left: 50%;
 	z-index: 20;
-	padding: 12px 18px;
+	padding: var(--espaco-4) var(--espaco-9);
 	background: var(--danger-soft);
 	border-radius: 12px;
 	transform: translateX(-50%);
@@ -1911,8 +1954,8 @@ button.dwhub-linha-acao:hover {
 
 /* C · Linha de lista (D5HeD): avatar, texto, tempo, selo e seta — a fila do dia da B01 */
 .dwhub-linha-acao[data-respiro="14"] {
-	gap: 14px;
-	padding: 14px 20px;
+	gap: var(--espaco-6);
+	padding: var(--espaco-6) var(--espaco-10);
 }
 
 .dwhub-linha-acao[data-respiro="14"] .dwhub-linha-acao-copy {
@@ -1920,7 +1963,7 @@ button.dwhub-linha-acao:hover {
 }
 
 .dwhub-linha-acao[data-respiro="14"] .dwhub-linha-acao-copy strong {
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 a.dwhub-linha-acao {
@@ -1940,9 +1983,9 @@ a.dwhub-linha-acao:hover {
 /* Área de texto com ícone (B03 · Motivo da liberação): o C · Campo esticado para 88 de altura */
 .dwhub-area-texto-caixa {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: flex-start;
-	padding: 14px 16px;
+	padding: var(--espaco-6) var(--espaco-8);
 	background: var(--surface);
 	border-radius: var(--radius-ctrl);
 	outline: 1px solid var(--border);
@@ -1963,7 +2006,9 @@ a.dwhub-linha-acao:hover {
 	padding: 0;
 	outline: 0;
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
+	/* o texto do C · Campo esticado não tem lineHeight no pen: vale a métrica da fonte, não o 1,5 da caixa simples */
+	line-height: normal;
 }
 
 /* Diálogo sobre uma lista (B03): o pen o põe mais alto que o da C07 */
@@ -1980,39 +2025,39 @@ a.dwhub-linha-acao:hover {
 /* A coluna AÇÕES da B02: dois links verdes lado a lado */
 .dwhub-tabela-acoes {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
 }
 
 /* Corpo do diálogo da B03: gap 18 e o texto corrido, sem o recuo do ícone da C07 */
 .dwhub-dialogo-corpo[data-respiro="18"] {
-	gap: 18px;
+	gap: var(--espaco-9);
 }
 
 .dwhub-dialogo-explicacao {
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	line-height: 1.55;
 }
 
 /* Botão de dentro de uma linha (B05 · Ações): mesma altura, raio menor e texto de 14 */
 .dwhub-botao[data-compacto] {
-	padding: 0 18px;
+	padding: 0 var(--espaco-9);
 	border-radius: 12px;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
 /* Regra em destaque no topo da tela (B05 · Regra, RraML) */
 .dwhub-regra {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 14px 18px;
+	padding: var(--espaco-6) var(--espaco-9);
 	background: var(--navy-soft);
 	border-radius: var(--radius-card);
 	color: var(--navy);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-regra svg {
@@ -2022,9 +2067,9 @@ a.dwhub-linha-acao:hover {
 /* Linha de interesse (B05): avatar 42, copy, quando, selo e os botões */
 .dwhub-linha-interesse {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 14px 20px;
+	padding: var(--espaco-6) var(--espaco-10);
 }
 
 .dwhub-linha-interesse .dwhub-avatar {
@@ -2040,18 +2085,18 @@ a.dwhub-linha-acao:hover {
 	gap: 3px;
 	min-width: 0;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-linha-interesse-copy strong {
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
 .dwhub-linha-interesse-acoes {
 	display: flex;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 }
 
@@ -2083,22 +2128,22 @@ button.dwhub-painel-acao {
 	gap: 2px;
 	min-width: 0;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: normal;
 }
 
 .dwhub-opcao-copy strong {
 	color: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
 /* Bloco informativo com título e detalhe no rodapé do diálogo (B06 · Google Agenda) */
 .dwhub-dialogo-aviso-duplo {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 14px;
+	padding: var(--espaco-6);
 	background: var(--bg);
 	border-radius: 12px;
 	outline: 1px solid var(--border-soft);
@@ -2117,7 +2162,7 @@ button.dwhub-painel-acao {
 /* Dois campos lado a lado dentro do diálogo (B06 · Data e hora) */
 .dwhub-dialogo-par {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 }
 
 .dwhub-dialogo-par > * {
@@ -2184,7 +2229,7 @@ button.dwhub-painel-acao {
 	gap: 6px;
 	align-items: center;
 	color: var(--green-dark);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 600;
 	text-decoration: none;
 	white-space: nowrap;
@@ -2199,7 +2244,7 @@ button.dwhub-painel-acao {
 /* Os dois botões no pé da coluna lateral (B07 · Ações): lado a lado, dividindo a largura */
 .dwhub-acoes-lado-a-lado {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 }
 
 .dwhub-acoes-lado-a-lado .dwhub-botao {
@@ -2211,9 +2256,9 @@ button.dwhub-painel-acao {
 /* Escolha de unidade (B07 · Corpo): rádio, copy e selo, e a linha escolhida em $green-soft */
 .dwhub-opcao-unidade {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 15px 20px;
+	padding: var(--espaco-7) var(--espaco-10);
 	cursor: pointer;
 }
 
@@ -2257,7 +2302,7 @@ button.dwhub-painel-acao {
 }
 
 .dwhub-dialogo-cabecalho[data-respiro="24"] {
-	padding: 24px 24px 20px;
+	padding: var(--espaco-12) var(--espaco-12) var(--espaco-10);
 }
 
 .dwhub-dialogo-cabecalho[data-respiro="24"] .dwhub-dialogo-copy {
@@ -2282,16 +2327,16 @@ button.dwhub-painel-acao {
 /* B12 · quem chegou antes */
 .dwhub-quem-ficou {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 16px;
+	padding: var(--espaco-8);
 	background: var(--bg);
 	border-radius: 12px;
 }
 
 .dwhub-dialogo-saida {
 	color: var(--text-primary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
@@ -2312,19 +2357,19 @@ button.dwhub-painel-acao {
 
 .dwhub-alternativa {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
-	padding: 14px 16px;
+	padding: var(--espaco-6) var(--espaco-8);
 }
 
 /* B08 · a pendência com o corretor: texto e o botão de anexar, largo */
 .dwhub-pendencia {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	padding: 20px;
+	gap: var(--espaco-4);
+	padding: var(--espaco-10);
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -2353,17 +2398,17 @@ button.dwhub-painel-acao {
 /* B09 · uma linha do checklist: ícone tonal, copy, selo e a ação */
 .dwhub-linha-documento {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 13px 20px;
+	padding: var(--espaco-5) var(--espaco-10);
 }
 
 /* B09 · o formulário de anexo */
 .dwhub-anexo-novo {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding: 20px;
+	gap: var(--espaco-8);
+	padding: var(--espaco-10);
 }
 
 .dwhub-anexo-novo .dwhub-botao {
@@ -2374,7 +2419,7 @@ button.dwhub-painel-acao {
 .dwhub-area-envio {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	justify-content: center;
 	height: 150px;
@@ -2397,15 +2442,20 @@ button.dwhub-painel-acao {
 
 .dwhub-area-envio span {
 	color: var(--text-secondary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 .dwhub-area-envio small {
 	color: var(--text-muted);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* B09 · o tipo cujo acesso expirou fica apagado, com fundo de $bg */
+/* B09: o título e o detalhe do documento ficam a 2 do outro (o B05 usa 3) */
+.dwhub-linha-documento .dwhub-linha-interesse-copy {
+	gap: 2px;
+}
+
 .dwhub-linha-documento[data-sem-acesso] {
 	background: var(--bg);
 }
@@ -2421,7 +2471,7 @@ button.dwhub-painel-acao {
 	display: grid;
 	flex: 1;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 16px;
+	gap: var(--espaco-8);
 	align-content: start;
 }
 
@@ -2445,14 +2495,14 @@ button.dwhub-painel-acao {
 .dwhub-cartao-conteudo {
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-	padding: 18px;
+	gap: var(--espaco-2);
+	padding: var(--espaco-9);
 }
 
 .dwhub-cartao-topo,
 .dwhub-cartao-rodape {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: center;
 }
 
@@ -2461,42 +2511,42 @@ button.dwhub-painel-acao {
 	flex: 1;
 	min-width: 0;
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
 .dwhub-cartao-conteudo p {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* G05 · Regras operacionais (RbIGx): linha de prazo e de interruptor, padding 13 20 */
 .dwhub-g05-linha {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 13px 20px;
+	padding: var(--espaco-5) var(--espaco-10);
 }
 
 .dwhub-g05-linha[data-interruptor] {
-	gap: 12px;
+	gap: var(--espaco-4);
 }
 
 /* G05 · Título da linha 15/700 (o da linha de ação padrão é 14) */
 .dwhub-g05-linha strong {
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 /* G05 · Valor: 130×48, padding 0 14, raio ctrl, contorno border; número 15/700, unidade 14 muted */
 .dwhub-g05-valor {
 	display: flex;
 	flex-shrink: 0;
-	gap: 8px;
+	gap: var(--espaco-1);
 	align-items: center;
 	justify-content: space-between;
 	width: 130px;
 	height: 48px;
-	padding: 0 14px;
+	padding: 0 var(--espaco-6);
 	background: var(--surface);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-ctrl);
@@ -2508,7 +2558,7 @@ button.dwhub-painel-acao {
 	padding: 0;
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	background: transparent;
 	border: 0;
@@ -2517,7 +2567,7 @@ button.dwhub-painel-acao {
 
 .dwhub-g05-valor span {
 	color: var(--text-muted);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-g05-valor:focus-within {
@@ -2547,8 +2597,8 @@ button.dwhub-painel-acao {
 
 /* G05 · Aviso: padding 16, gap 12, raio card, texto 14 com 1.5 */
 .dwhub-aviso[data-g05] {
-	gap: 12px;
-	padding: 16px;
+	gap: var(--espaco-4);
+	padding: var(--espaco-8);
 	border-radius: var(--radius-card);
 	line-height: 1.5;
 }
@@ -2573,10 +2623,10 @@ button.dwhub-painel-acao {
 /* A16 · Histórico do atendimento (Itens): marca de 22, rótulo e data à direita */
 .dwhub-historico-item {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: flex-start;
-	padding: 10px 20px;
-	font-size: 14px;
+	padding: var(--espaco-2) var(--espaco-10);
+	font-size: var(--texto-3);
 }
 
 .dwhub-historico-marca {
@@ -2650,14 +2700,14 @@ button.dwhub-painel-acao {
 .dwhub-pedido-corpo {
 	display: flex;
 	flex-direction: column;
-	gap: 18px;
-	padding: 24px;
+	gap: var(--espaco-9);
+	padding: var(--espaco-12);
 }
 
 .dwhub-pedido-corpo > p:first-child {
 	margin: 0;
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 	line-height: 1.55;
 	white-space: pre-line;
 }
@@ -2674,12 +2724,12 @@ button.dwhub-painel-acao {
 
 .dwhub-copia .dwhub-pedido-corpo > p:first-child {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 .dwhub-copia-acao {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: center;
 	align-self: flex-start;
 }
@@ -2687,7 +2737,7 @@ button.dwhub-painel-acao {
 /* A16.10 · o aviso do "Gerar de novo", no estilo do "link de 72 horas" */
 .dwhub-copia-acao > span {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
 
 /* A16.10 · a linha de cada link: o prazo em peso normal, e o "Copiar" à direita */
@@ -2725,7 +2775,7 @@ button.dwhub-painel-acao {
 .dwhub-sugestoes {
 	display: flex;
 	flex-direction: column;
-	margin: 8px 0 0;
+	margin: var(--espaco-1) 0 0;
 	padding: 0;
 	list-style: none;
 	border: 1px solid var(--border-soft);
@@ -2734,10 +2784,10 @@ button.dwhub-painel-acao {
 
 .dwhub-sugestoes button {
 	width: 100%;
-	padding: 10px 16px;
+	padding: var(--espaco-2) var(--espaco-8);
 	color: var(--text-primary);
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--texto-3);
 	text-align: left;
 	background: transparent;
 	border: 0;
@@ -2754,14 +2804,14 @@ button.dwhub-painel-acao {
 
 /* G04 · Linha de alerta (ANxCt, Wn7NV): padding 13/20 e gap 14 — um ponto a mais que a do C06. */
 .dwhub-interruptor-linha[data-respiro="13"] {
-	gap: 14px;
-	padding: 13px 20px;
+	gap: var(--espaco-6);
+	padding: var(--espaco-5) var(--espaco-10);
 }
 
 /* G04 · Opções da frequência (l38Mzv): padding 20, gap 10, cada opção com 64 (título e detalhe). */
 .dwhub-opcoes[data-respiro="20"] {
-	gap: 10px;
-	padding: 20px;
+	gap: var(--espaco-2);
+	padding: var(--espaco-10);
 }
 
 .dwhub-opcoes[data-respiro="20"] .dwhub-opcao {
@@ -2770,13 +2820,13 @@ button.dwhub-painel-acao {
 
 /* G04 · Regra (InPpX): padding 16. */
 .dwhub-regra[data-respiro="16"] {
-	padding: 16px;
+	padding: var(--espaco-8);
 }
 
 /* Cabeçalho da B08/B09 sem telefone: o texto da spec no lugar do botão de WhatsApp. */
 .dwhub-sem-telefone {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	white-space: nowrap;
 }
 

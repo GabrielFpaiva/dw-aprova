@@ -20,8 +20,10 @@ const SITUACAO: Record<SituacaoEmpreendimento, { rotulo: string; tom: TomSelo }>
 export interface EmpreendimentoNoEstoque {
 	id: string
 	nome: string
-	/** Para onde o nome leva (as unidades, A10). */
+	/** Para onde a capa leva (as unidades, A10). */
 	href?: string
+	/** A primeira imagem da galeria, assinada; sem ela, a capa é o ícone do prédio. */
+	capa?: string | null
 	unidades: number
 	disponiveis: number
 	emNegociacao: number
@@ -112,13 +114,18 @@ export function Imoveis(props: ImoveisProps) {
 					linhas={props.empreendimentos.map(e => ({
 						id: e.id,
 						celulas: [
-							e.href ? (
-								<a key="nome" className="dwhub-celula-link" href={e.href}>
-									{e.nome}
-								</a>
-							) : (
-								e.nome
-							),
+							<span key="nome" className="dwhub-empreendimento">
+								{e.href ? (
+									<a className="dwhub-capa-mini" href={e.href} aria-label={`Abrir ${e.nome}`}>
+										<Capa src={e.capa} />
+									</a>
+								) : (
+									<span className="dwhub-capa-mini">
+										<Capa src={e.capa} />
+									</span>
+								)}
+								{e.nome}
+							</span>,
 							String(e.unidades),
 							String(e.disponiveis),
 							String(e.emNegociacao),
@@ -152,4 +159,8 @@ export function Imoveis(props: ImoveisProps) {
 			</Painel>
 		</TelaHub>
 	)
+}
+
+function Capa({ src }: { src?: string | null }) {
+	return src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <Building2 size={18} />
 }

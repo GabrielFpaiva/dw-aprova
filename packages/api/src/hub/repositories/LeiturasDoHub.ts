@@ -231,6 +231,8 @@ export interface EstoqueLido {
 		vendidas: number
 		bloqueadas: number
 		publicado: boolean
+		/** As chaves cruas da galeria; quem assina a capa é o usecase, que tem o storage. */
+		galeria: string[]
 	}[]
 	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
 }
@@ -435,6 +437,8 @@ export interface ClienteDoCorretorLido {
 	etapa: EtapaDoCliente
 	/** Completo: é a carteira dele (WhatsApp). */
 	telefone: string | null
+	/** A negociação que decide a etapa, para o selo abrir a B08; null sem ela ou se é de outro corretor. */
+	negociacaoId: string | null
 }
 
 export interface CarteiraDoCorretorLida {

@@ -1,12 +1,13 @@
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
 import type { ApplicationErrors, DomainErrors } from '@estoque/errors'
+import { assinarGaleria, chavesDaGaleria, galeriaKey } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoStorage, validarChave } from '@shared/storage'
+import { DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -22,21 +23,6 @@ const endereco = z.object({
 	uf: z.string().length(2),
 	cep: z.string().regex(/^\d{5}-?\d{3}$/),
 })
-const galeriaKey = z
-	.string()
-	.min(1)
-	.regex(/^galeria\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$/)
-	.refine(
-		value => {
-			try {
-				validarChave(value)
-				return true
-			} catch {
-				return false
-			}
-		},
-		{ message: 'chave de galeria inválida' },
-	)
 const empreendimentoInput = {
 	nome: z.string().trim().min(1).max(160),
 	endereco,
@@ -87,21 +73,8 @@ const viewEmpreendimento = async (e: Empreendimento, storage: DocumentoStorage) 
 	endereco: e.endereco,
 	descricao: e.descricao,
 	caracteristicas: e.caracteristicas,
-	galeria: (
-		await Promise.all(
-			e.galeria
-				.filter(path => galeriaKey.safeParse(path).success)
-				.map(async path => {
-					try {
-						return (await storage.signedDownloadUrl(path, 3600)).url
-					} catch (error) {
-						if (error instanceof BaseError && error.code === 'ARQUIVO_NAO_ENCONTRADO') return null
-						throw error
-					}
-				}),
-		)
-	).filter((url): url is string => url !== null),
-	galeriaChaves: e.galeria.filter(path => galeriaKey.safeParse(path).success),
+	galeria: await assinarGaleria(e.galeria, storage),
+	galeriaChaves: chavesDaGaleria(e.galeria),
 	publicado: e.publicado,
 })
 

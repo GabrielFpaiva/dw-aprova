@@ -21,6 +21,7 @@ interface CarteiraLida {
 		atualizadoEm: Date
 		etapa: EtapaDoCliente
 		telefone: string | null
+		negociacaoId: string | null
 	}[]
 }
 
@@ -55,6 +56,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 			correspondente: c.correspondente,
 			atualizado: tempoDesde(c.atualizadoEm, agora),
 			etapa: c.etapa,
+			negociacaoHref: c.negociacaoId ? `/dwhub/negociacoes/${c.negociacaoId}` : undefined,
 			telefone: c.telefone,
 		}))
 
