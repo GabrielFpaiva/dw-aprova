@@ -221,29 +221,16 @@ function ConteudoDoVisualizador(props: {
 }) {
 	const { arquivo } = props
 	if (arquivo?.estado === 'pronto' && arquivo.como === 'pdf') {
-		return <iframe className="dwhub-visualizador-pdf" src={arquivo.url} title={props.nomeArquivo} />
+		// `toolbar=0` tira a barra (e o botão de salvar) do leitor no Chrome e no Edge; o Firefox e o
+		// Safari ignoram. É mitigação: o arquivo aberto aqui não tem carimbo (risco aceito na PR #102).
+		return (
+			<iframe className="dwhub-visualizador-pdf" src={`${arquivo.url}#toolbar=0`} title={props.nomeArquivo} />
+		)
 	}
 	if (arquivo?.estado === 'pronto') {
-		return (
-			<div className="dwhub-visualizador-pagina dwhub-visualizador-rolagem">
-				<img
-					className="dwhub-visualizador-imagem"
-					src={arquivo.url}
-					alt={props.nomeArquivo}
-					style={{ width: `${props.zoom * 100}%`, transform: `rotate(${props.graus}deg)` }}
-				/>
-			</div>
-		)
+		return <ImagemNoVisualizador key={arquivo.url} url={arquivo.url} {...props} />
 	}
-	if (arquivo?.estado === 'erro') {
-		return (
-			<div className="dwhub-visualizador-pagina">
-				<p className="dwhub-visualizador-aviso" role="alert">
-					{arquivo.mensagem}
-				</p>
-			</div>
-		)
-	}
+	if (arquivo?.estado === 'erro') return <AvisoNoVisualizador mensagem={arquivo.mensagem} />
 	// Sem arquivo ou carregando: a folha esquemática do pen.
 	return (
 		<div className="dwhub-visualizador-pagina" aria-hidden aria-busy={arquivo?.estado === 'carregando'}>
@@ -255,6 +242,36 @@ function ConteudoDoVisualizador(props: {
 				<span style={{ width: 240 }} />
 				<span style={{ width: 300 }} />
 			</div>
+		</div>
+	)
+}
+
+/**
+ * O tipo que a API diz pode mentir: a confirmação do anexo só olha os metadados do storage. Se o
+ * navegador não decodificar os bytes, a tela diz isso em vez de mostrar uma imagem quebrada.
+ */
+function ImagemNoVisualizador(props: { url: string; nomeArquivo: string; zoom: number; graus: number }) {
+	const [falhou, setFalhou] = useState(false)
+	if (falhou) return <AvisoNoVisualizador mensagem="Não foi possível mostrar este arquivo. Baixe para ver." />
+	return (
+		<div className="dwhub-visualizador-pagina dwhub-visualizador-rolagem">
+			<img
+				className="dwhub-visualizador-imagem"
+				src={props.url}
+				alt={props.nomeArquivo}
+				onError={() => setFalhou(true)}
+				style={{ width: `${props.zoom * 100}%`, transform: `rotate(${props.graus}deg)` }}
+			/>
+		</div>
+	)
+}
+
+function AvisoNoVisualizador({ mensagem }: { mensagem: string }) {
+	return (
+		<div className="dwhub-visualizador-pagina">
+			<p className="dwhub-visualizador-aviso" role="alert">
+				{mensagem}
+			</p>
 		</div>
 	)
 }
