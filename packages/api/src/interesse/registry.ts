@@ -1,12 +1,19 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DrizzleInteresseRepository, InteresseRepository, MockInteresseRepository } from './repositories'
-import { AvancarInteresse, EncerrarInteresse, ListarInteresses, RegistrarInteresse } from './usecases'
+import {
+	AvancarInteresse,
+	EncerrarInteresse,
+	ListarInteresses,
+	RegistrarInteresse,
+	RegistrarInteresseDoCorretor,
+} from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AvancarInteresse, instance: AvancarInteresse },
 	{ token: EncerrarInteresse, instance: EncerrarInteresse },
 	{ token: ListarInteresses, instance: ListarInteresses },
 	{ token: RegistrarInteresse, instance: RegistrarInteresse },
+	{ token: RegistrarInteresseDoCorretor, instance: RegistrarInteresseDoCorretor },
 ]
 
 /**
