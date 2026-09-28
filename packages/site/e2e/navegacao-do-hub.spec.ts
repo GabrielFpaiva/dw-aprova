@@ -117,8 +117,18 @@ test.describe('Corretor no estoque', () => {
 		await page.goto(`/dwhub/imoveis/${EMPREENDIMENTO}`)
 		await expect(page.getByText('T2 · 704')).toBeVisible()
 
-		for (const rotulo of ['Editar', 'Ocultar do app', 'Nova unidade', 'Bloquear', 'Desbloquear'])
+		for (const rotulo of [
+			'Editar',
+			'Ocultar do app',
+			'Publicar no app',
+			'Nova unidade',
+			'Bloquear',
+			'Desbloquear',
+		])
 			await expect(page.getByRole('button', { name: rotulo, exact: true })).toHaveCount(0)
+		// o nome da unidade leva à edição, que é só do Dono
+		await expect(page.getByRole('button', { name: 'T2 · 704' })).toHaveCount(0)
+		await expect(page.getByRole('link', { name: 'T2 · 704' })).toHaveCount(0)
 	})
 
 	test('o seletor troca de empreendimento e a lista recarrega', async ({ page }) => {

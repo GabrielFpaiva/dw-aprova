@@ -1849,6 +1849,83 @@ a.dwhub-capa-mini:focus-visible {
 	font-size: var(--texto-3);
 }
 
+/* Galeria do cadastro de empreendimento (sem nó no pen; segue a C · Campo e a capa da A09) */
+.dwhub-galeria {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: var(--espaco-4);
+	padding: var(--espaco-10);
+}
+
+.dwhub-galeria-item,
+.dwhub-galeria-adicionar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 4 / 3;
+	margin: 0;
+	overflow: hidden;
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-galeria-item {
+	background: var(--navy-soft);
+}
+
+.dwhub-galeria-item img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.dwhub-galeria-sem-previa {
+	color: var(--text-muted);
+	font-size: var(--texto-3);
+}
+
+.dwhub-galeria-remover {
+	position: absolute;
+	top: var(--espaco-2);
+	right: var(--espaco-2);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: none;
+	border-radius: 50%;
+	background: var(--surface);
+	color: var(--danger);
+	cursor: pointer;
+}
+
+.dwhub-galeria-adicionar {
+	flex-direction: column;
+	gap: var(--espaco-2);
+	outline: 1px dashed var(--border);
+	outline-offset: -1px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	cursor: pointer;
+}
+
+.dwhub-galeria-adicionar:focus-within {
+	outline: 2px solid var(--navy);
+}
+
+.dwhub-galeria-adicionar[data-desabilitado] {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.dwhub-galeria-adicionar input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+
 .dwhub-icone-tonal[data-tom="navy"] {
 	background: var(--navy-soft);
 	color: var(--navy);

@@ -60,6 +60,8 @@ export interface ImoveisProps {
 	empreendimentos: EmpreendimentoNoEstoque[]
 	bloqueadas: UnidadeBloqueada[]
 	aoLiberar?: (id: string) => void
+	/** Sem ela (a story), o botão da navbar sai desligado. */
+	aoNovoEmpreendimento?: () => void
 }
 
 /** A09 · Admin — imóveis (P3K8d). */
@@ -71,11 +73,9 @@ export function Imoveis(props: ImoveisProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: {
-					rotulo: 'Novo empreendimento',
-					icone: Building2,
-					aoClicar: pendente('cadastrar-empreendimento'),
-				},
+				acao: props.aoNovoEmpreendimento
+					? { rotulo: 'Novo empreendimento', icone: Building2, aoClicar: props.aoNovoEmpreendimento }
+					: { rotulo: 'Novo empreendimento', icone: Building2, desabilitado: true },
 			}}
 		>
 			<Cabecalho

@@ -11,6 +11,7 @@ export default meta
 export const Padrao: StoryObj<typeof Imoveis> = {
 	parameters: { fidelity: { pen: 'P3K8d', kind: 'screens' } },
 	args: {
+		aoNovoEmpreendimento: () => {},
 		iniciais: 'GF',
 		filtroSituacao: 'Todas as situações',
 		disponiveis: { valor: 123, detalhe: '46% do estoque' },
