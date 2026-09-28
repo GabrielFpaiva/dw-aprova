@@ -114,7 +114,7 @@ describe('financiamento · o PDF da simulação', () => {
 			expect(r).toEqual({
 				campos: { valorUnidade: valores.valorUnidade },
 				naoEncontrados: ['valorAvaliacao'],
-				total: 32,
+				total: 31,
 			})
 			expect(leitor.lidos).toHaveLength(1)
 			expect(await ss.listarDoProcesso(processoId)).toHaveLength(0)

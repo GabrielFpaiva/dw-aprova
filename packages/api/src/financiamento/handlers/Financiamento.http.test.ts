@@ -106,11 +106,11 @@ describe('financiamento · HTTP e permissões', () => {
 		const id = await abrir()
 		const resposta = await chamar(`/processos-caixa/${id}/simulacoes`, {
 			...simulacaoComPdf(env.bed, id),
-			proponentes: [{ nascimento: '1990-01-01', renda: '-5.00', participacaoPct: '100' }],
+			cotaMaximaPct: '101',
 		})
 		expect(resposta).toEqual({
 			status: 422,
-			body: { error: 'SIMULACAO_INVALIDA', campo: 'proponentes.0.renda' },
+			body: { error: 'SIMULACAO_INVALIDA', campo: 'cotaMaximaPct' },
 		})
 		expect(
 			(

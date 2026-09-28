@@ -10,14 +10,15 @@ import type { CamposLidos, ItemDeTexto, LeituraDaSimulacao } from './LeitorDeSim
  *   depois (rótulo até x≈160 e valor em x≈164; na coluna da direita, 433 e 437);
  * - rótulo e valor na mesma linha (y ± 4). Rótulo que quebra linha vira dois itens com o valor no
  *   meio ("Valor do" / "Financiamento/Empréstimo:");
- * - os proponentes numa tabela, e as sete perguntas no fim, cada resposta num item "Sim" ou "Não".
+ * - as sete perguntas no fim, cada resposta num item "Sim" ou "Não". A tabela de proponentes do PDF
+ *   não é lida: o Hub não guarda proponentes (spec 2026-09-28-simulacao-campos-opcionais).
  *
  * Os formatos não são uniformes: dinheiro `R$ 1.234,56` (a 1ª prestação vem sem "R$"), percentual
- * com vírgula e casas variáveis, participação com ponto, juros com ponto ("TR + 4.0000% a.a.").
+ * com vírgula e casas variáveis, juros com ponto ("TR + 4.0000% a.a.").
  */
 
 type Formato = 'dinheiro' | 'percentual' | 'meses' | 'data' | 'texto'
-type Escalar = Exclude<keyof ValoresSimulacao, 'proponentes' | 'perguntas'>
+type Escalar = Exclude<keyof ValoresSimulacao, 'perguntas'>
 
 interface Campo {
 	chave: Escalar
@@ -111,7 +112,7 @@ const CAMPOS: Campo[] = [
 
 /**
  * Rótulos que existem no PDF e não são lidos: "Valor do Imóvel" é ambíguo entre avaliação e
- * compra e venda, e "Data de Nascimento" repete a tabela de proponentes. Entram na lista para os
+ * compra e venda, e "Data de Nascimento" é da tabela de proponentes, que o Hub não lê. Entram na lista para os
  * itens deles não serem tomados por valor de outro rótulo.
  */
 const IGNORADOS = ['Valor do Imóvel', 'Data de Nascimento']
@@ -127,8 +128,8 @@ const PERGUNTA: Record<keyof PerguntasDaSimulacao, string> = {
 	loteAlienado: 'o lote onde a construção',
 }
 
-/** O "Y" de "Lido: X de Y campos" na C04: os escalares, a lista de proponentes e as sete perguntas. */
-export const TOTAL_DE_CAMPOS = CAMPOS.length + 1 + PERGUNTAS.length
+/** O "Y" de "Lido: X de Y campos" na C04: os escalares e as sete perguntas. */
+export const TOTAL_DE_CAMPOS = CAMPOS.length + PERGUNTAS.length
 
 const TITULO = 'simulação - simula operação imobiliária'
 const RESULTADO = 'resultado da simulação'
@@ -316,31 +317,6 @@ function converter(texto: string, formato: Formato): string | number | undefined
 	}
 }
 
-function proponentesDe(itens: readonly ItemDeTexto[]): ValoresSimulacao['proponentes'] | undefined {
-	const mesmaLinha = (a: ItemDeTexto, b: ItemDeTexto) => Math.abs(a.y - b.y) <= 2
-	const cabecalho = itens.find(
-		i =>
-			normal(i.str) === 'data de nascimento' &&
-			itens.some(o => normal(o.str) === 'renda individual' && mesmaLinha(o, i)),
-	)
-	if (!cabecalho) return undefined
-	const fim = itens.find(i => /item\(ns\) encontrado\(s\)/i.test(i.str) && i.y < cabecalho.y)
-	const abaixo = itens.filter(i => i.y < cabecalho.y - 2 && (!fim || i.y > fim.y + 2))
-	const linhas = [...new Set(abaixo.map(i => Math.round(i.y)))].sort((a, b) => b - a)
-	const lidos: ValoresSimulacao['proponentes'] = []
-	for (const y of linhas) {
-		const textos = abaixo.filter(i => Math.abs(i.y - y) <= 2).map(i => i.str.trim())
-		const nascimento = textos.map(t => converter(t, 'data')).find(Boolean) as string | undefined
-		const renda = textos.map(t => converter(t, 'dinheiro')).find(Boolean) as string | undefined
-		const participacaoPct = textos.map(t => converter(t, 'percentual')).find(Boolean) as string | undefined
-		if (!nascimento && !renda && !participacaoPct) continue
-		// Linha pela metade é leitura errada, não proponente: o correspondente completa à mão.
-		if (!nascimento || !renda || !participacaoPct) return undefined
-		lidos.push({ nascimento, renda, participacaoPct })
-	}
-	return lidos.length ? lidos : undefined
-}
-
 function perguntasDe(itens: readonly ItemDeTexto[]): Partial<PerguntasDaSimulacao> {
 	const ancoras = PERGUNTAS.map(p => ({
 		p,
@@ -391,10 +367,6 @@ export function lerItens(originais: readonly ItemDeTexto[]): LeituraDaSimulacao 
 		if (achado) (campos as Record<string, unknown>)[c.chave] = achado.valor
 		else naoEncontrados.push(c.chave)
 	}
-
-	const proponentes = proponentesDe(itens)
-	if (proponentes) campos.proponentes = proponentes
-	else naoEncontrados.push('proponentes')
 
 	const perguntas = perguntasDe(itens)
 	campos.perguntas = perguntas

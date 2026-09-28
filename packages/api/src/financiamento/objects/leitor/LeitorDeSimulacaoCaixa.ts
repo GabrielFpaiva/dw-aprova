@@ -15,7 +15,7 @@ export type CamposLidos = Partial<Omit<ValoresSimulacao, 'perguntas'>> & {
 
 export interface LeituraDaSimulacao {
 	campos: CamposLidos
-	/** As chaves sem valor: `'valorAvaliacao'`, `'proponentes'`, `'perguntas.servidorPublico'`. */
+	/** As chaves sem valor: `'valorAvaliacao'`, `'jurosNominais'`, `'perguntas.servidorPublico'`. */
 	naoEncontrados: string[]
 }
 
@@ -24,8 +24,8 @@ export interface LeituraDaSimulacao {
  * para o correspondente conferir na C04. Não grava nada: quem grava é o `RegistrarSimulacao`, com
  * o que o correspondente conferiu.
  *
- * ⚠️ **O PDF não identifica o cliente.** Ele não tem nome nem CPF — só nascimento e renda dos
- * proponentes — e o nome aparece apenas no nome do arquivo. Nada do que esta leitura devolve diz
+ * ⚠️ **O PDF não identifica o cliente.** Ele não tem nome nem CPF, e o nome aparece apenas no
+ * nome do arquivo. Nada do que esta leitura devolve diz
  * de quem é a simulação: o cliente é sempre o do processo em que o arquivo subiu. Não "melhore"
  * isto lendo o nome do arquivo.
  */
