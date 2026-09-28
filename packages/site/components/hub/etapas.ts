@@ -23,7 +23,7 @@ export const ETAPA_CLIENTE: Record<EtapaCliente, { rotulo: string; tom: TomSelo 
 	UNIDADE_ESCOLHIDA: { rotulo: 'Escolheu a unidade', tom: 'info' },
 	NEGOCIACAO_INICIADA: { rotulo: 'Negociação iniciada', tom: 'info' },
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
-	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
 }
@@ -52,7 +52,7 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 	SIMULACAO: { rotulo: 'Simulação', tom: 'info' },
 	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'warn' },
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
-	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
 	CANCELAMENTO_SOLICITADO: { rotulo: 'Cancelamento solicitado', tom: 'danger' },
@@ -64,13 +64,21 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 /**
  * O rótulo da etapa no cabeçalho de uma tela de detalhe (A04, A06, B08). O pen escreve o nome curto
  * nas listas (A03, A05, B04: "Financiamento") e o longo no cabeçalho, onde há espaço ("Financiamento
- * em andamento"). O tom é o mesmo; só o texto do financiamento muda.
+ * em andamento"). O tom é o mesmo; só o texto muda. "Não conforme" é o curto de "Não está em
+ * conformidade" (teste de 28/09: o longo cortava a coluna).
  */
 export function rotuloNoCabecalho(
 	chave: string,
 	selo: { rotulo: string; tom: TomSelo },
 ): { rotulo: string; tom: TomSelo } {
-	return chave === 'FINANCIAMENTO' ? { ...selo, rotulo: 'Financiamento em andamento' } : selo
+	const longo = NO_CABECALHO[chave]
+	return longo ? { ...selo, rotulo: longo } : selo
+}
+
+/** Os nomes que não cabem na coluna de etapa das listas e vêm por extenso no cabeçalho. */
+const NO_CABECALHO: Record<string, string> = {
+	FINANCIAMENTO: 'Financiamento em andamento',
+	INCONFORME: 'Não está em conformidade',
 }
 
 /**
@@ -95,7 +103,7 @@ export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSel
 	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'warn' },
 	DOCUMENTACAO_ENVIADA: { rotulo: 'Enviado', tom: 'info' },
 	EM_ANALISE: { rotulo: 'Em análise', tom: 'info' },
-	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },

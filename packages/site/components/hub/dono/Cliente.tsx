@@ -86,7 +86,7 @@ export function Cliente(props: ClienteProps) {
 						variante="primario"
 						icone={Handshake}
 						desabilitado={!props.aoAbrirNegociacao}
-						dica={props.aoAbrirNegociacao ? undefined : 'O cliente ainda não escolheu a unidade'}
+						dica={props.aoAbrirNegociacao ? undefined : 'O cliente já tem negociação aberta'}
 						aoClicar={props.aoAbrirNegociacao}
 					>
 						Abrir negociação

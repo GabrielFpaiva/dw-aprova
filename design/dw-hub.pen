@@ -2760,7 +2760,7 @@
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Não está em conformidade",
+                              "content": "Não conforme",
                               "fill": "$danger"
                             }
                           }
@@ -5762,14 +5762,14 @@
                           "id": "uls5w",
                           "type": "ref",
                           "ref": "uOouB",
-                          "name": "Não está em conformidade",
+                          "name": "Não conforme",
                           "fill": "$danger-soft",
                           "descendants": {
                             "qdCQD": {
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Não está em conformidade",
+                              "content": "Não conforme",
                               "fill": "$danger"
                             }
                           }
@@ -24606,14 +24606,14 @@
                           "id": "fnq7t",
                           "type": "ref",
                           "ref": "uOouB",
-                          "name": "Não está em conformidade",
+                          "name": "Não conforme",
                           "fill": "$danger-soft",
                           "descendants": {
                             "qdCQD": {
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Não está em conformidade",
+                              "content": "Não conforme",
                               "fill": "$danger"
                             }
                           }
@@ -97624,7 +97624,7 @@
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Não está em conformidade",
+                              "content": "Não conforme",
                               "fill": "$danger"
                             }
                           }

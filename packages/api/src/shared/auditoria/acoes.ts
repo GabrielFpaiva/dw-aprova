@@ -38,6 +38,7 @@ export const DADOS_POR_ACAO = {
 	// interesse
 	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	registrar_interesse_do_corretor: z.object({ unidadeId: z.string(), estado: z.string() }),
+	abrir_negociacao_direta: z.object({ unidadeId: z.string(), estado: z.string() }),
 	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
 	// negociação

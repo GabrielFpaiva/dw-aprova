@@ -112,6 +112,45 @@ describe('hub · A04 cliente, jornada única', () => {
 		return ana
 	}
 
+	/** Review do Codex na #97: a negociação aberta direto pula contato e visita, e eles não viram "feito". */
+	it('negociação aberta direto do cliente: contato e visita pulados ficam em aberto', async () => {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const u = await criarUnidade(emp.id, { bloco: 'T2', numero: '705', estado: 'EM_NEGOCIACAO' })
+		const bia = await criarCliente({ nome: 'Bia Souza', corretorId: CORRETOR_ID, createdAt: em('12') })
+		const i = await criarInteresse({
+			clienteId: bia.id,
+			unidadeId: u.id,
+			estado: 'CONVERTIDO',
+			createdAt: em('12'),
+		})
+		await criarEvento({
+			acao: 'abrir_negociacao_direta',
+			clienteId: bia.id,
+			dados: { unidadeId: u.id, estado: 'UNIDADE_ESCOLHIDA' },
+			em: em('12'),
+		})
+		await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: u.id,
+			corretorId: CORRETOR_ID,
+			interesseId: i.id,
+			createdAt: em('12'),
+		})
+
+		const { jornada } = await ler(bia.id)
+
+		expect(jornada.map(p => [p.passo, p.estado])).toEqual([
+			['INTERESSE_RECEBIDO', 'feito'],
+			['CONTATO_REALIZADO', 'futuro'],
+			['VISITA_AGENDADA', 'futuro'],
+			['UNIDADE_ESCOLHIDA', 'feito'],
+			['NEGOCIACAO_INICIADA', 'atual'],
+			['FINANCIAMENTO', 'futuro'],
+			['CONTRATO_ASSINADO', 'futuro'],
+			['IMOVEL_ENTREGUE', 'futuro'],
+		])
+	})
+
 	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {
 		const ana = await semearAna()
 
