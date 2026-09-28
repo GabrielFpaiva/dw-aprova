@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleCheck, FileSignature, Handshake, Paperclip, Plus, Send, Wrench } from 'lucide-react'
+import { CircleCheck, FileSignature, Handshake, Paperclip, Send, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
@@ -104,19 +104,8 @@ export function ClienteConectada({
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
-		...(doCorretor
-			? {
-					...NAVBAR_DO_CORRETOR,
-					// Lacuna 3: o cliente do Hub não tem o app, então o interesse sai daqui.
-					acao: {
-						rotulo: 'Registrar interesse',
-						icone: Plus,
-						aoClicar: () => {
-							window.location.href = `/dwhub/imoveis?cliente=${id}`
-						},
-					},
-				}
-			: NAVBAR_DO_DONO),
+		// Sem o verde da navbar, como na tela pronta: a ação do cliente fica no card do próximo passo.
+		...(doCorretor ? NAVBAR_DO_CORRETOR : NAVBAR_DO_DONO),
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
