@@ -354,7 +354,10 @@ export async function processoDoCorrespondente(
 				ultimoRetornoEm: retornos[0]?.recebidoEm ?? null,
 			},
 		},
-		acoes: [...(ACOES_DA_ETAPA[p.etapa] ?? [])],
+		// Reenviar espera o corretor terminar as correções que são dele.
+		acoes: (ACOES_DA_ETAPA[p.etapa] ?? []).filter(
+			acao => acao !== 'REENVIAR' || !retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+		),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,
 		retornos,

@@ -269,7 +269,8 @@ describe('financiamento · HTTP e permissões', () => {
 			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
 			RegistrarRetorno: [Papel.CORRESPONDENTE],
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			RegistrarContratoAssinado: [Papel.CORRETOR, Papel.CORRESPONDENTE],
+			RegistrarContratoAssinado: [Papel.CORRETOR],
+			RegistrarAceiteDaSimulacao: [Papel.CORRETOR],
 			ListarProcessos: [Papel.CORRESPONDENTE, Papel.DONO],
 			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Dono lê tudo. */
 			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],

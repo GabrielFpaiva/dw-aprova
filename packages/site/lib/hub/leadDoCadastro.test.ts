@@ -17,4 +17,9 @@ describe('ofereceAbrirLead', () => {
 	it('não oferece ao bloqueado: o lead já nasceu com o cadastro', () => {
 		expect(ofereceAbrirLead('BLOQUEADO')).toBe(false)
 	})
+
+	/** O `AbrirLead` é só do corretor: o Dono cadastra, e o cliente segue com o corretor que o recebeu. */
+	it('não oferece ao Dono, nem com o bureau desligado', () => {
+		expect(ofereceAbrirLead(null, true)).toBe(false)
+	})
 })

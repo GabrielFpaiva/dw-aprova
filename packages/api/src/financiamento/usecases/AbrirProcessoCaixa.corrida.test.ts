@@ -128,6 +128,18 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			para: EtapaNegociacao.CONTRATO_ASSINADO,
 		})
 	})
+	/** A assinatura é comercial (fluxo do correspondente, item 13): o correspondente marca a conformidade, não o contrato. */
+	it('o correspondente não registra o contrato', async () => {
+		const id = await analisar()
+		await retorno(id, 'CONFORMIDADE')
+
+		const erro = await erroDe(
+			env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, correspondente),
+		)
+
+		expect(erro.message).toContain('NAO_AUTORIZADO')
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
 	it('o corretor de outra carteira não registra o contrato', async () => {
 		const id = await analisar()
 		await retorno(id, 'CONFORMIDADE')
@@ -150,9 +162,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(
 			(
 				await erroDe(
-					env.bed
-						.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado)
-						.execute({ id }, correspondente),
+					env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor),
 				)
 			).message,
 		).toContain('TRANSICAO_DE_UNIDADE_INVALIDA')
@@ -204,14 +214,14 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')[0]?.reason.code).toBe(
 			'PENDENCIA_JA_RESOLVIDA',
 		)
-		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
 	})
 	it('inconformidades simultâneas não se perdem, nem resoluções diferentes deixam INCONFORME vazio', async () => {
 		const id = await analisar()
 		const rs = await Promise.all([retorno(id, 'INCONFORMIDADE', true), retorno(id, 'INCONFORMIDADE', true)])
 		const resolver = env.bed.resolve<ResolverPendencia>(ResolverPendencia)
 		await Promise.all(rs.map(r => resolver.execute({ id, retornoId: r.id }, correspondente)))
-		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
 		const rows = await db.select().from(retornoCaixa).where(eq(retornoCaixa.processoId, id))
 		expect(rows).toHaveLength(2)
 		expect(rows.every(r => r.resolvidoEm !== null)).toBe(true)

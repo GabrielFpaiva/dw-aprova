@@ -2,6 +2,8 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { negociacao as negociacaoTabela, retornoCaixa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -13,6 +15,7 @@ import {
 	criarEmpreendimento,
 	criarNegociacao,
 	criarProcesso,
+	criarRetorno,
 	criarSimulacao,
 	criarUnidade,
 	diasAtras,
@@ -21,6 +24,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -193,6 +197,62 @@ describe('hub · B08 negociação do corretor', () => {
 
 		expect(lida.etapa).toBe('FINANCIAMENTO_EM_ANDAMENTO')
 		expect(lida.telefone).toBe('83999994821')
+	})
+
+	/** É do processo em conformidade que o corretor registra o contrato: ele segue no painel até lá. */
+	it('o processo em conformidade aparece até o contrato, e some depois dele', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'CONFORME',
+			encerradoEm: new Date(),
+		})
+
+		expect((await ler(negociacao.id)).financiamento).toMatchObject({
+			processoId: processo.id,
+			etapa: 'CONFORME',
+		})
+
+		await db
+			.update(negociacaoTabela)
+			.set({ etapa: 'CONTRATO_ASSINADO' })
+			.where(eq(negociacaoTabela.id, negociacao.id))
+
+		expect((await ler(negociacao.id)).financiamento).toBeNull()
+	})
+
+	it('a inconformidade passada ao corretor aparece até ele marcar corrigido', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'INCONFORME',
+		})
+		const retorno = await criarRetorno({
+			processoId: processo.id,
+			registradoPor: CORRESPONDENTE_ID,
+			descricao: 'certidão vencida',
+		})
+
+		expect((await ler(negociacao.id)).financiamento?.inconformidade).toMatchObject({
+			retornoId: retorno.id,
+			texto: 'certidão vencida',
+		})
+
+		await db
+			.update(retornoCaixa)
+			.set({ resolvidoEm: new Date(), resolvidoPor: CORRETOR_ID })
+			.where(eq(retornoCaixa.id, retorno.id))
+
+		expect((await ler(negociacao.id)).financiamento?.inconformidade).toBeNull()
 	})
 
 	it('o financiamento traz o id do processo vivo', async () => {

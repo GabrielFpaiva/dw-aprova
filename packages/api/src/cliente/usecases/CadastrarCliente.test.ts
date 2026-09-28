@@ -179,6 +179,8 @@ describe('CadastrarCliente', () => {
 
 			expect((error as BaseError).code).toBe('SEM_CORRETOR_ATIVO')
 			expect(await db.select().from(cliente)).toHaveLength(0)
+			// Recusa do formulário vem antes do bureau: consulta recusada depois ainda é cobrada.
+			expect(bureau.consultados).toHaveLength(0)
 		})
 
 		it('CPF já cadastrado em qualquer carteira leva o id: o Dono vê todos os clientes', async () => {

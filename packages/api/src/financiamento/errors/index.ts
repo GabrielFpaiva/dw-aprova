@@ -28,6 +28,8 @@ export type ApplicationErrors =
 	| 'PROTOCOLO_JA_USADO'
 	| 'RETORNO_NAO_ENCONTRADO'
 	| 'PENDENCIA_JA_RESOLVIDA'
+	/** O correspondente tentou reenviar com correção do corretor ainda aberta. */
+	| 'CORRECAO_EM_ABERTO'
 	/**
 	 * Processo da Caixa vivo prende a negociação ao apartamento dele: protocolo, simulação e
 	 * contrato emitido são daquele imóvel, e o índice único do processo vivo ainda impediria
