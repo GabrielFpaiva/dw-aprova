@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { espaco } from '@/lib/hub/escala'
 
 export interface Coluna {
@@ -10,11 +10,56 @@ export interface Coluna {
 	destaque?: boolean
 }
 
+export interface LinhaDaTabela {
+	id: string
+	celulas: ReactNode[]
+	/**
+	 * O registro que a linha abre. Com ele, clicar em qualquer ponto vazio da linha navega; sem ele,
+	 * a linha não é alvo de clique e não ganha cursor nem hover.
+	 *
+	 * Tem que ser o mesmo destino de um `<a>` dentro da linha (o nome, em geral): é o link que dá o
+	 * Tab, o Enter e o "abrir em nova aba". A linha não vira alvo de foco, para não duplicar o dele.
+	 */
+	href?: string
+}
+
 export interface TabelaProps {
 	colunas: Coluna[]
-	linhas: { id: string; celulas: ReactNode[] }[]
+	linhas: LinhaDaTabela[]
 	/** Padding vertical da linha, como está no nó: 13 (A02), 12 (A03) ou 10 (A11). */
 	respiro?: 10 | 12 | 13
+}
+
+/** O que já tem ação própria dentro da linha: o clique é dele, não da linha. */
+const CONTROLE = 'a, button, input, select, textarea, label, [role="button"]'
+
+/** O que um clique na linha clicável faz. Separado do handler para o teste não precisar de DOM. */
+export function efeitoDoClique(
+	evento: {
+		target: { closest(seletor: string): unknown }
+		defaultPrevented: boolean
+		ctrlKey: boolean
+		metaKey: boolean
+		shiftKey: boolean
+	},
+	textoSelecionado = '',
+): 'nada' | 'abrir' | 'abrir-em-nova-aba' {
+	if (evento.defaultPrevented || evento.target.closest(CONTROLE)) return 'nada'
+	// quem arrastou para copiar um CPF não quer sair da tela
+	if (textoSelecionado) return 'nada'
+	return evento.ctrlKey || evento.metaKey || evento.shiftKey ? 'abrir-em-nova-aba' : 'abrir'
+}
+
+function aoClicarNaLinha(href: string) {
+	return (evento: MouseEvent<HTMLTableRowElement>) => {
+		const { defaultPrevented, ctrlKey, metaKey, shiftKey } = evento
+		const efeito = efeitoDoClique(
+			{ target: evento.target as Element, defaultPrevented, ctrlKey, metaKey, shiftKey },
+			window.getSelection()?.toString(),
+		)
+		if (efeito === 'abrir') window.location.assign(href)
+		else if (efeito === 'abrir-em-nova-aba') window.open(href, '_blank', 'noopener')
+	}
 }
 
 /** Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). */
@@ -34,7 +79,12 @@ export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
 			</thead>
 			<tbody>
 				{linhas.map(linha => (
-					<tr key={linha.id} className="dwhub-tabela-linha">
+					<tr
+						key={linha.id}
+						className="dwhub-tabela-linha"
+						data-clicavel={linha.href ? '' : undefined}
+						onClick={linha.href ? aoClicarNaLinha(linha.href) : undefined}
+					>
 						{linha.celulas.map((celula, i) => {
 							const coluna = colunas[i] as Coluna
 							return (

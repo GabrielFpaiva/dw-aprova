@@ -1,19 +1,4 @@
-'use client'
-
-import {
-	Check,
-	Download,
-	FileText,
-	RotateCcw,
-	RotateCw,
-	ShieldAlert,
-	ShieldCheck,
-	Stamp,
-	ZoomIn,
-	ZoomOut,
-} from 'lucide-react'
-import { useState } from 'react'
-import { afastar, aproximar, girar, type Visualizacao } from '@/lib/hub/visualizador'
+import { Check, Download, RotateCcw, ShieldAlert, Stamp } from 'lucide-react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -22,6 +7,7 @@ import { ListaDados } from '../ListaDados'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
+import { type ArquivoNaTela, Visualizador } from '../Visualizador'
 
 /** `FinalidadeDownload` da API: as três opções da C07. `OUTRO` obriga a descrever. */
 export type Finalidade = 'ENVIAR_CAIXA' | 'ANEXAR_EXIGENCIA' | 'OUTRO'
@@ -31,15 +17,6 @@ const FINALIDADES: { id: Finalidade; rotulo: string }[] = [
 	{ id: 'ANEXAR_EXIGENCIA', rotulo: 'Anexar a correção' },
 	{ id: 'OUTRO', rotulo: 'Outro motivo (descrever)' },
 ]
-
-/**
- * O arquivo no visualizador. Sem ele (stories, régua de fidelidade), a página é o esquema do pen —
- * o mesmo desenho que aparece enquanto o arquivo carrega.
- */
-export type ArquivoNaTela =
-	| { estado: 'carregando' }
-	| { estado: 'erro'; mensagem: string }
-	| { estado: 'pronto'; url: string; como: Visualizacao }
 
 export interface DocumentoProps {
 	iniciais: string
@@ -128,151 +105,11 @@ export function Documento(props: DocumentoProps) {
 				<Visualizador
 					nomeArquivo={props.nomeArquivo}
 					arquivo={props.arquivo}
-					aoBaixar={props.aoBaixar}
-					ocupado={props.ocupado}
+					baixar={{ aoBaixar: props.aoBaixar, ocupado: props.ocupado }}
 				/>
 			</Colunas>
 			{props.download ? <DialogoDownload {...props.download} /> : null}
 		</TelaHub>
-	)
-}
-
-/**
- * A imagem é nossa: zoom e giro por CSS. O PDF vai num `iframe`, e o leitor do navegador já tem
- * os dois — por isso os botões desligam nele, em vez de fingir que mexem.
- */
-function Visualizador(props: {
-	nomeArquivo: string
-	arquivo?: ArquivoNaTela
-	aoBaixar?: () => void
-	ocupado?: boolean
-}) {
-	const [zoom, setZoom] = useState(1)
-	const [graus, setGraus] = useState(0)
-	const arquivo = props.arquivo
-	// Sem `arquivo` é a story da régua: os botões ficam com a cara do pen. Com arquivo, só a imagem gira.
-	const semControle = arquivo !== undefined && !(arquivo.estado === 'pronto' && arquivo.como === 'imagem')
-	const dicaDoPdf =
-		arquivo?.estado === 'pronto' && arquivo.como === 'pdf' ? 'Use os controles do leitor de PDF' : undefined
-
-	return (
-		<section className="dwhub-visualizador" aria-label="Visualizador">
-			<div className="dwhub-visualizador-barra">
-				<FileText size={18} />
-				<strong>{props.nomeArquivo}</strong>
-				<button
-					type="button"
-					className="dwhub-visualizador-icone"
-					data-slot="visualizador-diminuir-zoom"
-					aria-label="Diminuir zoom"
-					title={dicaDoPdf}
-					disabled={semControle}
-					onClick={() => setZoom(afastar)}
-				>
-					<ZoomOut size={17} aria-hidden />
-				</button>
-				<button
-					type="button"
-					className="dwhub-visualizador-icone"
-					data-slot="visualizador-aumentar-zoom"
-					aria-label="Aumentar zoom"
-					title={dicaDoPdf}
-					disabled={semControle}
-					onClick={() => setZoom(aproximar)}
-				>
-					<ZoomIn size={17} aria-hidden />
-				</button>
-				<button
-					type="button"
-					className="dwhub-visualizador-icone"
-					data-slot="visualizador-girar"
-					aria-label="Girar"
-					title={dicaDoPdf}
-					disabled={semControle}
-					onClick={() => setGraus(girar)}
-				>
-					<RotateCw size={17} aria-hidden />
-				</button>
-				<button
-					type="button"
-					className="dwhub-visualizador-baixar"
-					data-slot="visualizador-baixar"
-					onClick={props.aoBaixar}
-					disabled={props.ocupado}
-				>
-					<Download size={15} />
-					Baixar para enviar ao banco
-				</button>
-			</div>
-			<ConteudoDoVisualizador nomeArquivo={props.nomeArquivo} arquivo={arquivo} zoom={zoom} graus={graus} />
-			<p className="dwhub-visualizador-marca">
-				<ShieldCheck size={15} />
-				Marca d'água com seu nome no arquivo · toda abertura e download vão para a auditoria
-			</p>
-		</section>
-	)
-}
-
-function ConteudoDoVisualizador(props: {
-	nomeArquivo: string
-	arquivo?: ArquivoNaTela
-	zoom: number
-	graus: number
-}) {
-	const { arquivo } = props
-	if (arquivo?.estado === 'pronto' && arquivo.como === 'pdf') {
-		// `toolbar=0` tira a barra (e o botão de salvar) do leitor no Chrome e no Edge; o Firefox e o
-		// Safari ignoram. É mitigação: o arquivo aberto aqui não tem carimbo (risco aceito na PR #102).
-		return (
-			<iframe className="dwhub-visualizador-pdf" src={`${arquivo.url}#toolbar=0`} title={props.nomeArquivo} />
-		)
-	}
-	if (arquivo?.estado === 'pronto') {
-		return <ImagemNoVisualizador key={arquivo.url} url={arquivo.url} {...props} />
-	}
-	if (arquivo?.estado === 'erro') return <AvisoNoVisualizador mensagem={arquivo.mensagem} />
-	// Sem arquivo ou carregando: a folha esquemática do pen.
-	return (
-		<div className="dwhub-visualizador-pagina" aria-hidden aria-busy={arquivo?.estado === 'carregando'}>
-			<div className="dwhub-visualizador-folha">
-				<span data-forma="cabecalho" />
-				<span />
-				<span />
-				<span data-forma="borrao" />
-				<span style={{ width: 240 }} />
-				<span style={{ width: 300 }} />
-			</div>
-		</div>
-	)
-}
-
-/**
- * O tipo que a API diz pode mentir: a confirmação do anexo só olha os metadados do storage. Se o
- * navegador não decodificar os bytes, a tela diz isso em vez de mostrar uma imagem quebrada.
- */
-function ImagemNoVisualizador(props: { url: string; nomeArquivo: string; zoom: number; graus: number }) {
-	const [falhou, setFalhou] = useState(false)
-	if (falhou) return <AvisoNoVisualizador mensagem="Não foi possível mostrar este arquivo. Baixe para ver." />
-	return (
-		<div className="dwhub-visualizador-pagina dwhub-visualizador-rolagem">
-			<img
-				className="dwhub-visualizador-imagem"
-				src={props.url}
-				alt={props.nomeArquivo}
-				onError={() => setFalhou(true)}
-				style={{ width: `${props.zoom * 100}%`, transform: `rotate(${props.graus}deg)` }}
-			/>
-		</div>
-	)
-}
-
-function AvisoNoVisualizador({ mensagem }: { mensagem: string }) {
-	return (
-		<div className="dwhub-visualizador-pagina">
-			<p className="dwhub-visualizador-aviso" role="alert">
-				{mensagem}
-			</p>
-		</div>
 	)
 }
 

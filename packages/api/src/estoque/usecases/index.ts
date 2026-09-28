@@ -4,10 +4,13 @@ import type { ApplicationErrors, DomainErrors } from '@estoque/errors'
 import { assinarGaleria, chavesDaGaleria, galeriaKey } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { RegrasOperacionais } from '@regra/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
+import { BYTES_POR_MB, TETO_DE_ARQUIVO_BYTES } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -198,6 +201,56 @@ export class PublicarEmpreendimento extends Handler<
 @injectable()
 export class OcultarEmpreendimento extends PublicarEmpreendimento {
 	override readonly name = 'ocultar_empreendimento'
+}
+
+/**
+ * Os tipos que o bucket aceita (migration 0011) e que a `galeriaKey` também aceita. `webp` e
+ * `avif` passam na chave, mas o bucket recusaria o envio: a porta de cima recusa antes.
+ */
+const EXTENSAO_DA_IMAGEM = { 'image/png': 'png', 'image/jpeg': 'jpg' } as const
+export const IniciarEnvioDaGaleriaInputSchema = z.object({
+	contentType: z.enum(Object.keys(EXTENSAO_DA_IMAGEM) as (keyof typeof EXTENSAO_DA_IMAGEM)[]),
+	tamanhoBytes: z.number().int().positive().max(TETO_DE_ARQUIVO_BYTES),
+})
+export const IniciarEnvioDaGaleriaOutputSchema = z.object({
+	chave: galeriaKey,
+	uploadUrl: z.string(),
+	expiresAt: z.date(),
+})
+/**
+ * Primeiro passo de uma imagem nova da galeria: gera a chave e assina o envio direto ao storage.
+ * Não grava nada — a chave só entra no empreendimento quando o formulário salva, e é o criar ou
+ * editar que audita. Imagem enviada e nunca salva fica órfã no bucket, sem URL para ninguém.
+ */
+@injectable()
+export class IniciarEnvioDaGaleria extends Handler<
+	typeof IniciarEnvioDaGaleriaInputSchema,
+	typeof IniciarEnvioDaGaleriaOutputSchema
+> {
+	readonly name = 'iniciar_envio_da_galeria'
+	readonly auditoria = 'somente-leitura'
+	readonly inputSchema = IniciarEnvioDaGaleriaInputSchema
+	readonly outputSchema = IniciarEnvioDaGaleriaOutputSchema
+	override readonly papeis = dono
+	constructor(
+		private readonly storage: DocumentoStorage,
+		private readonly regras: RegrasOperacionais,
+	) {
+		super()
+	}
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		// O bucket barra acima do limite da G05; recusar aqui dá à tela o limite, em vez de um PUT falho.
+		const { limiteDeArquivoMb: limiteMb } = (await this.regras.buscar(ctx.tx)).regra
+		if (input.tamanhoBytes > limiteMb * BYTES_POR_MB)
+			throw new BaseError<ApplicationErrors>(
+				'ARQUIVO_ACIMA_DO_LIMITE',
+				{ limiteMb, tamanhoBytes: input.tamanhoBytes },
+				{ limiteMb: String(limiteMb) },
+			)
+		const chave = `galeria/${crypto.randomUUID()}.${EXTENSAO_DA_IMAGEM[input.contentType]}`
+		const { url, expiresAt } = await this.storage.signedUploadUrl(chave)
+		return { chave, uploadUrl: url, expiresAt }
+	}
 }
 
 export const ListarEmpreendimentosInputSchema = z.object({})

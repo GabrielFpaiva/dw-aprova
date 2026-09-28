@@ -110,7 +110,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			<Painel
 				titulo="Fila de leads"
 				subtitulo="Sua carteira · liberar a continuação não precisa de aprovação"
-				acao={{ rotulo: 'Como funciona', href: '/dwhub/ajuda/leads' }}
 			>
 				<Tabela
 					respiro={12}

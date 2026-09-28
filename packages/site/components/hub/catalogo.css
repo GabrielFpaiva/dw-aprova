@@ -714,6 +714,17 @@
 	font-size: var(--texto-3);
 }
 
+/* Só a linha que abre um registro (`href` na `Tabela`) promete clique. No seletor base, as
+   tabelas de ação (equipe, unidades, leads) herdariam cursor e hover sem ter para onde ir. */
+.dwhub-tabela-linha[data-clicavel] {
+	cursor: pointer;
+}
+
+.dwhub-tabela-linha[data-clicavel]:hover,
+.dwhub-tabela-linha[data-clicavel]:focus-within {
+	background: var(--bg);
+}
+
 .dwhub-tabela-linha [data-destaque] {
 	color: var(--text-primary);
 	font-weight: 700;
@@ -1524,13 +1535,19 @@ a.dwhub-capa-mini:focus-visible {
 	overflow: auto;
 }
 
-.dwhub-visualizador-imagem {
+/* A caixa tem o tamanho da imagem já girada (caixaDaImagem); a imagem gira no centro dela. */
+.dwhub-visualizador-caixa {
+	position: relative;
 	flex-shrink: 0;
-	max-width: none;
 	margin-inline: auto;
-	height: auto;
+}
+
+.dwhub-visualizador-imagem {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	max-width: none;
 	border-radius: 6px;
-	transition: transform 150ms ease;
 }
 
 .dwhub-visualizador-pdf {
@@ -1578,6 +1595,44 @@ a.dwhub-capa-mini:focus-visible {
 	background: var(--surface);
 	border-radius: 20px;
 	box-shadow: 0 24px 60px -8px #12284c59;
+}
+
+/* O visualizador em diálogo (B09): largo, quase a altura da tela, e o visualizador ocupa o corpo. */
+.dwhub-fundo-do-visualizador {
+	align-items: center;
+	padding: var(--espaco-8);
+}
+
+.dwhub-dialogo-visualizador {
+	width: min(960px, 100%);
+	height: min(900px, 100%);
+}
+
+.dwhub-dialogo-visualizador .dwhub-visualizador {
+	min-height: 0;
+	border-radius: 0;
+}
+
+/* Em tela baixa, a área de rolagem é o que sobra do diálogo — não os 640px da C03, que passariam
+   da altura e cortariam o fim do documento sem a rolagem alcançar. */
+.dwhub-dialogo-visualizador .dwhub-visualizador-rolagem,
+.dwhub-dialogo-visualizador .dwhub-visualizador-pdf {
+	min-height: 0;
+}
+
+.dwhub-dialogo-visualizador .dwhub-dialogo-copy {
+	flex: 1;
+	min-width: 0;
+}
+
+.dwhub-dialogo-fechar {
+	display: flex;
+	padding: var(--espaco-2);
+	background: none;
+	border: 0;
+	border-radius: 10px;
+	color: var(--text-secondary);
+	cursor: pointer;
 }
 
 .dwhub-dialogo > * + * {
@@ -1836,6 +1891,83 @@ a.dwhub-capa-mini:focus-visible {
 .dwhub-erro {
 	color: var(--danger);
 	font-size: var(--texto-3);
+}
+
+/* Galeria do cadastro de empreendimento (sem nó no pen; segue a C · Campo e a capa da A09) */
+.dwhub-galeria {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: var(--espaco-4);
+	padding: var(--espaco-10);
+}
+
+.dwhub-galeria-item,
+.dwhub-galeria-adicionar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 4 / 3;
+	margin: 0;
+	overflow: hidden;
+	border-radius: var(--radius-ctrl);
+}
+
+.dwhub-galeria-item {
+	background: var(--navy-soft);
+}
+
+.dwhub-galeria-item img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.dwhub-galeria-sem-previa {
+	color: var(--text-muted);
+	font-size: var(--texto-3);
+}
+
+.dwhub-galeria-remover {
+	position: absolute;
+	top: var(--espaco-2);
+	right: var(--espaco-2);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: none;
+	border-radius: 50%;
+	background: var(--surface);
+	color: var(--danger);
+	cursor: pointer;
+}
+
+.dwhub-galeria-adicionar {
+	flex-direction: column;
+	gap: var(--espaco-2);
+	outline: 1px dashed var(--border);
+	outline-offset: -1px;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	cursor: pointer;
+}
+
+.dwhub-galeria-adicionar:focus-within {
+	outline: 2px solid var(--navy);
+}
+
+.dwhub-galeria-adicionar[data-desabilitado] {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.dwhub-galeria-adicionar input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
 }
 
 .dwhub-icone-tonal[data-tom="navy"] {
@@ -2157,6 +2289,12 @@ button.dwhub-painel-acao {
 	border: 0;
 	font: inherit;
 	cursor: pointer;
+}
+
+/* A ação cujo destino ainda não existe (a lista de unidades da A09): desligada, não removida */
+button.dwhub-painel-acao:disabled {
+	color: var(--text-muted);
+	cursor: default;
 }
 
 /* Escolha com título e detalhe (B11 · O que você quer fazer): 64 de altura, marca de 22 */
