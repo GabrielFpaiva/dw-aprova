@@ -71,6 +71,20 @@ interface DocumentosLidos {
 	telefone: string | null
 }
 
+/**
+ * Se o documento da linha não conta para a negociação ativa: preso no envio, ou de outra
+ * negociação. O do onboarding (sem negociação) conta, como na sinalização.
+ */
+function naoValeParaAtiva(d: DocumentosLidos['itens'][number]['documento'] & object, ativa: string): boolean {
+	if (d.situacao === 'ENVIANDO') return true
+	return (
+		d.negociacaoId !== null &&
+		d.negociacaoId !== ativa &&
+		d.situacao !== 'DEVOLVIDO' &&
+		d.situacao !== 'ABANDONADO'
+	)
+}
+
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
 function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChecklist {
 	if (item.acesso && !item.acesso.alcanca) return 'SEM_ACESSO'
@@ -142,6 +156,23 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map(item => {
+		/**
+		 * O documento da linha não vale para a negociação ativa — é de outra negociação, ou o envio
+		 * não terminou: a linha oferece anexar para esta (review do Codex na #103; o B08 manda para cá
+		 * justamente quando falta).
+		 */
+		if (negociacaoAtivaId && item.documento && naoValeParaAtiva(item.documento, negociacaoAtivaId)) {
+			return {
+				tipo: item.tipo,
+				nome: NOME[item.tipo],
+				detalhe:
+					item.documento.situacao === 'ENVIANDO'
+						? 'O envio anterior não terminou · anexe de novo'
+						: 'O que existe é de outra negociação · anexe para esta',
+				situacao: 'PENDENTE' as const,
+				acao: 'Anexar',
+			}
+		}
 		const situacao = situacaoDaLinha(item)
 		const acao = ACAO[situacao]
 		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */

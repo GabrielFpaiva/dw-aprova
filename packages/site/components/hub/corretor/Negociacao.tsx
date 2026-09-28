@@ -63,6 +63,9 @@ export interface NegociacaoDoCorretorProps {
 	aoCancelar?: () => void
 	aoAvisarDesistencia?: () => void
 	aoSinalizarDocumentacao?: () => void
+	/** Os documentos obrigatórios que faltam (nomes). Com algum faltando, o painel leva a anexá-los. */
+	documentosQueFaltam?: readonly string[]
+	aoAnexarDocumentos?: () => void
 	aoRegistrarContrato?: () => void
 	/** Uma ação do financiamento no ar: os dois botões desligam. */
 	enviandoFinanciamento?: boolean
@@ -213,6 +216,16 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									<p className="dwhub-estado" role="status">
 										{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
 									</p>
+								) : props.documentosQueFaltam?.length ? (
+									<div className="dwhub-pendencia">
+										<p>
+											Para o processo nascer com um correspondente, anexe primeiro:{' '}
+											{props.documentosQueFaltam.join(' e ')}.
+										</p>
+										<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
+											Anexar documentos
+										</Botao>
+									</div>
 								) : (
 									<div className="dwhub-pendencia">
 										<p>

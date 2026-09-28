@@ -550,6 +550,11 @@ export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
 	telefone: string | null
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null
+	/**
+	 * Os tipos obrigatórios que ainda faltam para a "documentação anexada", com a regra da
+	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
+	 */
+	documentacaoQueFalta: string[]
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
