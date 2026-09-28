@@ -104443,6 +104443,1799 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "DzIRS",
+      "x": 9360,
+      "y": 7700,
+      "name": "G06 · Ainda não implementado (produção)",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "Q3r1T",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "#00000000"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "ImX2L",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Wd8tU",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "MZvoZ",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Ainda não implementado",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-13",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "hIrp7",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Esta parte do Hub ainda está sendo construída",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "CreIu",
+          "name": "Pendência",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "TwnTy",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 2,
+              "padding": [
+                "$espaco-8",
+                "$espaco-10"
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "RsMf5",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Convidar usuário",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-6",
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "M9815",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "g6ibfN",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$espaco-8",
+              "padding": "$espaco-10",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "h0isE",
+                  "name": "Texto",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Quando ela ficar pronta, este botão passa a funcionar.",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "H8Hh6",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Voltar",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "arrow-left"
+                    },
+                    "bA9ac": {
+                      "content": "Voltar"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "E5xGb",
+      "x": 10920,
+      "y": 7700,
+      "name": "G06 · Ainda não implementado (prévia, sem task)",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "pTheF",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "#00000000"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "SHpGi",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Rj7ed",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "M7peI",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Ainda não implementado",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-13",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "WEPrq",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Esta parte do Hub ainda está sendo construída",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PpLDx",
+          "name": "Pendência",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "X64Oqm",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 2,
+              "padding": [
+                "$espaco-8",
+                "$espaco-10"
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "f928h",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Convidar usuário",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-6",
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "MtPEW",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "bU6sM",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$espaco-8",
+              "padding": "$espaco-10",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "YMTk6",
+                  "name": "Texto",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Quando ela ficar pronta, este botão passa a funcionar.",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "KAQLz",
+                  "name": "Detalhe",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Q46Lv0",
+                      "name": "Telas",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Telas: D03",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "qO9YF",
+                      "name": "O que falta",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "O que falta: A tela de convite (62 do mapa) e o reenvio. A API já tem ConvidarUsuario; o front só tem o aceite.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ND0kF",
+                  "name": "Aviso",
+                  "width": "fill_container",
+                  "fill": "$navy-soft",
+                  "cornerRadius": 12,
+                  "gap": "$espaco-2",
+                  "padding": "$espaco-6",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "W0HP5b",
+                      "name": "Ícone",
+                      "width": 18,
+                      "height": 18,
+                      "icon": "ticket",
+                      "library": "lucide",
+                      "fill": "$navy"
+                    },
+                    {
+                      "type": "text",
+                      "id": "a2VAJ",
+                      "name": "Texto",
+                      "fill": "$navy",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sem task ainda. Crie uma e registre em lib/hub/pendencias.ts.",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "id": "qIvXc",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Voltar",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "arrow-left"
+                    },
+                    "bA9ac": {
+                      "content": "Voltar"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "wJTBY",
+      "x": 12480,
+      "y": 7700,
+      "name": "G06.1 · O que falta construir",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "Q1tLYV",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "#00000000"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "E2ixLl",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "E0QKH",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m02fo",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "O que falta construir",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-13",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "EFEbc",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "27 itens · 19 sem task",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "bFtlK",
+          "name": "Pendências",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "V0riY",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 2,
+              "padding": [
+                "$espaco-8",
+                "$espaco-10"
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "eOJD1",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Pendências",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-6",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "gwjKt",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "O que o Hub promete e ainda não faz",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "ve7T3",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "z99KME",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "sR9CI",
+                  "name": "Abas da negociação",
+                  "width": "fill_container",
+                  "gap": "$espaco-6",
+                  "padding": [
+                    "$espaco-6",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "DBRTW",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "V1IrmS",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Abas da negociação",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "KqT3F",
+                          "name": "Detalhe",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "B08 · O conteúdo das abas Documentos, Financiamento, Visitas e Histórico, e as contagens.",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "Lab7f",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "Sem task",
+                      "fill": "$danger-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$danger"
+                        },
+                        "WKzlG": {
+                          "content": "Sem task",
+                          "fill": "$danger"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "S031MS",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "TKukb",
+                  "name": "Agendar visita pela barra",
+                  "width": "fill_container",
+                  "gap": "$espaco-6",
+                  "padding": [
+                    "$espaco-6",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "kuQhg",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "D1wdqK",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Agendar visita pela barra",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "iqSBP",
+                          "name": "Detalhe",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "B05 · Escolher o interesse antes; o agendamento já existe na linha de cada interesse.",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "l5lJL",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "Talvez remover",
+                      "fill": "$navy-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$text-muted"
+                        },
+                        "WKzlG": {
+                          "content": "Talvez remover",
+                          "fill": "$text-secondary"
+                        }
+                      }
+                    },
+                    {
+                      "id": "mT5vy",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "Sem task",
+                      "fill": "$danger-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$danger"
+                        },
+                        "WKzlG": {
+                          "content": "Sem task",
+                          "fill": "$danger"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "dsVVD",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "UNgT5",
+                  "name": "Busca global",
+                  "width": "fill_container",
+                  "gap": "$espaco-6",
+                  "padding": [
+                    "$espaco-6",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "uYRAo",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "dr73n",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Busca global",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "eo4Lw",
+                          "name": "Detalhe",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "todas · A tela G01: resultados agrupados por cliente, CPF e unidade.",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "PIlVm",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "Sem task",
+                      "fill": "$danger-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$danger"
+                        },
+                        "WKzlG": {
+                          "content": "Sem task",
+                          "fill": "$danger"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "C5mMq",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "MQFY8",
+                  "name": "Abas do cliente",
+                  "width": "fill_container",
+                  "gap": "$espaco-6",
+                  "padding": [
+                    "$espaco-6",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "QkxSf",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "cAvxg",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Abas do cliente",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "hwsqE",
+                          "name": "Detalhe",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "D05, B16 · O conteúdo das abas Interesses, Documentos, Negociação, Financiamento, Visitas e Histórico.",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "kQ3S9",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "86e3dbq00",
+                      "fill": "$info-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$info"
+                        },
+                        "WKzlG": {
+                          "content": "86e3dbq00",
+                          "fill": "$info"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "Ag65M",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "q6rZ2f",
+                  "name": "Busca nas listas",
+                  "width": "fill_container",
+                  "gap": "$espaco-6",
+                  "padding": [
+                    "$espaco-6",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "T4tId",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "q0Ug2",
+                          "name": "Título",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Busca nas listas",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "e7Mwu9",
+                          "name": "Detalhe",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "D04, A03, D03, A07, A10 · Filtrar a lista pelo texto digitado.",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "GSDHH",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "86e3dbq8w",
+                      "fill": "$info-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$info"
+                        },
+                        "WKzlG": {
+                          "content": "86e3dbq8w",
+                          "fill": "$info"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "LigPx",
+      "x": 20000,
+      "y": 5500,
+      "name": "B08 · Corretor — negociação (detalhe) (aba Documentos, em construção)",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "Xtegt",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "fill": "#00000000"
+            },
+            "VbuHa/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "i5izwY": {
+              "fill": "$navy-soft"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "TFdRB": {
+              "fill": "#00000000",
+              "enabled": false
+            },
+            "TFdRB/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "Lv10o/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel/k8d8NU": {
+              "icon": "circle-arrow-right"
+            },
+            "bvIel/JHnmN": {
+              "content": "Atualizar etapa"
+            },
+            "UTBbx/B6LNIL": {
+              "content": "MS"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "zhcw5",
+          "name": "Cabeçalho da negociação",
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "gap": "$espaco-9",
+          "padding": "$espaco-10",
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "E7BVr",
+              "type": "ref",
+              "ref": "F5Pu5",
+              "name": "Avatar",
+              "width": 56,
+              "height": 56,
+              "cornerRadius": 28,
+              "descendants": {
+                "B6LNIL": {
+                  "content": "AS",
+                  "fontSize": "$texto-8"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "db3j1",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 5,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "zhWAA",
+                  "name": "Linha",
+                  "gap": "$espaco-2",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "s5uKf",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "content": "Ana Paula Santos",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-11",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "id": "PoAKc",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "Etapa",
+                      "fill": "$info-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$info"
+                        },
+                        "WKzlG": {
+                          "content": "Financiamento em andamento",
+                          "fill": "$info"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "hwoZg",
+                  "name": "Dados",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Reserva do Vale · T2 · 704  ·  R$ 342.000  ·  negociação iniciada em 18/08",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "lSBrW",
+              "name": "Ações",
+              "gap": "$espaco-2",
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "R3B6Rr",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "WhatsApp",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "message-circle"
+                    },
+                    "bA9ac": {
+                      "content": "WhatsApp"
+                    }
+                  }
+                },
+                {
+                  "id": "u8vub8",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Trocar unidade",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "repeat"
+                    },
+                    "bA9ac": {
+                      "content": "Trocar unidade"
+                    }
+                  }
+                },
+                {
+                  "id": "iYYKP",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Cancelar negociação",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "circle-x"
+                    },
+                    "bA9ac": {
+                      "content": "Cancelar negociação"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PCDD2",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": "$espaco-13",
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "ijaIF",
+              "type": "ref",
+              "ref": "f89ylV",
+              "stroke": "#00000000",
+              "name": "Jornada",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Jornada",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "vK73g",
+              "type": "ref",
+              "ref": "f89ylV",
+              "stroke": "$navy",
+              "name": "Documentos",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Documentos",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "tqU5E",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Financiamento",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Financiamento",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "L6VQAH",
+              "type": "ref",
+              "ref": "f89ylV",
+              "stroke": "#00000000",
+              "name": "Visitas",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Visitas",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "BfiQM",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Histórico",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Histórico",
+                  "fill": "$text-secondary"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "SRyIu",
+          "name": "Em construção",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "gap": "$espaco-8",
+          "padding": "$espaco-10",
+          "children": [
+            {
+              "type": "text",
+              "id": "QCHCU",
+              "name": "Texto",
+              "fill": "$text-primary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Esta parte ainda está sendo construída.",
+              "fontFamily": "$font",
+              "fontSize": "$texto-4",
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "mGvdg",
+              "name": "Detalhe",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "pbkK9",
+                  "name": "Telas",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Telas: B08",
+                  "lineHeight": 1.5,
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "zrOAl",
+                  "name": "O que falta",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "O que falta: O conteúdo das abas Documentos, Financiamento, Visitas e Histórico, e as contagens.",
+                  "lineHeight": 1.5,
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "H2aEz",
+              "name": "Aviso",
+              "width": "fill_container",
+              "fill": "$navy-soft",
+              "cornerRadius": 12,
+              "gap": "$espaco-2",
+              "padding": "$espaco-6",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "nx7Md",
+                  "name": "Ícone",
+                  "width": 18,
+                  "height": 18,
+                  "icon": "ticket",
+                  "library": "lucide",
+                  "fill": "$navy"
+                },
+                {
+                  "type": "text",
+                  "id": "kiSqA",
+                  "name": "Texto",
+                  "fill": "$navy",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Sem task ainda. Crie uma e registre em lib/hub/pendencias.ts.",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "FZBr5",
+      "x": 15600,
+      "y": 11300,
+      "name": "D05 · Dono — cliente (A04) (aba Interesses, em construção)",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "p2vNUT",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "$navy-soft"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "TFdRB": {
+              "fill": "#00000000"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "lNHBS",
+          "name": "Cabeçalho do cliente",
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "gap": "$espaco-9",
+          "padding": "$espaco-10",
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "dlcQn",
+              "type": "ref",
+              "ref": "F5Pu5",
+              "name": "Avatar",
+              "width": 56,
+              "height": 56,
+              "cornerRadius": 28,
+              "descendants": {
+                "B6LNIL": {
+                  "content": "AS",
+                  "fontSize": "$texto-8"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "C91zgT",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 5,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "sTM2N",
+                  "name": "Linha",
+                  "gap": "$espaco-2",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "FfLrk",
+                      "name": "Nome",
+                      "fill": "$text-primary",
+                      "content": "Ana Paula Santos",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-11",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "id": "tMTib",
+                      "type": "ref",
+                      "ref": "uOouB",
+                      "name": "Etapa",
+                      "fill": "$info-soft",
+                      "descendants": {
+                        "qdCQD": {
+                          "fill": "$info"
+                        },
+                        "WKzlG": {
+                          "content": "Financiamento em andamento",
+                          "fill": "$info"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "lShDZ",
+                  "name": "Dados",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  cliente desde 12/08/2026",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "hRWml",
+              "x": 1007,
+              "y": 24,
+              "name": "Ações",
+              "enabled": false,
+              "gap": "$espaco-2",
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "TtKSD",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Trocar corretor",
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "user-round-cog"
+                    },
+                    "bA9ac": {
+                      "content": "Trocar corretor"
+                    }
+                  }
+                },
+                {
+                  "id": "wwwOF",
+                  "type": "ref",
+                  "ref": "fsoOG",
+                  "name": "Abrir negociação",
+                  "descendants": {
+                    "k8d8NU": {
+                      "icon": "handshake"
+                    },
+                    "JHnmN": {
+                      "content": "Abrir negociação"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "mTXNB",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": "$espaco-13",
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "Z6zifk",
+              "type": "ref",
+              "ref": "f89ylV",
+              "stroke": "#00000000",
+              "name": "Resumo",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Resumo",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "NsnEI",
+              "type": "ref",
+              "ref": "f89ylV",
+              "stroke": "$navy",
+              "name": "Interesses  3",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Interesses  3",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "wdUnP",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Documentos  7",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Documentos  7",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "S9O786",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Negociação",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Negociação",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "vBR8x",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Financiamento",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Financiamento",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "M16wh",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Visitas  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Visitas  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "D8qMhy",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Histórico  41",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Histórico  41",
+                  "fill": "$text-secondary"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "EfoXI",
+          "name": "Em construção",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "gap": "$espaco-8",
+          "padding": "$espaco-10",
+          "children": [
+            {
+              "type": "text",
+              "id": "uWZfs",
+              "name": "Texto",
+              "fill": "$text-primary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Esta parte ainda está sendo construída.",
+              "fontFamily": "$font",
+              "fontSize": "$texto-4",
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "oZkQ4",
+              "name": "Detalhe",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Q9sHhM",
+                  "name": "Telas",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Telas: D05, B16",
+                  "lineHeight": 1.5,
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "Xo5Yv",
+                  "name": "O que falta",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "O que falta: O conteúdo das abas Interesses, Documentos, Negociação, Financiamento, Visitas e Histórico.",
+                  "lineHeight": 1.5,
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "INm06",
+              "name": "Task",
+              "fill": "$info",
+              "content": "Task no ClickUp · 86e3dbq00",
+              "fontFamily": "$font",
+              "fontSize": "$texto-3",
+              "fontWeight": "700"
+            }
+          ]
+        }
+      ]
     }
   ],
   "variables": {

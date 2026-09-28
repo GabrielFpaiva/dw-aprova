@@ -2859,10 +2859,10 @@ button.dwhub-painel-acao {
 .dwhub-em-construcao {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	padding: 20px;
+	gap: var(--espaco-8);
+	padding: var(--espaco-10);
 	color: var(--text-primary);
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
 
 .dwhub-em-construcao[data-avulso] {
@@ -2883,7 +2883,7 @@ button.dwhub-painel-acao {
 	flex-direction: column;
 	gap: 6px;
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -2891,9 +2891,9 @@ button.dwhub-painel-acao {
    elas já vem de `.dwhub-painel-corpo > * + *`. */
 .dwhub-em-construcao-linha {
 	display: flex;
-	gap: 14px;
+	gap: var(--espaco-6);
 	align-items: center;
-	padding: 14px 20px;
+	padding: var(--espaco-6) var(--espaco-10);
 }
 
 /* A "Copy" da linha (DBRTW) reaproveita o `.dwhub-em-construcao`, com o respiro dela. */
@@ -2906,5 +2906,5 @@ button.dwhub-painel-acao {
 
 .dwhub-em-construcao-linha .dwhub-em-construcao p {
 	color: var(--text-secondary);
-	font-size: 14px;
+	font-size: var(--texto-3);
 }
