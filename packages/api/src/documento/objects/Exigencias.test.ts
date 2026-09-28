@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
+import { Documento } from '@documento/entities'
+import { OrigemDocumento, TipoDocumento } from '@documento/enums'
+import { type Exigencia, exigencias, type Leva, levaDo, oQueFalta, segundaLevaCompleta } from './Exigencias'
+
+const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const NEG = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const OUTRA = '5c8e2a41-7d3b-4f69-8a10-2e6d9b4c1f73'
+const CORRETOR = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+const CORRESPONDENTE = '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71'
+const T = TipoDocumento
+
+type Situacao = 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO'
+
+function documento(
+	tipo: TipoDocumento,
+	negociacaoId: string | null,
+	situacao: Situacao = 'AGUARDANDO_REVISAO',
+) {
+	const d = Documento.criar({
+		clienteId: CLIENTE,
+		negociacaoId,
+		tipo,
+		origem: negociacaoId ? OrigemDocumento.WHATSAPP : OrigemDocumento.APP,
+		nomeArquivo: 'arquivo.pdf',
+		contentType: 'application/pdf',
+		tamanhoBytes: 1000,
+		anexadoPor: negociacaoId ? CORRETOR : null,
+		tentativa: 1,
+	})
+	if (situacao === 'ENVIANDO') return d
+	d.confirmarEnvio()
+	if (situacao === 'APROVADO') d.aprovar(CORRESPONDENTE)
+	if (situacao === 'DEVOLVIDO') d.devolver(CORRESPONDENTE, 'ilegível')
+	return d
+}
+
+const um = (tipo: TipoDocumento): Exigencia => ({ tipo, quantidade: 1 })
+const PRIMEIRA_BASE = [um(T.RG_CPF), um(T.COMPROVANTE_RESIDENCIA)]
+const CONTRACHEQUES = { tipo: T.CONTRACHEQUE, quantidade: 2 }
+const SEGUNDA_BASE = [um(T.FGTS), um(T.CERTIDAO_NASCIMENTO), um(T.CERTIDAO_ESTADO_CIVIL)]
+
+describe('exigencias', () => {
+	const casos: [Leva, TipoRenda | null, Exigencia[]][] = [
+		['PRIMEIRA', null, PRIMEIRA_BASE],
+		['PRIMEIRA', TipoRenda.FORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
+		['PRIMEIRA', TipoRenda.INFORMAL, PRIMEIRA_BASE],
+		['PRIMEIRA', TipoRenda.FORMAL_E_INFORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
+		['SEGUNDA', null, SEGUNDA_BASE],
+		['SEGUNDA', TipoRenda.FORMAL, SEGUNDA_BASE],
+		['SEGUNDA', TipoRenda.INFORMAL, [...SEGUNDA_BASE, um(T.EXTRATO_BANCARIO)]],
+		['SEGUNDA', TipoRenda.FORMAL_E_INFORMAL, [...SEGUNDA_BASE, um(T.EXTRATO_BANCARIO)]],
+	]
+	for (const [leva, renda, esperado] of casos) {
+		it(`${leva} · ${renda ?? 'sem renda'}`, () => {
+			expect(exigencias(leva, renda)).toEqual(esperado)
+		})
+	}
+})
+
+describe('oQueFalta', () => {
+	const formal = exigencias('PRIMEIRA', TipoRenda.FORMAL)
+	const base = () => [documento(T.RG_CPF, NEG), documento(T.COMPROVANTE_RESIDENCIA, NEG)]
+
+	it('um de dois contracheques: falta 1', () => {
+		expect(oQueFalta(formal, [...base(), documento(T.CONTRACHEQUE, NEG)], NEG)).toEqual([
+			{ tipo: T.CONTRACHEQUE, faltam: 1 },
+		])
+	})
+
+	it('aprovado mais devolvido: o devolvido não ocupa a vaga, falta 1', () => {
+		expect(
+			oQueFalta(
+				formal,
+				[...base(), documento(T.CONTRACHEQUE, NEG, 'APROVADO'), documento(T.CONTRACHEQUE, NEG, 'DEVOLVIDO')],
+				NEG,
+			),
+		).toEqual([{ tipo: T.CONTRACHEQUE, faltam: 1 }])
+	})
+
+	it('um da negociação e um do onboarding completam', () => {
+		expect(
+			oQueFalta(formal, [...base(), documento(T.CONTRACHEQUE, NEG), documento(T.CONTRACHEQUE, null)], NEG),
+		).toEqual([])
+	})
+
+	it('de outra negociação não conta', () => {
+		expect(
+			oQueFalta(formal, [...base(), documento(T.CONTRACHEQUE, OUTRA), documento(T.CONTRACHEQUE, OUTRA)], NEG),
+		).toEqual([{ tipo: T.CONTRACHEQUE, faltam: 2 }])
+	})
+
+	it('ENVIANDO não conta', () => {
+		expect(oQueFalta(exigencias('PRIMEIRA', null), [documento(T.RG_CPF, NEG, 'ENVIANDO')], NEG)).toEqual([
+			{ tipo: T.RG_CPF, faltam: 1 },
+			{ tipo: T.COMPROVANTE_RESIDENCIA, faltam: 1 },
+		])
+	})
+})
+
+describe('levaDo', () => {
+	it('cada tipo da regra tem uma leva, e os de fora não têm', () => {
+		expect([T.RG_CPF, T.COMPROVANTE_RESIDENCIA, T.CONTRACHEQUE].map(levaDo)).toEqual([
+			'PRIMEIRA',
+			'PRIMEIRA',
+			'PRIMEIRA',
+		])
+		expect([T.FGTS, T.CERTIDAO_NASCIMENTO, T.CERTIDAO_ESTADO_CIVIL, T.EXTRATO_BANCARIO].map(levaDo)).toEqual([
+			'SEGUNDA',
+			'SEGUNDA',
+			'SEGUNDA',
+			'SEGUNDA',
+		])
+		expect([T.CARTEIRA_TRABALHO, T.IMPOSTO_RENDA, T.COMPROVANTE_RENDA].map(levaDo)).toEqual([
+			null,
+			null,
+			null,
+		])
+	})
+})
+
+describe('segundaLevaCompleta', () => {
+	it('informal sem extrato está incompleta; com extrato, completa', () => {
+		const tres = [
+			documento(T.FGTS, NEG),
+			documento(T.CERTIDAO_NASCIMENTO, NEG),
+			documento(T.CERTIDAO_ESTADO_CIVIL, NEG),
+		]
+		expect(segundaLevaCompleta(TipoRenda.INFORMAL, tres, NEG)).toBe(false)
+		expect(segundaLevaCompleta(TipoRenda.INFORMAL, [...tres, documento(T.EXTRATO_BANCARIO, NEG)], NEG)).toBe(
+			true,
+		)
+	})
+})
