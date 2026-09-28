@@ -1,4 +1,5 @@
 import { Calendar, Handshake, TriangleAlert, UserPlus, Users } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaDeLista } from '../LinhaDeLista'
@@ -41,7 +42,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Novo lead', icone: UserPlus },
+				acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: pendente('cadastrar-lead') },
 			}}
 		>
 			<Cabecalho
@@ -52,7 +53,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 						: `${props.precisaDeVoce.valor} itens precisam de você hoje`
 				}
 			>
-				<Seletor icone={Calendar} rotulo={props.periodo} />
+				<Seletor icone={Calendar} rotulo={props.periodo} aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador

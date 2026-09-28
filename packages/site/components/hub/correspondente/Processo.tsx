@@ -17,6 +17,7 @@ import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
+import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
@@ -212,7 +213,7 @@ function ConteudoDaAba(props: ProcessoProps) {
 		case 'HISTORICO':
 			return (
 				<Painel titulo="Histórico" subtitulo="A trilha completa fica na auditoria, com o administrador">
-					<p className="dwhub-vazio">Cada etapa acima já traz a data em que o processo chegou nela.</p>
+					<AvisoEmConstrucao id="historico-do-processo" avulso={false} />
 				</Painel>
 			)
 		default:

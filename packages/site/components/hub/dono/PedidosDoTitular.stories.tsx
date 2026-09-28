@@ -7,6 +7,8 @@ const meta: Meta<typeof PedidosDoTitular> = {
 	title: 'Hub/Admin/A15 Pedidos do titular',
 	component: PedidosDoTitular,
 	parameters: { layout: 'fullscreen' },
+	// Ligada, abre o A15.1; aqui é só o botão da navbar existir.
+	args: { aoRegistrar: () => {} },
 }
 export default meta
 

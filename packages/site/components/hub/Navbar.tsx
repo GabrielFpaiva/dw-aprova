@@ -2,6 +2,7 @@
 
 import { Bell, Building2, type LucideIcon } from 'lucide-react'
 import { useContext } from 'react'
+import { pendente } from '@/lib/hub/pendencias'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
 import { Busca } from './Busca'
@@ -59,8 +60,14 @@ export interface NavbarProps {
 	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
 	 * oferece ação a quem só lê — o Dono vê, não opera.
 	 */
-	acao?: { rotulo: string; icone: LucideIcon; aoClicar?: () => void }
+	acao?: AcaoDaNavbar
 }
+
+/** Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). */
+export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
+	| { aoClicar: () => void; desabilitado?: never; dica?: never }
+	| { desabilitado: true; dica?: string; aoClicar?: never }
+)
 
 /** C · Navbar (b001Qn). */
 export function Navbar({
@@ -97,18 +104,25 @@ export function Navbar({
 			</div>
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes">
-				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} />
+				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} pendencia="busca-global" />
 				<button
 					type="button"
 					className="dwhub-notificacoes"
 					data-slot="notificacoes"
 					aria-label="Notificações"
+					onClick={pendente('central-de-notificacoes')}
 				>
 					<Bell size={19} />
 					{temNotificacao ? <span className="dwhub-notificacoes-marcador" /> : null}
 				</button>
 				{acao ? (
-					<Botao variante="primario" icone={acao.icone} aoClicar={acao.aoClicar}>
+					<Botao
+						variante="primario"
+						icone={acao.icone}
+						aoClicar={acao.aoClicar}
+						desabilitado={acao.desabilitado}
+						dica={acao.dica}
+					>
 						{acao.rotulo}
 					</Botao>
 				) : null}

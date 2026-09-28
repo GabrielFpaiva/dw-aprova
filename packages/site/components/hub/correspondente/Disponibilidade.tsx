@@ -64,11 +64,18 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: {
-					rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',
-					icone: props.disponivel ? Pause : Play,
-					aoClicar: props.salvando ? undefined : props.aoAlternarDisponivel,
-				},
+				acao:
+					props.salvando || !props.aoAlternarDisponivel
+						? {
+								rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',
+								icone: props.disponivel ? Pause : Play,
+								desabilitado: true,
+							}
+						: {
+								rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',
+								icone: props.disponivel ? Pause : Play,
+								aoClicar: props.aoAlternarDisponivel,
+							},
 			}}
 		>
 			<Cabecalho

@@ -2,6 +2,7 @@
 
 import { ScanSearch } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
+import { pendente } from '@/lib/hub/pendencias'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { Auditoria, type TipoEventoAuditoria } from '../Auditoria'
 import { NOME_DO_DOCUMENTO } from './documentos'
@@ -122,6 +123,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			iniciais={iniciais}
 			periodo="Últimos 7 dias"
 			contagem={`${total} ${total === 1 ? 'evento' : 'eventos'} no período`}
+			aoVerDetalhe={pendente('detalhe-do-evento-de-auditoria')}
 			eventos={eventos.map(e => {
 				const leituraDaAcao = LEITURA_DA_ACAO[e.acao]
 				return {

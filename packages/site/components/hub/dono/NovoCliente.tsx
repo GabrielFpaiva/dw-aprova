@@ -103,6 +103,8 @@ export interface NovoClienteProps {
 	aoRegistrarInteresse?: () => void
 	aoAbrirCliente?: () => void
 	aoCadastrarOutro?: () => void
+	/** Com ela, o botão da navbar começa outro cadastro; sem ela, vem desabilitado (já se está no cadastro). */
+	aoNovoCliente?: () => void
 }
 
 const QUANTOS = ['Nenhum', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco']
@@ -389,7 +391,14 @@ export function NovoCliente(props: NovoClienteProps) {
 				perfilHref: props.perfilHref,
 				areas: AREAS_DO_CORRETOR,
 				temNotificacao: true,
-				acao: { rotulo: 'Novo cliente', icone: UserPlus },
+				acao: props.aoNovoCliente
+					? { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente }
+					: {
+							rotulo: 'Novo cliente',
+							icone: UserPlus,
+							desabilitado: true,
+							dica: 'Você já está no cadastro',
+						},
 			}}
 		>
 			<Cabecalho

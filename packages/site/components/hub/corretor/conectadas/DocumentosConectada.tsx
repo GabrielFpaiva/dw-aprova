@@ -4,6 +4,7 @@ import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
@@ -142,19 +143,24 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 
 	const documentos: DocumentoNaChecklist[] = itens.map(item => {
 		const situacao = situacaoDaLinha(item)
+		const acao = ACAO[situacao]
+		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */
+		const semAlvo = acao === 'Pedir ao admin' && !(item.documento?.negociacaoId ?? negociacaoId)
 		return {
 			tipo: item.tipo,
 			nome: NOME[item.tipo],
 			detalhe: detalheDaLinha(item),
 			situacao,
-			acao: ACAO[situacao],
+			acao,
+			dica: semAlvo ? 'Sem negociação ativa, não há acesso a pedir' : undefined,
 		}
 	})
 
 	const agir = async (tipo: string, acao: string) => {
 		const item = itens.find(i => i.tipo === tipo)
 		if (acao === 'Abrir' && item?.documento) {
-			window.location.href = `/dwhub/documentos/${item.documento.id}`
+			// O visualizador (C03) existe só para o correspondente; o corretor ainda não tem um.
+			pendente('ver-documento-pelo-corretor')()
 			return
 		}
 		if (acao === 'Pedir ao admin') {

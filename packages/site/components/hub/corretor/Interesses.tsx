@@ -1,4 +1,5 @@
 import { Building2, CalendarPlus, Info } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -68,11 +69,19 @@ export function Interesses(props: InteressesProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Agendar visita', icone: CalendarPlus },
+				acao: {
+					rotulo: 'Agendar visita',
+					icone: CalendarPlus,
+					aoClicar: pendente('agendar-visita-pela-navbar'),
+				},
 			}}
 		>
 			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo}>
-				<Seletor icone={Building2} rotulo="Todos os empreendimentos" />
+				<Seletor
+					icone={Building2}
+					rotulo="Todos os empreendimentos"
+					aoClicar={pendente('filtros-das-listas')}
+				/>
 			</Cabecalho>
 			<p className="dwhub-regra">
 				<Info size={19} />

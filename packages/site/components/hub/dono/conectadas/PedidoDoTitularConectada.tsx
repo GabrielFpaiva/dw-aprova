@@ -438,7 +438,7 @@ export function PedidoDoTitularConectada({
 }: {
 	id: string
 	iniciais: string
-	aoRegistrar?: () => void
+	aoRegistrar: () => void
 }) {
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/pedidos-do-titular/${id}`)
 	const [dialogo, setDialogo] = useState<Dialogo>(null)
