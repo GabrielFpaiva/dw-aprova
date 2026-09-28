@@ -3,7 +3,7 @@
 import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { achatarLevas } from '@/lib/hub/documentosPorLeva'
+import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -145,12 +145,13 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		? null
 		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
-	const documentos: DocumentoNaChecklist[] = itens.map(item => {
+	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
 		const situacao = situacaoDaLinha(item)
 		const acao = ACAO[situacao]
 		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */
 		const semAlvo = acao === 'Pedir ao admin' && !(item.documento?.negociacaoId ?? negociacaoId)
 		return {
+			chave: chaveDaLinha(item, indice),
 			tipo: item.tipo,
 			nome: NOME[item.tipo],
 			detalhe: detalheDaLinha(item),
@@ -160,8 +161,10 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		}
 	})
 
-	const agir = async (tipo: string, acao: string) => {
-		const item = itens.find(i => i.tipo === tipo)
+	const agir = async (chave: string, acao: string) => {
+		const item = itens.find((i, indice) => chaveDaLinha(i, indice) === chave)
+		if (!item) return
+		const tipo = item.tipo
 		if (acao === 'Abrir' && item?.documento) {
 			// O visualizador (C03) existe só para o correspondente; o corretor ainda não tem um.
 			pendente('ver-documento-pelo-corretor')()

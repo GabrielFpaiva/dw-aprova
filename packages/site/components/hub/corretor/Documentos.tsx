@@ -37,6 +37,8 @@ const SITUACAO: Record<
 }
 
 export interface DocumentoNaChecklist {
+	/** Única por linha: duas vagas do mesmo tipo (dois contracheques) não podem dividir a chave. */
+	chave: string
 	tipo: string
 	/** "RG e CPF" */
 	nome: string
@@ -69,7 +71,8 @@ export interface DocumentosDoClienteProps {
 	/** Sem negociação ativa, o anexo não tem onde pendurar: o botão desliga com esta dica. */
 	dicaSemNegociacao?: string
 	erro?: string
-	aoAgir?: (tipo: string, acao: string) => void
+	/** Recebe a chave da linha, não o tipo: o tipo repete quando a leva pede dois do mesmo. */
+	aoAgir?: (chave: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
 }
@@ -160,7 +163,7 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 							const s = SITUACAO[doc.situacao]
 							return (
 								<div
-									key={doc.tipo}
+									key={doc.chave}
 									className="dwhub-linha-documento"
 									data-sem-acesso={doc.situacao === 'SEM_ACESSO' || undefined}
 								>
@@ -181,7 +184,7 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 											type="button"
 											className="dwhub-link"
 											data-slot="link"
-											onClick={() => props.aoAgir?.(doc.tipo, doc.acao)}
+											onClick={() => props.aoAgir?.(doc.chave, doc.acao)}
 										>
 											{doc.acao}
 										</button>

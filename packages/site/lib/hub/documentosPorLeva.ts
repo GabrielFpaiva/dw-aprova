@@ -13,3 +13,14 @@ export function achatarLevas<Item>(dados: {
 		exigidos: dados.levas.reduce((total, l) => total + l.exigidos, 0),
 	}
 }
+
+/**
+ * A chave da linha: o id do documento, ou tipo e posição na vaga vazia. Com duas vagas de
+ * contracheque, o tipo sozinho repete — e a ação da segunda linha agiria sobre a primeira.
+ */
+export function chaveDaLinha(
+	item: { tipo: string; documento: { id: string } | null },
+	indice: number,
+): string {
+	return item.documento?.id ?? `${item.tipo}-${indice}`
+}
