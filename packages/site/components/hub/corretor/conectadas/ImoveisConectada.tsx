@@ -2,7 +2,7 @@
 
 import { Building2 } from 'lucide-react'
 import { useState } from 'react'
-import { useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
@@ -30,9 +30,16 @@ interface UnidadesLidas {
 	}[]
 }
 
-/** B10 ligada à API. Só consulta: o corretor lê o estoque, quem mexe nele é o administrador. */
-export function ImoveisConectada({ iniciais }: { iniciais: string }) {
+/**
+ * B10 ligada à API. O corretor lê o estoque, quem mexe nele é o Dono.
+ *
+ * Com `clienteId` (vindo do detalhe do cliente ou do fim do cadastro), a tela serve para escolher a
+ * unidade: cada unidade disponível oferece "Registrar interesse", que registra pelo cliente da
+ * carteira e leva à fila de interesses (lacuna 3, fechada em 28/09).
+ */
+export function ImoveisConectada({ iniciais, clienteId }: { iniciais: string; clienteId?: string }) {
 	const [aba, setAba] = useState<AbaDeImoveis>('DISPONIVEL')
+	const [registrando, setRegistrando] = useState(false)
 	const [busca, setBusca] = useState('')
 	const [escolhido, setEscolhido] = useState<string | null>(null)
 
@@ -70,18 +77,38 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 			detalhe: `${u.andar}º andar · ${u.quartos} ${u.quartos === 1 ? 'quarto' : 'quartos'} · ${Number(u.metragem)} m²`,
 			valor: dinheiro(u.valor),
 			estado: u.estado,
-			/**
-			 * "Registrar interesse" some: registrar interesse só existe na porta do app, com o token
-			 * do cliente — lacuna 3 da spec. Fica "Ver detalhes", que é consulta e existe.
-			 */
-			acao: 'Ver detalhes',
+			acao: clienteId ? (u.estado === 'DISPONIVEL' ? 'Registrar interesse' : null) : 'Ver detalhes',
 		}))
+
+	const registrarInteresse = async (unidadeId: string) => {
+		if (!clienteId || registrando) return
+		setRegistrando(true)
+		try {
+			await chamarApi(`/clientes/${clienteId}/interesses`, { metodo: 'POST', corpo: { unidadeId } })
+		} catch (falha) {
+			// Interesse repetido é a mesma notícia boa: ele já está na fila.
+			if (!(falha instanceof ErroDaApi && falha.codigo === 'INTERESSE_JA_REGISTRADO')) {
+				setRegistrando(false)
+				window.alert(
+					falha instanceof ErroDaApi && falha.codigo === 'UNIDADE_INDISPONIVEL'
+						? 'Essa unidade acabou de sair do estoque. Escolha outra.'
+						: 'Não deu para registrar o interesse agora. Tente de novo.',
+				)
+				return
+			}
+		}
+		window.location.href = '/dwhub/interesses'
+	}
 
 	const { contagem } = unidades.dados
 	return (
 		<ImoveisDoCorretor
 			iniciais={iniciais}
-			subtitulo={`${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do administrador`}
+			subtitulo={
+				clienteId
+					? 'Escolha a unidade para registrar o interesse do cliente'
+					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do administrador`
+			}
 			empreendimento={unidades.dados.empreendimento.nome}
 			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
 			abaAtiva={aba}
@@ -96,6 +123,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 			aoTrocarAba={setAba}
 			aoBuscar={setBusca}
 			aoAgir={unidadeId => {
+				if (clienteId) return registrarInteresse(unidadeId)
 				setEscolhido(empreendimentoId)
 				window.location.href = `/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`
 			}}

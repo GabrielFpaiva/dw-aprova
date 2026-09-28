@@ -199,8 +199,10 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
 			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
-			// Registrar interesse pelo Hub ainda não tem rota: leva para o cliente, onde ele vai morar.
-			aoRegistrarInteresse={() => irParaCliente(clienteId)}
+			// O corretor escolhe a unidade na B10; o Dono não opera o funil, e abre o cliente.
+			aoRegistrarInteresse={() =>
+				doDono ? irParaCliente(clienteId) : clienteId && irPara(`/dwhub/imoveis?cliente=${clienteId}`)
+			}
 			aoAbrirCliente={() => irParaCliente(clienteId)}
 			aoCadastrarOutro={() => {
 				setValores(VAZIO)
