@@ -36,7 +36,13 @@ export function Painel({ titulo, subtitulo, acao, preencher, destaque, compacto,
 					{subtitulo ? <p>{subtitulo}</p> : null}
 				</div>
 				{acao?.desabilitada ? (
-					<button type="button" className="dwhub-painel-acao" disabled title={acao.dica}>
+					<button
+						type="button"
+						className="dwhub-painel-acao"
+						data-slot="painel-acao"
+						disabled
+						title={acao.dica}
+					>
 						{acao.rotulo}
 					</button>
 				) : acao?.href ? (
@@ -44,7 +50,7 @@ export function Painel({ titulo, subtitulo, acao, preencher, destaque, compacto,
 						{acao.rotulo}
 					</a>
 				) : acao ? (
-					<button type="button" className="dwhub-painel-acao" onClick={acao.aoClicar}>
+					<button type="button" className="dwhub-painel-acao" data-slot="painel-acao" onClick={acao.aoClicar}>
 						{acao.rotulo}
 					</button>
 				) : null}
