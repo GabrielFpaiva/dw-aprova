@@ -82,6 +82,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
+- **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
+  que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
+  "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
 
