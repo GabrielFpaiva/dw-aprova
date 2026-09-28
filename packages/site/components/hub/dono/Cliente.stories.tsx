@@ -29,7 +29,7 @@ export const Padrao: StoryObj<typeof Cliente> = {
 			{ titulo: 'Negociação iniciada', detalhe: '18/08 · unidade bloqueada para os demais', estado: 'feito' },
 			{
 				titulo: 'Financiamento em andamento',
-				detalhe: '23/08 · em análise na Caixa · Rodrigo Caldas',
+				detalhe: '23/08 · em análise · Rodrigo Caldas',
 				estado: 'atual',
 			},
 			{ titulo: 'Contrato assinado', detalhe: '—', estado: 'futuro' },

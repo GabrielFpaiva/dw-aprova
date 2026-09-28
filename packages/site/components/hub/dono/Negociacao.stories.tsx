@@ -45,7 +45,7 @@ export const ContratoAssinado: StoryObj<typeof Negociacao> = {
 		negociacao: { ...daNegociacao.negociacao, situacao: 'CONTRATO_ASSINADO' },
 		etapas: [
 			...passos,
-			{ titulo: 'Financiamento em andamento', detalhe: '12/09 · aprovado pela Caixa', estado: 'feito' },
+			{ titulo: 'Financiamento em andamento', detalhe: '12/09 · em conformidade', estado: 'feito' },
 			{
 				titulo: 'Contrato assinado',
 				detalhe: '22/09 · cliente quer desistir, avisou Marina Souza',

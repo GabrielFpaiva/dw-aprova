@@ -20,7 +20,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				hora: '09:51',
 				tipo: 'DOCUMENTO_BAIXADO',
 				titulo: 'Documento baixado',
-				alvo: 'Ana Paula Santos · comprovante de residência · finalidade: enviar à Caixa',
+				alvo: 'Ana Paula Santos · comprovante de residência · finalidade: enviar ao banco',
 				autor: { nome: 'Rodrigo Caldas', perfil: 'Correspondente' },
 			},
 			{
@@ -35,7 +35,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				id: '3',
 				hora: '09:14',
 				tipo: 'RETORNO_CAIXA',
-				titulo: 'Retorno da Caixa registrado',
+				titulo: 'Conformidade registrada',
 				alvo: 'Processo 2026-0841 · exigência',
 				autor: { nome: 'Rodrigo Caldas', perfil: 'Correspondente' },
 			},

@@ -45,7 +45,7 @@ const recebido: Props = {
 	],
 	situacaoDoTitular: [
 		{ rotulo: 'Negociação', valor: 'Sem negociação ativa', tom: 'apagado' },
-		{ rotulo: 'Processo na Caixa', valor: '—', tom: 'apagado' },
+		{ rotulo: 'Processo de financiamento', valor: '—', tom: 'apagado' },
 		{ rotulo: 'Contrato assinado', valor: 'Não' },
 		{ rotulo: 'Corretor', valor: 'Marina Souza' },
 		{ rotulo: 'Correspondente', valor: '—', tom: 'apagado' },
@@ -89,7 +89,7 @@ const correcao: Props = {
 	],
 	situacaoDoTitular: [
 		{ rotulo: 'Negociação', valor: 'Financiamento em andamento' },
-		{ rotulo: 'Processo na Caixa', valor: 'Documentação enviada · 2026-0912' },
+		{ rotulo: 'Processo de financiamento', valor: 'Documentação enviada · 2026-0912' },
 		{ rotulo: 'Contrato assinado', valor: 'Não' },
 		{ rotulo: 'Corretor', valor: 'Fernanda Melo' },
 		{ rotulo: 'Correspondente', valor: 'Rodrigo Caldas' },
@@ -145,7 +145,7 @@ export const EnvioFalhou: StoryObj<typeof PedidoDoTitular> = {
 		children: (
 			<RespostaEnviada
 				subtitulo="Anexada ao pedido em 23/09 · para bruna.ferraz@gmail.com"
-				texto="Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados na Caixa."
+				texto="Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados no banco."
 				falhou
 			/>
 		),
@@ -186,7 +186,7 @@ export const Respondendo: StoryObj<typeof PedidoDoTitular> = {
 				titular="Bruna Ferraz · CPF •••.093.•••-••"
 				email="bruna.ferraz@gmail.com"
 				canal={null}
-				texto="Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados na Caixa."
+				texto="Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados no banco."
 			/>
 		),
 	},
@@ -201,7 +201,7 @@ export const Recusando: StoryObj<typeof PedidoDoTitular> = {
 			<RecusarPedido
 				titular="Bruna Ferraz · CPF •••.093.•••-••"
 				motivo="OBRIGACAO_LEGAL"
-				complemento="O nome precisa seguir o documento enviado à Caixa."
+				complemento="O nome precisa seguir o documento enviado ao banco."
 				texto="Olá, Bruna. Não conseguimos corrigir o nome agora: ele precisa seguir o documento do processo."
 			/>
 		),
