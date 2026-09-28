@@ -11,6 +11,7 @@ export default meta
 export const Padrao: StoryObj<typeof Unidades> = {
 	parameters: { fidelity: { pen: 'E7L41C', kind: 'screens' } },
 	args: {
+		aoNovaUnidade: () => {},
 		iniciais: 'GF',
 		empreendimento: {
 			nome: 'Reserva do Vale',

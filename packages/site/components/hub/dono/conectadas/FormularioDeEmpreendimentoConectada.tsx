@@ -1,0 +1,226 @@
+'use client'
+
+import { Building2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
+import {
+	type CampoDoEmpreendimento,
+	corpoDoEmpreendimento,
+	EMPREENDIMENTO_VAZIO,
+	type EmpreendimentoLido,
+	enderecoDoViaCep,
+	galeriaDoEmpreendimento,
+	type ImagemDaGaleria,
+	mascararCep,
+	type RespostaDoViaCep,
+	TIPOS_DE_IMAGEM,
+	type ValoresDoEmpreendimento,
+	validarEmpreendimento,
+	valoresDoEmpreendimento,
+} from '@/lib/hub/cadastroDoEstoque'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import { type EstadoDoFormulario, FormularioDeEmpreendimento } from '../FormularioDeEmpreendimento'
+
+/** O que `POST /empreendimentos/galeria` devolve (IniciarEnvioDaGaleriaOutputSchema). */
+interface EnvioDaGaleria {
+	chave: string
+	uploadUrl: string
+}
+
+const irPara = (href: string) => {
+	window.location.href = href
+}
+
+/**
+ * O CEP completo busca o endereço no ViaCEP (gratuito, sem chave). Falhou ou não achou, nada muda:
+ * os campos seguem digitáveis e a API só confere o formato.
+ */
+async function buscarCep(cep: string): Promise<Partial<ValoresDoEmpreendimento> | null> {
+	try {
+		const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`)
+		if (!resposta.ok) return null
+		return enderecoDoViaCep((await resposta.json()) as RespostaDoViaCep)
+	} catch {
+		return null
+	}
+}
+
+/**
+ * Uma imagem nova da galeria, em dois passos como o anexo da B09: a API gera a chave e assina o
+ * envio, o navegador manda o arquivo direto ao storage. Quem vai para o empreendimento é a chave.
+ */
+async function enviarImagem(arquivo: File): Promise<ImagemDaGaleria> {
+	const { chave, uploadUrl } = await chamarApi<EnvioDaGaleria>('/empreendimentos/galeria', {
+		metodo: 'POST',
+		corpo: { contentType: arquivo.type, tamanhoBytes: arquivo.size },
+	})
+	const envio = await fetch(uploadUrl, {
+		method: 'PUT',
+		headers: { 'Content-Type': arquivo.type },
+		body: arquivo,
+	})
+	if (!envio.ok) throw new Error('upload falhou')
+	return { chave, url: URL.createObjectURL(arquivo) }
+}
+
+function Formulario({
+	iniciais,
+	lido,
+}: {
+	iniciais: string
+	/** Na edição, o que está salvo; no cadastro, nada. */
+	lido?: EmpreendimentoLido
+}) {
+	const [valores, setValores] = useState<ValoresDoEmpreendimento>(
+		lido ? valoresDoEmpreendimento(lido) : EMPREENDIMENTO_VAZIO,
+	)
+	// A edição parte de `galeriaChaves`, nunca de `galeria`: aquela é URL que expira em 1 h.
+	const [galeria, setGaleria] = useState<ImagemDaGaleria[]>(lido ? galeriaDoEmpreendimento(lido) : [])
+	const [estado, setEstado] = useState<EstadoDoFormulario<CampoDoEmpreendimento>>({ tipo: 'formulario' })
+	const [erro, setErro] = useState<string>()
+	const [enviando, setEnviando] = useState(0)
+	const [buscandoCep, setBuscandoCep] = useState(false)
+	const ultimoCep = useRef(lido ? somenteDigitos(lido.endereco.cep) : '')
+
+	const tirarPendencias = (campos: CampoDoEmpreendimento[]) =>
+		setEstado(atual => {
+			if (atual.tipo !== 'invalido') return atual
+			const restantes = { ...atual.erros }
+			for (const c of campos) delete restantes[c]
+			return Object.keys(restantes).length ? { tipo: 'invalido', erros: restantes } : { tipo: 'formulario' }
+		})
+
+	const mudar = (campo: CampoDoEmpreendimento, valor: string) => {
+		const novo = campo === 'cep' ? mascararCep(valor) : campo === 'uf' ? valor.toUpperCase() : valor
+		setValores(v => ({ ...v, [campo]: novo }))
+		tirarPendencias([campo])
+		if (campo !== 'cep') return
+		// Toda edição vale como o CEP atual, completo ou não: a resposta de um CEP que já saiu do campo
+		// é descartada, e redigitar o mesmo CEP depois de apagar um dígito busca de novo.
+		const cep = somenteDigitos(novo)
+		const mudou = cep !== ultimoCep.current
+		ultimoCep.current = cep
+		if (cep.length !== 8 || !mudou) {
+			setBuscandoCep(false)
+			return
+		}
+		setBuscandoCep(true)
+		buscarCep(cep).then(endereco => {
+			// Chegou tarde, e a pessoa já mexeu no CEP: esta resposta não vale mais.
+			if (ultimoCep.current !== cep) return
+			setBuscandoCep(false)
+			if (!endereco) return
+			setValores(v => ({ ...v, ...endereco }))
+			tirarPendencias(Object.keys(endereco) as CampoDoEmpreendimento[])
+		})
+	}
+
+	const escolherImagens = async (arquivos: File[]) => {
+		setErro(undefined)
+		const aceitos = arquivos.filter(a => (TIPOS_DE_IMAGEM as readonly string[]).includes(a.type))
+		if (aceitos.length < arquivos.length)
+			setErro('A galeria aceita só PNG ou JPG. As outras imagens ficaram de fora.')
+		setEnviando(n => n + aceitos.length)
+		const enviadas = await Promise.all(
+			aceitos.map(async arquivo => {
+				try {
+					return await enviarImagem(arquivo)
+				} catch (e) {
+					setErro(
+						e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE'
+							? `${arquivo.name} passa do limite de ${e.detalhes.limiteMb ?? '?'} MB por arquivo.`
+							: `Não deu para enviar ${arquivo.name}. Tente de novo.`,
+					)
+					return null
+				} finally {
+					setEnviando(n => n - 1)
+				}
+			}),
+		)
+		// Na ordem em que foram escolhidas, não na em que o envio terminou: a primeira é a capa.
+		setGaleria(g => [...g, ...enviadas.filter((i): i is ImagemDaGaleria => i !== null)])
+	}
+
+	const salvar = async () => {
+		setErro(undefined)
+		const erros = validarEmpreendimento(valores)
+		if (Object.keys(erros).length) {
+			setEstado({ tipo: 'invalido', erros })
+			return
+		}
+		setEstado({ tipo: 'salvando' })
+		const corpo = corpoDoEmpreendimento(valores, galeria)
+		try {
+			if (lido) {
+				await chamarApi(`/empreendimentos/${lido.id}`, { metodo: 'PUT', corpo })
+				irPara(`/dwhub/imoveis/${lido.id}`)
+			} else {
+				const { id } = await chamarApi<{ id: string }>('/empreendimentos', { metodo: 'POST', corpo })
+				irPara(`/dwhub/imoveis/${id}`)
+			}
+		} catch (e) {
+			const codigo = e instanceof ErroDaApi ? e.codigo : null
+			setEstado({ tipo: 'formulario' })
+			setErro(
+				codigo === 'ENTRADA_INVALIDA'
+					? 'A API recusou algum campo. Confira os dados e tente de novo.'
+					: codigo === 'EMPREENDIMENTO_NAO_ENCONTRADO'
+						? 'Esse empreendimento não existe mais. Volte para Imóveis.'
+						: 'Não deu para salvar agora. Nada foi salvo — tente de novo.',
+			)
+		}
+	}
+
+	return (
+		<FormularioDeEmpreendimento
+			iniciais={iniciais}
+			editando={lido ? { nome: lido.nome } : undefined}
+			valores={valores}
+			galeria={galeria}
+			estado={estado}
+			erro={erro}
+			buscandoCep={buscandoCep}
+			enviandoImagens={enviando}
+			aoMudar={mudar}
+			aoEscolherImagens={escolherImagens}
+			aoRemoverImagem={chave => setGaleria(g => g.filter(i => i.chave !== chave))}
+			aoSalvar={salvar}
+			aoCancelar={() => irPara(lido ? `/dwhub/imoveis/${lido.id}` : '/dwhub/imoveis')}
+			aoNovoEmpreendimento={lido ? () => irPara('/dwhub/imoveis/novo') : undefined}
+		/>
+	)
+}
+
+/** Tela 53 do mapa: cadastrar empreendimento. */
+export function NovoEmpreendimentoConectada({ iniciais }: { iniciais: string }) {
+	return <Formulario iniciais={iniciais} />
+}
+
+/** Tela 57 do mapa: editar empreendimento, a partir do que está salvo. */
+export function EditarEmpreendimentoConectada({
+	iniciais,
+	empreendimentoId,
+}: {
+	iniciais: string
+	empreendimentoId: string
+}) {
+	const leitura = useLeitura<{ empreendimento: EmpreendimentoLido }>(
+		`/empreendimentos-admin/${empreendimentoId}`,
+	)
+	// O formulário nasce com o que foi lido; recarregar a leitura não apaga o que se está digitando.
+	const [lido, setLido] = useState<EmpreendimentoLido>()
+	useEffect(() => {
+		if (leitura.estado === 'pronta' && !lido) setLido(leitura.dados.empreendimento)
+	}, [leitura, lido])
+
+	if (!lido) {
+		const navbar = {
+			ativa: 'imoveis' as const,
+			iniciais,
+			acao: { rotulo: 'Novo empreendimento', icone: Building2 },
+		}
+		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+	}
+	return <Formulario iniciais={iniciais} lido={lido} />
+}

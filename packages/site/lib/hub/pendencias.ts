@@ -29,30 +29,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
 		task: null,
 	},
-	'cadastrar-empreendimento': {
-		titulo: 'Cadastrar empreendimento',
-		telas: ['A09'],
-		falta: 'A tela de cadastro de empreendimento (53 do mapa).',
-		task: '86e3dbq47',
-	},
-	'cadastrar-unidade': {
-		titulo: 'Cadastrar unidade',
-		telas: ['A10'],
-		falta: 'A tela de cadastro de unidade (59 do mapa).',
-		task: '86e3dbq47',
-	},
-	'editar-empreendimento': {
-		titulo: 'Editar empreendimento',
-		telas: ['A10'],
-		falta: 'A edição do empreendimento (57 do mapa).',
-		task: '86e3dbq47',
-	},
-	'publicar-empreendimento-no-app': {
-		titulo: 'Ocultar ou publicar no app',
-		telas: ['A10'],
-		falta: 'Ligar a publicação do empreendimento no app do cliente.',
-		task: '86e3dbq47',
-	},
 	'nova-acao-sem-definicao': {
 		titulo: 'Nova ação',
 		telas: ['G04', 'G05', 'B16', 'A03'],
