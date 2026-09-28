@@ -1,4 +1,5 @@
 import { BriefcaseBusiness, KeyRound, Landmark, type LucideIcon, Mail, ShieldUser, UserX } from 'lucide-react'
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -67,9 +68,13 @@ function Pendencias(props: {
 				{item.quando}
 			</span>
 			{typeof props.acao === 'string' ? (
-				<a className="dwhub-painel-acao" href={item.href}>
-					{props.acao}
-				</a>
+				item.href ? (
+					<Link className="dwhub-painel-acao" href={item.href}>
+						{props.acao}
+					</Link>
+				) : (
+					<span className="dwhub-painel-acao">{props.acao}</span>
+				)
 			) : (
 				props.acao(item)
 			)}

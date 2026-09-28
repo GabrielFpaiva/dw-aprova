@@ -1,4 +1,5 @@
 import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
@@ -112,9 +113,15 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 							<Selo key="situacao" tom={SITUACAO_NA_FILA[p.situacao].tom}>
 								{SITUACAO_NA_FILA[p.situacao].rotulo}
 							</Selo>,
-							<a key="acao" className="dwhub-link" data-slot="link" href={p.href}>
-								{ACAO_NA_FILA[p.acao]}
-							</a>,
+							p.href ? (
+								<Link key="acao" className="dwhub-link" data-slot="link" href={p.href}>
+									{ACAO_NA_FILA[p.acao]}
+								</Link>
+							) : (
+								<span key="acao" className="dwhub-link" data-slot="link">
+									{ACAO_NA_FILA[p.acao]}
+								</span>
+							),
 						],
 					}))}
 				/>

@@ -1,5 +1,6 @@
 'use client'
 
+import { createContext, useContext } from 'react'
 import { useLeitura } from './api'
 import { iniciais } from './formatar'
 
@@ -9,12 +10,41 @@ export interface Perfil {
 	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'DONO'
 }
 
-/** Quem está no Hub (`GET /equipe/me`) e as iniciais da navbar. */
-export function usePerfil() {
-	const leitura = useLeitura<Perfil>('/equipe/me')
+export interface PerfilDoHub {
+	perfil: Perfil | null
+	carregando: boolean
+	/** A leitura falhou (rede, API fora). Diferente de `perfil: null` por papel desconhecido. */
+	erro: boolean
+	iniciais: string
+	recarregar: () => void
+}
+
+/** Quanto esperar antes de ler o perfil de novo após `tentativas` falhas; `null` é desistir. */
+export function esperaDaNovaTentativa(tentativas: number): number | null {
+	return tentativas < 2 ? 600 * (tentativas + 1) : null
+}
+
+/**
+ * O perfil lido uma vez pelo layout `(protegido)`. Sem ele, cada tela lia `/equipe/me` de novo a
+ * cada navegação e segurava a tela em branco até a resposta.
+ */
+export const PerfilDoHubContext = createContext<PerfilDoHub | null>(null)
+
+/** Lê `GET /equipe/me`; `null` não lê nada. Quem chama é o layout — as telas usam `usePerfil`. */
+export function useLeituraDoPerfil(caminho: string | null = '/equipe/me'): PerfilDoHub {
+	const leitura = useLeitura<Perfil>(caminho)
 	return {
 		perfil: leitura.estado === 'pronta' ? leitura.dados : null,
 		carregando: leitura.estado === 'carregando',
+		erro: leitura.estado === 'erro',
 		iniciais: leitura.estado === 'pronta' ? iniciais(leitura.dados.nome) : '',
+		recarregar: leitura.recarregar,
 	}
+}
+
+/** Quem está no Hub (`GET /equipe/me`) e as iniciais da navbar. Fora do layout, lê por conta própria. */
+export function usePerfil(): PerfilDoHub {
+	const doLayout = useContext(PerfilDoHubContext)
+	const proprio = useLeituraDoPerfil(doLayout ? null : '/equipe/me')
+	return doLayout ?? proprio
 }

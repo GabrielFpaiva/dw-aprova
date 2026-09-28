@@ -1,4 +1,5 @@
 import type { Preview } from '@storybook/nextjs-vite'
+import { MotionConfig } from 'motion/react'
 import { Nunito_Sans } from 'next/font/google'
 import '../app/globals.css'
 import '../app/dwhub/heroui.css'
@@ -17,7 +18,10 @@ const preview: Preview = {
 	decorators: [
 		Story => (
 			<div className={nunito.variable} style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>
-				<Story />
+				{/* A régua fotografa a tela parada: sem isso, o corpo do TelaHub sai no meio do fade */}
+				<MotionConfig skipAnimations>
+					<Story />
+				</MotionConfig>
 			</div>
 		),
 	],

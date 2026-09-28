@@ -1,10 +1,11 @@
 import type { LucideIcon } from 'lucide-react'
+import { Esqueleto } from './Esqueleto'
 import type { NavbarProps } from './Navbar'
 import { TelaHub } from './TelaHub'
 
 /**
- * Carregando ou erro de uma tela do Hub, dentro do mesmo quadro. O pen tem um catálogo de
- * estados transversais (G03) fora desta task; isto é o mínimo até ele entrar.
+ * Carregando ou erro de uma tela do Hub, dentro do mesmo quadro. Carregando segue o G03: a navbar
+ * fica e só o corpo vira esqueleto.
  */
 export function EstadoDaTela({
 	navbar,
@@ -19,11 +20,16 @@ export function EstadoDaTela({
 		: undefined
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
-			<p className="dwhub-estado" role={erro ? 'alert' : 'status'}>
-				{erro
-					? 'Não foi possível carregar esta tela. Recarregue a página para tentar de novo.'
-					: 'Carregando…'}
-			</p>
+			{erro ? (
+				<p className="dwhub-estado" role="alert">
+					Não foi possível carregar esta tela. Recarregue a página para tentar de novo.
+				</p>
+			) : (
+				<div role="status">
+					<span className="dwhub-sr">Carregando…</span>
+					<Esqueleto />
+				</div>
+			)}
 		</TelaHub>
 	)
 }

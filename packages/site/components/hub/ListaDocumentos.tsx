@@ -1,4 +1,5 @@
 import { Check, Hourglass, type LucideIcon, X } from 'lucide-react'
+import Link from 'next/link'
 
 /** Os estados de `SituacaoDocumento` (packages/api/src/documento) que a checklist mostra. */
 export type SituacaoDocumentoLista = 'APROVADO' | 'AGUARDANDO_REVISAO' | 'DEVOLVIDO'
@@ -28,9 +29,9 @@ export function ListaDocumentos({
 							<s.icone size={12} />
 						</span>
 						{doc.href ? (
-							<a className="dwhub-documento-nome dwhub-celula-link" href={doc.href}>
+							<Link className="dwhub-documento-nome dwhub-celula-link" href={doc.href}>
 								{doc.nome}
-							</a>
+							</Link>
 						) : (
 							<span className="dwhub-documento-nome">{doc.nome}</span>
 						)}
