@@ -12,39 +12,38 @@ export const EtapaOutput = z.object({ etapa: z.enum(EtapaProcesso) })
 /** Opcional no PDF: a C04 manda `null` quando o campo não tem valor. */
 const opcional = <T extends z.ZodType>(t: T) => t.nullable()
 export const ValoresInput = z.object({
-	valorAvaliacao: z.string(),
+	valorAvaliacao: opcional(z.string()),
 	valorUnidade: z.string(),
 	valorFinanciado: z.string(),
 	entrada: z.string(),
 	subsidio: z.string(),
-	cotaMaximaPct: z.string(),
-	comprometimentoRendaPct: z.string(),
+	cotaMaximaPct: opcional(z.string()),
+	comprometimentoRendaPct: opcional(z.string()),
 	prazoMeses: z.number(),
 	prazoMaximoMeses: opcional(z.number()),
 	carenciaMeses: opcional(z.number()),
-	sistemaAmortizacao: z.string(),
+	sistemaAmortizacao: opcional(z.string()),
 	seguradora: opcional(z.string()),
 	tipoPagamento: opcional(z.string()),
 	parcelaEstimada: z.string(),
-	jurosNominais: z.string(),
-	jurosEfetivos: z.string(),
+	jurosNominais: opcional(z.string()),
+	jurosEfetivos: opcional(z.string()),
 	descontoJurosPct: opcional(z.string()),
 	tipoPessoa: opcional(z.string()),
 	tipoFinanciamento: opcional(z.string()),
 	cidade: opcional(z.string()),
-	itemProduto: z.string(),
+	itemProduto: opcional(z.string()),
 	rendaConsiderada: z.string(),
 	prazoConstrucaoMeses: opcional(z.number()),
-	dataSimulacao: z.string(),
-	proponentes: z.array(z.object({ nascimento: z.string(), renda: z.string(), participacaoPct: z.string() })),
+	dataSimulacao: opcional(z.string()),
 	perguntas: z.object({
-		fgtsTresAnos: z.boolean(),
-		subsidioAnterior: z.boolean(),
-		relacionamentoCaixa: z.boolean(),
-		servidorPublico: z.boolean(),
-		creditoSalarioOuPrevidencia: z.boolean(),
-		maisDeUmComprador: z.boolean(),
-		loteAlienado: z.boolean(),
+		fgtsTresAnos: z.boolean().nullable(),
+		subsidioAnterior: z.boolean().nullable(),
+		relacionamentoCaixa: z.boolean().nullable(),
+		servidorPublico: z.boolean().nullable(),
+		creditoSalarioOuPrevidencia: z.boolean().nullable(),
+		maisDeUmComprador: z.boolean().nullable(),
+		loteAlienado: z.boolean().nullable(),
 	}),
 })
 export const ProcessoOutput = z.object({
@@ -59,23 +58,14 @@ export const ProcessoOutput = z.object({
 	encerradoEm: z.date().nullable(),
 })
 /**
- * Uma simulação lida pelo Hub. A antiga (antes do PDF) tem os campos novos nulos, `proponentes`
- * vazio e `perguntas` nulo. A chave do arquivo não sai: quem quer o PDF baixa pela rota dele.
+ * Uma simulação lida pelo Hub. A antiga (antes do PDF) tem os campos novos nulos e as sete
+ * perguntas sem resposta. A chave do arquivo não sai: quem quer o PDF baixa pela rota dele.
  */
 export const SimulacaoOutput = ValoresInput.extend({
 	id: z.string(),
 	processoId: z.string(),
 	registradaPor: z.string(),
 	registradaEm: z.date(),
-	valorAvaliacao: z.string().nullable(),
-	cotaMaximaPct: z.string().nullable(),
-	comprometimentoRendaPct: z.string().nullable(),
-	sistemaAmortizacao: z.string().nullable(),
-	jurosNominais: z.string().nullable(),
-	jurosEfetivos: z.string().nullable(),
-	itemProduto: z.string().nullable(),
-	dataSimulacao: z.string().nullable(),
-	perguntas: ValoresInput.shape.perguntas.nullable(),
 	temPdf: z.boolean(),
 })
 export function simulacaoParaSaida(s: Simulacao): z.infer<typeof SimulacaoOutput> {
