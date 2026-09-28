@@ -126,14 +126,16 @@ describe('financiamento · usecases', () => {
 			).message,
 		).toContain('PROCESSO_NAO_ENCONTRADO')
 	})
-	it('só volta à análise quando todas as correções do corretor forem feitas', async () => {
+	/** Corrigido pelo corretor não é reenviado: quem reenvia, e leva de volta à análise, é o correspondente. */
+	it('a correção do corretor não reenvia: o processo espera o correspondente em INCONFORME', async () => {
 		const id = await analisar()
 		const a = await retorno(id, 'INCONFORMIDADE')
 		const b = await retorno(id, 'INCONFORMIDADE')
 		const resolver = new ResolverPendencia(ps, ns, rs)
 		await resolver.execute({ id, retornoId: a.id }, corretor)
+		await resolver.execute({ id, retornoId: b.id }, corretor)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
-		await resolver.execute({ id, retornoId: b.id }, dono)
+		await new AvancarEtapaBancaria(ps, ns).execute({ id }, dono)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
 		expect((await erroDe(resolver.execute({ id, retornoId: b.id }, dono))).message).toContain(
 			'PENDENCIA_JA_RESOLVIDA',
@@ -153,7 +155,7 @@ describe('financiamento · usecases', () => {
 		expect(JSON.stringify(registrado?.dados)).not.toContain('Resposta')
 		expect((await eventosDe('resolver_pendencia'))[0]).toMatchObject({
 			entidadeId: id,
-			dados: { retornoId: exigencia.id, etapa: EtapaProcesso.EM_ANALISE },
+			dados: { retornoId: exigencia.id, etapa: EtapaProcesso.INCONFORME },
 		})
 	})
 	it('em conformidade encerra o processo, não mexe na venda, e o app enxerga o desfecho', async () => {

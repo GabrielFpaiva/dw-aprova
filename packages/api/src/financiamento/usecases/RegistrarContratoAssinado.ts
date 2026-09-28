@@ -21,12 +21,12 @@ export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Outp
 	readonly name = 'registrar_contrato_assinado'
 	readonly auditoria = 'registra'
 	/**
-	 * Corretor e correspondente (decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`). A
-	 * pré-condição é a Caixa ter dado conformidade: o processo em `CONFORME`, que já é o fim do
-	 * processo bancário. A assinatura é marco comercial: move a negociação (e reserva a unidade),
+	 * Só o corretor: a assinatura é marco comercial (fluxo do correspondente, itens 13 e 20). O
+	 * correspondente registra a conformidade; o corretor, que colhe a assinatura, registra o
+	 * contrato. A pré-condição é o processo em `CONFORME`. Move a negociação (e reserva a unidade),
 	 * não o processo.
 	 */
-	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.CORRETOR] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

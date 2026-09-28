@@ -6,7 +6,6 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { EtapaProcesso } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository, RetornoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
@@ -43,11 +42,9 @@ export class ResolverPendencia extends Handler<typeof Input, typeof Output> {
 			if (!r) throw new BaseError('RETORNO_NAO_ENCONTRADO')
 			r.resolver(ctx.usuario!.id)
 			await this.retornos.marcarResolvido(r, tx)
-			const outras = retornos.some(
-				outro => outro.id.value !== r.id.value && outro.abrePendencia && !outro.resolvidoEm,
-			)
-			if (!outras && p.etapa === EtapaProcesso.INCONFORME) p.reenviar()
-			else p.atualizar()
+			// Corrigido não é reenviado: o processo segue INCONFORME até o correspondente reenviar
+			// (`AvancarEtapaBancaria`), que é quem de fato manda de novo ao banco.
+			p.atualizar()
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',

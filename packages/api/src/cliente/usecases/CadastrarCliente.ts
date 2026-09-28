@@ -104,6 +104,15 @@ export class CadastrarCliente extends Handler<
 		if (this.bureau.configurado && !input.consentimento) {
 			throw new BaseError<ApplicationErrors>('CONSENTIMENTO_OBRIGATORIO')
 		}
+		/**
+		 * O Dono sem corretor ativo também é recusa do formulário, e vem antes do bureau. A escolha
+		 * de verdade é refeita na transação (`corretorResponsavel`), que trava o escolhido; esta só
+		 * evita cobrar a consulta de um cadastro que não vai acontecer.
+		 */
+		if (ctx.usuario!.papel === Papel.DONO) {
+			const { corretorId } = await this.escolherCorretor.execute({}, ctx)
+			if (!corretorId) throw new BaseError<ApplicationErrors>('SEM_CORRETOR_ATIVO')
+		}
 
 		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, ctx)
 

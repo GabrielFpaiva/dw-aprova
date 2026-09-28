@@ -301,14 +301,16 @@ export function NovoCliente(props: NovoClienteProps) {
 					estado.credito === 'BLOQUEADO'
 						? [
 								{
-									titulo: 'Lead na sua fila',
-									detalhe: 'A recuperação começa por você',
+									titulo: props.doDono ? 'Lead na fila do corretor' : 'Lead na sua fila',
+									detalhe: props.doDono
+										? 'A recuperação começa pelo corretor'
+										: 'A recuperação começa por você',
 									selo: ['warn', 'Aberto'],
 								},
 							]
 						: [
 								// Liberado ou sem resposta, o `AbrirLead` recusaria: só o cadastro sem consulta tem lead.
-								...(ofereceAbrirLead(estado.credito)
+								...(ofereceAbrirLead(estado.credito, props.doDono)
 									? [
 											{
 												titulo: 'Abrir um lead',
@@ -318,12 +320,19 @@ export function NovoCliente(props: NovoClienteProps) {
 											} satisfies Passo,
 										]
 									: []),
-								{
-									titulo: 'Registrar um interesse',
-									detalhe: 'Quando o cliente já tem unidade em vista',
-									selo: ['neutro', 'Opcional'],
-									aoClicar: props.aoRegistrarInteresse,
-								},
+								// O funil é do corretor: o Dono vê para onde o cliente foi, não registra interesse.
+								props.doDono
+									? {
+											titulo: 'O corretor segue daqui',
+											detalhe: 'O cliente foi para a carteira do corretor com menos clientes',
+											selo: ['neutro', 'Distribuído'],
+										}
+									: {
+											titulo: 'Registrar um interesse',
+											detalhe: 'Quando o cliente já tem unidade em vista',
+											selo: ['neutro', 'Opcional'],
+											aoClicar: props.aoRegistrarInteresse,
+										},
 							]
 				return {
 					titulo: 'Próximos passos',
