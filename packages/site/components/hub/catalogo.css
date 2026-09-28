@@ -1497,6 +1497,39 @@ a.dwhub-capa-mini:focus-visible {
 	border-radius: 6px;
 }
 
+/* O arquivo de verdade: imagem com zoom e giro nossos, PDF no leitor do navegador. */
+.dwhub-visualizador-icone:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.dwhub-visualizador-rolagem {
+	align-items: flex-start;
+	min-height: 640px;
+	overflow: auto;
+}
+
+.dwhub-visualizador-imagem {
+	max-width: none;
+	height: auto;
+	border-radius: 6px;
+	transition: transform 150ms ease;
+}
+
+.dwhub-visualizador-pdf {
+	flex: 1;
+	width: 100%;
+	min-height: 640px;
+	background: var(--surface);
+	border: 0;
+}
+
+.dwhub-visualizador-aviso {
+	align-self: center;
+	color: #ffffffb8;
+	font-size: var(--texto-3);
+}
+
 .dwhub-visualizador-marca {
 	display: flex;
 	gap: var(--espaco-1);
