@@ -6,7 +6,7 @@ import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA } from '../../etapas'
+import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
 import { type AbaDoProcesso, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import { type ProcessoLido, resumoDaSimulacao, useProcessoDoCorrespondente } from './processo'
@@ -76,7 +76,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const l = leitura.dados
 	const agora = new Date()
 	const complemento = complementos(l, agora)
-	const etapa = ETAPA_BANCARIA[l.processo.etapa]
+	const etapa = rotuloNoCabecalho(l.processo.etapa, ETAPA_BANCARIA[l.processo.etapa])
 
 	async function agir(acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
 		setErro(null)

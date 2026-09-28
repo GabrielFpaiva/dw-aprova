@@ -1,6 +1,7 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { DrizzleNegociacaoRepository, MockNegociacaoRepository, NegociacaoRepository } from './repositories'
 import {
+	AbrirNegociacaoDireta,
 	AvancarEtapa,
 	IniciarNegociacao,
 	ListarNegociacoes,
@@ -10,6 +11,7 @@ import {
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AvancarEtapa, instance: AvancarEtapa },
+	{ token: AbrirNegociacaoDireta, instance: AbrirNegociacaoDireta },
 	{ token: IniciarNegociacao, instance: IniciarNegociacao },
 	{ token: ListarNegociacoes, instance: ListarNegociacoes },
 	{ token: ObterMinhaNegociacao, instance: ObterMinhaNegociacao },

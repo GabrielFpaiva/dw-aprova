@@ -33,6 +33,7 @@ import {
 	LeiturasDoHub,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
+	PASSOS_OPCIONAIS,
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
 	type TitularLido,
@@ -351,7 +352,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				escolha as (
 					select ev.em, u.bloco || ' · ' || u.numero as unidade
 					from evento_auditoria ev left join unidade u on u.id::text = ev.dados ->> 'unidadeId'
-					where ev.cliente_id = ${id} and ev.acao = 'avancar_interesse' and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
+					where ev.cliente_id = ${id} and ev.acao in ('avancar_interesse', 'abrir_negociacao_direta') and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
 					order by ev.em limit 1
 				),
 				etapa as (
@@ -434,9 +435,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 		const ultimo = PASSOS_DA_JORNADA.reduce((acc, passo, i) => (alcancado[passo].alcancou ? i : acc), -1)
 		const fim = PASSOS_DA_JORNADA.length - 1
+		/**
+		 * Contato e visita são opcionais desde 28/09 (negociação aberta direto do cliente): pulados,
+		 * não aparecem como feitos só por estarem antes do último passo alcançado.
+		 */
+		const pulado = (passo: (typeof PASSOS_DA_JORNADA)[number], i: number) =>
+			i < ultimo && PASSOS_OPCIONAIS.has(passo) && !alcancado[passo].alcancou
 		const jornada: PassoLido[] = PASSOS_DA_JORNADA.map((passo, i) => ({
 			passo,
-			estado: i < ultimo || (i === ultimo && i === fim) ? 'feito' : i === ultimo ? 'atual' : 'futuro',
+			estado: pulado(passo, i)
+				? 'futuro'
+				: i < ultimo || (i === ultimo && i === fim)
+					? 'feito'
+					: i === ultimo
+						? 'atual'
+						: 'futuro',
 			em: i <= ultimo ? alcancado[passo].em : null,
 			detalhe: i <= ultimo ? alcancado[passo].detalhe : null,
 		}))

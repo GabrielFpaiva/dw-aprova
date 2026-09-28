@@ -126,6 +126,11 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 				metodo: 'POST',
 				corpo: corpoDoCadastro(valores),
 			})
+			// Teste de 28/09: sem nada a ler sobre o crédito, o cadastro já abre o cliente.
+			if (criado.resultado === null || criado.resultado === 'LIBERADO') {
+				irPara(`/dwhub/clientes/${criado.clienteId}`)
+				return
+			}
 			setClienteId(criado.clienteId)
 			setEstado({ tipo: 'criado', credito: criado.resultado })
 		} catch (e) {

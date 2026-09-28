@@ -47,6 +47,33 @@ describe('Interesse', () => {
 		expect((error as BaseError).code).toBe('TRANSICAO_DE_INTERESSE_INVALIDA')
 	})
 
+	/**
+	 * O corretor abre a negociação direto do cliente (28/09): a unidade escolhida vem sem o
+	 * contato e a visita, que são opcionais e não se registram se não aconteceram.
+	 */
+	it('escolhe a unidade de qualquer etapa anterior, sem passar pelas do meio', () => {
+		for (const passos of [0, 1, 2]) {
+			const interesse = novo()
+			for (let i = 0; i < passos; i++) interesse.avancar()
+			interesse.escolherUnidade()
+			expect(interesse.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+		}
+	})
+
+	it('escolher de novo a unidade já escolhida não muda nada', () => {
+		const interesse = novo()
+		interesse.escolherUnidade()
+		interesse.escolherUnidade()
+		expect(interesse.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+	})
+
+	it('não escolhe unidade de interesse encerrado', () => {
+		const interesse = novo()
+		interesse.encerrar()
+		const { error } = tryCatch(() => interesse.escolherUnidade())
+		expect((error as BaseError).code).toBe('TRANSICAO_DE_INTERESSE_INVALIDA')
+	})
+
 	it('encerra de qualquer etapa viva, e guarda a data', () => {
 		const interesse = novo()
 		interesse.avancar()

@@ -8,12 +8,14 @@ import { ImoveisConectada } from '@/components/hub/dono/conectadas/ImoveisConect
 
 /** `?cliente=` vem do detalhe do cliente: o corretor escolhe a unidade do interesse dele. */
 function Tela() {
-	const cliente = useSearchParams().get('cliente') ?? undefined
+	const busca = useSearchParams()
+	const cliente = busca.get('cliente') ?? undefined
+	const abrir = busca.get('abrir') === '1'
 	return (
 		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Imóveis">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
-					<ImoveisDoCorretorConectada iniciais={iniciais} clienteId={cliente} />
+					<ImoveisDoCorretorConectada iniciais={iniciais} clienteId={cliente} abrir={abrir} />
 				) : (
 					<ImoveisConectada iniciais={iniciais} />
 				)
