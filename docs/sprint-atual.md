@@ -13,37 +13,8 @@ Versões anteriores deste documento: 11/09 (financiamento, documento e a porta d
 
 ## Sprint Atual
 
-| Responsável | Tarefa | Estado |
-|---|---|---|
-| Pablo Rocha | [API · Consulta de crédito: ligar o Serasa no Hub e no app](https://app.clickup.com/t/86e3cu3de) | pendente · `high` |
-| Gabriel | [Hub · Os estados que a consulta de crédito acrescenta ao A14](https://app.clickup.com/t/86e3cugk4) | pendente |
-| Pablo Rocha | [Hub · Regras operacionais (G05): tela e escrita auditada](https://app.clickup.com/t/86e3cn6vn) | pendente |
-| Gabriel | [API · Lembretes de visita para o cliente (depende do push)](https://app.clickup.com/t/86e3cn6v7) | pendente · travada na escolha do canal |
-| Pablo Rocha | [LGPD · Pedidos do titular](https://app.clickup.com/t/86e34a927) | pendente |
-| Pablo Rocha | [Infra · Supabase local lento: o slot do Realtime trava o vacuum](https://app.clickup.com/t/86e3cn6we) | **em revisão** |
-
-### Ordem, e por quê
-
-1. **Consulta de crédito primeiro**, e as duas tarefas dela andam juntas: a API liga o
-   Serasa e a tela do A14 ganha os estados que a consulta acrescenta. A entrevista de 23/09
-   fechou o que faltava saber — a pré-análise do cadastro simples é **do corretor**, o
-   correspondente não entra nesse ponto. Ver `fluxo-do-correspondente-2026-09-23.md`.
-2. **Regras operacionais (G05)** reúne prazos que hoje vivem no código ou são calculados na
-   leitura. A meta de tempo de análise que a C06 mostrava **não entra**: foi cortada em
-   23/09, junto com "receber processo fora do horário comercial".
-3. **Lembretes de visita** segue travado por decisão de infra, não de domínio: a fila
-   `visita_lembrete` está pronta e o `pg_cron` existe, mas o canal de push (Expo Push ou
-   FCM) não foi escolhido.
-4. **LGPD · Pedidos do titular** é o que ficou de fora das regras de 03/09: canal de acesso,
-   correção e eliminação por parte do titular.
-
-### O que a entrevista de 23/09 colocou no Backlog
-
-Não estão nesta sprint, mas nasceram agora e mudam o modelo de financiamento — a maior é
-[API · Conformidade e inconformidade](https://app.clickup.com/t/86e3de9g5), que derruba os
-quatro `TipoRetorno` e três etapas do `ProcessoCaixa`. Junto vieram a etapa
-`AGUARDANDO_ASSINATURA`, os documentos em duas levas, a simulação por PDF, e nove tarefas
-da varredura de botões mortos do Hub. Detalhe em `fluxo-do-correspondente-2026-09-23.md`.
+A fila atual, com a ordem e o porquê, está em `BACKLOG.md` (revisado em 28/09). As tarefas
+que estavam aqui em 23/09 foram entregues ou reordenadas lá.
 
 ## Entrega de Financiamento Caixa — 18/09
 
