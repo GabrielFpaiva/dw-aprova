@@ -22,15 +22,28 @@ interface CarteiraLida {
 		unidade: string | null
 		corretor: string | null
 		correspondente: string | null
+		processoId: string | null
 		atualizadoEm: Date
 		etapa: EtapaCliente
 	}[]
 }
 
 /**
+ * Para onde a linha leva. O Dono abre a A04; o correspondente, que não tem a A04, abre o processo
+ * dele (C02). Cliente sem processo não leva a lugar nenhum para ele.
+ */
+export function destinoDoCliente(
+	correspondente: boolean,
+	cliente: { id: string; processoId: string | null },
+): string | undefined {
+	if (!correspondente) return `/dwhub/clientes/${cliente.id}`
+	return cliente.processoId ? `/dwhub/financiamentos/${cliente.processoId}` : undefined
+}
+
+/**
  * A03 ligada à API. O correspondente abre a mesma tela, recortada pela API nos clientes dos
- * processos dele, sem link para a A04 (que é do administrador) e sem "Novo cliente": ele não
- * fala com o cliente.
+ * processos dele, com a linha levando ao processo (`destinoDoCliente`) e sem "Novo cliente": ele
+ * não fala com o cliente.
  */
 export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
 	const correspondente = papel === 'CORRESPONDENTE'
@@ -78,7 +91,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 			clientes={leitura.dados.clientes.map(c => ({
 				id: c.id,
 				nome: c.nome,
-				href: correspondente ? undefined : `/dwhub/clientes/${c.id}`,
+				href: destinoDoCliente(correspondente, c),
 				cpf: c.cpf,
 				unidade: c.unidade,
 				corretor: c.corretor ?? '—',

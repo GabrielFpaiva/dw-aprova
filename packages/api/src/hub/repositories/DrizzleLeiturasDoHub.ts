@@ -57,7 +57,7 @@ const CARTEIRA = sql`
 	with neg as (
 		select distinct on (n.cliente_id)
 			n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
-			p.etapa as processo_etapa
+			p.id as processo_id, p.etapa as processo_etapa
 		from negociacao n
 		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
 		left join processo_caixa p on p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
@@ -80,6 +80,7 @@ const CARTEIRA = sql`
 			c.corretor_id,
 			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
 			neg.correspondente_id,
+			neg.processo_id,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
@@ -100,7 +101,7 @@ const CARTEIRA = sql`
 
 const LINHA_DA_CARTEIRA = sql`
 	select
-		carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em,
+		carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em, carteira.processo_id,
 		case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 		corretor.nome as corretor,
 		correspondente.nome as correspondente
@@ -120,6 +121,7 @@ type LinhaCarteira = {
 	unidade: string | null
 	corretor: string | null
 	correspondente: string | null
+	processo_id: string | null
 }
 
 const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
@@ -129,6 +131,7 @@ const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
 	unidade: l.unidade,
 	corretor: l.corretor,
 	correspondente: l.correspondente,
+	processoId: l.processo_id,
 	atualizadoEm: new Date(l.atualizado_em),
 	etapa: l.etapa,
 })
