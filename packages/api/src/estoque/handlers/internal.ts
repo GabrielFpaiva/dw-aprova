@@ -4,6 +4,7 @@ import {
 	CriarUnidade,
 	EditarEmpreendimento,
 	EditarUnidade,
+	IniciarEnvioDaGaleria,
 	LiberarUnidade,
 	ListarEmpreendimentos,
 	ListarUnidades,
@@ -24,6 +25,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/empreendimentos', CriarEmpreendimento, { status: 201 })
 	rota.put('/empreendimentos/:id', EditarEmpreendimento, { erros })
 	rota.patch('/empreendimentos/:id/publicacao', PublicarEmpreendimento, { erros })
+	rota.post('/empreendimentos/galeria', IniciarEnvioDaGaleria, { status: 201 })
 	rota.get('/empreendimentos-admin', ListarEmpreendimentos)
 	rota.get('/empreendimentos-admin/:id', ObterEmpreendimento, { erros })
 	rota.post('/unidades', CriarUnidade, { status: 201, erros })
