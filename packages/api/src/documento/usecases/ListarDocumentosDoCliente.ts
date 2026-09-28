@@ -8,7 +8,7 @@ import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/en
 import {
 	alcanca,
 	exigencias,
-	foraDaChecklist,
+	foraDasVagas,
 	type ItemDoChecklist,
 	type Leva,
 	montarChecklist,
@@ -186,6 +186,8 @@ export class ListarDocumentosDoCliente extends Handler<
 
 		const documentosDoCliente = await this.documentos.findDoCliente(input.id, ctx.tx)
 		const renda = cliente.renda?.tipo ?? null
+		const negociacaoAtivaId =
+			(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null
 
 		/**
 		 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
@@ -218,10 +220,13 @@ export class ListarDocumentosDoCliente extends Handler<
 				}),
 			)
 
+		const vagas = LEVAS.map(leva => {
+			const exigidas = exigencias(leva, renda)
+			return { leva, exigidas, vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId) }
+		})
 		const levas = await Promise.all(
-			LEVAS.map(async leva => {
-				const exigidas = exigencias(leva, renda)
-				const itens = await comAcesso(montarChecklist(exigidas, documentosDoCliente))
+			vagas.map(async ({ leva, exigidas, vagas: daLeva }) => {
+				const itens = await comAcesso(daLeva)
 				return {
 					leva,
 					itens,
@@ -230,16 +235,19 @@ export class ListarDocumentosDoCliente extends Handler<
 				}
 			}),
 		)
-		const pedidasAoCliente = LEVAS.flatMap(leva => exigencias(leva, renda))
 
 		return {
 			cliente: { id: cliente.id.value, nome: cliente.nome ?? 'Cliente sem nome' },
 			levas,
-			outros: await comAcesso(foraDaChecklist(pedidasAoCliente, documentosDoCliente)),
+			outros: await comAcesso(
+				foraDasVagas(
+					vagas.flatMap(v => v.vagas),
+					documentosDoCliente,
+				),
+			),
 			renda: cliente.renda?.props() ?? null,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
-			negociacaoAtivaId:
-				(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null,
+			negociacaoAtivaId,
 			telefone: cliente.telefone,
 		}
 	}

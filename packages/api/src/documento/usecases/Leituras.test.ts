@@ -293,6 +293,78 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CARTEIRA_TRABALHO])
 		})
 
+		/**
+		 * Review final da branch: a vaga só aceita o que a sinalização conta (esta negociação ou o
+		 * onboarding). O contracheque de uma negociação anterior não fica verde na leva de agora — vai
+		 * para outros, sem sumir.
+		 */
+		it('contracheque de negociação anterior não ocupa a vaga da atual: vai para outros', async () => {
+			await declararRenda(TipoRenda.FORMAL)
+			const antiga = Negociacao.restore({
+				id: NEGOCIACAO_ANTIGA_ID,
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				etapa: EtapaNegociacao.CANCELADA,
+				encerradaEm: new Date(),
+				acessoCorretorAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: 'cliente desistiu',
+			})
+			await negociacoes.save(antiga)
+			for (let i = 0; i < 2; i++) {
+				const d = Documento.criar({
+					clienteId: CLIENTE,
+					negociacaoId: antiga.id.value,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.WHATSAPP,
+					nomeArquivo: `contracheque-${i}.pdf`,
+					contentType: 'application/pdf',
+					tamanhoBytes: 1_000,
+					anexadoPor: CORRETOR,
+					tentativa: i + 1,
+				})
+				d.confirmarEnvio()
+				d.aprovar(CORRESPONDENTE)
+				await documentos.save(d)
+			}
+
+			const { levas, outros } = await listarDoCliente(corretor)
+
+			expect(
+				levas[0]?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento),
+			).toEqual([null, null])
+			expect(levas[0]?.aprovados).toBe(0)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE, TipoDocumento.CONTRACHEQUE])
+		})
+
+		it('um terceiro contracheque do cliente não some: vai para outros', async () => {
+			await declararRenda(TipoRenda.FORMAL)
+			for (let i = 0; i < 3; i++) {
+				const d = Documento.criar({
+					clienteId: CLIENTE,
+					negociacaoId: null,
+					tipo: TipoDocumento.CONTRACHEQUE,
+					origem: OrigemDocumento.APP,
+					nomeArquivo: `contracheque-${i}.pdf`,
+					contentType: 'application/pdf',
+					tamanhoBytes: 1_000,
+					anexadoPor: null,
+					tentativa: i + 1,
+				})
+				d.confirmarEnvio()
+				await documentos.save(d)
+			}
+
+			const { levas, outros } = await listarDoCliente(corretor)
+
+			expect(levas[0]?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE && i.documento)).toHaveLength(
+				2,
+			)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE])
+		})
+
 		it('sem renda declarada: primeira leva só com identidade e residência, e renda nula', async () => {
 			const { levas, renda } = await listarDoCliente(corretor)
 
@@ -388,7 +460,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 			const itens = await todosOsItens(corretor)
 
-			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acesso).toEqual({
+			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO && i.documento)?.acesso).toEqual({
 				alcanca: false,
 				porque: 'PRAZO_EXPIRADO',
 			})
@@ -401,9 +473,9 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			 * A B09 escreve "acesso expirou em 01/09" com a data gravada no encerramento, não com um
 			 * "30 dias" fixo; a negociação aberta não tem data.
 			 */
-			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO)?.acessoTerminaEm).toEqual(
-				negociacaoAntiga.acessoCorretorAte,
-			)
+			expect(
+				itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO && i.documento)?.acessoTerminaEm,
+			).toEqual(negociacaoAntiga.acessoCorretorAte)
 			expect(itens.find(i => i.tipo === TipoDocumento.IMPOSTO_RENDA)?.acessoTerminaEm).toBeNull()
 		})
 

@@ -17,13 +17,21 @@ export interface ItemDoChecklist {
  * na leitura — nunca gravado.
  *
  * Documento devolvido não ocupa a vaga: `estaVivo` já exclui `DEVOLVIDO`, então a vaga volta a
- * aparecer como aguardando, mesmo com uma tentativa anterior na tabela. Os vivos chegam do mais
- * recente para o mais antigo, e os mais recentes ocupam as vagas.
+ * aparecer como aguardando. Os vivos chegam do mais recente para o mais antigo, e os mais recentes
+ * ocupam as vagas.
+ *
+ * Com negociação ativa, a vaga aceita o mesmo que a sinalização conta (`oQueFalta`): documento desta
+ * negociação ou do onboarding. O de negociação anterior não fica verde numa leva que a sinalização
+ * recusaria. Sem negociação ativa, vale qualquer vivo do cliente.
  */
-export function montarChecklist(exigidas: readonly Exigencia[], documentos: Documento[]): ItemDoChecklist[] {
+export function montarChecklist(
+	exigidas: readonly Exigencia[],
+	documentos: Documento[],
+	negociacaoId: string | null,
+): ItemDoChecklist[] {
 	const vivosPorTipo = new Map<TipoDocumento, Documento[]>()
 	for (const documento of documentos) {
-		if (!documento.estaVivo) continue
+		if (!documento.estaVivo || !contaNaLeva(documento, negociacaoId)) continue
 		vivosPorTipo.set(documento.tipo, [...(vivosPorTipo.get(documento.tipo) ?? []), documento])
 	}
 
@@ -32,12 +40,18 @@ export function montarChecklist(exigidas: readonly Exigencia[], documentos: Docu
 	)
 }
 
+const contaNaLeva = (documento: Documento, negociacaoId: string | null) =>
+	negociacaoId === null || documento.negociacaoId === null || documento.negociacaoId.value === negociacaoId
+
 /**
- * Os documentos vivos de tipo que a regra não pede para este cliente: carteira de trabalho, IR e
- * comprovante de renda genérico, ou o contracheque de quem trocou a renda para informal. Não somem:
- * o arquivo está no storage e alguém o anexou. Um item por documento, na ordem em que chegam.
+ * Os documentos vivos que não ocupam vaga nenhuma: tipo que a regra não pede a este cliente
+ * (carteira de trabalho, IR, ou o contracheque de quem trocou a renda para informal), o excedente de
+ * um tipo pedido e o de negociação anterior. Não somem: o arquivo está no storage e alguém o anexou.
+ * Um item por documento, na ordem em que chegam.
  */
-export function foraDaChecklist(exigidas: readonly Exigencia[], documentos: Documento[]): ItemDoChecklist[] {
-	const pedidos = new Set(exigidas.map(e => e.tipo))
-	return documentos.filter(d => d.estaVivo && !pedidos.has(d.tipo)).map(d => ({ tipo: d.tipo, documento: d }))
+export function foraDasVagas(vagas: readonly ItemDoChecklist[], documentos: Documento[]): ItemDoChecklist[] {
+	const ocupados = new Set(vagas.flatMap(v => (v.documento ? [v.documento.id.value] : [])))
+	return documentos
+		.filter(d => d.estaVivo && !ocupados.has(d.id.value))
+		.map(d => ({ tipo: d.tipo, documento: d }))
 }
