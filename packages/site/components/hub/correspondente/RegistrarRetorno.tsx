@@ -9,34 +9,21 @@ import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
 import type { TipoRetorno } from './Processo'
 
+/** A etapa final do processo: os documentos estão em conformidade ou não. Não depende de banco. */
 const TIPOS: { id: TipoRetorno; rotulo: string; descricao: string; etapa: string; noApp: string }[] = [
 	{
-		id: 'EXIGENCIA',
-		rotulo: 'Exigência',
-		descricao: 'O que a Caixa exigiu',
-		etapa: 'Etapa muda para Pendência',
-		noApp: 'No app aparece Documentação em análise',
+		id: 'CONFORMIDADE',
+		rotulo: 'Em conformidade',
+		descricao: 'Observação (opcional)',
+		etapa: 'O processo termina como Em conformidade',
+		noApp: 'No app aparece Em conformidade',
 	},
 	{
-		id: 'APROVACAO',
-		rotulo: 'Aprovado',
-		descricao: 'O que a Caixa informou',
-		etapa: 'Etapa muda para Aprovado',
-		noApp: 'No app aparece Financiamento aprovado',
-	},
-	{
-		id: 'RECUSA',
-		rotulo: 'Recusado',
-		descricao: 'O motivo da recusa',
-		etapa: 'O processo é encerrado como Recusado',
-		noApp: 'No app aparece Financiamento recusado',
-	},
-	{
-		id: 'CONTRATO_EMITIDO',
-		rotulo: 'Contrato emitido',
-		descricao: 'O que a Caixa informou',
-		etapa: 'Etapa muda para Contrato emitido',
-		noApp: 'No app aparece Contrato',
+		id: 'INCONFORMIDADE',
+		rotulo: 'Não está em conformidade',
+		descricao: 'O que não está em conformidade',
+		etapa: 'Etapa muda para Não está em conformidade',
+		noApp: 'No app aparece Não está em conformidade',
 	},
 ]
 
@@ -52,6 +39,9 @@ export interface RegistrarRetornoProps {
 	/** Do envio, não do retorno: só leitura (lacuna 4 da spec). */
 	protocolo: string
 	tipo: TipoRetorno
+	/** Só na inconformidade: a correção vai para o corretor, como pendência dele. */
+	paraOCorretor: boolean
+	aoEscolherParaOCorretor?: (sim: boolean) => void
 	/** "03/09/2026" */
 	data: string
 	descricao: string
@@ -64,15 +54,23 @@ export interface RegistrarRetornoProps {
 	aoCancelar?: () => void
 }
 
-/** C05 · Correspondente — registrar retorno da Caixa (S8M8LB). */
+/** C05 · Correspondente — registrar a conformidade (S8M8LB). */
 export function RegistrarRetorno(props: RegistrarRetornoProps) {
 	const tipo = TIPOS.find(t => t.id === props.tipo) ?? (TIPOS[0] as (typeof TIPOS)[number])
 	const consequencias = [
 		{ icone: CircleArrowRight, titulo: tipo.etapa, detalhe: 'Visível ao corretor e ao administrador' },
 		{
 			icone: UserRoundCheck,
-			titulo: props.tipo === 'EXIGENCIA' ? 'O corretor recebe uma tarefa' : 'O corretor é avisado',
-			detalhe: `${props.corretora} é avisada por e-mail e no Hub`,
+			titulo:
+				props.tipo === 'CONFORMIDADE'
+					? 'O corretor é avisado'
+					: props.paraOCorretor
+						? 'O corretor recebe uma tarefa'
+						: 'Você corrige e reenvia',
+			detalhe:
+				props.tipo === 'INCONFORMIDADE' && !props.paraOCorretor
+					? 'O corretor não é avisado'
+					: `${props.corretora} é avisada por e-mail e no Hub`,
 		},
 		{ icone: Smartphone, titulo: 'O cliente vê só a situação', detalhe: tipo.noApp },
 	]
@@ -86,13 +84,13 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao: {
-					rotulo: 'Registrar retorno',
+					rotulo: 'Registrar conformidade',
 					icone: Landmark,
 					aoClicar: props.salvando ? undefined : props.aoRegistrar,
 				},
 			}}
 		>
-			<Cabecalho titulo="Registrar retorno da Caixa" subtitulo={props.subtitulo} />
+			<Cabecalho titulo="Registrar conformidade" subtitulo={props.subtitulo} />
 			<Colunas
 				larguraLateral={420}
 				lateral={
@@ -121,10 +119,10 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 							<Botao
 								variante="primario"
 								icone={Check}
-								desabilitado={props.salvando || !props.descricao.trim()}
+								desabilitado={props.salvando || (props.tipo === 'INCONFORMIDADE' && !props.descricao.trim())}
 								aoClicar={props.aoRegistrar}
 							>
-								{props.salvando ? 'Registrando…' : 'Registrar retorno'}
+								{props.salvando ? 'Registrando…' : 'Registrar conformidade'}
 							</Botao>
 							<Botao variante="secundario" aoClicar={props.aoCancelar}>
 								Cancelar
@@ -134,12 +132,12 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				}
 			>
 				<Painel
-					titulo="O que a Caixa respondeu"
+					titulo="Os documentos estão em conformidade?"
 					subtitulo="A troca de arquivos acontece fora do Hub · aqui fica o registro"
 				>
 					<div className="dwhub-formulario">
 						<fieldset className="dwhub-opcoes" data-direcao="linha">
-							<legend>Tipo do retorno</legend>
+							<legend>Conformidade</legend>
 							<div className="dwhub-opcoes-linha">
 								{TIPOS.map(t => (
 									<label
@@ -160,9 +158,23 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 								))}
 							</div>
 						</fieldset>
+						{props.tipo === 'INCONFORMIDADE' ? (
+							<label
+								className="dwhub-opcao"
+								data-slot="opcao"
+								data-escolhida={props.paraOCorretor || undefined}
+							>
+								<input
+									type="checkbox"
+									checked={props.paraOCorretor}
+									onChange={e => props.aoEscolherParaOCorretor?.(e.target.checked)}
+								/>
+								A correção é do corretor (vira pendência dele)
+							</label>
+						) : null}
 						<div className="dwhub-formulario-linha">
 							<Campo
-								rotulo="Data do retorno"
+								rotulo="Data"
 								icone={Calendar}
 								inputMode="numeric"
 								value={props.data}

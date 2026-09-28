@@ -36,7 +36,8 @@ export const ETAPAS_COMERCIAIS = [
 	'UNIDADE_ESCOLHIDA',
 	'NEGOCIACAO_INICIADA',
 	'FINANCIAMENTO',
-	'PENDENCIA',
+	'INCONFORME',
+	'CONFORME',
 	'CONTRATO_ASSINADO',
 ] as const
 export type EtapaComercial = (typeof ETAPAS_COMERCIAIS)[number]
@@ -44,7 +45,7 @@ export type EtapaComercial = (typeof ETAPAS_COMERCIAIS)[number]
 /** As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. */
 export const ABAS_DA_CARTEIRA = {
 	EM_NEGOCIACAO: ['NEGOCIACAO_INICIADA'],
-	FINANCIAMENTO: ['FINANCIAMENTO', 'PENDENCIA'],
+	FINANCIAMENTO: ['FINANCIAMENTO', 'INCONFORME', 'CONFORME'],
 	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO'],
 	SEM_NEGOCIACAO: ['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'],
 } as const satisfies Record<string, readonly EtapaComercial[]>
@@ -114,9 +115,11 @@ export interface DetalheDoClienteLido {
 export const SITUACOES_DA_NEGOCIACAO = [
 	'INICIADA',
 	'DOCUMENTOS',
-	'SIMULACAO_CAIXA',
+	'SIMULACAO',
+	'AGUARDANDO_ASSINATURA',
 	'FINANCIAMENTO',
-	'PENDENCIA_CAIXA',
+	'INCONFORME',
+	'CONFORME',
 	'TROCA_SOLICITADA',
 	'CANCELAMENTO_SOLICITADO',
 	'CONTRATO_ASSINADO',
@@ -151,26 +154,24 @@ export interface DetalheDaNegociacaoLido {
 	}
 }
 
+/** A linha do processo; a última é a conformidade (em conformidade ou não). */
 export const ETAPAS_DO_PROCESSO = [
 	'DOCUMENTOS_RECEBIDOS',
 	'SIMULACAO',
+	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
 	'EM_ANALISE',
-	'PENDENCIA',
-	'APROVADO',
-	'CONTRATO_EMITIDO',
-	'CONTRATO_ASSINADO',
+	'CONFORME',
 ] as const
 
 /** As abas da fila de financiamentos e a etapa do processo que cada uma junta. */
 export const ABAS_DE_FINANCIAMENTO = {
 	DOCUMENTOS: 'DOCUMENTOS_RECEBIDOS',
 	SIMULACAO: 'SIMULACAO',
+	ASSINATURA: 'AGUARDANDO_ASSINATURA',
 	ENVIADO: 'DOCUMENTACAO_ENVIADA',
 	EM_ANALISE: 'EM_ANALISE',
-	PENDENCIA: 'PENDENCIA',
-	APROVADO: 'APROVADO',
-	CONTRATO: 'CONTRATO_EMITIDO',
+	INCONFORME: 'INCONFORME',
 } as const
 export type AbaDeFinanciamento = keyof typeof ABAS_DE_FINANCIAMENTO
 
@@ -179,8 +180,8 @@ export interface FilaDeProcessosLida {
 		abertos: number
 		diasMediosEmAnalise: number
 		emPendencia: number
-		retornosSemResolucao: number
-		aprovadosNoMes: number
+		pendenciasAbertas: number
+		conformesNoMes: number
 		contratosNoMes: number
 	}
 	contagem: Record<'TODOS' | AbaDeFinanciamento, number>
@@ -317,18 +318,17 @@ export interface FiltroDaTrilha {
  */
 export const SITUACOES_DO_CORRESPONDENTE = [
 	'SIMULAR',
+	'AGUARDANDO_ASSINATURA',
 	'ENVIAR',
 	'EM_ANALISE',
-	'PENDENCIA',
-	'APROVADO',
-	'CONTRATO_EMITIDO',
+	'INCONFORME',
 ] as const
 export type SituacaoDoCorrespondente = (typeof SITUACOES_DO_CORRESPONDENTE)[number]
 
 export const ACOES_DA_VISAO_GERAL = [
 	'CADASTRAR_SIMULACAO',
 	'REGISTRAR_ENVIO',
-	'REGISTRAR_RETORNO',
+	'REGISTRAR_CONFORMIDADE',
 	'ABRIR',
 ] as const
 
@@ -409,7 +409,8 @@ export const ABAS_DA_CARTEIRA_DO_CORRETOR = {
 		'NEGOCIACAO_INICIADA',
 		'SIMULACAO_PRONTA',
 		'FINANCIAMENTO',
-		'PENDENCIA',
+		'INCONFORME',
+		'CONFORME',
 		'TROCA_SOLICITADA',
 		'CONTRATO_ASSINADO',
 	],
@@ -509,7 +510,7 @@ export interface FinanciamentoDaNegociacaoLido {
 	/** O processo vivo — "Registrar contrato assinado" chama por ele. */
 	processoId: string
 	correspondente: string | null
-	etapa: (typeof ETAPAS_DO_PROCESSO)[number]
+	etapa: EtapaDoProcessoAtual
 	/** Decimais da simulação vigente; null quando ainda não houve uma. */
 	parcelaEstimada: string | null
 	entrada: string | null
@@ -517,7 +518,15 @@ export interface FinanciamentoDaNegociacaoLido {
 	/** A vigente (`registrada_em desc, id desc`): "Ver PDF" e "Baixar PDF" chamam por ela. */
 	/** `dataSimulacao` (aaaa-mm-dd) é o dia que a Caixa simulou: dá o nome do PDF baixado na B08. */
 	simulacao: { id: string; registradaEm: Date; dataSimulacao: string | null; temPdf: boolean } | null
+	/**
+	 * "Não está em conformidade" passado ao corretor e ainda não corrigido: é a tarefa dele. Ele
+	 * marca como corrigido por `PATCH /processos-caixa/:id/retornos/:retornoId/resolucao`.
+	 */
+	inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
 }
+
+/** A etapa do processo como ela é, inclusive a inconforme. */
+export type EtapaDoProcessoAtual = (typeof ETAPAS_DO_PROCESSO)[number] | 'INCONFORME'
 
 /** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */
 export interface PendenciaDoCorretorLida {
@@ -557,11 +566,11 @@ export interface VisaoGeralDoCorrespondenteLida {
 }
 
 export const ACOES_DO_PROCESSO = [
-	'REGISTRAR_RETORNO',
+	'REGISTRAR_CONFORMIDADE',
 	'CADASTRAR_SIMULACAO',
-	'CRIAR_PENDENCIA',
 	'REGISTRAR_ENVIO',
 	'AVANCAR_ETAPA',
+	'REENVIAR',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 
@@ -611,7 +620,8 @@ export interface ProcessoDoCorrespondenteLido {
 	simulacoes: SimulacaoLida[]
 	retornos: {
 		id: string
-		tipo: 'EXIGENCIA' | 'APROVACAO' | 'RECUSA' | 'CONTRATO_EMITIDO'
+		tipo: 'CONFORMIDADE' | 'INCONFORMIDADE'
+		abrePendencia: boolean
 		descricao: string
 		recebidoEm: Date
 		resolvidoEm: Date | null

@@ -1,7 +1,7 @@
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
-import { EtapaProcesso as E, ETAPA_DO_RETORNO, ETAPAS_ENCERRADAS_PROCESSO, type TipoRetorno } from '../enums'
+import { EtapaProcesso as E, ETAPAS_ENCERRADAS_PROCESSO, TipoRetorno } from '../enums'
 
 export interface ProcessoCaixaProps {
 	id: string
@@ -16,16 +16,18 @@ export interface ProcessoCaixaProps {
 }
 export const TRANSICOES: Record<E, readonly E[]> = {
 	DOCUMENTOS_RECEBIDOS: [E.SIMULACAO],
-	SIMULACAO: [E.DOCUMENTACAO_ENVIADA],
+	SIMULACAO: [E.AGUARDANDO_ASSINATURA],
+	AGUARDANDO_ASSINATURA: [E.DOCUMENTACAO_ENVIADA],
 	DOCUMENTACAO_ENVIADA: [E.EM_ANALISE],
-	EM_ANALISE: [E.PENDENCIA, E.APROVADO, E.RECUSADO],
-	PENDENCIA: [E.EM_ANALISE, E.APROVADO, E.RECUSADO],
-	APROVADO: [E.CONTRATO_EMITIDO],
-	CONTRATO_EMITIDO: [E.CONTRATO_ASSINADO],
-	CONTRATO_ASSINADO: [],
-	RECUSADO: [],
-	DESISTENCIA: [],
+	EM_ANALISE: [E.INCONFORME, E.CONFORME],
+	INCONFORME: [E.EM_ANALISE, E.CONFORME],
+	CONFORME: [],
+	CANCELADO: [],
 }
+
+/** A conformidade só se registra depois do envio, com o processo em análise (ou já inconforme). */
+const ETAPAS_QUE_RECEBEM_RETORNO: ReadonlySet<E> = new Set([E.EM_ANALISE, E.INCONFORME])
+
 export class ProcessoCaixa extends AggregateRoot {
 	private constructor(private props: ProcessoCaixaProps) {
 		super(new Id(props.id))
@@ -91,20 +93,38 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.props.protocolo = protocolo.trim()
 		this.props.enviadoEm = new Date(enviadoEm)
 	}
-	registrarRetorno(tipo: TipoRetorno): void {
-		// Várias exigências podem chegar no mesmo período de pendência.
-		if (ETAPA_DO_RETORNO[tipo] === E.PENDENCIA && this.etapa === E.PENDENCIA) this.atualizar()
-		else this.avancar(ETAPA_DO_RETORNO[tipo])
+	/** O corretor mostrou a simulação e o cliente aceitou: começa a espera pelo papel assinado. */
+	registrarAceite(): void {
+		this.avancar(E.AGUARDANDO_ASSINATURA)
 	}
+
 	/**
-	 * O cliente desistiu: o processo sai da fila da Caixa sem desfecho bancário. Não passa por
+	 * Em conformidade encerra. Não está em conformidade leva a `INCONFORME`, e fica lá se chegar
+	 * outra: o correspondente corrige e reenvia (`reenviar`). `abrePendencia` só decide se a
+	 * correção vai para a fila do corretor (vive no `RetornoCaixa`), não a etapa.
+	 */
+	registrarRetorno(tipo: TipoRetorno, _abrePendencia: boolean): void {
+		if (!ETAPAS_QUE_RECEBEM_RETORNO.has(this.etapa))
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, tipo })
+		if (tipo === TipoRetorno.CONFORMIDADE) this.avancar(E.CONFORME)
+		else if (this.etapa === E.EM_ANALISE) this.avancar(E.INCONFORME)
+		else this.atualizar()
+	}
+
+	/** Corrigido, o correspondente reenvia: o processo volta para análise. */
+	reenviar(): void {
+		this.avancar(E.EM_ANALISE)
+	}
+
+	/**
+	 * A negociação foi cancelada: o processo sai da fila sem desfecho bancário. Não passa por
 	 * `avancar` de propósito — `TRANSICOES` é o fluxo do correspondente, e nenhuma resposta do
 	 * banco leva aqui. Só `CancelarNegociacao` chama, na transação que cancela a negociação.
 	 */
-	registrarDesistencia(): void {
+	cancelar(): void {
 		if (!this.estaVivo)
-			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para: E.DESISTENCIA })
-		this.props.etapa = E.DESISTENCIA
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para: E.CANCELADO })
+		this.props.etapa = E.CANCELADO
 		this.atualizar()
 		this.props.encerradoEm = this.props.atualizadoEm
 	}

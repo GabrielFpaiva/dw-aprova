@@ -19,44 +19,34 @@ import { usuario } from './usuario'
 export const etapaProcesso = pgEnum('etapa_processo_caixa', [
 	'DOCUMENTOS_RECEBIDOS',
 	'SIMULACAO',
+	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
 	'EM_ANALISE',
-	'PENDENCIA',
-	'APROVADO',
-	'CONTRATO_EMITIDO',
-	'CONTRATO_ASSINADO',
-	'RECUSADO',
-	'DESISTENCIA',
+	'INCONFORME',
+	'CONFORME',
+	'CANCELADO',
 ])
-export const tipoRetorno = pgEnum('tipo_retorno_caixa', [
-	'EXIGENCIA',
-	'APROVACAO',
-	'RECUSA',
-	'CONTRATO_EMITIDO',
-])
+
+/** Em conformidade ou não (entrevista de 23/09). */
+export const tipoRetorno = pgEnum('tipo_retorno_caixa', ['CONFORMIDADE', 'INCONFORMIDADE'])
+
+/** As etapas terminais. O domínio (`ETAPAS_ENCERRADAS_PROCESSO` em `@financiamento/enums`) é espelho disto. */
 export const ETAPAS_ENCERRADAS_PROCESSO = [
-	'CONTRATO_ASSINADO',
-	'RECUSADO',
-	'DESISTENCIA',
+	'CONFORME',
+	'CANCELADO',
 ] as const satisfies readonly (typeof etapaProcesso.enumValues)[number][]
 
 /**
- * O complemento de `ETAPAS_ENCERRADAS_PROCESSO`: o processo que ocupa a vaga de "vivo" da
- * negociação. O índice e o CHECK abaixo saem **desta** lista, na forma positiva, pelo motivo
- * registrado em `documento.ts` (`SITUACOES_VIVAS_NO_INDICE`): `ALTER TYPE ... ADD VALUE` e o uso do
- * rótulo novo não cabem na mesma transação (`check_safe_enum_use`), e `::text` não serve em
- * predicado de índice. Escrito como `in (…vivas…)`, o predicado só cita rótulos que já existiam,
- * e acrescentar uma etapa terminal (como `DESISTENCIA`, 24/09) é migration comum.
- * `Financiamento.test.ts` prova que as duas listas particionam o enum.
+ * O índice do processo vivo e o CHECK do encerramento se escrevem na forma positiva: etapa nova
+ * que ninguém classificar não entra como viva por omissão.
  */
 export const ETAPAS_VIVAS_PROCESSO = [
 	'DOCUMENTOS_RECEBIDOS',
 	'SIMULACAO',
+	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
 	'EM_ANALISE',
-	'PENDENCIA',
-	'APROVADO',
-	'CONTRATO_EMITIDO',
+	'INCONFORME',
 ] as const satisfies readonly (typeof etapaProcesso.enumValues)[number][]
 const vivas = sql.raw(ETAPAS_VIVAS_PROCESSO.map(e => `'${e}'`).join(', '))
 export const processoCaixa = pgTable(
@@ -252,6 +242,8 @@ export const retornoCaixa = pgTable(
 			.notNull()
 			.references(() => processoCaixa.id),
 		tipo: tipoRetorno('tipo').notNull(),
+		/** Inconformidade passada ao corretor: vira a pendência dele, e só ela se resolve. */
+		abrePendencia: boolean('abre_pendencia').notNull().default(false),
 		descricao: text('descricao').notNull(),
 		recebidoEm: timestamp('recebido_em', { withTimezone: true }).notNull(),
 		registradoPor: uuid('registrado_por')
@@ -264,7 +256,8 @@ export const retornoCaixa = pgTable(
 		index('retorno_caixa_processo_idx').on(t.processoId, t.recebidoEm),
 		check(
 			'retorno_caixa_resolucao_check',
-			sql`(${t.resolvidoEm} is null and ${t.resolvidoPor} is null) or (${t.tipo} = 'EXIGENCIA' and ${t.resolvidoEm} is not null and ${t.resolvidoPor} is not null)`,
+			sql`(${t.resolvidoEm} is null and ${t.resolvidoPor} is null) or (${t.abrePendencia} and ${t.resolvidoEm} is not null and ${t.resolvidoPor} is not null)`,
 		),
+		check('retorno_caixa_pendencia_check', sql`not (${t.tipo} = 'CONFORMIDADE' and ${t.abrePendencia})`),
 	],
 ).enableRLS()

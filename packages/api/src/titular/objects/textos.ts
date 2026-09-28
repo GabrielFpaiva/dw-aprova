@@ -9,7 +9,7 @@ export const RESPOSTA_COMPARTILHAMENTO =
 /** O motivo da recusa como o titular lê — ele vai na resposta (P.O., 6.2). */
 export const MOTIVO_POR_EXTENSO: Record<MotivoRecusa, string> = {
 	[MotivoRecusa.NEGOCIACAO_EM_ANDAMENTO]: 'Há uma negociação em andamento que depende destes dados',
-	[MotivoRecusa.PROCESSO_NA_CAIXA]: 'Há um processo em análise na Caixa que depende destes dados',
+	[MotivoRecusa.PROCESSO_NA_CAIXA]: 'Há um processo de financiamento em análise que depende destes dados',
 	[MotivoRecusa.CONTRATO_COM_GUARDA]: 'O contrato assinado exige a guarda destes documentos',
 	[MotivoRecusa.OBRIGACAO_LEGAL]: 'Uma obrigação legal ou regulatória exige manter estes dados',
 	[MotivoRecusa.IDENTIDADE_NAO_CONFIRMADA]: 'Não foi possível confirmar a sua identidade',

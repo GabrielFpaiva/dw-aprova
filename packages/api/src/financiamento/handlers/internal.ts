@@ -8,6 +8,7 @@ import {
 	ListarPendencias,
 	ListarProcessos,
 	ObterProcesso,
+	RegistrarAceiteDaSimulacao,
 	RegistrarContratoAssinado,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
@@ -53,6 +54,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.patch('/processos-caixa/:id/etapa', AvancarEtapaBancaria, opcoes)
 	rota.post('/processos-caixa/:id/retornos', RegistrarRetorno, { ...opcoes, status: 201 })
 	rota.patch('/processos-caixa/:id/retornos/:retornoId/resolucao', ResolverPendencia, opcoes)
+	rota.post('/processos-caixa/:id/aceite', RegistrarAceiteDaSimulacao, opcoes)
 	rota.post('/processos-caixa/:id/contrato-assinado', RegistrarContratoAssinado, opcoes)
 	/**
 	 * O PDF da simulação. **Não** é o `/documentos/:id/download` do C07: sem finalidade e sem carimbo,

@@ -4,7 +4,7 @@ import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
 import { RetornoCaixa } from '../entities'
-import { EtapaProcesso, TipoRetorno } from '../enums'
+import { EtapaProcesso } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from './ProcessoCaixaRepository'
 import { RetornoCaixaRepository } from './RetornoCaixaRepository'
@@ -36,12 +36,12 @@ export class MockRetornoCaixaRepository extends RetornoCaixaRepository {
 	async marcarResolvido(r: RetornoCaixa) {
 		const props = r.toProps()
 		const anterior = this.registros.get(r.id.value)
-		if (props.tipo !== TipoRetorno.EXIGENCIA || !props.resolvidoEm || !props.resolvidoPor)
+		if (!props.abrePendencia || !props.resolvidoEm || !props.resolvidoPor)
 			throw new BaseError('RETORNO_NAO_ADMITE_RESOLUCAO')
 		if (
 			!anterior ||
 			anterior.resolvidoEm ||
-			anterior.toProps().tipo !== TipoRetorno.EXIGENCIA ||
+			!anterior.abrePendencia ||
 			anterior.toProps().processoId !== props.processoId
 		)
 			throw new BaseError('PENDENCIA_JA_RESOLVIDA')
@@ -58,9 +58,9 @@ export class MockRetornoCaixaRepository extends RetornoCaixaRepository {
 	async listarExigenciasAbertasDoCorretor(corretorId: string | undefined, pagina: Pagina) {
 		const lista: RetornoCaixa[] = []
 		for (const r of this.ordenados()) {
-			if (r.toProps().tipo !== TipoRetorno.EXIGENCIA || r.resolvidoEm) continue
+			if (!r.abrePendencia || r.resolvidoEm) continue
 			const p = await this.processos.findById(r.toProps().processoId)
-			if (!p || p.etapa !== EtapaProcesso.PENDENCIA) continue
+			if (!p || p.etapa !== EtapaProcesso.INCONFORME) continue
 			const n = await this.negociacoes.findById(p.negociacaoId.value)
 			if (!n || !n.estaAtiva || (corretorId && n.corretorId.value !== corretorId)) continue
 			lista.push(RetornoCaixa.restore(r.toProps()))

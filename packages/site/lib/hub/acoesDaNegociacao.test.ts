@@ -50,13 +50,16 @@ describe('hub · ações da 1D na B08 (fase 1E-b, decisão 13)', () => {
 		)
 		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' }).sinalizarDocumentacao).toBe('oculto')
 	})
-	it('registrar o contrato só com o processo em CONTRATO_EMITIDO', () => {
-		expect(
-			acoesDaNegociacao({ ...base, financiamento: { etapa: 'CONTRATO_EMITIDO' } }).registrarContrato,
-		).toBe(true)
-		for (const etapa of ['EM_ANALISE', 'APROVADO', 'PENDENCIA'])
+	it('registrar o contrato só com o processo em conformidade (CONFORME)', () => {
+		expect(acoesDaNegociacao({ ...base, financiamento: { etapa: 'CONFORME' } }).registrarContrato).toBe(true)
+		for (const etapa of ['EM_ANALISE', 'INCONFORME', 'AGUARDANDO_ASSINATURA'])
 			expect(acoesDaNegociacao({ ...base, financiamento: { etapa } }).registrarContrato).toBe(false)
 		expect(acoesDaNegociacao(base).registrarContrato).toBe(false)
+	})
+	it('o aceite da simulação só com o processo em SIMULACAO', () => {
+		expect(acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' } }).aceitarSimulacao).toBe(true)
+		for (const etapa of ['DOCUMENTOS_RECEBIDOS', 'AGUARDANDO_ASSINATURA', 'EM_ANALISE'])
+			expect(acoesDaNegociacao({ ...base, financiamento: { etapa } }).aceitarSimulacao).toBe(false)
 	})
 })
 
@@ -69,6 +72,6 @@ describe('hub · painel do financiamento sem processo vivo (fase 1E-b)', () => {
 	})
 	it('antes do contrato, o processo ainda não foi aberto', () => {
 		for (const etapa of ['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'] as const)
-			expect(textoSemProcesso(etapa)).toBe('O correspondente ainda não abriu o processo na Caixa.')
+			expect(textoSemProcesso(etapa)).toBe('O correspondente ainda não abriu o processo de financiamento.')
 	})
 })

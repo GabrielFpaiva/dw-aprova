@@ -68,7 +68,7 @@ describe('hub · C06 disponibilidade do correspondente', () => {
 			await criarProcessoCompleto({
 				correspondenteId: CORRESPONDENTE_ID,
 				corretorId: CORRETOR_ID,
-				processo: { etapa: 'RECUSADO', encerradoEm: diasAtras(1, AGORA) },
+				processo: { etapa: 'CANCELADO', encerradoEm: diasAtras(1, AGORA) },
 			})
 
 			const tela = await ler()
@@ -107,22 +107,22 @@ describe('hub · C06 disponibilidade do correspondente', () => {
 			const c = await meu()
 			const dela = (await criarProcessoCompleto({ correspondenteId: fernanda.id, corretorId: CORRETOR_ID })).p
 
-			// Contrato emitido neste mês: a e b (b duas vezes, conta uma); c no mês passado.
-			await evento(a.id, 'CONTRATO_EMITIDO', diasAtras(2, AGORA))
-			await evento(b.id, 'CONTRATO_EMITIDO', diasAtras(3, AGORA))
-			await evento(b.id, 'CONTRATO_EMITIDO', diasAtras(1, AGORA))
-			await evento(c.id, 'CONTRATO_EMITIDO', diasAtras(40, AGORA))
-			await evento(dela.id, 'CONTRATO_EMITIDO', diasAtras(5, AGORA))
+			// Em conformidade neste mês: a e b (b duas vezes, conta uma); c no mês passado.
+			await evento(a.id, 'CONFORME', diasAtras(2, AGORA))
+			await evento(b.id, 'CONFORME', diasAtras(3, AGORA))
+			await evento(b.id, 'CONFORME', diasAtras(1, AGORA))
+			await evento(c.id, 'CONFORME', diasAtras(40, AGORA))
+			await evento(dela.id, 'CONFORME', diasAtras(5, AGORA))
 
 			// Análise: a ficou 10 dias (chegou, saiu aprovado); b ficou 4 (saiu em pendência); c ainda está.
 			await evento(a.id, 'EM_ANALISE', diasAtras(30, AGORA))
-			await evento(a.id, 'APROVADO', diasAtras(20, AGORA))
+			await evento(a.id, 'CONFORME', diasAtras(20, AGORA))
 			await evento(b.id, 'EM_ANALISE', diasAtras(25, AGORA))
-			await evento(b.id, 'PENDENCIA', diasAtras(21, AGORA))
+			await evento(b.id, 'INCONFORME', diasAtras(21, AGORA))
 			await evento(b.id, 'EM_ANALISE', diasAtras(15, AGORA))
 			await evento(c.id, 'EM_ANALISE', diasAtras(5, AGORA))
 			await evento(dela.id, 'EM_ANALISE', diasAtras(60, AGORA))
-			await evento(dela.id, 'APROVADO', diasAtras(10, AGORA))
+			await evento(dela.id, 'CONFORME', diasAtras(10, AGORA))
 
 			expect(await ler()).toMatchObject({
 				concluidosNoMes: 2,

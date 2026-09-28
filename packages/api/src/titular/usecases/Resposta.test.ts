@@ -150,7 +150,7 @@ describe('titular · resposta ao titular', () => {
 
 		expect(saida.estado).toBe(EstadoPedido.RECUSADO)
 		expect(email.enviados[0]?.html).toBe(
-			'<p>Não podemos eliminar seus documentos agora.</p>\n<p>Há um processo em análise na Caixa que depende destes dados. O processo 2026-0841 está em análise.</p>',
+			'<p>Não podemos eliminar seus documentos agora.</p>\n<p>Há um processo de financiamento em análise que depende destes dados. O processo 2026-0841 está em análise.</p>',
 		)
 		const [auditado] = await eventosDe('recusar_pedido_titular')
 		expect(auditado?.dados).toEqual({

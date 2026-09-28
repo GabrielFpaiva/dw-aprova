@@ -51,7 +51,7 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 
 	async function processo(
 		nome: string,
-		etapa: 'DOCUMENTOS_RECEBIDOS' | 'SIMULACAO' | 'EM_ANALISE' | 'PENDENCIA' | 'RECUSADO',
+		etapa: 'DOCUMENTOS_RECEBIDOS' | 'SIMULACAO' | 'EM_ANALISE' | 'INCONFORME' | 'CANCELADO',
 		parado: number,
 		extra: Record<string, unknown> = {},
 		correspondenteId: string = CORRESPONDENTE_ID,
@@ -81,9 +81,9 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 
 	it('a fila é todo processo aberto, parado há mais tempo primeiro, com a contagem por etapa', async () => {
 		await processo('Ana Paula Santos', 'EM_ANALISE', 11, { protocolo: '2026-0841' })
-		await processo('Jéssica Oliveira', 'PENDENCIA', 2, { protocolo: '2026-0798' })
+		await processo('Jéssica Oliveira', 'INCONFORME', 2, { protocolo: '2026-0798' })
 		await processo('Rafael Menezes', 'DOCUMENTOS_RECEBIDOS', 0.25)
-		await processo('Encerrado', 'RECUSADO', 30, { encerradoEm: diasAtras(29, AGORA) })
+		await processo('Encerrado', 'CANCELADO', 30, { encerradoEm: diasAtras(29, AGORA) })
 
 		const tela = await listar()
 
@@ -99,7 +99,7 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 			etapa: 'EM_ANALISE',
 		})
 		expect(tela.processos[0]?.paradoDesdeEm).toEqual(diasAtras(11, AGORA))
-		expect(tela.contagem).toMatchObject({ TODOS: 3, DOCUMENTOS: 1, EM_ANALISE: 1, PENDENCIA: 1, APROVADO: 0 })
+		expect(tela.contagem).toMatchObject({ TODOS: 3, DOCUMENTOS: 1, EM_ANALISE: 1, INCONFORME: 1 })
 	})
 
 	it('processo de negociação com troca pendente aparece como aguardando troca, e filtra por etapa', async () => {
@@ -118,7 +118,7 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 	it('indicadores: abertos e média de dias em análise; em pendência e retornos sem resolução; aprovados e contratos emitidos no mês', async () => {
 		const { p: a } = await processo('A', 'EM_ANALISE', 10)
 		const { p: b } = await processo('B', 'EM_ANALISE', 20)
-		const { p } = await processo('C', 'PENDENCIA', 2)
+		const { p } = await processo('C', 'INCONFORME', 2)
 		await criarRetorno({ processoId: p.id, registradoPor: CORRESPONDENTE_ID })
 		await criarRetorno({
 			processoId: p.id,
@@ -130,21 +130,21 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 			acao: 'avancar_etapa_bancaria',
 			entidade: 'processo_caixa',
 			entidadeId: a.id,
-			dados: { etapa: 'APROVADO' },
+			dados: { etapa: 'CONFORME' },
 			em: diasAtras(3, AGORA),
 		})
 		await criarEvento({
-			acao: 'avancar_etapa_bancaria',
+			acao: 'registrar_contrato_assinado',
 			entidade: 'processo_caixa',
 			entidadeId: b.id,
-			dados: { etapa: 'CONTRATO_EMITIDO' },
+			dados: { etapa: 'CONFORME' },
 			em: diasAtras(2, AGORA),
 		})
 		await criarEvento({
 			acao: 'avancar_etapa_bancaria',
 			entidade: 'processo_caixa',
 			entidadeId: p.id,
-			dados: { etapa: 'APROVADO' },
+			dados: { etapa: 'CONFORME' },
 			em: diasAtras(40, AGORA),
 		})
 
@@ -154,17 +154,18 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 			abertos: 3,
 			diasMediosEmAnalise: 15,
 			emPendencia: 1,
-			retornosSemResolucao: 1,
-			aprovadosNoMes: 1,
+			pendenciasAbertas: 1,
+			// a (em conformidade) e b (que já teve o contrato registrado depois da conformidade).
+			conformesNoMes: 2,
 			contratosNoMes: 1,
 		})
 	})
 
 	it('a fila e os indicadores são só dos processos do correspondente', async () => {
 		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
-		const { p: meu } = await processo('Meu', 'PENDENCIA', 3)
+		const { p: meu } = await processo('Meu', 'INCONFORME', 3)
 		await processo('Meu em análise', 'EM_ANALISE', 10)
-		const { p: dela } = await processo('Dela', 'PENDENCIA', 5, {}, outro.id)
+		const { p: dela } = await processo('Dela', 'INCONFORME', 5, {}, outro.id)
 		await processo('Dela em análise', 'EM_ANALISE', 30, {}, outro.id)
 		await criarRetorno({ processoId: meu.id, registradoPor: CORRESPONDENTE_ID })
 		await criarRetorno({ processoId: dela.id, registradoPor: outro.id })
@@ -174,7 +175,7 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 				acao: 'avancar_etapa_bancaria',
 				entidade: 'processo_caixa',
 				entidadeId,
-				dados: { etapa: 'APROVADO' },
+				dados: { etapa: 'CONFORME' },
 				em: diasAtras(2, AGORA),
 			})
 		await aprovado(meu.id)
@@ -183,13 +184,13 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 		const dele = await listar()
 
 		expect(dele.processos.map(p => p.cliente)).toEqual(['Meu em análise', 'Meu'])
-		expect(dele.contagem).toMatchObject({ TODOS: 2, PENDENCIA: 1, EM_ANALISE: 1 })
+		expect(dele.contagem).toMatchObject({ TODOS: 2, INCONFORME: 1, EM_ANALISE: 1 })
 		expect(dele.indicadores).toEqual({
 			abertos: 2,
 			diasMediosEmAnalise: 10,
 			emPendencia: 1,
-			retornosSemResolucao: 1,
-			aprovadosNoMes: 1,
+			pendenciasAbertas: 1,
+			conformesNoMes: 1,
 			contratosNoMes: 0,
 		})
 	}, 60_000)

@@ -14,10 +14,13 @@ describe('ofereceAbrirNegociacao', () => {
 		},
 	)
 
-	it.each<EtapaCliente>(['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'PENDENCIA', 'CONTRATO_ASSINADO'])(
-		'não oferece com negociação viva (%s)',
-		etapa => {
-			expect(ofereceAbrirNegociacao(etapa)).toBe(false)
-		},
-	)
+	it.each<EtapaCliente>([
+		'NEGOCIACAO_INICIADA',
+		'FINANCIAMENTO',
+		'INCONFORME',
+		'CONFORME',
+		'CONTRATO_ASSINADO',
+	])('não oferece com negociação viva (%s)', etapa => {
+		expect(ofereceAbrirNegociacao(etapa)).toBe(false)
+	})
 })

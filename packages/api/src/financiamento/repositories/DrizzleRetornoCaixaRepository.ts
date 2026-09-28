@@ -11,7 +11,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, asc, eq, isNull, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { RetornoCaixa } from '../entities'
-import { TipoRetorno } from '../enums'
+import type { TipoRetorno } from '../enums'
 import { RetornoCaixaRepository } from './RetornoCaixaRepository'
 
 const entidade = (r: typeof tabela.$inferSelect) =>
@@ -32,7 +32,7 @@ export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
 	}
 	async marcarResolvido(r: RetornoCaixa, tx?: Transaction) {
 		const props = r.toProps()
-		if (props.tipo !== TipoRetorno.EXIGENCIA || !props.resolvidoEm || !props.resolvidoPor)
+		if (!props.abrePendencia || !props.resolvidoEm || !props.resolvidoPor)
 			throw new BaseError('RETORNO_NAO_ADMITE_RESOLUCAO')
 		const rows = await (tx ?? db)
 			.update(tabela)
@@ -41,7 +41,7 @@ export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
 				and(
 					eq(tabela.id, props.id),
 					eq(tabela.processoId, props.processoId),
-					eq(tabela.tipo, 'EXIGENCIA'),
+					eq(tabela.abrePendencia, true),
 					isNull(tabela.resolvidoEm),
 				),
 			)
@@ -49,8 +49,8 @@ export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
 		if (!rows.length) throw new BaseError('PENDENCIA_JA_RESOLVIDA')
 	}
 	/**
-	 * `PENDENCIA → APROVADO` e `PENDENCIA → RECUSADO` são transições legítimas: a Caixa
-	 * responde por cima da exigência em vez de esperar a resposta, e as linhas antigas ficam
+	 * `INCONFORME → CONFORME` é transição legítima: a Caixa dá conformidade por cima da
+	 * inconformidade em vez de esperar a resposta, e as linhas antigas ficam
 	 * abertas no histórico. Sem o filtro pela etapa do processo elas seguiriam para sempre na
 	 * fila do corretor, com cara de tarefa que ainda dá para fazer. Mesma coisa com a
 	 * negociação encerrada: ninguém vai atrás de exigência de venda cancelada.
@@ -63,9 +63,9 @@ export class DrizzleRetornoCaixaRepository extends RetornoCaixaRepository {
 			.innerJoin(negociacao, eq(processoCaixa.negociacaoId, negociacao.id))
 			.where(
 				and(
-					eq(tabela.tipo, 'EXIGENCIA'),
+					eq(tabela.abrePendencia, true),
 					isNull(tabela.resolvidoEm),
-					eq(processoCaixa.etapa, 'PENDENCIA'),
+					eq(processoCaixa.etapa, 'INCONFORME'),
 					notInArray(negociacao.etapa, [...ETAPAS_ENCERRADAS]),
 					corretorId ? eq(negociacao.corretorId, corretorId) : undefined,
 				),

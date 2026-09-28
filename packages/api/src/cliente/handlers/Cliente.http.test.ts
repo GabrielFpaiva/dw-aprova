@@ -128,7 +128,9 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 
 		expect(resposta.status).toBe(201)
 		const clienteId = (resposta.body as { clienteId: string }).clienteId
-		expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain((await clientes.findById(clienteId))?.corretorId?.value)
+		expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain(
+			(await clientes.findById(clienteId))?.corretorId?.value ?? '',
+		)
 	})
 
 	/**

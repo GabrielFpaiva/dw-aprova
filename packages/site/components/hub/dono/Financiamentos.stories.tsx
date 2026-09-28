@@ -44,7 +44,7 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 				correspondente: 'Fernanda Melo',
 				protocolo: '2026-0798',
 				paradoHa: '2 d',
-				etapa: 'PENDENCIA',
+				etapa: 'INCONFORME',
 			},
 			{
 				id: '3',
@@ -62,7 +62,7 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 				correspondente: 'Fernanda Melo',
 				protocolo: '2026-0712',
 				paradoHa: '1 d',
-				etapa: 'CONTRATO_EMITIDO',
+				etapa: 'AGUARDANDO_ASSINATURA',
 			},
 			{
 				id: '5',

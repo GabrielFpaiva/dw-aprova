@@ -6,7 +6,7 @@ import type { EtapaBancaria } from '../../etapas'
 import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
 import type { AcaoDoProcesso, TipoRetorno } from '../Processo'
 
-type EtapaDaLinha = Exclude<EtapaBancaria, 'RECUSADO' | 'DESISTENCIA' | 'AGUARDANDO_TROCA'>
+type EtapaDaLinha = Exclude<EtapaBancaria, 'INCONFORME' | 'CANCELADO' | 'AGUARDANDO_TROCA'>
 
 /**
  * O que `GET /hub/correspondente/processos/:id` devolve (ProcessoDoCorrespondenteOutputSchema, na
@@ -46,7 +46,14 @@ export interface ProcessoLido {
 		parcelaEstimada: string
 		vigente: boolean
 	}[]
-	retornos: { id: string; tipo: TipoRetorno; descricao: string; recebidoEm: Date; resolvidoEm: Date | null }[]
+	retornos: {
+		id: string
+		tipo: TipoRetorno
+		abrePendencia: boolean
+		descricao: string
+		recebidoEm: Date
+		resolvidoEm: Date | null
+	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDocumentoLista; enviadoEm: Date }[]
 }
 

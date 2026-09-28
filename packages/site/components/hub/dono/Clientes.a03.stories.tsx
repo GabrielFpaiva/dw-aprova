@@ -50,7 +50,7 @@ export const Padrao: StoryObj<typeof Clientes> = {
 				corretor: 'Diego Barros',
 				correspondente: 'Fernanda Melo',
 				atualizado: 'há 1 d',
-				etapa: 'PENDENCIA',
+				etapa: 'INCONFORME',
 			},
 			{
 				id: '4',

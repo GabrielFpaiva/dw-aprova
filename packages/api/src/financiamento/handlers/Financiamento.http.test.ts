@@ -65,6 +65,10 @@ describe('financiamento · HTTP e permissões', () => {
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
 		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		// O cliente aceita a simulação pelo corretor.
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		usuario = correspondente.usuario
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/envio`, {
@@ -77,8 +81,8 @@ describe('financiamento · HTTP e permissões', () => {
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/retornos`, {
-					tipo: 'APROVACAO',
-					descricao: 'Aprovado',
+					tipo: 'CONFORMIDADE',
+					descricao: 'Em conformidade',
 					recebidoEm: '2026-09-18T12:00:00Z',
 				})
 			).status,
@@ -86,7 +90,7 @@ describe('financiamento · HTTP e permissões', () => {
 		const detalhe = await chamar(`/processos-caixa/${id}`)
 		expect(detalhe.status).toBe(200)
 		expect(detalhe.body).toMatchObject({
-			processo: { etapa: 'APROVADO' },
+			processo: { etapa: 'CONFORME' },
 			simulacaoVigente: { entrada: '10000.00' },
 		})
 		usuario = undefined
@@ -96,7 +100,7 @@ describe('financiamento · HTTP e permissões', () => {
 		expect(Object.keys(publico.body as object).sort()).toEqual(
 			['situacao', 'valorUnidade', 'entrada', 'parcelaEstimada', 'atualizadoEm'].sort(),
 		)
-		expect(publico.body).toMatchObject({ situacao: 'APROVADO', entrada: '10000.00' })
+		expect(publico.body).toMatchObject({ situacao: 'CONFORME', entrada: '10000.00' })
 	})
 	it('valor recusado volta com o nome do campo, e nunca com o valor: a C04 marca o campo', async () => {
 		const id = await abrir()
@@ -181,10 +185,14 @@ describe('financiamento · HTTP e permissões', () => {
 	it('rota de pendências não é capturada por :id; o Dono não lê nem resolve', async () => {
 		const id = await abrir()
 		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
+		usuario = corretor.usuario
+		await chamar(`/processos-caixa/${id}/aceite`, {})
+		usuario = correspondente.usuario
 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
 		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
 		const r = await chamar(`/processos-caixa/${id}/retornos`, {
-			tipo: 'EXIGENCIA',
+			tipo: 'INCONFORMIDADE',
+			abrePendencia: true,
 			descricao: 'Comprovante',
 			recebidoEm: new Date(),
 		})

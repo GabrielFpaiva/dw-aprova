@@ -452,7 +452,7 @@ describe('casos-limite que o wireframe expôs', () => {
 			}
 
 			for (const etapa of ETAPAS_DE_NEGOCIACAO) await comEtapa(etapa)
-			await comEtapa('FINANCIAMENTO_EM_ANDAMENTO', 'PENDENCIA')
+			await comEtapa('FINANCIAMENTO_EM_ANDAMENTO', 'INCONFORME')
 			const semNada = await criarCliente({ nome: 'Cliente sem negociação', corretorId: CORRETOR_ID })
 
 			const { contagem, clientes: linhas } = await carteira()

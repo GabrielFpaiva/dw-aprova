@@ -125,7 +125,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		const segunda = await cancelar()
 		expect(segunda.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect((await processos().findById(segunda.processoEncerradoId as string))?.etapa).toBe(
-			EtapaProcesso.DESISTENCIA,
+			EtapaProcesso.CANCELADO,
 		)
 	})
 
@@ -136,7 +136,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 
 		expect(processoEncerradoId).toBe(id)
 		const processo = await processos().findById(id)
-		expect(processo?.etapa).toBe(EtapaProcesso.DESISTENCIA)
+		expect(processo?.etapa).toBe(EtapaProcesso.CANCELADO)
 		expect(processo?.encerradoEm).toBeInstanceOf(Date)
 		const avisos = await db.select().from(notificacao).where(eq(notificacao.tipo, 'NEGOCIACAO_CANCELADA'))
 		expect(avisos.map(a => [a.destinatarioId, a.entidade, a.entidadeId])).toEqual([

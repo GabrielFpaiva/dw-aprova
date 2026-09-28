@@ -110,7 +110,8 @@ export const DADOS_POR_ACAO = {
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
 	baixar_pdf_da_simulacao: z.object({}),
-	registrar_retorno: z.object({ tipoRetorno: z.string(), etapa: z.string() }),
+	registrar_retorno: z.object({ tipoRetorno: z.string(), abrePendencia: z.boolean(), etapa: z.string() }),
+	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
 	// estoque — nenhuma tem cliente

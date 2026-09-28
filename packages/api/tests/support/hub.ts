@@ -218,7 +218,14 @@ export async function criarRetorno(
 ) {
 	const [linha] = await db
 		.insert(retornoCaixa)
-		.values({ id: randomUUID(), tipo: 'EXIGENCIA', descricao: 'exigência', recebidoEm: new Date(), ...dados })
+		.values({
+			id: randomUUID(),
+			tipo: 'INCONFORMIDADE',
+			abrePendencia: true,
+			descricao: 'não está em conformidade',
+			recebidoEm: new Date(),
+			...dados,
+		})
 		.returning()
 	return linha as typeof retornoCaixa.$inferSelect
 }

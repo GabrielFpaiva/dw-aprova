@@ -83,7 +83,7 @@ describe('financiamento · o PDF da simulação', () => {
 		})
 		it('processo encerrado não recebe simulação nova', async () => {
 			const p = await ps.findById(processoId)
-			p!.registrarDesistencia()
+			p!.cancelar()
 			await ps.salvar(p!)
 			expect((await erroDe(iniciar())).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})

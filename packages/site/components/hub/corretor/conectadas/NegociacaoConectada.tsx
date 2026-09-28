@@ -43,6 +43,7 @@ interface NegociacaoLida {
 		atualizadoEm: Date
 		/** A vigente; "Ver PDF" e "Baixar PDF" vão por ela. */
 		simulacao: SimulacaoNoPainel | null
+		inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 }
@@ -78,12 +79,12 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 	 * As duas ações da 1D, sem diálogo: o erro vai no aviso flutuante. Um 409 quer dizer que a tela
 	 * estava velha, e ela recarrega junto com o aviso.
 	 */
-	async function agirNoFinanciamento(caminho: string) {
+	async function agirNoFinanciamento(caminho: string, metodo: 'POST' | 'PATCH' = 'POST') {
 		if (enviandoFinanciamento) return
 		setEnviandoFinanciamento(true)
 		setErroDaTela(undefined)
 		try {
-			await chamarApi(caminho, { metodo: 'POST', corpo: {} })
+			await chamarApi(caminho, { metodo, corpo: {} })
 			leitura.recarregar()
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))
@@ -270,6 +271,24 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
 			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
+			inconformidade={
+				financiamento?.inconformidade
+					? {
+							subtitulo: `Pedida pelo correspondente ${tempoDesde(financiamento.inconformidade.criadaEm, agora)}`,
+							texto: financiamento.inconformidade.texto,
+						}
+					: null
+			}
+			aoAceitarSimulacao={() =>
+				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/aceite`)
+			}
+			aoMarcarCorrigido={() =>
+				financiamento?.inconformidade &&
+				agirNoFinanciamento(
+					`/processos-caixa/${financiamento.processoId}/retornos/${financiamento.inconformidade.retornoId}/resolucao`,
+					'PATCH',
+				)
+			}
 			aoRegistrarContrato={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/contrato-assinado`)
 			}

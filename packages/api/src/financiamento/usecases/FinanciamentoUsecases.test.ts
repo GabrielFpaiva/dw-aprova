@@ -22,6 +22,7 @@ import {
 	AvancarEtapaBancaria,
 	ObterMeuFinanciamento,
 	ObterProcesso,
+	RegistrarAceiteDaSimulacao,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
@@ -66,13 +67,14 @@ describe('financiamento · usecases', () => {
 	const analisar = async () => {
 		const { id } = await abrir()
 		await simular(id)
+		await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id }, corretor)
 		await new RegistrarEnvioACaixa(ps, ns).execute({ id, protocolo: '123', enviadoEm: new Date() }, dono)
 		await new AvancarEtapaBancaria(ps, ns).execute({ id }, dono)
 		return id
 	}
 	const retorno = (id: string, tipo: string) =>
 		new RegistrarRetorno(ps, ns, rs).execute(
-			{ id, tipo, descricao: 'Resposta', recebidoEm: new Date() },
+			{ id, tipo, abrePendencia: tipo === 'INCONFORMIDADE', descricao: 'Resposta', recebidoEm: new Date() },
 			dono,
 		)
 	it('cada passo do processo deixa evento no cliente da negociação, e abrir registra também a etapa', async () => {
@@ -82,6 +84,7 @@ describe('financiamento · usecases', () => {
 		for (const acao of [
 			'abrir_processo_caixa',
 			'registrar_simulacao',
+			'registrar_aceite_da_simulacao',
 			'registrar_envio_a_caixa',
 			'avancar_etapa_bancaria',
 		]) {
@@ -123,13 +126,13 @@ describe('financiamento · usecases', () => {
 			).message,
 		).toContain('PROCESSO_NAO_ENCONTRADO')
 	})
-	it('só volta à análise quando todas as exigências forem resolvidas', async () => {
+	it('só volta à análise quando todas as correções do corretor forem feitas', async () => {
 		const id = await analisar()
-		const a = await retorno(id, 'EXIGENCIA')
-		const b = await retorno(id, 'EXIGENCIA')
+		const a = await retorno(id, 'INCONFORMIDADE')
+		const b = await retorno(id, 'INCONFORMIDADE')
 		const resolver = new ResolverPendencia(ps, ns, rs)
 		await resolver.execute({ id, retornoId: a.id }, corretor)
-		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.PENDENCIA)
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
 		await resolver.execute({ id, retornoId: b.id }, dono)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
 		expect((await erroDe(resolver.execute({ id, retornoId: b.id }, dono))).message).toContain(
@@ -138,14 +141,14 @@ describe('financiamento · usecases', () => {
 	})
 	it('registrar retorno e resolver pendência deixam evento, sem o texto livre do retorno', async () => {
 		const id = await analisar()
-		const exigencia = await retorno(id, 'EXIGENCIA')
+		const exigencia = await retorno(id, 'INCONFORMIDADE')
 		await new ResolverPendencia(ps, ns, rs).execute({ id, retornoId: exigencia.id }, dono)
 
 		const [registrado] = await eventosDe('registrar_retorno')
 		expect(registrado).toMatchObject({
 			entidadeId: id,
 			clienteId: n.clienteId.value,
-			dados: { tipoRetorno: 'EXIGENCIA' },
+			dados: { tipoRetorno: 'INCONFORMIDADE' },
 		})
 		expect(JSON.stringify(registrado?.dados)).not.toContain('Resposta')
 		expect((await eventosDe('resolver_pendencia'))[0]).toMatchObject({
@@ -153,18 +156,19 @@ describe('financiamento · usecases', () => {
 			dados: { retornoId: exigencia.id, etapa: EtapaProcesso.EM_ANALISE },
 		})
 	})
-	it('recusa não cancela a venda e o app enxerga o desfecho', async () => {
+	it('em conformidade encerra o processo, não mexe na venda, e o app enxerga o desfecho', async () => {
 		const id = await analisar()
-		await retorno(id, 'RECUSA')
+		await retorno(id, 'CONFORMIDADE')
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await ns.findById(n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		expect(
 			(await new ObterMeuFinanciamento(ps, ss).execute({}, { clienteId: n.clienteId.value })).situacao,
-		).toBe(SituacaoNoApp.RECUSADO)
+		).toBe(SituacaoNoApp.CONFORME)
 		expect((await erroDe(simular(id))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 	})
 	it('não anexa retorno de transição inválida', async () => {
 		const { id } = await abrir()
-		expect((await erroDe(retorno(id, 'APROVACAO'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await rs.listarDoProcesso(id)).toHaveLength(0)
 	})
 	it('app ignora clienteId recebido no corpo e exige a identidade do contexto', async () => {

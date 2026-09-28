@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { ETAPAS_DO_PROCESSO, LeiturasDoHub } from '@hub/repositories'
+import { LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
-import { etapaNegociacao } from '@shared/db/drizzle/schema'
+import { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -20,7 +20,7 @@ export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.
 		.object({
 			processoId: z.string(),
 			correspondente: z.string().nullable(),
-			etapa: z.enum(ETAPAS_DO_PROCESSO),
+			etapa: z.enum(etapaProcesso.enumValues),
 			parcelaEstimada: z.string().nullable(),
 			entrada: z.string().nullable(),
 			atualizadoEm: z.date(),
@@ -33,6 +33,7 @@ export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.
 					temPdf: z.boolean(),
 				})
 				.nullable(),
+			inconformidade: z.object({ retornoId: z.string(), texto: z.string(), criadaEm: z.date() }).nullable(),
 		})
 		.nullable(),
 	pendencia: z

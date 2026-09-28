@@ -47,7 +47,7 @@ function saudacao(nome: string, agora = new Date()): string {
 function destino(id: string, acao: AcaoNaFila): string {
 	const processo = `/dwhub/financiamentos/${id}`
 	if (acao === 'CADASTRAR_SIMULACAO') return `${processo}/simulacao`
-	if (acao === 'REGISTRAR_RETORNO') return `${processo}/retorno`
+	if (acao === 'REGISTRAR_CONFORMIDADE') return `${processo}/retorno`
 	return processo
 }
 

@@ -4,6 +4,7 @@ import { NegociacaoRepository } from '@negociacao/repositories'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -20,10 +21,10 @@ export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Outp
 	readonly name = 'registrar_contrato_assinado'
 	readonly auditoria = 'registra'
 	/**
-	 * Corretor e correspondente (decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`); o
-	 * administrador geral saiu na fase 1D. A pré-condição é a Caixa ter liberado: hoje o processo em
-	 * `CONTRATO_EMITIDO`. Trocar por `CONFORME` e decidir se este usecase sai de `financiamento` é da
-	 * task `86e3de9g5`.
+	 * Corretor e correspondente (decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`). A
+	 * pré-condição é a Caixa ter dado conformidade: o processo em `CONFORME`, que já é o fim do
+	 * processo bancário. A assinatura é marco comercial: move a negociação (e reserva a unidade),
+	 * não o processo.
 	 */
 	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = Input
@@ -45,13 +46,16 @@ export class RegistrarContratoAssinado extends Handler<typeof Input, typeof Outp
 				contexto,
 				true,
 			)
-			p.avancar(EtapaProcesso.CONTRATO_ASSINADO)
+			if (p.etapa !== EtapaProcesso.CONFORME)
+				throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', {
+					de: p.etapa,
+					precisa: EtapaProcesso.CONFORME,
+				})
 			await this.avancarEtapa.peloFinanciamento(
 				p.negociacaoId.value,
 				EtapaNegociacao.CONTRATO_ASSINADO,
 				contexto,
 			)
-			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,

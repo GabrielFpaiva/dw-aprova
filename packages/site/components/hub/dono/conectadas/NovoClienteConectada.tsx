@@ -45,7 +45,7 @@ const VAZIO: ValoresDoCadastro = {
 }
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */
-const COM_NEGOCIACAO: EtapaCliente[] = ['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'PENDENCIA']
+const COM_NEGOCIACAO: EtapaCliente[] = ['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'INCONFORME', 'CONFORME']
 
 function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente {
 	const corretor = detalhe.responsaveis.find(r => r.papel === 'CORRETOR')?.nome
