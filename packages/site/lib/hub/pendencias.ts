@@ -29,13 +29,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
 		task: null,
 	},
-	'convidar-usuario': {
-		titulo: 'Convidar usuário',
-		telas: ['D03'],
-		falta:
-			'A tela de convite (62 do mapa) e o reenvio. A API já tem ConvidarUsuario; o front só tem o aceite.',
-		task: null,
-	},
 	'nova-acao-sem-definicao': {
 		titulo: 'Nova ação',
 		telas: ['G04', 'G05', 'B16', 'A03'],
@@ -110,12 +103,6 @@ export const PENDENCIAS = {
 		telas: ['D04', 'A03', 'A12', 'D03', 'A07', 'A09', 'C01', 'B01', 'B04', 'B02', 'B05'],
 		falta: 'O menu de opções do filtro e o recorte na API.',
 		task: '86e3dbq8w',
-	},
-	'visualizador-de-documento': {
-		titulo: 'Visualizador de documento',
-		telas: ['C03'],
-		falta: 'Mostrar o arquivo de verdade (zoom e girar); hoje é o desenho de exemplo do pen.',
-		task: null,
 	},
 	'historico-do-processo': {
 		titulo: 'Histórico do processo',

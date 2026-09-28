@@ -1,3 +1,4 @@
+export * from './AbrirArquivoDoDocumento'
 export * from './AprovarDocumento'
 export * from './BaixarDocumento'
 export * from './ConfirmarAnexo'
