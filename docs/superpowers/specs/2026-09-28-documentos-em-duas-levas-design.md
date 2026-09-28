@@ -42,6 +42,11 @@ cobrar a segunda leva antes do envio ao banco.
 - **Cobrar a segunda leva antes do envio ao banco.** Esta task entrega a função; quem a chama em
   `RegistrarEnvioACaixa` é a 03.
 - **A segunda leva enviada pelo cliente no app.** Depende de `packages/app`, que não existe.
+- **O onboarding do app com a regra nova** (dois contracheques na entrada, informal sem documento
+  de renda). Tirado desta task em 28/09: o informal sem documento exige um caminho novo na
+  máquina de estados da `Jornada`, que hoje passa todo cliente por `DOCUMENTOS_PENDENTES` com
+  quatro envios. Vai com a task do app (30), que redesenha esse fluxo. Até lá o onboarding pede o
+  que pede hoje, lendo o tipo de renda do cliente.
 
 ## A regra
 
@@ -67,9 +72,10 @@ fazer com a renda pendente.
 
 `oQueFalta` conta como chegado o mesmo que `documentacaoQueFalta` conta hoje: situação
 `AGUARDANDO_REVISAO` ou `APROVADO`, da própria negociação ou do onboarding (`negociacaoId` nulo).
-Documento de negociação anterior do cliente não conta. Somem `EXIGIDOS_NO_PROCESSO`,
-`EXIGIDOS_NA_SINALIZACAO`, `QUANTIDADE_NO_ONBOARDING` e `exigidosNoOnboarding`, e
-`documentacaoQueFalta` passa a ser `oQueFalta(exigencias('PRIMEIRA', renda), …)`.
+Documento de negociação anterior do cliente não conta. Somem `EXIGIDOS_NO_PROCESSO` e
+`EXIGIDOS_NA_SINALIZACAO`, e `documentacaoQueFalta` passa a ser
+`oQueFalta(exigencias('PRIMEIRA', renda), …)`. `QUANTIDADE_NO_ONBOARDING` e `exigidosNoOnboarding`
+ficam, com `exigidosNoOnboarding` recebendo o `TipoRenda` novo (ver "Fora do escopo").
 
 Para a 03: `segundaLevaCompleta(renda, documentos, negociacaoId): boolean`, sobre `oQueFalta`.
 
@@ -85,16 +91,16 @@ Para a 03: `segundaLevaCompleta(renda, documentos, negociacaoId): boolean`, sobr
   - copia `jornada.tipo_renda` para o cliente da jornada (`CLT` → `FORMAL`,
     `AUTONOMO` → `INFORMAL`), só onde o cliente ainda não tem renda;
   - apaga `jornada.tipo_renda`.
-- **`Jornada`** perde o campo. O invariante "estados a partir de `TIPO_RENDA_ESCOLHIDO` exigem
-  renda" sai do `restore` da entidade e vira checagem do usecase que avança a jornada, lendo o
-  cliente. `telaAtual(renda)` recebe o tipo; `INFORMAL` leva a `DOCUMENTOS_AUTONOMO`.
-  `ObterJornada` lê a renda do cliente. Nenhum usecase de hoje grava a renda na jornada, então
-  nenhum fluxo em uso quebra.
-- **Onboarding do app** (`EnviarDocumentoDoOnboarding`): o tipo esperado vem de
-  `exigencias('PRIMEIRA', renda)`. Formal (e formal e informal) manda dois contracheques; informal
-  não manda documento de renda na entrada. `DOCUMENTOS_EXIGIDOS` da `Jornada` deixa de ser 4 e
-  passa a vir da mesma função. O recorte do índice de `schema/documento.ts:120`, que fala em
-  "quatro", é conferido junto.
+- **`Jornada`** perde o campo. `escolherTipoRenda(tipo)` vira `rendaInformada()`, só a transição
+  para `TIPO_RENDA_ESCOLHIDO`: quem a chama grava a renda no cliente na mesma transação (nenhum
+  usecase chama hoje). O `restore` deixa de checar renda. `validarEnvioDeDocumentoDeRenda()` deixa
+  de checar renda: quem chama confere `cliente.renda`. `telaAtual(renda)` recebe o tipo; `INFORMAL`
+  leva a `DOCUMENTOS_AUTONOMO`. `ObterJornada` lê a renda do cliente. `DOCUMENTOS_EXIGIDOS = 4`
+  fica.
+- **Onboarding do app** (`EnviarDocumentoDoOnboarding`): lê a renda do cliente e recusa com
+  `TIPO_RENDA_NAO_ESCOLHIDO` sem ela. `exigidosNoOnboarding(renda)`: `FORMAL` e
+  `FORMAL_E_INFORMAL` → contracheque, `INFORMAL` → extrato. Mesmo comportamento de hoje.
+- **Cópia dos dados do titular** (LGPD, `titular/`): o "Tipo de renda" passa a vir do cliente.
 
 ## Usecases
 
@@ -144,7 +150,9 @@ o `nx` injeta o `.env` da raiz, que aponta para o Supabase remoto.
   carteira e Dono recusados.
 - `ListarDocumentosDoCliente`: `exigidos` e `aprovados` de cada leva batem com os `itens` da mesma
   resposta; `CARTEIRA_TRABALHO` cai em `outros`.
-- `Jornada`: `telaAtual` com cada renda; o `restore` não recusa mais jornada sem campo de renda.
+- `Jornada`: `telaAtual` com cada renda; `rendaInformada()` transiciona; o `restore` não recusa
+  mais jornada sem campo de renda.
+- `EnviarDocumentoDoOnboarding`: cliente sem renda recusado; informal recebe extrato.
 - Site: `bun fidelity --group corretor` verde com A14, B08 e B09.
 
 ## Entrega
