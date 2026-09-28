@@ -70,7 +70,7 @@ const irPara = (href: string) => {
  * B14 ligada à API: valida, cria com o consentimento, mostra o desfecho da consulta de crédito, trata
  * o CPF repetido e oferece o lead. O cliente nasce na carteira do corretor que cadastra.
  */
-export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
+export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: string; doDono?: boolean }) {
 	const [valores, setValores] = useState<ValoresDoCadastro>(VAZIO)
 	const [estado, setEstado] = useState<EstadoDoCadastro>({ tipo: 'formulario' })
 	const [erro, setErro] = useState<string>()
@@ -158,7 +158,9 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			setErro(
 				codigo === 'ENTRADA_INVALIDA'
 					? 'A API recusou algum campo. Confira os dados e tente de novo.'
-					: 'Não deu para criar o cliente agora. Nada foi salvo — tente de novo.',
+					: codigo === 'SEM_CORRETOR_ATIVO'
+						? 'Não há corretor ativo para receber o cliente. Ative um corretor na Equipe e tente de novo.'
+						: 'Não deu para criar o cliente agora. Nada foi salvo — tente de novo.',
 			)
 		}
 	}
@@ -186,6 +188,7 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<NovoCliente
 			iniciais={iniciais}
+			doDono={doDono}
 			valores={valores}
 			estado={estado}
 			erro={erro}
