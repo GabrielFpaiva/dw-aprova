@@ -1,9 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { pendenciaPorId, pendenciasEmOrdem } from '@/lib/hub/pendencias'
+import { pendenciasEmOrdem } from '@/lib/hub/pendencias'
 import { AREAS_DO_DONO } from '../Navbar'
 import { EmConstrucao, ListaDoQueFalta } from './EmConstrucao'
 
 const navbar = { iniciais: 'GF', areas: AREAS_DO_DONO, temNotificacao: true }
+
+/**
+ * O item que o pen (DzIRS e E5xGb) cita, como dado fixo: a pendência saiu da lista quando o
+ * convite foi entregue, e a story continua medindo contra o mesmo desenho.
+ */
+const PENDENCIA_DO_PEN = {
+	id: 'convidar-usuario',
+	titulo: 'Convidar usuário',
+	telas: ['D03'],
+	falta: 'A tela de convite (62 do mapa) e o reenvio. A API já tem ConvidarUsuario; o front só tem o aceite.',
+	task: null,
+}
 
 const meta: Meta<typeof EmConstrucao> = {
 	title: 'Hub/Perfil/G06 Ainda não implementado',
@@ -16,7 +28,7 @@ export const Producao: StoryObj<typeof EmConstrucao> = {
 	parameters: { fidelity: { pen: 'DzIRS', kind: 'screens' } },
 	args: {
 		navbar,
-		pendencia: pendenciaPorId('convidar-usuario'),
+		pendencia: PENDENCIA_DO_PEN,
 		idPedido: 'convidar-usuario',
 		producao: true,
 	},

@@ -73,6 +73,47 @@ describe('Convite', () => {
 		expect((error as BaseError).code).toBe('CONVITE_JA_UTILIZADO')
 	})
 
+	it('reemitir troca o token: o link antigo deixa de achar o convite', () => {
+		const { convite, token } = novo()
+
+		const novoToken = convite.reemitir()
+
+		expect(novoToken).not.toBe(token)
+		expect(convite.tokenHash).toBe(hashDeToken(novoToken))
+		expect(convite.tokenHash).not.toBe(hashDeToken(token))
+	})
+
+	it('reemitir um convite vencido dá prazo novo, e o aceite volta a passar', () => {
+		const { convite } = novo(-1)
+
+		convite.reemitir()
+
+		expect(convite.expiraEm.getTime()).toBeGreaterThan(Date.now())
+		convite.aceitar()
+		expect(convite.aceitoEm).toBeInstanceOf(Date)
+	})
+
+	it('reemitir mantém nome, e-mail e papel, que são a decisão de quem convidou', () => {
+		const { convite } = novo()
+
+		convite.reemitir()
+
+		expect(convite.nome).toBe('Fulano')
+		expect(convite.email).toBe('fulano@dwimoveisjp.com.br')
+		expect(convite.papel).toBe(Papel.CORRETOR)
+	})
+
+	it('não reemite convite já aceito', async () => {
+		const { convite } = novo()
+		convite.aceitar()
+		const hash = convite.tokenHash
+
+		const { error } = await tryCatchAsync(async () => convite.reemitir())
+
+		expect((error as BaseError).code).toBe('CONVITE_JA_UTILIZADO')
+		expect(convite.tokenHash).toBe(hash)
+	})
+
 	it('restore revalida o que veio do banco', async () => {
 		const { error } = await tryCatchAsync(async () =>
 			Convite.restore({

@@ -331,6 +331,18 @@
 				"label": "D03.2 · Destino da carteira recusado"
 			},
 			{
+				"node": "bMO7v",
+				"label": "D03.3 · Convidar usuário"
+			},
+			{
+				"node": "bQnOe",
+				"label": "D03.4 · Convite recusado"
+			},
+			{
+				"node": "NqphL",
+				"label": "D03.5 · Reenviar convite"
+			},
+			{
 				"node": "yr68K",
 				"label": "D04 · Clientes (A03)"
 			},

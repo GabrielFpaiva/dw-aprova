@@ -26,6 +26,7 @@ import {
 	EscolherCorretor,
 	ListarEquipe,
 	RedistribuirProcessos,
+	ReenviarConvite,
 	TransferirCarteira,
 } from './usecases'
 
@@ -39,6 +40,7 @@ const usecases = [
 	EscolherCorretor,
 	ListarEquipe,
 	RedistribuirProcessos,
+	ReenviarConvite,
 	TransferirCarteira,
 ].map(instance => ({ token: instance, instance }))
 

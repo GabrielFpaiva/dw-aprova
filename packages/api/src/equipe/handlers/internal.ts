@@ -7,6 +7,7 @@ import {
 	ListarEquipe,
 	MeuPerfil,
 	RedistribuirProcessos,
+	ReenviarConvite,
 	TransferirCarteira,
 } from '@equipe/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
@@ -37,6 +38,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/equipe/convites', ConvidarUsuario, {
 		status: 201,
 		erros: { EMAIL_JA_CADASTRADO: 409, EMAIL_JA_CONVIDADO: 409 },
+	})
+	rota.post('/equipe/convites/:id/reenvio', ReenviarConvite, {
+		erros: { CONVITE_NAO_ENCONTRADO: 404, CONVITE_JA_UTILIZADO: 409 },
 	})
 	rota.post('/equipe/convites/:token/aceitar', AceitarConvite, {
 		middlewares: [limiteDoAceite],
