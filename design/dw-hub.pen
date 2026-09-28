@@ -811,7 +811,7 @@
           "fill": "$text-secondary",
           "textGrowth": "fixed-width",
           "width": "fill_container",
-          "content": "Use o e-mail cadastrado pela administração.",
+          "content": "Use o e-mail cadastrado pelo Dono.",
           "fontFamily": "$font",
           "fontSize": "$texto-3",
           "fontWeight": "normal"
@@ -989,7 +989,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Use o e-mail corporativo cadastrado pela administração.",
+                      "content": "Use o e-mail corporativo cadastrado pelo Dono.",
                       "lineHeight": 1.5,
                       "fontFamily": "$font",
                       "fontSize": "$texto-5",
@@ -1083,7 +1083,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Não tem acesso? Peça um convite ao administrador da sua imobiliária.",
+                  "content": "Não tem acesso? Peça um convite ao Dono da sua imobiliária.",
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "normal"
@@ -1344,7 +1344,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "O código muda a cada 30 segundos. Perdeu o acesso ao aplicativo? Fale com o administrador.",
+                  "content": "O código muda a cada 30 segundos. Perdeu o acesso ao aplicativo? Fale com o Dono.",
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "normal"
@@ -1550,7 +1550,7 @@
           "name": "Lateral",
           "descendants": {
             "Ec2rq": {
-              "content": "Seu acesso foi liberado pela administração."
+              "content": "Sua conta foi criada pelo Dono."
             },
             "jDf2V": {
               "content": "Cada pessoa tem o próprio login. Nada de conta compartilhada."
@@ -1829,7 +1829,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Seu perfil é Administrador de imóveis, que não abre dados de clientes, documentos ou financiamento.",
+                      "content": "Seu perfil é Corretor, que não abre esta página.",
                       "lineHeight": 1.5,
                       "fontFamily": "$font",
                       "fontSize": "$texto-5",
@@ -1898,7 +1898,7 @@
                           "fill": "$warn",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "3 de setembro, 09:42 · página Clientes · registro visível ao administrador geral.",
+                          "content": "3 de setembro, 09:42 · página Clientes · registro visível ao Dono.",
                           "lineHeight": 1.5,
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
@@ -1936,7 +1936,7 @@
                       "icon": "mail"
                     },
                     "bA9ac": {
-                      "content": "Pedir acesso ao administrador"
+                      "content": "Pedir acesso ao Dono"
                     }
                   }
                 }
@@ -2760,7 +2760,7 @@
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Pendência",
+                              "content": "Não está em conformidade",
                               "fill": "$danger"
                             }
                           }
@@ -4296,7 +4296,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "23/08 · em análise na Caixa · Rodrigo Caldas",
+                                      "content": "23/08 · em análise · Rodrigo Caldas",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -5115,7 +5115,7 @@
                   "fill": "$text-primary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Financiamentos Caixa",
+                  "content": "Financiamentos",
                   "fontFamily": "$font",
                   "fontSize": "$texto-13",
                   "fontWeight": "700"
@@ -5127,7 +5127,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "51 processos ativos · troca de arquivos com a Caixa acontece fora do Hub",
+                  "content": "51 processos ativos · troca de arquivos com o banco acontece fora do Hub",
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
                   "fontWeight": "normal"
@@ -5782,7 +5782,7 @@
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Pendência",
+                              "content": "Não está em conformidade",
                               "fill": "$danger"
                             }
                           }
@@ -6103,7 +6103,7 @@
                               "fill": "$info"
                             },
                             "WKzlG": {
-                              "content": "Simulação Caixa",
+                              "content": "Simulação",
                               "fill": "$info"
                             }
                           }
@@ -7280,7 +7280,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Fora do estoque por decisão administrativa",
+                      "content": "Fora do estoque por decisão do Dono",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -7398,7 +7398,7 @@
                       "id": "zEr3i",
                       "name": "Ação",
                       "fill": "$green-dark",
-                      "content": "Liberar",
+                      "content": "Desbloquear",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "700"
@@ -7497,7 +7497,7 @@
                       "id": "tLoHo",
                       "name": "Ação",
                       "fill": "$green-dark",
-                      "content": "Liberar",
+                      "content": "Desbloquear",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "700"
@@ -8435,7 +8435,7 @@
                           "id": "sSzku",
                           "name": "Ação",
                           "fill": "$green-dark",
-                          "content": "Liberar",
+                          "content": "Desbloquear",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -9160,7 +9160,7 @@
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Administradores  2",
+                  "content": "Donos  2",
                   "fill": "$text-secondary"
                 }
               }
@@ -9264,7 +9264,7 @@
                   "id": "Nwel2",
                   "name": "Ação",
                   "fill": "$green-dark",
-                  "content": "Convidar",
+                  "content": "Convidar pessoa",
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "700"
@@ -10154,7 +10154,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": 200,
-                      "content": "Administrador de imóveis",
+                      "content": "Dono",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -10953,7 +10953,7 @@
                           "fill": "$text-secondary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Ana Paula Santos · comprovante de residência · finalidade: enviar à Caixa",
+                          "content": "Ana Paula Santos · comprovante de residência · finalidade: enviar ao banco",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "normal"
@@ -11122,7 +11122,7 @@
                           "fill": "$text-muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Administrador de imóveis",
+                          "content": "Dono",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "normal"
@@ -11211,7 +11211,7 @@
                           "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Retorno da Caixa registrado",
+                          "content": "Conformidade registrada",
                           "fontFamily": "$font",
                           "fontSize": "$texto-4",
                           "fontWeight": "700"
@@ -11527,7 +11527,7 @@
                           "fill": "$text-muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Administrador geral",
+                          "content": "Dono",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "normal"
@@ -12175,7 +12175,7 @@
                   "content": "12"
                 },
                 "kGQFN": {
-                  "content": "3 aguardando a Caixa"
+                  "content": "3 em financiamento"
                 }
               }
             },
@@ -15076,7 +15076,7 @@
                       "textGrowth": "fixed-width"
                     },
                     "aXD8O": {
-                      "content": "Registrado na auditoria · visível ao administrador geral."
+                      "content": "Registrado na auditoria · visível ao Dono."
                     }
                   }
                 },
@@ -19332,7 +19332,7 @@
               "fill": "$warn",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não selecionados. Desfazer depois depende do administrador.",
+              "content": "Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não selecionados. Desfazer depois depende do Dono.",
               "fontFamily": "$font",
               "fontSize": "$texto-3",
               "fontWeight": "normal"
@@ -20514,7 +20514,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -21402,7 +21402,7 @@
                                   "id": "M7rgh",
                                   "name": "Valor",
                                   "fill": "$text-primary",
-                                  "content": "Em análise na Caixa",
+                                  "content": "Em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -21842,7 +21842,7 @@
               "fill": "$navy",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou cancelada, o acesso vai até a data ao lado — depois disso, só o administrador libera.",
+              "content": "Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou cancelada, o acesso vai até a data ao lado — depois disso, só o Dono autoriza.",
               "fontFamily": "$font",
               "fontSize": "$texto-3",
               "fontWeight": "normal"
@@ -22578,7 +22578,7 @@
                               "id": "wjIwx",
                               "name": "Ação",
                               "fill": "$text-muted",
-                              "content": "Pedir ao admin",
+                              "content": "Pedir acesso ao Dono",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "700"
@@ -22929,7 +22929,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "123 unidades disponíveis · consulta apenas, o estoque é do administrador",
+                  "content": "123 unidades disponíveis · consulta apenas, o estoque é do Dono",
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
                   "fontWeight": "normal"
@@ -24093,7 +24093,7 @@
               "width": "fill_container",
               "descendants": {
                 "LJHlG": {
-                  "content": "EM ANÁLISE NA CAIXA"
+                  "content": "EM ANÁLISE"
                 },
                 "y3Xfe": {
                   "icon": "clock-3"
@@ -24181,7 +24181,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Priorizada por prazo da Caixa e tempo parado",
+                      "content": "Priorizada por prazo do banco e tempo parado",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -24508,7 +24508,7 @@
                               "fill": "$warn"
                             },
                             "WKzlG": {
-                              "content": "Enviar à Caixa",
+                              "content": "Enviar ao banco",
                               "fill": "$warn"
                             }
                           }
@@ -24622,7 +24622,7 @@
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Pendência",
+                              "content": "Não está em conformidade",
                               "fill": "$danger"
                             }
                           }
@@ -25175,7 +25175,7 @@
                       "icon": "triangle-alert"
                     },
                     "bA9ac": {
-                      "content": "Criar pendência"
+                      "content": "Pedir correção ao corretor"
                     }
                   }
                 },
@@ -25256,7 +25256,7 @@
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Retornos da Caixa  3",
+                  "content": "Conformidade  3",
                   "fill": "$text-secondary"
                 }
               }
@@ -25345,7 +25345,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você registra aqui o que trocou com a Caixa fora do Hub",
+                              "content": "Você registra aqui o que trocou com o banco fora do Hub",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -25539,7 +25539,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Simulação Caixa",
+                                      "content": "Simulação",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-4",
                                       "fontWeight": "600"
@@ -25785,7 +25785,7 @@
                                       "fill": "$text-muted",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Pendência",
+                                      "content": "Não está em conformidade",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-4",
                                       "fontWeight": "600"
@@ -26128,7 +26128,7 @@
                                   "icon": "landmark"
                                 },
                                 "JHnmN": {
-                                  "content": "Registrar retorno da Caixa"
+                                  "content": "Registrar conformidade"
                                 }
                               }
                             },
@@ -26160,7 +26160,7 @@
                                   "icon": "triangle-alert"
                                 },
                                 "bA9ac": {
-                                  "content": "Criar pendência para o corretor"
+                                  "content": "Pedir correção ao corretor"
                                 }
                               }
                             },
@@ -26317,7 +26317,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Documentação recebida pela Caixa",
+                                      "content": "Documentação recebida pelo banco",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -26670,7 +26670,7 @@
                           "id": "FhjzY",
                           "name": "Rótulo",
                           "fill": "#FFFFFF",
-                          "content": "Baixar para enviar à Caixa",
+                          "content": "Baixar para enviar ao banco",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -27386,7 +27386,7 @@
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Anexar PDF da Caixa",
+                  "content": "Anexar PDF da simulação",
                   "fill": "$text-secondary"
                 }
               }
@@ -27475,7 +27475,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Valores conforme o simulador da Caixa",
+                              "content": "Valores conforme o simulador do banco",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -28466,7 +28466,7 @@
                               "width": "fill_container",
                               "descendants": {
                                 "EBbbr": {
-                                  "content": "Tem ou gostaria de ter relacionamento com a Caixa?"
+                                  "content": "Tem ou gostaria de ter relacionamento com o banco?"
                                 },
                                 "BkIM6": {
                                   "icon": "circle-help"
@@ -28508,7 +28508,7 @@
                               "width": "fill_container",
                               "descendants": {
                                 "EBbbr": {
-                                  "content": "Crédito salário na Caixa ou previdência?"
+                                  "content": "Crédito salário no banco ou previdência?"
                                 },
                                 "BkIM6": {
                                   "icon": "circle-help"
@@ -28991,7 +28991,7 @@
                   "fill": "$text-primary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Registrar retorno da Caixa",
+                  "content": "Registrar conformidade",
                   "fontFamily": "$font",
                   "fontSize": "$texto-13",
                   "fontWeight": "700"
@@ -29069,7 +29069,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O que a Caixa respondeu",
+                              "content": "Os documentos estão em conformidade?",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -29319,7 +29319,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "O que a Caixa exigiu",
+                                  "content": "O que não está em conformidade",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -29385,7 +29385,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Anexar o retorno recebido da Caixa (PDF)",
+                                  "content": "Anexar o documento recebido do banco (PDF)",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -29552,7 +29552,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Etapa muda para Pendência",
+                                      "content": "Etapa muda para Não está em conformidade",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -29564,7 +29564,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Visível ao corretor e ao administrador",
+                                      "content": "Visível ao corretor e ao Dono",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -30591,7 +30591,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Corretor ou administrador pode trocar",
+                                      "content": "Corretor ou Dono pode trocar",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -31038,7 +31038,7 @@
                       "fill": "$warn",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Você está com a maior carga da equipe. O administrador pode redistribuir parte dos processos.",
+                      "content": "Você está com a maior carga da equipe. O Dono pode redistribuir parte dos processos.",
                       "lineHeight": 1.5,
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -31293,7 +31293,7 @@
                           "id": "F9UZgf",
                           "name": "Rótulo",
                           "fill": "#FFFFFF",
-                          "content": "Baixar para enviar à Caixa",
+                          "content": "Baixar para enviar ao banco",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -32070,7 +32070,7 @@
                           "fill": "$navy",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Enviar à Caixa Econômica Federal",
+                          "content": "Enviar ao banco",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -32316,7 +32316,7 @@
                       "fill": "$warn",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Apague o arquivo do seu computador depois de enviar à Caixa.",
+                      "content": "Apague o arquivo do seu computador depois de enviar ao banco.",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -33741,7 +33741,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O horário é liberado e o cliente é avisado",
+                              "content": "O horário fica livre e o cliente é avisado",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -34079,7 +34079,7 @@
               "fill": "$warn",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não selecionados. Desfazer depois depende do administrador.",
+              "content": "Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não selecionados. Desfazer depois depende do Dono.",
               "fontFamily": "$font",
               "fontSize": "$texto-3",
               "fontWeight": "normal"
@@ -36574,7 +36574,7 @@
               "stroke": "#00000000",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Caixa  3",
+                  "content": "Conformidade  3",
                   "fill": "$text-secondary"
                 }
               }
@@ -36732,7 +36732,7 @@
                                       "id": "YzJ3b",
                                       "name": "Título",
                                       "fill": "$text-primary",
-                                      "content": "Retorno da Caixa com exigência",
+                                      "content": "Não está em conformidade",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-4",
                                       "fontWeight": "700"
@@ -36944,7 +36944,7 @@
                                       "id": "kT4oD",
                                       "name": "Título",
                                       "fill": "$text-primary",
-                                      "content": "Solicitação administrativa",
+                                      "content": "Solicitação ao Dono",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-4",
                                       "fontWeight": "700"
@@ -37072,7 +37072,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Ana Paula Santos · em análise na Caixa desde 23/08",
+                                  "content": "Ana Paula Santos · em análise desde 23/08",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -37372,7 +37372,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Retorno da Caixa",
+                                  "content": "Conformidade",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -37428,7 +37428,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Solicitação administrativa",
+                                  "content": "Solicitação ao Dono",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -38397,7 +38397,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Seu perfil é Administrador de imóveis. A tentativa fica registrada na auditoria.",
+                      "content": "Seu perfil é Corretor. A tentativa fica registrada na auditoria.",
                       "lineHeight": 1.5,
                       "textAlign": "center",
                       "fontFamily": "$font",
@@ -39996,7 +39996,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O horário é liberado e o cliente é avisado",
+                              "content": "O horário fica livre e o cliente é avisado",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -40118,7 +40118,7 @@
                       "fill": "$danger",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "O horário é liberado e o cliente recebe o aviso de cancelamento no app. Marcar de novo exige nova visita.",
+                      "content": "O horário fica livre e o cliente recebe o aviso de cancelamento no app. Marcar de novo exige nova visita.",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -40752,7 +40752,7 @@
                           "id": "vpWGa",
                           "name": "Rótulo",
                           "fill": "$text-primary",
-                          "content": "Liberar",
+                          "content": "Desbloquear",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -40870,7 +40870,7 @@
                           "id": "RxNoo",
                           "name": "Rótulo",
                           "fill": "$text-primary",
-                          "content": "Liberar",
+                          "content": "Desbloquear",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -40988,7 +40988,7 @@
                           "id": "RC6FD",
                           "name": "Rótulo",
                           "fill": "$text-primary",
-                          "content": "Liberar",
+                          "content": "Desbloquear",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "700"
@@ -41252,7 +41252,7 @@
                   "icon": "check"
                 },
                 "JHnmN": {
-                  "content": "Salvar"
+                  "content": "Salvar alertas"
                 }
               }
             }
@@ -41602,7 +41602,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Solicitação administrativa",
+                                  "content": "Solicitação ao Dono",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-4",
                                   "fontWeight": "700"
@@ -41614,7 +41614,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Liberação de acesso esperando decisão",
+                                  "content": "Pedido de acesso esperando decisão",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -41757,7 +41757,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Retorno da Caixa",
+                                  "content": "Conformidade",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-4",
                                   "fontWeight": "700"
@@ -42666,7 +42666,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Vale para toda a imobiliária. Só o administrador geral edita, e cada mudança vai para a auditoria.",
+                  "content": "Vale para toda a imobiliária. Só o Dono edita, e cada mudança vai para a auditoria.",
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
                   "fontWeight": "normal"
@@ -42683,7 +42683,7 @@
                   "icon": "check"
                 },
                 "JHnmN": {
-                  "content": "Salvar"
+                  "content": "Salvar regras"
                 }
               }
             }
@@ -42896,7 +42896,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo parado na Caixa",
+                                  "content": "Processo parado em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-4",
                                   "fontWeight": "700"
@@ -43102,7 +43102,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Contado a partir do retorno da Caixa",
+                                  "content": "Contado a partir da última resposta do banco",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -43606,7 +43606,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Só o administrador redistribui",
+                                  "content": "Só o Dono redistribui",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -45420,7 +45420,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Processo em análise na Caixa",
+                              "content": "Processo de financiamento em análise",
                               "fontFamily": "$font",
                               "fontSize": "$texto-2",
                               "fontWeight": "600"
@@ -45580,7 +45580,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Processo em análise na Caixa",
+                              "content": "Processo de financiamento em análise",
                               "fontFamily": "$font",
                               "fontSize": "$texto-2",
                               "fontWeight": "600"
@@ -45740,7 +45740,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Processo em análise na Caixa",
+                              "content": "Processo de financiamento em análise",
                               "fontFamily": "$font",
                               "fontSize": "$texto-2",
                               "fontWeight": "600"
@@ -46311,7 +46311,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Rodrigo Caldas (correspondente) baixou 3 documentos em 24/08 para enviar à Caixa",
+                                  "content": "Rodrigo Caldas (correspondente) baixou 3 documentos em 24/08 para enviar ao banco",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -46934,7 +46934,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -49114,7 +49114,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -49808,7 +49808,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -50437,7 +50437,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -51259,7 +51259,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -51955,7 +51955,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -52649,7 +52649,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -53630,7 +53630,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -54324,7 +54324,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -55211,7 +55211,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -56033,7 +56033,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -56733,11 +56733,11 @@
                       "icon": "message-square-text"
                     },
                     "AR4i4": {
-                      "content": "Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados na Caixa.",
+                      "content": "Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados no banco.",
                       "textGrowth": "fixed-width"
                     },
                     "aXD8O": {
-                      "content": "Registrado na auditoria · visível ao administrador geral.",
+                      "content": "Registrado na auditoria · visível ao Dono.",
                       "enabled": false
                     }
                   }
@@ -57010,7 +57010,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -57832,7 +57832,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -58579,7 +58579,7 @@
                           "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Processo em análise na Caixa",
+                          "content": "Processo de financiamento em análise",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "normal"
@@ -58751,7 +58751,7 @@
                       "icon": "info"
                     },
                     "AR4i4": {
-                      "content": "O nome precisa seguir o documento enviado à Caixa.",
+                      "content": "O nome precisa seguir o documento enviado ao banco.",
                       "textGrowth": "fixed-width"
                     },
                     "aXD8O": {
@@ -58785,7 +58785,7 @@
                       "textGrowth": "fixed-width"
                     },
                     "aXD8O": {
-                      "content": "Registrado na auditoria · visível ao administrador geral.",
+                      "content": "Registrado na auditoria · visível ao Dono.",
                       "enabled": false
                     }
                   }
@@ -60308,7 +60308,7 @@
                       "textGrowth": "fixed-width"
                     },
                     "aXD8O": {
-                      "content": "Registrado na auditoria · visível ao administrador geral.",
+                      "content": "Registrado na auditoria · visível ao Dono.",
                       "enabled": false
                     }
                   }
@@ -60656,7 +60656,7 @@
                           "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados na Caixa.",
+                          "content": "Olá, Bruna. Corrigimos o seu e-mail e o seu endereço no cadastro, como você pediu. O correspondente foi avisado para atualizar os dados no banco.",
                           "lineHeight": 1.55,
                           "fontFamily": "$font",
                           "fontSize": "$texto-4",
@@ -61226,7 +61226,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -62056,7 +62056,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -62750,7 +62750,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -64960,7 +64960,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -65874,7 +65874,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -66570,7 +66570,7 @@
                       "icon": "pause"
                     },
                     "bA9ac": {
-                      "content": "Pausar"
+                      "content": "Pausar prazo"
                     }
                   }
                 },
@@ -66970,7 +66970,7 @@
                                   "icon": "copy"
                                 },
                                 "bA9ac": {
-                                  "content": "Copiar"
+                                  "content": "Copiar link"
                                 }
                               }
                             }
@@ -67028,7 +67028,7 @@
                                   "icon": "copy"
                                 },
                                 "bA9ac": {
-                                  "content": "Copiar"
+                                  "content": "Copiar link"
                                 }
                               }
                             }
@@ -67663,7 +67663,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -69231,7 +69231,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Processo na Caixa",
+                                  "content": "Processo de financiamento",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -70113,7 +70113,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -71001,7 +71001,7 @@
                                   "id": "GIRiy",
                                   "name": "Valor",
                                   "fill": "$text-primary",
-                                  "content": "Em análise na Caixa",
+                                  "content": "Em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -71633,7 +71633,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -72521,7 +72521,7 @@
                                   "id": "VAJ6Q",
                                   "name": "Valor",
                                   "fill": "$text-primary",
-                                  "content": "Em análise na Caixa",
+                                  "content": "Em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -73090,7 +73090,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O horário é liberado e o cliente é avisado",
+                              "content": "O horário fica livre e o cliente é avisado",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -73655,7 +73655,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -74543,7 +74543,7 @@
                                   "id": "FGVnb",
                                   "name": "Valor",
                                   "fill": "$text-primary",
-                                  "content": "Em análise na Caixa",
+                                  "content": "Em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -75112,7 +75112,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O horário é liberado e o cliente é avisado",
+                              "content": "O horário fica livre e o cliente é avisado",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -75234,7 +75234,7 @@
                       "fill": "$danger",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "A unidade volta a ficar disponível. Se houver processo aberto na Caixa, ele é encerrado e o correspondente é avisado.",
+                      "content": "A unidade volta a ficar disponível. Se houver processo de financiamento aberto, ele é encerrado e o correspondente é avisado.",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -75681,7 +75681,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -76569,7 +76569,7 @@
                                   "id": "w0Ysb",
                                   "name": "Valor",
                                   "fill": "$text-primary",
-                                  "content": "Em análise na Caixa",
+                                  "content": "Em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -77138,7 +77138,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O horário é liberado e o cliente é avisado",
+                              "content": "O horário fica livre e o cliente é avisado",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -77706,7 +77706,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -78585,7 +78585,7 @@
                                   "id": "M8mJkg",
                                   "name": "Valor",
                                   "fill": "$text-primary",
-                                  "content": "Em análise na Caixa",
+                                  "content": "Em análise",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "700"
@@ -79260,7 +79260,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -81379,7 +81379,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "23/08 · em análise na Caixa · Rodrigo Caldas",
+                                      "content": "23/08 · em análise · Rodrigo Caldas",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -83938,7 +83938,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Você atualiza o lado comercial · a Caixa é com o correspondente",
+                              "content": "Você atualiza o lado comercial · o banco é com o correspondente",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -85164,7 +85164,7 @@
               "stroke": "$navy",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Anexar PDF da Caixa",
+                  "content": "Anexar PDF da simulação",
                   "fill": "$navy"
                 }
               }
@@ -85241,7 +85241,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Anexar PDF da Caixa",
+                              "content": "Anexar PDF da simulação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -85397,7 +85397,7 @@
                                   "fill": "$navy",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "O cliente da simulação é o deste processo. O PDF da Caixa não traz nome nem CPF.",
+                                  "content": "O cliente da simulação é o deste processo. O PDF do simulador não traz nome nem CPF.",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -85838,7 +85838,7 @@
               "stroke": "$navy",
               "descendants": {
                 "mJ1pX": {
-                  "content": "Anexar PDF da Caixa",
+                  "content": "Anexar PDF da simulação",
                   "fill": "$navy"
                 }
               }
@@ -85915,7 +85915,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Anexar PDF da Caixa",
+                              "content": "Anexar PDF da simulação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -86036,7 +86036,7 @@
                                   "fill": "$danger",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Este PDF não é a simulação do simulador da Caixa.",
+                                  "content": "Este PDF não é a simulação do simulador do banco.",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -86071,7 +86071,7 @@
                                   "fill": "$navy",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "O cliente da simulação é o deste processo. O PDF da Caixa não traz nome nem CPF.",
+                                  "content": "O cliente da simulação é o deste processo. O PDF do simulador não traz nome nem CPF.",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -86526,7 +86526,7 @@
                   "content": "3"
                 },
                 "kGQFN": {
-                  "content": "atendendo processos na Caixa"
+                  "content": "atendendo processos de financiamento"
                 }
               }
             },
@@ -86609,7 +86609,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Liberações de acesso",
+                              "content": "Pedidos de acesso",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -86621,7 +86621,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Documentos pedidos depois do prazo · só você libera",
+                              "content": "Documentos pedidos depois do prazo · só você autoriza",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -86753,7 +86753,7 @@
                                       "id": "Dj3Dj",
                                       "name": "Rótulo",
                                       "fill": "$danger",
-                                      "content": "Recusar",
+                                      "content": "Recusar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -86782,7 +86782,7 @@
                                       "id": "vU93p",
                                       "name": "Rótulo",
                                       "fill": "$green-dark",
-                                      "content": "Liberar",
+                                      "content": "Autorizar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -86909,7 +86909,7 @@
                                       "id": "u1Hi9B",
                                       "name": "Rótulo",
                                       "fill": "$danger",
-                                      "content": "Recusar",
+                                      "content": "Recusar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -86938,7 +86938,7 @@
                                       "id": "ajMmR",
                                       "name": "Rótulo",
                                       "fill": "$green-dark",
-                                      "content": "Liberar",
+                                      "content": "Autorizar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -87750,7 +87750,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Liberações de acesso",
+                              "content": "Pedidos de acesso",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -87762,7 +87762,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Documentos pedidos depois do prazo · você libera na negociação",
+                              "content": "Documentos pedidos depois do prazo · você autoriza na negociação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -88196,7 +88196,7 @@
                   "content": "3"
                 },
                 "kGQFN": {
-                  "content": "atendendo processos na Caixa"
+                  "content": "atendendo processos de financiamento"
                 }
               }
             },
@@ -88279,7 +88279,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Liberações de acesso",
+                              "content": "Pedidos de acesso",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -88291,7 +88291,7 @@
                               "fill": "$text-secondary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Documentos pedidos depois do prazo · só você libera",
+                              "content": "Documentos pedidos depois do prazo · só você autoriza",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
@@ -88423,7 +88423,7 @@
                                       "id": "c0Jnd",
                                       "name": "Rótulo",
                                       "fill": "$danger",
-                                      "content": "Recusar",
+                                      "content": "Recusar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -88452,7 +88452,7 @@
                                       "id": "tAwmT",
                                       "name": "Rótulo",
                                       "fill": "$green-dark",
-                                      "content": "Liberar",
+                                      "content": "Autorizar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -88579,7 +88579,7 @@
                                       "id": "L72zV5",
                                       "name": "Rótulo",
                                       "fill": "$danger",
-                                      "content": "Recusar",
+                                      "content": "Recusar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -88608,7 +88608,7 @@
                                       "id": "obTLI",
                                       "name": "Rótulo",
                                       "fill": "$green-dark",
-                                      "content": "Liberar",
+                                      "content": "Autorizar acesso",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -89798,7 +89798,7 @@
                   "id": "vYvHr",
                   "name": "Ação",
                   "fill": "$green-dark",
-                  "content": "Convidar",
+                  "content": "Convidar pessoa",
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "700"
@@ -91342,7 +91342,7 @@
                   "id": "yfRp5",
                   "name": "Ação",
                   "fill": "$green-dark",
-                  "content": "Convidar",
+                  "content": "Convidar pessoa",
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "700"
@@ -92615,7 +92615,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "A carteira passa inteira para o corretor que você escolher: clientes, negociações e visitas. Negociação com processo na Caixa continua com o mesmo correspondente.",
+                  "content": "A carteira passa inteira para o corretor que você escolher: clientes, negociações e visitas. Negociação com processo de financiamento continua com o mesmo correspondente.",
                   "lineHeight": 1.55,
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
@@ -93155,7 +93155,7 @@
                   "id": "VWf03",
                   "name": "Ação",
                   "fill": "$green-dark",
-                  "content": "Convidar",
+                  "content": "Convidar pessoa",
                   "fontFamily": "$font",
                   "fontSize": "$texto-3",
                   "fontWeight": "700"
@@ -94428,7 +94428,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "A carteira passa inteira para o corretor que você escolher: clientes, negociações e visitas. Negociação com processo na Caixa continua com o mesmo correspondente.",
+                  "content": "A carteira passa inteira para o corretor que você escolher: clientes, negociações e visitas. Negociação com processo de financiamento continua com o mesmo correspondente.",
                   "lineHeight": 1.55,
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
@@ -95389,7 +95389,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "12/09 · aprovado pela Caixa",
+                                      "content": "12/09 · em conformidade",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -97825,7 +97825,7 @@
                               "fill": "$danger"
                             },
                             "WKzlG": {
-                              "content": "Pendência",
+                              "content": "Não está em conformidade",
                               "fill": "$danger"
                             }
                           }
@@ -99354,7 +99354,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "23/08 · em análise na Caixa · Rodrigo Caldas",
+                                      "content": "23/08 · em análise · Rodrigo Caldas",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -101272,7 +101272,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Pendências",
+                              "content": "Corrija antes de salvar",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -105062,7 +105062,7 @@
                   "fill": "$text-primary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Pendências",
+                  "content": "Funções ainda não construídas",
                   "fontFamily": "$font",
                   "fontSize": "$texto-6",
                   "fontWeight": "700"
