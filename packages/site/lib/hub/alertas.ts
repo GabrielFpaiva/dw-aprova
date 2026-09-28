@@ -31,8 +31,8 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	},
 	INTERESSE_NOVO: { titulo: 'Interesse novo', detalhe: 'Um cliente marcou interesse numa unidade sua' },
 	SOLICITACAO_ADMINISTRATIVA: {
-		titulo: 'Solicitação administrativa',
-		detalhe: 'Liberação de acesso esperando decisão',
+		titulo: 'Solicitação ao Dono',
+		detalhe: 'Pedido de acesso esperando decisão',
 	},
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
 	RETORNO_DA_CAIXA: { titulo: 'Conformidade', detalhe: 'Em conformidade ou não está em conformidade' },

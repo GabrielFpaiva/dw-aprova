@@ -152,7 +152,7 @@ export function ImoveisConectada({
 					? abrir
 						? 'Escolha a unidade para abrir a negociação do cliente'
 						: 'Escolha a unidade para registrar o interesse do cliente'
-					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do administrador`
+					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
 			}
 			empreendimento={unidades.dados.empreendimento.nome}
 			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}

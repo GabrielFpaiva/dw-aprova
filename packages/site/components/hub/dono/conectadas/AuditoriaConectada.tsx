@@ -57,7 +57,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	convidar_usuario: { titulo: 'Usuário convidado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	desativar_usuario: { titulo: 'Acesso desativado', tipo: 'ACESSO_NEGADO' },
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
-	liberar_unidade: { titulo: 'Unidade liberada', tipo: 'TROCA_APROVADA' },
+	liberar_unidade: { titulo: 'Unidade desbloqueada', tipo: 'TROCA_APROVADA' },
 	agendar_visita: { titulo: 'Visita agendada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }

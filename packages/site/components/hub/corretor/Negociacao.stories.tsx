@@ -44,7 +44,7 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 		],
 		financiamento: [
 			{ rotulo: 'Correspondente', valor: 'Rodrigo Caldas' },
-			{ rotulo: 'Situação', valor: 'Em análise na Caixa' },
+			{ rotulo: 'Situação', valor: 'Em análise' },
 			{ rotulo: 'Parcela estimada', valor: 'R$ 1.847' },
 			{ rotulo: 'Entrada', valor: 'R$ 42.000' },
 			{ rotulo: 'Última atualização', valor: '23/08 · há 11 dias' },
@@ -133,8 +133,7 @@ export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
 			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
-		dicaDesligado:
-			'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
+		dicaDesligado: 'Há um pedido antigo desta negociação esperando o Dono. Ele precisa decidi-lo antes.',
 	},
 }
 
@@ -146,7 +145,7 @@ export const CancelandoComErro: StoryObj<typeof NegociacaoDoCorretor> = {
 			<CancelarNegociacao
 				subtitulo={SUBTITULO}
 				motivo="O cliente desistiu da compra."
-				erro="Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes."
+				erro="Há um pedido antigo desta negociação esperando o Dono. Ele precisa decidi-lo antes."
 			/>
 		),
 	},
@@ -197,7 +196,7 @@ export const ContratoEmitido: StoryObj<typeof NegociacaoDoCorretor> = {
 			registrarContrato: true,
 		},
 		financiamento: (Padrao.args?.financiamento ?? []).map(d =>
-			d.rotulo === 'Situação' ? { ...d, valor: 'Contrato emitido' } : d,
+			d.rotulo === 'Situação' ? { ...d, valor: 'Em conformidade' } : d,
 		),
 		pendencia: null,
 	},

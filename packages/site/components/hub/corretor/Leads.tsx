@@ -202,7 +202,7 @@ export function Liberacao(props: LiberacaoProps) {
 						rotulo="Motivo da liberação (obrigatório)"
 						icone={MessageSquareText}
 						altura={88}
-						ajuda={props.erro ?? 'Registrado na auditoria · visível ao administrador geral.'}
+						ajuda={props.erro ?? 'Registrado na auditoria · visível ao Dono.'}
 						value={props.motivo}
 						onChange={e => props.aoEscrever?.(e.target.value)}
 					/>

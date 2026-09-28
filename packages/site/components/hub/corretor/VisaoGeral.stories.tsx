@@ -15,7 +15,7 @@ export const Padrao: StoryObj<typeof VisaoGeralCorretor> = {
 		saudacao: 'Bom dia, Marina',
 		periodo: 'Últimos 30 dias',
 		clientes: { valor: 32, detalhe: '5 entraram este mês' },
-		negociacoes: { valor: 12, detalhe: '3 aguardando a Caixa' },
+		negociacoes: { valor: 12, detalhe: '3 aguardando o banco' },
 		precisaDeVoce: { valor: 6, detalhe: '2 vencendo o prazo hoje' },
 		fila: [
 			{

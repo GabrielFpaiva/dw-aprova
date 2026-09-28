@@ -291,7 +291,7 @@
 	}
 	/*
 	 * Sem altura reservada. O `min-height` de duas linhas existia para o bloco nao pular
-	 * na troca, mas "Saia do aluguel" cabe em uma linha e a segunda virava buraco entre o
+	 * na troca, mas a frase curta cabia em uma linha e a segunda virava buraco entre o
 	 * titulo e o subtitulo. Agora o titulo tem a altura do proprio texto e a mudanca de
 	 * altura e interpolada onde o navegador sabe animar `auto`; onde nao sabe, ela acontece
 	 * junto com o fade e passa despercebida.

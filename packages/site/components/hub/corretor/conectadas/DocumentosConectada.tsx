@@ -103,7 +103,7 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 	EM_REVISAO: 'Abrir',
 	CORRIGIR: 'Anexar',
 	PENDENTE: 'Anexar',
-	SEM_ACESSO: 'Pedir ao admin',
+	SEM_ACESSO: 'Pedir acesso ao Dono',
 }
 
 /** B09 ligada à API. */
@@ -145,7 +145,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		const situacao = situacaoDaLinha(item)
 		const acao = ACAO[situacao]
 		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */
-		const semAlvo = acao === 'Pedir ao admin' && !(item.documento?.negociacaoId ?? negociacaoId)
+		const semAlvo = acao === 'Pedir acesso ao Dono' && !(item.documento?.negociacaoId ?? negociacaoId)
 		return {
 			tipo: item.tipo,
 			nome: NOME[item.tipo],
@@ -163,7 +163,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			pendente('ver-documento-pelo-corretor')()
 			return
 		}
-		if (acao === 'Pedir ao admin') {
+		if (acao === 'Pedir acesso ao Dono') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return
 			await chamarApi(`/negociacoes/${alvo}/liberacao-de-acesso`, {

@@ -19,7 +19,7 @@ const MENSAGEM: Record<string, string> = {
 	FINANCIAMENTO_SO_PELA_SINALIZACAO:
 		'O financiamento começa quando o corretor sinaliza a documentação anexada.',
 	SEM_CORRESPONDENTE_DISPONIVEL:
-		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o administrador.',
+		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Dono.',
 	DOCUMENTACAO_INCOMPLETA:
 		'Ainda faltam documentos obrigatórios (RG/CPF e comprovante de residência). Veja o que falta em Documentos do cliente.',
 	/** Fase 1D: o corretor não abre o processo direto; ele nasce da sinalização. */

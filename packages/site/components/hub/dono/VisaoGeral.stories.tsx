@@ -16,7 +16,7 @@ export const Padrao: StoryObj<typeof VisaoGeralDono> = {
 		subtitulo: '6 pedidos esperam por você',
 		equipe: {
 			corretores: { valor: 8, detalhe: 'com carteira de clientes' },
-			correspondentes: { valor: 3, detalhe: 'atendendo processos na Caixa' },
+			correspondentes: { valor: 3, detalhe: 'atendendo processos de financiamento' },
 			convites: { valor: 2, detalhe: 'esperando o primeiro acesso' },
 		},
 		liberacoes: [

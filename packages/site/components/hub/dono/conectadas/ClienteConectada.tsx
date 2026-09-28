@@ -50,7 +50,7 @@ const SITUACAO_DA_UNIDADE: Record<string, string> = {
 	RESERVADA: 'Reservada para este cliente',
 	VENDIDA: 'Vendida',
 	DISPONIVEL: 'Disponível',
-	BLOQUEADA: 'Bloqueada pela administração',
+	BLOQUEADA: 'Bloqueada pelo Dono',
 }
 
 /**

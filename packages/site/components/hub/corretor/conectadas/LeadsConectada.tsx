@@ -89,7 +89,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		} catch (falha) {
 			setErro(
 				falha instanceof ErroDaApi && falha.codigo === 'JORNADA_NAO_ENCONTRADA'
-					? 'Este lead está sem jornada no app. Avise o administrador antes de liberar.'
+					? 'Este lead está sem jornada no app. Avise o Dono antes de liberar.'
 					: 'Não foi possível liberar agora. Tente de novo.',
 			)
 		} finally {

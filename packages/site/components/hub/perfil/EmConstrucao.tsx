@@ -47,7 +47,7 @@ export function EmConstrucao(props: {
 				<div className="dwhub-em-construcao">
 					<p>Quando ela ficar pronta, este botão passa a funcionar.</p>
 					{!props.producao && props.pendencia ? <Detalhe p={props.pendencia} /> : null}
-					{!props.producao && !props.pendencia ? <p>Pendência desconhecida: {props.idPedido}</p> : null}
+					{!props.producao && !props.pendencia ? <p>Função desconhecida: {props.idPedido}</p> : null}
 					<Botao variante="secundario" icone={ArrowLeft} aoClicar={props.aoVoltar}>
 						Voltar
 					</Botao>
@@ -69,7 +69,7 @@ export function ListaDoQueFalta(props: {
 	return (
 		<TelaHub navbar={props.navbar}>
 			<Cabecalho titulo="O que falta construir" subtitulo={`${total} itens · ${semTask} sem task`} />
-			<Painel titulo="Pendências" subtitulo="O que o Hub promete e ainda não faz">
+			<Painel titulo="Funções ainda não construídas" subtitulo="O que o Hub promete e ainda não faz">
 				{props.itens.map(p => (
 					<div key={p.id} className="dwhub-em-construcao-linha">
 						<div className="dwhub-em-construcao">

@@ -134,7 +134,7 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 					</Painel>
 				}
 			>
-				<Painel titulo="Liberações de acesso" subtitulo="Documentos pedidos depois do prazo · só você libera">
+				<Painel titulo="Pedidos de acesso" subtitulo="Documentos pedidos depois do prazo · só você autoriza">
 					<Pendencias
 						itens={props.liberacoes}
 						icone={KeyRound}
@@ -142,10 +142,10 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 						acao={item => (
 							<div className="dwhub-decisao-acoes">
 								<Botao variante="recusar" aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'recusar')}>
-									Recusar
+									Recusar acesso
 								</Botao>
 								<Botao variante="aprovar" aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'aprovar')}>
-									Liberar
+									Autorizar acesso
 								</Botao>
 							</div>
 						)}

@@ -55,7 +55,7 @@ export function Alertas(props: AlertasProps) {
 				subtitulo="Vale só para o seu usuário. No Hub você continua vendo tudo na central de notificações."
 			>
 				<Botao variante="primario" icone={Check} desabilitado={props.salvando} aoClicar={props.aoSalvar}>
-					{props.salvando ? 'Salvando…' : 'Salvar'}
+					{props.salvando ? 'Salvando…' : 'Salvar alertas'}
 				</Botao>
 			</Cabecalho>
 			<Colunas

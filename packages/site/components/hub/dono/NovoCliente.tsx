@@ -267,7 +267,7 @@ export function NovoCliente(props: NovoClienteProps) {
 			}
 			case 'invalido':
 				return {
-					titulo: 'Pendências',
+					titulo: 'Corrija antes de salvar',
 					subtitulo: 'Corrija para continuar',
 					passos: (Object.entries(estado.erros) as [CampoComErro, ErroDoCampo][]).map(([c, e]) => ({
 						titulo: ROTULO_DA_PENDENCIA[c],
