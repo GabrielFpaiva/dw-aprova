@@ -12,7 +12,7 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { Papel } from '@shared/auth/Papel'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
-import { cliente, consultaSerasa, jornada, lead } from '@shared/db/drizzle/schema'
+import { cliente, consultaSerasa, jornada, lead, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -33,7 +33,7 @@ import { CadastrarCliente } from './CadastrarCliente'
 
 const CPF_VALIDO = '52998224725'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+/** Hub sem admin: o Dono vê todos os clientes e, desde 28/09, também cadastra. */
 const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
@@ -156,10 +156,48 @@ describe('CadastrarCliente', () => {
 		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não cadastra cliente', async () => {
-		const { error } = await tryCatchAsync(() => usecase.execute(pedido(), dono))
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	/**
+	 * Revisão de 28/09 da decisão 11: o Dono também cadastra, e o cliente vai para o corretor de
+	 * menos clientes em atendimento — a mesma distribuição do cliente que chega pelo app.
+	 */
+	describe('o Dono cadastra', () => {
+		it('o cliente vai para o corretor com menos clientes em atendimento', async () => {
+			// O cadastro do corretor abre a jornada, e jornada aberta conta como atendimento.
+			await usecase.execute(pedido({ cpf: '390.533.447-05' }), corretor)
+
+			const { clienteId } = await usecase.execute(pedido(), dono)
+
+			const salvo = await clientes.findById(clienteId)
+			expect(salvo?.corretorId?.value).toBe(OUTRO_CORRETOR)
+			expect(salvo?.origem).toBe('HUB')
+		})
+
+		it('sem bureau ou com ele, o cliente nunca fica sem corretor: sem corretor ativo é recusado', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.papel, Papel.CORRETOR))
+
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido(), dono))
+
+			expect((error as BaseError).code).toBe('SEM_CORRETOR_ATIVO')
+			expect(await db.select().from(cliente)).toHaveLength(0)
+		})
+
+		it('CPF já cadastrado em qualquer carteira leva o id: o Dono vê todos os clientes', async () => {
+			const { clienteId } = await usecase.execute(pedido(), outroCorretor)
+
+			const { error } = await tryCatchAsync(() => usecase.execute(pedido(), dono))
+
+			expect((error as BaseError).code).toBe('CLIENTE_JA_CADASTRADO')
+			expect((error as BaseError).publicDetails).toEqual({ clienteId })
+		})
+
+		it('audita o corretor que recebeu o cliente', async () => {
+			const { clienteId } = await usecase.execute(pedido(), dono)
+			const salvo = await clientes.findById(clienteId)
+
+			const [evento] = await eventosDe('cadastrar_cliente')
+			expect(evento?.autorId).toBe(ADMIN_ID)
+			expect(evento?.dados).toMatchObject({ corretorId: salvo?.corretorId?.value })
+		})
 	})
 
 	/**
