@@ -26,9 +26,9 @@ export interface ConvidarUsuarioProps {
 }
 
 /**
- * D03 · Convidar usuário (62 do mapa). O pen ainda não desenha este diálogo: ele usa a casca
- * comum (`Dialogo`) no lugar do registrar pedido do titular, que tem o mesmo tamanho de
- * formulário. A conta nasce quando a pessoa aceita o link do e-mail.
+ * D03.3 · Convidar usuário (bMO7v, 62 do mapa), e D03.4 com a recusa da API (bQnOe). Casca
+ * comum (`Dialogo`) no lugar do registrar pedido do titular. A conta nasce quando a pessoa
+ * aceita o link do e-mail.
  */
 export function ConvidarUsuario(props: ConvidarUsuarioProps) {
 	const v = props.valores
@@ -86,7 +86,7 @@ export interface ReenviarConviteProps {
 }
 
 /**
- * O "Reenviar convite" da linha de quem ainda não aceitou. Pede confirmação porque o reenvio
+ * D03.5 · Reenviar convite (NqphL), da linha de quem ainda não aceitou. Pede confirmação porque o reenvio
  * troca o link: o do e-mail anterior para de funcionar.
  */
 export function ReenviarConvite(props: ReenviarConviteProps) {

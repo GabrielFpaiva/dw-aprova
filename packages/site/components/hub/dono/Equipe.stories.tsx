@@ -53,8 +53,9 @@ export const DestinoRecusado: StoryObj<typeof Equipe> = {
 	args: { ...args, sobreposicao: dialogo('Diego Barros não é mais corretor ativo. Escolha outro corretor.') },
 }
 
-/** 62 do mapa: "Convidar usuário" da navbar. O pen não desenha este diálogo, então não há medida. */
+/** D03.3 (62 do mapa): "Convidar usuário" da navbar. */
 export const Convidar: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'bMO7v', kind: 'screens' } },
 	args: {
 		...args,
 		sobreposicao: (
@@ -65,8 +66,9 @@ export const Convidar: StoryObj<typeof Equipe> = {
 	},
 }
 
-/** O e-mail já tem convite esperando: a saída é o reenvio, na linha da pessoa. */
+/** D03.4: o e-mail já tem convite esperando; a saída é o reenvio, na linha da pessoa. */
 export const ConviteRecusado: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'bQnOe', kind: 'screens' } },
 	args: {
 		...args,
 		sobreposicao: (
@@ -78,10 +80,11 @@ export const ConviteRecusado: StoryObj<typeof Equipe> = {
 	},
 }
 
-/** "Reenviar convite" da linha de quem ainda não aceitou. */
+/** D03.5: "Reenviar convite" da linha do Paulo, que ainda não aceitou. */
 export const Reenviar: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'NqphL', kind: 'screens' } },
 	args: {
 		...args,
-		sobreposicao: <ReenviarConvite nome="Rafael Lima" email="rafael.lima@dwimoveisjp.com.br" />,
+		sobreposicao: <ReenviarConvite nome="Paulo Nunes" email="paulo.nunes@dwimoveisjp.com.br" />,
 	},
 }

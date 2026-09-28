@@ -94381,6 +94381,5332 @@
     },
     {
       "type": "frame",
+      "id": "bMO7v",
+      "x": 4680,
+      "y": 12380,
+      "name": "D03.3 · Dono — convidar usuário (62)",
+      "clip": true,
+      "width": 1440,
+      "height": 960,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "GVIDQ",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "$navy-soft"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel/k8d8NU": {
+              "icon": "user-plus"
+            },
+            "bvIel/JHnmN": {
+              "content": "Convidar usuário"
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "aG46H",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "J1Q6t",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "hFDcO",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Equipe",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-13",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "erXBg",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "14 pessoas · correspondente entra só quando o imóvel vai para negociação",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "PCrTP",
+              "name": "Filtro",
+              "height": 48,
+              "fill": "$surface",
+              "cornerRadius": "$radius-ctrl",
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "gap": "$espaco-1",
+              "padding": [
+                0,
+                "$espaco-8"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "DCpJ9",
+                  "name": "Ícone",
+                  "width": 17,
+                  "height": 17,
+                  "icon": "users",
+                  "library": "lucide",
+                  "fill": "$text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "zxNrF",
+                  "name": "Rótulo",
+                  "fill": "$text-primary",
+                  "content": "Todos os perfis",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "icon",
+                  "id": "CgAN0",
+                  "name": "Seta",
+                  "width": 16,
+                  "height": 16,
+                  "icon": "chevron-down",
+                  "library": "lucide",
+                  "fill": "$text-muted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "DfDE1",
+          "name": "Indicadores",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "children": [
+            {
+              "id": "yN3Gl",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CORRETORES ATIVOS",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CORRETORES ATIVOS"
+                },
+                "y3Xfe": {
+                  "icon": "briefcase-business"
+                },
+                "ZeCfV": {
+                  "content": "8"
+                },
+                "kGQFN": {
+                  "content": "2 sem cliente novo há 7 dias"
+                }
+              }
+            },
+            {
+              "id": "aDOQv",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CORRESPONDENTES ATIVOS",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CORRESPONDENTES ATIVOS"
+                },
+                "y3Xfe": {
+                  "icon": "landmark"
+                },
+                "ZeCfV": {
+                  "content": "3"
+                },
+                "kGQFN": {
+                  "content": "carga média de 17 processos"
+                }
+              }
+            },
+            {
+              "id": "tMsaw",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CONVITES PENDENTES",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CONVITES PENDENTES"
+                },
+                "y3Xfe": {
+                  "icon": "mail"
+                },
+                "ZeCfV": {
+                  "content": "2"
+                },
+                "kGQFN": {
+                  "content": "enviados há 3 dias"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "HsDZ0",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": "$espaco-13",
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "zdAti",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Todos  14",
+              "stroke": "$navy",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Todos  14",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "ku75I",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Corretores  8",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Corretores  8",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "Z3mI9",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Correspondentes  3",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Correspondentes  3",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "m36IB",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Donos  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Donos  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "COZRg",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Desativados  1",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Desativados  1",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "Y3MWQ",
+              "name": "Espaço",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "ac3EO",
+              "type": "ref",
+              "ref": "GJprx",
+              "name": "Busca",
+              "width": 300,
+              "height": 48,
+              "descendants": {
+                "ADwDZ": {
+                  "content": "Buscar pessoa"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "s9cIo",
+          "name": "Pessoas",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Qc0TV",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "gap": "$espaco-4",
+              "padding": [
+                "$espaco-8",
+                "$espaco-10"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "uMgsu",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "onxlK",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Pessoas",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-6",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "wwuML",
+                      "name": "Subtítulo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Perfil, carga atual e situação do acesso",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "Fnm5c",
+                  "name": "Ação",
+                  "fill": "$green-dark",
+                  "content": "Convidar pessoa",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "svG24",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "wNfve",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "XccNf",
+                  "name": "Colunas",
+                  "width": "fill_container",
+                  "fill": "$bg",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ea9Cg",
+                      "name": "PESSOA",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "PESSOA",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "jj0yb",
+                      "name": "PERFIL",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "PERFIL",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "RIX5v",
+                      "name": "CARTEIRA / CARGA",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "CARTEIRA / CARGA",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "saPtf",
+                      "name": "ÚLTIMO ACESSO",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ÚLTIMO ACESSO",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "IUYcK",
+                      "name": "SITUAÇÃO",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 175,
+                      "content": "SITUAÇÃO",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "svoQ7",
+                      "name": "AÇÕES",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 190,
+                      "content": "AÇÕES",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "gv0BM",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "sRGts",
+                  "name": "Marina Souza",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "cWAnt",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "IoUT0",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "MS",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "XlaaS",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "mRNbZ",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Marina Souza",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "sP0S5",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "marina.souza@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "H6IbB",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretora",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "FWsnD",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "32 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "wIQBV",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 08:12",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Mxpe5",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "DLSPT",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativa",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativa",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Sdx8Y",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "bLvYf",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "dEqjZ",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "iVgA1",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "OJ6QF",
+                  "name": "Diego Barros",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "JfPIT",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "CB0nV",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "DB",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BCgOb",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Ddm9k",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Diego Barros",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "gRzA3",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "diego.barros@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "P0XZN",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretor",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "VHW2x",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "27 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "DKV9y",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 07:40",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "YLZ3h",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "SuHKR",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativo",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativo",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Zbz8Z",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "GsmWv",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "CdLB4",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "gc2FG",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "XC34k",
+                  "name": "Rodrigo Caldas",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Gt9Vg",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "duLH8",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "RC",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lCIeq",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "UVyY7",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Rodrigo Caldas",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "yOYPL",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "rodrigo.caldas@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "SiYfE",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Correspondente",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "MPK46",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "23 processos",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "SMFCF",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 09:02",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "J8QxH",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "wKWAe",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Sobrecarregado",
+                          "fill": "$warn-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$warn"
+                            },
+                            "WKzlG": {
+                              "content": "Sobrecarregado",
+                              "fill": "$warn"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cQpDs",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ZQvwX",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ofkwg",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "RWr9c",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "FhWt4",
+                  "name": "Fernanda Melo",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "NAttB",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "SNAOZ",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "FM",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "I94FC",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "OiHDv",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Fernanda Melo",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "GoNFl",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "fernanda.melo@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "on2In",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Correspondente",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "HgAeO",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "19 processos",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "XHHmX",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ontem, 18:20",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "akZPr",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "dG41f",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativa",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativa",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "MI5wJ",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "oAk5q",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "HFBdM",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "vWQRm",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "KxPTP",
+                  "name": "Sérgio Prado",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "nq1K9",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "gzEAE",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "SP",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GL2F6",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "CQvpt",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Sérgio Prado",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "hlLu5",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "sergio.prado@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "RUXop",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Dono",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "AyTlL",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "—",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "VCtj2",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ontem, 16:55",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "I4AIH",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "YUNNW",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativo",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativo",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "vSbys",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "dPX72",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Permissões",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "FaKUD",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "wvfAc",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "yxAMi",
+                  "name": "Paulo Nunes",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "TwXwe",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "cmGuC",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "PN",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jxOPl",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "oNpNJ",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Paulo Nunes",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "gNqBQ",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "paulo.nunes@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "fMY44",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretor",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "CBnCM",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "0 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "XyIJD",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "—",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n68D4",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "wLSp6",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Convite pendente",
+                          "fill": "$info-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$info"
+                            },
+                            "WKzlG": {
+                              "content": "Convite pendente",
+                              "fill": "$info"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NXIBh",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "QHyUv",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Reenviar convite",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "WKMwT",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "Fundo escurecido",
+          "fill": "#12284CA6",
+          "width": 1440,
+          "height": 960
+        },
+        {
+          "type": "frame",
+          "id": "Jtx6B",
+          "layoutPosition": "absolute",
+          "x": 460,
+          "y": 107,
+          "name": "Diálogo",
+          "clip": true,
+          "width": 520,
+          "fill": "$surface",
+          "cornerRadius": 20,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#12284C59",
+            "offset": {
+              "x": 0,
+              "y": 24
+            },
+            "blur": 60
+          },
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "CaBu6",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "gap": "$espaco-6",
+              "padding": [
+                "$espaco-11",
+                "$espaco-12",
+                "$espaco-9",
+                "$espaco-12"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "qTta3",
+                  "name": "Ícone",
+                  "width": 44,
+                  "height": 48,
+                  "fill": "$navy-soft",
+                  "cornerRadius": 14,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "sLVv9",
+                      "name": "Símbolo",
+                      "width": 21,
+                      "height": 21,
+                      "icon": "user-plus",
+                      "library": "lucide",
+                      "fill": "$navy"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "eIKhG",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ubEyD",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Convidar usuário",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-9",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "LzUWy",
+                      "name": "Arquivo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A pessoa recebe um link por e-mail para criar a senha · vale por 3 dias",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "UpcqD",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "HYLtw",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$espaco-8",
+              "padding": "$espaco-12",
+              "children": [
+                {
+                  "id": "ZnSVl",
+                  "type": "ref",
+                  "ref": "TVu4U",
+                  "name": "Nome",
+                  "width": "fill_container",
+                  "descendants": {
+                    "EBbbr": {
+                      "content": "Nome"
+                    },
+                    "BkIM6": {
+                      "icon": "user"
+                    },
+                    "AR4i4": {
+                      "content": "Ana Souza",
+                      "textGrowth": "fixed-width"
+                    },
+                    "aXD8O": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "geGfv",
+                  "type": "ref",
+                  "ref": "TVu4U",
+                  "name": "E-mail",
+                  "width": "fill_container",
+                  "descendants": {
+                    "EBbbr": {
+                      "content": "E-mail"
+                    },
+                    "BkIM6": {
+                      "icon": "mail"
+                    },
+                    "AR4i4": {
+                      "content": "ana.souza@dwimoveisjp.com.br",
+                      "textGrowth": "fixed-width"
+                    },
+                    "aXD8O": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "YDezc",
+                  "type": "ref",
+                  "ref": "TVu4U",
+                  "name": "Perfil",
+                  "width": "fill_container",
+                  "descendants": {
+                    "EBbbr": {
+                      "content": "Perfil"
+                    },
+                    "BkIM6": {
+                      "icon": "users"
+                    },
+                    "AR4i4": {
+                      "content": "Corretor",
+                      "textGrowth": "fixed-width"
+                    },
+                    "aXD8O": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "yjRYy",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "lorzw",
+              "name": "Rodapé",
+              "width": "fill_container",
+              "gap": "$espaco-4",
+              "padding": [
+                "$espaco-8",
+                "$espaco-12"
+              ],
+              "justifyContent": "end",
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "CNLAd",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Cancelar",
+                  "descendants": {
+                    "kQudk": {
+                      "enabled": false
+                    },
+                    "bA9ac": {
+                      "content": "Cancelar"
+                    }
+                  }
+                },
+                {
+                  "id": "QeFF3",
+                  "type": "ref",
+                  "ref": "fsoOG",
+                  "name": "Enviar convite",
+                  "descendants": {
+                    "k8d8NU": {
+                      "icon": "send"
+                    },
+                    "JHnmN": {
+                      "content": "Enviar convite"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "bQnOe",
+      "x": 6240,
+      "y": 12380,
+      "name": "D03.4 · Dono — convite recusado (62)",
+      "clip": true,
+      "width": 1440,
+      "height": 960,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "eQXN9",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "$navy-soft"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel/k8d8NU": {
+              "icon": "user-plus"
+            },
+            "bvIel/JHnmN": {
+              "content": "Convidar usuário"
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "ElhHw",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "mm3rg",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Tkgl9",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Equipe",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-13",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "MO3FI",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "14 pessoas · correspondente entra só quando o imóvel vai para negociação",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "VNqJN",
+              "name": "Filtro",
+              "height": 48,
+              "fill": "$surface",
+              "cornerRadius": "$radius-ctrl",
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "gap": "$espaco-1",
+              "padding": [
+                0,
+                "$espaco-8"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "R6Ajg",
+                  "name": "Ícone",
+                  "width": 17,
+                  "height": 17,
+                  "icon": "users",
+                  "library": "lucide",
+                  "fill": "$text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "akDpC",
+                  "name": "Rótulo",
+                  "fill": "$text-primary",
+                  "content": "Todos os perfis",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "icon",
+                  "id": "fG3MP",
+                  "name": "Seta",
+                  "width": 16,
+                  "height": 16,
+                  "icon": "chevron-down",
+                  "library": "lucide",
+                  "fill": "$text-muted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ngPoN",
+          "name": "Indicadores",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "children": [
+            {
+              "id": "JWDq3",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CORRETORES ATIVOS",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CORRETORES ATIVOS"
+                },
+                "y3Xfe": {
+                  "icon": "briefcase-business"
+                },
+                "ZeCfV": {
+                  "content": "8"
+                },
+                "kGQFN": {
+                  "content": "2 sem cliente novo há 7 dias"
+                }
+              }
+            },
+            {
+              "id": "UREm9",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CORRESPONDENTES ATIVOS",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CORRESPONDENTES ATIVOS"
+                },
+                "y3Xfe": {
+                  "icon": "landmark"
+                },
+                "ZeCfV": {
+                  "content": "3"
+                },
+                "kGQFN": {
+                  "content": "carga média de 17 processos"
+                }
+              }
+            },
+            {
+              "id": "qXLx9",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CONVITES PENDENTES",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CONVITES PENDENTES"
+                },
+                "y3Xfe": {
+                  "icon": "mail"
+                },
+                "ZeCfV": {
+                  "content": "2"
+                },
+                "kGQFN": {
+                  "content": "enviados há 3 dias"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PIoL7",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": "$espaco-13",
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "fnssP",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Todos  14",
+              "stroke": "$navy",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Todos  14",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "MUIEC",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Corretores  8",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Corretores  8",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "ZLHXw",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Correspondentes  3",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Correspondentes  3",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "c8zvm",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Donos  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Donos  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "tAkUm",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Desativados  1",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Desativados  1",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "k0Sty",
+              "name": "Espaço",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "dnAbj",
+              "type": "ref",
+              "ref": "GJprx",
+              "name": "Busca",
+              "width": 300,
+              "height": 48,
+              "descendants": {
+                "ADwDZ": {
+                  "content": "Buscar pessoa"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "FJ4EW",
+          "name": "Pessoas",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "DZsMb",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "gap": "$espaco-4",
+              "padding": [
+                "$espaco-8",
+                "$espaco-10"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "We70Z",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "bD68P",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Pessoas",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-6",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "hoSSa",
+                      "name": "Subtítulo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Perfil, carga atual e situação do acesso",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "bdsB4",
+                  "name": "Ação",
+                  "fill": "$green-dark",
+                  "content": "Convidar pessoa",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "Uzjuu",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "hi3Ll",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "VTGdn",
+                  "name": "Colunas",
+                  "width": "fill_container",
+                  "fill": "$bg",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "r1tdm",
+                      "name": "PESSOA",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "PESSOA",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "KIh7L",
+                      "name": "PERFIL",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "PERFIL",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "JgJaO",
+                      "name": "CARTEIRA / CARGA",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "CARTEIRA / CARGA",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "ew3Xg",
+                      "name": "ÚLTIMO ACESSO",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ÚLTIMO ACESSO",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "XsQMS",
+                      "name": "SITUAÇÃO",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 175,
+                      "content": "SITUAÇÃO",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "BVMMc",
+                      "name": "AÇÕES",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 190,
+                      "content": "AÇÕES",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "Cl3yB",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "R9ZJz",
+                  "name": "Marina Souza",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "sw1cG",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "s5fpF",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "MS",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "emQ7h",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "v2X4q",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Marina Souza",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "KMLFy",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "marina.souza@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "pUZ6e",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretora",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Q9G6m",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "32 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "JQKQs",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 08:12",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Eu76x",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "FJLd3",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativa",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativa",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "lTmxc",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "i2EuW",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "kEtRt",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "tar68",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "G3DxF",
+                  "name": "Diego Barros",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "QBBgn",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "hXVvz",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "DB",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "uMdV8",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "u27xk",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Diego Barros",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ZXYpr",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "diego.barros@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ANJlO",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretor",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "KCbAC",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "27 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "cs7nO",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 07:40",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wXvWJ",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "FHr67",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativo",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativo",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OmDKE",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "lVXPl",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "SpMFP",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "RQ4iH",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "Tj1Hi",
+                  "name": "Rodrigo Caldas",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ypmX0",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "bj328",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "RC",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "abHB1",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "xzMxT",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Rodrigo Caldas",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "JxTSI",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "rodrigo.caldas@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "YUL2I",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Correspondente",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "JqgGT",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "23 processos",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "znlgj",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 09:02",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "dwBrK",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "Bgomm",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Sobrecarregado",
+                          "fill": "$warn-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$warn"
+                            },
+                            "WKzlG": {
+                              "content": "Sobrecarregado",
+                              "fill": "$warn"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "l5svk",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "kZh4N",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "cwQ2m",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "ACeaR",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "JVY3h",
+                  "name": "Fernanda Melo",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "B5slO",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "kc5hB",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "FM",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wC6r7",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bTWzm",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Fernanda Melo",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "QNXkl",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "fernanda.melo@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "kolzC",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Correspondente",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "JJfYH",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "19 processos",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "PXPHo",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ontem, 18:20",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XjFqM",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "XsZVp",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativa",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativa",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Fk96j",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "d6lEY",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "QiexG",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "xqTLz",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "VBG5Z",
+                  "name": "Sérgio Prado",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "oWNfn",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "WKiI1",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "SP",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wNJeT",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Y19NW",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Sérgio Prado",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "YfnrZ",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "sergio.prado@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "hob92",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Dono",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "LF2b8",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "—",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "LnG4p",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ontem, 16:55",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Ddl64",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "eIhIS",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativo",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativo",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "el3aL",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "FyOYa",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Permissões",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "eVFMo",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "SqoEB",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "yZNfl",
+                  "name": "Paulo Nunes",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "wqlHD",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "v9vTC",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "PN",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "AHC5K",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "gt4KM",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Paulo Nunes",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "A95rf",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "paulo.nunes@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "U0F8Z",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretor",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jns3l",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "0 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "kksp4",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "—",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cYnEw",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "CVi5S",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Convite pendente",
+                          "fill": "$info-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$info"
+                            },
+                            "WKzlG": {
+                              "content": "Convite pendente",
+                              "fill": "$info"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Fn7Mt",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "dahAM",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Reenviar convite",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "qFV1h",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "Fundo escurecido",
+          "fill": "#12284CA6",
+          "width": 1440,
+          "height": 960
+        },
+        {
+          "type": "frame",
+          "id": "WuvZg",
+          "layoutPosition": "absolute",
+          "x": 460,
+          "y": 107,
+          "name": "Diálogo",
+          "clip": true,
+          "width": 520,
+          "fill": "$surface",
+          "cornerRadius": 20,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#12284C59",
+            "offset": {
+              "x": 0,
+              "y": 24
+            },
+            "blur": 60
+          },
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "EJFC6",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "gap": "$espaco-6",
+              "padding": [
+                "$espaco-11",
+                "$espaco-12",
+                "$espaco-9",
+                "$espaco-12"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "uwbOg",
+                  "name": "Ícone",
+                  "width": 44,
+                  "height": 48,
+                  "fill": "$navy-soft",
+                  "cornerRadius": 14,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "yb1sG",
+                      "name": "Símbolo",
+                      "width": 21,
+                      "height": 21,
+                      "icon": "user-plus",
+                      "library": "lucide",
+                      "fill": "$navy"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "V9rDK",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "lrahI",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Convidar usuário",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-9",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "tc5CA",
+                      "name": "Arquivo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A pessoa recebe um link por e-mail para criar a senha · vale por 3 dias",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "WD1DU",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "n2OUN",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$espaco-8",
+              "padding": "$espaco-12",
+              "children": [
+                {
+                  "id": "qE2mS",
+                  "type": "ref",
+                  "ref": "TVu4U",
+                  "name": "Nome",
+                  "width": "fill_container",
+                  "descendants": {
+                    "EBbbr": {
+                      "content": "Nome"
+                    },
+                    "BkIM6": {
+                      "icon": "user"
+                    },
+                    "AR4i4": {
+                      "content": "Ana Souza",
+                      "textGrowth": "fixed-width"
+                    },
+                    "aXD8O": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "HBN3u",
+                  "type": "ref",
+                  "ref": "TVu4U",
+                  "name": "E-mail",
+                  "width": "fill_container",
+                  "descendants": {
+                    "EBbbr": {
+                      "content": "E-mail"
+                    },
+                    "BkIM6": {
+                      "icon": "mail"
+                    },
+                    "AR4i4": {
+                      "content": "ana.souza@dwimoveisjp.com.br",
+                      "textGrowth": "fixed-width"
+                    },
+                    "aXD8O": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "tGk0i",
+                  "type": "ref",
+                  "ref": "TVu4U",
+                  "name": "Perfil",
+                  "width": "fill_container",
+                  "descendants": {
+                    "EBbbr": {
+                      "content": "Perfil"
+                    },
+                    "BkIM6": {
+                      "icon": "users"
+                    },
+                    "AR4i4": {
+                      "content": "Corretor",
+                      "textGrowth": "fixed-width"
+                    },
+                    "aXD8O": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "id": "WQMSD",
+                  "name": "Erro",
+                  "fill": "$danger",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Este e-mail já tem convite esperando. Use \"Reenviar convite\" na linha dele.",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "USNPh",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "HSTPQ",
+              "name": "Rodapé",
+              "width": "fill_container",
+              "gap": "$espaco-4",
+              "padding": [
+                "$espaco-8",
+                "$espaco-12"
+              ],
+              "justifyContent": "end",
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "VPv75",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Cancelar",
+                  "descendants": {
+                    "kQudk": {
+                      "enabled": false
+                    },
+                    "bA9ac": {
+                      "content": "Cancelar"
+                    }
+                  }
+                },
+                {
+                  "id": "ayDfD",
+                  "type": "ref",
+                  "ref": "fsoOG",
+                  "name": "Enviar convite",
+                  "descendants": {
+                    "k8d8NU": {
+                      "icon": "send"
+                    },
+                    "JHnmN": {
+                      "content": "Enviar convite"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "NqphL",
+      "x": 7800,
+      "y": 12380,
+      "name": "D03.5 · Dono — reenviar convite (A11)",
+      "clip": true,
+      "width": 1440,
+      "height": 960,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": "$espaco-10",
+      "padding": "$espaco-12",
+      "children": [
+        {
+          "id": "fkFRb",
+          "type": "ref",
+          "ref": "b001Qn",
+          "name": "Navbar",
+          "descendants": {
+            "fn4OI": {
+              "fill": "#00000000"
+            },
+            "fn4OI/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "VbuHa": {
+              "enabled": false
+            },
+            "i5izwY": {
+              "fill": "#00000000"
+            },
+            "i5izwY/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "TFdRB": {
+              "fill": "$navy-soft"
+            },
+            "TFdRB/sDFwD": {
+              "content": "Equipe",
+              "fill": "$navy",
+              "fontWeight": "700"
+            },
+            "Lv10o": {
+              "enabled": false
+            },
+            "YAT3f": {
+              "fill": "#00000000"
+            },
+            "YAT3f/sDFwD": {
+              "fill": "$text-secondary",
+              "fontWeight": "600"
+            },
+            "bvIel/k8d8NU": {
+              "icon": "user-plus"
+            },
+            "bvIel/JHnmN": {
+              "content": "Convidar usuário"
+            },
+            "UTBbx/B6LNIL": {
+              "content": "GF"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "WKw8P",
+          "name": "Cabeçalho",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "padding": [
+            6,
+            4,
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "L41pu",
+              "name": "Copy",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "iKobF",
+                  "name": "Título",
+                  "fill": "$text-primary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Equipe",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-13",
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "NZQhC",
+                  "name": "Subtítulo",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "14 pessoas · correspondente entra só quando o imóvel vai para negociação",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "skPow",
+              "name": "Filtro",
+              "height": 48,
+              "fill": "$surface",
+              "cornerRadius": "$radius-ctrl",
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "strokeAlignment": "inner",
+              "gap": "$espaco-1",
+              "padding": [
+                0,
+                "$espaco-8"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "WM5Cg",
+                  "name": "Ícone",
+                  "width": 17,
+                  "height": 17,
+                  "icon": "users",
+                  "library": "lucide",
+                  "fill": "$text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "nUK0p",
+                  "name": "Rótulo",
+                  "fill": "$text-primary",
+                  "content": "Todos os perfis",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "icon",
+                  "id": "QtEWM",
+                  "name": "Seta",
+                  "width": 16,
+                  "height": 16,
+                  "icon": "chevron-down",
+                  "library": "lucide",
+                  "fill": "$text-muted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "VEBFE",
+          "name": "Indicadores",
+          "width": "fill_container",
+          "gap": "$espaco-8",
+          "children": [
+            {
+              "id": "Vtc0l",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CORRETORES ATIVOS",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CORRETORES ATIVOS"
+                },
+                "y3Xfe": {
+                  "icon": "briefcase-business"
+                },
+                "ZeCfV": {
+                  "content": "8"
+                },
+                "kGQFN": {
+                  "content": "2 sem cliente novo há 7 dias"
+                }
+              }
+            },
+            {
+              "id": "xGPwx",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CORRESPONDENTES ATIVOS",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CORRESPONDENTES ATIVOS"
+                },
+                "y3Xfe": {
+                  "icon": "landmark"
+                },
+                "ZeCfV": {
+                  "content": "3"
+                },
+                "kGQFN": {
+                  "content": "carga média de 17 processos"
+                }
+              }
+            },
+            {
+              "id": "hKaQk",
+              "type": "ref",
+              "ref": "swirV",
+              "name": "CONVITES PENDENTES",
+              "width": "fill_container",
+              "descendants": {
+                "LJHlG": {
+                  "content": "CONVITES PENDENTES"
+                },
+                "y3Xfe": {
+                  "icon": "mail"
+                },
+                "ZeCfV": {
+                  "content": "2"
+                },
+                "kGQFN": {
+                  "content": "enviados há 3 dias"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "oOoRZ",
+          "name": "Abas",
+          "width": "fill_container",
+          "gap": "$espaco-13",
+          "padding": [
+            0,
+            4
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "yF4ed",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Todos  14",
+              "stroke": "$navy",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Todos  14",
+                  "fill": "$navy"
+                }
+              }
+            },
+            {
+              "id": "l5vzh",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Corretores  8",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Corretores  8",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "isjdv",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Correspondentes  3",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Correspondentes  3",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "v7aXu",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Donos  2",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Donos  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "akN3a",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Desativados  1",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Desativados  1",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "FU6Ta",
+              "name": "Espaço",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "w8wqE",
+              "type": "ref",
+              "ref": "GJprx",
+              "name": "Busca",
+              "width": 300,
+              "height": 48,
+              "descendants": {
+                "ADwDZ": {
+                  "content": "Buscar pessoa"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "yGto4",
+          "name": "Pessoas",
+          "clip": true,
+          "width": "fill_container",
+          "fill": "$surface",
+          "cornerRadius": "$radius-card",
+          "stroke": "$border-soft",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "BylJZ",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "gap": "$espaco-4",
+              "padding": [
+                "$espaco-8",
+                "$espaco-10"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Wze1N",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "zsik0",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Pessoas",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-6",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "IFN1V",
+                      "name": "Subtítulo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Perfil, carga atual e situação do acesso",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "xHsG8",
+                  "name": "Ação",
+                  "fill": "$green-dark",
+                  "content": "Convidar pessoa",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-3",
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "bd8cl",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "GJE0z",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ESCt0",
+                  "name": "Colunas",
+                  "width": "fill_container",
+                  "fill": "$bg",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "xADAk",
+                      "name": "PESSOA",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "PESSOA",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "mYA53",
+                      "name": "PERFIL",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "PERFIL",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "Dh8oU",
+                      "name": "CARTEIRA / CARGA",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "CARTEIRA / CARGA",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "UXPIY",
+                      "name": "ÚLTIMO ACESSO",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ÚLTIMO ACESSO",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "Q4H5Z",
+                      "name": "SITUAÇÃO",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 175,
+                      "content": "SITUAÇÃO",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "T7BPb",
+                      "name": "AÇÕES",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 190,
+                      "content": "AÇÕES",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "700",
+                      "letterSpacing": 0.4
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "tGiVq",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "Ecq7C",
+                  "name": "Marina Souza",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "HZ4GC",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "G3wtp",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "MS",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gIZT5",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bU4jm",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Marina Souza",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "q2ywH",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "marina.souza@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "OsTC2",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretora",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "yFLXR",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "32 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "hAzgb",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 08:12",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VJj2Q",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "JFz5i",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativa",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativa",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Wryca",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "NxMDB",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "XxfDo",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "LXTWK",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "GmTh3",
+                  "name": "Diego Barros",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "s3Lzu",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "rjQTD",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "DB",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "FmWUQ",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ejhBU",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Diego Barros",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "sk4CE",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "diego.barros@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "qgCiN",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretor",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xFepz",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "27 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "G5K2f",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 07:40",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n45gM",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "MbGsg",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativo",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativo",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "mX8Ga",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "r6KzJ",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "oX2Wn",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "VPWxO",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "JtFSG",
+                  "name": "Rodrigo Caldas",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "uDds2",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "T3d0f",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "RC",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "MZpuZ",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "s5Ggc",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Rodrigo Caldas",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "IncBF",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "rodrigo.caldas@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "np9xg",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Correspondente",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "g7VCN",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "23 processos",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "hIkFH",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "hoje, 09:02",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "R8CJV",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "M7ppn",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Sobrecarregado",
+                          "fill": "$warn-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$warn"
+                            },
+                            "WKzlG": {
+                              "content": "Sobrecarregado",
+                              "fill": "$warn"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "oX7Yd",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XWOye",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "csaLv",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "JHQCb",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "yC5Uw",
+                  "name": "Fernanda Melo",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "dmVW3",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "piu7b",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "FM",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "uqEeX",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ewmwE",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Fernanda Melo",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Cnjlz",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "fernanda.melo@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "Rs0hi",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Correspondente",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "CQ9Qv",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "19 processos",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZAWGG",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ontem, 18:20",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OvM0W",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "T0AWk",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativa",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativa",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tlkzq",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "zUhqK",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Redistribuir",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "MP5mm",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "Feoni",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "fVFo3",
+                  "name": "Sérgio Prado",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "elKAQ",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "gmVfu",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "SP",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "duD9A",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "R55Cm",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Sérgio Prado",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "LzK2A",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "sergio.prado@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "zFbxy",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Dono",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "yseZe",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "—",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "r7nXZ",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "ontem, 16:55",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "W4eCy",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "mNCsA",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Ativo",
+                          "fill": "$green-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$green"
+                            },
+                            "WKzlG": {
+                              "content": "Ativo",
+                              "fill": "$green-dark"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Yhl98",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "gJ5rp",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Permissões",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "qWFFD",
+                          "name": "Ação",
+                          "fill": "$danger",
+                          "content": "Desativar",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "flZ0K",
+                  "name": "Divisória",
+                  "fill": "$border-soft",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "rqcQI",
+                  "name": "Paulo Nunes",
+                  "width": "fill_container",
+                  "gap": "$espaco-4",
+                  "padding": [
+                    "$espaco-2",
+                    "$espaco-10"
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "LAe4i",
+                      "name": "Célula",
+                      "width": "fill_container",
+                      "gap": "$espaco-4",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "kj7Jq",
+                          "type": "ref",
+                          "ref": "F5Pu5",
+                          "name": "Avatar",
+                          "width": 34,
+                          "height": 34,
+                          "cornerRadius": 17,
+                          "descendants": {
+                            "B6LNIL": {
+                              "content": "PN",
+                              "fontSize": "$texto-2"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "YBv9j",
+                          "name": "Copy",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "mE7I7",
+                              "name": "Nome",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Paulo Nunes",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "tZ5xk",
+                              "name": "E-mail",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "paulo.nunes@dwaprova.com.br",
+                              "fontFamily": "$font",
+                              "fontSize": "$texto-3",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "yDIln",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 200,
+                      "content": "Corretor",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "b6AAX",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 170,
+                      "content": "0 clientes",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "YFIF0",
+                      "name": "Célula",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": 140,
+                      "content": "—",
+                      "textAlign": "right",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "vr5zr",
+                      "name": "Célula",
+                      "width": 175,
+                      "children": [
+                        {
+                          "id": "AsDOg",
+                          "type": "ref",
+                          "ref": "uOouB",
+                          "name": "Convite pendente",
+                          "fill": "$info-soft",
+                          "descendants": {
+                            "qdCQD": {
+                              "fill": "$info"
+                            },
+                            "WKzlG": {
+                              "content": "Convite pendente",
+                              "fill": "$info"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ysuS3",
+                      "name": "Célula",
+                      "width": 190,
+                      "gap": "$espaco-6",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "PIS5N",
+                          "name": "Ação",
+                          "fill": "$green-dark",
+                          "content": "Reenviar convite",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "GZ2kM",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "Fundo escurecido",
+          "fill": "#12284CA6",
+          "width": 1440,
+          "height": 960
+        },
+        {
+          "type": "frame",
+          "id": "hyIhD",
+          "layoutPosition": "absolute",
+          "x": 460,
+          "y": 199,
+          "name": "Diálogo",
+          "clip": true,
+          "width": 520,
+          "fill": "$surface",
+          "cornerRadius": 20,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#12284C59",
+            "offset": {
+              "x": 0,
+              "y": 24
+            },
+            "blur": 60
+          },
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "CfUu2",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "gap": "$espaco-6",
+              "padding": [
+                "$espaco-11",
+                "$espaco-12",
+                "$espaco-9",
+                "$espaco-12"
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "OWx8V",
+                  "name": "Ícone",
+                  "width": 44,
+                  "height": 48,
+                  "fill": "$navy-soft",
+                  "cornerRadius": 14,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "lBj70",
+                      "name": "Símbolo",
+                      "width": 21,
+                      "height": 21,
+                      "icon": "send",
+                      "library": "lucide",
+                      "fill": "$navy"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "FptT5",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OdCTn",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Reenviar convite",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-9",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "TbJiz",
+                      "name": "Arquivo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Paulo Nunes · paulo.nunes@dwimoveisjp.com.br",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-3",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "bhCsB",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "vTIr2",
+              "name": "Corpo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$espaco-8",
+              "padding": "$espaco-12",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "FR9a1",
+                  "name": "Texto",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Um e-mail novo vai para paulo.nunes@dwimoveisjp.com.br, com mais 3 dias para aceitar. O link do e-mail anterior deixa de valer.",
+                  "fontFamily": "$font",
+                  "fontSize": "$texto-4",
+                  "fontWeight": "normal",
+                  "lineHeight": 1.55
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "k7af9",
+              "name": "Divisória",
+              "fill": "$border-soft",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "HukAW",
+              "name": "Rodapé",
+              "width": "fill_container",
+              "gap": "$espaco-4",
+              "padding": [
+                "$espaco-8",
+                "$espaco-12"
+              ],
+              "justifyContent": "end",
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "u3kBJ",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "name": "Cancelar",
+                  "descendants": {
+                    "kQudk": {
+                      "enabled": false
+                    },
+                    "bA9ac": {
+                      "content": "Cancelar"
+                    }
+                  }
+                },
+                {
+                  "id": "a3jKj",
+                  "type": "ref",
+                  "ref": "fsoOG",
+                  "name": "Reenviar convite",
+                  "descendants": {
+                    "k8d8NU": {
+                      "icon": "send"
+                    },
+                    "JHnmN": {
+                      "content": "Reenviar convite"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
       "id": "xU4S6",
       "x": 9360,
       "y": 11300,
