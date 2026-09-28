@@ -1,8 +1,12 @@
 'use client'
 
+import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
+import { PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
+import '@/components/hub/catalogo.css'
 
 /**
  * Guard de rota das páginas protegidas do Hub (task 12 —
@@ -63,9 +67,26 @@ import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
 
 type EstadoGuard = 'verificando' | 'liberado'
 
+/** Menos que isso e a splash pisca por um quadro quando a sessão já está em cache. */
+const MINIMO_DA_SPLASH_MS = 450
+
 export default function DwHubProtegidoLayout({ children }: { children: React.ReactNode }) {
 	const router = useRouter()
 	const [estado, setEstado] = useState<EstadoGuard>('verificando')
+	// O perfil é lido uma vez aqui, depois da sessão: as telas pegam pelo contexto em vez de relerem.
+	const perfil = useLeituraDoPerfil(estado === 'liberado' ? '/equipe/me' : null)
+	const inicio = useRef(Date.now())
+	const [splashCumprida, setSplashCumprida] = useState(false)
+	const pronto = estado === 'liberado' && !perfil.carregando
+
+	useEffect(() => {
+		if (!pronto) return
+		const espera = setTimeout(
+			() => setSplashCumprida(true),
+			esperaDaSplash(inicio.current, Date.now(), MINIMO_DA_SPLASH_MS),
+		)
+		return () => clearTimeout(espera)
+	}, [pronto])
 
 	useEffect(() => {
 		let cancelado = false
@@ -111,9 +132,15 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 		}
 	}, [router])
 
-	// Evita um flash do conteúdo protegido antes da checagem terminar. Sem CSS próprio de
-	// propósito — esta tela nunca fica visível por mais que um instante em condições normais.
-	if (estado === 'verificando') return null
-
-	return children
+	// A splash cobre a checagem e a leitura do perfil, e sai em fade por cima das telas já montadas.
+	// Como o layout não remonta ao navegar pelo Hub, ela só aparece na primeira carga.
+	const mostrarTelas = pronto && splashCumprida
+	return (
+		<MotionConfig reducedMotion="user">
+			<PerfilDoHubContext.Provider value={perfil}>
+				{mostrarTelas ? children : null}
+				<AnimatePresence>{mostrarTelas ? null : <SplashDoHub key="splash" />}</AnimatePresence>
+			</PerfilDoHubContext.Provider>
+		</MotionConfig>
+	)
 }
