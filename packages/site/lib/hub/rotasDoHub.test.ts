@@ -9,6 +9,9 @@ import { join, relative, sep } from 'node:path'
  *
  * Lê o texto dos arquivos, não o grafo do React: pega string e template literal em qualquer lugar
  * (`href`, `location.href`, `router.replace`). Um `${…}` vale por um segmento dinâmico (`[id]`).
+ *
+ * E só ele: um literal no lugar de `[id]` não casa. O Next renderizaria `/dwhub/imoveis/unidades`
+ * pela `[empreendimentoId]`, e a API recusaria `unidades`, que não é UUID — era um dos links quebrados.
  */
 
 const RAIZ = join(import.meta.dir, '..', '..')
@@ -44,8 +47,8 @@ function existe(destino: string, arvore: string[][]): boolean {
 	return arvore.some(
 		rota =>
 			rota.length === segmentos.length &&
-			rota.every(
-				(parte, i) => parte === segmentos[i] || /^\[.*\]$/.test(parte) || segmentos[i] === ':dinamico',
+			rota.every((parte, i) =>
+				/^\[.*\]$/.test(parte) ? segmentos[i] === ':dinamico' : parte === segmentos[i],
 			),
 	)
 }
@@ -63,7 +66,15 @@ describe('hub · rotas', () => {
 
 	it('a árvore de app/dwhub foi lida', () => {
 		expect(existe('/dwhub/clientes/:dinamico', arvore)).toBe(true)
+		expect(existe('/dwhub/imoveis/novo', arvore)).toBe(true)
 		expect(existe('/dwhub/imoveis/unidades/x', arvore)).toBe(false)
+	})
+
+	/** Os três destinos quebrados que a task 04 tirou: o teste tem que reprovar cada um. */
+	it('reprova os links quebrados da task 04', () => {
+		expect(existe('/dwhub/imoveis/unidades', arvore)).toBe(false)
+		expect(existe('/dwhub/ajuda/leads', arvore)).toBe(false)
+		expect(existe('/dwhub/:dinamico', arvore)).toBe(false)
 	})
 
 	it('nenhum destino /dwhub aponta para rota que não existe', () => {
