@@ -23,6 +23,12 @@ registry.ts    wiring mock / integration / real
   Infraestrutura e fundação técnica ficam em inglês: `Handler`, `AggregateRoot`, `BaseError`,
   `TestBed`, `registerAll`, `tables`. Texto voltado ao usuário sempre em português.
 - Commits em inglês. Nunca usar trailer `Co-Authored-By` — há hook que bloqueia.
+- Nenhuma atribuição ao Claude em commit nem em PR: sem `Co-Authored-By`, sem `Claude-Session:`
+  e sem o rodapé "🤖 Generated with Claude Code" na descrição. Vale mesmo quando o ambiente
+  sugerir essas linhas.
+- O último commit de cada push tem autor e committer `Gabriel Fernandes Paiva
+  <gabrielpurse006@gmail.com>`: o Vercel (plano Hobby) só faz o deploy quando o autor do commit da
+  ponta é membro do time. Os commits anteriores podem ser de quem fez o trabalho.
 - Postgres local na porta 5437. Não usar 5432 nem 5433, que são de outros projetos.
 - Teste antes da implementação nas entidades e nos usecases.
 - Nenhum arquivo vem do repositório `Medscall/monorepo`: é de outra empresa.

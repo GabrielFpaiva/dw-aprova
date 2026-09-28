@@ -1,5 +1,4 @@
-import { Building2, EyeOff, Pencil, Plus } from 'lucide-react'
-import { pendente } from '@/lib/hub/pendencias'
+import { Building2, Eye, EyeOff, Pencil, Plus } from 'lucide-react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
@@ -44,8 +43,13 @@ export interface UnidadesProps {
 	unidades: UnidadeNoEstoque[]
 	aoTrocarAba?: (aba: 'TODAS' | EstadoUnidade) => void
 	aoAgir?: (id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') => void
-	aoOcultarDoApp?: () => void
+	/** Publica ou oculta o empreendimento no app, conforme `empreendimento.publicado`. */
+	aoAlternarPublicacao?: () => void
 	aoEditar?: () => void
+	/** Sem ela (a story), o botão da navbar sai desligado. */
+	aoNovaUnidade?: () => void
+	/** Com ela, o nome da unidade vira o link da edição. */
+	aoEditarUnidade?: (id: string) => void
 }
 
 /** A10 · Admin — unidades do empreendimento (E7L41C). */
@@ -57,7 +61,9 @@ export function Unidades(props: UnidadesProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova unidade', icone: Plus, aoClicar: pendente('cadastrar-unidade') },
+				acao: props.aoNovaUnidade
+					? { rotulo: 'Nova unidade', icone: Plus, aoClicar: props.aoNovaUnidade }
+					: { rotulo: 'Nova unidade', icone: Plus, desabilitado: true },
 			}}
 		>
 			<CabecalhoEntidade
@@ -72,8 +78,13 @@ export function Unidades(props: UnidadesProps) {
 					)
 				}
 			>
-				<Botao variante="secundario" icone={EyeOff} aoClicar={props.aoOcultarDoApp}>
-					Ocultar do app
+				{/* O botão é do empreendimento (Cabeçalho do empreendimento, no pen): a API não publica unidade. */}
+				<Botao
+					variante="secundario"
+					icone={empreendimento.publicado ? EyeOff : Eye}
+					aoClicar={props.aoAlternarPublicacao}
+				>
+					{empreendimento.publicado ? 'Ocultar do app' : 'Publicar no app'}
 				</Botao>
 				<Botao variante="primario" icone={Pencil} aoClicar={props.aoEditar}>
 					Editar
@@ -108,7 +119,20 @@ export function Unidades(props: UnidadesProps) {
 					linhas={props.unidades.map(u => ({
 						id: u.id,
 						celulas: [
-							u.nome,
+							props.aoEditarUnidade ? (
+								<button
+									key="nome"
+									type="button"
+									className="dwhub-link"
+									data-slot="link"
+									aria-label={`Editar unidade ${u.nome}`}
+									onClick={() => props.aoEditarUnidade?.(u.id)}
+								>
+									{u.nome}
+								</button>
+							) : (
+								u.nome
+							),
 							u.andar,
 							String(u.quartos),
 							u.metragem,

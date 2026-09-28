@@ -25,7 +25,7 @@ interface UnidadesLidas {
 	}[]
 }
 
-/** A10 ligada à API. "Histórico", "Ocultar do app" e "Editar" ainda não têm tela; caem em pendente. */
+/** A10 ligada à API. "Histórico" ainda não tem tela; cai em pendente. */
 export function UnidadesConectada({
 	empreendimentoId,
 	iniciais,
@@ -50,6 +50,19 @@ export function UnidadesConectada({
 		`${contagem.BLOQUEADA} ${contagem.BLOQUEADA === 1 ? 'bloqueada' : 'bloqueadas'}`,
 	].join(' · ')
 
+	const irPara = (href: string) => {
+		window.location.href = href
+	}
+
+	/** Publicar e ocultar são a mesma rota: o `PATCH` leva o estado que se quer. */
+	async function alternarPublicacao() {
+		await chamarApi(`/empreendimentos/${empreendimentoId}/publicacao`, {
+			metodo: 'PATCH',
+			corpo: { publicado: !empreendimento.publicado },
+		})
+		leitura.recarregar()
+	}
+
 	async function agir(id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') {
 		if (acao === 'HISTORICO') return pendente('historico-da-unidade')()
 		if (acao === 'BLOQUEAR') {
@@ -70,8 +83,10 @@ export function UnidadesConectada({
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
 			aoAgir={agir}
-			aoOcultarDoApp={pendente('publicar-empreendimento-no-app')}
-			aoEditar={pendente('editar-empreendimento')}
+			aoAlternarPublicacao={alternarPublicacao}
+			aoEditar={() => irPara(`/dwhub/imoveis/${empreendimentoId}/editar`)}
+			aoNovaUnidade={() => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
+			aoEditarUnidade={id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)}
 			unidades={unidades.map(u => ({
 				id: u.id,
 				nome: `${u.bloco} · ${u.numero}`,
