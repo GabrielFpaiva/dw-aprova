@@ -15,6 +15,7 @@ import {
 	User,
 	UserRoundCog,
 } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -79,20 +80,44 @@ export function Auditoria(props: AuditoriaProps) {
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Ver detalhe', icone: ScanSearch },
+				acao: {
+					rotulo: 'Ver detalhe',
+					icone: ScanSearch,
+					aoClicar: pendente('detalhe-do-evento-de-auditoria'),
+				},
 			}}
 		>
 			<Cabecalho
 				titulo="Auditoria"
 				subtitulo="Registro imutável de quem fez o quê, quando e sobre qual cliente ou unidade"
 			>
-				<Seletor icone={Calendar} rotulo={props.periodo} />
+				<Seletor icone={Calendar} rotulo={props.periodo} aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<div className="dwhub-filtros">
-				<Seletor variante="chip" icone={List} rotulo="Todos os eventos" />
-				<Seletor variante="chip" icone={User} rotulo="Todas as pessoas" />
-				<Seletor variante="chip" icone={Shield} rotulo="Todos os perfis" />
-				<Seletor variante="chip" icone={Search} rotulo="Cliente ou unidade" />
+				<Seletor
+					variante="chip"
+					icone={List}
+					rotulo="Todos os eventos"
+					aoClicar={pendente('filtros-das-listas')}
+				/>
+				<Seletor
+					variante="chip"
+					icone={User}
+					rotulo="Todas as pessoas"
+					aoClicar={pendente('filtros-das-listas')}
+				/>
+				<Seletor
+					variante="chip"
+					icone={Shield}
+					rotulo="Todos os perfis"
+					aoClicar={pendente('filtros-das-listas')}
+				/>
+				<Seletor
+					variante="chip"
+					icone={Search}
+					rotulo="Cliente ou unidade"
+					aoClicar={pendente('filtros-das-listas')}
+				/>
 				<div className="dwhub-navbar-espaco" />
 				<span className="dwhub-filtros-contagem">{props.contagem}</span>
 			</div>

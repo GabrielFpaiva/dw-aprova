@@ -1,4 +1,5 @@
 import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
@@ -49,14 +50,22 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova simulação', icone: Calculator },
+				acao: {
+					rotulo: 'Nova simulação',
+					icone: Calculator,
+					aoClicar: pendente('nova-simulacao-pela-lista'),
+				},
 			}}
 		>
 			<Cabecalho
 				titulo={props.saudacao}
 				subtitulo={`${props.total} ${props.total === 1 ? 'processo atribuído' : 'processos atribuídos'} · ${props.esperamVoce.valor} esperam ação sua`}
 			>
-				<Seletor icone={Building2} rotulo="Todos os empreendimentos" />
+				<Seletor
+					icone={Building2}
+					rotulo="Todos os empreendimentos"
+					aoClicar={pendente('filtros-das-listas')}
+				/>
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador

@@ -33,7 +33,7 @@ export interface DisponibilidadeProps {
 	perfilRotulo?: string
 	processosAtivos: { valor: number; detalhe: string }
 	concluidosNoMes: { valor: number; detalhe: string }
-	/** "19 dias", da análise ao retorno da Caixa. */
+	/** "19 dias", da análise à conformidade. */
 	tempoMedio: { valor: string; detalhe: string }
 	disponivel: boolean
 	/**
@@ -64,11 +64,18 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: {
-					rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',
-					icone: props.disponivel ? Pause : Play,
-					aoClicar: props.salvando ? undefined : props.aoAlternarDisponivel,
-				},
+				acao:
+					props.salvando || !props.aoAlternarDisponivel
+						? {
+								rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',
+								icone: props.disponivel ? Pause : Play,
+								desabilitado: true,
+							}
+						: {
+								rotulo: props.disponivel ? 'Pausar recebimento' : 'Retomar recebimento',
+								icone: props.disponivel ? Pause : Play,
+								aoClicar: props.aoAlternarDisponivel,
+							},
 			}}
 		>
 			<Cabecalho

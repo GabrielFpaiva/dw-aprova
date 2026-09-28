@@ -69,7 +69,20 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Iniciar negociação', icone: Handshake },
+				acao:
+					marcado?.disponivel && !props.confirmando && props.aoConfirmar
+						? { rotulo: 'Iniciar negociação', icone: Handshake, aoClicar: props.aoConfirmar }
+						: {
+								rotulo: 'Iniciar negociação',
+								icone: Handshake,
+								desabilitado: true,
+								// Bloqueando, o desligado já fala por si — nada de dica com uma causa que já passou.
+								dica: props.confirmando
+									? undefined
+									: !marcado
+										? 'Escolha a unidade primeiro'
+										: 'Esta unidade não está disponível',
+							},
 			}}
 		>
 			<Cabecalho

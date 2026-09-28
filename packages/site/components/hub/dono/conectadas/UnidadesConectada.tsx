@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoUnidade, Unidades } from '../Unidades'
 
@@ -24,7 +25,7 @@ interface UnidadesLidas {
 	}[]
 }
 
-/** A10 ligada à API. "Histórico" e "Editar" ainda não têm tela; ficam sem ação. */
+/** A10 ligada à API. "Histórico", "Ocultar do app" e "Editar" ainda não têm tela; caem em pendente. */
 export function UnidadesConectada({
 	empreendimentoId,
 	iniciais,
@@ -50,7 +51,7 @@ export function UnidadesConectada({
 	].join(' · ')
 
 	async function agir(id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') {
-		if (acao === 'HISTORICO') return
+		if (acao === 'HISTORICO') return pendente('historico-da-unidade')()
 		if (acao === 'BLOQUEAR') {
 			// O motivo é opcional na API; o pen não desenha onde escrevê-lo (mesma lacuna da recusa).
 			const motivo = window.prompt('Motivo do bloqueio (opcional)')?.trim()
@@ -69,6 +70,8 @@ export function UnidadesConectada({
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
 			aoAgir={agir}
+			aoOcultarDoApp={pendente('publicar-empreendimento-no-app')}
+			aoEditar={pendente('editar-empreendimento')}
 			unidades={unidades.map(u => ({
 				id: u.id,
 				nome: `${u.bloco} · ${u.numero}`,

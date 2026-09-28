@@ -5,6 +5,8 @@ const meta: Meta<typeof ClientesDoCorretor> = {
 	title: 'Hub/Corretor/B04 Meus clientes',
 	component: ClientesDoCorretor,
 	parameters: { layout: 'fullscreen' },
+	// Ligada, leva à B14; aqui é só o botão da navbar existir.
+	args: { aoNovoCliente: () => {} },
 }
 export default meta
 

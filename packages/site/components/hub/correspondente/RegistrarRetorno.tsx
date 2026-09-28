@@ -83,11 +83,10 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: {
-					rotulo: 'Registrar conformidade',
-					icone: Landmark,
-					aoClicar: props.salvando ? undefined : props.aoRegistrar,
-				},
+				acao:
+					props.salvando || !props.aoRegistrar
+						? { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true }
+						: { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: props.aoRegistrar },
 			}}
 		>
 			<Cabecalho titulo="Registrar conformidade" subtitulo={props.subtitulo} />

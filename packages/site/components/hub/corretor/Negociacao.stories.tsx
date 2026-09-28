@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../etapas'
+import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
 import { NegociacaoDoCorretor } from './Negociacao'
 
 const meta: Meta<typeof NegociacaoDoCorretor> = {
@@ -18,7 +19,6 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 		etapa: rotuloNoCabecalho('FINANCIAMENTO', SITUACAO_NEGOCIACAO.FINANCIAMENTO),
 		dados: 'Reserva do Vale · T2 · 704  ·  R$ 342.000  ·  negociação iniciada em 18/08',
 		abaAtiva: 'JORNADA',
-		contagem: { documentos: 7, visitas: 2 },
 		acoes: {
 			trocar: 'ligado',
 			cancelar: 'ligado',
@@ -53,6 +53,16 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 			subtitulo: 'Criada por Rodrigo Caldas há 1 dia',
 			texto: 'Comprovante de residência ilegível. Peça um novo ao cliente pelo WhatsApp e anexe aqui.',
 		},
+	},
+}
+
+/** LigPx: a B08 com a aba Documentos ativa, em construção (spec, "Pen"). */
+export const AbaDocumentosEmConstrucao: StoryObj<typeof NegociacaoDoCorretor> = {
+	parameters: { fidelity: { pen: 'LigPx', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		abaAtiva: 'DOCUMENTOS',
+		conteudoDaAba: <AvisoEmConstrucao id="abas-da-negociacao" />,
 	},
 }
 

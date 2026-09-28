@@ -132,11 +132,10 @@ export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: {
-					rotulo: 'Salvar simulação',
-					icone: Check,
-					aoClicar: props.salvando ? undefined : props.aoSalvar,
-				},
+				acao:
+					props.salvando || !props.aoSalvar
+						? { rotulo: 'Salvar simulação', icone: Check, desabilitado: true }
+						: { rotulo: 'Salvar simulação', icone: Check, aoClicar: props.aoSalvar },
 			}}
 		>
 			<Cabecalho titulo="Cadastrar simulação" subtitulo={props.subtitulo} />

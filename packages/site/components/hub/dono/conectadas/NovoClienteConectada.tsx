@@ -13,6 +13,7 @@ import {
 	validarCadastro,
 } from '@/lib/hub/cadastroDeCliente'
 import { data } from '@/lib/hub/formatar'
+import { pendente } from '@/lib/hub/pendencias'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
 import {
 	type CampoDoCliente,
@@ -185,6 +186,14 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 		}
 	}
 
+	/** "Cadastrar outro" (A14.5) e a mesma ação por trás do botão da navbar quando já se está no cadastro. */
+	const cadastrarOutro = () => {
+		setValores(VAZIO)
+		setClienteId(undefined)
+		setErro(undefined)
+		setEstado({ tipo: 'formulario' })
+	}
+
 	return (
 		<NovoCliente
 			iniciais={iniciais}
@@ -204,12 +213,8 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 				doDono ? irParaCliente(clienteId) : clienteId && irPara(`/dwhub/imoveis?cliente=${clienteId}`)
 			}
 			aoAbrirCliente={() => irParaCliente(clienteId)}
-			aoCadastrarOutro={() => {
-				setValores(VAZIO)
-				setClienteId(undefined)
-				setErro(undefined)
-				setEstado({ tipo: 'formulario' })
-			}}
+			aoCadastrarOutro={cadastrarOutro}
+			aoNovoCliente={estado.tipo === 'criado' ? cadastrarOutro : undefined}
 		/>
 	)
 }

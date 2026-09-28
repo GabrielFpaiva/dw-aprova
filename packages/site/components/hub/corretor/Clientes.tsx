@@ -1,4 +1,5 @@
 import { Funnel, UserPlus } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
@@ -66,8 +67,8 @@ export interface ClientesDoCorretorProps {
 	clientes: ClienteDoCorretor[]
 	aoTrocarAba?: (aba: AbaDeClientes) => void
 	aoBuscar?: (texto: string) => void
-	/** O botão da navbar, que leva à B14. */
-	aoNovoCliente?: () => void
+	/** O botão da navbar, que leva à B14: nunca falta, o botão sempre age (spec 2026-09-25, decisão 3). */
+	aoNovoCliente: () => void
 }
 
 /** B04 · Corretor — meus clientes (nHnV7). */
@@ -86,7 +87,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 				titulo="Meus clientes"
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
 			>
-				<Seletor icone={Funnel} rotulo="Todas as etapas" />
+				<Seletor icone={Funnel} rotulo="Todas as etapas" aoClicar={pendente('filtros-das-listas')} />
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}

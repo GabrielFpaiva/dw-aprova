@@ -1,13 +1,15 @@
 'use client'
 
 import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { ofereceAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
-import { Cliente } from '../Cliente'
+import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
+import { type AbaCliente, Cliente } from '../Cliente'
 import { NAVBAR_DO_DONO } from '../navbar'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
@@ -64,6 +66,7 @@ export function ClienteConectada({
 	iniciais: string
 	doCorretor?: boolean
 }) {
+	const [aba, setAba] = useState<AbaCliente>('RESUMO')
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/clientes/${id}`)
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -115,7 +118,9 @@ export function ClienteConectada({
 				VISITAS: contagem.visitas,
 				HISTORICO: contagem.historico,
 			}}
-			abaAtiva="RESUMO"
+			abaAtiva={aba}
+			aoTrocarAba={setAba}
+			conteudoDaAba={aba === 'RESUMO' ? undefined : <AvisoEmConstrucao id="abas-do-cliente" />}
 			jornada={jornada.map(p => ({
 				titulo: TITULO_DO_PASSO[p.passo],
 				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',

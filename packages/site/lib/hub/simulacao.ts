@@ -152,7 +152,7 @@ export type CampoDaSimulacao = (typeof CAMPOS_DA_SIMULACAO)[number]['campo']
 export const PERGUNTAS_DA_SIMULACAO = [
 	{ pergunta: 'fgtsTresAnos', rotulo: 'Possui 3 anos de trabalho sob o regime do FGTS?' },
 	{ pergunta: 'subsidioAnterior', rotulo: 'Já recebeu subsídio do FGTS ou da União?' },
-	{ pergunta: 'relacionamentoCaixa', rotulo: 'Tem ou gostaria de ter relacionamento com a Caixa?' },
+	{ pergunta: 'relacionamentoCaixa', rotulo: 'Tem ou gostaria de ter relacionamento com o banco?' },
 	{ pergunta: 'servidorPublico', rotulo: 'Algum dos participantes é servidor público?' },
 	{ pergunta: 'creditoSalarioOuPrevidencia', rotulo: 'Crédito salário no banco ou previdência?' },
 	{ pergunta: 'maisDeUmComprador', rotulo: 'Mais de um comprador ou dependente?' },

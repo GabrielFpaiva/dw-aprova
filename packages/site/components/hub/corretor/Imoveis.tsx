@@ -1,4 +1,5 @@
 import { Building2, Scan } from 'lucide-react'
+import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -68,7 +69,11 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Iniciar negociação', icone: Building2 },
+				acao: {
+					rotulo: 'Iniciar negociação',
+					icone: Building2,
+					aoClicar: pendente('iniciar-negociacao-pelo-estoque'),
+				},
 			}}
 		>
 			<Cabecalho titulo="Imóveis" subtitulo={props.subtitulo}>
