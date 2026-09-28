@@ -20,6 +20,11 @@ export const DADOS_POR_ACAO = {
 	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
 	 */
 	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean() }),
+	/** A renda declarada antes e depois; `de` nulo é a primeira declaração. */
+	declarar_renda: z.object({
+		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
+		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
+	}),
 	iniciar_jornada: z.object({}),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),

@@ -1,4 +1,5 @@
 export * from './CadastrarCliente'
+export * from './DeclararRenda'
 export * from './IdentificarCliente'
 export * from './ListarClientes'
 export * from './ObterCliente'
