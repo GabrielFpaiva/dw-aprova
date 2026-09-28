@@ -4,8 +4,8 @@ import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
-import { pendente } from '@/lib/hub/pendencias'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { DialogoDoDocumento } from '../../Visualizador'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -40,6 +40,7 @@ interface Resumo {
 	id: string
 	negociacaoId: string | null
 	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' | 'ABANDONADO'
+	nomeArquivo: string
 	origem: 'APP' | 'HUB'
 	revisadoPor: string | null
 	revisadoEm: Date | null
@@ -126,6 +127,8 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** O documento aberto no visualizador, por cima da B09. */
+	const [aberto, setAberto] = useState<{ id: string; tipo: Tipo; nomeArquivo: string } | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	const navbar = {
@@ -190,8 +193,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	const agir = async (tipo: string, acao: string) => {
 		const item = itens.find(i => i.tipo === tipo)
 		if (acao === 'Abrir' && item?.documento) {
-			// O visualizador (C03) existe só para o correspondente; o corretor ainda não tem um.
-			pendente('ver-documento-pelo-corretor')()
+			setAberto({ id: item.documento.id, tipo: item.tipo, nomeArquivo: item.documento.nomeArquivo })
 			return
 		}
 		if (acao === 'Pedir acesso ao Dono') {
@@ -272,28 +274,38 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	}
 
 	return (
-		<DocumentosDoCliente
-			iniciais={iniciais}
-			cliente={cliente.nome}
-			resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
-			limiteDeArquivoMb={limiteDeArquivoMb}
-			telefone={telefone}
-			dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
-			prazo={
-				expirado
-					? 'Alguns documentos já saíram do seu acesso'
-					: fimDoAcesso
-						? `Acesso até ${diaMes(fimDoAcesso)}`
-						: 'Acesso ativo enquanto a negociação estiver aberta'
-			}
-			documentos={documentos}
-			tipoEscolhido={NOME[tipoEscolhido]}
-			arquivo={arquivo?.name ?? null}
-			anexando={anexando}
-			erro={erro}
-			aoAgir={agir}
-			aoEscolherArquivo={setArquivo}
-			aoAnexar={anexar}
-		/>
+		<>
+			<DocumentosDoCliente
+				iniciais={iniciais}
+				cliente={cliente.nome}
+				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+				limiteDeArquivoMb={limiteDeArquivoMb}
+				telefone={telefone}
+				dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
+				prazo={
+					expirado
+						? 'Alguns documentos já saíram do seu acesso'
+						: fimDoAcesso
+							? `Acesso até ${diaMes(fimDoAcesso)}`
+							: 'Acesso ativo enquanto a negociação estiver aberta'
+				}
+				documentos={documentos}
+				tipoEscolhido={NOME[tipoEscolhido]}
+				arquivo={arquivo?.name ?? null}
+				anexando={anexando}
+				erro={erro}
+				aoAgir={agir}
+				aoEscolherArquivo={setArquivo}
+				aoAnexar={anexar}
+			/>
+			{aberto ? (
+				<DialogoDoDocumento
+					id={aberto.id}
+					titulo={NOME[aberto.tipo]}
+					nomeArquivo={aberto.nomeArquivo}
+					aoFechar={() => setAberto(null)}
+				/>
+			) : null}
+		</>
 	)
 }
