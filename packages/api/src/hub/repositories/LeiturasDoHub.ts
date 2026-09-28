@@ -58,6 +58,8 @@ export interface ClienteNaCarteiraLido {
 	unidade: string | null
 	corretor: string | null
 	correspondente: string | null
+	/** O processo em aberto (ou em conformidade) da negociação que decide a etapa: a C02 do correspondente. */
+	processoId: string | null
 	atualizadoEm: Date
 	etapa: EtapaComercial
 }

@@ -196,4 +196,27 @@ describe('hub · A03 carteira de clientes', () => {
 		})
 		expect(todos.contagem.TODOS).toBe(4)
 	}, 60_000)
+
+	/** A linha leva o correspondente ao processo (C02): a A04 é do Dono, não dele. */
+	it('a linha traz o processo em aberto do cliente; sem processo, nulo', async () => {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const comProcesso = await criarCliente({ nome: 'Com processo', corretorId: CORRETOR_ID })
+		const semProcesso = await criarCliente({ nome: 'Sem processo', corretorId: CORRETOR_ID })
+		const negociar = async (clienteId: string, numero: string) =>
+			criarNegociacao({
+				clienteId,
+				unidadeId: (await criarUnidade(emp.id, { bloco: 'T2', numero })).id,
+				corretorId: CORRETOR_ID,
+				correspondenteId: CORRESPONDENTE_ID,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			})
+		const n = await negociar(comProcesso.id, '701')
+		await negociar(semProcesso.id, '702')
+		const processo = await criarProcesso({ negociacaoId: n.id, abertoPor: CORRETOR_ID, etapa: 'EM_ANALISE' })
+
+		const { clientes } = await ler({}, correspondente)
+
+		expect(clientes.find(c => c.nome === 'Com processo')?.processoId).toBe(processo.id)
+		expect(clientes.find(c => c.nome === 'Sem processo')?.processoId).toBeNull()
+	}, 60_000)
 })

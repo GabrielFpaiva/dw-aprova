@@ -27,6 +27,7 @@ export const CarteiraDeClientesOutputSchema = z.object({
 			unidade: z.string().nullable(),
 			corretor: z.string().nullable(),
 			correspondente: z.string().nullable(),
+			processoId: z.string().nullable(),
 			atualizadoEm: z.date(),
 			etapa: z.enum(ETAPAS_COMERCIAIS),
 		}),
