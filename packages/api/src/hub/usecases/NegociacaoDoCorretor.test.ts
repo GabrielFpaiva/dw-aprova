@@ -255,6 +255,31 @@ describe('hub · B08 negociação do corretor', () => {
 		expect((await ler(negociacao.id)).financiamento?.inconformidade).toBeNull()
 	})
 
+	/** Teste em produção de 28/09: sem os documentos, o B08 leva a anexá-los em vez de só recusar. */
+	it('diz o que falta para a documentação anexada, com a regra da sinalização', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['RG_CPF', 'COMPROVANTE_RESIDENCIA'])
+
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'RG_CPF',
+			situacao: 'AGUARDANDO_REVISAO',
+		})
+		// Devolvido não ocupa a vaga do tipo.
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+		})
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['COMPROVANTE_RESIDENCIA'])
+
+		// O do onboarding (sem negociação) conta, como na sinalização.
+		await criarDocumento({ clienteId: cliente.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'APROVADO' })
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([])
+	})
+
 	it('o financiamento traz o id do processo vivo', async () => {
 		const { negociacao } = await negociacaoDele()
 		const processo = await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })

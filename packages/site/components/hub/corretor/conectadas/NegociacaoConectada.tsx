@@ -9,6 +9,7 @@ import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/
 import { pendente } from '@/lib/hub/pendencias'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
+import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
@@ -48,6 +49,7 @@ interface NegociacaoLida {
 		inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
+	documentacaoQueFalta: string[]
 }
 
 /** Os títulos que o pen dá a cada passo da jornada. */
@@ -270,6 +272,10 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			aoTrocar={() => abrir('trocar')}
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
+			documentosQueFaltam={leitura.dados.documentacaoQueFalta.map(tipo => NOME_DO_DOCUMENTO[tipo] ?? tipo)}
+			aoAnexarDocumentos={() => {
+				window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`
+			}}
 			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
 			inconformidade={
 				financiamento?.inconformidade
