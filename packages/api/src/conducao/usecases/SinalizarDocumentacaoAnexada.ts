@@ -1,5 +1,7 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import type { ApplicationErrors } from '@conducao/errors'
-import { documentacaoQueFalta } from '@documento/objects'
+import { exigencias, oQueFalta } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -39,7 +41,7 @@ const ETAPAS_QUE_ADMITEM_SINALIZACAO: ReadonlySet<EtapaNegociacao> = new Set([
  * Decisão 6 da spec `2026-09-23-hub-sem-admin-design.md`: o corretor sinaliza que a documentação
  * obrigatória está anexada, e nesse ato o correspondente é atribuído e o processo nasce.
  *
- * Confere a leva (`documentacaoQueFalta`), escolhe o correspondente por menor carga
+ * Confere a renda e a primeira leva (`exigencias` e `oQueFalta`), escolhe o correspondente por menor carga
  * (`EscolherCorrespondente`) quando a negociação não tem um ativo e disponível, e abre o processo
  * por `AbrirProcessoCaixa.naSinalizacao`, que grava o correspondente depois da trava da negociação —
  * a ordem de travas do financiamento, processo antes da negociação. Tudo numa transação.
@@ -65,6 +67,7 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 		private readonly abrirProcesso: AbrirProcessoCaixa,
 		private readonly escolherCorrespondente: EscolherCorrespondente,
 		private readonly usuarios: UsuarioRepository,
+		private readonly clientes: ClienteRepository,
 	) {
 		super()
 	}
@@ -93,7 +96,17 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 				throw new BaseError<ApplicationErrors>('DOCUMENTACAO_JA_SINALIZADA', { processoId: vivo.id.value })
 			}
 
-			const faltam = documentacaoQueFalta(
+			/**
+			 * A primeira leva depende da renda (spec `2026-09-28-documentos-em-duas-levas-design.md`):
+			 * sem ela não se sabe se o cliente deve contracheque, então a renda vem antes da contagem.
+			 */
+			const renda =
+				(await this.clientes.findById(negociacao.clienteId.value, transaction))?.renda?.tipo ?? null
+			if (renda === null) {
+				throw new BaseError<ApplicationErrors>('RENDA_NAO_DECLARADA')
+			}
+			const faltam = oQueFalta(
+				exigencias('PRIMEIRA', renda),
 				await this.documentos.findDoCliente(negociacao.clienteId.value, transaction),
 				negociacao.id.value,
 			)

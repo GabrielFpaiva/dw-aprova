@@ -34,22 +34,6 @@ export const EXIGIDOS_NO_PROCESSO: readonly TipoDocumento[] = [
 	TipoDocumento.FGTS,
 ]
 
-/**
- * O que a sinalização "documentação anexada" confere antes de atribuir o correspondente e abrir o
- * processo (fase 1D da spec `2026-09-23-hub-sem-admin-design.md`, decisão 6).
- *
- * **Provisória até a task `86e3cunh8`** (documentos em duas levas), que troca esta lista por uma
- * função da leva e do tipo de renda. Mínimo decidido em 24/09 (PR #70).
- *
- * É a parte da primeira leva que vale para todo cliente: identidade e comprovante de residência.
- * Os contracheques dependem do tipo de renda, que só a `jornada` do app guarda; cobrá-los aqui
- * travaria o informal e o cliente cadastrado pelo Hub.
- */
-export const EXIGIDOS_NA_SINALIZACAO: readonly TipoDocumento[] = [
-	TipoDocumento.RG_CPF,
-	TipoDocumento.COMPROVANTE_RESIDENCIA,
-]
-
 /** O mesmo número que `DOCUMENTOS_EXIGIDOS` da `Jornada`. */
 export const QUANTIDADE_NO_ONBOARDING = 4
 

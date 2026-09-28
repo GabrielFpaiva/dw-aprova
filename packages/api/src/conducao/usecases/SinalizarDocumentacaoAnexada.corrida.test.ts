@@ -1,3 +1,4 @@
+import { DrizzleClienteRepository } from '@cliente/repositories'
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { DrizzleDocumentoRepository } from '@documento/repositories'
@@ -8,7 +9,7 @@ import { AbrirProcessoCaixa } from '@financiamento/usecases'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
+import { cliente, negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import {
 	CLIENTE_ID,
@@ -34,6 +35,8 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 	beforeEach(async () => {
 		env = await prepararFinanciamento()
 		await db.update(negociacao).set({ correspondenteId: null }).where(eq(negociacao.id, env.n.id.value))
+		// Renda informal: a primeira leva é identidade e residência, sem contracheque.
+		await db.update(cliente).set({ rendaTipo: 'INFORMAL' }).where(eq(cliente.id, CLIENTE_ID))
 		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA'] as const)
 			await criarDocumento({
 				clienteId: CLIENTE_ID,
@@ -55,6 +58,7 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 			env.bed.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa),
 			new EscolherCorrespondente(new DrizzleUsuarioRepository(), new DrizzleProcessosDoCorrespondente()),
 			new DrizzleUsuarioRepository(),
+			new DrizzleClienteRepository(),
 		).execute({ id: env.n.id.value }, corretor)
 	const cancelar = () =>
 		new CancelarNegociacao(env.ns, env.us, processos()).execute(
