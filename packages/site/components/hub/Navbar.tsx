@@ -1,6 +1,8 @@
 'use client'
 
 import { Bell, Building2, type LucideIcon } from 'lucide-react'
+import { motion } from 'motion/react'
+import Link from 'next/link'
 import { useContext } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { AreasDoPapel } from './areasDoPapel'
@@ -84,22 +86,30 @@ export function Navbar({
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	return (
 		<nav className="dwhub-navbar" data-slot="navbar" aria-label="Hub">
-			<a className="dwhub-navbar-marca" href="/dwhub">
+			<Link className="dwhub-navbar-marca" href="/dwhub">
 				<span className="dwhub-navbar-simbolo">
 					<Building2 size={18} />
 				</span>
 				DW HUB
-			</a>
+			</Link>
 			<div className="dwhub-navbar-menu">
 				{menu.map(item => (
-					<a
+					<Link
 						key={item.area}
 						className="dwhub-item-menu"
 						href={item.href}
 						aria-current={item.area === ativa ? 'page' : undefined}
 					>
-						{item.rotulo}
-					</a>
+						{item.area === ativa ? (
+							// O fundo do item ativo desliza de uma área para a outra ao trocar de tela.
+							<motion.span
+								className="dwhub-item-menu-fundo"
+								layoutId="dwhub-item-menu-ativo"
+								transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+							/>
+						) : null}
+						<span className="dwhub-item-menu-rotulo">{item.rotulo}</span>
+					</Link>
 				))}
 			</div>
 			<div className="dwhub-navbar-espaco" />

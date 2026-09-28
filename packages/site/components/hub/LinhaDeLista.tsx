@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import Link from 'next/link'
 import { Avatar } from './Avatar'
 import { Selo, type TomSelo } from './Selo'
 
@@ -30,9 +31,9 @@ export function LinhaDeLista({ iniciais, titulo, detalhe, quando, selo, href }: 
 		</>
 	)
 	return href ? (
-		<a className="dwhub-linha-acao" data-slot="linha" data-respiro="14" href={href}>
+		<Link className="dwhub-linha-acao" data-slot="linha" data-respiro="14" href={href}>
 			{conteudo}
-		</a>
+		</Link>
 	) : (
 		<div className="dwhub-linha-acao" data-respiro="14">
 			{conteudo}

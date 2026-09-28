@@ -1,4 +1,5 @@
 import { BadgeCheck, Calculator, FolderOpen, TriangleAlert, Users } from 'lucide-react'
+import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
@@ -132,9 +133,9 @@ export function Financiamentos(props: FinanciamentosProps) {
 						href: p.href,
 						celulas: [
 							p.href ? (
-								<a key="cliente" className="dwhub-celula-link" href={p.href}>
+								<Link key="cliente" className="dwhub-celula-link" href={p.href}>
 									{p.cliente}
-								</a>
+								</Link>
 							) : (
 								p.cliente
 							),
