@@ -7,7 +7,7 @@ import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 export default function RegistrarRetornoPage() {
 	const { id } = useParams<{ id: string }>()
 	return (
-		<ExigePapel papeis={['CORRESPONDENTE']} pagina="Registrar retorno da Caixa">
+		<ExigePapel papeis={['CORRESPONDENTE']} pagina="Registrar conformidade">
 			{iniciais => <RegistrarRetornoConectada id={id} iniciais={iniciais} />}
 		</ExigePapel>
 	)

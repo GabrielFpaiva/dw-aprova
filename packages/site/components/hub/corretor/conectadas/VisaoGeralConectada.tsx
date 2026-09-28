@@ -81,7 +81,7 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 			}}
 			negociacoes={{
 				valor: negociacoes.ativas,
-				detalhe: `${negociacoes.aguardandoCaixa} aguardando a Caixa`,
+				detalhe: `${negociacoes.aguardandoCaixa} em financiamento`,
 			}}
 			precisaDeVoce={{
 				valor: precisaDeVoce.total,

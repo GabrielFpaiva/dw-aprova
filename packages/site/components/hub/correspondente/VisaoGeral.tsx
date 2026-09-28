@@ -66,13 +66,13 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 					detalhe={props.esperamVoce.detalhe}
 				/>
 				<Indicador
-					rotulo="EM ANÁLISE NA CAIXA"
+					rotulo="EM ANÁLISE"
 					icone={Clock3}
 					valor={String(props.emAnalise.valor)}
 					detalhe={props.emAnalise.detalhe}
 				/>
 				<Indicador
-					rotulo="PENDÊNCIAS COM O CORRETOR"
+					rotulo="NÃO ESTÃO EM CONFORMIDADE"
 					icone={UserRoundX}
 					valor={String(props.pendencias.valor)}
 					detalhe={props.pendencias.detalhe}

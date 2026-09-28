@@ -123,12 +123,11 @@ const ETAPA_DO_PROCESSO: Record<string, string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
 	SIMULACAO: 'Simulação',
 	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
+	AGUARDANDO_ASSINATURA: 'Aguardando assinatura',
 	EM_ANALISE: 'Em análise',
-	PENDENCIA: 'Pendência',
-	APROVADO: 'Aprovado',
-	CONTRATO_EMITIDO: 'Contrato emitido',
-	CONTRATO_ASSINADO: 'Contrato assinado',
-	RECUSADO: 'Recusado',
+	INCONFORME: 'Não está em conformidade',
+	CONFORME: 'Em conformidade',
+	CANCELADO: 'Cancelado',
 }
 
 /** A16 · Situação do titular: o que justifica uma recusa (negociação, processo, contrato). */
@@ -142,12 +141,12 @@ function situacaoDoTitular(
 			: nenhum('Negociação', 'Sem negociação ativa'),
 		s.processo
 			? {
-					rotulo: 'Processo na Caixa',
+					rotulo: 'Processo de financiamento',
 					valor: [ETAPA_DO_PROCESSO[s.processo.etapa] ?? s.processo.etapa, s.processo.protocolo]
 						.filter(Boolean)
 						.join(' · '),
 				}
-			: nenhum('Processo na Caixa', '—'),
+			: nenhum('Processo de financiamento', '—'),
 		{ rotulo: 'Contrato assinado', valor: s.contratoAssinado ? 'Sim' : 'Não' },
 		s.corretor ? { rotulo: 'Corretor', valor: s.corretor } : nenhum('Corretor', '—'),
 		s.correspondente ? { rotulo: 'Correspondente', valor: s.correspondente } : nenhum('Correspondente', '—'),

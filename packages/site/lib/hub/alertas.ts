@@ -35,7 +35,7 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		detalhe: 'Liberação de acesso esperando decisão',
 	},
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
-	RETORNO_DA_CAIXA: { titulo: 'Retorno da Caixa', detalhe: 'Exigência, aprovação, recusa ou contrato' },
+	RETORNO_DA_CAIXA: { titulo: 'Conformidade', detalhe: 'Em conformidade ou não está em conformidade' },
 	CLIENTE_SEM_CONTATO: { titulo: 'Cliente sem contato', detalhe: 'Passou do prazo desde o último registro' },
 	CONSULTA_DE_CREDITO: {
 		titulo: 'Consulta de crédito',

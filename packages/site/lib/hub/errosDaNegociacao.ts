@@ -7,14 +7,15 @@ const MUDOU_DE_ETAPA = 'A negociação mudou de etapa. Atualize a página.'
  * plano dela (decisões 7 e 14) e o de `DOCUMENTACAO_INCOMPLETA` pela orquestradora, em 24/09.
  */
 const MENSAGEM: Record<string, string> = {
-	TROCA_COM_FINANCIAMENTO_VIVO: 'Com o processo aberto na Caixa, a troca de unidade não é possível.',
+	TROCA_COM_FINANCIAMENTO_VIVO: 'Com o processo de financiamento aberto, a troca de unidade não é possível.',
 	UNIDADE_INDISPONIVEL: 'Essa unidade não está mais disponível. Escolha outra.',
 	TROCA_PELA_MESMA_UNIDADE: 'Escolha uma unidade diferente da atual.',
 	ETAPA_NAO_ADMITE_TROCA: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_CANCELAMENTO: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_AVISO_DE_DESISTENCIA: MUDOU_DE_ETAPA,
 	NEGOCIACAO_ENCERRADA: MUDOU_DE_ETAPA,
-	PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO: 'O processo na Caixa foi aberto agora. Tente cancelar de novo.',
+	PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO:
+		'O processo de financiamento foi aberto agora. Tente cancelar de novo.',
 	FINANCIAMENTO_SO_PELA_SINALIZACAO:
 		'O financiamento começa quando o corretor sinaliza a documentação anexada.',
 	SEM_CORRESPONDENTE_DISPONIVEL:
@@ -23,7 +24,7 @@ const MENSAGEM: Record<string, string> = {
 		'Ainda faltam documentos obrigatórios (RG/CPF e comprovante de residência). Veja o que falta em Documentos do cliente.',
 	/** Fase 1D: o corretor não abre o processo direto; ele nasce da sinalização. */
 	USE_A_SINALIZACAO:
-		'O processo na Caixa nasce da documentação anexada. Use "Documentação anexada" na negociação.',
+		'O processo de financiamento nasce da documentação anexada. Use "Documentação anexada" na negociação.',
 	/** As ações do financiamento (fase 1E-b): a B08 estava velha, e a tela recarrega junto. */
 	ETAPA_NAO_ADMITE_SINALIZACAO: MUDOU_DE_ETAPA,
 	DOCUMENTACAO_JA_SINALIZADA: MUDOU_DE_ETAPA,

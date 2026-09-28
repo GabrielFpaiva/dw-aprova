@@ -186,8 +186,8 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 						aoMudar={props.aoMudar}
 					/>
 					<Prazo
-						titulo="Processo parado na Caixa"
-						detalhe="Sem retorno registrado desde o último evento"
+						titulo="Processo parado em análise"
+						detalhe="Sem conformidade registrada desde o último evento"
 						unidade="dias"
 						campo="processoParadoDias"
 						valor={props.valores.processoParadoDias}
@@ -206,8 +206,8 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 						aoMudar={props.aoMudar}
 					/>
 					<Prazo
-						titulo="Prazo para responder exigência"
-						detalhe="Contado a partir do retorno da Caixa"
+						titulo="Prazo para corrigir o que não está em conformidade"
+						detalhe="Contado a partir da última resposta do banco"
 						unidade="dias"
 						valor={String(props.fixos.prazoExigenciaDias)}
 					/>

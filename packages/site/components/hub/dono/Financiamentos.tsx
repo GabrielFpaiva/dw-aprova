@@ -16,20 +16,18 @@ export type AbaFinanciamentos =
 	| 'DOCUMENTOS'
 	| 'SIMULACAO'
 	| 'ENVIADO'
+	| 'ASSINATURA'
 	| 'EM_ANALISE'
-	| 'PENDENCIA'
-	| 'APROVADO'
-	| 'CONTRATO'
+	| 'INCONFORME'
 
 const ABAS: { id: AbaFinanciamentos; rotulo: string }[] = [
 	{ id: 'TODOS', rotulo: 'Todos' },
 	{ id: 'DOCUMENTOS', rotulo: 'Documentos' },
 	{ id: 'SIMULACAO', rotulo: 'Simulação' },
+	{ id: 'ASSINATURA', rotulo: 'Aguardando assinatura' },
 	{ id: 'ENVIADO', rotulo: 'Enviado' },
 	{ id: 'EM_ANALISE', rotulo: 'Em análise' },
-	{ id: 'PENDENCIA', rotulo: 'Pendência' },
-	{ id: 'APROVADO', rotulo: 'Aprovado' },
-	{ id: 'CONTRATO', rotulo: 'Contrato' },
+	{ id: 'INCONFORME', rotulo: 'Não está em conformidade' },
 ]
 
 export interface ProcessoNaFila {
@@ -76,8 +74,8 @@ export function Financiamentos(props: FinanciamentosProps) {
 			}}
 		>
 			<Cabecalho
-				titulo="Financiamentos Caixa"
-				subtitulo={`${props.ativos.valor} processos ativos · troca de arquivos com a Caixa acontece fora do Hub`}
+				titulo="Financiamentos"
+				subtitulo={`${props.ativos.valor} processos ativos · troca de arquivos com o banco acontece fora do Hub`}
 			>
 				<Seletor icone={Users} rotulo={props.filtroCorrespondente} />
 			</Cabecalho>
@@ -89,13 +87,13 @@ export function Financiamentos(props: FinanciamentosProps) {
 					detalhe={props.ativos.detalhe}
 				/>
 				<Indicador
-					rotulo="PENDÊNCIAS ABERTAS"
+					rotulo="NÃO ESTÃO EM CONFORMIDADE"
 					icone={TriangleAlert}
 					valor={String(props.pendencias.valor)}
 					detalhe={props.pendencias.detalhe}
 				/>
 				<Indicador
-					rotulo="APROVADOS NO MÊS"
+					rotulo="EM CONFORMIDADE NO MÊS"
 					icone={BadgeCheck}
 					valor={String(props.aprovadosNoMes.valor)}
 					detalhe={props.aprovadosNoMes.detalhe}

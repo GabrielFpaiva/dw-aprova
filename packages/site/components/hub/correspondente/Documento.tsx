@@ -23,8 +23,8 @@ import { TelaHub } from '../TelaHub'
 export type Finalidade = 'ENVIAR_CAIXA' | 'ANEXAR_EXIGENCIA' | 'OUTRO'
 
 const FINALIDADES: { id: Finalidade; rotulo: string }[] = [
-	{ id: 'ENVIAR_CAIXA', rotulo: 'Enviar à Caixa Econômica Federal' },
-	{ id: 'ANEXAR_EXIGENCIA', rotulo: 'Anexar a exigência respondida' },
+	{ id: 'ENVIAR_CAIXA', rotulo: 'Enviar ao banco' },
+	{ id: 'ANEXAR_EXIGENCIA', rotulo: 'Anexar a correção' },
 	{ id: 'OUTRO', rotulo: 'Outro motivo (descrever)' },
 ]
 
@@ -122,7 +122,7 @@ export function Documento(props: DocumentoProps) {
 							disabled={props.ocupado}
 						>
 							<Download size={15} />
-							Baixar para enviar à Caixa
+							Baixar para enviar ao banco
 						</button>
 					</div>
 					{/* Sem rota que devolva o arquivo sem carimbar (lacuna 2 da spec): a página é o esquema do pen. */}
@@ -220,7 +220,7 @@ function DialogoDownload(props: DialogoDownloadProps) {
 					</div>
 					<p className="dwhub-dialogo-aviso">
 						<ShieldAlert size={18} />
-						Apague o arquivo do seu computador depois de enviar à Caixa.
+						Apague o arquivo do seu computador depois de enviar ao banco.
 					</p>
 				</div>
 				<footer className="dwhub-dialogo-rodape">

@@ -253,7 +253,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			>
 				<Painel
 					titulo="Etapa comercial"
-					subtitulo="Você atualiza o lado comercial · a Caixa é com o correspondente"
+					subtitulo="Você atualiza o lado comercial · o banco é com o correspondente"
 				>
 					<LinhaDoTempo passos={props.passos} />
 				</Painel>

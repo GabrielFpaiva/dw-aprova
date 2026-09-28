@@ -26,7 +26,7 @@ describe('hub · texto do erro da abertura direta (fase 1D)', () => {
 	/** A 1D fecha a abertura direta ao corretor: o processo nasce da sinalização da documentação. */
 	it('USE_A_SINALIZACAO aponta para a documentação anexada', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'USE_A_SINALIZACAO'))).toBe(
-			'O processo na Caixa nasce da documentação anexada. Use "Documentação anexada" na negociação.',
+			'O processo de financiamento nasce da documentação anexada. Use "Documentação anexada" na negociação.',
 		)
 	})
 })
