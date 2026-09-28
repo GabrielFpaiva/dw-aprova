@@ -104,6 +104,20 @@ describe('ReenviarConvite', () => {
 		expect(await eventosDe('reenviar_convite')).toHaveLength(0)
 	})
 
+	it('provedor que não responde estoura o limite, e o link antigo continua valendo', async () => {
+		const { convite, token: antigo } = await convidar()
+		reenviar.limiteDoEnvioMs = 50
+		email.enviar = envio =>
+			new Promise((_, rejeitar) =>
+				envio.sinal?.addEventListener('abort', () => rejeitar(envio.sinal?.reason)),
+			)
+
+		const { error } = await tryCatchAsync(() => reenviar.execute({ id: convite.id.value }, como(Papel.DONO)))
+
+		expect(error).toBeDefined()
+		expect((await convites.findByTokenHash(hashDeToken(antigo)))?.id.value).toBe(convite.id.value)
+	})
+
 	it('recusa reenviar convite já aceito, e não manda e-mail', async () => {
 		const { convite } = await convidar()
 		convite.aceitar()

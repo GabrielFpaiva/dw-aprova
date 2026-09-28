@@ -35,6 +35,8 @@ export class ReenviarConvite extends Handler<
 	override readonly papeis = [Papel.DONO] as const
 	readonly inputSchema = ReenviarConviteInputSchema
 	readonly outputSchema = ReenviarConviteOutputSchema
+	/** O teto do envio, como no `DespachoDeNotificacoes`: o `fetch` do Resend não tem timeout próprio. */
+	limiteDoEnvioMs = 10_000
 
 	constructor(
 		private readonly conviteRepository: ConviteRepository,
@@ -66,11 +68,16 @@ export class ReenviarConvite extends Handler<
 			 * Dentro da transação, ao contrário do `ConvidarUsuario`: aqui o token novo derruba o
 			 * antigo. Se o envio falhar depois do commit, o link antigo já morreu e o novo não chegou
 			 * a ninguém. Enviando antes, a falha desfaz a troca e o link antigo continua valendo.
+			 *
+			 * Com teto: a linha travada e a conexão ficam presas só até `limiteDoEnvioMs`, e o
+			 * estouro também desfaz a troca. Resta o caso raro de o provedor aceitar e o commit
+			 * falhar: chega um link que não vale, e o antigo continua valendo.
 			 */
 			await this.emailProvider.enviar({
 				para: convite.email,
 				assunto: 'Seu convite para o DW Aprova',
 				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
+				sinal: AbortSignal.timeout(this.limiteDoEnvioMs),
 			})
 
 			return { id: convite.id.value, token, expiraEm: convite.expiraEm }
