@@ -3,6 +3,7 @@
 import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { achatarLevas } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -52,17 +53,20 @@ type Acesso =
 	| { alcanca: false; porque: 'PRAZO_EXPIRADO' | 'FORA_DE_ESCOPO' }
 
 /** O que `GET /clientes/:id/documentos` devolve (ListarDocumentosDoClienteOutputSchema, na API). */
+interface ItemLido {
+	tipo: Tipo
+	documento: Resumo | null
+	acesso: Acesso | null
+	/** Até quando o acesso do corretor vai, gravado no encerramento da negociação; nulo se aberta. */
+	acessoTerminaEm: Date | null
+}
+
 interface DocumentosLidos {
 	cliente: { id: string; nome: string }
-	itens: {
-		tipo: Tipo
-		documento: Resumo | null
-		acesso: Acesso | null
-		/** Até quando o acesso do corretor vai, gravado no encerramento da negociação; nulo se aberta. */
-		acessoTerminaEm: Date | null
-	}[]
-	aprovados: number
-	exigidos: number
+	/** As duas levas (spec 2026-09-28); a tela ainda as mostra numa lista só (`achatarLevas`). */
+	levas: { leva: 'PRIMEIRA' | 'SEGUNDA'; itens: ItemLido[]; aprovados: number; exigidos: number }[]
+	/** Documentos de tipo que a regra não pede a este cliente: aparecem, não contam. */
+	outros: ItemLido[]
 	/** O tamanho máximo por arquivo que vale agora, em MB (G05). */
 	limiteDeArquivoMb: number
 	/** A negociação ativa do cliente, onde o anexo pendura (fase 1E, decisão 4). */
@@ -72,7 +76,7 @@ interface DocumentosLidos {
 }
 
 /** A situação da linha: quem manda é o acesso, depois a situação do documento. */
-function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChecklist {
+function situacaoDaLinha(item: ItemLido): SituacaoNaChecklist {
 	if (item.acesso && !item.acesso.alcanca) return 'SEM_ACESSO'
 	if (!item.documento) return 'PENDENTE'
 	if (item.documento.situacao === 'APROVADO') return 'APROVADO'
@@ -83,7 +87,7 @@ function situacaoDaLinha(item: DocumentosLidos['itens'][number]): SituacaoNaChec
 }
 
 /** A frase sob o nome do tipo, na forma do pen. */
-function detalheDaLinha(item: DocumentosLidos['itens'][number]): string {
+function detalheDaLinha(item: ItemLido): string {
 	if (item.acesso && !item.acesso.alcanca)
 		return item.acesso.porque === 'PRAZO_EXPIRADO'
 			? `Negociação anterior encerrada · acesso expirou${item.acessoTerminaEm ? ` em ${diaMes(item.acessoTerminaEm)}` : ''}`
@@ -123,8 +127,8 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
-	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb, negociacaoAtivaId, telefone } =
-		leitura.dados
+	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, telefone } = leitura.dados
+	const { itens, aprovados, exigidos } = achatarLevas(leitura.dados)
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
