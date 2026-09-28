@@ -128,12 +128,6 @@ export const PENDENCIAS = {
 		falta: 'O menu de opções do filtro e o recorte na API.',
 		task: '86e3dbq8w',
 	},
-	'visualizador-de-documento': {
-		titulo: 'Visualizador de documento',
-		telas: ['C03'],
-		falta: 'Mostrar o arquivo de verdade (zoom e girar); hoje é o desenho de exemplo do pen.',
-		task: null,
-	},
 	'historico-do-processo': {
 		titulo: 'Histórico do processo',
 		telas: ['C02'],
@@ -186,7 +180,7 @@ export function pendente(id: IdDaPendencia): () => void {
 }
 
 export function pendenciaPorId(id: string): (Pendencia & { id: IdDaPendencia }) | null {
-	if (!Object.prototype.hasOwnProperty.call(PENDENCIAS, id)) return null
+	if (!Object.hasOwn(PENDENCIAS, id)) return null
 	const chave = id as IdDaPendencia
 	return { id: chave, ...PENDENCIAS[chave] }
 }
