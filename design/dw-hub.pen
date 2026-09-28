@@ -11210,7 +11210,7 @@
                           "fill": "$text-secondary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Processo 2026-0841 · exigência",
+                          "content": "Processo 2026-0841 · não está em conformidade",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "normal"

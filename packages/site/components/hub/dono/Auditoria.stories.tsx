@@ -36,7 +36,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				hora: '09:14',
 				tipo: 'RETORNO_CAIXA',
 				titulo: 'Conformidade registrada',
-				alvo: 'Processo 2026-0841 · exigência',
+				alvo: 'Processo 2026-0841 · não está em conformidade',
 				autor: { nome: 'Rodrigo Caldas', perfil: 'Correspondente' },
 			},
 			{
