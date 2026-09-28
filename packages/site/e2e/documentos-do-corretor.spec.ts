@@ -1,0 +1,314 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * B09 · Anexar documento em modal (spec `2026-09-28-b09-anexar-em-modal-design.md`).
+ *
+ * `packages/api` não roda aqui: a leitura da B09 e os três passos do anexo (iniciar, PUT no storage,
+ * confirmar) são mockados, com estado — depois de confirmar, a leitura devolve o documento em revisão,
+ * como a API faria.
+ */
+
+const CLIENTE = '11111111-1111-4111-8111-111111111111'
+const NEGOCIACAO = '22222222-2222-4222-8222-222222222222'
+const DOCUMENTO = '33333333-3333-4333-8333-333333333333'
+/** A API falsa (`NEXT_PUBLIC_API_URL` do `playwright.config.ts`). Prender o host evita casar a própria página. */
+const API = 'http://localhost:3101'
+const UPLOAD = `${API}/storage-falso/documento`
+
+type Item = {
+	tipo: string
+	documento: null | {
+		id: string
+		negociacaoId: string | null
+		situacao: string
+		nomeArquivo: string
+		origem: 'APP' | 'HUB'
+		revisadoPor: string | null
+		revisadoEm: string | null
+		motivoDevolucao: string | null
+		enviadoEm: string
+	}
+	acesso: { alcanca: true; porque: string } | null
+	acessoTerminaEm: null
+}
+
+function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } = {}) {
+	const aprovado = (tipo: string): Item => ({
+		tipo,
+		documento: {
+			id: `doc-${tipo}`,
+			negociacaoId: null,
+			situacao: 'APROVADO',
+			nomeArquivo: `${tipo}.pdf`,
+			origem: 'APP',
+			revisadoPor: 'Rodrigo Caldas',
+			revisadoEm: '2026-08-14T12:00:00.000Z',
+			motivoDevolucao: null,
+			enviadoEm: '2026-08-10T12:00:00.000Z',
+		},
+		acesso: { alcanca: true, porque: 'NEGOCIACAO_ABERTA' },
+		acessoTerminaEm: null,
+	})
+	const residencia: Item = opcoes.anexado
+		? {
+				tipo: 'COMPROVANTE_RESIDENCIA',
+				documento: {
+					id: DOCUMENTO,
+					negociacaoId: NEGOCIACAO,
+					situacao: 'AGUARDANDO_REVISAO',
+					nomeArquivo: 'residencia.pdf',
+					origem: 'HUB',
+					revisadoPor: null,
+					revisadoEm: null,
+					motivoDevolucao: null,
+					enviadoEm: '2026-09-28T12:00:00.000Z',
+				},
+				acesso: { alcanca: true, porque: 'NEGOCIACAO_ABERTA' },
+				acessoTerminaEm: null,
+			}
+		: { tipo: 'COMPROVANTE_RESIDENCIA', documento: null, acesso: null, acessoTerminaEm: null }
+	const itens = [
+		aprovado('RG_CPF'),
+		residencia,
+		{ tipo: 'EXTRATO_BANCARIO', documento: null, acesso: null, acessoTerminaEm: null },
+	]
+	// o formato por leva da #98: a tela achata as levas numa lista só
+	return {
+		cliente: { id: CLIENTE, nome: 'Ana Paula Santos' },
+		levas: [{ leva: 'PRIMEIRA', itens, aprovados: 1, exigidos: 3 }],
+		outros: [],
+		limiteDeArquivoMb: 1,
+		negociacaoAtivaId: opcoes.negociacaoAtiva === false ? null : NEGOCIACAO,
+		telefone: '83999994821',
+		renda: null,
+	}
+}
+
+function json(route: Route, corpo: unknown, status = 200) {
+	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
+}
+
+/** A API falsa da B09. `falharEnvio` faz o PUT no storage falhar; `atraso` segura a confirmação. */
+async function mockarB09(
+	page: Page,
+	opcoes: { falharEnvio?: boolean; atrasoMs?: number; negociacaoAtiva?: boolean } = {},
+) {
+	let anexado = false
+	const iniciados: unknown[] = []
+	await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/documentos$`), route =>
+		json(route, leituraDaB09({ anexado, negociacaoAtiva: opcoes.negociacaoAtiva })),
+	)
+	await page.route(new RegExp(`^${API}/documentos$`), async route => {
+		if (route.request().method() !== 'POST') return route.fallback()
+		iniciados.push(route.request().postDataJSON())
+		return json(route, { documentoId: DOCUMENTO, uploadUrl: UPLOAD }, 201)
+	})
+	await page.route(UPLOAD, route =>
+		opcoes.falharEnvio ? route.fulfill({ status: 500, body: '' }) : route.fulfill({ status: 200, body: '' }),
+	)
+	await page.route(new RegExp(`^${API}/documentos/${DOCUMENTO}/confirmar$`), async route => {
+		if (opcoes.atrasoMs) await new Promise(r => setTimeout(r, opcoes.atrasoMs))
+		anexado = true
+		return json(route, { id: DOCUMENTO })
+	})
+	return { iniciados }
+}
+
+async function entrarComoCorretor(page: Page) {
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.route('**/equipe/me', route =>
+		json(route, { id: 'e2e', nome: 'Marcos Silva', papel: 'CORRETOR' }),
+	)
+	await page.route(/\/hub\/corretor\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('marcos@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+}
+
+const modal = (page: Page) => page.getByRole('dialog', { name: 'Anexar novo documento' })
+const linha = (page: Page, nome: string) => page.locator('.dwhub-linha-documento', { hasText: nome })
+const arquivoPdf = {
+	name: 'residencia.pdf',
+	mimeType: 'application/pdf',
+	buffer: Buffer.from('%PDF-1.4 teste'),
+}
+
+test.describe('B09 · Anexar documento em modal', () => {
+	test('a lista ocupa a tela e o formulário não fica mais ao lado', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await expect(linha(page, 'Extrato bancário')).toBeVisible()
+		await expect(page.getByText('Anexar novo documento')).toHaveCount(0)
+	})
+
+	test('"Anexar" na linha abre o modal com o tipo da linha, só leitura', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'Comprovante de residência').getByRole('button', { name: 'Anexar' }).click()
+
+		await expect(modal(page)).toBeVisible()
+		const tipo = modal(page).getByLabel('Tipo do documento')
+		await expect(tipo).toHaveValue('Comprovante de residência')
+		await expect(tipo).toHaveAttribute('readonly', '')
+		await expect(modal(page).getByRole('button', { name: 'Anexar ao processo' })).toBeDisabled()
+	})
+
+	test('"Anexar documento" da navbar abre com a escolha, só dos tipos que aceitam anexo', async ({
+		page,
+	}) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await page.getByRole('button', { name: 'Anexar documento' }).click()
+
+		const tipo = modal(page).getByLabel('Tipo do documento')
+		await expect(tipo.locator('option')).toHaveText([
+			'Escolha o documento',
+			'Comprovante de residência',
+			'Extrato bancário',
+		])
+	})
+
+	test('anexar fecha o modal, avisa e a linha já vem em revisão', async ({ page }) => {
+		await entrarComoCorretor(page)
+		const { iniciados } = await mockarB09(page, { atrasoMs: 400 })
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'Comprovante de residência').getByRole('button', { name: 'Anexar' }).click()
+		await modal(page).locator('input[type="file"]').setInputFiles(arquivoPdf)
+		await modal(page).getByRole('button', { name: 'Anexar ao processo' }).click()
+
+		// enquanto envia: o primário gira e o modal não fecha nem pelo Esc
+		const anexando = modal(page).getByRole('button', { name: 'Anexando…' })
+		await expect(anexando).toHaveAttribute('aria-busy', 'true')
+		await page.keyboard.press('Escape')
+		await expect(modal(page)).toBeVisible()
+
+		await expect(modal(page)).toHaveCount(0)
+		await expect(page.getByRole('status')).toContainText(
+			'Comprovante de residência anexado. O correspondente foi avisado.',
+		)
+		await expect(linha(page, 'Comprovante de residência')).toContainText('Em revisão')
+		expect(iniciados).toEqual([
+			expect.objectContaining({
+				negociacaoId: NEGOCIACAO,
+				tipo: 'COMPROVANTE_RESIDENCIA',
+				nomeArquivo: 'residencia.pdf',
+			}),
+		])
+	})
+
+	test('falha no envio deixa o modal aberto, com o erro e o arquivo', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page, { falharEnvio: true })
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'Extrato bancário').getByRole('button', { name: 'Anexar' }).click()
+		await modal(page).locator('input[type="file"]').setInputFiles(arquivoPdf)
+		await modal(page).getByRole('button', { name: 'Anexar ao processo' }).click()
+
+		await expect(modal(page).getByRole('alert')).toHaveText('Não foi possível anexar agora. Tente de novo.')
+		await expect(modal(page)).toContainText('residencia.pdf')
+		await expect(modal(page).getByRole('button', { name: 'Anexar ao processo' })).toBeEnabled()
+	})
+
+	test('arquivo acima do limite: erro no modal, sem chamar a API', async ({ page }) => {
+		await entrarComoCorretor(page)
+		const { iniciados } = await mockarB09(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'Extrato bancário').getByRole('button', { name: 'Anexar' }).click()
+		await modal(page)
+			.locator('input[type="file"]')
+			.setInputFiles({ ...arquivoPdf, buffer: Buffer.alloc(2 * 1024 * 1024) })
+		await modal(page).getByRole('button', { name: 'Anexar ao processo' }).click()
+
+		await expect(modal(page).getByRole('alert')).toHaveText('O arquivo passa do limite de 1 MB.')
+		expect(iniciados).toEqual([])
+	})
+
+	test('foco: entra no modal, Tab não sai dele, e ao fechar volta ao "Anexar" da linha', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		const anexar = linha(page, 'Extrato bancário').getByRole('button', { name: 'Anexar' })
+		await anexar.click()
+		// o foco entra no diálogo, e o primeiro Tab cai na área de envio
+		await expect(modal(page)).toBeFocused()
+		await page.keyboard.press('Tab')
+		await expect(modal(page).locator('input[type="file"]')).toBeFocused()
+
+		for (let i = 0; i < 6; i++) {
+			await page.keyboard.press('Tab')
+			expect(await modal(page).evaluate(el => el.contains(document.activeElement))).toBe(true)
+		}
+
+		await page.keyboard.press('Escape')
+		await expect(modal(page)).toHaveCount(0)
+		await expect(anexar).toBeFocused()
+	})
+
+	test('sem negociação ativa, nada abre o modal e a navbar diz por quê', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page, { negociacaoAtiva: false })
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		const navbar = page.getByRole('button', { name: 'Anexar documento' })
+		await expect(navbar).toBeDisabled()
+		await expect(navbar).toHaveAttribute('title', 'Sem negociação ativa, não há onde anexar.')
+		await expect(linha(page, 'Extrato bancário').getByRole('button', { name: 'Anexar' })).toBeDisabled()
+		await expect(modal(page)).toHaveCount(0)
+	})
+
+	test('na B16, "Anexar documentos" abre a aba Documentos com o modal aberto', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.route(new RegExp(`^${API}/hub/admin/clientes/${CLIENTE}$`), route =>
+			json(route, {
+				cliente: {
+					id: CLIENTE,
+					nome: 'Ana Paula Santos',
+					cpf: '123.456.789-00',
+					telefone: '83999994821',
+					desdeEm: '2026-08-01T12:00:00.000Z',
+					etapa: 'NEGOCIACAO_INICIADA',
+				},
+				contagem: { interesses: 1, documentos: 3, visitas: 0, historico: 0 },
+				jornada: [],
+				responsaveis: [{ papel: 'CORRETOR', nome: 'Marcos Silva' }],
+				unidade: null,
+				negociacaoId: NEGOCIACAO,
+			}),
+		)
+		await page.route(new RegExp(`^${API}/hub/corretor/negociacoes/${NEGOCIACAO}$`), route =>
+			json(route, {
+				etapa: 'INICIADA',
+				financiamento: null,
+				documentacaoQueFalta: ['COMPROVANTE_RESIDENCIA'],
+			}),
+		)
+		await page.goto(`/dwhub/clientes/${CLIENTE}`)
+
+		await page.getByRole('button', { name: 'Anexar documentos' }).first().click()
+
+		await expect(modal(page)).toBeVisible()
+		await expect(linha(page, 'Extrato bancário')).toBeVisible()
+
+		// o pedido é atendido uma vez: sair da aba e voltar não reabre o modal
+		await page.keyboard.press('Escape')
+		await expect(modal(page)).toHaveCount(0)
+		await page.getByRole('tab', { name: /Resumo/ }).click()
+		await page.getByRole('tab', { name: /Documentos/ }).click()
+		await expect(linha(page, 'Extrato bancário')).toBeVisible()
+		await expect(modal(page)).toHaveCount(0)
+	})
+})

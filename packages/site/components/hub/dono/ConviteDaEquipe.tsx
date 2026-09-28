@@ -41,7 +41,9 @@ export function ConvidarUsuario(props: ConvidarUsuarioProps) {
 			subtitulo="A pessoa recebe um link por e-mail para criar a senha · vale por 3 dias"
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.enviando}
 			primario={{
+				carregando: props.enviando,
 				rotulo: props.enviando ? 'Enviando…' : 'Enviar convite',
 				icone: Send,
 				desabilitado: !conviteCompleto(v) || props.enviando,
@@ -100,7 +102,9 @@ export function ReenviarConvite(props: ReenviarConviteProps) {
 			subtitulo={`${props.nome} · ${props.email}`}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.enviando}
 			primario={{
+				carregando: props.enviando,
 				rotulo: props.enviando ? 'Reenviando…' : 'Reenviar convite',
 				icone: Send,
 				desabilitado: props.enviando,

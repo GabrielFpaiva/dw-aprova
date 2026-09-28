@@ -12,11 +12,14 @@ import {
 	Wallet,
 } from 'lucide-react'
 import { rotaDaPendencia } from '@/lib/hub/pendencias'
+import { AvisoFlutuante } from '../AvisoFlutuante'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
+import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
+import { Dialogo } from '../Dialogo'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
@@ -52,6 +55,19 @@ export interface DocumentoNaChecklist {
 	dica?: string
 }
 
+/**
+ * O modal de anexo aberto. Da linha, o tipo vem fixo; da navbar (ou do próximo passo do cliente), o
+ * corretor escolhe entre os tipos que aceitam anexo agora — com um só, ele já vem escolhido.
+ */
+export interface AnexoAberto {
+	/** O tipo que vem da linha, só leitura. */
+	fixo: { valor: string; nome: string } | null
+	/** Os tipos que aceitam anexo agora, para escolher quando não vem da linha. */
+	tipos: { valor: string; rotulo: string }[]
+	/** O tipo escolhido (o fixo, ou o que o corretor escolheu). */
+	escolhido: string | null
+}
+
 export interface DocumentosDoClienteProps {
 	iniciais: string
 	cliente: string
@@ -64,18 +80,28 @@ export interface DocumentosDoClienteProps {
 	/** Completo, para o WhatsApp do cabeçalho; sem ele, não há botão. */
 	telefone: string | null
 	documentos: DocumentoNaChecklist[]
-	/** O tipo escolhido no formulário de anexo. */
-	tipoEscolhido: string
+	/** O modal de anexo aberto; `null` fechado. */
+	anexo: AnexoAberto | null
 	/** O arquivo já escolhido; null enquanto não há. */
 	arquivo: string | null
 	anexando?: boolean
-	/** Sem negociação ativa, o anexo não tem onde pendurar: o botão desliga com esta dica. */
-	dicaSemNegociacao?: string
+	/**
+	 * Por que não dá para anexar agora (sem negociação ativa, ou nenhum tipo aceita anexo): o
+	 * "Anexar documento" da navbar desliga com esta dica e o modal não abre.
+	 */
+	dicaDoAnexar?: string
 	erro?: string
+	/** O aviso de sucesso depois de anexar, embaixo da tela. */
+	aviso?: { texto: string; chave: number } | null
 	/** Recebe a chave da linha, não o tipo: o tipo repete quando a leva pede dois do mesmo. */
 	aoAgir?: (chave: string, acao: string) => void
+	/** Abre o modal para escolher o tipo (a navbar); o "Anexar" da linha vem por `aoAgir`. */
+	aoAbrirAnexo?: () => void
+	aoEscolherTipo?: (tipo: string) => void
+	aoFecharAnexo?: () => void
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
+	aoSumirAviso?: () => void
 	/**
 	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
 	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
@@ -89,13 +115,6 @@ export interface DocumentosDoClienteProps {
 }
 
 const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui'
-
-/** Leva ao formulário de anexo e foca nele: o verde da navbar da B09 e o próximo passo da B16. */
-export function irParaOAnexo() {
-	const alvo = document.getElementById('anexar-documento')
-	alvo?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-	alvo?.querySelector<HTMLElement>('input, select, button')?.focus()
-}
 
 /** B09 · Corretor — documentos do cliente (UpAcZ). */
 export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
@@ -120,11 +139,9 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: {
-					rotulo: 'Anexar documento',
-					icone: Paperclip,
-					aoClicar: irParaOAnexo,
-				},
+				acao: props.dicaDoAnexar
+					? { rotulo: 'Anexar documento', icone: Paperclip, desabilitado: true, dica: props.dicaDoAnexar }
+					: { rotulo: 'Anexar documento', icone: Paperclip, aoClicar: () => props.aoAbrirAnexo?.() },
 			}}
 		>
 			<Cabecalho titulo={`Documentos de ${props.cliente}`} subtitulo={SUBTITULO}>
@@ -135,7 +152,10 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 	)
 }
 
-/** A regra de acesso, o anexo e a lista: o corpo da B09, igual na página e dentro da aba. */
+/**
+ * A regra de acesso, a lista e a renda: o corpo da B09, igual na página e dentro da aba. O anexo é um
+ * modal (`AnexarDocumento`); a coluna lateral fica só para a renda, quando ela vem.
+ */
 function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 	return (
 		<>
@@ -147,94 +167,67 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 				</span>
 				<span className="dwhub-regra-prazo">{props.prazo}</span>
 			</p>
-			<Colunas
-				larguraLateral={440}
-				lateral={
-					<div className="dwhub-coluna-da-b09">
-						{props.renda ? <PainelDaRenda {...props.renda} /> : null}
-						<div id="anexar-documento">
-							<Painel titulo="Anexar novo documento" subtitulo="Arquivo recebido pelo WhatsApp">
-								<div className="dwhub-anexo-novo">
-									<label className="dwhub-area-envio" data-slot="area-envio">
-										<input
-											type="file"
-											accept=".pdf,.jpg,.jpeg,.png"
-											onChange={e => {
-												const arquivo = e.target.files?.[0]
-												if (arquivo) props.aoEscolherArquivo?.(arquivo)
-											}}
-										/>
-										<Upload size={26} />
-										<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
-										<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
-									</label>
-									<Campo
-										rotulo="Tipo do documento"
-										icone={FileText}
-										value={props.tipoEscolhido}
-										erro={props.erro}
-										readOnly
-										title="O tipo vem da linha: use 'Anexar' no documento"
-									/>
-									<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
-									<Botao
-										variante="primario"
-										icone={Paperclip}
-										desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
-										dica={props.dicaSemNegociacao}
-										aoClicar={props.aoAnexar}
-									>
-										{props.anexando ? 'Anexando…' : 'Anexar ao processo'}
-									</Botao>
-								</div>
-							</Painel>
-						</div>
-					</div>
-				}
-			>
-				<Painel
-					titulo="Documentos do processo"
-					subtitulo={props.resumo}
-					acao={{ rotulo: 'Ver histórico', href: rotaDaPendencia('historico-de-documentos') }}
-				>
-					<div className="dwhub-lista">
-						{props.documentos.map(doc => {
-							const s = SITUACAO[doc.situacao]
-							return (
-								<div
-									key={doc.chave}
-									className="dwhub-linha-documento"
-									data-sem-acesso={doc.situacao === 'SEM_ACESSO' || undefined}
-								>
-									<span className="dwhub-icone-tonal" data-tom={s.iconeTom} data-tamanho="36">
-										<s.icone size={18} />
-									</span>
-									<span className="dwhub-linha-interesse-copy">
-										<strong>{doc.nome}</strong>
-										<span>{doc.detalhe}</span>
-									</span>
-									<Selo tom={s.tom}>{s.rotulo}</Selo>
-									{doc.dica ? (
-										<Botao variante="secundario" compacto desabilitado dica={doc.dica}>
-											{doc.acao}
-										</Botao>
-									) : (
-										<button
-											type="button"
-											className="dwhub-link"
-											data-slot="link"
-											onClick={() => props.aoAgir?.(doc.chave, doc.acao)}
-										>
-											{doc.acao}
-										</button>
-									)}
-								</div>
-							)
-						})}
-					</div>
-				</Painel>
-			</Colunas>
+			{props.renda ? (
+				<Colunas larguraLateral={440} lateral={<PainelDaRenda {...props.renda} />}>
+					<ListaDeDocumentos {...props} />
+				</Colunas>
+			) : (
+				<ListaDeDocumentos {...props} />
+			)}
+			{props.anexo ? <AnexarDocumento {...props} anexo={props.anexo} /> : null}
+			<AvisoFlutuante
+				texto={props.aviso?.texto ?? null}
+				chave={props.aviso?.chave}
+				aoSumir={props.aoSumirAviso ?? semAviso}
+			/>
 		</>
+	)
+}
+
+/** O checklist: uma linha por vaga da leva, com a ação da linha. */
+function ListaDeDocumentos(props: DocumentosDoClienteProps) {
+	return (
+		<Painel
+			titulo="Documentos do processo"
+			subtitulo={props.resumo}
+			acao={{ rotulo: 'Ver histórico', href: rotaDaPendencia('historico-de-documentos') }}
+		>
+			<div className="dwhub-lista">
+				{props.documentos.map(doc => {
+					const s = SITUACAO[doc.situacao]
+					return (
+						<div
+							key={doc.chave}
+							className="dwhub-linha-documento"
+							data-sem-acesso={doc.situacao === 'SEM_ACESSO' || undefined}
+						>
+							<span className="dwhub-icone-tonal" data-tom={s.iconeTom} data-tamanho="36">
+								<s.icone size={18} />
+							</span>
+							<span className="dwhub-linha-interesse-copy">
+								<strong>{doc.nome}</strong>
+								<span>{doc.detalhe}</span>
+							</span>
+							<Selo tom={s.tom}>{s.rotulo}</Selo>
+							{doc.dica ? (
+								<Botao variante="secundario" compacto desabilitado dica={doc.dica}>
+									{doc.acao}
+								</Botao>
+							) : (
+								<button
+									type="button"
+									className="dwhub-link"
+									data-slot="link"
+									onClick={() => props.aoAgir?.(doc.chave, doc.acao)}
+								>
+									{doc.acao}
+								</button>
+							)}
+						</div>
+					)
+				})}
+			</div>
+		</Painel>
 	)
 }
 
@@ -253,5 +246,73 @@ function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void }
 				</Botao>
 			</div>
 		</Painel>
+	)
+}
+
+const semAviso = () => {}
+
+/**
+ * O formulário de anexo em modal (spec `2026-09-28-b09-anexar-em-modal-design.md`): o mesmo corpo do
+ * antigo painel lateral "Anexar novo documento" — área de envio, tipo, a nota do correspondente — e o
+ * "Anexar ao processo" como primário do `Dialogo`. Enquanto envia, não fecha.
+ */
+function AnexarDocumento(props: DocumentosDoClienteProps & { anexo: AnexoAberto }) {
+	const { anexo } = props
+	return (
+		<Dialogo
+			topo={112}
+			icone={Paperclip}
+			tom="navy"
+			titulo="Anexar novo documento"
+			subtitulo="Arquivo recebido pelo WhatsApp"
+			erro={props.erro}
+			bloqueado={props.anexando}
+			aoCancelar={props.aoFecharAnexo}
+			primario={{
+				rotulo: props.anexando ? 'Anexando…' : 'Anexar ao processo',
+				icone: Paperclip,
+				desabilitado: !props.arquivo || !anexo.escolhido || Boolean(props.dicaDoAnexar),
+				carregando: props.anexando,
+				dica: props.dicaDoAnexar,
+				aoClicar: props.aoAnexar,
+			}}
+		>
+			<div className="dwhub-anexo-novo">
+				<label className="dwhub-area-envio" data-slot="area-envio">
+					<input
+						type="file"
+						accept=".pdf,.jpg,.jpeg,.png"
+						disabled={props.anexando}
+						onChange={e => {
+							const arquivo = e.target.files?.[0]
+							if (arquivo) props.aoEscolherArquivo?.(arquivo)
+						}}
+					/>
+					<Upload size={26} />
+					<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
+					<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
+				</label>
+				{anexo.fixo ? (
+					<Campo
+						rotulo="Tipo do documento"
+						icone={FileText}
+						value={anexo.fixo.nome}
+						readOnly
+						title="O tipo vem da linha em que você clicou"
+					/>
+				) : (
+					<CampoDeEscolha
+						rotulo="Tipo do documento"
+						icone={FileText}
+						opcoes={anexo.tipos}
+						vazio={anexo.tipos.length > 1 ? 'Escolha o documento' : undefined}
+						value={anexo.escolhido ?? ''}
+						disabled={props.anexando}
+						onChange={e => props.aoEscolherTipo?.(e.target.value)}
+					/>
+				)}
+				<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
+			</div>
+		</Dialogo>
 	)
 }
