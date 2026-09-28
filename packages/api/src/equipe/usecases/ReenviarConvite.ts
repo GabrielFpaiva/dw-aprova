@@ -44,7 +44,7 @@ export class ReenviarConvite extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const { convite, token } = await this.withTransaction(ctx, async transaction => {
+		return this.withTransaction(ctx, async transaction => {
 			const convite = await this.conviteRepository.findByIdParaAtualizar(input.id, transaction)
 			if (!convite) {
 				throw new BaseError<ApplicationErrors>('CONVITE_NAO_ENCONTRADO')
@@ -62,16 +62,18 @@ export class ReenviarConvite extends Handler<
 				dados: { papel: convite.papel },
 			})
 
-			return { convite, token }
-		})
+			/**
+			 * Dentro da transação, ao contrário do `ConvidarUsuario`: aqui o token novo derruba o
+			 * antigo. Se o envio falhar depois do commit, o link antigo já morreu e o novo não chegou
+			 * a ninguém. Enviando antes, a falha desfaz a troca e o link antigo continua valendo.
+			 */
+			await this.emailProvider.enviar({
+				para: convite.email,
+				assunto: 'Seu convite para o DW Aprova',
+				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
+			})
 
-		/** Depois do commit, pelo mesmo motivo do `ConvidarUsuario`. */
-		await this.emailProvider.enviar({
-			para: convite.email,
-			assunto: 'Seu convite para o DW Aprova',
-			html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
+			return { id: convite.id.value, token, expiraEm: convite.expiraEm }
 		})
-
-		return { id: convite.id.value, token, expiraEm: convite.expiraEm }
 	}
 }

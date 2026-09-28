@@ -68,7 +68,11 @@ export class AceitarConvite extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const convite = await this.conviteRepository.findByTokenHash(hashDeToken(input.token), transaction)
+			/** Travando: o reenvio troca o hash desta linha, e o link antigo não pode passar durante ele. */
+			const convite = await this.conviteRepository.findByTokenHashParaAtualizar(
+				hashDeToken(input.token),
+				transaction,
+			)
 			if (!convite) {
 				throw new BaseError<ApplicationErrors>('CONVITE_NAO_ENCONTRADO')
 			}
