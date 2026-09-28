@@ -288,6 +288,13 @@
       "when": 1790627050663,
       "tag": "0040_renda_do_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1790627284994,
+      "tag": "0041_renda_sai_da_jornada",
+      "breakpoints": true
     }
   ]
 }

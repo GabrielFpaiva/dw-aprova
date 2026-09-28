@@ -1,4 +1,7 @@
-import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
+import { TipoRenda } from '@cliente/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
+import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
@@ -21,6 +24,7 @@ export const ObterJornadaInputSchema = z.object({})
 export const ObterJornadaOutputSchema = z.object({
 	estado: z.enum(EstadoJornada),
 	telaAtual: z.enum(TelaId),
+	/** A renda é do cliente (spec 2026-09-28): a jornada só guarda o passo. */
 	tipoRenda: z.enum(TipoRenda).nullable(),
 	documentosEnviados: z.number(),
 	documentosExigidos: z.number(),
@@ -39,7 +43,10 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 	readonly inputSchema = ObterJornadaInputSchema
 	readonly outputSchema = ObterJornadaOutputSchema
 
-	constructor(private readonly jornadaRepository: JornadaRepository) {
+	constructor(
+		private readonly jornadaRepository: JornadaRepository,
+		private readonly clientes: ClienteRepository,
+	) {
 		super()
 	}
 
@@ -54,10 +61,12 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 			throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 		}
 
+		const renda = (await this.clientes.findById(jornada.clienteId.value, ctx.tx))?.renda?.tipo ?? null
+
 		return {
 			estado: jornada.estado,
-			telaAtual: jornada.telaAtual(),
-			tipoRenda: jornada.tipoRenda,
+			telaAtual: jornada.telaAtual(renda),
+			tipoRenda: renda,
 			documentosEnviados: jornada.documentosEnviados,
 			documentosExigidos: jornada.documentosExigidos,
 		}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
 import {
 	EXIGIDOS_NO_PROCESSO,
 	exigidosNoOnboarding,
@@ -24,8 +25,8 @@ describe('TipoDocumento', () => {
 	 * índice único do documento não pode valer onde não há negociação.
 	 */
 	it('o onboarding pede um tipo só, quatro vezes', () => {
-		expect(exigidosNoOnboarding('CLT')).toEqual([TipoDocumento.CONTRACHEQUE])
-		expect(exigidosNoOnboarding('AUTONOMO')).toEqual([TipoDocumento.EXTRATO_BANCARIO])
+		expect(exigidosNoOnboarding(TipoRenda.FORMAL)).toEqual([TipoDocumento.CONTRACHEQUE])
+		expect(exigidosNoOnboarding(TipoRenda.INFORMAL)).toEqual([TipoDocumento.EXTRATO_BANCARIO])
 		expect(QUANTIDADE_NO_ONBOARDING).toBe(4)
 	})
 })

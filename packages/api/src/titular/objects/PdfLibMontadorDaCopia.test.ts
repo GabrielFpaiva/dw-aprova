@@ -55,7 +55,7 @@ function vazio(): DadosDoTitular {
 function cheio(): DadosDoTitular {
 	return {
 		...vazio(),
-		jornada: [{ estado: 'DOCUMENTOS', tipoRenda: 'CLT', documentosEnviados: 3, desde: DIA }],
+		jornada: [{ estado: 'DOCUMENTOS', tipoRenda: 'FORMAL', documentosEnviados: 3, desde: DIA }],
 		lead: [{ estado: 'NOVO', motivoLiberacao: null, liberadoEm: null, desde: DIA }],
 		interesses: [
 			{

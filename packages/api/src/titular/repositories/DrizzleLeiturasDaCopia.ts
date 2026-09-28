@@ -58,8 +58,10 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			pedidos,
 			respostas,
 		] = await Promise.all([
-			linhas(sql`select estado, tipo_renda, documentos_enviados, created_at from jornada
-				where cliente_id = ${clienteId} order by created_at`),
+			// A renda é do cliente desde a spec 2026-09-28-documentos-em-duas-levas; sai junto da jornada.
+			linhas(sql`select j.estado, c.renda_tipo as tipo_renda, j.documentos_enviados, j.created_at
+				from jornada j join cliente c on c.id = j.cliente_id
+				where j.cliente_id = ${clienteId} order by j.created_at`),
 			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at from lead
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em

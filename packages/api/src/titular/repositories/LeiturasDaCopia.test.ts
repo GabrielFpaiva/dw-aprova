@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
 	acessoDocumento,
+	cliente as clienteTable,
 	consultaSerasa,
 	dispositivo,
 	eventoDocumento,
@@ -31,12 +32,13 @@ import {
 	TABELAS,
 	truncar,
 } from '@test/support'
-import { DrizzleLeiturasDaCopia } from './DrizzleLeiturasDaCopia'
-
 /**
  * Um titular com algo em todas as seções. Os textos carregam a marca do titular para o teste do
  * vazamento: nada com a marca do outro pode aparecer na cópia deste.
  */
+import { eq } from 'drizzle-orm'
+import { DrizzleLeiturasDaCopia } from './DrizzleLeiturasDaCopia'
+
 async function titularCompleto(marca: string) {
 	const cliente = await criarCliente({
 		nome: `Titular ${marca}`,
@@ -120,6 +122,8 @@ async function titularCompleto(marca: string) {
 	await db
 		.insert(jornada)
 		.values({ id: randomUUID(), clienteId: cliente.id, estado: `ETAPA_${marca.toUpperCase()}` })
+	// A renda é do cliente desde a spec 2026-09-28; a cópia a mostra junto da jornada.
+	await db.update(clienteTable).set({ rendaTipo: 'FORMAL_E_INFORMAL' }).where(eq(clienteTable.id, cliente.id))
 	await db.insert(acessoDocumento).values({
 		id: randomUUID(),
 		negociacaoId: negociacao.id,
@@ -210,6 +214,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.registroDeAcoes[0]).toMatchObject({ acao: 'registrar_contato', quem: 'Autor ana' })
 		expect(dados?.aparelhos).toEqual([{ plataforma: 'ANDROID', registradoEm: expect.any(Date) }])
 		expect(dados?.jornada.map(j => j.estado)).toEqual(['ETAPA_ANA'])
+		expect(dados?.jornada.map(j => j.tipoRenda)).toEqual(['FORMAL_E_INFORMAL'])
 		expect(dados?.consultasDeCredito).toEqual([
 			{ em: new Date('2026-09-05T12:00:00Z'), resultado: 'LIBERADO', quem: 'Corretor de Teste' },
 		])

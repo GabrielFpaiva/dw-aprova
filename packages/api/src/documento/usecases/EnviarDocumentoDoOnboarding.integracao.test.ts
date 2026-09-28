@@ -2,11 +2,13 @@ import { MockDocumentoStorage } from '@shared/storage'
 import { ConfirmarDocumentoDoOnboarding } from './ConfirmarDocumentoDoOnboarding'
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
+import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
-import { TipoRenda } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import { SHARED_REGISTRY } from '@shared/registry'
@@ -24,6 +26,7 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 	let testBed: TestBed
 	let documentos: DocumentoRepository
 	let jornadas: JornadaRepository
+	let clientes: ClienteRepository
 	let usecase: EnviarDocumentoDoOnboarding
 	let storage: MockDocumentoStorage
 
@@ -34,19 +37,24 @@ describe('EnviarDocumentoDoOnboarding · integração', () => {
 		})
 		documentos = testBed.resolve(DocumentoRepository)
 		jornadas = testBed.resolve(JornadaRepository)
+		clientes = testBed.resolve(ClienteRepository)
 		storage = new MockDocumentoStorage()
-		usecase = new EnviarDocumentoDoOnboarding(documentos, jornadas, storage)
+		usecase = new EnviarDocumentoDoOnboarding(documentos, jornadas, storage, clientes)
 	})
 
 	beforeEach(async () => {
 		await testBed.reset()
 		await semearCliente(CLIENTE_ID)
+		const cliente = await clientes.findById(CLIENTE_ID)
+		if (!cliente) throw new Error('cliente do cenário não semeado')
+		cliente.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.FORMAL }))
+		await clientes.save(cliente)
 
 		const jornada = Jornada.create({ clienteId: CLIENTE_ID })
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.escolherTipoRenda(TipoRenda.CLT)
+		jornada.rendaInformada()
 		await jornadas.save(jornada)
 	})
 

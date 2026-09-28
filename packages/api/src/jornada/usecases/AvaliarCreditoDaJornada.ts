@@ -72,7 +72,7 @@ export class AvaliarCreditoDaJornada extends Handler<
 		if (!jornada || !cliente) throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 
 		if (jornada.estado !== EstadoJornada.CPF_INFORMADO || !this.bureau.configurado) {
-			return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
+			return { estado: jornada.estado, telaAtual: jornada.telaAtual(cliente.renda?.tipo ?? null) }
 		}
 
 		const consulta = await this.consultarCredito.execute({ cpf: cliente.cpf.value }, ctx)
