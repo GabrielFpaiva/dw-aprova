@@ -663,6 +663,18 @@ No `CadastrarCliente`: `renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCe
 - Create: `packages/site/components/hub/corretor/DialogoDeRenda.tsx` (usa `Dialogo`)
 - Modify: `packages/site/components/hub/corretor/conectadas/NegociacaoConectada.tsx` (mensagem da recusa da sinalização)
 
+> **Ordem decidida em 28/09 (Gabriel):** o primeiro passo desta task é o botão "Declarar renda" na B09
+> atual, ligado a `PUT /clientes/:id/renda`, com o diálogo desenhado no pen antes. É ele que destrava o
+> merge: sem tela para declarar renda, todo cliente existente fica sem renda e a sinalização recusa com
+> `RENDA_NAO_DECLARADA` em produção. A B09 em duas seções, a A14 com renda e as mensagens da B08 vêm
+> depois dele, na mesma task ou em PR seguinte.
+
+- [ ] **Step 0: botão "Declarar renda" (primeiro, destrava o merge).** No pen, o diálogo com tipo (três
+  opções) e valor mensal opcional. Na B09 atual (`corretor/Documentos.tsx` e
+  `conectadas/DocumentosConectada.tsx`): com `renda === null`, aviso e botão "Declarar renda"; com renda,
+  o tipo e o botão "Trocar". O diálogo converte reais em centavos (`Math.round(reais * 100)`), chama
+  `PUT /clientes/:id/renda` e recarrega a leitura. Teste: E2E do corretor declarando a renda e a
+  sinalização passando depois. Com isto na `main`, a branch pode ser mesclada.
 - [ ] **Step 1: pen.** Com o Gabriel: bloco "Renda" opcional na A14 (tipo em três opções e valor mensal), B09 com duas seções e contador por seção, aviso de renda pendente com botão "Declarar renda", grupo "Outros documentos", e o diálogo de renda. Exportar os alvos (`bun fidelity:pen export <id>`).
 - [ ] **Step 2: A14.** Campos opcionais; o valor digitado em reais vira centavos no envio (`Math.round(reais * 100)`); `renda` só vai no corpo quando o tipo foi escolhido.
 - [ ] **Step 3: B09.** Ler `levas`, `outros` e `renda` da resposta nova; uma seção por leva com "X de Y aprovados"; "Outros documentos" quando `outros.length > 0`; com `renda === null`, aviso e botão; com renda, o tipo no cabeçalho e o botão "Trocar". O diálogo chama `PUT /clientes/:id/renda` e recarrega a leitura.
