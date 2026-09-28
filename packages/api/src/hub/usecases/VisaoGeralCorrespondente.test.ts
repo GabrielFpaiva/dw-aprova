@@ -63,12 +63,11 @@ describe('hub · C01 visão geral do correspondente', () => {
 			const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
 			await processo('Em análise antigo', 'EM_ANALISE', 11, { protocolo: '2026-0841' })
 			await processo('Enviado', 'DOCUMENTACAO_ENVIADA', 2, { protocolo: '2026-0850' })
-			await processo('Pendência', 'PENDENCIA', 4, { protocolo: '2026-0798' })
+			await processo('Inconforme', 'INCONFORME', 4, { protocolo: '2026-0798' })
 			await processo('Simular', 'DOCUMENTOS_RECEBIDOS', 1)
-			await processo('Enviar', 'SIMULACAO', 3)
-			await processo('Aprovado', 'APROVADO', 20, { protocolo: '2026-0700' })
-			await processo('Contrato', 'CONTRATO_EMITIDO', 1, { protocolo: '2026-0701' })
-			await processo('Recusado', 'RECUSADO', 30, {
+			await processo('Enviar', 'AGUARDANDO_ASSINATURA', 3)
+			await processo('Aguardando aceite', 'SIMULACAO', 20)
+			await processo('Conforme', 'CONFORME', 30, {
 				protocolo: '2026-0600',
 				encerradoEm: diasAtras(29, AGORA),
 			})
@@ -77,14 +76,14 @@ describe('hub · C01 visão geral do correspondente', () => {
 
 			const tela = await ler()
 
-			expect(tela.total).toBe(7)
+			expect(tela.total).toBe(6)
 			expect(tela.processos.map(p => [p.cliente, p.situacao, p.acao])).toEqual([
 				['Enviar', 'ENVIAR', 'REGISTRAR_ENVIO'],
 				['Simular', 'SIMULAR', 'CADASTRAR_SIMULACAO'],
-				['Pendência', 'PENDENCIA', 'ABRIR'],
-				['Em análise antigo', 'EM_ANALISE', 'REGISTRAR_RETORNO'],
-				['Enviado', 'EM_ANALISE', 'REGISTRAR_RETORNO'],
-				['Aprovado', 'APROVADO', 'ABRIR'],
+				['Inconforme', 'INCONFORME', 'ABRIR'],
+				['Em análise antigo', 'EM_ANALISE', 'REGISTRAR_CONFORMIDADE'],
+				['Enviado', 'EM_ANALISE', 'REGISTRAR_CONFORMIDADE'],
+				['Aguardando aceite', 'AGUARDANDO_ASSINATURA', 'ABRIR'],
 			])
 			expect(tela.processos[3]).toMatchObject({
 				unidade: expect.stringMatching(/^Reserva do Vale · T2 · /),
@@ -101,11 +100,11 @@ describe('hub · C01 visão geral do correspondente', () => {
 		async () => {
 			await processo('A', 'DOCUMENTOS_RECEBIDOS', 1)
 			await processo('B', 'DOCUMENTOS_RECEBIDOS', 2)
-			await processo('C', 'SIMULACAO', 1)
+			await processo('C', 'AGUARDANDO_ASSINATURA', 1)
 			await processo('D', 'EM_ANALISE', 11, { protocolo: 'P-1' })
 			await processo('E', 'DOCUMENTACAO_ENVIADA', 5, { protocolo: 'P-2' })
-			await processo('F', 'PENDENCIA', 4, { protocolo: 'P-3' })
-			await processo('G', 'PENDENCIA', 1, { protocolo: 'P-4' })
+			await processo('F', 'INCONFORME', 4, { protocolo: 'P-3' })
+			await processo('G', 'INCONFORME', 1, { protocolo: 'P-4' })
 
 			const { indicadores } = await ler()
 

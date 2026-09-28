@@ -15,16 +15,15 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 		filtroCorrespondente: 'Todos os correspondentes',
 		ativos: { valor: 51, detalhe: 'Média de 19 dias em análise' },
 		pendencias: { valor: 8, detalhe: '3 com o corretor' },
-		aprovadosNoMes: { valor: 6, detalhe: '2 contratos emitidos' },
+		aprovadosNoMes: { valor: 6, detalhe: '2 contratos assinados' },
 		contagem: {
 			TODOS: 51,
 			DOCUMENTOS: 4,
 			SIMULACAO: 7,
 			ENVIADO: 9,
+			ASSINATURA: 3,
 			EM_ANALISE: 15,
-			PENDENCIA: 8,
-			APROVADO: 6,
-			CONTRATO: 2,
+			INCONFORME: 8,
 		},
 		abaAtiva: 'TODOS',
 		processos: [
@@ -44,7 +43,7 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 				correspondente: 'Fernanda Melo',
 				protocolo: '2026-0798',
 				paradoHa: '2 d',
-				etapa: 'PENDENCIA',
+				etapa: 'INCONFORME',
 			},
 			{
 				id: '3',
@@ -62,7 +61,7 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 				correspondente: 'Fernanda Melo',
 				protocolo: '2026-0712',
 				paradoHa: '1 d',
-				etapa: 'CONTRATO_EMITIDO',
+				etapa: 'AGUARDANDO_ASSINATURA',
 			},
 			{
 				id: '5',

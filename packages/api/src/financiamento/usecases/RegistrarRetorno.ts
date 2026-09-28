@@ -14,6 +14,11 @@ import { IdInput, IdOutput } from './schemas'
 
 const Input = IdInput.extend({
 	tipo: z.enum(TipoRetorno),
+	/**
+	 * Só para inconformidade: o correspondente passa a correção ao corretor, e ela vira a pendência
+	 * dele. Falso é inconformidade que o correspondente mesmo resolve e reenvia.
+	 */
+	abrePendencia: z.boolean().default(false),
 	descricao: z.string().trim().min(1).max(10000),
 	recebidoEm: z.coerce.date(),
 })
@@ -43,14 +48,14 @@ export class RegistrarRetorno extends Handler<typeof Input, typeof Output> {
 				true,
 			)
 			const r = RetornoCaixa.criar({ ...input, processoId: p.id.value, registradoPor: ctx.usuario!.id })
-			p.registrarRetorno(input.tipo)
+			p.registrarRetorno(input.tipo, input.abrePendencia)
 			await this.retornos.anexar(r, tx)
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,
 				clienteId: clienteId,
-				dados: { tipoRetorno: input.tipo, etapa: p.etapa },
+				dados: { tipoRetorno: input.tipo, abrePendencia: input.abrePendencia, etapa: p.etapa },
 			})
 			return { id: r.id.value }
 		})

@@ -46,8 +46,14 @@ export interface NegociacaoDoCorretorProps {
 		avisarDesistencia: boolean
 		/** Os dois da 1D, no painel do financiamento (B08.4 zq3Jp, B08.5 bLAhK). */
 		sinalizarDocumentacao: EstadoDoBotao
+		/** O cliente viu a simulação e aceitou: o processo passa a aguardar a assinatura. */
+		aceitarSimulacao: boolean
 		registrarContrato: boolean
 	}
+	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
+	inconformidade?: { subtitulo: string; texto: string } | null
+	aoAceitarSimulacao?: () => void
+	aoMarcarCorrigido?: () => void
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
 	/** Completo, para o WhatsApp; sem ele, não há botão. */
@@ -178,6 +184,18 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 												</Botao>
 											</div>
 										) : null}
+										{props.acoes.aceitarSimulacao ? (
+											<div className="dwhub-pendencia" data-continua>
+												<Botao
+													variante="primario"
+													icone={Stamp}
+													desabilitado={props.enviandoFinanciamento}
+													aoClicar={props.aoAceitarSimulacao}
+												>
+													Cliente aceitou a simulação
+												</Botao>
+											</div>
+										) : null}
 										{props.acoes.registrarContrato ? (
 											<div className="dwhub-pendencia" data-continua>
 												<Botao
@@ -193,7 +211,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									</>
 								) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
 									<p className="dwhub-estado" role="status">
-										{props.semProcesso ?? 'O correspondente ainda não abriu o processo na Caixa.'}
+										{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
 									</p>
 								) : (
 									<div className="dwhub-pendencia">
@@ -214,6 +232,21 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									</div>
 								)}
 							</Painel>
+							{props.inconformidade ? (
+								<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
+									<div className="dwhub-pendencia">
+										<p>{props.inconformidade.texto}</p>
+										<Botao
+											variante="primario"
+											icone={FileCheck}
+											desabilitado={props.enviandoFinanciamento}
+											aoClicar={props.aoMarcarCorrigido}
+										>
+											Corrigido
+										</Botao>
+									</div>
+								</Painel>
+							) : null}
 							{props.pendencia ? (
 								<Painel titulo="Pendência com você" subtitulo={props.pendencia.subtitulo}>
 									<div className="dwhub-pendencia">
@@ -229,7 +262,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				>
 					<Painel
 						titulo="Etapa comercial"
-						subtitulo="Você atualiza o lado comercial · a Caixa é com o correspondente"
+						subtitulo="Você atualiza o lado comercial · o banco é com o correspondente"
 					>
 						<LinhaDoTempo passos={props.passos} />
 					</Painel>

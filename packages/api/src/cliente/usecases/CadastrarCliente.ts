@@ -7,6 +7,8 @@ import { ResultadoConsulta } from '@credito/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConsultarCredito } from '@credito/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EscolherCorretor } from '@equipe/usecases'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
@@ -16,6 +18,7 @@ import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -48,7 +51,9 @@ export const CadastrarClienteOutputSchema = z.object({
 
 /**
  * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone e e-mail.
- * O corretor responsável é sempre quem cadastra — não é um campo do pedido (spec hub-sem-admin).
+ * O corretor responsável não é um campo do pedido (spec hub-sem-admin): quando o corretor cadastra,
+ * é ele; quando o Dono cadastra (revisão de 28/09), é o `EscolherCorretor`, o de menos clientes em
+ * atendimento — a mesma distribuição do cliente do app. Sem corretor ativo, o Dono é recusado.
  *
  * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, devolve o cliente que já
  * existe sem erro (resposta diferente diria de fora quem é cliente) e emite o token da jornada. Aqui
@@ -77,7 +82,7 @@ export class CadastrarCliente extends Handler<
 > {
 	readonly name = 'cadastrar_cliente'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
 	readonly inputSchema = CadastrarClienteInputSchema
 	readonly outputSchema = CadastrarClienteOutputSchema
 
@@ -87,13 +92,12 @@ export class CadastrarCliente extends Handler<
 		private readonly iniciarJornada: IniciarJornada,
 		private readonly aplicarResultado: AplicarResultadoDeCredito,
 		private readonly bureau: ConsultaCreditoProvider,
+		private readonly escolherCorretor: EscolherCorretor,
 	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const corretorId = this.corretorResponsavel(ctx)
-
 		// Tudo o que recusa o formulário vem antes do bureau: consulta recusada depois ainda é cobrada.
 		const existente = await this.clientes.findByCpf(input.cpf)
 		if (existente) throw this.cpfJaCadastrado(existente, ctx)
@@ -101,7 +105,7 @@ export class CadastrarCliente extends Handler<
 			throw new BaseError<ApplicationErrors>('CONSENTIMENTO_OBRIGATORIO')
 		}
 
-		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, corretorId, ctx)
+		if (!this.bureau.configurado) return this.cadastrarSemConsulta(input, ctx)
 
 		/**
 		 * A chamada de rede fica fora da transação do cadastro, e a consulta grava a própria linha.
@@ -110,6 +114,7 @@ export class CadastrarCliente extends Handler<
 		const consulta = await this.consultarCredito.execute({ cpf: input.cpf, consentimento: true }, ctx)
 
 		return this.withTransaction(ctx, async tx => {
+			const corretorId = await this.corretorResponsavel(ctx, tx)
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
@@ -139,12 +144,9 @@ export class CadastrarCliente extends Handler<
 	 * valendo. Iniciar a jornada aqui deixaria o cliente parado em `CPF_INFORMADO` sem ninguém para
 	 * tirá-lo de lá, e o "Abrir lead" recusaria com `JORNADA_NAO_BLOQUEADA`.
 	 */
-	private cadastrarSemConsulta(
-		input: this['input'],
-		corretorId: string,
-		ctx: ExecutionContext,
-	): Promise<this['output']> {
+	private cadastrarSemConsulta(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
+			const corretorId = await this.corretorResponsavel(ctx, tx)
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
@@ -182,8 +184,15 @@ export class CadastrarCliente extends Handler<
 		return new BaseError<ApplicationErrors>('CLIENTE_FORA_DA_CARTEIRA')
 	}
 
-	/** A14 é só do corretor (spec hub-sem-admin): o cliente nasce na carteira de quem cadastra. */
-	private corretorResponsavel(ctx: ExecutionContext): string {
-		return ctx.usuario!.id
+	/**
+	 * O corretor cadastra na própria carteira. O Dono não tem carteira: o cliente vai para quem o
+	 * `EscolherCorretor` sortear, dentro da transação do cadastro, que trava o escolhido contra uma
+	 * saída simultânea.
+	 */
+	private async corretorResponsavel(ctx: ExecutionContext, tx: Transaction): Promise<string> {
+		if (ctx.usuario!.papel === Papel.CORRETOR) return ctx.usuario!.id
+		const { corretorId } = await this.escolherCorretor.execute({}, { ...ctx, tx })
+		if (!corretorId) throw new BaseError<ApplicationErrors>('SEM_CORRETOR_ATIVO')
+		return corretorId
 	}
 }

@@ -36,9 +36,10 @@ export class AvancarEtapaBancaria extends Handler<typeof Input, typeof Output> {
 				contexto,
 				true,
 			)
-			if (p.etapa !== EtapaProcesso.DOCUMENTACAO_ENVIADA)
-				throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA')
-			p.avancar(EtapaProcesso.EM_ANALISE)
+			// Enviado entra em análise; não conforme, corrigido e reenviado, volta a ela.
+			if (p.etapa === EtapaProcesso.DOCUMENTACAO_ENVIADA) p.avancar(EtapaProcesso.EM_ANALISE)
+			else if (p.etapa === EtapaProcesso.INCONFORME) p.reenviar()
+			else throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: p.etapa })
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',

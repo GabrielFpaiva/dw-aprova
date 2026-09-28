@@ -56,7 +56,8 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 	retornos: z.array(
 		z.object({
 			id: z.string(),
-			tipo: z.enum(['EXIGENCIA', 'APROVACAO', 'RECUSA', 'CONTRATO_EMITIDO']),
+			tipo: z.enum(['CONFORMIDADE', 'INCONFORMIDADE']),
+			abrePendencia: z.boolean(),
 			descricao: z.string(),
 			recebidoEm: z.date(),
 			resolvidoEm: z.date().nullable(),

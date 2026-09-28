@@ -25,9 +25,8 @@ const ROTULO_SOLICITACAO: Record<string, string> = {
 }
 
 const TITULO_DO_RETORNO: Record<string, string> = {
-	APROVACAO: 'Financiamento aprovado',
-	RECUSA: 'Financiamento recusado',
-	CONTRATO_EMITIDO: 'Contrato emitido',
+	CONFORMIDADE: 'Em conformidade',
+	INCONFORMIDADE: 'Não está em conformidade',
 }
 
 /** Tipo que ainda não tem rótulo aparece como veio — melhor que sumir da frase. */
@@ -40,18 +39,18 @@ export function rotuloSolicitacao(tipo: string): string {
 }
 
 export function tituloDoRetorno(tipoRetorno: string): string {
-	return TITULO_DO_RETORNO[tipoRetorno] ?? 'Retorno da Caixa'
+	return TITULO_DO_RETORNO[tipoRetorno] ?? 'Conformidade do financiamento'
 }
 
-/** A etapa do processo como a `G02` escreve: "em análise na Caixa desde 23/08". */
+/** A etapa do processo como a `G02` escreve: "em análise desde 23/08". */
 const ETAPA_DO_PROCESSO: Record<string, string> = {
 	DOCUMENTOS_RECEBIDOS: 'com documentos recebidos',
 	SIMULACAO: 'em simulação',
-	DOCUMENTACAO_ENVIADA: 'com documentação enviada à Caixa',
-	EM_ANALISE: 'em análise na Caixa',
-	PENDENCIA: 'com pendência',
-	APROVADO: 'aprovado',
-	CONTRATO_EMITIDO: 'com contrato emitido',
+	AGUARDANDO_ASSINATURA: 'aguardando assinatura',
+	DOCUMENTACAO_ENVIADA: 'com documentação enviada',
+	EM_ANALISE: 'em análise',
+	INCONFORME: 'não está em conformidade',
+	CONFORME: 'em conformidade',
 }
 
 export function etapaDoProcesso(etapa: string): string {

@@ -33,7 +33,7 @@ export interface DisponibilidadeProps {
 	perfilRotulo?: string
 	processosAtivos: { valor: number; detalhe: string }
 	concluidosNoMes: { valor: number; detalhe: string }
-	/** "19 dias", da análise ao retorno da Caixa. */
+	/** "19 dias", da análise à conformidade. */
 	tempoMedio: { valor: string; detalhe: string }
 	disponivel: boolean
 	/**

@@ -15,7 +15,7 @@ export const Padrao: StoryObj<typeof RegistrarRetorno> = {
 		subtitulo: 'Ana Paula Santos · processo 2026-0841 · em análise desde 23/08',
 		corretora: 'Marina Souza',
 		protocolo: '2026-0841',
-		tipo: 'EXIGENCIA',
+		tipo: 'INCONFORMIDADE',
 		data: '03/09/2026',
 		descricao: 'Comprovante de renda mais recente, dos últimos 90 dias. Prazo de resposta até 08/09.',
 	},

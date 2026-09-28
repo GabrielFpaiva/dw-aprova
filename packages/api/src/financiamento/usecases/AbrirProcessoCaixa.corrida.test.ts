@@ -16,6 +16,7 @@ import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } 
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	RegistrarAceiteDaSimulacao,
 	RegistrarContratoAssinado,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
@@ -35,15 +36,19 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			.execute({ negociacaoId: env.n.id.value }, correspondente)
 	const processos = () => env.bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository)
 	const retornos = () => env.bed.resolve<RetornoCaixaRepository>(RetornoCaixaRepository)
-	const retorno = (id: string, tipo: string) =>
+	const retorno = (id: string, tipo: string, abrePendencia = false) =>
 		env.bed
 			.resolve<RegistrarRetorno>(RegistrarRetorno)
-			.execute({ id, tipo, descricao: 'Resposta Caixa', recebidoEm: new Date() }, correspondente)
+			.execute(
+				{ id, tipo, abrePendencia, descricao: 'Resposta Caixa', recebidoEm: new Date() },
+				correspondente,
+			)
 	const analisar = async () => {
 		const { id } = await abrir()
 		await env.bed
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
+		await env.bed.resolve<RegistrarAceiteDaSimulacao>(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
 		await env.bed
 			.resolve<RegistrarEnvioACaixa>(RegistrarEnvioACaixa)
 			.execute({ id, protocolo: 'protocolo-' + id, enviadoEm: new Date() }, correspondente)
@@ -106,16 +111,16 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 	/** Decisão 9 da spec `2026-09-23-hub-sem-admin-design.md`: quem registra é o corretor, na carteira dele. */
 	it('o corretor assina o contrato e reserva a unidade pela regra comercial', async () => {
 		const id = await analisar()
-		await retorno(id, 'APROVACAO')
-		await retorno(id, 'CONTRATO_EMITIDO')
+		await retorno(id, 'CONFORMIDADE')
 		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor)
-		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_ASSINADO)
+		// A assinatura é comercial: o processo fica em CONFORME, a negociação é que avança.
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
 		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.RESERVADA)
 		expect((await eventosDe('registrar_contrato_assinado'))[0]).toMatchObject({
 			entidadeId: id,
 			clienteId: env.n.clienteId.value,
-			dados: { etapa: EtapaProcesso.CONTRATO_ASSINADO },
+			dados: { etapa: EtapaProcesso.CONFORME },
 		})
 		// A negociação empurrada pelo contrato fica registrada como ela mesma, na mesma transação.
 		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
@@ -125,8 +130,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 	})
 	it('o corretor de outra carteira não registra o contrato', async () => {
 		const id = await analisar()
-		await retorno(id, 'APROVACAO')
-		await retorno(id, 'CONTRATO_EMITIDO')
+		await retorno(id, 'CONFORMIDADE')
 		const estranho = { usuario: { ...corretor.usuario, id: crypto.randomUUID() } }
 
 		const erro = await erroDe(
@@ -134,13 +138,12 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		)
 
 		expect(erro.message).toContain('PROCESSO_NAO_ENCONTRADO')
-		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 	})
 	it('falha ao reservar reverte processo e negociação', async () => {
 		const id = await analisar()
-		await retorno(id, 'APROVACAO')
-		await retorno(id, 'CONTRATO_EMITIDO')
+		await retorno(id, 'CONFORMIDADE')
 		const u = (await env.us.findById(env.n.unidadeId.value))!
 		u.reservar()
 		await env.us.save(u)
@@ -153,7 +156,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 				)
 			).message,
 		).toContain('TRANSICAO_DE_UNIDADE_INVALIDA')
-		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONTRATO_EMITIDO)
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		// Nem o contrato nem a etapa ficam na auditoria: caíram junto com a ação.
 		expect(await eventosDe('registrar_contrato_assinado')).toHaveLength(0)
@@ -164,7 +167,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 	})
 	it('retorno inválido não grava o filho; falha após INSERT reverte filho e raiz', async () => {
 		const { id } = await abrir()
-		expect((await erroDe(retorno(id, 'APROVACAO'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
 		const ps = processos()
 		const original = ps.salvar.bind(ps)
@@ -189,9 +192,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		)
 		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
 	})
-	it('duas resoluções da mesma exigência não sobrescrevem autor e data', async () => {
+	it('duas resoluções da mesma correção não sobrescrevem autor e data', async () => {
 		const id = await analisar()
-		const r = await retorno(id, 'EXIGENCIA')
+		const r = await retorno(id, 'INCONFORMIDADE', true)
 		const resolver = env.bed.resolve<ResolverPendencia>(ResolverPendencia)
 		const results = await Promise.allSettled([
 			resolver.execute({ id, retornoId: r.id }, correspondente),
@@ -203,9 +206,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		)
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
 	})
-	it('exigências simultâneas não se perdem, nem resoluções diferentes deixam PENDENCIA vazia', async () => {
+	it('inconformidades simultâneas não se perdem, nem resoluções diferentes deixam INCONFORME vazio', async () => {
 		const id = await analisar()
-		const rs = await Promise.all([retorno(id, 'EXIGENCIA'), retorno(id, 'EXIGENCIA')])
+		const rs = await Promise.all([retorno(id, 'INCONFORMIDADE', true), retorno(id, 'INCONFORMIDADE', true)])
 		const resolver = env.bed.resolve<ResolverPendencia>(ResolverPendencia)
 		await Promise.all(rs.map(r => resolver.execute({ id, retornoId: r.id }, correspondente)))
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.EM_ANALISE)
@@ -213,11 +216,10 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(rows).toHaveLength(2)
 		expect(rows.every(r => r.resolvidoEm !== null)).toBe(true)
 	})
-	it('recusa preserva o bloqueio e permite abrir outra tentativa', async () => {
+	it('em conformidade preserva o bloqueio da unidade até o contrato', async () => {
 		const id = await analisar()
-		await retorno(id, 'RECUSA')
-		const segunda = await abrir()
-		expect(segunda.id).not.toBe(id)
+		await retorno(id, 'CONFORMIDADE')
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 	})

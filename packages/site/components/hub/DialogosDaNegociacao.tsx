@@ -181,7 +181,7 @@ export function CancelarNegociacao(props: ComMotivo) {
 				tom: 'danger',
 				icone: TriangleAlert,
 				texto:
-					'A unidade volta a ficar disponível. Se houver processo aberto na Caixa, ele é encerrado e o correspondente é avisado.',
+					'A unidade volta a ficar disponível. Se houver processo de financiamento aberto, ele é encerrado e o correspondente é avisado.',
 			}}
 			acao={{
 				rotulo: 'Cancelar negociação',

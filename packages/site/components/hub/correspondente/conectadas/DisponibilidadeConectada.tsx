@@ -105,7 +105,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 				detalhe:
 					d.tempoMedioDeAnaliseDias === null
 						? 'nenhum processo saiu da análise ainda'
-						: 'da análise ao retorno da Caixa',
+						: 'da análise à conformidade',
 			}}
 			disponivel={d.disponivel}
 			avisarPorEmail={avisarPorEmail}

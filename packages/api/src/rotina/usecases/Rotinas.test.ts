@@ -139,7 +139,7 @@ describe('rotinas periódicas', () => {
 			const [aviso] = await notificacoesDo('PROCESSO_PARADO')
 			expect(aviso?.destinatarioId).toBe(CORRESPONDENTE_ID)
 			expect(aviso?.titulo).toBe('Processo parado há 20 dias')
-			expect(aviso?.descricao).toMatch(/^Ana Paula Santos · em análise na Caixa desde \d{2}\/\d{2}$/)
+			expect(aviso?.descricao).toMatch(/^Ana Paula Santos · em análise desde \d{2}\/\d{2}$/)
 			const [sinal] = await eventosDe('sinalizar_processo_parado')
 			expect(sinal?.autorTipo).toBe('SISTEMA')
 		})
@@ -160,7 +160,7 @@ describe('rotinas periódicas', () => {
 		it('processo encerrado não avisa', async () => {
 			await db
 				.update(processoCaixa)
-				.set({ etapa: 'CONTRATO_ASSINADO', encerradoEm: new Date() })
+				.set({ etapa: 'CONFORME', encerradoEm: new Date() })
 				.where(eq(processoCaixa.id, processoId))
 
 			expect((await diaria.execute({}, sistema)).processosParados).toBe(0)

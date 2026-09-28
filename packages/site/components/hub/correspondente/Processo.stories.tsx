@@ -20,13 +20,7 @@ export const Padrao: StoryObj<typeof Processo> = {
 				'Reserva do Vale · T2 · 704  ·  corretora Marina Souza  ·  contato com o cliente é sempre por ela',
 		},
 		// O pen desenha as quatro ações e o "Avançar etapa" ligado; a API só liga o que a etapa admite.
-		acoes: [
-			'REGISTRAR_RETORNO',
-			'CADASTRAR_SIMULACAO',
-			'CRIAR_PENDENCIA',
-			'REGISTRAR_ENVIO',
-			'AVANCAR_ETAPA',
-		],
+		acoes: ['REGISTRAR_CONFORMIDADE', 'CADASTRAR_SIMULACAO', 'REENVIAR', 'REGISTRAR_ENVIO', 'AVANCAR_ETAPA'],
 		contagem: { documentos: 9, simulacoes: 2, retornos: 3 },
 		abaAtiva: 'ETAPAS',
 		etapas: [
@@ -46,13 +40,13 @@ export const Padrao: StoryObj<typeof Processo> = {
 		retornos: [
 			{
 				id: '1',
-				tipo: 'APROVACAO',
+				tipo: 'CONFORMIDADE',
 				titulo: 'Documentação recebida pela Caixa',
 				detalhe: '23/08 · protocolo confirmado',
 			},
 			{
 				id: '2',
-				tipo: 'EXIGENCIA',
+				tipo: 'INCONFORMIDADE',
 				titulo: 'Exigência de renda atualizada',
 				detalhe: '14/08 · resolvida em 19/08',
 			},

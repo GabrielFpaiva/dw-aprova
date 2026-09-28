@@ -58,9 +58,10 @@ const CARTEIRA = sql`
 			n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
 			p.etapa as processo_etapa
 		from negociacao n
-		left join processo_caixa p on p.negociacao_id = n.id and p.encerrado_em is null
+		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
+		left join processo_caixa p on p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
 		where n.etapa <> 'CANCELADA'
-		order by n.cliente_id, n.created_at desc
+		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
 	int as (
 		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
@@ -81,7 +82,8 @@ const CARTEIRA = sql`
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
-				when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA'
+				when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
+				when neg.processo_etapa = 'CONFORME' then 'CONFORME'
 				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
 				when neg.etapa is not null then 'NEGOCIACAO_INICIADA'
 				when int.estado = 'UNIDADE_ESCOLHIDA' then 'UNIDADE_ESCOLHIDA'
@@ -141,7 +143,7 @@ const NEGOCIACOES = sql`
 				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo in ('TROCA_DE_UNIDADE', 'CANCELAMENTO')
 				limit 1) as pedido,
 			(select p.etapa from processo_caixa p
-				where p.negociacao_id = n.id and p.encerrado_em is null
+				where p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
 				order by p.criado_em desc limit 1) as processo_etapa
 		from negociacao n
 	)
@@ -160,8 +162,10 @@ const LINHA_DA_NEGOCIACAO = sql`
 			when neg.etapa = 'CANCELADA' then 'CANCELADA'
 			when neg.etapa = 'IMOVEL_ENTREGUE' then 'ENTREGUE'
 			when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
-			when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA_CAIXA'
-			when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO_CAIXA'
+			when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
+			when neg.processo_etapa = 'CONFORME' then 'CONFORME'
+			when neg.processo_etapa = 'AGUARDANDO_ASSINATURA' then 'AGUARDANDO_ASSINATURA'
+			when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO'
 			when neg.processo_etapa = 'DOCUMENTOS_RECEBIDOS' then 'DOCUMENTOS'
 			when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
 			else 'INICIADA'
@@ -188,18 +192,16 @@ type LinhaNegociacao = {
 /** `db.execute` cru devolve timestamp como texto; o builder do Drizzle devolveria Date. */
 const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
 
-/** O complemento que a jornada dá a cada etapa do processo Caixa. */
+/** O complemento que a jornada dá a cada etapa do processo de financiamento. */
 const TEXTO_DA_ETAPA_BANCARIA: Record<string, string> = {
 	DOCUMENTOS_RECEBIDOS: 'documentos recebidos',
-	SIMULACAO: 'simulação na Caixa',
-	DOCUMENTACAO_ENVIADA: 'enviado à Caixa',
-	EM_ANALISE: 'em análise na Caixa',
-	PENDENCIA: 'pendência na Caixa',
-	APROVADO: 'aprovado pela Caixa',
-	CONTRATO_EMITIDO: 'contrato emitido',
-	CONTRATO_ASSINADO: 'contrato assinado',
-	RECUSADO: 'recusado pela Caixa',
-	DESISTENCIA: 'encerrado por desistência',
+	SIMULACAO: 'simulação',
+	AGUARDANDO_ASSINATURA: 'aguardando assinatura',
+	DOCUMENTACAO_ENVIADA: 'documentação enviada',
+	EM_ANALISE: 'em análise',
+	INCONFORME: 'não está em conformidade',
+	CONFORME: 'em conformidade',
+	CANCELADO: 'cancelado',
 }
 
 const paraNegociacao = (l: LinhaNegociacao): NegociacaoNaListaLida => ({
@@ -544,13 +546,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					coalesce(round(avg(extract(epoch from (${agora}::timestamptz - p.atualizado_em)) / 86400)
 						filter (where p.etapa = 'EM_ANALISE')), 0)::int as "diasMediosEmAnalise",
 					(select count(*) from retorno_caixa r join processo_caixa q on q.id = r.processo_id
-						where r.resolvido_em is null and q.encerrado_em is null
-						and ${dele(sql`q.negociacao_id`)})::int as "retornosSemResolucao",
+						where r.abre_pendencia and r.resolvido_em is null and q.encerrado_em is null
+						and ${dele(sql`q.negociacao_id`)})::int as "pendenciasAbertas",
 					(select count(distinct entidade_id) from evento_auditoria
-						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'APROVADO'
-						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "aprovadosNoMes",
+						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONFORME'
+						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "conformesNoMes",
 					(select count(distinct entidade_id) from evento_auditoria
-						where entidade = 'processo_caixa' and dados ->> 'etapa' = 'CONTRATO_EMITIDO'
+						where entidade = 'processo_caixa' and acao = 'registrar_contrato_assinado'
 						and em >= ${mes.inicio} and em < ${mes.fim} ${eventoDele})::int as "contratosNoMes"
 				from processo_caixa p
 				where p.encerrado_em is null and ${dele(sql`p.negociacao_id`)}
@@ -591,9 +593,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			indicadores: {
 				abertos: n.TODOS ?? 0,
 				diasMediosEmAnalise: n.diasMediosEmAnalise ?? 0,
-				emPendencia: n.PENDENCIA ?? 0,
-				retornosSemResolucao: n.retornosSemResolucao ?? 0,
-				aprovadosNoMes: n.aprovadosNoMes ?? 0,
+				emPendencia: n.INCONFORME ?? 0,
+				pendenciasAbertas: n.pendenciasAbertas ?? 0,
+				conformesNoMes: n.conformesNoMes ?? 0,
 				contratosNoMes: n.contratosNoMes ?? 0,
 			},
 			contagem: {

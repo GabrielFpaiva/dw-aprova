@@ -144,7 +144,7 @@ export const PENDENCIAS = {
 	'historico-do-processo': {
 		titulo: 'Histórico do processo',
 		telas: ['C02'],
-		falta: 'A aba "Histórico" do processo na Caixa.',
+		falta: 'A aba "Histórico" do processo de financiamento.',
 		task: null,
 	},
 	'redistribuir-carteira-pela-linha': {
@@ -175,12 +175,6 @@ export const PENDENCIAS = {
 		titulo: 'Abas da negociação',
 		telas: ['B08'],
 		falta: 'O conteúdo das abas Documentos, Financiamento, Visitas e Histórico, e as contagens.',
-		task: null,
-	},
-	'registrar-interesse-pelo-hub': {
-		titulo: 'Registrar interesse pelo Hub',
-		telas: ['B14'],
-		falta: 'Registrar o interesse do cliente numa unidade pelo Hub; hoje só pelo app.',
 		task: null,
 	},
 } as const satisfies Record<string, Pendencia>

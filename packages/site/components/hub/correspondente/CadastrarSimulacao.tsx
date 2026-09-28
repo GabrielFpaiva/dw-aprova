@@ -113,7 +113,7 @@ export interface CadastrarSimulacaoProps {
 }
 
 const ABAS: { id: AbaDaSimulacao; rotulo: string }[] = [
-	{ id: 'ANEXO', rotulo: 'Anexar PDF da Caixa' },
+	{ id: 'ANEXO', rotulo: 'Anexar PDF da simulação' },
 	{ id: 'DADOS', rotulo: 'Dados da simulação' },
 ]
 
@@ -177,7 +177,7 @@ export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
 function Anexo(props: CadastrarSimulacaoProps) {
 	const { anexo } = props
 	return (
-		<Painel titulo="Anexar PDF da Caixa" subtitulo="O PDF que o simulador gerou">
+		<Painel titulo="Anexar PDF da simulação" subtitulo="O PDF que o simulador gerou">
 			<div className="dwhub-anexo-novo">
 				<label className="dwhub-area-envio" data-slot="area-envio">
 					<input
@@ -210,7 +210,8 @@ function Anexo(props: CadastrarSimulacaoProps) {
 					</p>
 				) : null}
 				<p className="dwhub-nota">
-					<Eye size={18} />O cliente da simulação é o deste processo. O PDF da Caixa não traz nome nem CPF.
+					<Eye size={18} />O cliente da simulação é o deste processo. O PDF do simulador não traz nome nem
+					CPF.
 				</p>
 			</div>
 		</Painel>
@@ -247,7 +248,7 @@ function Dados(props: CadastrarSimulacaoProps) {
 	const doPdf = (chave: string) => (props.doPdf.has(chave) ? 'do PDF' : undefined)
 	return (
 		<>
-			<Painel titulo="Resultado da simulação" subtitulo="Valores conforme o simulador da Caixa">
+			<Painel titulo="Resultado da simulação" subtitulo="Valores conforme o simulador do banco">
 				<Secao {...props} secao="RESULTADO" />
 			</Painel>
 			<Painel titulo="Proponentes" subtitulo="Nascimento, renda e participação de cada um">

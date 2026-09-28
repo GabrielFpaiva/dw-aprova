@@ -22,11 +22,7 @@ describe('financiamento · constraints no Postgres', () => {
 		const novo = () => ({ ...p.toProps(), id: crypto.randomUUID() })
 		const { error } = await tryCatchAsync(() => db.insert(processoCaixa).values(novo()))
 		expect(ehViolacaoDeUnicidade(error, 'processo_caixa_negociacao_vivo_unico')).toBe(true)
-		for (const etapa of [
-			EtapaProcesso.RECUSADO,
-			EtapaProcesso.CONTRATO_ASSINADO,
-			EtapaProcesso.DESISTENCIA,
-		]) {
+		for (const etapa of [EtapaProcesso.CANCELADO, EtapaProcesso.CONFORME, EtapaProcesso.CANCELADO]) {
 			await db.update(processoCaixa).set({ etapa, encerradoEm: new Date() })
 			await db.insert(processoCaixa).values(novo())
 		}
@@ -35,7 +31,7 @@ describe('financiamento · constraints no Postgres', () => {
 		const { error } = await tryCatchAsync(() =>
 			db
 				.update(processoCaixa)
-				.set({ etapa: EtapaProcesso.DESISTENCIA })
+				.set({ etapa: EtapaProcesso.CANCELADO })
 				.where(eq(processoCaixa.id, p.id.value)),
 		)
 		expect((error as { cause: { constraint: string } }).cause.constraint).toBe(
@@ -45,7 +41,7 @@ describe('financiamento · constraints no Postgres', () => {
 	it('o protocolo não pode se repetir nem em processos encerrados; nulos podem', async () => {
 		await db
 			.update(processoCaixa)
-			.set({ etapa: EtapaProcesso.RECUSADO, encerradoEm: new Date(), protocolo: 'CAIXA-123' })
+			.set({ etapa: EtapaProcesso.CANCELADO, encerradoEm: new Date(), protocolo: 'CAIXA-123' })
 			.where(eq(processoCaixa.id, p.id.value))
 		const { error } = await tryCatchAsync(() =>
 			db.insert(processoCaixa).values({ ...p.toProps(), id: crypto.randomUUID(), protocolo: 'CAIXA-123' }),
@@ -53,13 +49,14 @@ describe('financiamento · constraints no Postgres', () => {
 		expect(ehViolacaoDeUnicidade(error, 'processo_caixa_protocolo_unico')).toBe(true)
 		await db.insert(processoCaixa).values({ ...p.toProps(), id: crypto.randomUUID() })
 	})
-	for (const tipo of ['APROVACAO', 'RECUSA', 'CONTRATO_EMITIDO'] as const)
-		it(`check impede resolução de ${tipo}`, async () => {
+	for (const tipo of ['CONFORMIDADE', 'INCONFORMIDADE'] as const)
+		it(`check impede resolução de ${tipo} sem pendência`, async () => {
 			const { error } = await tryCatchAsync(() =>
 				db.insert(retornoCaixa).values({
 					id: crypto.randomUUID(),
 					processoId: p.id.value,
 					tipo,
+					abrePendencia: false,
 					descricao: 'Resposta',
 					recebidoEm: new Date(),
 					registradoPor: correspondente.usuario.id,
@@ -77,7 +74,8 @@ describe('financiamento · constraints no Postgres', () => {
 				db.insert(retornoCaixa).values({
 					id: crypto.randomUUID(),
 					processoId: p.id.value,
-					tipo: 'EXIGENCIA',
+					tipo: 'INCONFORMIDADE',
+					abrePendencia: true,
 					descricao: 'Resposta',
 					recebidoEm: new Date(),
 					registradoPor: correspondente.usuario.id,

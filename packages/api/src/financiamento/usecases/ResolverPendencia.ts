@@ -6,7 +6,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { EtapaProcesso, TipoRetorno } from '../enums'
+import { EtapaProcesso } from '../enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository, RetornoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
@@ -44,12 +44,9 @@ export class ResolverPendencia extends Handler<typeof Input, typeof Output> {
 			r.resolver(ctx.usuario!.id)
 			await this.retornos.marcarResolvido(r, tx)
 			const outras = retornos.some(
-				outro =>
-					outro.id.value !== r.id.value &&
-					outro.toProps().tipo === TipoRetorno.EXIGENCIA &&
-					!outro.resolvidoEm,
+				outro => outro.id.value !== r.id.value && outro.abrePendencia && !outro.resolvidoEm,
 			)
-			if (!outras && p.etapa === EtapaProcesso.PENDENCIA) p.avancar(EtapaProcesso.EM_ANALISE)
+			if (!outras && p.etapa === EtapaProcesso.INCONFORME) p.reenviar()
 			else p.atualizar()
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {

@@ -24,20 +24,18 @@ import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
 
 /** O que o processo admite agora — a API decide, a tela só mostra (ver a spec da C02). */
 export type AcaoDoProcesso =
-	| 'REGISTRAR_RETORNO'
+	| 'REGISTRAR_CONFORMIDADE'
 	| 'CADASTRAR_SIMULACAO'
-	| 'CRIAR_PENDENCIA'
 	| 'REGISTRAR_ENVIO'
 	| 'AVANCAR_ETAPA'
+	| 'REENVIAR'
 
-/** `TipoRetorno` da API. */
-export type TipoRetorno = 'EXIGENCIA' | 'APROVACAO' | 'RECUSA' | 'CONTRATO_EMITIDO'
+/** `TipoRetorno` da API: em conformidade ou não. */
+export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
 
 const RETORNO: Record<TipoRetorno, { icone: LucideIcon; tom: 'green' | 'warn' | 'danger' }> = {
-	EXIGENCIA: { icone: TriangleAlert, tom: 'warn' },
-	APROVACAO: { icone: Check, tom: 'green' },
-	RECUSA: { icone: X, tom: 'danger' },
-	CONTRATO_EMITIDO: { icone: FileCheck, tom: 'green' },
+	CONFORMIDADE: { icone: Check, tom: 'green' },
+	INCONFORMIDADE: { icone: TriangleAlert, tom: 'danger' },
 }
 
 export type AbaDoProcesso = 'ETAPAS' | 'DOCUMENTOS' | 'SIMULACOES' | 'RETORNOS' | 'HISTORICO'
@@ -65,12 +63,12 @@ export interface ProcessoProps {
 	simulacoes: SimulacaoNaLista[]
 	/** Para onde cada ação leva; a que não é navegação (envio, avançar) chega por `aoAgir`. */
 	hrefs: { retorno: string; simulacao: string; pendencia: string }
-	aoAgir?: (acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA') => void
+	aoAgir?: (acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') => void
 }
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
 
-/** C02 · Correspondente — processo Caixa (D9JHcC). */
+/** C02 · Correspondente — processo de financiamento (D9JHcC). */
 export function Processo(props: ProcessoProps) {
 	const { processo, contagem } = props
 	const ir = (href: string) => () => {
@@ -85,7 +83,7 @@ export function Processo(props: ProcessoProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: { rotulo: 'Registrar retorno', icone: Landmark, aoClicar: ir(props.hrefs.retorno) },
+				acao: { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: ir(props.hrefs.retorno) },
 			}}
 		>
 			<CabecalhoEntidade
@@ -97,18 +95,18 @@ export function Processo(props: ProcessoProps) {
 				<Botao
 					variante="secundario"
 					icone={TriangleAlert}
-					desabilitado={!pode(props, 'CRIAR_PENDENCIA')}
+					desabilitado={!pode(props, 'REGISTRAR_CONFORMIDADE')}
 					aoClicar={ir(props.hrefs.pendencia)}
 				>
-					Criar pendência
+					Pedir correção ao corretor
 				</Botao>
 				<Botao
 					variante="primario"
 					icone={CircleArrowRight}
-					desabilitado={!pode(props, 'AVANCAR_ETAPA')}
-					aoClicar={() => props.aoAgir?.('AVANCAR_ETAPA')}
+					desabilitado={!pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR')}
+					aoClicar={() => props.aoAgir?.(pode(props, 'REENVIAR') ? 'REENVIAR' : 'AVANCAR_ETAPA')}
 				>
-					Avançar etapa
+					{pode(props, 'REENVIAR') ? 'Reenviar para análise' : 'Avançar etapa'}
 				</Botao>
 			</CabecalhoEntidade>
 			<Abas
@@ -118,7 +116,7 @@ export function Processo(props: ProcessoProps) {
 					{ id: 'ETAPAS', rotulo: 'Etapas' },
 					{ id: 'DOCUMENTOS', rotulo: 'Documentos', contagem: contagem.documentos },
 					{ id: 'SIMULACOES', rotulo: 'Simulações', contagem: contagem.simulacoes },
-					{ id: 'RETORNOS', rotulo: 'Retornos da Caixa', contagem: contagem.retornos },
+					{ id: 'RETORNOS', rotulo: 'Conformidade', contagem: contagem.retornos },
 					{ id: 'HISTORICO', rotulo: 'Histórico' },
 				]}
 			/>
@@ -127,9 +125,18 @@ export function Processo(props: ProcessoProps) {
 					<>
 						<Painel titulo="O que fazer agora">
 							<div className="dwhub-acoes-empilhadas">
-								{pode(props, 'REGISTRAR_RETORNO') ? (
+								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
 									<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>
-										Registrar retorno da Caixa
+										Registrar conformidade
+									</Botao>
+								) : null}
+								{pode(props, 'REENVIAR') ? (
+									<Botao
+										variante="secundario"
+										icone={CircleArrowRight}
+										aoClicar={() => props.aoAgir?.('REENVIAR')}
+									>
+										Corrigido: reenviar para análise
 									</Botao>
 								) : null}
 								{pode(props, 'CADASTRAR_SIMULACAO') ? (
@@ -137,9 +144,9 @@ export function Processo(props: ProcessoProps) {
 										Cadastrar nova simulação
 									</Botao>
 								) : null}
-								{pode(props, 'CRIAR_PENDENCIA') ? (
+								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
 									<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
-										Criar pendência para o corretor
+										Pedir correção ao corretor
 									</Botao>
 								) : null}
 								{pode(props, 'REGISTRAR_ENVIO') ? (
@@ -152,11 +159,13 @@ export function Processo(props: ProcessoProps) {
 									</Botao>
 								) : null}
 								{props.acoes.length === 0 ? (
-									<p className="dwhub-vazio">Nada a fazer: o processo está com a Caixa ou encerrado.</p>
+									<p className="dwhub-vazio">
+										Nada a fazer agora: o processo espera o corretor, o banco ou já terminou.
+									</p>
 								) : null}
 							</div>
 						</Painel>
-						<Painel titulo="Últimos retornos" acao={{ rotulo: 'Ver todos', href: '?aba=RETORNOS' }}>
+						<Painel titulo="Conformidade" acao={{ rotulo: 'Ver todos', href: '?aba=RETORNOS' }}>
 							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
 						</Painel>
 					</>
@@ -169,7 +178,7 @@ export function Processo(props: ProcessoProps) {
 }
 
 function ListaRetornos({ retornos }: { retornos: ProcessoProps['retornos'] }) {
-	if (retornos.length === 0) return <p className="dwhub-vazio">Nenhum retorno registrado ainda.</p>
+	if (retornos.length === 0) return <p className="dwhub-vazio">Conformidade ainda não registrada.</p>
 	return (
 		<div className="dwhub-lista">
 			{retornos.map(r => {
@@ -206,7 +215,7 @@ function ConteudoDaAba(props: ProcessoProps) {
 			)
 		case 'RETORNOS':
 			return (
-				<Painel titulo="Retornos da Caixa" subtitulo="Mais recente primeiro">
+				<Painel titulo="Conformidade" subtitulo="Mais recente primeiro">
 					<ListaRetornos retornos={props.retornos} />
 				</Painel>
 			)
@@ -218,7 +227,7 @@ function ConteudoDaAba(props: ProcessoProps) {
 			)
 		default:
 			return (
-				<Painel titulo="Etapa bancária" subtitulo="Você registra aqui o que trocou com a Caixa fora do Hub">
+				<Painel titulo="Etapas" subtitulo="Você registra aqui o que trocou com o banco fora do Hub">
 					<LinhaDoTempo passos={props.etapas} />
 				</Painel>
 			)

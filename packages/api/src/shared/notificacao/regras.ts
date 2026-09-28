@@ -165,7 +165,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
  * O `alvo` é o cliente, não o documento: o corretor vê a correção na B09 (documentos do cliente) e
  * na B08, e não abre documento solto.
  *
- * O tipo é `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da exigência da Caixa em `retornoDaCaixa`: é
+ * O tipo é `PENDENCIA_DO_CORRESPONDENTE`, o mesmo da inconformidade em `retornoDaCaixa`: é
  * tarefa do corretor que veio do correspondente, e um tipo novo pediria migration de enum e uma
  * linha a mais na G04 para dizer a mesma coisa.
  */
@@ -197,12 +197,14 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 }
 
 /**
- * O retorno avisa o corretor da negociação. A exigência é a tarefa dele ("pendência do
- * correspondente") e gera só esse aviso — um evento, um aviso por pessoa. Corretor inativo passa
- * o aviso aos Donos.
+ * A conformidade avisa o corretor da negociação. "Não está em conformidade" só vira tarefa dele
+ * ("pendência do correspondente") quando o correspondente passa a correção a ele
+ * (`abrePendencia`); a que o correspondente resolve sozinho não avisa ninguém. Corretor inativo
+ * passa o aviso aos Donos.
  */
 const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
-	const { tipoRetorno } = evento.dados as { tipoRetorno: string }
+	const { tipoRetorno, abrePendencia } = evento.dados as { tipoRetorno: string; abrePendencia: boolean }
+	if (tipoRetorno === 'INCONFORMIDADE' && !abrePendencia) return null
 	const [linha] = await tx
 		.select({ corretorId: negociacao.corretorId, unidadeId: negociacao.unidadeId })
 		.from(processoCaixa)
@@ -212,11 +214,11 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 
 	const nome = await nomeDoCliente(evento.clienteId, tx)
 	const destinatarios = await responsavelOuDonos(linha.corretorId, tx)
-	if (tipoRetorno === 'EXIGENCIA') {
+	if (tipoRetorno === 'INCONFORMIDADE') {
 		return {
 			tipo: 'PENDENCIA_DO_CORRESPONDENTE',
-			titulo: 'Retorno da Caixa com exigência',
-			descricao: `${nome} · a Caixa pediu correção`,
+			titulo: 'Não está em conformidade',
+			descricao: `${nome} · o correspondente pediu correção`,
 			destinatarios,
 		}
 	}
@@ -313,7 +315,7 @@ const negociacaoCancelada: Regra = async (evento, autor, tx) => {
 		avisos.push({
 			tipo: 'NEGOCIACAO_CANCELADA',
 			titulo: 'Negociação cancelada',
-			descricao: `${nome} · processo na Caixa encerrado por desistência`,
+			descricao: `${nome} · processo de financiamento cancelado`,
 			destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
 			alvo: { entidade: 'processo_caixa', entidadeId: processoId },
 		})
@@ -466,7 +468,7 @@ const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
 	return {
 		tipo: 'AVISO_LGPD',
 		titulo: 'Dados do cliente corrigidos',
-		descricao: `${await nomeDoCliente(evento.clienteId, tx)}: ${listarCampos(campos)} corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)}: ${listarCampos(campos)} corrigidos a pedido do titular. Atualize no banco se já foram enviados.`,
 		destinatarios: avisados,
 		alvo: evento.clienteId ? { entidade: 'cliente', entidadeId: evento.clienteId } : undefined,
 	}

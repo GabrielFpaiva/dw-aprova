@@ -42,7 +42,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				unidade: 'Reserva do Vale · T3 · 1201',
 				protocolo: '2026-0798',
 				paradoHa: 'hoje',
-				situacao: 'PENDENCIA',
+				situacao: 'INCONFORME',
 				acao: 'ABRIR',
 			},
 			{
@@ -52,7 +52,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				protocolo: '2026-0841',
 				paradoHa: '11 d',
 				situacao: 'EM_ANALISE',
-				acao: 'REGISTRAR_RETORNO',
+				acao: 'REGISTRAR_CONFORMIDADE',
 			},
 			{
 				id: '5',
@@ -69,7 +69,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				unidade: 'Parque das Águas · T4 · 903',
 				protocolo: '2026-0712',
 				paradoHa: '1 d',
-				situacao: 'CONTRATO_EMITIDO',
+				situacao: 'AGUARDANDO_ASSINATURA',
 				acao: 'ABRIR',
 			},
 		],

@@ -46,7 +46,7 @@ const VAZIO: ValoresDoCadastro = {
 }
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */
-const COM_NEGOCIACAO: EtapaCliente[] = ['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'PENDENCIA']
+const COM_NEGOCIACAO: EtapaCliente[] = ['NEGOCIACAO_INICIADA', 'FINANCIAMENTO', 'INCONFORME', 'CONFORME']
 
 function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente {
 	const corretor = detalhe.responsaveis.find(r => r.papel === 'CORRETOR')?.nome
@@ -71,7 +71,7 @@ const irPara = (href: string) => {
  * B14 ligada à API: valida, cria com o consentimento, mostra o desfecho da consulta de crédito, trata
  * o CPF repetido e oferece o lead. O cliente nasce na carteira do corretor que cadastra.
  */
-export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
+export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: string; doDono?: boolean }) {
 	const [valores, setValores] = useState<ValoresDoCadastro>(VAZIO)
 	const [estado, setEstado] = useState<EstadoDoCadastro>({ tipo: 'formulario' })
 	const [erro, setErro] = useState<string>()
@@ -159,7 +159,9 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			setErro(
 				codigo === 'ENTRADA_INVALIDA'
 					? 'A API recusou algum campo. Confira os dados e tente de novo.'
-					: 'Não deu para criar o cliente agora. Nada foi salvo — tente de novo.',
+					: codigo === 'SEM_CORRETOR_ATIVO'
+						? 'Não há corretor ativo para receber o cliente. Ative um corretor na Equipe e tente de novo.'
+						: 'Não deu para criar o cliente agora. Nada foi salvo — tente de novo.',
 			)
 		}
 	}
@@ -195,6 +197,7 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<NovoCliente
 			iniciais={iniciais}
+			doDono={doDono}
 			valores={valores}
 			estado={estado}
 			erro={erro}
@@ -205,7 +208,10 @@ export function NovoClienteConectada({ iniciais }: { iniciais: string }) {
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
 			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
-			aoRegistrarInteresse={pendente('registrar-interesse-pelo-hub')}
+			// O corretor escolhe a unidade na B10; o Dono não opera o funil, e abre o cliente.
+			aoRegistrarInteresse={() =>
+				doDono ? irParaCliente(clienteId) : clienteId && irPara(`/dwhub/imoveis?cliente=${clienteId}`)
+			}
 			aoAbrirCliente={() => irParaCliente(clienteId)}
 			aoCadastrarOutro={cadastrarOutro}
 			aoNovoCliente={estado.tipo === 'criado' ? cadastrarOutro : undefined}

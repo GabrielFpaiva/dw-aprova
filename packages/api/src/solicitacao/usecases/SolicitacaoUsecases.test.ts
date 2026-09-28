@@ -332,11 +332,17 @@ describe('solicitacao · usecases', () => {
 			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeAtual)
 		})
 
-		it('processo recusado libera a troca de novo', async () => {
+		it('processo cancelado libera a troca de novo', async () => {
 			await avancarNegociacao(1)
 			const processo = ProcessoCaixa.criar({ negociacaoId, abertoPor: CORRETOR })
-			for (const etapa of ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'RECUSADO'] as const)
+			for (const etapa of [
+				'SIMULACAO',
+				'AGUARDANDO_ASSINATURA',
+				'DOCUMENTACAO_ENVIADA',
+				'EM_ANALISE',
+			] as const)
 				processo.avancar(EtapaProcesso[etapa])
+			processo.cancelar()
 			await processos.salvar(processo)
 
 			const { id } = await troca()

@@ -25,13 +25,21 @@ for (const mode of ['mock', 'integration'] as const)
 		afterEach(async () => env.bed.destroy())
 		/** A fila do corretor só olha processo parado em `PENDENCIA`; leva `p` até lá. */
 		const emPendencia = async () => {
-			for (const etapa of [E.SIMULACAO, E.DOCUMENTACAO_ENVIADA, E.EM_ANALISE, E.PENDENCIA]) p.avancar(etapa)
+			for (const etapa of [
+				E.SIMULACAO,
+				E.AGUARDANDO_ASSINATURA,
+				E.DOCUMENTACAO_ENVIADA,
+				E.EM_ANALISE,
+				E.INCONFORME,
+			])
+				p.avancar(etapa)
 			await ps.salvar(p)
 		}
-		const retorno = (tipo = TipoRetorno.EXIGENCIA, recebidoEm = new Date()) =>
+		const retorno = (tipo = TipoRetorno.INCONFORMIDADE, recebidoEm = new Date()) =>
 			RetornoCaixa.criar({
 				processoId: p.id.value,
 				tipo,
+				abrePendencia: tipo === TipoRetorno.INCONFORMIDADE,
 				descricao: 'Resposta Caixa',
 				recebidoEm,
 				registradoPor: correspondente.usuario.id,
@@ -58,18 +66,20 @@ for (const mode of ['mock', 'integration'] as const)
 			const novo = ProcessoCaixa.criar({ negociacaoId: env.n.id.value, abertoPor: correspondente.usuario.id })
 			expect((await erroDe(ps.salvar(novo))).message).toContain('PROCESSO_JA_ABERTO')
 			p.registrarSimulacao()
+			p.registrarAceite()
 			p.registrarEnvio('protocolo-unico', new Date())
 			p.avancar(E.EM_ANALISE)
-			p.avancar(E.RECUSADO)
+			p.avancar(E.CONFORME)
 			await ps.salvar(p)
 			expect(await ps.findVivoDaNegociacao(env.n.id.value)).toBeNull()
-			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.etapa).toBe(E.RECUSADO)
+			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.etapa).toBe(E.CONFORME)
 			await ps.salvar(novo)
 			novo.registrarSimulacao()
+			novo.registrarAceite()
 			novo.registrarEnvio('protocolo-unico', new Date())
 			expect((await erroDe(ps.salvar(novo))).message).toContain('PROTOCOLO_JA_USADO')
 			expect(await ps.listar({}, PAGINA_INTEIRA)).toHaveLength(1)
-			expect(await ps.listar({ etapa: E.RECUSADO }, PAGINA_INTEIRA)).toHaveLength(1)
+			expect(await ps.listar({ etapa: E.CONFORME }, PAGINA_INTEIRA)).toHaveLength(1)
 			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.id.value).toBe(novo.id.value)
 		})
 		it('não mostra processo de negociação cancelada ao app', async () => {
@@ -156,8 +166,8 @@ for (const mode of ['mock', 'integration'] as const)
 		})
 		it('retornos em ordem, pendências por corretor, resolução sem mudar o histórico', async () => {
 			await emPendencia()
-			const a = retorno(TipoRetorno.EXIGENCIA, new Date('2026-09-01'))
-			const b = retorno(TipoRetorno.APROVACAO, new Date('2026-09-02'))
+			const a = retorno(TipoRetorno.INCONFORMIDADE, new Date('2026-09-01'))
+			const b = retorno(TipoRetorno.CONFORMIDADE, new Date('2026-09-02'))
 			await rs.anexar(b)
 			await rs.anexar(a)
 			expect((await rs.listarDoProcesso(p.id.value)).map(r => r.id.value)).toEqual([a.id.value, b.id.value])
@@ -175,8 +185,8 @@ for (const mode of ['mock', 'integration'] as const)
 			expect(await erroDe(rs.anexar(b))).toBeInstanceOf(Error)
 		})
 		/**
-		 * `PENDENCIA → APROVADO` e `PENDENCIA → RECUSADO` são transições legítimas: a Caixa
-		 * responde por cima da exigência em vez de esperar a resposta. A exigência continua
+		 * `PENDENCIA → CONFORME` é transição legítima: a Caixa dá conformidade por cima da
+		 * inconformidade em vez de esperar a resposta. A inconformidade continua
 		 * aberta no histórico, que é a verdade, mas deixa de ser trabalho — e sem este filtro
 		 * ficaria para sempre na fila do corretor, com cara de tarefa que dá para fazer.
 		 *
@@ -188,7 +198,7 @@ for (const mode of ['mock', 'integration'] as const)
 			await rs.anexar(retorno())
 			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(1)
 
-			p.avancar(E.APROVADO)
+			p.avancar(E.CONFORME)
 			await ps.salvar(p)
 
 			expect(await rs.listarExigenciasAbertasDoCorretor(CORRETOR_ID, PAGINA_INTEIRA)).toHaveLength(0)

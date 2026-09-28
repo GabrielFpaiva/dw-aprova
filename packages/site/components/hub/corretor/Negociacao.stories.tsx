@@ -24,6 +24,7 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 			cancelar: 'ligado',
 			avisarDesistencia: false,
 			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
 		telefone: '83999994821',
@@ -78,6 +79,7 @@ export const ContratoAssinado: StoryObj<typeof NegociacaoDoCorretor> = {
 			cancelar: 'oculto',
 			avisarDesistencia: true,
 			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
 	},
@@ -128,6 +130,7 @@ export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
 			cancelar: 'desligado',
 			avisarDesistencia: false,
 			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
 		dicaDesligado:
@@ -165,6 +168,7 @@ export const SemProcesso: StoryObj<typeof NegociacaoDoCorretor> = {
 			cancelar: 'ligado',
 			avisarDesistencia: false,
 			sinalizarDocumentacao: 'ligado',
+			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
 		passos: (Padrao.args?.passos ?? []).map(p =>
@@ -189,6 +193,7 @@ export const ContratoEmitido: StoryObj<typeof NegociacaoDoCorretor> = {
 			cancelar: 'ligado',
 			avisarDesistencia: false,
 			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
 			registrarContrato: true,
 		},
 		financiamento: (Padrao.args?.financiamento ?? []).map(d =>

@@ -138,12 +138,12 @@ describe('hub · C04 · erros da API', () => {
 	it('SIMULACAO_INVALIDA com o campo vira erro nele', () =>
 		expect(erroDoCampo(new ErroDaApi(422, 'SIMULACAO_INVALIDA', { campo: 'proponentes.1.renda' }))).toEqual({
 			campo: 'proponentes.1.renda',
-			mensagem: 'A Caixa não aceita este valor. Confira.',
+			mensagem: 'O simulador não aceita este valor. Confira.',
 		}))
 	it('outro erro não é de campo', () => expect(erroDoCampo(new ErroDaApi(409, 'PDF_JA_USADO'))).toBeNull())
 	it('os erros do PDF, em português', () => {
 		expect(mensagemDoErroDoPdf(new ErroDaApi(422, 'PDF_NAO_RECONHECIDO'))).toBe(
-			'Este PDF não é a simulação do simulador da Caixa.',
+			'Este PDF não é a simulação do simulador do banco.',
 		)
 		expect(mensagemDoErroDoPdf(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE', { limiteMb: '10' }))).toBe(
 			'O arquivo passa do limite de 10 MB.',

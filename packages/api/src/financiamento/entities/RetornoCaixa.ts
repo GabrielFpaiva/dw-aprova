@@ -5,6 +5,8 @@ export interface RetornoCaixaProps {
 	id: string
 	processoId: string
 	tipo: TipoRetorno
+	/** Inconformidade que o correspondente passou ao corretor: é a pendência dele até resolver. */
+	abrePendencia: boolean
 	descricao: string
 	recebidoEm: Date
 	registradoPor: string
@@ -22,7 +24,8 @@ export class RetornoCaixa {
 			!props.descricao.trim() ||
 			!Number.isFinite(props.recebidoEm.getTime()) ||
 			(props.resolvidoEm === null) !== (props.resolvidoPor === null) ||
-			(props.tipo !== TipoRetorno.EXIGENCIA && props.resolvidoEm !== null)
+			(props.tipo === TipoRetorno.CONFORMIDADE && props.abrePendencia) ||
+			(!props.abrePendencia && props.resolvidoEm !== null)
 		)
 			throw new BaseError('RETORNO_NAO_ADMITE_RESOLUCAO')
 		new Id(props.id)
@@ -34,6 +37,9 @@ export class RetornoCaixa {
 	get id() {
 		return new Id(this.props.id)
 	}
+	get abrePendencia() {
+		return this.props.abrePendencia
+	}
 	get resolvidoEm() {
 		return this.props.resolvidoEm
 	}
@@ -41,7 +47,7 @@ export class RetornoCaixa {
 		return structuredClone(this.props)
 	}
 	resolver(usuarioId: string): void {
-		if (this.props.tipo !== TipoRetorno.EXIGENCIA) throw new BaseError('RETORNO_NAO_ADMITE_RESOLUCAO')
+		if (!this.props.abrePendencia) throw new BaseError('RETORNO_NAO_ADMITE_RESOLUCAO')
 		if (this.props.resolvidoEm !== null) throw new BaseError('PENDENCIA_JA_RESOLVIDA')
 		this.props.resolvidoPor = new Id(usuarioId).value
 		this.props.resolvidoEm = new Date()

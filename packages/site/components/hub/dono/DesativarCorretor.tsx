@@ -39,7 +39,7 @@ export function DesativarCorretor(props: DesativarCorretorProps) {
 				<div className="dwhub-dialogo-corpo">
 					<p className="dwhub-dialogo-texto">
 						A carteira passa inteira para o corretor que você escolher: clientes, negociações e visitas.
-						Negociação com processo na Caixa continua com o mesmo correspondente.
+						Negociação com processo de financiamento continua com o mesmo correspondente.
 					</p>
 					<CampoDeEscolha
 						rotulo="Quem recebe a carteira"

@@ -16,6 +16,7 @@ import {
 	EncerrarInteresse,
 	ListarInteresses,
 	RegistrarInteresse,
+	RegistrarInteresseDoCorretor,
 } from './index'
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -205,5 +206,52 @@ describe('interesse · usecases', () => {
 		const lidos = await new ListarInteresses(interesses).execute({}, dono)
 
 		expect(Array.isArray(lidos.interesses)).toBe(true)
+	})
+
+	/**
+	 * Lacuna 3 da spec, fechada em 28/09: o cliente cadastrado no Hub não tem o app aberto, então o
+	 * corretor registra o interesse por ele, na própria carteira.
+	 */
+	describe('o corretor registra o interesse do cliente', () => {
+		const pelo = (ctx: object, extra: Record<string, unknown> = {}) =>
+			new RegistrarInteresseDoCorretor(interesses, clientes, unidades).execute(
+				{ clienteId, unidadeId, ...extra },
+				ctx,
+			)
+
+		it('nasce RECEBIDO, na carteira de quem registrou, e deixa evento', async () => {
+			const { id } = await pelo(corretor, { observacao: 'quer andar baixo' })
+
+			const salvo = await interesses.findById(id)
+			expect(salvo?.estado).toBe(EstadoInteresse.RECEBIDO)
+			expect(salvo?.corretorId?.value).toBe(CORRETOR)
+			expect(salvo?.clienteId.value).toBe(clienteId)
+			const [evento] = await eventosDe('registrar_interesse_do_corretor')
+			expect(evento?.clienteId).toBe(clienteId)
+		})
+
+		it('cliente de outra carteira é como se não existisse', async () => {
+			const { error } = await tryCatchAsync(() => pelo(outroCorretor))
+
+			expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+			expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
+		})
+
+		it('unidade fora do estoque é recusada', async () => {
+			const unidade = await unidades.findById(unidadeId)
+			if (!unidade) throw new Error('unidade não semeada')
+			unidade.entrarEmNegociacao()
+			await unidades.save(unidade)
+
+			const { error } = await tryCatchAsync(() => pelo(corretor))
+
+			expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
+		})
+
+		it('só o corretor registra: o Dono não opera o funil', async () => {
+			const { error } = await tryCatchAsync(() => pelo(dono))
+
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		})
 	})
 })

@@ -13,13 +13,11 @@ import { type ProcessoLido, resumoDaSimulacao, useProcessoDoCorrespondente } fro
 
 const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
-	SIMULACAO: 'Simulação Caixa',
+	SIMULACAO: 'Simulação',
+	AGUARDANDO_ASSINATURA: 'Aguardando assinatura',
 	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
 	EM_ANALISE: 'Em análise',
-	PENDENCIA: 'Pendência',
-	APROVADO: 'Aprovado',
-	CONTRATO_EMITIDO: 'Contrato emitido',
-	CONTRATO_ASSINADO: 'Contrato assinado',
+	CONFORME: 'Conformidade',
 }
 
 const ABAS: AbaDoProcesso[] = ['ETAPAS', 'DOCUMENTOS', 'SIMULACOES', 'RETORNOS', 'HISTORICO']
@@ -40,14 +38,16 @@ function complementos(
 		DOCUMENTACAO_ENVIADA: envio.protocolo ? `protocolo ${envio.protocolo}` : undefined,
 		EM_ANALISE:
 			analise.desdeEm && semRetorno
-				? `desde ${diaMes(analise.desdeEm)} · sem retorno há ${plural(dias(semRetorno, agora), 'dia', 'dias')}`
+				? `desde ${diaMes(analise.desdeEm)} · sem resposta há ${plural(dias(semRetorno, agora), 'dia', 'dias')}`
 				: undefined,
 	}
 }
 
 function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
-	if (r.resolvidoEm) return `${diaMes(r.recebidoEm)} · resolvida em ${diaMes(r.resolvidoEm)}`
-	return r.tipo === 'EXIGENCIA' ? `${diaMes(r.recebidoEm)} · em aberto` : diaMes(r.recebidoEm)
+	const rotulo = r.tipo === 'CONFORMIDADE' ? 'Em conformidade' : 'Não está em conformidade'
+	if (r.resolvidoEm) return `${rotulo} · ${diaMes(r.recebidoEm)} · corrigida em ${diaMes(r.resolvidoEm)}`
+	if (r.abrePendencia) return `${rotulo} · ${diaMes(r.recebidoEm)} · com o corretor`
+	return `${rotulo} · ${diaMes(r.recebidoEm)}`
 }
 
 /**
@@ -68,7 +68,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		ativa: 'financiamentos' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Registrar retorno', icone: Landmark },
+		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
@@ -78,13 +78,13 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const complemento = complementos(l, agora)
 	const etapa = ETAPA_BANCARIA[l.processo.etapa]
 
-	async function agir(acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA') {
+	async function agir(acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
 		setErro(null)
 		try {
-			if (acao === 'AVANCAR_ETAPA') {
+			if (acao === 'AVANCAR_ETAPA' || acao === 'REENVIAR') {
 				await chamarApi(`/processos-caixa/${id}/etapa`, { metodo: 'PATCH', corpo: {} })
 			} else {
-				const protocolo = window.prompt('Protocolo que a Caixa deu ao envio')?.trim()
+				const protocolo = window.prompt('Protocolo que o banco deu ao envio')?.trim()
 				if (!protocolo) return
 				const quando = window.prompt('Data do envio (dd/mm/aaaa)', data(new Date()))?.trim()
 				const enviadoEm = quando ? dataDigitada(quando) : null
@@ -145,7 +145,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				hrefs={{
 					retorno: `${base}/retorno`,
 					simulacao: `${base}/simulacao`,
-					pendencia: `${base}/retorno?tipo=EXIGENCIA`,
+					pendencia: `${base}/retorno?tipo=INCONFORMIDADE&corretor=1`,
 				}}
 				aoAgir={agir}
 			/>

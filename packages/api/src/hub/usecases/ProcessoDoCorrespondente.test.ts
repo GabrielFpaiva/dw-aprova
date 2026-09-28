@@ -96,7 +96,7 @@ describe('hub · C02 processo do correspondente', () => {
 			await criarRetorno({
 				processoId: p.id,
 				registradoPor: CORRESPONDENTE_ID,
-				tipo: 'EXIGENCIA',
+				tipo: 'INCONFORMIDADE',
 				descricao: 'holerite ilegível',
 				recebidoEm: diasAtras(6, AGORA),
 				resolvidoEm: diasAtras(5, AGORA),
@@ -105,7 +105,7 @@ describe('hub · C02 processo do correspondente', () => {
 			await criarRetorno({
 				processoId: p.id,
 				registradoPor: CORRESPONDENTE_ID,
-				tipo: 'EXIGENCIA',
+				tipo: 'INCONFORMIDADE',
 				descricao: 'certidão vencida',
 				recebidoEm: diasAtras(3, AGORA),
 			})
@@ -151,12 +151,10 @@ describe('hub · C02 processo do correspondente', () => {
 			expect(tela.etapas.map(e => [e.etapa, e.estado, e.em])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito', diasAtras(15, AGORA)],
 				['SIMULACAO', 'feito', diasAtras(13, AGORA)],
+				['AGUARDANDO_ASSINATURA', 'feito', null],
 				['DOCUMENTACAO_ENVIADA', 'feito', diasAtras(11, AGORA)],
 				['EM_ANALISE', 'atual', diasAtras(10, AGORA)],
-				['PENDENCIA', 'futuro', null],
-				['APROVADO', 'futuro', null],
-				['CONTRATO_EMITIDO', 'futuro', null],
-				['CONTRATO_ASSINADO', 'futuro', null],
+				['CONFORME', 'futuro', null],
 			])
 			expect(tela.complemento).toEqual({
 				documentos: { quantidade: 3, ultimoAnexadoPor: 'Outro Corretor' },
@@ -202,23 +200,21 @@ describe('hub · C02 processo do correspondente', () => {
 				(await ler((await processo(etapa, extra)).p.id)).acoes
 
 			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual(['CADASTRAR_SIMULACAO'])
-			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'])
+			// Em simulação quem age é o corretor (o aceite do cliente).
+			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
+			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual(['REGISTRAR_ENVIO'])
 			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
-			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([
-				'REGISTRAR_RETORNO',
-				'CRIAR_PENDENCIA',
-			])
-			expect(await acoes('PENDENCIA', { protocolo: 'P-3' })).toEqual(['REGISTRAR_RETORNO'])
-			expect(await acoes('APROVADO', { protocolo: 'P-4' })).toEqual([])
+			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual(['REGISTRAR_CONFORMIDADE'])
+			expect(await acoes('INCONFORME', { protocolo: 'P-3' })).toEqual(['REGISTRAR_CONFORMIDADE', 'REENVIAR'])
 		},
 		LENTO,
 	)
 
 	it(
-		'processo encerrado por desistência para a linha na etapa mais recente da trilha',
+		'processo cancelado para a linha na etapa mais recente da trilha',
 		async () => {
 			const linha = async (protocolo: string, trilha: string[]) => {
-				const { p } = await processo('DESISTENCIA', {
+				const { p } = await processo('CANCELADO', {
 					protocolo,
 					criadoEm: diasAtras(10, AGORA),
 					encerradoEm: diasAtras(1, AGORA),
@@ -238,37 +234,31 @@ describe('hub · C02 processo do correspondente', () => {
 			expect(await linha('P-7', [])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'atual'],
 				['SIMULACAO', 'futuro'],
+				['AGUARDANDO_ASSINATURA', 'futuro'],
 				['DOCUMENTACAO_ENVIADA', 'futuro'],
 				['EM_ANALISE', 'futuro'],
-				['PENDENCIA', 'futuro'],
-				['APROVADO', 'futuro'],
-				['CONTRATO_EMITIDO', 'futuro'],
-				['CONTRATO_ASSINADO', 'futuro'],
+				['CONFORME', 'futuro'],
 			])
 			// Desistiu tarde: a trilha chegou à análise, e é lá que a linha para.
 			expect(await linha('P-8', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE'])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito'],
 				['SIMULACAO', 'feito'],
+				['AGUARDANDO_ASSINATURA', 'feito'],
 				['DOCUMENTACAO_ENVIADA', 'feito'],
 				['EM_ANALISE', 'atual'],
-				['PENDENCIA', 'futuro'],
-				['APROVADO', 'futuro'],
-				['CONTRATO_EMITIDO', 'futuro'],
-				['CONTRATO_ASSINADO', 'futuro'],
+				['CONFORME', 'futuro'],
 			])
 			// Voltou da pendência para a análise e desistiu lá: vale a etapa mais recente da trilha,
 			// não a mais adiante — a pendência já tinha sido resolvida.
 			expect(
-				await linha('P-10', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'PENDENCIA', 'EM_ANALISE']),
+				await linha('P-10', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME', 'EM_ANALISE']),
 			).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito'],
 				['SIMULACAO', 'feito'],
+				['AGUARDANDO_ASSINATURA', 'feito'],
 				['DOCUMENTACAO_ENVIADA', 'feito'],
 				['EM_ANALISE', 'atual'],
-				['PENDENCIA', 'futuro'],
-				['APROVADO', 'futuro'],
-				['CONTRATO_EMITIDO', 'futuro'],
-				['CONTRATO_ASSINADO', 'futuro'],
+				['CONFORME', 'futuro'],
 			])
 		},
 		LENTO,

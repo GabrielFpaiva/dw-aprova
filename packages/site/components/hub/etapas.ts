@@ -12,7 +12,8 @@ export type EtapaCliente =
 	| 'UNIDADE_ESCOLHIDA'
 	| 'NEGOCIACAO_INICIADA'
 	| 'FINANCIAMENTO'
-	| 'PENDENCIA'
+	| 'INCONFORME'
+	| 'CONFORME'
 	| 'CONTRATO_ASSINADO'
 
 export const ETAPA_CLIENTE: Record<EtapaCliente, { rotulo: string; tom: TomSelo }> = {
@@ -22,20 +23,23 @@ export const ETAPA_CLIENTE: Record<EtapaCliente, { rotulo: string; tom: TomSelo 
 	UNIDADE_ESCOLHIDA: { rotulo: 'Escolheu a unidade', tom: 'info' },
 	NEGOCIACAO_INICIADA: { rotulo: 'Negociação iniciada', tom: 'info' },
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
-	PENDENCIA: { rotulo: 'Pendência', tom: 'danger' },
+	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
 }
 
 /**
  * Onde uma negociação ativa está, como a lista de negociações (A05) mostra: a `EtapaNegociacao`
- * aberta pelo que trava o próximo passo — uma solicitação pendente ou a `EtapaProcesso` da Caixa.
+ * aberta pelo que trava o próximo passo — uma solicitação pendente ou a `EtapaProcesso`.
  */
 export type SituacaoNegociacao =
 	| 'INICIADA'
 	| 'DOCUMENTOS'
-	| 'SIMULACAO_CAIXA'
+	| 'SIMULACAO'
+	| 'AGUARDANDO_ASSINATURA'
 	| 'FINANCIAMENTO'
-	| 'PENDENCIA_CAIXA'
+	| 'INCONFORME'
+	| 'CONFORME'
 	| 'TROCA_SOLICITADA'
 	| 'CANCELAMENTO_SOLICITADO'
 	| 'CONTRATO_ASSINADO'
@@ -45,9 +49,11 @@ export type SituacaoNegociacao =
 export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; tom: TomSelo }> = {
 	INICIADA: { rotulo: 'Negociação iniciada', tom: 'info' },
 	DOCUMENTOS: { rotulo: 'Documentos', tom: 'warn' },
-	SIMULACAO_CAIXA: { rotulo: 'Simulação Caixa', tom: 'info' },
+	SIMULACAO: { rotulo: 'Simulação', tom: 'info' },
+	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'warn' },
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
-	PENDENCIA_CAIXA: { rotulo: 'Pendência Caixa', tom: 'danger' },
+	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
 	CANCELAMENTO_SOLICITADO: { rotulo: 'Cancelamento solicitado', tom: 'danger' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
@@ -68,32 +74,29 @@ export function rotuloNoCabecalho(
 }
 
 /**
- * A etapa bancária de um processo (A07): a `EtapaProcesso` da API, mais `AGUARDANDO_TROCA`, que
- * não é etapa da Caixa — é o processo parado porque a negociação tem uma troca pendente.
+ * A etapa de um processo de financiamento (A07): a `EtapaProcesso` da API, mais `AGUARDANDO_TROCA`,
+ * que não é etapa do processo — é ele parado porque a negociação tem uma troca pendente. A etapa
+ * final é a conformidade: em conformidade ou não.
  */
 export type EtapaBancaria =
 	| 'DOCUMENTOS_RECEBIDOS'
 	| 'SIMULACAO'
+	| 'AGUARDANDO_ASSINATURA'
 	| 'DOCUMENTACAO_ENVIADA'
 	| 'EM_ANALISE'
-	| 'PENDENCIA'
-	| 'APROVADO'
-	| 'CONTRATO_EMITIDO'
-	| 'CONTRATO_ASSINADO'
-	| 'RECUSADO'
-	| 'DESISTENCIA'
+	| 'INCONFORME'
+	| 'CONFORME'
+	| 'CANCELADO'
 	| 'AGUARDANDO_TROCA'
 
 export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSelo }> = {
 	DOCUMENTOS_RECEBIDOS: { rotulo: 'Documentos', tom: 'neutro' },
-	SIMULACAO: { rotulo: 'Simulação Caixa', tom: 'info' },
+	SIMULACAO: { rotulo: 'Simulação', tom: 'info' },
+	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'warn' },
 	DOCUMENTACAO_ENVIADA: { rotulo: 'Enviado', tom: 'info' },
 	EM_ANALISE: { rotulo: 'Em análise', tom: 'info' },
-	PENDENCIA: { rotulo: 'Pendência', tom: 'danger' },
-	APROVADO: { rotulo: 'Aprovado', tom: 'green' },
-	CONTRATO_EMITIDO: { rotulo: 'Contrato emitido', tom: 'green' },
-	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
-	RECUSADO: { rotulo: 'Recusado', tom: 'danger' },
-	DESISTENCIA: { rotulo: 'Desistência', tom: 'neutro' },
+	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
+	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
+	CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
 }

@@ -152,9 +152,9 @@ export type CampoDaSimulacao = (typeof CAMPOS_DA_SIMULACAO)[number]['campo']
 export const PERGUNTAS_DA_SIMULACAO = [
 	{ pergunta: 'fgtsTresAnos', rotulo: 'Possui 3 anos de trabalho sob o regime do FGTS?' },
 	{ pergunta: 'subsidioAnterior', rotulo: 'Já recebeu subsídio do FGTS ou da União?' },
-	{ pergunta: 'relacionamentoCaixa', rotulo: 'Tem ou gostaria de ter relacionamento com a Caixa?' },
+	{ pergunta: 'relacionamentoCaixa', rotulo: 'Tem ou gostaria de ter relacionamento com o banco?' },
 	{ pergunta: 'servidorPublico', rotulo: 'Algum dos participantes é servidor público?' },
-	{ pergunta: 'creditoSalarioOuPrevidencia', rotulo: 'Crédito salário na Caixa ou previdência?' },
+	{ pergunta: 'creditoSalarioOuPrevidencia', rotulo: 'Crédito salário no banco ou previdência?' },
 	{ pergunta: 'maisDeUmComprador', rotulo: 'Mais de um comprador ou dependente?' },
 	{ pergunta: 'loteAlienado', rotulo: 'O lote está alienado ou hipotecado?' },
 ] as const
@@ -324,7 +324,7 @@ export function corpoDoFormulario(
 export function erroDoCampo(erro: unknown): { campo: string; mensagem: string } | null {
 	if (!(erro instanceof ErroDaApi) || erro.codigo !== 'SIMULACAO_INVALIDA') return null
 	const campo = erro.detalhes.campo
-	return typeof campo === 'string' ? { campo, mensagem: 'A Caixa não aceita este valor. Confira.' } : null
+	return typeof campo === 'string' ? { campo, mensagem: 'O simulador não aceita este valor. Confira.' } : null
 }
 
 /** Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". */
@@ -332,7 +332,7 @@ export function mensagemDoErroDoPdf(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return 'Não foi possível ler o PDF. Tente de novo.'
 	switch (erro.codigo) {
 		case 'PDF_NAO_RECONHECIDO':
-			return 'Este PDF não é a simulação do simulador da Caixa.'
+			return 'Este PDF não é a simulação do simulador do banco.'
 		case 'PDF_INVALIDO':
 			return 'O arquivo não é um PDF válido.'
 		case 'PDF_NAO_ENVIADO':

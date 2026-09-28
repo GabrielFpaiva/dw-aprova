@@ -15,8 +15,8 @@ interface FilaLida {
 		abertos: number
 		diasMediosEmAnalise: number
 		emPendencia: number
-		retornosSemResolucao: number
-		aprovadosNoMes: number
+		pendenciasAbertas: number
+		conformesNoMes: number
 		contratosNoMes: number
 	}
 	contagem: Record<AbaFinanciamentos, number>
@@ -65,11 +65,11 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 			}}
 			pendencias={{
 				valor: i.emPendencia,
-				detalhe: `${plural(i.retornosSemResolucao, 'retorno', 'retornos')} sem resolução`,
+				detalhe: `${plural(i.pendenciasAbertas, 'correção', 'correções')} com o corretor`,
 			}}
 			aprovadosNoMes={{
-				valor: i.aprovadosNoMes,
-				detalhe: `${plural(i.contratosNoMes, 'contrato emitido', 'contratos emitidos')}`,
+				valor: i.conformesNoMes,
+				detalhe: `${plural(i.contratosNoMes, 'contrato assinado', 'contratos assinados')}`,
 			}}
 			contagem={contagem}
 			abaAtiva={aba}

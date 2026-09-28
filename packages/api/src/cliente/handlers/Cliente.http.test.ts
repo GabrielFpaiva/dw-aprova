@@ -23,7 +23,7 @@ const CPF = '52998224725'
 
 const corretor: AuthenticatedUser = { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR }
 const outroCorretor: AuthenticatedUser = { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+/** Hub sem admin: o Dono vê todos os clientes e, desde 28/09, também cadastra. */
 const dono: AuthenticatedUser = { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO }
 
 /**
@@ -114,12 +114,23 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 		})
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não cadastra: 403', async () => {
+	/** O Dono vê todos os clientes: o CPF repetido de qualquer carteira leva o id. */
+	it('o Dono com CPF repetido: 409 com o id', async () => {
 		expect(await cadastrar(dono)).toEqual({
-			status: 403,
-			body: { error: 'NAO_AUTORIZADO' },
+			status: 409,
+			body: { error: 'CLIENTE_JA_CADASTRADO', clienteId: existenteId },
 		})
+	})
+
+	/** Revisão de 28/09: o Dono cadastra, e o cliente vai para um corretor ativo. */
+	it('o Dono cadastra: 201, e o cliente nasce na carteira de um corretor', async () => {
+		const resposta = await cadastrar(dono, { cpf: '39053344705' })
+
+		expect(resposta.status).toBe(201)
+		const clienteId = (resposta.body as { clienteId: string }).clienteId
+		expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain(
+			(await clientes.findById(clienteId))?.corretorId?.value ?? '',
+		)
 	})
 
 	/**

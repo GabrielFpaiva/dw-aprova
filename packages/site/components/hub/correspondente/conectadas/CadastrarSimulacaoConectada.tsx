@@ -107,7 +107,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 	async function salvar() {
 		if (!chave) {
 			setAba('ANEXO')
-			return setErro('Anexe o PDF da Caixa antes de salvar.')
+			return setErro('Anexe o PDF da simulação antes de salvar.')
 		}
 		const pronto = corpoDoFormulario(formulario, chave)
 		if ('erros' in pronto) {

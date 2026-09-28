@@ -17,39 +17,39 @@ const comPdf = () => {
 	const processoId = id()
 	return { processoId, registradaPor: id(), pdf: pdfDoProcesso(processoId) }
 }
+/** O modelo de 23/09: a Caixa devolve conformidade ou inconformidade, e conformidade encerra. */
 const etapas = [
 	'DOCUMENTOS_RECEBIDOS',
 	'SIMULACAO',
+	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
 	'EM_ANALISE',
-	'PENDENCIA',
-	'APROVADO',
-	'CONTRATO_EMITIDO',
-	'CONTRATO_ASSINADO',
-	'RECUSADO',
-	'DESISTENCIA',
+	'INCONFORME',
+	'CONFORME',
+	'CANCELADO',
 ] as const
 const destinos: Record<E, readonly E[]> = {
 	DOCUMENTOS_RECEBIDOS: [E.SIMULACAO],
-	SIMULACAO: [E.DOCUMENTACAO_ENVIADA],
+	SIMULACAO: [E.AGUARDANDO_ASSINATURA],
+	AGUARDANDO_ASSINATURA: [E.DOCUMENTACAO_ENVIADA],
 	DOCUMENTACAO_ENVIADA: [E.EM_ANALISE],
-	EM_ANALISE: [E.PENDENCIA, E.APROVADO, E.RECUSADO],
-	PENDENCIA: [E.EM_ANALISE, E.APROVADO, E.RECUSADO],
-	APROVADO: [E.CONTRATO_EMITIDO],
-	CONTRATO_EMITIDO: [E.CONTRATO_ASSINADO],
-	CONTRATO_ASSINADO: [],
-	RECUSADO: [],
-	DESISTENCIA: [],
+	EM_ANALISE: [E.INCONFORME, E.CONFORME],
+	INCONFORME: [E.EM_ANALISE, E.CONFORME],
+	CONFORME: [],
+	CANCELADO: [],
 }
+const naEtapa = (etapa: E) =>
+	ProcessoCaixa.restore({
+		...novo().toProps(),
+		etapa,
+		protocolo: null,
+		encerradoEm: ETAPAS_ENCERRADAS_PROCESSO.has(etapa) ? new Date() : null,
+	})
 describe('ProcessoCaixa', () => {
 	for (const de of etapas)
 		for (const para of etapas)
 			it(`${de} → ${para}`, () => {
-				const p = ProcessoCaixa.restore({
-					...novo().toProps(),
-					etapa: de as E,
-					encerradoEm: ETAPAS_ENCERRADAS_PROCESSO.has(de as E) ? new Date() : null,
-				})
+				const p = naEtapa(de as E)
 				if (destinos[de].includes(para as E)) {
 					p.avancar(para as E)
 					expect(String(p.etapa)).toBe(para)
@@ -58,9 +58,9 @@ describe('ProcessoCaixa', () => {
 			})
 	for (const props of [
 		{ etapa: 'INEXISTENTE' },
-		{ etapa: E.RECUSADO },
-		{ etapa: E.CONTRATO_ASSINADO },
-		{ etapa: E.DESISTENCIA },
+		{ etapa: 'APROVADO' },
+		{ etapa: E.CONFORME },
+		{ etapa: E.CANCELADO },
 		{ enviadoEm: new Date() },
 		{ encerradoEm: new Date() },
 	])
@@ -71,51 +71,104 @@ describe('ProcessoCaixa', () => {
 				>[0]),
 			).toThrow('PROCESSO_CORROMPIDO')
 		})
-	it('traduz os dez valores literais', () => {
+	it('traduz as oito etapas para o app', () => {
 		expect(Object.keys(SITUACAO_NO_APP).sort()).toEqual([...etapas].sort())
 		expect(etapas.map(e => String(SITUACAO_NO_APP[e]))).toEqual([
 			'EM_ANDAMENTO',
 			'EM_ANDAMENTO',
+			'AGUARDANDO_ASSINATURA',
 			'EM_ANDAMENTO',
 			'EM_ANDAMENTO',
-			'PENDENCIA',
-			'APROVADO',
-			'CONTRATO',
-			'CONTRATO',
-			'RECUSADO',
-			'RECUSADO',
+			'INCONFORME',
+			'CONFORME',
+			'CANCELADO',
 		])
 	})
 })
-describe('ProcessoCaixa · desistência', () => {
+describe('ProcessoCaixa · aceite da simulação', () => {
+	it('o aceite leva a simulação para AGUARDANDO_ASSINATURA', () => {
+		const p = naEtapa(E.SIMULACAO)
+		p.registrarAceite()
+		expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+	})
+	for (const etapa of [E.DOCUMENTOS_RECEBIDOS, E.AGUARDANDO_ASSINATURA, E.EM_ANALISE])
+		it(`sem simulação aberta não há aceite (${etapa})`, () =>
+			expect(() => naEtapa(etapa).registrarAceite()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA'))
+	it('o envio à Caixa só sai de AGUARDANDO_ASSINATURA', () => {
+		expect(() => naEtapa(E.SIMULACAO).registrarEnvio('P-1', new Date())).toThrow(
+			'TRANSICAO_DE_PROCESSO_INVALIDA',
+		)
+		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
+		p.registrarEnvio('P-1', new Date())
+		expect(p.etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+	})
+})
+describe('ProcessoCaixa · retorno da Caixa', () => {
+	for (const etapa of [E.EM_ANALISE, E.INCONFORME])
+		it(`conformidade em ${etapa} encerra em CONFORME`, () => {
+			const p = naEtapa(etapa)
+			p.registrarRetorno(TipoRetorno.CONFORMIDADE, false)
+			expect(p.etapa).toBe(E.CONFORME)
+			expect(p.estaVivo).toBe(false)
+			expect(p.encerradoEm).toBeInstanceOf(Date)
+		})
+	it('não está em conformidade leva a INCONFORME, venha ou não para o corretor', () => {
+		const p = naEtapa(E.EM_ANALISE)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, false)
+		expect(p.etapa).toBe(E.INCONFORME)
+	})
+	it('corrigido, o correspondente reenvia e volta à análise', () => {
+		const p = naEtapa(E.INCONFORME)
+		p.reenviar()
+		expect(p.etapa).toBe(E.EM_ANALISE)
+	})
+	it('inconformidade para o corretor leva a INCONFORME', () => {
+		const p = naEtapa(E.EM_ANALISE)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, true)
+		expect(p.etapa).toBe(E.INCONFORME)
+	})
+	it('outra inconformidade com o processo inconforme o mantém INCONFORME', () => {
+		const p = naEtapa(E.INCONFORME)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, true)
+		expect(p.etapa).toBe(E.INCONFORME)
+	})
+	for (const etapa of [E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO, E.AGUARDANDO_ASSINATURA, E.DOCUMENTACAO_ENVIADA])
+		for (const tipo of Object.values(TipoRetorno))
+			it(`${tipo} antes da análise é recusado (${etapa})`, () =>
+				expect(() => naEtapa(etapa).registrarRetorno(tipo, false)).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA'))
+	for (const etapa of [E.CONFORME, E.CANCELADO])
+		it(`processo encerrado em ${etapa} não recebe retorno`, () =>
+			expect(() => naEtapa(etapa).registrarRetorno(TipoRetorno.INCONFORMIDADE, false)).toThrow(
+				'TRANSICAO_DE_PROCESSO_INVALIDA',
+			))
+})
+describe('ProcessoCaixa · cancelamento', () => {
 	const vivas = [
 		E.DOCUMENTOS_RECEBIDOS,
 		E.SIMULACAO,
+		E.AGUARDANDO_ASSINATURA,
 		E.DOCUMENTACAO_ENVIADA,
 		E.EM_ANALISE,
-		E.PENDENCIA,
-		E.APROVADO,
-		E.CONTRATO_EMITIDO,
+		E.INCONFORME,
 	]
 
 	for (const etapa of vivas)
 		it(`encerra o processo vivo em ${etapa}`, () => {
-			const p = ProcessoCaixa.restore({ ...novo().toProps(), etapa })
-			p.registrarDesistencia()
-			expect(p.etapa).toBe(E.DESISTENCIA)
+			const p = naEtapa(etapa)
+			p.cancelar()
+			expect(p.etapa).toBe(E.CANCELADO)
 			expect(p.estaVivo).toBe(false)
 			expect(p.encerradoEm).toBeInstanceOf(Date)
 			expect(() => ProcessoCaixa.restore(p.toProps())).not.toThrow()
 		})
 
-	for (const etapa of [E.CONTRATO_ASSINADO, E.RECUSADO, E.DESISTENCIA])
+	for (const etapa of [E.CONFORME, E.CANCELADO])
 		it(`recusa encerrar de novo o que já terminou em ${etapa}`, () => {
-			const p = ProcessoCaixa.restore({ ...novo().toProps(), etapa, encerradoEm: new Date() })
-			expect(() => p.registrarDesistencia()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(() => naEtapa(etapa).cancelar()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 
-	it('nenhuma etapa da Caixa avança para DESISTENCIA', () => {
-		for (const destinos of Object.values(TRANSICOES)) expect(destinos).not.toContain(E.DESISTENCIA)
+	it('nenhuma etapa da Caixa avança para CANCELADO', () => {
+		for (const destinos of Object.values(TRANSICOES)) expect(destinos).not.toContain(E.CANCELADO)
 	})
 
 	/**
@@ -161,21 +214,31 @@ describe('Simulacao', () => {
 			))
 })
 describe('RetornoCaixa', () => {
-	for (const tipo of Object.values(TipoRetorno))
-		it(`resolução de ${tipo}`, () => {
-			const r = RetornoCaixa.criar({
-				processoId: id(),
-				tipo,
-				descricao: 'Resposta Caixa',
-				recebidoEm: new Date(),
-				registradoPor: id(),
-			})
-			if (tipo === TipoRetorno.EXIGENCIA) {
-				r.resolver(id())
-				expect(r.resolvidoEm).toBeInstanceOf(Date)
-				expect(() => r.resolver(id())).toThrow('PENDENCIA_JA_RESOLVIDA')
-			} else expect(() => r.resolver(id())).toThrow('RETORNO_NAO_ADMITE_RESOLUCAO')
+	const criar = (tipo: TipoRetorno, abrePendencia: boolean) =>
+		RetornoCaixa.criar({
+			processoId: id(),
+			tipo,
+			abrePendencia,
+			descricao: 'Resposta Caixa',
+			recebidoEm: new Date(),
+			registradoPor: id(),
 		})
+	it('só a inconformidade que abriu pendência se resolve, e uma vez', () => {
+		const r = criar(TipoRetorno.INCONFORMIDADE, true)
+		r.resolver(id())
+		expect(r.resolvidoEm).toBeInstanceOf(Date)
+		expect(() => r.resolver(id())).toThrow('PENDENCIA_JA_RESOLVIDA')
+	})
+	it('inconformidade que ficou com o correspondente não tem o que resolver', () =>
+		expect(() => criar(TipoRetorno.INCONFORMIDADE, false).resolver(id())).toThrow(
+			'RETORNO_NAO_ADMITE_RESOLUCAO',
+		))
+	it('conformidade não se resolve', () =>
+		expect(() => criar(TipoRetorno.CONFORMIDADE, false).resolver(id())).toThrow(
+			'RETORNO_NAO_ADMITE_RESOLUCAO',
+		))
+	it('conformidade não abre pendência', () =>
+		expect(() => criar(TipoRetorno.CONFORMIDADE, true)).toThrow('RETORNO_NAO_ADMITE_RESOLUCAO'))
 })
 
 describe('Simulacao · os campos do PDF da Caixa', () => {

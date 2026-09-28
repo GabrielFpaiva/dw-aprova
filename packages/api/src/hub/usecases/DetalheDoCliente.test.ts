@@ -146,7 +146,7 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect(jornada[2]).toMatchObject({ em: em('15'), detalhe: 'visita realizada em 16/08' })
 		expect(jornada[5]).toMatchObject({
 			em: em('23'),
-			detalhe: 'em análise na Caixa · Correspondente de Teste',
+			detalhe: 'em análise · Correspondente de Teste',
 		})
 		expect(jornada[6]).toMatchObject({ em: null, detalhe: null })
 	})

@@ -45,7 +45,7 @@ export const MEIO_DE_CONFIRMACAO = {
 
 export const MOTIVO_DE_RECUSA = {
 	NEGOCIACAO_EM_ANDAMENTO: 'Negociação em andamento',
-	PROCESSO_NA_CAIXA: 'Processo em análise na Caixa',
+	PROCESSO_NA_CAIXA: 'Processo de financiamento em análise',
 	CONTRATO_COM_GUARDA: 'Contrato assinado com guarda exigida',
 	OBRIGACAO_LEGAL: 'Obrigação legal ou regulatória',
 	IDENTIDADE_NAO_CONFIRMADA: 'Identidade não confirmada',

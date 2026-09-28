@@ -18,8 +18,8 @@ export const FilaDeProcessosOutputSchema = z.object({
 		abertos: z.number(),
 		diasMediosEmAnalise: z.number(),
 		emPendencia: z.number(),
-		retornosSemResolucao: z.number(),
-		aprovadosNoMes: z.number(),
+		pendenciasAbertas: z.number(),
+		conformesNoMes: z.number(),
 		contratosNoMes: z.number(),
 	}),
 	contagem: z.object({ TODOS: z.number(), ...Object.fromEntries(ABAS.map(a => [a, z.number()])) } as Record<

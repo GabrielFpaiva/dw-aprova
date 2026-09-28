@@ -349,9 +349,10 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 				)
 			) as espera_documento
 		from negociacao n
-		left join processo_caixa p on p.negociacao_id = n.id and p.encerrado_em is null
+		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
+		left join processo_caixa p on p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
 		where n.etapa <> 'CANCELADA'
-		order by n.cliente_id, n.created_at desc
+		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
 	int as (
 		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
@@ -375,7 +376,8 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
 				when neg.troca_pendente then 'TROCA_SOLICITADA'
-				when neg.processo_etapa = 'PENDENCIA' then 'PENDENCIA'
+				when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
+				when neg.processo_etapa = 'CONFORME' then 'CONFORME'
 				when neg.espera_documento then 'DOCUMENTOS'
 				when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO_PRONTA'
 				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
@@ -669,10 +671,22 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 				select s.id, s.registrada_em, s.parcela_estimada, s.entrada, s.pdf_chave, s.data_simulacao from simulacao s
 				where s.processo_id = p.id order by s.registrada_em desc, s.id desc limit 1
 			) s on true
-		where p.negociacao_id = ${negociacaoId} and p.encerrado_em is null
+		-- O processo em conformidade continua no painel: é dali que o corretor registra o contrato.
+		where p.negociacao_id = ${negociacaoId} and (p.encerrado_em is null or p.etapa = 'CONFORME')
+		order by p.criado_em desc
 		limit 1
 	`)
 	const p = processos[0]
+
+	const inconformidade = p
+		? (
+				await db.execute<{ id: string; descricao: string; recebido_em: string }>(sql`
+					select id, descricao, recebido_em from retorno_caixa
+					where processo_id = ${p.processo_id} and abre_pendencia and resolvido_em is null
+					order by recebido_em desc, id desc limit 1
+				`)
+			).rows[0]
+		: undefined
 
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where id = ${negociacaoId}`,
@@ -716,6 +730,13 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 								registradaEm: data(p.registrada_em) as Date,
 								dataSimulacao: p.data_simulacao,
 								temPdf: p.tem_pdf === true,
+							}
+						: null,
+					inconformidade: inconformidade
+						? {
+								retornoId: inconformidade.id,
+								texto: inconformidade.descricao,
+								criadaEm: data(inconformidade.recebido_em) as Date,
 							}
 						: null,
 				}

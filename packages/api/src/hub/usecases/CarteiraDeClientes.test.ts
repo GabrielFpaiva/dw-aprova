@@ -87,7 +87,7 @@ describe('hub · A03 carteira de clientes', () => {
 			corretorId: CORRETOR_ID,
 			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
 		})
-		await criarProcesso({ negociacaoId: np.id, abertoPor: CORRESPONDENTE_ID, etapa: 'PENDENCIA' })
+		await criarProcesso({ negociacaoId: np.id, abertoPor: CORRESPONDENTE_ID, etapa: 'INCONFORME' })
 		const contrato = await cli('Contrato')
 		await criarNegociacao({
 			clienteId: contrato.id,
@@ -117,7 +117,7 @@ describe('hub · A03 carteira de clientes', () => {
 			Escolheu: 'UNIDADE_ESCOLHIDA',
 			'Negociação iniciada': 'NEGOCIACAO_INICIADA',
 			Financiamento: 'FINANCIAMENTO',
-			Pendência: 'PENDENCIA',
+			Pendência: 'INCONFORME',
 			Contrato: 'CONTRATO_ASSINADO',
 			Cancelou: 'SEM_NEGOCIACAO',
 		})

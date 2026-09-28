@@ -171,7 +171,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			])
 			expect(linhas[0]).toMatchObject({
 				titulo: 'Negociação cancelada',
-				descricao: 'Thiago Souza · processo na Caixa encerrado por desistência',
+				descricao: 'Thiago Souza · processo de financiamento cancelado',
 				entidade: 'processo_caixa',
 				entidadeId: processoId,
 			})
@@ -284,14 +284,14 @@ describe('notificação · derivada do evento de auditoria', () => {
 		expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 	})
 
-	describe('retorno da Caixa', () => {
-		it('exigência vira pendência para o corretor', async () => {
+	describe('conformidade', () => {
+		it('não está em conformidade, passada ao corretor, vira pendência dele', async () => {
 			const processo = await semearProcesso()
 			await gravar(
 				'registrar_retorno',
 				'processo_caixa',
 				processo,
-				{ tipoRetorno: 'EXIGENCIA', etapa: 'PENDENCIA' },
+				{ tipoRetorno: 'INCONFORMIDADE', abrePendencia: true, etapa: 'INCONFORME' },
 				correspondente,
 			)
 
@@ -299,8 +299,21 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
 				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
 			])
-			expect(linhas[0]?.titulo).toBe('Retorno da Caixa com exigência')
-			expect(linhas[0]?.descricao).toBe('Thiago Souza · a Caixa pediu correção')
+			expect(linhas[0]?.titulo).toBe('Não está em conformidade')
+			expect(linhas[0]?.descricao).toBe('Thiago Souza · o correspondente pediu correção')
+		})
+
+		it('não está em conformidade que o correspondente resolve não avisa ninguém', async () => {
+			const processo = await semearProcesso()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'INCONFORMIDADE', abrePendencia: false, etapa: 'INCONFORME' },
+				correspondente,
+			)
+
+			expect(await notificacoes()).toEqual([])
 		})
 
 		it('corretor inativo: o retorno vai para os administradores', async () => {
@@ -310,7 +323,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'registrar_retorno',
 				'processo_caixa',
 				processo,
-				{ tipoRetorno: 'EXIGENCIA', etapa: 'PENDENCIA' },
+				{ tipoRetorno: 'INCONFORMIDADE', abrePendencia: true, etapa: 'INCONFORME' },
 				correspondente,
 			)
 
@@ -318,19 +331,19 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'PENDENCIA_DO_CORRESPONDENTE']])
 		})
 
-		it('aprovação avisa o corretor como retorno da Caixa', async () => {
+		it('em conformidade avisa o corretor', async () => {
 			const processo = await semearProcesso()
 			await gravar(
 				'registrar_retorno',
 				'processo_caixa',
 				processo,
-				{ tipoRetorno: 'APROVACAO', etapa: 'APROVADO' },
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME' },
 				correspondente,
 			)
 
 			const [linha] = await notificacoes()
 			expect(linha?.tipo).toBe('RETORNO_DA_CAIXA')
-			expect(linha?.titulo).toBe('Financiamento aprovado')
+			expect(linha?.titulo).toBe('Em conformidade')
 			expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
 		})
 	})
@@ -669,7 +682,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			/** Leva ao cliente, que corretor e correspondente abrem — não ao pedido, que é só de quem atende. */
 			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
 			expect(linhas[0]?.descricao).toBe(
-				'Thiago Souza: e-mail e endereço corrigidos a pedido do titular. Atualize na Caixa se já foram enviados.',
+				'Thiago Souza: e-mail e endereço corrigidos a pedido do titular. Atualize no banco se já foram enviados.',
 			)
 			expect(pendentes).toEqual([linhas[0]?.id as string])
 		})

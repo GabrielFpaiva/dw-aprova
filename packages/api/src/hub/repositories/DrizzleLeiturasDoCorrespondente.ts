@@ -55,16 +55,10 @@ export async function etapasDoProcesso(
 	const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
 	quando.set('DOCUMENTOS_RECEBIDOS', data(criadoEm))
 	/**
-	 * Recusado e desistência não são passos da linha: são fins fora dela, e sem desvio o `indexOf`
-	 * dá -1, o `Math.max` vira 0 e a C02 mostraria "Documentos" como a etapa atual de qualquer
-	 * processo encerrado.
-	 * - Recusado só nasce de um retorno da Caixa, então a linha para na análise.
-	 * - Desistência pode vir de qualquer etapa viva (o cancelamento da negociação encerra o processo
-	 *   onde ele estiver), então a linha para na etapa do evento mais recente da trilha — não na
-	 *   mais adiante: a trilha anda para trás (análise → pendência → análise), e quem desistiu depois
-	 *   de resolver a pendência estava na análise. Só contam as etapas da linha; o próprio evento de
-	 *   encerramento não é uma delas. Sem nada na trilha, fica em documentos recebidos, que é a
-	 *   abertura.
+	 * A última etapa da linha é a conformidade. "Não está em conformidade" (`INCONFORME`) fica nela
+	 * como atual, não feita. Cancelado não é passo da linha: pode vir de qualquer etapa viva, então a
+	 * linha para na etapa do evento mais recente da trilha. Sem nada na trilha, fica em documentos
+	 * recebidos, que é a abertura.
 	 */
 	const ultimaDaTrilha = (): Etapa => {
 		let mais: { etapa: Etapa; em: number } | null = null
@@ -76,15 +70,17 @@ export async function etapasDoProcesso(
 		return mais?.etapa ?? 'DOCUMENTOS_RECEBIDOS'
 	}
 	const naLinha =
-		etapaAtual === 'RECUSADO' ? 'EM_ANALISE' : etapaAtual === 'DESISTENCIA' ? ultimaDaTrilha() : etapaAtual
+		etapaAtual === 'INCONFORME' ? 'CONFORME' : etapaAtual === 'CANCELADO' ? ultimaDaTrilha() : etapaAtual
 	const atual = Math.max(0, ETAPAS_DO_PROCESSO.indexOf(naLinha as Etapa))
 	const fim = ETAPAS_DO_PROCESSO.length - 1
+	const conforme = etapaAtual === 'CONFORME'
 	const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
 		etapa,
-		estado: (i < atual || (i === atual && i === fim) ? 'feito' : i === atual ? 'atual' : 'futuro') as
-			| 'feito'
-			| 'atual'
-			| 'futuro',
+		estado: (i < atual || (i === atual && i === fim && conforme)
+			? 'feito'
+			: i === atual
+				? 'atual'
+				: 'futuro') as 'feito' | 'atual' | 'futuro',
 		em: i <= atual ? (quando.get(etapa) ?? null) : null,
 	}))
 	return { etapas, quando }
@@ -96,28 +92,28 @@ const ACAO_DA_SITUACAO: Record<
 	VisaoGeralDoCorrespondenteLida['processos'][number]['acao']
 > = {
 	SIMULAR: 'CADASTRAR_SIMULACAO',
+	AGUARDANDO_ASSINATURA: 'ABRIR',
 	ENVIAR: 'REGISTRAR_ENVIO',
-	EM_ANALISE: 'REGISTRAR_RETORNO',
-	PENDENCIA: 'ABRIR',
-	APROVADO: 'ABRIR',
-	CONTRATO_EMITIDO: 'ABRIR',
+	EM_ANALISE: 'REGISTRAR_CONFORMIDADE',
+	INCONFORME: 'ABRIR',
 }
 
 /**
  * C02: o que o processo admite agora, na ordem de `ACOES_DO_PROCESSO`. Sai de `TRANSICOES`
  * (financiamento/entities/ProcessoCaixa.ts) e do que cada usecase de escrita aceita:
- * - retorno da Caixa só chega em análise ou pendência;
- * - simulação é registrada antes do envio (em documentos recebidos ela avança para simulação);
- * - pendência é um retorno do tipo exigência, e só nasce da análise;
- * - envio só sai da simulação;
- * - `AvancarEtapaBancaria` só aceita DOCUMENTACAO_ENVIADA → EM_ANALISE.
+ * - a conformidade (em conformidade ou não) só se registra em análise ou já inconforme;
+ * - simulação é registrada antes do aceite (em documentos recebidos ela avança para simulação);
+ * - em simulação, quem age é o corretor (aceite do cliente);
+ * - envio só sai de aguardando assinatura;
+ * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
  */
 const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
 	DOCUMENTOS_RECEBIDOS: ['CADASTRAR_SIMULACAO'],
-	SIMULACAO: ['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'],
+	SIMULACAO: ['CADASTRAR_SIMULACAO'],
+	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
-	EM_ANALISE: ['REGISTRAR_RETORNO', 'CRIAR_PENDENCIA'],
-	PENDENCIA: ['REGISTRAR_RETORNO'],
+	EM_ANALISE: ['REGISTRAR_CONFORMIDADE'],
+	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REENVIAR'],
 }
 
 export async function visaoGeralDoCorrespondente(
@@ -131,7 +127,8 @@ export async function visaoGeralDoCorrespondente(
 				p.protocolo, p.atualizado_em, p.etapa::text as etapa,
 				case p.etapa
 					when 'DOCUMENTOS_RECEBIDOS' then 'SIMULAR'
-					when 'SIMULACAO' then 'ENVIAR'
+					when 'SIMULACAO' then 'AGUARDANDO_ASSINATURA'
+					when 'AGUARDANDO_ASSINATURA' then 'ENVIAR'
 					when 'DOCUMENTACAO_ENVIADA' then 'EM_ANALISE'
 					else p.etapa::text
 				end as situacao
@@ -160,9 +157,9 @@ export async function visaoGeralDoCorrespondente(
 				count(*) filter (where situacao = 'ENVIAR')::int as enviar,
 				count(*) filter (where situacao = 'EM_ANALISE')::int as em_analise,
 				min(atualizado_em) filter (where situacao = 'EM_ANALISE') as mais_antigo,
-				count(*) filter (where situacao = 'PENDENCIA')::int as pendencias,
+				count(*) filter (where situacao = 'INCONFORME')::int as pendencias,
 				count(*) filter (
-					where situacao = 'PENDENCIA' and atualizado_em < ${new Date(agora.getTime() - PENDENCIA_PARADA_MS)}
+					where situacao = 'INCONFORME' and atualizado_em < ${new Date(agora.getTime() - PENDENCIA_PARADA_MS)}
 				)::int as paradas
 			from meus
 		`)
@@ -182,7 +179,7 @@ export async function visaoGeralDoCorrespondente(
 			${MEUS}
 			select * from meus
 			order by
-				case situacao when 'SIMULAR' then 0 when 'ENVIAR' then 0 when 'PENDENCIA' then 1 when 'EM_ANALISE' then 2 else 3 end,
+				case situacao when 'SIMULAR' then 0 when 'ENVIAR' then 0 when 'INCONFORME' then 1 when 'EM_ANALISE' then 2 else 3 end,
 				atualizado_em asc, id
 			limit ${LINHAS_DA_VISAO_GERAL}
 		`)
@@ -292,17 +289,19 @@ export async function processoDoCorrespondente(
 		await db.execute<{
 			id: string
 			tipo: ProcessoDoCorrespondenteLido['retornos'][number]['tipo']
+			abre_pendencia: boolean
 			descricao: string
 			recebido_em: string | Date
 			resolvido_em: string | Date | null
 		}>(sql`
-			select id, tipo, descricao, recebido_em, resolvido_em from retorno_caixa
+			select id, tipo, abre_pendencia, descricao, recebido_em, resolvido_em from retorno_caixa
 			where processo_id = ${id}
 			order by recebido_em desc, id
 		`)
 	).rows.map(r => ({
 		id: r.id,
 		tipo: r.tipo,
+		abrePendencia: r.abre_pendencia,
 		descricao: r.descricao,
 		recebidoEm: data(r.recebido_em) as Date,
 		resolvidoEm: data(r.resolvido_em),
@@ -440,12 +439,12 @@ export async function disponibilidade(agora: Date, correspondenteId: string): Pr
 		select count(*) from processo_caixa p join negociacao n on n.id = p.negociacao_id
 		where n.correspondente_id = ${quem} and p.encerrado_em is null
 	)::int`
-	// Concluído = chegou a contrato emitido no mês, pela trilha — a técnica dos indicadores da A07.
+	// Concluído = ficou em conformidade no mês, pela trilha — a técnica dos indicadores da A07.
 	const concluidos = (quem: SQL) => sql`(
 		select count(distinct ev.entidade_id) from evento_auditoria ev
 		join processo_caixa p on p.id = ev.entidade_id
 		join negociacao n on n.id = p.negociacao_id
-		where ev.entidade = 'processo_caixa' and ev.dados ->> 'etapa' = 'CONTRATO_EMITIDO'
+		where ev.entidade = 'processo_caixa' and ev.dados ->> 'etapa' = 'CONFORME'
 		and ev.em >= ${mes.inicio} and ev.em < ${mes.fim} and n.correspondente_id = ${quem}
 	)::int`
 

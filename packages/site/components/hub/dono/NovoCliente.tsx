@@ -21,7 +21,7 @@ import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
 import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { Colunas } from '../Colunas'
-import { AREAS_DO_CORRETOR } from '../Navbar'
+import { AREAS_DO_CORRETOR, AREAS_DO_DONO } from '../Navbar'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
@@ -89,6 +89,8 @@ export type EstadoDoCadastro =
 export interface NovoClienteProps {
 	iniciais: string
 	perfilHref?: string
+	/** O Dono cadastra com o menu dele; o cliente vai para o corretor com menos clientes em atendimento. */
+	doDono?: boolean
 	valores: ValoresDoCadastro
 	estado: EstadoDoCadastro
 	/** Uma falha que não é de campo (rede, servidor), embaixo dos botões. */
@@ -389,7 +391,7 @@ export function NovoCliente(props: NovoClienteProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
-				areas: AREAS_DO_CORRETOR,
+				areas: props.doDono ? AREAS_DO_DONO : AREAS_DO_CORRETOR,
 				temNotificacao: true,
 				acao: props.aoNovoCliente
 					? { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente }
@@ -406,7 +408,9 @@ export function NovoCliente(props: NovoClienteProps) {
 				subtitulo={
 					criado
 						? `${props.valores.nome} · cadastro feito agora`
-						: 'Cadastro manual · Meus clientes · Corretor'
+						: props.doDono
+							? 'Cadastro manual · vai para o corretor com menos clientes'
+							: 'Cadastro manual · Meus clientes · Corretor'
 				}
 			/>
 			<Colunas

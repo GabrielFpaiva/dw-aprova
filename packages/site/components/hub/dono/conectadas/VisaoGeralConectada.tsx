@@ -71,7 +71,7 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 					detalhe:
 						equipe.correspondentesAtivos === 0
 							? 'convide um correspondente em Equipe'
-							: 'atendendo processos na Caixa',
+							: 'atendendo processos de financiamento',
 				},
 				convites: {
 					valor: equipe.convitesPendentes,

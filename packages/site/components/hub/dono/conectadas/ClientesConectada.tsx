@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator } from 'lucide-react'
+import { Calculator, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
@@ -35,8 +35,8 @@ interface CarteiraLida {
 export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
 	const correspondente = papel === 'CORRESPONDENTE'
 	/**
-	 * O cadastro (B14) é só do corretor, que tem a própria carteira (B04): o Dono só lê, com o menu
-	 * dele (D04) e sem ação.
+	 * O Dono cadastra cliente desde 28/09 (B14 com o menu dele): o cliente vai para o corretor com
+	 * menos clientes em atendimento.
 	 */
 	const navbarDoPapel = correspondente
 		? {
@@ -47,7 +47,16 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 					aoClicar: pendente('nova-simulacao-pela-lista'),
 				},
 			}
-		: { ...NAVBAR_DO_DONO, acao: undefined }
+		: {
+				...NAVBAR_DO_DONO,
+				acao: {
+					rotulo: 'Novo cliente',
+					icone: UserPlus,
+					aoClicar: () => {
+						window.location.href = '/dwhub/clientes/novo'
+					},
+				},
+			}
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
 		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,

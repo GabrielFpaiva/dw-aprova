@@ -7,28 +7,26 @@ import type { TomSelo } from '../Selo'
  */
 export type SituacaoNaFila =
 	| 'SIMULAR'
+	| 'AGUARDANDO_ASSINATURA'
 	| 'ENVIAR'
 	| 'SIMULADO'
 	| 'EM_ANALISE'
-	| 'PENDENCIA'
-	| 'APROVADO'
-	| 'CONTRATO_EMITIDO'
+	| 'INCONFORME'
 
 export const SITUACAO_NA_FILA: Record<SituacaoNaFila, { rotulo: string; tom: TomSelo }> = {
 	SIMULAR: { rotulo: 'Simular', tom: 'warn' },
-	ENVIAR: { rotulo: 'Enviar à Caixa', tom: 'warn' },
+	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'info' },
+	ENVIAR: { rotulo: 'Enviar ao banco', tom: 'warn' },
 	SIMULADO: { rotulo: 'Simulado', tom: 'info' },
 	EM_ANALISE: { rotulo: 'Em análise', tom: 'info' },
-	PENDENCIA: { rotulo: 'Pendência', tom: 'danger' },
-	APROVADO: { rotulo: 'Aprovado', tom: 'green' },
-	CONTRATO_EMITIDO: { rotulo: 'Contrato emitido', tom: 'green' },
+	INCONFORME: { rotulo: 'Não está em conformidade', tom: 'danger' },
 }
 
-export type AcaoNaFila = 'CADASTRAR_SIMULACAO' | 'REGISTRAR_ENVIO' | 'REGISTRAR_RETORNO' | 'ABRIR'
+export type AcaoNaFila = 'CADASTRAR_SIMULACAO' | 'REGISTRAR_ENVIO' | 'REGISTRAR_CONFORMIDADE' | 'ABRIR'
 
 export const ACAO_NA_FILA: Record<AcaoNaFila, string> = {
 	CADASTRAR_SIMULACAO: 'Cadastrar simulação',
 	REGISTRAR_ENVIO: 'Registrar envio',
-	REGISTRAR_RETORNO: 'Registrar retorno',
+	REGISTRAR_CONFORMIDADE: 'Registrar conformidade',
 	ABRIR: 'Abrir processo',
 }

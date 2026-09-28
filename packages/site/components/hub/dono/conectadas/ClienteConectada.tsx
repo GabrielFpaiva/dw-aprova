@@ -71,7 +71,19 @@ export function ClienteConectada({
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
-		...(doCorretor ? { ...NAVBAR_DO_CORRETOR, acao: { rotulo: 'Nova ação', icone: Plus } } : NAVBAR_DO_DONO),
+		...(doCorretor
+			? {
+					...NAVBAR_DO_CORRETOR,
+					// Lacuna 3: o cliente do Hub não tem o app, então o interesse sai daqui.
+					acao: {
+						rotulo: 'Registrar interesse',
+						icone: Plus,
+						aoClicar: () => {
+							window.location.href = `/dwhub/imoveis?cliente=${id}`
+						},
+					},
+				}
+			: NAVBAR_DO_DONO),
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />

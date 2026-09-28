@@ -65,7 +65,7 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 
 		expect(saida.processoEncerradoId).toBe(processoId)
 		const processo = await c.processos.findById(processoId)
-		expect(processo?.etapa).toBe(EtapaProcesso.DESISTENCIA)
+		expect(processo?.etapa).toBe(EtapaProcesso.CANCELADO)
 		expect(processo?.encerradoEm).toBeInstanceOf(Date)
 		expect(await c.processos.findVivoDaNegociacao(c.negociacaoId)).toBeNull()
 	})

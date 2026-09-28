@@ -17,9 +17,9 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * Os botões da B08 (fase 1E, decisão 13), pela etapa crua da negociação. Processo vivo esconde a
  * troca (`TROCA_COM_FINANCIAMENTO_VIVO`).
  *
- * Os dois da 1D (fase 1E-b): "Documentação anexada" antes do contrato e sem processo vivo;
- * "Registrar contrato assinado" com o processo em `CONTRATO_EMITIDO`, de onde `ProcessoCaixa` admite
- * `CONTRATO_ASSINADO`.
+ * "Documentação anexada" antes do contrato e sem processo; "Cliente aceitou a simulação" com o
+ * processo em `SIMULACAO`; "Registrar contrato assinado" com o processo em conformidade
+ * (`CONFORME`), a etapa final.
  */
 /**
  * O painel do financiamento sem processo vivo. Registrar o contrato encerra o processo e a leitura
@@ -33,7 +33,7 @@ export function textoSemProcesso(etapa: EtapaDaNegociacao): string {
 			? 'Imóvel entregue.'
 			: etapa === 'CANCELADA'
 				? 'Negociação cancelada.'
-				: 'O correspondente ainda não abriu o processo na Caixa.'
+				: 'O correspondente ainda não abriu o processo de financiamento.'
 }
 
 export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
@@ -41,6 +41,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	cancelar: EstadoDoBotao
 	avisarDesistencia: boolean
 	sinalizarDocumentacao: EstadoDoBotao
+	aceitarSimulacao: boolean
 	registrarContrato: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
@@ -49,6 +50,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		cancelar: !antes ? 'oculto' : 'ligado',
 		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
 		sinalizarDocumentacao: antes && leitura.financiamento === null ? 'ligado' : 'oculto',
-		registrarContrato: leitura.financiamento?.etapa === 'CONTRATO_EMITIDO',
+		aceitarSimulacao: leitura.financiamento?.etapa === 'SIMULACAO',
+		registrarContrato: antes && leitura.financiamento?.etapa === 'CONFORME',
 	}
 }

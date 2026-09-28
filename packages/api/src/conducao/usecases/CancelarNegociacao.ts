@@ -136,7 +136,7 @@ export class CancelarNegociacao extends Handler<
 
 			let processoEncerradoId: string | null = null
 			if (processo?.estaVivo) {
-				processo.registrarDesistencia()
+				processo.cancelar()
 				await this.processos.salvar(processo, transaction)
 				processoEncerradoId = processo.id.value
 			}
