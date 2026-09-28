@@ -1,0 +1,50 @@
+name: Claude Review
+
+# Review automático quando a PR abre ou sai de rascunho. Não roda a cada push para não gastar o
+# limite da assinatura; para revisar de novo depois de corrigir, comente `@claude` na PR
+# (workflow `claude.yml`). Cobra da assinatura pelo CLAUDE_CODE_OAUTH_TOKEN, gerado com
+# `claude setup-token`, e não de chave de API.
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Revise esta PR. O branch dela já está no diretório atual. Leia o CLAUDE.md da raiz
+            antes: as convenções do projeto prevalecem.
+
+            Procure, nesta ordem:
+            - bugs de correção: regra de domínio errada, corrida, transação que não cobre as duas
+              escritas, papel (`papeis`) mais largo ou mais estreito do que devia;
+            - migration que perde dado ou não tem volta;
+            - teste que passa sem provar a regra (afirma a constante, não o comportamento; roda
+              contra mock onde a regra depende do Postgres);
+            - segurança: dado de um cliente vazando para quem não é da carteira, URL pública de
+              documento.
+
+            Não comente estilo, nome ou formatação: o Biome já cuida disso. Se não achar nada que
+            mude o comportamento, diga isso em uma linha.
+
+            Escreva em português. Use `mcp__github_inline_comment__create_inline_comment` (com
+            `confirmed: true`) para cada achado no código, e `gh pr comment` para um resumo curto
+            no topo. Só publique comentários no GitHub.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
