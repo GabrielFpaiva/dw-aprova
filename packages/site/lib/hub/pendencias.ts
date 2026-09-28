@@ -74,12 +74,6 @@ export const PENDENCIAS = {
 		falta: 'O histórico de envios e revisões dos documentos do cliente.',
 		task: null,
 	},
-	'ver-documento-pelo-corretor': {
-		titulo: 'Ver documento (corretor)',
-		telas: ['B09'],
-		falta: 'Um visualizador de documento para o corretor; a C03 é só do correspondente.',
-		task: null,
-	},
 	'central-de-notificacoes': {
 		titulo: 'Central de notificações',
 		telas: ['todas'],

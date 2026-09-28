@@ -1,13 +1,13 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { abrirArquivo, baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { useState } from 'react'
+import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
-import { comoVisualizar } from '@/lib/hub/visualizador'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { type ArquivoNaTela, Documento, type Finalidade } from '../Documento'
+import { useArquivo } from '../../Visualizador'
+import { Documento, type Finalidade } from '../Documento'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 
 /** O que `GET /hub/correspondente/documentos/:id` devolve (DocumentoEmRevisaoOutputSchema, na API). */
@@ -43,46 +43,6 @@ function salvarNoComputador(arquivo: Blob, nome: string) {
 	link.download = nome
 	link.click()
 	URL.revokeObjectURL(url)
-}
-
-/** O que o visualizador diz quando o arquivo não vem, pelo código que a API devolveu. */
-function mensagemDoArquivo(erro: unknown): string {
-	const codigo = erro instanceof ErroDaApi ? erro.codigo : null
-	if (codigo === 'ACESSO_AO_DOCUMENTO_EXPIRADO') return 'O seu acesso a este documento expirou.'
-	if (codigo === 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO') return 'O arquivo não está mais no armazenamento.'
-	return 'Não foi possível abrir o arquivo. Recarregue a página.'
-}
-
-/**
- * O arquivo original, de `GET /documentos/:id/arquivo`, como `blob:` URL — liberada ao sair da
- * tela ou trocar de documento. É essa chamada que registra a abertura na auditoria.
- */
-function useArquivo(id: string): ArquivoNaTela {
-	const [arquivo, setArquivo] = useState<ArquivoNaTela>({ estado: 'carregando' })
-	useEffect(() => {
-		let url: string | null = null
-		let vivo = true
-		setArquivo({ estado: 'carregando' })
-		abrirArquivo(`/documentos/${id}/arquivo`)
-			.then(blob => {
-				if (!vivo) return
-				const como = comoVisualizar(blob.type)
-				if (!como) {
-					setArquivo({ estado: 'erro', mensagem: 'Este tipo de arquivo não abre aqui. Baixe para ver.' })
-					return
-				}
-				url = URL.createObjectURL(blob)
-				setArquivo({ estado: 'pronto', url, como })
-			})
-			.catch(erro => {
-				if (vivo) setArquivo({ estado: 'erro', mensagem: mensagemDoArquivo(erro) })
-			})
-		return () => {
-			vivo = false
-			if (url) URL.revokeObjectURL(url)
-		}
-	}, [id])
-	return arquivo
 }
 
 /**

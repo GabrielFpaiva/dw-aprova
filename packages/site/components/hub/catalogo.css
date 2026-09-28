@@ -1524,13 +1524,19 @@ a.dwhub-capa-mini:focus-visible {
 	overflow: auto;
 }
 
-.dwhub-visualizador-imagem {
+/* A caixa tem o tamanho da imagem já girada (caixaDaImagem); a imagem gira no centro dela. */
+.dwhub-visualizador-caixa {
+	position: relative;
 	flex-shrink: 0;
-	max-width: none;
 	margin-inline: auto;
-	height: auto;
+}
+
+.dwhub-visualizador-imagem {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	max-width: none;
 	border-radius: 6px;
-	transition: transform 150ms ease;
 }
 
 .dwhub-visualizador-pdf {
@@ -1578,6 +1584,44 @@ a.dwhub-capa-mini:focus-visible {
 	background: var(--surface);
 	border-radius: 20px;
 	box-shadow: 0 24px 60px -8px #12284c59;
+}
+
+/* O visualizador em diálogo (B09): largo, quase a altura da tela, e o visualizador ocupa o corpo. */
+.dwhub-fundo-do-visualizador {
+	align-items: center;
+	padding: var(--espaco-8);
+}
+
+.dwhub-dialogo-visualizador {
+	width: min(960px, 100%);
+	height: min(900px, 100%);
+}
+
+.dwhub-dialogo-visualizador .dwhub-visualizador {
+	min-height: 0;
+	border-radius: 0;
+}
+
+/* Em tela baixa, a área de rolagem é o que sobra do diálogo — não os 640px da C03, que passariam
+   da altura e cortariam o fim do documento sem a rolagem alcançar. */
+.dwhub-dialogo-visualizador .dwhub-visualizador-rolagem,
+.dwhub-dialogo-visualizador .dwhub-visualizador-pdf {
+	min-height: 0;
+}
+
+.dwhub-dialogo-visualizador .dwhub-dialogo-copy {
+	flex: 1;
+	min-width: 0;
+}
+
+.dwhub-dialogo-fechar {
+	display: flex;
+	padding: var(--espaco-2);
+	background: none;
+	border: 0;
+	border-radius: 10px;
+	color: var(--text-secondary);
+	cursor: pointer;
 }
 
 .dwhub-dialogo > * + * {
