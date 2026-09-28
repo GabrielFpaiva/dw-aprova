@@ -18,7 +18,14 @@ export interface SeletorProps {
 }
 
 /** Gatilho de filtro com seta (A01 · Filtro, XfLGW). */
-export function Seletor({ icone: Icone, rotulo, aoClicar, opcoes, aoEscolher, variante = 'padrao' }: SeletorProps) {
+export function Seletor({
+	icone: Icone,
+	rotulo,
+	aoClicar,
+	opcoes,
+	aoEscolher,
+	variante = 'padrao',
+}: SeletorProps) {
 	const chip = variante === 'chip'
 	const [aberto, setAberto] = useState(false)
 	const raiz = useRef<HTMLDivElement>(null)
