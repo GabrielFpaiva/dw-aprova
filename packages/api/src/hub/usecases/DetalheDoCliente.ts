@@ -33,6 +33,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 		}),
 	),
 	responsaveis: z.array(z.object({ papel: z.enum(['CORRETOR', 'CORRESPONDENTE']), nome: z.string() })),
+	/** A negociação que conta (a mais recente não cancelada); null sem negociação. */
+	negociacaoId: z.string().nullable(),
 	unidade: z
 		.object({
 			empreendimentoId: z.string(),

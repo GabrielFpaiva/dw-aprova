@@ -105,6 +105,11 @@ export interface DetalheDoClienteLido {
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: PassoLido[]
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
+	/**
+	 * A negociação que conta (a mais recente não cancelada): a B16 do corretor mostra ela na aba
+	 * Negociação e tira dela o próximo passo (teste de 28/09). Null sem negociação.
+	 */
+	negociacaoId: string | null
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string

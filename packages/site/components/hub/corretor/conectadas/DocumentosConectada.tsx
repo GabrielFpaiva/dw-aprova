@@ -4,7 +4,7 @@ import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
-import { EstadoDaTela } from '../../EstadoDaTela'
+import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
@@ -122,7 +122,19 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 }
 
 /** B09 ligada à API. */
-export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string; clienteId: string }) {
+export function DocumentosConectada({
+	iniciais,
+	clienteId,
+	embutido = false,
+	aoMudar,
+}: {
+	iniciais: string
+	clienteId: string
+	/** Dentro da aba Documentos do cliente (B16): sem moldura de página. */
+	embutido?: boolean
+	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
+	aoMudar?: () => void
+}) {
 	const [tipoEscolhido, setTipoEscolhido] = useState<Tipo>('COMPROVANTE_RESIDENCIA')
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
@@ -138,7 +150,11 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 		acao: { rotulo: 'Anexar documento', icone: Paperclip },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return embutido ? (
+			<EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		) : (
+			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		)
 
 	const { cliente, itens, aprovados, exigidos, limiteDeArquivoMb, negociacaoAtivaId, telefone } =
 		leitura.dados
@@ -254,6 +270,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
 			setArquivo(null)
 			leitura.recarregar()
+			aoMudar?.()
 		} catch (e) {
 			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.
 			if (e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE') {
@@ -276,6 +293,7 @@ export function DocumentosConectada({ iniciais, clienteId }: { iniciais: string;
 	return (
 		<>
 			<DocumentosDoCliente
+				embutido={embutido}
 				iniciais={iniciais}
 				cliente={cliente.nome}
 				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}

@@ -1,4 +1,4 @@
-import { Handshake, Plus, UserRoundCog } from 'lucide-react'
+import { Handshake, type LucideIcon, Plus, UserRoundCog } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
@@ -52,6 +52,17 @@ export interface ClienteProps {
 	aoAbrirNegociacao?: () => void
 	/** O corpo de hoje é só da aba Resumo; nas outras, o aviso de "ainda não implementado". */
 	conteudoDaAba?: ReactNode
+	/**
+	 * O próximo passo do corretor com este cliente (teste de 28/09). Com ele, o botão do cabeçalho e
+	 * o verde da navbar viram a ação do passo, e o card "Quem cuida" (inútil para quem cuida) dá
+	 * lugar a ele no resumo.
+	 */
+	proximoPasso?: {
+		titulo: string
+		detalhe: string
+		botao?: { rotulo: string; icone: LucideIcon; aoClicar: () => void; ocupado?: boolean }
+		erro?: string
+	}
 }
 
 /** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Dono (m4HQL). */
@@ -65,9 +76,17 @@ export function Cliente(props: ClienteProps) {
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				temNotificacao: true,
+				// Com próximo passo (corretor), o verde é a ação dele; carregando ou com erro, nenhum —
+				// o "Nova ação" genérico apareceria no lugar errado (review do Codex na #109).
 				acao: props.doDono
 					? undefined
-					: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
+					: props.proximoPasso
+						? props.proximoPasso.botao && {
+								rotulo: props.proximoPasso.botao.rotulo,
+								icone: props.proximoPasso.botao.icone,
+								aoClicar: props.proximoPasso.botao.aoClicar,
+							}
+						: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>
 			<CabecalhoEntidade
@@ -81,7 +100,18 @@ export function Cliente(props: ClienteProps) {
 						Trocar corretor
 					</Botao>
 				)}
-				{props.doDono ? null : (
+				{props.doDono ? null : props.proximoPasso ? (
+					props.proximoPasso.botao ? (
+						<Botao
+							variante="primario"
+							icone={props.proximoPasso.botao.icone}
+							desabilitado={props.proximoPasso.botao.ocupado}
+							aoClicar={props.proximoPasso.botao.aoClicar}
+						>
+							{props.proximoPasso.botao.rotulo}
+						</Botao>
+					) : null
+				) : (
 					<Botao
 						variante="primario"
 						icone={Handshake}
@@ -102,9 +132,32 @@ export function Cliente(props: ClienteProps) {
 				<Colunas
 					lateral={
 						<>
-							<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
-								<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor && !props.doDono} />
-							</Painel>
+							{props.proximoPasso ? (
+								<Painel titulo="Próximo passo" subtitulo={props.proximoPasso.titulo}>
+									<div className="dwhub-pendencia">
+										<p>{props.proximoPasso.detalhe}</p>
+										{props.proximoPasso.botao ? (
+											<Botao
+												variante="primario"
+												icone={props.proximoPasso.botao.icone}
+												desabilitado={props.proximoPasso.botao.ocupado}
+												aoClicar={props.proximoPasso.botao.aoClicar}
+											>
+												{props.proximoPasso.botao.rotulo}
+											</Botao>
+										) : null}
+										{props.proximoPasso.erro ? (
+											<p className="dwhub-erro" role="alert">
+												{props.proximoPasso.erro}
+											</p>
+										) : null}
+									</div>
+								</Painel>
+							) : (
+								<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
+									<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor && !props.doDono} />
+								</Painel>
+							)}
 							{props.unidade ? (
 								<Painel
 									titulo="Unidade em negociação"
