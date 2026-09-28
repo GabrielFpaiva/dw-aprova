@@ -1,10 +1,10 @@
 'use client'
 
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
-import { PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
+import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
 import '@/components/hub/catalogo.css'
 
@@ -77,7 +77,35 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	const perfil = useLeituraDoPerfil(estado === 'liberado' ? '/equipe/me' : null)
 	const inicio = useRef(Date.now())
 	const [splashCumprida, setSplashCumprida] = useState(false)
-	const pronto = estado === 'liberado' && !perfil.carregando
+	// Lida uma vez só, uma falha passageira viraria "sem perfil" até o F5: a splash segura enquanto
+	// tenta de novo, e depois disso cada navegação tenta outra vez.
+	const [tentativas, setTentativas] = useState(0)
+	const espera = perfil.erro ? esperaDaNovaTentativa(tentativas) : null
+	const pronto = estado === 'liberado' && !perfil.carregando && espera === null
+	const { recarregar } = perfil
+
+	useEffect(() => {
+		if (espera === null) return
+		const nova = setTimeout(() => {
+			setTentativas(t => t + 1)
+			recarregar()
+		}, espera)
+		return () => clearTimeout(nova)
+	}, [espera, recarregar])
+
+	// O erro vale para a rota em que aconteceu. Numa rota nova ele é velho: a tela que entra vê
+	// "carregando" (senão o `ExigePapel` redireciona antes de a releitura começar) e o layout relê.
+	const rota = usePathname()
+	const [rotaDoErro, setRotaDoErro] = useState<string | null>(null)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: grava a rota do momento em que o erro chega, não segue a rota depois
+	useEffect(() => {
+		setRotaDoErro(perfil.erro ? rota : null)
+	}, [perfil.erro])
+	const erroVelho = perfil.erro && rotaDoErro !== null && rotaDoErro !== rota
+	useEffect(() => {
+		if (erroVelho) recarregar()
+	}, [erroVelho, recarregar])
+	const valorDoPerfil = erroVelho ? { ...perfil, carregando: true, erro: false } : perfil
 
 	useEffect(() => {
 		if (!pronto) return
@@ -134,10 +162,13 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 
 	// A splash cobre a checagem e a leitura do perfil, e sai em fade por cima das telas já montadas.
 	// Como o layout não remonta ao navegar pelo Hub, ela só aparece na primeira carga.
-	const mostrarTelas = pronto && splashCumprida
+	// Uma vez fora, a splash não volta: a releitura depois de uma navegação acontece com as telas no ar.
+	const jaMostrou = useRef(false)
+	if (pronto && splashCumprida) jaMostrou.current = true
+	const mostrarTelas = jaMostrou.current
 	return (
 		<MotionConfig reducedMotion="user">
-			<PerfilDoHubContext.Provider value={perfil}>
+			<PerfilDoHubContext.Provider value={valorDoPerfil}>
 				{mostrarTelas ? children : null}
 				<AnimatePresence>{mostrarTelas ? null : <SplashDoHub key="splash" />}</AnimatePresence>
 			</PerfilDoHubContext.Provider>

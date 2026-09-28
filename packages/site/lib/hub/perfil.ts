@@ -13,7 +13,15 @@ export interface Perfil {
 export interface PerfilDoHub {
 	perfil: Perfil | null
 	carregando: boolean
+	/** A leitura falhou (rede, API fora). Diferente de `perfil: null` por papel desconhecido. */
+	erro: boolean
 	iniciais: string
+	recarregar: () => void
+}
+
+/** Quanto esperar antes de ler o perfil de novo após `tentativas` falhas; `null` é desistir. */
+export function esperaDaNovaTentativa(tentativas: number): number | null {
+	return tentativas < 2 ? 600 * (tentativas + 1) : null
 }
 
 /**
@@ -28,7 +36,9 @@ export function useLeituraDoPerfil(caminho: string | null = '/equipe/me'): Perfi
 	return {
 		perfil: leitura.estado === 'pronta' ? leitura.dados : null,
 		carregando: leitura.estado === 'carregando',
+		erro: leitura.estado === 'erro',
 		iniciais: leitura.estado === 'pronta' ? iniciais(leitura.dados.nome) : '',
+		recarregar: leitura.recarregar,
 	}
 }
 
