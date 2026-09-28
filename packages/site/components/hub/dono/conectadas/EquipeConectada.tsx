@@ -2,7 +2,7 @@
 
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	destinosDaCarteira,
 	exigeDestino,
@@ -167,6 +167,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
+			// Convidado por outra aba ou outro Dono: a linha que a mensagem manda usar ainda não está na lista.
+			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_JA_CONVIDADO') leitura.recarregar()
 		} finally {
 			setEnviando(false)
 		}

@@ -142,6 +142,18 @@ describe('hub · convite da equipe (D03)', () => {
 		expect(conviteCompleto({ ...completo, papel: '' })).toBe(false)
 	})
 
+	it('segue os limites da API: nome até 120, e-mail até 160', () => {
+		expect(conviteCompleto({ ...completo, nome: 'a'.repeat(120) })).toBe(true)
+		expect(conviteCompleto({ ...completo, nome: 'a'.repeat(121) })).toBe(false)
+		const dominio = '@dwimoveisjp.com.br'
+		expect(conviteCompleto({ ...completo, email: `${'a'.repeat(160 - dominio.length)}${dominio}` })).toBe(
+			true,
+		)
+		expect(conviteCompleto({ ...completo, email: `${'a'.repeat(161 - dominio.length)}${dominio}` })).toBe(
+			false,
+		)
+	})
+
 	it('diz por que a API recusou o convite', () => {
 		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CADASTRADO'))).toBe(
 			'Este e-mail já é de alguém da equipe.',
