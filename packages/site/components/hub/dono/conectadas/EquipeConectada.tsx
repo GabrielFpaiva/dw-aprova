@@ -3,12 +3,19 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { destinosDaCarteira, exigeDestino, mensagemDoErroDaEquipe, pedeDestino } from '@/lib/hub/dono'
+import {
+	destinosDaCarteira,
+	exigeDestino,
+	mensagemDoErroDaEquipe,
+	mensagemDoErroDoConvite,
+	pedeDestino,
+} from '@/lib/hub/dono'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
+import { ConvidarUsuario, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
 import { DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_DONO } from '../navbar'
@@ -61,11 +68,14 @@ function carga(papel: string, valor: number | null): string | null {
 	return `${valor} ${valor === 1 ? 'cliente' : 'clientes'}`
 }
 
+const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
+
 /**
- * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir, permissões e
- * reenviar convite pedem dados que o pen não desenha (papel novo, processos): só ativar e desativar
- * têm ação. Desativar corretor com carteira pede o destino (D03.1); a recusa da API aparece no
- * diálogo ou, fora dele, no aviso flutuante — antes, ela sumia calada.
+ * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir e permissões
+ * pedem dados que o pen não desenha (papel novo, processos). Desativar corretor com carteira pede
+ * o destino (D03.1); a recusa da API aparece no diálogo ou, fora dele, no aviso flutuante — antes,
+ * ela sumia calada. "Convidar usuário" e "Reenviar convite" abrem os diálogos de convite; a linha
+ * de quem não aceitou carrega o id do convite, que é o que o reenvio recebe.
  */
 export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [aba, setAba] = useState<AbaEquipe>('TODOS')
@@ -77,6 +87,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [destinoId, setDestinoId] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	const [convite, setConvite] = useState<ValoresDoConvite | null>(null)
+	const [reenviando, setReenviando] = useState<EquipeLida['pessoas'][number] | null>(null)
 	const navbar = {
 		...NAVBAR_DO_DONO,
 		ativa: 'equipe' as const,
@@ -92,10 +104,13 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	async function agir(pessoaId: string, acaoId: string) {
 		if (acaoId === 'REDISTRIBUIR') return pendente('redistribuir-carteira-pela-linha')()
 		if (acaoId === 'PERMISSOES') return pendente('permissoes-do-usuario')()
-		if (acaoId === 'REENVIAR_CONVITE') return pendente('convidar-usuario')()
-		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
 		setErro(undefined)
 		const pessoa = pessoas.find(p => p.id === pessoaId)
+		if (acaoId === 'REENVIAR_CONVITE' && pessoa) {
+			setErroDoDialogo(undefined)
+			return setReenviando(pessoa)
+		}
+		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
 		const pedirDestino = (quem: EquipeLida['pessoas'][number]) => {
 			setDestinoId('')
 			setErroDoDialogo(undefined)
@@ -133,6 +148,45 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		}
 	}
 
+	function abrirConvite() {
+		setErro(undefined)
+		setErroDoDialogo(undefined)
+		setConvite(CONVITE_VAZIO)
+	}
+
+	async function enviarConvite() {
+		if (!convite) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi('/equipe/convites', {
+				metodo: 'POST',
+				corpo: { nome: convite.nome.trim(), email: convite.email.trim(), papel: convite.papel },
+			})
+			setConvite(null)
+			leitura.recarregar()
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErroDoConvite(e))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	async function reenviarConvite() {
+		if (!reenviando) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/convites/${reenviando.id}/reenvio`, { metodo: 'POST' })
+			setReenviando(null)
+			leitura.recarregar()
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErroDoConvite(e))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
 	return (
 		<Equipe
 			doDono
@@ -156,6 +210,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
 			aoAgir={agir}
+			aoConvidar={abrirConvite}
 			pessoas={pessoas.map(p => ({
 				id: p.id,
 				nome: p.nome,
@@ -190,6 +245,26 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 							aoEscolherDestino={setDestinoId}
 							aoVoltar={() => setDesativando(null)}
 							aoConfirmar={desativarComDestino}
+						/>
+					) : null}
+					{convite ? (
+						<ConvidarUsuario
+							valores={convite}
+							enviando={enviando}
+							erro={erroDoDialogo}
+							aoMudar={(campo, valor) => setConvite({ ...convite, [campo]: valor })}
+							aoCancelar={() => setConvite(null)}
+							aoEnviar={enviarConvite}
+						/>
+					) : null}
+					{reenviando ? (
+						<ReenviarConvite
+							nome={reenviando.nome}
+							email={reenviando.email}
+							enviando={enviando}
+							erro={erroDoDialogo}
+							aoCancelar={() => setReenviando(null)}
+							aoConfirmar={reenviarConvite}
 						/>
 					) : null}
 					{erro ? (

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ConvidarUsuario, ReenviarConvite } from './ConviteDaEquipe'
 import { DesativarCorretor } from './DesativarCorretor'
 import { Equipe, type EquipeProps } from './Equipe'
 import { Padrao as DoAdmin } from './Equipe.a11.stories'
@@ -50,4 +51,37 @@ export const DesativarComCarteira: StoryObj<typeof Equipe> = {
 export const DestinoRecusado: StoryObj<typeof Equipe> = {
 	parameters: { fidelity: { pen: 'MPaej', kind: 'screens' } },
 	args: { ...args, sobreposicao: dialogo('Diego Barros não é mais corretor ativo. Escolha outro corretor.') },
+}
+
+/** 62 do mapa: "Convidar usuário" da navbar. O pen não desenha este diálogo, então não há medida. */
+export const Convidar: StoryObj<typeof Equipe> = {
+	args: {
+		...args,
+		sobreposicao: (
+			<ConvidarUsuario
+				valores={{ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' }}
+			/>
+		),
+	},
+}
+
+/** O e-mail já tem convite esperando: a saída é o reenvio, na linha da pessoa. */
+export const ConviteRecusado: StoryObj<typeof Equipe> = {
+	args: {
+		...args,
+		sobreposicao: (
+			<ConvidarUsuario
+				valores={{ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' }}
+				erro='Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
+			/>
+		),
+	},
+}
+
+/** "Reenviar convite" da linha de quem ainda não aceitou. */
+export const Reenviar: StoryObj<typeof Equipe> = {
+	args: {
+		...args,
+		sobreposicao: <ReenviarConvite nome="Rafael Lima" email="rafael.lima@dwimoveisjp.com.br" />,
+	},
 }
