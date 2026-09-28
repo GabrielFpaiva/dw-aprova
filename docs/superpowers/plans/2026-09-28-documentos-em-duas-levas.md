@@ -669,7 +669,7 @@ No `CadastrarCliente`: `renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCe
 > `RENDA_NAO_DECLARADA` em produção. A B09 em duas seções, a A14 com renda e as mensagens da B08 vêm
 > depois dele, na mesma task ou em PR seguinte.
 
-- [ ] **Step 0: botão "Declarar renda" (primeiro, destrava o merge).** No pen, o diálogo com tipo (três
+- [x] **Step 0: botão "Declarar renda" (primeiro, destrava o merge).** _Feito em 28/09 sem o nó do pen (decisão do Gabriel): usa o `Dialogo` compartilhado; o desenho entra no Step 1._ No pen, o diálogo com tipo (três
   opções) e valor mensal opcional. Na B09 atual (`corretor/Documentos.tsx` e
   `conectadas/DocumentosConectada.tsx`): com `renda === null`, aviso e botão "Declarar renda"; com renda,
   o tipo e o botão "Trocar". O diálogo converte reais em centavos (`Math.round(reais * 100)`), chama

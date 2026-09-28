@@ -5,8 +5,10 @@ import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
+import { corpoDaRenda, type RendaDeclarada, rotuloDaRenda, type TipoRenda } from '@/lib/hub/rendaDeclarada'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
+import { DialogoDeRenda } from '../DialogoDeRenda'
 import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -74,6 +76,8 @@ interface DocumentosLidos {
 	negociacaoAtivaId: string | null
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
+	/** Nula enquanto ninguém declarou: a sinalização recusa com `RENDA_NAO_DECLARADA`. */
+	renda: RendaDeclarada | null
 }
 
 /**
@@ -145,6 +149,13 @@ export function DocumentosConectada({
 	const [erro, setErro] = useState<string | undefined>()
 	/** O documento aberto no visualizador, por cima da B09. */
 	const [aberto, setAberto] = useState<{ id: string; tipo: Tipo; nomeArquivo: string } | null>(null)
+	/** O diálogo de renda: aberto com o que já foi declarado, para trocar. */
+	const [renda, setRenda] = useState<{
+		tipo: TipoRenda | ''
+		valor: string
+		erro?: string
+		salvando?: boolean
+	} | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	const navbar = {
@@ -161,6 +172,33 @@ export function DocumentosConectada({
 		)
 
 	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, telefone } = leitura.dados
+	const declarada = leitura.dados.renda
+
+	const abrirRenda = () =>
+		setRenda({
+			tipo: declarada?.tipo ?? '',
+			valor: declarada?.valorMensalCentavos
+				? String(declarada.valorMensalCentavos / 100).replace('.', ',')
+				: '',
+		})
+
+	/** `PUT /clientes/:id/renda` e recarrega: a B09 conta as vagas de novo com a renda nova. */
+	const salvarRenda = async () => {
+		if (!renda) return
+		const pedido = corpoDaRenda(renda.tipo, renda.valor)
+		if ('erro' in pedido) {
+			setRenda({ ...renda, erro: pedido.erro })
+			return
+		}
+		setRenda({ ...renda, erro: undefined, salvando: true })
+		try {
+			await chamarApi(`/clientes/${clienteId}/renda`, { metodo: 'PUT', corpo: pedido.corpo })
+			setRenda(null)
+			leitura.recarregar()
+		} catch {
+			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
+		}
+	}
 	const { itens, aprovados, exigidos } = achatarLevas(leitura.dados)
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
@@ -302,6 +340,7 @@ export function DocumentosConectada({
 		<>
 			<DocumentosDoCliente
 				embutido={embutido}
+				renda={{ rotulo: declarada ? rotuloDaRenda(declarada) : null, aoDeclarar: abrirRenda }}
 				iniciais={iniciais}
 				cliente={cliente.nome}
 				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
@@ -330,6 +369,19 @@ export function DocumentosConectada({
 					titulo={NOME[aberto.tipo]}
 					nomeArquivo={aberto.nomeArquivo}
 					aoFechar={() => setAberto(null)}
+				/>
+			) : null}
+			{renda ? (
+				<DialogoDeRenda
+					tipo={renda.tipo}
+					valor={renda.valor}
+					trocando={declarada !== null}
+					salvando={renda.salvando}
+					erro={renda.erro}
+					aoMudarTipo={tipo => setRenda({ ...renda, tipo, erro: undefined })}
+					aoMudarValor={valor => setRenda({ ...renda, valor, erro: undefined })}
+					aoCancelar={() => setRenda(null)}
+					aoSalvar={salvarRenda}
 				/>
 			) : null}
 		</>
