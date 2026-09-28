@@ -10,6 +10,7 @@ import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPas
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
+import { irParaOAnexo } from '../../corretor/Documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
@@ -122,6 +123,11 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
+	/** Abre a aba Documentos e leva ao formulário, quando ele já estiver na tela. */
+	const anexarDocumentos = () => {
+		setAba('DOCUMENTOS')
+		setTimeout(irParaOAnexo, 300)
+	}
 	const correspondente = responsaveis.find(r => r.papel === 'CORRESPONDENTE')?.nome
 	/**
 	 * O card e o botão do próximo passo (teste de 28/09), só do corretor: no lugar do "Quem cuida" e
@@ -161,7 +167,7 @@ export function ClienteConectada({
 				return com({
 					titulo: 'Anexar documentos',
 					detalhe: `Faltam: ${passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')}.`,
-					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: () => setAba('DOCUMENTOS') },
+					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
 				})
 			case 'SINALIZAR':
 				return com({
@@ -223,7 +229,7 @@ export function ClienteConectada({
 					embutido
 					iniciais={iniciais}
 					id={negociacaoId}
-					aoAnexarDocumentos={() => setAba('DOCUMENTOS')}
+					aoAnexarDocumentos={anexarDocumentos}
 					aoMudar={recarregar}
 				/>
 			) : (

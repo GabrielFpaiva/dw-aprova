@@ -2,9 +2,9 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { negociacao } from '@shared/db/drizzle/schema'
-import { Papel } from '@shared/auth/Papel'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -161,6 +161,14 @@ describe('hub · A04 cliente, jornada única', () => {
 
 		const semNada = await criarCliente({ nome: 'Sem Nada', corretorId: CORRETOR_ID })
 		expect((await ler(semNada.id)).negociacaoId).toBeNull()
+	})
+
+	/** Review do Codex na #109: a B08 autoriza pelo corretor da negociação e daria 404 ao novo. */
+	it('negociação que ficou com o corretor antigo, depois da troca de carteira, não conta', async () => {
+		const ana = await semearAna()
+		await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.clienteId, ana.id))
+
+		expect((await ler(ana.id)).negociacaoId).toBeNull()
 	})
 
 	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {

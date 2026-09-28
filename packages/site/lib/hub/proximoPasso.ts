@@ -38,6 +38,10 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			retornoId: financiamento.inconformidade.retornoId,
 			texto: financiamento.inconformidade.texto,
 		}
+	// Documento devolvido pelo correspondente no meio do financiamento: a API diz que falta, e o
+	// corretor precisa reanexar em vez de esperar (review do Codex na #109).
+	if (financiamento && leitura.documentacaoQueFalta.length > 0)
+		return { tipo: 'ANEXAR_DOCUMENTOS', faltam: leitura.documentacaoQueFalta }
 	const acoes = acoesDaNegociacao(leitura)
 	if (acoes.sinalizarDocumentacao !== 'oculto')
 		return leitura.documentacaoQueFalta.length > 0

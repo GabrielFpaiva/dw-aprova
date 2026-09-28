@@ -279,9 +279,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				created_at: Date
 				etapa: string
 				unidade_id: string | null
+				corretor_id: string | null
 			}>(sql`
 				${CARTEIRA}
-				select id, nome, cpf, telefone, created_at, etapa, unidade_id from carteira
+				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}
 			`)
 		).rows
@@ -304,11 +305,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				created_at: Date
 				etapa: string
 				unidade_id: string
+				corretor_id: string
 				correspondente: string | null
 				processo_em: Date | null
 				processo_etapa: string | null
 			}>(sql`
-				select n.id, n.created_at, n.etapa, n.unidade_id, cor.nome as correspondente,
+				select n.id, n.created_at, n.corretor_id, n.etapa, n.unidade_id, cor.nome as correspondente,
 					p.criado_em as processo_em, p.etapa as processo_etapa
 				from negociacao n
 				left join usuario cor on cor.id = n.correspondente_id
@@ -496,7 +498,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			jornada,
 			responsaveis,
 			unidade: uni ?? null,
-			negociacaoId: neg?.id ?? null,
+			// Só a que o corretor da carteira abre: a B08 autoriza pelo corretor da negociação, e a
+			// entregue antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109).
+			negociacaoId: neg && neg.corretor_id === base.corretor_id ? neg.id : null,
 		}
 	}
 

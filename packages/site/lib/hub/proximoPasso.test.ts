@@ -37,6 +37,16 @@ describe('proximoPasso', () => {
 		expect(passo).toEqual({ tipo: 'CORRIGIR', processoId: 'p', retornoId: 'r', texto: 'certidão vencida' })
 	})
 
+	it('documento devolvido no meio do financiamento, anexar de novo em vez de acompanhar', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+			documentacaoQueFalta: ['COMPROVANTE_RENDA'],
+		})
+		expect(passo).toEqual({ tipo: 'ANEXAR_DOCUMENTOS', faltam: ['COMPROVANTE_RENDA'] })
+	})
+
 	it('simulação pronta, registrar o aceite do cliente', () => {
 		const passo = proximoPasso({
 			...base,

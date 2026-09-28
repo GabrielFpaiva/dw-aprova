@@ -76,10 +76,12 @@ export function Cliente(props: ClienteProps) {
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				temNotificacao: true,
+				// Com próximo passo (corretor), o verde é a ação dele; carregando ou com erro, nenhum —
+				// o "Nova ação" genérico apareceria no lugar errado (review do Codex na #109).
 				acao: props.doDono
 					? undefined
-					: props.proximoPasso?.botao
-						? {
+					: props.proximoPasso
+						? props.proximoPasso.botao && {
 								rotulo: props.proximoPasso.botao.rotulo,
 								icone: props.proximoPasso.botao.icone,
 								aoClicar: props.proximoPasso.botao.aoClicar,
