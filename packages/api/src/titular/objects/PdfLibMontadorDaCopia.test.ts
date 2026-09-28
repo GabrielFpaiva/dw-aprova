@@ -34,6 +34,8 @@ function vazio(): DadosDoTitular {
 			endereco: null,
 			origem: 'APP',
 			desde: DIA,
+			renda: null,
+			rendaValorCentavos: null,
 		},
 		jornada: [],
 		lead: [],
@@ -55,7 +57,8 @@ function vazio(): DadosDoTitular {
 function cheio(): DadosDoTitular {
 	return {
 		...vazio(),
-		jornada: [{ estado: 'DOCUMENTOS', tipoRenda: 'FORMAL', documentosEnviados: 3, desde: DIA }],
+		cadastro: { ...vazio().cadastro, renda: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 },
+		jornada: [{ estado: 'DOCUMENTOS', documentosEnviados: 3, desde: DIA }],
 		lead: [{ estado: 'NOVO', motivoLiberacao: null, liberadoEm: null, desde: DIA }],
 		interesses: [
 			{
@@ -221,6 +224,9 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 			'parcela de R$ 1.500,00',
 		])
 			expect(corrido).toContain(valor)
+		// A renda declarada é dado do cliente (spec 2026-09-28): tipo e valor no cadastro.
+		expect(corrido).toContain('Renda declarada: Formal e informal')
+		expect(corrido).toContain('Renda mensal declarada: R$ 4.800,00')
 		// O FGTS é documento do cliente, não valor da simulação (Gabriel, 23/09).
 		expect(corrido).not.toContain('FGTS de')
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)

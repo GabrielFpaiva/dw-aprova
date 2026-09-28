@@ -35,7 +35,8 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 		const linhas = async (consulta: ReturnType<typeof sql>): Promise<Linha[]> =>
 			(await leitor.execute<Linha>(consulta)).rows
 		const [c] = await linhas(sql`
-			select nome, cpf, email, telefone, endereco, origem, created_at from cliente where id = ${clienteId}
+			select nome, cpf, email, telefone, endereco, origem, created_at, renda_tipo, renda_valor_centavos
+			from cliente where id = ${clienteId}
 		`)
 		if (!c) return null
 
@@ -58,10 +59,9 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			pedidos,
 			respostas,
 		] = await Promise.all([
-			// A renda é do cliente desde a spec 2026-09-28-documentos-em-duas-levas; sai junto da jornada.
-			linhas(sql`select j.estado, c.renda_tipo as tipo_renda, j.documentos_enviados, j.created_at
-				from jornada j join cliente c on c.id = j.cliente_id
-				where j.cliente_id = ${clienteId} order by j.created_at`),
+			// A renda saiu da jornada (spec 2026-09-28-documentos-em-duas-levas): vai no cadastro.
+			linhas(sql`select estado, documentos_enviados, created_at from jornada
+				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at from lead
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
@@ -125,10 +125,11 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				endereco: texto(c.endereco),
 				origem: String(c.origem),
 				desde: data(c.created_at),
+				renda: texto(c.renda_tipo),
+				rendaValorCentavos: c.renda_valor_centavos === null ? null : Number(c.renda_valor_centavos),
 			},
 			jornada: jornada.map(j => ({
 				estado: String(j.estado),
-				tipoRenda: texto(j.tipo_renda),
 				documentosEnviados: Number(j.documentos_enviados),
 				desde: data(j.created_at),
 			})),

@@ -123,7 +123,10 @@ async function titularCompleto(marca: string) {
 		.insert(jornada)
 		.values({ id: randomUUID(), clienteId: cliente.id, estado: `ETAPA_${marca.toUpperCase()}` })
 	// A renda é do cliente desde a spec 2026-09-28; a cópia a mostra junto da jornada.
-	await db.update(clienteTable).set({ rendaTipo: 'FORMAL_E_INFORMAL' }).where(eq(clienteTable.id, cliente.id))
+	await db
+		.update(clienteTable)
+		.set({ rendaTipo: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
+		.where(eq(clienteTable.id, cliente.id))
 	await db.insert(acessoDocumento).values({
 		id: randomUUID(),
 		negociacaoId: negociacao.id,
@@ -214,7 +217,8 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.registroDeAcoes[0]).toMatchObject({ acao: 'registrar_contato', quem: 'Autor ana' })
 		expect(dados?.aparelhos).toEqual([{ plataforma: 'ANDROID', registradoEm: expect.any(Date) }])
 		expect(dados?.jornada.map(j => j.estado)).toEqual(['ETAPA_ANA'])
-		expect(dados?.jornada.map(j => j.tipoRenda)).toEqual(['FORMAL_E_INFORMAL'])
+		// A renda é do cliente (spec 2026-09-28) e é dado pessoal: sai no cadastro, com o valor.
+		expect(dados?.cadastro).toMatchObject({ renda: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
 		expect(dados?.consultasDeCredito).toEqual([
 			{ em: new Date('2026-09-05T12:00:00Z'), resultado: 'LIBERADO', quem: 'Corretor de Teste' },
 		])

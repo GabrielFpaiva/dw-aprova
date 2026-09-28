@@ -18,8 +18,11 @@ export interface DadosDoTitular {
 		endereco: string | null
 		origem: string
 		desde: Date
+		/** A renda declarada (spec 2026-09-28): tipo e valor em centavos, os dois nulos se não declarou. */
+		renda: string | null
+		rendaValorCentavos: number | null
 	}
-	jornada: { estado: string; tipoRenda: string | null; documentosEnviados: number; desde: Date }[]
+	jornada: { estado: string; documentosEnviados: number; desde: Date }[]
 	lead: { estado: string; motivoLiberacao: string | null; liberadoEm: Date | null; desde: Date }[]
 	interesses: {
 		imovel: string
