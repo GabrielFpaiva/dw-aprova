@@ -1,0 +1,51 @@
+import { acoesDaNegociacao, type EtapaDaNegociacao } from './acoesDaNegociacao'
+
+/** O que a B16 precisa da negociação do corretor para dizer o próximo passo. */
+export interface LeituraParaProximoPasso {
+	etapa: EtapaDaNegociacao
+	financiamento: {
+		processoId: string
+		etapa: string
+		inconformidade: { retornoId: string; texto: string } | null
+	} | null
+	documentacaoQueFalta: readonly string[]
+}
+
+export type ProximoPasso =
+	| { tipo: 'ABRIR_NEGOCIACAO' }
+	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[] }
+	| { tipo: 'SINALIZAR' }
+	| { tipo: 'CORRIGIR'; processoId: string; retornoId: string; texto: string }
+	| { tipo: 'ACEITAR_SIMULACAO'; processoId: string }
+	| { tipo: 'REGISTRAR_CONTRATO'; processoId: string }
+	| { tipo: 'ACOMPANHAR' }
+
+/**
+ * O próximo passo do corretor com este cliente (teste de 28/09): a B16 mostra ele no cabeçalho,
+ * no botão verde e no card do resumo, no lugar do "Abrir negociação" e do "Quem cuida".
+ *
+ * A ordem é a de urgência: a correção que o correspondente pediu trava o processo; depois o que
+ * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato).
+ * Sem nada dele, é acompanhar.
+ */
+export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPasso {
+	if (!leitura) return { tipo: 'ABRIR_NEGOCIACAO' }
+	const { financiamento } = leitura
+	if (financiamento?.inconformidade)
+		return {
+			tipo: 'CORRIGIR',
+			processoId: financiamento.processoId,
+			retornoId: financiamento.inconformidade.retornoId,
+			texto: financiamento.inconformidade.texto,
+		}
+	const acoes = acoesDaNegociacao(leitura)
+	if (acoes.sinalizarDocumentacao !== 'oculto')
+		return leitura.documentacaoQueFalta.length > 0
+			? { tipo: 'ANEXAR_DOCUMENTOS', faltam: leitura.documentacaoQueFalta }
+			: { tipo: 'SINALIZAR' }
+	if (financiamento && acoes.aceitarSimulacao)
+		return { tipo: 'ACEITAR_SIMULACAO', processoId: financiamento.processoId }
+	if (financiamento && acoes.registrarContrato)
+		return { tipo: 'REGISTRAR_CONTRATO', processoId: financiamento.processoId }
+	return { tipo: 'ACOMPANHAR' }
+}

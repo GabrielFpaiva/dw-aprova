@@ -27,3 +27,12 @@ export function EstadoDaTela({
 		</TelaHub>
 	)
 }
+
+/** O carregando e o erro de um conteúdo que aparece dentro de uma aba, sem moldura de página. */
+export function EstadoNaAba({ erro }: { erro?: Error }) {
+	return (
+		<p className={erro ? 'dwhub-erro' : 'dwhub-estado'} role={erro ? 'alert' : 'status'}>
+			{erro ? 'Não deu para carregar agora. Recarregue a página.' : 'Carregando…'}
+		</p>
+	)
+}

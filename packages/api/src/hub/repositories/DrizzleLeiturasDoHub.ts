@@ -496,6 +496,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			jornada,
 			responsaveis,
 			unidade: uni ?? null,
+			negociacaoId: neg?.id ?? null,
 		}
 	}
 

@@ -1,16 +1,21 @@
 'use client'
 
-import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { useLeitura } from '@/lib/hub/api'
+import { CircleCheck, FileSignature, Handshake, Paperclip, Plus, Send, Wrench } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { destinoDeAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
+import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
+import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
+import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
-import { type AbaCliente, Cliente } from '../Cliente'
+import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_DONO } from '../navbar'
+import { NOME_DO_DOCUMENTO } from './documentos'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
 /** O que `GET /hub/admin/clientes/:id` devolve (DetalheDoClienteOutputSchema, na API). */
@@ -42,6 +47,8 @@ interface DetalheLido {
 		valor: string
 		estado: string
 	} | null
+	/** A negociação viva do cliente: a B16 do corretor mostra ela nas abas. */
+	negociacaoId: string | null
 }
 
 /** Como a situação da unidade se lê do ponto de vista deste cliente. */
@@ -68,6 +75,31 @@ export function ClienteConectada({
 }) {
 	const [aba, setAba] = useState<AbaCliente>('RESUMO')
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/clientes/${id}`)
+	const negociacaoId = doCorretor && leitura.estado === 'pronta' ? leitura.dados.negociacaoId : null
+	const negociacao = useLeitura<LeituraParaProximoPasso>(
+		negociacaoId ? `/hub/corretor/negociacoes/${negociacaoId}` : null,
+	)
+	const [agindo, setAgindo] = useState(false)
+	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
+	const recarregar = () => {
+		leitura.recarregar()
+		negociacao.recarregar()
+	}
+	/** A ação do próximo passo, sem diálogo; um 409 quer dizer tela velha, e ela recarrega. */
+	async function agir(caminho: string, metodo: 'POST' | 'PATCH' = 'POST') {
+		if (agindo) return
+		setAgindo(true)
+		setErroDoPasso(undefined)
+		try {
+			await chamarApi(caminho, { metodo, corpo: {} })
+			recarregar()
+		} catch (e) {
+			setErroDoPasso(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && e.status === 409) recarregar()
+		} finally {
+			setAgindo(false)
+		}
+	}
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -90,6 +122,115 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
+	const correspondente = responsaveis.find(r => r.papel === 'CORRESPONDENTE')?.nome
+	/**
+	 * O card e o botão do próximo passo (teste de 28/09), só do corretor: no lugar do "Quem cuida" e
+	 * do "Abrir negociação". Com negociação, espera a leitura dela; sem, o passo é abrir.
+	 */
+	const passoDoCorretor = (): ClienteProps['proximoPasso'] => {
+		if (!doCorretor) return undefined
+		if (negociacaoId && negociacao.estado !== 'pronta')
+			return {
+				titulo: negociacao.estado === 'erro' ? 'Não foi possível ler a negociação' : 'Carregando…',
+				detalhe: negociacao.estado === 'erro' ? 'Recarregue a página.' : '',
+			}
+		const passo = proximoPasso(negociacaoId && negociacao.estado === 'pronta' ? negociacao.dados : null)
+		const com = (base: Omit<NonNullable<ClienteProps['proximoPasso']>, 'erro'>) => ({
+			...base,
+			...(base.botao ? { botao: { ...base.botao, ocupado: agindo } } : {}),
+			erro: erroDoPasso,
+		})
+		switch (passo.tipo) {
+			case 'ABRIR_NEGOCIACAO':
+				return com({
+					titulo: 'Abrir a negociação',
+					detalhe: 'Escolha a unidade com o cliente para começar.',
+					...(destino
+						? {
+								botao: {
+									rotulo: 'Abrir negociação',
+									icone: Handshake,
+									aoClicar: () => {
+										window.location.href = destino
+									},
+								},
+							}
+						: {}),
+				})
+			case 'ANEXAR_DOCUMENTOS':
+				return com({
+					titulo: 'Anexar documentos',
+					detalhe: `Faltam: ${passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')}.`,
+					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: () => setAba('DOCUMENTOS') },
+				})
+			case 'SINALIZAR':
+				return com({
+					titulo: 'Enviar ao correspondente',
+					detalhe: 'Os documentos estão completos. Avise o correspondente para ele começar.',
+					botao: {
+						rotulo: 'Documentação anexada',
+						icone: Send,
+						aoClicar: () => agir(`/negociacoes/${negociacaoId}/documentacao-anexada`),
+					},
+				})
+			case 'CORRIGIR':
+				return com({
+					titulo: 'Corrigir o que o correspondente pediu',
+					detalhe: passo.texto,
+					botao: {
+						rotulo: 'Corrigido',
+						icone: Wrench,
+						aoClicar: () =>
+							agir(`/processos-caixa/${passo.processoId}/retornos/${passo.retornoId}/resolucao`, 'PATCH'),
+					},
+				})
+			case 'ACEITAR_SIMULACAO':
+				return com({
+					titulo: 'Simulação pronta',
+					detalhe: 'Confira a simulação com o cliente e registre o aceite.',
+					botao: {
+						rotulo: 'Cliente aceitou',
+						icone: CircleCheck,
+						aoClicar: () => agir(`/processos-caixa/${passo.processoId}/aceite`),
+					},
+				})
+			case 'REGISTRAR_CONTRATO':
+				return com({
+					titulo: 'Em conformidade',
+					detalhe: 'Quando o cliente assinar o contrato, registre aqui.',
+					botao: {
+						rotulo: 'Contrato assinado',
+						icone: FileSignature,
+						aoClicar: () => agir(`/processos-caixa/${passo.processoId}/contrato-assinado`),
+					},
+				})
+			case 'ACOMPANHAR':
+				return com({
+					titulo: 'Com o correspondente',
+					detalhe: correspondente
+						? `${correspondente} está cuidando do financiamento.`
+						: 'O financiamento está em andamento.',
+					botao: { rotulo: 'Ver negociação', icone: Handshake, aoClicar: () => setAba('NEGOCIACAO') },
+				})
+		}
+	}
+	const conteudoDaAba = (): ReactNode => {
+		if (doCorretor && aba === 'DOCUMENTOS')
+			return <DocumentosConectada embutido iniciais={iniciais} clienteId={id} aoMudar={recarregar} />
+		if (doCorretor && aba === 'NEGOCIACAO')
+			return negociacaoId ? (
+				<NegociacaoDoCorretorConectada
+					embutido
+					iniciais={iniciais}
+					id={negociacaoId}
+					aoAnexarDocumentos={() => setAba('DOCUMENTOS')}
+					aoMudar={recarregar}
+				/>
+			) : (
+				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
+			)
+		return <AvisoEmConstrucao id="abas-do-cliente" />
+	}
 	const dados = [`CPF ${cliente.cpf}`, cliente.telefone, `cliente desde ${data(cliente.desdeEm)}`]
 		.filter(Boolean)
 		.join('  ·  ')
@@ -100,6 +241,7 @@ export function ClienteConectada({
 			doDono={!doCorretor}
 			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
+			proximoPasso={passoDoCorretor()}
 			aoAbrirNegociacao={
 				doCorretor && destino
 					? () => {
@@ -121,7 +263,7 @@ export function ClienteConectada({
 			}}
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
-			conteudoDaAba={aba === 'RESUMO' ? undefined : <AvisoEmConstrucao id="abas-do-cliente" />}
+			conteudoDaAba={aba === 'RESUMO' ? undefined : conteudoDaAba()}
 			jornada={jornada.map(p => ({
 				titulo: TITULO_DO_PASSO[p.passo],
 				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',

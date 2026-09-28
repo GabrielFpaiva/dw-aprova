@@ -10,7 +10,7 @@ import { pendente } from '@/lib/hub/pendencias'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
-import { EstadoDaTela } from '../../EstadoDaTela'
+import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
@@ -67,7 +67,22 @@ const TITULO: Record<string, string> = {
 type Aberto = 'trocar' | 'cancelar' | 'avisar' | null
 
 /** B08 ligada à API. */
-export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: string; id: string }) {
+export function NegociacaoDoCorretorConectada({
+	iniciais,
+	id,
+	embutido = false,
+	aoAnexarDocumentos,
+	aoMudar,
+}: {
+	iniciais: string
+	id: string
+	/** Dentro da aba Negociação do cliente (B16, teste de 28/09): sem moldura de página. */
+	embutido?: boolean
+	/** Dentro do cliente, "Anexar documentos" troca para a aba Documentos em vez de sair da tela. */
+	aoAnexarDocumentos?: () => void
+	/** Avisa a tela do cliente que a negociação mudou, para ela reler o próximo passo. */
+	aoMudar?: () => void
+}) {
 	const [aba, setAba] = useState<AbaDaNegociacao>('JORNADA')
 	const leitura = useLeitura<NegociacaoLida>(`/hub/corretor/negociacoes/${id}`)
 	const [aberto, setAberto] = useState<Aberto>(null)
@@ -90,6 +105,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 		try {
 			await chamarApi(caminho, { metodo, corpo: {} })
 			leitura.recarregar()
+			aoMudar?.()
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))
 			if (e instanceof ErroDaApi && e.status === 409) leitura.recarregar()
@@ -150,6 +166,7 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			await chamarApi(caminho, { metodo: 'POST', corpo })
 			setAberto(null)
 			leitura.recarregar()
+			aoMudar?.()
 		} catch (e) {
 			setErro(mensagemDoErro(e))
 		} finally {
@@ -163,7 +180,11 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 		acao: { rotulo: 'Atualizar etapa', icone: CircleArrowRight },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return embutido ? (
+			<EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		) : (
+			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		)
 
 	const { negociacao, jornada, financiamento, pendencia, telefone } = leitura.dados
 	const agora = new Date()
@@ -273,9 +294,13 @@ export function NegociacaoDoCorretorConectada({ iniciais, id }: { iniciais: stri
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
 			documentosQueFaltam={leitura.dados.documentacaoQueFalta.map(tipo => NOME_DO_DOCUMENTO[tipo] ?? tipo)}
-			aoAnexarDocumentos={() => {
-				window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`
-			}}
+			aoAnexarDocumentos={
+				aoAnexarDocumentos ??
+				(() => {
+					window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`
+				})
+			}
+			embutido={embutido}
 			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
 			inconformidade={
 				financiamento?.inconformidade

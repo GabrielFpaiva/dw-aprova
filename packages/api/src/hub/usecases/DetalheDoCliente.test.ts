@@ -2,6 +2,8 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { db } from '@shared/db/drizzle'
+import { negociacao } from '@shared/db/drizzle/schema'
 import { Papel } from '@shared/auth/Papel'
 import {
 	ADMIN_ID,
@@ -21,6 +23,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import { DetalheDoCliente } from './DetalheDoCliente'
 
 /** Hub sem admin: o Dono vê, não opera (decisão 11). */
@@ -149,6 +152,15 @@ describe('hub · A04 cliente, jornada única', () => {
 			['CONTRATO_ASSINADO', 'futuro'],
 			['IMOVEL_ENTREGUE', 'futuro'],
 		])
+	})
+
+	it('traz a negociação que conta, para a B16 mostrar e tirar dela o próximo passo', async () => {
+		const ana = await semearAna()
+		const [negociacaoDaAna] = await db.select().from(negociacao).where(eq(negociacao.clienteId, ana.id))
+		expect((await ler(ana.id)).negociacaoId).toBe(negociacaoDaAna?.id ?? 'sem negociação semeada')
+
+		const semNada = await criarCliente({ nome: 'Sem Nada', corretorId: CORRETOR_ID })
+		expect((await ler(semNada.id)).negociacaoId).toBeNull()
 	})
 
 	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {

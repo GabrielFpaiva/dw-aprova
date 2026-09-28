@@ -72,10 +72,16 @@ export interface DocumentosDoClienteProps {
 	aoAgir?: (tipo: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
+	/**
+	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
+	 * cabeçalho, que a tela do cliente já tem.
+	 */
+	embutido?: boolean
 }
 
 /** B09 · Corretor — documentos do cliente (UpAcZ). */
 export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
+	if (props.embutido) return <CorpoDosDocumentos {...props} />
 	return (
 		<TelaHub
 			navbar={{
@@ -100,6 +106,15 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 			>
 				<BotaoWhatsApp telefone={props.telefone} />
 			</Cabecalho>
+			<CorpoDosDocumentos {...props} />
+		</TelaHub>
+	)
+}
+
+/** A regra de acesso, o anexo e a lista: o corpo da B09, igual na página e dentro da aba. */
+function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
+	return (
+		<>
 			<p className="dwhub-regra">
 				<ClockFading size={19} />
 				<span>
@@ -192,6 +207,6 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 					</div>
 				</Painel>
 			</Colunas>
-		</TelaHub>
+		</>
 	)
 }
