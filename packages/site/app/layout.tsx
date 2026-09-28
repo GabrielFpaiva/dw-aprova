@@ -22,11 +22,11 @@ const DESCRICAO = 'Apartamentos do Minha Casa Minha Vida em João Pessoa, com ap
 export const metadata: Metadata = {
 	// sem isto as URLs de Open Graph ficam relativas e nao resolvem quando alguem compartilha
 	metadataBase: new URL(URL_SITE),
-	title: 'dwimoveisjp — Saia do aluguel',
+	title: 'dwimoveisjp — Pensamos em sua casa, sua vida',
 	description: DESCRICAO,
 	alternates: { canonical: '/' },
 	openGraph: {
-		title: 'dwimoveisjp — Saia do aluguel',
+		title: 'dwimoveisjp — Pensamos em sua casa, sua vida',
 		description: DESCRICAO,
 		url: '/',
 		siteName: 'dwimoveisjp',
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 	},
 	twitter: {
 		card: 'summary',
-		title: 'dwimoveisjp — Saia do aluguel',
+		title: 'dwimoveisjp — Pensamos em sua casa, sua vida',
 		description: DESCRICAO,
 		images: ['/brand/logo.png'],
 	},
