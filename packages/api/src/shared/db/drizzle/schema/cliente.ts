@@ -1,4 +1,5 @@
-import { index, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { check, index, integer, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { usuario } from './usuario'
 
 /**
@@ -17,6 +18,9 @@ import { usuario } from './usuario'
  */
 export const origemCliente = pgEnum('origem_cliente', ['APP', 'HUB'])
 
+/** `TipoRenda` de `@cliente/enums` (spec 2026-09-28-documentos-em-duas-levas). */
+export const tipoRenda = pgEnum('tipo_renda', ['FORMAL', 'INFORMAL', 'FORMAL_E_INFORMAL'])
+
 export const cliente = pgTable(
 	'cliente',
 	{
@@ -34,8 +38,20 @@ export const cliente = pgTable(
 		 * comercial, não a recuperação de um bloqueio — ver `AbrirLead` e `LiberarContinuacao`.
 		 */
 		origem: origemCliente('origem').notNull().default('APP'),
+		/**
+		 * A renda declarada, nula até o corretor (A14 ou `DeclararRenda`) ou o app informar. A checklist
+		 * de documentos depende dela. Valor em centavos, opcional; sem tipo não há valor.
+		 */
+		rendaTipo: tipoRenda('renda_tipo'),
+		rendaValorCentavos: integer('renda_valor_centavos'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('cliente_corretor_id_idx').on(table.corretorId)],
+	table => [
+		index('cliente_corretor_id_idx').on(table.corretorId),
+		check(
+			'cliente_renda_check',
+			sql`${table.rendaValorCentavos} is null or (${table.rendaTipo} is not null and ${table.rendaValorCentavos} > 0)`,
+		),
+	],
 ).enableRLS()

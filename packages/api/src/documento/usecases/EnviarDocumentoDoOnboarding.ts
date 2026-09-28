@@ -1,9 +1,13 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { exigidosNoOnboarding, OrigemDocumento, type TipoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
-import type { TipoRenda } from '@jornada/enums'
-import type { ApplicationErrors as JornadaApplicationErrors } from '@jornada/errors'
+import type {
+	ApplicationErrors as JornadaApplicationErrors,
+	DomainErrors as JornadaDomainErrors,
+} from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -41,6 +45,7 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 		private readonly documentos: DocumentoRepository,
 		private readonly jornadas: JornadaRepository,
 		private readonly storage: DocumentoStorage,
+		private readonly clientes: ClienteRepository,
 	) {
 		super()
 	}
@@ -59,11 +64,15 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 				throw new BaseError<JornadaApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 			}
 
+			/** A renda é do cliente (spec 2026-09-28); a jornada só sabe do passo. */
+			const renda = (await this.clientes.findById(clienteId, transaction))?.renda?.tipo
+			if (!renda) {
+				throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
+			}
 			jornada.validarEnvioDeDocumentoDeRenda()
 
-			const tipoRenda = jornada.tipoRenda as TipoRenda
 			/** Sempre um elemento só — ver `exigidosNoOnboarding`. */
-			const tipo = exigidosNoOnboarding(tipoRenda)[0] as TipoDocumento
+			const tipo = exigidosNoOnboarding(renda)[0] as TipoDocumento
 
 			const tentativa = (await this.documentos.ultimaTentativa(clienteId, tipo, null, transaction)) + 1
 

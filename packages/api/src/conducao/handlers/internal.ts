@@ -51,6 +51,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			NEGOCIACAO_ENCERRADA: 409,
 			ETAPA_NAO_ADMITE_SINALIZACAO: 409,
 			DOCUMENTACAO_JA_SINALIZADA: 409,
+			RENDA_NAO_DECLARADA: 409,
 			DOCUMENTACAO_INCOMPLETA: 409,
 			/**
 			 * Nada muda e ninguém é avisado (decisão 7 do plano da 1D). A B08 mostra: "Nenhum

@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
+import { RendaDeclarada } from '@cliente/objects'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { Jornada } from '@jornada/entities'
-import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
+import { EstadoJornada, TelaId } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import type { BaseError } from '@shared/types/BaseError'
@@ -15,7 +19,7 @@ describe('ObterJornada', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY],
+			registries: [CLIENTE_REGISTRY, INSTANCE_REGISTRY],
 			tables: TABELAS,
 		})
 		repository = testBed.resolve(JornadaRepository)
@@ -67,19 +71,24 @@ describe('ObterJornada', () => {
 		expect(out.documentosExigidos).toBe(4)
 	})
 
-	it('devolve a tela de extratos para autônomo com documento pendente', async () => {
+	it('devolve a tela de extratos para informal com documento pendente, com a renda do cliente', async () => {
+		const clientes = testBed.resolve<ClienteRepository>(ClienteRepository)
+		const cliente = await clientes.findById(CLIENTE_ID)
+		if (!cliente) throw new Error('cliente do cenário não semeado')
+		cliente.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.INFORMAL }))
+		await clientes.save(cliente)
 		const jornada = Jornada.create({ clienteId: CLIENTE_ID })
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.escolherTipoRenda(TipoRenda.AUTONOMO)
+		jornada.rendaInformada()
 		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
 
 		expect(out.telaAtual).toBe(TelaId.DOCUMENTOS_AUTONOMO)
-		expect(out.tipoRenda).toBe(TipoRenda.AUTONOMO)
+		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
 		expect(out.documentosEnviados).toBe(1)
 	})
 })

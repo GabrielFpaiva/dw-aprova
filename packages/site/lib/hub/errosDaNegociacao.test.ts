@@ -11,7 +11,14 @@ describe('hub · texto do erro das ações da negociação', () => {
 			'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Dono.',
 		)
 		expect(mensagemDoErro(new ErroDaApi(409, 'DOCUMENTACAO_INCOMPLETA'))).toBe(
-			'Ainda faltam documentos obrigatórios (RG/CPF e comprovante de residência). Veja o que falta em Documentos do cliente.',
+			'Ainda faltam documentos da primeira leva. Veja o que falta em Documentos do cliente.',
+		)
+	})
+
+	/** Spec 2026-09-28: a primeira leva depende da renda, e a sinalização a cobra antes de contar. */
+	it('RENDA_NAO_DECLARADA pede a renda do cliente', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'RENDA_NAO_DECLARADA'))).toBe(
+			'Declare a renda do cliente em Documentos do cliente: ela define se a primeira leva pede contracheque.',
 		)
 	})
 	it('código sem texto próprio, ou erro que não é da API, cai no genérico', () => {

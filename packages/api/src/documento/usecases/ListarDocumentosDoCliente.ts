@@ -1,10 +1,18 @@
+import { TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors as ClienteApplicationErrors } from '@cliente/errors'
 import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
-import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { alcanca, montarChecklist } from '@documento/objects'
+import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import {
+	alcanca,
+	exigencias,
+	foraDasVagas,
+	type ItemDoChecklist,
+	type Leva,
+	montarChecklist,
+} from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -88,26 +96,40 @@ const MotivoDeAcessoSchema = z.discriminatedUnion('alcanca', [
 	}),
 ])
 
+const ItemSchema = z.object({
+	tipo: z.enum(TipoDocumento),
+	documento: DocumentoResumoSchema.nullable(),
+	/** Nulo quando não há documento — não existe acesso a motivar quando não há o quê ver. */
+	acesso: MotivoDeAcessoSchema.nullable(),
+	/**
+	 * Até quando o corretor da negociação deste documento o alcança — a data gravada no
+	 * encerramento. Nula com a negociação aberta ou sem negociação. A B09 escreve "Acesso até
+	 * 25/10" e "acesso expirou em 01/09" com ela, em vez de um "30 dias" fixo que o prazo
+	 * editável da G05 faria mentir. O nome termina em `Em` para o site revivê-la como data.
+	 */
+	acessoTerminaEm: z.date().nullable(),
+})
+
 export const ListarDocumentosDoClienteOutputSchema = z.object({
 	/** Quem é o dono da ficha: a B09 escreve "Documentos de Ana Paula Santos" no título. */
 	cliente: z.object({ id: z.string(), nome: z.string() }),
-	itens: z.array(
+	/**
+	 * As duas levas (spec `2026-09-28-documentos-em-duas-levas-design.md`), cada uma com as suas
+	 * vagas e o seu "X de Y aprovados". O contador sai da mesma lista que a tela mostra.
+	 */
+	levas: z.array(
 		z.object({
-			tipo: z.enum(TipoDocumento),
-			documento: DocumentoResumoSchema.nullable(),
-			/** Nulo quando não há documento — não existe acesso a motivar quando não há o quê ver. */
-			acesso: MotivoDeAcessoSchema.nullable(),
-			/**
-			 * Até quando o corretor da negociação deste documento o alcança — a data gravada no
-			 * encerramento. Nula com a negociação aberta ou sem negociação. A B09 escreve "Acesso até
-			 * 25/10" e "acesso expirou em 01/09" com ela, em vez de um "30 dias" fixo que o prazo
-			 * editável da G05 faria mentir. O nome termina em `Em` para o site revivê-la como data.
-			 */
-			acessoTerminaEm: z.date().nullable(),
+			leva: z.enum(['PRIMEIRA', 'SEGUNDA']),
+			itens: z.array(ItemSchema),
+			aprovados: z.number(),
+			/** Soma das vagas: a primeira leva de quem tem renda formal é 4 (dois contracheques). */
+			exigidos: z.number(),
 		}),
 	),
-	aprovados: z.number(),
-	exigidos: z.number(),
+	/** Documentos vivos de tipo que a regra não pede a este cliente. Aparecem, não contam. */
+	outros: z.array(ItemSchema),
+	/** A renda declarada; nula enquanto ninguém declarou, e aí a primeira leva sai sem contracheque. */
+	renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().nullable() }).nullable(),
 	/** O tamanho máximo por arquivo que vale agora, em MB: a B09 escreve "até N MB" com ele. */
 	limiteDeArquivoMb: z.number(),
 	/**
@@ -122,9 +144,12 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	telefone: z.string().nullable(),
 })
 
+const LEVAS: readonly Leva[] = ['PRIMEIRA', 'SEGUNDA']
+
 /**
- * A B09 inteira: o checklist dos exigidos, o documento vivo de cada um (ou nenhum), quantos
- * já foram aprovados e, por documento, se este leitor ainda alcança e por quê.
+ * A B09 inteira: as duas levas com as vagas exigidas para a renda do cliente, o documento vivo de
+ * cada vaga (ou nenhum), quantos já foram aprovados, os documentos de fora da regra e, por
+ * documento, se este leitor ainda alcança e por quê.
  */
 @injectable()
 export class ListarDocumentosDoCliente extends Handler<
@@ -160,51 +185,69 @@ export class ListarDocumentosDoCliente extends Handler<
 		}
 
 		const documentosDoCliente = await this.documentos.findDoCliente(input.id, ctx.tx)
-		const checklist = montarChecklist(EXIGIDOS_NO_PROCESSO, documentosDoCliente)
+		const renda = cliente.renda?.tipo ?? null
+		const negociacaoAtivaId =
+			(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null
 
-		const itens = await Promise.all(
-			checklist.map(async item => {
-				if (!item.documento) return { tipo: item.tipo, documento: null, acesso: null, acessoTerminaEm: null }
+		/**
+		 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
+		 * `carregarNoAlcance`: o cliente já passou pelo gate acima, e a lista dele pode
+		 * legitimamente cruzar documento de outra negociação — é exatamente essa linha,
+		 * com o motivo explícito, que a nota 2 do desenho da B09 pede.
+		 */
+		const comAcesso = (itens: ItemDoChecklist[]) =>
+			Promise.all(
+				itens.map(async item => {
+					if (!item.documento)
+						return { tipo: item.tipo, documento: null, acesso: null, acessoTerminaEm: null }
+					const contexto = await contextoDoDocumento(
+						this.negociacoes,
+						this.acessos,
+						item.documento,
+						cliente.corretorId?.value ?? null,
+						usuario.id,
+						ctx.tx,
+					)
+					const motivo = alcanca(usuario, contexto)
+					return {
+						tipo: item.tipo,
+						documento: paraResumo(item.documento),
+						acesso: motivo,
+						/** Prazo de negociação alheia não é da conta de quem lê: só o motivo vai. */
+						acessoTerminaEm:
+							!motivo.alcanca && motivo.porque === 'FORA_DE_ESCOPO' ? null : contexto.acessoDoCorretorAte,
+					}
+				}),
+			)
 
-				/**
-				 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
-				 * `carregarNoAlcance`: o cliente já passou pelo gate acima, e a lista dele pode
-				 * legitimamente cruzar documento de outra negociação — é exatamente essa linha,
-				 * com o motivo explícito, que a nota 2 do desenho da B09 pede.
-				 */
-				const contexto = await contextoDoDocumento(
-					this.negociacoes,
-					this.acessos,
-					item.documento,
-					cliente.corretorId?.value ?? null,
-					usuario.id,
-					ctx.tx,
-				)
-				const motivo = alcanca(usuario, contexto)
+		const vagas = LEVAS.map(leva => {
+			const exigidas = exigencias(leva, renda)
+			return { leva, exigidas, vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId) }
+		})
+		const levas = await Promise.all(
+			vagas.map(async ({ leva, exigidas, vagas: daLeva }) => {
+				const itens = await comAcesso(daLeva)
 				return {
-					tipo: item.tipo,
-					documento: paraResumo(item.documento),
-					acesso: motivo,
-					/** Prazo de negociação alheia não é da conta de quem lê: só o motivo vai. */
-					acessoTerminaEm:
-						!motivo.alcanca && motivo.porque === 'FORA_DE_ESCOPO' ? null : contexto.acessoDoCorretorAte,
+					leva,
+					itens,
+					aprovados: itens.filter(i => i.documento?.situacao === SituacaoDocumento.APROVADO).length,
+					exigidos: exigidas.reduce((total, e) => total + e.quantidade, 0),
 				}
 			}),
 		)
 
-		const tiposExigidos = new Set(EXIGIDOS_NO_PROCESSO)
-		const aprovados = checklist.filter(
-			item => tiposExigidos.has(item.tipo) && item.documento?.situacao === SituacaoDocumento.APROVADO,
-		).length
-
 		return {
 			cliente: { id: cliente.id.value, nome: cliente.nome ?? 'Cliente sem nome' },
-			itens,
-			aprovados,
-			exigidos: EXIGIDOS_NO_PROCESSO.length,
+			levas,
+			outros: await comAcesso(
+				foraDasVagas(
+					vagas.flatMap(v => v.vagas),
+					documentosDoCliente,
+				),
+			),
+			renda: cliente.renda?.props() ?? null,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
-			negociacaoAtivaId:
-				(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null,
+			negociacaoAtivaId,
 			telefone: cliente.telefone,
 		}
 	}

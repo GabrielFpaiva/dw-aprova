@@ -53,6 +53,10 @@ interface NegociacaoLida {
 }
 
 /** Os títulos que o pen dá a cada passo da jornada. */
+/** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
+const nomeDoQueFalta = (tipo: string) =>
+	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
+
 const TITULO: Record<string, string> = {
 	INTERESSE_RECEBIDO: 'Interesse recebido',
 	CONTATO_REALIZADO: 'Contato realizado',
@@ -293,7 +297,7 @@ export function NegociacaoDoCorretorConectada({
 			aoTrocar={() => abrir('trocar')}
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
-			documentosQueFaltam={leitura.dados.documentacaoQueFalta.map(tipo => NOME_DO_DOCUMENTO[tipo] ?? tipo)}
+			documentosQueFaltam={leitura.dados.documentacaoQueFalta.map(nomeDoQueFalta)}
 			aoAnexarDocumentos={
 				aoAnexarDocumentos ??
 				(() => {

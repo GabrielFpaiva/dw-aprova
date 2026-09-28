@@ -1,6 +1,7 @@
 import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
-import { alcanca, escopoDe } from '@cliente/objects'
+import { alcanca, escopoDe, RendaDeclarada } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
@@ -37,7 +38,17 @@ export const CadastrarClienteInputSchema = z.object({
 	 * Sem bureau não há consulta, e o cadastro segue como antes, gravando o consentimento quando vier.
 	 */
 	consentimento: z.literal(true).optional(),
+	/**
+	 * A renda declarada, opcional (spec 2026-09-28-documentos-em-duas-levas): o corretor pode cadastrar
+	 * antes de saber, e declara depois (`DeclararRenda`). A sinalização da primeira leva cobra.
+	 */
+	renda: z
+		.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().int().positive().optional() })
+		.optional(),
 })
+
+const rendaDo = (renda: { tipo: TipoRenda; valorMensalCentavos?: number }) =>
+	RendaDeclarada.criar({ tipo: renda.tipo, valorMensalCentavos: renda.valorMensalCentavos ?? null })
 
 export const CadastrarClienteOutputSchema = z.object({
 	clienteId: z.string(),
@@ -126,6 +137,7 @@ export class CadastrarCliente extends Handler<
 			const corretorId = await this.corretorResponsavel(ctx, tx)
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
+			if (input.renda) novo.declararRenda(rendaDo(input.renda))
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
 			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)
@@ -158,6 +170,7 @@ export class CadastrarCliente extends Handler<
 			const corretorId = await this.corretorResponsavel(ctx, tx)
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
+			if (input.renda) novo.declararRenda(rendaDo(input.renda))
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
 			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)

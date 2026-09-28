@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
+import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
@@ -62,6 +64,23 @@ describe('ClienteRepository', () => {
 		const lido = await repository.findById(cliente.id.value)
 		expect(lido?.nome).toBe('Ana Paula')
 		expect(lido?.endereco).toBe('Rua das Trincheiras, 100')
+	})
+
+	it('grava e lê a renda declarada, na criação e na troca', async () => {
+		const cliente = Cliente.create({ cpf: CPF_A })
+		cliente.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.FORMAL, valorMensalCentavos: 320000 }))
+		await repository.insertOrFind(cliente)
+		expect((await repository.findById(cliente.id.value))?.renda?.props()).toEqual({
+			tipo: TipoRenda.FORMAL,
+			valorMensalCentavos: 320000,
+		})
+
+		cliente.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.INFORMAL }))
+		await repository.save(cliente)
+		expect((await repository.findById(cliente.id.value))?.renda?.props()).toEqual({
+			tipo: TipoRenda.INFORMAL,
+			valorMensalCentavos: null,
+		})
 	})
 
 	it('acha pelo CPF, que é como o app identifica a pessoa', async () => {

@@ -31,6 +31,8 @@ const DADOS: DadosDoTitular = {
 		endereco: null,
 		origem: 'APP',
 		desde: new Date(),
+		renda: null,
+		rendaValorCentavos: null,
 	},
 	jornada: [],
 	lead: [],

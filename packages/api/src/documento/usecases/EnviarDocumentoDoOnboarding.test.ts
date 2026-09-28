@@ -1,9 +1,11 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
+import { MockClienteRepository } from '@cliente/repositories'
 import { TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
-import { TipoRenda } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
@@ -33,6 +35,7 @@ class DocumentoRepositoryQuebrado extends MockDocumentoRepository {
 describe('envio de documento do onboarding', () => {
 	let documentos: MockDocumentoRepository
 	let jornadas: MockJornadaRepository
+	let clientes: MockClienteRepository
 	let storage: MockDocumentoStorage
 
 	beforeEach(async () => {
@@ -40,34 +43,46 @@ describe('envio de documento do onboarding', () => {
 		await truncar(['evento_auditoria', 'regra_operacional'])
 		documentos = new MockDocumentoRepository()
 		jornadas = new MockJornadaRepository()
+		clientes = new MockClienteRepository()
 		storage = new MockDocumentoStorage()
 	})
 
 	/**
-	 * Percorre a máquina de estados até onde a renda já foi escolhida — o mesmo caminho de
-	 * `ateIdentidadeConfirmada` em `Jornada.test.ts`. `tipoRenda: null` para o caso da
-	 * jornada ainda em `PODE_CONTINUAR`, sem renda escolhida.
+	 * Percorre a máquina de estados até o passo da renda — o mesmo caminho de
+	 * `ateIdentidadeConfirmada` em `Jornada.test.ts` — e grava a renda no cliente, que é onde ela mora
+	 * (spec 2026-09-28). `tipoRenda: null` para a jornada ainda em `PODE_CONTINUAR`, cliente sem renda.
 	 */
 	const semear = async (tipoRenda: TipoRenda | null) => {
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: null,
+				renda: tipoRenda ? { tipo: tipoRenda, valorMensalCentavos: null } : null,
+			}),
+		)
 		const jornada = Jornada.create({ clienteId: CLIENTE })
 		jornada.serasaLiberou()
 
 		if (tipoRenda !== null) {
 			jornada.documentoEnviado()
 			jornada.faceConfirmada()
-			jornada.escolherTipoRenda(tipoRenda)
+			jornada.rendaInformada()
 		}
 
 		await jornadas.save(jornada)
 	}
 
 	const enviar = (repositorioDeDocumentos: MockDocumentoRepository = documentos) =>
-		new EnviarDocumentoDoOnboarding(repositorioDeDocumentos, jornadas, storage).execute(entrada(), {
+		new EnviarDocumentoDoOnboarding(repositorioDeDocumentos, jornadas, storage, clientes).execute(entrada(), {
 			clienteId: CLIENTE,
 		})
 
-	it('o tipo sai da renda escolhida na jornada, não do corpo da requisição', async () => {
-		await semear(TipoRenda.CLT)
+	it('o tipo sai da renda do cliente, não do corpo da requisição', async () => {
+		await semear(TipoRenda.FORMAL)
 
 		const { documentoId } = await enviar()
 
@@ -75,7 +90,7 @@ describe('envio de documento do onboarding', () => {
 	})
 
 	it('deixa o evento em nome do próprio cliente, pelo token', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 
 		const { documentoId } = await enviar()
 
@@ -88,8 +103,8 @@ describe('envio de documento do onboarding', () => {
 		})
 	})
 
-	it('o autônomo manda extrato', async () => {
-		await semear(TipoRenda.AUTONOMO)
+	it('o informal manda extrato', async () => {
+		await semear(TipoRenda.INFORMAL)
 
 		const { documentoId } = await enviar()
 
@@ -98,7 +113,7 @@ describe('envio de documento do onboarding', () => {
 
 	/** Este é o contador que nunca foi alimentado. Antes desta task, `ObterJornada` devolvia 0 para sempre. */
 	it('não incrementa o contador antes da confirmação do upload', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 
 		await enviar()
 
@@ -111,7 +126,7 @@ describe('envio de documento do onboarding', () => {
 	 * `EnviarDocumentoDoOnboarding.integracao.test.ts`.
 	 */
 	it('aceita os quatro documentos que o onboarding exige', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 
 		for (let i = 0; i < 4; i++) await enviar()
 
@@ -120,7 +135,7 @@ describe('envio de documento do onboarding', () => {
 	})
 
 	it('o cliente não envia no nome de outro — o id sai do ctx', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 
 		const { documentoId } = await enviar()
 
@@ -135,12 +150,14 @@ describe('envio de documento do onboarding', () => {
 	 * futura no schema (um `.passthrough()`, por exemplo) não acusaria nada aqui.
 	 */
 	it('um clienteId estranho no corpo não muda o dono do documento', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 
-		const { documentoId } = await new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
-			{ ...entrada(), clienteId: OUTRO_CLIENTE },
-			{ clienteId: CLIENTE },
-		)
+		const { documentoId } = await new EnviarDocumentoDoOnboarding(
+			documentos,
+			jornadas,
+			storage,
+			clientes,
+		).execute({ ...entrada(), clienteId: OUTRO_CLIENTE }, { clienteId: CLIENTE })
 
 		expect((await documentos.findById(documentoId))?.clienteId.value).toBe(CLIENTE)
 		expect((await documentos.findById(documentoId))?.clienteId.value).not.toBe(OUTRO_CLIENTE)
@@ -148,11 +165,11 @@ describe('envio de documento do onboarding', () => {
 
 	/** O app segue o mesmo limite da G05 que o Hub. */
 	it('acima do limite salvo na G05, recusa dizendo o limite, sem gravar', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 1 })
 
 		const erro = await erroDe(
-			new EnviarDocumentoDoOnboarding(documentos, jornadas, storage).execute(
+			new EnviarDocumentoDoOnboarding(documentos, jornadas, storage, clientes).execute(
 				{ ...entrada(), tamanhoBytes: 2 * 1024 * 1024 },
 				{ clienteId: CLIENTE },
 			),
@@ -171,7 +188,7 @@ describe('envio de documento do onboarding', () => {
 	})
 
 	it('o documento e o contador sobem juntos ou não sobem', async () => {
-		await semear(TipoRenda.CLT)
+		await semear(TipoRenda.FORMAL)
 		const quebrado = new DocumentoRepositoryQuebrado()
 
 		await tryCatchAsync(() => enviar(quebrado))

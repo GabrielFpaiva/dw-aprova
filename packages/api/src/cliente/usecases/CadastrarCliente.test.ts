@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
@@ -85,6 +86,31 @@ describe('CadastrarCliente', () => {
 	afterAll(async () => {
 		await bed.reset()
 		await bed.destroy()
+	})
+
+	it('com a renda no pedido, o cliente nasce com ela (spec 2026-09-28)', async () => {
+		const { clienteId } = await usecase.execute(
+			pedido({ renda: { tipo: TipoRenda.FORMAL, valorMensalCentavos: 300000 } }),
+			corretor,
+		)
+
+		expect((await clientes.findById(clienteId))?.renda?.props()).toEqual({
+			tipo: TipoRenda.FORMAL,
+			valorMensalCentavos: 300000,
+		})
+	})
+
+	it('sem a renda, o cliente nasce sem ela', async () => {
+		const { clienteId } = await usecase.execute(pedido(), corretor)
+		expect((await clientes.findById(clienteId))?.renda).toBeNull()
+	})
+
+	it('valor de renda zero é recusado na entrada, sem cadastrar', async () => {
+		const { error } = await tryCatchAsync(() =>
+			usecase.execute(pedido({ renda: { tipo: TipoRenda.FORMAL, valorMensalCentavos: 0 } }), corretor),
+		)
+		expect(error).toBeDefined()
+		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 
 	it('o corretor cadastra o cliente com os quatro campos, já normalizados', async () => {
@@ -387,6 +413,11 @@ describe('CadastrarCliente sem bureau configurado', () => {
 	afterAll(async () => {
 		await bed.reset()
 		await bed.destroy()
+	})
+
+	it('sem bureau, a renda do pedido também é gravada', async () => {
+		const { clienteId } = await usecase.execute(pedido({ renda: { tipo: TipoRenda.INFORMAL } }), corretor)
+		expect((await clientes.findById(clienteId))?.renda?.tipo).toBe(TipoRenda.INFORMAL)
 	})
 
 	it('cadastra o cliente do Hub sem jornada e sem consulta, e registra o consentimento', async () => {

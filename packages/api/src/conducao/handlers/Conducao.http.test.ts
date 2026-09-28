@@ -1,5 +1,9 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
+import { INSTANCE_REGISTRY as CLIENTE } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
@@ -52,7 +56,16 @@ describe('conducao · HTTP', () => {
 	beforeEach(async () => {
 		await truncar(['evento_auditoria'])
 		bed = await TestBed.create('mock', {
-			registries: [INSTANCE_REGISTRY, SOLICITACAO, NEGOCIACAO, ESTOQUE, FINANCIAMENTO, DOCUMENTO, EQUIPE],
+			registries: [
+				INSTANCE_REGISTRY,
+				SOLICITACAO,
+				NEGOCIACAO,
+				ESTOQUE,
+				FINANCIAMENTO,
+				DOCUMENTO,
+				EQUIPE,
+				CLIENTE,
+			],
 		})
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
@@ -150,6 +163,20 @@ describe('conducao · HTTP', () => {
 
 	it('a documentação anexada abre o processo com o correspondente, e traduz os erros', async () => {
 		const rota = `/negociacoes/${negociacaoId}/documentacao-anexada`
+		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'RENDA_NAO_DECLARADA' } })
+
+		// Renda informal: a primeira leva é identidade e residência, sem contracheque.
+		await bed.resolve<ClienteRepository>(ClienteRepository).save(
+			Cliente.restore({
+				id: CONDUCAO.CLIENTE,
+				cpf: '52998224725',
+				nome: 'Cliente',
+				email: null,
+				telefone: null,
+				corretorId: CONDUCAO.CORRETOR,
+				renda: { tipo: TipoRenda.INFORMAL, valorMensalCentavos: null },
+			}),
+		)
 		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'DOCUMENTACAO_INCOMPLETA' } })
 
 		const documentos = bed.resolve<DocumentoRepository>(DocumentoRepository)

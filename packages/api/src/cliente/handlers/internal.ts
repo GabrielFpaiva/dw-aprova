@@ -1,4 +1,4 @@
-import { CadastrarCliente, ListarClientes, ObterCliente } from '@cliente/usecases'
+import { CadastrarCliente, DeclararRenda, ListarClientes, ObterCliente } from '@cliente/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /**
@@ -20,6 +20,10 @@ export const rotasInternas: RouteRegistrar = rota => {
 	})
 	rota.get('/clientes', ListarClientes)
 	rota.get('/clientes/:id', ObterCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	/** A renda declarada, que a checklist de documentos usa (spec 2026-09-28). Só o corretor da carteira. */
+	rota.put('/clientes/:id/renda', DeclararRenda, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
 }

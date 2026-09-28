@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { EXIGIDOS_NO_PROCESSO } from '@documento/enums'
+import { TipoRenda } from '@cliente/enums'
+import { exigencias } from '@documento/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
@@ -39,22 +40,30 @@ describe('hub · B04 carteira do corretor', () => {
 	/** Uma unidade nova a cada chamada: a negociação segura a unidade dela. */
 	const unidade = () => criarUnidade(empreendimentoId, { bloco: 'T2', numero: String(700 + proximo++) })
 
-	/** Cliente da carteira com negociação viva e o processo de documentos já completo. */
-	const comNegociacao = async (nome: string) => {
-		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome })
+	/**
+	 * Cliente da carteira, de renda formal, com negociação viva e as duas levas completas (spec
+	 * 2026-09-28). `faltando` deixa de criar uma cópia daquele tipo.
+	 */
+	const comNegociacao = async (nome: string, faltando?: string) => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome, rendaTipo: TipoRenda.FORMAL })
 		const negociacao = await criarNegociacao({
 			clienteId: cliente.id,
 			unidadeId: (await unidade()).id,
 			corretorId: CORRETOR_ID,
 			correspondenteId: CORRESPONDENTE_ID,
 		})
-		for (const tipo of EXIGIDOS_NO_PROCESSO) {
-			await criarDocumento({
-				clienteId: cliente.id,
-				negociacaoId: negociacao.id,
-				tipo,
-				situacao: 'APROVADO',
-			})
+		const exigidas = [...exigencias('PRIMEIRA', TipoRenda.FORMAL), ...exigencias('SEGUNDA', TipoRenda.FORMAL)]
+		for (const { tipo, quantidade } of exigidas) {
+			const copias = tipo === faltando ? quantidade - 1 : quantidade
+			for (let i = 0; i < copias; i++) {
+				await criarDocumento({
+					clienteId: cliente.id,
+					negociacaoId: negociacao.id,
+					tipo,
+					situacao: 'APROVADO',
+					tentativa: i + 1,
+				})
+			}
 		}
 		return { cliente, negociacao }
 	}
@@ -125,6 +134,15 @@ describe('hub · B04 carteira do corretor', () => {
 			unidadeId: (await unidade()).id,
 			corretorId: CORRETOR_ID,
 		})
+
+		const { contagem, clientes } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
+	})
+
+	it('renda formal com um contracheque só: o cliente aguarda documento', async () => {
+		await comNegociacao('Um contracheque', 'CONTRACHEQUE')
 
 		const { contagem, clientes } = await ler()
 

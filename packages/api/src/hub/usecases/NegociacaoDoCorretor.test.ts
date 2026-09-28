@@ -3,7 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { negociacao as negociacaoTabela, retornoCaixa } from '@shared/db/drizzle/schema'
+import {
+	cliente as clienteTabela,
+	negociacao as negociacaoTabela,
+	retornoCaixa,
+} from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -258,6 +262,7 @@ describe('hub · B08 negociação do corretor', () => {
 	/** Teste em produção de 28/09: sem os documentos, o B08 leva a anexá-los em vez de só recusar. */
 	it('diz o que falta para a documentação anexada, com a regra da sinalização', async () => {
 		const { cliente, negociacao } = await negociacaoDele()
+		await db.update(clienteTabela).set({ rendaTipo: 'INFORMAL' }).where(eq(clienteTabela.id, cliente.id))
 		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['RG_CPF', 'COMPROVANTE_RESIDENCIA'])
 
 		await criarDocumento({
@@ -277,6 +282,35 @@ describe('hub · B08 negociação do corretor', () => {
 
 		// O do onboarding (sem negociação) conta, como na sinalização.
 		await criarDocumento({ clienteId: cliente.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'APROVADO' })
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([])
+	})
+
+	/**
+	 * A sinalização recusa sem renda (`RENDA_NAO_DECLARADA`), então o B08 não pode oferecê-la: a renda
+	 * entra na lista, e o passo leva à B09, onde fica o "Declarar renda".
+	 */
+	it('sem renda declarada, a renda falta antes dos documentos', async () => {
+		const { negociacao } = await negociacaoDele()
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([
+			'RENDA',
+			'RG_CPF',
+			'COMPROVANTE_RESIDENCIA',
+		])
+	})
+
+	it('renda formal cobra os dois contracheques, e um só ainda falta', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await db.update(clienteTabela).set({ rendaTipo: 'FORMAL' }).where(eq(clienteTabela.id, cliente.id))
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA', 'CONTRACHEQUE'] as const)
+			await criarDocumento({ clienteId: cliente.id, negociacaoId: negociacao.id, tipo, situacao: 'APROVADO' })
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['CONTRACHEQUE'])
+
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'CONTRACHEQUE',
+			situacao: 'AGUARDANDO_REVISAO',
+		})
 		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([])
 	})
 

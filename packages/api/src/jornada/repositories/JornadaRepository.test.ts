@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Jornada } from '@jornada/entities'
-import { EstadoJornada, TipoRenda } from '@jornada/enums'
+import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { JornadaRepository } from './JornadaRepository'
@@ -53,14 +53,13 @@ describe('JornadaRepository', () => {
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.escolherTipoRenda(TipoRenda.AUTONOMO)
+		jornada.rendaInformada()
 		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
 		const lida = await repository.findByClienteId(CLIENTE_ID)
 
 		expect(lida?.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-		expect(lida?.tipoRenda).toBe(TipoRenda.AUTONOMO)
 		expect(lida?.documentosEnviados).toBe(1)
 	})
 

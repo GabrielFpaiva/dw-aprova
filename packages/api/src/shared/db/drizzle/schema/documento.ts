@@ -123,11 +123,15 @@ export const documento = pgTable(
 		 *
 		 * De quebra, o índice nunca vê nulo em `negociacao_id`, então não precisa de
 		 * `nulls not distinct`.
+		 *
+		 * **O contracheque também fica de fora** (spec 2026-09-28-documentos-em-duas-levas): a
+		 * primeira leva de renda formal pede dois na mesma negociação. O limite de dois é do
+		 * `IniciarAnexo`, que trava a negociação antes de contar.
 		 */
 		uniqueIndex('documento_tipo_vivo_unico')
 			.on(table.clienteId, table.tipo, table.negociacaoId)
 			.where(
-				sql`${table.situacao} in (${sql.raw(SITUACOES_VIVAS_SQL)}) and ${table.negociacaoId} is not null`,
+				sql`${table.situacao} in (${sql.raw(SITUACOES_VIVAS_SQL)}) and ${table.negociacaoId} is not null and ${table.tipo} <> 'CONTRACHEQUE'`,
 			),
 		index('documento_cliente_idx').on(table.clienteId),
 		index('documento_negociacao_idx').on(table.negociacaoId),

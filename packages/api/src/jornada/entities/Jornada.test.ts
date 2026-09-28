@@ -1,22 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { EstadoJornada, TelaId, TipoRenda } from '@jornada/enums'
+import { TipoRenda } from '@cliente/enums'
+import { EstadoJornada, TelaId } from '@jornada/enums'
 import { BaseError } from '@shared/types/BaseError'
 import { Jornada, type JornadaProps } from './Jornada'
 
 const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
-
-// Escrito à mão de propósito. A entidade deriva o mesmo conjunto percorrendo TRANSICOES;
-// se o teste importasse aquele cálculo, os dois erravam juntos e calados.
-const ESTADOS_COM_RENDA: EstadoJornada[] = [
-	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
-	EstadoJornada.DOCUMENTOS_PENDENTES,
-	EstadoJornada.EM_ANALISE,
-	EstadoJornada.APROVADA,
-	EstadoJornada.PENDENTE,
-	EstadoJornada.RECUSADA,
-	EstadoJornada.CONTA_LIBERADA,
-	EstadoJornada.CONTA_CRIADA,
-]
 
 const novaJornada = () => Jornada.create({ clienteId: CLIENTE_ID })
 
@@ -28,9 +16,9 @@ const ateIdentidadeConfirmada = () => {
 	return j
 }
 
-const ateEmAnalise = (tipo: TipoRenda) => {
+const ateEmAnalise = () => {
 	const j = ateIdentidadeConfirmada()
-	j.escolherTipoRenda(tipo)
+	j.rendaInformada()
 	for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
 	j.enviarParaAnalise()
 	return j
@@ -52,10 +40,6 @@ describe('Jornada', () => {
 
 		it('exige quatro documentos de renda', () => {
 			expect(novaJornada().documentosExigidos).toBe(4)
-		})
-
-		it('começa sem tipo de renda', () => {
-			expect(novaJornada().tipoRenda).toBeNull()
 		})
 	})
 
@@ -115,7 +99,7 @@ describe('Jornada', () => {
 			j.serasaBloqueou()
 			j.liberadaPeloCorretor()
 
-			expect(j.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)
+			expect(j.telaAtual(null)).toBe(TelaId.IDENTIDADE_INTRO)
 		})
 
 		it('não libera quem não está bloqueado', () => {
@@ -189,76 +173,75 @@ describe('Jornada', () => {
 	})
 
 	describe('pré-aprovação', () => {
-		it('registra o tipo de renda escolhido', () => {
+		it('o passo da renda leva a TIPO_RENDA_ESCOLHIDO; a renda em si é do cliente', () => {
 			const j = ateIdentidadeConfirmada()
-			j.escolherTipoRenda(TipoRenda.CLT)
-			expect(j.tipoRenda).toBe(TipoRenda.CLT)
+			j.rendaInformada()
 			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
 		})
 
 		it('conta cada documento de renda enviado', () => {
 			const j = ateIdentidadeConfirmada()
-			j.escolherTipoRenda(TipoRenda.CLT)
+			j.rendaInformada()
 			j.registrarDocumentoDeRenda()
 			j.registrarDocumentoDeRenda()
 			expect(j.documentosEnviados).toBe(2)
 			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		})
 
-		it('não deixa enviar documento sem escolher o tipo de renda', () => {
+		it('não deixa enviar documento sem passar pelo passo da renda', () => {
 			const j = ateIdentidadeConfirmada()
 			expect(() => j.registrarDocumentoDeRenda()).toThrow(BaseError)
 		})
 
 		it('não deixa mandar para análise com documento faltando', () => {
 			const j = ateIdentidadeConfirmada()
-			j.escolherTipoRenda(TipoRenda.AUTONOMO)
+			j.rendaInformada()
 			j.registrarDocumentoDeRenda()
 			expect(() => j.enviarParaAnalise()).toThrow(BaseError)
 		})
 
 		it('manda para análise com os quatro documentos', () => {
-			expect(ateEmAnalise(TipoRenda.CLT).estado).toBe(EstadoJornada.EM_ANALISE)
+			expect(ateEmAnalise().estado).toBe(EstadoJornada.EM_ANALISE)
 		})
 
 		it('não conta mais que quatro documentos', () => {
-			expect(ateEmAnalise(TipoRenda.CLT).documentosEnviados).toBe(4)
+			expect(ateEmAnalise().documentosEnviados).toBe(4)
 		})
 	})
 
 	describe('desfecho da pré-aprovação', () => {
 		it('aprovada libera a criação da conta', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoAprovada()
 			expect(j.estado).toBe(EstadoJornada.CONTA_LIBERADA)
 		})
 
 		it('pendente volta para os documentos', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoPendente()
 			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		})
 
 		it('pendente devolve uma vaga de documento', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoPendente()
 			expect(j.documentosEnviados).toBe(3)
 		})
 
 		it('recusada encerra a jornada', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoRecusada()
 			expect(j.estado).toBe(EstadoJornada.RECUSADA)
 		})
 
 		it('não deixa criar conta com pré-aprovação recusada', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoRecusada()
 			expect(() => j.contaCriada()).toThrow(BaseError)
 		})
 
 		it('conta criada encerra o onboarding', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoAprovada()
 			j.contaCriada()
 			expect(j.estado).toBe(EstadoJornada.CONTA_CRIADA)
@@ -267,13 +250,13 @@ describe('Jornada', () => {
 
 	describe('telaAtual', () => {
 		it('CPF_INFORMADO abre a tela de análise', () => {
-			expect(novaJornada().telaAtual()).toBe(TelaId.ANALISANDO)
+			expect(novaJornada().telaAtual(null)).toBe(TelaId.ANALISANDO)
 		})
 
 		it('BLOQUEADO_CORRETOR abre o resultado que precisa avaliar', () => {
 			const j = novaJornada()
 			j.serasaBloqueou()
-			expect(j.telaAtual()).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
+			expect(j.telaAtual(null)).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
 		})
 
 		it('FACE_FALHOU abre a tela de tentar de novo', () => {
@@ -281,33 +264,34 @@ describe('Jornada', () => {
 			j.serasaLiberou()
 			j.documentoEnviado()
 			j.faceFalhou()
-			expect(j.telaAtual()).toBe(TelaId.FACE_NAO_DEU_CERTO)
+			expect(j.telaAtual(null)).toBe(TelaId.FACE_NAO_DEU_CERTO)
 		})
 
-		it('CLT recém-escolhido abre a lista de contracheques', () => {
+		it('formal, e formal e informal, abrem a lista de contracheques', () => {
 			const j = ateIdentidadeConfirmada()
-			j.escolherTipoRenda(TipoRenda.CLT)
-			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
+			j.rendaInformada()
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			expect(j.telaAtual(TipoRenda.FORMAL_E_INFORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 
-		it('autônomo recém-escolhido abre a lista de extratos', () => {
+		it('informal abre a lista de extratos', () => {
 			const j = ateIdentidadeConfirmada()
-			j.escolherTipoRenda(TipoRenda.AUTONOMO)
-			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_AUTONOMO)
+			j.rendaInformada()
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
 		})
 
-		it('autônomo com documento pendente continua na lista de extratos', () => {
+		it('informal com documento pendente continua na lista de extratos', () => {
 			const j = ateIdentidadeConfirmada()
-			j.escolherTipoRenda(TipoRenda.AUTONOMO)
+			j.rendaInformada()
 			j.registrarDocumentoDeRenda()
-			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_AUTONOMO)
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
 		})
 
 		it('CONTA_CRIADA manda para Explorar', () => {
-			const j = ateEmAnalise(TipoRenda.CLT)
+			const j = ateEmAnalise()
 			j.preAprovacaoAprovada()
 			j.contaCriada()
-			expect(j.telaAtual()).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
 		})
 
 		it('devolve uma tela para todos os estados', () => {
@@ -316,10 +300,9 @@ describe('Jornada', () => {
 					id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
 					clienteId: CLIENTE_ID,
 					estado,
-					tipoRenda: ESTADOS_COM_RENDA.includes(estado) ? TipoRenda.CLT : null,
 					documentosEnviados: 0,
 				})
-				expect(Object.values(TelaId)).toContain(j.telaAtual())
+				expect(Object.values(TelaId)).toContain(j.telaAtual(null))
 			}
 		})
 	})
@@ -330,7 +313,6 @@ describe('Jornada', () => {
 				id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
 				clienteId: CLIENTE_ID,
 				estado: EstadoJornada.EM_ANALISE,
-				tipoRenda: TipoRenda.AUTONOMO,
 				documentosEnviados: 4,
 			})
 
@@ -347,7 +329,6 @@ describe('Jornada', () => {
 			id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
 			clienteId: CLIENTE_ID,
 			estado: EstadoJornada.EM_ANALISE,
-			tipoRenda: TipoRenda.CLT,
 			documentosEnviados: 4,
 			...over,
 		})
@@ -367,10 +348,6 @@ describe('Jornada', () => {
 			esperaCorrompida({ estado: 'ENVIADO_PARA_O_LIMBO' as EstadoJornada })
 		})
 
-		it('recusa tipo de renda que não existe', () => {
-			esperaCorrompida({ tipoRenda: 'PIX' as TipoRenda })
-		})
-
 		it('recusa documentos enviados negativo', () => {
 			esperaCorrompida({ documentosEnviados: -1 })
 		})
@@ -383,26 +360,17 @@ describe('Jornada', () => {
 			esperaCorrompida({ documentosEnviados: 1.5 })
 		})
 
-		// A renda é escolhida ao entrar em TIPO_RENDA_ESCOLHIDO e nunca é limpa depois.
-		// Os dois lados são impossíveis pelos métodos, então os dois são corrupção.
-		it('recusa renda escolhida antes de TIPO_RENDA_ESCOLHIDO', () => {
-			esperaCorrompida({
-				estado: EstadoJornada.CPF_INFORMADO,
-				tipoRenda: TipoRenda.CLT,
-				documentosEnviados: 0,
-			})
-		})
-
-		it('recusa renda ausente em DOCUMENTOS_PENDENTES', () => {
-			esperaCorrompida({ estado: EstadoJornada.DOCUMENTOS_PENDENTES, tipoRenda: null })
+		// A renda saiu da jornada (spec 2026-09-28): estado de documento sem campo de renda é linha íntegra.
+		it('aceita jornada em DOCUMENTOS_PENDENTES, que não guarda mais renda', () => {
+			expect(
+				Jornada.restore(props({ estado: EstadoJornada.DOCUMENTOS_PENDENTES, documentosEnviados: 2 })).estado,
+			).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		})
 
 		it('aceita a linha íntegra que o banco escreve de verdade', () => {
 			expect(Jornada.restore(props()).estado).toBe(EstadoJornada.EM_ANALISE)
 			expect(
-				Jornada.restore(
-					props({ estado: EstadoJornada.CPF_INFORMADO, tipoRenda: null, documentosEnviados: 0 }),
-				).estado,
+				Jornada.restore(props({ estado: EstadoJornada.CPF_INFORMADO, documentosEnviados: 0 })).estado,
 			).toBe(EstadoJornada.CPF_INFORMADO)
 		})
 	})

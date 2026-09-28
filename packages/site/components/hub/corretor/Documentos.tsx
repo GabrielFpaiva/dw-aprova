@@ -9,6 +9,7 @@ import {
 	Paperclip,
 	ShieldCheck,
 	Upload,
+	Wallet,
 } from 'lucide-react'
 import { rotaDaPendencia } from '@/lib/hub/pendencias'
 import { Botao } from '../Botao'
@@ -37,6 +38,8 @@ const SITUACAO: Record<
 }
 
 export interface DocumentoNaChecklist {
+	/** Única por linha: duas vagas do mesmo tipo (dois contracheques) não podem dividir a chave. */
+	chave: string
 	tipo: string
 	/** "RG e CPF" */
 	nome: string
@@ -69,9 +72,15 @@ export interface DocumentosDoClienteProps {
 	/** Sem negociação ativa, o anexo não tem onde pendurar: o botão desliga com esta dica. */
 	dicaSemNegociacao?: string
 	erro?: string
-	aoAgir?: (tipo: string, acao: string) => void
+	/** Recebe a chave da linha, não o tipo: o tipo repete quando a leva pede dois do mesmo. */
+	aoAgir?: (chave: string, acao: string) => void
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
+	/**
+	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
+	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
+	 */
+	renda?: { rotulo: string | null; aoDeclarar?: () => void }
 	/**
 	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
 	 * cabeçalho, que a tela do cliente já tem.
@@ -141,42 +150,45 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 			<Colunas
 				larguraLateral={440}
 				lateral={
-					<div id="anexar-documento">
-						<Painel titulo="Anexar novo documento" subtitulo="Arquivo recebido pelo WhatsApp">
-							<div className="dwhub-anexo-novo">
-								<label className="dwhub-area-envio" data-slot="area-envio">
-									<input
-										type="file"
-										accept=".pdf,.jpg,.jpeg,.png"
-										onChange={e => {
-											const arquivo = e.target.files?.[0]
-											if (arquivo) props.aoEscolherArquivo?.(arquivo)
-										}}
+					<div className="dwhub-coluna-da-b09">
+						{props.renda ? <PainelDaRenda {...props.renda} /> : null}
+						<div id="anexar-documento">
+							<Painel titulo="Anexar novo documento" subtitulo="Arquivo recebido pelo WhatsApp">
+								<div className="dwhub-anexo-novo">
+									<label className="dwhub-area-envio" data-slot="area-envio">
+										<input
+											type="file"
+											accept=".pdf,.jpg,.jpeg,.png"
+											onChange={e => {
+												const arquivo = e.target.files?.[0]
+												if (arquivo) props.aoEscolherArquivo?.(arquivo)
+											}}
+										/>
+										<Upload size={26} />
+										<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
+										<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
+									</label>
+									<Campo
+										rotulo="Tipo do documento"
+										icone={FileText}
+										value={props.tipoEscolhido}
+										erro={props.erro}
+										readOnly
+										title="O tipo vem da linha: use 'Anexar' no documento"
 									/>
-									<Upload size={26} />
-									<span>{props.arquivo ?? 'Arraste o arquivo ou clique para escolher'}</span>
-									<small>PDF, JPG ou PNG · até {props.limiteDeArquivoMb} MB</small>
-								</label>
-								<Campo
-									rotulo="Tipo do documento"
-									icone={FileText}
-									value={props.tipoEscolhido}
-									erro={props.erro}
-									readOnly
-									title="O tipo vem da linha: use 'Anexar' no documento"
-								/>
-								<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
-								<Botao
-									variante="primario"
-									icone={Paperclip}
-									desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
-									dica={props.dicaSemNegociacao}
-									aoClicar={props.aoAnexar}
-								>
-									{props.anexando ? 'Anexando…' : 'Anexar ao processo'}
-								</Botao>
-							</div>
-						</Painel>
+									<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
+									<Botao
+										variante="primario"
+										icone={Paperclip}
+										desabilitado={!props.arquivo || props.anexando || Boolean(props.dicaSemNegociacao)}
+										dica={props.dicaSemNegociacao}
+										aoClicar={props.aoAnexar}
+									>
+										{props.anexando ? 'Anexando…' : 'Anexar ao processo'}
+									</Botao>
+								</div>
+							</Painel>
+						</div>
 					</div>
 				}
 			>
@@ -190,7 +202,7 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 							const s = SITUACAO[doc.situacao]
 							return (
 								<div
-									key={doc.tipo}
+									key={doc.chave}
 									className="dwhub-linha-documento"
 									data-sem-acesso={doc.situacao === 'SEM_ACESSO' || undefined}
 								>
@@ -211,7 +223,7 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 											type="button"
 											className="dwhub-link"
 											data-slot="link"
-											onClick={() => props.aoAgir?.(doc.tipo, doc.acao)}
+											onClick={() => props.aoAgir?.(doc.chave, doc.acao)}
 										>
 											{doc.acao}
 										</button>
@@ -223,5 +235,23 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 				</Painel>
 			</Colunas>
 		</>
+	)
+}
+
+/** Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". */
+function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void }) {
+	return (
+		<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
+			<div className="dwhub-pendencia">
+				<p>
+					{props.rotulo
+						? 'Formal pede dois contracheques na primeira leva. Troque se a renda do cliente mudou.'
+						: 'A primeira leva depende da renda: sem ela, a documentação anexada não pode ser sinalizada.'}
+				</p>
+				<Botao variante={props.rotulo ? 'secundario' : 'primario'} icone={Wallet} aoClicar={props.aoDeclarar}>
+					{props.rotulo ? 'Trocar' : 'Declarar renda'}
+				</Botao>
+			</div>
+		</Painel>
 	)
 }
