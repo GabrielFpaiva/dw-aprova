@@ -114,7 +114,11 @@ export function ImoveisConectada({
 					? 'Essa unidade acabou de sair do estoque. Escolha outra.'
 					: codigo === 'CLIENTE_JA_NEGOCIA'
 						? 'Esse cliente já tem uma negociação aberta.'
-						: 'Não deu para abrir a negociação agora. Tente de novo.',
+						: codigo === 'CREDITO_NAO_LIBERADO'
+							? 'O crédito desse cliente ainda não foi liberado. Veja a situação dele em Leads.'
+							: codigo === 'VISITA_AGENDADA_EM_ABERTO'
+								? 'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.'
+								: 'Não deu para abrir a negociação agora. Tente de novo.',
 			)
 		}
 	}

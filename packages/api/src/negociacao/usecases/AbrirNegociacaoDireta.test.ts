@@ -9,12 +9,16 @@ import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
 import { RegistrarInteresseDoCorretor } from '@interesse/usecases'
+import { Jornada } from '@jornada/entities'
+import { MockJornadaRepository } from '@jornada/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+import { Visita } from '@visita/entities'
+import { MockVisitaRepository } from '@visita/repositories'
 import { AbrirNegociacaoDireta } from './AbrirNegociacaoDireta'
 import { IniciarNegociacao } from './IniciarNegociacao'
 
@@ -32,6 +36,8 @@ describe('AbrirNegociacaoDireta', () => {
 	let interesses: MockInteresseRepository
 	let unidades: MockUnidadeRepository
 	let clientes: MockClienteRepository
+	let jornadas: MockJornadaRepository
+	let visitas: MockVisitaRepository
 	let clienteId: string
 	let unidadeId: string
 
@@ -39,6 +45,8 @@ describe('AbrirNegociacaoDireta', () => {
 		new AbrirNegociacaoDireta(
 			clientes,
 			interesses,
+			jornadas,
+			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
 			new IniciarNegociacao(negociacoes, interesses, unidades),
 		)
@@ -49,6 +57,8 @@ describe('AbrirNegociacaoDireta', () => {
 		interesses = new MockInteresseRepository()
 		unidades = new MockUnidadeRepository()
 		clientes = new MockClienteRepository()
+		jornadas = new MockJornadaRepository()
+		visitas = new MockVisitaRepository()
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
 		await clientes.save(cliente)
@@ -111,6 +121,53 @@ describe('AbrirNegociacaoDireta', () => {
 
 		expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 		expect(await negociacoes.findAtivaDoCliente(clienteId)).toBeNull()
+	})
+
+	/** Review do Codex na #97: abrir direto não pode pular a regra de crédito do "liberar continuação". */
+	it('crédito bloqueado ou ainda sem resposta do bureau é recusado', async () => {
+		const jornada = Jornada.create({ clienteId })
+		await jornadas.save(jornada)
+		const semResposta = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
+		expect((semResposta.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+
+		jornada.serasaBloqueou()
+		await jornadas.save(jornada)
+		const bloqueado = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
+		expect((bloqueado.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	it('crédito liberado abre normalmente', async () => {
+		const jornada = Jornada.create({ clienteId })
+		jornada.serasaLiberou()
+		await jornadas.save(jornada)
+
+		const { id } = await usecase().execute({ clienteId, unidadeId }, corretor)
+
+		expect((await negociacoes.findById(id))?.etapa).toBe(EtapaNegociacao.INICIADA)
+	})
+
+	/** Review do Codex na #97: a visita marcada seguiria mandando lembrete depois da negociação. */
+	it('com visita agendada no interesse, recusa até a visita ser concluída ou cancelada', async () => {
+		const interesse = Interesse.criar({ clienteId, unidadeId, corretorId: CORRETOR })
+		interesse.avancar()
+		interesse.avancar()
+		await interesses.save(interesse)
+		await visitas.save(
+			Visita.criar({
+				interesseId: interesse.id.value,
+				clienteId,
+				unidadeId,
+				corretorId: CORRETOR,
+				inicioEm: new Date(Date.now() + 24 * 60 * 60 * 1000),
+				local: 'Stand de vendas',
+			}),
+		)
+
+		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
+
+		expect((error as BaseError).code).toBe('VISITA_AGENDADA_EM_ABERTO')
+		expect((await interesses.findById(interesse.id.value))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
 	})
 
 	it('só o corretor abre', async () => {

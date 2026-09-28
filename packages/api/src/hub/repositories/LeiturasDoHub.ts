@@ -78,6 +78,12 @@ export const PASSOS_DA_JORNADA = [
 	'IMOVEL_ENTREGUE',
 ] as const
 
+/** Os passos que a negociação aberta direto do cliente pula (28/09): só contam se aconteceram. */
+export const PASSOS_OPCIONAIS: ReadonlySet<(typeof PASSOS_DA_JORNADA)[number]> = new Set([
+	'CONTATO_REALIZADO',
+	'VISITA_AGENDADA',
+])
+
 export interface PassoLido {
 	passo: (typeof PASSOS_DA_JORNADA)[number]
 	estado: 'feito' | 'atual' | 'futuro'

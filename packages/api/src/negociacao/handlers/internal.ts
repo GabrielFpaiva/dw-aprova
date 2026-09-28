@@ -29,6 +29,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 			UNIDADE_INDISPONIVEL: 409,
 			UNIDADE_JA_EM_NEGOCIACAO: 409,
 			CLIENTE_JA_NEGOCIA: 409,
+			CREDITO_NAO_LIBERADO: 409,
+			VISITA_AGENDADA_EM_ABERTO: 409,
 		},
 	})
 	rota.get('/negociacoes', ListarNegociacoes)

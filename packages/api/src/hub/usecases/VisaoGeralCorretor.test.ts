@@ -12,6 +12,7 @@ import {
 	criarDocumento,
 	criarEmpreendimento,
 	criarInteresse,
+	criarLead,
 	criarNegociacao,
 	criarProcesso,
 	criarUnidade,
@@ -144,6 +145,11 @@ describe('hub · B01 visão geral do corretor', () => {
 			estado: 'CONTATO_REALIZADO',
 		})
 		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
+		// Lead ainda em atendimento (não só o novo): já está na B02, não é "cliente novo".
+		for (const estado of ['CONTATO_REALIZADO', 'EM_AVALIACAO'] as const) {
+			const comLead = await criarCliente({ corretorId: CORRETOR_ID, nome: `Lead ${estado}` })
+			await criarLead({ clienteId: comLead.id, estado })
+		}
 
 		const { fila } = await ler()
 

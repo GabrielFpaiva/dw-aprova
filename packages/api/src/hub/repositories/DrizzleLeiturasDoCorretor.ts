@@ -192,7 +192,8 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 				select 1 from negociacao n where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
 			)
 			and not exists (
-				select 1 from lead l where l.cliente_id = c.id and l.estado in ('NOVO', 'CONTATO_PENDENTE')
+				select 1 from lead l where l.cliente_id = c.id
+					and l.estado in ('NOVO', 'CONTATO_PENDENTE', 'CONTATO_REALIZADO', 'EM_AVALIACAO')
 			)
 
 		order by desde_em asc
