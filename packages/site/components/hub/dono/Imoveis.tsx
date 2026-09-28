@@ -141,7 +141,7 @@ export function Imoveis(props: ImoveisProps) {
 			</Painel>
 			<Painel
 				titulo="Unidades bloqueadas"
-				subtitulo="Fora do estoque por decisão administrativa"
+				subtitulo="Fora do estoque por decisão do Dono"
 				acao={{ rotulo: 'Gerenciar', href: '/dwhub/imoveis/unidades' }}
 				compacto
 			>
@@ -153,7 +153,7 @@ export function Imoveis(props: ImoveisProps) {
 						titulo={b.unidade}
 						detalhe={b.motivo}
 						quando={b.quando}
-						acao={{ rotulo: 'Liberar', aoClicar: () => props.aoLiberar?.(b.id) }}
+						acao={{ rotulo: 'Desbloquear', aoClicar: () => props.aoLiberar?.(b.id) }}
 					/>
 				))}
 			</Painel>

@@ -133,8 +133,7 @@ export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
 			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
-		dicaDesligado:
-			'Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes.',
+		dicaDesligado: 'Há um pedido antigo desta negociação esperando o Dono. Ele precisa decidi-lo antes.',
 	},
 }
 
@@ -146,7 +145,7 @@ export const CancelandoComErro: StoryObj<typeof NegociacaoDoCorretor> = {
 			<CancelarNegociacao
 				subtitulo={SUBTITULO}
 				motivo="O cliente desistiu da compra."
-				erro="Há um pedido antigo desta negociação esperando o administrador. Ele precisa decidi-lo antes."
+				erro="Há um pedido antigo desta negociação esperando o Dono. Ele precisa decidi-lo antes."
 			/>
 		),
 	},

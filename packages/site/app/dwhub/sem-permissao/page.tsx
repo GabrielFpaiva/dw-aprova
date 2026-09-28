@@ -130,8 +130,7 @@ function SemPermissaoConteudo() {
 					<div className="sp-aviso-texto">
 						<strong>Tentativas de acesso ficam registradas</strong>
 						<p>
-							Acessos negados a rotas protegidas do Hub são registrados e ficam visíveis ao administrador
-							geral. {agora}
+							Acessos negados a rotas protegidas do Hub são registrados e ficam visíveis ao Dono. {agora}
 							{pagina ? ` · página ${pagina}` : ''}.
 						</p>
 					</div>
@@ -159,7 +158,7 @@ function SemPermissaoConteudo() {
 						className="sp-botao-secundario"
 					>
 						<Mail size={18} />
-						Pedir acesso ao administrador
+						Pedir acesso ao Dono
 					</a>
 				</div>
 			</div>

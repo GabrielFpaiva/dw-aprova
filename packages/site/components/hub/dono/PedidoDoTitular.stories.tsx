@@ -32,7 +32,7 @@ const recebido: Props = {
 	dados:
 		'Recebido em 21/09 por WhatsApp  ·  registrado por Gabriel Fernandes  ·  identidade ainda não conferida',
 	acoes: [
-		{ rotulo: 'Pausar', icone: Pause, variante: 'secundario' },
+		{ rotulo: 'Pausar prazo', icone: Pause, variante: 'secundario' },
 		{ rotulo: 'Confirmar identidade', icone: ShieldCheck, variante: 'primario' },
 	],
 	pedido: [
@@ -75,7 +75,7 @@ const correcao: Props = {
 	dados:
 		'Recebido em 13/09 por telefone  ·  registrado por Gabriel Fernandes  ·  identidade conferida por documento',
 	acoes: [
-		{ rotulo: 'Pausar', icone: Pause, variante: 'secundario' },
+		{ rotulo: 'Pausar prazo', icone: Pause, variante: 'secundario' },
 		{ rotulo: 'Recusar pedido', icone: Ban, variante: 'secundario' },
 		{ rotulo: 'Enviar resposta', icone: Send, variante: 'primario' },
 	],

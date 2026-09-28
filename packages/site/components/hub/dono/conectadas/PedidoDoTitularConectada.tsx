@@ -192,8 +192,7 @@ function quemSeraAvisado(s: DetalheLido['titular']['situacao']): string {
 		s.correspondente ? `${s.correspondente} (correspondente)` : null,
 		s.corretor ? `${s.corretor} (corretor)` : null,
 	].filter((p): p is string => p !== null)
-	if (pessoas.length === 0)
-		return 'A administração será avisada: há negociação ativa. O aviso fica no histórico.'
+	if (pessoas.length === 0) return 'O Dono será avisado: há negociação ativa. O aviso fica no histórico.'
 	const lista = pessoas.join(' e ')
 	return `${lista} ${pessoas.length > 1 ? 'serão avisados' : 'será avisado'}: há negociação ativa. O aviso fica no histórico.`
 }
@@ -232,7 +231,7 @@ function situacao(d: DetalheLido): { texto: string; tom: TomSelo } {
 
 function acoes(d: DetalheLido, abrir: (dialogo: Dialogo) => void, reenviar: () => void): AcaoDoPedido[] {
 	const pausar: AcaoDoPedido = {
-		rotulo: 'Pausar',
+		rotulo: 'Pausar prazo',
 		icone: Pause,
 		variante: 'secundario',
 		aoClicar: () => abrir('pausa'),
@@ -265,8 +264,8 @@ function acoes(d: DetalheLido, abrir: (dialogo: Dialogo) => void, reenviar: () =
 		case 'AGUARDANDO_TITULAR':
 			// Pausado depois da identidade confirmada não recusa da pausa: retoma e recusa pelo motivo real.
 			return d.pedido.meioConfirmacao
-				? [{ rotulo: 'Retomar', icone: Play, variante: 'primario' }]
-				: [recusar, { rotulo: 'Retomar', icone: Play, variante: 'primario' }]
+				? [{ rotulo: 'Retomar prazo', icone: Play, variante: 'primario' }]
+				: [recusar, { rotulo: 'Retomar prazo', icone: Play, variante: 'primario' }]
 		default:
 			if (d.pedido.respostaEmail === 'FALHOU' || envioEsquecido(d))
 				return [{ rotulo: 'Reenviar resposta', icone: RotateCcw, variante: 'primario', aoClicar: reenviar }]
@@ -307,7 +306,7 @@ const PAPEL_AVISADO: Record<string, string> = {
 	CORRETOR: 'corretor',
 	DONO: 'Dono',
 	/** O histórico guarda o papel da época: pedidos avisados antes da fase 2 dizem ADMIN_GERAL. */
-	ADMIN_GERAL: 'administração',
+	ADMIN_GERAL: 'Dono',
 }
 
 /** "Correspondente e corretor avisados", "Corretor avisado" — quem recebeu o aviso de fato. */
@@ -318,7 +317,6 @@ function quemFoiAvisado(dados: Record<string, unknown>): string {
 	const lista =
 		papeis.length > 1 ? `${papeis.slice(0, -1).join(', ')} e ${papeis.at(-1)}` : (papeis[0] ?? 'ninguém')
 	const frase = lista.charAt(0).toUpperCase() + lista.slice(1)
-	if (papeis.length === 1 && papeis[0] === 'administração') return 'Administração avisada'
 	return `${frase} ${papeis.length > 1 ? 'avisados' : 'avisado'}`
 }
 
@@ -616,7 +614,7 @@ export function PedidoDoTitularConectada({
 	const todasAcoes = acoes(d, abrir, () => void agir('reenvio')).map(a =>
 		a.rotulo === 'Iniciar análise'
 			? { ...a, aoClicar: () => void agir('analise') }
-			: a.rotulo === 'Retomar'
+			: a.rotulo === 'Retomar prazo'
 				? { ...a, aoClicar: () => void agir('retomada') }
 				: a.rotulo === 'Reenviar link'
 					? { ...a, desabilitado: enviando, aoClicar: () => void reenviarLink() }

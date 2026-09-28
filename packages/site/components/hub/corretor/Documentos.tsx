@@ -104,7 +104,7 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 				<ClockFading size={19} />
 				<span>
 					Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
-					cancelada, o acesso vai até a data ao lado — depois disso, só o administrador libera.
+					cancelada, o acesso vai até a data ao lado — depois disso, só o Dono autoriza.
 				</span>
 				<span className="dwhub-regra-prazo">{props.prazo}</span>
 			</p>

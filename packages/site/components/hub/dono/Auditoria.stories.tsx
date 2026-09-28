@@ -29,7 +29,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				tipo: 'ACESSO_NEGADO',
 				titulo: 'Tentativa de acesso negada',
 				alvo: 'Página Clientes',
-				autor: { nome: 'Sérgio Prado', perfil: 'Administrador de imóveis' },
+				autor: { nome: 'Sérgio Prado', perfil: 'Dono' },
 			},
 			{
 				id: '3',
@@ -53,7 +53,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				tipo: 'TROCA_APROVADA',
 				titulo: 'Troca de unidade aprovada',
 				alvo: 'Carlos Henrique Lima · 302 → 610',
-				autor: { nome: 'Gabriel Ferreira', perfil: 'Administrador geral' },
+				autor: { nome: 'Gabriel Ferreira', perfil: 'Dono' },
 			},
 			{
 				id: '6',

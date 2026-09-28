@@ -19,7 +19,7 @@ const ABAS: { id: AbaEquipe; rotulo: string }[] = [
 	{ id: 'TODOS', rotulo: 'Todos' },
 	{ id: 'CORRETORES', rotulo: 'Corretores' },
 	{ id: 'CORRESPONDENTES', rotulo: 'Correspondentes' },
-	{ id: 'ADMINISTRADORES', rotulo: 'Administradores' },
+	{ id: 'ADMINISTRADORES', rotulo: 'Donos' },
 	{ id: 'DESATIVADOS', rotulo: 'Desativados' },
 ]
 
@@ -112,7 +112,7 @@ export function Equipe(props: EquipeProps) {
 			<Painel
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"
-				acao={{ rotulo: 'Convidar', href: '#convidar' }}
+				acao={{ rotulo: 'Convidar pessoa', href: '#convidar' }}
 			>
 				<Tabela
 					respiro={10}

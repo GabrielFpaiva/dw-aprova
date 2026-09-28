@@ -143,7 +143,7 @@ export function Unidades(props: UnidadesProps) {
 										data-slot="link"
 										onClick={() => props.aoAgir?.(u.id, 'LIBERAR')}
 									>
-										Liberar
+										Desbloquear
 									</button>
 								) : null}
 							</span>,
