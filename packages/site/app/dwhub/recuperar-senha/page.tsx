@@ -9,6 +9,7 @@ import { Botao } from './Botao'
 import { Campo } from './Campo'
 import { mensagemErro } from './mensagens-erro'
 import './recuperar-senha.css'
+import { espaco } from '@/lib/hub/escala'
 
 /**
  * Tela 03 — Recuperar senha (task 8).
@@ -155,14 +156,14 @@ function PedirLink({
 			</div>
 
 			{avisoLinkExpirado ? (
-				<div className="rs-aviso" style={{ marginBottom: 26 }}>
+				<div className="rs-aviso" style={{ marginBottom: espaco(26) }}>
 					<TriangleAlert size={18} />
 					<span>{mensagemErro('LINK_RECUPERACAO_EXPIRADO')}</span>
 				</div>
 			) : null}
 
 			{erro ? (
-				<div className="rs-erro" style={{ marginBottom: 26 }}>
+				<div className="rs-erro" style={{ marginBottom: espaco(26) }}>
 					<AlertTriangle size={18} />
 					<span>{mensagemErro(erro)}</span>
 				</div>
@@ -284,7 +285,7 @@ function DefinirNovaSenha({ onLinkExpirado }: { onLinkExpirado: () => void }) {
 			</div>
 
 			{erro ? (
-				<div className="rs-erro" style={{ marginBottom: 26 }}>
+				<div className="rs-erro" style={{ marginBottom: espaco(26) }}>
 					<AlertTriangle size={18} />
 					<span>{erro}</span>
 				</div>

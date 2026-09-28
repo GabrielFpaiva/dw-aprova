@@ -9,21 +9,21 @@
 .sp-copy {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	margin-bottom: 26px;
+	gap: var(--espaco-1);
+	margin-bottom: var(--espaco-13);
 }
 
 .sp-copy h1 {
 	margin: 0;
 	color: #16203a; /* $text-primary */
-	font-size: 30px;
+	font-size: var(--texto-14);
 	font-weight: 700;
 }
 
 .sp-copy p {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 16px;
+	font-size: var(--texto-5);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -31,15 +31,15 @@
 .sp-form {
 	display: flex;
 	flex-direction: column;
-	gap: 26px;
+	gap: var(--espaco-13);
 }
 
 /* Cartao "Tentativas de acesso ficam registradas" — padrao $warn / $warn-soft do catalogo G03. */
 .sp-aviso {
 	display: flex;
-	gap: 12px;
+	gap: var(--espaco-4);
 	align-items: flex-start;
-	padding: 18px;
+	padding: var(--espaco-9);
 	border-radius: 16px; /* $radius-card */
 	background: #fdf1df; /* $warn-soft */
 }
@@ -64,14 +64,14 @@
 
 .sp-aviso-texto strong {
 	color: #c77700; /* $warn */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 }
 
 .sp-aviso-texto p {
 	margin: 0;
 	color: #c77700; /* $warn */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -79,20 +79,20 @@
 .sp-botoes {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: var(--espaco-4);
 }
 
 .sp-botao {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px;
 	border: none;
 	border-radius: 14px; /* $radius-ctrl */
 	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%);
 	color: #16203a; /* $text-primary — texto escuro, nao branco */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	font-family: inherit;
 	text-decoration: none;
@@ -103,13 +103,13 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px;
 	border: 1px solid #d7dce5; /* $border */
 	border-radius: 14px;
 	background: #ffffff; /* $surface */
 	color: #16203a; /* $text-primary */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	font-family: inherit;
 	text-decoration: none;
@@ -122,5 +122,5 @@
 
 .sp-carregando {
 	color: #5c6679;
-	font-size: 15px;
+	font-size: var(--texto-4);
 }

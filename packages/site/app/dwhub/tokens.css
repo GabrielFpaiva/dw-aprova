@@ -29,4 +29,39 @@
 	--gradiente-acao: linear-gradient(to bottom right, #97d700, #2e9d45);
 	/* o mesmo botão em tom de perigo (B13 · Cancelar a visita) */
 	--gradiente-perigo: linear-gradient(to bottom right, #c0392b, #96271c);
+	/* escala:inicio */
+	/* Gerado por `bun escala`, a partir de packages/site/lib/hub/escala.ts. Não editar à mão. */
+	--texto-1: 14px;
+	--texto-2: 15px;
+	--texto-3: 16px;
+	--texto-4: 17px;
+	--texto-5: 18px;
+	--texto-6: 19px;
+	--texto-7: 20px;
+	--texto-8: 21px;
+	--texto-9: 22px;
+	--texto-10: 23px;
+	--texto-11: 26px;
+	--texto-12: 27px;
+	--texto-13: 29px;
+	--texto-14: 33px;
+	--texto-15: 37px;
+	--texto-16: 40px;
+	--espaco-1: 6px;
+	--espaco-2: 8px;
+	--espaco-3: 8px;
+	--espaco-4: 9px;
+	--espaco-5: 10px;
+	--espaco-6: 11px;
+	--espaco-7: 11px;
+	--espaco-8: 12px;
+	--espaco-9: 14px;
+	--espaco-10: 15px;
+	--espaco-11: 17px;
+	--espaco-12: 18px;
+	--espaco-13: 20px;
+	--espaco-14: 21px;
+	--espaco-15: 23px;
+	--espaco-16: 24px;
+	/* escala:fim */
 }

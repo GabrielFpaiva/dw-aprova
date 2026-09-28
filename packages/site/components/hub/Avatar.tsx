@@ -1,3 +1,5 @@
+import { texto } from '@/lib/hub/escala'
+
 /** C · Avatar (F5Pu5), nos tamanhos em que o pen o instancia. */
 const TAMANHO = {
 	34: { raio: 17, fonte: 13 },
@@ -11,7 +13,7 @@ export function Avatar({ iniciais, tamanho = 48 }: { iniciais: string; tamanho?:
 	return (
 		<span
 			className="dwhub-avatar"
-			style={{ width: tamanho, height: tamanho, borderRadius: raio, fontSize: fonte }}
+			style={{ width: tamanho, height: tamanho, borderRadius: raio, fontSize: texto(fonte) }}
 		>
 			{iniciais}
 		</span>

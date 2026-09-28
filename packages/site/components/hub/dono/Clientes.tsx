@@ -85,7 +85,7 @@ export function Clientes(props: ClientesProps) {
 						{ rotulo: 'CPF', largura: 140 },
 						{ rotulo: 'UNIDADE', largura: 210 },
 						{ rotulo: 'CORRETOR', largura: 140 },
-						{ rotulo: 'CORRESPONDENTE', largura: 150 },
+						{ rotulo: 'CORRESPONDENTE', largura: 160 },
 						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
 						{ rotulo: 'ETAPA', largura: 190 },
 					]}

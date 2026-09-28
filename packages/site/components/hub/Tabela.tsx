@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { espaco } from '@/lib/hub/escala'
 
 export interface Coluna {
 	rotulo: string
@@ -21,7 +22,7 @@ export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
 	const estilo = (coluna: Coluna) =>
 		coluna.largura === undefined ? { flex: 1, minWidth: 0 } : { width: coluna.largura, flexShrink: 0 }
 	return (
-		<table className="dwhub-tabela" style={{ '--tabela-respiro': `${respiro}px` } as CSSProperties}>
+		<table className="dwhub-tabela" style={{ '--tabela-respiro': espaco(respiro) } as CSSProperties}>
 			<thead>
 				<tr className="dwhub-tabela-colunas">
 					{colunas.map(coluna => (

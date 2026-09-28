@@ -106,10 +106,10 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'CPF', largura: 140 },
-						{ rotulo: 'UNIDADE', largura: 230 },
+						{ rotulo: 'UNIDADE', largura: 220 },
 						{ rotulo: 'CORRESPONDENTE', largura: 160 },
 						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
-						{ rotulo: 'ETAPA', largura: 180 },
+						{ rotulo: 'ETAPA', largura: 190 },
 						{ rotulo: 'CONTATO', largura: 110 },
 					]}
 					linhas={props.clientes.map(cliente => ({

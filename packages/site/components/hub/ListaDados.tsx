@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { espaco } from '@/lib/hub/escala'
 
 /** Pares rótulo → valor com divisória (A04 · Dados, yrRIK; A08 · Valores, NwaqO; C03 · Dados, f0prbl). */
 export function ListaDados({
@@ -22,7 +23,7 @@ export function ListaDados({
 		<dl
 			className="dwhub-lista dwhub-dados"
 			data-rotulo-fixo={rotuloFixo || undefined}
-			style={{ '--dado-respiro': `${respiro}px`, '--dado-peso': peso } as CSSProperties}
+			style={{ '--dado-respiro': espaco(respiro), '--dado-peso': peso } as CSSProperties}
 		>
 			{dados.map(dado => (
 				<div key={dado.rotulo} className="dwhub-dado">

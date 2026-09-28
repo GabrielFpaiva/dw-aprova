@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { espaco } from '@/lib/hub/escala'
 
 export interface Aba {
 	id: string
@@ -20,8 +21,8 @@ export interface AbasProps {
 /** Linha de abas com C · Aba (f89ylV): sublinhado navy de 3px na ativa. */
 export function Abas({ abas, ativa, aoTrocar, children, gap = 26 }: AbasProps) {
 	return (
-		<div className="dwhub-abas" style={{ gap }}>
-			<div className="dwhub-abas-lista" role="tablist" data-slot="abas" style={{ gap }}>
+		<div className="dwhub-abas" style={{ gap: espaco(gap) }}>
+			<div className="dwhub-abas-lista" role="tablist" data-slot="abas" style={{ gap: espaco(gap) }}>
 				{abas.map(aba => (
 					<button
 						key={aba.id}

@@ -10,21 +10,21 @@
 .rs-copy {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	margin-bottom: 26px;
+	gap: var(--espaco-1);
+	margin-bottom: var(--espaco-13);
 }
 
 .rs-copy h1 {
 	margin: 0;
 	color: #16203a; /* $text-primary */
-	font-size: 30px;
+	font-size: var(--texto-14);
 	font-weight: 700;
 }
 
 .rs-copy p {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 16px;
+	font-size: var(--texto-5);
 	font-weight: 400;
 	line-height: 1.5;
 }
@@ -32,7 +32,7 @@
 .rs-form {
 	display: flex;
 	flex-direction: column;
-	gap: 26px;
+	gap: var(--espaco-13);
 }
 
 .rs-campo {
@@ -43,16 +43,16 @@
 
 .rs-campo label {
 	color: #16203a; /* $text-primary */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 700;
 }
 
 .rs-campo-caixa {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px;
-	padding: 0 16px;
+	padding: 0 var(--espaco-8);
 	border: 1px solid #d7dce5; /* $border */
 	border-radius: 14px; /* $radius-ctrl */
 	background: #ffffff; /* $surface */
@@ -74,7 +74,7 @@
 	outline: none;
 	background: transparent;
 	color: #16203a; /* $text-primary */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-family: inherit;
 }
 
@@ -85,7 +85,7 @@
 .rs-campo-ajuda {
 	margin: 0;
 	color: #5c6679; /* $text-secondary */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	font-weight: 400;
 }
 
@@ -93,13 +93,13 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px;
 	border: none;
 	border-radius: 14px; /* $radius-ctrl */
 	background: linear-gradient(240deg, #97d700 0%, #2e9d45 100%);
 	color: #16203a; /* $text-primary — texto escuro, nao branco */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	font-family: inherit;
 	cursor: pointer;
@@ -114,13 +114,13 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
+	gap: var(--espaco-2);
 	height: 52px;
 	border: 1px solid #d7dce5; /* $border */
 	border-radius: 14px;
 	background: #ffffff; /* $surface */
 	color: #16203a; /* $text-primary */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	font-family: inherit;
 	cursor: pointer;
@@ -137,7 +137,7 @@
 	border: none;
 	padding: 0;
 	color: #157a45; /* $green-dark */
-	font-size: 15px;
+	font-size: var(--texto-4);
 	font-weight: 700;
 	font-family: inherit;
 	text-decoration: none;
@@ -148,13 +148,13 @@
    nunca descarta o que a pessoa digitou, sempre oferece "tentar de novo". */
 .rs-erro {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: flex-start;
-	padding: 14px 16px;
+	padding: var(--espaco-6) var(--espaco-8);
 	border-radius: 16px; /* $radius-card */
 	background: #fbeae7; /* $danger-soft */
 	color: #c0392b; /* $danger */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -167,13 +167,13 @@
    link de recuperacao expirado, que nao e bem um erro recuperavel de digitacao. */
 .rs-aviso {
 	display: flex;
-	gap: 10px;
+	gap: var(--espaco-2);
 	align-items: flex-start;
-	padding: 14px 16px;
+	padding: var(--espaco-6) var(--espaco-8);
 	border-radius: 16px;
 	background: #fdf1df; /* $warn-soft */
 	color: #c77700; /* $warn */
-	font-size: 14px;
+	font-size: var(--texto-3);
 	line-height: 1.5;
 }
 
@@ -185,7 +185,7 @@
 .rs-sucesso {
 	display: flex;
 	flex-direction: column;
-	gap: 18px;
+	gap: var(--espaco-9);
 }
 
 .rs-sucesso-icone {
@@ -205,5 +205,5 @@
 
 .rs-carregando {
 	color: #5c6679;
-	font-size: 15px;
+	font-size: var(--texto-4);
 }
