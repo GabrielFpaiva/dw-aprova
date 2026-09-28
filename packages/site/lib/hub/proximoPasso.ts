@@ -13,7 +13,8 @@ export interface LeituraParaProximoPasso {
 
 export type ProximoPasso =
 	| { tipo: 'ABRIR_NEGOCIACAO' }
-	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[] }
+	/** `simulacaoPronta`: a simulação já chegou, e o documento é o que falta para o aceite. */
+	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[]; simulacaoPronta?: true }
 	| { tipo: 'SINALIZAR' }
 	| { tipo: 'CORRIGIR'; processoId: string; retornoId: string; texto: string }
 	| { tipo: 'ACEITAR_SIMULACAO'; processoId: string }
@@ -40,8 +41,13 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 		}
 	// Documento devolvido pelo correspondente no meio do financiamento: a API diz que falta, e o
 	// corretor precisa reanexar em vez de esperar (review do Codex na #109).
+	// Com a simulação já pronta, o card avisa que ela chegou (teste de 28/09).
 	if (financiamento && leitura.documentacaoQueFalta.length > 0)
-		return { tipo: 'ANEXAR_DOCUMENTOS', faltam: leitura.documentacaoQueFalta }
+		return {
+			tipo: 'ANEXAR_DOCUMENTOS',
+			faltam: leitura.documentacaoQueFalta,
+			...(financiamento.etapa === 'SIMULACAO' ? { simulacaoPronta: true as const } : {}),
+		}
 	const acoes = acoesDaNegociacao(leitura)
 	if (acoes.sinalizarDocumentacao !== 'oculto')
 		return leitura.documentacaoQueFalta.length > 0
