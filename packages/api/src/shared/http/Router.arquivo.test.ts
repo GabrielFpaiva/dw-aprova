@@ -80,6 +80,12 @@ describe('createRouter · rota de arquivo', () => {
 		expect(resposta.headers.get('content-disposition')).toContain("filename*=UTF-8''")
 	})
 
+	/** Documento de cliente não fica no cache do navegador nem de proxy. */
+	it('o arquivo sai com cache-control no-store', async () => {
+		const resposta = await app.request('/teste/arquivo')
+		expect(resposta.headers.get('cache-control')).toBe('private, no-store')
+	})
+
 	it('erro de domínio na rota de arquivo continua respondendo JSON', async () => {
 		const resposta = await app.request('/teste/arquivo-que-falha')
 
