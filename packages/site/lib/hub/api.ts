@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { obterClienteAuth } from '../auth'
+import { comecarAtividade } from './atividade'
 
 /**
  * O cliente HTTP do Hub para a API (`packages/api`): `NEXT_PUBLIC_API_URL` + o token da sessão
@@ -127,39 +128,92 @@ export type Leitura<T> =
  * O estado enquanto a leitura refaz. O mesmo caminho (o `recarregar` depois de uma ação) mantém o
  * dado na tela até o novo chegar; caminho novo, não — o dado anterior é de outra coisa (outro
  * empreendimento na troca de unidade da B08), e mostrá-lo deixaria escolher o que não vale mais.
+ *
+ * A exceção é `manterAoTrocar`: a mesma lista com outra aba, filtro ou busca (B02, B10, A03, A15…).
+ * Ali o dado anterior é da mesma coisa, só recortado de outro jeito, e voltar ao esqueleto piscava a
+ * tela inteira a cada clique numa aba — e desmontava a busca no meio da digitação.
  */
-export function estadoAoLer<T>(anterior: Leitura<T>, mesmoCaminho: boolean): Leitura<T> {
-	return mesmoCaminho && anterior.estado === 'pronta' ? anterior : { estado: 'carregando' }
+export function estadoAoLer<T>(
+	anterior: Leitura<T>,
+	mesmoCaminho: boolean,
+	manterAoTrocar = false,
+): Leitura<T> {
+	return (mesmoCaminho || manterAoTrocar) && anterior.estado === 'pronta'
+		? anterior
+		: { estado: 'carregando' }
+}
+
+export interface OpcoesDaLeitura {
+	/** Trocar de caminho mantém o dado anterior na tela até o novo chegar (aba, filtro, busca). */
+	manterAoTrocar?: boolean
 }
 
 /**
  * Lê uma rota do Hub e devolve o estado da leitura, com `recarregar` para depois de uma ação.
  * Caminho `null` não lê nada e fica em `carregando` — a leitura que só existe com um diálogo aberto
  * (as unidades da troca, na B08).
+ *
+ * - `recarregando`: há uma leitura em voo com o dado anterior ainda na tela. Enquanto isso, a barra
+ *   do topo (`atividade.ts`) aparece.
+ * - `recarregar()` devolve uma promessa que resolve quando o dado novo chega (ou a leitura falha):
+ *   quem espera por ela mantém o botão em "carregando" até a tela mostrar o resultado, em vez de
+ *   soltar o botão e deixar o valor antigo piscar (o interruptor da C06).
  */
-export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => void } {
+export function useLeitura<T>(
+	caminho: string | null,
+	opcoes: OpcoesDaLeitura = {},
+): Leitura<T> & { recarregando: boolean; recarregar: () => Promise<void> } {
 	const [leitura, setLeitura] = useState<Leitura<T>>({ estado: 'carregando' })
+	const [recarregando, setRecarregando] = useState(false)
 	const [versao, setVersao] = useState(0)
 	const ultimoCaminho = useRef(caminho)
+	const esperando = useRef<(() => void)[]>([])
+	/** A leitura desta renderização, para o efeito decidir sem side effect dentro do `setLeitura`. */
+	const atual = useRef(leitura)
+	atual.current = leitura
+	const manterAoTrocar = opcoes.manterAoTrocar ?? false
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `versao` é o gatilho do `recarregar` — mudar ela é o que refaz a leitura
 	useEffect(() => {
 		let cancelado = false
 		const mesmoCaminho = ultimoCaminho.current === caminho
 		ultimoCaminho.current = caminho
+		const soltar = () => {
+			for (const resolver of esperando.current.splice(0)) resolver()
+		}
 		if (caminho === null) {
 			setLeitura({ estado: 'carregando' })
+			soltar()
 			return
 		}
-		setLeitura(anterior => estadoAoLer(anterior, mesmoCaminho))
+		const proximo = estadoAoLer(atual.current, mesmoCaminho, manterAoTrocar)
+		setLeitura(proximo)
+		// com o dado anterior na tela, não há esqueleto: quem avisa que está lendo é a barra do topo
+		const terminarAtividade = proximo.estado === 'pronta' ? comecarAtividade() : null
+		setRecarregando(true)
+		const fim = () => {
+			terminarAtividade?.()
+			if (cancelado) return
+			setRecarregando(false)
+			soltar()
+		}
 		chamarApi<T>(caminho)
 			.then(dados => !cancelado && setLeitura({ estado: 'pronta', dados }))
 			.catch(erro => !cancelado && setLeitura({ estado: 'erro', erro }))
+			.finally(fim)
 		return () => {
 			cancelado = true
+			terminarAtividade?.()
 		}
 	}, [caminho, versao])
 
-	const recarregar = useCallback(() => setVersao(v => v + 1), [])
-	return { ...leitura, recarregar }
+	const recarregar = useCallback(
+		() =>
+			new Promise<void>(resolver => {
+				esperando.current.push(resolver)
+				setVersao(v => v + 1)
+			}),
+		[],
+	)
+	return { ...leitura, recarregando: recarregando && leitura.estado === 'pronta', recarregar }
 }

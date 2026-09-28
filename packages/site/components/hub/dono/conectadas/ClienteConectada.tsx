@@ -10,7 +10,6 @@ import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPas
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
-import { irParaOAnexo } from '../../corretor/Documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
@@ -80,6 +79,11 @@ export function ClienteConectada({
 	const negociacao = useLeitura<LeituraParaProximoPasso>(
 		negociacaoId ? `/hub/corretor/negociacoes/${negociacaoId}` : null,
 	)
+	/**
+	 * O "Anexar documentos" do próximo passo pediu o modal de anexo; a aba Documentos o abre e avisa
+	 * que atendeu. Um contador reabriria o modal toda vez que a aba remontasse.
+	 */
+	const [pedirAnexo, setPedirAnexo] = useState(false)
 	const [agindo, setAgindo] = useState(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
 	const recarregar = () => {
@@ -123,10 +127,10 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
-	/** Abre a aba Documentos e leva ao formulário, quando ele já estiver na tela. */
+	/** Abre a aba Documentos com o modal de anexo aberto. */
 	const anexarDocumentos = () => {
 		setAba('DOCUMENTOS')
-		setTimeout(irParaOAnexo, 300)
+		setPedirAnexo(true)
 	}
 	const correspondente = responsaveis.find(r => r.papel === 'CORRESPONDENTE')?.nome
 	/**
@@ -222,7 +226,16 @@ export function ClienteConectada({
 	}
 	const conteudoDaAba = (): ReactNode => {
 		if (doCorretor && aba === 'DOCUMENTOS')
-			return <DocumentosConectada embutido iniciais={iniciais} clienteId={id} aoMudar={recarregar} />
+			return (
+				<DocumentosConectada
+					embutido
+					iniciais={iniciais}
+					clienteId={id}
+					aoMudar={recarregar}
+					abrirAnexo={pedirAnexo}
+					aoAtenderAnexo={() => setPedirAnexo(false)}
+				/>
+			)
 		if (doCorretor && aba === 'NEGOCIACAO')
 			return negociacaoId ? (
 				<NegociacaoDoCorretorConectada

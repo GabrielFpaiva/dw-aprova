@@ -17,7 +17,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 		resumo: '7 de 9 aprovados pelo correspondente',
 		prazo: 'Acesso ativo enquanto a negociação estiver aberta',
 		limiteDeArquivoMb: 10,
-		tipoEscolhido: 'Comprovante de residência',
+		anexo: null,
 		arquivo: null,
 		documentos: [
 			{
@@ -73,4 +73,60 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 export const NegociacaoEncerrada: StoryObj<typeof DocumentosDoCliente> = {
 	name: 'B09 · Negociação encerrada, acesso até a data',
 	args: { ...Padrao.args, prazo: 'Acesso até 25/10' },
+}
+
+const TIPOS_PARA_ANEXAR = [
+	{ valor: 'COMPROVANTE_RESIDENCIA', rotulo: 'Comprovante de residência' },
+	{ valor: 'EXTRATO_BANCARIO', rotulo: 'Extrato bancário' },
+]
+
+/**
+ * O "Anexar" da linha do comprovante: o modal com o tipo fixo e o arquivo já escolhido. Sem régua
+ * ainda — o frame B09.1 não existe no pen (ver a spec do anexo em modal).
+ */
+export const AnexarNoModal: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09.1 · Anexar documento (modal)',
+	args: {
+		...Padrao.args,
+		arquivo: 'comprovante-residencia-ana.pdf',
+		anexo: {
+			fixo: { valor: 'COMPROVANTE_RESIDENCIA', nome: 'Comprovante de residência' },
+			tipos: TIPOS_PARA_ANEXAR,
+			escolhido: 'COMPROVANTE_RESIDENCIA',
+		},
+	},
+}
+
+/** O "Anexar documento" da navbar: sem linha, o corretor escolhe entre os tipos que aceitam anexo. */
+export const AnexarPelaNavbar: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09.1 · Anexar pela navbar (escolher o tipo)',
+	args: {
+		...Padrao.args,
+		anexo: { fixo: null, tipos: TIPOS_PARA_ANEXAR, escolhido: null },
+	},
+}
+
+/** Enquanto envia: "Anexando…" com o anel girando, e o modal não fecha. */
+export const Anexando: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09.1 · Anexando',
+	args: { ...AnexarNoModal.args, anexando: true },
+}
+
+/** Depois de anexar: o modal fechou, a linha está em revisão e o aviso sobe embaixo. */
+export const Anexado: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09.2 · Documento anexado (aviso)',
+	args: {
+		...Padrao.args,
+		documentos: (Padrao.args?.documentos ?? []).map(d =>
+			d.tipo === 'COMPROVANTE_RESIDENCIA'
+				? {
+						...d,
+						detalhe: 'Recebido por WhatsApp · anexado por você em 28/09 · aguardando o correspondente',
+						situacao: 'EM_REVISAO' as const,
+						acao: 'Abrir',
+					}
+				: d,
+		),
+		aviso: { texto: 'Comprovante de residência anexado. O correspondente foi avisado.', chave: 1 },
+	},
 }

@@ -339,6 +339,11 @@
 	cursor: pointer;
 }
 
+/* Carregando (`Botao carregando`): o anel gira no lugar do ícone e o cursor diz que está trabalhando */
+.dwhub-botao[aria-busy="true"] {
+	cursor: progress;
+}
+
 .dwhub-botao[data-variante="primario"] {
 	background: var(--gradiente-acao);
 	color: var(--text-primary);
@@ -1614,6 +1619,11 @@ a.dwhub-capa-mini:focus-visible {
 	background: #12284ca6;
 }
 
+/* O diálogo recebe o foco ao abrir (Dialogo.tsx): sem anel no cartão inteiro */
+.dwhub-dialogo:focus-visible {
+	outline: none;
+}
+
 .dwhub-dialogo {
 	display: flex;
 	flex-direction: column;
@@ -2144,6 +2154,30 @@ a.dwhub-capa-mini:focus-visible {
 	background: var(--danger-soft);
 	border-radius: 12px;
 	transform: translateX(-50%);
+}
+
+/* O aviso de sucesso (AvisoFlutuante): o mesmo lugar do de erro, em $green-soft */
+.dwhub-aviso-flutuante-lugar {
+	position: fixed;
+	bottom: 24px;
+	left: 50%;
+	z-index: 20;
+	transform: translateX(-50%);
+}
+
+.dwhub-aviso-flutuante {
+	display: flex;
+	gap: var(--espaco-3);
+	align-items: center;
+	margin: 0;
+	padding: var(--espaco-4) var(--espaco-9);
+	background: var(--green-soft);
+	border-radius: 12px;
+	box-shadow: 0 12px 32px -10px #12284c40;
+	color: var(--green-dark);
+	font-size: var(--texto-4);
+	font-weight: 700;
+	white-space: nowrap;
 }
 
 /* Linha da lista que é uma ação (A14.3 · Abrir um lead): mesma linha, clicável */
@@ -3275,6 +3309,23 @@ button.dwhub-painel-acao:disabled {
 	}
 	to {
 		transform: translateX(250%);
+	}
+}
+
+/* O anel de "carregando" dos botões (`Botao carregando`) */
+.dwhub-girando {
+	animation: dwhub-girar 0.8s linear infinite;
+}
+
+@keyframes dwhub-girar {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dwhub-girando {
+		animation-duration: 2.4s;
 	}
 }
 

@@ -1,12 +1,13 @@
 'use client'
 
 import { Paperclip } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { dicaDoAnexar, SEM_NEGOCIACAO_PARA_ANEXAR, textoDoAviso, tiposParaAnexar } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { diaMes } from '@/lib/hub/formatar'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
-import type { DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
+import type { AnexoAberto, DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
 import { NAVBAR_DO_CORRETOR } from './navbar'
 
@@ -127,6 +128,8 @@ export function DocumentosConectada({
 	clienteId,
 	embutido = false,
 	aoMudar,
+	abrirAnexo = false,
+	aoAtenderAnexo,
 }: {
 	iniciais: string
 	clienteId: string
@@ -134,8 +137,18 @@ export function DocumentosConectada({
 	embutido?: boolean
 	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
 	aoMudar?: () => void
+	/**
+	 * O "Anexar documentos" do próximo passo do cliente (B16) pediu o modal: ele abre para escolher o
+	 * tipo assim que a leitura estiver pronta, e `aoAtenderAnexo` avisa que o pedido foi atendido.
+	 */
+	abrirAnexo?: boolean
+	aoAtenderAnexo?: () => void
 }) {
-	const [tipoEscolhido, setTipoEscolhido] = useState<Tipo>('COMPROVANTE_RESIDENCIA')
+	/** O modal aberto: o tipo fixo da linha (ou nenhum, para escolher) e o escolhido. */
+	const [anexo, setAnexo] = useState<{ fixo: Tipo | null; escolhido: Tipo | null } | null>(null)
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	/** O pedido do próximo passo, aceito: o modal abre na próxima renderização, com os tipos lidos. */
+	const [querAbrir, setQuerAbrir] = useState(false)
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
@@ -143,6 +156,14 @@ export function DocumentosConectada({
 	const [aberto, setAberto] = useState<{ id: string; tipo: Tipo; nomeArquivo: string } | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
+	const sumirAviso = useCallback(() => setAviso(null), [])
+	const pronta = leitura.estado === 'pronta'
+
+	useEffect(() => {
+		if (!abrirAnexo || !pronta) return
+		setQuerAbrir(true)
+		aoAtenderAnexo?.()
+	}, [abrirAnexo, pronta, aoAtenderAnexo])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -196,15 +217,44 @@ export function DocumentosConectada({
 		const acao = ACAO[situacao]
 		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */
 		const semAlvo = acao === 'Pedir acesso ao Dono' && !(item.documento?.negociacaoId ?? negociacaoId)
+		/** "Anexar" sem negociação ativa: o modal não teria onde pendurar o anexo. */
+		const semOndeAnexar = acao === 'Anexar' && !negociacaoAtivaId
 		return {
 			tipo: item.tipo,
 			nome: NOME[item.tipo],
 			detalhe: detalheDaLinha(item),
 			situacao,
 			acao,
-			dica: semAlvo ? 'Sem negociação ativa, não há acesso a pedir' : undefined,
+			dica: semAlvo
+				? 'Sem negociação ativa, não há acesso a pedir'
+				: semOndeAnexar
+					? SEM_NEGOCIACAO_PARA_ANEXAR
+					: undefined,
 		}
 	})
+
+	const tipos = tiposParaAnexar(documentos)
+	const dica = dicaDoAnexar(Boolean(negociacaoAtivaId), tipos)
+
+	/** Abre o modal: da linha, com o tipo fixo; sem tipo, para escolher (com um só, já escolhido). */
+	const abrirOAnexo = (tipo?: Tipo) => {
+		if (dica) return
+		const unico = tipos.length === 1 ? (tipos[0]?.valor as Tipo) : null
+		setArquivo(null)
+		setErro(undefined)
+		setAnexo({ fixo: tipo ?? null, escolhido: tipo ?? unico })
+	}
+	if (querAbrir) {
+		setQuerAbrir(false)
+		abrirOAnexo()
+	}
+	const anexoAberto: AnexoAberto | null = anexo
+		? {
+				fixo: anexo.fixo ? { valor: anexo.fixo, nome: NOME[anexo.fixo] } : null,
+				tipos,
+				escolhido: anexo.escolhido,
+			}
+		: null
 
 	const agir = async (tipo: string, acao: string) => {
 		const item = itens.find(i => i.tipo === tipo)
@@ -222,7 +272,7 @@ export function DocumentosConectada({
 			leitura.recarregar()
 			return
 		}
-		setTipoEscolhido(tipo as Tipo)
+		if (acao === 'Anexar') abrirOAnexo(tipo as Tipo)
 	}
 
 	/**
@@ -230,14 +280,15 @@ export function DocumentosConectada({
 	 * assinada, o navegador envia, e só então `ConfirmarAnexo` abre o documento para revisão.
 	 */
 	const anexar = async () => {
-		if (!arquivo) return
+		const tipoEscolhido = anexo?.escolhido
+		if (!arquivo || !tipoEscolhido || anexando) return
 		/**
 		 * O anexo pendura na negociação ativa, que a leitura diz — e não na dos documentos que já
 		 * existem: a correção do onboarding volta anexada na negociação, e o cliente que só tem
 		 * documentos do onboarding não tem nenhum com negociação.
 		 */
 		if (!negociacaoAtivaId) {
-			setErro('Sem negociação ativa, não há onde anexar.')
+			setErro(SEM_NEGOCIACAO_PARA_ANEXAR)
 			return
 		}
 		/** O limite da G05 recusa aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
@@ -268,8 +319,12 @@ export function DocumentosConectada({
 			})
 			if (!envio.ok) throw new Error('upload falhou')
 			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
+			// o modal fica em "Anexando…" até a lista chegar com a linha em revisão: fechar antes
+			// mostraria a linha velha por um instante, sob o aviso de que deu certo
+			await leitura.recarregar()
 			setArquivo(null)
-			leitura.recarregar()
+			setAnexo(null)
+			setAviso({ texto: textoDoAviso(NOME[tipoEscolhido]), chave: Date.now() })
 			aoMudar?.()
 		} catch (e) {
 			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.
@@ -299,7 +354,7 @@ export function DocumentosConectada({
 				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
 				limiteDeArquivoMb={limiteDeArquivoMb}
 				telefone={telefone}
-				dicaSemNegociacao={negociacaoAtivaId ? undefined : 'Sem negociação ativa, não há onde anexar.'}
+				dicaDoAnexar={dica}
 				prazo={
 					expirado
 						? 'Alguns documentos já saíram do seu acesso'
@@ -308,13 +363,21 @@ export function DocumentosConectada({
 							: 'Acesso ativo enquanto a negociação estiver aberta'
 				}
 				documentos={documentos}
-				tipoEscolhido={NOME[tipoEscolhido]}
+				anexo={anexoAberto}
 				arquivo={arquivo?.name ?? null}
 				anexando={anexando}
 				erro={erro}
+				aviso={aviso}
 				aoAgir={agir}
-				aoEscolherArquivo={setArquivo}
+				aoAbrirAnexo={tipo => abrirOAnexo(tipo as Tipo | undefined)}
+				aoEscolherTipo={tipo => anexo && setAnexo({ ...anexo, escolhido: (tipo || null) as Tipo | null })}
+				aoFecharAnexo={() => !anexando && setAnexo(null)}
+				aoEscolherArquivo={escolhido => {
+					setErro(undefined)
+					setArquivo(escolhido)
+				}}
 				aoAnexar={anexar}
+				aoSumirAviso={sumirAviso}
 			/>
 			{aberto ? (
 				<DialogoDoDocumento

@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import { LoaderCircle, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export type VarianteBotao = 'primario' | 'secundario' | 'recusar' | 'aprovar' | 'destrutivo'
@@ -14,6 +14,12 @@ export interface BotaoProps {
 	tom?: 'danger'
 	/** Por que está desligado (vai no `title`): pedido antigo na B08, sem negociação na B09. */
 	dica?: string
+	/**
+	 * A ação está em andamento: o ícone vira um anel girando, o botão desliga (um segundo clique não
+	 * dispara de novo) e anuncia `aria-busy`. Sem isso, o botão parado passa a sensação de que o
+	 * clique não foi.
+	 */
+	carregando?: boolean
 	children: ReactNode
 }
 
@@ -26,6 +32,7 @@ export function Botao({
 	compacto,
 	tom,
 	dica,
+	carregando,
 	children,
 }: BotaoProps) {
 	return (
@@ -37,10 +44,15 @@ export function Botao({
 			data-compacto={compacto || undefined}
 			data-tom={tom}
 			onClick={aoClicar}
-			disabled={desabilitado}
+			disabled={desabilitado || carregando}
+			aria-busy={carregando || undefined}
 			title={dica}
 		>
-			{Icone ? <Icone size={18} /> : null}
+			{carregando ? (
+				<LoaderCircle className="dwhub-girando" size={18} aria-hidden />
+			) : Icone ? (
+				<Icone size={18} />
+			) : null}
 			{children}
 		</button>
 	)

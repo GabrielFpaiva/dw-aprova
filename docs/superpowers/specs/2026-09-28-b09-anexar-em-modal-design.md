@@ -52,11 +52,11 @@ Quatro caminhos levam a esse painel, e nenhum abre nada: só rolam a página e f
 | Tipo, vindo da navbar ou do B16/B08 | **o modal abre com a escolha do tipo** (`CampoDeEscolha`), listando só os tipos que aceitam anexo agora (situação `PENDENTE` ou `CORRIGIR`, ou envio anterior não concluído); com um só tipo, ele já vem escolhido | sem linha não há tipo, e hoje o painel mostra "Comprovante de residência" por padrão, mesmo quando esse já está aprovado. **Em aberto: confirmar com o Gabriel** |
 | Nenhum tipo aceita anexo | **"Anexar documento" da navbar fica desabilitado**, com a dica "Todos os documentos já foram enviados" | abrir um modal sem o que escolher é um beco sem saída (lista do `revisar-pr`, seção 4) |
 | Sem negociação ativa | **os controles "Anexar" ficam desabilitados**, com a dica de hoje ("Sem negociação ativa, não há onde anexar."); o modal não chega a abrir | hoje o botão do painel desliga com essa dica; o modal não pode abrir para depois recusar |
-| Durante o envio | **"Anexando…" no primário, e Cancelar, Esc e clique fora ficam desligados** até o envio terminar ou falhar | o envio tem três passos (iniciar, PUT no storage, confirmar); fechar no meio deixaria o documento em `ENVIANDO` e a tela sem saber o resultado |
+| Durante o envio | **"Anexando…" com o anel girando no primário (`Botao carregando`), e Cancelar e Esc ficam desligados** até o envio terminar ou falhar; o modal só fecha depois que a lista recarregou, para a linha já aparecer em "Em revisão" | o envio tem três passos (iniciar, PUT no storage, confirmar); fechar no meio deixaria o documento em `ENVIANDO` e a tela sem saber o resultado |
 | Erro | **dentro do modal, no `erro` do `Dialogo`**, com as mensagens de hoje (limite de MB, falha genérica); o modal continua aberto, com o arquivo escolhido | o corretor tenta de novo sem escolher o arquivo outra vez |
 | Sucesso | **o modal fecha e um aviso flutuante de sucesso aparece por 5 s**: "`<Tipo>` anexado. O correspondente foi avisado." | é o "avisar quando for carregado" do pedido; o texto repete a promessa da nota do modal, agora cumprida |
 | Onde vive o aviso | **uma variante de sucesso do aviso flutuante** (`dwhub-erro-flutuante` ganha um irmão `dwhub-aviso-flutuante[data-tom="green"]`, com `role="status"`), em token (`--green-soft`, `--green-dark`) | o Hub já tem o aviso flutuante de erro (B08, D03, a disponibilidade e as telas de processo e documento do correspondente); falta o de sucesso, e ele serve às outras telas depois |
-| Foco | **o foco entra no modal ao abrir (na área de envio), Tab e Shift+Tab ficam dentro dele, e ao fechar voltam para o controle que abriu** | o `aria-modal` promete isso (lista do `revisar-pr`, seção 6, #107) |
+| Foco | **o foco entra no próprio diálogo ao abrir (o primeiro Tab cai na área de envio), Tab e Shift+Tab ficam dentro dele, Esc cancela, e ao fechar o foco volta para o controle que abriu** | o `aria-modal` promete isso (lista do `revisar-pr`, seção 6, #107). No diálogo e não no campo: um campo focado acende o anel de `:focus-visible` nas capturas da régua. Vale para toda `Dialogo` do Hub, que ganhou também Esc e a entrada animada |
 | Dentro da aba do cliente (B16) | **o mesmo modal** | a aba usa `CorpoDosDocumentos`, o mesmo corpo da página; o `setTimeout(irParaOAnexo, 300)` do B16 dá lugar a abrir a aba já com o modal aberto |
 | `irParaOAnexo()` | **sai**, junto com o `id="anexar-documento"` | não há mais formulário na página para onde rolar |
 
@@ -115,7 +115,25 @@ Exportar os alvos exige o app Pen aberto.
 - Anexar mais de um arquivo por vez.
 - O aviso de sucesso nas outras telas: a variante nasce aqui, e cada tela adota quando for mexida.
 
+## Efeito
+
+O modal entra com o fundo em fade e o cartão subindo 12 px com uma mola curta (a mesma da `TelaHub`);
+o aviso de sucesso sobe de baixo com a mesma mola e sai descendo. As stories rodam com
+`MotionConfig skipAnimations`, então a régua mede o estado final. Com "reduzir movimento" ligado no
+sistema, o `MotionConfig reducedMotion="user"` do Hub corta os deslocamentos.
+
+## Fora desta entrega, por decisão de desenho
+
+O botão desligado continua com a mesma cara do ligado. Esmaecer todo `Botao` desligado mudava ~20
+telas do corretor contra o pen (a navbar desenha "Novo cliente", "Atualizar etapa" e "Iniciar
+negociação" em cor cheia mesmo desligados). Fica para a PR da varredura de feedback de clique, com a
+decisão do Gabriel.
+
 ## Em aberto
+
+As três perguntas abaixo foram implementadas com a proposta; mudar é trocar pouca coisa.
+
+
 
 1. **Tipo, vindo da navbar:** escolher no modal (proposta acima) ou abrir direto com o primeiro
    tipo pendente?
