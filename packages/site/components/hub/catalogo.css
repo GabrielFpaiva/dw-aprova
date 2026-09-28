@@ -1598,7 +1598,15 @@ a.dwhub-capa-mini:focus-visible {
 }
 
 .dwhub-dialogo-visualizador .dwhub-visualizador {
+	min-height: 0;
 	border-radius: 0;
+}
+
+/* Em tela baixa, a área de rolagem é o que sobra do diálogo — não os 640px da C03, que passariam
+   da altura e cortariam o fim do documento sem a rolagem alcançar. */
+.dwhub-dialogo-visualizador .dwhub-visualizador-rolagem,
+.dwhub-dialogo-visualizador .dwhub-visualizador-pdf {
+	min-height: 0;
 }
 
 .dwhub-dialogo-visualizador .dwhub-dialogo-copy {

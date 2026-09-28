@@ -18,7 +18,8 @@ import {
  */
 export type ArquivoNaTela =
 	| { estado: 'carregando' }
-	| { estado: 'erro'; mensagem: string }
+	/** `baixavel`: o arquivo existe mas o navegador não o mostra — baixar resolve. Erro da API, não. */
+	| { estado: 'erro'; mensagem: string; baixavel?: boolean }
 	| { estado: 'pronto'; url: string; como: Visualizacao }
 
 /**
@@ -28,9 +29,11 @@ export type ArquivoNaTela =
 export function Visualizador(props: {
 	nomeArquivo: string
 	arquivo?: ArquivoNaTela
-	/** Sem ele, o botão de baixar não aparece: o download carimbado (C07) é só do correspondente. */
-	aoBaixar?: () => void
-	ocupado?: boolean
+	/**
+	 * Sem ele, o botão de baixar não aparece: o download carimbado (C07) é só do correspondente.
+	 * A presença decide, não o callback — as stories da régua da C03 mostram o botão sem ação.
+	 */
+	baixar?: { aoBaixar?: () => void; ocupado?: boolean }
 }) {
 	const [zoom, setZoom] = useState(1)
 	const [graus, setGraus] = useState(0)
@@ -78,23 +81,29 @@ export function Visualizador(props: {
 				>
 					<RotateCw size={17} aria-hidden />
 				</button>
-				{props.aoBaixar ? (
+				{props.baixar ? (
 					<button
 						type="button"
 						className="dwhub-visualizador-baixar"
 						data-slot="visualizador-baixar"
-						onClick={props.aoBaixar}
-						disabled={props.ocupado}
+						onClick={props.baixar.aoBaixar}
+						disabled={props.baixar.ocupado}
 					>
 						<Download size={15} />
 						Baixar para enviar ao banco
 					</button>
 				) : null}
 			</div>
-			<ConteudoDoVisualizador nomeArquivo={props.nomeArquivo} arquivo={arquivo} zoom={zoom} graus={graus} />
+			<ConteudoDoVisualizador
+				nomeArquivo={props.nomeArquivo}
+				arquivo={arquivo}
+				zoom={zoom}
+				graus={graus}
+				podeBaixar={props.baixar !== undefined}
+			/>
 			<p className="dwhub-visualizador-marca">
 				<ShieldCheck size={15} />
-				{props.aoBaixar
+				{props.baixar
 					? "Marca d'água com seu nome no arquivo · toda abertura e download vão para a auditoria"
 					: 'Toda abertura vai para a auditoria'}
 			</p>
@@ -107,6 +116,7 @@ function ConteudoDoVisualizador(props: {
 	arquivo?: ArquivoNaTela
 	zoom: number
 	graus: number
+	podeBaixar: boolean
 }) {
 	const { arquivo } = props
 	if (arquivo?.estado === 'pronto' && arquivo.como === 'pdf') {
@@ -119,7 +129,13 @@ function ConteudoDoVisualizador(props: {
 	if (arquivo?.estado === 'pronto') {
 		return <ImagemNoVisualizador key={arquivo.url} url={arquivo.url} {...props} />
 	}
-	if (arquivo?.estado === 'erro') return <AvisoNoVisualizador mensagem={arquivo.mensagem} />
+	if (arquivo?.estado === 'erro')
+		return (
+			<AvisoNoVisualizador
+				mensagem={arquivo.mensagem}
+				podeBaixar={props.podeBaixar && arquivo.baixavel === true}
+			/>
+		)
 	// Sem arquivo ou carregando: a folha esquemática do pen.
 	return (
 		<div className="dwhub-visualizador-pagina" aria-hidden aria-busy={arquivo?.estado === 'carregando'}>
@@ -139,7 +155,13 @@ function ConteudoDoVisualizador(props: {
  * O tipo que a API diz pode mentir: a confirmação do anexo só olha os metadados do storage. Se o
  * navegador não decodificar os bytes, a tela diz isso em vez de mostrar uma imagem quebrada.
  */
-function ImagemNoVisualizador(props: { url: string; nomeArquivo: string; zoom: number; graus: number }) {
+function ImagemNoVisualizador(props: {
+	url: string
+	nomeArquivo: string
+	zoom: number
+	graus: number
+	podeBaixar: boolean
+}) {
 	const [falhou, setFalhou] = useState(false)
 	const [proporcao, setProporcao] = useState<number | null>(null)
 	const [larguraUtil, setLarguraUtil] = useState(0)
@@ -161,7 +183,10 @@ function ImagemNoVisualizador(props: { url: string; nomeArquivo: string; zoom: n
 		return () => observador.disconnect()
 	}, [])
 
-	if (falhou) return <AvisoNoVisualizador mensagem="Não foi possível mostrar este arquivo. Baixe para ver." />
+	if (falhou)
+		return (
+			<AvisoNoVisualizador mensagem="Não foi possível mostrar este arquivo." podeBaixar={props.podeBaixar} />
+		)
 	const medidas =
 		proporcao && larguraUtil > 0
 			? caixaDaImagem({ largura: larguraUtil, proporcao, zoom: props.zoom, graus: props.graus })
@@ -193,11 +218,12 @@ function ImagemNoVisualizador(props: { url: string; nomeArquivo: string; zoom: n
 	)
 }
 
-function AvisoNoVisualizador({ mensagem }: { mensagem: string }) {
+/** O aviso só manda baixar onde há botão de baixar: o corretor (B09) não tem. */
+function AvisoNoVisualizador({ mensagem, podeBaixar }: { mensagem: string; podeBaixar: boolean }) {
 	return (
 		<div className="dwhub-visualizador-pagina">
 			<p className="dwhub-visualizador-aviso" role="alert">
-				{mensagem}
+				{podeBaixar ? `${mensagem} Baixe para ver.` : mensagem}
 			</p>
 		</div>
 	)
@@ -226,7 +252,7 @@ export function useArquivo(id: string): ArquivoNaTela {
 				if (!vivo) return
 				const como = comoVisualizar(blob.type)
 				if (!como) {
-					setArquivo({ estado: 'erro', mensagem: 'Este tipo de arquivo não abre aqui. Baixe para ver.' })
+					setArquivo({ estado: 'erro', mensagem: 'Este tipo de arquivo não abre aqui.', baixavel: true })
 					return
 				}
 				url = URL.createObjectURL(blob)
@@ -254,9 +280,40 @@ export function DialogoDoVisualizador(props: {
 	aoFechar: () => void
 }) {
 	const { aoFechar } = props
+	const dialogo = useRef<HTMLDivElement>(null)
+	const fechar = useRef<HTMLButtonElement>(null)
+
+	/** O foco entra no diálogo ao abrir e volta ao "Abrir" da linha ao fechar. */
+	useEffect(() => {
+		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
+		fechar.current?.focus()
+		return () => antes?.focus()
+	}, [])
+
+	/** Esc fecha; Tab fica dentro do diálogo, em vez de andar pela B09 por trás do fundo. */
 	useEffect(() => {
 		const aoTeclar = (evento: KeyboardEvent) => {
-			if (evento.key === 'Escape') aoFechar()
+			if (evento.key === 'Escape') {
+				aoFechar()
+				return
+			}
+			if (evento.key !== 'Tab' || !dialogo.current) return
+			const focaveis = [
+				...dialogo.current.querySelectorAll<HTMLElement>(
+					'button:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])',
+				),
+			]
+			const primeiro = focaveis[0]
+			const ultimo = focaveis.at(-1)
+			if (!primeiro || !ultimo) return
+			const dentro = dialogo.current.contains(document.activeElement)
+			if (evento.shiftKey && (document.activeElement === primeiro || !dentro)) {
+				evento.preventDefault()
+				ultimo.focus()
+			} else if (!evento.shiftKey && (document.activeElement === ultimo || !dentro)) {
+				evento.preventDefault()
+				primeiro.focus()
+			}
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
@@ -265,6 +322,7 @@ export function DialogoDoVisualizador(props: {
 	return (
 		<div className="dwhub-fundo-escurecido dwhub-fundo-do-visualizador">
 			<div
+				ref={dialogo}
 				className="dwhub-dialogo dwhub-dialogo-visualizador"
 				role="dialog"
 				aria-modal="true"
@@ -278,7 +336,13 @@ export function DialogoDoVisualizador(props: {
 						<h2 id="dwhub-visualizador-titulo">{props.titulo}</h2>
 						<p>{props.nomeArquivo}</p>
 					</div>
-					<button type="button" className="dwhub-dialogo-fechar" aria-label="Fechar" onClick={aoFechar}>
+					<button
+						ref={fechar}
+						type="button"
+						className="dwhub-dialogo-fechar"
+						aria-label="Fechar"
+						onClick={aoFechar}
+					>
 						<X size={20} aria-hidden />
 					</button>
 				</header>

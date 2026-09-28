@@ -105,8 +105,7 @@ export function Documento(props: DocumentoProps) {
 				<Visualizador
 					nomeArquivo={props.nomeArquivo}
 					arquivo={props.arquivo}
-					aoBaixar={props.aoBaixar}
-					ocupado={props.ocupado}
+					baixar={{ aoBaixar: props.aoBaixar, ocupado: props.ocupado }}
 				/>
 			</Colunas>
 			{props.download ? <DialogoDownload {...props.download} /> : null}
