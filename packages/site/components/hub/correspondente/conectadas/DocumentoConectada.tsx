@@ -2,11 +2,12 @@
 
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
+import { abrirArquivo, baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
+import { comoVisualizar } from '@/lib/hub/visualizador'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { Documento, type Finalidade } from '../Documento'
+import { type ArquivoNaTela, Documento, type Finalidade } from '../Documento'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 
 /** O que `GET /hub/correspondente/documentos/:id` devolve (DocumentoEmRevisaoOutputSchema, na API). */
@@ -44,10 +45,50 @@ function salvarNoComputador(arquivo: Blob, nome: string) {
 	URL.revokeObjectURL(url)
 }
 
+/** O que o visualizador diz quando o arquivo não vem, pelo código que a API devolveu. */
+function mensagemDoArquivo(erro: unknown): string {
+	const codigo = erro instanceof ErroDaApi ? erro.codigo : null
+	if (codigo === 'ACESSO_AO_DOCUMENTO_EXPIRADO') return 'O seu acesso a este documento expirou.'
+	if (codigo === 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO') return 'O arquivo não está mais no armazenamento.'
+	return 'Não foi possível abrir o arquivo. Recarregue a página.'
+}
+
 /**
- * C03 e C07 ligadas à API. A leitura da tela é `/hub/correspondente/documentos/:id`; a abertura
- * auditada é `GET /documentos/:id`, chamada junto — toda abertura vai para a auditoria. Aprovar,
- * devolver e baixar são as rotas do módulo `documento`.
+ * O arquivo original, de `GET /documentos/:id/arquivo`, como `blob:` URL — liberada ao sair da
+ * tela ou trocar de documento. É essa chamada que registra a abertura na auditoria.
+ */
+function useArquivo(id: string): ArquivoNaTela {
+	const [arquivo, setArquivo] = useState<ArquivoNaTela>({ estado: 'carregando' })
+	useEffect(() => {
+		let url: string | null = null
+		let vivo = true
+		setArquivo({ estado: 'carregando' })
+		abrirArquivo(`/documentos/${id}/arquivo`)
+			.then(blob => {
+				if (!vivo) return
+				const como = comoVisualizar(blob.type)
+				if (!como) {
+					setArquivo({ estado: 'erro', mensagem: 'Este tipo de arquivo não abre aqui. Baixe para ver.' })
+					return
+				}
+				url = URL.createObjectURL(blob)
+				setArquivo({ estado: 'pronto', url, como })
+			})
+			.catch(erro => {
+				if (vivo) setArquivo({ estado: 'erro', mensagem: mensagemDoArquivo(erro) })
+			})
+		return () => {
+			vivo = false
+			if (url) URL.revokeObjectURL(url)
+		}
+	}, [id])
+	return arquivo
+}
+
+/**
+ * C03 e C07 ligadas à API. A leitura da tela é `/hub/correspondente/documentos/:id`; o arquivo vem
+ * de `GET /documentos/:id/arquivo`, que também registra a abertura na auditoria. Aprovar, devolver
+ * e baixar são as rotas do módulo `documento`.
  */
 export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciais: string; nome: string }) {
 	const leitura = useLeitura<DocumentoLido>(`/hub/correspondente/documentos/${id}`)
@@ -56,11 +97,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	const [erro, setErro] = useState<string>()
 	const [download, setDownload] = useState<{ finalidade: Finalidade; descricao: string } | null>(null)
 
-	useEffect(() => {
-		chamarApi(`/documentos/${id}`).catch(() => {
-			// A abertura só se registra; se falhar, a tela continua — quem decide o acesso é a leitura acima.
-		})
-	}, [id])
+	const arquivo = useArquivo(id)
 
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -141,6 +178,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 				aoSolicitarCorrecao={() => decidir('devolver')}
 				aoBaixar={() => setDownload({ finalidade: 'ENVIAR_CAIXA', descricao: '' })}
 				ocupado={ocupado}
+				arquivo={arquivo}
 				download={
 					download
 						? {

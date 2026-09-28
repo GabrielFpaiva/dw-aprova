@@ -29,13 +29,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
 		task: null,
 	},
-	'convidar-usuario': {
-		titulo: 'Convidar usuário',
-		telas: ['D03'],
-		falta:
-			'A tela de convite (62 do mapa) e o reenvio. A API já tem ConvidarUsuario; o front só tem o aceite.',
-		task: null,
-	},
 	'cadastrar-empreendimento': {
 		titulo: 'Cadastrar empreendimento',
 		telas: ['A09'],
@@ -135,12 +128,6 @@ export const PENDENCIAS = {
 		falta: 'O menu de opções do filtro e o recorte na API.',
 		task: '86e3dbq8w',
 	},
-	'visualizador-de-documento': {
-		titulo: 'Visualizador de documento',
-		telas: ['C03'],
-		falta: 'Mostrar o arquivo de verdade (zoom e girar); hoje é o desenho de exemplo do pen.',
-		task: null,
-	},
 	'historico-do-processo': {
 		titulo: 'Histórico do processo',
 		telas: ['C02'],
@@ -193,7 +180,7 @@ export function pendente(id: IdDaPendencia): () => void {
 }
 
 export function pendenciaPorId(id: string): (Pendencia & { id: IdDaPendencia }) | null {
-	if (!Object.prototype.hasOwnProperty.call(PENDENCIAS, id)) return null
+	if (!Object.hasOwn(PENDENCIAS, id)) return null
 	const chave = id as IdDaPendencia
 	return { id: chave, ...PENDENCIAS[chave] }
 }

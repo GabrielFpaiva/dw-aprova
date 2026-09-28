@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	conviteCompleto,
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
+	mensagemDoErroDoConvite,
 	pedeDestino,
 	prazoDoPedido,
 	subtituloDaVisaoGeral,
@@ -127,5 +129,44 @@ describe('hub · texto da recusa ao decidir uma liberação de acesso (D01)', ()
 			'Escreva o motivo da recusa.',
 		)
 		expect(mensagemDoErroDaLiberacao(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})
+
+describe('hub · convite da equipe (D03)', () => {
+	const completo = { nome: 'Ana Souza', email: 'ana@dwimoveisjp.com.br', papel: 'CORRETOR' }
+
+	it('só envia com nome, e-mail e perfil', () => {
+		expect(conviteCompleto(completo)).toBe(true)
+		expect(conviteCompleto({ ...completo, nome: '   ' })).toBe(false)
+		expect(conviteCompleto({ ...completo, email: 'ana' })).toBe(false)
+		expect(conviteCompleto({ ...completo, papel: '' })).toBe(false)
+	})
+
+	it('segue os limites da API: nome até 120, e-mail até 160', () => {
+		expect(conviteCompleto({ ...completo, nome: 'a'.repeat(120) })).toBe(true)
+		expect(conviteCompleto({ ...completo, nome: 'a'.repeat(121) })).toBe(false)
+		const dominio = '@dwimoveisjp.com.br'
+		expect(conviteCompleto({ ...completo, email: `${'a'.repeat(160 - dominio.length)}${dominio}` })).toBe(
+			true,
+		)
+		expect(conviteCompleto({ ...completo, email: `${'a'.repeat(161 - dominio.length)}${dominio}` })).toBe(
+			false,
+		)
+	})
+
+	it('diz por que a API recusou o convite', () => {
+		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CADASTRADO'))).toBe(
+			'Este e-mail já é de alguém da equipe.',
+		)
+		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CONVIDADO'))).toBe(
+			'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.',
+		)
+		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'CONVITE_JA_UTILIZADO'))).toBe(
+			'Este convite já foi aceito.',
+		)
+		expect(mensagemDoErroDoConvite(new ErroDaApi(404, 'CONVITE_NAO_ENCONTRADO'))).toBe(
+			'Este convite não existe mais.',
+		)
+		expect(mensagemDoErroDoConvite(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})
 })

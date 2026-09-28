@@ -964,8 +964,20 @@
 	outline-offset: 2px;
 }
 
-.dwhub-tela .dwhub-busca input:focus-visible {
+/*
+ * Controle cujo foco já aparece na caixa em volta (`:focus-within`): o anel de cima desenharia um
+ * segundo retângulo dentro dela (teste em produção de 28/09, "inputs errados").
+ */
+.dwhub-tela .dwhub-busca input:focus-visible,
+.dwhub-tela .dwhub-campo-caixa input:focus-visible,
+.dwhub-tela .dwhub-area-texto-caixa textarea:focus-visible {
 	outline: 0;
+}
+
+/* A área de texto sem caixa em volta ganha o mesmo foco do campo: por dentro, sem folga. */
+.dwhub-tela .dwhub-area-texto > textarea:focus-visible {
+	outline: 2px solid var(--navy);
+	outline-offset: -1px;
 }
 
 .dwhub-painel[data-destaque="warn"] {
@@ -1506,6 +1518,44 @@ a.dwhub-capa-mini:focus-visible {
 .dwhub-visualizador-folha span[data-forma="borrao"] {
 	height: 120px;
 	border-radius: 6px;
+}
+
+/* O arquivo de verdade: imagem com zoom e giro nossos, PDF no leitor do navegador. */
+.dwhub-visualizador-icone:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.dwhub-visualizador-rolagem {
+	align-items: flex-start;
+	/* Centrado pela margem da imagem, não pelo flex: com zoom, o centro do flex joga a sobra para a
+	   esquerda, fora do alcance da rolagem. */
+	justify-content: flex-start;
+	min-height: 640px;
+	overflow: auto;
+}
+
+.dwhub-visualizador-imagem {
+	flex-shrink: 0;
+	max-width: none;
+	margin-inline: auto;
+	height: auto;
+	border-radius: 6px;
+	transition: transform 150ms ease;
+}
+
+.dwhub-visualizador-pdf {
+	flex: 1;
+	width: 100%;
+	min-height: 640px;
+	background: var(--surface);
+	border: 0;
+}
+
+.dwhub-visualizador-aviso {
+	align-self: center;
+	color: #ffffffb8;
+	font-size: var(--texto-3);
 }
 
 .dwhub-visualizador-marca {

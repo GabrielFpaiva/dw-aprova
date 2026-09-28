@@ -50,6 +50,11 @@ export interface EquipeProps {
 	aoTrocarAba?: (aba: AbaEquipe) => void
 	aoAgir?: (pessoaId: string, acaoId: string) => void
 	/**
+	 * O "Convidar usuário" da navbar, que abre o diálogo de convite. Opcional só para as stories:
+	 * sem ele o botão continua com a cara do pen, sem ação.
+	 */
+	aoConvidar?: () => void
+	/**
 	 * A mesma tela vista pelo Dono (D03, Hznv4): o menu dele com Equipe em destaque, e a aba dos
 	 * administradores, que a API já conta como `DONO`, com o nome dele.
 	 */
@@ -69,7 +74,7 @@ export function Equipe(props: EquipeProps) {
 				ativa: props.doDono ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: pendente('convidar-usuario') },
+				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: props.aoConvidar ?? (() => {}) },
 			}}
 		>
 			<Cabecalho

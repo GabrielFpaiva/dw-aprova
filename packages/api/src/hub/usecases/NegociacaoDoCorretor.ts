@@ -36,6 +36,8 @@ export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.
 			inconformidade: z.object({ retornoId: z.string(), texto: z.string(), criadaEm: z.date() }).nullable(),
 		})
 		.nullable(),
+	/** Os tipos obrigatórios que faltam para a "documentação anexada"; vazio, pode sinalizar. */
+	documentacaoQueFalta: z.array(z.string()),
 	pendencia: z
 		.object({
 			documentoId: z.string(),

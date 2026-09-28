@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ConvidarUsuario, ReenviarConvite } from './ConviteDaEquipe'
 import { DesativarCorretor } from './DesativarCorretor'
 import { Equipe, type EquipeProps } from './Equipe'
 import { Padrao as DoAdmin } from './Equipe.a11.stories'
@@ -50,4 +51,40 @@ export const DesativarComCarteira: StoryObj<typeof Equipe> = {
 export const DestinoRecusado: StoryObj<typeof Equipe> = {
 	parameters: { fidelity: { pen: 'MPaej', kind: 'screens' } },
 	args: { ...args, sobreposicao: dialogo('Diego Barros não é mais corretor ativo. Escolha outro corretor.') },
+}
+
+/** D03.3 (62 do mapa): "Convidar usuário" da navbar. */
+export const Convidar: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'bMO7v', kind: 'screens' } },
+	args: {
+		...args,
+		sobreposicao: (
+			<ConvidarUsuario
+				valores={{ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' }}
+			/>
+		),
+	},
+}
+
+/** D03.4: o e-mail já tem convite esperando; a saída é o reenvio, na linha da pessoa. */
+export const ConviteRecusado: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'bQnOe', kind: 'screens' } },
+	args: {
+		...args,
+		sobreposicao: (
+			<ConvidarUsuario
+				valores={{ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' }}
+				erro='Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
+			/>
+		),
+	},
+}
+
+/** D03.5: "Reenviar convite" da linha do Paulo, que ainda não aceitou. */
+export const Reenviar: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'NqphL', kind: 'screens' } },
+	args: {
+		...args,
+		sobreposicao: <ReenviarConvite nome="Paulo Nunes" email="paulo.nunes@dwimoveisjp.com.br" />,
+	},
 }

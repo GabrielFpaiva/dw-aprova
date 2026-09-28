@@ -1,4 +1,5 @@
 import {
+	AbrirArquivoDoDocumento,
 	AprovarDocumento,
 	BaixarDocumento,
 	ConfirmarAnexo,
@@ -59,6 +60,16 @@ export const rotasInternas: RouteRegistrar = rota => {
 			DOCUMENTO_NAO_ENCONTRADO: 404,
 			TRANSICAO_DE_DOCUMENTO_INVALIDA: 409,
 			MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 400,
+		},
+	})
+
+	/** O visualizador da C03: o arquivo original, sem carimbo, para ler na tela. Registra a abertura. */
+	rota.get('/documentos/:id/arquivo', AbrirArquivoDoDocumento, {
+		resposta: 'arquivo',
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			ACESSO_AO_DOCUMENTO_EXPIRADO: 403,
+			ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO: 409,
 		},
 	})
 

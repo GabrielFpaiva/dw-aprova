@@ -145,6 +145,24 @@ describe('anexo de documento', () => {
 		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
 	})
 
+	/**
+	 * Review do Codex na #103: um envio que não terminou (preso em ENVIANDO) não pode impedir o
+	 * corretor de anexar outro arquivo — sem isso o B08 manda anexar e a B09 não consegue.
+	 */
+	it('outro arquivo do mesmo tipo abandona o envio preso e segue com o novo', async () => {
+		const preso = await iniciar()
+		const handler = new IniciarAnexo(documentos, negociacoes, clientes, storage)
+
+		const novo = await handler.execute(
+			{ ...entrada(), negociacaoId, nomeArquivo: 'comprovante novo.pdf', tamanhoBytes: 900_000 },
+			corretor,
+		)
+
+		expect(novo.documentoId).not.toBe(preso.documentoId)
+		expect((await documentos.findById(preso.documentoId))?.situacao).toBe(SituacaoDocumento.ABANDONADO)
+		expect((await documentos.findById(novo.documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
 	it('uma falha ao assinar não bloqueia uma nova tentativa do mesmo pedido', async () => {
 		const assinar = storage.signedUploadUrl.bind(storage)
 		storage.signedUploadUrl = async () => {
