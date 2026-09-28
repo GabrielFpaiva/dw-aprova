@@ -55,11 +55,19 @@ export function ImoveisConectada({
 	const [escolhido, setEscolhido] = useState<string | null>(null)
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
-	/** O primeiro empreendimento enquanto ninguém escolheu: a tela precisa de um para listar. */
+	/**
+	 * Enquanto ninguém escolheu, o primeiro empreendimento com unidade disponível (teste de 28/09: o
+	 * primeiro da lista estava esgotado e a escolha da unidade abria vazia); sem nenhum, o primeiro.
+	 */
 	const empreendimentoId =
-		escolhido ?? (estoque.estado === 'pronta' ? (estoque.dados.empreendimentos[0]?.id ?? null) : null)
+		escolhido ??
+		(estoque.estado === 'pronta'
+			? (estoque.dados.empreendimentos.find(e => e.disponiveis > 0)?.id ??
+				estoque.dados.empreendimentos[0]?.id ??
+				null)
+			: null)
 	const unidades = useLeitura<UnidadesLidas>(
-		empreendimentoId ? `/hub/admin/imoveis/${empreendimentoId}?estado=${aba}` : '',
+		empreendimentoId ? `/hub/admin/imoveis/${empreendimentoId}?estado=${aba}` : null,
 	)
 
 	const navbar = {
@@ -144,19 +152,6 @@ export function ImoveisConectada({
 	}
 
 	const { contagem } = unidades.dados
-	/**
-	 * O seletor passa ao próximo empreendimento, e do último volta ao primeiro. O `Seletor` ainda não
-	 * abre lista (os filtros do Hub são da task 86e3dbq8w); o que não pode é o corretor ficar preso
-	 * no primeiro, que era o que acontecia.
-	 */
-	const lidos = estoque.dados.empreendimentos
-	const trocarEmpreendimento =
-		lidos.length > 1
-			? () => {
-					const atual = lidos.findIndex(e => e.id === empreendimentoId)
-					setEscolhido(lidos[(atual + 1) % lidos.length]?.id ?? null)
-				}
-			: undefined
 	return (
 		<ImoveisDoCorretor
 			iniciais={iniciais}
@@ -168,6 +163,11 @@ export function ImoveisConectada({
 					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
 			}
 			empreendimento={unidades.dados.empreendimento.nome}
+			empreendimentos={estoque.dados.empreendimentos.map(e => ({
+				id: e.id,
+				rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
+			}))}
+			aoTrocarEmpreendimento={setEscolhido}
 			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
 			abaAtiva={aba}
 			contagem={{
@@ -180,9 +180,9 @@ export function ImoveisConectada({
 			unidades={lista}
 			aoTrocarAba={setAba}
 			aoBuscar={setBusca}
-			aoTrocarEmpreendimento={trocarEmpreendimento}
 			aoAgir={unidadeId => {
 				if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
+				setEscolhido(empreendimentoId)
 				window.location.href = `/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`
 			}}
 		/>

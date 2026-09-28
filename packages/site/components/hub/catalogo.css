@@ -2925,3 +2925,9 @@ button.dwhub-painel-acao:disabled {
 	color: var(--text-secondary);
 	font-size: var(--texto-3);
 }
+
+/* Seletor com lista (B10: trocar o empreendimento). O menu reusa o do avatar. */
+.dwhub-seletor-raiz {
+	position: relative;
+	flex-shrink: 0;
+}

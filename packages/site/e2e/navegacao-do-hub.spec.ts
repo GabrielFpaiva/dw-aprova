@@ -105,8 +105,10 @@ test.describe('Corretor no estoque', () => {
 		await expect(seletor).toHaveText('Reserva do Vale')
 
 		await seletor.click()
+		await page.getByRole('option', { name: /^Jardim das Águas/ }).click()
 
 		await expect(seletor).toHaveText('Jardim das Águas')
+		await expect(page.getByText('T2 · 704')).toBeVisible()
 	})
 })
 

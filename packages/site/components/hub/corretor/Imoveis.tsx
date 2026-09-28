@@ -49,6 +49,9 @@ export interface ImoveisDoCorretorProps {
 	/** "123 unidades disponíveis · consulta apenas, o estoque é do administrador" */
 	subtitulo: string
 	empreendimento: string
+	/** Os empreendimentos para trocar no seletor; sem eles, o seletor só mostra o atual. */
+	empreendimentos?: readonly { id: string; rotulo: string }[]
+	aoTrocarEmpreendimento?: (id: string) => void
 	/** A capa do empreendimento escolhido, assinada. Sem ela, a faixa não aparece. */
 	capa?: string | null
 	abaAtiva: AbaDeImoveis
@@ -58,8 +61,6 @@ export interface ImoveisDoCorretorProps {
 	aoTrocarAba?: (aba: AbaDeImoveis) => void
 	aoBuscar?: (texto: string) => void
 	aoAgir?: (unidadeId: string) => void
-	/** O seletor do cabeçalho: passa ao próximo empreendimento do estoque. */
-	aoTrocarEmpreendimento?: () => void
 }
 
 /** B10 · Corretor — imóveis (wcGVg). Só consulta: quem mexe no estoque é o administrador. */
@@ -79,7 +80,12 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 			}}
 		>
 			<Cabecalho titulo="Imóveis" subtitulo={props.subtitulo}>
-				<Seletor icone={Building2} rotulo={props.empreendimento} aoClicar={props.aoTrocarEmpreendimento} />
+				<Seletor
+					icone={Building2}
+					rotulo={props.empreendimento}
+					opcoes={props.empreendimentos}
+					aoEscolher={props.aoTrocarEmpreendimento}
+				/>
 			</Cabecalho>
 			{props.capa ? (
 				<img className="dwhub-capa-faixa" src={props.capa} alt={props.empreendimento} decoding="async" />
