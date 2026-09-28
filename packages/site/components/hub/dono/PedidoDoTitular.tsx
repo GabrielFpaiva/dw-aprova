@@ -91,7 +91,7 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 							titulo="Histórico do atendimento"
 							subtitulo="Inclui os comentários internos"
 							compacto
-							acao={{ rotulo: 'Comentar', href: '#', aoClicar: props.aoComentar }}
+							acao={{ rotulo: 'Comentar', aoClicar: props.aoComentar }}
 						>
 							<Historico itens={props.historico} />
 						</Painel>

@@ -714,6 +714,17 @@
 	font-size: var(--texto-3);
 }
 
+/* Só a linha que abre um registro (`href` na `Tabela`) promete clique. No seletor base, as
+   tabelas de ação (equipe, unidades, leads) herdariam cursor e hover sem ter para onde ir. */
+.dwhub-tabela-linha[data-clicavel] {
+	cursor: pointer;
+}
+
+.dwhub-tabela-linha[data-clicavel]:hover,
+.dwhub-tabela-linha[data-clicavel]:focus-within {
+	background: var(--bg);
+}
+
 .dwhub-tabela-linha [data-destaque] {
 	color: var(--text-primary);
 	font-weight: 700;
@@ -2278,6 +2289,12 @@ button.dwhub-painel-acao {
 	border: 0;
 	font: inherit;
 	cursor: pointer;
+}
+
+/* A ação cujo destino ainda não existe (a lista de unidades da A09): desligada, não removida */
+button.dwhub-painel-acao:disabled {
+	color: var(--text-muted);
+	cursor: default;
 }
 
 /* Escolha com título e detalhe (B11 · O que você quer fazer): 64 de altura, marca de 22 */

@@ -76,6 +76,9 @@ Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`
 
 - `docs/superpowers/specs/` — decisões de arquitetura e o porquê
 - `packages/api/src/jornada/entities/Jornada.ts` — a máquina de estados do onboarding
+- `packages/site/lib/hub/rotasDoHub.test.ts` — todo destino `/dwhub…` escrito no código tem que
+  existir em `app/`. Link para tela que ainda não existe não entra: a ação nasce desabilitada
+  (`Painel` com `desabilitada`) ou fica de fora até a tela nascer.
 
 ## Telas com desenho no pen: régua de fidelidade
 

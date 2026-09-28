@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
+import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoUnidade, Unidades } from '../Unidades'
 
@@ -25,18 +26,26 @@ interface UnidadesLidas {
 	}[]
 }
 
-/** A10 ligada à API. "Histórico" ainda não tem tela; cai em pendente. */
+/**
+ * A10 ligada à API. "Histórico" ainda não tem tela; cai em pendente.
+ *
+ * Com `consulta`, é o corretor vindo do "Ver detalhes" da B10: a mesma leitura, sem nada que escreva.
+ */
 export function UnidadesConectada({
 	empreendimentoId,
 	iniciais,
+	consulta = false,
 }: {
 	empreendimentoId: string
 	iniciais: string
+	consulta?: boolean
 }) {
 	const [aba, setAba] = useState<'TODAS' | EstadoUnidade>('TODAS')
 	const caminho = `/hub/admin/imoveis/${empreendimentoId}${aba === 'TODAS' ? '' : `?estado=${aba}`}`
 	const leitura = useLeitura<UnidadesLidas>(caminho)
-	const navbar = { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
+	const navbar = consulta
+		? { ativa: 'imoveis' as const, iniciais, ...NAVBAR_DO_CORRETOR }
+		: { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
@@ -78,6 +87,7 @@ export function UnidadesConectada({
 	return (
 		<Unidades
 			iniciais={iniciais}
+			consulta={consulta}
 			empreendimento={{ nome: empreendimento.nome, dados, publicado: empreendimento.publicado }}
 			contagem={contagem}
 			abaAtiva={aba}
@@ -86,7 +96,10 @@ export function UnidadesConectada({
 			aoAlternarPublicacao={alternarPublicacao}
 			aoEditar={() => irPara(`/dwhub/imoveis/${empreendimentoId}/editar`)}
 			aoNovaUnidade={() => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
-			aoEditarUnidade={id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)}
+			// a edição da unidade é só do Dono: para o corretor, o nome fica texto
+			aoEditarUnidade={
+				consulta ? undefined : id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
+			}
 			unidades={unidades.map(u => ({
 				id: u.id,
 				nome: `${u.bloco} · ${u.numero}`,

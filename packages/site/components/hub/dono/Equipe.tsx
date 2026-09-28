@@ -117,7 +117,8 @@ export function Equipe(props: EquipeProps) {
 			<Painel
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"
-				acao={{ rotulo: 'Convidar pessoa', href: '#convidar' }}
+				// o mesmo diálogo do "Convidar usuário" da navbar (D03.3); era uma âncora `#convidar` solta
+				acao={{ rotulo: 'Convidar pessoa', aoClicar: props.aoConvidar }}
 			>
 				<Tabela
 					respiro={10}

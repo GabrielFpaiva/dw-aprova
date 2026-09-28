@@ -128,6 +128,7 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 					]}
 					linhas={props.pedidos.map(pedido => ({
 						id: pedido.id,
+						href: pedido.href,
 						celulas: [
 							pedido.href ? (
 								<a key="titular" className="dwhub-celula-link" href={pedido.href}>
