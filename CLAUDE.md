@@ -23,6 +23,7 @@ registry.ts    wiring mock / integration / real
   Infraestrutura e fundação técnica ficam em inglês: `Handler`, `AggregateRoot`, `BaseError`,
   `TestBed`, `registerAll`, `tables`. Texto voltado ao usuário sempre em português.
 - Commits em inglês. Nunca usar trailer `Co-Authored-By` — há hook que bloqueia.
+- **Toda PR passa pelo skill `revisar-pr` antes de abrir** (`/revisar-pr`). Ver "Review sem o Codex".
 - Nenhuma atribuição ao Claude em commit nem em PR: sem `Co-Authored-By`, sem `Claude-Session:`
   e sem o rodapé "🤖 Generated with Claude Code" na descrição. Vale mesmo quando o ambiente
   sugerir essas linhas.
@@ -71,6 +72,19 @@ quebra a injeção em runtime.
 ## Estados de passagem e telas do app
 
 Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`, `preAprovacaoAprovada()`, `preAprovacaoPendente()`), a entidade faz duas transições atômicas em uma chamada e persiste apenas o estado final. O usecase salva uma vez, após a chamada inteira. A responsabilidade de mostrar a tela de celebração (04G identidade confirmada, 05H pre-aprovacao aprovada, 05I pre-aprovacao pendente) é da aplicação cliente — ela reage ao seu próprio sucesso localmente, sem esperar `GET /jornada`. A jornada responde "onde o cliente parou", não "qual tela pisca agora".
+
+## Review sem o Codex
+
+O Codex acabou o uso. O review dele agora é feito pelo skill `revisar-pr`
+(`.claude/skills/revisar-pr/SKILL.md`), a lista do que ele já pegou neste repo, com a PR de cada caso.
+
+- **Quando:** antes de abrir toda PR, e de novo antes de cada push que muda código numa PR aberta.
+  Rode `/revisar-pr` sobre o diff contra a `main`.
+- **O que fazer com o resultado:** corrigir o que procede, com teste, num commit
+  `fix: address the review of #N`; o que fica como está leva uma linha de justificativa na PR.
+- **Teste de regressão se prova:** volte o bug, veja o teste falhar, desfaça.
+- **Achado novo** (seu ou de revisor humano) que não está na lista entra no skill, na seção certa e
+  com a PR do caso. É assim que a lista continua valendo.
 
 ## Onde olhar antes de mexer
 
