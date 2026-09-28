@@ -12,10 +12,8 @@ import {
 	type LucideIcon,
 	MapPin,
 	Percent,
-	Plus,
 	Receipt,
 	ShieldCheck,
-	Trash2,
 	Upload,
 	User,
 	Wallet,
@@ -27,7 +25,6 @@ import {
 	type FormularioDaSimulacao,
 	PERGUNTAS_DA_SIMULACAO,
 	type PerguntaDaSimulacao,
-	type ProponenteDoFormulario,
 	type SecaoDaSimulacao,
 } from '@/lib/hub/simulacao'
 import { Abas } from '../Abas'
@@ -98,12 +95,9 @@ export interface CadastrarSimulacaoProps {
 	formulario: FormularioDaSimulacao
 	/** Os campos que vieram do PDF, com a marca "do PDF". */
 	doPdf: ReadonlySet<string>
-	/** O erro de cada campo, pela chave da API (`'proponentes.1.renda'`). */
+	/** O erro de cada campo, pela chave da API (`'cotaMaximaPct'`, `'perguntas.servidorPublico'`). */
 	erros: Readonly<Record<string, string>>
 	aoMudar?: (campo: CampoDaSimulacao, valor: string) => void
-	aoMudarProponente?: (indice: number, campo: keyof ProponenteDoFormulario, valor: string) => void
-	aoAdicionarProponente?: () => void
-	aoRemoverProponente?: (indice: number) => void
 	aoResponder?: (pergunta: PerguntaDaSimulacao, resposta: boolean | null) => void
 	anteriores: SimulacaoNaLista[]
 	salvando?: boolean
@@ -250,57 +244,6 @@ function Dados(props: CadastrarSimulacaoProps) {
 		<>
 			<Painel titulo="Resultado da simulação" subtitulo="Valores conforme o simulador do banco">
 				<Secao {...props} secao="RESULTADO" />
-			</Painel>
-			<Painel titulo="Proponentes" subtitulo="Nascimento, renda e participação de cada um">
-				<div className="dwhub-formulario">
-					{props.erros.proponentes ? (
-						<p className="dwhub-erro" role="alert">
-							{props.erros.proponentes}
-						</p>
-					) : null}
-					{props.formulario.proponentes.map((p, i) => (
-						// biome-ignore lint/suspicious/noArrayIndexKey: a ordem é a identidade do proponente, como na API
-						<div key={i} className="dwhub-formulario-linha">
-							<Campo
-								rotulo={`Nascimento · proponente ${i + 1}`}
-								icone={Calendar}
-								value={p.nascimento}
-								ajuda={doPdf('proponentes')}
-								erro={props.erros[`proponentes.${i}.nascimento`]}
-								onChange={e => props.aoMudarProponente?.(i, 'nascimento', e.target.value)}
-							/>
-							<Campo
-								rotulo="Renda"
-								icone={Wallet}
-								inputMode="decimal"
-								value={p.renda}
-								erro={props.erros[`proponentes.${i}.renda`]}
-								onChange={e => props.aoMudarProponente?.(i, 'renda', e.target.value)}
-							/>
-							<Campo
-								rotulo="Participação (%)"
-								icone={Percent}
-								inputMode="decimal"
-								value={p.participacao}
-								erro={props.erros[`proponentes.${i}.participacaoPct`]}
-								onChange={e => props.aoMudarProponente?.(i, 'participacao', e.target.value)}
-							/>
-							{props.formulario.proponentes.length > 1 ? (
-								<Botao
-									variante="secundario"
-									icone={Trash2}
-									compacto
-									aoClicar={() => props.aoRemoverProponente?.(i)}
-								>
-									Remover comprador
-								</Botao>
-							) : null}
-						</div>
-					))}
-					<Botao variante="secundario" icone={Plus} aoClicar={props.aoAdicionarProponente}>
-						Adicionar proponente
-					</Botao>
-				</div>
 			</Painel>
 			<Painel titulo="Dados da operação" subtitulo="O bloco de baixo do PDF">
 				<Secao {...props} secao="OPERACAO" />

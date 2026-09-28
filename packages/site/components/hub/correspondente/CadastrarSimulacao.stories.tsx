@@ -35,7 +35,6 @@ const { formulario, doPdf } = formularioDaLeitura({
 	rendaConsiderada: '6400.00',
 	prazoConstrucaoMeses: null,
 	dataSimulacao: '2026-08-20',
-	proponentes: [{ nascimento: '1990-03-15', renda: '6400.00', participacaoPct: '100.00' }],
 	perguntas: {
 		fgtsTresAnos: true,
 		subsidioAnterior: false,
@@ -61,8 +60,9 @@ const base = {
 }
 
 /**
- * A aba de dados, conferindo a leitura. É a C04 do pen (YjEGi): as abas, os três painéis
- * (resultado, proponentes, operação e as perguntas) e a marca "do PDF" em cada campo lido.
+ * A aba de dados, conferindo a leitura. É a C04 do pen (YjEGi): as abas, os dois painéis
+ * (resultado; operação e as perguntas) e a marca "do PDF" em cada campo lido. Os proponentes saíram
+ * em 28/09, e o pen precisa perder o painel deles.
  */
 export const Padrao: StoryObj<typeof CadastrarSimulacao> = {
 	parameters: { fidelity: { pen: 'YjEGi', kind: 'screens' } },
