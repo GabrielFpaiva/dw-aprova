@@ -116,7 +116,9 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 			subtitulo="Só a DW registra · o prazo de 15 dias corridos conta do recebimento"
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.registrando}
 			primario={{
+				carregando: props.registrando,
 				rotulo: props.registrando ? 'Registrando…' : 'Registrar pedido',
 				icone: Plus,
 				desabilitado: props.podeRegistrar === false || props.registrando,
@@ -206,7 +208,9 @@ export function ConfirmarIdentidade(props: {
 			subtitulo={props.titular}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.confirmando}
 			primario={{
+				carregando: props.confirmando,
 				rotulo: props.confirmando ? 'Confirmando…' : 'Confirmar identidade',
 				icone: ShieldCheck,
 				desabilitado: !props.meio || props.confirmando,
@@ -251,7 +255,9 @@ export function PausarPedido(props: {
 			subtitulo={props.titular}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.pausando}
 			primario={{
+				carregando: props.pausando,
 				rotulo: props.pausando ? 'Pausando…' : 'Pausar prazo',
 				icone: Pause,
 				desabilitado: !props.texto.trim() || props.pausando,
@@ -304,7 +310,9 @@ export function ResponderPedido(props: {
 			subtitulo={props.titular}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.enviando}
 			primario={{
+				carregando: props.enviando,
 				rotulo: props.enviando ? 'Enviando…' : 'Enviar resposta',
 				icone: Send,
 				desabilitado: !props.texto.trim() || (semEmail && !props.canal) || props.enviando,
@@ -382,7 +390,9 @@ export function RecusarPedido(props: {
 			subtitulo={props.titular}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.recusando}
 			primario={{
+				carregando: props.recusando,
 				rotulo: props.recusando ? 'Recusando…' : 'Recusar e responder',
 				icone: Ban,
 				desabilitado:
@@ -449,7 +459,9 @@ export function ComentarPedido(props: {
 			subtitulo={props.titular}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.comentando}
 			primario={{
+				carregando: props.comentando,
 				rotulo: props.comentando ? 'Comentando…' : 'Comentar',
 				icone: MessageSquare,
 				desabilitado: !props.texto.trim() || props.comentando,

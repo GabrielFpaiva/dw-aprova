@@ -165,7 +165,7 @@ export function estadoDoCache<T>(cache: {
  * telas pedindo o mesmo caminho juntas fazem uma requisição só. O cache some no "Sair", que
  * recarrega a página (`lib/auth/sair.ts`).
  */
-export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => void } {
+export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => Promise<void> } {
 	const {
 		data,
 		error,
@@ -177,6 +177,13 @@ export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar
 		// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
 		shouldRetryOnError: false,
 	})
-	const recarregar = useCallback(() => void reler(), [reler])
+	/**
+	 * Relê o caminho; a promessa resolve quando o dado novo está no cache (ou a leitura falha). Quem
+	 * espera por ela mantém o botão em "carregando" até a tela mostrar o resultado — o anexo da B09
+	 * só fecha o modal com a linha já em revisão.
+	 */
+	const recarregar = useCallback(async () => {
+		await reler().catch(() => undefined)
+	}, [reler])
 	return { ...estadoDoCache({ data, error, isValidating }), recarregar }
 }
