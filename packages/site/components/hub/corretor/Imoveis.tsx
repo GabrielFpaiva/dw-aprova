@@ -58,6 +58,8 @@ export interface ImoveisDoCorretorProps {
 	aoTrocarAba?: (aba: AbaDeImoveis) => void
 	aoBuscar?: (texto: string) => void
 	aoAgir?: (unidadeId: string) => void
+	/** O seletor do cabeçalho: passa ao próximo empreendimento do estoque. */
+	aoTrocarEmpreendimento?: () => void
 }
 
 /** B10 · Corretor — imóveis (wcGVg). Só consulta: quem mexe no estoque é o administrador. */
@@ -77,7 +79,7 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 			}}
 		>
 			<Cabecalho titulo="Imóveis" subtitulo={props.subtitulo}>
-				<Seletor icone={Building2} rotulo={props.empreendimento} />
+				<Seletor icone={Building2} rotulo={props.empreendimento} aoClicar={props.aoTrocarEmpreendimento} />
 			</Cabecalho>
 			{props.capa ? (
 				<img className="dwhub-capa-faixa" src={props.capa} alt={props.empreendimento} decoding="async" />

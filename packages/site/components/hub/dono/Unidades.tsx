@@ -4,6 +4,7 @@ import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
+import { AREAS_DO_CORRETOR } from '../Navbar'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
@@ -46,6 +47,12 @@ export interface UnidadesProps {
 	aoAgir?: (id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') => void
 	aoOcultarDoApp?: () => void
 	aoEditar?: () => void
+	/**
+	 * O corretor, que abre esta tela pelo "Ver detalhes" da B10: lê o estoque e não mexe nele
+	 * (`UnidadesDoEmpreendimento` o admite; bloquear, liberar, editar e publicar o recusam). Some
+	 * tudo o que escreve, e o menu é o dele.
+	 */
+	consulta?: boolean
 }
 
 /** A10 · Admin — unidades do empreendimento (E7L41C). */
@@ -57,7 +64,9 @@ export function Unidades(props: UnidadesProps) {
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
 				temNotificacao: true,
-				acao: { rotulo: 'Nova unidade', icone: Plus, aoClicar: pendente('cadastrar-unidade') },
+				...(props.consulta
+					? { areas: AREAS_DO_CORRETOR }
+					: { acao: { rotulo: 'Nova unidade', icone: Plus, aoClicar: pendente('cadastrar-unidade') } }),
 			}}
 		>
 			<CabecalhoEntidade
@@ -72,12 +81,16 @@ export function Unidades(props: UnidadesProps) {
 					)
 				}
 			>
-				<Botao variante="secundario" icone={EyeOff} aoClicar={props.aoOcultarDoApp}>
-					Ocultar do app
-				</Botao>
-				<Botao variante="primario" icone={Pencil} aoClicar={props.aoEditar}>
-					Editar
-				</Botao>
+				{props.consulta ? null : (
+					<>
+						<Botao variante="secundario" icone={EyeOff} aoClicar={props.aoOcultarDoApp}>
+							Ocultar do app
+						</Botao>
+						<Botao variante="primario" icone={Pencil} aoClicar={props.aoEditar}>
+							Editar
+						</Botao>
+					</>
+				)}
 			</CabecalhoEntidade>
 			<Abas
 				ativa={props.abaAtiva}
@@ -125,7 +138,7 @@ export function Unidades(props: UnidadesProps) {
 								>
 									Histórico
 								</button>
-								{u.acao === 'BLOQUEAR' ? (
+								{u.acao === 'BLOQUEAR' && !props.consulta ? (
 									<button
 										type="button"
 										className="dwhub-link"
@@ -136,7 +149,7 @@ export function Unidades(props: UnidadesProps) {
 										Bloquear
 									</button>
 								) : null}
-								{u.acao === 'LIBERAR' ? (
+								{u.acao === 'LIBERAR' && !props.consulta ? (
 									<button
 										type="button"
 										className="dwhub-link"

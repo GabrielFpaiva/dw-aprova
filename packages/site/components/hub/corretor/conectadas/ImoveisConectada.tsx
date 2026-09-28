@@ -144,6 +144,19 @@ export function ImoveisConectada({
 	}
 
 	const { contagem } = unidades.dados
+	/**
+	 * O seletor passa ao próximo empreendimento, e do último volta ao primeiro. O `Seletor` ainda não
+	 * abre lista (os filtros do Hub são da task 86e3dbq8w); o que não pode é o corretor ficar preso
+	 * no primeiro, que era o que acontecia.
+	 */
+	const lidos = estoque.dados.empreendimentos
+	const trocarEmpreendimento =
+		lidos.length > 1
+			? () => {
+					const atual = lidos.findIndex(e => e.id === empreendimentoId)
+					setEscolhido(lidos[(atual + 1) % lidos.length]?.id ?? null)
+				}
+			: undefined
 	return (
 		<ImoveisDoCorretor
 			iniciais={iniciais}
@@ -167,9 +180,9 @@ export function ImoveisConectada({
 			unidades={lista}
 			aoTrocarAba={setAba}
 			aoBuscar={setBusca}
+			aoTrocarEmpreendimento={trocarEmpreendimento}
 			aoAgir={unidadeId => {
 				if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
-				setEscolhido(empreendimentoId)
 				window.location.href = `/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`
 			}}
 		/>

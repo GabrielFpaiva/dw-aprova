@@ -109,11 +109,7 @@ export function Equipe(props: EquipeProps) {
 			>
 				<Busca placeholder="Buscar pessoa" largura={300} />
 			</Abas>
-			<Painel
-				titulo="Pessoas"
-				subtitulo="Perfil, carga atual e situação do acesso"
-				acao={{ rotulo: 'Convidar pessoa', href: '#convidar' }}
-			>
+			<Painel titulo="Pessoas" subtitulo="Perfil, carga atual e situação do acesso">
 				<Tabela
 					respiro={10}
 					colunas={[
