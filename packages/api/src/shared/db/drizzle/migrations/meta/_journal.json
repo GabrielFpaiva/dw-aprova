@@ -295,6 +295,13 @@
       "when": 1790627284994,
       "tag": "0041_renda_sai_da_jornada",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1790627852063,
+      "tag": "0042_contracheque_fora_do_indice_unico",
+      "breakpoints": true
     }
   ]
 }

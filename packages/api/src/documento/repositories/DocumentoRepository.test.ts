@@ -2,6 +2,8 @@ import 'reflect-metadata'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -308,6 +310,39 @@ contrato(
 		await semearNegociacao(UNIDADE)
 	},
 )
+
+/**
+ * O índice `documento_tipo_vivo_unico` barra o duplo clique no anexar: um vivo por tipo por
+ * negociação. O contracheque ficou de fora (spec 2026-09-28): a primeira leva pede dois, e o limite
+ * de dois é do `IniciarAnexo`, sob a trava da negociação.
+ */
+describe('índice de documento vivo por tipo · Postgres', () => {
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearCorretores()
+		await semearCliente()
+		await semearUnidade(UNIDADE)
+		await semearNegociacao(UNIDADE)
+	})
+
+	it('aceita dois contracheques vivos na mesma negociação', async () => {
+		const repo = new DrizzleDocumentoRepository()
+		await repo.save(criar({ tipo: TipoDocumento.CONTRACHEQUE }))
+		await repo.save(criar({ tipo: TipoDocumento.CONTRACHEQUE, tentativa: 2 }))
+
+		expect(
+			(await repo.findDoCliente(CLIENTE_ID)).filter(d => d.tipo === TipoDocumento.CONTRACHEQUE),
+		).toHaveLength(2)
+	})
+
+	it('continua recusando dois RG vivos na mesma negociação', async () => {
+		const repo = new DrizzleDocumentoRepository()
+		await repo.save(criar())
+		const { error } = await tryCatchAsync(() => repo.save(criar({ tentativa: 2 })))
+
+		expect(ehViolacaoDeUnicidade(error, CONSTRAINT.DOCUMENTO_TIPO_VIVO_UNICO)).toBe(true)
+	})
+})
 
 afterAll(async () => {
 	await truncar(TABELAS)

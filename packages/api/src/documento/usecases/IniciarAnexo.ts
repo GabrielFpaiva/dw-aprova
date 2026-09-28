@@ -1,9 +1,9 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
-import { EXIGIDOS_NO_PROCESSO, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
-import { alcanca, type ContextoDoDocumento } from '@documento/objects'
+import { alcanca, type ContextoDoDocumento, levaDo } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -17,9 +17,13 @@ import { ArquivoDocumentoSchema } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { exigirDentroDoLimite } from './exigirDentroDoLimite'
+
+/** O mesmo 2 de `exigencias('PRIMEIRA', FORMAL)`. */
+const VAGAS_DE_CONTRACHEQUE = 2
 
 export const IniciarAnexoInputSchema = ArquivoDocumentoSchema.extend({
 	negociacaoId: z.uuid(),
@@ -109,16 +113,25 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				})
 			}
 
-			if (!EXIGIDOS_NO_PROCESSO.includes(input.tipo)) {
+			/** O que a regra das levas pede, mais a carteira de trabalho, que é "quando aplicável" (23/09). */
+			if (input.tipo !== TipoDocumento.CARTEIRA_TRABALHO && levaDo(input.tipo) === null) {
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: input.tipo })
 			}
 
-			const existente = await this.documentos.findVivoDoTipo(
-				negociacao.clienteId.value,
-				input.tipo,
-				negociacao.id.value,
-				transaction,
-			)
+			const existente =
+				input.tipo === TipoDocumento.CONTRACHEQUE
+					? await this.contrachequeParaRetomar(
+							negociacao.id.value,
+							negociacao.clienteId.value,
+							input,
+							transaction,
+						)
+					: await this.documentos.findVivoDoTipo(
+							negociacao.clienteId.value,
+							input.tipo,
+							negociacao.id.value,
+							transaction,
+						)
 			if (existente) {
 				// Retoma a mesma intenção. A URL não permite sobrescrever objeto já enviado.
 				if (
@@ -190,5 +203,39 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 		const { url, expiresAt } = await this.storage.signedUploadUrl(documento.chave)
 
 		return { documentoId: documento.id.value, uploadUrl: url, expiresAt }
+	}
+
+	/**
+	 * O contracheque tem duas vagas por negociação (a primeira leva de renda formal pede dois) e está
+	 * fora do índice `documento_tipo_vivo_unico`, então quem barra o duplo clique e o terceiro é este
+	 * passo. A trava da negociação serializa dois anexos simultâneos: o segundo só conta depois que o
+	 * primeiro gravou. Devolve o contracheque em envio com o mesmo arquivo, para retomar; recusa com
+	 * as duas vagas ocupadas; senão, `null` e nasce um novo.
+	 */
+	private async contrachequeParaRetomar(
+		negociacaoId: string,
+		clienteId: string,
+		input: this['input'],
+		transaction: Transaction,
+	): Promise<Documento | null> {
+		await this.negociacoes.findByIdTravada(negociacaoId, transaction)
+		const vivos = (await this.documentos.findDoCliente(clienteId, transaction)).filter(
+			d => d.tipo === TipoDocumento.CONTRACHEQUE && d.negociacaoId?.value === negociacaoId && d.estaVivo,
+		)
+		const emEnvio = vivos.find(
+			d =>
+				d.situacao === SituacaoDocumento.ENVIANDO &&
+				d.nomeArquivo === input.nomeArquivo &&
+				d.contentType === input.contentType &&
+				d.tamanhoBytes === input.tamanhoBytes,
+		)
+		if (emEnvio) return emEnvio
+		if (vivos.length >= VAGAS_DE_CONTRACHEQUE) {
+			throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', {
+				tipo: input.tipo,
+				documentoId: vivos[0]?.id.value,
+			})
+		}
+		return null
 	}
 }

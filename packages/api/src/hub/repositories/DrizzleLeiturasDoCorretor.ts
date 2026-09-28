@@ -1,5 +1,6 @@
-import { EXIGIDOS_NO_PROCESSO, type SituacaoDocumento } from '@documento/enums'
-import { devolucoesEmAberto } from '@documento/objects'
+import { TipoRenda } from '@cliente/enums'
+import type { SituacaoDocumento } from '@documento/enums'
+import { devolucoesEmAberto, exigencias } from '@documento/objects'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
@@ -86,8 +87,19 @@ async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 /** O documento de alias `d` é uma das devoluções em aberto. */
 const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTexto(abertas)})`
 
-/** Os tipos que o processo exige, para o `unnest` da carteira. */
-const exigidos = arrayDeTexto(EXIGIDOS_NO_PROCESSO)
+/**
+ * As exigências das duas levas por renda (spec 2026-09-28-documentos-em-duas-levas), como tabela
+ * para a carteira: `renda` nula é o cliente que ainda não declarou. Sai de `exigencias`, a mesma
+ * regra da B09 e da sinalização, para as três nunca discordarem.
+ */
+const EXIGENCIAS_POR_RENDA = sql.join(
+	[null, ...Object.values(TipoRenda)].flatMap(renda =>
+		[...exigencias('PRIMEIRA', renda), ...exigencias('SEGUNDA', renda)].map(
+			e => sql`(${renda}::text, ${e.tipo}::text, ${e.quantidade}::int)`,
+		),
+	),
+	sql`, `,
+)
 
 const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as AbaDaCarteiraDoCorretor[]
 const etapasDa = (aba: AbaDaCarteiraDoCorretor) => arrayDeTexto(ABAS_DA_CARTEIRA_DO_CORRETOR[aba])
@@ -342,11 +354,12 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 					)
 					and ${umaDas(abertas)}
 			) or exists (
-				select 1 from unnest(${exigidos}) as exigido
-				where not exists (
-					select 1 from documento d
-					where d.negociacao_id = n.id and d.tipo::text = exigido and d.situacao <> 'DEVOLVIDO'
-				)
+				select 1 from (values ${EXIGENCIAS_POR_RENDA}) as e(renda, tipo, quantidade)
+				where e.renda is not distinct from (select c.renda_tipo::text from cliente c where c.id = n.cliente_id)
+					and (
+						select count(*) from documento d
+						where d.negociacao_id = n.id and d.tipo::text = e.tipo and d.situacao <> 'DEVOLVIDO'
+					) < e.quantidade
 			) as espera_documento
 		from negociacao n
 		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
