@@ -953,8 +953,20 @@
 	outline-offset: 2px;
 }
 
-.dwhub-tela .dwhub-busca input:focus-visible {
+/*
+ * Controle cujo foco já aparece na caixa em volta (`:focus-within`): o anel de cima desenharia um
+ * segundo retângulo dentro dela (teste em produção de 28/09, "inputs errados").
+ */
+.dwhub-tela .dwhub-busca input:focus-visible,
+.dwhub-tela .dwhub-campo-caixa input:focus-visible,
+.dwhub-tela .dwhub-area-texto-caixa textarea:focus-visible {
 	outline: 0;
+}
+
+/* A área de texto sem caixa em volta ganha o mesmo foco do campo: por dentro, sem folga. */
+.dwhub-tela .dwhub-area-texto > textarea:focus-visible {
+	outline: 2px solid var(--navy);
+	outline-offset: -1px;
 }
 
 .dwhub-painel[data-destaque="warn"] {
