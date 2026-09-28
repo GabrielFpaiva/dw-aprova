@@ -4,11 +4,13 @@ import type { ApplicationErrors, DomainErrors } from '@estoque/errors'
 import { assinarGaleria, chavesDaGaleria, galeriaKey } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { RegrasOperacionais } from '@regra/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
-import { TETO_DE_ARQUIVO_BYTES } from '@shared/storage/LimitesDocumento'
+import { BYTES_POR_MB, TETO_DE_ARQUIVO_BYTES } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -230,10 +232,21 @@ export class IniciarEnvioDaGaleria extends Handler<
 	readonly inputSchema = IniciarEnvioDaGaleriaInputSchema
 	readonly outputSchema = IniciarEnvioDaGaleriaOutputSchema
 	override readonly papeis = dono
-	constructor(private readonly storage: DocumentoStorage) {
+	constructor(
+		private readonly storage: DocumentoStorage,
+		private readonly regras: RegrasOperacionais,
+	) {
 		super()
 	}
-	protected async handle(input: this['input']): Promise<this['output']> {
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		// O bucket barra acima do limite da G05; recusar aqui dá à tela o limite, em vez de um PUT falho.
+		const { limiteDeArquivoMb: limiteMb } = (await this.regras.buscar(ctx.tx)).regra
+		if (input.tamanhoBytes > limiteMb * BYTES_POR_MB)
+			throw new BaseError<ApplicationErrors>(
+				'ARQUIVO_ACIMA_DO_LIMITE',
+				{ limiteMb, tamanhoBytes: input.tamanhoBytes },
+				{ limiteMb: String(limiteMb) },
+			)
 		const chave = `galeria/${crypto.randomUUID()}.${EXTENSAO_DA_IMAGEM[input.contentType]}`
 		const { url, expiresAt } = await this.storage.signedUploadUrl(chave)
 		return { chave, uploadUrl: url, expiresAt }

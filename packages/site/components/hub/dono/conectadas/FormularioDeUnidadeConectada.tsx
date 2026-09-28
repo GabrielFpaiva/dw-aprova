@@ -6,6 +6,7 @@ import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	type CampoDaUnidade,
 	corpoDaUnidade,
+	ehDuplicata,
 	erroDeUnidadeDuplicada,
 	UNIDADE_VAZIA,
 	type UnidadeLida,
@@ -47,11 +48,12 @@ function Formulario({
 
 	const mudar = (campo: CampoDaUnidade, valor: string) => {
 		setValores(v => ({ ...v, [campo]: valor }))
-		// A duplicata é de bloco e número juntos: mexer em qualquer um dos dois tira a pendência.
-		const alvo: CampoDaUnidade = campo === 'bloco' ? 'numero' : campo
 		setEstado(atual => {
-			if (atual.tipo !== 'invalido' || !atual.erros[alvo]) return atual
-			const { [alvo]: _corrigido, ...restantes } = atual.erros
+			if (atual.tipo !== 'invalido') return atual
+			const restantes = { ...atual.erros }
+			delete restantes[campo]
+			// A duplicata é de bloco e número juntos e mora no número: mexer no bloco também a tira.
+			if (campo === 'bloco' && ehDuplicata(restantes.numero)) delete restantes.numero
 			return Object.keys(restantes).length ? { tipo: 'invalido', erros: restantes } : { tipo: 'formulario' }
 		})
 	}

@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
 import { galeriaKey } from '@estoque/objects'
+import { RegraOperacional } from '@regra/entities'
+import { RegrasOperacionais } from '@regra/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage/MockDocumentoStorage'
 import type { BaseError } from '@shared/types/BaseError'
@@ -11,12 +13,35 @@ const dono = {
 	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'dono@dw.com', papel: Papel.DONO },
 }
 
+/** A regra só existe no Postgres; aqui ela devolve o limite que o teste pede, sem banco. */
+function regrasCom(limiteDeArquivoMb: number): RegrasOperacionais {
+	const regra = RegraOperacional.restaurar({
+		prazos: RegraOperacional.padrao().prazos,
+		limiteDeArquivoMb,
+		atualizadaEm: null,
+		atualizadaPor: null,
+	})
+	return new (class extends RegrasOperacionais {
+		prazos = async () => regra.prazos
+		buscar = async () => ({ regra, atualizadaPorNome: null })
+		salvar = async () => true
+	})()
+}
+
+const novo = (limiteMb = 10) => new IniciarEnvioDaGaleria(new MockDocumentoStorage(), regrasCom(limiteMb))
+
 describe('IniciarEnvioDaGaleria', () => {
+	it('recusa a imagem acima do limite de arquivo vigente, que o bucket também recusaria', async () => {
+		const acima = { contentType: 'image/png', tamanhoBytes: 2 * 1024 * 1024 + 1 }
+		const { error } = await tryCatchAsync(() => novo(2).execute(acima, dono))
+		expect((error as BaseError).code).toBe('ARQUIVO_ACIMA_DO_LIMITE')
+		expect((error as BaseError).publicDetails).toEqual({ limiteMb: '2' })
+		const noLimite = await novo(2).execute({ ...acima, tamanhoBytes: 2 * 1024 * 1024 }, dono)
+		expect(noLimite.chave).toStartWith('galeria/')
+	})
+
 	it('devolve uma chave que a galeria aceita e a URL assinada dela', async () => {
-		const envio = await new IniciarEnvioDaGaleria(new MockDocumentoStorage()).execute(
-			{ contentType: 'image/png', tamanhoBytes: 1024 },
-			dono,
-		)
+		const envio = await novo().execute({ contentType: 'image/png', tamanhoBytes: 1024 }, dono)
 		expect(galeriaKey.safeParse(envio.chave).success).toBe(true)
 		expect(envio.chave).toMatch(/^galeria\/[0-9a-f-]{36}\.png$/)
 		expect(envio.uploadUrl).toContain(envio.chave)
@@ -24,7 +49,7 @@ describe('IniciarEnvioDaGaleria', () => {
 	})
 
 	it('a extensão segue o tipo, e cada pedido gera uma chave nova', async () => {
-		const usecase = new IniciarEnvioDaGaleria(new MockDocumentoStorage())
+		const usecase = novo()
 		const a = await usecase.execute({ contentType: 'image/jpeg', tamanhoBytes: 1 }, dono)
 		const b = await usecase.execute({ contentType: 'image/jpeg', tamanhoBytes: 1 }, dono)
 		expect(a.chave).toEndWith('.jpg')
@@ -46,7 +71,7 @@ describe('IniciarEnvioDaGaleria', () => {
 	it('só o Dono pede envio de imagem da galeria', async () => {
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.CLIENTE]) {
 			const { error } = await tryCatchAsync(() =>
-				new IniciarEnvioDaGaleria(new MockDocumentoStorage()).execute(
+				novo().execute(
 					{ contentType: 'image/png', tamanhoBytes: 1 },
 					{ usuario: { ...dono.usuario, papel } },
 				),

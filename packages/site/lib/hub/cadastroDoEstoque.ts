@@ -306,12 +306,19 @@ export function valorMexeEmNegociacao(estado: UnidadeLida['estado']): boolean {
 	return estado === 'EM_NEGOCIACAO' || estado === 'RESERVADA' || estado === 'VENDIDA'
 }
 
+const PENDENCIA_DA_DUPLICATA = 'Bloco e número repetidos'
+
 /** O 409 de unidade repetida vira erro no número, que é o que se corrige. */
 export function erroDeUnidadeDuplicada(v: ValoresDaUnidade): ErrosDe<CampoDaUnidade> {
 	return {
 		numero: {
 			mensagem: `Já existe a unidade ${v.bloco.trim()} · ${v.numero.trim()} neste empreendimento.`,
-			pendencia: 'Bloco e número repetidos',
+			pendencia: PENDENCIA_DA_DUPLICATA,
 		},
 	}
+}
+
+/** O erro do número é o da duplicata (bloco e número), e não um do próprio número? */
+export function ehDuplicata(erro: ErroDoCampo | undefined): boolean {
+	return erro?.pendencia === PENDENCIA_DA_DUPLICATA
 }

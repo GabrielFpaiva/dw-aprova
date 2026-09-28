@@ -45,6 +45,14 @@ class ApiFalsa {
 	empreendimentos: Empreendimento[] = []
 	unidades: Unidade[] = []
 	recebidos: { metodo: string; caminho: string; corpo: unknown }[] = []
+	/** O limite da G05, em MB, que o `IniciarEnvioDaGaleria` confere. */
+	limiteMb = 10
+	/** O tamanho declarado de cada chave assinada, para achar qual arquivo virou qual chave. */
+	tamanhoDaChave = new Map<string, number>()
+	/** Atraso do PUT ao storage para arquivos acima deste tamanho (simula imagem grande). */
+	envioLentoAcimaDe = Number.POSITIVE_INFINITY
+	/** Atraso da resposta do ViaCEP, em ms. */
+	atrasoDoViaCep = 0
 	private n = 0
 
 	novoId() {
@@ -152,8 +160,11 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 		}
 
 		if (caminho === '/empreendimentos/galeria' && metodo === 'POST') {
+			if (corpo.tamanhoBytes > api.limiteMb * 1024 * 1024)
+				return responder(route, 422, { error: 'ARQUIVO_ACIMA_DO_LIMITE', limiteMb: String(api.limiteMb) })
 			const ext = corpo.contentType === 'image/png' ? 'png' : 'jpg'
 			const chave = `galeria/${api.novoId()}.${ext}`
+			api.tamanhoDaChave.set(chave, corpo.tamanhoBytes)
 			return responder(route, 201, {
 				chave,
 				uploadUrl: `${STORAGE}/upload/${chave}?token=e2e`,
@@ -218,16 +229,21 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 	})
 
 	// O PUT do navegador direto ao storage, com a URL que a API assinou.
-	await page.route(`${STORAGE}/upload/**`, route => route.fulfill({ status: 200, headers: CORS, body: '{}' }))
-	await page.route('https://viacep.com.br/**', route =>
-		responder(route, 200, {
+	await page.route(`${STORAGE}/upload/**`, async route => {
+		if ((route.request().postDataBuffer()?.length ?? 0) > api.envioLentoAcimaDe)
+			await new Promise(r => setTimeout(r, 1500))
+		return route.fulfill({ status: 200, headers: CORS, body: '{}' })
+	})
+	await page.route('https://viacep.com.br/**', async route => {
+		if (api.atrasoDoViaCep) await new Promise(r => setTimeout(r, api.atrasoDoViaCep))
+		return responder(route, 200, {
 			cep: '58038-000',
 			logradouro: 'Avenida Cabo Branco',
 			bairro: 'Cabo Branco',
 			localidade: 'João Pessoa',
 			uf: 'PB',
-		}),
-	)
+		})
+	})
 	return api
 }
 
@@ -419,5 +435,88 @@ test.describe('Hub · cadastro do estoque', () => {
 			await expect(page).toHaveURL(/\/dwhub\/sem-permissao\?.*exigido=DONO/)
 		}
 		expect(api.corpos('GET', /^\/empreendimentos/)).toEqual([])
+	})
+	test('a galeria guarda a ordem da escolha, não a do fim do envio', async ({ page }) => {
+		const api = await entrar(page, PERFIL.DONO)
+		api.envioLentoAcimaDe = PNG.length
+		const grande = Buffer.concat([PNG, Buffer.alloc(4096)])
+		await page.goto('/dwhub/imoveis/novo')
+		await page.locator('input[type="file"]').setInputFiles([
+			{ name: 'capa.png', mimeType: 'image/png', buffer: grande },
+			{ name: 'sala.png', mimeType: 'image/png', buffer: PNG },
+		])
+		await expect(page.getByRole('button', { name: 'Remover imagem 2' })).toBeVisible()
+		await page.getByLabel('Nome do empreendimento').fill('Mirante')
+		await page.getByLabel('CEP').fill('58038000')
+		await expect(page.getByLabel('Logradouro')).toHaveValue('Avenida Cabo Branco')
+		await page.getByLabel('Número', { exact: true }).fill('1')
+		await page.getByRole('button', { name: 'Criar empreendimento' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/imoveis\/[0-9a-f-]{36}$/)
+
+		const [criado] = api.corpos('POST', '/empreendimentos') as { galeria: string[] }[]
+		// A capa (a primeira escolhida, a grande e lenta) continua primeira.
+		expect(criado?.galeria.map(chave => api.tamanhoDaChave.get(chave))).toEqual([grande.length, PNG.length])
+	})
+
+	test('imagem acima do limite de arquivo diz o limite', async ({ page }) => {
+		const api = await entrar(page, PERFIL.DONO)
+		api.limiteMb = 0.00001 // ~10 bytes: o PNG de teste passa
+		await page.goto('/dwhub/imoveis/novo')
+		await page
+			.locator('input[type="file"]')
+			.setInputFiles({ name: 'fachada.png', mimeType: 'image/png', buffer: PNG })
+		await expect(page.getByText('fachada.png passa do limite de 0.00001 MB por arquivo.')).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Remover imagem 1' })).toHaveCount(0)
+	})
+
+	test('resposta do ViaCEP para um CEP que saiu do campo é descartada, e redigitar busca de novo', async ({
+		page,
+	}) => {
+		const api = await entrar(page, PERFIL.DONO)
+		api.atrasoDoViaCep = 800
+		await page.goto('/dwhub/imoveis/novo')
+		const cep = page.getByLabel('CEP')
+		await cep.fill('58038000')
+		await cep.fill('5803800')
+		await page.waitForTimeout(1200)
+		await expect(page.getByLabel('Logradouro')).toHaveValue('')
+
+		await cep.fill('58038000')
+		await expect(page.getByLabel('Logradouro')).toHaveValue('Avenida Cabo Branco')
+	})
+
+	test('corrigir o bloco tira o erro do bloco, e só dele', async ({ page }) => {
+		const api = await entrar(page, PERFIL.DONO)
+		const e = empreendimentoPronto(api)
+		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
+		await page.getByRole('button', { name: 'Criar unidade' }).click()
+		await expect(page.getByLabel('Bloco ou torre')).toHaveAttribute('aria-invalid', 'true')
+
+		await page.getByLabel('Bloco ou torre').fill('T2')
+		await expect(page.getByLabel('Bloco ou torre')).not.toHaveAttribute('aria-invalid', 'true')
+		await expect(page.getByLabel('Número', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+	})
+
+	test('mexer no bloco tira o erro de unidade duplicada', async ({ page }) => {
+		const api = await entrar(page, PERFIL.DONO)
+		const e = empreendimentoPronto(api)
+		api.unidades.push({
+			id: api.novoId(),
+			empreendimentoId: e.id,
+			bloco: 'T2',
+			numero: '704',
+			andar: 7,
+			planta: '3Q',
+			quartos: 3,
+			metragem: 78,
+			valor: '342000.00',
+			estado: 'DISPONIVEL',
+		})
+		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
+		await preencherUnidade(page, UNIDADE_T2_704)
+		await page.getByRole('button', { name: 'Criar unidade' }).click()
+		await expect(page.getByLabel('Número', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+		await page.getByLabel('Bloco ou torre').fill('T3')
+		await expect(page.getByLabel('Número', { exact: true })).not.toHaveAttribute('aria-invalid', 'true')
 	})
 })

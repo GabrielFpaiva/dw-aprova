@@ -96,14 +96,21 @@ function Formulario({
 		setValores(v => ({ ...v, [campo]: novo }))
 		tirarPendencias([campo])
 		if (campo !== 'cep') return
+		// Toda edição vale como o CEP atual, completo ou não: a resposta de um CEP que já saiu do campo
+		// é descartada, e redigitar o mesmo CEP depois de apagar um dígito busca de novo.
 		const cep = somenteDigitos(novo)
-		if (cep.length !== 8 || cep === ultimoCep.current) return
+		const mudou = cep !== ultimoCep.current
 		ultimoCep.current = cep
+		if (cep.length !== 8 || !mudou) {
+			setBuscandoCep(false)
+			return
+		}
 		setBuscandoCep(true)
 		buscarCep(cep).then(endereco => {
+			// Chegou tarde, e a pessoa já mexeu no CEP: esta resposta não vale mais.
+			if (ultimoCep.current !== cep) return
 			setBuscandoCep(false)
-			// Chegou tarde, e a pessoa já trocou o CEP: esta resposta não vale mais.
-			if (!endereco || ultimoCep.current !== cep) return
+			if (!endereco) return
 			setValores(v => ({ ...v, ...endereco }))
 			tirarPendencias(Object.keys(endereco) as CampoDoEmpreendimento[])
 		})
@@ -115,18 +122,24 @@ function Formulario({
 		if (aceitos.length < arquivos.length)
 			setErro('A galeria aceita só PNG ou JPG. As outras imagens ficaram de fora.')
 		setEnviando(n => n + aceitos.length)
-		await Promise.all(
+		const enviadas = await Promise.all(
 			aceitos.map(async arquivo => {
 				try {
-					const imagem = await enviarImagem(arquivo)
-					setGaleria(g => [...g, imagem])
-				} catch {
-					setErro(`Não deu para enviar ${arquivo.name}. Tente de novo.`)
+					return await enviarImagem(arquivo)
+				} catch (e) {
+					setErro(
+						e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE'
+							? `${arquivo.name} passa do limite de ${e.detalhes.limiteMb ?? '?'} MB por arquivo.`
+							: `Não deu para enviar ${arquivo.name}. Tente de novo.`,
+					)
+					return null
 				} finally {
 					setEnviando(n => n - 1)
 				}
 			}),
 		)
+		// Na ordem em que foram escolhidas, não na em que o envio terminou: a primeira é a capa.
+		setGaleria(g => [...g, ...enviadas.filter((i): i is ImagemDaGaleria => i !== null)])
 	}
 
 	const salvar = async () => {
