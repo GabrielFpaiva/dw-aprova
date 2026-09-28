@@ -1,0 +1,134 @@
+---
+name: revisar-pr
+description: Revisa uma PR ou o diff da branch atual com o olhar do Codex, pela lista do que ele já pegou neste repo (P1/P2). Use antes de abrir PR, quando o Codex não estiver disponível, ou quando pedirem "revisa", "review", "faz o papel do Codex".
+---
+
+# Revisar PR com o olhar do Codex
+
+O Codex (`chatgpt-codex-connector`) revisava toda PR deste repo e pegava bug de verdade: nas 7 PRs
+de 28/09 (#97, #101, #102, #103, #105, #106, #107) foram 22 achados, e quase todos foram
+corrigidos. Quando ele não está disponível, esta é a lista para fazer o mesmo trabalho à mão. Cada
+item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão no código.
+
+## Como rodar
+
+1. Pegue o diff: `git diff origin/main...HEAD` (ou o da PR). Leia cada arquivo inteiro onde o diff
+   mexe em regra, não só as linhas do diff: metade dos achados estava na interação com o código ao
+   lado.
+2. Passe a lista abaixo **por seção que o diff toca** (API, tela, CSS, teste). Para cada suspeita,
+   **reproduza antes de afirmar**: um teste, um E2E ou o caminho concreto de dados. O Codex só
+   reportava o que conseguia descrever como cenário ("se X, então Y quebra").
+3. Classifique como ele:
+   - **P1**: quebra regra de negócio, auditoria, segurança ou deixa o usuário sem saída.
+   - **P2**: comportamento errado num caso real, mas contornável.
+   - Estilo e gosto não entram.
+4. Corrija o que procede, com teste que falharia sem a correção, num commit
+   `fix: address the review of #N`. O que fica como está leva uma linha de justificativa no próprio
+   thread (ver #101, "dois reenvios simultâneos": fica, porque a DW tem um Dono só).
+
+## A lista
+
+### 1. Transação, concorrência e efeito externo (API)
+
+- **Efeito externo depois do commit que já invalidou algo.** Se o usecase troca uma credencial
+  (token, link) e *depois* manda o e-mail, uma falha no envio deixa o link antigo morto e o novo
+  sem destinatário. Envie dentro da transação (com timeout) ou só invalide depois da entrega.
+  *#101, `ReenviarConvite`.*
+- **Trava de linha pela metade.** `FOR UPDATE` num caminho só não serializa nada: todo caminho que
+  lê e grava a mesma linha precisa da mesma trava. O repositório tinha `findByTokenHashParaAtualizar`,
+  o comentário dizia que o aceite usava, e o aceite não usava. *#101, `AceitarConvite`.*
+- **Duas requisições iguais ao mesmo tempo.** A trava as enfileira, mas as duas executam. Veja se
+  a segunda precisa ser deduplicada ou se o efeito duplo é aceitável (e diga por quê). *#101.*
+- **Atalho que pula as regras do caminho normal.** Um usecase novo que chega ao mesmo estado por
+  outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
+  elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
+  `LiberarContinuacao`.*
+- **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
+  lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
+  notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
+
+### 2. A mesma regra em dois lugares
+
+- **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
+  (tamanho máximo, formato). Senão o usuário manda o que já se sabe que vai falhar e recebe a
+  mensagem genérica. *#101, nome ≤ 120 e e-mail ≤ 160.*
+- **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
+  `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
+  depois. *#105, tamanho da imagem × limite do bucket.*
+- **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
+  cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
+  *#97, `DrizzleLeiturasDoCorretor`.*
+- **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
+  quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
+
+### 3. Estado assíncrono na tela
+
+- **Resposta velha sobrescreve a nova.** Toda edição do campo invalida a busca em voo (ref/id da
+  requisição), inclusive quando o valor fica incompleto; e redigitar o mesmo valor busca de novo.
+  *#105, CEP no ViaCEP.*
+- **Ordem de chegada ≠ ordem escolhida.** Envios em paralelo que gravam no estado um a um ficam na
+  ordem da rede. Se a ordem importa (a primeira imagem é a capa), aplique tudo de uma vez, na
+  ordem da escolha. *#105, galeria.*
+- **Erro limpo no campo errado.** Mexer no campo A tira o erro de A; só tira o de B se o erro de B
+  for causado por A (duplicata). *#105, bloco × número.*
+- **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
+  Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
+  `EMAIL_JA_CONVIDADO`.*
+
+### 4. Instrução que o usuário não consegue seguir
+
+- **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador
+  sem botão de baixar. Condicione o texto à presença do controle. *#107, B09.*
+- **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
+  B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
+  garanta a ação no destino. *#103.*
+- **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
+  `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
+
+### 5. CSS e layout
+
+- **Altura mínima fixa dentro de diálogo com `overflow: hidden`.** Em tela baixa (< ~800 px) o
+  conteúdo é cortado e a rolagem calcula errado. Dentro do diálogo, `min-height: 0` e a área de
+  rolagem fica com o que sobra. *#107.*
+- **Item de flex que encolhe.** Zoom que aumenta `width` num filho de flex é desfeito pelo
+  `flex-shrink: 1` padrão. `flex-shrink: 0` no item e `margin-inline: auto` para centrar, senão a
+  sobra vai para fora da rolagem. *#102.*
+- **Imagem que não decodifica.** `<img>` sem `onError` deixa uma prévia em branco sem explicação. *#102.*
+- **Pista visual no seletor base.** Cursor/hover de clique entra num seletor condicionado ao
+  destino (`[data-clicavel]`), nunca na classe de todas as linhas. *#106, `Tabela`.*
+
+### 6. Acessibilidade
+
+- **Modal sem foco.** `aria-modal` promete: foco vai para dentro ao abrir, Tab/Shift+Tab ficam
+  dentro, e ao fechar o foco volta para quem abriu. *#107, `Visualizador`.*
+- **Linha clicável.** Não duplique alvo de foco: o `<a>` do nome já dá Tab, Enter e "abrir em nova
+  aba". Clique num `<a>`/`<button>` dentro da linha não pode navegar pela linha. *#106.*
+
+### 7. Auditoria e documento
+
+- **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
+  baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
+  só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*
+
+### 8. Stories e régua de fidelidade
+
+- **Controle condicionado ao callback some da story.** Se a visibilidade de um botão depende de
+  `aoX` existir, a story sem `aoX` perde o botão e a régua reprova calada. Separe "mostrar" de
+  "o que fazer" (`baixar` presente × `aoBaixar`). *#107, C03.*
+- **Controle interativo sem `data-slot`.** A régua conta como "cru" todo interativo fora do
+  catálogo (`catalogSelector: [data-slot]`). *#106, botão do `Painel`.*
+
+### 9. Teste que não prova o que diz
+
+- **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
+  dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
+  teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+
+## Responder na PR
+
+- Uma linha por thread, em português: "Corrigido em `<sha>`: o que mudou" ou "Fica como está:
+  por quê". Resolva o thread que foi corrigido.
+- Não assine como gerado por IA. O servidor acrescenta um rodapé "Generated by Claude Code" a tudo
+  que é postado: em comentário da conversa (issue comment), edite e tire; resposta de review não
+  dá para editar pela ferramenta, então prefira responder por comentário da conversa citando o
+  thread.
