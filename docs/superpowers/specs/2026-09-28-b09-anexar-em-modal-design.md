@@ -63,6 +63,13 @@ Quatro caminhos levam a esse painel, e nenhum abre nada: só rolam a página e f
 | Dentro da aba do cliente (B16) | **o mesmo modal** | a aba usa `CorpoDosDocumentos`, o mesmo corpo da página; o `setTimeout(irParaOAnexo, 300)` do B16 dá lugar a abrir a aba já com o modal aberto |
 | `irParaOAnexo()` | **sai**, junto com o `id="anexar-documento"` | não há mais formulário na página para onde rolar |
 
+## Depois da #98 (documentos em duas levas)
+
+A #98 pôs o painel "Renda do cliente" na coluna lateral, acima do anexo. A coluna continua, só com a
+renda; o anexo sai dela para o modal, como acima. As linhas passaram a ter chave própria (a leva
+pode pedir dois contracheques): o "Anexar" da linha abre o modal com o tipo daquela linha, e a
+escolha pela navbar lista cada tipo uma vez só.
+
 ## Arquivos
 
 - `components/hub/corretor/Documentos.tsx`:
