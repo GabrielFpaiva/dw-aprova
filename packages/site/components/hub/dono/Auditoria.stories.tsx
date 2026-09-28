@@ -20,7 +20,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				hora: '09:51',
 				tipo: 'DOCUMENTO_BAIXADO',
 				titulo: 'Documento baixado',
-				alvo: 'Ana Paula Santos · comprovante de residência · finalidade: enviar à Caixa',
+				alvo: 'Ana Paula Santos · comprovante de residência · finalidade: enviar ao banco',
 				autor: { nome: 'Rodrigo Caldas', perfil: 'Correspondente' },
 			},
 			{
@@ -29,14 +29,14 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				tipo: 'ACESSO_NEGADO',
 				titulo: 'Tentativa de acesso negada',
 				alvo: 'Página Clientes',
-				autor: { nome: 'Sérgio Prado', perfil: 'Administrador de imóveis' },
+				autor: { nome: 'Sérgio Prado', perfil: 'Dono' },
 			},
 			{
 				id: '3',
 				hora: '09:14',
 				tipo: 'RETORNO_CAIXA',
-				titulo: 'Retorno da Caixa registrado',
-				alvo: 'Processo 2026-0841 · exigência',
+				titulo: 'Conformidade registrada',
+				alvo: 'Processo 2026-0841 · não está em conformidade',
 				autor: { nome: 'Rodrigo Caldas', perfil: 'Correspondente' },
 			},
 			{
@@ -53,7 +53,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				tipo: 'TROCA_APROVADA',
 				titulo: 'Troca de unidade aprovada',
 				alvo: 'Carlos Henrique Lima · 302 → 610',
-				autor: { nome: 'Gabriel Ferreira', perfil: 'Administrador geral' },
+				autor: { nome: 'Gabriel Ferreira', perfil: 'Dono' },
 			},
 			{
 				id: '6',

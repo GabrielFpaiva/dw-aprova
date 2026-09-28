@@ -73,7 +73,7 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				nome: 'Sérgio Prado',
 				iniciais: 'SP',
 				email: 'sergio.prado@dwaprova.com.br',
-				perfil: 'Administrador de imóveis',
+				perfil: 'Dono',
 				carga: null,
 				ultimoAcesso: 'ontem, 16:55',
 				situacao: { rotulo: 'Ativo', tom: 'green' },

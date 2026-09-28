@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'bun:test'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+/**
+ * Guarda o glossário do Hub (task 05, entrega 2 — `2026-09-28-hub-glossario-design.md`): nenhum
+ * texto visível pode voltar a dizer "Caixa" (o certo é "banco") ou "administrador" / "admin" /
+ * "administração" / "administrativ*" (o certo é "Dono"). Olha só texto de JSX e string literal
+ * fora de comentário, em `components/hub`, `app/dwhub` e `lib/hub` — não em `*.stories.*` nem
+ * `*.test.*`, que não são o que o usuário vê.
+ */
+
+const RAIZ = join(import.meta.dir, '..', '..')
+
+const ALVOS: { dir: string; ext: string }[] = [
+	{ dir: join(RAIZ, 'components', 'hub'), ext: '.tsx' },
+	{ dir: join(RAIZ, 'app', 'dwhub'), ext: '.tsx' },
+	{ dir: join(RAIZ, 'lib', 'hub'), ext: '.ts' },
+]
+
+function listarArquivos(dir: string, ext: string): string[] {
+	const arquivos: string[] = []
+	for (const entrada of readdirSync(dir)) {
+		const caminho = join(dir, entrada)
+		const info = statSync(caminho)
+		if (info.isDirectory()) {
+			arquivos.push(...listarArquivos(caminho, ext))
+			continue
+		}
+		if (!entrada.endsWith(ext)) continue
+		if (entrada.includes('.test.') || entrada.includes('.stories.')) continue
+		arquivos.push(caminho)
+	}
+	return arquivos
+}
+
+/**
+ * Tira comentário de linha (`//…`), de bloco (`/* … *\/`, o que cobre o `{/* … *\/}` do JSX
+ * também) sem mexer no que está dentro de string — senão uma URL com `//` sumiria junto.
+ */
+function semComentarios(fonte: string): string {
+	let saida = ''
+	let i = 0
+	let aspa: string | null = null
+	while (i < fonte.length) {
+		const c = fonte[i]
+		const c2 = fonte[i + 1]
+		if (aspa) {
+			saida += c
+			if (c === '\\') {
+				saida += fonte[i + 1] ?? ''
+				i += 2
+				continue
+			}
+			if (c === aspa) aspa = null
+			i++
+			continue
+		}
+		if (c === "'" || c === '"' || c === '`') {
+			aspa = c
+			saida += c
+			i++
+			continue
+		}
+		if (c === '/' && c2 === '/') {
+			while (i < fonte.length && fonte[i] !== '\n') i++
+			continue
+		}
+		if (c === '/' && c2 === '*') {
+			i += 2
+			while (i < fonte.length && !(fonte[i] === '*' && fonte[i + 1] === '/')) {
+				if (fonte[i] === '\n') saida += '\n'
+				i++
+			}
+			i += 2
+			continue
+		}
+		saida += c
+		i++
+	}
+	return saida
+}
+
+interface Candidato {
+	texto: string
+	indice: number
+}
+
+const REGEX_STRING = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g
+// Só conta como texto de JSX o que vem logo depois de um '>' de fechamento de tag — nunca de um
+// `=>` de arrow function nem de um `<Generic>` de tipo, que também usam '>' mas não abrem tela.
+const REGEX_TEXTO_JSX = /(?<!=)>([^<>{}]+)</g
+// Um `${...}` dentro de template literal é código (o valor que ele produz é que aparece na tela,
+// não o nome da variável) — tira antes de procurar a palavra proibida.
+const REGEX_INTERPOLACAO = /\$\{[^}]*\}/g
+// Texto de JSX que começa com pontuação de código (parêntese, chave, igual, ponto e vírgula…) é
+// sinal de que o '>' que abriu o trecho era de arrow function ou de generics, não de tag.
+const REGEX_COMECA_COMO_CODIGO = /^[(){}=;,.:?[\]<>/\\+*&|!%^~`$]/
+
+/** As strings (sem aspas) e os textos de JSX de um arquivo já sem comentário. */
+function candidatos(fonte: string): Candidato[] {
+	const achados: Candidato[] = []
+	for (const m of fonte.matchAll(REGEX_STRING)) {
+		const bruto = m[0]
+		achados.push({ texto: bruto.slice(1, -1), indice: (m.index ?? 0) + 1 })
+	}
+	for (const m of fonte.matchAll(REGEX_TEXTO_JSX)) {
+		const texto = m[1] ?? ''
+		if (!texto.trim()) continue
+		if (REGEX_COMECA_COMO_CODIGO.test(texto.trim())) continue
+		achados.push({ texto, indice: (m.index ?? 0) + 1 })
+	}
+	return achados
+}
+
+/** Import/require: `import X from '...'`, `import('...')`, `require('...')` — não é rótulo. */
+function ehEspecificadorDeImport(fonte: string, indice: number): boolean {
+	const antes = fonte.slice(0, indice).trimEnd()
+	return /\bfrom$/.test(antes) || /\bimport\($/.test(antes) || /\brequire\($/.test(antes)
+}
+
+/**
+ * Id em maiúsculas (`ADMINISTRADORES`), caminho (`/hub/...`), e-mail e identificador em camelCase
+ * (`aguardandoCaixa`, `relacionamentoCaixa`: chave interna, não rótulo) não são texto de tela.
+ */
+function ehIdentificadorOuCaminho(texto: string): boolean {
+	const t = semInterpolacoes(texto).trim()
+	if (/^[A-Z0-9_]+$/.test(t)) return true
+	if (t.startsWith('/')) return true
+	if (t.includes('@')) return true
+	if (/^[A-Za-z_$][\w$]*$/.test(t) && /[a-z][A-Z]/.test(t)) return true
+	return false
+}
+
+function semInterpolacoes(texto: string): string {
+	return texto.replace(REGEX_INTERPOLACAO, ' ')
+}
+
+function numeroDaLinha(fonte: string, indice: number): number {
+	let linha = 1
+	for (let i = 0; i < indice; i++) if (fonte[i] === '\n') linha++
+	return linha
+}
+
+interface Violacao {
+	arquivo: string
+	linha: number
+	texto: string
+	termo: string
+}
+
+function violacoesDoArquivo(caminho: string): Violacao[] {
+	const original = readFileSync(caminho, 'utf-8')
+	const semComentario = semComentarios(original)
+	const relativo = caminho.slice(RAIZ.length + 1)
+	const violacoes: Violacao[] = []
+	for (const { texto, indice } of candidatos(semComentario)) {
+		if (ehEspecificadorDeImport(semComentario, indice)) continue
+		if (ehIdentificadorOuCaminho(texto)) continue
+		const semExpressao = semInterpolacoes(texto)
+		if (semExpressao.includes('Caixa')) {
+			violacoes.push({
+				arquivo: relativo,
+				linha: numeroDaLinha(semComentario, indice),
+				texto,
+				termo: 'Caixa',
+			})
+			continue
+		}
+		const admin = semExpressao.match(/admin\w*/i)
+		if (admin) {
+			violacoes.push({
+				arquivo: relativo,
+				linha: numeroDaLinha(semComentario, indice),
+				texto,
+				termo: admin[0],
+			})
+		}
+	}
+	return violacoes
+}
+
+describe('hub · glossário (Caixa e administrador fora do texto visível)', () => {
+	it('nenhum arquivo de tela usa "Caixa" ou a família de "administrador"', () => {
+		const arquivos = ALVOS.flatMap(({ dir, ext }) => listarArquivos(dir, ext))
+		const violacoes = arquivos.flatMap(violacoesDoArquivo)
+		const relatorio = violacoes
+			.map(v => `${v.arquivo}:${v.linha} — "${v.texto.trim()}" (contém "${v.termo}")`)
+			.join('\n')
+		expect(violacoes, `\n${relatorio}`).toEqual([])
+	})
+})

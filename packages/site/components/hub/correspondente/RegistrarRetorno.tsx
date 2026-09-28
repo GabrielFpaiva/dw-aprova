@@ -58,7 +58,7 @@ export interface RegistrarRetornoProps {
 export function RegistrarRetorno(props: RegistrarRetornoProps) {
 	const tipo = TIPOS.find(t => t.id === props.tipo) ?? (TIPOS[0] as (typeof TIPOS)[number])
 	const consequencias = [
-		{ icone: CircleArrowRight, titulo: tipo.etapa, detalhe: 'Visível ao corretor e ao administrador' },
+		{ icone: CircleArrowRight, titulo: tipo.etapa, detalhe: 'Visível ao corretor e ao Dono' },
 		{
 			icone: UserRoundCheck,
 			titulo:

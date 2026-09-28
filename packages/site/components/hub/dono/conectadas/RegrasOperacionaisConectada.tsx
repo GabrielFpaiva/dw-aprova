@@ -134,7 +134,7 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 					) as Partial<Record<CampoDoPrazo, string>>,
 				)
 				setLidas(atuais)
-				const quem = atuais.atualizadaPor ?? 'Outro administrador'
+				const quem = atuais.atualizadaPor ?? 'Outro Dono'
 				const quando = atuais.atualizadaEm ? ` em ${dataHora(atuais.atualizadaEm)}` : ''
 				setRetorno({ tom: 'danger', texto: `${quem} alterou as regras${quando}. Confira e salve de novo.` })
 			} else {

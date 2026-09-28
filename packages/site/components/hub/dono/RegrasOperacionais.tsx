@@ -45,8 +45,7 @@ export interface RegrasOperacionaisProps {
  */
 const LEGENDA_FIXO = 'fixo por enquanto'
 
-const SUBTITULO =
-	'Vale para toda a imobiliária. Só o administrador geral edita, e cada mudança vai para a auditoria.'
+const SUBTITULO = 'Vale para toda a imobiliária. Só o Dono edita, e cada mudança vai para a auditoria.'
 
 /** G05 · Linha de prazo: título e detalhe à esquerda, caixa de valor 130×48 à direita. */
 function Prazo(props: {
@@ -132,7 +131,7 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 					aoClicar={props.aoSalvar}
 					desabilitado={!props.podeSalvar || props.salvando}
 				>
-					{props.salvando ? 'Salvando…' : 'Salvar'}
+					{props.salvando ? 'Salvando…' : 'Salvar regras'}
 				</Botao>
 			</Cabecalho>
 			{props.retorno ? (
@@ -152,7 +151,7 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 							/>
 							<InterruptorFixo
 								titulo="Corretor pode trocar correspondente"
-								detalhe="Só o administrador redistribui"
+								detalhe="Só o Dono redistribui"
 								ligado={props.distribuicao.corretorTrocaCorrespondente}
 							/>
 							<InterruptorFixo
