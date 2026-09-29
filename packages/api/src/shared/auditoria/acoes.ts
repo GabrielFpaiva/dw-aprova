@@ -28,6 +28,8 @@ export const DADOS_POR_ACAO = {
 	iniciar_jornada: z.object({}),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
+	/** O "Novo lead" da B01: o cliente do Hub nasce junto, e o evento fica no `cliente_id` dele. */
+	cadastrar_lead_pelo_hub: z.object({ estado: z.string() }),
 	registrar_contato: z.object({ estado: z.string() }),
 	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` com a consulta esgotada, sem resposta do bureau. */
 	liberar_continuacao: z.object({ motivo: z.string(), semConsulta: z.boolean().optional() }),

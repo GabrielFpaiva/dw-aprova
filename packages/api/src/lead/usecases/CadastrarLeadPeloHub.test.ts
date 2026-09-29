@@ -1,0 +1,239 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { leadsDoCorretor } from '@hub/repositories/DrizzleLeiturasDoCorretor'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
+import { EstadoLead } from '@lead/enums'
+import { INSTANCE_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { cliente, lead } from '@shared/db/drizzle/schema'
+import type { BaseError } from '@shared/types/BaseError'
+import {
+	ADMIN_ID,
+	BUREAU_MOCK_REGISTRY,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	eventosDe,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { ZodError } from 'zod'
+import { CadastrarLeadPeloHub } from './CadastrarLeadPeloHub'
+import { LiberarContinuacao } from './LiberarContinuacao'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+
+const pedido = (extra: Record<string, unknown> = {}) => ({
+	nome: '  Marcos Vieira ',
+	cpf: '529.982.247-25',
+	telefone: '(83) 9 9876-5432',
+	email: 'Marcos@Exemplo.com',
+	...extra,
+})
+
+/**
+ * O "Novo lead" da B01 (task 18, decisão do Gabriel em 30/09): enquanto o app do cliente não existe,
+ * a pessoa entra pelo Hub. O lead aponta para um cliente (spec cliente-e-lead: uma pessoa só, que nasce
+ * no CPF), então o cadastro cria os dois, na carteira de quem cadastra, numa transação.
+ *
+ * O bureau fica configurado de propósito (`BUREAU_MOCK_REGISTRY`): o lead é quem ainda não autorizou a
+ * consulta, e cadastrá-lo não consulta crédito nem abre jornada.
+ */
+describe('CadastrarLeadPeloHub', () => {
+	let bed: TestBed
+	let usecase: CadastrarLeadPeloHub
+	let liberar: LiberarContinuacao
+	let clientes: ClienteRepository
+	let leads: LeadRepository
+	let jornadas: JornadaRepository
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [
+				INSTANCE_REGISTRY,
+				CLIENTE_REGISTRY,
+				EQUIPE_REGISTRY,
+				JORNADA_REGISTRY,
+				CREDITO_REGISTRY,
+				BUREAU_MOCK_REGISTRY,
+			],
+			tables: TABELAS,
+		})
+		usecase = bed.resolve(CadastrarLeadPeloHub)
+		liberar = bed.resolve(LiberarContinuacao)
+		clientes = bed.resolve(ClienteRepository)
+		leads = bed.resolve(LeadRepository)
+		jornadas = bed.resolve(JornadaRepository)
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	it('cria o cliente do Hub na carteira de quem cadastra e o lead dele em NOVO', async () => {
+		const { clienteId, leadId } = await usecase.execute(pedido(), corretor)
+
+		const salvo = await clientes.findById(clienteId)
+		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
+		expect(salvo?.origem).toBe('HUB')
+		expect(salvo?.nome).toBe('Marcos Vieira')
+		expect(salvo?.cpf.value).toBe('52998224725')
+		expect(salvo?.telefone).toBe('83998765432')
+		expect(salvo?.email).toBe('marcos@exemplo.com')
+		const aberto = await leads.findByClienteId(clienteId)
+		expect(aberto?.id.value).toBe(leadId)
+		expect(aberto?.estado).toBe(EstadoLead.NOVO)
+	})
+
+	it('o e-mail é opcional', async () => {
+		const { clienteId } = await usecase.execute(pedido({ email: undefined }), corretor)
+
+		expect((await clientes.findById(clienteId))?.email).toBeNull()
+	})
+
+	it('não consulta crédito nem abre jornada: o lead ainda não autorizou a consulta', async () => {
+		const { clienteId } = await usecase.execute(pedido(), corretor)
+
+		expect(await jornadas.findByClienteId(clienteId)).toBeNull()
+		expect(await eventosDe('consultar_credito')).toHaveLength(0)
+	})
+
+	it('nome em branco, CPF inválido, telefone sem DDD e e-mail sem domínio são recusados pelo schema', async () => {
+		for (const errado of [
+			{ nome: '  ' },
+			{ nome: 'x'.repeat(121) },
+			{ cpf: '111.111.111-11' },
+			{ telefone: '99876-543' },
+			{ email: 'marcos@' },
+		]) {
+			expect(await erroDe(usecase.execute(pedido(errado), corretor))).toBeInstanceOf(ZodError)
+		}
+		expect(await db.select().from(cliente)).toHaveLength(0)
+	})
+
+	it('aparece na B02 de quem cadastrou, e só na dele', async () => {
+		const { leadId } = await usecase.execute(pedido(), corretor)
+
+		const meus = await leadsDoCorretor(CORRETOR_ID)
+		expect(meus.leads.map(l => l.id)).toEqual([leadId])
+		expect(meus.leads[0]).toMatchObject({ cliente: 'Marcos Vieira', estado: 'NOVO', podeLiberar: true })
+		expect(meus.contagem.NOVO).toBe(1)
+		expect((await leadsDoCorretor(OUTRO_CORRETOR)).leads).toHaveLength(0)
+	})
+
+	/** O lead do Hub segue o fluxo que já existe: liberar recupera o lead e não há jornada a destravar. */
+	it('segue o fluxo do lead: o corretor libera a continuação', async () => {
+		const { leadId } = await usecase.execute(pedido(), corretor)
+
+		const { estado } = await liberar.execute({ id: leadId, motivo: 'Conversamos por telefone' }, corretor)
+
+		expect(estado).toBe(EstadoLead.RECUPERADO)
+	})
+
+	it('deixa um evento de auditoria no cliente, sem CPF, nome, telefone nem e-mail', async () => {
+		const { clienteId, leadId } = await usecase.execute(pedido(), corretor)
+
+		const eventos = await eventosDe('cadastrar_lead_pelo_hub')
+		expect(eventos).toHaveLength(1)
+		expect(eventos[0]).toMatchObject({
+			autorId: CORRETOR_ID,
+			entidade: 'lead',
+			entidadeId: leadId,
+			clienteId,
+			dados: { estado: EstadoLead.NOVO },
+		})
+		const gravado = JSON.stringify(eventos[0]?.dados)
+		for (const pessoal of ['52998224725', 'Marcos', '83998765432', 'exemplo.com']) {
+			expect(gravado).not.toContain(pessoal)
+		}
+	})
+
+	/**
+	 * CPF repetido com o alcance de quem cadastra, como a 1C decidiu para o `CadastrarCliente`: da
+	 * carteira dele, o id para a tela abrir o cliente; de outra (ou de ninguém), nada além do código.
+	 */
+	describe('CPF já cadastrado', () => {
+		it('na carteira de quem cadastra: CLIENTE_JA_CADASTRADO com o id, e nada novo gravado', async () => {
+			const { clienteId } = await usecase.execute(pedido(), corretor)
+
+			const erro = (await erroDe(usecase.execute(pedido({ nome: 'Outro Nome' }), corretor))) as BaseError
+
+			expect(erro.code).toBe('CLIENTE_JA_CADASTRADO')
+			expect(erro.publicDetails).toEqual({ clienteId })
+			expect(await db.select().from(cliente)).toHaveLength(1)
+			expect(await db.select().from(lead)).toHaveLength(1)
+			expect(await eventosDe('cadastrar_lead_pelo_hub')).toHaveLength(1)
+		})
+
+		it('na carteira de outro corretor: CLIENTE_FORA_DA_CARTEIRA, sem dado nenhum', async () => {
+			await usecase.execute(pedido(), corretor)
+
+			const erro = (await erroDe(usecase.execute(pedido(), outroCorretor))) as BaseError
+
+			expect(erro.code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+			expect(erro.publicDetails).toBeUndefined()
+			expect(erro.details).toBeUndefined()
+		})
+
+		it('cliente ainda sem corretor também está fora da carteira', async () => {
+			await criarCliente({ cpf: '52998224725', corretorId: null })
+
+			const erro = (await erroDe(usecase.execute(pedido(), corretor))) as BaseError
+
+			expect(erro.code).toBe('CLIENTE_FORA_DA_CARTEIRA')
+			expect(erro.publicDetails).toBeUndefined()
+			expect(await db.select().from(lead)).toHaveLength(0)
+		})
+
+		it('dois cadastros simultâneos do mesmo CPF: um entra, o outro recebe o id de quem entrou', async () => {
+			const resultados = await Promise.allSettled([
+				usecase.execute(pedido(), corretor),
+				usecase.execute(pedido({ nome: 'Concorrente' }), corretor),
+			])
+
+			const entrou = resultados.find(r => r.status === 'fulfilled') as
+				| PromiseFulfilledResult<{ clienteId: string }>
+				| undefined
+			const recusa = resultados.find(r => r.status === 'rejected') as PromiseRejectedResult | undefined
+			const erro = recusa?.reason as BaseError | undefined
+			expect(entrou).toBeDefined()
+			expect(erro?.code).toBe('CLIENTE_JA_CADASTRADO')
+			expect(erro?.publicDetails).toEqual({ clienteId: entrou?.value.clienteId ?? '' })
+			expect(await db.select().from(cliente)).toHaveLength(1)
+			expect(await db.select().from(lead)).toHaveLength(1)
+		})
+	})
+
+	describe('quem cadastra', () => {
+		/** Hub sem admin: o Dono vê, não opera o funil (decisão 11), como no `AbrirLead`. */
+		it('o Dono não cadastra lead', async () => {
+			expect((await erroDe(usecase.execute(pedido(), dono))).code).toBe('NAO_AUTORIZADO')
+			expect(await db.select().from(cliente)).toHaveLength(0)
+		})
+
+		it('o correspondente não cadastra lead', async () => {
+			expect((await erroDe(usecase.execute(pedido(), correspondente))).code).toBe('NAO_AUTORIZADO')
+		})
+	})
+})

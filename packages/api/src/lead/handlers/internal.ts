@@ -1,5 +1,6 @@
 import {
 	AbrirLead,
+	CadastrarLeadPeloHub,
 	EncerrarSemPossibilidade,
 	LiberarContinuacao,
 	ListarLeads,
@@ -18,6 +19,14 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/leads', AbrirLead, {
 		status: 201,
 		erros: { CLIENTE_NAO_ENCONTRADO: 404, JORNADA_NAO_BLOQUEADA: 409, LEAD_JA_ABERTO: 409 },
+	})
+	/**
+	 * O "Novo lead" da B01: cliente do Hub e lead numa escrita só. O CPF repetido responde como o
+	 * `POST /clientes`: `CLIENTE_JA_CADASTRADO` leva o `clienteId`; `CLIENTE_FORA_DA_CARTEIRA`, nada.
+	 */
+	rota.post('/leads/cadastro', CadastrarLeadPeloHub, {
+		status: 201,
+		erros: { CLIENTE_JA_CADASTRADO: 409, CLIENTE_FORA_DA_CARTEIRA: 409 },
 	})
 	rota.patch('/leads/:id/contato', RegistrarContato, {
 		erros: { ...NAO_ENCONTRADO, TRANSICAO_INVALIDA: 409, LIBERACAO_EXIGE_MOTIVO: 422 },
