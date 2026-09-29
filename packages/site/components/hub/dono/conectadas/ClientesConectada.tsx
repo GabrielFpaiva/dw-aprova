@@ -2,12 +2,13 @@
 
 import { Calculator, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro, lerId } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import type { Perfil } from '@/lib/hub/perfil'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -19,6 +20,7 @@ import { NAVBAR_DO_DONO } from '../navbar'
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
 interface CarteiraLida {
 	contagem: Record<AbaClientes, number>
+	corretores: { id: string; nome: string }[]
 	clientes: {
 		id: string
 		nome: string
@@ -31,6 +33,8 @@ interface CarteiraLida {
 		etapa: EtapaCliente
 	}[]
 }
+
+const ABAS: readonly AbaClientes[] = ['EM_NEGOCIACAO', 'FINANCIAMENTO', 'CONTRATO_ASSINADO', 'SEM_NEGOCIACAO']
 
 /**
  * Para onde a linha leva. O Dono abre a A04; o correspondente, que não tem a A04, abre o processo
@@ -73,9 +77,17 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 					aoClicar: () => navegar('/dwhub/clientes/novo'),
 				},
 			}
-	const [aba, setAba] = useState<AbaClientes>('TODOS')
+	/** Aba, corretor e busca moram na URL (task 20) e vão à API: a lista chega com 50 linhas no máximo. */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'aba', ABAS) ?? 'TODOS'
+	const corretorId = lerId(consulta, 'corretor')
+	const busca = useBuscaNaUrl(consulta, trocar)
 	const leitura = useLeitura<CarteiraLida>(
-		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,
+		caminhoComFiltros('/hub/admin/clientes', {
+			aba: aba === 'TODOS' ? null : aba,
+			corretorId,
+			busca: busca.aplicada,
+		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
@@ -98,7 +110,12 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				navbarDoPapel={navbarDoPapel}
 				contagem={leitura.dados.contagem}
 				abaAtiva={aba}
-				aoTrocarAba={setAba}
+				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+				corretores={leitura.dados.corretores.map(c => ({ id: c.id, rotulo: c.nome }))}
+				corretorId={corretorId}
+				aoFiltrarCorretor={id => trocar({ corretor: id })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
 				clientes={leitura.dados.clientes.map(c => ({
 					id: c.id,
 					nome: c.nome,

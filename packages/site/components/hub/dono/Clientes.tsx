@@ -1,9 +1,13 @@
+import { Users } from 'lucide-react'
 import Link from 'next/link'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
+import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -40,6 +44,12 @@ export interface ClientesProps {
 	escopo?: string
 	contagem: Record<AbaClientes, number>
 	abaAtiva: AbaClientes
+	/** As opções do seletor "Todos os corretores" (task 20): os corretores da carteira que quem lê vê. */
+	corretores?: readonly { id: string; rotulo: string }[]
+	/** O corretor escolhido; null é todos. */
+	corretorId?: string | null
+	/** O texto da busca "Buscar por nome ou CPF" (task 20), que vai à API. */
+	busca?: string
 	clientes: ClienteNaCarteira[]
 	/**
 	 * O que a navbar muda quando quem abre não é o administrador: o correspondente vê a mesma
@@ -47,10 +57,13 @@ export interface ClientesProps {
 	 */
 	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'perfilRotulo' | 'acao'>>
 	aoTrocarAba?: (aba: AbaClientes) => void
+	aoFiltrarCorretor?: (id: string | null) => void
+	aoBuscar?: (texto: string) => void
 }
 
 /** A03 · Admin — clientes (pfG6f). */
 export function Clientes(props: ClientesProps) {
+	const corretores = comTodos('Todos os corretores', props.corretores ?? [])
 	return (
 		<TelaHub
 			navbar={{
@@ -62,17 +75,40 @@ export function Clientes(props: ClientesProps) {
 			<Cabecalho
 				titulo="Clientes"
 				subtitulo={`${props.contagem.TODOS} clientes · ${props.escopo ?? 'carteira de todos os corretores'}`}
-			/>
+			>
+				<Seletor
+					icone={Users}
+					nome="Filtrar por corretor"
+					rotulo={rotuloDoFiltro(corretores, props.corretorId ?? null, 'Todos os corretores')}
+					opcoes={corretores}
+					aoEscolher={id => props.aoFiltrarCorretor?.(id || null)}
+				/>
+			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaClientes)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			></Abas>
+			>
+				<Busca
+					placeholder="Buscar por nome ou CPF"
+					largura={300}
+					valor={props.busca}
+					aoMudar={texto => props.aoBuscar?.(texto)}
+				/>
+			</Abas>
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}
 					vazio={
-						props.abaAtiva === 'TODOS' ? 'Nenhum cliente na carteira ainda.' : 'Nenhum cliente nesta etapa.'
+						props.busca?.trim()
+							? 'Nenhum cliente com esse nome ou CPF.'
+							: props.corretorId
+								? props.abaAtiva === 'TODOS'
+									? 'Nenhum cliente na carteira deste corretor.'
+									: 'Nenhum cliente deste corretor nesta etapa.'
+								: props.abaAtiva === 'TODOS'
+									? 'Nenhum cliente na carteira ainda.'
+									: 'Nenhum cliente nesta etapa.'
 					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
