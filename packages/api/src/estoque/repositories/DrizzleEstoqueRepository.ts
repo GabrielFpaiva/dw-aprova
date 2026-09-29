@@ -106,6 +106,15 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 		const [r] = await (tx ?? db).select().from(unidade).where(eq(unidade.id, id)).limit(1)
 		return r ? toUnidade(r) : null
 	}
+	async findAVenda(id: string, tx?: Transaction): Promise<Unidade | null> {
+		const [r] = await (tx ?? db)
+			.select({ unidade })
+			.from(unidade)
+			.innerJoin(empreendimento, eq(empreendimento.id, unidade.empreendimentoId))
+			.where(and(eq(unidade.id, id), eq(empreendimento.publicado, true)))
+			.limit(1)
+		return r ? toUnidade(r.unidade) : null
+	}
 	async list(filtro: FiltroUnidade, tx?: Transaction): Promise<Unidade[]> {
 		const where = filtro.estado
 			? and(eq(unidade.empreendimentoId, filtro.empreendimentoId), eq(unidade.estado, filtro.estado))

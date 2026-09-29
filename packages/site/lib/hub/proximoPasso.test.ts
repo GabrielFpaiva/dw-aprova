@@ -156,17 +156,25 @@ describe('proximoPasso', () => {
 	})
 
 	/**
-	 * A ordem entre o reanexar e a entrega: registrar o contrato encerra o processo, e a leitura volta
-	 * sem financiamento. Um documento devolvido que sobrou não tira do corretor o registro da entrega.
+	 * A ordem entre o reanexar e a entrega. Desde 29/09 o processo em conformidade segue na leitura
+	 * depois do contrato (decisões da supertask, item 4): documento que falta ou devolvido que sobrou
+	 * não tira do corretor o registro da entrega, com ou sem o financiamento na leitura.
 	 */
-	it('com o contrato assinado e um documento devolvido, registrar a entrega', () => {
-		const passo = proximoPasso({
-			...base,
-			etapa: 'CONTRATO_ASSINADO',
-			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+	const conforme = { processoId: 'p-1', etapa: 'CONFORME', inconformidade: null }
+	for (const financiamento of [null, conforme])
+		it(`com o contrato assinado e um documento devolvido ou faltando, registrar a entrega (${financiamento ? 'com' : 'sem'} o processo)`, () => {
+			expect(
+				proximoPasso({
+					...base,
+					etapa: 'CONTRATO_ASSINADO',
+					financiamento,
+					pendencia: { texto: 'Extrato do FGTS: ilegível' },
+				}),
+			).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+			expect(
+				proximoPasso({ ...base, etapa: 'CONTRATO_ASSINADO', financiamento, documentacaoQueFalta: ['FGTS'] }),
+			).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
 		})
-		expect(passo).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
-	})
 
 	it('com o imóvel entregue, nem a renda nem o documento devolvido voltam a ser passo', () => {
 		const passo = proximoPasso({

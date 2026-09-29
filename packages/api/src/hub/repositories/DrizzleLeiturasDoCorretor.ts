@@ -633,11 +633,12 @@ export async function novaNegociacao(
 		estado: string
 		estado_interesse: string
 		em_negociacao: boolean
+		publicado: boolean
 	}>(sql`
 		select i.id as interesse_id, u.id as unidade_id,
 			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 			u.andar, u.quartos, u.metragem, u.valor, u.estado::text as estado,
-			i.estado::text as estado_interesse,
+			i.estado::text as estado_interesse, e.publicado,
 			exists (
 				select 1 from negociacao n
 				where n.unidade_id = u.id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
@@ -662,16 +663,21 @@ export async function novaNegociacao(
 			 * Crédito pendente é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra
 			 * (item 19). Vem depois da unidade (review da #133): a liberação não destrava a unidade
 			 * vendida ou em outra negociação, e o "Crédito não liberado" escondia o bloqueio de vez.
+			 *
+			 * Fora de venda é o empreendimento que o Dono não publicou, ou tirou de venda depois do
+			 * interesse: o `IniciarNegociacao` recusa (decisões da supertask de 29/09, item 3).
 			 */
 			const motivo = linha.em_negociacao
 				? 'Em negociação com outro cliente'
 				: linha.estado !== 'DISPONIVEL'
 					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
-					: dono.credito_pendente
-						? 'Crédito não liberado'
-						: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
-							? 'Cliente ainda não escolheu'
-							: null
+					: !linha.publicado
+						? 'Fora de venda'
+						: dono.credito_pendente
+							? 'Crédito não liberado'
+							: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
+								? 'Cliente ainda não escolheu'
+								: null
 			return {
 				interesseId: linha.interesse_id,
 				unidadeId: linha.unidade_id,
@@ -754,13 +760,11 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 				select s.id, s.registrada_em, s.parcela_estimada, s.entrada, s.pdf_chave, s.data_simulacao from simulacao s
 				where s.processo_id = p.id order by s.registrada_em desc, s.id desc limit 1
 			) s on true
-		-- O processo em conformidade continua no painel enquanto o contrato não foi registrado: é
-		-- dali que o corretor o registra. Depois do contrato o painel diz onde a negociação está.
+		-- O processo em conformidade continua no painel: é dali que o corretor registra o contrato, e
+		-- depois dele o corretor segue vendo correspondente, parcela e o PDF da simulação (achado 7 do
+		-- E2E do percurso; decisões da supertask de 29/09, item 4). Só a negociação cancelada o tira.
 		where p.negociacao_id = ${negociacaoId}
-			and (
-				p.encerrado_em is null
-				or (p.etapa = 'CONFORME' and n.etapa not in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE', 'CANCELADA'))
-			)
+			and (p.encerrado_em is null or (p.etapa = 'CONFORME' and n.etapa <> 'CANCELADA'))
 		order by p.criado_em desc
 		limit 1
 	`)

@@ -203,8 +203,12 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(lida.telefone).toBe('83999994821')
 	})
 
-	/** É do processo em conformidade que o corretor registra o contrato: ele segue no painel até lá. */
-	it('o processo em conformidade aparece até o contrato, e some depois dele', async () => {
+	/**
+	 * É do processo em conformidade que o corretor registra o contrato, e ele segue no painel depois:
+	 * o corretor continua vendo correspondente, parcela e o PDF da simulação (achado 7 do E2E do
+	 * percurso; decisões da supertask de 29/09, item 4). Só a negociação cancelada o tira.
+	 */
+	it('o processo em conformidade segue no painel depois do contrato e da entrega; cancelada, some', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula Santos' })
 		const negociacao = await criarNegociacao({
 			clienteId: cliente.id,
@@ -225,11 +229,18 @@ describe('hub · B08 negociação do corretor', () => {
 			etapa: 'CONFORME',
 		})
 
+		for (const etapa of ['CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE'] as const) {
+			await db.update(negociacaoTabela).set({ etapa }).where(eq(negociacaoTabela.id, negociacao.id))
+			expect((await ler(negociacao.id)).financiamento).toMatchObject({
+				processoId: processo.id,
+				etapa: 'CONFORME',
+			})
+		}
+
 		await db
 			.update(negociacaoTabela)
-			.set({ etapa: 'CONTRATO_ASSINADO' })
+			.set({ etapa: 'CANCELADA' })
 			.where(eq(negociacaoTabela.id, negociacao.id))
-
 		expect((await ler(negociacao.id)).financiamento).toBeNull()
 	})
 

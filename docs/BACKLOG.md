@@ -68,7 +68,7 @@ envio. A 10 não é código; é cobrar a DW.
 | 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | — |
 | 17 | [Hub · Registrar interesse do cliente pelo Hub (B14)](https://app.clickup.com/t/86e3ff64q) | sem dono | 🟡 API e B10 com `?cliente=` prontas (#93); falta um botão fixo no cliente — o da navbar saiu no #112 (só aparecia enquanto a tela carregava) |
 | 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | — |
-| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | sem dono | — |
+| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | sem dono | escopo em `specs/2026-09-29-decisoes-da-supertask.md`, item 6; melhor depois do índice do item 5 |
 | 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | — |
 | 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | decisão do Gabriel no pen |
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | — |

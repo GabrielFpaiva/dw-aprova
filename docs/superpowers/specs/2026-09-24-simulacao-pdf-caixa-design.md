@@ -63,6 +63,8 @@ PDF. Esta task não os acrescenta à cópia. Fica como observação para o Gabri
    A etapa não existe, então nada aqui a bloqueia nem a libera: `registrarSimulacao` continua
    aceitando qualquer etapa viva, e o aviso `SIMULACAO_PRONTA` sai a cada simulação registrada.
    Quem criar a etapa decide se ela entra na lista de etapas que aceitam simulação nova.
+   **Decidido em 29/09** (`2026-09-29-decisoes-da-supertask.md`, item 1): não entra. Simulação
+   nova só em `DOCUMENTOS_RECEBIDOS` e `SIMULACAO`, as etapas em que a C02 a oferece.
 
 ### O §7 reconferido na `main` nova
 

@@ -6,6 +6,7 @@ import { LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { DocumentoStorage } from '@shared/storage'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -65,8 +66,13 @@ export class EstoquePorEmpreendimento extends Handler<
 		super()
 	}
 
-	protected async handle(): Promise<this['output']> {
-		const lido = await this.leituras.estoque(this.relogio.agora())
+	/**
+	 * O corretor lê só o publicado: pré-lançamento não está à venda para ele (anexo B, item 24;
+	 * decisões da supertask de 29/09, item 3). Os usecases que escolhem unidade recusam o mesmo
+	 * (`UnidadeRepository.findAVenda`).
+	 */
+	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lido = await this.leituras.estoque(this.relogio.agora(), ctx.usuario?.papel === Papel.CORRETOR)
 		const empreendimentos = await Promise.all(
 			lido.empreendimentos.map(async ({ galeria, ...e }) => ({
 				...e,

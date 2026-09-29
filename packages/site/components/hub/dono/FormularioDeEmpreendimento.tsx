@@ -125,7 +125,8 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 							titulo: editando ? 'Mantém a publicação' : 'Nasce fora do app',
 							detalhe: editando
 								? 'Publicado continua publicado; oculto continua oculto'
-								: 'Em pré-lançamento, até você publicar na tela de unidades',
+								: // Pré-lançamento não está à venda: o corretor não vê nem negocia (decisões da supertask de 29/09, item 3).
+									'Em pré-lançamento, fora do app e da venda, até você publicar na tela de unidades',
 							selo: ['info-neutro', 'Automático'],
 						},
 						{

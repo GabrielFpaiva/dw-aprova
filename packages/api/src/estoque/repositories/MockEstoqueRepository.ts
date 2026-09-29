@@ -88,9 +88,18 @@ export class MockUnidadeRepository extends UnidadeRepository {
 	private readonly registros = new Map<string, Unidade>()
 	private readonly historico = new Map<string, UnidadeHistorico[]>()
 	private transacaoPendente: Promise<void> = Promise.resolve()
+	/** Sem empreendimentos aqui: todos contam como publicados, menos os que o teste ocultar. */
+	private readonly ocultos = new Set<string>()
+	ocultarEmpreendimento(empreendimentoId: string): void {
+		this.ocultos.add(empreendimentoId)
+	}
 	async findById(id: string): Promise<Unidade | null> {
 		const u = this.registros.get(id)
 		return u ? copiarUnidade(u) : null
+	}
+	async findAVenda(id: string): Promise<Unidade | null> {
+		const u = this.registros.get(id)
+		return u && !this.ocultos.has(u.empreendimentoId.value) ? copiarUnidade(u) : null
 	}
 	async list(filtro: FiltroUnidade): Promise<Unidade[]> {
 		return [...this.registros.values()]

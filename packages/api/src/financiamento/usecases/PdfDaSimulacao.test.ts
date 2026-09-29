@@ -9,6 +9,7 @@ import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { valores } from '@test/support/financiamento'
+import { EtapaProcesso } from '../enums'
 import { MockLeitorDeSimulacaoCaixa } from '../objects/leitor'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
 import { AbrirProcessoCaixa, IniciarPdfDaSimulacao, LerPdfDaSimulacao, RegistrarSimulacao } from './index'
@@ -84,6 +85,14 @@ describe('financiamento · o PDF da simulação', () => {
 		it('processo encerrado não recebe simulação nova', async () => {
 			const p = await ps.findById(processoId)
 			p!.cancelar()
+			await ps.salvar(p!)
+			expect((await erroDe(iniciar())).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+		})
+		/** Decisões da supertask de 29/09, item 1: simulação nova só antes do aceite. */
+		it('depois do aceite do cliente não sobe PDF de simulação nova', async () => {
+			const p = await ps.findById(processoId)
+			p!.registrarSimulacao()
+			p!.registrarAceite()
 			await ps.salvar(p!)
 			expect((await erroDe(iniciar())).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
@@ -189,6 +198,18 @@ describe('financiamento · o PDF da simulação', () => {
 			).execute({ negociacaoId: b.id.value }, correspondente)
 			expect((await erroDe(registrar({ pdf: chaveDeA }, processoDeB))).message).toContain('PDF_INVALIDO')
 			expect(await ss.listarDoProcesso(processoDeB)).toHaveLength(0)
+		})
+
+		/** O arquivo subiu antes do aceite, e o "Salvar" chegou depois dele (outra aba, URL guardada). */
+		it('depois do aceite a simulação nova é recusada, e a aceita continua a vigente', async () => {
+			const aceita = await registrar({ pdf: await subido() })
+			const tardia = await subido()
+			const p = await ps.findById(processoId)
+			p!.registrarAceite()
+			await ps.salvar(p!)
+			expect((await erroDe(registrar({ pdf: tardia }))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect((await ss.listarDoProcesso(processoId)).map(s => s.id.value)).toEqual([aceita.id])
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
 		})
 
 		it('PDF que não subiu', async () => {

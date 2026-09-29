@@ -74,7 +74,11 @@ describe('hub · A11 equipe', () => {
 		}
 	}
 
-	it('a linha traz papel, carga, último acesso e situação; carteira para corretor, processos para correspondente', async () => {
+	/**
+	 * "Última atividade", e não "último acesso": é o último evento da auditoria de que a pessoa é
+	 * autora, não o último login (anexo B, P2 N6; decisões da supertask de 29/09, item 8).
+	 */
+	it('a linha traz papel, carga, última atividade e situação; carteira para corretor, processos para correspondente', async () => {
 		await criarCliente({ nome: 'Ana', corretorId: CORRETOR_ID })
 		await criarCliente({ nome: 'Bia', corretorId: CORRETOR_ID })
 		await processosDe(CORRESPONDENTE_ID, 1)
@@ -89,12 +93,12 @@ describe('hub · A11 equipe', () => {
 		const porNome = Object.fromEntries(pessoas.map(p => [p.nome, p]))
 
 		expect(porNome['Corretor de Teste']).toMatchObject({ papel: 'CORRETOR', carga: 2, situacao: 'ATIVO' })
-		expect(porNome['Corretor de Teste']?.ultimoAcessoEm).toEqual(diasAtras(0.2, AGORA))
+		expect(porNome['Corretor de Teste']?.ultimaAtividadeEm).toEqual(diasAtras(0.2, AGORA))
 		expect(porNome['Correspondente de Teste']).toMatchObject({ papel: 'CORRESPONDENTE', carga: 1 })
 		expect(porNome['Admin Geral de Teste']).toMatchObject({
 			papel: 'DONO',
 			carga: null,
-			ultimoAcessoEm: null,
+			ultimaAtividadeEm: null,
 		})
 	})
 
