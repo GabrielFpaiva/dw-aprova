@@ -1,6 +1,7 @@
 import { ErroDaApi } from './api'
 
 const MUDOU_DE_ETAPA = 'A negociação mudou de etapa. Atualize a página.'
+const PENDENCIA_TRATADA = 'Esta pendência já foi tratada. Atualize a página.'
 
 /**
  * Os textos das ações da negociação, num lugar só (fase 1E, decisão 12). Os da 1D foram fixados no
@@ -34,6 +35,21 @@ const MENSAGEM: Record<string, string> = {
 	TRANSICAO_DE_PROCESSO_INVALIDA: MUDOU_DE_ETAPA,
 	PROCESSO_NAO_ENCONTRADO: MUDOU_DE_ETAPA,
 	ENTRADA_INVALIDA: 'Escreva o motivo.',
+	/**
+	 * Os que as rotas da negociação e do financiamento mapeiam e caíam no "Tente de novo" (anexo B,
+	 * P2 do N3): a tela estava velha ou o dado sumiu, e a segunda tentativa falha igual.
+	 */
+	MOTIVO_OBRIGATORIO: 'Escreva o motivo.',
+	NEGOCIACAO_NAO_ENCONTRADA: 'Esta negociação não existe mais. Atualize a página.',
+	TRANSICAO_DE_NEGOCIACAO_INVALIDA: MUDOU_DE_ETAPA,
+	TRANSICAO_DE_UNIDADE_INVALIDA: 'A unidade mudou de situação. Atualize a página.',
+	PROCESSO_JA_ABERTO: 'O processo de financiamento já foi aberto. Atualize a página.',
+	RETORNO_NAO_ENCONTRADO: PENDENCIA_TRATADA,
+	PENDENCIA_JA_RESOLVIDA: PENDENCIA_TRATADA,
+	RETORNO_NAO_ADMITE_RESOLUCAO: PENDENCIA_TRATADA,
+	CORRECAO_EM_ABERTO: 'O processo tem uma correção em aberto. Resolva a correção antes de seguir.',
+	PDF_DA_SIMULACAO_INEXISTENTE: 'Esta simulação não tem PDF anexado.',
+	ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO: 'O PDF desta simulação não foi encontrado. Avise o correspondente.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
