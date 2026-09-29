@@ -39,14 +39,10 @@ async function idsUsados(arquivos: string[]): Promise<Set<string>> {
 }
 
 /**
- * Um `<Seletor` sem `aoClicar` compila, renderiza e não faz nada — é o mesmo clique morto que
- * esta entrega inteira existe para evitar. Este teste é a trava contra o próximo.
- *
- * `components/hub/corretor/Imoveis.tsx` está fora: a B10 e o seletor dela são da outra task (ver
- * "Fica com outra task" no spec) — o dono do ponto é quem decide o destino, não este teste.
+ * Um `<Seletor` sem ação compila, renderiza e não faz nada — é o mesmo clique morto que esta entrega
+ * inteira existe para evitar. Este teste é a trava contra o próximo. A ação é `aoClicar` (o gatilho
+ * sem lista) ou `aoEscolher` (com a lista de opções: a B10 e os filtros das listas, task 20).
  */
-const SEM_AOCLICAR_PERMITIDO = new Set([path.join(RAIZ_DO_SITE, 'components/hub/corretor/Imoveis.tsx')])
-
 /** Cada uso de `<Componente ... />`, até o `/>` que o fecha — Seletor e Busca são sempre auto-fechados. */
 function usosDe(componente: 'Seletor' | 'Busca', texto: string): string[] {
 	return [...texto.matchAll(new RegExp(`<${componente}\\b[\\s\\S]*?\\/>`, 'g'))].map(m => m[0])
@@ -64,13 +60,14 @@ describe('hub · a lista de pendências não mente', () => {
 })
 
 describe('hub · nenhum Seletor mudo', () => {
-	it('todo <Seletor> de produto tem aoClicar, fora da B10 (outra task)', async () => {
+	it('todo <Seletor> de produto tem aoClicar ou, com opções, aoEscolher', async () => {
 		const mudos: string[] = []
 		for (const arquivo of await arquivosDoHub()) {
-			if (SEM_AOCLICAR_PERMITIDO.has(arquivo)) continue
 			const texto = await Bun.file(arquivo).text()
-			for (const uso of usosDe('Seletor', texto))
-				if (!uso.includes('aoClicar')) mudos.push(`${arquivo}: ${uso}`)
+			for (const uso of usosDe('Seletor', texto)) {
+				const age = uso.includes('aoClicar') || (uso.includes('opcoes') && uso.includes('aoEscolher'))
+				if (!age) mudos.push(`${arquivo}: ${uso}`)
+			}
 		}
 		expect(mudos).toEqual([])
 	})

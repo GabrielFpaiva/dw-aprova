@@ -4205,3 +4205,18 @@ html:has(.dwhub-fundo-escurecido) {
 	) {
 	animation: none;
 }
+
+/*
+ * O menu do Seletor (task 20): a lista dos filtros pode ser longa (corretores, empreendimentos) e
+ * rola dentro dela. O chip da A12 fica à esquerda da barra: o menu abre para a direita, senão sairia
+ * da tela.
+ */
+.dwhub-seletor-menu {
+	max-height: min(360px, 60vh);
+	overflow-y: auto;
+}
+
+.dwhub-seletor-raiz[data-variante="chip"] .dwhub-seletor-menu {
+	right: auto;
+	left: 0;
+}
