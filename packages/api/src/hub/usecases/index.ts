@@ -1,3 +1,4 @@
+export * from './BuscaGlobal'
 export * from './CarteiraDeClientes'
 export * from './CarteiraDoCorretor'
 export * from './ClientePorCpf'

@@ -64,4 +64,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
 	})
 	rota.get('/hub/correspondente/disponibilidade', leituras.MinhaDisponibilidade)
+	// G01: a busca da navbar, dos três papéis; cada um recebe o recorte dele.
+	rota.get('/hub/busca', leituras.BuscaGlobal)
 }
