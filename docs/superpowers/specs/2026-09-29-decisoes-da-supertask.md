@@ -22,6 +22,7 @@
 | 9 | Aviso de desistência sem "Manter venda" | Não entra agora: a spec diz que é aviso sem estado | ⏸ depois (task, com o Gabriel) |
 | 10 | `RegistrarInteresse` do app sem conferir `publicado` | Confere | ✅ `84038c24` |
 | 11 | Itens 35, 42 e A6 | Já decididos e entregues | só registro |
+| 12 | Resposta ao titular sobre com quem compartilhamos | Nomeia o banco: a sugestão traz "[nome do banco]" e o envio com ele é recusado | ✅ `5ffce82f` |
 | — | B07 pré-marcando interesse não pronto | Já corrigido na #133 | só registro |
 
 ## 1. Em que etapas uma simulação nova pode ser registrada
@@ -311,3 +312,39 @@ API não pode aceitar interesse nele.
   (`site/lib/hub/novaNegociacao.ts:51-59`) e o erro tem texto
   (`mensagemDaNovaNegociacao`). Conferido nos testes de `NovaNegociacao.test.ts` e
   `novaNegociacao.test.ts`; nada a fazer.
+
+## 12. Resposta ao titular nomeia o banco
+
+**Em aberto.** P2 do N4 no anexo B: a resposta sugerida de "com quem compartilhamos" (A16, pedido
+`COMPARTILHAMENTO`) dizia "a Caixa Econômica Federal", fixo, como no P.O. 2.1
+(`2026-09-23-pedidos-do-titular-design.md:169`). O financiamento não é sempre na Caixa, e a
+sugestão afirmava um banco que podia não ser o do titular. A primeira correção (`53f4cfb3`, branch
+`fix/textos-48-a-56`) trocou por "o banco que analisa o crédito do seu financiamento", que não erra
+mas também não responde: a LGPD, art. 18, VII, dá ao titular o direito de saber **com quem** os dados
+foram compartilhados, e "o banco" não é um nome.
+
+**O que o repo já dizia.** A A16 abre o diálogo "Enviar resposta" com o texto sugerido num campo
+editável (`PedidoDoTitularConectada.tsx`, `setTexto(d.respostaSugerida)`), e o que o Dono deixar ali
+é o que sai (`ResponderPedido`, texto de 1 a 5000 caracteres). O Dono edita antes de enviar; não
+existe envio automático da sugestão.
+
+**Decisão.** A sugestão traz um lugar explícito para o nome, `[nome do banco]`
+(`titular/objects/textos.ts`, `MARCADOR_DO_BANCO`), e o **envio** da resposta é recusado na API
+enquanto o marcador estiver no texto, em qualquer caixa de letra: `ResponderPedido` lança
+`RESPOSTA_SEM_NOME_DO_BANCO` (422) antes de abrir transação, e nada muda no pedido nem sai e-mail.
+A A16 mostra no diálogo: _Troque "[nome do banco]" pelo banco que analisa o crédito deste titular
+antes de enviar._
+
+**Por quê.** Nenhum banco fixo serve (a Caixa pode estar errada), e a leitura do pedido não tem hoje
+um banco confiável para preencher sozinha: o processo mais recente é da Caixa por construção
+(`ProcessoCaixa`), mas a relação com outro banco, ou com mais de um, não está no modelo. Deixar o
+genérico cumpre a letra do texto e falha a do direito. O marcador põe a pergunta na frente de quem
+sabe a resposta, e a trava no envio (não só na tela) impede que ele chegue ao titular por descuido,
+por qualquer cliente da API. O reenvio (`ReenviarResposta`) manda o texto já gravado, que passou
+pela trava; a recusa (`RecusarPedido`) começa com o texto vazio e não herda a sugestão.
+
+**Implementado** em `5ffce82f` (API: marcador, `faltaNomearOBanco`, erro e rota, com teste de
+`textos` e de `ResponderPedido`) e em `41c6f9ff` (A16: mensagem do erro, com teste).
+
+**Fica para depois:** se o processo passar a registrar o banco (hoje é sempre a Caixa), a leitura
+do detalhe pode preencher o nome na sugestão, e o marcador fica só para o pedido sem processo.
