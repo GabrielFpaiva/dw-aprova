@@ -83,3 +83,16 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		expect(mensagemDoErro(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe('Escreva o motivo.')
 	})
 })
+
+/** As telas da negociação chamam `mensagemDoErro` direto, fora do `useAcao`: o 403 precisa valer aqui também. */
+describe('hub · sessão e permissão nas ações da negociação', () => {
+	it('403 diz que falta permissão', () => {
+		expect(mensagemDoErro(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
+	})
+
+	it('401 diz que a sessão expirou', () => {
+		expect(mensagemDoErro(new ErroDaApi(401, 'NAO_AUTENTICADO'))).toBe('A sua sessão expirou. Entre de novo.')
+	})
+})

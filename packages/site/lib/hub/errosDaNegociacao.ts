@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { mensagemDaAcao } from './falhas'
 
 const MUDOU_DE_ETAPA = 'A negociação mudou de etapa. Atualize a página.'
 const PENDENCIA_TRATADA = 'Esta pendência já foi tratada. Atualize a página.'
@@ -54,7 +55,13 @@ const MENSAGEM: Record<string, string> = {
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
 
-/** O texto que a tela mostra para o erro de uma ação da negociação. */
+/**
+ * O texto que a tela mostra para o erro de uma ação da negociação. Sessão expirada e falta de
+ * permissão vêm antes do mapa (`mensagemDaAcao`): as telas da negociação chamam isto direto, fora do
+ * `useAcao`.
+ */
 export function mensagemDoErro(erro: unknown): string {
-	return erro instanceof ErroDaApi && erro.codigo ? (MENSAGEM[erro.codigo] ?? GENERICA) : GENERICA
+	return mensagemDaAcao(erro, e =>
+		e instanceof ErroDaApi && e.codigo ? (MENSAGEM[e.codigo] ?? GENERICA) : GENERICA,
+	)
 }
