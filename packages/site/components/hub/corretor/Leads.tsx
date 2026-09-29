@@ -254,7 +254,8 @@ export function Liberacao(props: LiberacaoProps) {
 						<p>{props.lead}</p>
 					</div>
 				</header>
-				<div className="dwhub-dialogo-corpo" data-respiro="18">
+				{/* a observação do "Novo lead" pode ter 500 caracteres: o corpo rola para o rodapé caber */}
+				<div className="dwhub-dialogo-corpo" data-respiro="18" data-rolavel>
 					<p className="dwhub-dialogo-explicacao">{props.explicacao}</p>
 					{props.origem || props.observacao ? (
 						<p className="dwhub-dialogo-explicacao" data-slot="dados-do-cadastro">

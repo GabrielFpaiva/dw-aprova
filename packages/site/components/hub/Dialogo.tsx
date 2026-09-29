@@ -34,6 +34,11 @@ export interface DialogoProps {
 	bloqueado?: boolean
 	/** A mensagem de erro da API, acima do rodapé. */
 	erro?: string
+	/**
+	 * O corpo rola também no desktop. O diálogo de formulário longo (o "Novo lead") passa da janela de
+	 * 900 px, e sem isso o rodapé ficava fora, sem rolagem. Os do pen cabem e não precisam.
+	 */
+	rolavel?: boolean
 	children: ReactNode
 }
 
@@ -126,7 +131,7 @@ export function Dialogo(props: DialogoProps) {
 						<p id={`${id}-subtitulo`}>{props.subtitulo}</p>
 					</div>
 				</header>
-				<div className="dwhub-dialogo-corpo">
+				<div className="dwhub-dialogo-corpo" data-rolavel={props.rolavel || undefined}>
 					{props.children}
 					{props.erro ? (
 						<p className="dwhub-erro" role="alert">

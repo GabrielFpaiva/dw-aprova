@@ -151,6 +151,22 @@ test.describe('B01 · Novo lead', () => {
 		])
 	})
 
+	test('observação acima de 500 caracteres: o erro no campo, e nada vai à API', async ({ page }) => {
+		const api = await entrarNaB01(page)
+
+		await page.getByRole('button', { name: 'Novo lead' }).click()
+		const dialogo = await preencher(page, MARCOS)
+		const observacao = dialogo.getByLabel('Observação (opcional)')
+		await observacao.fill('x'.repeat(501))
+		// sem corte nativo: o que foi colado fica inteiro, e a régua da API é quem diz
+		await expect(observacao).toHaveValue('x'.repeat(501))
+		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
+
+		await expect(observacao).toHaveAttribute('aria-invalid', 'true')
+		await expect(dialogo.getByText('Use até 500 caracteres na observação.')).toBeVisible()
+		expect(api.posts).toEqual([])
+	})
+
 	test('o que a tela recusa não chega à API', async ({ page }) => {
 		const api = await entrarNaB01(page)
 		await page.getByRole('button', { name: 'Novo lead' }).click()

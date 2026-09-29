@@ -2,7 +2,6 @@ import { IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
 import {
 	type CampoDeTextoDoLead,
 	type CampoDoLead,
-	OBSERVACAO_MAXIMA,
 	ORIGENS_DO_LEAD,
 	type ValoresDoLead,
 } from '@/lib/hub/cadastroDeLead'
@@ -62,6 +61,7 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 					: 'A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato'
 			}
 			erro={props.erro}
+			rolavel
 			bloqueado={enviando || props.indo}
 			aoCancelar={props.aoCancelar}
 			primario={{
@@ -111,11 +111,10 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			<AreaDeTexto
 				rotulo="Observação (opcional)"
 				altura={72}
-				maxLength={OBSERVACAO_MAXIMA}
 				placeholder="O que a pessoa procura, melhor horário para ligar…"
 				value={valores.observacao}
 				readOnly={enviando}
-				ajuda={erros.observacao}
+				erro={erros.observacao}
 				onChange={e => props.aoMudar?.('observacao', e.target.value)}
 			/>
 			{/* Com o bureau, o cadastro consulta o crédito sozinho: a autorização vem antes (decisão de 30/09). */}

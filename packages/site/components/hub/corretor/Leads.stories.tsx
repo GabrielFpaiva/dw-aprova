@@ -109,6 +109,22 @@ export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 	},
 }
 
+/**
+ * B03 de um lead do "Novo lead" com origem e a observação mais longa que a API aceita (500): o diálogo
+ * cresce, e o corpo rola para o rodapé caber (revisar-pr da origem, task 18). Fora da régua: o pen não
+ * tem estes dados.
+ */
+export const LiberandoComOrigem: StoryObj<typeof LeadsDoCorretor> = {
+	args: {
+		...FILA,
+		liberacao: {
+			...(Liberando.args?.liberacao as NonNullable<LeadsDoCorretorProps['liberacao']>),
+			origem: 'Indicação',
+			observacao: 'Quer 2 quartos perto do centro, liga depois das 18h. '.repeat(10).slice(0, 500),
+		},
+	},
+}
+
 /** A fila sem lead: a tabela diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
 export const Vazia: StoryObj<typeof LeadsDoCorretor> = {
 	args: {

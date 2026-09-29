@@ -1580,8 +1580,13 @@ a.dwhub-capa-mini:focus-visible {
 	color: var(--danger);
 }
 
-.dwhub-campo[data-erro] .dwhub-campo-ajuda {
+.dwhub-campo[data-erro] .dwhub-campo-ajuda,
+.dwhub-area-texto[data-erro] .dwhub-campo-ajuda {
 	color: var(--danger);
+}
+
+.dwhub-area-texto[data-erro] textarea {
+	outline-color: var(--danger);
 }
 
 /* Campo desabilitado (A14.4 criando cliente): caixa em $bg, ícone e valor em $text-muted */
@@ -4012,6 +4017,12 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 .dwhub-dialogo-cabecalho,
 .dwhub-dialogo-rodape {
 	flex-shrink: 0;
+}
+
+/* Formulário longo (o "Novo lead", a B03 com observação): rola também no desktop. */
+.dwhub-dialogo-corpo[data-rolavel] {
+	min-height: 0;
+	overflow-y: auto;
 }
 
 @media (max-width: 900px), (max-height: 899px) {

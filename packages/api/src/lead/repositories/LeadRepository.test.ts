@@ -14,6 +14,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { sql } from 'drizzle-orm'
 import { LeadRepository } from './LeadRepository'
 
@@ -110,10 +111,8 @@ describe('LeadRepository', () => {
 		const lead = Lead.create({ clienteId: cliente.id.value })
 		await leads.save(lead)
 
-		const tentar = async () => {
-			await db.execute(sql`update lead set origem = 'TIKTOK' where id = ${lead.id.value}`)
-		}
-		expect(tentar()).rejects.toThrow()
+		const erro = await erroDe(db.execute(sql`update lead set origem = 'TIKTOK' where id = ${lead.id.value}`))
+		expect(JSON.stringify(erro.cause ?? erro.message)).toContain('lead_origem_valida')
 	})
 
 	it('regrava o mesmo lead sem duplicar', async () => {

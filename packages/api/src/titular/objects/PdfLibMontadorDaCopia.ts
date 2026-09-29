@@ -43,6 +43,17 @@ function porExtenso(valor: string): string {
 	return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/** De onde o lead veio (`OrigemDoLead`), como o "Novo lead" do Hub mostra. */
+const ORIGEM_DO_LEAD: Record<string, string> = {
+	INDICACAO: 'Indicação',
+	PLANTAO_LOJA: 'Plantão/loja',
+	INSTAGRAM: 'Instagram',
+	FACEBOOK: 'Facebook',
+	WHATSAPP: 'WhatsApp',
+	SITE: 'Site',
+	OUTRO: 'Outro',
+}
+
 /** O desfecho como o titular lê; o que o bureau respondeu não é guardado, então não entra. */
 const RESULTADO_DA_CONSULTA: Record<string, string> = {
 	LIBERADO: 'Crédito liberado para seguir',
@@ -114,6 +125,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Desde', quando(l.desde)),
 					par('Liberado em', quando(l.liberadoEm)),
 					par('Motivo da liberação', l.motivoLiberacao && porExtenso(l.motivoLiberacao)),
+					par('Origem', l.origem && (ORIGEM_DO_LEAD[l.origem] ?? porExtenso(l.origem))),
+					par('Observação', l.observacao),
 				]),
 			),
 		},

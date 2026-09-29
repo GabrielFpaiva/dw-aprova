@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ErroDaApi } from './api'
 import {
 	avisoDaNovaTentativa,
@@ -211,15 +213,11 @@ describe('novo lead · autorização e análise de crédito', () => {
 
 describe('novo lead · origem e observação (opcionais)', () => {
 	it('a lista de origens é a do enum da API, com rótulo em português', () => {
-		expect(ORIGENS_DO_LEAD.map(o => o.valor)).toEqual([
-			'INDICACAO',
-			'PLANTAO_LOJA',
-			'INSTAGRAM',
-			'FACEBOOK',
-			'WHATSAPP',
-			'SITE',
-			'OUTRO',
-		])
+		// lê o enum da API: se ela ganhar uma origem, o site não diverge em silêncio
+		const fonte = readFileSync(join(import.meta.dir, '../../../api/src/lead/enums/OrigemDoLead.ts'), 'utf-8')
+		const daApi = [...fonte.matchAll(/^\s*([A-Z_]+) = '([A-Z_]+)',?$/gm)].map(m => m[2])
+		expect(daApi.length).toBeGreaterThan(0)
+		expect(ORIGENS_DO_LEAD.map(o => o.valor as string)).toEqual(daApi as string[])
 		expect(rotuloDaOrigem('PLANTAO_LOJA')).toBe('Plantão/loja')
 		expect(rotuloDaOrigem(null)).toBeNull()
 	})
@@ -231,7 +229,9 @@ describe('novo lead · origem e observação (opcionais)', () => {
 	})
 
 	it('com as duas, vão no corpo, a observação sem espaço nas pontas', () => {
-		expect(corpoDoLead({ ...valido, origem: 'INDICACAO', observacao: ' liga depois das 18h ' })).toMatchObject({
+		expect(
+			corpoDoLead({ ...valido, origem: 'INDICACAO', observacao: ' liga depois das 18h ' }),
+		).toMatchObject({
 			origem: 'INDICACAO',
 			observacao: 'liga depois das 18h',
 		})

@@ -59,7 +59,16 @@ function cheio(): DadosDoTitular {
 		...vazio(),
 		cadastro: { ...vazio().cadastro, renda: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 },
 		jornada: [{ estado: 'DOCUMENTOS', documentosEnviados: 3, desde: DIA }],
-		lead: [{ estado: 'NOVO', motivoLiberacao: null, liberadoEm: null, desde: DIA }],
+		lead: [
+			{
+				estado: 'NOVO',
+				motivoLiberacao: null,
+				liberadoEm: null,
+				desde: DIA,
+				origem: 'PLANTAO_LOJA',
+				observacao: 'liga depois das 18h',
+			},
+		],
 		interesses: [
 			{
 				imovel: 'Reserva · A · 704',
@@ -205,6 +214,9 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		const texto = await textoDoPdf(await montador.pdf(cheio(), DIA))
 		expect(texto).not.toContain(NADA_REGISTRADO)
 		expect(texto).toContain('Observação: quer varanda ?')
+		// O que o "Novo lead" guardou é dado do titular (task 18): origem com rótulo e a observação.
+		expect(texto).toContain('Origem: Plantão/loja')
+		expect(texto).toContain('Observação: liga depois das 18h')
 		expect(texto).toContain('Registrar contato')
 		expect(texto).toContain('Crédito liberado para seguir')
 		expect(texto).toContain('Motivo da devolução: foto ilegível')
