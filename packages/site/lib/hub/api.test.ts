@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	acendeABarra,
 	codigoDoErro,
+	comecarReleituraSozinha,
 	detalhesDoErro,
 	deveRelerSozinha,
+	esquecerReleiturasSozinhas,
 	estadoDoCache,
+	estaRelendoSozinha,
 	INTERVALO_DA_RELEITURA_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
 	invalidaOCache,
@@ -272,5 +276,61 @@ describe('hub · quando a leitura viva relê', () => {
 		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_VOLTAR_MS - 1 })).toBe(
 			false,
 		)
+	})
+})
+
+/**
+ * A marca de "relendo sozinha" é do caminho, não da tela: a negociação da B16 é lida pelo próximo
+ * passo e pelo painel, e a tela que não disparou a releitura via o `isValidating` do SWR, acendia a
+ * barra do topo e ela piscava a cada 30 s e a cada foco (#127).
+ */
+describe('hub · a releitura sozinha e a barra do topo', () => {
+	const NEGOCIACAO = '/hub/corretor/negociacoes/n1'
+
+	it('toda tela que lê o caminho vê a releitura sozinha, e nenhuma acende a barra', () => {
+		const terminar = comecarReleituraSozinha(NEGOCIACAO)
+		// as duas montagens da B16 perguntam pelo caminho, não por uma marca própria
+		for (const _tela of ['proximo passo', 'painel da negociacao']) {
+			const sozinha = estaRelendoSozinha(NEGOCIACAO)
+			expect(acendeABarra({ relendo: true, temDado: true, sozinha })).toBe(false)
+		}
+		terminar()
+	})
+
+	it('o fim da releitura (sucesso ou erro) desmarca o caminho', () => {
+		const terminar = comecarReleituraSozinha(NEGOCIACAO)
+		terminar()
+		expect(estaRelendoSozinha(NEGOCIACAO)).toBe(false)
+		expect(acendeABarra({ relendo: true, temDado: true, sozinha: estaRelendoSozinha(NEGOCIACAO) })).toBe(true)
+	})
+
+	it('a marca de um caminho não vale para outro (a troca de aba relê outra chave)', () => {
+		const terminar = comecarReleituraSozinha('/hub/corretor/clientes')
+		expect(estaRelendoSozinha('/hub/corretor/clientes?aba=FINANCIAMENTO')).toBe(false)
+		expect(estaRelendoSozinha(null)).toBe(false)
+		terminar()
+	})
+
+	/** A escrita relê tudo por causa de um clique: a barra acende mesmo com a releitura sozinha em curso. */
+	it('uma escrita esquece a releitura sozinha em curso', () => {
+		const terminar = comecarReleituraSozinha(NEGOCIACAO)
+		esquecerReleiturasSozinhas()
+		expect(estaRelendoSozinha(NEGOCIACAO)).toBe(false)
+		terminar()
+	})
+
+	it('o fim de uma releitura não apaga a marca da seguinte', () => {
+		const terminarPrimeira = comecarReleituraSozinha(NEGOCIACAO)
+		esquecerReleiturasSozinhas()
+		const terminarSegunda = comecarReleituraSozinha(NEGOCIACAO)
+		terminarPrimeira()
+		expect(estaRelendoSozinha(NEGOCIACAO)).toBe(true)
+		terminarSegunda()
+		expect(estaRelendoSozinha(NEGOCIACAO)).toBe(false)
+	})
+
+	it('sem dado na tela, ou sem releitura, a barra não acende', () => {
+		expect(acendeABarra({ relendo: true, temDado: false, sozinha: false })).toBe(false)
+		expect(acendeABarra({ relendo: false, temDado: true, sozinha: false })).toBe(false)
 	})
 })
