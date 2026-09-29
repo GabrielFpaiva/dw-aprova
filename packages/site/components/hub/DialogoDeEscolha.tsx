@@ -45,11 +45,12 @@ export function DialogoDeEscolha(props: DialogoDeEscolhaProps) {
 			subtitulo={props.subtitulo}
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			bloqueado={props.indo}
 			primario={{
 				rotulo: props.primario.rotulo,
 				icone: props.primario.icone,
 				carregando: props.indo,
-				desabilitado: !props.escolhido || props.indo,
+				desabilitado: !props.escolhido,
 				aoClicar: props.aoConfirmar,
 			}}
 		>

@@ -116,6 +116,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   quando ela muda, e sai no fim (sucesso ou erro). *#127: a releitura sozinha apagava a barra do topo
   só na tela que a disparou; na B16 a outra montagem da negociação acendia a barra a cada 30 s e a cada
   foco (`relendoSozinhos`, em `lib/hub/api.ts`).*
+- **Diálogo que fecha com a próxima tela a caminho.** Confirmou e a navegação está em voo (`indo`):
+  o diálogo vai `bloqueado` (Cancelar desliga, Esc não faz nada), ou a pessoa fecha, segue na tela e
+  o `router.push` a leva embora depois. Girar só o primário não trava o resto do rodapé. *#134,
+  `DialogoDeEscolha`.*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
@@ -150,6 +154,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   usar um controle que aquela ação não tem ("Escolha outra" no diálogo da entrega). Texto de uma ação
   fica num mapeador dela (`mensagemDoErroDaEntrega`) que cai no comum. *Entrega do imóvel da B08
   (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
+- **Controle escondido que o texto ainda cita.** Ao esconder um controle até ele existir, procure o
+  que dependia dele: a contagem "eventos no período" da A12 ficou sem dizer qual período quando o
+  seletor saiu (o recorte padrão da API vira rótulo fixo, "Últimos 7 dias"), e a G04 e a C06
+  prometiam "notificação no Hub" com o sino escondido. *#134.*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
 - **Link do Hub montado fora do site.** O `rotasDoHub.test.ts` só lê `packages/site`: o link que a
@@ -183,6 +191,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Controle em andamento com `disabled`.** O botão que desliga no meio da ação perde o foco, e
   quem usa teclado cai no começo da página. Em andamento é `aria-disabled` + `aria-busy` e o
   clique ignorado; `disabled` fica para o que não pode ser feito. *Varredura de 28/09.*
+- **Andamento somado ao `desabilitado` de quem chama.** `desabilitado: !escolhido || indo` liga o
+  `disabled` nativo durante a ação e desfaz o que o `carregando` do `Botao` garante. O andamento vai
+  só no `carregando`; o `desabilitado` fica para o que não pode ser feito ("nada escolhido").
+  *#134, `DialogoDeEscolha`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
 

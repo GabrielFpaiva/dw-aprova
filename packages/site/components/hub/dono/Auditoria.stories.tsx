@@ -12,6 +12,7 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 	parameters: { fidelity: { pen: 's8Vq40', kind: 'screens' } },
 	args: {
 		iniciais: 'GF',
+		periodo: 'Últimos 7 dias',
 		contagem: '1.284 eventos no período',
 		eventos: [
 			{

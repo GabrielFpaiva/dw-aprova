@@ -152,7 +152,7 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 						/>
 						<Interruptor
 							titulo="Avisar por e-mail a cada novo processo"
-							detalhe="Além da notificação no Hub"
+							detalhe="Um e-mail a cada processo que chegar para você"
 							ligado={props.avisarPorEmail ?? false}
 							desabilitado={props.avisarPorEmail === null || props.salvando}
 							aoAlternar={props.aoAlternarAvisarPorEmail}

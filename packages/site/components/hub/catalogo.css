@@ -1192,6 +1192,14 @@
 	align-items: center;
 }
 
+.dwhub-filtros-periodo {
+	display: inline-flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
 .dwhub-filtros-contagem {
 	color: var(--text-muted);
 	font-size: var(--texto-3);
