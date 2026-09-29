@@ -44,6 +44,7 @@ import {
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
 	type RecorteDaAba,
+	type SituacaoDoEmpreendimento,
 	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
@@ -699,7 +700,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async estoque(agora: Date, soPublicados = false): Promise<EstoqueLido> {
+	async estoque(
+		agora: Date,
+		soPublicados = false,
+		situacao?: SituacaoDoEmpreendimento,
+	): Promise<EstoqueLido> {
 		const mes = mesCivil(agora)
 		// O corretor só vê o que está à venda: o pré-lançamento some dos cartões e dos números.
 		const visivel = soPublicados ? sql`e.publicado` : sql`true`
@@ -747,7 +752,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				vendidasNoMes: vendidasNoMes?.total ?? 0,
 				vendidasNoTotal: soma('vendidas'),
 			},
-			empreendimentos,
+			// Os indicadores somam o estoque inteiro; a situação recorta só a tabela da A09.
+			empreendimentos: situacao
+				? empreendimentos.filter(e => e.publicado === (situacao === 'PUBLICADO'))
+				: empreendimentos,
 			bloqueadas: bloqueadas.map(b => ({
 				id: b.id,
 				unidade: b.unidade,

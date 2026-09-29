@@ -18,6 +18,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
+import { ZodError } from 'zod'
 import { EstoquePorEmpreendimento } from './EstoquePorEmpreendimento'
 import { UnidadesDoEmpreendimento } from './UnidadesDoEmpreendimento'
 
@@ -29,8 +30,8 @@ const AGORA = new Date('2026-09-21T15:00:00-03:00')
 describe('hub · A09/A10 estoque', () => {
 	let bed: TestBed
 	const storage = new MockDocumentoStorage()
-	const estoque = (ctx = dono) =>
-		bed.resolve<EstoquePorEmpreendimento>(EstoquePorEmpreendimento).execute({}, ctx)
+	const estoque = (ctx = dono, input: object = {}) =>
+		bed.resolve<EstoquePorEmpreendimento>(EstoquePorEmpreendimento).execute(input, ctx)
 	const unidades = (input: object) =>
 		bed.resolve<UnidadesDoEmpreendimento>(UnidadesDoEmpreendimento).execute(input, dono)
 
@@ -219,5 +220,22 @@ describe('hub · A09/A10 estoque', () => {
 		expect(await erroDe(unidades({ empreendimentoId: randomUUID() }))).toMatchObject({
 			code: 'EMPREENDIMENTO_NAO_ENCONTRADO',
 		})
+	})
+
+	/** Task 20: o seletor "Todas as situações" da A09 recorta a tabela de empreendimentos. */
+	it('A09: a situação recorta os empreendimentos; indicadores e bloqueadas seguem o estoque inteiro', async () => {
+		await semear()
+
+		const inteiro = await estoque()
+		const preLancamento = await estoque(dono, { situacao: 'PRE_LANCAMENTO' })
+		expect(preLancamento.empreendimentos.map(e => e.nome)).toEqual(['Alto da Serra'])
+		expect(preLancamento.indicadores).toEqual(inteiro.indicadores)
+		expect(preLancamento.bloqueadas).toEqual(inteiro.bloqueadas)
+		expect((await estoque(dono, { situacao: 'PUBLICADO' })).empreendimentos.map(e => e.nome)).toEqual([
+			'Reserva do Vale',
+		])
+		// o corretor já lê só o publicado: pedir o pré-lançamento não o traz de volta
+		expect((await estoque(corretor, { situacao: 'PRE_LANCAMENTO' })).empreendimentos).toEqual([])
+		expect(await erroDe(estoque(dono, { situacao: 'OCULTO' }))).toBeInstanceOf(ZodError)
 	})
 })

@@ -242,6 +242,9 @@ export const ESTADOS_DE_UNIDADE = [
 ] as const
 export type EstadoDeUnidade = (typeof ESTADOS_DE_UNIDADE)[number]
 
+export const SITUACOES_DO_EMPREENDIMENTO = ['PUBLICADO', 'PRE_LANCAMENTO'] as const
+export type SituacaoDoEmpreendimento = (typeof SITUACOES_DO_EMPREENDIMENTO)[number]
+
 export interface EstoqueLido {
 	indicadores: {
 		unidades: number
@@ -921,7 +924,8 @@ export abstract class LeiturasDoHub {
 		busca?: string,
 	): Promise<FilaDeProcessosLida>
 	/** `soPublicados`: o estoque do corretor (B10), sem o pré-lançamento. */
-	abstract estoque(agora: Date, soPublicados?: boolean): Promise<EstoqueLido>
+	/** `situacao`: o seletor da A09, que recorta só a lista de empreendimentos. */
+	abstract estoque(agora: Date, soPublicados?: boolean, situacao?: SituacaoDoEmpreendimento): Promise<EstoqueLido>
 	/** null quando o empreendimento não existe. */
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
