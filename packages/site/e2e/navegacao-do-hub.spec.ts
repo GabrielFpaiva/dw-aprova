@@ -226,7 +226,10 @@ test.describe('Linha clicável da Tabela', () => {
 
 		await page.goto('/dwhub/equipe')
 		// O mesmo nome da ação da navbar (P2 do N4: eram "Convidar pessoa" e "Convidar usuário").
-		await page.getByRole('region', { name: 'Pessoas' }).getByRole('button', { name: 'Convidar usuário' }).click()
+		await page
+			.getByRole('region', { name: 'Pessoas' })
+			.getByRole('button', { name: 'Convidar usuário' })
+			.click()
 
 		await expect(page.getByRole('dialog', { name: 'Convidar usuário' })).toBeVisible()
 		await expect(page).toHaveURL(/\/dwhub\/equipe$/)
