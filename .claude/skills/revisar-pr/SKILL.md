@@ -88,6 +88,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `mutate` do SWR não deduplica. A última releitura fica no módulo, por caminho: na B16 a aba
   Negociação monta a negociação duas vezes e relia duas a cada 30 s e duas a cada foco.
   *Releitura entre usuários (N5, `useReleituraSozinha`).*
+- **Marca de estado da chave guardada numa ref do hook.** O que vale para o caminho (o SWR divide
+  `isValidating` entre todas as telas que montam a chave) não pode viver numa `useRef` de quem
+  disparou: a outra montagem vê o `isValidating`, não vê a marca e age como se fosse outra coisa. A
+  marca fica no módulo, por caminho, com assinatura (`useSyncExternalStore`) para quem lê re-renderizar
+  quando ela muda, e sai no fim (sucesso ou erro). *#127: a releitura sozinha apagava a barra do topo
+  só na tela que a disparou; na B16 a outra montagem da negociação acendia a barra a cada 30 s e a cada
+  foco (`relendoSozinhos`, em `lib/hub/api.ts`).*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
