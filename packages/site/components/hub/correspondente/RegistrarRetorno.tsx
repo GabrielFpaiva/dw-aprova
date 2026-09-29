@@ -39,6 +39,11 @@ export interface RegistrarRetornoProps {
 	/** Do envio, não do retorno: só leitura (lacuna 4 da spec). */
 	protocolo: string
 	tipo: TipoRetorno
+	/**
+	 * Por que a conformidade não cabe agora (a correção do corretor está aberta): a opção fica
+	 * desligada e o texto aparece embaixo dela. Sem ele, as duas opções valem.
+	 */
+	conformidadeBloqueada?: string
 	/** Só na inconformidade: a correção vai para o corretor, como pendência dele. */
 	paraOCorretor: boolean
 	aoEscolherParaOCorretor?: (sim: boolean) => void
@@ -150,12 +155,16 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 											name="tipo-retorno"
 											value={t.id}
 											checked={props.tipo === t.id}
+											disabled={t.id === 'CONFORMIDADE' && Boolean(props.conformidadeBloqueada)}
 											onChange={() => props.aoEscolherTipo?.(t.id)}
 										/>
 										{t.rotulo}
 									</label>
 								))}
 							</div>
+							{props.conformidadeBloqueada ? (
+								<p className="dwhub-vazio">{props.conformidadeBloqueada}</p>
+							) : null}
 						</fieldset>
 						{props.tipo === 'INCONFORMIDADE' ? (
 							<label

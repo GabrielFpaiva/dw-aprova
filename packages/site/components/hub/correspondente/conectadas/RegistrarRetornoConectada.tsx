@@ -4,6 +4,11 @@ import { Landmark } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada, diaMes } from '@/lib/hub/formatar'
+import {
+	CONFORMIDADE_ESPERA_O_CORRETOR,
+	correcaoComOCorretor,
+	mensagemDoErroDoRetorno,
+} from '@/lib/hub/retornoDoProcesso'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA } from '../../etapas'
 import type { TipoRetorno } from '../Processo'
@@ -21,7 +26,7 @@ const TIPOS: TipoRetorno[] = ['CONFORMIDADE', 'INCONFORMIDADE']
 export function RegistrarRetornoConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useProcessoDoCorrespondente(id)
 	// Só renderiza no navegador (o guard de papel espera o perfil), então `window` existe aqui.
-	const [tipo, setTipo] = useState<TipoRetorno>(() => {
+	const [tipoEscolhido, setTipo] = useState<TipoRetorno>(() => {
 		const daUrl = new URLSearchParams(window.location.search).get('tipo') as TipoRetorno | null
 		return daUrl && TIPOS.includes(daUrl) ? daUrl : 'CONFORMIDADE'
 	})
@@ -43,6 +48,11 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const { processo: p } = leitura.dados
+	// Com a correção do corretor aberta, a API recusa a conformidade: só outra inconformidade cabe.
+	const conformidadeBloqueada = correcaoComOCorretor(leitura.dados.acoes)
+		? CONFORMIDADE_ESPERA_O_CORRETOR
+		: undefined
+	const tipo = conformidadeBloqueada ? 'INCONFORMIDADE' : tipoEscolhido
 	async function registrar() {
 		const recebidoEm = dataDigitada(quando)
 		if (!recebidoEm) return setErro('Data inválida. Use dd/mm/aaaa.')
@@ -59,8 +69,8 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 				},
 			})
 			window.location.href = processo
-		} catch {
-			setErro('Não foi possível registrar: o processo pode ter mudado de etapa. Recarregue e confira.')
+		} catch (e) {
+			setErro(mensagemDoErroDoRetorno(e))
 			setSalvando(false)
 		}
 	}
@@ -80,6 +90,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 			corretora={p.corretor}
 			protocolo={p.protocolo ?? '—'}
 			tipo={tipo}
+			conformidadeBloqueada={conformidadeBloqueada}
 			paraOCorretor={paraOCorretor}
 			aoEscolherParaOCorretor={setParaOCorretor}
 			data={quando}

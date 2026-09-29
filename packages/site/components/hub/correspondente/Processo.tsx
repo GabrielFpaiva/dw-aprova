@@ -9,6 +9,7 @@ import {
 	TriangleAlert,
 	X,
 } from 'lucide-react'
+import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/retornoDoProcesso'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -25,6 +26,8 @@ import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
 /** O que o processo admite agora — a API decide, a tela só mostra (ver a spec da C02). */
 export type AcaoDoProcesso =
 	| 'REGISTRAR_CONFORMIDADE'
+	/** Outra inconformidade: cabe mesmo com a correção do corretor aberta, que tira a conformidade. */
+	| 'REGISTRAR_INCONFORMIDADE'
 	| 'CADASTRAR_SIMULACAO'
 	| 'REGISTRAR_ENVIO'
 	| 'AVANCAR_ETAPA'
@@ -85,7 +88,9 @@ export function Processo(props: ProcessoProps) {
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
-				acao: { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: ir(props.hrefs.retorno) },
+				acao: pode(props, 'REGISTRAR_CONFORMIDADE')
+					? { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: ir(props.hrefs.retorno) }
+					: { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true },
 			}}
 		>
 			<CabecalhoEntidade
@@ -97,7 +102,7 @@ export function Processo(props: ProcessoProps) {
 				<Botao
 					variante="secundario"
 					icone={TriangleAlert}
-					desabilitado={!pode(props, 'REGISTRAR_CONFORMIDADE')}
+					desabilitado={!pode(props, 'REGISTRAR_INCONFORMIDADE')}
 					aoClicar={ir(props.hrefs.pendencia)}
 				>
 					Pedir correção ao corretor
@@ -133,6 +138,9 @@ export function Processo(props: ProcessoProps) {
 										Registrar conformidade
 									</Botao>
 								) : null}
+								{correcaoComOCorretor(props.acoes) ? (
+									<p className="dwhub-vazio">{CONFORMIDADE_ESPERA_O_CORRETOR}</p>
+								) : null}
 								{pode(props, 'REENVIAR') ? (
 									<Botao
 										variante="secundario"
@@ -148,7 +156,7 @@ export function Processo(props: ProcessoProps) {
 										Cadastrar nova simulação
 									</Botao>
 								) : null}
-								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
+								{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
 									<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
 										Pedir correção ao corretor
 									</Botao>
