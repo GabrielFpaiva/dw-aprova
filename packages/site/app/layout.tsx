@@ -50,7 +50,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="pt-BR" className={nunito.variable}>
+		<html lang="pt-BR" className={nunito.variable} data-scroll-behavior="smooth">
 			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>
 				<TrocaDeRota>{children}</TrocaDeRota>
 				{process.env.VERCEL_ENV === 'production' && process.env.ANALYTICS_APROVADO === 'true' && (

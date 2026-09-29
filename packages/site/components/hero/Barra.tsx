@@ -3,6 +3,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect } from 'react'
+import { aquecerCapas } from '@/lib/capas'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
 import { prepararSaida } from '@/lib/saida'
 import { anotarTroca } from '@/lib/transicao'
@@ -24,9 +26,13 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * animação em si é da `TrocaDeRota`, que lê a anotação quando a rota nova monta. Anotar é
  * síncrono e acontece antes de o `Link` navegar, e é também aí que a página atual é copiada
  * para poder sair deslizando (`prepararSaida`).
+ *
+ * Por estar em toda rota, ela também baixa adiantado a foto de capa das outras (`aquecerCapas`),
+ * para a página nova não entrar deslizando sem a foto.
  */
 export function Barra() {
 	const rota = usePathname()
+	useEffect(() => aquecerCapas(rota), [rota])
 	const marcar = (destino: string) => () => {
 		anotarTroca(rota, destino)
 		prepararSaida(rota, destino)
