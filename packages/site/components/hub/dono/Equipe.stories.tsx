@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ConvidarUsuario, ReenviarConvite } from './ConviteDaEquipe'
-import { DesativarCorretor } from './DesativarCorretor'
+import { ConfirmarDesativacao, DesativarCorretor } from './DesativarCorretor'
 import { Equipe, type EquipeProps } from './Equipe'
 import { Padrao as DoAdmin } from './Equipe.a11.stories'
 
@@ -51,6 +51,54 @@ export const DesativarComCarteira: StoryObj<typeof Equipe> = {
 export const DestinoRecusado: StoryObj<typeof Equipe> = {
 	parameters: { fidelity: { pen: 'MPaej', kind: 'screens' } },
 	args: { ...args, sobreposicao: dialogo('Diego Barros não é mais corretor ativo. Escolha outro corretor.') },
+}
+
+/**
+ * Anexo B, item 43: o correspondente com processo aberto também pede destino — os processos vão a
+ * outro correspondente ativo. Sem nó no pen: a casca e o campo são os do D03.1.
+ */
+export const DesativarCorrespondenteComProcessos: StoryObj<typeof Equipe> = {
+	name: 'D03 · Desativar correspondente com processos',
+	args: {
+		...args,
+		sobreposicao: (
+			<DesativarCorretor
+				doCorrespondente
+				nome="Rodrigo Caldas"
+				subtitulo="Correspondente · 23 processos abertos"
+				destinos={[
+					{ valor: '8', rotulo: 'André Luz' },
+					{ valor: '9', rotulo: 'Beatriz Melo' },
+				]}
+				destinoId=""
+			/>
+		),
+	},
+}
+
+/** Anexo B, item 43: quem não tem nada a passar adiante sai com uma confirmação, não em um clique. */
+export const ConfirmarDesativacaoSemCarga: StoryObj<typeof Equipe> = {
+	name: 'D03 · Confirmar desativação',
+	args: {
+		...args,
+		sobreposicao: (
+			<ConfirmarDesativacao nome="Paulo Nunes" subtitulo="Corretor · paulo.nunes@dwaprova.com.br" />
+		),
+	},
+}
+
+export const ConfirmarDesativacaoRecusada: StoryObj<typeof Equipe> = {
+	name: 'D03 · Confirmar desativação (recusada)',
+	args: {
+		...args,
+		sobreposicao: (
+			<ConfirmarDesativacao
+				nome="Sérgio Prado"
+				subtitulo="Dono · sergio.prado@dwaprova.com.br"
+				erro="Este é o último Dono ativo. Convide outro Dono antes de desativá-lo."
+			/>
+		),
+	},
 }
 
 /** D03.3 (62 do mapa): "Convidar usuário" da navbar. */
