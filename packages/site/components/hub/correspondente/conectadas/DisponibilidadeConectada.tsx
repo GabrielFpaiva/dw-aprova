@@ -39,6 +39,11 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 	const preferencias = useLeitura<Preferencias>('/notificacoes/preferencias')
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	// O valor pedido, na tela enquanto a escrita e a releitura não voltam: sem ele, o interruptor
+	// ligava no clique, voltava ao fim do PATCH (o dado ainda era o antigo) e ligava de novo com a
+	// releitura (anexo B, item 64).
+	const [disponivelPedido, setDisponivelPedido] = useState<boolean | null>(null)
+	const [avisarPedido, setAvisarPedido] = useState<boolean | null>(null)
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
@@ -58,26 +63,30 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 	async function alternar() {
 		setSalvando(true)
 		setErro(undefined)
+		setDisponivelPedido(!d.disponivel)
 		try {
 			await chamarApi(`/equipe/${id}/disponibilidade`, {
 				metodo: 'PATCH',
 				corpo: { disponivel: !d.disponivel },
 			})
-			leitura.recarregar()
+			await leitura.recarregar()
 		} catch (e) {
 			setErro(mensagemAoSalvar(e))
 		} finally {
+			setDisponivelPedido(null)
 			setSalvando(false)
 		}
 	}
 
 	const avisarPorEmail =
-		preferencias.estado === 'pronta' ? (preferencias.dados.emailPorTipo.PROCESSO_ATRIBUIDO ?? null) : null
+		avisarPedido ??
+		(preferencias.estado === 'pronta' ? (preferencias.dados.emailPorTipo.PROCESSO_ATRIBUIDO ?? null) : null)
 	async function alternarAvisarPorEmail() {
 		if (preferencias.estado !== 'pronta') return
 		const atuais = preferencias.dados
 		setSalvando(true)
 		setErro(undefined)
+		setAvisarPedido(!atuais.emailPorTipo.PROCESSO_ATRIBUIDO)
 		try {
 			await chamarApi('/notificacoes/preferencias', {
 				metodo: 'PUT',
@@ -89,10 +98,11 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 					},
 				},
 			})
-			preferencias.recarregar()
+			await preferencias.recarregar()
 		} catch (e) {
 			setErro(mensagemAoSalvar(e))
 		} finally {
+			setAvisarPedido(null)
 			setSalvando(false)
 		}
 	}
@@ -116,7 +126,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 							// na API): "à conformidade", como no pen, prometia outra medida.
 							'da análise à primeira resposta',
 			}}
-			disponivel={d.disponivel}
+			disponivel={disponivelPedido ?? d.disponivel}
 			avisarPorEmail={avisarPorEmail}
 			aoAlternarAvisarPorEmail={alternarAvisarPorEmail}
 			salvando={salvando}
