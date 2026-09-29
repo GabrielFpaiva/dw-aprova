@@ -256,9 +256,20 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 		 * retomado acima), e o corretor está aqui anexando de novo. Abandona e conta outra vez, como a
 		 * rotina de recolhimento faria depois. Com vaga livre, o envio em curso fica: podem ser os dois
 		 * contracheques subindo juntos.
+		 *
+		 * Só o necessário para abrir uma vaga, do mais antigo para o mais novo (review da #133): com as
+		 * duas vagas em envio (duas abas), abandonar as duas matava um upload que ainda podia terminar,
+		 * e o confirmar dele falharia.
 		 */
-		if (vivos.length >= VAGAS_DE_CONTRACHEQUE) {
-			for (const preso of vivos.filter(d => d.situacao === SituacaoDocumento.ENVIANDO)) {
+		const sobra = vivos.length - VAGAS_DE_CONTRACHEQUE + 1
+		if (sobra > 0) {
+			// O repositório lista do mais novo para o mais antigo; o `reverse` desempata o mesmo instante.
+			const presos = vivos
+				.filter(d => d.situacao === SituacaoDocumento.ENVIANDO)
+				.reverse()
+				.sort((a, b) => a.enviadoEm.getTime() - b.enviadoEm.getTime())
+				.slice(0, sobra)
+			for (const preso of presos) {
 				preso.abandonar()
 				await this.documentos.save(preso, transaction)
 				await this.auditar(transaction, ctx, {

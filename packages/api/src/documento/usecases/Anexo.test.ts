@@ -310,6 +310,31 @@ describe('anexo de documento', () => {
 		)
 	})
 
+	/**
+	 * Review da #133: as duas vagas em envio (duas abas) e um terceiro arquivo. Liberar uma vaga
+	 * basta; abandonar as duas matava um envio que ainda podia terminar e falharia no confirmar.
+	 * Sai só o mais antigo, auditado.
+	 */
+	it('com as duas vagas em envio, um terceiro arquivo abandona só o envio mais antigo', async () => {
+		const anexar = (nomeArquivo: string) =>
+			new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+				{ negociacaoId, ...entrada(TipoDocumento.CONTRACHEQUE), nomeArquivo },
+				corretor,
+			)
+		const antigo = await anexar('janeiro.pdf')
+		const recente = await anexar('fevereiro.pdf')
+
+		const terceiro = await anexar('março.pdf')
+
+		expect((await documentos.findById(antigo.documentoId))?.situacao).toBe(SituacaoDocumento.ABANDONADO)
+		expect((await documentos.findById(recente.documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+		expect((await documentos.findById(terceiro.documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+		const abandonos = (await eventosDe('iniciar_anexo')).filter(
+			e => (e.dados as { situacao?: string }).situacao === SituacaoDocumento.ABANDONADO,
+		)
+		expect(abandonos.map(e => e.entidadeId)).toEqual([antigo.documentoId])
+	})
+
 	it('com uma vaga livre, dois envios de arquivos diferentes seguem juntos', async () => {
 		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
 		await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(

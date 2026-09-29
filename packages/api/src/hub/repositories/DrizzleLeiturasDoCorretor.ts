@@ -655,17 +655,20 @@ export async function novaNegociacao(
 		cliente: dono.nome ?? 'Cliente sem nome',
 		opcoes: rows.map(linha => {
 			/**
-			 * A unidade fala primeiro (é o que o corretor não resolve); depois o interesse: o
-			 * `IniciarNegociacao` só aceita `UNIDADE_ESCOLHIDA`, e marcar outro como escolhível
-			 * dava 409 no "Confirmar bloqueio" (anexo B, item 2).
+			 * A unidade fala primeiro (é o que o corretor não resolve); depois o crédito; depois o
+			 * interesse: o `IniciarNegociacao` só aceita `UNIDADE_ESCOLHIDA`, e marcar outro como
+			 * escolhível dava 409 no "Confirmar bloqueio" (anexo B, item 2).
+			 *
+			 * Crédito pendente é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra
+			 * (item 19). Vem depois da unidade (review da #133): a liberação não destrava a unidade
+			 * vendida ou em outra negociação, e o "Crédito não liberado" escondia o bloqueio de vez.
 			 */
-			// Crédito pendente é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra (item 19).
-			const motivo = dono.credito_pendente
-				? 'Crédito não liberado'
-				: linha.em_negociacao
-					? 'Em negociação com outro cliente'
-					: linha.estado !== 'DISPONIVEL'
-						? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+			const motivo = linha.em_negociacao
+				? 'Em negociação com outro cliente'
+				: linha.estado !== 'DISPONIVEL'
+					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+					: dono.credito_pendente
+						? 'Crédito não liberado'
 						: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
 							? 'Cliente ainda não escolheu'
 							: null

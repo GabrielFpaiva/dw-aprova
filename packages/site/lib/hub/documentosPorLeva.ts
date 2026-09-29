@@ -55,15 +55,19 @@ interface ItemComAcesso {
 
 /**
  * Os documentos de fora das vagas que a lista do corretor mostra. Com negociação aberta, o de uma
- * negociação anterior sai: a vaga vazia já pede o anexo para esta, e ele aparecia como uma segunda
- * linha "Pendente" do mesmo tipo (anexo B, item 28). O do onboarding e o da ativa ficam.
+ * negociação anterior sai quando o checklist atual tem vaga do tipo: a vaga vazia já pede o anexo
+ * para esta, e ele aparecia como uma segunda linha "Pendente" do mesmo tipo (anexo B, item 28).
+ * O de um tipo sem vaga (carteira de trabalho, imposto de renda) fica: é a única linha que o mostra
+ * (review da #133). O do onboarding e o da ativa ficam.
  */
-export function foraDasVagasVisiveis<Item extends { documento: { negociacaoId: string | null } | null }>(
-	outros: readonly Item[],
-	ativa: string | null,
-): Item[] {
+export function foraDasVagasVisiveis<
+	Item extends { tipo: string; documento: { negociacaoId: string | null } | null },
+>(outros: readonly Item[], ativa: string | null, tiposComVaga: Iterable<string>): Item[] {
 	if (!ativa) return [...outros]
-	return outros.filter(i => !i.documento?.negociacaoId || i.documento.negociacaoId === ativa)
+	const comVaga = new Set(tiposComVaga)
+	return outros.filter(
+		i => !i.documento?.negociacaoId || i.documento.negociacaoId === ativa || !comVaga.has(i.tipo),
+	)
 }
 
 /**

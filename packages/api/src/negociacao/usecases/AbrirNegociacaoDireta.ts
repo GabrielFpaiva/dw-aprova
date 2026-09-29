@@ -80,9 +80,11 @@ export class AbrirNegociacaoDireta extends Handler<
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
 			await exigirCreditoLiberado(this.jornadas, input.clienteId, tx)
 
-			const vivo = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
+			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
 				i => i.unidadeId.value === input.unidadeId,
 			)
+			// Travado antes de conferir a visita: um agendamento em outra aba espera este commit.
+			const vivo = vivoLido ? await this.interesses.findByIdTravado(vivoLido.id.value, tx) : null
 			const visita = vivo ? await this.visitas.findVivaDoInteresse(vivo.id.value, tx) : null
 			if (visita) throw new BaseError('VISITA_AGENDADA_EM_ABERTO', { visitaId: visita.id.value })
 			const interesseId =
@@ -94,7 +96,7 @@ export class AbrirNegociacaoDireta extends Handler<
 					)
 				).id
 
-			const interesse = await this.interesses.findById(interesseId, tx)
+			const interesse = vivo ?? (await this.interesses.findByIdTravado(interesseId, tx))
 			if (!interesse) throw new BaseError('INTERESSE_NAO_ENCONTRADO', { id: interesseId })
 			interesse.escolherUnidade()
 			await this.interesses.save(interesse, tx)

@@ -154,6 +154,33 @@ describe('hub · B07 nova negociação', () => {
 		}
 	})
 
+	/**
+	 * Review da #133: o bloqueio permanente da unidade fala antes do crédito. Com o crédito pendente,
+	 * a unidade vendida ou em negociação de outro cliente saía como "Crédito não liberado", e o
+	 * corretor esperaria uma liberação que não a destravaria.
+	 */
+	it('com o crédito pendente, a unidade vendida ou em outra negociação diz o motivo dela', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CPF_INFORMADO' })
+		const vendida = await unidade({ estado: 'VENDIDA' })
+		const disputada = await unidade()
+		for (const u of [vendida, disputada])
+			await criarInteresse({
+				clienteId: cliente.id,
+				unidadeId: u.id,
+				corretorId: CORRETOR_ID,
+				estado: 'UNIDADE_ESCOLHIDA',
+			})
+		const outro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Chegou antes' })
+		await criarNegociacao({ clienteId: outro.id, unidadeId: disputada.id, corretorId: OUTRO_CORRETOR })
+
+		const { opcoes } = await ler(cliente.id)
+		const motivoDe = (unidadeId: string) => opcoes.find(o => o.unidadeId === unidadeId)?.motivo
+
+		expect(motivoDe(vendida.id)).toBe('Vendida')
+		expect(motivoDe(disputada.id)).toBe('Em negociação com outro cliente')
+	})
+
 	it('interesse encerrado não é opção', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
 		await criarInteresse({

@@ -295,7 +295,11 @@ export function DocumentosConectada({
 		// O Dono vê tudo; o corretor não vê a negociação anterior repetir a vaga vazia (item 28).
 		outros: somenteLeitura
 			? leitura.dados.outros
-			: foraDasVagasVisiveis(leitura.dados.outros, negociacaoAtivaId),
+			: foraDasVagasVisiveis(
+					leitura.dados.outros,
+					negociacaoAtivaId,
+					leitura.dados.levas.flatMap(l => l.itens.map(i => i.tipo)),
+				),
 	})
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null

@@ -40,6 +40,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o comentário dizia que o aceite usava, e o aceite não usava. *#101, `AceitarConvite`.*
 - **Duas requisições iguais ao mesmo tempo.** A trava as enfileira, mas as duas executam. Veja se
   a segunda precisa ser deduplicada ou se o efeito duplo é aceitável (e diga por quê). *#101.*
+- **Etapa esperada conferida sem trava.** O `de` que recusa a aba velha só vale com a linha travada
+  até o commit: lida sem `FOR UPDATE`, as duas abas passam a checagem e a última gravação
+  sobrescreve a primeira ("escolheu a unidade" × "agendar visita"). Todo caminho que muda a etapa
+  lê pela leitura travada (`findByIdTravado`). Confira a ordem das travas: quem também escreve na
+  linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
+  ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
+  *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+- **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
+  os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
+  contracheque em `IniciarAnexo`.*
 - **Atalho que pula as regras do caminho normal.** Um usecase novo que chega ao mesmo estado por
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
@@ -63,6 +73,14 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Arraste que pula o `accept`.** `onDrop` entrega qualquer arquivo; o `accept` do `<input>` só
   filtra o seletor. Formato e tamanho se conferem no handler comum aos dois caminhos, antes da API,
   senão o `ENTRADA_INVALIDA` volta como "Tente de novo". *Varredura do corretor, área de envio da B09.*
+- **Filtro que tira mais do que a duplicata.** Esconder o que outra linha já mostra vale só para o
+  que tem essa outra linha: o documento da negociação anterior sai quando o checklist atual tem vaga
+  do tipo; carteira de trabalho e imposto de renda não têm, e sumiam da B09. *#133,
+  `foraDasVagasVisiveis`.*
+- **Motivo transitório na frente do permanente.** Com vários bloqueios, diga primeiro o que não se
+  resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
+  pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
+  `novaNegociacao`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
