@@ -1,6 +1,7 @@
 'use client'
 
 import { Calculator, UserPlus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -110,7 +111,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 					etapa: c.etapa,
 				}))}
 			/>
-			{novaSimulacao.dialogo}
+			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>
 		</EsmaeceAoRecarregar>
 	)
 }

@@ -171,3 +171,13 @@ export const Carregando = {
 		<EstadoDaTela forma={ESQUELETO_DA_TELA.B09} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
 	),
 }
+
+/**
+ * A mesma tela com o movimento ligado (supertask de 29/09, A8): a entrada do corpo, as linhas em
+ * cascata e o diálogo. Fora da régua — ela mede as stories paradas —, e com o movimento reduzido do
+ * sistema vale só o fade.
+ */
+export const ComMovimento: StoryObj<typeof DocumentosDoCliente> = {
+	args: AnexarNoModal.args,
+	parameters: { movimento: true },
+}

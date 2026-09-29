@@ -1,7 +1,9 @@
 'use client'
 
 import { Building2 } from 'lucide-react'
+import { useRef } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
@@ -39,6 +41,7 @@ interface EstoqueLido {
 export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<EstoqueLido>('/hub/admin/imoveis')
 	const andamento = useAcao()
+	const capasNaTela = useRef<ReadonlyMap<string, CapaNaTela>>(new Map())
 	const navbar = {
 		ativa: 'imoveis' as const,
 		iniciais,
@@ -56,6 +59,13 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 	const { indicadores: i, empreendimentos, bloqueadas } = leitura.dados
 	const agora = new Date()
 	const porcentagem = i.unidades ? Math.round((100 * i.disponiveis) / i.unidades) : 0
+	// A API assina as miniaturas de novo a cada leitura: sem guardar a URL, cada releitura (a volta à
+	// tela, o "Liberar") baixava e redesenhava todas, e elas piscavam (anexo B, P2 da frente A8).
+	capasNaTela.current = capasQueFicam(
+		capasNaTela.current,
+		empreendimentos.map(e => ({ empreendimentoId: e.id, url: e.capa })),
+		Date.now(),
+	)
 
 	async function liberar(id: string) {
 		await andamento.executar(id, async () => {
@@ -79,7 +89,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 					id: e.id,
 					nome: e.nome,
 					href: `/dwhub/imoveis/${e.id}`,
-					capa: e.capa,
+					capa: capasNaTela.current.get(e.id)?.url ?? e.capa,
 					unidades: e.unidades,
 					disponiveis: e.disponiveis,
 					emNegociacao: e.emNegociacao,

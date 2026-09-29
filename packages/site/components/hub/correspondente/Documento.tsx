@@ -1,8 +1,10 @@
 import { Check, Download, RotateCcw, ShieldAlert, Stamp } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
+import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
 import { ListaDados } from '../ListaDados'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
@@ -111,7 +113,7 @@ export function Documento(props: DocumentoProps) {
 					baixar={{ aoBaixar: props.aoBaixar, ocupado: props.ocupado }}
 				/>
 			</Colunas>
-			{props.download ? <DialogoDownload {...props.download} /> : null}
+			<AnimatePresence>{props.download ? <DialogoDownload {...props.download} /> : null}</AnimatePresence>
 		</TelaHub>
 	)
 }
@@ -134,8 +136,13 @@ export interface DialogoDownloadProps {
 function DialogoDownload(props: DialogoDownloadProps) {
 	const faltaDescricao = props.finalidade === 'OUTRO' && !props.descricao.trim()
 	return (
-		<div className="dwhub-fundo-escurecido">
-			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+		<FundoDoDialogo>
+			<CartaoDoDialogo
+				className="dwhub-dialogo"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="dwhub-dialogo-titulo"
+			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone">
 						<Download size={21} />
@@ -205,7 +212,7 @@ function DialogoDownload(props: DialogoDownloadProps) {
 						{props.baixando ? 'Baixando…' : 'Baixar e registrar'}
 					</Botao>
 				</footer>
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }

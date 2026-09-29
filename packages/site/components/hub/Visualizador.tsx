@@ -11,7 +11,7 @@ import {
 	ZoomIn,
 	ZoomOut,
 } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useIsPresent } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { abrirArquivo, ErroDaApi } from '@/lib/hub/api'
 import {
@@ -22,6 +22,7 @@ import {
 	girar,
 	type Visualizacao,
 } from '@/lib/hub/visualizador'
+import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
 
 /**
  * O arquivo no visualizador. Sem ele (stories, régua de fidelidade), a página é o esquema do pen —
@@ -349,15 +350,20 @@ export function DialogoDoVisualizador(props: {
 	const dialogo = useRef<HTMLDivElement>(null)
 	const fechar = useRef<HTMLButtonElement>(null)
 
+	/** Saindo (a animação de saída), já fechou: o foco volta na hora, e o Esc e o Tab são da tela. */
+	const presente = useIsPresent()
+
 	/** O foco entra no diálogo ao abrir e volta ao "Abrir" da linha ao fechar. */
 	useEffect(() => {
+		if (!presente) return
 		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
 		fechar.current?.focus()
 		return () => antes?.focus()
-	}, [])
+	}, [presente])
 
 	/** Esc fecha; Tab fica dentro do diálogo, em vez de andar pela B09 por trás do fundo. */
 	useEffect(() => {
+		if (!presente) return
 		const aoTeclar = (evento: KeyboardEvent) => {
 			if (evento.key === 'Escape') {
 				aoFechar()
@@ -383,11 +389,11 @@ export function DialogoDoVisualizador(props: {
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
-	}, [aoFechar])
+	}, [aoFechar, presente])
 
 	return (
-		<div className="dwhub-fundo-escurecido dwhub-fundo-do-visualizador">
-			<div
+		<FundoDoDialogo className="dwhub-fundo-do-visualizador">
+			<CartaoDoDialogo
 				ref={dialogo}
 				className="dwhub-dialogo dwhub-dialogo-visualizador"
 				role="dialog"
@@ -413,8 +419,8 @@ export function DialogoDoVisualizador(props: {
 					</button>
 				</header>
 				<Visualizador nomeArquivo={props.nomeArquivo} arquivo={props.arquivo} />
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }
 

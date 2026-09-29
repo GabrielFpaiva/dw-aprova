@@ -1,6 +1,6 @@
 'use client'
 
-import { motion } from 'motion/react'
+import { motion, useReducedMotionConfig } from 'motion/react'
 import { usePathname } from 'next/navigation'
 import {
 	createContext,
@@ -11,17 +11,20 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import { ENTRADA_DO_CORPO, semDeslize } from '@/lib/hub/movimento'
 import { BarraDeAtividade } from './BarraDeAtividade'
 import { CobertoContext } from './cobertura'
 import { Navbar, type NavbarProps } from './Navbar'
 import './catalogo.css'
 
-/** A entrada do corpo: um fade e um deslize curto. */
-const ENTRADA = {
-	initial: { opacity: 0, y: 8 },
-	animate: { opacity: 1, y: 0 },
-	transition: { type: 'spring', stiffness: 380, damping: 34, mass: 0.8 },
-} as const
+/**
+ * A entrada do corpo: um fade e 8 px de deslize, em 180 ms (`lib/hub/movimento.ts`). Com o movimento
+ * reduzido, só o fade: o primeiro quadro na posição do `initial` já seria um pulo de 8 px.
+ */
+function useEntrada() {
+	return useReducedMotionConfig() ? ENTRADA_SEM_DESLIZE : ENTRADA_DO_CORPO
+}
+const ENTRADA_SEM_DESLIZE = semDeslize(ENTRADA_DO_CORPO)
 
 /**
  * Onde a tela põe a navbar, quando há um `QuadroDoHub` acima dela. `undefined` é "a tela não disse";
@@ -52,6 +55,7 @@ export function QuadroDoHub({ children, coberto = false }: { children: ReactNode
 		[],
 	)
 	const navbar = navbarDoQuadro(registro, rota)
+	const entrada = useEntrada()
 	return (
 		<QuadroContext.Provider value={registrar}>
 			<CobertoContext.Provider value={coberto}>
@@ -65,7 +69,7 @@ export function QuadroDoHub({ children, coberto = false }: { children: ReactNode
 						// antes do papel, o lugar da navbar: o corpo não pula quando ela chega
 						<span className="dwhub-osso dwhub-esqueleto-navbar" aria-hidden="true" />
 					)}
-					<motion.div key={`corpo ${rota}`} className="dwhub-tela-corpo" {...ENTRADA}>
+					<motion.div key={`corpo ${rota}`} className="dwhub-tela-corpo" {...entrada}>
 						{children}
 					</motion.div>
 				</div>
@@ -135,6 +139,7 @@ export function TelaHub({ navbar, children }: { navbar: NavbarProps; children: R
 	const noQuadro = useNoQuadro()
 	useNavbarNoQuadro(navbar)
 	const recarregando = useContext(RecarregandoContext)
+	const entrada = useEntrada()
 	const conteudo = (
 		<div className="dwhub-tela-conteudo" data-recarregando={recarregando || undefined}>
 			{children}
@@ -145,7 +150,7 @@ export function TelaHub({ navbar, children }: { navbar: NavbarProps; children: R
 		<div className="dwhub-tela">
 			<BarraDeAtividade />
 			<Navbar {...navbar} />
-			<motion.div className="dwhub-tela-corpo" {...ENTRADA}>
+			<motion.div className="dwhub-tela-corpo" {...entrada}>
 				{conteudo}
 			</motion.div>
 		</div>

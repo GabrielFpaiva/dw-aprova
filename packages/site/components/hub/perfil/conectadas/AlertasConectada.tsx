@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ALERTAS, TIPOS_DA_G04, type TipoDaG04 } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -33,11 +33,17 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 
-	/** O rascunho recomeça só quando chega uma leitura nova — não a cada render, que apagaria o que o usuário mudou. */
+	/**
+	 * O rascunho recomeça só quando chega uma leitura nova — não a cada render, que apagaria o que o
+	 * usuário mudou. Na renderização, e não num efeito, que piscava um quadro de esqueleto com a
+	 * leitura já no cache (anexo B, P2 da frente A8).
+	 */
 	const lidas = leitura.estado === 'pronta' ? leitura.dados : null
-	useEffect(() => {
-		if (lidas) setRascunho(lidas)
-	}, [lidas])
+	const [semeadoCom, setSemeadoCom] = useState<Preferencias | null>(null)
+	if (lidas && lidas !== semeadoCom) {
+		setSemeadoCom(lidas)
+		setRascunho(lidas)
+	}
 
 	const navbar = {
 		ativa: 'visao-geral' as const,

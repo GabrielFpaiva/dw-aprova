@@ -1,4 +1,5 @@
 import { CircleX } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -69,7 +70,7 @@ export function Negociacao(props: NegociacaoProps) {
 					<LinhaDoTempo passos={props.etapas} />
 				</Painel>
 			</Colunas>
-			{props.sobreposicao}
+			<AnimatePresence>{props.sobreposicao}</AnimatePresence>
 		</TelaHub>
 	)
 }

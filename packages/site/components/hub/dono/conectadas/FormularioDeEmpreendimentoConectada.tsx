@@ -1,7 +1,7 @@
 'use client'
 
 import { Building2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
 import {
@@ -212,10 +212,10 @@ export function EditarEmpreendimentoConectada({
 		`/empreendimentos-admin/${empreendimentoId}`,
 	)
 	// O formulário nasce com o que foi lido; recarregar a leitura não apaga o que se está digitando.
+	// Semeado na renderização, e não num efeito: com a leitura no cache, o efeito deixava um quadro de
+	// esqueleto entre a tela lida e o formulário, que piscava (anexo B, P2 da frente A8).
 	const [lido, setLido] = useState<EmpreendimentoLido>()
-	useEffect(() => {
-		if (leitura.estado === 'pronta' && !lido) setLido(leitura.dados.empreendimento)
-	}, [leitura, lido])
+	if (leitura.estado === 'pronta' && !lido) setLido(leitura.dados.empreendimento)
 
 	if (!lido) {
 		const navbar = {

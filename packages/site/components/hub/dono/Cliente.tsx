@@ -5,6 +5,7 @@ import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
+import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { ListaPessoas, type PessoaResponsavel } from '../ListaPessoas'
@@ -130,75 +131,82 @@ export function Cliente(props: ClienteProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaCliente)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
 			/>
-			{props.abaAtiva === 'RESUMO' ? (
-				<Colunas
-					lateral={
-						<>
-							{props.proximoPasso ? (
-								<Painel titulo="Próximo passo" subtitulo={props.proximoPasso.titulo}>
-									<div className="dwhub-pendencia">
-										{props.proximoPasso.carregando ? (
-											<div role="status" className="dwhub-esqueleto-cabecalho">
-												<span className="dwhub-sr">Carregando o próximo passo…</span>
-												<span className="dwhub-osso" style={{ width: '80%', height: 14 }} />
-												<span className="dwhub-osso" style={{ width: '55%', height: 14 }} />
-												<span className="dwhub-osso" style={{ width: 180, height: 48 }} />
+			<EntraAoTrocar chave={props.abaAtiva}>
+				{props.abaAtiva === 'RESUMO' ? (
+					<Colunas
+						lateral={
+							<>
+								{props.proximoPasso ? (
+									<EntraAoTrocar chave={props.proximoPasso.titulo}>
+										<Painel titulo="Próximo passo" subtitulo={props.proximoPasso.titulo}>
+											<div className="dwhub-pendencia">
+												{props.proximoPasso.carregando ? (
+													<div role="status" className="dwhub-esqueleto-cabecalho">
+														<span className="dwhub-sr">Carregando o próximo passo…</span>
+														<span className="dwhub-osso" style={{ width: '80%', height: 14 }} />
+														<span className="dwhub-osso" style={{ width: '55%', height: 14 }} />
+														<span className="dwhub-osso" style={{ width: 180, height: 48 }} />
+													</div>
+												) : (
+													<p>{props.proximoPasso.detalhe}</p>
+												)}
+												{props.proximoPasso.botao ? (
+													<Botao
+														variante="primario"
+														icone={props.proximoPasso.botao.icone}
+														carregando={props.proximoPasso.botao.ocupado}
+														aoClicar={props.proximoPasso.botao.aoClicar}
+													>
+														{props.proximoPasso.botao.rotulo}
+													</Botao>
+												) : null}
+												{props.proximoPasso.erro ? (
+													<p className="dwhub-erro" role="alert">
+														{props.proximoPasso.erro}
+													</p>
+												) : null}
 											</div>
-										) : (
-											<p>{props.proximoPasso.detalhe}</p>
-										)}
-										{props.proximoPasso.botao ? (
-											<Botao
-												variante="primario"
-												icone={props.proximoPasso.botao.icone}
-												carregando={props.proximoPasso.botao.ocupado}
-												aoClicar={props.proximoPasso.botao.aoClicar}
-											>
-												{props.proximoPasso.botao.rotulo}
-											</Botao>
+										</Painel>
+									</EntraAoTrocar>
+								) : (
+									<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
+										<ListaPessoas
+											pessoas={props.responsaveis}
+											trocavel={!props.doCorretor && !props.doDono}
+										/>
+									</Painel>
+								)}
+								{props.unidade ? (
+									<Painel
+										titulo={props.unidade.titulo ?? 'Unidade em negociação'}
+										acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+									>
+										<ListaDados dados={props.unidade.dados} />
+										{registrarInteresse ? (
+											<div className="dwhub-pendencia" data-continua>
+												{registrarInteresse}
+											</div>
 										) : null}
-										{props.proximoPasso.erro ? (
-											<p className="dwhub-erro" role="alert">
-												{props.proximoPasso.erro}
-											</p>
-										) : null}
-									</div>
-								</Painel>
-							) : (
-								<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
-									<ListaPessoas pessoas={props.responsaveis} trocavel={!props.doCorretor && !props.doDono} />
-								</Painel>
-							)}
-							{props.unidade ? (
-								<Painel
-									titulo={props.unidade.titulo ?? 'Unidade em negociação'}
-									acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
-								>
-									<ListaDados dados={props.unidade.dados} />
-									{registrarInteresse ? (
-										<div className="dwhub-pendencia" data-continua>
+									</Painel>
+								) : registrarInteresse ? (
+									<Painel titulo="Unidade de interesse">
+										<div className="dwhub-pendencia">
+											<p>O cliente ainda não tem unidade em vista.</p>
 											{registrarInteresse}
 										</div>
-									) : null}
-								</Painel>
-							) : registrarInteresse ? (
-								<Painel titulo="Unidade de interesse">
-									<div className="dwhub-pendencia">
-										<p>O cliente ainda não tem unidade em vista.</p>
-										{registrarInteresse}
-									</div>
-								</Painel>
-							) : null}
-						</>
-					}
-				>
-					<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
-						<LinhaDoTempo passos={props.jornada} />
-					</Painel>
-				</Colunas>
-			) : (
-				props.conteudoDaAba
-			)}
+									</Painel>
+								) : null}
+							</>
+						}
+					>
+						<Painel titulo="Jornada" subtitulo="Uma linha do tempo só, do primeiro contato à entrega">
+							<LinhaDoTempo passos={props.jornada} />
+						</Painel>
+					</Colunas>
+				) : (
+					props.conteudoDaAba
+				)}
+			</EntraAoTrocar>
 		</TelaHub>
 	)
 }

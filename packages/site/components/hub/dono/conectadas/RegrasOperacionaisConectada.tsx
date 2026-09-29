@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora } from '@/lib/hub/formatar'
@@ -72,13 +72,12 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 	const [precisaRecarregar, setPrecisaRecarregar] = useState(false)
 
 	// A leitura só semeia o formulário uma vez: depois, quem manda é o que a pessoa digita e o que o
-	// Salvar devolve — uma releitura não pode apagar o que ainda não foi salvo.
-	useEffect(() => {
-		if (leitura.estado === 'pronta' && !lidas) {
-			setLidas(leitura.dados)
-			setValores(comoTexto(leitura.dados))
-		}
-	}, [leitura, lidas])
+	// Salvar devolve — uma releitura não pode apagar o que ainda não foi salvo. Na renderização, e não
+	// num efeito, que piscava um quadro de esqueleto com a leitura já no cache (anexo B, A8).
+	if (leitura.estado === 'pronta' && !lidas) {
+		setLidas(leitura.dados)
+		setValores(comoTexto(leitura.dados))
+	}
 
 	if (!lidas || !valores) {
 		return (

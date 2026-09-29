@@ -24,3 +24,20 @@ export function capaQueFica(
 		agora - anterior.desde <= VALIDADE_DA_CAPA_MS
 	return fica ? anterior : { ...lida, desde: agora }
 }
+
+/**
+ * As capas de uma lista (as miniaturas da A09), uma por empreendimento, pela mesma regra da
+ * `capaQueFica`. O empreendimento que saiu da lista sai do mapa.
+ */
+export function capasQueFicam(
+	anteriores: ReadonlyMap<string, CapaNaTela>,
+	lidas: readonly { empreendimentoId: string; url: string | null }[],
+	agora: number,
+): Map<string, CapaNaTela> {
+	return new Map(
+		lidas.map(lida => [
+			lida.empreendimentoId,
+			capaQueFica(anteriores.get(lida.empreendimentoId) ?? null, lida, agora),
+		]),
+	)
+}

@@ -1,10 +1,12 @@
 import { KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
@@ -161,7 +163,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 					}))}
 				/>
 			</Painel>
-			{props.liberacao ? <Liberacao {...props.liberacao} /> : null}
+			<AnimatePresence>{props.liberacao ? <Liberacao {...props.liberacao} /> : null}</AnimatePresence>
 		</TelaHub>
 	)
 }
@@ -188,8 +190,13 @@ export interface LiberacaoProps {
 export function Liberacao(props: LiberacaoProps) {
 	const faltaMotivo = !props.motivo.trim()
 	return (
-		<div className="dwhub-fundo-escurecido" data-topo="195">
-			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+		<FundoDoDialogo topo="195">
+			<CartaoDoDialogo
+				className="dwhub-dialogo"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="dwhub-dialogo-titulo"
+			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom="warn">
 						<KeyRound size={21} />
@@ -224,7 +231,7 @@ export function Liberacao(props: LiberacaoProps) {
 						{props.liberando ? 'Liberando…' : 'Liberar continuação'}
 					</Botao>
 				</footer>
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }

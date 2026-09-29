@@ -1,7 +1,7 @@
 import { TriangleAlert, UserRoundCheck, UserRoundX } from 'lucide-react'
 import { Botao } from '../Botao'
 import { CampoDeEscolha } from '../CampoDeEscolha'
-import { Dialogo } from '../Dialogo'
+import { CartaoDoDialogo, Dialogo, FundoDoDialogo } from '../Dialogo'
 
 export interface DesativarCorretorProps {
 	nome: string
@@ -49,8 +49,13 @@ const TEXTO = {
 export function DesativarCorretor(props: DesativarCorretorProps) {
 	const t = props.doCorrespondente ? TEXTO.CORRESPONDENTE : TEXTO.CORRETOR
 	return (
-		<div className="dwhub-fundo-escurecido" data-topo={235}>
-			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+		<FundoDoDialogo topo={235}>
+			<CartaoDoDialogo
+				className="dwhub-dialogo"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="dwhub-dialogo-titulo"
+			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom="danger">
 						<UserRoundX size={21} />
@@ -94,8 +99,8 @@ export function DesativarCorretor(props: DesativarCorretorProps) {
 						{props.enviando ? 'Enviando…' : 'Desativar e transferir'}
 					</Botao>
 				</footer>
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }
 

@@ -1,4 +1,5 @@
 import { AlarmClock, CircleCheck, Funnel, Inbox, Plus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
@@ -157,7 +158,7 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 					}))}
 				/>
 			</Painel>
-			{props.dialogo}
+			<AnimatePresence>{props.dialogo}</AnimatePresence>
 		</TelaHub>
 	)
 }
