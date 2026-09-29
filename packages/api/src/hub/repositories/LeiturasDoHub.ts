@@ -373,7 +373,8 @@ export interface ItemDaFilaDoCorretor {
 }
 
 export interface VisaoGeralDoCorretorLida {
-	clientes: { total: number; novosNoMes: number }
+	/** `novosNoPeriodo`: os que entraram nos últimos `dias` do seletor da B01. */
+	clientes: { total: number; novosNoPeriodo: number }
 	negociacoes: { ativas: number; aguardandoCaixa: number }
 	/** `total` é a fila inteira; `fila` traz só as primeiras. */
 	precisaDeVoce: { total: number; vencendoHoje: number }
@@ -913,7 +914,11 @@ export abstract class LeiturasDoHub {
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
-	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
+	abstract visaoGeralDoCorretor(
+		agora: Date,
+		corretorId: string,
+		dias?: number,
+	): Promise<VisaoGeralDoCorretorLida>
 	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
 	/** `busca`: trecho do nome ou dígitos do CPF, filtrados no servidor (anexo B, item 33). */
 	abstract carteiraDoCorretor(

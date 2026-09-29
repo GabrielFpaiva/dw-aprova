@@ -914,8 +914,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async visaoGeralDoCorretor(agora: Date, corretorId: string) {
-		return doCorretor.visaoGeralDoCorretor(agora, corretorId)
+	async visaoGeralDoCorretor(agora: Date, corretorId: string, dias?: number) {
+		return doCorretor.visaoGeralDoCorretor(agora, corretorId, dias)
 	}
 
 	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {

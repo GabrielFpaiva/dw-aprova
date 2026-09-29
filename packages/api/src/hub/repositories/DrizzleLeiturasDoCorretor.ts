@@ -2,7 +2,7 @@ import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
-import { mascararCpf, mesCivil } from '@hub/objects'
+import { mascararCpf } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
@@ -236,19 +236,20 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 export async function visaoGeralDoCorretor(
 	agora: Date,
 	corretorId: string,
+	dias = 30,
 ): Promise<VisaoGeralDoCorretorLida> {
-	const { inicio } = mesCivil(agora)
+	const inicio = new Date(agora.getTime() - dias * DIA_MS)
 	const [contagens] = (
 		await db.execute<{
 			clientes: number
-			novos_no_mes: number
+			novos_no_periodo: number
 			negociacoes_ativas: number
 			aguardando_caixa: number
 		}>(sql`
 			select
 				(select count(*) from cliente where corretor_id = ${corretorId}) as clientes,
 				(select count(*) from cliente
-					where corretor_id = ${corretorId} and created_at >= ${inicio.toISOString()}) as novos_no_mes,
+					where corretor_id = ${corretorId} and created_at >= ${inicio.toISOString()}) as novos_no_periodo,
 				(select count(*) from negociacao
 					where corretor_id = ${corretorId} and etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')) as negociacoes_ativas,
 				(select count(*) from negociacao n join processo_caixa p on p.negociacao_id = n.id
@@ -264,7 +265,7 @@ export async function visaoGeralDoCorretor(
 	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS)
 
 	return {
-		clientes: { total: Number(contagens?.clientes ?? 0), novosNoMes: Number(contagens?.novos_no_mes ?? 0) },
+		clientes: { total: Number(contagens?.clientes ?? 0), novosNoPeriodo: Number(contagens?.novos_no_periodo ?? 0) },
 		negociacoes: {
 			ativas: Number(contagens?.negociacoes_ativas ?? 0),
 			aguardandoCaixa: Number(contagens?.aguardando_caixa ?? 0),
