@@ -36,7 +36,7 @@ export type ProximoPasso =
 
 /**
  * O próximo passo do corretor com este cliente (teste de 28/09): a B16 mostra ele no cabeçalho,
- * no botão verde e no card do resumo, no lugar do "Abrir negociação" e do "Quem cuida".
+ * no botão verde e no card do resumo, no lugar do "Iniciar negociação" e do "Quem cuida".
  *
  * A ordem é a de urgência: a correção que o correspondente pediu trava o processo; depois o que
  * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato,
@@ -61,7 +61,9 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 	// Documento devolvido pelo correspondente no meio do financiamento: a API diz que falta, e o
 	// corretor precisa reanexar em vez de esperar (review do Codex na #109).
 	// Com a simulação já pronta, o card avisa que ela chegou (teste de 28/09).
-	if (financiamento && leitura.documentacaoQueFalta.length > 0)
+	// Só antes do contrato: depois dele o processo em conformidade segue na leitura (decisões da
+	// supertask de 29/09, item 4), e documento nenhum destrava mais nada.
+	if (antesDoContrato && financiamento && leitura.documentacaoQueFalta.length > 0)
 		return {
 			tipo: 'ANEXAR_DOCUMENTOS',
 			faltam: leitura.documentacaoQueFalta,
@@ -69,7 +71,8 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 		}
 	// A devolução da segunda leva não entra no que falta, e o card ficava em "Com o correspondente"
 	// (anexo B, item 30): com o processo aberto, a pendência também é passo do corretor.
-	if (financiamento && leitura.pendencia) return { tipo: 'REANEXAR', texto: leitura.pendencia.texto }
+	if (antesDoContrato && financiamento && leitura.pendencia)
+		return { tipo: 'REANEXAR', texto: leitura.pendencia.texto }
 	const acoes = acoesDaNegociacao(leitura)
 	if (acoes.sinalizarDocumentacao !== 'oculto')
 		return leitura.documentacaoQueFalta.length > 0

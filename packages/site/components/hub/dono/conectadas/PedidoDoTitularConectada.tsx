@@ -4,7 +4,7 @@ import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldChe
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { data, diaMes, iniciais } from '@/lib/hub/formatar'
+import { data, diaMes, iniciais, listaPorExtenso } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { ItemDoHistorico } from '../../Historico'
 import type { TomSelo } from '../../Selo'
@@ -30,6 +30,7 @@ import {
 import { type AcaoDoPedido, PedidoDoTitular } from '../PedidoDoTitular'
 import {
 	CANAL_DO_PEDIDO,
+	ENTREGA_DA_RESPOSTA,
 	type EstadoDoPedido,
 	MEIO_DE_CONFIRMACAO,
 	TIPO_DO_PEDIDO,
@@ -157,6 +158,8 @@ function situacaoDoTitular(
 const ERRO: Record<string, string> = {
 	PEDIDO_EM_ESTADO_INVALIDO: 'O pedido mudou enquanto você estava aqui. Recarregue a página.',
 	RESPOSTA_SEM_CANAL: 'O titular não tem e-mail: escolha por onde a resposta foi entregue.',
+	RESPOSTA_SEM_NOME_DO_BANCO:
+		'Troque "[nome do banco]" pelo banco que analisa o crédito deste titular antes de enviar.',
 	CORRECAO_SEM_CAMPOS: 'Nada mudou: altere pelo menos um campo antes de salvar.',
 	CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO: 'Só pedido de correção altera o cadastro.',
 	RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO:
@@ -174,7 +177,8 @@ const LINKS_ANTIGOS_VALENDO = 'Os links antigos podem continuar válidos até a 
 
 const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não respondeu. Tente reenviar o link.'
 
-const mensagem = (falha: unknown) =>
+/** O erro de uma ação da A16 como a tela o diz. */
+export const mensagemDoErroDoPedido = (falha: unknown) =>
 	(falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
 	'Não foi possível concluir. Tente de novo.'
 
@@ -194,7 +198,7 @@ function quemSeraAvisado(s: DetalheLido['titular']['situacao']): string {
 		s.corretor ? `${s.corretor} (corretor)` : null,
 	].filter((p): p is string => p !== null)
 	if (pessoas.length === 0) return 'O Dono será avisado: há negociação ativa. O aviso fica no histórico.'
-	const lista = pessoas.join(' e ')
+	const lista = listaPorExtenso(pessoas)
 	return `${lista} ${pessoas.length > 1 ? 'serão avisados' : 'será avisado'}: há negociação ativa. O aviso fica no histórico.`
 }
 
@@ -315,8 +319,7 @@ function quemFoiAvisado(dados: Record<string, unknown>): string {
 	const papeis = [
 		...new Set(((dados.avisados as { papel: string }[]) ?? []).map(a => PAPEL_AVISADO[a.papel] ?? a.papel)),
 	]
-	const lista =
-		papeis.length > 1 ? `${papeis.slice(0, -1).join(', ')} e ${papeis.at(-1)}` : (papeis[0] ?? 'ninguém')
+	const lista = listaPorExtenso(papeis) || 'ninguém'
 	const frase = lista.charAt(0).toUpperCase() + lista.slice(1)
 	return `${frase} ${papeis.length > 1 ? 'avisados' : 'avisado'}`
 }
@@ -499,7 +502,7 @@ export function PedidoDoTitularConectada({
 			setCorrecao(null)
 			return resposta
 		} catch (falha) {
-			setErro(mensagem(falha))
+			setErro(mensagemDoErroDoPedido(falha))
 			return undefined
 		} finally {
 			emVoo.current = false
@@ -578,8 +581,8 @@ export function PedidoDoTitularConectada({
 			// do navegador sobre a área de transferência.
 			.catch(falha =>
 				links.then(
-					() => setErro(mensagem(falha)),
-					daApi => setErro(mensagem(daApi)),
+					() => setErro(mensagemDoErroDoPedido(falha)),
+					daApi => setErro(mensagemDoErroDoPedido(daApi)),
 				),
 			)
 			.finally(() => setEnviando(false))
@@ -604,7 +607,7 @@ export function PedidoDoTitularConectada({
 		p.estado === 'RESPONDIDO' || p.estado === 'RECUSADO' ? (
 			<RespostaEnviada
 				subtitulo={`Anexada ao pedido em ${p.encerradoEm ? diaMes(new Date(p.encerradoEm)) : ''} · ${
-					p.respostaCanal ? `entregue por ${p.respostaCanal.toLowerCase()}` : `para ${d.titular.email ?? ''}`
+					p.respostaCanal ? ENTREGA_DA_RESPOSTA[p.respostaCanal] : `para ${d.titular.email ?? ''}`
 				}`}
 				texto={ultimaResposta?.texto ?? ''}
 				falhou={p.respostaEmail === 'FALHOU'}

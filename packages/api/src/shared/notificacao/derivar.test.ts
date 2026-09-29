@@ -112,7 +112,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA']])
-			expect(linhas[0]?.titulo).toBe('Solicitação administrativa')
+			expect(linhas[0]?.titulo).toBe('Solicitação ao Dono')
 			expect(linhas[0]?.descricao).toBe('Corretor de Teste pediu cancelamento para Thiago Souza')
 			expect(linhas[0]?.clienteId).toBe(CLIENTE_ID)
 			expect(pendentes).toEqual([linhas[0]?.id as string])
@@ -612,7 +612,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
 				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
 			])
-			expect(linhas[0]?.titulo).toBe('Correção de documento pedida')
+			expect(linhas[0]?.titulo).toBe('Correção de documento solicitada')
 			expect(linhas[0]?.descricao).toBe(
 				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
 			)

@@ -12,7 +12,7 @@ import type { PedidoDoTitular } from '@titular/entities'
 import { CanalResposta, EnvioResposta, EstadoPedido, TipoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { MontadorDaCopia, RespostaAoTitular } from '@titular/objects'
+import { faltaNomearOBanco, MontadorDaCopia, RespostaAoTitular } from '@titular/objects'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeiturasDaCopia, PedidoDoTitularRepository } from '@titular/repositories'
@@ -71,6 +71,10 @@ export class ResponderPedido extends Handler<
 	private readonly oficina: OficinaDaCopia
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		// A sugestão de "com quem compartilhamos" chega com o lugar do banco em aberto (decisão 12).
+		if (faltaNomearOBanco(input.texto)) {
+			throw new BaseError<ApplicationErrors>('RESPOSTA_SEM_NOME_DO_BANCO', { id: input.id })
+		}
 		const usuario = ctx.usuario as AuthenticatedUser
 		const agora = new Date()
 

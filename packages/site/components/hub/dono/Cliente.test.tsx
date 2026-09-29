@@ -24,7 +24,7 @@ describe('hub · B16 cliente do corretor', () => {
 		const html = renderToStaticMarkup(<Cliente {...props} />)
 		// uma no subtítulo do card, uma no botão dele
 		expect(vezes(html, 'Anexar documentos')).toBe(2)
-		expect(html).not.toContain('Abrir negociação')
+		expect(html).not.toContain('Iniciar negociação')
 	})
 
 	/** Task 17 (B14): a entrada fixa para registrar interesse fica no painel da unidade, no Resumo. */
@@ -32,7 +32,7 @@ describe('hub · B16 cliente do corretor', () => {
 		const base = {
 			...(Padrao.args as ComponentProps<typeof Cliente>),
 			doCorretor: true,
-			proximoPasso: { titulo: 'Abrir a negociação', detalhe: 'Escolha a unidade.' },
+			proximoPasso: { titulo: 'Iniciar a negociação', detalhe: 'Escolha a unidade.' },
 		}
 
 		it('sem unidade em vista, o painel da unidade aparece só com o botão', () => {

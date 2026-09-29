@@ -122,7 +122,7 @@ export function Cliente(props: ClienteProps) {
 						dica={props.aoAbrirNegociacao ? undefined : 'O cliente já tem negociação aberta'}
 						aoClicar={props.aoAbrirNegociacao}
 					>
-						Abrir negociação
+						Iniciar negociação
 					</Botao>
 				)}
 			</CabecalhoEntidade>

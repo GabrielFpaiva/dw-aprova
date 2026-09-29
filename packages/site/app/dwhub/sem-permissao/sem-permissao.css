@@ -99,27 +99,6 @@
 	cursor: pointer;
 }
 
-.sp-botao-secundario {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--espaco-2);
-	height: 52px;
-	border: 1px solid #d7dce5; /* $border */
-	border-radius: 14px;
-	background: #ffffff; /* $surface */
-	color: #16203a; /* $text-primary */
-	font-size: var(--texto-4);
-	font-weight: 700;
-	font-family: inherit;
-	text-decoration: none;
-	cursor: pointer;
-}
-
-.sp-botao-secundario svg {
-	color: #5c6679; /* $text-secondary */
-}
-
 .sp-carregando {
 	color: #5c6679;
 	font-size: var(--texto-4);

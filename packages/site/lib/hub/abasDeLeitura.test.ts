@@ -21,7 +21,7 @@ describe('hub · abas Interesses, Visitas e Histórico: o que a API manda vira a
 			id: 'i1',
 			unidade: 'Reserva do Vale · T2 · 704',
 			detalhe: '78 m² · R$ 342.000',
-			situacao: { rotulo: 'Visita marcada', tom: 'info' },
+			situacao: { rotulo: 'Visita agendada', tom: 'info' },
 			desde: '12/08/2026',
 			corretor: '—',
 		})

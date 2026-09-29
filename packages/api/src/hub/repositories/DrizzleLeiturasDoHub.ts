@@ -676,8 +676,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async estoque(agora: Date): Promise<EstoqueLido> {
+	async estoque(agora: Date, soPublicados = false): Promise<EstoqueLido> {
 		const mes = mesCivil(agora)
+		// O corretor só vê o que está à venda: o pré-lançamento some dos cartões e dos números.
+		const visivel = soPublicados ? sql`e.publicado` : sql`true`
 		const empreendimentos = (
 			await db.execute<EstoqueLido['empreendimentos'][number]>(sql`
 				select e.id, e.nome, e.publicado, e.galeria,
@@ -688,13 +690,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					count(u.id) filter (where u.estado = 'VENDIDA')::int as vendidas,
 					count(u.id) filter (where u.estado = 'BLOQUEADA')::int as bloqueadas
 				from empreendimento e left join unidade u on u.empreendimento_id = e.id
+				where ${visivel}
 				group by e.id order by e.nome
 			`)
 		).rows
 		const [vendidasNoMes] = (
 			await db.execute<{ total: number }>(sql`
-				select count(distinct unidade_id)::int as total from unidade_historico
-				where para = 'VENDIDA' and criado_em >= ${mes.inicio} and criado_em < ${mes.fim}
+				select count(distinct h.unidade_id)::int as total from unidade_historico h
+					join unidade u on u.id = h.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				where h.para = 'VENDIDA' and h.criado_em >= ${mes.inicio} and h.criado_em < ${mes.fim} and ${visivel}
 			`)
 		).rows
 		const bloqueadas = (
@@ -705,7 +709,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 						u.updated_at
 					) as desde
 				from unidade u join empreendimento e on e.id = u.empreendimento_id
-				where u.estado = 'BLOQUEADA'
+				where u.estado = 'BLOQUEADA' and ${visivel}
 				order by desde
 			`)
 		).rows
@@ -786,7 +790,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			),
 			pessoas as (
 				select u.id, u.nome, u.email, u.papel::text as papel, u.ativo, carga.carga,
-					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultimo_acesso
+					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
 			)
 		`
@@ -827,7 +831,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				papel: string
 				ativo: boolean
 				carga: number | null
-				ultimo_acesso: string | Date | null
+				ultima_atividade: string | Date | null
 			}>(sql`
 				${PESSOAS}
 				select * from pessoas ${aba ? sql`where ${filtro[aba]}` : sql``} order by nome
@@ -854,7 +858,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					email: l.email,
 					papel: l.papel,
 					carga: l.carga ?? null,
-					ultimoAcessoEm: data(l.ultimo_acesso),
+					ultimaAtividadeEm: data(l.ultima_atividade),
 					situacao: (!l.ativo
 						? 'DESATIVADO'
 						: sobrecarregado
@@ -873,7 +877,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				email: c.email,
 				papel: c.papel,
 				carga: null,
-				ultimoAcessoEm: null,
+				ultimaAtividadeEm: null,
 				situacao: 'CONVITE_PENDENTE' as const,
 				acoes: ['REENVIAR_CONVITE' as const],
 			})),

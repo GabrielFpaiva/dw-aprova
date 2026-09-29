@@ -6,7 +6,7 @@
 /**
  * O único estado de interesse que o `IniciarNegociacao` aceita (os outros dão
  * `INTERESSE_NAO_ESTA_PRONTO`): o mesmo que liga o "Iniciar negociação" da B05. Iniciar antes da
- * escolha é o "Abrir negociação" do detalhe do cliente (B16), pela B10 em modo de escolha.
+ * escolha é o "Iniciar negociação" do detalhe do cliente (B16), pela B10 em modo de escolha.
  */
 const PRONTO = 'UNIDADE_ESCOLHIDA'
 

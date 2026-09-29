@@ -1,5 +1,5 @@
 import type { InteresseNaAba, VisitaNaAba } from '@/components/hub/AbasDeLeitura'
-import { SITUACAO_DO_INTERESSE, type SituacaoDoInteresse } from '@/components/hub/corretor/Interesses'
+import { type EstadoDoInteresse, ETAPA_DO_INTERESSE } from '@/components/hub/etapas'
 import type { EventoAuditado } from '@/components/hub/ListaDeEventos'
 import type { TomSelo } from '@/components/hub/Selo'
 import { data, diaMes, dinheiro, hora } from './formatar'
@@ -10,13 +10,7 @@ import { alvoDoEvento, autorDoEvento, leituraDaAcao } from './leituraDaAuditoria
  * manda (`InteressesDoCliente`, `VisitasOutputSchema`, `HistoricoOutputSchema`) e como vira linha.
  */
 
-export type EstadoDoInteresse =
-	| 'RECEBIDO'
-	| 'CONTATO_REALIZADO'
-	| 'VISITA_AGENDADA'
-	| 'UNIDADE_ESCOLHIDA'
-	| 'CONVERTIDO'
-	| 'NAO_SELECIONADO'
+export type { EstadoDoInteresse }
 
 export interface InteresseLido {
 	id: string
@@ -59,19 +53,6 @@ export interface HistoricoLido {
 	eventos: EventoLido[]
 }
 
-/**
- * A situação do interesse com os rótulos da B05. Lá a visita viva decide a linha; aqui, só leitura,
- * vale o estado do interesse — `VISITA_AGENDADA` é "Visita marcada".
- */
-const SITUACAO: Record<EstadoDoInteresse, SituacaoDoInteresse> = {
-	RECEBIDO: 'AGUARDANDO_CONTATO',
-	CONTATO_REALIZADO: 'CONTATO_FEITO',
-	VISITA_AGENDADA: 'VISITA_MARCADA',
-	UNIDADE_ESCOLHIDA: 'CLIENTE_ESCOLHEU',
-	CONVERTIDO: 'CONVERTIDO',
-	NAO_SELECIONADO: 'NAO_SELECIONADO',
-}
-
 const SITUACAO_DA_VISITA: Record<VisitaLida['estado'], { rotulo: string; tom: TomSelo }> = {
 	AGENDADA: { rotulo: 'Agendada', tom: 'info' },
 	REALIZADA: { rotulo: 'Realizada', tom: 'green' },
@@ -84,7 +65,8 @@ export function interesseNaAba(lido: InteresseLido): InteresseNaAba {
 		id: lido.id,
 		unidade: lido.unidade,
 		detalhe: `${Number(lido.metragem)} m² · ${dinheiro(lido.valor)}`,
-		situacao: SITUACAO_DO_INTERESSE[SITUACAO[lido.estado]],
+		// Na B05 a visita viva decide a linha; aqui, só leitura, vale o estado do interesse.
+		situacao: ETAPA_DO_INTERESSE[lido.estado],
 		desde: data(lido.desdeEm),
 		corretor: lido.corretor ?? '—',
 	}

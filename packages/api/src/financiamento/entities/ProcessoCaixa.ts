@@ -25,6 +25,14 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 	CANCELADO: [],
 }
 
+/**
+ * Simulação nova só antes do aceite: é onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`,
+ * na leitura do correspondente). Depois dele o cliente assina em cima da simulação aceita, e uma
+ * nova mudaria os números sem outro aceite. Refazer depois do aceite pede voltar à simulação, uma
+ * transição que não existe (decisões da supertask de 29/09, item 1).
+ */
+const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<E> = new Set([E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO])
+
 /** A conformidade só se registra depois do envio, com o processo em análise (ou já inconforme). */
 const ETAPAS_QUE_RECEBEM_RETORNO: ReadonlySet<E> = new Set([E.EM_ANALISE, E.INCONFORME])
 
@@ -69,6 +77,9 @@ export class ProcessoCaixa extends AggregateRoot {
 	get estaVivo() {
 		return !ETAPAS_ENCERRADAS_PROCESSO.has(this.etapa)
 	}
+	get aceitaSimulacao() {
+		return ETAPAS_QUE_ACEITAM_SIMULACAO.has(this.etapa)
+	}
 	toProps(): ProcessoCaixaProps {
 		return structuredClone(this.props)
 	}
@@ -83,7 +94,7 @@ export class ProcessoCaixa extends AggregateRoot {
 		if (!this.estaVivo) this.props.encerradoEm = this.props.atualizadoEm
 	}
 	registrarSimulacao(): void {
-		if (!this.estaVivo) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA')
+		if (!this.aceitaSimulacao) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
 		if (this.etapa === E.DOCUMENTOS_RECEBIDOS) this.avancar(E.SIMULACAO)
 		else this.atualizar()
 	}

@@ -57,6 +57,13 @@ export const CANAL_DA_RESPOSTA = {
 	PRESENCIAL: 'Presencial',
 } as const
 
+/** Como a resposta chegou ao titular sem e-mail, no subtítulo da A16 ("entregue por WhatsApp"). */
+export const ENTREGA_DA_RESPOSTA: Record<keyof typeof CANAL_DA_RESPOSTA, string> = {
+	WHATSAPP: 'entregue por WhatsApp',
+	TELEFONE: 'entregue por telefone',
+	PRESENCIAL: 'entregue pessoalmente',
+}
+
 /**
  * Quem registra e atende pedido do titular — o `QUEM_ATENDE_O_TITULAR` da API
  * (`packages/api/src/titular/papeis.ts`): o Dono.

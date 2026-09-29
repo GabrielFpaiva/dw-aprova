@@ -31,7 +31,7 @@ function linkDoConvite(token: string, email: string, nome: string): string {
 export function corpoDoConvite(nome: string, token: string, email: string, expiraEm: Date): string {
 	const link = linkDoConvite(token, email, nome)
 	return `<p>Olá, ${nome}.</p>
-<p>Você foi convidado para a equipe do DW Aprova. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
+<p>Você foi convidado para a equipe do DW Hub. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
 <p><a href="${link}">${link}</a></p>
 <p>Válido até ${expiraEm.toLocaleString('pt-BR')}.</p>`
 }
@@ -133,7 +133,7 @@ export class ConvidarUsuario extends Handler<
 		const envio = await tryCatchAsync(() =>
 			this.emailProvider.enviar({
 				para: convite.email,
-				assunto: 'Você foi convidado para o DW Aprova',
+				assunto: 'Você foi convidado para o DW Hub',
 				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
 			}),
 		)

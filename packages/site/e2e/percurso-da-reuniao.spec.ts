@@ -117,13 +117,13 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 	test('4 · abre a negociação na unidade (B07 → B08)', async () => {
 		await corretor
 			.getByRole('region', { name: 'Próximo passo' })
-			.getByRole('button', { name: 'Abrir negociação' })
+			.getByRole('button', { name: 'Iniciar negociação' })
 			.click()
 		await expect(corretor.getByRole('heading', { level: 1, name: 'Imóveis' })).toBeVisible()
 		await corretor
 			.getByRole('article')
 			.filter({ hasText: UNIDADE })
-			.getByRole('button', { name: 'Abrir negociação' })
+			.getByRole('button', { name: 'Iniciar negociação' })
 			.click()
 
 		await expect(corretor).toHaveURL(/\/dwhub\/negociacoes\/[0-9a-f-]{36}$/)
@@ -347,8 +347,13 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		const financiamento = corretor.getByRole('region', { name: 'Financiamento' })
 		await financiamento.getByRole('button', { name: 'Registrar contrato assinado' }).click()
 
-		await expect(financiamento.getByRole('status')).toContainText('Contrato assinado.')
 		await expect(corretor.getByRole('banner')).toContainText('Contrato assinado')
+		await expect(financiamento.getByRole('button', { name: 'Registrar contrato assinado' })).toHaveCount(0)
+		// Achado 7 deste percurso: depois do contrato o painel ficava só com "Contrato assinado.", e o
+		// corretor perdia correspondente, parcela e o PDF da simulação (decisões da supertask, item 4).
+		await expect(financiamento).toContainText(CORRESPONDENTE.nome)
+		await expect(financiamento).toContainText('R$ 849,31')
+		await expect(financiamento.getByRole('button', { name: 'Ver PDF' })).toBeVisible()
 		await expect(
 			corretor
 				.getByRole('region', { name: 'Etapa comercial' })

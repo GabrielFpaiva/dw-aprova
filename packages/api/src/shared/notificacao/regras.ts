@@ -190,7 +190,7 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 
 	return {
 		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
-		titulo: 'Correção de documento pedida',
+		titulo: 'Correção de documento solicitada',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
 		destinatarios: await responsavelOuDonos(corretorId, tx),
 		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
@@ -300,7 +300,7 @@ const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 	const { tipo } = evento.dados as { tipo: string }
 	return {
 		tipo: 'SOLICITACAO_ADMINISTRATIVA',
-		titulo: 'Solicitação administrativa',
+		titulo: 'Solicitação ao Dono',
 		descricao: `${autor.nome ?? 'Um corretor'} pediu ${rotuloSolicitacao(tipo)} para ${await nomeDoCliente(evento.clienteId, tx)}`,
 		destinatarios: await donosAtivos(tx),
 	}
@@ -388,7 +388,7 @@ const processoAtribuido: Regra = async (evento, autor, tx) => {
 	return {
 		tipo: 'PROCESSO_ATRIBUIDO',
 		titulo: 'Processo novo',
-		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · documentação anexada por ${autor.nome ?? 'o corretor'}`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · documentação anexada ${autor.nome ? `por ${autor.nome}` : 'pelo corretor'}`,
 		destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
 		alvo: { entidade: 'processo_caixa', entidadeId: processoId },
 	}

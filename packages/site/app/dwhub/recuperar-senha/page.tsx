@@ -71,7 +71,7 @@ export default function RecuperarSenhaPage() {
 		return (
 			<AuthLayout
 				tituloLateral="Perder a senha não pode travar a venda."
-				subtituloLateral="O link chega no e-mail corporativo e expira em 30 minutos."
+				subtituloLateral="O link chega no e-mail corporativo e expira em 1 hora."
 			>
 				<p className="rs-carregando">Verificando…</p>
 			</AuthLayout>
@@ -82,7 +82,7 @@ export default function RecuperarSenhaPage() {
 		return (
 			<AuthLayout
 				tituloLateral="Perder a senha não pode travar a venda."
-				subtituloLateral="O link chega no e-mail corporativo e expira em 30 minutos."
+				subtituloLateral="O link chega no e-mail corporativo e expira em 1 hora."
 			>
 				<DefinirNovaSenha
 					onLinkExpirado={() => {
@@ -98,7 +98,7 @@ export default function RecuperarSenhaPage() {
 		return (
 			<AuthLayout
 				tituloLateral="Perder a senha não pode travar a venda."
-				subtituloLateral="O link chega no e-mail corporativo e expira em 30 minutos."
+				subtituloLateral="O link chega no e-mail corporativo e expira em 1 hora."
 			>
 				<LinkEnviado email={emailEnviado} />
 			</AuthLayout>
@@ -108,7 +108,7 @@ export default function RecuperarSenhaPage() {
 	return (
 		<AuthLayout
 			tituloLateral="Perder a senha não pode travar a venda."
-			subtituloLateral="O link chega no e-mail corporativo e expira em 30 minutos."
+			subtituloLateral="O link chega no e-mail corporativo e expira em 1 hora."
 		>
 			<PedirLink
 				avisoLinkExpirado={avisoLinkExpirado}
@@ -152,7 +152,7 @@ function PedirLink({
 		<>
 			<div className="rs-copy">
 				<h1>Recuperar senha</h1>
-				<p>Informe o e-mail cadastrado. Enviamos um link válido por 30 minutos.</p>
+				<p>Informe o e-mail cadastrado. Enviamos um link válido por 1 hora.</p>
 			</div>
 
 			{avisoLinkExpirado ? (
@@ -220,7 +220,7 @@ function LinkEnviado({ email }: { email: string }) {
 			<div className="rs-copy">
 				<h1>Verifique seu e-mail</h1>
 				<p>
-					Enviamos um link de recuperação para <strong>{email}</strong>. Ele expira em 30 minutos.
+					Enviamos um link de recuperação para <strong>{email}</strong>. Ele expira em 1 hora.
 				</p>
 			</div>
 

@@ -19,14 +19,15 @@ export type AbaFinanciamentos =
 	| 'EM_ANALISE'
 	| 'INCONFORME'
 
+/** Cada aba com o nome do selo das linhas que ela filtra (`ETAPA_BANCARIA`). */
 const ABAS: { id: AbaFinanciamentos; rotulo: string }[] = [
 	{ id: 'TODOS', rotulo: 'Todos' },
-	{ id: 'DOCUMENTOS', rotulo: 'Documentos' },
-	{ id: 'SIMULACAO', rotulo: 'Simulação' },
-	{ id: 'ASSINATURA', rotulo: 'Aguardando assinatura' },
-	{ id: 'ENVIADO', rotulo: 'Enviado' },
-	{ id: 'EM_ANALISE', rotulo: 'Em análise' },
-	{ id: 'INCONFORME', rotulo: 'Não está em conformidade' },
+	{ id: 'DOCUMENTOS', rotulo: ETAPA_BANCARIA.DOCUMENTOS_RECEBIDOS.rotulo },
+	{ id: 'SIMULACAO', rotulo: ETAPA_BANCARIA.SIMULACAO.rotulo },
+	{ id: 'ASSINATURA', rotulo: ETAPA_BANCARIA.AGUARDANDO_ASSINATURA.rotulo },
+	{ id: 'ENVIADO', rotulo: ETAPA_BANCARIA.DOCUMENTACAO_ENVIADA.rotulo },
+	{ id: 'EM_ANALISE', rotulo: ETAPA_BANCARIA.EM_ANALISE.rotulo },
+	{ id: 'INCONFORME', rotulo: ETAPA_BANCARIA.INCONFORME.rotulo },
 ]
 
 export interface ProcessoNaFila {

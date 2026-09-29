@@ -12,7 +12,7 @@ import {
 	pedeDestino,
 } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { duracaoDesde } from '@/lib/hub/formatar'
+import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
 import { papelLegivel } from '@/lib/papeis'
@@ -44,7 +44,7 @@ interface EquipeLida {
 		email: string
 		papel: string
 		carga: number | null
-		ultimoAcessoEm: Date | null
+		ultimaAtividadeEm: Date | null
 		situacao: SituacaoPessoa
 		acoes: AcaoDaEquipe[]
 	}[]
@@ -267,7 +267,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				convites={{
 					valor: i.convitesPendentes,
 					detalhe: i.conviteMaisAntigoEm
-						? `o mais antigo ${duracaoDesde(i.conviteMaisAntigoEm, agora)}`
+						? `o mais antigo ${esperaDesde(i.conviteMaisAntigoEm, agora)}`
 						: 'nenhum esperando',
 				}}
 				contagem={contagem}
@@ -289,7 +289,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 					email: p.email,
 					perfil: papelLegivel(p.papel),
 					carga: carga(p.papel, p.carga),
-					ultimoAcesso: p.ultimoAcessoEm ? duracaoDesde(p.ultimoAcessoEm, agora) : null,
+					ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
 					situacao: SITUACAO[p.situacao],
 					acoes: p.acoes.map(acao => ({
 						id: acao,

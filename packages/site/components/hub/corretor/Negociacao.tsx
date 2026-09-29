@@ -13,6 +13,7 @@ import {
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
+import { listaPorExtenso } from '@/lib/hub/formatar'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -229,7 +230,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					<div className="dwhub-pendencia">
 						<p>
 							Para o processo nascer com um correspondente, anexe primeiro:{' '}
-							{props.documentosQueFaltam.join(' e ')}.
+							{listaPorExtenso(props.documentosQueFaltam)}.
 						</p>
 						<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
 							Anexar documentos

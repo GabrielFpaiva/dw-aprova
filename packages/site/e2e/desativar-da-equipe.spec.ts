@@ -59,7 +59,7 @@ async function montar(
 				contagem: { TODOS: pessoas.length, CORRETORES: 1, CORRESPONDENTES: 2, CONVITES: 0, DESATIVADOS: 0 },
 				pessoas: pessoas.map(p => ({
 					...p,
-					ultimoAcessoEm: null,
+					ultimaAtividadeEm: null,
 					acoes: p.situacao === 'ATIVO' ? ['DESATIVAR'] : ['REATIVAR'],
 				})),
 			})

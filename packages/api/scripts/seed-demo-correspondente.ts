@@ -48,7 +48,7 @@ import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
-import { CriarEmpreendimento, CriarUnidade } from '@estoque/usecases'
+import { CriarEmpreendimento, CriarUnidade, PublicarEmpreendimento } from '@estoque/usecases'
 import { EtapaProcesso } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
@@ -388,6 +388,8 @@ async function garantirUnidade(): Promise<string> {
 		))
 		console.log(`empreendimento criado: ${empreendimentoId}`)
 	}
+	// O interesse e a negociação só entram em empreendimento publicado (decisões da supertask de 29/09, item 3).
+	await container.resolve(PublicarEmpreendimento).execute({ id: empreendimentoId, publicado: true }, ctxDono)
 
 	const criarUnidade = container.resolve(CriarUnidade)
 	const { unidade } = await criarUnidade.execute(

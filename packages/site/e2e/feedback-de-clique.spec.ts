@@ -53,7 +53,7 @@ const pessoa = (nome: string, papel: string) => ({
 	email: `${nome.toLowerCase().replace(' ', '.')}@dwaprova.com.br`,
 	papel,
 	carga: 1,
-	ultimoAcessoEm: null,
+	ultimaAtividadeEm: null,
 	situacao: 'ATIVO',
 	acoes: [],
 })

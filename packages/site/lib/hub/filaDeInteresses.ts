@@ -1,12 +1,7 @@
+import type { EstadoDoInteresse } from '@/components/hub/etapas'
 import { ErroDaApi } from './api'
 
-export type EstadoDoInteresse =
-	| 'RECEBIDO'
-	| 'CONTATO_REALIZADO'
-	| 'VISITA_AGENDADA'
-	| 'UNIDADE_ESCOLHIDA'
-	| 'CONVERTIDO'
-	| 'NAO_SELECIONADO'
+export type { EstadoDoInteresse }
 
 /** Uma ação da linha da B05 (`AcaoDaLinha`, em `corretor/Interesses.tsx`). */
 export interface AcaoDoInteresse {

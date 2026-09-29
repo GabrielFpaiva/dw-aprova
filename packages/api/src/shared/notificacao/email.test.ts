@@ -140,3 +140,19 @@ describe('o link do e-mail bate com as rotas do site', () => {
 					expect(exige?.[1]).toContain(`'${papel}'`)
 				})
 })
+
+/**
+ * P2 do N4 (marca): o e-mail dizia "nova notificação no DW Aprova" e, na linha de baixo, "Abrir no
+ * DW Hub". Quem recebe é da equipe, e o que ele abre é o Hub: assunto e corpo dizem "DW Hub".
+ */
+describe('a marca nos e-mails da equipe', () => {
+	it('a notificação e o resumo falam do DW Hub, sem misturar com DW Aprova', () => {
+		const notificacao = emailDaNotificacao('corretor@dw.com', 'Interesse novo')
+		const resumo = emailDoResumo('corretor@dw.com', ['Interesse novo'])
+
+		for (const email of [notificacao, resumo]) {
+			expect(email.assunto.startsWith('DW Hub · ')).toBe(true)
+			expect(email.html).not.toContain('DW Aprova')
+		}
+	})
+})

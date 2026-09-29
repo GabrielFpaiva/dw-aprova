@@ -7,13 +7,14 @@ import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
+import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
+import { type PassoDaJornada, TITULO_DO_PASSO } from '../../dono/conectadas/jornada'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
@@ -61,21 +62,24 @@ interface NegociacaoLida {
 	documentacaoQueFalta: string[]
 }
 
-/** Os títulos que o pen dá a cada passo da jornada. */
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
 const nomeDoQueFalta = (tipo: string) =>
 	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
-const TITULO: Record<string, string> = {
-	INTERESSE_RECEBIDO: 'Interesse recebido',
-	CONTATO_REALIZADO: 'Contato realizado',
-	VISITA_AGENDADA: 'Visita agendada',
-	UNIDADE_ESCOLHIDA: 'Cliente escolheu a unidade',
-	NEGOCIACAO_INICIADA: 'Negociação iniciada',
-	FINANCIAMENTO: 'Financiamento em andamento',
-	CONTRATO_ASSINADO: 'Contrato assinado',
-	IMOVEL_ENTREGUE: 'Imóvel entregue',
-}
+/** O título que o pen dá ao passo, o mesmo da jornada do Dono; um passo novo da API aparece cru. */
+export const tituloDoPasso = (passo: string): string => TITULO_DO_PASSO[passo as PassoDaJornada] ?? passo
+
+/** "Criada por Rodrigo Caldas há 1 dia"; sem o nome, "Criada pelo correspondente há 1 dia". */
+export const autoriaDaPendencia = (criadaPor: string | null, criadaEm: Date, agora: Date): string =>
+	`Criada ${criadaPor ? `por ${criadaPor}` : 'pelo correspondente'} ${esperaDesde(criadaEm, agora)}`
+
+/** "Pedida pelo correspondente há 2 dias". */
+export const autoriaDaCorrecao = (criadaEm: Date, agora: Date): string =>
+	`Pedida pelo correspondente ${esperaDesde(criadaEm, agora)}`
+
+/** "23/08 · há 11 dias", o valor da "Última atualização" do financiamento. */
+export const desdeAAtualizacao = (atualizadoEm: Date, agora: Date): string =>
+	`${diaMes(atualizadoEm)} · ${esperaDesde(atualizadoEm, agora)}`
 
 type Aberto = 'trocar' | 'cancelar' | 'avisar' | 'entrega' | null
 
@@ -306,7 +310,7 @@ export function NegociacaoDoCorretorConectada({
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 
 	const passos: PassoLinhaDoTempo[] = jornada.map(p => ({
-		titulo: TITULO[p.passo] ?? p.passo,
+		titulo: tituloDoPasso(p.passo),
 		detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
 		estado: p.estado,
 	}))
@@ -403,7 +407,7 @@ export function NegociacaoDoCorretorConectada({
 							},
 							{
 								rotulo: 'Última atualização',
-								valor: `${diaMes(financiamento.atualizadoEm)} · ${tempoDesde(financiamento.atualizadoEm, agora)}`,
+								valor: desdeAAtualizacao(financiamento.atualizadoEm, agora),
 							},
 						]
 					: null
@@ -411,7 +415,7 @@ export function NegociacaoDoCorretorConectada({
 			pendencia={
 				pendencia
 					? {
-							subtitulo: `Criada por ${pendencia.criadaPor ?? 'o correspondente'} ${tempoDesde(pendencia.criadaEm, agora)}`,
+							subtitulo: autoriaDaPendencia(pendencia.criadaPor, pendencia.criadaEm, agora),
 							texto: pendencia.texto,
 						}
 					: null
@@ -432,7 +436,7 @@ export function NegociacaoDoCorretorConectada({
 			inconformidade={
 				financiamento?.inconformidade
 					? {
-							subtitulo: `Pedida pelo correspondente ${tempoDesde(financiamento.inconformidade.criadaEm, agora)}`,
+							subtitulo: autoriaDaCorrecao(financiamento.inconformidade.criadaEm, agora),
 							texto: financiamento.inconformidade.texto,
 						}
 					: null

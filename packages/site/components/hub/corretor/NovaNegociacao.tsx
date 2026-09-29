@@ -1,4 +1,4 @@
-import { Bell, Check, CircleX, Handshake, Lock, TriangleAlert, UserRoundCog } from 'lucide-react'
+import { Check, CircleX, Handshake, Lock, Smartphone, TriangleAlert, UserRoundCog } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -20,7 +20,11 @@ export interface OpcaoDeUnidade {
 	motivo: string | null
 }
 
-/** O que o bloqueio dispara, na ordem em que o pen explica. */
+/**
+ * O que o bloqueio dispara, na ordem em que o pen explica. O pen ainda promete correspondente
+ * atribuído e notificação ao cliente aqui; desde a fase 1D a negociação nasce sem correspondente (é a
+ * sinalização "documentação anexada" que atribui), e o app só mostra a etapa (anexo B, item 49).
+ */
 const PASSOS = [
 	{
 		icone: Lock,
@@ -34,13 +38,13 @@ const PASSOS = [
 	},
 	{
 		icone: UserRoundCog,
-		titulo: 'Um correspondente é atribuído',
-		detalhe: 'O sistema escolhe quem tem menos processos ativos',
+		titulo: 'O correspondente entra depois',
+		detalhe: 'É atribuído quando você sinalizar a documentação anexada',
 	},
 	{
-		icone: Bell,
-		titulo: 'O cliente é avisado no app',
-		detalhe: 'Notificação com a etapa Negociação iniciada',
+		icone: Smartphone,
+		titulo: 'O cliente vê a etapa no app',
+		detalhe: 'Negociação iniciada aparece quando ele abrir o app',
 	},
 ] as const
 
