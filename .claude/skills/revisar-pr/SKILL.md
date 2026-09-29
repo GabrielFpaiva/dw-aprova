@@ -6,7 +6,8 @@ description: Revisa uma PR ou o diff da branch atual com o olhar do Codex, pela 
 # Revisar PR com o olhar do Codex
 
 O Codex (`chatgpt-codex-connector`) revisava toda PR deste repo e pegava bug de verdade: nas 7 PRs
-de 28/09 (#97, #101, #102, #103, #105, #106, #107) foram 22 achados, e quase todos foram
+de 28/09 (#97, #101, #102, #103, #105, #106, #107) foram 22 achados — e a varredura de feedback
+de clique do mesmo dia somou mais seis, e quase todos foram
 corrigidos. Quando ele não está disponível, esta é a lista para fazer o mesmo trabalho à mão. Cada
 item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão no código.
 
@@ -75,6 +76,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
 
+- **Ação que chama a API sem retorno e sem trava.** Todo clique que espera a API usa `useAcao`
+  (ou uma ref): o controle gira (`Botao carregando`, `LinkDeAcao`), o segundo clique não passa e a
+  falha aparece (`ErroFlutuante`). Trava em estado não basta: dois cliques no mesmo tick passam.
+  *Varredura de 28/09: a C02 avançava duas etapas com duplo clique.*
+- **Lista velha à vista com ação ligada.** Com `manterAoTrocar`, a lista anterior fica na tela
+  enquanto a nova lê; uma ação nela age sobre o que já não foi escolhido. Ações esperam
+  `recarregando` acabar. *Varredura de 28/09, B10.*
+- **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
+  cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
+
 ### 4. Instrução que o usuário não consegue seguir
 
 - **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador
@@ -107,6 +118,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Linha clicável.** Não duplique alvo de foco: o `<a>` do nome já dá Tab, Enter e "abrir em nova
   aba". Clique num `<a>`/`<button>` dentro da linha não pode navegar pela linha. *#106.*
 
+- **Controle em andamento com `disabled`.** O botão que desliga no meio da ação perde o foco, e
+  quem usa teclado cai no começo da página. Em andamento é `aria-disabled` + `aria-busy` e o
+  clique ignorado; `disabled` fica para o que não pode ser feito. *Varredura de 28/09.*
+- **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
+  navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
+
 ### 7. Auditoria e documento
 
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
@@ -120,6 +137,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   "o que fazer" (`baixar` presente × `aoBaixar`). *#107, C03.*
 - **Controle interativo sem `data-slot`.** A régua conta como "cru" todo interativo fora do
   catálogo (`catalogSelector: [data-slot]`). *#106, botão do `Painel`.*
+
+- **Estilo global que muda o que o pen desenha.** Esmaecer todo botão desligado mudou ~20 telas: a
+  navbar do pen tem ação desligada em cor cheia. Antes de um estilo no seletor base, rode a régua
+  item a item contra a `main`; hover e cursor não aparecem na captura, cor aparece.
+  *Varredura de 28/09.*
 
 ### 9. Teste que não prova o que diz
 
