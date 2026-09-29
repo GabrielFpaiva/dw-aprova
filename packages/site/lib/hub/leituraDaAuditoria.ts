@@ -1,6 +1,13 @@
 import { NOME_DO_DOCUMENTO } from '@/components/hub/dono/conectadas/documentos'
+import {
+	ETAPA_BANCARIA,
+	type EtapaBancaria,
+	rotuloNoCabecalho,
+	SITUACAO_NEGOCIACAO,
+	type SituacaoNegociacao,
+} from '@/components/hub/etapas'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
-import { papelLegivel } from '@/lib/papeis'
+import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
 
 /**
  * Como cada ação auditada se lê na tela — na A12 e nas abas Histórico do cliente (D05, B16) e da
@@ -108,8 +115,80 @@ function carteiraMovida(dados: Record<string, unknown>): string | undefined {
 	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
 }
 
-/** "FINANCIAMENTO_EM_ANDAMENTO" → "financiamento em andamento": o estado cru, lido. */
-const legivel = (valor: string) => valor.toLowerCase().replace(/_/g, ' ')
+/**
+ * Os estados que o minúsculo sem sublinhado escreve sem acento. O resto (`CONTATO_REALIZADO`,
+ * `BLOQUEADA`) já se lê bem assim.
+ */
+const COM_ACENTO: Record<string, string> = {
+	DISPONIVEL: 'disponível',
+	EM_NEGOCIACAO: 'em negociação',
+	EM_AVALIACAO: 'em avaliação',
+	NAO_COMPARECEU: 'não compareceu',
+	NAO_SELECIONADO: 'não selecionado',
+}
+
+/** "CONTATO_REALIZADO" → "contato realizado": um estado sem rótulo próprio, lido. */
+const legivel = (valor: string) => COM_ACENTO[valor] ?? valor.toLowerCase().replace(/_/g, ' ')
+
+/**
+ * A `EtapaNegociacao` da API pela chave de `SITUACAO_NEGOCIACAO`: as duas que mudam de nome. O
+ * rótulo é o longo do cabeçalho ("Financiamento em andamento"), porque a linha tem espaço.
+ */
+const SITUACAO_DA_ETAPA: Record<string, SituacaoNegociacao> = {
+	FINANCIAMENTO_EM_ANDAMENTO: 'FINANCIAMENTO',
+	IMOVEL_ENTREGUE: 'ENTREGUE',
+}
+
+function etapaDaNegociacao(etapa: string): string | undefined {
+	const chave = SITUACAO_DA_ETAPA[etapa] ?? etapa
+	const selo = SITUACAO_NEGOCIACAO[chave as SituacaoNegociacao]
+	return selo ? rotuloNoCabecalho(chave, selo).rotulo : undefined
+}
+
+/**
+ * Um valor de etapa ou estado, pelo rótulo das telas: a etapa bancária no processo, a etapa da
+ * negociação na negociação, o papel na pessoa. Sem rótulo, o estado lido.
+ */
+function rotuloDoValor(entidade: string, valor: string): string {
+	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
+		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
+	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
+	if (entidade === 'usuario' && valor in PAPEL_LEGIVEL) return papelLegivel(valor)
+	return legivel(valor)
+}
+
+/** As opções da C07 (`FinalidadeDownload`, na API). O banco não é sempre a Caixa. */
+const FINALIDADE: Record<string, string> = {
+	ENVIAR_CAIXA: 'para enviar ao banco',
+	ANEXAR_EXIGENCIA: 'para anexar a uma exigência',
+	OUTRO: 'para outra finalidade',
+}
+
+/**
+ * O nome de cada entidade da trilha, para a linha que não tem mais nada a dizer. A `entidade` crua
+ * ("processo_caixa") não vai para a tela; a que ainda não está aqui sai sem complemento.
+ */
+const NOME_DA_ENTIDADE: Record<string, string> = {
+	cliente: 'cliente',
+	consulta_serasa: 'consulta de crédito',
+	convite: 'convite',
+	dispositivo: 'dispositivo',
+	documento: 'documento',
+	empreendimento: 'empreendimento',
+	interesse: 'interesse',
+	jornada: 'jornada no app',
+	lead: 'lead',
+	negociacao: 'negociação',
+	notificacao: 'notificação',
+	pedido_titular: 'pedido do titular',
+	processo_caixa: 'financiamento',
+	regra_operacional: 'regras operacionais',
+	simulacao: 'simulação',
+	solicitacao: 'solicitação',
+	unidade: 'unidade',
+	usuario: 'usuário',
+	visita: 'visita',
+}
 
 export interface EventoParaLer {
 	acao: string
@@ -123,6 +202,7 @@ export interface EventoParaLer {
 export function alvoDoEvento(evento: EventoParaLer): string {
 	const dados = evento.dados as Record<string, string | undefined>
 	const texto = (valor: unknown) => (typeof valor === 'string' ? valor : undefined)
+	const valor = (v: string) => rotuloDoValor(evento.entidade, v)
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' && dados.destinoNome
@@ -133,15 +213,15 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,
 		texto(dados.motivo),
 		texto(dados.de) && texto(dados.para)
-			? `${legivel(dados.de as string)} → ${legivel(dados.para as string)}`
+			? `${valor(dados.de as string)} → ${valor(dados.para as string)}`
 			: texto(dados.para)
-				? `para ${legivel(dados.para as string)}`
+				? `para ${valor(dados.para as string)}`
 				: undefined,
-		texto(dados.estado) ? legivel(dados.estado as string) : undefined,
-		texto(dados.etapa) ? legivel(dados.etapa as string) : undefined,
-		dados.finalidade ? `finalidade: ${legivel(dados.finalidade)}` : undefined,
+		texto(dados.estado) ? valor(dados.estado as string) : undefined,
+		texto(dados.etapa) ? valor(dados.etapa as string) : undefined,
+		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
 	].filter(Boolean)
-	return partes.length ? partes.join(' · ') : evento.entidade
+	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
 }
 
 /** Quem agiu: a pessoa, com o papel legível; sem pessoa, o cliente pelo app ou o sistema. */
