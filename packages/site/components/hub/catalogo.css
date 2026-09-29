@@ -3653,6 +3653,50 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 	cursor: pointer;
 }
 
+/*
+ * Diálogo em qualquer largura (item 12): nunca passa da janela. O fundo guarda uma margem embaixo,
+ * o cartão fica com o que sobra depois do `padding-top` do pen, e quem rola é o corpo — cabeçalho e
+ * rodapé com os botões ficam presos. Numa janela baixa (1366×768, teclado aberto no celular) o
+ * rodapé continua à vista.
+ *
+ * O corpo só vira área de rolagem em janela estreita ou baixa (a media query logo abaixo): com
+ * `overflow` o Chrome troca o antialiasing do texto do diálogo, e os quadros do pen (1440 × 900 ou
+ * mais) mudariam de pixel sem mudar de desenho.
+ */
+.dwhub-fundo-escurecido {
+	/* a mesma margem que o visualizador em diálogo já guarda em volta (`.dwhub-fundo-do-visualizador`) */
+	padding-bottom: var(--espaco-8);
+}
+
+.dwhub-dialogo {
+	max-height: 100%;
+}
+
+.dwhub-dialogo-cabecalho,
+.dwhub-dialogo-rodape {
+	flex-shrink: 0;
+}
+
+@media (max-width: 900px), (max-height: 899px) {
+	.dwhub-dialogo-corpo {
+		min-height: 0;
+		overflow-y: auto;
+	}
+}
+
+/*
+ * Abas com busca ao lado (item 69): o que não cabe desce para a linha de baixo em vez de vazar
+ * (A07 a 1280 px, B02 e D04 a 1024). Quando cabe, nada muda.
+ */
+.dwhub-abas {
+	flex-wrap: wrap;
+	row-gap: var(--espaco-2);
+}
+
+.dwhub-abas > .dwhub-busca {
+	max-width: 100%;
+}
+
 @media (max-width: 900px) {
 	/* Navbar em gaveta (item 13): a barra mostra a marca e o botão; o menu e as ações descem ao abrir. */
 	.dwhub-navbar {
@@ -3694,5 +3738,106 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 	.dwhub-navbar-acoes > .dwhub-busca {
 		flex-basis: 100%;
 		max-width: 100%;
+	}
+
+	/* Colunas de um detalhe empilham (item 10): a principal primeiro, a lateral embaixo. */
+	.dwhub-colunas {
+		flex-direction: column;
+	}
+
+	.dwhub-coluna[data-lateral] {
+		flex: 0 0 auto;
+	}
+
+	/*
+	 * Tabela com rolagem de lado (item 11). A `<table>` vira a área de rolagem, e a grade de uma coluna
+	 * só (`minmax(max-content, 1fr)`) dá ao cabeçalho e ao corpo a mesma largura: a do conteúdo, ou a
+	 * do painel se o conteúdo couber. As colunas fluidas mantêm o texto inteiro em vez de ir a 0 px.
+	 */
+	.dwhub-tabela {
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr);
+		overflow-x: auto;
+	}
+
+	/* Cabeçalho de página, de entidade e abas: o que não cabe desce de linha. */
+	.dwhub-cabecalho,
+	.dwhub-entidade,
+	.dwhub-entidade-linha,
+	.dwhub-entidade-acoes,
+	.dwhub-indicadores {
+		flex-wrap: wrap;
+	}
+
+	.dwhub-indicador {
+		flex-basis: 100%;
+	}
+
+	/* O título fica com a largura; o filtro ou a ação ao lado desce quando não cabe. */
+	.dwhub-cabecalho-copy {
+		min-width: 60%;
+	}
+
+	.dwhub-entidade-copy p {
+		white-space: normal;
+	}
+
+	.dwhub-abas-lista {
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.dwhub-busca {
+		max-width: 100%;
+	}
+
+	/* Botão de rótulo longo ("Avisar o Dono que o cliente quer desistir") quebra a linha em vez de vazar. */
+	.dwhub-botao {
+		flex-shrink: 1;
+		max-width: 100%;
+		height: auto;
+		min-height: 48px;
+		padding-block: var(--espaco-2);
+		white-space: normal;
+	}
+
+	/* A regra de acesso da B09: o prazo desce para baixo do texto. */
+	.dwhub-regra {
+		flex-wrap: wrap;
+	}
+
+	.dwhub-regra > span:not(.dwhub-regra-prazo) {
+		flex: 1 1 0;
+		min-width: 60%;
+	}
+
+	.dwhub-regra-prazo {
+		flex-shrink: 1;
+		min-width: 0;
+		white-space: normal;
+	}
+
+	/* O aviso flutuante de sucesso cabe na janela e quebra a linha. */
+	.dwhub-aviso-flutuante-lugar {
+		width: max-content;
+		max-width: calc(100vw - 32px);
+	}
+
+	.dwhub-aviso-flutuante {
+		white-space: normal;
+	}
+
+	/* Diálogo no celular: centrado com 16 px de margem, na largura da janela. */
+	.dwhub-fundo-escurecido,
+	.dwhub-fundo-escurecido[data-topo] {
+		align-items: center;
+		padding: 16px;
+	}
+
+	.dwhub-dialogo,
+	.dwhub-dialogo[data-largo] {
+		max-width: 100%;
+		max-height: calc(100dvh - 32px);
 	}
 }
