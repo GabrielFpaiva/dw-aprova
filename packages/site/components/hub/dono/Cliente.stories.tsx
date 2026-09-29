@@ -51,3 +51,8 @@ export const Padrao: StoryObj<typeof Cliente> = {
 		},
 	},
 }
+
+/** B16 · a mesma tela vista pelo corretor da carteira: o WhatsApp no cabeçalho, à mão em todas as abas. */
+export const DoCorretor: StoryObj<typeof Cliente> = {
+	args: { ...Padrao.args, doCorretor: true, telefoneParaContato: '83991234821' },
+}

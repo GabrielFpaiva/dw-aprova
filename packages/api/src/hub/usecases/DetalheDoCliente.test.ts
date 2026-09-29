@@ -269,4 +269,3 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect((await ler(ana.id)).cliente.telefoneParaContato).toBeNull()
 	})
 })
-
