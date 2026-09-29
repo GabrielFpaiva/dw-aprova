@@ -167,4 +167,29 @@ describe('lead · POST /leads/cadastro', () => {
 		const correspondente: AuthenticatedUser = { id: 'c', email: 'c@dw.com', papel: Papel.CORRESPONDENTE }
 		expect((await cadastrar(correspondente, { cpf: '39053344705' })).status).toBe(403)
 	})
+
+	/** O "Tentar de novo" da B02 (task 18), com o Router real: os códigos que a tela lê. */
+	describe('POST /leads/:id/credito', () => {
+		const tentar = async (id: string) => {
+			usuarioAtual = corretor
+			const resposta = await app.request(`/leads/${id}/credito`, { method: 'POST' })
+			return { status: resposta.status, body: await resposta.json() }
+		}
+
+		it('lead que não existe: 404', async () => {
+			expect(await tentar(crypto.randomUUID())).toEqual({
+				status: 404,
+				body: { error: 'LEAD_NAO_ENCONTRADO' },
+			})
+		})
+
+		it('sem bureau configurado: 409 com o código, para a tela oferecer a liberação manual', async () => {
+			const { body } = await cadastrar(corretor, { cpf: '71428793860' })
+
+			expect(await tentar((body as { leadId: string }).leadId)).toEqual({
+				status: 409,
+				body: { error: 'BUREAU_NAO_CONFIGURADO' },
+			})
+		})
+	})
 })
