@@ -86,6 +86,28 @@ export async function etapasDoProcesso(
 	return { etapas, quando }
 }
 
+/**
+ * Desde quando o processo está na etapa atual: o começo da sequência mais recente de eventos da
+ * trilha nessa etapa. O `atualizado_em` não serve: o "Corrigido" do corretor, outra inconformidade
+ * ou uma simulação nova o tocam sem mudar a etapa, e a C02 voltava a contar do zero. Um vaivém
+ * (inconforme, reenviado, inconforme de novo) conta da volta. Sem trilha na etapa, fica o `reserva`.
+ */
+async function naEtapaDesde(id: string, etapaAtual: string, reserva: Date): Promise<Date> {
+	const trilha = (
+		await db.execute<{ etapa: string; em: string | Date }>(sql`
+			select dados ->> 'etapa' as etapa, em from evento_auditoria
+			where entidade = 'processo_caixa' and entidade_id = ${id} and dados ? 'etapa'
+			order by em desc, id desc
+		`)
+	).rows
+	let desde: Date | null = null
+	for (const evento of trilha) {
+		if (evento.etapa !== etapaAtual) break
+		desde = data(evento.em)
+	}
+	return desde ?? reserva
+}
+
 /** C01: a ação que cada situação oferece na linha. */
 const ACAO_DA_SITUACAO: Record<
 	SituacaoDoCorrespondente,
@@ -340,7 +362,7 @@ export async function processoDoCorrespondente(
 			cliente: p.cliente,
 			protocolo: p.protocolo,
 			etapa: p.etapa,
-			naEtapaDesdeEm: data(p.atualizado_em) as Date,
+			naEtapaDesdeEm: await naEtapaDesde(p.id, p.etapa, data(p.atualizado_em) as Date),
 			unidade: p.unidade,
 			corretor: p.corretor,
 		},

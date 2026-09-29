@@ -222,6 +222,46 @@ describe('hub · C02 processo do correspondente', () => {
 		LENTO,
 	)
 
+	/**
+	 * Anexo B, P2 do A5: "na etapa desde" era o `atualizado_em`, que o "Corrigido" do corretor, outra
+	 * inconformidade ou uma simulação nova tocam sem mudar a etapa, e a contagem voltava a zero.
+	 */
+	it(
+		'na etapa desde é a entrada mais recente na etapa atual, não o último toque no processo',
+		async () => {
+			const { p } = await processo('INCONFORME', {
+				protocolo: 'P-10',
+				criadoEm: diasAtras(15, AGORA),
+				atualizadoEm: diasAtras(1, AGORA),
+			})
+			const trilha: [string, string, number][] = [
+				['avancar_etapa_bancaria', 'EM_ANALISE', 10],
+				['registrar_retorno', 'INCONFORME', 8],
+				['avancar_etapa_bancaria', 'EM_ANALISE', 6],
+				['registrar_retorno', 'INCONFORME', 4],
+				['registrar_retorno', 'INCONFORME', 3],
+				['resolver_pendencia', 'INCONFORME', 1],
+			]
+			for (const [acao, etapa, dias] of trilha)
+				await criarEvento({
+					acao,
+					entidade: 'processo_caixa',
+					entidadeId: p.id,
+					dados: { etapa },
+					em: diasAtras(dias, AGORA),
+				})
+			expect((await ler(p.id)).processo.naEtapaDesdeEm).toEqual(diasAtras(4, AGORA))
+
+			// Sem trilha (processo de antes da auditoria), fica o último toque, como antes.
+			const { p: semTrilha } = await processo('EM_ANALISE', {
+				protocolo: 'P-11',
+				atualizadoEm: diasAtras(2, AGORA),
+			})
+			expect((await ler(semTrilha.id)).processo.naEtapaDesdeEm).toEqual(diasAtras(2, AGORA))
+		},
+		LENTO,
+	)
+
 	it(
 		'processo cancelado para a linha na etapa mais recente da trilha',
 		async () => {
