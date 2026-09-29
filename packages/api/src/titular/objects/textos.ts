@@ -1,13 +1,26 @@
 import { MotivoRecusa } from '@titular/enums'
 
 /**
- * A resposta fixa de "com quem compartilhamos" (P.O., 2.1). O Dono pode editar antes de enviar — e
- * deve, para nomear o banco do processo daquele titular: o financiamento não é sempre na Caixa, e a
- * sugestão não pode afirmar um banco que não é o dele.
+ * O lugar do nome do banco na resposta sugerida. O financiamento não é sempre na Caixa, e a LGPD
+ * (art. 18, VII) pede dizer com quem os dados foram compartilhados: a sugestão não afirma um banco
+ * nem fica no genérico, deixa o lugar à vista, e o envio é recusado enquanto ele estiver no texto
+ * (decisão 12 de 29/09).
+ */
+export const MARCADOR_DO_BANCO = '[nome do banco]'
+
+/**
+ * A resposta sugerida de "com quem compartilhamos" (P.O., 2.1). O Dono edita na A16 antes de enviar
+ * e troca o marcador pelo banco do processo daquele titular.
  */
 export const RESPOSTA_COMPARTILHAMENTO =
-	'Seus dados pessoais e os documentos que você enviou são compartilhados com o banco que analisa ' +
-	'o crédito do seu financiamento imobiliário. Não compartilhamos seus dados com mais ninguém.'
+	`Seus dados pessoais e os documentos que você enviou são compartilhados com ${MARCADOR_DO_BANCO}, ` +
+	'para a análise de crédito do seu financiamento imobiliário. Não compartilhamos seus dados com ' +
+	'mais ninguém.'
+
+/** O texto ainda tem o marcador do banco, em qualquer caixa de letra: não está pronto para sair. */
+export function faltaNomearOBanco(texto: string): boolean {
+	return texto.toLowerCase().includes(MARCADOR_DO_BANCO)
+}
 
 /** O motivo da recusa como o titular lê — ele vai na resposta (P.O., 6.2). */
 export const MOTIVO_POR_EXTENSO: Record<MotivoRecusa, string> = {

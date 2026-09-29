@@ -1,13 +1,30 @@
 import { describe, expect, it } from 'bun:test'
-import { RESPOSTA_COMPARTILHAMENTO } from './textos'
+import { faltaNomearOBanco, MARCADOR_DO_BANCO, RESPOSTA_COMPARTILHAMENTO } from './textos'
 
 describe('titular · a resposta sugerida de "com quem compartilhamos"', () => {
 	/**
 	 * P2 do N4: a resposta sugerida (que aparece na A16 para o Dono editar) dizia "Caixa Econômica
 	 * Federal", e o processo pode ser de outro banco. Nada de "Caixa" no que a tela mostra.
 	 */
-	it('diz o banco do financiamento sem nomear a Caixa', () => {
+	it('não afirma a Caixa', () => {
 		expect(RESPOSTA_COMPARTILHAMENTO).not.toContain('Caixa')
-		expect(RESPOSTA_COMPARTILHAMENTO).toContain('banco')
+	})
+
+	/**
+	 * Decisão 12 de 29/09: a LGPD (art. 18, VII) pede dizer com quem os dados foram compartilhados.
+	 * "O banco que analisa o crédito" não nomeia ninguém; a sugestão traz o lugar do nome, à vista.
+	 */
+	it('traz o lugar do nome do banco para o Dono preencher', () => {
+		expect(RESPOSTA_COMPARTILHAMENTO).toContain(MARCADOR_DO_BANCO)
+		expect(faltaNomearOBanco(RESPOSTA_COMPARTILHAMENTO)).toBe(true)
+	})
+
+	it('com o nome no lugar do marcador, o texto está pronto', () => {
+		const pronta = RESPOSTA_COMPARTILHAMENTO.replace(MARCADOR_DO_BANCO, 'o Banco do Brasil')
+		expect(faltaNomearOBanco(pronta)).toBe(false)
+	})
+
+	it('o marcador conta mesmo com outra caixa de letra', () => {
+		expect(faltaNomearOBanco('Compartilhamos com [Nome do Banco].')).toBe(true)
 	})
 })

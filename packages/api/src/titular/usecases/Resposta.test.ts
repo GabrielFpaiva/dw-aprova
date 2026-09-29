@@ -20,7 +20,7 @@ import {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
-import { MockMontadorDaCopia, RespostaAoTitular } from '@titular/objects'
+import { MockMontadorDaCopia, RESPOSTA_COMPARTILHAMENTO, RespostaAoTitular } from '@titular/objects'
 import { LeiturasDaCopia, MockPedidoDoTitularRepository } from '@titular/repositories'
 import { RecusarPedido, ReenviarResposta, ResponderPedido } from './index'
 
@@ -83,7 +83,12 @@ describe('titular · resposta ao titular', () => {
 		return pedido.id.value
 	}
 
-	const responder = (id: string, provedor: EmailProvider = email, canal?: CanalResposta) =>
+	const responder = (
+		id: string,
+		provedor: EmailProvider = email,
+		canal?: CanalResposta,
+		texto = 'Compartilhamos com a Caixa.\n\nMais ninguém.',
+	) =>
 		new ResponderPedido(
 			pedidos,
 			clientes,
@@ -93,7 +98,7 @@ describe('titular · resposta ao titular', () => {
 			new MockMontadorDaCopia(),
 			new MockDocumentoStorage(),
 			new MockCarimbador(),
-		).execute({ id, texto: 'Compartilhamos com a Caixa.\n\nMais ninguém.', canal }, admin)
+		).execute({ id, texto, canal }, admin)
 
 	it('manda a resposta ao e-mail do titular e anexa o texto ao pedido', async () => {
 		const id = await emAnalise(await titular(true))
@@ -129,6 +134,24 @@ describe('titular · resposta ao titular', () => {
 		expect(saida.respostaEmail).toBe(EnvioResposta.SEM_EMAIL)
 		expect(email.enviados).toEqual([])
 		expect((await pedidos.findById(id))?.respostaCanal).toBe(CanalResposta.WHATSAPP)
+	})
+
+	/**
+	 * Decisão 12 de 29/09: a sugestão traz "[nome do banco]" no lugar do banco, e enviar com o marcador
+	 * mandaria ao titular uma resposta que não diz com quem os dados foram (LGPD, art. 18, VII).
+	 */
+	it('recusa enviar a sugestão sem o nome do banco, e nada sai nem muda', async () => {
+		const id = await emAnalise(await titular(true))
+
+		const { error } = await tryCatchAsync(() => responder(id, email, undefined, RESPOSTA_COMPARTILHAMENTO))
+		expect(codigo(error)).toBe('RESPOSTA_SEM_NOME_DO_BANCO')
+		expect(email.enviados).toEqual([])
+		expect((await pedidos.findById(id))?.estado).toBe(EstadoPedido.EM_ANALISE)
+
+		const nomeada = RESPOSTA_COMPARTILHAMENTO.replace('[nome do banco]', 'o Banco do Brasil')
+		const saida = await responder(id, email, undefined, nomeada)
+		expect(saida.estado).toBe(EstadoPedido.RESPONDIDO)
+		expect(email.enviados[0]?.html).toContain('o Banco do Brasil')
 	})
 
 	it('a recusa leva o motivo por extenso e o complemento', async () => {

@@ -54,7 +54,13 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.post('/titular/pedidos/:id/resposta', ResponderPedido, {
-		erros: { ...DO_PEDIDO, ...DA_COPIA, CLIENTE_NAO_ENCONTRADO: 404, RESPOSTA_SEM_CANAL: 422 },
+		erros: {
+			...DO_PEDIDO,
+			...DA_COPIA,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			RESPOSTA_SEM_CANAL: 422,
+			RESPOSTA_SEM_NOME_DO_BANCO: 422,
+		},
 	})
 	rota.post('/titular/pedidos/:id/recusa', RecusarPedido, {
 		erros: {
