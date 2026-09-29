@@ -1,0 +1,77 @@
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { Relogio } from '@hub/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { ESTADOS_DA_FILA, LeiturasDoHub } from '@hub/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const LeadsDoDonoInputSchema = z.object({
+	estado: z.enum(ESTADOS_DA_FILA).optional(),
+	/** O corretor dono da carteira: recorta a lista, a contagem e os indicadores. */
+	corretor: z.uuid().optional(),
+	/** Trecho do nome ou dígitos do CPF. */
+	busca: z.string().trim().max(100).optional(),
+})
+
+const contagem = z.object({
+	TODOS: z.number(),
+	...Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, z.number()])),
+} as Record<'TODOS' | (typeof ESTADOS_DA_FILA)[number], z.ZodNumber>)
+
+export const LeadsDoDonoOutputSchema = z.object({
+	indicadores: z.object({
+		naFila: z.number(),
+		novosNaSemana: z.number(),
+		contatoPendente: z.number(),
+		vencendoOPrazo: z.number(),
+		recuperadosNoMes: z.number(),
+		recuperadosSobreContatados: z.number(),
+	}),
+	prazoDeContatoDias: z.number(),
+	contagem,
+	corretores: z.array(z.object({ id: z.string(), nome: z.string() })),
+	leads: z.array(
+		z.object({
+			id: z.string(),
+			clienteId: z.string(),
+			cliente: z.string(),
+			cpf: z.string(),
+			corretor: z.string().nullable(),
+			motivoDoBloqueio: z.null(),
+			esperandoDesdeEm: z.date(),
+			estado: z.enum(ESTADOS_DA_FILA),
+			vencendoOPrazo: z.boolean(),
+		}),
+	),
+})
+
+/**
+ * A02 · Leads para recuperar, na visão do Dono (task 53): a fila de leads da imobiliária inteira, com
+ * os vencendo o prazo de contato no topo. Só leitura — o Dono vê e não opera (decisão 11); quem
+ * registra contato e libera é o corretor, na B02.
+ */
+@injectable()
+export class LeadsDoDono extends Handler<typeof LeadsDoDonoInputSchema, typeof LeadsDoDonoOutputSchema> {
+	readonly name = 'hub_leads_do_dono'
+	readonly auditoria = 'somente-leitura'
+	override readonly papeis = [Papel.DONO] as const
+	readonly inputSchema = LeadsDoDonoInputSchema
+	readonly outputSchema = LeadsDoDonoOutputSchema
+
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly relogio: Relogio,
+	) {
+		super()
+	}
+
+	protected handle(input: this['input']): Promise<this['output']> {
+		return this.leituras.leadsDoDono(this.relogio.agora(), {
+			estado: input.estado,
+			corretorId: input.corretor,
+			busca: input.busca,
+		})
+	}
+}
