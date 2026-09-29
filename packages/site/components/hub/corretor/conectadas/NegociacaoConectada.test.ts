@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { TITULO_DO_PASSO } from '../../dono/conectadas/jornada'
 import {
 	autoriaDaCorrecao,
 	autoriaDaPendencia,
@@ -26,5 +27,15 @@ describe('hub · B08 quem pediu e quando, como numa frase', () => {
 
 	it('a última atualização junta o dia e a espera por extenso', () => {
 		expect(desdeAAtualizacao(HA_TRES_DIAS, AGORA)).toBe('26/09 · há 3 dias')
+	})
+})
+
+describe('hub · B08 os títulos dos passos da jornada', () => {
+	it('são os mesmos da jornada do Dono', () => {
+		for (const [passo, titulo] of Object.entries(TITULO_DO_PASSO)) expect(tituloDoPasso(passo)).toBe(titulo)
+	})
+
+	it('um passo desconhecido aparece cru, sem quebrar a tela', () => {
+		expect(tituloDoPasso('PASSO_NOVO')).toBe('PASSO_NOVO')
 	})
 })

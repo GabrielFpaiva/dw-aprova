@@ -13,6 +13,7 @@ import { AvisoFlutuante } from '../../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
+import { type PassoDaJornada, TITULO_DO_PASSO } from '../../dono/conectadas/jornada'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
@@ -64,17 +65,8 @@ interface NegociacaoLida {
 const nomeDoQueFalta = (tipo: string) =>
 	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
-/** Os títulos que o pen dá a cada passo da jornada. */
-const TITULO: Record<string, string> = {
-	INTERESSE_RECEBIDO: 'Interesse recebido',
-	CONTATO_REALIZADO: 'Contato realizado',
-	VISITA_AGENDADA: 'Visita agendada',
-	UNIDADE_ESCOLHIDA: 'Cliente escolheu a unidade',
-	NEGOCIACAO_INICIADA: 'Negociação iniciada',
-	FINANCIAMENTO: 'Financiamento em andamento',
-	CONTRATO_ASSINADO: 'Contrato assinado',
-	IMOVEL_ENTREGUE: 'Imóvel entregue',
-}
+/** O título que o pen dá ao passo, o mesmo da jornada do Dono; um passo novo da API aparece cru. */
+export const tituloDoPasso = (passo: string): string => TITULO_DO_PASSO[passo as PassoDaJornada] ?? passo
 
 /** "Criada por Rodrigo Caldas há 1 dia"; sem o nome, "Criada pelo correspondente há 1 dia". */
 export const autoriaDaPendencia = (criadaPor: string | null, criadaEm: Date, agora: Date): string =>
@@ -315,7 +307,7 @@ export function NegociacaoDoCorretorConectada({
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 
 	const passos: PassoLinhaDoTempo[] = jornada.map(p => ({
-		titulo: TITULO[p.passo] ?? p.passo,
+		titulo: tituloDoPasso(p.passo),
 		detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
 		estado: p.estado,
 	}))
