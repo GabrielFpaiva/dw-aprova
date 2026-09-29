@@ -129,6 +129,28 @@ test.describe('B01 · Novo lead', () => {
 		expect(api.leiturasDaVisaoGeral).toBeGreaterThan(leiturasAntes)
 	})
 
+	test('a origem e a observação, opcionais, vão no cadastro', async ({ page }) => {
+		const api = await entrarNaB01(page)
+
+		await page.getByRole('button', { name: 'Novo lead' }).click()
+		const dialogo = await preencher(page, MARCOS)
+		await dialogo.getByLabel('Origem (opcional)').selectOption({ label: 'Indicação' })
+		await dialogo.getByLabel('Observação (opcional)').fill('  Quer 2 quartos, liga depois das 18h ')
+		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
+
+		await expect(dialogo).toBeHidden()
+		expect(api.posts).toEqual([
+			{
+				nome: 'Marcos Vieira',
+				cpf: '52998224725',
+				telefone: '83998765432',
+				consentimento: true,
+				origem: 'INDICACAO',
+				observacao: 'Quer 2 quartos, liga depois das 18h',
+			},
+		])
+	})
+
 	test('o que a tela recusa não chega à API', async ({ page }) => {
 		const api = await entrarNaB01(page)
 		await page.getByRole('button', { name: 'Novo lead' }).click()
