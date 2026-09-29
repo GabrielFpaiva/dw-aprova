@@ -159,6 +159,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
   baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
   só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*
+- **Outra leitura de `evento_auditoria` por entidade.** A tabela só tem índice por `(cliente_id, em)`
+  e por `em`: filtrar por `entidade`/`entidade_id` é seq scan e cresce com o histórico. Antes de
+  somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
+  (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
+  fala com o Gabriel. *#131, C02.*
 
 ### 8. Stories e régua de fidelidade
 

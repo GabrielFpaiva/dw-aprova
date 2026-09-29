@@ -1,9 +1,10 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { pool } from '@shared/db/drizzle'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
@@ -250,6 +251,14 @@ describe('hub · C02 processo do correspondente', () => {
 					dados: { etapa },
 					em: diasAtras(dias, AGORA),
 				})
+			// Evento da trilha sem etapa (um sinal de parado) não quebra a sequência.
+			await criarEvento({
+				acao: 'sinalizar_processo_parado',
+				entidade: 'processo_caixa',
+				entidadeId: p.id,
+				dados: { desde: diasAtras(4, AGORA).toISOString(), dias: 2 },
+				em: diasAtras(2, AGORA),
+			})
 			expect((await ler(p.id)).processo.naEtapaDesdeEm).toEqual(diasAtras(4, AGORA))
 
 			// Sem trilha (processo de antes da auditoria), fica o último toque, como antes.
@@ -258,6 +267,40 @@ describe('hub · C02 processo do correspondente', () => {
 				atualizadoEm: diasAtras(2, AGORA),
 			})
 			expect((await ler(semTrilha.id)).processo.naEtapaDesdeEm).toEqual(diasAtras(2, AGORA))
+		},
+		LENTO,
+	)
+
+	/**
+	 * Review da #131 (P2): `evento_auditoria` não tem índice por entidade, então cada leitura dela
+	 * na C02 varre a tabela. O "na etapa desde" sai da mesma leitura que monta as etapas.
+	 */
+	it(
+		'a C02 lê a trilha de auditoria uma vez só',
+		async () => {
+			const { p } = await processo('EM_ANALISE', { protocolo: 'P-12' })
+			await criarEvento({
+				acao: 'avancar_etapa_bancaria',
+				entidade: 'processo_caixa',
+				entidadeId: p.id,
+				dados: { etapa: 'EM_ANALISE' },
+				em: diasAtras(3, AGORA),
+			})
+			const consultas: string[] = []
+			const query = pool.query.bind(pool) as (...args: unknown[]) => unknown
+			const espiao = spyOn(pool, 'query').mockImplementation(((...args: unknown[]) => {
+				const [texto] = args
+				consultas.push(typeof texto === 'string' ? texto : String((texto as { text?: unknown })?.text))
+				return query(...args)
+			}) as never)
+			let lido: Awaited<ReturnType<typeof ler>>
+			try {
+				lido = await ler(p.id)
+			} finally {
+				espiao.mockRestore()
+			}
+			expect(lido.processo.naEtapaDesdeEm).toEqual(diasAtras(3, AGORA))
+			expect(consultas.filter(q => q.includes('evento_auditoria'))).toHaveLength(1)
 		},
 		LENTO,
 	)

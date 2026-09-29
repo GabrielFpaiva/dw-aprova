@@ -39,21 +39,50 @@ type Etapa = (typeof ETAPAS_DO_PROCESSO)[number]
 /**
  * As oito etapas com a data de cada uma pela trilha — a primeira vez que a auditoria viu o
  * processo nela; a de documentos recebidos é a abertura. Compartilhada pela C02 e pela B08.
+ *
+ * `naEtapaDesdeEm` é desde quando o processo está na etapa atual: o começo da sequência mais
+ * recente de eventos da trilha nessa etapa. O `atualizado_em` não serve: o "Corrigido" do
+ * corretor, outra inconformidade ou uma simulação nova o tocam sem mudar a etapa, e a C02 voltava
+ * a contar do zero. Um vaivém (inconforme, reenviado, inconforme de novo) conta da volta. Sem
+ * trilha na etapa, é null e quem chama põe a reserva.
+ *
+ * A trilha é lida uma vez só, evento a evento, e as duas coisas saem dela: `evento_auditoria` não
+ * tem índice por entidade, e cada leitura a mais varre a tabela (review da #131).
  */
 export async function etapasDoProcesso(
 	id: string,
 	etapaAtual: string,
 	criadoEm: Date | string,
-): Promise<{ etapas: EtapaDoProcessoLida[]; quando: Map<string, Date | null> }> {
-	const marcos = (
-		await db.execute<{ etapa: string; em: string | Date; ultima: string | Date }>(sql`
-			select dados ->> 'etapa' as etapa, min(em) as em, max(em) as ultima from evento_auditoria
+): Promise<{ etapas: EtapaDoProcessoLida[]; quando: Map<string, Date | null>; naEtapaDesdeEm: Date | null }> {
+	// Do mais recente para o mais antigo; `tem_etapa` separa o evento sem etapa (um sinal) do que
+	// tem a chave com valor nulo, que quebra a sequência como antes.
+	const trilha = (
+		await db.execute<{ etapa: string | null; tem_etapa: boolean; em: string | Date }>(sql`
+			select dados ->> 'etapa' as etapa, dados ? 'etapa' as tem_etapa, em from evento_auditoria
 			where entidade = 'processo_caixa' and entidade_id = ${id}
-			group by dados ->> 'etapa'
+			order by em desc, id desc
 		`)
 	).rows
-	const quando = new Map<string, Date | null>(marcos.map(m => [m.etapa, data(m.em)]))
+
+	// A primeira e a última vez que a trilha viu cada etapa.
+	const marcos = new Map<string, { em: Date; ultima: Date }>()
+	for (const evento of trilha) {
+		const em = data(evento.em)
+		if (evento.etapa === null || !em) continue
+		const marco = marcos.get(evento.etapa)
+		if (!marco) marcos.set(evento.etapa, { em, ultima: em })
+		else if (em < marco.em) marco.em = em
+	}
+	const quando = new Map<string, Date | null>([...marcos].map(([etapa, m]) => [etapa, m.em]))
 	quando.set('DOCUMENTOS_RECEBIDOS', data(criadoEm))
+
+	let naEtapaDesdeEm: Date | null = null
+	for (const evento of trilha) {
+		if (!evento.tem_etapa) continue
+		if (evento.etapa !== etapaAtual) break
+		naEtapaDesdeEm = data(evento.em)
+	}
+
 	/**
 	 * A última etapa da linha é a conformidade. "Não está em conformidade" (`INCONFORME`) fica nela
 	 * como atual, não feita. Cancelado não é passo da linha: pode vir de qualquer etapa viva, então a
@@ -62,10 +91,10 @@ export async function etapasDoProcesso(
 	 */
 	const ultimaDaTrilha = (): Etapa => {
 		let mais: { etapa: Etapa; em: number } | null = null
-		for (const m of marcos) {
-			const etapa = ETAPAS_DO_PROCESSO.find(e => e === m.etapa)
-			const em = data(m.ultima)?.getTime()
-			if (etapa && em !== undefined && (!mais || em > mais.em)) mais = { etapa, em }
+		for (const [nome, m] of marcos) {
+			const etapa = ETAPAS_DO_PROCESSO.find(e => e === nome)
+			const em = m.ultima.getTime()
+			if (etapa && (!mais || em > mais.em)) mais = { etapa, em }
 		}
 		return mais?.etapa ?? 'DOCUMENTOS_RECEBIDOS'
 	}
@@ -83,29 +112,7 @@ export async function etapasDoProcesso(
 				: 'futuro') as 'feito' | 'atual' | 'futuro',
 		em: i <= atual ? (quando.get(etapa) ?? null) : null,
 	}))
-	return { etapas, quando }
-}
-
-/**
- * Desde quando o processo está na etapa atual: o começo da sequência mais recente de eventos da
- * trilha nessa etapa. O `atualizado_em` não serve: o "Corrigido" do corretor, outra inconformidade
- * ou uma simulação nova o tocam sem mudar a etapa, e a C02 voltava a contar do zero. Um vaivém
- * (inconforme, reenviado, inconforme de novo) conta da volta. Sem trilha na etapa, fica o `reserva`.
- */
-async function naEtapaDesde(id: string, etapaAtual: string, reserva: Date): Promise<Date> {
-	const trilha = (
-		await db.execute<{ etapa: string; em: string | Date }>(sql`
-			select dados ->> 'etapa' as etapa, em from evento_auditoria
-			where entidade = 'processo_caixa' and entidade_id = ${id} and dados ? 'etapa'
-			order by em desc, id desc
-		`)
-	).rows
-	let desde: Date | null = null
-	for (const evento of trilha) {
-		if (evento.etapa !== etapaAtual) break
-		desde = data(evento.em)
-	}
-	return desde ?? reserva
+	return { etapas, quando, naEtapaDesdeEm }
 }
 
 /** C01: a ação que cada situação oferece na linha. */
@@ -272,7 +279,7 @@ export async function processoDoCorrespondente(
 		p.negociacao_ativa ? sql` or d.negociacao_id is null` : sql``
 	})`
 
-	const { etapas, quando } = await etapasDoProcesso(p.id, p.etapa, p.criado_em)
+	const { etapas, quando, naEtapaDesdeEm } = await etapasDoProcesso(p.id, p.etapa, p.criado_em)
 
 	const simulacoes = (
 		await db.execute<{
@@ -362,7 +369,7 @@ export async function processoDoCorrespondente(
 			cliente: p.cliente,
 			protocolo: p.protocolo,
 			etapa: p.etapa,
-			naEtapaDesdeEm: await naEtapaDesde(p.id, p.etapa, data(p.atualizado_em) as Date),
+			naEtapaDesdeEm: naEtapaDesdeEm ?? (data(p.atualizado_em) as Date),
 			unidade: p.unidade,
 			corretor: p.corretor,
 		},
