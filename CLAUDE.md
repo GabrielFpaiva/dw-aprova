@@ -46,8 +46,11 @@ aconteceu: o banco remoto foi truncado por um `bun run test` da raiz.
   a última linha de defesa, não o hábito.
 - **Migration local:** `DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/postgres' bun x
   drizzle-kit migrate --config=drizzle.config.ts`, de dentro de `packages/api`.
-- O deploy do Render roda a migration sozinho no `preDeployCommand`; não há por que migrar o
-  remoto da sua máquina.
+- **Produção: o Render NÃO roda o `preDeployCommand`** (o `render.yaml` o declara, mas em 28/09 o
+  banco estava na 0034 com a API nova no ar). Toda migration nova vai à mão pelo pooler do Supabase,
+  depois do merge e com o ok do Gabriel. A senha fica no Environment do Render, e não no `.env`
+  local. Depois de aplicar, confira `select count(*) from drizzle.__drizzle_migrations` contra o
+  `_journal.json`. Spec de migration que diga que o deploy aplica sozinho está errada.
 
 ## Armadilha conhecida: `biome check --write` e a injeção de dependência
 
