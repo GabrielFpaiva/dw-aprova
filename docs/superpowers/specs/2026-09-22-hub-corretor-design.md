@@ -119,7 +119,9 @@ Como na spec do correspondente, nenhuma vira dado inventado: sai `null`, e a tel
    existe, os leads entram pelo Hub. O botão abre um diálogo (nome, CPF, telefone, e-mail opcional) e
    `POST /leads/cadastro` (`CadastrarLeadPeloHub`) cria o cliente `HUB`, sem jornada nem consulta de
    crédito, na carteira do corretor, com o lead em `NOVO`, numa transação auditada. CPF repetido
-   responde como a B14. O pen não desenha o diálogo. Lead vivo (não `RECUPERADO`) trava a negociação
+   responde como a B14. O Dono também cadastra, da visão geral dele (decisão do Gabriel, 30/09): o lead
+   vai para o corretor do `EscolherCorretor`, e sem corretor ativo é `SEM_CORRETOR_ATIVO`, como na B14.
+   O pen não desenha o diálogo. Lead vivo (não `RECUPERADO`) trava a negociação
    até a liberação (`exigirCreditoLiberado` e o `creditoPendente` da B07 e da B16), com ou sem jornada.
 7. **Prazo de contato** (B01, "vencendo o prazo hoje"). O prazo vive na `G05`, que ainda não é
    editável; vale o padrão de 2 dias, como a leitura do administrador já faz.
