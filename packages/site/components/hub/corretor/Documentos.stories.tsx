@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DocumentosDoCliente } from './Documentos'
@@ -22,6 +23,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 		limiteDeArquivoMb: 10,
 		anexo: null,
 		arquivo: null,
+		historico: { aberto: false, grupos: null, aoAlternar: () => {} },
 		documentos: [
 			{
 				chave: 'RG_CPF',
@@ -82,6 +84,61 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 export const NegociacaoEncerrada: StoryObj<typeof DocumentosDoCliente> = {
 	name: 'B09 · Negociação encerrada, acesso até a data',
 	args: { ...Padrao.args, prazo: 'Acesso até 25/10' },
+}
+
+const RODRIGO = { autor: { nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }, autorTipo: 'USUARIO' as const }
+const VOCE = {
+	autor: { nome: 'Marina Souza', papel: 'CORRETOR' },
+	autorTipo: 'USUARIO' as const,
+	doLeitor: true,
+}
+
+/** A trilha fixa da story: o comprovante devolvido e reanexado, o RG do app aprovado e aberto. */
+const TRILHA: EventoDoHistoricoLido[] = [
+	['RG_CPF', 'd1', 'ENVIADO_NO_APP', '2026-08-12T12:40:00Z', { autor: null, autorTipo: 'CLIENTE' as const }],
+	['RG_CPF', 'd1', 'APROVADO', '2026-08-14T13:05:00Z', RODRIGO],
+	['COMPROVANTE_RESIDENCIA', 'd2', 'ANEXADO', '2026-08-20T14:10:00Z', VOCE],
+	[
+		'COMPROVANTE_RESIDENCIA',
+		'd2',
+		'CORRECAO_SOLICITADA',
+		'2026-08-21T11:30:00Z',
+		{ ...RODRIGO, motivo: 'Foto do RG ilegível' },
+	],
+	['COMPROVANTE_RESIDENCIA', 'd3', 'ANEXADO', '2026-08-22T09:15:00Z', VOCE],
+	['RG_CPF', 'd1', 'BAIXADO', '2026-08-23T10:00:00Z', { ...VOCE, finalidade: 'ENVIAR_CAIXA' as const }],
+].map(([tipo, documentoId, evento, em, quem], i) => ({
+	id: `e${i}`,
+	documentoId: documentoId as string,
+	tipo: tipo as string,
+	tentativa: 1,
+	evento: evento as EventoDoHistoricoLido['evento'],
+	em: new Date(em as string),
+	doLeitor: false,
+	motivo: null,
+	finalidade: null,
+	...(quem as Partial<EventoDoHistoricoLido>),
+})) as EventoDoHistoricoLido[]
+
+const NOME_DA_STORY: Record<string, string> = {
+	RG_CPF: 'RG e CPF',
+	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+}
+
+/**
+ * O "Ver histórico" aberto (task 14): a lista vira a linha do tempo, no mesmo painel. Sem régua — o
+ * pen só desenha o link (ZfHUF), não o histórico; o desenho segue o histórico do atendimento (A16).
+ */
+export const HistoricoAberto: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09 · Histórico dos documentos',
+	args: {
+		...Padrao.args,
+		historico: {
+			aberto: true,
+			grupos: montarHistoricoDosDocumentos(TRILHA, tipo => NOME_DA_STORY[tipo] ?? tipo),
+			aoAlternar: () => {},
+		},
+	},
 }
 
 const TIPOS_PARA_ANEXAR = [

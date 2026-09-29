@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
-const { Padrao } = await import('./Documentos.stories')
+const { Padrao, HistoricoAberto } = await import('./Documentos.stories')
 const { DocumentosDoCliente } = await import('./Documentos')
 
 type Props = ComponentProps<typeof DocumentosDoCliente>
@@ -44,5 +44,40 @@ describe('hub · aba Documentos do cliente, na visão do Dono', () => {
 		expect(html).not.toContain('wa.me')
 		expect(html).not.toContain('sem telefone cadastrado')
 		expect(html).not.toContain('Você vê estes documentos')
+	})
+})
+
+/** Task 14: o "Ver histórico" troca a lista pela linha do tempo, no mesmo painel (como a B05). */
+describe('hub · B09, o histórico dos documentos', () => {
+	const comHistorico = (historico: Props['historico']): string =>
+		renderToStaticMarkup(<DocumentosDoCliente {...base} historico={historico} />)
+
+	it('fechado: a lista, e o "Ver histórico" é um botão, não a página em construção', () => {
+		const html = comHistorico({ aberto: false, grupos: null, aoAlternar: () => {} })
+		expect(html).toContain('Documentos do processo')
+		expect(html).toContain('>Ver histórico<')
+		expect(html).not.toContain('em-construcao')
+	})
+
+	it('aberto: um grupo por documento, com quem fez e quando, e o caminho de volta', () => {
+		const html = renderToStaticMarkup(<DocumentosDoCliente {...(HistoricoAberto.args as Props)} />)
+		expect(html).toContain('Histórico dos documentos')
+		expect(html).toContain('>Ver documentos<')
+		expect(html).toContain('Correção solicitada por Rodrigo Caldas')
+		expect(html).toContain('Foto do RG ilegível')
+		expect(html).toContain('14/08 · 10:05')
+		expect(html).not.toContain('Aguardando envio do cliente')
+	})
+
+	it('carregando, com erro e vazio', () => {
+		expect(comHistorico({ aberto: true, grupos: null, aoAlternar: () => {} })).toContain(
+			'Carregando o histórico',
+		)
+		expect(
+			comHistorico({ aberto: true, grupos: null, erro: 'Não foi possível ler.', aoAlternar: () => {} }),
+		).toContain('Não foi possível ler.')
+		expect(comHistorico({ aberto: true, grupos: [], aoAlternar: () => {} })).toContain(
+			'Nenhum documento anexado ou revisado ainda.',
+		)
 	})
 })

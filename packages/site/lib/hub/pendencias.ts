@@ -39,12 +39,6 @@ export const PENDENCIAS = {
 		task: null,
 		talvezRemover: true,
 	},
-	'historico-de-documentos': {
-		titulo: 'Histórico de documentos',
-		telas: ['B09'],
-		falta: 'O histórico de envios e revisões dos documentos do cliente.',
-		task: null,
-	},
 	'redistribuir-carteira-pela-linha': {
 		titulo: 'Redistribuir carteira',
 		telas: ['D03'],

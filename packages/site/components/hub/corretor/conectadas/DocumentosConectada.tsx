@@ -23,6 +23,7 @@ import {
 } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
+import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
 import {
 	corpoDaRenda,
@@ -243,6 +244,11 @@ export function DocumentosConectada({
 	} | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
+	/** O "Ver histórico" (task 14): a leitura só vai à API com o histórico aberto. */
+	const [historicoAberto, setHistoricoAberto] = useState(false)
+	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[] }>(
+		historicoAberto ? `/clientes/${clienteId}/documentos/historico` : null,
+	)
 	const sumirAviso = useCallback(() => setAviso(null), [])
 	/** "Pedir acesso ao Dono": um pedido por clique, com o anel no link e o erro visível. */
 	const pedido = useAcao(mensagemDoPedidoDeAcesso)
@@ -504,6 +510,21 @@ export function DocumentosConectada({
 					negociacaoAtivaId,
 				)}
 				documentos={documentos}
+				historico={{
+					aberto: historicoAberto,
+					grupos:
+						leituraDoHistorico.estado === 'pronta'
+							? montarHistoricoDosDocumentos(
+									leituraDoHistorico.dados.eventos,
+									tipo => NOME[tipo as Tipo] ?? tipo,
+								)
+							: null,
+					erro:
+						leituraDoHistorico.estado === 'erro'
+							? 'Não foi possível carregar o histórico. Tente de novo.'
+							: undefined,
+					aoAlternar: () => setHistoricoAberto(aberto => !aberto),
+				}}
 				anexo={anexoAberto}
 				arquivo={arquivo?.name ?? null}
 				anexando={anexando}
