@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { cliente } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -24,6 +26,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import { HistoricoDaNegociacao } from './HistoricoDaNegociacao'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
 import { VisitasDaNegociacao } from './VisitasDaNegociacao'
@@ -153,6 +156,8 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 	describe('contagem das abas (B08)', () => {
 		it('cada número bate com a lista da aba: documentos do cliente como a aba os lista e visitas da negociação', async () => {
 			const { ana, n } = await semearAna()
+			// renda informal também: a segunda leva tem a vaga do extrato bancário
+			await db.update(cliente).set({ rendaTipo: 'FORMAL_E_INFORMAL' }).where(eq(cliente.id, ana.id))
 			await criarDocumento({ clienteId: ana.id, negociacaoId: n.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
 			// a aba Documentos da B08 é a do cliente: o documento de antes da negociação conta
 			await criarDocumento({ clienteId: ana.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'APROVADO' })
@@ -173,6 +178,13 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 
 			expect(lida.contagem).toEqual({ documentos: 3, visitas: (await visitas(n.id)).visitas.length })
 			expect(lida.contagem).toEqual({ documentos: 3, visitas: 1 })
+
+			// sem renda declarada não há vaga de extrato, e a B09 não mostra a devolução (task 54)
+			await db.update(cliente).set({ rendaTipo: null }).where(eq(cliente.id, ana.id))
+			expect(
+				(await bed.resolve<NegociacaoDoCorretor>(NegociacaoDoCorretor).execute({ id: n.id }, corretor))
+					.contagem.documentos,
+			).toBe(2)
 		})
 	})
 

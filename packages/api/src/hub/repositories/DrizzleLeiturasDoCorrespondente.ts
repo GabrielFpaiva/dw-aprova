@@ -370,39 +370,52 @@ export async function processoDoCorrespondente(
 	 * contracheques para a renda formal, um do resto), como na checklist da B09. Vivo que passa das
 	 * vagas (os quatro contracheques do onboarding) aparece também: escondido, ninguém o revisaria.
 	 * Entre iguais, o mais recente. `order by tipo` num enum do Postgres é a ordem do enum.
+	 *
+	 * Só entram as situações que a C02 sabe mostrar (`SituacaoDeDocumentoLida`): o envio que não
+	 * terminou (`ENVIANDO`) e o que a varredura recolheu (`ABANDONADO`) não chegaram. O abandonado
+	 * numa vaga livre derrubava a leitura inteira na validação da saída.
+	 *
+	 * **A etapa "Documentos recebidos" conta esta mesma lista** (task 54): contava todo arquivo fora
+	 * do `ENVIANDO`, o devolvido já reenviado e o abandonado inclusive, e dizia "8 arquivos
+	 * anexados" com a aba dizendo 7.
 	 */
-	const documentos = (
+	const lista = (
 		await db.execute<{
 			id: string
 			tipo: string
 			situacao: SituacaoDeDocumentoLida
 			enviado_em: string | Date
+			anexado_por: string | null
 		}>(sql`
-			select id, tipo, situacao, enviado_em from (
-				select d.id, d.tipo, d.situacao, d.enviado_em, d.tentativa,
+			select d.id, d.tipo, d.situacao, d.enviado_em, a.nome as anexado_por from (
+				select d.id, d.tipo, d.situacao, d.enviado_em, d.tentativa, d.anexado_por,
 					d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') as vivo,
 					row_number() over (
 						partition by d.tipo
 						order by d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
 					) as ordem
 				from documento d
-				where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
+				where d.cliente_id = ${p.cliente_id}
+					and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO')
+					and ${doProcesso}
 			) d
+				left join usuario a on a.id = d.anexado_por
 			where d.vivo or d.ordem <= ${VAGAS_POR_TIPO}
 			order by d.tipo, d.vivo desc, d.enviado_em desc, d.tentativa desc
 		`)
-	).rows.map(d => ({ id: d.id, tipo: d.tipo, situacao: d.situacao, enviadoEm: data(d.enviado_em) as Date }))
-
-	const [docs] = (
-		await db.execute<{ quantidade: number; ultimo_anexado_por: string | null }>(sql`
-			select
-				(select count(*) from documento d
-					where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso})::int as quantidade,
-				(select a.nome from documento d left join usuario a on a.id = d.anexado_por
-					where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
-					order by d.enviado_em desc limit 1) as ultimo_anexado_por
-		`)
-	).rows
+	).rows.map(d => ({
+		id: d.id,
+		tipo: d.tipo,
+		situacao: d.situacao,
+		enviadoEm: data(d.enviado_em) as Date,
+		anexadoPor: d.anexado_por,
+	}))
+	const documentos = lista.map(({ anexadoPor: _, ...documento }) => documento)
+	/** Quem anexou o documento mais recente da lista; nulo quando ele veio do app. */
+	const maisRecente = lista.reduce<(typeof lista)[number] | null>(
+		(atual, d) => (!atual || d.enviadoEm > atual.enviadoEm ? d : atual),
+		null,
+	)
 
 	const vigente = simulacoes[0]
 	return {
@@ -418,7 +431,7 @@ export async function processoDoCorrespondente(
 		contagem: { documentos: documentos.length, simulacoes: simulacoes.length, retornos: retornos.length },
 		etapas,
 		complemento: {
-			documentos: { quantidade: docs?.quantidade ?? 0, ultimoAnexadoPor: docs?.ultimo_anexado_por ?? null },
+			documentos: { quantidade: documentos.length, ultimoAnexadoPor: maisRecente?.anexadoPor ?? null },
 			simulacao: vigente ? { parcelaEstimada: vigente.parcelaEstimada } : null,
 			envio: { protocolo: p.protocolo, enviadoEm: data(p.enviado_em) },
 			analise: {

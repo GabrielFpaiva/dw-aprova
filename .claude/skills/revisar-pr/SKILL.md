@@ -128,7 +128,7 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Filtro que tira mais do que a duplicata.** Esconder o que outra linha já mostra vale só para o
   que tem essa outra linha: o documento da negociação anterior sai quando o checklist atual tem vaga
   do tipo; carteira de trabalho e imposto de renda não têm, e sumiam da B09. *#133,
-  `foraDasVagasVisiveis`.*
+  `foraDasVagasVisiveis` (na API desde a task 54, em `documento/objects/Checklist.ts`).*
 - **Motivo transitório na frente do permanente.** Com vários bloqueios, diga primeiro o que não se
   resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
   pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
@@ -139,6 +139,17 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `count(*)` contava o devolvido já reenviado e o upload abandonado; a primeira correção tirou todo
   devolvido e deixou o número um abaixo da lista. Antes de contar, leia o usecase da lista.
   *#149, contagens da B08 e da D05.*
+  Ler não basta: **derive**. "Vivos + devoluções abertas" em SQL ainda divergia da B09 quando a
+  devolução não cabia em vaga (contracheque do onboarding devolvido com as duas vagas cheias) e
+  quando o filtro de quem lê (o corretor não vê a negociação anterior) morava só no site. A conta
+  certa é `documentosNaLista(checklistDoCliente(...))`, a mesma função que monta a lista, com o
+  mesmo leitor. E dois números da mesma coisa na mesma tela saem da mesma lista: a etapa
+  "Documentos recebidos · 8 arquivos anexados" da C02 contava todo arquivo fora do `ENVIANDO`
+  (devolvido já reenviado, upload abandonado) com a aba dizendo 7. *Task 54, B16, B08 e C02.*
+- **Consulta que admite o que o schema de saída recusa.** Filtro por exclusão (`situacao <>
+  'ENVIANDO'`) deixa passar o estado novo (`ABANDONADO`), e o `outputSchema` do usecase, que só
+  conhece três situações, derruba a tela inteira com `SAIDA_INVALIDA`. Filtre pela lista positiva
+  que o schema aceita. *Task 54, lista da C02 com um contracheque abandonado numa vaga livre.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*

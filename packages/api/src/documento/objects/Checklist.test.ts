@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
-import { foraDasVagas, montarChecklist } from './Checklist'
+import {
+	checklistDoCliente,
+	type DocumentoDoChecklist,
+	documentosNaLista,
+	foraDasVagas,
+	foraDasVagasVisiveis,
+	montarChecklist,
+} from './Checklist'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 const NEGOCIACAO = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -177,5 +185,116 @@ describe('foraDasVagas', () => {
 		devolvido.confirmarEnvio()
 		devolvido.devolver(CORRETOR, 'ilegível')
 		expect(foraDasVagas([], [devolvido])).toEqual([])
+	})
+})
+
+/** O documento como a leitura do Hub o monta das linhas do banco. */
+const linha = (
+	id: string,
+	tipo: TipoDocumento,
+	negociacaoId: string | null,
+	estaVivo = true,
+): DocumentoDoChecklist => ({
+	id: { value: id },
+	tipo,
+	negociacaoId: negociacaoId ? { value: negociacaoId } : null,
+	estaVivo,
+})
+
+/**
+ * Anexo B, item 28: com negociação aberta, os documentos da negociação anterior viravam linhas
+ * "Pendente" repetidas para o corretor. O filtro morava no site; veio para cá na task 54.
+ */
+describe('foraDasVagasVisiveis', () => {
+	const ATIVA = 'neg-ativa'
+	const item = (d: DocumentoDoChecklist) => ({ tipo: d.tipo, documento: d })
+
+	it('os de fora das vagas que são de outra negociação saem; os do onboarding e da ativa ficam', () => {
+		const anterior = item(linha('a', TipoDocumento.RG_CPF, 'neg-velha'))
+		const onboarding = item(linha('b', TipoDocumento.RG_CPF, null))
+		const daAtiva = item(linha('c', TipoDocumento.RG_CPF, ATIVA))
+		expect(foraDasVagasVisiveis([anterior, onboarding, daAtiva], ATIVA, [TipoDocumento.RG_CPF])).toEqual([
+			onboarding,
+			daAtiva,
+		])
+	})
+
+	/** Review da #133: só sai o que a vaga vazia repete. */
+	it('o de outra negociação sem vaga no checklist atual continua', () => {
+		const carteira = item(linha('a', TipoDocumento.CARTEIRA_TRABALHO, 'neg-velha'))
+		const irpf = item(linha('b', TipoDocumento.IMPOSTO_RENDA, 'neg-velha'))
+		const rg = item(linha('c', TipoDocumento.RG_CPF, 'neg-velha'))
+		expect(
+			foraDasVagasVisiveis([carteira, irpf, rg], ATIVA, [TipoDocumento.RG_CPF, TipoDocumento.CONTRACHEQUE]),
+		).toEqual([carteira, irpf])
+	})
+
+	it('sem negociação ativa, nada sai', () => {
+		const anterior = item(linha('a', TipoDocumento.RG_CPF, 'neg-velha'))
+		expect(foraDasVagasVisiveis([anterior], null, [TipoDocumento.RG_CPF])).toEqual([anterior])
+	})
+})
+
+/**
+ * Task 54: a contagem da aba Documentos somava todo vivo e toda devolução aberta, e a lista mostrava
+ * outra coisa. As duas saem de `checklistDoCliente` agora.
+ */
+describe('checklistDoCliente e documentosNaLista', () => {
+	const ATIVA = 'neg-ativa'
+	const C = TipoDocumento.CONTRACHEQUE
+
+	it('a devolução aberta que não cabe em vaga não conta: as duas vagas de contracheque estão cheias', () => {
+		const documentos = [
+			linha('c4', C, null),
+			linha('c3', C, null),
+			linha('c2', C, null),
+			linha('c1', C, null, false),
+		]
+		const checklist = checklistDoCliente({
+			renda: TipoRenda.FORMAL,
+			documentos,
+			negociacaoAtivaId: ATIVA,
+			abertas: new Set(['c1']),
+			veTudo: true,
+		})
+		// c4 e c3 nas vagas, c2 fora delas; c1 devolvido não aparece
+		expect(documentosNaLista(checklist)).toBe(3)
+	})
+
+	it('a devolução aberta numa vaga livre conta, como a linha "Corrigir"', () => {
+		const checklist = checklistDoCliente({
+			renda: TipoRenda.FORMAL,
+			documentos: [linha('c2', C, ATIVA), linha('c1', C, ATIVA, false)],
+			negociacaoAtivaId: ATIVA,
+			abertas: new Set(['c1']),
+			veTudo: true,
+		})
+		expect(documentosNaLista(checklist)).toBe(2)
+	})
+
+	it('o corretor não conta o de negociação anterior que a vaga atual já pede; o Dono conta', () => {
+		const dados = {
+			renda: TipoRenda.FORMAL,
+			documentos: [
+				linha('rg', TipoDocumento.RG_CPF, ATIVA),
+				linha('rg-velho', TipoDocumento.RG_CPF, 'neg-velha'),
+			],
+			negociacaoAtivaId: ATIVA,
+			abertas: new Set<string>(),
+		}
+		expect(documentosNaLista(checklistDoCliente({ ...dados, veTudo: true }))).toBe(2)
+		expect(documentosNaLista(checklistDoCliente({ ...dados, veTudo: false }))).toBe(1)
+	})
+
+	it('a vaga vazia não conta', () => {
+		const checklist = checklistDoCliente({
+			renda: TipoRenda.FORMAL,
+			documentos: [],
+			negociacaoAtivaId: null,
+			abertas: new Set(),
+			veTudo: true,
+		})
+		expect(checklist.levas.flatMap(l => l.vagas)).toHaveLength(7)
+		expect(documentosNaLista(checklist)).toBe(0)
 	})
 })

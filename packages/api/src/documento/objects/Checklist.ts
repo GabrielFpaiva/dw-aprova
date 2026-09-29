@@ -1,10 +1,22 @@
+import type { TipoRenda } from '@cliente/enums'
 import type { Documento } from '@documento/entities'
 import type { TipoDocumento } from '@documento/enums'
-import type { Exigencia } from './Exigencias'
+import { type Exigencia, exigencias, type Leva } from './Exigencias'
 
-export interface ItemDoChecklist {
+/**
+ * O que o checklist lê de um documento. A entidade serve, e a leitura do Hub monta o mesmo formato
+ * das linhas do banco: a contagem da aba Documentos sai destas funções, não de outro critério.
+ */
+export interface DocumentoDoChecklist {
+	id: { value: string }
 	tipo: TipoDocumento
-	documento: Documento | null
+	negociacaoId: { value: string } | null
+	estaVivo: boolean
+}
+
+export interface ItemDoChecklist<D extends DocumentoDoChecklist = Documento> {
+	tipo: TipoDocumento
+	documento: D | null
 }
 
 /**
@@ -26,13 +38,13 @@ export interface ItemDoChecklist {
  * negociação ou do onboarding. O de negociação anterior não fica verde numa leva que a sinalização
  * recusaria. Sem negociação ativa, vale qualquer vivo do cliente.
  */
-export function montarChecklist(
+export function montarChecklist<D extends DocumentoDoChecklist>(
 	exigidas: readonly Exigencia[],
-	documentos: Documento[],
+	documentos: readonly D[],
 	negociacaoId: string | null,
 	abertas: ReadonlySet<string> = new Set(),
-): ItemDoChecklist[] {
-	const vivosPorTipo = new Map<TipoDocumento, Documento[]>()
+): ItemDoChecklist<D>[] {
+	const vivosPorTipo = new Map<TipoDocumento, D[]>()
 	for (const documento of documentos) {
 		if (!documento.estaVivo || !contaNaLeva(documento, negociacaoId)) continue
 		vivosPorTipo.set(documento.tipo, [...(vivosPorTipo.get(documento.tipo) ?? []), documento])
@@ -47,7 +59,7 @@ export function montarChecklist(
 	)
 }
 
-const contaNaLeva = (documento: Documento, negociacaoId: string | null) =>
+const contaNaLeva = (documento: DocumentoDoChecklist, negociacaoId: string | null) =>
 	negociacaoId === null || documento.negociacaoId === null || documento.negociacaoId.value === negociacaoId
 
 /**
@@ -56,9 +68,85 @@ const contaNaLeva = (documento: Documento, negociacaoId: string | null) =>
  * um tipo pedido e o de negociação anterior. Não somem: o arquivo está no storage e alguém o anexou.
  * Um item por documento, na ordem em que chegam.
  */
-export function foraDasVagas(vagas: readonly ItemDoChecklist[], documentos: Documento[]): ItemDoChecklist[] {
+export function foraDasVagas<D extends DocumentoDoChecklist>(
+	vagas: readonly ItemDoChecklist<D>[],
+	documentos: readonly D[],
+): ItemDoChecklist<D>[] {
 	const ocupados = new Set(vagas.flatMap(v => (v.documento ? [v.documento.id.value] : [])))
 	return documentos
 		.filter(d => d.estaVivo && !ocupados.has(d.id.value))
 		.map(d => ({ tipo: d.tipo, documento: d }))
+}
+
+/**
+ * Os documentos de fora das vagas que o corretor vê. Com negociação aberta, o de uma negociação
+ * anterior sai quando o checklist atual tem vaga do tipo: a vaga vazia já pede o anexo para esta, e
+ * ele aparecia como uma segunda linha "Pendente" do mesmo tipo (anexo B, item 28). O de um tipo sem
+ * vaga (carteira de trabalho, imposto de renda) fica: é a única linha que o mostra (review da #133).
+ * O do onboarding e o da ativa ficam.
+ *
+ * Morava no site; veio para cá na task 54, para a contagem da aba e a lista saírem da mesma regra.
+ */
+export function foraDasVagasVisiveis<D extends DocumentoDoChecklist>(
+	outros: readonly ItemDoChecklist<D>[],
+	negociacaoAtivaId: string | null,
+	tiposComVaga: Iterable<TipoDocumento>,
+): ItemDoChecklist<D>[] {
+	if (!negociacaoAtivaId) return [...outros]
+	const comVaga = new Set(tiposComVaga)
+	return outros.filter(
+		i =>
+			!i.documento?.negociacaoId ||
+			i.documento.negociacaoId.value === negociacaoAtivaId ||
+			!comVaga.has(i.tipo),
+	)
+}
+
+export interface ChecklistDoCliente<D extends DocumentoDoChecklist = Documento> {
+	levas: { leva: Leva; exigidas: Exigencia[]; vagas: ItemDoChecklist<D>[] }[]
+	outros: ItemDoChecklist<D>[]
+}
+
+const LEVAS: readonly Leva[] = ['PRIMEIRA', 'SEGUNDA']
+
+/**
+ * A B09 de um cliente: as duas levas com as vagas da renda dele e os documentos de fora das vagas,
+ * como quem lê os vê. O Dono (`veTudo`) vê todos os de fora; o corretor, sem os de negociação
+ * anterior que a vaga atual já pede (`foraDasVagasVisiveis`).
+ *
+ * É a regra da lista **e** da contagem da aba Documentos (B16, B08): as duas saem daqui, e o número
+ * da aba é `documentosNaLista` do mesmo resultado (task 54).
+ */
+export function checklistDoCliente<D extends DocumentoDoChecklist>(dados: {
+	renda: TipoRenda | null
+	documentos: readonly D[]
+	negociacaoAtivaId: string | null
+	abertas: ReadonlySet<string>
+	veTudo: boolean
+}): ChecklistDoCliente<D> {
+	const levas = LEVAS.map(leva => {
+		const exigidas = exigencias(leva, dados.renda)
+		return {
+			leva,
+			exigidas,
+			vagas: montarChecklist(exigidas, dados.documentos, dados.negociacaoAtivaId, dados.abertas),
+		}
+	})
+	const vagas = levas.flatMap(l => l.vagas)
+	const outros = foraDasVagas(vagas, dados.documentos)
+	return {
+		levas,
+		outros: dados.veTudo
+			? outros
+			: foraDasVagasVisiveis(
+					outros,
+					dados.negociacaoAtivaId,
+					vagas.map(v => v.tipo),
+				),
+	}
+}
+
+/** Quantos documentos a B09 mostra: as vagas ocupadas e os de fora delas. A vaga vazia não conta. */
+export function documentosNaLista(checklist: ChecklistDoCliente<DocumentoDoChecklist>): number {
+	return checklist.levas.flatMap(l => l.vagas).filter(v => v.documento).length + checklist.outros.length
 }

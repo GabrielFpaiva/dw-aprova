@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-	achatarLevas,
-	chaveDaLinha,
-	foraDasVagasVisiveis,
-	resumoDaB09,
-	seloDoAcesso,
-} from './documentosPorLeva'
+import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from './documentosPorLeva'
 
 const item = (tipo: string, situacao: string | null) => ({
 	tipo,
@@ -93,35 +87,6 @@ describe('hub · a B09 com negociação aberta e documentos da anterior', () => 
 		acesso: { alcanca: true } as { alcanca: boolean },
 		acessoTerminaEm: null as Date | null,
 		...extra,
-	})
-
-	it('os de fora das vagas que são de outra negociação saem da lista; os do onboarding e da ativa ficam', () => {
-		const anterior = doc('neg-velha', { acesso: { alcanca: false } })
-		const onboarding = doc(null)
-		const daAtiva = doc(ATIVA)
-		expect(foraDasVagasVisiveis([anterior, onboarding, daAtiva], ATIVA, ['RG_CPF'])).toEqual([
-			onboarding,
-			daAtiva,
-		])
-	})
-
-	/**
-	 * Review da #133: só sai o que a vaga vazia repete. A carteira de trabalho da negociação anterior
-	 * não tem vaga no checklist desta, e sumia da B09 sem outra linha que a mostrasse.
-	 */
-	it('o de outra negociação sem vaga no checklist atual continua na lista', () => {
-		const carteira = { ...doc('neg-velha'), tipo: 'CARTEIRA_TRABALHO' }
-		const irpf = { ...doc('neg-velha'), tipo: 'IMPOSTO_RENDA' }
-		const rg = doc('neg-velha')
-		expect(foraDasVagasVisiveis([carteira, irpf, rg], ATIVA, ['RG_CPF', 'CONTRACHEQUE'])).toEqual([
-			carteira,
-			irpf,
-		])
-	})
-
-	it('sem negociação ativa, nada sai', () => {
-		const anterior = doc('neg-velha')
-		expect(foraDasVagasVisiveis([anterior], null, ['RG_CPF'])).toEqual([anterior])
 	})
 
 	it('o selo olha só as vagas: documento sem acesso fora delas não diz que saiu do acesso', () => {

@@ -345,8 +345,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		const contagem = contagemSemDocumentos && {
 			...contagemSemDocumentos,
-			// como a aba lista: os vivos e as devoluções sem reenvio
-			documentos: await dasAbas.documentosNaAba(sql`select ${id}::uuid`),
+			// como a aba lista, para quem lê: o corretor não vê a negociação anterior (task 54)
+			documentos: await dasAbas.documentosNaAba(id, !corretorId),
 		}
 
 		// A negociação que conta: a mais recente que não foi cancelada.
