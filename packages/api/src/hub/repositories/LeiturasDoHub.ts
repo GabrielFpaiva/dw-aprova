@@ -478,6 +478,9 @@ export interface LeadDoCorretorLido {
 	/** Desde quando o lead espera este corretor. */
 	esperandoDesdeEm: Date
 	estado: EstadoNaFilaDoCorretor
+	/** De onde veio e o que foi anotado no "Novo lead" (`OrigemDoLead`); o lead do app não tem. */
+	origem: string | null
+	observacao: string | null
 	/** O encerrado não se libera: primeiro volta para a fila (B02, coluna AÇÕES). */
 	podeLiberar: boolean
 	/**

@@ -10,6 +10,7 @@ import { EscolherCorretor } from '@equipe/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
 import { Lead } from '@lead/entities'
+import { OrigemDoLead } from '@lead/enums'
 import { analisarCredito } from '@lead/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
@@ -39,6 +40,9 @@ export const CadastrarLeadPeloHubInputSchema = z.object({
 	 * consulta gravada (`consulta_serasa.consentimento`, com o autor) e para a auditoria do cadastro.
 	 */
 	consentimento: z.literal(true),
+	/** De onde veio e o que o corretor anotou (decisão do Gabriel, 30/09). Os dois são opcionais. */
+	origem: z.enum(OrigemDoLead).optional(),
+	observacao: z.string().trim().max(500).optional(),
 })
 
 export const CadastrarLeadPeloHubOutputSchema = z.object({
@@ -111,7 +115,11 @@ export class CadastrarLeadPeloHub extends Handler<
 			if (gravado.id.value !== novo.id.value) throw erroDoCpfRepetido(gravado, usuario)
 
 			// Cliente recém-criado nesta transação: ninguém mais pode ter aberto o lead dele.
-			const lead = Lead.create({ clienteId: novo.id.value })
+			const lead = Lead.create({
+				clienteId: novo.id.value,
+				origem: input.origem,
+				observacao: input.observacao,
+			})
 			await this.leads.save(lead, tx)
 
 			// Com o bureau, o lead entra na jornada do app, em `CPF_INFORMADO`, esperando a análise.

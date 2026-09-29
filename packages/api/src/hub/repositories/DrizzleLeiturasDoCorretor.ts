@@ -341,10 +341,13 @@ export async function leadsDoCorretor(
 		cpf: string | null
 		esperando_desde_em: string
 		estado: EstadoNaFilaDoCorretor
+		origem: string | null
+		observacao: string | null
 		jornada: string | null
 		consulta_esgotada: boolean
 	}>(sql`
 		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado,
+			l.origem, l.observacao,
 			j.estado as jornada,
 			exists (
 				select 1 from consulta_serasa s
@@ -383,6 +386,8 @@ export async function leadsDoCorretor(
 			motivoDoBloqueio: linha.jornada === 'BLOQUEADO_CORRETOR' ? 'Crédito reprovado na consulta' : null,
 			esperandoDesdeEm: data(linha.esperando_desde_em) as Date,
 			estado: linha.estado,
+			origem: linha.origem,
+			observacao: linha.observacao,
 			...acoesDoLead(linha.estado, linha.jornada, linha.consulta_esgotada),
 			proximoContato: PROXIMO_CONTATO[linha.estado],
 		})),

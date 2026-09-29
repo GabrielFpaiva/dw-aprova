@@ -8,7 +8,7 @@ import { leadsDoCorretor } from '@hub/repositories/DrizzleLeiturasDoCorretor'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
-import { EstadoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
@@ -202,10 +202,32 @@ describe('CadastrarLeadPeloHub', () => {
 			{ cpf: '111.111.111-11' },
 			{ telefone: '99876-543' },
 			{ email: 'marcos@' },
+			{ origem: 'TIKTOK' },
+			{ observacao: 'x'.repeat(501) },
 		]) {
 			expect(await erroDe(usecase.execute(pedido(errado), corretor))).toBeInstanceOf(ZodError)
 		}
 		expect(await db.select().from(cliente)).toHaveLength(0)
+	})
+
+	it('guarda a origem e a observação, que são opcionais, e mostra a origem na B02', async () => {
+		const { leadId } = await usecase.execute(
+			pedido({ origem: OrigemDoLead.INDICACAO, observacao: 'Indicada pela Ana, quer 2 quartos' }),
+			corretor,
+		)
+		const semNada = await usecase.execute(pedido({ cpf: '15350946056', nome: 'Outra Pessoa' }), corretor)
+
+		const gravados = await db.select().from(lead)
+		const doPrimeiro = gravados.find(l => l.id === leadId)
+		const doSegundo = gravados.find(l => l.id === semNada.leadId)
+		expect([doPrimeiro?.origem, doPrimeiro?.observacao]).toEqual([
+			OrigemDoLead.INDICACAO,
+			'Indicada pela Ana, quer 2 quartos',
+		])
+		expect([doSegundo?.origem, doSegundo?.observacao]).toEqual([null, null])
+
+		const linha = (await leadsDoCorretor(CORRETOR_ID)).leads.find(l => l.id === leadId)
+		expect(linha).toMatchObject({ origem: OrigemDoLead.INDICACAO, observacao: 'Indicada pela Ana, quer 2 quartos' })
 	})
 
 	it('aparece na B02 de quem cadastrou, e só na dele', async () => {
@@ -240,7 +262,7 @@ describe('CadastrarLeadPeloHub', () => {
 			dados: { estado: EstadoLead.NOVO, corretorId: CORRETOR_ID, consentimento: true },
 		})
 		const gravado = JSON.stringify(eventos[0]?.dados)
-		for (const pessoal of ['52998224725', 'Marcos', '83998765432', 'exemplo.com']) {
+		for (const pessoal of ['52998224725', 'Marcos', '83998765432', 'exemplo.com', 'origem', 'observacao']) {
 			expect(gravado).not.toContain(pessoal)
 		}
 	})
