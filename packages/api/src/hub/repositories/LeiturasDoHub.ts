@@ -639,6 +639,8 @@ export interface VisaoGeralDoCorrespondenteLida {
 
 export const ACOES_DO_PROCESSO = [
 	'REGISTRAR_CONFORMIDADE',
+	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
+	'REGISTRAR_INCONFORMIDADE',
 	'CADASTRAR_SIMULACAO',
 	'REGISTRAR_ENVIO',
 	'AVANCAR_ETAPA',

@@ -101,7 +101,8 @@ const ACAO_DA_SITUACAO: Record<
 /**
  * C02: o que o processo admite agora, na ordem de `ACOES_DO_PROCESSO`. Sai de `TRANSICOES`
  * (financiamento/entities/ProcessoCaixa.ts) e do que cada usecase de escrita aceita:
- * - a conformidade (em conformidade ou não) só se registra em análise ou já inconforme;
+ * - a conformidade (em conformidade ou não) só se registra em análise ou já inconforme, e a
+ *   conformidade (não a inconformidade) espera a correção aberta do corretor;
  * - simulação é registrada antes do aceite (em documentos recebidos ela avança para simulação);
  * - em simulação, quem age é o corretor (aceite do cliente);
  * - envio só sai de aguardando assinatura;
@@ -112,8 +113,8 @@ const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
 	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
-	EM_ANALISE: ['REGISTRAR_CONFORMIDADE'],
-	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REENVIAR'],
+	EM_ANALISE: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE'],
+	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE', 'REENVIAR'],
 }
 
 export async function visaoGeralDoCorrespondente(
@@ -354,9 +355,12 @@ export async function processoDoCorrespondente(
 				ultimoRetornoEm: retornos[0]?.recebidoEm ?? null,
 			},
 		},
-		// Reenviar espera o corretor terminar as correções que são dele.
+		// Reenviar e a conformidade esperam o corretor terminar as correções que são dele: é a
+		// mesma recusa (CORRECAO_EM_ABERTO) de `AvancarEtapaBancaria` e de `ProcessoCaixa.registrarRetorno`.
 		acoes: (ACOES_DA_ETAPA[p.etapa] ?? []).filter(
-			acao => acao !== 'REENVIAR' || !retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+			acao =>
+				(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
+				!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
 		),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,

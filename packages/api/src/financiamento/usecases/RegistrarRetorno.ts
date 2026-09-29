@@ -48,7 +48,10 @@ export class RegistrarRetorno extends Handler<typeof Input, typeof Output> {
 				true,
 			)
 			const r = RetornoCaixa.criar({ ...input, processoId: p.id.value, registradoPor: ctx.usuario!.id })
-			p.registrarRetorno(input.tipo, input.abrePendencia)
+			const abertas = (await this.retornos.listarDoProcesso(p.id.value, tx))
+				.filter(r => r.abrePendencia && !r.resolvidoEm)
+				.map(r => r.id.value)
+			p.registrarRetorno(input.tipo, abertas)
 			await this.retornos.anexar(r, tx)
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {

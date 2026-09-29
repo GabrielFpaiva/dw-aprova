@@ -204,12 +204,20 @@ describe('hub · C02 processo do correspondente', () => {
 			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
 			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual(['REGISTRAR_ENVIO'])
 			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
-			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual(['REGISTRAR_CONFORMIDADE'])
-			expect(await acoes('INCONFORME', { protocolo: 'P-3' })).toEqual(['REGISTRAR_CONFORMIDADE', 'REENVIAR'])
-			// Com correção do corretor em aberto, reenviar some: o correspondente espera o corretor.
+			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([
+				'REGISTRAR_CONFORMIDADE',
+				'REGISTRAR_INCONFORMIDADE',
+			])
+			expect(await acoes('INCONFORME', { protocolo: 'P-3' })).toEqual([
+				'REGISTRAR_CONFORMIDADE',
+				'REGISTRAR_INCONFORMIDADE',
+				'REENVIAR',
+			])
+			// Com correção do corretor em aberto, reenviar e a conformidade somem (anexo B, item 35):
+			// o correspondente espera o corretor, e só outra inconformidade continua cabendo.
 			const { p: comCorrecao } = await processo('INCONFORME', { protocolo: 'P-4' })
 			await criarRetorno({ processoId: comCorrecao.id, registradoPor: CORRESPONDENTE_ID })
-			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_CONFORMIDADE'])
+			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_INCONFORMIDADE'])
 		},
 		LENTO,
 	)
