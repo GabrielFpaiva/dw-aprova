@@ -4,7 +4,12 @@ import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
-import { destinoDepoisDoInteresse, mensagemDeAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
+import { navegar, relerLeituras } from '@/lib/hub/navegacao'
+import {
+	destinoDepoisDoInteresse,
+	leiturasDepoisDoInteresse,
+	mensagemDeAbrirNegociacao,
+} from '@/lib/hub/negociacaoDoCliente'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
@@ -138,7 +143,8 @@ export function ImoveisConectada({
 				metodo: 'POST',
 				corpo: { clienteId, unidadeId },
 			})
-			window.location.href = `/dwhub/negociacoes/${id}`
+			// negociação nova: o destino não tem leitura em cache para ficar velha
+			navegar(`/dwhub/negociacoes/${id}`)
 		} catch (falha) {
 			setRegistrando(null)
 			setErro(mensagemDeAbrirNegociacao(falha))
@@ -163,7 +169,8 @@ export function ImoveisConectada({
 				return
 			}
 		}
-		window.location.href = destinoDepoisDoInteresse(clienteId)
+		await relerLeituras(leiturasDepoisDoInteresse(clienteId))
+		navegar(destinoDepoisDoInteresse(clienteId))
 	}
 
 	const { contagem } = unidades.dados
@@ -201,7 +208,7 @@ export function ImoveisConectada({
 					if (listaVelha) return
 					if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
 					setEscolhido(empreendimentoId)
-					window.location.href = `/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`
+					navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
 				}}
 			/>
 			<ErroFlutuante texto={erro} />

@@ -60,3 +60,18 @@ export function mensagemDeAbrirNegociacao(erro: unknown): string {
 	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DE_ABRIR[erro.codigo] : undefined
 	return texto ?? 'Não foi possível abrir a negociação agora. Tente de novo.'
 }
+
+/** A leitura do detalhe do cliente (A04/B16), a chave do `useLeitura` dele. */
+export function caminhoDoCliente(clienteId: string): string {
+	return `/hub/admin/clientes/${clienteId}`
+}
+
+/** A leitura da aba de interesses do cliente. */
+export function caminhoDosInteressesDoCliente(clienteId: string): string {
+	return `${caminhoDoCliente(clienteId)}/interesses`
+}
+
+/** O que reler antes de voltar ao cliente com o interesse registrado: ele aparece nas duas. */
+export function leiturasDepoisDoInteresse(clienteId: string): string[] {
+	return [caminhoDoCliente(clienteId), caminhoDosInteressesDoCliente(clienteId)]
+}

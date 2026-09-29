@@ -4,6 +4,7 @@ import { Handshake } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao, unidadeMarcada } from '@/lib/hub/novaNegociacao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -73,7 +74,8 @@ export function NovaNegociacaoConectada({
 				metodo: 'POST',
 				corpo: { interesseId: alvo.interesseId },
 			})
-			window.location.href = `/dwhub/negociacoes/${id}`
+			// negociação nova: o destino não tem leitura em cache para ficar velha
+			navegar(`/dwhub/negociacoes/${id}`)
 		} catch (falha) {
 			/**
 			 * A corrida que a B12 conta. A API não diz quem ganhou, então o bloco "quem ficou" sai
@@ -96,12 +98,8 @@ export function NovaNegociacaoConectada({
 					setTomada(null)
 					leitura.recarregar()
 				},
-				aoVerEstoque: () => {
-					window.location.href = '/dwhub/imoveis'
-				},
-				aoAvisarCliente: () => {
-					window.location.href = `/dwhub/clientes/${clienteId}`
-				},
+				aoVerEstoque: () => navegar('/dwhub/imoveis'),
+				aoAvisarCliente: () => navegar(`/dwhub/clientes/${clienteId}`),
 			})
 		} finally {
 			setConfirmando(false)
@@ -127,9 +125,7 @@ export function NovaNegociacaoConectada({
 					setEscolhido(id)
 					setErro(undefined)
 				}}
-				aoVoltar={() => {
-					window.location.href = '/dwhub/interesses'
-				}}
+				aoVoltar={() => navegar('/dwhub/interesses')}
 				aoConfirmar={confirmar}
 			/>
 			<ErroFlutuante texto={erro} />

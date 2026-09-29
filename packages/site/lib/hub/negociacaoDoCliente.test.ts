@@ -5,6 +5,7 @@ import {
 	destinoDeAbrirNegociacao,
 	destinoDepoisDoInteresse,
 	destinoDeRegistrarInteresse,
+	leiturasDepoisDoInteresse,
 	mensagemDeAbrirNegociacao,
 } from './negociacaoDoCliente'
 
@@ -87,5 +88,15 @@ describe('mensagemDeAbrirNegociacao (B10)', () => {
 		expect(mensagemDeAbrirNegociacao(new Error('rede'))).toBe(
 			'Não foi possível abrir a negociação agora. Tente de novo.',
 		)
+	})
+})
+
+describe('leiturasDepoisDoInteresse', () => {
+	/** Sem recarregar a página (N1), o detalhe lido antes mostraria o cliente sem o interesse novo. */
+	it('relê o detalhe do cliente e a aba de interesses dele', () => {
+		expect(leiturasDepoisDoInteresse(ID)).toEqual([
+			`/hub/admin/clientes/${ID}`,
+			`/hub/admin/clientes/${ID}/interesses`,
+		])
 	})
 })

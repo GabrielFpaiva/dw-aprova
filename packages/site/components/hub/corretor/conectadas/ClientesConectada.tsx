@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
@@ -36,9 +37,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, buscaAtrasada), {
 		manterAoTrocar: true,
 	})
-	const aoNovoCliente = () => {
-		window.location.href = '/dwhub/clientes/novo'
-	}
+	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,

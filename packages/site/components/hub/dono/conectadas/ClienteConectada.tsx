@@ -5,7 +5,12 @@ import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { destinoDeAbrirNegociacao, destinoDeRegistrarInteresse } from '@/lib/hub/negociacaoDoCliente'
+import { navegar } from '@/lib/hub/navegacao'
+import {
+	caminhoDoCliente,
+	destinoDeAbrirNegociacao,
+	destinoDeRegistrarInteresse,
+} from '@/lib/hub/negociacaoDoCliente'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
@@ -79,7 +84,7 @@ export function ClienteConectada({
 	doCorretor?: boolean
 }) {
 	const [aba, setAba] = useState<AbaCliente>('RESUMO')
-	const leitura = useLeitura<DetalheLido>(`/hub/admin/clientes/${id}`)
+	const leitura = useLeitura<DetalheLido>(caminhoDoCliente(id))
 	const negociacaoId = doCorretor && leitura.estado === 'pronta' ? leitura.dados.negociacaoId : null
 	const negociacao = useLeitura<LeituraParaProximoPasso>(
 		negociacaoId ? `/hub/corretor/negociacoes/${negociacaoId}` : null,
@@ -165,9 +170,7 @@ export function ClienteConectada({
 								botao: {
 									rotulo: 'Abrir negociação',
 									icone: Handshake,
-									aoClicar: () => {
-										window.location.href = destino
-									},
+									aoClicar: () => navegar(destino),
 								},
 							}
 						: {}),
@@ -312,20 +315,8 @@ export function ClienteConectada({
 			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 			proximoPasso={passoDoCorretor()}
-			aoAbrirNegociacao={
-				doCorretor && destino
-					? () => {
-							window.location.href = destino
-						}
-					: undefined
-			}
-			aoRegistrarInteresse={
-				destinoDoInteresse
-					? () => {
-							window.location.href = destinoDoInteresse
-						}
-					: undefined
-			}
+			aoAbrirNegociacao={doCorretor && destino ? () => navegar(destino) : undefined}
+			aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
 			cliente={{
 				nome: cliente.nome,
 				iniciais: iniciaisDe(cliente.nome),

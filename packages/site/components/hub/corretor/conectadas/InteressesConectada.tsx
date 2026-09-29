@@ -11,6 +11,7 @@ import {
 	mensagemDoAtendimento,
 } from '@/lib/hub/filaDeInteresses'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -145,7 +146,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		if (acao === 'CANCELAR') return abrir(interesseId, 'CANCELAR')
 		if (acao === 'INICIAR_NEGOCIACAO') {
 			const alvo = interesses.find(i => i.id === interesseId)
-			if (alvo) window.location.href = destinoDaNovaNegociacao(alvo.clienteId, alvo.id)
+			if (alvo) navegar(destinoDaNovaNegociacao(alvo.clienteId, alvo.id))
 			return
 		}
 		const alvo = interesses.find(i => i.id === interesseId)

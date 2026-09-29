@@ -2,10 +2,15 @@ import { describe, expect, it } from 'bun:test'
 import {
 	codigoDoErro,
 	detalhesDoErro,
+	deveRelerSozinha,
 	estadoDoCache,
+	INTERVALO_DA_RELEITURA_MS,
+	INTERVALO_MINIMO_AO_VOLTAR_MS,
 	invalidaOCache,
 	releAposEscrita,
+	releSozinha,
 	reviverDatas,
+	VALIDADE_DA_LEITURA_MS,
 } from './api'
 
 const ler = (json: string) => JSON.parse(json, reviverDatas)
@@ -132,5 +137,140 @@ describe('hub · o que uma chamada faz com o cache', () => {
 		expect(releAposEscrita('/hub/corretor/negociacoes/n1')).toBe(true)
 		expect(releAposEscrita('/hub/admin/clientes')).toBe(true)
 		expect(releAposEscrita('/equipe/me')).toBe(false)
+	})
+})
+
+/**
+ * Anexo B, item 15: na reunião, corretor e correspondente usam o Hub ao mesmo tempo, e a escrita só
+ * invalida o cache de quem escreveu. As telas do percurso releem sozinhas; o resto não.
+ */
+describe('hub · o que relê sozinho', () => {
+	it('as visões gerais (as filas de cada papel)', () => {
+		expect(releSozinha('/hub/corretor/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/correspondente/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/dono/visao-geral')).toBe(true)
+	})
+
+	it('a negociação, pelo corretor e pelo Dono', () => {
+		expect(releSozinha('/hub/corretor/negociacoes/n1')).toBe(true)
+		expect(releSozinha('/hub/admin/negociacoes/n1')).toBe(true)
+	})
+
+	it('o processo do correspondente', () => {
+		expect(releSozinha('/hub/correspondente/processos/p1')).toBe(true)
+	})
+
+	it('as listas de trabalho, em qualquer aba', () => {
+		expect(releSozinha('/hub/corretor/clientes')).toBe(true)
+		expect(releSozinha('/hub/corretor/clientes?aba=FINANCIAMENTO')).toBe(true)
+		expect(releSozinha('/hub/admin/clientes')).toBe(true)
+		expect(releSozinha('/hub/admin/clientes?aba=EM_NEGOCIACAO')).toBe(true)
+		expect(releSozinha('/hub/admin/financiamentos')).toBe(true)
+		expect(releSozinha('/hub/admin/financiamentos?etapa=EM_ANALISE')).toBe(true)
+	})
+
+	/** A tela do cliente do corretor lê o detalhe do cliente: a etapa muda com a ação do correspondente. */
+	it('o detalhe do cliente', () => {
+		expect(releSozinha('/hub/admin/clientes/c1')).toBe(true)
+	})
+
+	it('os documentos, dos dois lados', () => {
+		expect(releSozinha('/clientes/c1/documentos')).toBe(true)
+		expect(releSozinha('/hub/correspondente/documentos/d1')).toBe(true)
+	})
+
+	/** O perfil não muda com ação de ninguém, e a falha dele desmonta a tela pelo `ExigePapel` (#126). */
+	it('o perfil não', () => {
+		expect(releSozinha('/equipe/me')).toBe(false)
+	})
+
+	it('as leituras que só mudam por quem está na tela não', () => {
+		for (const chave of [
+			'/notificacoes/preferencias',
+			'/regras-operacionais',
+			'/hub/admin/imoveis',
+			'/hub/admin/imoveis/e1?estado=DISPONIVEL',
+			'/empreendimentos-admin/e1',
+			'/empreendimentos-admin/e1/unidades',
+			'/hub/admin/equipe',
+			'/hub/admin/auditoria',
+			'/hub/correspondente/disponibilidade',
+			'/hub/corretor/leads',
+			'/hub/corretor/interesses',
+			'/hub/corretor/negociacao/nova?clienteId=c1',
+			'/hub/admin/pedidos-do-titular/titulares?busca=ana',
+		]) {
+			expect({ chave, releSozinha: releSozinha(chave) }).toEqual({ chave, releSozinha: false })
+		}
+	})
+
+	/** Um pedaço de outra leitura não herda a política dela. */
+	it('só o caminho inteiro conta', () => {
+		expect(releSozinha('/hub/admin/clientes/c1/interesses')).toBe(false)
+		expect(releSozinha('/hub/admin/negociacoes/n1/historico')).toBe(false)
+		expect(releSozinha('/hub/admin/clientes/c1/visitas')).toBe(false)
+	})
+
+	it('sem caminho, nada', () => {
+		expect(releSozinha(null)).toBe(false)
+	})
+})
+
+describe('hub · quando a leitura viva relê', () => {
+	/** Uma tela aberta há uma volta inteira, desde a última releitura sozinha do caminho. */
+	const aberta = { visivel: true, temDado: true, relendo: false, msDesdeAUltima: INTERVALO_DA_RELEITURA_MS }
+
+	it('o intervalo é de uns 30 s, menor que a validade do cache', () => {
+		expect(INTERVALO_DA_RELEITURA_MS).toBe(30_000)
+		expect(INTERVALO_DA_RELEITURA_MS).toBeLessThan(VALIDADE_DA_LEITURA_MS)
+	})
+
+	it('no intervalo, com a aba à vista e o dado na tela', () => {
+		expect(deveRelerSozinha('intervalo', aberta)).toBe(true)
+	})
+
+	/** Aba oculta não gasta a API; ao voltar, o foco relê. */
+	it('com a aba oculta, não', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, visivel: false })).toBe(false)
+		expect(deveRelerSozinha('foco', { ...aberta, visivel: false, msDesdeAUltima: 60_000 })).toBe(false)
+	})
+
+	/**
+	 * Sem dado, a tela está no esqueleto ou no erro com "Tentar de novo": uma releitura sozinha
+	 * trocaria o erro pelo esqueleto a cada 30 s.
+	 */
+	it('sem dado na tela, não', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, temDado: false })).toBe(false)
+		expect(deveRelerSozinha('foco', { ...aberta, temDado: false, msDesdeAUltima: 60_000 })).toBe(false)
+	})
+
+	/** Uma releitura já em curso (a da escrita, a da aba) já traz o dado novo. */
+	it('com outra releitura em curso, não', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, relendo: true })).toBe(false)
+		expect(deveRelerSozinha('foco', { ...aberta, relendo: true, msDesdeAUltima: 60_000 })).toBe(false)
+	})
+
+	/**
+	 * A mesma leitura montada em duas telas (o próximo passo e o painel da negociação, na B16) tem dois
+	 * intervalos defasados: o segundo não relê o que o primeiro acabou de reler (releitura entre usuários).
+	 */
+	it('no intervalo, não se o caminho releu sozinho há menos de uma volta', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: 10_000 })).toBe(false)
+		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: 0 })).toBe(false)
+	})
+
+	/** O `setInterval` não bate no milissegundo: a tela sozinha não pula uma volta por atraso. */
+	it('no intervalo, com a volta quase inteira', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: INTERVALO_DA_RELEITURA_MS - 20 })).toBe(
+			true,
+		)
+	})
+
+	/** Trocar de janela e voltar logo não relê de novo: foco e desfoco vêm aos pares. */
+	it('ao voltar o foco, se a última foi há mais que o mínimo', () => {
+		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_VOLTAR_MS })).toBe(true)
+		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_VOLTAR_MS - 1 })).toBe(
+			false,
+		)
 	})
 })
