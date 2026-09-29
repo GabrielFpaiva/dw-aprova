@@ -3638,6 +3638,11 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
  * a 390 e 768 px nas stories das telas do percurso, e o rodapé do diálogo visível a 390×667.
  */
 
+/* O link para abrir o PDF em outra aba só aparece abaixo de 900 px, no lugar do `iframe` (item 65). */
+.dwhub-visualizador-pdf-celular {
+	display: none;
+}
+
 /* O botão da gaveta da navbar só aparece abaixo de 900 px (ver a media query). */
 .dwhub-navbar-gaveta {
 	display: none;
@@ -3827,6 +3832,24 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 
 	.dwhub-aviso-flutuante {
 		white-space: normal;
+	}
+
+	/* PDF no celular: o link no lugar do leitor embutido. */
+	.dwhub-visualizador-pdf {
+		display: none;
+	}
+
+	.dwhub-visualizador-pdf-celular {
+		display: flex;
+		flex-direction: column;
+		gap: var(--espaco-8);
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+	}
+
+	.dwhub-visualizador-pdf-celular > a {
+		text-decoration: none;
 	}
 
 	/* Diálogo no celular: centrado com 16 px de margem, na largura da janela. */

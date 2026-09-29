@@ -197,3 +197,25 @@ test.describe('no toque', () => {
 		})
 	}
 })
+
+/**
+ * O PDF no celular (item 65): o `iframe` com o leitor do navegador não aparece no Chrome do Android e
+ * mostra só a primeira página no iOS. Abaixo de 900 px, o visualizador oferece abrir o arquivo em
+ * outra aba, no leitor do próprio aparelho.
+ */
+test('o PDF abre em outra aba no celular e no iframe no desktop', async ({ page }) => {
+	const [pdf] = (await storiesDe(page, ['B09'])).filter(s => s.id.endsWith('--com-pdf'))
+	const link = page.getByRole('link', { name: 'Abrir o PDF em outra aba' })
+	const leitor = page.locator('iframe.dwhub-visualizador-pdf')
+
+	await page.setViewportSize({ width: 390, height: 667 })
+	await abrir(page, (pdf as Entrada).id)
+	await expect(link).toBeVisible()
+	await expect(link).toHaveAttribute('target', '_blank')
+	await expect(link).toHaveAttribute('href', /^data:application\/pdf/)
+	await expect(leitor).toBeHidden()
+
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await expect(leitor).toBeVisible()
+	await expect(link).toBeHidden()
+})
