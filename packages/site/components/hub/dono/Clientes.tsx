@@ -2,7 +2,6 @@ import { Users } from 'lucide-react'
 import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
@@ -74,9 +73,7 @@ export function Clientes(props: ClientesProps) {
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaClientes)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
-				<Busca placeholder="Buscar por nome ou CPF" largura={300} />
-			</Abas>
+			></Abas>
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}

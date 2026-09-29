@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
@@ -113,9 +112,7 @@ export function Equipe(props: EquipeProps) {
 					rotulo: props.doDono && aba.id === 'ADMINISTRADORES' ? 'Donos' : aba.rotulo,
 					contagem: props.contagem[aba.id],
 				}))}
-			>
-				<Busca placeholder="Buscar pessoa" largura={300} />
-			</Abas>
+			></Abas>
 			<Painel
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"

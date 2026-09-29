@@ -2,7 +2,6 @@ import { BadgeCheck, Calculator, FolderOpen, TriangleAlert, Users } from 'lucide
 import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
@@ -113,9 +112,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaFinanciamentos)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
-				<Busca placeholder="Buscar cliente ou protocolo" largura={250} />
-			</Abas>
+			></Abas>
 			<Painel titulo="Processos" subtitulo="Situação bancária de cada cliente">
 				<Tabela
 					respiro={12}
