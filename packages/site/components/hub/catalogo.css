@@ -3841,3 +3841,35 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 		max-height: calc(100dvh - 32px);
 	}
 }
+
+/*
+ * Área de toque de 44 px em aparelho de toque (item 66): os links de ação em texto têm 22 px de
+ * altura e os ícones do visualizador, 17. Um `::before` transparente, centrado no controle, cresce
+ * até 44 × 44; o desenho não muda. Só com `pointer: coarse`: no mouse a área maior encostaria no
+ * vizinho sem necessidade.
+ */
+@media (pointer: coarse) {
+	a.dwhub-link,
+	button.dwhub-link,
+	a.dwhub-painel-acao,
+	button.dwhub-painel-acao,
+	.dwhub-visualizador-icone,
+	.dwhub-dialogo-fechar {
+		position: relative;
+	}
+
+	a.dwhub-link::before,
+	button.dwhub-link::before,
+	a.dwhub-painel-acao::before,
+	button.dwhub-painel-acao::before,
+	.dwhub-visualizador-icone::before,
+	.dwhub-dialogo-fechar::before {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
+		content: "";
+	}
+}

@@ -148,3 +148,52 @@ test('acima de 900 px a navbar é a do pen, sem o botão da gaveta', async ({ pa
 	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeVisible()
 	await expect(navbar).toHaveCSS('height', '68px')
 })
+
+/**
+ * Área de toque de 44 px (item 66): os links de ação em texto ("Abrir", "Ver histórico") tinham 22 px
+ * de altura, e os botões de zoom e girar do visualizador, 17. Num aparelho de toque a área cresce
+ * por um `::before` transparente; o desenho não muda.
+ */
+test.describe('no toque', () => {
+	test.use({ hasTouch: true })
+
+	const ALVOS =
+		'a.dwhub-link, button.dwhub-link, a.dwhub-painel-acao, button.dwhub-painel-acao, .dwhub-visualizador-icone, .dwhub-dialogo-fechar'
+
+	for (const codigo of ['B09', 'C03', 'B04', 'B16', 'C01', 'C02']) {
+		test(`${codigo}: os links e os ícones de ação têm 44 px de toque`, async ({ page }) => {
+			await page.setViewportSize({ width: 390, height: 800 })
+			const falhas: string[] = []
+			let medidos = 0
+			for (const story of await storiesDe(page, [codigo])) {
+				await abrir(page, story.id)
+				const pequenos = await page.evaluate(seletor => {
+					const px = (valor: string) => Number.parseFloat(valor) || 0
+					return [...document.querySelectorAll<HTMLElement>(seletor)]
+						.filter(el => el.getClientRects().length > 0)
+						.map(el => {
+							const caixa = el.getBoundingClientRect()
+							const antes = getComputedStyle(el, '::before')
+							return {
+								rotulo: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30),
+								largura: Math.max(caixa.width, px(antes.width)),
+								altura: Math.max(caixa.height, px(antes.height)),
+							}
+						})
+				}, ALVOS)
+				medidos += pequenos.length
+				// a área maior não pode empurrar a página para o lado
+				const rolagem = await page.evaluate(() => document.documentElement.scrollWidth)
+				if (rolagem > 390) falhas.push(`${story.id}: scrollWidth ${rolagem} > 390`)
+				for (const alvo of pequenos)
+					if (alvo.largura < 44 || alvo.altura < 44)
+						falhas.push(
+							`${story.id}: "${alvo.rotulo}" ${Math.round(alvo.largura)}×${Math.round(alvo.altura)}`,
+						)
+			}
+			// os links de linha da B09 e os ícones do visualizador da C03 são os que o item cita
+			if (codigo === 'B09' || codigo === 'C03') expect(medidos).toBeGreaterThan(0)
+			expect(falhas).toEqual([])
+		})
+	}
+})
