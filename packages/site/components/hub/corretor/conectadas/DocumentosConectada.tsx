@@ -14,13 +14,7 @@ import {
 	tiposParaAnexar,
 } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import {
-	achatarLevas,
-	chaveDaLinha,
-	foraDasVagasVisiveis,
-	resumoDaB09,
-	seloDoAcesso,
-} from '@/lib/hub/documentosPorLeva'
+import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
@@ -303,17 +297,9 @@ export function DocumentosConectada({
 			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
 		}
 	}
-	const { itens, aprovados, exigidos } = achatarLevas({
-		levas: leitura.dados.levas,
-		// O Dono vê tudo; o corretor não vê a negociação anterior repetir a vaga vazia (item 28).
-		outros: somenteLeitura
-			? leitura.dados.outros
-			: foraDasVagasVisiveis(
-					leitura.dados.outros,
-					negociacaoAtivaId,
-					leitura.dados.levas.flatMap(l => l.itens.map(i => i.tipo)),
-				),
-	})
+	// A API já manda os de fora das vagas como quem lê os vê: o corretor não recebe a negociação
+	// anterior repetindo a vaga vazia (item 28). É a mesma regra da contagem da aba (task 54).
+	const { itens, aprovados, exigidos } = achatarLevas(leitura.dados)
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 
