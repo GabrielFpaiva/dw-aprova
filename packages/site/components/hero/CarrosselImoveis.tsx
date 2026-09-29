@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { avancarNoLaco, copiasDoLaco, noLaco } from '@/lib/carrossel'
+import { avancarNoLaco, copiasDoLaco, distanciaNoLaco, noLaco } from '@/lib/carrossel'
 import { formatarReais, IMOVEIS, type Imovel, VELOCIDADE_CARROSSEL } from '@/lib/conteudo'
 import { useMovimento } from '@/lib/useMovimento'
 import { IconeCheque } from './icones'
 
-/** Depois de soltar o dedo, a faixa espera a inércia acabar antes de voltar a andar sozinha. */
+/**
+ * Depois de soltar o dedo, e depois da última rolagem que não foi dela (a inércia do dedo, a
+ * roda, as setas), a faixa espera isto antes de voltar a andar sozinha.
+ */
 const ESPERA_APOS_TOQUE = 2500
 
 /**
@@ -20,7 +23,7 @@ const ESPERA_APOS_TOQUE = 2500
  *   uma área de rolagem de verdade: o dedo arrasta com a rolagem nativa, e enquanto ele está
  *   na faixa ela não anda sozinha.
  * - **Teclado e leitor de tela não podem ficar reféns do relógio.** A faixa recebe foco (é uma
- *   região rolável), e com foco ela para; as setas rolam. As cópias do laço são `inert` e
+ *   região rolável), e com o foco de teclado ela para; as setas rolam. As cópias do laço são `inert` e
  *   `aria-hidden`: o leitor de tela ouve cada empreendimento uma vez só.
  * - **Movimento reduzido desliga o desfile de vez**, sem esconder nada: a faixa fica parada e
  *   rola à mão, o mesmo caminho do toque.
@@ -83,15 +86,25 @@ export function CarrosselImoveis() {
 		let escrito = el.scrollLeft
 		let antes = performance.now()
 		let quadro = 0
+		let rolagemAlheiaAte = 0
 
 		const passo = (agora: number) => {
 			const ms = agora - antes
 			antes = agora
-			const parado = mouse.current || foco.current || agora < toqueAte.current
-			if (!parado && periodo.current > 0) {
-				// alguém rolou a faixa desde o último quadro: parte de onde a pessoa deixou
-				if (Math.abs(el.scrollLeft - escrito) > 1) posicao = el.scrollLeft
-				posicao = avancarNoLaco(posicao, ms, VELOCIDADE_CARROSSEL, periodo.current)
+			const p = periodo.current
+			// Alguém rolou a faixa desde o último quadro — o dedo, a inércia dele, a roda, as setas:
+			// o laço parte de onde a pessoa deixou, e só depois de a rolagem assentar. A inércia do
+			// iOS passa da espera do `touchend` numa varrida forte, e escrever o `scrollLeft` no
+			// meio dela corta a inércia e dá tranco. A comparação é no laço: o salto de um período
+			// inteiro que a emenda dá não é de ninguém (ver `distanciaNoLaco`).
+			if (p > 0 && Math.abs(distanciaNoLaco(el.scrollLeft, escrito, p)) > 1) {
+				posicao = el.scrollLeft
+				escrito = el.scrollLeft
+				rolagemAlheiaAte = agora + ESPERA_APOS_TOQUE
+			}
+			const parado = mouse.current || foco.current || agora < toqueAte.current || agora < rolagemAlheiaAte
+			if (!parado && p > 0) {
+				posicao = avancarNoLaco(posicao, ms, VELOCIDADE_CARROSSEL, p)
 				el.scrollLeft = posicao
 				escrito = el.scrollLeft
 			}
@@ -116,8 +129,11 @@ export function CarrosselImoveis() {
 				onPointerLeave={e => {
 					if (e.pointerType === 'mouse') mouse.current = false
 				}}
-				onFocus={() => {
-					foco.current = true
+				// Só o foco de teclado pausa. O toque também dá foco a uma região com `tabIndex`, e
+				// com ele a faixa parava no primeiro toque até a pessoa tocar fora dela; o toque já
+				// tem a própria pausa (`toqueAte`), que acaba sozinha.
+				onFocus={e => {
+					foco.current = e.currentTarget.matches(':focus-visible')
 				}}
 				onBlur={() => {
 					foco.current = false

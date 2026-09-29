@@ -110,6 +110,17 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   que há antes dela é o que havia antes da página. Compare com a primeira tela da página. *Navegação
   sem recarga, Voltar da G06.*
 
+- **Laço de quadros que compara a posição que escreveu com a que lê.** O navegador arredonda o
+  `scrollLeft`; numa tela de 120 Hz um passo de 32 px/s fica abaixo de meio pixel, e o que o laço
+  escreve pode voltar como 0. Se outro código salta a posição (a emenda de um laço), a diferença
+  simples lê o salto como "alguém rolou" e a animação trava. Compare no laço (módulo o período) e
+  teste com o relógio do `requestAnimationFrame` simulado a 120/144 Hz: o Chromium sem cabeça pinta
+  a 60 e nunca mostra o defeito. *Landing (A9), `CarrosselImoveis` × `distanciaNoLaco`.*
+- **Animação que retoma sobre a rolagem de outra pessoa.** Uma espera fixa depois do `touchend` não
+  cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
+  dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
+  (A9), carrossel da home.*
+
 ### 4. Instrução que o usuário não consegue seguir
 
 - **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador
@@ -145,6 +156,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Item de flex que encolhe.** Zoom que aumenta `width` num filho de flex é desfeito pelo
   `flex-shrink: 1` padrão. `flex-shrink: 0` no item e `margin-inline: auto` para centrar, senão a
   sobra vai para fora da rolagem. *#102.*
+- **Contraste medido num layout e prometido em outro.** O comentário do véu dizia "acima de 4,5:1"
+  pelo centro da elipse, mas no celular o texto centrado vai de ponta a ponta e as pontas caíam no
+  trecho que já abria: 4,25:1 no quadro branco. Meça nas pontas das linhas, em cada largura, com a
+  mídia trocada por branco sob o `--teto` (pixels da captura, `pngjs`). *Landing (A9), `.scrim`.*
 - **Imagem que não decodifica.** `<img>` sem `onError` deixa uma prévia em branco sem explicação. *#102.*
 - **Pista visual no seletor base.** Cursor/hover de clique entra num seletor condicionado ao
   destino (`[data-clicavel]`), nunca na classe de todas as linhas. *#106, `Tabela`.*
@@ -155,6 +170,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   dentro, e ao fechar o foco volta para quem abriu. *#107, `Visualizador`.*
 - **Linha clicável.** Não duplique alvo de foco: o `<a>` do nome já dá Tab, Enter e "abrir em nova
   aba". Clique num `<a>`/`<button>` dentro da linha não pode navegar pela linha. *#106.*
+
+- **Pausa pelo foco numa região com `tabIndex`.** O toque e o clique também dão foco a ela: a
+  pausa "com foco de teclado" virava pausa até tocar fora, e o carrossel parava no primeiro toque.
+  Pause pelo `:focus-visible`, e deixe o toque com a pausa própria, que acaba sozinha. *Landing
+  (A9), `CarrosselImoveis`.*
 
 - **Controle em andamento com `disabled`.** O botão que desliga no meio da ação perde o foco, e
   quem usa teclado cai no começo da página. Em andamento é `aria-disabled` + `aria-busy` e o

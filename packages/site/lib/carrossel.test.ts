@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { avancarNoLaco, copiasDoLaco, noLaco } from './carrossel'
+import { avancarNoLaco, copiasDoLaco, distanciaNoLaco, noLaco } from './carrossel'
 
 describe('carrossel · copiasDoLaco', () => {
 	it('duplica no mínimo, para o laço não ter emenda', () => {
@@ -57,5 +57,29 @@ describe('carrossel · avancarNoLaco', () => {
 
 	it('uma aba que volta do fundo não dá um salto: o passo tem teto', () => {
 		expect(avancarNoLaco(0, 60_000, 40, 5000)).toBe(4)
+	})
+})
+
+describe('carrossel · distanciaNoLaco', () => {
+	it('mede o caminho mais curto entre duas posições, nos dois sentidos', () => {
+		expect(distanciaNoLaco(130, 100, 1000)).toBe(30)
+		expect(distanciaNoLaco(100, 130, 1000)).toBe(-30)
+	})
+
+	it('o salto de um período inteiro, que o laço dá na emenda, não é movimento', () => {
+		// na emenda o laço escreve ~0,3 px, o navegador arredonda para 0, e a rolagem salta para o
+		// fim do período: é a mesma imagem, e o laço não pode achar que alguém rolou a faixa
+		expect(distanciaNoLaco(1000, 0, 1000)).toBe(0)
+		expect(distanciaNoLaco(0, 1000, 1000)).toBe(0)
+		expect(distanciaNoLaco(2000, 1000, 1000)).toBe(0)
+	})
+
+	it('atravessando a emenda, conta pelo lado curto', () => {
+		expect(distanciaNoLaco(2, 998, 1000)).toBe(4)
+		expect(distanciaNoLaco(998, 2, 1000)).toBe(-4)
+	})
+
+	it('sem período conhecido, é a diferença simples', () => {
+		expect(distanciaNoLaco(50, 20, 0)).toBe(30)
 	})
 })

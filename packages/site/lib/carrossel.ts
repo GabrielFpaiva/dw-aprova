@@ -33,3 +33,19 @@ export function avancarNoLaco(posicao: number, ms: number, velocidade: number, p
 	const passo = Math.min(Math.max(ms, 0), PASSO_MAXIMO)
 	return noLaco(posicao + (velocidade * passo) / 1000, periodo)
 }
+
+/**
+ * Quanto a rolagem andou de `de` até `ate`, pelo caminho curto do laço (com sinal).
+ *
+ * Um salto de um período inteiro é zero: é o que o laço faz na emenda, e a imagem é a mesma. É
+ * por isso que o laço compara a rolagem com o que ele escreveu por aqui, e não pela diferença
+ * simples: numa tela de 120 Hz o passo de um quadro fica abaixo de meio pixel, o navegador
+ * arredonda a escrita logo depois da emenda para 0, a rolagem salta para o fim do período, e a
+ * diferença simples lia esse salto como alguém rolando a faixa — o laço recomeçava do fim, e
+ * a faixa parava na emenda para sempre.
+ */
+export function distanciaNoLaco(ate: number, de: number, periodo: number): number {
+	if (!(periodo > 0)) return ate - de
+	const d = noLaco(ate - de, periodo)
+	return d > periodo / 2 ? d - periodo : d
+}
