@@ -176,6 +176,12 @@ export function ClienteConectada({
 					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
 				})
 			}
+			case 'REANEXAR':
+				return com({
+					titulo: 'Anexar de novo o documento devolvido',
+					detalhe: passo.texto,
+					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
+				})
 			case 'SINALIZAR':
 				return com({
 					titulo: 'Enviar ao correspondente',

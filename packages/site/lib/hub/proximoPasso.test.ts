@@ -87,4 +87,32 @@ describe('proximoPasso', () => {
 		})
 		expect(passo.tipo).toBe('ACOMPANHAR')
 	})
+
+	/**
+	 * Anexo B, item 30: o documento da segunda leva devolvido não entra no que falta para sinalizar
+	 * (só a primeira leva conta), e o card ficava em "Com o correspondente" com o processo parado.
+	 */
+	it('documento devolvido fora do que falta (segunda leva), reanexar em vez de acompanhar', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo).toEqual({ tipo: 'REANEXAR', texto: 'Extrato do FGTS: ilegível' })
+	})
+
+	it('a correção do processo vem antes do documento devolvido', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: {
+				processoId: 'p',
+				etapa: 'INCONFORME',
+				inconformidade: { retornoId: 'r', texto: 'certidão vencida' },
+			},
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo.tipo).toBe('CORRIGIR')
+	})
 })

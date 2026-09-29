@@ -9,6 +9,11 @@ export interface LeituraParaProximoPasso {
 		inconformidade: { retornoId: string; texto: string } | null
 	} | null
 	documentacaoQueFalta: readonly string[]
+	/**
+	 * O documento devolvido em aberto, com o nome e o motivo ("Extrato do FGTS: ilegível"). Pode ser
+	 * da segunda leva, que o `documentacaoQueFalta` não conta.
+	 */
+	pendencia?: { texto: string } | null
 }
 
 export type ProximoPasso =
@@ -17,6 +22,8 @@ export type ProximoPasso =
 	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[]; simulacaoPronta?: true }
 	| { tipo: 'SINALIZAR' }
 	| { tipo: 'CORRIGIR'; processoId: string; retornoId: string; texto: string }
+	/** Um documento devolvido que não está no que falta para sinalizar: reanexar. */
+	| { tipo: 'REANEXAR'; texto: string }
 	| { tipo: 'ACEITAR_SIMULACAO'; processoId: string }
 	| { tipo: 'REGISTRAR_CONTRATO'; processoId: string }
 	| { tipo: 'ACOMPANHAR' }
@@ -48,6 +55,9 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			faltam: leitura.documentacaoQueFalta,
 			...(financiamento.etapa === 'SIMULACAO' ? { simulacaoPronta: true as const } : {}),
 		}
+	// A devolução da segunda leva não entra no que falta, e o card ficava em "Com o correspondente"
+	// (anexo B, item 30): com o processo aberto, a pendência também é passo do corretor.
+	if (financiamento && leitura.pendencia) return { tipo: 'REANEXAR', texto: leitura.pendencia.texto }
 	const acoes = acoesDaNegociacao(leitura)
 	if (acoes.sinalizarDocumentacao !== 'oculto')
 		return leitura.documentacaoQueFalta.length > 0
