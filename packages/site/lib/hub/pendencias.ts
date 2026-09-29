@@ -39,12 +39,6 @@ export const PENDENCIAS = {
 		task: null,
 		talvezRemover: true,
 	},
-	'iniciar-negociacao-pelo-estoque': {
-		titulo: 'Iniciar negociação a partir do estoque',
-		telas: ['B10'],
-		falta: 'Escolher o cliente antes: a B07 exige ?cliente=.',
-		task: null,
-	},
 	'registrar-entrega-do-imovel': {
 		titulo: 'Registrar a entrega do imóvel',
 		telas: ['B08'],

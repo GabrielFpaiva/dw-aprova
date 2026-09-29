@@ -27,9 +27,9 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('são 12, e 11 sem task (em 29/09 saíram a nova simulação pela lista, que ganhou o diálogo, e, escondidas até existirem, a busca global, a das listas, os filtros das listas, a central de notificações, o "Novo lead" da B01 e a "Nova ação" sem definição)', () => {
+	it('são 11, e 10 sem task (em 29/09 saíram a nova simulação pela lista e o iniciar negociação pelo estoque, que ganharam diálogo, e, escondidas até existirem, a busca global, a das listas, os filtros das listas, a central de notificações, o "Novo lead" da B01 e a "Nova ação" sem definição)', () => {
 		const lista = Object.values(PENDENCIAS)
-		expect(lista).toHaveLength(12)
-		expect(lista.filter(p => p.task === null)).toHaveLength(11)
+		expect(lista).toHaveLength(11)
+		expect(lista.filter(p => p.task === null)).toHaveLength(10)
 	})
 })

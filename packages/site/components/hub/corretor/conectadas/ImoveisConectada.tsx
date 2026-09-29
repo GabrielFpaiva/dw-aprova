@@ -10,6 +10,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
 import { ImoveisDoCorretor } from '../Imoveis'
 import { NAVBAR_DO_CORRETOR } from './navbar'
+import { useNegociacaoPeloEstoque } from './useNegociacaoPeloEstoque'
 
 /** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
 interface EstoqueLido {
@@ -64,6 +65,7 @@ export function ImoveisConectada({
 	}
 	const [busca, setBusca] = useState('')
 	const [escolhido, setEscolhido] = useState<string | null>(null)
+	const iniciarNegociacao = useNegociacaoPeloEstoque()
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
 	/**
@@ -174,40 +176,44 @@ export function ImoveisConectada({
 
 	const { contagem } = unidades.dados
 	return (
-		<ImoveisDoCorretor
-			iniciais={iniciais}
-			subtitulo={
-				clienteId
-					? abrir
-						? 'Escolha a unidade para abrir a negociação do cliente'
-						: 'Escolha a unidade para registrar o interesse do cliente'
-					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
-			}
-			empreendimento={unidades.dados.empreendimento.nome}
-			empreendimentos={estoque.dados.empreendimentos.map(e => ({
-				id: e.id,
-				rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
-			}))}
-			aoTrocarEmpreendimento={setEscolhido}
-			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
-			abaAtiva={aba}
-			contagem={{
-				DISPONIVEL: contagem.DISPONIVEL,
-				EM_NEGOCIACAO: contagem.EM_NEGOCIACAO,
-				RESERVADA: contagem.RESERVADA,
-				VENDIDA: contagem.VENDIDA,
-			}}
-			busca={busca}
-			unidades={lista}
-			aoTrocarAba={setAba}
-			aoBuscar={setBusca}
-			agindo={registrando}
-			aoAgir={unidadeId => {
-				if (listaVelha) return
-				if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
-				setEscolhido(empreendimentoId)
-				navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
-			}}
-		/>
+		<>
+			<ImoveisDoCorretor
+				iniciais={iniciais}
+				aoIniciarNegociacao={iniciarNegociacao.abrir}
+				subtitulo={
+					clienteId
+						? abrir
+							? 'Escolha a unidade para abrir a negociação do cliente'
+							: 'Escolha a unidade para registrar o interesse do cliente'
+						: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
+				}
+				empreendimento={unidades.dados.empreendimento.nome}
+				empreendimentos={estoque.dados.empreendimentos.map(e => ({
+					id: e.id,
+					rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
+				}))}
+				aoTrocarEmpreendimento={setEscolhido}
+				capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
+				abaAtiva={aba}
+				contagem={{
+					DISPONIVEL: contagem.DISPONIVEL,
+					EM_NEGOCIACAO: contagem.EM_NEGOCIACAO,
+					RESERVADA: contagem.RESERVADA,
+					VENDIDA: contagem.VENDIDA,
+				}}
+				busca={busca}
+				unidades={lista}
+				aoTrocarAba={setAba}
+				aoBuscar={setBusca}
+				agindo={registrando}
+				aoAgir={unidadeId => {
+					if (listaVelha) return
+					if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
+					setEscolhido(empreendimentoId)
+					navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
+				}}
+			/>
+			{iniciarNegociacao.dialogo}
+		</>
 	)
 }
