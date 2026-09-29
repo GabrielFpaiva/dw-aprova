@@ -27,15 +27,18 @@ const QuadroContext = createContext<((navbar: NavbarProps | null) => void) | nul
  * entrava de novo a partir do vazio (anexo B, item 59). Agora a tela só diz qual navbar quer
  * (`TelaHub`), e do esqueleto ao dado troca só o conteúdo do corpo, sem remontar nada.
  *
+ * No F5 o quadro monta debaixo da splash (`coberto`), para a leitura da tela correr junto com ela.
+ *
  * O corpo entra (fade e deslize) ao trocar de tela, que é trocar de rota. A navbar também renasce na
  * troca de rota: o menu do avatar aberto não fica aberto na tela seguinte.
  */
-export function QuadroDoHub({ children }: { children: ReactNode }) {
+export function QuadroDoHub({ children, coberto = false }: { children: ReactNode; coberto?: boolean }) {
 	const [navbar, setNavbar] = useState<NavbarProps | null>(null)
 	const rota = usePathname()
 	return (
 		<QuadroContext.Provider value={setNavbar}>
-			<div className="dwhub-tela">
+			{/* coberto pela splash, a tela já monta e lê, mas não recebe foco nem clique */}
+			<div className="dwhub-tela" inert={coberto || undefined}>
 				<BarraDeAtividade />
 				{navbar ? (
 					<Navbar key={`navbar ${rota}`} {...navbar} />

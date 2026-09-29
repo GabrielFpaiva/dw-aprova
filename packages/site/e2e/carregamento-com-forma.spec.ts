@@ -201,3 +201,30 @@ test('a escrita relê a tela uma vez, e o interruptor da C06 não volta ao valor
 	expect(valores).not.toContain('true')
 	expect(leiturasDepoisDaEscrita).toBe(1)
 })
+
+/**
+ * Anexo B, item 57: no F5 tudo ia em fila (sessão, perfil, o mínimo da splash e só então a leitura
+ * da tela). A tela monta debaixo da splash assim que o perfil chega, e a leitura dela sai junto.
+ */
+test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash', async ({ page }) => {
+	let perfilEm = 0
+	let telaEm = 0
+	await page.route(`${API}/equipe/me`, async route => {
+		await json(route, { id: 'd1', nome: 'Ana Lima', papel: 'DONO' })
+		perfilEm = Date.now()
+	})
+	await page.route(`${API}/hub/dono/visao-geral`, route => {
+		telaEm = Date.now()
+		return json(route, VISAO_GERAL_DO_DONO)
+	})
+	await entrar(page)
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await expect(page.locator('.dwhub-indicador').first()).toBeVisible()
+
+	perfilEm = 0
+	telaEm = 0
+	await page.reload()
+	await expect(page.locator('.dwhub-indicador').first()).toBeVisible()
+	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+	expect(telaEm - perfilEm).toBeLessThan(250)
+})
