@@ -31,9 +31,11 @@ export function acoesDaLinha(estado: EstadoDoInteresse, temVisita: boolean): Aca
 	if (estado === 'UNIDADE_ESCOLHIDA')
 		return [{ id: 'INICIAR_NEGOCIACAO', rotulo: 'Iniciar negociação', tom: 'green' }]
 	if (estado === 'CONVERTIDO' || estado === 'NAO_SELECIONADO') return []
+	// A visita vem depois do contato: a API recusa antes dele com INTERESSE_SEM_CONTATO (item 20).
+	if (estado === 'RECEBIDO') return [{ id: 'ATENDER', rotulo: 'Registrar contato' }]
 	return [
 		{ id: 'AGENDAR', rotulo: 'Agendar visita' },
-		{ id: 'ATENDER', rotulo: estado === 'RECEBIDO' ? 'Registrar contato' : 'Cliente escolheu a unidade' },
+		{ id: 'ATENDER', rotulo: 'Cliente escolheu a unidade' },
 	]
 }
 
@@ -42,4 +44,24 @@ export function mensagemDoAtendimento(erro: unknown): string {
 	if (erro instanceof ErroDaApi && erro.codigo === 'INTERESSE_MUDOU_DE_ETAPA')
 		return 'Este interesse mudou de etapa em outra tela. A lista foi atualizada.'
 	return 'Não foi possível concluir. Tente de novo.'
+}
+
+const MENSAGEM_DA_VISITA: Record<string, string> = {
+	VISITA_NO_PASSADO: 'Essa data e hora já passaram. Escolha um horário futuro.',
+	VISITA_JA_AGENDADA: 'Este interesse já tem uma visita marcada. Reagende a que existe.',
+	INTERESSE_SEM_CONTATO: 'Registre o contato com o cliente antes de agendar a visita.',
+	INTERESSE_ENCERRADO: 'Este interesse foi encerrado. A lista foi atualizada.',
+	TRANSICAO_DE_VISITA_INVALIDA: 'Esta visita mudou em outra tela. A lista foi atualizada.',
+	VISITA_NAO_ENCONTRADA: 'Esta visita mudou em outra tela. A lista foi atualizada.',
+}
+
+/** O texto do erro de agendar, reagendar ou cancelar a visita (anexo B, item 20): antes, um só para tudo. */
+export function mensagemDaVisita(erro: unknown): string {
+	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DA_VISITA[erro.codigo] : undefined
+	return texto ?? 'Não foi possível salvar agora. Tente de novo.'
+}
+
+/** O `CancelarVisita` exige 3 letras de motivo; a tela cobra antes, em vez de um `ENTRADA_INVALIDA` mudo. */
+export function erroDoCancelamento(motivo: string): string | undefined {
+	return motivo.trim().length < 3 ? 'Escreva o motivo do cancelamento, com ao menos 3 letras.' : undefined
 }

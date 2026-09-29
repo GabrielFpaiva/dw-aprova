@@ -2,8 +2,14 @@
 
 import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { acoesDaLinha, type EstadoDoInteresse, mensagemDoAtendimento } from '@/lib/hub/filaDeInteresses'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import {
+	acoesDaLinha,
+	type EstadoDoInteresse,
+	erroDoCancelamento,
+	mensagemDaVisita,
+	mensagemDoAtendimento,
+} from '@/lib/hub/filaDeInteresses'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -159,6 +165,11 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		setErro(undefined)
 		try {
 			if (aberto.modo === 'CANCELAR') {
+				const invalido = erroDoCancelamento(texto)
+				if (invalido) {
+					setErro(invalido)
+					return
+				}
 				await chamarApi(`/visitas/${escolhido.visita?.id}/cancelar`, {
 					metodo: 'POST',
 					corpo: { motivo: texto },
@@ -183,8 +194,10 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			}
 			fechar()
 			leitura.recarregar()
-		} catch {
-			setErro('Não foi possível salvar agora. Tente de novo.')
+		} catch (falha) {
+			setErro(mensagemDaVisita(falha))
+			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.
+			if (falha instanceof ErroDaApi && falha.status === 409) leitura.recarregar()
 		} finally {
 			setSalvando(false)
 		}
