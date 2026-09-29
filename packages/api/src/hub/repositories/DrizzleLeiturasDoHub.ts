@@ -3,6 +3,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
 import * as doDono from './DrizzleLeiturasDoDono'
@@ -30,17 +31,21 @@ import {
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
+	type HistoricoLido,
+	type InteresseDoClienteLido,
 	LeiturasDoHub,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	PASSOS_OPCIONAIS,
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
+	type RecorteDaAba,
 	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
 	type VisaoGeralDoDonoLida,
+	type VisitaLida,
 } from './LeiturasDoHub'
 
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -297,7 +302,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select count(*) from interesse where cliente_id = ${id})::int as interesses,
 					(select count(*) from documento where cliente_id = ${id})::int as documentos,
 					(select count(*) from visita where cliente_id = ${id})::int as visitas,
-					(select count(*) from evento_auditoria where cliente_id = ${id})::int as historico
+					(select count(*) from evento_auditoria ev where ev.cliente_id = ${id} ${corretorId ? dasAbas.historicoVisivelAoCorretor('ev') : sql``})::int as historico
 			`)
 		).rows
 
@@ -880,6 +885,19 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	async interessesDoCorretor(corretorId: string, encerrados?: boolean) {
 		return doCorretor.interessesDoCorretor(corretorId, encerrados)
+	}
+
+	// As abas de leitura do cliente e da negociação moram em DrizzleLeiturasDasAbas.ts.
+	interessesDoCliente(clienteId: string, corretorId?: string): Promise<InteresseDoClienteLido[] | null> {
+		return dasAbas.interessesDoCliente(clienteId, corretorId)
+	}
+
+	visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null> {
+		return dasAbas.visitas(recorte, corretorId)
+	}
+
+	historico(recorte: RecorteDaAba, corretorId?: string): Promise<HistoricoLido | null> {
+		return dasAbas.historico(recorte, corretorId)
 	}
 
 	async novaNegociacao(corretorId: string, clienteId: string) {

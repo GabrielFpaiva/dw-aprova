@@ -494,6 +494,50 @@ export interface InteressesDoCorretorLidos {
 	interesses: InteresseDoCorretorLido[]
 }
 
+/**
+ * As abas de leitura do cliente (D05, B16) e da negociação (B08): interesses, visitas e histórico.
+ * O recorte diz de quem é a aba — o cliente inteiro ou uma negociação dele.
+ */
+export type RecorteDaAba = { clienteId: string } | { negociacaoId: string }
+
+export interface InteresseDoClienteLido {
+	id: string
+	/** "Reserva do Vale · T2 · 704" */
+	unidade: string
+	unidadeId: string
+	metragem: string
+	valor: string
+	estado: EstadoDoInteresse
+	desdeEm: Date
+	atualizadoEm: Date
+	/** Quem atendeu (copiado no nascimento); null quando o cliente ainda não tinha carteira. */
+	corretor: string | null
+}
+
+export const ESTADOS_DA_VISITA = ['AGENDADA', 'REALIZADA', 'NAO_COMPARECEU', 'CANCELADA'] as const
+
+export interface VisitaLida {
+	id: string
+	unidade: string
+	inicioEm: Date
+	fimEm: Date
+	local: string
+	estado: (typeof ESTADOS_DA_VISITA)[number]
+	/** O motivo do cancelamento ou do desfecho, quando houve. */
+	motivo: string | null
+	/** Quantas vezes foi remarcada (`visita_historico`). */
+	remarcacoes: number
+	corretor: string | null
+}
+
+export interface HistoricoLido {
+	/** Todos os eventos do recorte — a contagem da aba; a lista traz os mais recentes. */
+	total: number
+	eventos: (Omit<TrilhaLida['eventos'][number], 'cliente'> & {
+		autorTipo: 'USUARIO' | 'CLIENTE' | 'SISTEMA'
+	})[]
+}
+
 export interface OpcaoDeNegociacaoLida {
 	interesseId: string
 	unidadeId: string
@@ -850,6 +894,15 @@ export abstract class LeiturasDoHub {
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
+	/** null quando o cliente não existe ou, com `corretorId`, não é da carteira dele. */
+	abstract interessesDoCliente(
+		clienteId: string,
+		corretorId?: string,
+	): Promise<InteresseDoClienteLido[] | null>
+	/** null quando o cliente (ou a negociação) não existe ou, com `corretorId`, não é dele. */
+	abstract visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null>
+	/** Idem. Os eventos da auditoria do recorte, do mais recente ao mais antigo. */
+	abstract historico(recorte: RecorteDaAba, corretorId?: string): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(corretorId: string, clienteId: string): Promise<NovaNegociacaoLida | null>
 	/** null quando a negociação não existe ou não é dele. */
