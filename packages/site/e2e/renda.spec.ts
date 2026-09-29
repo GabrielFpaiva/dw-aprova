@@ -111,7 +111,11 @@ test.describe('B09 · Declarar renda', () => {
 		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
 		await expect(dialogo).toBeHidden()
 		expect(api.puts).toEqual([{ tipo: 'INFORMAL' }])
-		await expect(page.getByText('Informal', { exact: true })).toBeVisible()
+		// Na região da renda: o diálogo leva 140 ms saindo (inerte e fora da árvore de acessibilidade,
+		// por isso o `toBeHidden` já passou), e o `<option>Informal</option>` dele ainda está no DOM.
+		await expect(
+			page.getByRole('region', { name: 'Renda do cliente' }).getByText('Informal', { exact: true }),
+		).toBeVisible()
 	})
 
 	test('falha da API mantém o diálogo aberto com o aviso', async ({ page }) => {
