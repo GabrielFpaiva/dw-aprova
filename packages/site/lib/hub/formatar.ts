@@ -103,14 +103,16 @@ export function data(instante: Date): string {
 	}).format(instante)
 }
 
+/** "14:32", em Fortaleza. */
+export function hora(instante: Date): string {
+	return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FORTALEZA }).format(
+		instante,
+	)
+}
+
 /** "20/08/2026 · 14:32", em Fortaleza. */
 export function dataHora(instante: Date): string {
-	const hora = new Intl.DateTimeFormat('pt-BR', {
-		hour: '2-digit',
-		minute: '2-digit',
-		timeZone: FORTALEZA,
-	}).format(instante)
-	return `${data(instante)} · ${hora}`
+	return `${data(instante)} · ${hora(instante)}`
 }
 
 /** "1,4 MB", "244 KB". */
