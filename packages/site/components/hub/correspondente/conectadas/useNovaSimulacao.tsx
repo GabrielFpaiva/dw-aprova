@@ -1,8 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { navegar } from '@/lib/hub/navegacao'
 import { destinoDaSimulacao, type ProcessoParaEscolher, processosParaSimular } from '@/lib/hub/novaSimulacao'
 import { DialogoNovaSimulacao } from '../NovaSimulacao'
 
@@ -29,7 +29,6 @@ export function useNovaSimulacao(): { abrir: () => void; dialogo: ReactNode } {
  * estar depois da quinquagésima linha.
  */
 function NovaSimulacaoConectada({ aoFechar }: { aoFechar: () => void }) {
-	const router = useRouter()
 	const documentos = useLeitura<FilaLida>('/hub/admin/financiamentos?etapa=DOCUMENTOS')
 	const simulacao = useLeitura<FilaLida>('/hub/admin/financiamentos?etapa=SIMULACAO')
 	const [escolhido, setEscolhido] = useState('')
@@ -51,7 +50,7 @@ function NovaSimulacaoConectada({ aoFechar }: { aoFechar: () => void }) {
 			aoConfirmar={() => {
 				if (!escolhido || indo) return
 				setIndo(true)
-				router.push(destinoDaSimulacao(escolhido))
+				navegar(destinoDaSimulacao(escolhido))
 			}}
 		/>
 	)

@@ -1,8 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { navegar } from '@/lib/hub/navegacao'
 import {
 	type ClienteParaEscolher,
 	clientesParaNegociar,
@@ -26,7 +26,6 @@ export function useNegociacaoPeloEstoque(): { abrir: () => void; dialogo: ReactN
 
 /** Lê a aba "sem negociação" da carteira, onde estão os clientes com interesse e sem negociação. */
 function NegociacaoPeloEstoqueConectada({ aoFechar }: { aoFechar: () => void }) {
-	const router = useRouter()
 	const leitura = useLeitura<CarteiraLida>('/hub/corretor/clientes?aba=SEM_NEGOCIACAO')
 	const [escolhido, setEscolhido] = useState('')
 	const [indo, setIndo] = useState(false)
@@ -45,7 +44,7 @@ function NegociacaoPeloEstoqueConectada({ aoFechar }: { aoFechar: () => void }) 
 			aoConfirmar={() => {
 				if (!escolhido || indo) return
 				setIndo(true)
-				router.push(destinoDaNovaNegociacao(escolhido))
+				navegar(destinoDaNovaNegociacao(escolhido))
 			}}
 		/>
 	)
