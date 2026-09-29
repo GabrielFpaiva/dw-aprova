@@ -1,5 +1,6 @@
-import { KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
+import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
@@ -10,6 +11,7 @@ import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -34,6 +36,15 @@ const ESTADO: Record<EstadoDoLead, { rotulo: string; tom: TomSelo }> = {
 	RECUPERADO: { rotulo: 'Recuperado', tom: 'green' },
 	SEM_POSSIBILIDADE: { rotulo: 'Sem possibilidade', tom: 'neutro' },
 }
+
+/**
+ * O seletor "Todos os status" (task 20) é o mesmo recorte das abas, com o "Recuperado" que não tem
+ * aba: escolher um status marca a aba dele, e clicar numa aba muda o rótulo do seletor.
+ */
+const STATUS = comTodos(
+	'Todos os status',
+	(Object.keys(ESTADO) as EstadoDoLead[]).map(id => ({ id, rotulo: ESTADO[id].rotulo })),
+)
 
 /** As abas da B02, na ordem do pen. */
 const ABAS: EstadoDoLead[] = [
@@ -93,7 +104,15 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				},
 			}}
 		>
-			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo} />
+			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
+				<Seletor
+					icone={Funnel}
+					nome="Filtrar por status"
+					rotulo={rotuloDoFiltro(STATUS, props.abaAtiva, 'Todos os status')}
+					opcoes={STATUS}
+					aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaDeLeads)}
+				/>
+			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeLeads)}
@@ -119,7 +138,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							? 'Nenhum lead com esse nome ou CPF.'
 							: props.abaAtiva === 'TODOS'
 								? 'Nenhum lead na sua fila.'
-								: 'Nenhum lead nesta situação.'
+								: `Nenhum lead em "${ESTADO[props.abaAtiva].rotulo}".`
 					}
 					colunas={[
 						{ rotulo: 'LEAD', destaque: true },
