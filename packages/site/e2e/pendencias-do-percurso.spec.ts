@@ -124,12 +124,16 @@ async function entrarComoCorretor(page: Page) {
 }
 
 test.describe('Pendências do percurso · navbar', () => {
-	test('sem sino nem busca global até as telas existirem', async ({ page }) => {
+	test('sem sino até a central existir; a busca global voltou (task 22) e busca de verdade', async ({
+		page,
+	}) => {
 		await entrarComoCorrespondente(page)
 		const navbar = page.getByRole('navigation', { name: 'Hub' })
 		await expect(navbar.getByRole('button', { name: 'Nova simulação' })).toBeVisible()
 		await expect(navbar.getByRole('button', { name: 'Notificações' })).toHaveCount(0)
+		// nada de campo que só leva ao "ainda não implementado": é o combobox da G01
 		await expect(navbar.getByRole('searchbox')).toHaveCount(0)
+		await expect(navbar.getByRole('combobox', { name: 'Buscar por nome ou CPF' })).toBeVisible()
 	})
 })
 

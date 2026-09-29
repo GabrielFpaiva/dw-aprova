@@ -347,6 +347,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `disabled` nativo durante a ação e desfaz o que o `carregando` do `Botao` garante. O andamento vai
   só no `carregando`; o `desabilitado` fica para o que não pode ser feito ("nada escolhido").
   *#134, `DialogoDeEscolha`.*
+- **`role="status"` num componente de toda tela.** A navbar está em todas as telas: um
+  `role="status"` nela (o anúncio de uma busca) faz o `getByRole('status')` de cada tela achar dois
+  e o aviso da tela ("Documento anexado.") ficar ambíguo. O anúncio da navbar é `aria-live`, sem
+  o papel. *Task 22, `BuscaGlobal`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
 
@@ -383,6 +387,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   foco, e o foco cai no `body`: o próximo Tab continua do meio da página. Devolva o foco ao botão
   que abriu; o Esc de um diálogo aberto por cima é do diálogo, e o de um submenu (perfil) fecha só
   ele. *Revisão da N2 de 29/09, gaveta da `Navbar`.*
+- **Esc de um controle dentro da gaveta que fecha a gaveta junto.** A gaveta ouve o Esc no
+  `document`; um controle dentro dela que também usa o Esc (fechar a lista de um combobox, limpar
+  um campo) faz as duas coisas de uma vez, e a pessoa perde a gaveta e o que digitou. Quem usou o
+  Esc marca `preventDefault`, e a gaveta ignora `defaultPrevented`. *Task 22, busca global na
+  gaveta da `Navbar`.*
 - **Saída de celular que contorna o caminho auditado.** O substituto do que não roda no celular
   (o `iframe` do PDF) não pode abrir o arquivo original numa aba: o leitor do navegador baixa sem
   carimbo e sem `DOWNLOAD`, e o Chrome do Android baixa direto. Quem tem o download carimbado é
