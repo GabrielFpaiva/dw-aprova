@@ -15,8 +15,14 @@ export class DrizzleTrilhaDosDocumentos extends TrilhaDosDocumentos {
 		if (documentoIds.length === 0) return []
 		/**
 		 * `cliente_id` primeiro: é o índice `evento_auditoria_cliente_idx`, e todo evento de documento
-		 * grava o cliente. O nome e o papel vêm de `usuario` pelo `autor_id`; a cópia do evento fica
-		 * de reserva para quem saiu da equipe.
+		 * grava o cliente. O nome vem de `usuario` pelo `autor_id`, com a cópia do evento de reserva
+		 * para quem saiu da equipe.
+		 *
+		 * O papel é o contrário: o gravado no evento, o da época (review da #150). O papel muda
+		 * (`EditarPermissoes`), e é ele que decide se um abrir ou baixar foi de corretor — com o de
+		 * hoje, o acesso de um ex-correspondente aparecia como de corretor, e o de um ex-corretor
+		 * sumia. `gravarEventos` grava o papel em todo evento de usuário; o de hoje, de `usuario`, é só
+		 * o plano B para uma linha antiga que tenha ficado sem ele.
 		 */
 		const { rows } = await (tx ?? db).execute<{
 			id: string
@@ -34,7 +40,7 @@ export class DrizzleTrilhaDosDocumentos extends TrilhaDosDocumentos {
 		}>(sql`
 			select e.id, e.entidade_id as documento_id, e.acao, e.em, e.autor_tipo, e.autor_id,
 				case when e.autor_tipo = 'USUARIO' then coalesce(u.nome, e.autor_nome) end as autor_nome,
-				case when e.autor_tipo = 'USUARIO' then coalesce(u.papel::text, e.autor_papel) end as autor_papel,
+				case when e.autor_tipo = 'USUARIO' then coalesce(e.autor_papel, u.papel::text) end as autor_papel,
 				e.dados ->> 'situacao' as situacao,
 				(e.dados ->> 'retomada')::boolean as retomada,
 				case when e.acao = 'devolver_documento' then e.dados ->> 'motivo' end as motivo,

@@ -80,8 +80,15 @@ export class HistoricoDosDocumentos extends Handler<
 		if (!cliente) throw new BaseError<ClienteApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
 
 		const todos = await this.documentos.findDoCliente(cliente.id.value, ctx.tx)
-		const alcancados = []
+		/**
+		 * O contexto de acesso só depende da negociação do documento (o cliente é um só): é lido uma
+		 * vez por negociação, não uma por tentativa (review da #150). Cada correção e cada reenvio é um
+		 * documento novo, e uma volta ao banco por documento crescia com o histórico.
+		 */
+		const alcancePorNegociacao = new Map<string | null, boolean>()
 		for (const documento of todos) {
+			const chave = documento.negociacaoId?.value ?? null
+			if (alcancePorNegociacao.has(chave)) continue
 			const contexto = await contextoDoDocumento(
 				this.negociacoes,
 				this.acessos,
@@ -90,9 +97,11 @@ export class HistoricoDosDocumentos extends Handler<
 				usuario.id,
 				ctx.tx,
 			)
-			if (alcanca(usuario, contexto).alcanca) alcancados.push(documento)
+			alcancePorNegociacao.set(chave, alcanca(usuario, contexto).alcanca)
 		}
-		const porId = new Map(alcancados.map(d => [d.id.value, d]))
+		const porId = new Map(
+			todos.filter(d => alcancePorNegociacao.get(d.negociacaoId?.value ?? null)).map(d => [d.id.value, d]),
+		)
 
 		const linhas = await this.trilha.linhas(cliente.id.value, [...porId.keys()], ctx.tx)
 		const eventos: this['output']['eventos'] = []

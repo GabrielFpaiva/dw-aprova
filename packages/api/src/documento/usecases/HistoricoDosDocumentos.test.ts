@@ -15,6 +15,8 @@ import { UsuarioRepository } from '@equipe/repositories'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { usuario } from '@shared/db/drizzle/schema'
 import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
 import {
@@ -33,6 +35,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import { AbrirArquivoDoDocumento } from './AbrirArquivoDoDocumento'
 import { AprovarDocumento } from './AprovarDocumento'
 import { BaixarDocumento } from './BaixarDocumento'
@@ -71,13 +74,15 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 		usuarios: bed.resolve<UsuarioRepository>(UsuarioRepository),
 	})
 
-	const historico = (quem: Quem = corretor, id = clienteId) => {
-		const r = repos()
-		return new HistoricoDosDocumentos(r.clientes, r.documentos, r.negociacoes, r.acessos, r.trilha).execute(
+	const historico = (quem: Quem = corretor, id = clienteId, r = repos()) =>
+		new HistoricoDosDocumentos(r.clientes, r.documentos, r.negociacoes, r.acessos, r.trilha).execute(
 			{ id },
 			quem,
 		)
-	}
+
+	/** Troca o papel de alguém da equipe, como `EditarPermissoes` faria. */
+	const trocarPapel = (id: string, papel: Papel) =>
+		db.update(usuario).set({ papel }).where(eq(usuario.id, id))
 
 	/** O anexo do corretor, pelos dois passos de verdade. */
 	async function anexar(tipo: TipoDocumento): Promise<string> {
@@ -317,5 +322,66 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			[TipoDocumento.COMPROVANTE_RENDA, EventoDoHistorico.ENVIADO_NO_APP, 'CLIENTE', null],
 			[TipoDocumento.FGTS, EventoDoHistorico.ABANDONADO, 'SISTEMA', null],
 		])
+	})
+
+	it('o papel é o da época do acesso, não o de hoje (review da #150)', async () => {
+		const id = await anexar(TipoDocumento.RG_CPF)
+		await abrir(id, correspondente)
+		await abrir(id, corretor)
+		// depois dos acessos, os dois trocam de papel (`EditarPermissoes`)
+		await trocarPapel(CORRESPONDENTE_ID, Papel.CORRETOR)
+		await trocarPapel(CORRETOR_ID, Papel.CORRESPONDENTE)
+
+		const { eventos } = await historico(dono)
+
+		const acessos = eventos.filter(e => e.evento === EventoDoHistorico.ABERTO)
+		expect(acessos.map(e => [e.autor?.nome, e.autor?.papel])).toEqual([['Corretor de Teste', Papel.CORRETOR]])
+	})
+
+	it('evento antigo sem o papel gravado: o papel de hoje é o plano B', async () => {
+		const id = await anexar(TipoDocumento.RG_CPF)
+		await criarEvento({
+			acao: 'abrir_arquivo_do_documento',
+			autorTipo: 'USUARIO',
+			autorId: CORRETOR_ID,
+			autorPapel: null,
+			entidade: 'documento',
+			entidadeId: id,
+			clienteId,
+			dados: {},
+		})
+
+		const { eventos } = await historico(dono)
+
+		const aberto = eventos.find(e => e.evento === EventoDoHistorico.ABERTO)
+		expect(aberto?.autor).toEqual({ nome: 'Corretor de Teste', papel: Papel.CORRETOR })
+	})
+
+	it('o alcance é lido uma vez por negociação, não uma por tentativa (review da #150)', async () => {
+		const primeiro = await anexar(TipoDocumento.RG_CPF)
+		await devolver(primeiro, 'Foto ilegível')
+		const segundo = await anexar(TipoDocumento.RG_CPF)
+		await devolver(segundo, 'Cortado')
+		await anexar(TipoDocumento.RG_CPF)
+		await anexar(TipoDocumento.FGTS)
+		const r = repos()
+		const chamadas = { negociacao: 0, concessao: 0 }
+		const negociacoes = Object.assign(Object.create(r.negociacoes), {
+			findById: (...a: Parameters<NegociacaoRepository['findById']>) => {
+				chamadas.negociacao += 1
+				return r.negociacoes.findById(...a)
+			},
+		}) as NegociacaoRepository
+		const acessos = Object.assign(Object.create(r.acessos), {
+			temConcessaoViva: (...a: Parameters<AcessoDocumentoRepository['temConcessaoViva']>) => {
+				chamadas.concessao += 1
+				return r.acessos.temConcessaoViva(...a)
+			},
+		}) as AcessoDocumentoRepository
+
+		const { eventos } = await historico(corretor, clienteId, { ...r, negociacoes, acessos })
+
+		expect(new Set(eventos.map(e => e.documentoId)).size).toBe(4)
+		expect(chamadas).toEqual({ negociacao: 1, concessao: 1 })
 	})
 })

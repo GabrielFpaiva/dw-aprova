@@ -14,6 +14,7 @@ export interface LinhaDaTrilhaDoDocumento {
 	autorId: string | null
 	/** Da equipe: o nome de `usuario` hoje, ou o copiado no evento se a pessoa saiu. Nulo sem usuário. */
 	autorNome: string | null
+	/** O papel gravado no evento, o da época; o de hoje só se a linha antiga não o tiver. */
 	autorPapel: string | null
 	situacao: string | null
 	retomada: boolean | null
