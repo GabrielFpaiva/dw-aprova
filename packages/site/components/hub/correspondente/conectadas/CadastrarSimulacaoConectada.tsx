@@ -11,6 +11,7 @@ import {
 	type FormularioDaSimulacao,
 	formularioDaLeitura,
 	formularioVazio,
+	mensagemDoErroAoSalvar,
 	mensagemDoErroDoPdf,
 	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
@@ -135,7 +136,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 				window.location.href = processo
 				return
 			}
-			setErro('Não foi possível salvar. Confira os valores e tente de novo.')
+			setErro(mensagemDoErroAoSalvar(falha))
 		}
 	}
 

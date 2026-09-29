@@ -56,3 +56,23 @@ describe('hub · C05 registrável e o corpo do registro', () => {
 		).toBeNull()
 	})
 })
+
+/** Anexo B, P2 do A5: cada recusa da C05 com o texto dela. */
+describe('hub · C05 · erro ao registrar', () => {
+	it('processo que mudou de etapa, negociação encerrada e processo de outro', () => {
+		expect(mensagemDoErroDoRetorno(new ErroDaApi(409, 'TRANSICAO_DE_PROCESSO_INVALIDA'))).toBe(
+			'O processo não está mais em análise. Volte ao processo e confira a etapa.',
+		)
+		expect(mensagemDoErroDoRetorno(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(
+			'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+		)
+		expect(mensagemDoErroDoRetorno(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(
+			'Este processo não está mais com você. Volte para a lista de financiamentos.',
+		)
+	})
+	it('o que não tem texto próprio pede para tentar de novo', () => {
+		expect(mensagemDoErroDoRetorno(new ErroDaApi(500, null))).toBe(
+			'Não foi possível registrar. Tente de novo.',
+		)
+	})
+})

@@ -17,10 +17,14 @@ export function correcaoComOCorretor(acoes: readonly string[]): boolean {
 	return acoes.includes('REGISTRAR_INCONFORMIDADE') && !acoes.includes('REGISTRAR_CONFORMIDADE')
 }
 
-const GENERICA = 'Não foi possível registrar: o processo pode ter mudado de etapa. Recarregue e confira.'
+const GENERICA = 'Não foi possível registrar. Tente de novo.'
 
+/** O que a C05 diz de cada recusa da API; o resto fica com a genérica. */
 const MENSAGEM: Record<string, string> = {
 	CORRECAO_EM_ABERTO: CONFORMIDADE_ESPERA_O_CORRETOR,
+	TRANSICAO_DE_PROCESSO_INVALIDA: 'O processo não está mais em análise. Volte ao processo e confira a etapa.',
+	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
 }
 
 /** O texto que a C05 mostra para o erro do registro. */
