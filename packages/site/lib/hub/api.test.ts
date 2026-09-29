@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { codigoDoErro, detalhesDoErro, estadoDoCache, invalidaOCache, releAposEscrita, reviverDatas } from './api'
+import {
+	codigoDoErro,
+	detalhesDoErro,
+	estadoDoCache,
+	invalidaOCache,
+	releAposEscrita,
+	reviverDatas,
+} from './api'
 
 const ler = (json: string) => JSON.parse(json, reviverDatas)
 
