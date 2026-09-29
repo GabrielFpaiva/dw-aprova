@@ -4,6 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
 import { ClientesDoCorretor } from '../Clientes'
@@ -32,9 +33,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	const leitura = useLeitura<CarteiraLida>(`/hub/corretor/clientes${aba === 'TODOS' ? '' : `?aba=${aba}`}`, {
 		manterAoTrocar: true,
 	})
-	const aoNovoCliente = () => {
-		window.location.href = '/dwhub/clientes/novo'
-	}
+	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,

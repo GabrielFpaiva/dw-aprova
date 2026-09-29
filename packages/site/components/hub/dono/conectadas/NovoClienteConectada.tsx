@@ -13,6 +13,7 @@ import {
 	validarCadastro,
 } from '@/lib/hub/cadastroDeCliente'
 import { data } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
 import {
@@ -61,10 +62,6 @@ function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente 
 		resumo: `${negociacao} · ${interesses === 1 ? '1 interesse' : `${interesses} interesses`}`,
 		etapa: ETAPA_CLIENTE[detalhe.cliente.etapa].rotulo,
 	}
-}
-
-const irPara = (href: string) => {
-	window.location.href = href
 }
 
 /**
@@ -131,7 +128,7 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			})
 			// Teste de 28/09: sem nada a ler sobre o crédito, o cadastro já abre o cliente.
 			if (criado.resultado === null || criado.resultado === 'LIBERADO') {
-				irPara(`/dwhub/clientes/${criado.clienteId}`)
+				navegar(`/dwhub/clientes/${criado.clienteId}`)
 				return
 			}
 			setClienteId(criado.clienteId)
@@ -177,7 +174,7 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 	const leadAberto = (atual: EstadoDoCadastro): EstadoDoCadastro =>
 		atual.tipo === 'criado' ? { ...atual, leadAberto: true } : atual
 
-	const irParaCliente = (id: string | undefined) => id && irPara(`/dwhub/clientes/${id}`)
+	const irParaCliente = (id: string | undefined) => id && navegar(`/dwhub/clientes/${id}`)
 
 	const abrirLead = async () => {
 		if (!clienteId || abrindoLead.current) return
@@ -217,14 +214,14 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			aoMudar={mudar}
 			aoConsentir={consentir}
 			aoCriar={criar}
-			aoCancelar={() => irPara('/dwhub/clientes')}
+			aoCancelar={() => navegar('/dwhub/clientes')}
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
 			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
 			abrindoLead={abrindo}
 			// O corretor escolhe a unidade na B10; o Dono não opera o funil, e abre o cliente.
 			aoRegistrarInteresse={() =>
-				doDono ? irParaCliente(clienteId) : clienteId && irPara(`/dwhub/imoveis?cliente=${clienteId}`)
+				doDono ? irParaCliente(clienteId) : clienteId && navegar(`/dwhub/imoveis?cliente=${clienteId}`)
 			}
 			aoAbrirCliente={() => irParaCliente(clienteId)}
 			aoCadastrarOutro={cadastrarOutro}
