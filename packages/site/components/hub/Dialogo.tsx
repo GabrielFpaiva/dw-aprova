@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { Botao } from './Botao'
 
 export type TomDoIcone = 'navy' | 'warn' | 'green' | 'danger'
@@ -54,6 +54,8 @@ export function Dialogo(props: DialogoProps) {
 	const Icone = props.icone
 	const dialogo = useRef<HTMLDivElement>(null)
 	const { aoCancelar, bloqueado } = props
+	// ids próprios: dois diálogos na página (ou um que abre sobre outro) não disputam o mesmo título
+	const id = useId()
 
 	/**
 	 * O foco entra no próprio diálogo ao abrir (o primeiro Tab já cai no primeiro controle) e volta a
@@ -103,7 +105,8 @@ export function Dialogo(props: DialogoProps) {
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={`${id}-titulo`}
+				aria-describedby={`${id}-subtitulo`}
 				aria-busy={props.primario.carregando || undefined}
 				tabIndex={-1}
 				initial={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -115,8 +118,8 @@ export function Dialogo(props: DialogoProps) {
 						<Icone size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">{props.titulo}</h2>
-						<p>{props.subtitulo}</p>
+						<h2 id={`${id}-titulo`}>{props.titulo}</h2>
+						<p id={`${id}-subtitulo`}>{props.subtitulo}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo">
