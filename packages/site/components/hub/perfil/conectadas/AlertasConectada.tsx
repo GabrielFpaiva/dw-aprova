@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ALERTAS, TIPOS_DA_G04, type TipoDaG04 } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -44,7 +45,13 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 		areas: papel ? AREAS[papel] : undefined,
 	}
 	if (leitura.estado !== 'pronta' || !rascunho)
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.G04}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const chaves = Object.keys(rascunho.emailPorTipo)
 	const conhecidas = TIPOS_DA_G04.filter(tipo => chaves.includes(tipo))

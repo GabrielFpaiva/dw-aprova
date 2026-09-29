@@ -55,6 +55,9 @@ class ApiFalsa {
 	atrasoDoViaCep = 0
 	/** A unidade entra em negociação por outra aba no instante do bloqueio: o 409 do `BloquearUnidade`. */
 	bloqueioChegaTarde = false
+	/** Atraso da releitura da A10 depois de uma escrita, em ms (o diálogo espera por ela). */
+	atrasoDaReleituraDaA10 = 0
+	escreveu = false
 	private n = 0
 
 	novoId() {
@@ -159,6 +162,8 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 		const a10 = /^\/hub\/admin\/imoveis\/([^/]+)$/.exec(caminho)
 		if (a10) {
 			const e = api.empreendimentos.find(x => x.id === a10[1])
+			if (api.escreveu && api.atrasoDaReleituraDaA10)
+				await new Promise(r => setTimeout(r, api.atrasoDaReleituraDaA10))
 			return e ? responder(route, 200, unidadesDoEmpreendimento(api, e)) : responder(route, 404, {})
 		}
 
@@ -216,6 +221,7 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 		if (bloqueio && metodo === 'PATCH') {
 			const u = api.unidades.find(x => x.id === bloqueio[1])
 			if (!u) return responder(route, 404, { error: 'UNIDADE_NAO_ENCONTRADA' })
+			api.escreveu = true
 			if (api.bloqueioChegaTarde) u.estado = 'EM_NEGOCIACAO'
 			if (u.estado !== 'DISPONIVEL') return responder(route, 409, { error: 'TRANSICAO_DE_UNIDADE_INVALIDA' })
 			if (!corpo?.motivo?.trim()) return responder(route, 422, { error: 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO' })
@@ -551,6 +557,8 @@ test.describe('Hub · cadastro do estoque', () => {
 		})
 		const livre = unidade('704', 'DISPONIVEL')
 		api.unidades.push(livre, unidade('705', 'EM_NEGOCIACAO'))
+		// a releitura depois do bloqueio demora: o diálogo só fecha com a lista já relida
+		api.atrasoDaReleituraDaA10 = 1_500
 		let prompts = 0
 		page.on('dialog', d => {
 			prompts += 1
@@ -572,6 +580,8 @@ test.describe('Hub · cadastro do estoque', () => {
 		await confirmar.click()
 
 		await expect(dialogo).toHaveCount(0)
+		// fechado antes da releitura, a 704 ainda aparecia disponível, com o "Bloquear" ligado
+		expect(await page.getByRole('button', { name: 'Bloquear', exact: true }).count()).toBe(0)
 		await expect(page.getByRole('button', { name: 'Desbloquear' })).toBeVisible()
 		expect(api.corpos('PATCH', `/unidades/${livre.id}/bloqueio`)).toEqual([
 			{ motivo: 'Laudo de vistoria pendente' },

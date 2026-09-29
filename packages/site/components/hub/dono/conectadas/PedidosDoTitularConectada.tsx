@@ -4,9 +4,11 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { prazoDoPedido } from '@/lib/hub/dono'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
 import { type EstadoDoPedido, TIPO_DO_PEDIDO, type TipoDoPedido } from '../rotulosDoPedido'
 import { RegistrarPedidoConectado } from './RegistrarPedidoConectado'
@@ -74,7 +76,13 @@ export function PedidosDoTitularConectada({
 
 	const navbar = { iniciais, acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: aoRegistrar } }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A15}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { indicadores: i, abas, pedidos } = leitura.dados
 	const proximoTipo = () =>
@@ -83,41 +91,43 @@ export function PedidosDoTitularConectada({
 		)
 
 	return (
-		<PedidosDoTitular
-			iniciais={iniciais}
-			filtroDeTipo={tipo ? TIPO_DO_PEDIDO[tipo] : 'Todos os tipos'}
-			aoFiltrarTipo={proximoTipo}
-			aoRegistrar={aoRegistrar}
-			dialogo={registrando ? <RegistrarPedidoConectado aoFechar={() => setRegistrando(false)} /> : null}
-			abertos={{
-				valor: i.abertos,
-				detalhe: `${i.aguardandoTitular} aguardando resposta do titular`,
-			}}
-			vencendo={{
-				valor: i.vencemEmAte3Dias,
-				detalhe: i.proximoVencimento
-					? `O mais antigo vence ${diaDaSemana(new Date(i.proximoVencimento))}`
-					: 'Nenhum pedido correndo',
-			}}
-			respondidosNoMes={{
-				valor: i.respondidosNoMes,
-				detalhe: `${plural(i.recusadosNoMes, 'recusado', 'recusados')}, com motivo`,
-			}}
-			contagem={abas}
-			abaAtiva={aba}
-			aoTrocarAba={setAba}
-			busca={busca}
-			aoBuscar={setBusca}
-			pedidos={pedidos.map(p => ({
-				id: p.id,
-				titular: `${p.titular ?? 'Titular sem nome'}${p.ehLead ? ' · lead' : ''}`,
-				tipo: p.tipo,
-				canal: p.canal,
-				recebidoEm: diaMes(p.recebidoEm),
-				estado: p.estado,
-				href: `/dwhub/pedidos-do-titular/${p.id}`,
-				...prazoDoPedido(p),
-			}))}
-		/>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<PedidosDoTitular
+				iniciais={iniciais}
+				filtroDeTipo={tipo ? TIPO_DO_PEDIDO[tipo] : 'Todos os tipos'}
+				aoFiltrarTipo={proximoTipo}
+				aoRegistrar={aoRegistrar}
+				dialogo={registrando ? <RegistrarPedidoConectado aoFechar={() => setRegistrando(false)} /> : null}
+				abertos={{
+					valor: i.abertos,
+					detalhe: `${i.aguardandoTitular} aguardando resposta do titular`,
+				}}
+				vencendo={{
+					valor: i.vencemEmAte3Dias,
+					detalhe: i.proximoVencimento
+						? `O mais antigo vence ${diaDaSemana(new Date(i.proximoVencimento))}`
+						: 'Nenhum pedido correndo',
+				}}
+				respondidosNoMes={{
+					valor: i.respondidosNoMes,
+					detalhe: `${plural(i.recusadosNoMes, 'recusado', 'recusados')}, com motivo`,
+				}}
+				contagem={abas}
+				abaAtiva={aba}
+				aoTrocarAba={setAba}
+				busca={busca}
+				aoBuscar={setBusca}
+				pedidos={pedidos.map(p => ({
+					id: p.id,
+					titular: `${p.titular ?? 'Titular sem nome'}${p.ehLead ? ' · lead' : ''}`,
+					tipo: p.tipo,
+					canal: p.canal,
+					recebidoEm: diaMes(p.recebidoEm),
+					estado: p.estado,
+					href: `/dwhub/pedidos-do-titular/${p.id}`,
+					...prazoDoPedido(p),
+				}))}
+			/>
+		</EsmaeceAoRecarregar>
 	)
 }

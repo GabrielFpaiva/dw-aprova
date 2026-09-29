@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { ClientesDoCorretor } from './Clientes'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
 const meta: Meta<typeof ClientesDoCorretor> = {
 	title: 'Hub/Corretor/B04 Meus clientes',
@@ -120,4 +123,11 @@ export const Vazia: StoryObj<typeof ClientesDoCorretor> = {
 /** A busca que não achou ninguém. */
 export const BuscaSemResultado: StoryObj<typeof ClientesDoCorretor> = {
 	args: { ...Vazia.args, busca: 'Joaquim' },
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B04} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

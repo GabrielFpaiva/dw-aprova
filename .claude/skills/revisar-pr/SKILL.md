@@ -192,6 +192,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o diálogo vai `bloqueado` (Cancelar desliga, Esc não faz nada), ou a pessoa fecha, segue na tela e
   o `router.push` a leva embora depois. Girar só o primário não trava o resto do rodapé. *#134,
   `DialogoDeEscolha`.*
+- **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
+  a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
+  "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`
+  e só então fecha (a releitura é a da escrita, não um GET a mais). Confira também o que chega pela
+  `main` no merge: o padrão vale para diálogo novo. *Carregamento com a forma da tela (A7): bloqueio
+  da A10, desativação sem destino da A11 e decisão de acesso da D01, vindos do #141.*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
@@ -296,6 +302,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   Pause pelo `:focus-visible`, e deixe o toque com a pausa própria, que acaba sozinha. *Landing
   (A9), `CarrosselImoveis`.*
 
+- **Foco pedido debaixo da splash.** A tela que monta coberta (`inert`, `visibility: hidden`) não
+  recebe foco: o diálogo aberto pelo endereço (`?registrar=1` da A15) chamava `focus()` ali, e quando
+  a splash saía o foco estava no `body`. O que pega foco ao montar espera a cobertura sair
+  (`useCoberto`), e o teclado de documento (Esc) não age enquanto ela está. *Carregamento com a forma
+  da tela (A7), `Dialogo`.*
 - **Controle em andamento com `disabled`.** O botão que desliga no meio da ação perde o foco, e
   quem usa teclado cai no começo da página. Em andamento é `aria-disabled` + `aria-busy` e o
   clique ignorado; `disabled` fica para o que não pode ser feito. *Varredura de 28/09.*

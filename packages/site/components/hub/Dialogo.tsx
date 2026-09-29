@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { Botao } from './Botao'
+import { useCoberto } from './cobertura'
 
 export type TomDoIcone = 'navy' | 'warn' | 'green' | 'danger'
 
@@ -61,14 +62,21 @@ export function Dialogo(props: DialogoProps) {
 	 * O foco entra no próprio diálogo ao abrir (o primeiro Tab já cai no primeiro controle) e volta a
 	 * quem abriu ao fechar. No diálogo, e não no primeiro campo: um campo focado acende o anel de
 	 * `:focus-visible` e mudaria a captura da régua em toda story de diálogo aberto.
+	 *
+	 * Aberto debaixo da splash (o F5 em `?registrar=1`), o diálogo está inerte e não recebe foco: pega
+	 * quando ela sai. Antes, o foco ficava no `body` e o leitor de tela não anunciava o diálogo.
 	 */
+	const coberto = useCoberto()
 	useEffect(() => {
+		if (coberto) return
 		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
 		dialogo.current?.focus()
 		return () => antes?.focus()
-	}, [])
+	}, [coberto])
 
 	useEffect(() => {
+		// debaixo da splash, o Esc não fecha o que ninguém vê
+		if (coberto) return
 		const aoTeclar = (evento: KeyboardEvent) => {
 			if (evento.key === 'Escape') {
 				if (!bloqueado) aoCancelar?.()
@@ -90,7 +98,7 @@ export function Dialogo(props: DialogoProps) {
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
-	}, [aoCancelar, bloqueado])
+	}, [aoCancelar, bloqueado, coberto])
 
 	return (
 		<motion.div

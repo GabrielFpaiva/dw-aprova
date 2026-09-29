@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRESPONDENTE } from './conectadas/navbar'
 import { VisaoGeral } from './VisaoGeral'
 
 const meta: Meta<typeof VisaoGeral> = {
@@ -87,4 +90,11 @@ export const FilaVazia: StoryObj<typeof VisaoGeral> = {
 		pendencias: { valor: 0, detalhe: 'nenhuma' },
 		processos: [],
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.C01} navbar={{ ...NAVBAR_DO_CORRESPONDENTE, iniciais: 'RC' }} />
+	),
 }

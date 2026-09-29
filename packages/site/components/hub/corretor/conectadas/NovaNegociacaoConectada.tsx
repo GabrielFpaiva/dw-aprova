@@ -3,6 +3,7 @@
 import { Handshake } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao, unidadeMarcada } from '@/lib/hub/novaNegociacao'
@@ -59,7 +60,13 @@ export function NovaNegociacaoConectada({
 		acao: { rotulo: 'Iniciar negociação', icone: Handshake },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B07}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { cliente, opcoes } = leitura.dados
 	const marcado = unidadeMarcada(opcoes, escolhido, interesseId)

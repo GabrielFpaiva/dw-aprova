@@ -3,11 +3,13 @@
 import { Calculator } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaBancaria } from '../../etapas'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaFinanciamentos, Financiamentos } from '../Financiamentos'
 
 /** O que `GET /hub/admin/financiamentos` devolve (FilaDeProcessosOutputSchema, na API). */
@@ -57,12 +59,18 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 		acao: { rotulo: 'Nova simulação', icone: Calculator },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A07}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { indicadores: i, contagem, processos } = leitura.dados
 	const agora = new Date()
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Financiamentos
 				iniciais={iniciais}
 				navbarDoPapel={navbarDoPapel}
@@ -93,6 +101,6 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 				}))}
 			/>
 			{novaSimulacao.dialogo}
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

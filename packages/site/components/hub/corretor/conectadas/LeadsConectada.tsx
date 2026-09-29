@@ -5,10 +5,12 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
 import { LeadsDoCorretor } from '../Leads'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -75,7 +77,13 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			})) ?? []
 
 	if (!dados)
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B02}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const escolhido = dados.leads.find(l => l.id === liberando)
 
@@ -91,8 +99,9 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		setErro(undefined)
 		try {
 			await chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } })
+			// fecha com a lista já relida: fechado antes, o lead liberado ficava na lista por um instante
+			await leitura.recarregar()
 			fechar()
-			leitura.recarregar()
 		} catch (falha) {
 			setErro(mensagemDaLiberacao(falha))
 		} finally {
@@ -111,7 +120,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsDoCorretor
 				iniciais={iniciais}
 				subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
@@ -140,6 +149,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				}
 			/>
 			<ErroFlutuante texto={contato.erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

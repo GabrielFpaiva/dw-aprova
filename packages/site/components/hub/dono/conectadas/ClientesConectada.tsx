@@ -3,6 +3,7 @@
 import { Calculator, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import type { Perfil } from '@/lib/hub/perfil'
@@ -10,6 +11,7 @@ import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaClientes, Clientes } from '../Clientes'
 import { NAVBAR_DO_DONO } from '../navbar'
 
@@ -78,11 +80,17 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	)
 	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A03}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const agora = new Date()
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Clientes
 				iniciais={iniciais}
 				escopo={correspondente ? 'clientes dos seus processos' : undefined}
@@ -103,6 +111,6 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				}))}
 			/>
 			{novaSimulacao.dialogo}
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

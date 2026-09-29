@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { Equipe } from './Equipe'
+import { NAVBAR_DO_DONO } from './navbar'
 
 const meta: Meta<typeof Equipe> = {
 	title: 'Hub/Admin/A11 Equipe',
@@ -94,4 +97,9 @@ export const Padrao: StoryObj<typeof Equipe> = {
 			},
 		],
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A11} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
 }

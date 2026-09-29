@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { Negociacao, type NegociacaoProps } from './Negociacao'
+import { NAVBAR_DO_DONO } from './navbar'
 
 const meta: Meta<typeof Negociacao> = {
 	title: 'Hub/Dono/D06 Negociação',
@@ -74,4 +77,9 @@ export const SoLeitura: StoryObj<typeof Negociacao> = {
 			{ titulo: 'Imóvel entregue', detalhe: '—', estado: 'futuro' },
 		],
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A06} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
 }

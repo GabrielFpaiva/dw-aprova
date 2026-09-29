@@ -3,6 +3,7 @@
 import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	acoesDaLinha,
 	type EstadoDoInteresse,
@@ -16,6 +17,7 @@ import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AcaoDaLinha, InteresseNaFila, SituacaoDoInteresse } from '../Interesses'
 import { Interesses } from '../Interesses'
 import type { ModoDaVisita } from '../Visita'
@@ -113,7 +115,13 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		acao: { rotulo: 'Agendar visita', icone: CalendarPlus },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B11}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { novos, interesses } = leitura.dados
 	const agora = new Date()
@@ -193,8 +201,9 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 					})
 				}
 			}
+			// fecha com a fila já relida, e não com a visita antiga por um instante
+			await leitura.recarregar()
 			fechar()
-			leitura.recarregar()
 		} catch (falha) {
 			setErro(mensagemDaVisita(falha))
 			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.
@@ -215,7 +224,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	}))
 
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Interesses
 				iniciais={iniciais}
 				subtitulo={`${novos} ${novos === 1 ? 'novo' : 'novos'} · marcar interesse não bloqueia a unidade`}
@@ -253,6 +262,6 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				}
 			/>
 			<ErroFlutuante texto={andamento.erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }
