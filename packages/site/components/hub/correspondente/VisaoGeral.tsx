@@ -21,6 +21,8 @@ export interface ProcessoNaFilaDoCorrespondente {
 	acao: AcaoNaFila
 	/** Para onde a ação leva. */
 	href?: string
+	/** A C02 do processo: a linha e o nome do cliente abrem ela. */
+	processoHref?: string
 }
 
 export interface VisaoGeralCorrespondenteProps {
@@ -99,8 +101,15 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 					]}
 					linhas={props.processos.map(p => ({
 						id: p.id,
+						href: p.processoHref,
 						celulas: [
-							p.cliente,
+							p.processoHref ? (
+								<Link key="cliente" className="dwhub-celula-link" href={p.processoHref}>
+									{p.cliente}
+								</Link>
+							) : (
+								p.cliente
+							),
 							p.unidade,
 							p.protocolo ?? '—',
 							p.paradoHa,
