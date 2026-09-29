@@ -6,6 +6,7 @@ import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada, diaMes } from '@/lib/hub/formatar'
 import {
 	CONFORMIDADE_ESPERA_O_CORRETOR,
+	corpoDoRetorno,
 	correcaoComOCorretor,
 	mensagemDoErroDoRetorno,
 } from '@/lib/hub/retornoDoProcesso'
@@ -56,17 +57,14 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 	async function registrar() {
 		const recebidoEm = dataDigitada(quando)
 		if (!recebidoEm) return setErro('Data inválida. Use dd/mm/aaaa.')
+		const corpo = corpoDoRetorno({ tipo, paraOCorretor, descricao, recebidoEm })
+		if (!corpo) return setErro('Descreva o que não está em conformidade.')
 		setErro(undefined)
 		setSalvando(true)
 		try {
 			await chamarApi(`/processos-caixa/${id}/retornos`, {
 				metodo: 'POST',
-				corpo: {
-					tipo,
-					abrePendencia: tipo === 'INCONFORMIDADE' && paraOCorretor,
-					descricao: descricao.trim() || 'Em conformidade',
-					recebidoEm,
-				},
+				corpo,
 			})
 			window.location.href = processo
 		} catch (e) {
