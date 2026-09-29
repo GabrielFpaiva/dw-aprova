@@ -105,6 +105,11 @@ export interface DetalheDoClienteLido {
 		telefoneCompleto: string | null
 		desdeEm: Date
 		etapa: EtapaComercial
+		/**
+		 * A jornada espera o bureau ou foi bloqueada: a negociação não abre (`exigirCreditoLiberado`), e
+		 * a B16 não a oferece (anexo B, item 22).
+		 */
+		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: PassoLido[]

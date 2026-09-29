@@ -1,4 +1,5 @@
 import type { EtapaCliente } from '@/components/hub/etapas'
+import { ErroDaApi } from './api'
 
 const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
 	'SEM_NEGOCIACAO',
@@ -13,7 +14,13 @@ const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
  * a B10 abre em modo de escolha: o corretor escolhe a unidade e a negociação abre num passo
  * (`POST /negociacoes/direta`), sem passar pelo funil.
  */
-export function destinoDeAbrirNegociacao(etapa: EtapaCliente, clienteId: string): string | null {
+export function destinoDeAbrirNegociacao(
+	etapa: EtapaCliente,
+	clienteId: string,
+	/** O crédito espera o bureau ou foi bloqueado: a API recusaria (anexo B, item 22). */
+	creditoPendente = false,
+): string | null {
+	if (creditoPendente) return null
 	if (etapa === 'UNIDADE_ESCOLHIDA') return `/dwhub/negociacoes/nova?cliente=${clienteId}`
 	if (ANTES_DA_ESCOLHA.has(etapa)) return `/dwhub/imoveis?cliente=${clienteId}&abrir=1`
 	return null
@@ -33,4 +40,23 @@ export function destinoDeRegistrarInteresse(etapa: EtapaCliente, clienteId: stri
 /** Registrado o interesse na B10, a volta é ao cliente, onde ele aparece (jornada, unidade e aba). */
 export function destinoDepoisDoInteresse(clienteId: string): string {
 	return `/dwhub/clientes/${clienteId}`
+}
+
+const MENSAGEM_DE_ABRIR: Record<string, string> = {
+	UNIDADE_INDISPONIVEL: 'Essa unidade acabou de sair do estoque. Escolha outra.',
+	UNIDADE_JA_EM_NEGOCIACAO: 'Essa unidade acabou de sair do estoque. Escolha outra.',
+	CLIENTE_JA_NEGOCIA: 'Este cliente já tem uma negociação aberta. Continue por ela, na página do cliente.',
+	CREDITO_NAO_LIBERADO:
+		'O crédito deste cliente ainda não foi liberado. A negociação abre depois da liberação.',
+	VISITA_AGENDADA_EM_ABERTO:
+		'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.',
+}
+
+/**
+ * O erro do "Abrir negociação" da B10 (`POST /negociacoes/direta`), na tela e não num `window.alert`
+ * (anexo B, item 22). O crédito pendente não manda mais "ver em Leads": o cliente não está lá.
+ */
+export function mensagemDeAbrirNegociacao(erro: unknown): string {
+	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DE_ABRIR[erro.codigo] : undefined
+	return texto ?? 'Não foi possível abrir a negociação agora. Tente de novo.'
 }

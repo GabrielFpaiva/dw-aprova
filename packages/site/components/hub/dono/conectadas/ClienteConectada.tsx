@@ -30,6 +30,8 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
+		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre. */
+		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: {
@@ -122,7 +124,7 @@ export function ClienteConectada({
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
-	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
+	const destino = destinoDeAbrirNegociacao(cliente.etapa, id, cliente.creditoPendente)
 	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
 	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
 	/** Abre a aba Documentos com o modal de anexo aberto. */
@@ -153,7 +155,9 @@ export function ClienteConectada({
 			case 'ABRIR_NEGOCIACAO':
 				return com({
 					titulo: 'Abrir a negociação',
-					detalhe: 'Escolha a unidade com o cliente para começar.',
+					detalhe: cliente.creditoPendente
+						? 'O crédito do cliente ainda não foi liberado. A negociação abre depois da liberação.'
+						: 'Escolha a unidade com o cliente para começar.',
 					...(destino
 						? {
 								botao: {

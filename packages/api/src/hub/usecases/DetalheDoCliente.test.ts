@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { negociacao } from '@shared/db/drizzle/schema'
+import { jornada as jornadaTable, negociacao } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -255,6 +255,22 @@ describe('hub · A04 cliente, jornada única', () => {
 		it('lê o cliente da carteira dele', async () => {
 			const c = await criarCliente({ nome: 'Ana Paula Santos', corretorId: CORRETOR_ID })
 			expect((await lerComo(c.id, corretor)).cliente.nome).toBe('Ana Paula Santos')
+		})
+
+		/** Anexo B, item 22: a B16 oferecia "Abrir negociação" e a API recusava com CREDITO_NAO_LIBERADO. */
+		it('diz se o crédito ainda espera o bureau ou foi bloqueado', async () => {
+			const semJornada = await criarCliente({ nome: 'Sem jornada', corretorId: CORRETOR_ID })
+			expect((await lerComo(semJornada.id, corretor)).cliente.creditoPendente).toBe(false)
+
+			for (const [estado, pendente] of [
+				['CPF_INFORMADO', true],
+				['BLOQUEADO_CORRETOR', true],
+				['PODE_CONTINUAR', false],
+			] as const) {
+				const c = await criarCliente({ nome: estado, corretorId: CORRETOR_ID })
+				await db.insert(jornadaTable).values({ id: randomUUID(), clienteId: c.id, estado })
+				expect((await lerComo(c.id, corretor)).cliente.creditoPendente).toBe(pendente)
+			}
 		})
 
 		/** Igual ao `ObterCliente`: distinguir "não existe" de "é de outro" contaria que o CPF é cliente. */
