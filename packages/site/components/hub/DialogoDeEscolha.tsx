@@ -1,6 +1,6 @@
 'use client'
 
-import { Info, type LucideIcon } from 'lucide-react'
+import { Info, type LucideIcon, TriangleAlert } from 'lucide-react'
 import { CampoDeEscolha } from './CampoDeEscolha'
 import { Dialogo } from './Dialogo'
 import { Nota } from './Nota'
@@ -16,6 +16,8 @@ export interface DialogoDeEscolhaProps {
 	escolhido: string
 	/** O que dizer quando a lista chegou vazia. */
 	semOpcoes: string
+	/** Um aviso acima do campo: a lista veio cortada, e o que ficou de fora não aparece nela. */
+	aviso?: string
 	/** A leitura da lista falhou. */
 	erro?: string
 	primario: { rotulo: string; icone: LucideIcon }
@@ -51,6 +53,11 @@ export function DialogoDeEscolha(props: DialogoDeEscolhaProps) {
 				aoClicar: props.aoConfirmar,
 			}}
 		>
+			{props.aviso && !vazia ? (
+				<Nota tom="warn" icone={TriangleAlert}>
+					{props.aviso}
+				</Nota>
+			) : null}
 			{vazia ? (
 				<Nota icone={Info}>{props.semOpcoes}</Nota>
 			) : (

@@ -4,15 +4,15 @@ import { type ReactNode, useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { navegar } from '@/lib/hub/navegacao'
 import {
-	type ClienteParaEscolher,
 	clientesParaNegociar,
 	destinoDaNovaNegociacao,
+	type InteresseParaEscolher,
 } from '@/lib/hub/negociacaoPeloEstoque'
 import { DialogoNegociacaoPeloEstoque } from '../NegociacaoPeloEstoque'
 
-/** O pedaço de `GET /hub/corretor/clientes` (CarteiraDoCorretorOutputSchema) que o diálogo usa. */
-interface CarteiraLida {
-	clientes: ClienteParaEscolher[]
+/** O pedaço de `GET /hub/corretor/interesses` (InteressesDoCorretorOutputSchema) que o diálogo usa. */
+interface InteressesLidos {
+	interesses: InteresseParaEscolher[]
 }
 
 /** O "Iniciar negociação" da B10: `abrir` vai no verde da navbar e `dialogo` fica na árvore da tela. */
@@ -24,14 +24,17 @@ export function useNegociacaoPeloEstoque(): { abrir: () => void; dialogo: ReactN
 	}
 }
 
-/** Lê a aba "sem negociação" da carteira, onde estão os clientes com interesse e sem negociação. */
+/**
+ * Lê os interesses vivos da carteira (a leitura da B05, a mesma chave): os clientes com unidade
+ * escolhida são os que a B07 consegue abrir (`clientesParaNegociar`).
+ */
 function NegociacaoPeloEstoqueConectada({ aoFechar }: { aoFechar: () => void }) {
-	const leitura = useLeitura<CarteiraLida>('/hub/corretor/clientes?aba=SEM_NEGOCIACAO')
+	const leitura = useLeitura<InteressesLidos>('/hub/corretor/interesses')
 	const [escolhido, setEscolhido] = useState('')
 	const [indo, setIndo] = useState(false)
 	return (
 		<DialogoNegociacaoPeloEstoque
-			opcoes={leitura.estado === 'pronta' ? clientesParaNegociar(leitura.dados.clientes) : null}
+			opcoes={leitura.estado === 'pronta' ? clientesParaNegociar(leitura.dados.interesses) : null}
 			escolhido={escolhido}
 			erro={
 				leitura.estado === 'erro'

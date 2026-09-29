@@ -3,13 +3,17 @@
 import { type ReactNode, useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { navegar } from '@/lib/hub/navegacao'
-import { destinoDaSimulacao, type ProcessoParaEscolher, processosParaSimular } from '@/lib/hub/novaSimulacao'
+import {
+	ABAS_QUE_ACEITAM_SIMULACAO,
+	caminhoDaFila,
+	destinoDaSimulacao,
+	type FilaDaAba,
+	processosParaSimular,
+} from '@/lib/hub/novaSimulacao'
 import { DialogoNovaSimulacao } from '../NovaSimulacao'
 
 /** O pedaço de `GET /hub/admin/financiamentos` (FilaDeProcessosOutputSchema) que o diálogo usa. */
-interface FilaLida {
-	processos: ProcessoParaEscolher[]
-}
+type FilaLida = Omit<FilaDaAba, 'aba'>
 
 /**
  * O "Nova simulação" do correspondente, igual nas três telas que o têm (C01, A03, A07): `abrir` vai
@@ -23,25 +27,31 @@ export function useNovaSimulacao(): { abrir: () => void; dialogo: ReactNode } {
 	}
 }
 
+const [DOCUMENTOS, SIMULACAO] = ABAS_QUE_ACEITAM_SIMULACAO
+
 /**
  * Lê as duas abas da fila que aceitam simulação (documentos recebidos e em simulação), cada uma com o
  * seu limite de linhas, em vez da fila inteira: um processo parado há pouco não some da escolha por
- * estar depois da quinquagésima linha.
+ * estar depois da quinquagésima linha. O que ainda não couber é avisado no diálogo.
  */
 function NovaSimulacaoConectada({ aoFechar }: { aoFechar: () => void }) {
-	const documentos = useLeitura<FilaLida>('/hub/admin/financiamentos?etapa=DOCUMENTOS')
-	const simulacao = useLeitura<FilaLida>('/hub/admin/financiamentos?etapa=SIMULACAO')
+	const documentos = useLeitura<FilaLida>(caminhoDaFila(DOCUMENTOS))
+	const simulacao = useLeitura<FilaLida>(caminhoDaFila(SIMULACAO))
 	const [escolhido, setEscolhido] = useState('')
 	const [indo, setIndo] = useState(false)
 
-	const opcoes =
+	const lidas =
 		documentos.estado === 'pronta' && simulacao.estado === 'pronta'
-			? processosParaSimular([...documentos.dados.processos, ...simulacao.dados.processos])
+			? processosParaSimular([
+					{ aba: DOCUMENTOS, ...documentos.dados },
+					{ aba: SIMULACAO, ...simulacao.dados },
+				])
 			: null
 	const falhou = documentos.estado === 'erro' || simulacao.estado === 'erro'
 	return (
 		<DialogoNovaSimulacao
-			opcoes={opcoes}
+			opcoes={lidas?.opcoes ?? null}
+			deFora={lidas?.deFora}
 			escolhido={escolhido}
 			erro={falhou ? 'Não deu para carregar os processos agora. Feche e tente de novo.' : undefined}
 			indo={indo}

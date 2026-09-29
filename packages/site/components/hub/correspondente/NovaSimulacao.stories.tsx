@@ -25,6 +25,9 @@ export const Carregando: Historia = { args: { opcoes: null, escolhido: '' } }
 
 export const Abrindo: Historia = { args: { opcoes: OPCOES, escolhido: '2', indo: true } }
 
+/** A fila traz até 50 linhas por aba: o que não coube é avisado acima do campo. */
+export const ListaCortada: Historia = { args: { opcoes: OPCOES, escolhido: '', deFora: 3 } }
+
 export const NenhumProcesso: Historia = { args: { opcoes: [], escolhido: '' } }
 
 export const Erro: Historia = {

@@ -12,9 +12,9 @@ export default meta
 type Historia = StoryObj<typeof DialogoNegociacaoPeloEstoque>
 
 const OPCOES = [
-	{ valor: '1', rotulo: 'Ana Paula Santos · ***.482.117-**' },
-	{ valor: '2', rotulo: 'Marcos Vieira · ***.903.554-**' },
-	{ valor: '3', rotulo: 'Thiago Souza · ***.120.338-**' },
+	{ valor: '1', rotulo: 'Ana Paula Santos · Reserva do Vale · T2 · 411' },
+	{ valor: '2', rotulo: 'Marcos Vieira · 2 unidades escolhidas' },
+	{ valor: '3', rotulo: 'Thiago Souza · Vista Norte · T1 · 302' },
 ]
 
 export const Escolhido: Historia = { args: { opcoes: OPCOES, escolhido: '3' } }

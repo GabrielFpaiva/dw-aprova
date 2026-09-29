@@ -1,30 +1,51 @@
 import { describe, expect, it } from 'bun:test'
 import { clientesParaNegociar, destinoDaNovaNegociacao } from './negociacaoPeloEstoque'
 
-const cliente = (id: string, nome: string, etapa: string) => ({ id, nome, cpf: '***.456.789-**', etapa })
+const interesse = (
+	clienteId: string,
+	cliente: string,
+	estado: string,
+	unidade = `Reserva do Vale · T2 · ${clienteId}`,
+) => ({
+	clienteId,
+	cliente,
+	unidade,
+	estado,
+})
 
 describe('hub · iniciar negociação pelo estoque (B10)', () => {
-	it('só oferece cliente com interesse em aberto e sem negociação: a B07 escolhe entre os interesses dele', () => {
+	/**
+	 * A B07 confirma um interesse, e o `IniciarNegociacao` só aceita interesse em `UNIDADE_ESCOLHIDA`
+	 * (`INTERESSE_NAO_ESTA_PRONTO` nos outros): é a mesma regra do "Iniciar negociação" da B05.
+	 */
+	it('só oferece cliente com unidade escolhida: a B07 recusaria interesse que ainda não chegou lá', () => {
 		const opcoes = clientesParaNegociar([
-			cliente('1', 'Ana', 'INTERESSE_RECEBIDO'),
-			cliente('2', 'Bruno', 'VISITA_AGENDADA'),
-			cliente('3', 'Carla', 'UNIDADE_ESCOLHIDA'),
-			cliente('4', 'Davi', 'SEM_NEGOCIACAO'),
-			cliente('5', 'Eva', 'SEM_CONTATO'),
-			cliente('6', 'Fábio', 'NEGOCIACAO_INICIADA'),
-			cliente('7', 'Gil', 'DOCUMENTOS'),
+			interesse('1', 'Ana', 'RECEBIDO'),
+			interesse('2', 'Bruno', 'CONTATO_REALIZADO'),
+			interesse('3', 'Carla', 'VISITA_AGENDADA'),
+			interesse('4', 'Davi', 'UNIDADE_ESCOLHIDA'),
 		])
-		expect(opcoes.map(o => o.valor)).toEqual(['1', '2', '3'])
+		expect(opcoes.map(o => o.valor)).toEqual(['4'])
 	})
-	it('o rótulo leva o CPF mascarado, que desempata homônimos', () =>
-		expect(clientesParaNegociar([cliente('1', 'Ana', 'INTERESSE_RECEBIDO')])).toEqual([
-			{ valor: '1', rotulo: 'Ana · ***.456.789-**' },
-		]))
+	it('o cliente aparece uma vez, mesmo com outro interesse ainda sem escolha', () =>
+		expect(
+			clientesParaNegociar([
+				interesse('1', 'Ana', 'RECEBIDO', 'Vista Norte · T1 · 101'),
+				interesse('1', 'Ana', 'UNIDADE_ESCOLHIDA', 'Reserva do Vale · T2 · 411'),
+			]),
+		).toEqual([{ valor: '1', rotulo: 'Ana · Reserva do Vale · T2 · 411' }]))
+	it('com duas unidades escolhidas, o rótulo diz quantas: a B07 escolhe entre elas', () =>
+		expect(
+			clientesParaNegociar([
+				interesse('1', 'Ana', 'UNIDADE_ESCOLHIDA', 'Vista Norte · T1 · 101'),
+				interesse('1', 'Ana', 'UNIDADE_ESCOLHIDA', 'Reserva do Vale · T2 · 411'),
+			]),
+		).toEqual([{ valor: '1', rotulo: 'Ana · 2 unidades escolhidas' }]))
 	it('em ordem de nome', () =>
 		expect(
 			clientesParaNegociar([
-				cliente('1', 'Úrsula', 'INTERESSE_RECEBIDO'),
-				cliente('2', 'Ágata', 'INTERESSE_RECEBIDO'),
+				interesse('1', 'Úrsula', 'UNIDADE_ESCOLHIDA'),
+				interesse('2', 'Ágata', 'UNIDADE_ESCOLHIDA'),
 			]).map(o => o.valor),
 		).toEqual(['2', '1']))
 	it('abre a B07 com o cliente', () =>

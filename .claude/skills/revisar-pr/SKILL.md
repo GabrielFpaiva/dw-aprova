@@ -61,6 +61,17 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *#97, `DrizzleLeiturasDoCorretor`.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
+- **Escolha que antecede uma ação com critério aproximado.** O diálogo que escolhe o item antes de
+  abrir a tela da ação filtra pelo que o usecase dessa ação aceita, não por um rótulo de resumo. O
+  "Iniciar negociação" da B10 oferecia cliente com interesse recebido ou visita agendada (etapa da
+  carteira, que ainda só reflete o interesse mais recente), e o `IniciarNegociacao` só aceita
+  `UNIDADE_ESCOLHIDA`: a B07 abria e o confirmar falhava. E o contrário: o "Nova simulação" tirava o
+  processo com troca pendente, que a C02 e a API aceitam. *Pendências visíveis (A6, 29/09).*
+- **Filtro no cliente depois do corte da API.** Leitura com `limit 50` filtrada na tela esconde opção
+  sem aviso: a aba "sem negociação" da carteira vem com os 50 mais recentes, clientes sem interesse
+  inclusive, e quem tem interesse cai fora. Leia uma fonte sem corte ou recortada pelo critério, e,
+  quando o corte for inevitável, compare com a `contagem` e avise quantos ficaram de fora.
+  *Pendências visíveis (A6, 29/09).*
 
 ### 3. Estado assíncrono na tela
 

@@ -68,7 +68,7 @@ const processoNaFila = (id: string, cliente: string, etapa: string) => ({
 	etapa,
 })
 
-const fila = (processos: unknown[]) => ({
+const fila = (processos: unknown[], contagem: Partial<Record<'DOCUMENTOS' | 'SIMULACAO', number>> = {}) => ({
 	indicadores: {
 		abertos: processos.length,
 		diasMediosEmAnalise: 0,
@@ -81,6 +81,7 @@ const fila = (processos: unknown[]) => ({
 		TODOS: 0,
 		DOCUMENTOS: 0,
 		SIMULACAO: 0,
+		...contagem,
 		ASSINATURA: 0,
 		ENVIADO: 0,
 		EM_ANALISE: 0,
@@ -136,16 +137,23 @@ test.describe('C01 · Nova simulação pela lista', () => {
 	test('escolhe o processo e abre a C04 dele, sem recarregar a página', async ({ page }) => {
 		await entrarComoCorrespondente(page)
 		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=DOCUMENTOS$`), route =>
-			json(route, fila([processoNaFila('p-ana', 'Ana Paula Santos', 'DOCUMENTOS_RECEBIDOS')])),
+			json(
+				route,
+				fila([processoNaFila('p-ana', 'Ana Paula Santos', 'DOCUMENTOS_RECEBIDOS')], { DOCUMENTOS: 1 }),
+			),
 		)
 		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
 			json(
 				route,
-				fila([
-					processoNaFila('p-carlos', 'Carlos Henrique Lima', 'SIMULACAO'),
-					// troca de unidade pendente: a leitura da fila mostra, a simulação não aceita
-					processoNaFila('p-bia', 'Beatriz Nunes', 'AGUARDANDO_TROCA'),
-				]),
+				fila(
+					[
+						processoNaFila('p-carlos', 'Carlos Henrique Lima', 'SIMULACAO'),
+						// troca de unidade pendente: a fila mostra, mas o processo está em simulação, e a C02
+						// e a API aceitam a simulação
+						processoNaFila('p-bia', 'Beatriz Nunes', 'AGUARDANDO_TROCA'),
+					],
+					{ SIMULACAO: 2 },
+				),
 			),
 		)
 
@@ -156,8 +164,10 @@ test.describe('C01 · Nova simulação pela lista', () => {
 		await expect(processo.locator('option')).toHaveText([
 			'Escolha o processo',
 			'Ana Paula Santos · Reserva do Vale · T2 · p-ana',
+			'Beatriz Nunes · Reserva do Vale · T2 · p-bia',
 			'Carlos Henrique Lima · Reserva do Vale · T2 · p-carlos',
 		])
+		await expect(dialogo.getByText(/não couberam|não coube/)).toHaveCount(0)
 		const abrir = dialogo.getByRole('button', { name: 'Abrir simulação' })
 		await expect(abrir).toBeDisabled()
 
@@ -179,6 +189,25 @@ test.describe('C01 · Nova simulação pela lista', () => {
 		await expect(dialogo.getByRole('button', { name: 'Abrir simulação' })).toBeDisabled()
 		await page.keyboard.press('Escape')
 		await expect(dialogo).toHaveCount(0)
+	})
+
+	test('a fila traz 50 por etapa: o que não coube é avisado, não some calado', async ({ page }) => {
+		await entrarComoCorrespondente(page)
+		const cinquenta = Array.from({ length: 50 }, (_, i) =>
+			processoNaFila(`p-${i}`, `Cliente ${String(i).padStart(2, '0')}`, 'DOCUMENTOS_RECEBIDOS'),
+		)
+		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=DOCUMENTOS$`), route =>
+			json(route, fila(cinquenta, { DOCUMENTOS: 53 })),
+		)
+		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
+			json(route, fila([], { SIMULACAO: 0 })),
+		)
+		await page.getByRole('button', { name: 'Nova simulação' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Nova simulação' })
+		await expect(dialogo.getByLabel('Processo').locator('option')).toHaveCount(51)
+		await expect(
+			dialogo.getByText(/Mais 3 processos aceitam simulação e não couberam nesta lista/),
+		).toBeVisible()
 	})
 })
 
@@ -208,25 +237,26 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 				],
 			}),
 		)
-		const cliente = (id: string, nome: string, etapa: string) => ({
+		const interesse = (id: string, clienteId: string, cliente: string, estado: string) => ({
 			id,
-			nome,
-			cpf: '***.482.117-**',
-			unidade: null,
-			correspondente: null,
-			atualizadoEm: '2026-09-27T12:00:00.000Z',
-			etapa,
-			telefone: null,
-			negociacaoId: null,
+			clienteId,
+			cliente,
+			unidade: `Reserva do Vale · T2 · ${id}`,
+			unidadeId: `u-${id}`,
+			metragem: '76',
+			valor: '334000',
+			desdeEm: '2026-09-27T12:00:00.000Z',
+			estado,
+			visita: null,
 		})
-		await page.route(new RegExp(`^${API}/hub/corretor/clientes\\?aba=SEM_NEGOCIACAO$`), route =>
+		await page.route(new RegExp(`^${API}/hub/corretor/interesses$`), route =>
 			json(route, {
-				contagem: { TODOS: 3, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 0, SEM_NEGOCIACAO: 3 },
-				clientes: [
-					cliente('c-thiago', 'Thiago Souza', 'UNIDADE_ESCOLHIDA'),
-					// sem interesse: a B07 abriria vazia
-					cliente('c-davi', 'Davi Moura', 'SEM_NEGOCIACAO'),
-					cliente('c-ana', 'Ana Paula Santos', 'INTERESSE_RECEBIDO'),
+				novos: 1,
+				interesses: [
+					interesse('411', 'c-thiago', 'Thiago Souza', 'UNIDADE_ESCOLHIDA'),
+					// ainda sem escolha: o IniciarNegociacao recusaria (INTERESSE_NAO_ESTA_PRONTO)
+					interesse('302', 'c-ana', 'Ana Paula Santos', 'RECEBIDO'),
+					interesse('704', 'c-davi', 'Davi Moura', 'VISITA_AGENDADA'),
 				],
 			}),
 		)
@@ -259,8 +289,7 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 		const campo = dialogo.getByLabel('Cliente')
 		await expect(campo.locator('option')).toHaveText([
 			'Escolha o cliente',
-			'Ana Paula Santos · ***.482.117-**',
-			'Thiago Souza · ***.482.117-**',
+			'Thiago Souza · Reserva do Vale · T2 · 411',
 		])
 		await campo.selectOption('c-thiago')
 		await marcarDocumento(page)
