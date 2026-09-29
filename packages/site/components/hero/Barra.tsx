@@ -4,7 +4,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
-import { sentidoEntre } from '@/lib/transicao'
+import { anotarTroca } from '@/lib/transicao'
+import { IndicadorDeCarga } from './IndicadorDeCarga'
 
 /**
  * Barra de navegação.
@@ -18,23 +19,20 @@ import { sentidoEntre } from '@/lib/transicao'
  * página atual continue marcada onde quer que a pessoa esteja.
  *
  * É também o único lugar do site com link interno, e por isso é daqui que sai o sentido da
- * troca de página: o clique escreve `data-sentido` no `<html>` e a navegação segue normal.
- * A animação em si é da `TrocaDeRota`. Escrever o atributo é síncrono e acontece antes de o
- * `Link` navegar, então a rota nova já nasce sabendo de que lado entrar.
+ * troca de página: o clique anota o sentido (`anotarTroca`) e a navegação segue normal. A
+ * animação em si é da `TrocaDeRota`, que lê a anotação quando a rota nova monta. Anotar é
+ * síncrono e acontece antes de o `Link` navegar.
  */
 export function Barra() {
 	const rota = usePathname()
-
-	const marcarSentido = (destino: string) => {
-		const sentido = sentidoEntre(rota, destino)
-		if (sentido) document.documentElement.dataset.sentido = sentido
-	}
+	const marcar = (destino: string) => () => anotarTroca(rota, destino)
 
 	return (
 		<div className="barra">
 			<div className="barra-conteudo">
-				<Link href="/" className="marca-dw" onClick={() => marcarSentido('/')}>
+				<Link href="/" className="marca-dw" onClick={marcar('/')}>
 					<Image src="/brand/logo.png" alt="DW Imóveis — Início" width={56} height={56} priority />
+					<IndicadorDeCarga />
 				</Link>
 
 				<nav aria-label="Seções">
@@ -43,9 +41,10 @@ export function Barra() {
 							key={item.href}
 							href={item.href}
 							aria-current={rota === item.href ? 'page' : undefined}
-							onClick={() => marcarSentido(item.href)}
+							onClick={marcar(item.href)}
 						>
 							{item.rotulo}
+							<IndicadorDeCarga />
 						</Link>
 					))}
 				</nav>

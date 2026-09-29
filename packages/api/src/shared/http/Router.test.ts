@@ -1,10 +1,11 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { MockRegistroDeAcessoNegado } from '@shared/auth/MockRegistroDeAcessoNegado'
 import { Papel } from '@shared/auth/Papel'
 import { RegistroDeAcessoNegado } from '@shared/auth/RegistroDeAcessoNegado'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
+import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { container, injectable } from 'tsyringe-neo'
@@ -87,6 +88,63 @@ class Explode extends Handler<typeof NadaInput, typeof NadaOutput> {
 	}
 }
 
+/**
+ * A saída não bate com o próprio schema: bug do servidor, descoberto depois de o `handle` rodar
+ * (e, num usecase de escrita, depois do commit). Não pode virar 400 ENTRADA_INVALIDA.
+ */
+@injectable()
+class SaidaTorta extends Handler<typeof NadaInput, typeof NadaOutput> {
+	readonly name = 'saida_torta'
+	readonly auditoria = 'somente-leitura'
+	readonly inputSchema = NadaInput
+	readonly outputSchema = NadaOutput
+	override readonly publico = true
+
+	protected async handle(): Promise<this['output']> {
+		return { ok: 'sim' } as unknown as this['output']
+	}
+}
+
+/** O erro do Postgres como o `pg` o lança: a mensagem ecoa o valor recusado. */
+function erroDoPostgres(mensagem: string, code: string): Error {
+	return Object.assign(new Error(mensagem), { name: 'error', code, severity: 'ERROR' })
+}
+
+/**
+ * A falha de banco como o Drizzle a lança (`DrizzleQueryError`): a mensagem leva os parâmetros da
+ * query — CPF, e-mail e nome de quem está sendo gravado —, e a causa, o erro do `pg`.
+ */
+@injectable()
+class FalhaNoBanco extends Handler<typeof NadaInput, typeof NadaOutput> {
+	readonly name = 'falha_no_banco'
+	readonly auditoria = 'somente-leitura'
+	readonly inputSchema = NadaInput
+	readonly outputSchema = NadaOutput
+	override readonly publico = true
+
+	protected async handle(): Promise<this['output']> {
+		throw new DrizzleQueryError(
+			'insert into "cliente" ("cpf", "email", "nome", "corretor_id") values ($1, $2, $3, $4)',
+			['52998224725', 'maria.silva@exemplo.com', 'Maria da Silva', 'Maria da Silva'],
+			erroDoPostgres('invalid input syntax for type uuid: "Maria da Silva"', '22P02'),
+		)
+	}
+}
+
+/** Erro qualquer cuja mensagem alguém montou com o dado da pessoa. */
+@injectable()
+class MensagemComDado extends Handler<typeof NadaInput, typeof NadaOutput> {
+	readonly name = 'mensagem_com_dado'
+	readonly auditoria = 'somente-leitura'
+	readonly inputSchema = NadaInput
+	readonly outputSchema = NadaOutput
+	override readonly publico = true
+
+	protected async handle(): Promise<this['output']> {
+		throw new Error('cliente 529.982.247-25 (maria.silva@exemplo.com) sem corretor')
+	}
+}
+
 let app: Hono<HonoEnv>
 let usuarioAtual: AuthenticatedUser | undefined
 let clienteAtual: string | undefined
@@ -114,6 +172,10 @@ beforeAll(() => {
 		.post('/admin/:id', SoAdmin)
 		.post('/quebra', Quebra, { erros: { UNIDADE_INDISPONIVEL: 409 } })
 		.post('/explode', Explode)
+		.post('/explode/:id', Explode)
+		.post('/saida-torta', SaidaTorta)
+		.post('/falha-no-banco', FalhaNoBanco)
+		.post('/mensagem-com-dado', MensagemComDado)
 		.get('/quem', QuemSouEu)
 		.post('/guardado/:id', Eco, { middlewares: [guarda] })
 		.get('/guardado/:id', Eco)
@@ -122,6 +184,9 @@ beforeAll(() => {
 	container.register(SoAdmin, { useClass: SoAdmin })
 	container.register(Quebra, { useClass: Quebra })
 	container.register(Explode, { useClass: Explode })
+	container.register(SaidaTorta, { useClass: SaidaTorta })
+	container.register(FalhaNoBanco, { useClass: FalhaNoBanco })
+	container.register(MensagemComDado, { useClass: MensagemComDado })
 	container.register(QuemSouEu, { useClass: QuemSouEu })
 	// biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
 	container.registerSingleton(RegistroDeAcessoNegado as any, MockRegistroDeAcessoNegado)
@@ -265,5 +330,114 @@ describe('createRouter', () => {
 
 		expect(status).toBe(200)
 		expect(body).toEqual({ id: '7', nome: 'Bruna', origem: null })
+	})
+})
+
+/**
+ * O `onError` do App nunca é alcançado pelo que passa no `Router`, porque ele devolve a resposta
+ * de erro por conta própria. Sem este log, um 500 em produção não deixa rastro no Render.
+ */
+describe('createRouter · log de erro do servidor', () => {
+	let logs: unknown[][]
+	let espiao: ReturnType<typeof spyOn>
+
+	beforeEach(() => {
+		logs = []
+		espiao = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+			logs.push(args)
+		})
+	})
+
+	afterEach(() => {
+		espiao.mockRestore()
+	})
+
+	const texto = () => logs.map(args => args.map(a => String(a)).join(' ')).join('\n')
+
+	it('loga o 500 com método, rota, código e stack', async () => {
+		await chamar('/explode', json({}))
+
+		expect(logs).toHaveLength(1)
+		expect(texto()).toContain('POST')
+		expect(texto()).toContain('/explode')
+		expect(texto()).toContain('ERRO_INESPERADO')
+		expect(texto()).toContain('conexão caiu')
+		expect(texto()).toMatch(/at .*Router\.test\.ts/)
+	})
+
+	it('loga a rota declarada, não o caminho com o id de verdade', async () => {
+		await chamar('/explode/3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731', json({}))
+
+		expect(texto()).toContain('/explode/:id')
+		expect(texto()).not.toContain('3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731')
+	})
+
+	it('não leva ao log nada do corpo da requisição', async () => {
+		await chamar('/explode', json({ cpf: '52998224725', nome: 'Maria da Silva' }))
+
+		expect(texto()).not.toContain('52998224725')
+		expect(texto()).not.toContain('Maria da Silva')
+	})
+
+	it('não loga 4xx: recusa esperada não é incidente', async () => {
+		await chamar('/eco/1', json({}))
+		await chamar('/admin/1', json({ nome: 'Ana' }))
+		await chamar('/quebra', json({}))
+
+		expect(logs).toHaveLength(0)
+	})
+
+	it('responde 500, e não 400 ENTRADA_INVALIDA, quando a saída não bate com o schema', async () => {
+		const { status } = await chamar('/saida-torta', json({}))
+
+		expect(status).toBe(500)
+		expect(logs).toHaveLength(1)
+		expect(texto()).toContain('SAIDA_INVALIDA')
+		expect(texto()).toContain('saida_torta')
+	})
+
+	/**
+	 * A saída inválida acontece depois do `handle` — numa escrita, depois do commit. O 500 genérico
+	 * fazia a tela dizer "Tente de novo", e a pessoa repetia o que já estava gravado: a resposta leva
+	 * o código, para a tela mandar conferir antes de repetir.
+	 */
+	it('a saída inválida responde o próprio código, para a tela não mandar repetir a ação', async () => {
+		const { status, body } = await chamar('/saida-torta', json({}))
+
+		expect(status).toBe(500)
+		expect(body).toEqual({ error: 'SAIDA_INVALIDA' })
+	})
+
+	/** O `stack` do ZodError do Zod 4 é só "ZodError": sem isto, o log não dizia o que saiu errado. */
+	it('o log da saída inválida diz qual campo saiu errado', async () => {
+		await chamar('/saida-torta', json({}))
+
+		expect(texto()).toContain('ok: invalid_type')
+	})
+
+	it('a falha de banco entra no log sem os parâmetros da query nem o valor que o Postgres ecoa', async () => {
+		const { status } = await chamar('/falha-no-banco', json({}))
+
+		expect(status).toBe(500)
+		expect(texto()).toContain('insert into "cliente"')
+		expect(texto()).toContain('22P02')
+		expect(texto()).not.toContain('52998224725')
+		expect(texto()).not.toContain('maria.silva@exemplo.com')
+		expect(texto()).not.toContain('Maria da Silva')
+	})
+
+	it('CPF e e-mail numa mensagem de erro qualquer saem mascarados', async () => {
+		await chamar('/mensagem-com-dado', json({}))
+
+		expect(texto()).toContain('sem corretor')
+		expect(texto()).not.toContain('529.982.247-25')
+		expect(texto()).not.toContain('maria.silva@exemplo.com')
+	})
+
+	it('continua respondendo 400 ENTRADA_INVALIDA para a entrada inválida', async () => {
+		const { status, body } = await chamar('/eco/1', json({ nome: 1 }))
+
+		expect(status).toBe(400)
+		expect(body).toEqual({ error: 'ENTRADA_INVALIDA' })
 	})
 })

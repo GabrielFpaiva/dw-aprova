@@ -53,6 +53,50 @@ describe('hub · erros das ações do financiamento (fase 1E-b)', () => {
 	})
 })
 
+/**
+ * Os códigos que as rotas das ações da negociação e do financiamento mapeiam (`conducao` e
+ * `financiamento`, em `packages/api`) e que caíam no "Tente de novo": a ação falha igual na segunda
+ * vez, porque a tela estava velha ou o dado não existe mais.
+ */
+describe('hub · códigos das ações que não podem cair no genérico', () => {
+	const GENERICA = 'Não foi possível concluir. Tente de novo.'
+	for (const [status, codigo] of [
+		[404, 'NEGOCIACAO_NAO_ENCONTRADA'],
+		[409, 'TRANSICAO_DE_NEGOCIACAO_INVALIDA'],
+		[422, 'TRANSICAO_DE_NEGOCIACAO_INVALIDA'],
+		[409, 'TRANSICAO_DE_UNIDADE_INVALIDA'],
+		[422, 'MOTIVO_OBRIGATORIO'],
+		[409, 'PROCESSO_JA_ABERTO'],
+		[404, 'RETORNO_NAO_ENCONTRADO'],
+		[409, 'PENDENCIA_JA_RESOLVIDA'],
+		[422, 'RETORNO_NAO_ADMITE_RESOLUCAO'],
+		[409, 'CORRECAO_EM_ABERTO'],
+		[404, 'PDF_DA_SIMULACAO_INEXISTENTE'],
+		[409, 'ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO'],
+	] as const) {
+		it(`${codigo} tem texto próprio`, () => {
+			expect(mensagemDoErro(new ErroDaApi(status, codigo))).not.toBe(GENERICA)
+		})
+	}
+
+	it('o motivo em branco pede o motivo', () => {
+		expect(mensagemDoErro(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe('Escreva o motivo.')
+	})
+})
+
+/** As telas da negociação chamam `mensagemDoErro` direto, fora do `useAcao`: o 403 precisa valer aqui também. */
+describe('hub · sessão e permissão nas ações da negociação', () => {
+	it('403 diz que falta permissão', () => {
+		expect(mensagemDoErro(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
+	})
+
+	it('401 diz que a sessão expirou', () => {
+		expect(mensagemDoErro(new ErroDaApi(401, 'NAO_AUTENTICADO'))).toBe('A sua sessão expirou. Entre de novo.')
+	})
+})
+
 describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
 	it('a negociação que já saiu do contrato assinado pede para atualizar a página', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_NEGOCIACAO_INVALIDA'))).toBe(

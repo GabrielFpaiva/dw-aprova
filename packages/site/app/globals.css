@@ -40,7 +40,7 @@
 	/* teto de brilho da midia: garante 4.5:1 seja qual for o frame do video */
 	--teto: brightness(0.78) saturate(0.96);
 	--troca: 0.9s cubic-bezier(0.22, 0.68, 0.28, 1);
-	/* mais lenta que a da pilha: a frase e o texto que a pessoa esta lendo */
+	/* a frase e o texto que a pessoa esta lendo: troca sem pressa */
 	--troca-frase: 0.62s;
 	--shell: min(1200px, 100% - 2.5rem);
 	/* altura da barra, medida. Quem precisa de uma tela cheia ABAIXO dela desconta isto. */
@@ -102,7 +102,8 @@
 		flex: 1;
 	}
 	.hero > .barra,
-	.hero > .shell {
+	.hero > .shell,
+	.hero > .carrossel {
 		position: relative;
 		z-index: 2;
 	}
@@ -137,24 +138,40 @@
 	}
 
 	/*
-	 * Fechado onde mora o texto, abrindo ate o video aparecer limpo a direita.
-	 * A parada de 0.70 vai ate 34%, que e onde a coluna da frase termina: se ela cair
-	 * mais, o titulo comeca a disputar contraste com o frame do video.
+	 * Fechado onde mora o texto — agora no meio da dobra, porque o bloco da frase e centrado —
+	 * e abrindo para as bordas, onde o video aparece. O centro fica em 0.72, acima dos 0.70
+	 * que o texto tinha quando morava a esquerda.
 	 *
-	 * Medido no pior caso possivel — frame branco puro, ja com o `--teto` de 0.78 em
-	 * cima: 9,3:1 para o titulo branco e 5,4:1 para o `.cred`, que e o texto mais
-	 * claro e menor da dobra. O piso de 4,5:1 continua de pe com folga.
+	 * Medido no pior caso possivel — frame branco puro, ja com o `--teto` de 0.78 em cima: a
+	 * 0.70 dava 9,3:1 para o titulo branco e 5,4:1 para o `.cred`, o texto mais claro e menor
+	 * da dobra. Com 0.72 no centro fica acima disso; nas bordas (0.46) so ha video e a faixa
+	 * dos empreendimentos, que sao cards brancos com texto proprio.
 	 */
 	.scrim {
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(
-			100deg,
-			rgb(7 17 33 / 0.76) 0%,
-			rgb(7 17 33 / 0.7) 34%,
-			rgb(7 17 33 / 0.24) 62%,
-			rgb(7 17 33 / 0.03) 100%
+		background: radial-gradient(
+			ellipse 72% 62% at 50% 46%,
+			rgb(7 17 33 / 0.72) 0%,
+			rgb(7 17 33 / 0.66) 55%,
+			rgb(7 17 33 / 0.46) 100%
 		);
+	}
+	/*
+	 * No celular o texto centrado ocupa a largura toda, e a elipse de 72% deixava as pontas das
+	 * linhas mais longas no trecho que ja abre para 0.46: o `.cred` caia para 4,25:1 no quadro
+	 * branco em 375x667. A elipse alarga ate as pontas do texto ficarem na parte fechada.
+	 * `e2e/landing.spec.ts`, "contraste do texto da dobra sobre um quadro branco".
+	 */
+	@media (max-width: 819px) {
+		.scrim {
+			background: radial-gradient(
+				ellipse 120% 70% at 50% 46%,
+				rgb(7 17 33 / 0.72) 0%,
+				rgb(7 17 33 / 0.66) 55%,
+				rgb(7 17 33 / 0.46) 100%
+			);
+		}
 	}
 	/* faixa propria sob a barra: a navegacao nunca depende do frame do video */
 	.scrim::before {
@@ -279,15 +296,22 @@
 	}
 
 	/* ---------------- conteudo da dobra ---------------- */
-	.dobra > * {
-		min-width: 0;
-	}
+	/*
+	 * O bloco inteiro centrado — titulo, subtitulo, botao e credenciais —, e nao so o texto:
+	 * com o texto centrado e o bloco a esquerda, as linhas curtas pareciam desalinhadas.
+	 */
 	.dobra {
-		display: grid;
-		gap: 2.2rem;
+		display: flex;
+		flex-direction: column;
 		align-items: center;
+		justify-content: center;
+		text-align: center;
 		flex: 1;
-		padding-block: clamp(2rem, 4.5vw, 3.2rem) clamp(1.6rem, 3.5vw, 2.4rem);
+		min-height: 0;
+		padding-block: clamp(1.6rem, 4vw, 2.6rem) clamp(1.2rem, 3vw, 2rem);
+	}
+	.dobra > * {
+		max-width: 100%;
 	}
 	/*
 	 * Sem altura reservada. O `min-height` de duas linhas existia para o bloco nao pular
@@ -295,13 +319,16 @@
 	 * titulo e o subtitulo. Agora o titulo tem a altura do proprio texto e a mudanca de
 	 * altura e interpolada onde o navegador sabe animar `auto`; onde nao sabe, ela acontece
 	 * junto com o fade e passa despercebida.
+	 *
+	 * 18ch, e nao os 15ch de quando o titulo morava numa coluna: centrado ele tem a largura
+	 * toda, e a frase mais longa cabe em duas linhas em vez de tres.
 	 */
 	.dobra h1 {
 		color: #fff;
 		font-size: clamp(2.6rem, 6.6vw, 4.3rem);
 		letter-spacing: -0.035em;
 		line-height: 1.06;
-		max-width: 15ch;
+		max-width: 18ch;
 		height: auto;
 		transition: height var(--troca-frase);
 		animation: frase-entra var(--troca-frase) ease both;
@@ -319,7 +346,8 @@
 		}
 	}
 	.dobra-sub {
-		max-width: 36ch;
+		max-width: 40ch;
+		margin: 1.1rem 0 1.5rem;
 		color: #c6d2e3;
 		font-size: clamp(1.04rem, 2.2vw, 1.24rem);
 	}
@@ -327,7 +355,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: center;
 		gap: 0.4rem 0.9rem;
+		margin-top: 1.3rem;
 		color: #bac7da;
 		font-size: var(--text-apoio);
 		font-weight: 600;
@@ -335,9 +365,17 @@
 	.cred span {
 		white-space: normal;
 	}
+	/* no celular as credenciais quebram em linhas proprias, e o fio entre elas sobrava
+	   sozinho no comeco da segunda linha */
+	.cred i {
+		display: none;
+	}
 	@media (min-width: 480px) {
 		.cred span {
 			white-space: nowrap;
+		}
+		.cred i {
+			display: block;
 		}
 	}
 	.cred b {
@@ -348,90 +386,82 @@
 		width: 1px;
 		height: 14px;
 		background: rgb(255 255 255 / 0.28);
-		display: block;
 		flex: none;
 	}
-	/* ---------------- pilha de imoveis ---------------- */
-	.pilha {
-		display: grid;
-		max-width: 352px;
-		width: 100%;
-		margin-inline: auto;
-		position: relative;
-	}
+	/* ---------------- carrossel de imoveis ---------------- */
 	/*
-	 * Cobre a pilha inteira. O z-index tem que passar do 5 do card que esta saindo,
-	 * senao o alvo do toque some por baixo dele durante a troca.
+	 * A faixa sangra de canto a canto, sem a shell: e uma vitrine passando, e cortar os cards
+	 * na margem da shell parecia defeito. As bordas esmaecem por mascara, para o card entrar e
+	 * sair sem corte seco.
+	 *
+	 * Quem anda e o `scrollLeft` (ver CarrosselImoveis.tsx), nao um transform: e isso que deixa
+	 * o dedo arrastar a faixa com a rolagem nativa. A barra de rolagem fica escondida porque
+	 * a faixa se move sozinha; quem nao tem ponteiro rola com as setas, com foco nela.
 	 */
-	.pilha-toque {
-		position: absolute;
-		inset: 0;
-		z-index: 6;
-		border: 0;
-		background: none;
-		cursor: pointer;
-		border-radius: 22px;
+	.carrossel {
+		--vao-carrossel: 1rem;
+		padding-bottom: clamp(0.6rem, 2.5vh, 1.6rem);
+	}
+	.carrossel-janela {
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+		/* a sombra dos cards precisa de espaco dentro da area que recorta */
+		padding-block: 0.4rem 1.1rem;
+		mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+		outline-offset: -3px;
+	}
+	.carrossel-janela::-webkit-scrollbar {
+		display: none;
+	}
+	.carrossel-faixa,
+	.carrossel-grupo {
+		display: flex;
+		gap: var(--vao-carrossel);
+	}
+	.carrossel-faixa {
+		width: max-content;
+		padding-inline: var(--vao-carrossel);
+	}
+	.carrossel-grupo {
+		list-style: none;
+		margin: 0;
+		padding: 0;
 	}
 	.imovel {
-		grid-area: 1 / 1;
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		width: 272px;
 		background: var(--color-surface);
-		border-radius: 22px;
+		border-radius: 20px;
 		/* o .pen pede padding-top 0, mas ai a foto escapa pelos cantos curvos do card */
-		padding: 14px 14px 18px;
-		overflow: hidden;
-		box-shadow: 0 28px 60px -22px rgb(3 10 22 / 0.72);
-		transition:
-			transform var(--troca),
-			opacity var(--troca);
-		will-change: transform, opacity;
-	}
-	.imovel[data-pos="frente"] {
-		transform: none;
-		opacity: 1;
-		z-index: 3;
-	}
-	.imovel[data-pos="tras"] {
-		transform: translate(26px, -26px) scale(0.93) rotate(1.4deg);
-		opacity: 0.92;
-		z-index: 2;
-	}
-	/*
-	 * Passar o mouse adianta o card de tras: ele se aproxima da frente enquanto o de cima
-	 * recua de leve. E so a dica visual — quem troca de verdade e o onMouseEnter do
-	 * componente. Sob prefers-reduced-motion nada disso acontece.
-	 */
-	.pilha:hover .imovel[data-pos="tras"] {
-		transform: translate(16px, -16px) scale(0.96) rotate(0.8deg);
-		opacity: 1;
-	}
-	.pilha:hover .imovel[data-pos="frente"] {
-		transform: translateY(-4px);
-		box-shadow: 0 34px 70px -20px rgb(3 10 22 / 0.8);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.imovel {
-			transition: none;
-		}
-		.pilha:hover .imovel[data-pos="tras"],
-		.pilha:hover .imovel[data-pos="frente"] {
-			transform: none;
-		}
-	}
-	/* z-index alto na saida: sem isso o card sai ATRAS do que veio a frente e some escondido */
-	.imovel[data-pos="fora"] {
-		transform: translate(-46px, 44px) scale(0.88) rotate(-3.2deg);
-		opacity: 0;
-		z-index: 5;
-		pointer-events: none;
+		padding: 12px 12px 16px;
+		box-shadow: 0 18px 40px -20px rgb(3 10 22 / 0.72);
+		text-align: left;
 	}
 	.imovel-foto {
-		height: 186px;
+		position: relative;
+		height: 140px;
 		border-radius: 12px;
 		background-size: cover;
 		background-position: center;
 		background-color: var(--color-ph-warm);
-		position: relative;
-		overflow: hidden;
+	}
+	.imovel-selos {
+		position: absolute;
+		inset: 0.5rem 0.5rem auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.35rem;
+	}
+	.imovel-texto {
+		padding-top: 0.6rem;
+	}
+	.imovel-nome {
+		margin-block: 0.1rem 0.15rem;
+		font-size: 1.15rem;
 	}
 	.selo {
 		display: inline-flex;
@@ -441,8 +471,10 @@
 		color: var(--color-green-dark);
 		font-size: var(--text-legenda);
 		font-weight: 700;
-		padding: 0.3rem 0.65rem;
+		line-height: 1.3;
+		padding: 0.25rem 0.6rem;
 		border-radius: 999px;
+		white-space: nowrap;
 	}
 	.selo-obra {
 		background: var(--color-warn-soft);
@@ -453,9 +485,10 @@
 		align-items: baseline;
 		gap: 0.4rem;
 		flex-wrap: wrap;
+		margin-top: 0.4rem;
 	}
 	.parcela b {
-		font-size: 1.58rem;
+		font-size: 1.4rem;
 		font-weight: 700;
 		letter-spacing: -0.02em;
 	}
@@ -483,25 +516,33 @@
 	.barra nav {
 		display: flex;
 	}
-	.dobra {
-		grid-template-columns: 1fr 1fr;
-		gap: 3.2rem;
-	}
 	/*
-	 * No desktop sobra coluna: o card cresce e encosta na borda direita da shell.
-	 * `margin-inline: auto 0` no lugar do `auto` dos dois lados — e o que empurra a
-	 * pilha para a direita em vez de deixa-la boiando no meio da coluna.
+	 * No desktop o card deita: foto a esquerda, texto a direita. Em pe ele passava de 300px de
+	 * altura, e a home tem que caber inteira em 820x760 com a faixa embaixo da frase.
 	 */
-	.pilha {
-		max-width: 476px;
-		margin-inline: auto 0;
+	.carrossel {
+		--vao-carrossel: 1.25rem;
 	}
 	.imovel {
-		padding: 16px 16px 20px;
-		border-radius: 24px;
+		flex-direction: row;
+		gap: 14px;
+		width: 480px;
+		padding: 12px;
+		border-radius: 22px;
 	}
 	.imovel-foto {
-		height: 224px;
+		flex: none;
+		width: 180px;
+		height: auto;
+		min-height: 150px;
+	}
+	.imovel-selos {
+		inset: 0.45rem 0.45rem auto;
+		flex-direction: column;
+	}
+	.imovel-texto {
+		align-self: center;
+		padding-top: 0;
 	}
 	.zap {
 		right: 2rem;
@@ -531,31 +572,23 @@
 
 @media (max-height: 860px) {
 	.dobra {
-		padding-block: 1.4rem 1.2rem;
-		gap: 1.8rem;
+		padding-block: 1rem 0.8rem;
 	}
-	.imovel-foto {
-		height: 148px;
+	.dobra-sub {
+		margin-block: 0.8rem 1.1rem;
+	}
+	.cred {
+		margin-top: 1rem;
 	}
 }
 
-/* Movimento reduzido: nada avanca sozinho e nada se desloca, mas a troca manual
-   continua funcionando. Reduzir movimento nao e remover funcao. */
 /* Movimento reduzido: nada se DESLOCA, mas o conteudo continua trocando por
-   esmaecimento. A preferencia pede menos deslocamento, nao menos informacao — e os
-   controles manuais seguem visiveis para quem quiser conduzir. */
+   esmaecimento. A preferencia pede menos deslocamento, nao menos informacao. O carrossel
+   para de andar sozinho no componente (useMovimento) e continua rolando a mao. */
 @media (prefers-reduced-motion: reduce) {
 	html:not(.forca-motion) .slide {
 		transition: opacity 0.4s linear;
 		transform: none;
-	}
-	html:not(.forca-motion) .imovel {
-		transition: opacity 0.4s linear;
-	}
-	html:not(.forca-motion) .imovel[data-pos="tras"],
-	html:not(.forca-motion) .imovel[data-pos="fora"] {
-		transform: none;
-		opacity: 0;
 	}
 }
 
@@ -606,12 +639,25 @@
 	animation: story-ken-burns 14s ease-out both;
 	z-index: -2;
 }
+/* o veu fecha no meio, onde o texto do hero mora desde que ele ficou centrado; antes
+   fechava a esquerda (0.9) e abria a direita (0.12), que agora estaria atras do titulo */
 .story-hero-scrim {
-	background: linear-gradient(105deg, rgb(11 27 51 / 0.9), rgb(11 27 51 / 0.42) 58%, rgb(11 27 51 / 0.12));
+	background: radial-gradient(
+		ellipse 75% 65% at 50% 50%,
+		rgb(11 27 51 / 0.8) 0%,
+		rgb(11 27 51 / 0.66) 60%,
+		rgb(11 27 51 / 0.5) 100%
+	);
 	z-index: -1;
 }
+/* o bloco inteiro centrado (kicker, titulo e apoio), e nao so o texto: as quatro rotas
+   abrem com o mesmo eixo que a home */
 .story-hero-copy {
 	padding-block: 8rem 6rem;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
 }
 .story-hero-copy h1 {
 	font-size: clamp(3.5rem, 10vw, 7rem);
@@ -620,7 +666,7 @@
 	letter-spacing: -0.055em;
 }
 .story-hero-copy > p:last-child {
-	max-width: 31ch;
+	max-width: 36ch;
 	font-size: clamp(1.15rem, 2.3vw, 1.55rem);
 	color: #edf4fb;
 }
@@ -893,7 +939,12 @@
 
 /* ---------------- troca de rota ---------------- */
 /*
- * Sem animacao no momento. Duas tentativas ficaram piores que a troca seca:
+ * Entrada da rota nova, no sentido do item clicado na barra (ver TrocaDeRota.tsx). O atributo
+ * `data-entrada` e posto antes da primeira pintura da rota nova, entao a animacao comeca no
+ * mesmo quadro em que ela aparece.
+ *
+ * O que desliza e o conteudo, nao a pagina inteira. Duas tentativas anteriores deslizavam a
+ * moldura toda e ficaram piores que a troca seca:
  *
  *   deslizar 4% com fade  — a pagina que entra e a unica camada pintada, entao sair do
  *                           lugar ou baixar a opacidade descobre o bege do body: dava faixa
@@ -901,9 +952,10 @@
  *   escala 1.015          — nao descobre fundo nenhum, mas em foto de tela cheia le como
  *                           zoom que vai e volta
  *
- * O deslize de verdade precisa da pagina que sai continuar pintada, deslizando junto. Isso
- * sao duas camadas ao mesmo tempo — o que o <ViewTransition> do React faz e o 19.2 estavel
- * ainda nao exporta.
+ * Aqui a barra fica parada (e a mesma nas quatro rotas, e foi nela que a pessoa clicou), a foto
+ * de fundo troca seca, e so o texto e a faixa de empreendimentos entram deslizando por cima
+ * dela. Nada descobre o bege: o que se move esta sobre a capa escura. Os filhos da capa ficam
+ * de fora de proposito: a frase da home e a seta de rolagem tem animacao propria.
  *
  * A moldura fica porque a corrente de flex depende dela: o body e coluna flex e o .hero
  * tira a altura da dobra de um `flex: 1`.
@@ -912,4 +964,80 @@
 	flex: 1;
 	display: flex;
 	flex-direction: column;
+	--troca-rota: 250ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+}
+.troca-rota[data-entrada] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+	animation: rota-esmaece var(--troca-rota);
+}
+.troca-rota[data-entrada="avanca"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+	animation-name: rota-entra-pela-direita;
+}
+.troca-rota[data-entrada="volta"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+	animation-name: rota-entra-pela-esquerda;
+}
+@keyframes rota-entra-pela-direita {
+	from {
+		opacity: 0;
+		transform: translateX(3rem);
+	}
+}
+@keyframes rota-entra-pela-esquerda {
+	from {
+		opacity: 0;
+		transform: translateX(-3rem);
+	}
+}
+@keyframes rota-esmaece {
+	from {
+		opacity: 0;
+	}
+}
+/* movimento reduzido: a rota nova so esmaece, sem deslocamento */
+@media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion)
+		.troca-rota[data-entrada]
+		:is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+		animation-name: rota-esmaece;
+	}
+}
+
+/*
+ * Fio de carregamento no topo (IndicadorDeCarga.tsx). So aparece se a espera passar de um
+ * instante: em producao as rotas ja vem pre-carregadas e a troca e imediata, e um fio que
+ * pisca por um quadro parece defeito.
+ */
+.carga-rota {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 60;
+	height: 3px;
+	pointer-events: none;
+	opacity: 0;
+	background: var(--grad);
+	transform-origin: left;
+	transform: scaleX(0);
+}
+.carga-rota[data-carregando] {
+	animation:
+		carga-aparece 0.2s ease 0.12s forwards,
+		carga-avanca 2.4s cubic-bezier(0.1, 0.6, 0.3, 1) 0.12s forwards;
+}
+@keyframes carga-aparece {
+	to {
+		opacity: 1;
+	}
+}
+@keyframes carga-avanca {
+	from {
+		transform: scaleX(0.08);
+	}
+	to {
+		transform: scaleX(0.85);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion) .carga-rota[data-carregando] {
+		transform: scaleX(1);
+		animation: carga-aparece 0.2s ease 0.12s forwards;
+	}
 }

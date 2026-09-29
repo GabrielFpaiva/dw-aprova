@@ -15,6 +15,7 @@ import {
 	UserX,
 } from 'lucide-react'
 import type { ValoresDoCadastro } from '@/lib/hub/cadastroDeCliente'
+import { useFocoNoPrimeiroInvalido } from '@/lib/hub/focoNoInvalido'
 import { ofereceAbrirLead } from '@/lib/hub/leadDoCadastro'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -180,6 +181,10 @@ export function NovoCliente(props: NovoClienteProps) {
 	const criando = estado.tipo === 'criando'
 	const criado = estado.tipo === 'criado'
 	const erros: Partial<Record<CampoComErro, ErroDoCampo>> = estado.tipo === 'invalido' ? estado.erros : {}
+	// ao salvar com erro, o foco vai ao primeiro campo marcado (anexo B de 29/09, item 68)
+	useFocoNoPrimeiroInvalido(
+		[...Object.keys(erros), ...(estado.tipo === 'cpf-existente' ? ['cpf'] : [])].join(','),
+	)
 
 	const erroDoCampo = (campo: CampoDoCliente): string | undefined => {
 		if (estado.tipo === 'cpf-existente' && campo === 'cpf') return 'Esse CPF já tem cadastro no Hub.'
@@ -427,7 +432,6 @@ export function NovoCliente(props: NovoClienteProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				areas: props.doDono ? AREAS_DO_DONO : AREAS_DO_CORRETOR,
-				temNotificacao: true,
 				acao: props.aoNovoCliente
 					? { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente }
 					: {

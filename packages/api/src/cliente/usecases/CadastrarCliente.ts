@@ -1,7 +1,7 @@
 import { Cliente } from '@cliente/entities'
 import { TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
-import { alcanca, escopoDe, RendaDeclarada } from '@cliente/objects'
+import { alcanca, escopoDe, MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
@@ -43,7 +43,10 @@ export const CadastrarClienteInputSchema = z.object({
 	 * antes de saber, e declara depois (`DeclararRenda`). A sinalização da primeira leva cobra.
 	 */
 	renda: z
-		.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().int().positive().optional() })
+		.object({
+			tipo: z.enum(TipoRenda),
+			valorMensalCentavos: z.number().int().positive().max(MAIOR_RENDA_EM_CENTAVOS).optional(),
+		})
 		.optional(),
 })
 

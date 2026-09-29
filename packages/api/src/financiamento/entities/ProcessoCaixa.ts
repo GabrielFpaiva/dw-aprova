@@ -100,12 +100,18 @@ export class ProcessoCaixa extends AggregateRoot {
 
 	/**
 	 * Em conformidade encerra. Não está em conformidade leva a `INCONFORME`, e fica lá se chegar
-	 * outra: o correspondente corrige e reenvia (`reenviar`). `abrePendencia` só decide se a
-	 * correção vai para a fila do corretor (vive no `RetornoCaixa`), não a etapa.
+	 * outra: o correspondente corrige e reenvia (`reenviar`). Se a correção vai para a fila do
+	 * corretor vive no `RetornoCaixa`, não na etapa.
+	 *
+	 * `correcoesAbertas` são os retornos passados ao corretor que ele ainda não marcou "Corrigido".
+	 * Com algum aberto, conformidade é recusada: encerraria o processo com a pendência dele viva, e a
+	 * B08 mostraria "Corrigido" e "Registrar contrato" juntos (anexo B, item 35; Gabriel, 29/09).
 	 */
-	registrarRetorno(tipo: TipoRetorno, _abrePendencia: boolean): void {
+	registrarRetorno(tipo: TipoRetorno, correcoesAbertas: readonly string[]): void {
 		if (!ETAPAS_QUE_RECEBEM_RETORNO.has(this.etapa))
 			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, tipo })
+		if (tipo === TipoRetorno.CONFORMIDADE && correcoesAbertas.length > 0)
+			throw new BaseError('CORRECAO_EM_ABERTO', { retornos: [...correcoesAbertas] })
 		if (tipo === TipoRetorno.CONFORMIDADE) this.avancar(E.CONFORME)
 		else if (this.etapa === E.EM_ANALISE) this.avancar(E.INCONFORME)
 		else this.atualizar()

@@ -3,7 +3,7 @@
 import { Pause } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { Disponibilidade } from '../Disponibilidade'
@@ -58,7 +58,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 			})
 			leitura.recarregar()
 		} catch (e) {
-			setErro(mensagemDoErro(e))
+			setErro(mensagemAoSalvar(e))
 		} finally {
 			setSalvando(false)
 		}
@@ -84,7 +84,7 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 			})
 			preferencias.recarregar()
 		} catch (e) {
-			setErro(mensagemDoErro(e))
+			setErro(mensagemAoSalvar(e))
 		} finally {
 			setSalvando(false)
 		}
@@ -105,7 +105,9 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 				detalhe:
 					d.tempoMedioDeAnaliseDias === null
 						? 'nenhum processo saiu da análise ainda'
-						: 'da análise à conformidade',
+						: // A conta vai da chegada à análise à primeira resposta, conforme ou não (MinhaDisponibilidade
+							// na API): "à conformidade", como no pen, prometia outra medida.
+							'da análise à primeira resposta',
 			}}
 			disponivel={d.disponivel}
 			avisarPorEmail={avisarPorEmail}

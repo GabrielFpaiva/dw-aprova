@@ -244,7 +244,6 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		<Equipe
 			doDono
 			iniciais={iniciais}
-			filtroPerfil="Todos os perfis"
 			corretores={{
 				valor: i.corretoresAtivos,
 				detalhe: `${i.corretoresSemLeadNaSemana} sem cliente novo há 7 dias`,

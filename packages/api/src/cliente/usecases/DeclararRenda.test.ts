@@ -16,6 +16,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { ZodError } from 'zod'
 import { DeclararRenda } from './DeclararRenda'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -77,6 +78,22 @@ describe('DeclararRenda', () => {
 			usecase.execute({ id: clienteId, tipo: TipoRenda.FORMAL }, outroCorretor),
 		)
 		expect((error as BaseError).code).toBe('CLIENTE_NAO_ENCONTRADO')
+		expect((await clientes.findById(clienteId))?.renda).toBeNull()
+	})
+
+	/**
+	 * Review da varredura do corretor: a coluna `renda_valor_centavos` é inteiro de 32 bits, e o valor
+	 * acima dele passava pelo schema e estourava no banco com um 500. A B09 recusa antes; a API também.
+	 */
+	it('valor acima do que a coluna guarda é entrada inválida, não um 500 do banco', async () => {
+		const { error } = await tryCatchAsync(() =>
+			usecase.execute(
+				{ id: clienteId, tipo: TipoRenda.FORMAL, valorMensalCentavos: 2_147_483_648 },
+				corretor,
+			),
+		)
+
+		expect(error).toBeInstanceOf(ZodError)
 		expect((await clientes.findById(clienteId))?.renda).toBeNull()
 	})
 

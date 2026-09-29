@@ -16,7 +16,7 @@ const AREAS: Partial<Record<Perfil['papel'], AreaHub[]>> = {
 }
 
 function navbarDoPapel(iniciais: string, papel: Perfil['papel']): NavbarProps {
-	return { iniciais, areas: AREAS[papel], temNotificacao: true }
+	return { iniciais, areas: AREAS[papel] }
 }
 
 /** G06 ligada: o "Voltar" volta, ou vai ao início quando a tela foi aberta direto. */

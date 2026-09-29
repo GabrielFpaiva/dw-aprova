@@ -37,6 +37,16 @@ export class DrizzleInteresseRepository extends InteresseRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async findByIdTravado(id: string, tx: Transaction): Promise<Interesse | null> {
+		const [row] = await tx
+			.select()
+			.from(interesseTable)
+			.where(eq(interesseTable.id, id))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
 	async findVivosDoCliente(clienteId: string, tx?: Transaction): Promise<Interesse[]> {
 		const conn = tx ?? db
 		const rows = await conn

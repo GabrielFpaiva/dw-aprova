@@ -1,15 +1,18 @@
-import { Calendar, List, ScanSearch, Search, Shield, User } from 'lucide-react'
+import { Calendar, ScanSearch } from 'lucide-react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { type EventoAuditado, ListaDeEventos } from '../ListaDeEventos'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { TelaHub } from '../TelaHub'
 
 export type { EventoAuditado, TipoEventoAuditoria } from '../ListaDeEventos'
 
 export interface AuditoriaProps {
 	iniciais: string
+	/**
+	 * O recorte da leitura, em rótulo fixo: "Últimos 7 dias". O seletor do pen saiu com os filtros
+	 * sem estado, e a contagem "no período" precisa dizer qual período é.
+	 */
 	periodo: string
 	/** "1.284 eventos no período" */
 	contagem: string
@@ -26,7 +29,6 @@ export function Auditoria(props: AuditoriaProps) {
 			navbar={{
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Ver detalhe',
 					icone: ScanSearch,
@@ -37,38 +39,17 @@ export function Auditoria(props: AuditoriaProps) {
 			<Cabecalho
 				titulo="Auditoria"
 				subtitulo="Registro imutável de quem fez o quê, quando e sobre qual cliente ou unidade"
-			>
-				<Seletor icone={Calendar} rotulo={props.periodo} aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<div className="dwhub-filtros">
-				<Seletor
-					variante="chip"
-					icone={List}
-					rotulo="Todos os eventos"
-					aoClicar={pendente('filtros-das-listas')}
-				/>
-				<Seletor
-					variante="chip"
-					icone={User}
-					rotulo="Todas as pessoas"
-					aoClicar={pendente('filtros-das-listas')}
-				/>
-				<Seletor
-					variante="chip"
-					icone={Shield}
-					rotulo="Todos os perfis"
-					aoClicar={pendente('filtros-das-listas')}
-				/>
-				<Seletor
-					variante="chip"
-					icone={Search}
-					rotulo="Cliente ou unidade"
-					aoClicar={pendente('filtros-das-listas')}
-				/>
+				<span className="dwhub-filtros-periodo">
+					<Calendar size={16} aria-hidden />
+					{props.periodo}
+				</span>
 				<div className="dwhub-navbar-espaco" />
 				<span className="dwhub-filtros-contagem">{props.contagem}</span>
 			</div>
 			<Painel titulo="Eventos" subtitulo="Nenhum registro pode ser editado ou apagado">
+				{props.eventos.length === 0 ? <p className="dwhub-vazio">Nenhum evento registrado ainda.</p> : null}
 				<ListaDeEventos eventos={props.eventos} aoVerDetalhe={id => props.aoVerDetalhe?.(id)} />
 			</Painel>
 		</TelaHub>

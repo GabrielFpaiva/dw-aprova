@@ -30,6 +30,11 @@ export class MockInteresseRepository extends InteresseRepository {
 		return guardado ? copiar(guardado) : null
 	}
 
+	/** Sem concorrência no Mock: a trava é a do Postgres, testada nos `*.corrida.test.ts`. */
+	async findByIdTravado(id: string): Promise<Interesse | null> {
+		return this.findById(id)
+	}
+
 	async findVivosDoCliente(clienteId: string): Promise<Interesse[]> {
 		return this.vivos(i => i.clienteId.value === clienteId)
 	}

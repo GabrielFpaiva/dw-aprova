@@ -1,6 +1,6 @@
 import { TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
-import { alcanca, escopoDe, RendaDeclarada } from '@cliente/objects'
+import { alcanca, escopoDe, MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -15,7 +15,7 @@ export const DeclararRendaInputSchema = z.object({
 	id: z.uuid(),
 	tipo: z.enum(TipoRenda),
 	/** Renda mensal bruta somada, em centavos. Opcional: o tipo sozinho já decide a checklist. */
-	valorMensalCentavos: z.number().int().positive().optional(),
+	valorMensalCentavos: z.number().int().positive().max(MAIOR_RENDA_EM_CENTAVOS).optional(),
 })
 
 export const DeclararRendaOutputSchema = z.object({

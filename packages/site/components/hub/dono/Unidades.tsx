@@ -2,7 +2,6 @@ import { Building2, Eye, EyeOff, Pencil, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
-import { Busca } from '../Busca'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { AREAS_DO_CORRETOR } from '../Navbar'
@@ -73,7 +72,6 @@ export function Unidades(props: UnidadesProps) {
 			navbar={{
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				...(props.consulta
 					? { areas: AREAS_DO_CORRETOR }
 					: {
@@ -123,12 +121,15 @@ export function Unidades(props: UnidadesProps) {
 						contagem: props.contagem[estado],
 					})),
 				]}
-			>
-				<Busca placeholder="Buscar bloco ou número" largura={300} />
-			</Abas>
+			></Abas>
 			<Painel titulo="Unidades" subtitulo="Estoque individual · bloco, número, planta e valor">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.abaAtiva === 'TODAS'
+							? 'Nenhuma unidade cadastrada neste empreendimento.'
+							: 'Nenhuma unidade nesta situação.'
+					}
 					colunas={[
 						{ rotulo: 'UNIDADE', destaque: true },
 						{ rotulo: 'ANDAR', largura: 80, alinhar: 'right' },

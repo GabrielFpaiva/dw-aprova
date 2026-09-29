@@ -5,11 +5,17 @@ import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
-import { destinoDepoisDoInteresse, leiturasDepoisDoInteresse } from '@/lib/hub/negociacaoDoCliente'
+import {
+	destinoDepoisDoInteresse,
+	leiturasDepoisDoInteresse,
+	mensagemDeAbrirNegociacao,
+} from '@/lib/hub/negociacaoDoCliente'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
-import { ImoveisDoCorretor } from '../Imoveis'
+import { ImoveisDoCorretor, ImoveisSemEmpreendimento } from '../Imoveis'
 import { NAVBAR_DO_CORRETOR } from './navbar'
+import { useNegociacaoPeloEstoque } from './useNegociacaoPeloEstoque'
 
 /** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
 interface EstoqueLido {
@@ -64,6 +70,9 @@ export function ImoveisConectada({
 	}
 	const [busca, setBusca] = useState('')
 	const [escolhido, setEscolhido] = useState<string | null>(null)
+	const iniciarNegociacao = useNegociacaoPeloEstoque()
+	/** O erro da última ação, na tela: antes era um `window.alert` (anexo B, item 22). */
+	const [erro, setErro] = useState<string | undefined>()
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
 	/**
@@ -89,6 +98,9 @@ export function ImoveisConectada({
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Building2 },
 	}
+	// Sem empreendimento, não há unidades a ler: a leitura delas nunca sai do carregando (item 25).
+	if (estoque.estado === 'pronta' && estoque.dados.empreendimentos.length === 0)
+		return <ImoveisSemEmpreendimento iniciais={iniciais} />
 	if (estoque.estado !== 'pronta' || unidades.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -127,6 +139,7 @@ export function ImoveisConectada({
 	const abrirNegociacao = async (unidadeId: string) => {
 		if (!clienteId || emVoo.current || listaVelha) return
 		setRegistrando(unidadeId)
+		setErro(undefined)
 		try {
 			const { id } = await chamarApi<{ id: string }>('/negociacoes/direta', {
 				metodo: 'POST',
@@ -136,34 +149,24 @@ export function ImoveisConectada({
 			navegar(`/dwhub/negociacoes/${id}`)
 		} catch (falha) {
 			setRegistrando(null)
-			const codigo = falha instanceof ErroDaApi ? falha.codigo : null
-			window.alert(
-				codigo === 'UNIDADE_INDISPONIVEL' || codigo === 'UNIDADE_JA_EM_NEGOCIACAO'
-					? 'Essa unidade acabou de sair do estoque. Escolha outra.'
-					: codigo === 'CLIENTE_JA_NEGOCIA'
-						? 'Esse cliente já tem uma negociação aberta.'
-						: codigo === 'CREDITO_NAO_LIBERADO'
-							? 'O crédito desse cliente ainda não foi liberado. Veja a situação dele em Leads.'
-							: codigo === 'VISITA_AGENDADA_EM_ABERTO'
-								? 'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.'
-								: 'Não deu para abrir a negociação agora. Tente de novo.',
-			)
+			setErro(mensagemDeAbrirNegociacao(falha))
 		}
 	}
 
 	const registrarInteresse = async (unidadeId: string) => {
 		if (!clienteId || emVoo.current || listaVelha) return
 		setRegistrando(unidadeId)
+		setErro(undefined)
 		try {
 			await chamarApi(`/clientes/${clienteId}/interesses`, { metodo: 'POST', corpo: { unidadeId } })
 		} catch (falha) {
 			// Interesse repetido é a mesma notícia boa: ele já está na fila.
 			if (!(falha instanceof ErroDaApi && falha.codigo === 'INTERESSE_JA_REGISTRADO')) {
 				setRegistrando(null)
-				window.alert(
+				setErro(
 					falha instanceof ErroDaApi && falha.codigo === 'UNIDADE_INDISPONIVEL'
 						? 'Essa unidade acabou de sair do estoque. Escolha outra.'
-						: 'Não deu para registrar o interesse agora. Tente de novo.',
+						: 'Não foi possível registrar o interesse agora. Tente de novo.',
 				)
 				return
 			}
@@ -174,40 +177,45 @@ export function ImoveisConectada({
 
 	const { contagem } = unidades.dados
 	return (
-		<ImoveisDoCorretor
-			iniciais={iniciais}
-			subtitulo={
-				clienteId
-					? abrir
-						? 'Escolha a unidade para abrir a negociação do cliente'
-						: 'Escolha a unidade para registrar o interesse do cliente'
-					: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
-			}
-			empreendimento={unidades.dados.empreendimento.nome}
-			empreendimentos={estoque.dados.empreendimentos.map(e => ({
-				id: e.id,
-				rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
-			}))}
-			aoTrocarEmpreendimento={setEscolhido}
-			capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
-			abaAtiva={aba}
-			contagem={{
-				DISPONIVEL: contagem.DISPONIVEL,
-				EM_NEGOCIACAO: contagem.EM_NEGOCIACAO,
-				RESERVADA: contagem.RESERVADA,
-				VENDIDA: contagem.VENDIDA,
-			}}
-			busca={busca}
-			unidades={lista}
-			aoTrocarAba={setAba}
-			aoBuscar={setBusca}
-			agindo={registrando}
-			aoAgir={unidadeId => {
-				if (listaVelha) return
-				if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
-				setEscolhido(empreendimentoId)
-				navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
-			}}
-		/>
+		<>
+			<ImoveisDoCorretor
+				iniciais={iniciais}
+				aoIniciarNegociacao={iniciarNegociacao.abrir}
+				subtitulo={
+					clienteId
+						? abrir
+							? 'Escolha a unidade para abrir a negociação do cliente'
+							: 'Escolha a unidade para registrar o interesse do cliente'
+						: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
+				}
+				empreendimento={unidades.dados.empreendimento.nome}
+				empreendimentos={estoque.dados.empreendimentos.map(e => ({
+					id: e.id,
+					rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
+				}))}
+				aoTrocarEmpreendimento={setEscolhido}
+				capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
+				abaAtiva={aba}
+				contagem={{
+					DISPONIVEL: contagem.DISPONIVEL,
+					EM_NEGOCIACAO: contagem.EM_NEGOCIACAO,
+					RESERVADA: contagem.RESERVADA,
+					VENDIDA: contagem.VENDIDA,
+				}}
+				busca={busca}
+				unidades={lista}
+				aoTrocarAba={setAba}
+				aoBuscar={setBusca}
+				agindo={registrando}
+				aoAgir={unidadeId => {
+					if (listaVelha) return
+					if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
+					setEscolhido(empreendimentoId)
+					navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
+				}}
+			/>
+			{iniciarNegociacao.dialogo}
+			<ErroFlutuante texto={erro} />
+		</>
 	)
 }

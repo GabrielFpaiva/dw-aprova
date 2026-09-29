@@ -26,3 +26,20 @@ export const ComImagem: StoryObj<typeof DialogoDoVisualizador> = {
 export const Carregando: StoryObj<typeof DialogoDoVisualizador> = {
 	args: { ...ComImagem.args, arquivo: { estado: 'carregando' } },
 }
+
+/**
+ * Um PDF. No celular o leitor de PDF não aparece dentro da página (anexo B de 29/09, item 65): abaixo
+ * de 900 px o visualizador troca o `iframe` pelo link para abrir o arquivo em outra aba.
+ */
+export const ComPdf: StoryObj<typeof DialogoDoVisualizador> = {
+	args: {
+		...ComImagem.args,
+		titulo: 'Comprovante de renda',
+		nomeArquivo: 'contracheque.pdf',
+		arquivo: {
+			estado: 'pronto',
+			url: 'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgMzAwIDQwMF0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9GCg==',
+			como: 'pdf',
+		},
+	},
+}

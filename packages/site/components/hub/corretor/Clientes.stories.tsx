@@ -105,3 +105,19 @@ export const ComSimulacaoPronta: StoryObj<typeof ClientesDoCorretor> = {
 		),
 	},
 }
+
+/** A carteira sem cliente: a tabela diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
+export const Vazia: StoryObj<typeof ClientesDoCorretor> = {
+	args: {
+		iniciais: 'MS',
+		abaAtiva: 'TODOS',
+		busca: '',
+		contagem: { TODOS: 0, EM_NEGOCIACAO: 0, AGUARDANDO_DOCUMENTO: 0, SEM_NEGOCIACAO: 0 },
+		clientes: [],
+	},
+}
+
+/** A busca que não achou ninguém. */
+export const BuscaSemResultado: StoryObj<typeof ClientesDoCorretor> = {
+	args: { ...Vazia.args, busca: 'Joaquim' },
+}

@@ -1,7 +1,7 @@
 'use client'
 
-import { UserPlus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
+import { chavesDaFila } from '@/lib/hub/filaDoCorretor'
 import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
@@ -65,18 +65,17 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		ativa: 'visao-geral' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Novo lead', icone: UserPlus },
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const { clientes, negociacoes, precisaDeVoce, fila } = leitura.dados
 	const agora = new Date()
+	const chaves = chavesDaFila(fila)
 	return (
 		<VisaoGeralCorretor
 			iniciais={iniciais}
 			saudacao={saudacao(nome, agora)}
-			periodo="Últimos 30 dias"
 			clientes={{
 				valor: clientes.total,
 				detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,
@@ -89,8 +88,8 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 				valor: precisaDeVoce.total,
 				detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
 			}}
-			fila={fila.map(item => ({
-				id: `${item.tipo}:${item.clienteId}`,
+			fila={fila.map((item, i) => ({
+				id: chaves[i] as string,
 				iniciais: iniciaisDe(item.cliente),
 				cliente: item.cliente,
 				detalhe: item.detalhe,

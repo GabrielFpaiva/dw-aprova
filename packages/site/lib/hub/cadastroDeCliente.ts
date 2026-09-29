@@ -103,13 +103,15 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
 }
 
 /**
- * O erro do campo CPF quando ele é de outra carteira. O texto é o da spec
- * (`2026-09-23-hub-sem-admin-design.md`, A14.1): nenhum dado do cliente, nem de quem é. O estado
- * desenhado no pen chega com a A14 do corretor (86e3cugk4); até lá, a tela usa o erro de campo da
- * A14.2.
+ * O erro do campo CPF quando ele está fora da carteira de quem cadastra (A14.1 da spec
+ * `2026-09-23-hub-sem-admin-design.md`): nenhum dado do cliente, nem de quem é. A API responde o
+ * mesmo `CLIENTE_FORA_DA_CARTEIRA` para o cliente de outro corretor e para o que ainda não tem
+ * corretor, então o texto vale para os dois; "com outro corretor" mentia no segundo (anexo B da
+ * supertask de 29/09, item 23). O estado desenhado no pen chega com a A14 do corretor (86e3cugk4);
+ * até lá, a tela usa o erro de campo da A14.2.
  */
 export const CPF_DE_OUTRA_CARTEIRA: ErroDoCampo = {
-	mensagem: 'CPF já cadastrado com outro corretor.',
+	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
 	pendencia: 'CPF de outra carteira',
 }
 

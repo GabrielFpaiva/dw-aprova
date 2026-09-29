@@ -105,6 +105,11 @@ export interface DetalheDoClienteLido {
 		telefoneCompleto: string | null
 		desdeEm: Date
 		etapa: EtapaComercial
+		/**
+		 * A jornada espera o bureau ou foi bloqueada: a negociação não abre (`exigirCreditoLiberado`), e
+		 * a B16 não a oferece (anexo B, item 22).
+		 */
+		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: PassoLido[]
@@ -639,6 +644,8 @@ export interface VisaoGeralDoCorrespondenteLida {
 
 export const ACOES_DO_PROCESSO = [
 	'REGISTRAR_CONFORMIDADE',
+	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
+	'REGISTRAR_INCONFORMIDADE',
 	'CADASTRAR_SIMULACAO',
 	'REGISTRAR_ENVIO',
 	'AVANCAR_ETAPA',
@@ -897,9 +904,11 @@ export abstract class LeiturasDoHub {
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
 	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
 	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
+	/** `busca`: trecho do nome ou dígitos do CPF, filtrados no servidor (anexo B, item 33). */
 	abstract carteiraDoCorretor(
 		corretorId: string,
 		aba?: AbaDaCarteiraDoCorretor,
+		busca?: string,
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>

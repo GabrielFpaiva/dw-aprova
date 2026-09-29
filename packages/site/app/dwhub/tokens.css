@@ -14,11 +14,14 @@
 	--surface: #ffffff;
 	--text-primary: #16203a;
 	--text-secondary: #5c6679;
-	--text-muted: #8a93a5;
+	/* o pen usa #8a93a5, que dá 3,09:1 sobre o branco; escurecido para 4,5:1 (supertask de 29/09, item 67) */
+	--text-muted: #667085;
 	--border: #d7dce5;
 	--border-soft: #e8ecf2;
 	--warn: #c77700;
 	--warn-soft: #fdf1df;
+	/* o texto em $warn sobre $warn-soft dá 3,1:1; o selo usa este, como o verde usa $green-dark (item 67) */
+	--warn-dark: #995c00;
 	--danger: #c0392b;
 	--danger-soft: #fbeae7;
 	--info: #2563a8;

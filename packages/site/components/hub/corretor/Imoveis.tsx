@@ -1,5 +1,4 @@
 import { Building2, Scan } from 'lucide-react'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -63,6 +62,8 @@ export interface ImoveisDoCorretorProps {
 	aoAgir?: (unidadeId: string) => void
 	/** A unidade sendo aberta ou registrada agora: o link dela gira até a próxima tela. */
 	agindo?: string | null
+	/** O verde da navbar: abre o diálogo que escolhe o cliente e leva à B07 (`useNegociacaoPeloEstoque`). */
+	aoIniciarNegociacao: () => void
 }
 
 /** B10 · Corretor — imóveis (wcGVg). Só consulta: quem mexe no estoque é o administrador. */
@@ -73,11 +74,10 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Iniciar negociação',
 					icone: Building2,
-					aoClicar: pendente('iniciar-negociacao-pelo-estoque'),
+					aoClicar: props.aoIniciarNegociacao,
 				},
 			}}
 		>
@@ -128,6 +128,19 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 					</article>
 				))}
 			</div>
+		</TelaHub>
+	)
+}
+
+/**
+ * B10 sem nenhum empreendimento no estoque: a tela ficava no esqueleto para sempre, esperando as
+ * unidades de um empreendimento que não existe (anexo B, item 25).
+ */
+export function ImoveisSemEmpreendimento({ iniciais }: { iniciais: string }) {
+	return (
+		<TelaHub navbar={{ ...NAVBAR_DO_CORRETOR, ativa: 'imoveis', iniciais }}>
+			<Cabecalho titulo="Imóveis" subtitulo="Consulta apenas, o estoque é do Dono" />
+			<p className="dwhub-estado">Nenhum empreendimento no estoque ainda. Quem cadastra é o Dono.</p>
 		</TelaHub>
 	)
 }

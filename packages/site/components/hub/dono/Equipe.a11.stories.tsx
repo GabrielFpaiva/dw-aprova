@@ -17,7 +17,6 @@ export const Padrao: StoryObj<typeof Equipe> = {
 	parameters: { fidelity: { pen: 'JK41B', kind: 'screens' } },
 	args: {
 		iniciais: 'GF',
-		filtroPerfil: 'Todos os perfis',
 		corretores: { valor: 8, detalhe: '2 sem lead novo há 7 dias' },
 		correspondentes: { valor: 3, detalhe: 'carga média de 17 processos' },
 		convites: { valor: 2, detalhe: 'enviados há 3 dias' },

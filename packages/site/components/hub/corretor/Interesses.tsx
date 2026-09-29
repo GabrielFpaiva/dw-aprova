@@ -1,10 +1,9 @@
-import { Building2, CalendarPlus, Info } from 'lucide-react'
+import { CalendarPlus, Info } from 'lucide-react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
@@ -70,7 +69,6 @@ export function Interesses(props: InteressesProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Agendar visita',
 					icone: CalendarPlus,
@@ -78,13 +76,7 @@ export function Interesses(props: InteressesProps) {
 				},
 			}}
 		>
-			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo}>
-				<Seletor
-					icone={Building2}
-					rotulo="Todos os empreendimentos"
-					aoClicar={pendente('filtros-das-listas')}
-				/>
-			</Cabecalho>
+			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo} />
 			<p className="dwhub-regra">
 				<Info size={19} />
 				<span>
@@ -101,6 +93,11 @@ export function Interesses(props: InteressesProps) {
 				}}
 			>
 				<div className="dwhub-lista">
+					{props.interesses.length === 0 ? (
+						<p className="dwhub-vazio">
+							{props.encerrados ? 'Nenhum interesse encerrado.' : 'Nenhum interesse recebido agora.'}
+						</p>
+					) : null}
 					{props.interesses.map(item => (
 						<div key={item.id} className="dwhub-linha-interesse">
 							<Avatar iniciais={item.iniciais} />

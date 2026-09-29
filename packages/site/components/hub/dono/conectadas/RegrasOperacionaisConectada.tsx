@@ -1,6 +1,5 @@
 'use client'
 
-import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dataHora } from '@/lib/hub/formatar'
@@ -86,8 +85,6 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 				navbar={{
 					ativa: 'visao-geral',
 					iniciais,
-					temNotificacao: true,
-					acao: { rotulo: 'Nova ação', icone: Plus },
 				}}
 				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
 			/>

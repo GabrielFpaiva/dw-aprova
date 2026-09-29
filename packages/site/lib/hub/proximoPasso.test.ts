@@ -88,9 +88,94 @@ describe('proximoPasso', () => {
 		expect(passo.tipo).toBe('ACOMPANHAR')
 	})
 
+	/**
+	 * Anexo B, item 30: o documento da segunda leva devolvido não entra no que falta para sinalizar
+	 * (só a primeira leva conta), e o card ficava em "Com o correspondente" com o processo parado.
+	 */
+	it('documento devolvido fora do que falta (segunda leva), reanexar em vez de acompanhar', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo).toEqual({ tipo: 'REANEXAR', texto: 'Extrato do FGTS: ilegível' })
+	})
+
+	it('a correção do processo vem antes do documento devolvido', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: {
+				processoId: 'p',
+				etapa: 'INCONFORME',
+				inconformidade: { retornoId: 'r', texto: 'certidão vencida' },
+			},
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo.tipo).toBe('CORRIGIR')
+	})
+
+	/**
+	 * Anexo B, item 29: sem renda, o card dizia "Faltam: RENDA, …" e o botão abria o anexo, não o
+	 * "Declarar renda". A API põe `RENDA` na frente do que falta; é ela o primeiro passo.
+	 */
+	it('sem a renda declarada, declarar a renda antes de anexar', () => {
+		expect(proximoPasso({ ...base, documentacaoQueFalta: ['RENDA', 'RG_CPF'] })).toEqual({
+			tipo: 'DECLARAR_RENDA',
+		})
+	})
+
+	it('com o processo aberto e a renda faltando, também declarar a renda', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+			documentacaoQueFalta: ['RENDA'],
+		})
+		expect(passo).toEqual({ tipo: 'DECLARAR_RENDA' })
+	})
+
+	/**
+	 * A API conta o que falta em qualquer etapa. Depois do contrato (ou cancelada), declarar a renda
+	 * não destrava nada: o card não pode trocar o "Registrar entrega" pelo "Declarar renda".
+	 */
+	it('com o contrato assinado e a renda faltando, registrar a entrega', () => {
+		const passo = proximoPasso({ ...base, etapa: 'CONTRATO_ASSINADO', documentacaoQueFalta: ['RENDA'] })
+		expect(passo).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+	})
+
+	it('cancelada e sem a renda, só acompanhar', () => {
+		const passo = proximoPasso({ ...base, etapa: 'CANCELADA', documentacaoQueFalta: ['RENDA', 'RG_CPF'] })
+		expect(passo).toEqual({ tipo: 'ACOMPANHAR' })
+	})
+
 	/** Task 12 do backlog: depois do contrato, o que resta ao corretor é registrar a entrega. */
 	it('com o contrato assinado, registrar a entrega do imóvel', () => {
 		expect(proximoPasso({ ...base, etapa: 'CONTRATO_ASSINADO' })).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+	})
+
+	/**
+	 * A ordem entre o reanexar e a entrega: registrar o contrato encerra o processo, e a leitura volta
+	 * sem financiamento. Um documento devolvido que sobrou não tira do corretor o registro da entrega.
+	 */
+	it('com o contrato assinado e um documento devolvido, registrar a entrega', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'CONTRATO_ASSINADO',
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+	})
+
+	it('com o imóvel entregue, nem a renda nem o documento devolvido voltam a ser passo', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'IMOVEL_ENTREGUE',
+			documentacaoQueFalta: ['RENDA'],
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo).toEqual({ tipo: 'ENTREGUE' })
 	})
 
 	it('com o imóvel entregue, a negociação terminou: nada mais a registrar', () => {

@@ -8,11 +8,15 @@
 /**
  * Frame `02 · Abertura` do .pen: troca imagem e frase sozinha, sem toque do usuário.
  *
- * A frase descansa quase o dobro do card, e o número não é múltiplo do intervalo da pilha
- * de propósito: em cadência casada as duas trocas caem juntas e a dobra inteira pisca.
+ * A frase é o texto que a pessoa está lendo, então descansa bastante antes de trocar.
  */
 export const INTERVALO_CAPA = 7200
-export const INTERVALO_IMOVEL = 3800
+
+/**
+ * Velocidade do carrossel de empreendimentos, em px/s. Devagar o bastante para ler o nome do
+ * card enquanto ele passa: a faixa é vitrine, não letreiro.
+ */
+export const VELOCIDADE_CARROSSEL = 32
 
 export const FRASES = [
 	'Pensamos em sua casa, sua vida',

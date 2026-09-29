@@ -7,6 +7,7 @@ import {
 	erroDoCampo,
 	formularioDaLeitura,
 	formularioVazio,
+	mensagemDoErroAoSalvar,
 	mensagemDoErroDoPdf,
 	nomeDoPdfDaSimulacao,
 	obrigatoriosQueFaltaram,
@@ -215,5 +216,25 @@ describe('hub · C04 · o input de arquivo', () => {
 		const recebidos: File[] = []
 		entregarArquivo({ files: null, value: '' }, a => recebidos.push(a))
 		expect(recebidos).toEqual([])
+	})
+})
+
+/** Anexo B, P2 do A5: o processo que mudou de etapa aparecia como "Confira os valores". */
+describe('hub · C04 · erro ao salvar a simulação', () => {
+	it('processo fora da simulação não manda conferir os valores', () => {
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(409, 'TRANSICAO_DE_PROCESSO_INVALIDA'))).toBe(
+			'O processo não está mais na simulação. Volte ao processo e confira a etapa.',
+		)
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(
+			'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+		)
+	})
+	it('o resto continua pedindo para conferir os valores', () => {
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(500, null))).toBe(
+			'Não foi possível salvar. Confira os valores e tente de novo.',
+		)
+		expect(mensagemDoErroAoSalvar(new Error('rede'))).toBe(
+			'Não foi possível salvar. Confira os valores e tente de novo.',
+		)
 	})
 })

@@ -134,6 +134,29 @@ describe('hub · B01 visão geral do corretor', () => {
 		expect(precisaDeVoce.total).toBe(3)
 	})
 
+	/** Anexo B, item 4: o alerta dizia "Documento devolvido" sem dizer qual. */
+	it('o documento devolvido diz qual documento e o motivo', async () => {
+		const bia = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia Rocha' })
+		const negociacao = await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: (await criarUnidade((await criarEmpreendimento({ nome: 'Vista Norte' })).id)).id,
+			corretorId: CORRETOR_ID,
+		})
+		await criarDocumento({
+			clienteId: bia.id,
+			negociacaoId: negociacao.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'comprovante ilegível',
+		})
+
+		const { fila } = await ler()
+
+		expect(fila.find(i => i.tipo === 'DOCUMENTO_DEVOLVIDO')?.detalhe).toBe(
+			'Comprovante de residência · comprovante ilegível',
+		)
+	})
+
 	/** Teste de 28/09: o cliente recém-criado sumia da visão geral, porque nada ainda esperava ação. */
 	it('cliente novo da carteira, sem interesse nem negociação, entra na fila e leva ao cliente', async () => {
 		const novo = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Cauet Nunes' })

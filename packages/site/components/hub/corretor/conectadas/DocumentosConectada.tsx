@@ -2,16 +2,32 @@
 
 import { Paperclip } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { dicaDoAnexar, SEM_NEGOCIACAO_PARA_ANEXAR, textoDoAviso, tiposParaAnexar } from '@/lib/hub/anexo'
+import {
+	dicaDoAnexar,
+	enviarAnexo,
+	erroDoArquivo,
+	mensagemDoAnexo,
+	SEM_NEGOCIACAO_PARA_ANEXAR,
+	textoDoAviso,
+	tiposParaAnexar,
+} from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
+import {
+	achatarLevas,
+	chaveDaLinha,
+	foraDasVagasVisiveis,
+	resumoDaB09,
+	seloDoAcesso,
+} from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
+import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
 import {
 	corpoDaRenda,
 	mascararDinheiro,
 	type RendaDeclarada,
 	rotuloDaRenda,
 	type TipoRenda,
+	textoDaPrimeiraLeva,
 } from '@/lib/hub/rendaDeclarada'
 import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
@@ -179,6 +195,8 @@ export function DocumentosConectada({
 	aoMudar,
 	abrirAnexo = false,
 	aoAtenderAnexo,
+	pedirRenda = false,
+	aoAtenderRenda,
 }: {
 	iniciais: string
 	clienteId: string
@@ -194,12 +212,17 @@ export function DocumentosConectada({
 	 */
 	abrirAnexo?: boolean
 	aoAtenderAnexo?: () => void
+	/** O "Declarar renda" do próximo passo (B16): o diálogo de renda abre assim que a leitura chegar. */
+	pedirRenda?: boolean
+	aoAtenderRenda?: () => void
 }) {
 	/** O modal aberto: o tipo fixo da linha (ou nenhum, para escolher) e o escolhido. */
 	const [anexo, setAnexo] = useState<{ fixo: Tipo | null; escolhido: Tipo | null } | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	/** O pedido do próximo passo, aceito: o modal abre na próxima renderização, com os tipos lidos. */
 	const [querAbrir, setQuerAbrir] = useState(false)
+	/** O pedido de declarar a renda, aceito: o diálogo abre na próxima renderização, com a renda lida. */
+	const [querRenda, setQuerRenda] = useState(false)
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
@@ -216,7 +239,7 @@ export function DocumentosConectada({
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	const sumirAviso = useCallback(() => setAviso(null), [])
 	/** "Pedir acesso ao Dono": um pedido por clique, com o anel no link e o erro visível. */
-	const pedido = useAcao()
+	const pedido = useAcao(mensagemDoPedidoDeAcesso)
 	const pronta = leitura.estado === 'pronta'
 
 	useEffect(() => {
@@ -224,6 +247,11 @@ export function DocumentosConectada({
 		setQuerAbrir(true)
 		aoAtenderAnexo?.()
 	}, [abrirAnexo, pronta, aoAtenderAnexo, somenteLeitura])
+	useEffect(() => {
+		if (!pedirRenda || !pronta || somenteLeitura) return
+		setQuerRenda(true)
+		aoAtenderRenda?.()
+	}, [pedirRenda, pronta, aoAtenderRenda, somenteLeitura])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -263,22 +291,19 @@ export function DocumentosConectada({
 			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
 		}
 	}
-	const { itens, aprovados, exigidos } = achatarLevas(leitura.dados)
+	const { itens, aprovados, exigidos } = achatarLevas({
+		levas: leitura.dados.levas,
+		// O Dono vê tudo; o corretor não vê a negociação anterior repetir a vaga vazia (item 28).
+		outros: somenteLeitura
+			? leitura.dados.outros
+			: foraDasVagasVisiveis(
+					leitura.dados.outros,
+					negociacaoAtivaId,
+					leitura.dados.levas.flatMap(l => l.itens.map(i => i.tipo)),
+				),
+	})
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
-	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
-	const expirado = itens.some(i => i.acesso?.alcanca === false)
-	/**
-	 * A data real em que o acesso desta negociação termina, gravada no encerramento com o prazo da
-	 * G05 daquele instante — nunca um "30 dias" fixo. Enquanto algum documento for de negociação
-	 * aberta, o acesso não tem fim marcado e o selo diz isso; a data só aparece quando nenhum for.
-	 */
-	const temNegociacaoAberta = itens.some(
-		i => i.acesso?.alcanca === true && i.acesso.porque === 'NEGOCIACAO_ABERTA',
-	)
-	const fimDoAcesso = temNegociacaoAberta
-		? null
-		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
 		if (somenteLeitura) return linhaDoDono(item, indice, negociacaoAtivaId)
@@ -336,6 +361,10 @@ export function DocumentosConectada({
 		setQuerAbrir(false)
 		abrirOAnexo()
 	}
+	if (querRenda) {
+		setQuerRenda(false)
+		abrirRenda()
+	}
 	const anexoAberto: AnexoAberto | null = anexo
 		? {
 				fixo: anexo.fixo ? { valor: anexo.fixo, nome: NOME[anexo.fixo] } : null,
@@ -356,13 +385,14 @@ export function DocumentosConectada({
 		if (acao === 'Pedir acesso ao Dono') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return
-			await pedido.executar(chave, async () => {
+			const pediu = await pedido.executar(chave, async () => {
 				await chamarApi(`/negociacoes/${alvo}/liberacao-de-acesso`, {
 					metodo: 'POST',
 					corpo: { motivo: `Preciso rever ${NOME[item?.tipo ?? 'RG_CPF']} deste cliente.` },
 				})
 				await leitura.recarregar()
 			})
+			if (pediu) setAviso({ texto: AVISO_DO_PEDIDO_DE_ACESSO, chave: Date.now() })
 			return
 		}
 		if (acao === 'Anexar') abrirOAnexo(tipo as Tipo)
@@ -384,34 +414,36 @@ export function DocumentosConectada({
 			setErro(SEM_NEGOCIACAO_PARA_ANEXAR)
 			return
 		}
-		/** O limite da G05 recusa aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
-		if (arquivo.size > limiteDeArquivoMb * 1024 * 1024) {
-			setErro(`O arquivo passa do limite de ${limiteDeArquivoMb} MB.`)
+		/** Formato e limite da G05 recusam aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
+		const invalido = erroDoArquivo(arquivo, limiteDeArquivoMb)
+		if (invalido) {
+			setErro(invalido)
 			return
 		}
 		setAnexando(true)
 		setErro(undefined)
 		try {
-			const { documentoId, uploadUrl } = await chamarApi<{ documentoId: string; uploadUrl: string }>(
-				'/documentos',
-				{
-					metodo: 'POST',
-					corpo: {
-						negociacaoId: negociacaoAtivaId,
-						tipo: tipoEscolhido,
-						nomeArquivo: arquivo.name,
-						contentType: arquivo.type,
-						tamanhoBytes: arquivo.size,
-					},
+			await enviarAnexo({
+				iniciar: () =>
+					chamarApi<{ documentoId: string; uploadUrl: string }>('/documentos', {
+						metodo: 'POST',
+						corpo: {
+							negociacaoId: negociacaoAtivaId,
+							tipo: tipoEscolhido,
+							nomeArquivo: arquivo.name,
+							contentType: arquivo.type,
+							tamanhoBytes: arquivo.size,
+						},
+					}),
+				subir: url =>
+					fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo }).then(
+						r => r.ok,
+						() => false,
+					),
+				confirmar: async id => {
+					await chamarApi(`/documentos/${id}/confirmar`, { metodo: 'POST' })
 				},
-			)
-			const envio = await fetch(uploadUrl, {
-				method: 'PUT',
-				headers: { 'Content-Type': arquivo.type },
-				body: arquivo,
 			})
-			if (!envio.ok) throw new Error('upload falhou')
-			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
 			// o modal fica em "Anexando…" até a lista chegar com a linha em revisão: fechar antes
 			// mostraria a linha velha por um instante, sob o aviso de que deu certo
 			await leitura.recarregar()
@@ -431,7 +463,7 @@ export function DocumentosConectada({
 						: 'O arquivo passa do limite de tamanho por arquivo. Recarregue a página para ver o limite atual.',
 				)
 			} else {
-				setErro('Não foi possível anexar agora. Tente de novo.')
+				setErro(mensagemDoAnexo(e))
 			}
 		} finally {
 			setAnexando(false)
@@ -445,21 +477,19 @@ export function DocumentosConectada({
 				somenteLeitura={somenteLeitura}
 				renda={{
 					rotulo: declarada ? rotuloDaRenda(declarada) : null,
+					leva: declarada ? textoDaPrimeiraLeva(declarada.tipo) : undefined,
 					aoDeclarar: somenteLeitura ? undefined : abrirRenda,
 				}}
 				iniciais={iniciais}
 				cliente={cliente.nome}
-				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+				resumo={resumoDaB09(leitura.dados, aprovados, exigidos)}
 				limiteDeArquivoMb={limiteDeArquivoMb}
 				telefone={telefone}
 				dicaDoAnexar={dica}
-				prazo={
-					expirado
-						? 'Alguns documentos já saíram do seu acesso'
-						: fimDoAcesso
-							? `Acesso até ${diaMes(fimDoAcesso)}`
-							: 'Acesso ativo enquanto a negociação estiver aberta'
-				}
+				prazo={seloDoAcesso(
+					leitura.dados.levas.flatMap(l => l.itens),
+					negociacaoAtivaId,
+				)}
 				documentos={documentos}
 				anexo={anexoAberto}
 				arquivo={arquivo?.name ?? null}
