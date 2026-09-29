@@ -8,7 +8,7 @@ export interface LinhaParaAnexo {
 	tipo: string
 	nome: string
 	/** A ação da linha: "Anexar" é o que aceita anexo (pendente, corrigir, envio não concluído). */
-	acao: string
+	acao?: string
 }
 
 /**
