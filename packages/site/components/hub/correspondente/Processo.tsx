@@ -9,6 +9,7 @@ import {
 	TriangleAlert,
 	X,
 } from 'lucide-react'
+import { navegar } from '@/lib/hub/navegacao'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -73,9 +74,7 @@ const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.include
 /** C02 · Correspondente — processo de financiamento (D9JHcC). */
 export function Processo(props: ProcessoProps) {
 	const { processo, contagem } = props
-	const ir = (href: string) => () => {
-		window.location.href = href
-	}
+	const ir = (href: string) => () => navegar(href)
 	return (
 		<TelaHub
 			navbar={{
@@ -170,7 +169,16 @@ export function Processo(props: ProcessoProps) {
 								) : null}
 							</div>
 						</Painel>
-						<Painel titulo="Conformidade" acao={{ rotulo: 'Ver todos', href: '?aba=RETORNOS' }}>
+						{/* Com quem troca a aba, troca aqui mesmo: o link para `?aba=RETORNOS` na mesma rota não
+						    remonta a tela sem recarregar a página, e a aba ficava onde estava (revisão da N1). */}
+						<Painel
+							titulo="Conformidade"
+							acao={
+								props.aoTrocarAba
+									? { rotulo: 'Ver todos', aoClicar: () => props.aoTrocarAba?.('RETORNOS') }
+									: { rotulo: 'Ver todos', href: '?aba=RETORNOS' }
+							}
+						>
 							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
 						</Painel>
 					</>

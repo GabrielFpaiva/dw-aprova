@@ -1,6 +1,7 @@
 'use client'
 
 import { Landmark } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -58,11 +59,10 @@ function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
  */
 export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useProcessoDoCorrespondente(id)
-	// Só renderiza no navegador (o guard de papel espera o perfil), então `window` existe aqui.
-	const [aba, setAba] = useState<AbaDoProcesso>(() => {
-		const daUrl = new URLSearchParams(window.location.search).get('aba') as AbaDoProcesso | null
-		return daUrl && ABAS.includes(daUrl) ? daUrl : 'ETAPAS'
-	})
+	// Pelo router, e não por `window.location`: vindo da C04 sem recarregar, a tela nova renderiza
+	// antes de o endereço mudar, e `window.location.search` ainda seria o da C04.
+	const pedida = useSearchParams().get('aba') as AbaDoProcesso | null
+	const [aba, setAba] = useState<AbaDoProcesso>(() => (pedida && ABAS.includes(pedida) ? pedida : 'ETAPAS'))
 	const [erro, setErro] = useState<string | null>(null)
 	/** Avançar e reenviar mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
 	const andamento = useAcao(() => 'Não foi possível registrar. Recarregue a página e tente de novo.')

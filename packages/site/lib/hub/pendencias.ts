@@ -1,3 +1,5 @@
+import { navegar } from './navegacao'
+
 /**
  * O que o Hub promete e ainda não faz (spec 2026-09-25-hub-ainda-nao-implementado-design.md).
  * Cada controle sem destino leva à G06 por `pendente(id)`, e a página `/dwhub/em-construcao`
@@ -143,11 +145,9 @@ export function rotaDaPendencia(id: IdDaPendencia): string {
 	return `/dwhub/em-construcao/${id}`
 }
 
-/** A ação de clique de um controle sem destino: vai para a G06 daquela pendência. */
+/** A ação de clique de um controle sem destino: vai para a G06 daquela pendência, sem recarregar. */
 export function pendente(id: IdDaPendencia): () => void {
-	return () => {
-		window.location.assign(rotaDaPendencia(id))
-	}
+	return () => navegar(rotaDaPendencia(id))
 }
 
 export function pendenciaPorId(id: string): (Pendencia & { id: IdDaPendencia }) | null {

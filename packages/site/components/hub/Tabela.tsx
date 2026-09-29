@@ -1,5 +1,6 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { espaco } from '@/lib/hub/escala'
+import { navegar } from '@/lib/hub/navegacao'
 
 export interface Coluna {
 	rotulo: string
@@ -41,23 +42,32 @@ export function efeitoDoClique(
 		ctrlKey: boolean
 		metaKey: boolean
 		shiftKey: boolean
+		/** 0 é o clique principal; 1, o do meio (chega pelo `auxclick`). Sem ele, conta como 0. */
+		button?: number
 	},
 	textoSelecionado = '',
 ): 'nada' | 'abrir' | 'abrir-em-nova-aba' {
 	if (evento.defaultPrevented || evento.target.closest(CONTROLE)) return 'nada'
+	const botao = evento.button ?? 0
+	if (botao === 1) return 'abrir-em-nova-aba'
+	if (botao !== 0) return 'nada'
 	// quem arrastou para copiar um CPF não quer sair da tela
 	if (textoSelecionado) return 'nada'
 	return evento.ctrlKey || evento.metaKey || evento.shiftKey ? 'abrir-em-nova-aba' : 'abrir'
 }
 
+/**
+ * O clique principal troca de tela pelo router (`navegar`), sem recarregar a página; o do meio e o
+ * Ctrl/Cmd+clique abrem a aba nova, como fariam num link.
+ */
 function aoClicarNaLinha(href: string) {
 	return (evento: MouseEvent<HTMLTableRowElement>) => {
-		const { defaultPrevented, ctrlKey, metaKey, shiftKey } = evento
+		const { defaultPrevented, ctrlKey, metaKey, shiftKey, button } = evento
 		const efeito = efeitoDoClique(
-			{ target: evento.target as Element, defaultPrevented, ctrlKey, metaKey, shiftKey },
+			{ target: evento.target as Element, defaultPrevented, ctrlKey, metaKey, shiftKey, button },
 			window.getSelection()?.toString(),
 		)
-		if (efeito === 'abrir') window.location.assign(href)
+		if (efeito === 'abrir') navegar(href)
 		else if (efeito === 'abrir-em-nova-aba') window.open(href, '_blank', 'noopener')
 	}
 }
@@ -84,6 +94,7 @@ export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
 						className="dwhub-tabela-linha"
 						data-clicavel={linha.href ? '' : undefined}
 						onClick={linha.href ? aoClicarNaLinha(linha.href) : undefined}
+						onAuxClick={linha.href ? aoClicarNaLinha(linha.href) : undefined}
 					>
 						{linha.celulas.map((celula, i) => {
 							const coluna = colunas[i] as Coluna
