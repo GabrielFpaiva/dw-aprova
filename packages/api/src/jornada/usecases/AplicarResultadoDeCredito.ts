@@ -6,11 +6,13 @@ import type { ApplicationErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import { Lead } from '@lead/entities'
+import { EstadoLead } from '@lead/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -19,6 +21,11 @@ export const AplicarResultadoDeCreditoInputSchema = z.object({
 	resultado: z.enum(ResultadoConsulta),
 	/** Veio da rotina, depois de uma consulta sem resposta. Decide o aviso de "resolvida". */
 	reconsulta: z.boolean().default(false),
+	/**
+	 * Quem responde pela liberação do lead vivo quando o crédito é aprovado sem sessão (a rotina): o
+	 * autor da consulta, que declarou a autorização no cadastro. Com sessão, é a própria sessão.
+	 */
+	responsavelId: z.uuid().nullable().optional(),
 })
 
 export const AplicarResultadoDeCreditoOutputSchema = z.object({
@@ -35,13 +42,19 @@ export const AplicarResultadoDeCreditoOutputSchema = z.object({
  *
  * | Resultado   | Jornada                                  | Lead |
  * |-------------|------------------------------------------|------|
- * | `LIBERADO`  | `serasaLiberou()` → `PODE_CONTINUAR`     | —    |
+ * | `LIBERADO`  | `serasaLiberou()` → `PODE_CONTINUAR`     | libera o que estiver vivo |
  * | `BLOQUEADO` | `serasaBloqueou()` → `BLOQUEADO_CORRETOR`| abre |
  * | `FALHOU`    | fica em `CPF_INFORMADO`                  | —    |
  *
  * Só aplica sobre `CPF_INFORMADO`. Resultado que chega depois — a reconsulta correndo junto de
  * uma nova tentativa, o bloqueio repetido — não mexe em jornada que já andou, e nunca abre
  * segundo lead. A trava da jornada (`FOR UPDATE`) enfileira as chamadas simultâneas.
+ *
+ * O lead vivo no `LIBERADO` é o do "Novo lead" do Hub (task 18): nasce com a jornada em
+ * `CPF_INFORMADO`, e a consulta vem depois do commit do cadastro. Aprovado, ele é liberado pelo
+ * caminho da liberação manual (`Lead.liberar`, motivo e autor), senão a trava de lead vivo do
+ * `exigirCreditoLiberado` seguraria a negociação de quem o bureau aprovou. Sem ninguém que responda
+ * pela liberação (nem sessão, nem `responsavelId`), o lead espera a liberação manual.
  *
  * O lead nasce pela entidade e pelo `insertOrFind`, e não pelo usecase `AbrirLead`: os papéis e o
  * escopo dele barram o app e a rotina. O rastro é o evento desta ação, com o `leadId`. O
@@ -80,6 +93,11 @@ export class AplicarResultadoDeCredito extends Handler<
 			if (aplicado && input.resultado === ResultadoConsulta.LIBERADO) {
 				jornada.serasaLiberou()
 				await this.jornadas.save(jornada, tx)
+				leadId = await this.liberarLeadVivo(
+					input.clienteId,
+					ctx.usuario?.id ?? input.responsavelId ?? null,
+					tx,
+				)
 			}
 			if (aplicado && input.resultado === ResultadoConsulta.BLOQUEADO) {
 				jornada.serasaBloqueou()
@@ -101,5 +119,20 @@ export class AplicarResultadoDeCredito extends Handler<
 			const renda = (await this.clientes.findById(input.clienteId, tx))?.renda?.tipo ?? null
 			return { estado: jornada.estado, telaAtual: jornada.telaAtual(renda), aplicado, leadId }
 		})
+	}
+
+	/** O lead vivo do cliente, liberado em nome de quem responde; devolve o id dele, ou null. */
+	private async liberarLeadVivo(
+		clienteId: string,
+		responsavel: string | null,
+		tx: Transaction,
+	): Promise<string | null> {
+		const vivo = await this.leads.findByClienteId(clienteId, tx)
+		if (!vivo || !responsavel) return vivo?.id.value ?? null
+		if (vivo.estado === EstadoLead.RECUPERADO || vivo.estado === EstadoLead.SEM_POSSIBILIDADE)
+			return vivo.id.value
+		vivo.liberar({ motivo: 'Crédito aprovado na consulta', usuarioId: responsavel })
+		await this.leads.save(vivo, tx)
+		return vivo.id.value
 	}
 }
