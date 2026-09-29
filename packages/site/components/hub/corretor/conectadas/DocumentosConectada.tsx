@@ -106,17 +106,27 @@ function situacaoDaLinha(item: ItemLido): SituacaoNaChecklist {
 	return 'EM_REVISAO'
 }
 
-/** A frase sob o nome do tipo, na forma do pen. */
-function detalheDaLinha(item: ItemLido): string {
+/**
+ * A frase sob o nome do tipo, na forma do pen. Para o Dono (`somenteLeitura`), sem o "você" e sem o
+ * que pede ação: quem anexa é o corretor.
+ */
+function detalheDaLinha(item: ItemLido, somenteLeitura = false): string {
 	if (item.acesso && !item.acesso.alcanca)
 		return item.acesso.porque === 'PRAZO_EXPIRADO'
 			? `Negociação anterior encerrada · acesso expirou${item.acessoTerminaEm ? ` em ${diaMes(item.acessoTerminaEm)}` : ''}`
 			: 'Este documento é de outra negociação'
 	if (!item.documento) return 'Aguardando envio do cliente'
 	const d = item.documento
-	if (d.situacao === 'ABANDONADO') return 'O envio anterior não foi concluído · anexe de novo'
-	const origem = d.origem === 'APP' ? 'Enviado no app' : 'Recebido por WhatsApp · anexado por você'
-	if (d.situacao === 'DEVOLVIDO') return `Devolvido: ${d.motivoDevolucao ?? 'peça um novo ao cliente'}`
+	if (d.situacao === 'ABANDONADO')
+		return somenteLeitura
+			? 'O envio anterior não foi concluído'
+			: 'O envio anterior não foi concluído · anexe de novo'
+	const origem =
+		d.origem === 'APP'
+			? 'Enviado no app'
+			: `Recebido por WhatsApp · anexado ${somenteLeitura ? 'pelo corretor' : 'por você'}`
+	if (d.situacao === 'DEVOLVIDO')
+		return `Devolvido: ${d.motivoDevolucao ?? (somenteLeitura ? 'o corretor pede um novo ao cliente' : 'peça um novo ao cliente')}`
 	if (d.situacao === 'APROVADO')
 		return `${origem} · aprovado${d.revisadoPor ? ` por ${d.revisadoPor}` : ''}${d.revisadoEm ? ` em ${diaMes(d.revisadoEm)}` : ''}`
 	return `${origem} em ${diaMes(d.enviadoEm)} · aguardando o correspondente`
@@ -130,11 +140,34 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 	SEM_ACESSO: 'Pedir acesso ao Dono',
 }
 
-/** B09 ligada à API. */
+/**
+ * A linha na visão do Dono: a mesma situação, e a única ação é abrir o documento que existe e que o
+ * envio concluiu (`GET /documentos/:id/arquivo` aceita o Dono). O que existe de outra negociação ele
+ * também abre: o acesso dele não depende da negociação.
+ */
+function linhaDoDono(item: ItemLido, indice: number, ativa: string | null): DocumentoNaChecklist {
+	const d = item.documento
+	const deOutra = ativa && d && naoValeParaAtiva(d, ativa)
+	return {
+		chave: chaveDaLinha(item, indice),
+		tipo: item.tipo,
+		nome: NOME[item.tipo],
+		detalhe: !deOutra
+			? detalheDaLinha(item, true)
+			: d.situacao === 'ENVIANDO'
+				? 'O envio anterior não terminou'
+				: 'O que existe é de outra negociação',
+		situacao: deOutra ? 'PENDENTE' : situacaoDaLinha(item),
+		acao: d && d.situacao !== 'ENVIANDO' && item.acesso?.alcanca ? 'Abrir' : undefined,
+	}
+}
+
+/** B09 ligada à API. Com `somenteLeitura`, a aba Documentos do cliente na visão do Dono (D05). */
 export function DocumentosConectada({
 	iniciais,
 	clienteId,
 	embutido = false,
+	somenteLeitura = false,
 	aoMudar,
 	abrirAnexo = false,
 	aoAtenderAnexo,
@@ -143,6 +176,8 @@ export function DocumentosConectada({
 	clienteId: string
 	/** Dentro da aba Documentos do cliente (B16): sem moldura de página. */
 	embutido?: boolean
+	/** O Dono vê, não opera (decisão 11): só abrir o documento. */
+	somenteLeitura?: boolean
 	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
 	aoMudar?: () => void
 	/**
@@ -175,10 +210,10 @@ export function DocumentosConectada({
 	const pronta = leitura.estado === 'pronta'
 
 	useEffect(() => {
-		if (!abrirAnexo || !pronta) return
+		if (!abrirAnexo || !pronta || somenteLeitura) return
 		setQuerAbrir(true)
 		aoAtenderAnexo?.()
-	}, [abrirAnexo, pronta, aoAtenderAnexo])
+	}, [abrirAnexo, pronta, aoAtenderAnexo, somenteLeitura])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -238,6 +273,7 @@ export function DocumentosConectada({
 		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
+		if (somenteLeitura) return linhaDoDono(item, indice, negociacaoAtivaId)
 		/**
 		 * O documento da linha não vale para a negociação ativa — é de outra negociação, ou o envio
 		 * não terminou: a linha oferece anexar para esta (review do Codex na #103; o B08 manda para cá
@@ -308,6 +344,7 @@ export function DocumentosConectada({
 			setAberto({ id: item.documento.id, tipo: item.tipo, nomeArquivo: item.documento.nomeArquivo })
 			return
 		}
+		if (somenteLeitura) return
 		if (acao === 'Pedir acesso ao Dono') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return
@@ -395,7 +432,11 @@ export function DocumentosConectada({
 		<>
 			<DocumentosDoCliente
 				embutido={embutido}
-				renda={{ rotulo: declarada ? rotuloDaRenda(declarada) : null, aoDeclarar: abrirRenda }}
+				somenteLeitura={somenteLeitura}
+				renda={{
+					rotulo: declarada ? rotuloDaRenda(declarada) : null,
+					aoDeclarar: somenteLeitura ? undefined : abrirRenda,
+				}}
 				iniciais={iniciais}
 				cliente={cliente.nome}
 				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}

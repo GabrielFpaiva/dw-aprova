@@ -93,6 +93,12 @@ export interface NegociacaoDoCorretorProps {
 	embutido?: boolean
 	/** Embutido na aba Financiamento do cliente: só o bloco do financiamento, sem a barra da unidade. */
 	soFinanciamento?: boolean
+	/**
+	 * As abas Negociação e Financiamento do cliente na visão do Dono (D05): ele vê, não opera (decisão
+	 * 11 do Hub sem admin). Saem os botões da barra e os das pendências; o PDF da simulação fica, que
+	 * abrir é leitura. Os do financiamento saem por `acoes`, que o `Conectada` manda desligadas.
+	 */
+	somenteLeitura?: boolean
 }
 
 const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
@@ -105,7 +111,7 @@ const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
 
 /** B08 · Corretor — negociação (P8i5D; em contrato assinado, XHcq3). */
 export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
-	const botoes = (
+	const botoes = props.somenteLeitura ? null : (
 		<>
 			<BotaoWhatsApp telefone={props.telefone} />
 			{props.acoes.trocar === 'oculto' ? null : (
@@ -227,24 +233,31 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
 					<div className="dwhub-pendencia">
 						<p>{props.inconformidade.texto}</p>
-						<Botao
-							variante="primario"
-							icone={FileCheck}
-							desabilitado={props.enviandoFinanciamento}
-							aoClicar={props.aoMarcarCorrigido}
-						>
-							Corrigido
-						</Botao>
+						{props.somenteLeitura ? null : (
+							<Botao
+								variante="primario"
+								icone={FileCheck}
+								desabilitado={props.enviandoFinanciamento}
+								aoClicar={props.aoMarcarCorrigido}
+							>
+								Corrigido
+							</Botao>
+						)}
 					</div>
 				</Painel>
 			) : null}
 			{props.pendencia ? (
-				<Painel titulo="Pendência com você" subtitulo={props.pendencia.subtitulo}>
+				<Painel
+					titulo={props.somenteLeitura ? 'Pendência com o corretor' : 'Pendência com você'}
+					subtitulo={props.pendencia.subtitulo}
+				>
 					<div className="dwhub-pendencia">
 						<p>{props.pendencia.texto}</p>
-						<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexar}>
-							Anexar documento
-						</Botao>
+						{props.somenteLeitura ? null : (
+							<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexar}>
+								Anexar documento
+							</Botao>
+						)}
 					</div>
 				</Painel>
 			) : null}
@@ -254,7 +267,11 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 		<Colunas larguraLateral={400} lateral={financiamento}>
 			<Painel
 				titulo="Etapa comercial"
-				subtitulo="Você atualiza o lado comercial · o banco é com o correspondente"
+				subtitulo={
+					props.somenteLeitura
+						? 'O corretor atualiza o lado comercial · o banco é com o correspondente'
+						: 'Você atualiza o lado comercial · o banco é com o correspondente'
+				}
 			>
 				<LinhaDoTempo passos={props.passos} />
 			</Painel>
@@ -287,7 +304,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			<>
 				<div className="dwhub-barra-da-aba">
 					<span>{props.dados}</span>
-					<div className="dwhub-barra-da-aba-acoes">{botoes}</div>
+					{botoes ? <div className="dwhub-barra-da-aba-acoes">{botoes}</div> : null}
 				</div>
 				{jornada}
 				{avisos}
