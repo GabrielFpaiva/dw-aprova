@@ -25,6 +25,11 @@ export const ConsultarCreditoInputSchema = z.object({
 
 export const ConsultarCreditoOutputSchema = z.object({
 	consultaId: z.string(),
+	/**
+	 * Quem pediu a consulta e declarou a autorização (o Hub), ou null (o app, a rotina). Responde pela
+	 * liberação do lead do Hub quando o crédito é aprovado sem sessão da equipe (review da #158).
+	 */
+	autorId: z.string().nullable(),
 	resultado: z.enum(ResultadoConsulta),
 	/** Para quem chamou, reusar e consultar são indistinguíveis; o campo é para a auditoria e os testes. */
 	reusada: z.boolean(),
@@ -85,7 +90,12 @@ export class ConsultarCredito extends Handler<
 		const valida = await this.consultas.findValida(input.cpf, agora)
 		if (valida) {
 			await this.withTransaction(ctx, tx => this.registrar(tx, ctx, valida, true))
-			return { consultaId: valida.id.value, resultado: valida.resultado, reusada: true }
+			return {
+				consultaId: valida.id.value,
+				autorId: valida.autorId,
+				resultado: valida.resultado,
+				reusada: true,
+			}
 		}
 
 		/**
@@ -105,7 +115,12 @@ export class ConsultarCredito extends Handler<
 				pendente.consultadaEm.getTime() + INTERVALO_ENTRE_TENTATIVAS_MS > agora.getTime())
 		) {
 			await this.withTransaction(ctx, tx => this.registrar(tx, ctx, pendente, true))
-			return { consultaId: pendente.id.value, resultado: ResultadoConsulta.FALHOU, reusada: true }
+			return {
+				consultaId: pendente.id.value,
+				autorId: pendente.autorId,
+				resultado: ResultadoConsulta.FALHOU,
+				reusada: true,
+			}
 		}
 
 		const resposta = await this.perguntarAoBureau(input.cpf)
@@ -121,7 +136,12 @@ export class ConsultarCredito extends Handler<
 			 */
 			if (travada?.esgotou()) {
 				await this.registrar(tx, ctx, travada, true)
-				return { consultaId: travada.id.value, resultado: ResultadoConsulta.FALHOU, reusada: true }
+				return {
+					consultaId: travada.id.value,
+					autorId: travada.autorId,
+					resultado: ResultadoConsulta.FALHOU,
+					reusada: true,
+				}
 			}
 			if (travada) {
 				travada.registrarTentativa({
@@ -135,7 +155,12 @@ export class ConsultarCredito extends Handler<
 			const resolvida = await this.consultas.findValida(input.cpf, agora, tx)
 			if (resolvida) {
 				await this.registrar(tx, ctx, resolvida, true)
-				return { consultaId: resolvida.id.value, resultado: resolvida.resultado, reusada: true }
+				return {
+					consultaId: resolvida.id.value,
+					autorId: resolvida.autorId,
+					resultado: resolvida.resultado,
+					reusada: true,
+				}
 			}
 
 			return this.gravar(
@@ -158,7 +183,12 @@ export class ConsultarCredito extends Handler<
 	): Promise<this['output']> {
 		await this.consultas.save(consulta, tx)
 		await this.registrar(tx, ctx, consulta, false)
-		return { consultaId: consulta.id.value, resultado: consulta.resultado, reusada: false }
+		return {
+			consultaId: consulta.id.value,
+			autorId: consulta.autorId,
+			resultado: consulta.resultado,
+			reusada: false,
+		}
 	}
 
 	private async perguntarAoBureau(

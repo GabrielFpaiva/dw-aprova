@@ -197,7 +197,7 @@ describe('novo lead · autorização e análise de crédito', () => {
 			'A consulta deste lead já respondeu. Atualize a página.',
 		)
 		expect(mensagemDaNovaTentativa(new ErroDaApi(409, 'BUREAU_NAO_CONFIGURADO', {}))).toBe(
-			'A consulta de crédito não está ligada. Libere o lead com o motivo.',
+			'A consulta de crédito foi desligada. Libere o lead com o motivo.',
 		)
 		expect(mensagemDaNovaTentativa(new Error('rede'))).toBe(
 			'Não foi possível tentar a consulta agora. Tente de novo.',

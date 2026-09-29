@@ -76,6 +76,16 @@ export class DrizzleLeadRepository extends LeadRepository {
 		return row ? toEntity(row) : null
 	}
 
+	override async findByClienteIdForUpdate(clienteId: string, tx: Transaction): Promise<Lead | null> {
+		const [row] = await tx
+			.select()
+			.from(leadTable)
+			.where(eq(leadTable.clienteId, clienteId))
+			.limit(1)
+			.for('update')
+		return row ? toEntity(row) : null
+	}
+
 	/** Mesma ordem e mesmo desempate de `ClienteRepository.findMany`, pelo mesmo motivo. */
 	async findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Lead[]> {
 		if (escopo.tipo === 'NENHUM') return []

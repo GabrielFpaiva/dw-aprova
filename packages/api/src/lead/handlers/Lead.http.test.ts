@@ -7,7 +7,9 @@ import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
+import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -180,6 +182,30 @@ describe('lead · POST /leads/cadastro', () => {
 			expect(await tentar(crypto.randomUUID())).toEqual({
 				status: 404,
 				body: { error: 'LEAD_NAO_ENCONTRADO' },
+			})
+		})
+
+		/**
+		 * Review da #158: o bureau desligado depois do cadastro deixa a consulta pendente para sempre. A
+		 * liberação manual, com motivo, é aceita sem esperar a consulta.
+		 */
+		it('sem bureau configurado, a liberação da consulta pendente é aceita', async () => {
+			const { body } = await cadastrar(corretor, { cpf: '15350946056' })
+			const { clienteId, leadId } = body as { clienteId: string; leadId: string }
+			const jornada = Jornada.create({ clienteId })
+			// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+			await (container.resolve(JornadaRepository as any) as JornadaRepository).save(jornada)
+
+			usuarioAtual = corretor
+			const resposta = await app.request(`/leads/${leadId}/liberacao`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ motivo: 'Bureau desligado' }),
+			})
+
+			expect({ status: resposta.status, body: await resposta.json() }).toEqual({
+				status: 200,
+				body: { estado: 'RECUPERADO' },
 			})
 		})
 

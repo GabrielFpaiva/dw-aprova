@@ -77,7 +77,8 @@ export class AvaliarCreditoDaJornada extends Handler<
 
 		const consulta = await this.consultarCredito.execute({ cpf: cliente.cpf.value }, ctx)
 		const aplicado = await this.aplicarResultado.execute(
-			{ clienteId: ctx.clienteId, resultado: consulta.resultado },
+			// o lead do Hub aprovado pelo app se libera em nome de quem declarou a autorização (#158)
+			{ clienteId: ctx.clienteId, resultado: consulta.resultado, responsavelId: consulta.autorId },
 			ctx,
 		)
 		return { estado: aplicado.estado, telaAtual: aplicado.telaAtual }

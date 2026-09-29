@@ -2,7 +2,7 @@
 
 import { PhoneCall } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import {
 	avisoDaNovaTentativa,
@@ -136,9 +136,15 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		setAindaPendente(undefined)
 		let credito: 'LIBERADO' | 'BLOQUEADO' | 'PENDENTE' = 'PENDENTE'
 		const ok = await novaTentativa.executar(id, async () => {
-			;({ credito } = await chamarApi<{ credito: typeof credito }>(`/leads/${id}/credito`, {
-				metodo: 'POST',
-			}))
+			try {
+				;({ credito } = await chamarApi<{ credito: typeof credito }>(`/leads/${id}/credito`, {
+					metodo: 'POST',
+				}))
+			} catch (e) {
+				// bureau desligado: a leitura troca o "Tentar de novo" pelo Liberar, que a mensagem manda usar
+				if (e instanceof ErroDaApi && e.codigo === 'BUREAU_NAO_CONFIGURADO') await leitura.recarregar()
+				throw e
+			}
 			await leitura.recarregar()
 		})
 		if (!ok) return

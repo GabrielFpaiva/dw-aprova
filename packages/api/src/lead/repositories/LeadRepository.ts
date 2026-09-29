@@ -19,6 +19,14 @@ export abstract class LeadRepository {
 	/** Sem escopo, para quem já provou o alcance por outro caminho — e para os testes. */
 	abstract findByIdNoEscopo(id: string, tx?: Transaction): Promise<Lead | null>
 	abstract findByClienteId(clienteId: string, tx?: Transaction): Promise<Lead | null>
+	/**
+	 * O lead do cliente, travado (`FOR UPDATE`) até o commit: para quem muda o lead a partir do
+	 * cliente, como o crédito aprovado que o libera. Sem a trava, um "Encerrar" ao mesmo tempo se
+	 * perdia (review da #158). O mock não tem trava.
+	 */
+	findByClienteIdForUpdate(clienteId: string, tx: Transaction): Promise<Lead | null> {
+		return this.findByClienteId(clienteId, tx)
+	}
 	/** Paginada e ordenada pelo mesmo motivo de `ClienteRepository.findMany`. */
 	abstract findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Lead[]>
 	abstract save(lead: Lead, tx?: Transaction): Promise<void>

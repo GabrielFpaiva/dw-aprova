@@ -133,7 +133,7 @@ export function mensagemDaNovaTentativa(erro: unknown): string {
 		const codigo = e instanceof ErroDaApi ? e.codigo : null
 		if (codigo === 'CONSULTA_NAO_PENDENTE') return 'A consulta deste lead já respondeu. Atualize a página.'
 		if (codigo === 'BUREAU_NAO_CONFIGURADO')
-			return 'A consulta de crédito não está ligada. Libere o lead com o motivo.'
+			return 'A consulta de crédito foi desligada. Libere o lead com o motivo.'
 		if (codigo === 'LEAD_NAO_ENCONTRADO') return 'Este lead não está mais na sua fila. Atualize a página.'
 		return 'Não foi possível tentar a consulta agora. Tente de novo.'
 	})

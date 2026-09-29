@@ -1,6 +1,8 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ESTADOS_DA_FILA_DO_CORRETOR, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaCreditoProvider } from '@shared/credito'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -48,11 +50,25 @@ export class LeadsDoCorretor extends Handler<
 	readonly inputSchema = LeadsDoCorretorInputSchema
 	readonly outputSchema = LeadsDoCorretorOutputSchema
 
-	constructor(private readonly leituras: LeiturasDoHub) {
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly bureau: ConsultaCreditoProvider,
+	) {
 		super()
 	}
 
-	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.leadsDoCorretor(ctx.usuario!.id, input.estado)
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lidos = await this.leituras.leadsDoCorretor(ctx.usuario!.id, input.estado)
+		if (this.bureau.configurado) return lidos
+		/**
+		 * Bureau desligado depois do cadastro (review da #158): a consulta pendente nunca responde, e o
+		 * "Tentar de novo" só recusaria. A linha oferece a liberação, que o `LiberarContinuacao` aceita.
+		 */
+		return {
+			...lidos,
+			leads: lidos.leads.map(l =>
+				l.creditoPendente ? { ...l, creditoPendente: false, podeLiberar: true } : l,
+			),
+		}
 	}
 }
