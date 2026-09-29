@@ -124,3 +124,38 @@ export const Carregando = {
 		<EstadoDaTela forma={ESQUELETO_DA_TELA.B02} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
 	),
 }
+
+/**
+ * A análise de crédito do "Novo lead" na fila (task 18): o reprovado com o motivo e a liberação; o
+ * pendente com "Tentar de novo" e sem a liberação, que espera a consulta. Sem nó no pen: fora da régua.
+ */
+export const AnaliseDeCredito: StoryObj<typeof LeadsDoCorretor> = {
+	args: {
+		...FILA,
+		contagem: { ...FILA.contagem, TODOS: 2, NOVO: 2 },
+		leads: [
+			{
+				id: 'r',
+				nome: 'Marcos Vieira',
+				cpf: '•••.982.•••-••',
+				motivo: 'Crédito reprovado na consulta',
+				espera: '1 h',
+				estado: 'NOVO',
+				podeLiberar: true,
+				contato: 'Registrar',
+			},
+			{
+				id: 'p',
+				nome: 'Letícia Prado',
+				cpf: '•••.533.•••-••',
+				motivo: 'Consulta de crédito pendente',
+				espera: '20 min',
+				estado: 'NOVO',
+				podeLiberar: false,
+				contato: 'Registrar',
+				creditoPendente: true,
+			},
+		],
+		aoTentarDeNovo: () => {},
+	},
+}

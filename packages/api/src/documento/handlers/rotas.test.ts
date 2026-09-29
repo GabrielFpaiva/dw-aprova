@@ -103,6 +103,17 @@ describe('rotas do documento', () => {
 		expect(await resposta.json()).toEqual({ documentos: [], limite: 50, offset: 0 })
 	})
 
+	/** O "Ver histórico" da B09 (task 14): fora da carteira, 404 como a B09; o correspondente, 403. */
+	it('GET /clientes/:id/documentos/historico chega em HistoricoDosDocumentos, com o recorte da B09', async () => {
+		usuarioAtual = { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR }
+		const resposta = await app.request(`/clientes/${randomUUID()}/documentos/historico`)
+		expect(resposta.status).toBe(404)
+		expect(await resposta.json()).toMatchObject({ error: 'CLIENTE_NAO_ENCONTRADO' })
+
+		usuarioAtual = { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
+		expect((await app.request(`/clientes/${randomUUID()}/documentos/historico`)).status).toBe(403)
+	})
+
 	/** `:id` continua funcionando para um uuid de verdade — a rota fixa não engoliu ela. */
 	it('a rota com :id ainda responde para um documento que não existe', async () => {
 		usuarioAtual = { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }

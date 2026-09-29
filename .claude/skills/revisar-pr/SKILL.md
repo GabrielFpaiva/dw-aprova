@@ -66,6 +66,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   linha do cliente, `findByIdForUpdate`) e cada um confere o outro depois da trava (o `AbrirLead`
   recusa cliente que já negocia). Teste determinista: um lado numa transação aberta de fora, o outro
   começa no meio. *#151, `exigirCreditoLiberado` × `AbrirLead`.*
+- **Efeito novo de um resultado só no caminho que motivou.** Quando o resultado de algo assíncrono
+  passa a mexer em outro agregado (o crédito aprovado libera o lead), ponha o efeito onde o resultado
+  é aplicado para todos os chamadores (cadastro, "Tentar de novo" e a rotina que reconsulta), e
+  confira o que cada um tem para gravar: a rotina não tem sessão, e a liberação exige autor
+  (`responsavelId` = quem declarou a autorização). *Task 18, `AplicarResultadoDeCredito`.*
 - **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
@@ -157,6 +162,14 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   novo (o antes e depois da unidade), a linha da A12 (`leituraDaAuditoria`) tem de acompanhar: dizia
   "carteira para Rodrigo" de quem não tem carteira, e o valor anterior só existia no banco. *Telas do
   Dono (itens 41 e 43).*
+- **Lista nova ao lado da antiga.** Mudar o menu de um papel numa cópia (`dono/navbar.ts`) deixa
+  quem lê a original (`AREAS_DO_DONO` do `Navbar.tsx`) com o menu velho: a B14 do Dono ficou sem
+  Leads. Procure todo uso da constante e mude a fonte. *#157.*
+- **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
+  versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
+  erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
+- **Fila nova fora de `LEITURAS_VIVAS`.** Tela que lista o que outro papel muda (a A02 do Dono, que o
+  corretor mexe) entra em `lib/hub/api.ts`, senão só relê com F5. *#157.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 - **Escolha que antecede uma ação com critério aproximado.** O diálogo que escolhe o item antes de
@@ -170,6 +183,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   inclusive, e quem tem interesse cai fora. Leia uma fonte sem corte ou recortada pelo critério, e,
   quando o corte for inevitável, compare com a `contagem` e avise quantos ficaram de fora.
   *Pendências visíveis (A6, 29/09).*
+
+- **Agrupar por tipo o que tem mais de uma vaga.** O contracheque da renda formal tem duas vagas (e o
+  onboarding pede quatro): chave, agrupamento ou contador por `tipo` junta documentos diferentes numa
+  linha só, e o estado de um vaza para o outro (a correção de um fazia do anexo do outro um
+  "Reanexado"). A B09 já separa as linhas pela chave (`chaveDaLinha`); toda leitura nova por documento
+  agrupa por documento ou por vaga, com o pareamento de `devolucoesEmAberto` (`vagasDoHistorico`), e
+  testa com dois contracheques. *#150, histórico dos documentos.*
 
 ### 3. Estado assíncrono na tela
 
@@ -225,6 +245,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   e só então fecha (a releitura é a da escrita, não um GET a mais). Confira também o que chega pela
   `main` no merge: o padrão vale para diálogo novo. *Carregamento com a forma da tela (A7): bloqueio
   da A10, desativação sem destino da A11 e decisão de acesso da D01, vindos do #141.*
+- **Busca com espera que usa a URL do render em que foi agendada.** O `setTimeout` da digitação fecha
+  sobre os filtros daquele render: a aba trocada nos 300 ms some quando a busca chega à URL. Leia os
+  filtros de agora (ref) na hora de gravar. E a URL guarda a busca aparada: o campo que se sincroniza
+  com ela perde o espaço que a pessoa acabou de digitar ("Ana " + "Paula" vira "AnaPaula"); só troque
+  o texto do campo quando a URL disser outra busca. *Task 53, A02 do Dono (`LeadsConectada`).*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
@@ -378,6 +403,18 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
   (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
   fala com o Gabriel. *#131, C02.*
+
+- **Relógio do banco vs relógio da aplicação no pareamento.** `defaultNow()` (o `em` de
+  `evento_auditoria`, o `created_at` sem valor) é o relógio do Postgres, e na transação é a hora do
+  começo dela; `new Date()` é o da aplicação. Pareamento que compara instantes (devolvido antes do
+  reenvio, abandonado antes do anexo novo) lê os dois lados do mesmo relógio: o `save` do documento
+  grava `created_at`, `revisado_em` e `updated_at` com `new Date()` justamente para isso. Prove com
+  `setSystemTime` deslocando a aplicação. *#150, `vagasDoHistorico` com o `em` da trilha.*
+- **Papel de hoje classificando evento antigo.** O papel muda (`EditarPermissoes`), e o evento de
+  auditoria guarda o da época em `autor_papel` (e o `acesso_negado` também). Decisão sobre o passado
+  (esse acesso foi de corretor?) lê o papel do evento, nunca o `usuario.papel` do join; o de hoje é só
+  plano B para linha sem o gravado, e documentado. O nome é o contrário: o de hoje, com a cópia do
+  evento de reserva. *#150, `DrizzleTrilhaDosDocumentos`.*
 
 ### 8. Stories e régua de fidelidade
 

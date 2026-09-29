@@ -91,6 +91,7 @@ export const ESQUELETO_DA_TELA = {
 	B01: com('visao-geral', { linhas: 6 }),
 	C01: com('visao-geral', { principal: 'tabela', linhas: 8 }),
 	// listas
+	A02: com('lista', { indicadores: 3 }),
 	A03: com('lista'),
 	B04: com('lista'),
 	B02: com('lista'),

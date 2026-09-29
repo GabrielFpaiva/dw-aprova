@@ -1,0 +1,225 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Relogio } from '@hub/objects'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { regraOperacional, usuario } from '@shared/db/drizzle/schema'
+import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarEmpreendimento,
+	criarLead,
+	criarNegociacao,
+	criarUnidade,
+	diasAtras,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { inArray } from 'drizzle-orm'
+import type { InjectionToken } from 'tsyringe-neo'
+import { LeadsDoDono } from './LeadsDoDono'
+
+/** Task 53: a fila de leads da imobiliária inteira, que o Dono vê e não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
+}
+const AGORA = new Date('2026-09-21T15:00:00-03:00')
+
+type Estado = Parameters<typeof criarLead>[0]['estado']
+
+describe('hub · A02 leads do Dono', () => {
+	let bed: TestBed
+	const ler = (input: object = {}, ctx: object = dono) =>
+		bed.resolve<LeadsDoDono>(LeadsDoDono).execute(input, ctx as typeof dono)
+
+	/** Um cliente com lead no estado pedido, parado há `dias` (a espera é desde a última mudança). */
+	const lead = async (
+		nome: string,
+		estado: Estado,
+		dias: number,
+		{
+			corretorId = CORRETOR_ID,
+			cpf,
+			extra = {},
+		}: { corretorId?: string | null; cpf?: string; extra?: object } = {},
+	) => {
+		const cliente = await criarCliente({ nome, corretorId, ...(cpf ? { cpf } : {}) })
+		const em = diasAtras(dias, AGORA)
+		return criarLead({ clienteId: cliente.id, estado, createdAt: em, updatedAt: em, ...extra })
+	}
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
+			useValue: { agora: () => AGORA },
+		})
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+	afterAll(() => bed.destroy())
+
+	it('só o Dono lê: o corretor e o correspondente recebem NAO_AUTORIZADO (403)', async () => {
+		for (const ctx of [corretor, correspondente]) {
+			const { error } = await tryCatchAsync(() => ler({}, ctx))
+			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		}
+	})
+
+	it('traz os leads de todos os corretores, com o corretor dono da carteira e o CPF mascarado', async () => {
+		await lead('Ana Paula Moreira', 'NOVO', 3, { cpf: '12331812345' })
+		await lead('Bruno do Outro', 'CONTATO_REALIZADO', 2, { corretorId: OUTRO_CORRETOR })
+		await lead('Sem corretor', 'EM_AVALIACAO', 1, { corretorId: null })
+
+		const { leads } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.corretor])).toEqual([
+			['Ana Paula Moreira', 'Corretor de Teste'],
+			['Bruno do Outro', 'Outro Corretor'],
+			['Sem corretor', null],
+		])
+		expect(leads[0]?.cpf).toBe('•••.318.•••-••')
+		expect(leads[0]?.motivoDoBloqueio).toBeNull()
+		expect(leads[0]?.esperandoDesdeEm).toEqual(diasAtras(3, AGORA))
+	})
+
+	it('o encerrado e quem já tem negociação viva não estão na fila', async () => {
+		await lead('Encerrado', 'SEM_POSSIBILIDADE', 5)
+		const comprando = await lead('Já comprando', 'CONTATO_PENDENTE', 5)
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const unidade = await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })
+		await criarNegociacao({ clienteId: comprando.clienteId, unidadeId: unidade.id, corretorId: CORRETOR_ID })
+		await lead('Na fila', 'NOVO', 1)
+
+		const { leads, contagem, indicadores } = await ler()
+
+		expect(leads.map(l => l.cliente)).toEqual(['Na fila'])
+		expect(contagem.TODOS).toBe(1)
+		expect(indicadores.contatoPendente).toBe(0)
+	})
+
+	it('os vencendo o prazo vêm primeiro, do mais parado; depois os outros, o mais antigo primeiro', async () => {
+		await lead('Novo antigo', 'NOVO', 10)
+		await lead('Pendente no prazo', 'CONTATO_PENDENTE', 1)
+		await lead('Vencido há 3', 'CONTATO_PENDENTE', 3)
+		await lead('Realizado', 'CONTATO_REALIZADO', 4)
+		await lead('Vencido há 6', 'CONTATO_PENDENTE', 6)
+
+		const { leads } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.vencendoOPrazo])).toEqual([
+			['Vencido há 6', true],
+			['Vencido há 3', true],
+			['Novo antigo', false],
+			['Realizado', false],
+			['Pendente no prazo', false],
+		])
+	})
+
+	it('o prazo é o da G05: com 5 dias salvos, o parado há 4 ainda não vence e o de 6 vence', async () => {
+		await db.insert(regraOperacional).values({ leadSemContatoDias: 5 })
+		await lead('Parado há 4', 'CONTATO_PENDENTE', 4)
+		await lead('Parado há 6', 'CONTATO_PENDENTE', 6)
+
+		const { leads, indicadores, prazoDeContatoDias } = await ler()
+
+		expect(prazoDeContatoDias).toBe(5)
+		expect(leads.map(l => [l.cliente, l.vencendoOPrazo])).toEqual([
+			['Parado há 6', true],
+			['Parado há 4', false],
+		])
+		expect(indicadores.contatoPendente).toBe(2)
+		expect(indicadores.vencendoOPrazo).toBe(1)
+	})
+
+	it('a aba filtra a lista, mas a contagem é sempre da fila inteira', async () => {
+		await lead('Novo 1', 'NOVO', 1)
+		await lead('Novo 2', 'NOVO', 1)
+		await lead('Avaliação', 'EM_AVALIACAO', 1)
+
+		const tela = await ler({ estado: 'EM_AVALIACAO' })
+
+		expect(tela.leads.map(l => l.cliente)).toEqual(['Avaliação'])
+		expect(tela.contagem).toEqual({
+			TODOS: 3,
+			NOVO: 2,
+			CONTATO_PENDENTE: 0,
+			CONTATO_REALIZADO: 0,
+			EM_AVALIACAO: 1,
+			RECUPERADO: 0,
+		})
+	})
+
+	it('o filtro por corretor recorta a lista, a contagem e os indicadores', async () => {
+		await lead('Do corretor', 'CONTATO_PENDENTE', 4)
+		await lead('Do outro 1', 'CONTATO_PENDENTE', 4, { corretorId: OUTRO_CORRETOR })
+		await lead('Do outro 2', 'NOVO', 1, { corretorId: OUTRO_CORRETOR })
+
+		const tela = await ler({ corretor: OUTRO_CORRETOR })
+
+		expect(tela.leads.map(l => l.cliente)).toEqual(['Do outro 1', 'Do outro 2'])
+		expect(tela.contagem.TODOS).toBe(2)
+		expect(tela.indicadores).toMatchObject({ naFila: 2, contatoPendente: 1, vencendoOPrazo: 1 })
+	})
+
+	it('as opções do filtro são os corretores ativos, e o inativo que ainda tem lead na fila', async () => {
+		await lead('Do outro', 'NOVO', 1, { corretorId: OUTRO_CORRETOR })
+
+		expect((await ler()).corretores).toEqual([
+			{ id: CORRETOR_ID, nome: 'Corretor de Teste' },
+			{ id: OUTRO_CORRETOR, nome: 'Outro Corretor' },
+		])
+
+		// os dois saem da equipe: fica só quem ainda deixou lead na fila
+		await db
+			.update(usuario)
+			.set({ ativo: false })
+			.where(inArray(usuario.id, [CORRETOR_ID, OUTRO_CORRETOR]))
+
+		expect((await ler()).corretores).toEqual([{ id: OUTRO_CORRETOR, nome: 'Outro Corretor' }])
+	})
+
+	it('a busca acha pelo nome ou pelos dígitos do CPF, e não mexe na contagem', async () => {
+		await lead('Ana Paula Moreira', 'NOVO', 1, { cpf: '12331812345' })
+		await lead('Bruno Sales', 'NOVO', 1, { cpf: '98765432100' })
+
+		expect((await ler({ busca: 'paula' })).leads.map(l => l.cliente)).toEqual(['Ana Paula Moreira'])
+		const porCpf = await ler({ busca: '987.654' })
+		expect(porCpf.leads.map(l => l.cliente)).toEqual(['Bruno Sales'])
+		expect(porCpf.contagem.TODOS).toBe(2)
+	})
+
+	it('indicadores: na fila e novos da semana; contato pendente e vencendo; recuperados no mês', async () => {
+		await lead('Novo', 'NOVO', 3)
+		await lead('Pendente recente', 'CONTATO_PENDENTE', 1)
+		await lead('Pendente parado', 'CONTATO_PENDENTE', 4)
+		await lead('Recuperado no mês', 'RECUPERADO', 30, {
+			extra: { motivoLiberacao: 'extrato', liberadoPor: CORRETOR_ID, liberadoEm: diasAtras(5, AGORA) },
+		})
+		await lead('Recuperado antes', 'RECUPERADO', 60, {
+			extra: { motivoLiberacao: 'extrato', liberadoPor: CORRETOR_ID, liberadoEm: diasAtras(40, AGORA) },
+		})
+		await lead('Encerrado', 'SEM_POSSIBILIDADE', 2)
+
+		const { indicadores } = await ler()
+
+		expect(indicadores).toEqual({
+			naFila: 5,
+			novosNaSemana: 3,
+			contatoPendente: 2,
+			vencendoOPrazo: 1,
+			recuperadosNoMes: 1,
+			recuperadosSobreContatados: 67,
+		})
+	})
+})

@@ -2498,6 +2498,15 @@ a.dwhub-linha-acao:hover {
 	align-items: center;
 }
 
+/* A02 do Dono (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
+.dwhub-espera-vencida {
+	display: inline-flex;
+	gap: var(--espaco-2);
+	align-items: center;
+	color: var(--danger);
+	font-weight: 600;
+}
+
 /* Corpo do diálogo da B03: gap 18 e o texto corrido, sem o recuo do ícone da C07 */
 .dwhub-dialogo-corpo[data-respiro="18"] {
 	gap: var(--espaco-9);
@@ -3170,6 +3179,19 @@ button.dwhub-painel-acao:disabled {
 
 .dwhub-historico-quando[data-tom="pendente"] {
 	color: var(--text-muted);
+}
+
+/* B09 · Histórico dos documentos (task 14): o nome do documento sobre a linha do tempo dele (A16) */
+.dwhub-historico-documento {
+	padding-bottom: var(--espaco-4);
+}
+
+.dwhub-historico-documento h3 {
+	margin: 0;
+	padding: var(--espaco-5) var(--espaco-10) var(--espaco-2);
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+	font-weight: 700;
 }
 
 /* A16.2 · Aviso e A16.7 · Aviso: o C07 · Aviso ($warn) no formato da nota */

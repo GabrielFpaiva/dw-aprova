@@ -4,12 +4,18 @@ import { PhoneCall } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
+import {
+	avisoDaNovaTentativa,
+	CONSULTA_AINDA_PENDENTE,
+	mensagemDaNovaTentativa,
+} from '@/lib/hub/cadastroDeLead'
 import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { useAvisar } from '../../AvisoDoHub'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -25,11 +31,13 @@ interface LeadsLidos {
 		clienteId: string
 		cliente: string
 		cpf: string
-		motivoDoBloqueio: null
+		motivoDoBloqueio: string | null
 		esperandoDesdeEm: Date
 		estado: EstadoDoLead
 		podeLiberar: boolean
 		proximoContato: EstadoDoLead | null
+		/** A análise de crédito do cadastro sem resposta (task 18). */
+		creditoPendente: boolean
 	}[]
 }
 
@@ -59,6 +67,10 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [erro, setErro] = useState<string | undefined>()
 	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
 	const contato = useAcao(mensagemDoContato)
+	/** O "Tentar de novo" da consulta de crédito: um clique, uma consulta, com o anel no link. */
+	const novaTentativa = useAcao(mensagemDaNovaTentativa)
+	const [aindaPendente, setAindaPendente] = useState<string | undefined>()
+	const avisar = useAvisar()
 
 	const leitura = useLeitura<LeadsLidos>(
 		caminhoComFiltros('/hub/corretor/leads', { estado: aba === 'TODOS' ? null : aba }),
@@ -84,12 +96,13 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				id: l.id,
 				nome: l.cliente,
 				cpf: l.cpf,
-				// O domínio não guarda o motivo do bloqueio; ver a lacuna na spec.
-				motivo: l.motivoDoBloqueio ?? '—',
+				// O motivo que o domínio sabe é o da consulta de crédito (task 18); sem ele, travessão.
+				motivo: l.motivoDoBloqueio ?? (l.creditoPendente ? 'Consulta de crédito pendente' : '—'),
 				espera: duracaoDesde(l.esperandoDesdeEm, agora),
 				estado: l.estado,
 				podeLiberar: l.podeLiberar,
 				contato: rotuloDoContato(l.estado, l.proximoContato),
+				creditoPendente: l.creditoPendente,
 			})) ?? []
 
 	if (!dados)
@@ -135,6 +148,21 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		})
 	}
 
+	const tentarDeNovo = async (id: string) => {
+		setAindaPendente(undefined)
+		let credito: 'LIBERADO' | 'BLOQUEADO' | 'PENDENTE' = 'PENDENTE'
+		const ok = await novaTentativa.executar(id, async () => {
+			;({ credito } = await chamarApi<{ credito: typeof credito }>(`/leads/${id}/credito`, {
+				metodo: 'POST',
+			}))
+			await leitura.recarregar()
+		})
+		if (!ok) return
+		const aviso = avisoDaNovaTentativa(credito)
+		if (aviso) avisar(aviso)
+		else setAindaPendente(CONSULTA_AINDA_PENDENTE)
+	}
+
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsDoCorretor
@@ -149,6 +177,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				aoLiberar={setLiberando}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}
+				aoTentarDeNovo={tentarDeNovo}
+				tentandoDeNovo={novaTentativa.ocupada}
 				liberacao={
 					escolhido && {
 						lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
@@ -164,7 +194,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 					}
 				}
 			/>
-			<ErroFlutuante texto={contato.erro} />
+			<ErroFlutuante texto={contato.erro ?? novaTentativa.erro ?? aindaPendente} />
 		</EsmaeceAoRecarregar>
 	)
 }

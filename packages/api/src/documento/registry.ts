@@ -8,10 +8,12 @@ import {
 	DrizzleAcessoDocumentoRepository,
 	DrizzleDocumentoRepository,
 	DrizzleEventoDocumentoRepository,
+	DrizzleTrilhaDosDocumentos,
 	EventoDocumentoRepository,
 	MockAcessoDocumentoRepository,
 	MockDocumentoRepository,
 	MockEventoDocumentoRepository,
+	TrilhaDosDocumentos,
 } from './repositories'
 import {
 	AprovarDocumento,
@@ -20,6 +22,7 @@ import {
 	ConfirmarDocumentoDoOnboarding,
 	DevolverDocumento,
 	EnviarDocumentoDoOnboarding,
+	HistoricoDosDocumentos,
 	IniciarAnexo,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
@@ -36,6 +39,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: ConfirmarAnexo, instance: ConfirmarAnexo },
 	{ token: DevolverDocumento, instance: DevolverDocumento },
 	{ token: EnviarDocumentoDoOnboarding, instance: EnviarDocumentoDoOnboarding },
+	{ token: HistoricoDosDocumentos, instance: HistoricoDosDocumentos },
 	{ token: IniciarAnexo, instance: IniciarAnexo },
 	{ token: ListarDevolvidosDoCorretor, instance: ListarDevolvidosDoCorretor },
 	{ token: ListarDocumentosDoCliente, instance: ListarDocumentosDoCliente },
@@ -65,6 +69,8 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: EventoDocumentoRepository, instance: MockEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: MockAcessoDocumentoRepository },
 		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
+		// Leitura da auditoria, que só existe no Postgres: Drizzle nos três modos, como `LeiturasDoHub`.
+		{ token: TrilhaDosDocumentos, instance: DrizzleTrilhaDosDocumentos },
 		...usecases,
 	],
 	integration: [
@@ -72,6 +78,8 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
 		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
+		// Leitura da auditoria, que só existe no Postgres: Drizzle nos três modos, como `LeiturasDoHub`.
+		{ token: TrilhaDosDocumentos, instance: DrizzleTrilhaDosDocumentos },
 		...usecases,
 	],
 	real: [
@@ -79,6 +87,8 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
 		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
+		// Leitura da auditoria, que só existe no Postgres: Drizzle nos três modos, como `LeiturasDoHub`.
+		{ token: TrilhaDosDocumentos, instance: DrizzleTrilhaDosDocumentos },
 		...usecases,
 	],
 }

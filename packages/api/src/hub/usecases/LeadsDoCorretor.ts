@@ -23,11 +23,12 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			clienteId: z.string(),
 			cliente: z.string(),
 			cpf: z.string(),
-			motivoDoBloqueio: z.null(),
+			motivoDoBloqueio: z.string().nullable(),
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR),
 			podeLiberar: z.boolean(),
 			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
+			creditoPendente: z.boolean(),
 		}),
 	),
 })

@@ -12,17 +12,25 @@ import { mensagemDaAcao } from './falhas'
 
 /**
  * O "Novo lead" da B01 (task 18): o `POST /leads/cadastro` cria o cliente do Hub e o lead dele, na
- * carteira de quem cadastra. Nome, CPF e telefone são obrigatórios; o e-mail, não. Sem consulta de
- * crédito nem consentimento: o lead é quem ainda não autorizou nada (a B14 é que consulta).
+ * carteira de quem cadastra. Nome, CPF e telefone são obrigatórios; o e-mail, não. A autorização da
+ * consulta de crédito é obrigatória (decisão de 30/09): com o bureau, o cadastro analisa o crédito
+ * sozinho, depois de gravar.
  */
 export interface ValoresDoLead {
 	nome: string
 	cpf: string
 	telefone: string
 	email: string
+	/** "O cliente autorizou a consulta de crédito." */
+	consentimento: boolean
 }
 
 export type CampoDoLead = keyof ValoresDoLead
+/** Os campos digitados; a autorização é a caixa. */
+export type CampoDeTextoDoLead = Exclude<CampoDoLead, 'consentimento'>
+
+/** O que a análise automática deu (`credito` do `POST /leads/cadastro`); `null` é o bureau desligado. */
+export type CreditoDoLead = 'LIBERADO' | 'BLOQUEADO' | 'PENDENTE' | null
 
 /** As mensagens de cada campo, as mesmas da B14 (`cadastroDeCliente.ts`), antes de enviar. */
 export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, string>> {
@@ -31,6 +39,7 @@ export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, strin
 		cpf: erroDoCpf(v.cpf)?.mensagem,
 		telefone: erroDoTelefone(v.telefone)?.mensagem,
 		email: v.email.trim() ? erroDoEmail(v.email)?.mensagem : undefined,
+		consentimento: v.consentimento ? undefined : 'Confirme que o cliente autorizou a consulta de crédito.',
 	}
 	const erros: Partial<Record<CampoDoLead, string>> = {}
 	for (const campo of Object.keys(porCampo) as CampoDoLead[]) {
@@ -48,6 +57,7 @@ export function corpoDoLead(v: ValoresDoLead) {
 		cpf: somenteDigitos(v.cpf),
 		telefone: somenteDigitos(v.telefone),
 		...(email ? { email } : {}),
+		consentimento: true as const,
 	}
 }
 
@@ -81,11 +91,50 @@ export function mensagemDoCadastroDeLead(erro: unknown): string {
 }
 
 /**
- * O aviso verde depois do cadastro: o do corretor está em Meus leads (B02). O do Dono foi para o corretor
- * com menos clientes, e o aviso diz isso como a B14 diz do cliente (sem o nome: a API não o devolve).
+ * O aviso verde depois do cadastro, com o que a análise de crédito deu. O do Dono diz para onde o lead
+ * foi, como a B14 diz do cliente (sem o nome do corretor: a API não o devolve).
  */
-export function avisoDoLeadCadastrado(nome: string, doDono = false): string {
-	return doDono
-		? `Lead de ${nome.trim()} cadastrado e já na carteira do corretor com menos clientes.`
-		: `Lead de ${nome.trim()} cadastrado. Ele está em Meus leads.`
+export function avisoDoLeadCadastrado(nome: string, doDono: boolean, credito: CreditoDoLead): string {
+	const lead = `Lead de ${nome.trim()} cadastrado`
+	const onde = doDono ? ' na carteira do corretor com menos clientes' : ''
+	switch (credito) {
+		case 'LIBERADO':
+			return `${lead}${onde}, com o crédito aprovado${doDono ? '.' : ': já pode negociar.'}`
+		case 'BLOQUEADO':
+			return `${lead}${onde}, com o crédito reprovado${doDono ? '.' : '. Ele está em Meus leads.'}`
+		case 'PENDENTE':
+			return doDono
+				? `${lead}${onde}. A análise de crédito não respondeu: o corretor tenta de novo.`
+				: `${lead}. A análise de crédito não respondeu: tente de novo em Meus leads.`
+		default:
+			return doDono
+				? `${lead} e já na carteira do corretor com menos clientes.`
+				: `${lead}. Ele está em Meus leads.`
+	}
+}
+
+/** O aviso verde do "Tentar de novo" da B02; pendente de novo não é sucesso (`null`: vira erro). */
+export function avisoDaNovaTentativa(credito: Exclude<CreditoDoLead, null>): string | null {
+	if (credito === 'LIBERADO') return 'Crédito aprovado: o lead foi liberado.'
+	if (credito === 'BLOQUEADO') return 'Crédito reprovado: o lead segue na fila.'
+	return null
+}
+
+/**
+ * A consulta segue sem resposta: a rotina tenta sozinha, e o bureau só é chamado de novo depois do
+ * intervalo entre tentativas (1 hora, `credito/regras.ts` da API).
+ */
+export const CONSULTA_AINDA_PENDENTE =
+	'A consulta ainda não respondeu. O Hub tenta de novo sozinho, e a próxima tentativa manual sai em até 1 hora.'
+
+/** As recusas do `POST /leads/:id/credito`. */
+export function mensagemDaNovaTentativa(erro: unknown): string {
+	return mensagemDaAcao(erro, e => {
+		const codigo = e instanceof ErroDaApi ? e.codigo : null
+		if (codigo === 'CONSULTA_NAO_PENDENTE') return 'A consulta deste lead já respondeu. Atualize a página.'
+		if (codigo === 'BUREAU_NAO_CONFIGURADO')
+			return 'A consulta de crédito não está ligada. Libere o lead com o motivo.'
+		if (codigo === 'LEAD_NAO_ENCONTRADO') return 'Este lead não está mais na sua fila. Atualize a página.'
+		return 'Não foi possível tentar a consulta agora. Tente de novo.'
+	})
 }

@@ -13,7 +13,7 @@ import { AREAS_DO_DONO } from '../../Navbar'
  * recusa do mesmo jeito; isto só evita pintar uma tela que vai responder 403.
  *
  * Para o Dono, põe o menu dele em `AreasDoPapel`: as telas do admin que ele abre desenham o menu do
- * admin, com Leads, Negociações e Financiamentos, que ele não abre.
+ * admin, com Negociações e Financiamentos, que ele não abre.
  */
 export function ExigePapel({
 	papeis,

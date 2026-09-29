@@ -253,6 +253,7 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/(corretor|correspondente|dono)\/visao-geral(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
 	/^\/hub\/admin\/financiamentos(\?.*)?$/,
+	/^\/hub\/dono\/leads(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/negociacoes\/[^/?]+$/,
 	/^\/hub\/admin\/clientes\/[^/?]+$/,
 	/^\/hub\/correspondente\/processos\/[^/?]+$/,

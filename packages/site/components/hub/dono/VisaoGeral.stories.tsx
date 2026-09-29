@@ -152,7 +152,13 @@ export const NovoLead: StoryObj<typeof VisaoGeralDono> = {
 			<VisaoGeralDono {...args} />
 			<DialogoDeNovoLead
 				doDono
-				valores={{ nome: 'Marcos Vieira', cpf: '529.982.247-25', telefone: '(83) 9 9876-5432', email: '' }}
+				valores={{
+					nome: 'Marcos Vieira',
+					cpf: '529.982.247-25',
+					telefone: '(83) 9 9876-5432',
+					email: '',
+					consentimento: true,
+				}}
 				erros={{}}
 			/>
 		</>

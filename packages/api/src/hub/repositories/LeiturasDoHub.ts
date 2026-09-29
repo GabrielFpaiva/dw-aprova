@@ -470,8 +470,11 @@ export interface LeadDoCorretorLido {
 	cliente: string
 	/** Já mascarado: "•••.318.•••-••". */
 	cpf: string
-	/** Sem fonte no domínio — a mesma lacuna da A02; ver a spec. */
-	motivoDoBloqueio: null
+	/**
+	 * O motivo que o domínio sabe: a jornada bloqueada pela consulta de crédito ("Crédito reprovado na
+	 * consulta"). Nada do bureau vai para a tela (hub-sem-admin). Sem bloqueio, null.
+	 */
+	motivoDoBloqueio: string | null
 	/** Desde quando o lead espera este corretor. */
 	esperandoDesdeEm: Date
 	estado: EstadoNaFilaDoCorretor
@@ -483,6 +486,11 @@ export interface LeadDoCorretorLido {
 	 * desenha "Registrar" nessa linha; ver a lacuna na spec.
 	 */
 	proximoContato: EstadoNaFilaDoCorretor | null
+	/**
+	 * A consulta de crédito ficou sem resposta (a jornada segue em `CPF_INFORMADO`) e o lead está vivo:
+	 * a B02 mostra "Consulta pendente" com o "Tentar de novo" (task 18).
+	 */
+	creditoPendente: boolean
 }
 
 export interface LeadsDoCorretorLidos {
@@ -972,8 +980,57 @@ export interface VisaoGeralDoDonoLida {
 	pedidosDoTitular: PedidoNaFilaLido[]
 }
 
+/** O recorte da fila de leads do Dono (task 53): o corretor recorta tudo; estado e busca, só a lista. */
+export interface FiltroDosLeadsDoDono {
+	estado?: EstadoNaFila
+	corretorId?: string
+	busca?: string
+}
+
+/**
+ * A02 · Leads para recuperar, na visão do Dono (task 53): a fila da imobiliária inteira, só leitura.
+ * Os estados são os da A02 — o encerrado (`SEM_POSSIBILIDADE`) é do corretor, que o reabre na B02.
+ */
+export interface LeadsDoDonoLidos {
+	indicadores: {
+		naFila: number
+		/** Criados nos últimos 7 dias, entre os da fila. */
+		novosNaSemana: number
+		contatoPendente: number
+		/** Em `CONTATO_PENDENTE` há mais que o prazo da G05 (`lead_sem_contato_dias`). */
+		vencendoOPrazo: number
+		/** `RECUPERADO` com `liberado_em` no mês civil. */
+		recuperadosNoMes: number
+		/** % de `RECUPERADO` entre os que já passaram do contato. */
+		recuperadosSobreContatados: number
+	}
+	/** O prazo da G05 que a leitura usou, para a tela dizer "vencendo o prazo de N dias". */
+	prazoDeContatoDias: number
+	/** Sempre do recorte do corretor inteiro: a aba e a busca não a encolhem. */
+	contagem: Record<'TODOS' | EstadoNaFila, number>
+	/** As opções do filtro: os corretores ativos e os inativos que ainda têm lead na fila. */
+	corretores: { id: string; nome: string }[]
+	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Até 50. */
+	leads: {
+		id: string
+		clienteId: string
+		cliente: string
+		/** Já mascarado: "•••.318.•••-••". */
+		cpf: string
+		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem. */
+		corretor: string | null
+		/** Sem fonte no domínio — a mesma lacuna da A02 e da B02. */
+		motivoDoBloqueio: null
+		/** Desde a última mudança de estado, como na B02. */
+		esperandoDesdeEm: Date
+		estado: EstadoNaFila
+		vencendoOPrazo: boolean
+	}[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
+	abstract leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
 	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */

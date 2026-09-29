@@ -1,9 +1,12 @@
 import {
 	ClockFading,
+	Download,
+	Eye,
 	FileCheck,
 	FileClock,
 	FileText,
 	FileX,
+	Info,
 	Lock,
 	type LucideIcon,
 	Paperclip,
@@ -12,7 +15,7 @@ import {
 	Wallet,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { rotaDaPendencia } from '@/lib/hub/pendencias'
+import type { EventoDoHistorico, GrupoDoHistorico } from '@/lib/hub/historicoDosDocumentos'
 import { AvisoFlutuante, ErroFlutuante } from '../AvisoFlutuante'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -21,6 +24,7 @@ import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
 import { Dialogo } from '../Dialogo'
+import { Historico } from '../Historico'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
@@ -127,6 +131,22 @@ export interface DocumentosDoClienteProps {
 	 * de prazo, que são do corretor. Abrir o documento fica: é leitura.
 	 */
 	somenteLeitura?: boolean
+	/**
+	 * O "Ver histórico" (task 14): aberto, o painel troca a lista pela linha do tempo dos documentos
+	 * (`montarHistoricoDosDocumentos`), como a B05 alterna ativos e encerrados. `grupos` nulo enquanto
+	 * a leitura não chega. Sem a prop, o painel não oferece o histórico.
+	 */
+	historico?: {
+		aberto: boolean
+		grupos: GrupoDoHistorico[] | null
+		erro?: string
+		/**
+		 * Quantos documentos do cliente estão fora do alcance de quem lê (negociação encerrada com o
+		 * prazo vencido, ou de outro corretor): a B09 lista essas linhas, o histórico não conta nada deles.
+		 */
+		foraDoAlcance?: number
+		aoAlternar: () => void
+	}
 }
 
 const SUBTITULO_DO_DONO = 'O que o cliente mandou no app e o corretor anexou · quem anexa é o corretor'
@@ -205,13 +225,24 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 	)
 }
 
-/** O checklist: uma linha por vaga da leva, com a ação da linha. */
+/** O checklist: uma linha por vaga da leva, com a ação da linha. Ou, aberto, o histórico. */
 function ListaDeDocumentos(props: DocumentosDoClienteProps) {
+	const historico = props.historico
+	if (historico?.aberto)
+		return (
+			<Painel
+				titulo="Histórico dos documentos"
+				subtitulo="Quem anexou, revisou e abriu cada documento, e quando"
+				acao={{ rotulo: 'Ver documentos', aoClicar: historico.aoAlternar }}
+			>
+				<HistoricoDosDocumentos {...historico} />
+			</Painel>
+		)
 	return (
 		<Painel
 			titulo="Documentos do processo"
 			subtitulo={props.resumo}
-			acao={{ rotulo: 'Ver histórico', href: rotaDaPendencia('historico-de-documentos') }}
+			acao={historico ? { rotulo: 'Ver histórico', aoClicar: historico.aoAlternar } : undefined}
 		>
 			<div className="dwhub-lista">
 				{props.documentos.map(doc => {
@@ -290,6 +321,58 @@ function PainelDaRenda(props: {
 }
 
 const semAviso = () => {}
+
+/** Abrir e baixar ganham a marca deles; o resto fica com a do tom (`Historico`). */
+const MARCA_DO_EVENTO: Partial<Record<EventoDoHistorico, LucideIcon>> = { ABERTO: Eye, BAIXADO: Download }
+
+/** Um bloco por vaga, com o nome do tipo e a linha do tempo dela (A16 · Histórico). */
+function HistoricoDosDocumentos(props: {
+	grupos: GrupoDoHistorico[] | null
+	erro?: string
+	foraDoAlcance?: number
+}) {
+	if (props.erro)
+		return (
+			<p className="dwhub-vazio" role="alert">
+				{props.erro}
+			</p>
+		)
+	if (!props.grupos)
+		return (
+			<p className="dwhub-vazio" aria-busy="true">
+				Carregando o histórico…
+			</p>
+		)
+	/**
+	 * A B09 lista os documentos fora do alcance ("Pedir acesso ao Dono", "de outra negociação"), e o
+	 * histórico não conta nada deles: sem dizer, o vazio afirmava "nenhum documento" e os grupos deles
+	 * sumiam calados (revisar-pr da #150).
+	 */
+	const foraDoAlcance = (props.foraDoAlcance ?? 0) > 0
+	if (props.grupos.length === 0)
+		return (
+			<p className="dwhub-vazio">
+				{foraDoAlcance
+					? 'Os documentos deste cliente são de negociação encerrada ou de outro corretor, e não aparecem no histórico.'
+					: 'Nenhum documento anexado ou revisado ainda.'}
+			</p>
+		)
+	return (
+		<div className="dwhub-lista">
+			{foraDoAlcance ? (
+				<Nota icone={Info}>
+					Documentos de negociação encerrada ou de outro corretor não aparecem no histórico.
+				</Nota>
+			) : null}
+			{props.grupos.map(grupo => (
+				<section key={grupo.chave} className="dwhub-historico-documento" aria-label={grupo.nome}>
+					<h3>{grupo.nome}</h3>
+					<Historico itens={grupo.itens.map(item => ({ ...item, icone: MARCA_DO_EVENTO[item.evento] }))} />
+				</section>
+			))}
+		</div>
+	)
+}
 
 /**
  * O formulário de anexo em modal (spec `2026-09-28-b09-anexar-em-modal-design.md`): o mesmo corpo do

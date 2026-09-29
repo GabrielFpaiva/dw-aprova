@@ -29,6 +29,8 @@ const toEntity = (row: Row): Documento =>
 		revisadoEm: row.revisadoEm,
 		motivoDevolucao: row.motivoDevolucao,
 		enviadoEm: row.enviadoEm,
+		// o estado é final: o último `save` foi o do abandono, e ele grava `updated_at` com `new Date()`
+		abandonadoEm: row.situacao === SituacaoDocumento.ABANDONADO ? row.updatedAt : null,
 	})
 
 /**

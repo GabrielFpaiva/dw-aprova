@@ -102,7 +102,13 @@ export const ComMovimento: StoryObj<typeof VisaoGeralCorretor> = {
 	parameters: { movimento: true },
 }
 
-const LEAD = { nome: 'Marcos Vieira', cpf: '529.982.247-25', telefone: '(83) 9 9876-5432', email: '' }
+const LEAD = {
+	nome: 'Marcos Vieira',
+	cpf: '529.982.247-25',
+	telefone: '(83) 9 9876-5432',
+	email: '',
+	consentimento: true,
+}
 
 /**
  * O diálogo do "Novo lead" (task 18) sobre a B01. Sem nó no pen: o pen desenha só o botão da navbar,
@@ -133,12 +139,19 @@ export const NovoLeadInvalido = {
 		<>
 			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
 			<DialogoDeNovoLead
-				valores={{ nome: '', cpf: '529.982.247-2', telefone: '9876-5432', email: 'marcos@gmail' }}
+				valores={{
+					nome: '',
+					cpf: '529.982.247-2',
+					telefone: '9876-5432',
+					email: 'marcos@gmail',
+					consentimento: false,
+				}}
 				erros={{
 					nome: 'Informe o nome completo.',
 					cpf: 'CPF incompleto. Confira os 11 dígitos.',
 					telefone: 'Telefone incompleto. Inclua o DDD.',
 					email: 'Falta o domínio depois do @.',
+					consentimento: 'Confirme que o cliente autorizou a consulta de crédito.',
 				}}
 			/>
 		</>

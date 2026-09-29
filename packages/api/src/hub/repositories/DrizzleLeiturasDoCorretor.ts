@@ -1,4 +1,5 @@
 import { TipoRenda } from '@cliente/enums'
+import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
@@ -295,6 +296,25 @@ const PROXIMO_CONTATO: Record<EstadoNaFilaDoCorretor, EstadoNaFilaDoCorretor | n
 }
 
 /**
+ * Liberar e "Tentar de novo" (task 18). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a
+ * fila antes. Com a consulta sem resposta (`CPF_INFORMADO`), a liberação espera: o `LiberarContinuacao`
+ * só aceita quando a consulta esgotou o teto, e aí o "Tentar de novo" é que não serve (o bureau não é
+ * chamado de novo).
+ */
+function acoesDoLead(
+	estado: EstadoNaFilaDoCorretor,
+	jornada: string | null,
+	esgotada: boolean,
+): { podeLiberar: boolean; creditoPendente: boolean } {
+	const vivo = estado !== 'SEM_POSSIBILIDADE' && estado !== 'RECUPERADO'
+	const pendente = jornada === 'CPF_INFORMADO'
+	return {
+		podeLiberar: vivo && (!pendente || esgotada),
+		creditoPendente: vivo && pendente && !esgotada,
+	}
+}
+
+/**
  * B02 · Meus leads. Mesma régua da A02 — quem já tem negociação viva não está "para recuperar" —
  * recortada na carteira, e com `SEM_POSSIBILIDADE` à vista, porque quem reabre o lead é o corretor.
  *
@@ -321,9 +341,17 @@ export async function leadsDoCorretor(
 		cpf: string | null
 		esperando_desde_em: string
 		estado: EstadoNaFilaDoCorretor
+		jornada: string | null
+		consulta_esgotada: boolean
 	}>(sql`
-		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado
+		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado,
+			j.estado as jornada,
+			exists (
+				select 1 from consulta_serasa s
+				where s.cpf = c.cpf and s.resultado = 'FALHOU' and s.tentativas >= ${TETO_DE_TENTATIVAS}
+			) as consulta_esgotada
 		from lead l join cliente c on c.id = l.cliente_id
+		left join jornada j on j.cliente_id = l.cliente_id
 		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
 		order by l.updated_at asc
 	`)
@@ -352,11 +380,10 @@ export async function leadsDoCorretor(
 			clienteId: linha.cliente_id,
 			cliente: linha.cliente ?? 'Cliente sem nome',
 			cpf: mascararCpf(linha.cpf ?? ''),
-			motivoDoBloqueio: null,
+			motivoDoBloqueio: linha.jornada === 'BLOQUEADO_CORRETOR' ? 'Crédito reprovado na consulta' : null,
 			esperandoDesdeEm: data(linha.esperando_desde_em) as Date,
 			estado: linha.estado,
-			// `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` precisa voltar para a fila antes.
-			podeLiberar: linha.estado !== 'SEM_POSSIBILIDADE' && linha.estado !== 'RECUPERADO',
+			...acoesDoLead(linha.estado, linha.jornada, linha.consulta_esgotada),
 			proximoContato: PROXIMO_CONTATO[linha.estado],
 		})),
 	}

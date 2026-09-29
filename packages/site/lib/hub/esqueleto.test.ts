@@ -80,7 +80,7 @@ describe('hub · a forma do esqueleto de cada tela', () => {
 	})
 
 	it('as listas do Dono com indicadores têm os 3 da tela', () => {
-		for (const tela of ['A07', 'A09', 'A11', 'A15'] as const)
+		for (const tela of ['A02', 'A07', 'A09', 'A11', 'A15'] as const)
 			expect(ESQUELETO_DA_TELA[tela].indicadores).toBe(3)
 	})
 })
