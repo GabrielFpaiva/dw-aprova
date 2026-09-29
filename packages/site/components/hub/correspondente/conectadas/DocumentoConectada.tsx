@@ -42,7 +42,9 @@ function salvarNoComputador(arquivo: Blob, nome: string) {
 	link.href = url
 	link.download = nome
 	link.click()
-	URL.revokeObjectURL(url)
+	// O Safari começa o download depois do clique: revogar na hora cancela o arquivo. O mesmo prazo
+	// do PDF da simulação na B08.
+	setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 /**
