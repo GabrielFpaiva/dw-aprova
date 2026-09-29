@@ -47,6 +47,20 @@ describe('proximoPasso', () => {
 		expect(passo).toEqual({ tipo: 'ANEXAR_DOCUMENTOS', faltam: ['COMPROVANTE_RENDA'] })
 	})
 
+	/**
+	 * Teste de 28/09: a simulação chegou antes dos contracheques e o card só pedia documento — o
+	 * corretor não sabia que ela existia.
+	 */
+	it('simulação pronta com documento faltando, anexar avisando que a simulação chegou', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'SIMULACAO', inconformidade: null },
+			documentacaoQueFalta: ['CONTRACHEQUE'],
+		})
+		expect(passo).toEqual({ tipo: 'ANEXAR_DOCUMENTOS', faltam: ['CONTRACHEQUE'], simulacaoPronta: true })
+	})
+
 	it('simulação pronta, registrar o aceite do cliente', () => {
 		const passo = proximoPasso({
 			...base,

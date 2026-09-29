@@ -156,12 +156,16 @@ export function ClienteConectada({
 							}
 						: {}),
 				})
-			case 'ANEXAR_DOCUMENTOS':
+			case 'ANEXAR_DOCUMENTOS': {
+				const faltam = passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')
 				return com({
-					titulo: 'Anexar documentos',
-					detalhe: `Faltam: ${passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')}.`,
+					titulo: passo.simulacaoPronta ? 'Simulação pronta' : 'Anexar documentos',
+					detalhe: passo.simulacaoPronta
+						? `A simulação chegou e está na aba Financiamento. Para o cliente aceitar, falta anexar: ${faltam}.`
+						: `Faltam: ${faltam}.`,
 					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
 				})
+			}
 			case 'SINALIZAR':
 				return com({
 					titulo: 'Enviar ao correspondente',
@@ -225,10 +229,11 @@ export function ClienteConectada({
 					aoAtenderAnexo={() => setPedirAnexo(false)}
 				/>
 			)
-		if (doCorretor && aba === 'NEGOCIACAO')
+		if (doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))
 			return negociacaoId ? (
 				<NegociacaoDoCorretorConectada
 					embutido
+					soFinanciamento={aba === 'FINANCIAMENTO'}
 					iniciais={iniciais}
 					id={negociacaoId}
 					aoAnexarDocumentos={anexarDocumentos}
