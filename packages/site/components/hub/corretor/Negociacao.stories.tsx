@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { AvisoFlutuante } from '../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../etapas'
 import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
+import { DialogoDeEntrega } from './DialogoDeEntrega'
 import { NegociacaoDoCorretor } from './Negociacao'
 
 const meta: Meta<typeof NegociacaoDoCorretor> = {
@@ -240,5 +242,93 @@ export const NaVisaoDoDono: StoryObj<typeof NegociacaoDoCorretor> = {
 			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
+	},
+}
+
+/** Os passos da jornada com o contrato assinado: a entrega é o que falta. */
+const PASSOS_NO_CONTRATO = (Padrao.args?.passos ?? []).map(p =>
+	p.titulo === 'Financiamento em andamento'
+		? { ...p, detalhe: 'com Rodrigo Caldas de 23/08 a 20/09', estado: 'feito' as const }
+		: p.titulo === 'Contrato assinado'
+			? { ...p, detalhe: '20/09', estado: 'atual' as const }
+			: p,
+)
+
+/**
+ * Contrato assinado, como a API devolve depois de registrá-lo: o processo encerrou e o painel diz
+ * onde a negociação está. O "Atualizar etapa" da navbar abre a confirmação da entrega (task 12).
+ */
+const NO_CONTRATO: StoryObj<typeof NegociacaoDoCorretor>['args'] = {
+	...ContratoAssinado.args,
+	acoes: {
+		trocar: 'oculto',
+		cancelar: 'oculto',
+		avisarDesistencia: true,
+		sinalizarDocumentacao: 'oculto',
+		aceitarSimulacao: false,
+		registrarContrato: false,
+		registrarEntrega: true,
+	},
+	passos: PASSOS_NO_CONTRATO,
+	financiamento: null,
+	semProcesso: 'Contrato assinado.',
+	pendencia: null,
+	aoAtualizarEtapa: () => {},
+}
+
+/** Task 12 do backlog · Confirmar entrega do imóvel, sobre a B08 em contrato assinado. Sem nó no pen. */
+export const ConfirmandoEntrega: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: { ...NO_CONTRATO, dialogo: <DialogoDeEntrega subtitulo={SUBTITULO} /> },
+}
+
+/** O clique no ar: o botão gira, Cancelar e Esc esperam o fim. */
+export const RegistrandoEntrega: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: { ...NO_CONTRATO, dialogo: <DialogoDeEntrega subtitulo={SUBTITULO} registrando /> },
+}
+
+/** O erro da API fica no diálogo, que não fecha. */
+export const EntregaComErro: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...NO_CONTRATO,
+		dialogo: (
+			<DialogoDeEntrega
+				subtitulo={SUBTITULO}
+				erro="A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono."
+			/>
+		),
+	},
+}
+
+/** Na aba Negociação do cliente (B16), sem navbar: a entrega vira botão na barra da aba. */
+export const ContratoAssinadoNoCliente: StoryObj<typeof NegociacaoDoCorretor> = {
+	name: 'B16 · Aba Negociação em contrato assinado',
+	args: { ...NO_CONTRATO, embutido: true },
+}
+
+/** Depois da entrega: o estado final, sem ação que escreva, e o aviso verde da confirmação. */
+export const ImovelEntregue: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...NO_CONTRATO,
+		etapa: rotuloNoCabecalho('ENTREGUE', SITUACAO_NEGOCIACAO.ENTREGUE),
+		acoes: {
+			trocar: 'oculto',
+			cancelar: 'oculto',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
+			registrarContrato: false,
+			registrarEntrega: false,
+		},
+		passos: PASSOS_NO_CONTRATO.map(p =>
+			p.titulo === 'Contrato assinado'
+				? { ...p, estado: 'feito' as const }
+				: p.titulo === 'Imóvel entregue'
+					? { ...p, detalhe: '29/09', estado: 'feito' as const }
+					: p,
+		),
+		semProcesso: 'Imóvel entregue.',
+		aoAtualizarEtapa: undefined,
+		dicaDaEtapa: 'O imóvel já foi entregue',
+		aviso: <AvisoFlutuante texto="Entrega registrada. A negociação foi concluída." aoSumir={() => {}} />,
 	},
 }
