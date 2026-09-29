@@ -43,7 +43,15 @@ export const EventoDoHistoricoSchema = z.object({
 	finalidade: z.enum(FinalidadeDownload).nullable(),
 })
 
-export const HistoricoDosDocumentosOutputSchema = z.object({ eventos: z.array(EventoDoHistoricoSchema) })
+export const HistoricoDosDocumentosOutputSchema = z.object({
+	eventos: z.array(EventoDoHistoricoSchema),
+	/**
+	 * Quantos documentos do cliente ficaram de fora por estarem fora do alcance de quem lê (negociação
+	 * de outro corretor, ou com o prazo de acesso vencido). A B09 lista essas linhas, e o histórico
+	 * sem eles não pode dizer "nenhum documento" (revisar-pr da #150). Para o Dono, zero.
+	 */
+	foraDoAlcance: z.number(),
+})
 
 /**
  * A linha do tempo dos documentos do cliente na B09 (task 14): por documento, anexado, enviado no
@@ -109,11 +117,6 @@ export class HistoricoDosDocumentos extends Handler<
 		)
 
 		const linhas = await this.trilha.linhas(cliente.id.value, [...porId.keys()], ctx.tx)
-		/** O documento não grava quando foi abandonado: a data é a do evento na trilha. */
-		const abandonoEm = new Map<string, number>()
-		for (const linha of linhas)
-			if (eventoDoHistorico(linha) === EventoDoHistorico.ABANDONADO && !abandonoEm.has(linha.documentoId))
-				abandonoEm.set(linha.documentoId, linha.em.getTime())
 		const vagas = vagasDoHistorico(
 			[...porId.values()].map(d => ({
 				id: d.id.value,
@@ -122,8 +125,9 @@ export class HistoricoDosDocumentos extends Handler<
 				situacao: d.situacao,
 				criadoEm: d.enviadoEm.getTime(),
 				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,
-				abandonadoEm:
-					d.situacao === SituacaoDocumento.ABANDONADO ? (abandonoEm.get(d.id.value) ?? null) : null,
+				// do documento, no relógio da aplicação como `criadoEm` — e não o `em` da trilha, que é o
+				// `defaultNow()` do banco, outro relógio (revisar-pr da #150)
+				abandonadoEm: d.abandonadoEm?.getTime() ?? null,
 			})),
 		)
 
@@ -157,6 +161,6 @@ export class HistoricoDosDocumentos extends Handler<
 						: null,
 			})
 		}
-		return { eventos }
+		return { eventos, foraDoAlcance: todos.length - porId.size }
 	}
 }

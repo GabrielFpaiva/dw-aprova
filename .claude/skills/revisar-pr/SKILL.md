@@ -372,6 +372,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
   fala com o Gabriel. *#131, C02.*
 
+- **Relógio do banco vs relógio da aplicação no pareamento.** `defaultNow()` (o `em` de
+  `evento_auditoria`, o `created_at` sem valor) é o relógio do Postgres, e na transação é a hora do
+  começo dela; `new Date()` é o da aplicação. Pareamento que compara instantes (devolvido antes do
+  reenvio, abandonado antes do anexo novo) lê os dois lados do mesmo relógio: o `save` do documento
+  grava `created_at`, `revisado_em` e `updated_at` com `new Date()` justamente para isso. Prove com
+  `setSystemTime` deslocando a aplicação. *#150, `vagasDoHistorico` com o `em` da trilha.*
 - **Papel de hoje classificando evento antigo.** O papel muda (`EditarPermissoes`), e o evento de
   auditoria guarda o da época em `autor_papel` (e o `acesso_negado` também). Decisão sobre o passado
   (esse acesso foi de corretor?) lê o papel do evento, nunca o `usuario.papel` do join; o de hoje é só

@@ -6,6 +6,7 @@ import {
 	FileClock,
 	FileText,
 	FileX,
+	Info,
 	Lock,
 	type LucideIcon,
 	Paperclip,
@@ -139,6 +140,11 @@ export interface DocumentosDoClienteProps {
 		aberto: boolean
 		grupos: GrupoDoHistorico[] | null
 		erro?: string
+		/**
+		 * Quantos documentos do cliente estão fora do alcance de quem lê (negociação encerrada com o
+		 * prazo vencido, ou de outro corretor): a B09 lista essas linhas, o histórico não conta nada deles.
+		 */
+		foraDoAlcance?: number
 		aoAlternar: () => void
 	}
 }
@@ -320,7 +326,11 @@ const semAviso = () => {}
 const MARCA_DO_EVENTO: Partial<Record<EventoDoHistorico, LucideIcon>> = { ABERTO: Eye, BAIXADO: Download }
 
 /** Um bloco por vaga, com o nome do tipo e a linha do tempo dela (A16 · Histórico). */
-function HistoricoDosDocumentos(props: { grupos: GrupoDoHistorico[] | null; erro?: string }) {
+function HistoricoDosDocumentos(props: {
+	grupos: GrupoDoHistorico[] | null
+	erro?: string
+	foraDoAlcance?: number
+}) {
 	if (props.erro)
 		return (
 			<p className="dwhub-vazio" role="alert">
@@ -333,10 +343,27 @@ function HistoricoDosDocumentos(props: { grupos: GrupoDoHistorico[] | null; erro
 				Carregando o histórico…
 			</p>
 		)
+	/**
+	 * A B09 lista os documentos fora do alcance ("Pedir acesso ao Dono", "de outra negociação"), e o
+	 * histórico não conta nada deles: sem dizer, o vazio afirmava "nenhum documento" e os grupos deles
+	 * sumiam calados (revisar-pr da #150).
+	 */
+	const foraDoAlcance = (props.foraDoAlcance ?? 0) > 0
 	if (props.grupos.length === 0)
-		return <p className="dwhub-vazio">Nenhum documento anexado ou revisado ainda.</p>
+		return (
+			<p className="dwhub-vazio">
+				{foraDoAlcance
+					? 'Os documentos deste cliente são de negociação encerrada ou de outro corretor, e não aparecem no histórico.'
+					: 'Nenhum documento anexado ou revisado ainda.'}
+			</p>
+		)
 	return (
 		<div className="dwhub-lista">
+			{foraDoAlcance ? (
+				<Nota icone={Info}>
+					Documentos de negociação encerrada ou de outro corretor não aparecem no histórico.
+				</Nota>
+			) : null}
 			{props.grupos.map(grupo => (
 				<section key={grupo.chave} className="dwhub-historico-documento" aria-label={grupo.nome}>
 					<h3>{grupo.nome}</h3>

@@ -21,6 +21,11 @@ export interface DocumentoProps {
 	revisadoEm: Date | null
 	motivoDevolucao: string | null
 	enviadoEm: Date
+	/**
+	 * Quando virou `ABANDONADO`: o `updated_at` da linha, que o `save` grava no relógio da aplicação e
+	 * que não muda mais (o estado é final). Nulo fora dele; opcional para quem restaura sem banco.
+	 */
+	abandonadoEm?: Date | null
 }
 
 export interface NovoDocumento {
@@ -74,6 +79,7 @@ export class Documento extends AggregateRoot {
 		private revisadoData: Date | null,
 		private motivo: string | null,
 		readonly enviadoEm: Date,
+		private abandonoData: Date | null = null,
 	) {
 		super(id)
 	}
@@ -145,6 +151,7 @@ export class Documento extends AggregateRoot {
 			props.revisadoEm,
 			props.motivoDevolucao,
 			props.enviadoEm,
+			props.situacao === SituacaoDocumento.ABANDONADO ? (props.abandonadoEm ?? null) : null,
 		)
 	}
 
@@ -187,6 +194,16 @@ export class Documento extends AggregateRoot {
 	 */
 	abandonar(): void {
 		this.transicionar(SituacaoDocumento.ABANDONADO)
+		this.abandonoData = new Date()
+	}
+
+	/**
+	 * Quando o envio foi abandonado, no relógio da aplicação — o mesmo de `enviadoEm` e de
+	 * `revisadoEm`, com que o pareamento das vagas compara (`vagasDoHistorico`). Nulo fora do abandono,
+	 * ou em linha que não o trouxe.
+	 */
+	get abandonadoEm(): Date | null {
+		return this.abandonoData
 	}
 
 	aprovar(revisorId: string): void {

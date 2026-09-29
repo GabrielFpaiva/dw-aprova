@@ -1,5 +1,5 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { EventoDoHistorico, FinalidadeDownload, TipoDocumento } from '@documento/enums'
@@ -277,9 +277,12 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			})
 		}
 
-		expect((await historico()).eventos).toEqual([])
+		// fora do alcance não é "nenhum documento": a resposta diz quantos ficaram de fora (revisar-pr da #150)
+		expect(await historico()).toEqual({ eventos: [], foraDoAlcance: 2 })
 		// o Dono vê tudo
-		expect((await historico(dono)).eventos).toHaveLength(2)
+		const doDono = await historico(dono)
+		expect(doDono.eventos).toHaveLength(2)
+		expect(doDono.foraDoAlcance).toBe(0)
 	})
 
 	it('o envio do app e o abandono pela rotina, sem nome de pessoa', async () => {
@@ -420,7 +423,14 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 	it('o contracheque em paralelo com um envio que só depois foi abandonado abre a sua vaga', async () => {
 		const em = (minuto: number) => new Date(`2026-08-20T12:${String(minuto).padStart(2, '0')}:00Z`)
 		const base = { clienteId, negociacaoId, tipo: 'CONTRACHEQUE' as const, origem: 'WHATSAPP' as const }
-		const preso = await criarDocumento({ ...base, situacao: 'ABANDONADO', tentativa: 1, enviadoEm: em(1) })
+		// abandonado no minuto 9 (`updated_at`, a hora do abandono), depois de o paralelo nascer
+		const preso = await criarDocumento({
+			...base,
+			situacao: 'ABANDONADO',
+			tentativa: 1,
+			enviadoEm: em(1),
+			updatedAt: em(9),
+		})
 		const paralelo = await criarDocumento({
 			...base,
 			situacao: 'AGUARDANDO_REVISAO',
@@ -454,5 +464,62 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			[paralelo.id, EventoDoHistorico.ANEXADO, paralelo.id],
 			[preso.id, EventoDoHistorico.ABANDONADO, preso.id],
 		])
+	})
+
+	describe('com o relógio da aplicação atrás do banco', () => {
+		afterEach(() => setSystemTime())
+
+		it('o abandono e o anexo novo na mesma transação do IniciarAnexo: o novo segue na vaga do abandonado (revisar-pr da #150)', async () => {
+			// a aplicação uma hora atrás do banco: `evento_auditoria.em` (defaultNow) fica no futuro dela.
+			// `setSystemTime` congela o relógio: cada passo anda um segundo, como o tempo andaria.
+			let agora = Date.now() - 60 * 60 * 1000
+			const passo = () => {
+				agora += 1_000
+				setSystemTime(new Date(agora))
+			}
+			const r = repos()
+			const iniciar = async (nomeArquivo: string) => {
+				passo()
+				const { documentoId } = await new IniciarAnexo(
+					r.documentos,
+					r.negociacoes,
+					r.clientes,
+					storage,
+				).execute(
+					{
+						negociacaoId,
+						tipo: TipoDocumento.CONTRACHEQUE,
+						nomeArquivo,
+						contentType: 'application/pdf',
+						tamanhoBytes: 1_000,
+					},
+					corretor,
+				)
+				return documentoId
+			}
+			const confirmar = async (id: string) => {
+				passo()
+				storage.enviados.set(`documento/${id}`, {
+					bytes: new Uint8Array(1_000),
+					contentType: 'application/pdf',
+				})
+				await new ConfirmarAnexo(r.documentos, r.negociacoes, r.clientes, storage, r.acessos).execute(
+					{ id },
+					corretor,
+				)
+			}
+			const primeiro = await iniciar('julho.pdf')
+			await confirmar(primeiro)
+			const preso = await iniciar('agosto.pdf')
+			// as vagas cheias com um envio preso: este abandona o preso e nasce na mesma transação
+			const novo = await iniciar('agosto-de-novo.pdf')
+			await confirmar(novo)
+
+			const { eventos } = await historico()
+
+			expect(new Set([primeiro, preso, novo]).size).toBe(3)
+			const vagaDe = Object.fromEntries(eventos.map(e => [e.documentoId, e.vaga]))
+			expect(vagaDe).toEqual({ [primeiro]: primeiro, [preso]: preso, [novo]: preso })
+		})
 	})
 })

@@ -84,4 +84,28 @@ describe('hub · B09, o histórico dos documentos', () => {
 			'Nenhum documento anexado ou revisado ainda.',
 		)
 	})
+
+	it('documentos fora do alcance: o vazio não diz "nenhum documento", e a nota avisa (revisar-pr da #150)', () => {
+		// negociação encerrada com o prazo vencido: a B09 lista a linha, o histórico não conta nada dela
+		const vazio = comHistorico({ aberto: true, grupos: [], foraDoAlcance: 2, aoAlternar: () => {} })
+		expect(vazio).not.toContain('Nenhum documento anexado ou revisado ainda.')
+		expect(vazio).toContain(
+			'Os documentos deste cliente são de negociação encerrada ou de outro corretor, e não aparecem no histórico.',
+		)
+
+		const html = renderToStaticMarkup(
+			<DocumentosDoCliente
+				{...(HistoricoAberto.args as Props)}
+				historico={{ ...(HistoricoAberto.args as Props).historico!, foraDoAlcance: 1 }}
+			/>,
+		)
+		expect(html).toContain(
+			'Documentos de negociação encerrada ou de outro corretor não aparecem no histórico.',
+		)
+		expect(html).toContain('>Contracheque 1<')
+		// sem nada de fora, sem nota
+		expect(renderToStaticMarkup(<DocumentosDoCliente {...(HistoricoAberto.args as Props)} />)).not.toContain(
+			'não aparecem no histórico',
+		)
+	})
 })

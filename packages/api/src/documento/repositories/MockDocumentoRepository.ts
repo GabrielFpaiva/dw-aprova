@@ -29,6 +29,7 @@ const copiar = (documento: Documento): Documento =>
 		revisadoEm: documento.revisadoEm,
 		motivoDevolucao: documento.motivoDevolucao,
 		enviadoEm: documento.enviadoEm,
+		abandonadoEm: documento.abandonadoEm,
 	})
 
 /** `null` é o onboarding, e é um valor de igualdade como outro qualquer aqui. */

@@ -151,6 +151,23 @@ export const HistoricoAberto: StoryObj<typeof DocumentosDoCliente> = {
 	},
 }
 
+/**
+ * O histórico com documentos fora do alcance (negociação encerrada com o prazo vencido): a nota avisa
+ * que eles não aparecem, em vez de os grupos sumirem calados (revisar-pr da #150).
+ */
+export const HistoricoComDocumentosForaDoAlcance: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'B09 · Histórico com documentos fora do alcance',
+	args: {
+		...Padrao.args,
+		historico: {
+			aberto: true,
+			grupos: montarHistoricoDosDocumentos(TRILHA, tipo => NOME_DA_STORY[tipo] ?? tipo),
+			foraDoAlcance: 2,
+			aoAlternar: () => {},
+		},
+	},
+}
+
 const TIPOS_PARA_ANEXAR = [
 	{ valor: 'COMPROVANTE_RESIDENCIA', rotulo: 'Comprovante de residência' },
 	{ valor: 'EXTRATO_BANCARIO', rotulo: 'Extrato bancário' },

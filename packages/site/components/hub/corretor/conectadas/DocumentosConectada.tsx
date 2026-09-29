@@ -246,7 +246,7 @@ export function DocumentosConectada({
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	/** O "Ver histórico" (task 14): a leitura só vai à API com o histórico aberto. */
 	const [historicoAberto, setHistoricoAberto] = useState(false)
-	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[] }>(
+	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[]; foraDoAlcance: number }>(
 		historicoAberto ? `/clientes/${clienteId}/documentos/historico` : null,
 	)
 	/**
@@ -531,6 +531,8 @@ export function DocumentosConectada({
 									tipo => NOME[tipo as Tipo] ?? tipo,
 								)
 							: null,
+					foraDoAlcance:
+						leituraDoHistorico.estado === 'pronta' ? leituraDoHistorico.dados.foraDoAlcance : undefined,
 					erro:
 						leituraDoHistorico.estado === 'erro'
 							? 'Não foi possível carregar o histórico. Tente de novo.'

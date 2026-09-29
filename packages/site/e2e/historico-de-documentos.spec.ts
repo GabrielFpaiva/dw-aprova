@@ -64,6 +64,7 @@ const evento = (dados: Record<string, unknown>) => ({
 })
 
 const HISTORICO = {
+	foraDoAlcance: 0,
 	eventos: [
 		evento({ id: 'e1', evento: 'ENVIADO_NO_APP', em: '2026-08-12T12:40:00.000Z', autorTipo: 'CLIENTE' }),
 		evento({
@@ -163,7 +164,7 @@ test.describe('B09 · Histórico dos documentos', () => {
 			autor: { nome: 'Marcos Silva', papel: 'CORRETOR' },
 			doLeitor: true,
 		})
-		const leituras = await mockar(page, { depois: { eventos: [...HISTORICO.eventos, aberto] } })
+		const leituras = await mockar(page, { depois: { ...HISTORICO, eventos: [...HISTORICO.eventos, aberto] } })
 		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
 
 		await page.getByRole('button', { name: 'Ver histórico' }).click()
@@ -176,6 +177,22 @@ test.describe('B09 · Histórico dos documentos', () => {
 
 		await expect(rg.locator('.dwhub-historico-item').last()).toHaveText(/Aberto por você.*15\/08 · 09:00/)
 		expect(leituras.historico).toBe(2)
+	})
+
+	test('com os documentos fora do alcance, o histórico não diz que não há documento', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/documentos$`), route => json(route, B09))
+		// negociação encerrada com o prazo vencido: nenhum evento chega, e a resposta conta os de fora
+		await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/documentos/historico$`), route =>
+			json(route, { eventos: [], foraDoAlcance: 2 }),
+		)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await page.getByRole('button', { name: 'Ver histórico' }).click()
+
+		const historico = painel(page, 'Histórico dos documentos')
+		await expect(historico).toContainText('são de negociação encerrada ou de outro corretor')
+		await expect(historico).not.toContainText('Nenhum documento anexado ou revisado ainda.')
 	})
 
 	test('a leitura do histórico que falha avisa no painel, e a lista continua a um clique', async ({

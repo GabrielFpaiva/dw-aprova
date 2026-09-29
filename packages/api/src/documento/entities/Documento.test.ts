@@ -135,4 +135,34 @@ describe('Documento', () => {
 			}),
 		).toThrow()
 	})
+
+	it('guarda quando foi abandonado, no relógio da aplicação, e só no abandono (revisar-pr da #150)', () => {
+		const documento = novo()
+		expect(documento.abandonadoEm).toBeNull()
+		const antes = Date.now()
+		documento.abandonar()
+		expect(documento.abandonadoEm?.getTime()).toBeGreaterThanOrEqual(antes)
+
+		const restaurado = (situacao: SituacaoDocumento) =>
+			Documento.restore({
+				id: documento.id.value,
+				clienteId: CLIENTE,
+				negociacaoId: NEGOCIACAO,
+				tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+				origem: OrigemDocumento.WHATSAPP,
+				situacao,
+				nomeArquivo: 'x.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 1,
+				tentativa: 1,
+				anexadoPor: CORRETOR,
+				revisadoPor: null,
+				revisadoEm: null,
+				motivoDevolucao: null,
+				enviadoEm: new Date('2026-08-01T12:00:00Z'),
+				abandonadoEm: new Date('2026-08-02T12:00:00Z'),
+			}).abandonadoEm
+		expect(restaurado(SituacaoDocumento.ABANDONADO)).toEqual(new Date('2026-08-02T12:00:00Z'))
+		expect(restaurado(SituacaoDocumento.ENVIANDO)).toBeNull()
+	})
 })
