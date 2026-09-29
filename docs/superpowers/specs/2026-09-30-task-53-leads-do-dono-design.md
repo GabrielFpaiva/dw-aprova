@@ -32,8 +32,9 @@
 2. **A leitura é nova e do Dono: `GET /hub/dono/leads`** (`LeadsDoDono`, `papeis = [DONO]`), no prefixo
    da visão geral do Dono (`/hub/dono/visao-geral`). `/hub/admin/leads` continua 404: o que volta não é
    a leitura do admin, e o teste da 2E segue valendo.
-3. **O Dono vê e não opera (decisão 11).** Nada de "Registrar contato", "Liberar" nem "Novo lead"; a
-   navbar sai sem o botão verde, como em toda tela do Dono. A linha leva à A04 do cliente
+3. **O Dono vê e não opera (decisão 11).** Nada de "Registrar contato" nem "Liberar"; a navbar desta
+   tela sai sem o botão verde. O "Novo lead" do Dono (task 18, #151) fica na visão geral, onde nasceu
+   (pergunta 4). A linha leva à A04 do cliente
    (`/dwhub/clientes/:id`), que o Dono já abre (`ExigePapel papeis={['DONO', 'CORRETOR']}`).
 4. **O menu ganha "Leads" por config.** `NAVBAR_DO_DONO.areas` passa a ser a lista do Dono com
    `leads` (`visao-geral · leads · clientes · equipe · imoveis`), e o `ExigePapel` usa essa mesma lista.
@@ -94,6 +95,9 @@
    desistiu? Hoje fica de fora, como na A02.
 3. A `AREAS_DO_DONO` do `Navbar.tsx` fica desatualizada (sem Leads) até a limpeza: quem a usa hoje são
    stories e o formulário `NovoCliente` do Dono, que nenhum papel abre. Tirar numa task de limpeza?
+
+4. O "Novo lead" do Dono (#151) mora na visão geral. Ele deveria aparecer também na navbar desta
+   fila, que é onde o lead recém-cadastrado vai estar?
 
 ## Pronto quando
 
