@@ -300,6 +300,20 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
 
+### 10. Script local, banco e segredo
+
+- **Trava de banco que confere só o `hostname`.** O `pg` lê a URL com o `pg-connection-string`,
+  que deixa `?host=`/`?hostaddr=` da query valerem sobre a autoridade: `new URL(u).hostname` diz
+  `127.0.0.1` e o `TRUNCATE` vai para o remoto. Confira todo host que o driver usa. *E2E do
+  percurso, `scripts/percurso/bancoLocal.ts` (o `tests/setup.ts` tem a mesma brecha).*
+- **Segredo com `??=` num processo que assina token.** O `nx` e o `bun` na raiz carregam o `.env`
+  da raiz (o remoto); um script local que herda `AUTH_JWT_SECRET` e emite sessão para quem pede
+  (senha fixa, refresh sem senha) emite JWT que o remoto aceita. Segredo e destino externo de
+  script local são impostos (`=`), nunca padrão. *E2E do percurso, `scripts/percurso/ambiente.ts`.*
+- **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
+  roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
+  `playwright test --list`. *E2E do percurso.*
+
 ## Responder na PR
 
 - Uma linha por thread, em português: "Corrigido em `<sha>`: o que mudou" ou "Fica como está:

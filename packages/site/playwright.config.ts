@@ -47,6 +47,9 @@ const COM_2FA = process.env.NEXT_PUBLIC_EXIGIR_2FA === 'true'
 
 export default defineConfig({
 	testDir: './e2e',
+	// O percurso da reunião sobe a API de verdade e um banco semeado: tem config própria
+	// (`playwright.percurso.config.ts`). Aqui, sem API na 3101, ele reprovaria o `test-e2e` do CI.
+	testIgnore: 'percurso-da-reuniao.spec.ts',
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
