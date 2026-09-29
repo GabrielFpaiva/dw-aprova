@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
+import { prepararSaida } from '@/lib/saida'
 import { anotarTroca } from '@/lib/transicao'
 import { IndicadorDeCarga } from './IndicadorDeCarga'
 
@@ -21,11 +22,15 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * É também o único lugar do site com link interno, e por isso é daqui que sai o sentido da
  * troca de página: o clique anota o sentido (`anotarTroca`) e a navegação segue normal. A
  * animação em si é da `TrocaDeRota`, que lê a anotação quando a rota nova monta. Anotar é
- * síncrono e acontece antes de o `Link` navegar.
+ * síncrono e acontece antes de o `Link` navegar, e é também aí que a página atual é copiada
+ * para poder sair deslizando (`prepararSaida`).
  */
 export function Barra() {
 	const rota = usePathname()
-	const marcar = (destino: string) => () => anotarTroca(rota, destino)
+	const marcar = (destino: string) => () => {
+		anotarTroca(rota, destino)
+		prepararSaida(rota, destino)
+	}
 
 	return (
 		<div className="barra">

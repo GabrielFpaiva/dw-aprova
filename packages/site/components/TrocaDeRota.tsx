@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { descartarSaida, iniciarSaida } from '@/lib/saida'
 import { anotarVoltaDoNavegador, type Entrada, tomarEntrada } from '@/lib/transicao'
 
 /**
@@ -34,9 +35,11 @@ export function chaveDaRota(rota: string): string {
  *   ela precisa pintar e capturar a página velha antes de trocar, e uma transição vazia, sem
  *   React, já custava de 55 a 170 ms na mesma máquina.
  *
- * Entrada só, então: começa no quadro em que a rota nova pinta e nunca segura a navegação.
- * O sentido vem da barra (`anotarTroca`, no clique): a página nova entra pelo lado do item
- * clicado. Voltar e avançar do navegador só esmaecem, e a primeira carga não anima.
+ * A página nova começa a se mover no quadro em que pinta e nunca segura a navegação. A que sai
+ * não é guardada pelo React: a barra a copia no clique (`lib/saida.ts`), e a cópia desliza para
+ * o lado oposto no mesmo quadro em que esta entra. O sentido vem da barra (`anotarTroca`): a
+ * página nova entra pelo lado do item clicado. Voltar e avançar do navegador só esmaecem, sem
+ * cópia, e a primeira carga não anima.
  */
 export function TrocaDeRota({ children }: { children: ReactNode }) {
 	const rota = usePathname()
@@ -61,6 +64,9 @@ function Moldura({ children }: { children: ReactNode }) {
 		if (entrada.current === undefined) entrada.current = tomarEntrada()
 		const el = moldura.current
 		if (el && entrada.current) el.dataset.entrada = entrada.current
+		// a cópia da página que saiu (`lib/saida.ts`) anda junto com esta; sem sentido, não há cópia
+		if (entrada.current === 'avanca' || entrada.current === 'volta') iniciarSaida()
+		else descartarSaida()
 	}, [])
 
 	return (

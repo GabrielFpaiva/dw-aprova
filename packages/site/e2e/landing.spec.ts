@@ -1,6 +1,6 @@
 import { devices, expect, type Locator, type Page, test } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { FRASES, IMOVEIS } from '../lib/conteudo'
+import { conversaSobreImovel, FRASES, IMOVEIS } from '../lib/conteudo'
 
 /**
  * A9 · Landing (supertask de 29/09): o carrossel de empreendimentos embaixo da dobra e a troca
@@ -20,6 +20,20 @@ async function andouEm(faixa: Locator, ms: number) {
 }
 
 test.describe('carrossel de empreendimentos', () => {
+	test('cada card abre o WhatsApp já falando daquele imóvel', async ({ page }) => {
+		await page.goto('/')
+		for (const imovel of IMOVEIS) {
+			const card = janela(page).getByRole('link', { name: new RegExp(imovel.nome) })
+			await expect(card).toHaveCount(1)
+			await expect(card).toHaveAttribute('href', conversaSobreImovel(imovel))
+		}
+	})
+
+	test('a home não tem mais o botão flutuante do WhatsApp', async ({ page }) => {
+		await page.goto('/')
+		await expect(page.locator('.zap')).toHaveCount(0)
+	})
+
 	test('desfila sozinho, da direita para a esquerda', async ({ page }) => {
 		await page.goto('/')
 		const faixa = janela(page)
@@ -51,6 +65,17 @@ test.describe('carrossel de empreendimentos', () => {
 		await page.goto('/')
 		const faixa = janela(page)
 		await faixa.focus()
+		await page.waitForTimeout(100)
+		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
+	})
+
+	// o card é link: o Tab entra nele, e um card com foco não pode sair andando da tela
+	test('para com o foco de teclado num card', async ({ page }) => {
+		await page.goto('/')
+		const faixa = janela(page)
+		await faixa.focus()
+		await page.keyboard.press('Tab')
+		await expect(faixa.getByRole('link').first()).toBeFocused()
 		await page.waitForTimeout(100)
 		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
 	})
@@ -94,15 +119,18 @@ test.describe('carrossel de empreendimentos', () => {
 		const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 		test.use(pixel7)
 
-		// tocar numa região com `tabIndex` dá foco a ela; se o foco pausasse, o primeiro toque
-		// parava a faixa até a pessoa tocar fora dela
+		// o toque dá foco ao que tocou: ao card, que é link, ou à própria faixa, que tem `tabIndex`.
+		// Se o foco pausasse, o primeiro toque parava a faixa até a pessoa tocar fora dela. O Chrome
+		// de celular puxa o toque para o link mais perto, então o toque cai num card de qualquer
+		// jeito; a conversa que ele abre numa aba nova fica bloqueada aqui.
 		test('volta a andar depois de soltar o dedo, mesmo com o foco que o toque deu à faixa', async ({
 			page,
 		}) => {
+			await page.context().route(/wa\.me/, rota => rota.abort())
 			await page.goto('/')
 			const faixa = janela(page)
 			await faixa.tap()
-			await expect(faixa).toBeFocused()
+			await expect.poll(() => faixa.evaluate(el => el.contains(document.activeElement))).toBe(true)
 			await page.waitForTimeout(3000)
 			expect(await andouEm(faixa, 1200)).toBeGreaterThan(10)
 		})
@@ -302,6 +330,71 @@ test.describe('troca de página pela barra', () => {
 		await expect(page.locator('.carga-rota[data-carregando]')).toHaveCount(0)
 	})
 
+	test('a página que sai desliza para o lado oposto enquanto a nova entra, e depois some', async ({
+		page,
+	}) => {
+		const saida = (await page.evaluate(() => {
+			return new Promise<string[]>(resolve => {
+				addEventListener(
+					'click',
+					() => {
+						const inicio = performance.now()
+						const passo = () => {
+							const copia = document.querySelector<HTMLElement>('.rota-saindo .rota-copia')
+							const nomes = copia ? copia.getAnimations().map(a => (a as CSSAnimation).animationName) : []
+							if (nomes.length || performance.now() - inicio > 10_000) resolve(nomes)
+							else requestAnimationFrame(passo)
+						}
+						requestAnimationFrame(passo)
+					},
+					{ capture: true, once: true },
+				)
+				document.querySelector<HTMLAnchorElement>('nav[aria-label="Seções"] a[href="/duvidas"]')?.click()
+			})
+		})) as string[]
+		expect(saida).toContain('rota-sai-pela-esquerda')
+		await expect(page).toHaveURL(/\/duvidas$/)
+		await expect(page.locator('.rota-saindo')).toHaveCount(0)
+		await expect(page.locator('.troca-rota')).toHaveCount(1)
+	})
+
+	// a cópia é um `cloneNode`: sem cuidado, as animações dela recomeçam (a frase da home some e
+	// volta) e a rolagem não vem junto (a faixa de empreendimentos pula para o começo)
+	test('a cópia da página que sai fica como estava: frase à vista e faixa no mesmo ponto', async ({
+		page,
+	}) => {
+		await page.waitForTimeout(1500)
+		const copia = (await page.evaluate(() => {
+			return new Promise<{ antes: number; depois: number; opacidade: number }>(resolve => {
+				const faixa = document.querySelector('.troca-rota .carrossel-janela') as HTMLElement
+				let antes = 0
+				addEventListener(
+					'click',
+					() => {
+						antes = faixa.scrollLeft
+						const passo = () => {
+							const noClone = document.querySelector<HTMLElement>('.rota-saindo .carrossel-janela')
+							const frase = document.querySelector<HTMLElement>('.rota-saindo .dobra h1')
+							if (noClone && frase)
+								resolve({
+									antes,
+									depois: noClone.scrollLeft,
+									opacidade: Number(getComputedStyle(frase).opacity),
+								})
+							else requestAnimationFrame(passo)
+						}
+						passo()
+					},
+					{ capture: true, once: true },
+				)
+				document.querySelector<HTMLAnchorElement>('nav[aria-label="Seções"] a[href="/duvidas"]')?.click()
+			})
+		})) as { antes: number; depois: number; opacidade: number }
+		expect(copia.antes).toBeGreaterThan(10)
+		expect(Math.abs(copia.depois - copia.antes)).toBeLessThanOrEqual(1)
+		expect(copia.opacidade).toBe(1)
+	})
+
 	test('voltar do navegador só esmaece', async ({ page }) => {
 		await clicarEMedir(page, 'Colaboradores')
 		await page.goBack()
@@ -313,8 +406,16 @@ test.describe('troca de página pela barra', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 		test('a rota nova só esmaece, sem deslocamento', async ({ page }) => {
+			await page.evaluate(() => {
+				const w = window as unknown as { __copia: boolean }
+				w.__copia = false
+				new MutationObserver(() => {
+					if (document.querySelector('.rota-saindo')) w.__copia = true
+				}).observe(document.body, { childList: true })
+			})
 			const ida = await clicarEMedir(page, 'Dúvidas')
 			expect(ida.animacao).toBe('rota-esmaece')
+			expect(await page.evaluate(() => (window as unknown as { __copia: boolean }).__copia)).toBe(false)
 		})
 	})
 })
@@ -348,7 +449,7 @@ test.describe('contraste do texto da dobra sobre um quadro branco', () => {
 			await page.goto('/?motion=0')
 			await page.addStyleTag({
 				content: `.slide { background: #fff !important; opacity: 1 !important; transition: none !important; }
-					.dobra h1 { animation: none !important; } .carrossel, .zap { visibility: hidden !important; }`,
+					.dobra h1 { animation: none !important; } .carrossel { visibility: hidden !important; }`,
 			})
 			await page.waitForTimeout(300)
 			const linhas = await page.evaluate(() =>

@@ -428,53 +428,120 @@
 		margin: 0;
 		padding: 0;
 	}
-	.imovel {
+	/*
+	 * Card do imovel. O card e um link (abre a conversa sobre ele), e a resposta ao dedo segue
+	 * a Apple: afunda na pressao (`:active`, 100 ms), nao quando o dedo sai. Com mouse ele
+	 * ainda sobe um pouco e a foto aproxima; no toque o hover nao existe e fica so a pressao.
+	 */
+	.imovel-item {
 		flex: none;
 		display: flex;
+	}
+	.imovel {
+		--mola: cubic-bezier(0.32, 0.72, 0, 1);
+		display: flex;
 		flex-direction: column;
-		width: 272px;
+		width: min(78vw, 300px);
 		background: var(--color-surface);
-		border-radius: 20px;
-		/* o .pen pede padding-top 0, mas ai a foto escapa pelos cantos curvos do card */
-		padding: 12px 12px 16px;
-		box-shadow: 0 18px 40px -20px rgb(3 10 22 / 0.72);
+		color: var(--color-ink);
+		border-radius: 22px;
+		padding: 10px 10px 14px;
+		box-shadow:
+			0 1px 0 rgb(255 255 255 / 0.6) inset,
+			0 18px 40px -20px rgb(3 10 22 / 0.72);
 		text-align: left;
+		text-decoration: none;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			transform 0.45s var(--mola),
+			box-shadow 0.45s var(--mola);
+	}
+	.imovel:active {
+		transform: scale(0.97);
+		transition-duration: 0.1s;
 	}
 	.imovel-foto {
 		position: relative;
-		height: 140px;
-		border-radius: 12px;
+		height: 150px;
+		border-radius: 14px;
+		overflow: hidden;
+		background-color: var(--color-ph-warm);
+		/* o recorte redondo do overflow some no Safari durante o transform sem isto */
+		isolation: isolate;
+	}
+	.imovel-foto-img {
+		position: absolute;
+		inset: 0;
 		background-size: cover;
 		background-position: center;
-		background-color: var(--color-ph-warm);
+		transition: transform 0.6s var(--mola);
+	}
+	/* degrade so no pe da foto: o selo branco precisa de chao, a foto nao precisa de veu */
+	.imovel-foto::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0;
+		height: 55%;
+		background: linear-gradient(to top, rgb(11 27 51 / 0.55), transparent);
+		pointer-events: none;
 	}
 	.imovel-selos {
 		position: absolute;
-		inset: 0.5rem 0.5rem auto;
+		inset: auto 0.5rem 0.5rem;
+		z-index: 1;
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: 0.35rem;
+		gap: 0.3rem;
 	}
 	.imovel-texto {
-		padding-top: 0.6rem;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		padding: 0.7rem 0.3rem 0;
+	}
+	.imovel-bairro {
+		font-size: var(--text-legenda);
+		font-weight: 600;
+		letter-spacing: 0.01em;
+		color: var(--color-ink-soft);
 	}
 	.imovel-nome {
-		margin-block: 0.1rem 0.15rem;
+		margin-block: 0.1rem 0.3rem;
 		font-size: 1.15rem;
+		font-weight: 800;
+		line-height: 1.15;
+		letter-spacing: -0.015em;
+	}
+	.imovel-detalhe {
+		font-size: var(--text-apoio);
+		color: var(--color-ink-soft);
+	}
+	.imovel-situacao {
+		font-size: var(--text-legenda);
+		font-weight: 600;
+		color: var(--color-ink-mute);
+	}
+	.imovel-pe {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-top: auto;
+		padding-top: 0.6rem;
 	}
 	.selo {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.3rem;
 		background: #fff;
 		color: var(--color-green-dark);
 		font-size: var(--text-legenda);
 		font-weight: 700;
 		line-height: 1.3;
-		padding: 0.25rem 0.6rem;
+		padding: 0.2rem 0.55rem;
 		border-radius: 999px;
 		white-space: nowrap;
+		box-shadow: 0 2px 8px rgb(3 10 22 / 0.18);
 	}
 	.selo-obra {
 		background: var(--color-warn-soft);
@@ -482,33 +549,66 @@
 	}
 	.parcela {
 		display: flex;
-		align-items: baseline;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-		margin-top: 0.4rem;
+		flex-direction: column;
+		line-height: 1.1;
 	}
 	.parcela b {
-		font-size: 1.4rem;
+		font-size: 1.45rem;
+		font-weight: 800;
+		letter-spacing: -0.025em;
+	}
+	.parcela-mes {
+		font-size: var(--text-apoio);
 		font-weight: 700;
-		letter-spacing: -0.02em;
+		color: var(--color-ink-soft);
+		margin-left: 0.1rem;
 	}
-	.zap {
-		position: fixed;
-		right: 1rem;
-		bottom: 1rem;
+	.parcela-nota {
+		font-size: var(--text-legenda);
+		color: var(--color-ink-mute);
+		margin-top: 0.15rem;
+	}
+	.imovel-acao {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex: none;
+		padding: 0.45rem 0.8rem;
 		border-radius: 999px;
-		display: grid;
-		place-items: center;
-		z-index: 30;
-		/* a marca oficial ja traz o circulo verde e o anel branco; o fundo aqui so evita
-		   que o vao entre o anel e o disco deixe passar o que estiver atras */
-		background: #fff;
-		box-shadow: 0 10px 26px rgb(0 0 0 / 0.34);
+		background: var(--color-green-soft);
+		color: var(--color-green-dark);
+		font-size: var(--text-legenda);
+		font-weight: 700;
+		transition:
+			background-color 0.2s,
+			color 0.2s;
 	}
-	.zap svg {
-		display: block;
-		width: 56px;
-		height: 56px;
+	@media (hover: hover) and (pointer: fine) {
+		.imovel:hover {
+			transform: translateY(-3px);
+			box-shadow:
+				0 1px 0 rgb(255 255 255 / 0.6) inset,
+				0 26px 48px -20px rgb(3 10 22 / 0.8);
+		}
+		.imovel:hover .imovel-foto-img {
+			transform: scale(1.05);
+		}
+		.imovel:hover .imovel-acao {
+			background: var(--color-green);
+			color: #fff;
+		}
+		.imovel:hover:active {
+			transform: translateY(-1px) scale(0.97);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		html:not(.forca-motion) .imovel,
+		html:not(.forca-motion) .imovel-foto-img {
+			transition: none;
+		}
+		html:not(.forca-motion) .imovel:hover .imovel-foto-img {
+			transform: none;
+		}
 	}
 }
 
@@ -525,32 +625,20 @@
 	}
 	.imovel {
 		flex-direction: row;
-		gap: 14px;
-		width: 480px;
-		padding: 12px;
-		border-radius: 22px;
+		gap: 16px;
+		width: 500px;
+		padding: 10px 14px 10px 10px;
+		border-radius: 24px;
 	}
 	.imovel-foto {
 		flex: none;
-		width: 180px;
+		width: 210px;
 		height: auto;
-		min-height: 150px;
-	}
-	.imovel-selos {
-		inset: 0.45rem 0.45rem auto;
-		flex-direction: column;
+		min-height: 158px;
+		border-radius: 16px;
 	}
 	.imovel-texto {
-		align-self: center;
-		padding-top: 0;
-	}
-	.zap {
-		right: 2rem;
-		bottom: 2rem;
-	}
-	.zap svg {
-		width: 62px;
-		height: 62px;
+		padding: 0.25rem 0 0.1rem;
 	}
 }
 
@@ -965,26 +1053,47 @@
 	display: flex;
 	flex-direction: column;
 	--troca-rota: 250ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+	/* mola criticamente amortecida (sem quique), a curva das folhas do iOS */
+	--empurra: 520ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-.troca-rota[data-entrada] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+
+/* Sem eixo (voltar do navegador, link de fora da barra): so esmaece o conteudo, como antes. */
+.troca-rota[data-entrada="esmaece"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
 	animation: rota-esmaece var(--troca-rota);
 }
-.troca-rota[data-entrada="avanca"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
-	animation-name: rota-entra-pela-direita;
+
+/*
+ * Com eixo, a pagina inteira empurra a outra, como a pilha de telas do iOS: a nova entra pelo
+ * lado do item clicado, por cima, e a copia da velha (lib/saida.ts) recua um terco para o outro
+ * lado e escurece por baixo dela. Entrar e sair pelo mesmo eixo, em sentidos opostos, e o que
+ * faz voltar parecer voltar.
+ */
+html[data-trocando-rota] body {
+	overflow-x: clip;
 }
-.troca-rota[data-entrada="volta"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
-	animation-name: rota-entra-pela-esquerda;
+.troca-rota[data-entrada="avanca"] {
+	animation: rota-entra-pela-direita var(--empurra);
+}
+.troca-rota[data-entrada="volta"] {
+	animation: rota-entra-pela-esquerda var(--empurra);
+}
+html[data-trocando-rota] .troca-rota {
+	position: relative;
+	z-index: 45;
+	box-shadow: 0 0 60px rgb(3 10 22 / 0.45);
+}
+/* a barra nao viaja: a parada (a da copia) fica por cima ate a troca acabar */
+html[data-trocando-rota] .troca-rota .barra {
+	visibility: hidden;
 }
 @keyframes rota-entra-pela-direita {
 	from {
-		opacity: 0;
-		transform: translateX(3rem);
+		transform: translateX(100%);
 	}
 }
 @keyframes rota-entra-pela-esquerda {
 	from {
-		opacity: 0;
-		transform: translateX(-3rem);
+		transform: translateX(-100%);
 	}
 }
 @keyframes rota-esmaece {
@@ -992,12 +1101,136 @@
 		opacity: 0;
 	}
 }
-/* movimento reduzido: a rota nova so esmaece, sem deslocamento */
+
+/* O conteudo da nova chega logo atras da pagina: frase, apoio, botao e cards em cascata. */
+/* A frase da home fica de fora: ela ja tem a entrada propria (`frase-entra`). */
+.troca-rota:is([data-entrada="avanca"], [data-entrada="volta"])
+:is(.dobra > :not(h1), .story-hero-copy > *, .carrossel-grupo:first-child > .imovel-item) {
+	animation: surge 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+	animation-delay: calc(140ms + var(--ordem, 0) * 55ms);
+}
+.troca-rota[data-entrada] :is(.dobra, .story-hero-copy) > :nth-child(2),
+.troca-rota[data-entrada] .imovel-item:nth-child(2) {
+	--ordem: 1;
+}
+.troca-rota[data-entrada] :is(.dobra, .story-hero-copy) > :nth-child(3),
+.troca-rota[data-entrada] .imovel-item:nth-child(3) {
+	--ordem: 2;
+}
+.troca-rota[data-entrada] :is(.dobra, .story-hero-copy) > :nth-child(n + 4),
+.troca-rota[data-entrada] .imovel-item:nth-child(n + 4) {
+	--ordem: 3;
+}
+.troca-rota[data-entrada="volta"] {
+	--surge-x: -1.5rem;
+}
+@keyframes surge {
+	from {
+		opacity: 0;
+		transform: translateX(var(--surge-x, 1.5rem));
+	}
+}
+/* Movimento reduzido: nada desliza. A pagina nova so esmaece o conteudo e nao ha copia. */
 @media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion) .troca-rota[data-entrada],
+	html:not(.forca-motion) .troca-rota[data-entrada] :is(.dobra > *, .story-hero-copy > *, .imovel-item) {
+		animation: none;
+	}
 	html:not(.forca-motion)
 		.troca-rota[data-entrada]
 		:is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
-		animation-name: rota-esmaece;
+		animation: rota-esmaece var(--troca-rota);
+	}
+}
+
+/* A copia da pagina que sai (lib/saida.ts): parada por cima ate a nova montar, depois recua. */
+.rota-saindo {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	overflow: hidden;
+	pointer-events: none;
+}
+.rota-copia {
+	position: absolute;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+}
+/* animacao copiada recomeca do zero (a frase da home sumia e voltava): a copia fica parada */
+.rota-copia *,
+.rota-copia *::before,
+.rota-copia *::after {
+	/* biome-ignore lint/complexity/noImportantStyles: precisa vencer toda animacao da pagina copiada, inclusive `.hero[data-midia] .slide[data-ativo]` */
+	animation: none !important;
+	/* biome-ignore lint/complexity/noImportantStyles: idem, para as transicoes */
+	transition: none !important;
+}
+.rota-saindo::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: rgb(3 10 22);
+	opacity: 0;
+}
+.rota-saindo[data-saindo="avanca"] .rota-copia {
+	animation: rota-sai-pela-esquerda var(--empurra-saida);
+}
+.rota-saindo[data-saindo="volta"] .rota-copia {
+	animation: rota-sai-pela-direita var(--empurra-saida);
+}
+.rota-saindo[data-saindo]::after {
+	animation: rota-escurece var(--empurra-saida);
+}
+.rota-saindo,
+.rota-saindo-barra {
+	--empurra-saida: 520ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+@keyframes rota-sai-pela-esquerda {
+	to {
+		transform: translateX(-30%);
+	}
+}
+@keyframes rota-sai-pela-direita {
+	to {
+		transform: translateX(30%);
+	}
+}
+@keyframes rota-escurece {
+	to {
+		opacity: 0.35;
+	}
+}
+
+/* A barra parada, e o sublinhado verde indo do item de onde se saiu ate o clicado. */
+.rota-saindo-barra {
+	position: fixed;
+	z-index: 50;
+	pointer-events: none;
+}
+.rota-saindo-barra nav {
+	position: relative;
+}
+.rota-saindo-barra nav a::after {
+	display: none;
+}
+.barra-sublinhado {
+	position: absolute;
+	left: 0;
+	bottom: -2px;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--color-lime);
+	width: var(--de-largura);
+	transform: translateX(var(--de-x));
+}
+.rota-saindo-barra[data-saindo] .barra-sublinhado {
+	animation: sublinhado-desliza var(--empurra-saida);
+}
+@keyframes sublinhado-desliza {
+	to {
+		width: var(--ate-largura);
+		transform: translateX(var(--ate-x));
 	}
 }
 
@@ -1016,6 +1249,10 @@
 	background: var(--grad);
 	transform-origin: left;
 	transform: scaleX(0);
+}
+/* o fio mora na barra da rota nova, escondida durante a troca: ele continua a vista */
+html[data-trocando-rota] .troca-rota .barra .carga-rota {
+	visibility: visible;
 }
 .carga-rota[data-carregando] {
 	animation:
