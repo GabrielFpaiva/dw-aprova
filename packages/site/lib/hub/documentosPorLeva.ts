@@ -24,3 +24,23 @@ export function chaveDaLinha(
 ): string {
 	return item.documento?.id ?? `${item.tipo}-${indice}`
 }
+
+/** O que conta para a sinalização: chegou e ninguém recusou (`documentacaoQueFalta`, na API). */
+const CONTA_PARA_SINALIZAR = new Set(['AGUARDANDO_REVISAO', 'APROVADO'])
+
+/**
+ * O subtítulo da lista da B09. Separa o que falta para sinalizar a documentação anexada (a primeira
+ * leva, com arquivo que chegou e não foi devolvido) do contador de aprovados das duas levas: sozinho,
+ * o "0 de 7 aprovados" desmentia o "documentos completos" do próximo passo (anexo B, item 31).
+ */
+export function resumoDaB09(
+	dados: { levas: { leva: string; itens: { documento: { situacao: string } | null }[] }[] },
+	aprovados: number,
+	exigidos: number,
+): string {
+	const primeira = dados.levas.find(l => l.leva === 'PRIMEIRA')?.itens ?? []
+	const faltam = primeira.filter(i => !i.documento || !CONTA_PARA_SINALIZAR.has(i.documento.situacao)).length
+	const leva =
+		faltam === 0 ? 'Primeira leva anexada' : `Primeira leva: faltam ${faltam} de ${primeira.length}`
+	return `${leva} · ${aprovados} de ${exigidos} aprovados pelo correspondente`
+}

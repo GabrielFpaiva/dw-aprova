@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { achatarLevas, chaveDaLinha } from './documentosPorLeva'
+import { achatarLevas, chaveDaLinha, resumoDaB09 } from './documentosPorLeva'
 
 const item = (tipo: string, situacao: string | null) => ({
 	tipo,
@@ -37,5 +37,40 @@ describe('hub · a linha da B09 tem chave própria, não o tipo', () => {
 		const chaves = itens.map(chaveDaLinha)
 		expect(chaves).toEqual(['doc-1', 'CONTRACHEQUE-1', 'CONTRACHEQUE-2'])
 		expect(new Set(chaves).size).toBe(3)
+	})
+})
+
+/**
+ * Anexo B, item 31: o card dizia "documentos completos · Documentação anexada" e a B09, "0 de 7
+ * aprovados". As duas estavam certas, mas contavam coisas diferentes sem dizer: o resumo separa o
+ * que falta para sinalizar (a primeira leva anexada) do que o correspondente já aprovou (as duas).
+ */
+describe('hub · o resumo da B09 separa o que falta anexar do que já foi aprovado', () => {
+	const levas = (primeira: ReturnType<typeof item>[], segunda: ReturnType<typeof item>[] = []) => ({
+		levas: [
+			{ leva: 'PRIMEIRA', itens: primeira, aprovados: 0, exigidos: primeira.length },
+			{ leva: 'SEGUNDA', itens: segunda, aprovados: 0, exigidos: segunda.length },
+		],
+		outros: [],
+	})
+
+	it('primeira leva anexada, nada aprovado ainda', () => {
+		const dados = levas(
+			[item('RG_CPF', 'AGUARDANDO_REVISAO'), item('COMPROVANTE_RESIDENCIA', 'AGUARDANDO_REVISAO')],
+			[item('FGTS', null)],
+		)
+		expect(resumoDaB09(dados, 0, 3)).toBe('Primeira leva anexada · 0 de 3 aprovados pelo correspondente')
+	})
+
+	it('falta anexar: diz quantos da primeira leva', () => {
+		const dados = levas([
+			item('RG_CPF', 'APROVADO'),
+			item('CONTRACHEQUE', 'ENVIANDO'),
+			item('CONTRACHEQUE', 'DEVOLVIDO'),
+			item('COMPROVANTE_RESIDENCIA', null),
+		])
+		expect(resumoDaB09(dados, 1, 4)).toBe(
+			'Primeira leva: faltam 3 de 4 · 1 de 4 aprovados pelo correspondente',
+		)
 	})
 })

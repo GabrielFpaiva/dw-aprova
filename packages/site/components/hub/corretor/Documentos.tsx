@@ -72,7 +72,7 @@ export interface AnexoAberto {
 export interface DocumentosDoClienteProps {
 	iniciais: string
 	cliente: string
-	/** "7 de 9 aprovados pelo correspondente" */
+	/** "Primeira leva anexada · 7 de 9 aprovados pelo correspondente" (`resumoDaB09`) */
 	resumo: string
 	/** "Acesso ativo enquanto a negociação estiver aberta" */
 	prazo: string

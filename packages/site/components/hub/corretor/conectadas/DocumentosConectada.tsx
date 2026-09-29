@@ -11,7 +11,7 @@ import {
 	tiposParaAnexar,
 } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
+import { achatarLevas, chaveDaLinha, resumoDaB09 } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
 import {
 	corpoDaRenda,
@@ -456,7 +456,7 @@ export function DocumentosConectada({
 				}}
 				iniciais={iniciais}
 				cliente={cliente.nome}
-				resumo={`${aprovados} de ${exigidos} aprovados pelo correspondente`}
+				resumo={resumoDaB09(leitura.dados, aprovados, exigidos)}
 				limiteDeArquivoMb={limiteDeArquivoMb}
 				telefone={telefone}
 				dicaDoAnexar={dica}
