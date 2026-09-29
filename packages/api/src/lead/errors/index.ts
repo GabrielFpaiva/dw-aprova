@@ -6,3 +6,5 @@ export type ApplicationErrors =
 	| 'CLIENTE_NAO_ENCONTRADO'
 	| 'JORNADA_NAO_BLOQUEADA'
 	| 'JORNADA_NAO_ENCONTRADA'
+	/** O cliente já tem negociação viva: lead para ele travaria a venda em andamento. */
+	| 'CLIENTE_EM_NEGOCIACAO'

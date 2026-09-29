@@ -55,6 +55,10 @@ export class DrizzleClienteRepository extends ClienteRepository {
 		return row ? toEntity(row) : null
 	}
 
+	override async travar(id: string, tx: Transaction): Promise<void> {
+		await tx.select({ id: clienteTable.id }).from(clienteTable).where(eq(clienteTable.id, id)).for('update')
+	}
+
 	override async findByIdCompartilhado(id: string, tx: Transaction): Promise<Cliente | null> {
 		const [row] = await tx.select().from(clienteTable).where(eq(clienteTable.id, id)).limit(1).for('share')
 		return row ? toEntity(row) : null

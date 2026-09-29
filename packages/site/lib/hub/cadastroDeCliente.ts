@@ -40,39 +40,79 @@ function cpfConfere(digitos: string): boolean {
 	return dv(9) === n[9] && dv(10) === n[10]
 }
 
+/** Os limites do schema da API (`CadastrarClienteInputSchema`, `EmailSchema`): a tela não manda o que ela recusa. */
+export const NOME_MAXIMO = 120
+export const EMAIL_MAXIMO = 160
+
 /**
- * O que a A14.2 mostra antes de enviar: a mensagem embaixo do campo e a linha em Pendências.
- * Onde o pen escreveu a mensagem (CPF incompleto, e-mail sem domínio), é a dele. A API confere de
- * novo — isto só evita mandar o que ela vai recusar.
+ * A regra do `z.email()` do Zod 4, que o `EmailSchema` da API usa (`zod/v4/core/regexes.ts`, `email`).
+ * O site não depende do Zod; a cópia existe para a tela não mandar o que a API recusa (review do
+ * Codex na #151: `marcos..vieira@example.com` e `marcos@example.c` passavam aqui e voltavam como
+ * `ENTRADA_INVALIDA`). Trocar o Zod da API pede conferir esta linha.
  */
-export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoComErro, ErroDoCampo>> {
-	const erros: Partial<Record<CampoComErro, ErroDoCampo>> = {}
+export const EMAIL_DA_API =
+	/^(?!\.)(?!.*\.\.)([A-Za-z0-9_\x27+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
 
-	if (v.nome.trim().length < 2)
-		erros.nome = { mensagem: 'Informe o nome completo.', pendencia: 'Nome em branco' }
+/**
+ * Um campo por vez, para a B14 e o "Novo lead" da B01 (`cadastroDeLead.ts`) dizerem o mesmo do mesmo
+ * dado. Onde o pen escreveu a mensagem (CPF incompleto, e-mail sem domínio), é a dele.
+ */
+export function erroDoNome(nome: string): ErroDoCampo | undefined {
+	const limpo = nome.trim()
+	if (limpo.length < 2) return { mensagem: 'Informe o nome completo.', pendencia: 'Nome em branco' }
+	if (limpo.length > NOME_MAXIMO)
+		return { mensagem: `Use até ${NOME_MAXIMO} caracteres no nome.`, pendencia: 'Nome longo demais' }
+	return undefined
+}
 
-	const cpf = somenteDigitos(v.cpf)
-	if (cpf.length === 0) erros.cpf = { mensagem: 'Informe o CPF.', pendencia: 'CPF em branco' }
-	else if (cpf.length < 11)
-		erros.cpf = {
+export function erroDoCpf(valor: string): ErroDoCampo | undefined {
+	const cpf = somenteDigitos(valor)
+	if (cpf.length === 0) return { mensagem: 'Informe o CPF.', pendencia: 'CPF em branco' }
+	if (cpf.length < 11)
+		return {
 			mensagem: 'CPF incompleto. Confira os 11 dígitos.',
 			pendencia: cpf.length === 10 ? 'Faltou um dígito' : 'Faltam dígitos',
 		}
-	else if (!cpfConfere(cpf))
-		erros.cpf = { mensagem: 'CPF inválido. Confira os números.', pendencia: 'Dígitos não conferem' }
+	if (!cpfConfere(cpf))
+		return { mensagem: 'CPF inválido. Confira os números.', pendencia: 'Dígitos não conferem' }
+	return undefined
+}
 
-	const telefone = somenteDigitos(v.telefone)
-	if (telefone.length === 0)
-		erros.telefone = { mensagem: 'Informe o telefone.', pendencia: 'Telefone em branco' }
-	else if (telefone.length < 10)
-		erros.telefone = { mensagem: 'Telefone incompleto. Inclua o DDD.', pendencia: 'Faltam dígitos' }
+export function erroDoTelefone(valor: string): ErroDoCampo | undefined {
+	const telefone = somenteDigitos(valor)
+	if (telefone.length === 0) return { mensagem: 'Informe o telefone.', pendencia: 'Telefone em branco' }
+	if (telefone.length < 10)
+		return { mensagem: 'Telefone incompleto. Inclua o DDD.', pendencia: 'Faltam dígitos' }
+	return undefined
+}
 
-	const email = v.email.trim()
-	if (email.length === 0) erros.email = { mensagem: 'Informe o e-mail.', pendencia: 'E-mail em branco' }
-	else if (!email.includes('@'))
-		erros.email = { mensagem: 'Falta o @ do e-mail.', pendencia: 'Endereço sem @' }
-	else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-		erros.email = { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' }
+/** O e-mail preenchido; em branco é a B14 quem recusa (no lead ele é opcional). */
+export function erroDoEmail(valor: string): ErroDoCampo | undefined {
+	const email = valor.trim()
+	if (email.length === 0) return { mensagem: 'Informe o e-mail.', pendencia: 'E-mail em branco' }
+	if (!email.includes('@')) return { mensagem: 'Falta o @ do e-mail.', pendencia: 'Endereço sem @' }
+	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+		return { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' }
+	if (!EMAIL_DA_API.test(email))
+		return { mensagem: 'E-mail inválido. Confira o endereço.', pendencia: 'Endereço inválido' }
+	if (email.length > EMAIL_MAXIMO)
+		return { mensagem: `Use até ${EMAIL_MAXIMO} caracteres no e-mail.`, pendencia: 'E-mail longo demais' }
+	return undefined
+}
+
+/**
+ * O que a A14.2 mostra antes de enviar: a mensagem embaixo do campo e a linha em Pendências.
+ * A API confere de novo — isto só evita mandar o que ela vai recusar.
+ */
+export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoComErro, ErroDoCampo>> {
+	const erros: Partial<Record<CampoComErro, ErroDoCampo>> = {}
+	const porCampo = {
+		nome: erroDoNome(v.nome),
+		cpf: erroDoCpf(v.cpf),
+		telefone: erroDoTelefone(v.telefone),
+		email: erroDoEmail(v.email),
+	}
+	for (const [campo, erro] of Object.entries(porCampo)) if (erro) erros[campo as CampoComErro] = erro
 
 	/**
 	 * Obrigatória sempre, com ou sem bureau configurado: a API só a exige com o Serasa ligado

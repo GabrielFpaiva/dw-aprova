@@ -9,15 +9,22 @@ import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { AbrirLead } from '@lead/usecases'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { interesse as interesseTable, negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
+import {
+	interesse as interesseTable,
+	lead as leadTable,
+	negociacao as negociacaoTable,
+} from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
+	criarCliente,
 	semearCliente,
 	semearCorretores,
 	semearUnidade,
@@ -34,6 +41,7 @@ describe('IniciarNegociacao · corrida', () => {
 	let testBed: TestBed
 	let usecase: IniciarNegociacao
 	let interesses: InteresseRepository
+	let abrirLead: AbrirLead
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
@@ -44,11 +52,13 @@ describe('IniciarNegociacao · corrida', () => {
 				CLIENTE_REGISTRY,
 				EQUIPE_REGISTRY,
 				JORNADA_REGISTRY,
+				LEAD_REGISTRY,
 			],
 			tables: TABELAS,
 		})
 		usecase = testBed.resolve(IniciarNegociacao)
 		interesses = testBed.resolve(InteresseRepository)
+		abrirLead = testBed.resolve(AbrirLead)
 	})
 
 	beforeEach(async () => {
@@ -124,5 +134,52 @@ describe('IniciarNegociacao · corrida', () => {
 		expect((error as BaseError).code).toBe('INTERESSE_NAO_ESTA_PRONTO')
 		expect(await db.select().from(negociacaoTable)).toHaveLength(0)
 		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
+	})
+
+	/**
+	 * Review do Codex na #151: o lead vivo trava a negociação (`exigirCreditoLiberado`), mas abrir o lead
+	 * e iniciar a negociação do mesmo cliente do Hub (sem jornada) eram leituras simples dos dois lados.
+	 * Cada um via "sem lead" / "sem negociação", e o cliente acabava negociando com lead vivo. Os dois
+	 * caminhos travam a linha do cliente e conferem o outro depois da trava.
+	 *
+	 * Deterministas: um lado roda numa transação aberta de fora, que só confirma depois de o outro
+	 * começar; sem a trava, o outro não espera e passa.
+	 */
+	describe('lead × negociação do mesmo cliente do Hub', () => {
+		const esperar = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+		const doHub = async () =>
+			(await criarCliente({ corretorId: CORRETOR_ID, origem: 'HUB', cpf: '11144477735' })).id
+
+		it('o lead aberto primeiro segura a negociação que começa no meio', async () => {
+			const clienteId = await doHub()
+			const interesseId = await pronto(clienteId)
+
+			let inicio: ReturnType<typeof tryCatchAsync<unknown>> | undefined
+			await db.transaction(async tx => {
+				await abrirLead.execute({ clienteId }, { ...corretor, tx })
+				inicio = tryCatchAsync(() => usecase.execute({ interesseId }, corretor))
+				await esperar(300)
+			})
+			const { error } = await (inicio as NonNullable<typeof inicio>)
+
+			expect((error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+			expect(await db.select().from(negociacaoTable)).toHaveLength(0)
+		})
+
+		it('a negociação iniciada primeiro recusa o lead que se abre no meio', async () => {
+			const clienteId = await doHub()
+			const interesseId = await pronto(clienteId)
+
+			let abertura: ReturnType<typeof tryCatchAsync<unknown>> | undefined
+			await db.transaction(async tx => {
+				await usecase.execute({ interesseId }, { ...corretor, tx })
+				abertura = tryCatchAsync(() => abrirLead.execute({ clienteId }, corretor))
+				await esperar(300)
+			})
+			const { error } = await (abertura as NonNullable<typeof abertura>)
+
+			expect((error as BaseError).code).toBe('CLIENTE_EM_NEGOCIACAO')
+			expect(await db.select().from(leadTable)).toHaveLength(0)
+		})
 	})
 })
