@@ -103,6 +103,15 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return rows.map(row => row.id)
 	}
 
+	async nomesPorId(ids: readonly string[], tx?: Transaction): Promise<Map<string, string>> {
+		if (ids.length === 0) return new Map()
+		const rows = await (tx ?? db)
+			.select({ id: usuarioTable.id, nome: usuarioTable.nome })
+			.from(usuarioTable)
+			.where(inArray(usuarioTable.id, [...new Set(ids)]))
+		return new Map(rows.map(row => [row.id, row.nome]))
+	}
+
 	async insert(entity: Usuario, tx?: Transaction): Promise<void> {
 		await (tx ?? db).insert(usuarioTable).values({
 			id: entity.id.value,
