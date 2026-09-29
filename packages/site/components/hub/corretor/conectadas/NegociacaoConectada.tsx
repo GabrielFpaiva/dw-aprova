@@ -6,7 +6,7 @@ import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/l
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
+import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
@@ -60,11 +60,11 @@ interface NegociacaoLida {
 	documentacaoQueFalta: string[]
 }
 
-/** Os títulos que o pen dá a cada passo da jornada. */
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
 const nomeDoQueFalta = (tipo: string) =>
 	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
+/** Os títulos que o pen dá a cada passo da jornada. */
 const TITULO: Record<string, string> = {
 	INTERESSE_RECEBIDO: 'Interesse recebido',
 	CONTATO_REALIZADO: 'Contato realizado',
@@ -75,6 +75,18 @@ const TITULO: Record<string, string> = {
 	CONTRATO_ASSINADO: 'Contrato assinado',
 	IMOVEL_ENTREGUE: 'Imóvel entregue',
 }
+
+/** "Criada por Rodrigo Caldas há 1 dia"; sem o nome, "Criada pelo correspondente há 1 dia". */
+export const autoriaDaPendencia = (criadaPor: string | null, criadaEm: Date, agora: Date): string =>
+	`Criada ${criadaPor ? `por ${criadaPor}` : 'pelo correspondente'} ${esperaDesde(criadaEm, agora)}`
+
+/** "Pedida pelo correspondente há 2 dias". */
+export const autoriaDaCorrecao = (criadaEm: Date, agora: Date): string =>
+	`Pedida pelo correspondente ${esperaDesde(criadaEm, agora)}`
+
+/** "23/08 · há 11 dias", o valor da "Última atualização" do financiamento. */
+export const desdeAAtualizacao = (atualizadoEm: Date, agora: Date): string =>
+	`${diaMes(atualizadoEm)} · ${esperaDesde(atualizadoEm, agora)}`
 
 type Aberto = 'trocar' | 'cancelar' | 'avisar' | 'entrega' | null
 
@@ -400,7 +412,7 @@ export function NegociacaoDoCorretorConectada({
 							},
 							{
 								rotulo: 'Última atualização',
-								valor: `${diaMes(financiamento.atualizadoEm)} · ${tempoDesde(financiamento.atualizadoEm, agora)}`,
+								valor: desdeAAtualizacao(financiamento.atualizadoEm, agora),
 							},
 						]
 					: null
@@ -408,7 +420,7 @@ export function NegociacaoDoCorretorConectada({
 			pendencia={
 				pendencia
 					? {
-							subtitulo: `Criada por ${pendencia.criadaPor ?? 'o correspondente'} ${tempoDesde(pendencia.criadaEm, agora)}`,
+							subtitulo: autoriaDaPendencia(pendencia.criadaPor, pendencia.criadaEm, agora),
 							texto: pendencia.texto,
 						}
 					: null
@@ -429,7 +441,7 @@ export function NegociacaoDoCorretorConectada({
 			inconformidade={
 				financiamento?.inconformidade
 					? {
-							subtitulo: `Pedida pelo correspondente ${tempoDesde(financiamento.inconformidade.criadaEm, agora)}`,
+							subtitulo: autoriaDaCorrecao(financiamento.inconformidade.criadaEm, agora),
 							texto: financiamento.inconformidade.texto,
 						}
 					: null
