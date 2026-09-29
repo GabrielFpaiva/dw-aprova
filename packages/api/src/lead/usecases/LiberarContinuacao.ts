@@ -11,6 +11,8 @@ import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ConsultaCreditoProvider } from '@shared/credito'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -55,6 +57,7 @@ export class LiberarContinuacao extends Handler<
 		private readonly jornadaRepository: JornadaRepository,
 		private readonly clienteRepository: ClienteRepository,
 		private readonly consultas: ConsultaSerasaRepository,
+		private readonly bureau: ConsultaCreditoProvider,
 	) {
 		super()
 	}
@@ -76,13 +79,27 @@ export class LiberarContinuacao extends Handler<
 
 			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
 			let semConsulta = false
+			let jornadaJaLiberada = false
 			if (jornada?.estado === EstadoJornada.CPF_INFORMADO) {
+				/**
+				 * A consulta ainda pode responder: só com o teto esgotado, ou com o bureau desligado
+				 * depois do cadastro (nada vai responder; review da #158), a liberação vem antes dela.
+				 */
 				const cliente = await this.clienteRepository.findById(lead.clienteId.value, transaction)
 				const pendente = cliente ? await this.consultas.findPendente(cliente.cpf.value, transaction) : null
-				if (!pendente?.esgotou()) throw new BaseError<ApplicationErrors>('JORNADA_NAO_BLOQUEADA')
+				if (this.bureau.configurado && !pendente?.esgotou()) {
+					throw new BaseError<ApplicationErrors>('JORNADA_NAO_BLOQUEADA')
+				}
 				jornada.liberadaSemConsulta()
 				semConsulta = true
 				await this.jornadaRepository.save(jornada, transaction)
+			} else if (jornada && jornada.estado !== EstadoJornada.BLOQUEADO_CORRETOR) {
+				/**
+				 * A jornada já passou do crédito: o bureau aprovou enquanto o lead estava encerrado, e o
+				 * lead, pulado, foi reaberto depois (review da #158). Não há o que destravar: libera só o
+				 * lead, e a auditoria diz que a jornada já estava liberada.
+				 */
+				jornadaJaLiberada = true
 			} else if (jornada) {
 				jornada.liberadaPeloCorretor()
 				await this.jornadaRepository.save(jornada, transaction)
@@ -113,7 +130,11 @@ export class LiberarContinuacao extends Handler<
 				entidade: 'lead',
 				entidadeId: lead.id.value,
 				clienteId: lead.clienteId.value,
-				dados: { motivo: lead.motivoLiberacao ?? input.motivo, semConsulta },
+				dados: {
+					motivo: lead.motivoLiberacao ?? input.motivo,
+					semConsulta,
+					...(jornadaJaLiberada ? { jornadaJaLiberada } : {}),
+				},
 			})
 
 			return { estado: lead.estado }

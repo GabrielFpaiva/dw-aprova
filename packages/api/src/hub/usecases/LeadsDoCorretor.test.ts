@@ -10,6 +10,8 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
+	BUREAU_MOCK_REGISTRY,
+	BUREAU_NAO_CONFIGURADO_REGISTRY,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
@@ -40,7 +42,10 @@ describe('hub · B02 leads do corretor', () => {
 	}
 
 	beforeAll(async () => {
-		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, BUREAU_MOCK_REGISTRY],
+			tables: TABELAS,
+		})
 	})
 
 	beforeEach(async () => {
@@ -204,5 +209,42 @@ describe('hub · B02 leads do corretor', () => {
 		const { leads } = await ler()
 
 		expect(leads.map(l => l.cliente)).toEqual(['Antigo', 'Meio', 'Recente'])
+	})
+})
+
+/**
+ * Review da #158: com o bureau desligado depois do cadastro, a consulta pendente nunca responde. O
+ * "Tentar de novo" só recusaria; a linha oferece a liberação, que o `LiberarContinuacao` aceita.
+ */
+describe('hub · B02 com o bureau desligado', () => {
+	let bed: TestBed
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, BUREAU_NAO_CONFIGURADO_REGISTRY],
+			tables: TABELAS,
+		})
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+	})
+
+	afterAll(() => bed.destroy())
+
+	it('a consulta pendente vira liberação, sem "Tentar de novo"', async () => {
+		const cliente = await criarCliente({
+			corretorId: CORRETOR_ID,
+			nome: 'Pendente',
+			cpf: '39053344705',
+			origem: 'HUB',
+		})
+		await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CPF_INFORMADO' })
+
+		const { leads } = await bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute({}, corretor)
+
+		expect(leads[0]).toMatchObject({ podeLiberar: true, creditoPendente: false })
 	})
 })

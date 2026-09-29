@@ -325,6 +325,8 @@ test.describe('B02 · Tentar de novo a análise de crédito', () => {
 			}
 			if (caminho === '/leads/l-1/credito' && req.method() === 'POST') {
 				const resposta = respostas[estado.tentativas++] ?? { status: 500, corpo: {} }
+				// o bureau desligado: a leitura seguinte já oferece a liberação
+				if ((resposta.corpo as { error?: string }).error === 'BUREAU_NAO_CONFIGURADO') estado.pendente = false
 				if (resposta.status === 200 && (resposta.corpo as { credito: string }).credito === 'BLOQUEADO')
 					estado.pendente = false
 				return responder(route, resposta.status, resposta.corpo)
@@ -366,7 +368,8 @@ test.describe('B02 · Tentar de novo a análise de crédito', () => {
 
 		await page.getByRole('button', { name: 'Tentar de novo' }).click()
 		await expect(
-			page.getByText('A consulta de crédito não está ligada. Libere o lead com o motivo.'),
+			page.getByText('A consulta de crédito foi desligada. Libere o lead com o motivo.'),
 		).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Liberar' })).toBeVisible()
 	})
 })

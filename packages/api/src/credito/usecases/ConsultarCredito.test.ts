@@ -80,6 +80,7 @@ describe('ConsultarCredito', () => {
 
 		expect(segunda).toEqual({
 			consultaId: primeira.consultaId,
+			autorId: primeira.autorId,
 			resultado: ResultadoConsulta.BLOQUEADO,
 			reusada: true,
 		})
@@ -169,6 +170,7 @@ describe('ConsultarCredito', () => {
 
 		expect(segunda).toEqual({
 			consultaId: primeira.consultaId,
+			autorId: primeira.autorId,
 			resultado: ResultadoConsulta.FALHOU,
 			reusada: true,
 		})
@@ -203,6 +205,7 @@ describe('ConsultarCredito', () => {
 
 		expect(depois).toEqual({
 			consultaId: primeira.consultaId,
+			autorId: primeira.autorId,
 			resultado: ResultadoConsulta.FALHOU,
 			reusada: true,
 		})
@@ -232,6 +235,7 @@ describe('ConsultarCredito', () => {
 
 			expect(depois).toEqual({
 				consultaId: primeira.consultaId,
+				autorId: primeira.autorId,
 				resultado: ResultadoConsulta.FALHOU,
 				reusada: true,
 			})

@@ -127,7 +127,8 @@ export class AplicarResultadoDeCredito extends Handler<
 		responsavel: string | null,
 		tx: Transaction,
 	): Promise<string | null> {
-		const vivo = await this.leads.findByClienteId(clienteId, tx)
+		// depois da trava da jornada: a ordem é jornada → lead, a mesma do `LiberarContinuacao`
+		const vivo = await this.leads.findByClienteIdForUpdate(clienteId, tx)
 		if (!vivo || !responsavel) return vivo?.id.value ?? null
 		if (vivo.estado === EstadoLead.RECUPERADO || vivo.estado === EstadoLead.SEM_POSSIBILIDADE)
 			return vivo.id.value

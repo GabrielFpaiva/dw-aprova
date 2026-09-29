@@ -71,6 +71,15 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   é aplicado para todos os chamadores (cadastro, "Tentar de novo" e a rotina que reconsulta), e
   confira o que cada um tem para gravar: a rotina não tem sessão, e a liberação exige autor
   (`responsavelId` = quem declarou a autorização). *Task 18, `AplicarResultadoDeCredito`.*
+- **Efeito automático que pula e deixa beco.** Quando o efeito automático pula um caso (o crédito
+  aprovado não libera o lead encerrado), siga o caso até o fim: reaberto, o lead não se liberava (a
+  jornada já saíra do bloqueio, e `liberadaPeloCorretor` recusava) e a trava de negociação o segurava.
+  Todo "pula" precisa de uma saída manual que aceite o estado que ficou (`jornadaJaLiberada`). E todo
+  caminho que aplica o resultado (o app também, sem sessão) passa quem responde pelo efeito.
+  *#158, `LiberarContinuacao` e `AvaliarCreditoDaJornada`.*
+- **Leitura sem trava antes de gravar outro agregado.** Quem lê o lead a partir do cliente para mudá-lo
+  (o crédito aprovado) trava a linha (`findByClienteIdForUpdate`), na ordem jornada → lead, senão um
+  "Encerrar" simultâneo some. *#158, `AplicarResultadoDeCredito`.*
 - **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
@@ -311,6 +320,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   usar um controle que aquela ação não tem ("Escolha outra" no diálogo da entrega). Texto de uma ação
   fica num mapeador dela (`mensagemDoErroDaEntrega`) que cai no comum. *Entrega do imóvel da B08
   (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
+- **Recusa que manda usar o controle que a mesma condição esconde.** "Libere o lead" com o Liberar
+  escondido pela consulta pendente. Melhor: a condição passa a aceitar a ação (o bureau desligado
+  libera sem consulta) e a leitura mostra o controle; a tela relê na recusa. *#158, B02.*
 - **Controle escondido que o texto ainda cita.** Ao esconder um controle até ele existir, procure o
   que dependia dele: a contagem "eventos no período" da A12 ficou sem dizer qual período quando o
   seletor saiu (o recorte padrão da API vira rótulo fixo, "Últimos 7 dias"), e a G04 e a C06

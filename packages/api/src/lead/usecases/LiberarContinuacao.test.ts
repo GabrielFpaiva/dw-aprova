@@ -18,7 +18,15 @@ import { db } from '@shared/db/drizzle'
 import { consultaSerasa } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, eventosDe, OUTRO_CORRETOR, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	BUREAU_MOCK_REGISTRY,
+	CORRETOR_ID,
+	eventosDe,
+	OUTRO_CORRETOR,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { LiberarContinuacao } from './LiberarContinuacao'
 
 const CPF_A = '52998224725'
@@ -40,7 +48,13 @@ describe('LiberarContinuacao', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, CREDITO_REGISTRY],
+			registries: [
+				INSTANCE_REGISTRY,
+				CLIENTE_REGISTRY,
+				JORNADA_REGISTRY,
+				CREDITO_REGISTRY,
+				BUREAU_MOCK_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)
