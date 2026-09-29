@@ -54,6 +54,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
   `LiberarContinuacao`.*
+- **Porta nova que cria o estado que a trava lê como "liberado".** Uma trava que deduz o crédito de
+  um sinal indireto ("sem jornada = nada a esperar") vale só enquanto só o caminho antigo cria esse
+  estado. O "Novo lead" da B01 cria cliente do Hub sem jornada e sem consulta: o
+  `exigirCreditoLiberado` o deixava negociar na hora, sem crédito e sem liberar o lead. Ao abrir uma
+  porta de criação, procure as travas (e as leituras que as espelham, como o `credito_pendente`) que
+  leem o estado que ela produz. *Task 18, `CadastrarLeadPeloHub` × `exigirCreditoLiberado`.*
 - **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
