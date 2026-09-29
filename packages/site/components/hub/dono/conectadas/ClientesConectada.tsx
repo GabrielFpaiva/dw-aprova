@@ -4,7 +4,7 @@ import { Calculator, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { caminhoComFiltros, lerFiltro, lerId } from '@/lib/hub/filtrosNaUrl'
+import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import type { Perfil } from '@/lib/hub/perfil'
@@ -20,7 +20,8 @@ import { NAVBAR_DO_DONO } from '../navbar'
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
 interface CarteiraLida {
 	contagem: Record<AbaClientes, number>
-	corretores: { id: string; nome: string }[]
+	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
+	corretores?: { id: string; nome: string }[]
 	clientes: {
 		id: string
 		nome: string
@@ -111,7 +112,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				contagem={leitura.dados.contagem}
 				abaAtiva={aba}
 				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
-				corretores={leitura.dados.corretores.map(c => ({ id: c.id, rotulo: c.nome }))}
+				corretores={opcoesDaLeitura(leitura.dados.corretores)}
 				corretorId={corretorId}
 				aoFiltrarCorretor={id => trocar({ corretor: id })}
 				busca={busca.texto}

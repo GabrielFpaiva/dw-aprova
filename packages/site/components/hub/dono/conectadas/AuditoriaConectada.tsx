@@ -3,7 +3,7 @@
 import { ScanSearch } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { caminhoComFiltros, lerFiltro, lerId } from '@/lib/hub/filtrosNaUrl'
+import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { hora } from '@/lib/hub/formatar'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
 import { pendente } from '@/lib/hub/pendencias'
@@ -21,7 +21,8 @@ import {
 /** O que `GET /hub/admin/auditoria` devolve (TrilhaDeAuditoriaOutputSchema, na API). */
 interface TrilhaLida {
 	total: number
-	autores: { id: string; nome: string }[]
+	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
+	autores?: { id: string; nome: string }[]
 	eventos: {
 		id: string
 		em: Date
@@ -78,7 +79,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 				periodo,
 				categoria,
 				pessoa,
-				pessoas: autores.map(a => ({ id: a.id, rotulo: a.nome })),
+				pessoas: opcoesDaLeitura(autores),
 				perfil,
 				busca: busca.texto,
 			}}

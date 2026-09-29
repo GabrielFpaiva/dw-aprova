@@ -22,7 +22,8 @@ type TipoDaFila =
 
 /** O que `GET /hub/corretor/visao-geral` devolve (VisaoGeralCorretorOutputSchema, na API). */
 interface VisaoGeralLida {
-	clientes: { total: number; novosNoPeriodo: number }
+	/** `novosNoPeriodo` falta só na API de antes do deploy. */
+	clientes: { total: number; novosNoPeriodo?: number }
 	negociacoes: { ativas: number; aguardandoCaixa: number }
 	precisaDeVoce: { total: number; vencendoHoje: number }
 	fila: {
@@ -97,7 +98,7 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 			aoTrocarPeriodo={novo => trocar({ periodo: novo === '30' ? null : novo })}
 			clientes={{
 				valor: clientes.total,
-				detalhe: `${plural(clientes.novosNoPeriodo, 'entrou', 'entraram')} nos últimos ${periodo} dias`,
+				detalhe: `${plural(clientes.novosNoPeriodo ?? 0, 'entrou', 'entraram')} nos últimos ${periodo} dias`,
 			}}
 			negociacoes={{
 				valor: negociacoes.ativas,

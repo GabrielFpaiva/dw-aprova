@@ -11,7 +11,7 @@ import {
 	mensagemDaVisita,
 	mensagemDoAtendimento,
 } from '@/lib/hub/filaDeInteresses'
-import { caminhoComFiltros, lerId } from '@/lib/hub/filtrosNaUrl'
+import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
@@ -35,7 +35,8 @@ interface VisitaLida {
 /** O que `GET /hub/corretor/interesses` devolve (InteressesDoCorretorOutputSchema, na API). */
 interface InteressesLidos {
 	novos: number
-	empreendimentos: { id: string; nome: string }[]
+	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
+	empreendimentos?: { id: string; nome: string }[]
 	interesses: {
 		id: string
 		clienteId: string
@@ -238,7 +239,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				iniciais={iniciais}
 				subtitulo={`${novos} ${novos === 1 ? 'novo' : 'novos'} · marcar interesse não bloqueia a unidade`}
 				encerrados={encerrados}
-				empreendimentos={leitura.dados.empreendimentos.map(e => ({ id: e.id, rotulo: e.nome }))}
+				empreendimentos={opcoesDaLeitura(leitura.dados.empreendimentos)}
 				empreendimentoId={empreendimentoId}
 				aoFiltrarEmpreendimento={id => trocar({ empreendimento: id })}
 				interesses={linhas}

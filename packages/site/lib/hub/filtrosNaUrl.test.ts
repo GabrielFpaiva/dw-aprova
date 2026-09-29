@@ -7,6 +7,7 @@ import {
 	lerFiltro,
 	lerId,
 	lerTexto,
+	opcoesDaLeitura,
 	opcoesDePeriodo,
 	rotuloDoFiltro,
 } from './filtrosNaUrl'
@@ -135,5 +136,20 @@ describe('hub · filtros na URL', () => {
 		it('campo nulo não casa nem quebra', () => {
 			expect(casaComTexto([null, 'T2'], 't2')).toBe(true)
 		})
+	})
+
+	it('opcoesDaLeitura: as opções que a API manda viram as do seletor', () => {
+		expect(opcoesDaLeitura([{ id: 'e1', nome: 'Alto da Serra' }])).toEqual([
+			{ id: 'e1', rotulo: 'Alto da Serra' },
+		])
+	})
+
+	/**
+	 * O site (Vercel) e a API (Render) sobem em momentos diferentes: por um tempo, a tela nova lê a
+	 * API de antes, que não manda as opções. Sem elas, a tela fica com o seletor só com "todos", em vez
+	 * de quebrar inteira.
+	 */
+	it('opcoesDaLeitura: sem a lista (API de antes do deploy), nenhuma opção, sem quebrar', () => {
+		expect(opcoesDaLeitura(undefined)).toEqual([])
 	})
 })

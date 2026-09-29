@@ -107,3 +107,14 @@ export function casaComTexto(campos: readonly (string | null | undefined)[], bus
 	if (!texto) return true
 	return campos.some(campo => campo != null && normalizar(campo).includes(texto))
 }
+
+/**
+ * As opções que a leitura manda (`{ id, nome }`) no formato do seletor. Sem a lista — a API de antes
+ * do deploy, que ainda não a manda —, nenhuma opção: o seletor fica só com o "todos", e a tela não
+ * quebra.
+ */
+export function opcoesDaLeitura(
+	lista: readonly { id: string; nome: string }[] | undefined,
+): { id: string; rotulo: string }[] {
+	return (lista ?? []).map(item => ({ id: item.id, rotulo: item.nome }))
+}
