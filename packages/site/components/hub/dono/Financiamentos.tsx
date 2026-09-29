@@ -70,7 +70,6 @@ export function Financiamentos(props: FinanciamentosProps) {
 			navbar={{
 				ativa: 'financiamentos',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Nova simulação',
 					icone: Calculator,

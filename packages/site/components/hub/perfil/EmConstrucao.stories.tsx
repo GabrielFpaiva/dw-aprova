@@ -3,7 +3,7 @@ import { pendenciasEmOrdem } from '@/lib/hub/pendencias'
 import { AREAS_DO_DONO } from '../Navbar'
 import { EmConstrucao, ListaDoQueFalta } from './EmConstrucao'
 
-const navbar = { iniciais: 'GF', areas: AREAS_DO_DONO, temNotificacao: true }
+const navbar = { iniciais: 'GF', areas: AREAS_DO_DONO }
 
 /**
  * O item que o pen (DzIRS e E5xGb) cita, como dado fixo: a pendência saiu da lista quando o

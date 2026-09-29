@@ -86,7 +86,6 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 				navbar={{
 					ativa: 'visao-geral',
 					iniciais,
-					temNotificacao: true,
 					acao: { rotulo: 'Nova ação', icone: Plus },
 				}}
 				erro={leitura.estado === 'erro' ? leitura.erro : undefined}

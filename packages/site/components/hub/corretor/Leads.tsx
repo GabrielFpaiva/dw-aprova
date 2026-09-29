@@ -85,7 +85,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'leads',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Registrar contato',
 					icone: PhoneCall,

@@ -70,7 +70,6 @@ export function Interesses(props: InteressesProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Agendar visita',
 					icone: CalendarPlus,

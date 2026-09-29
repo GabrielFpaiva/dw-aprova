@@ -323,7 +323,6 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: props.aoAtualizarEtapa
 					? { rotulo: 'Atualizar etapa', icone: CircleArrowRight, aoClicar: props.aoAtualizarEtapa }
 					: {

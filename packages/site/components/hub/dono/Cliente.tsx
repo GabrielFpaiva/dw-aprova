@@ -97,7 +97,6 @@ export function Cliente(props: ClienteProps) {
 				iniciais: props.iniciaisUsuario,
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
-				temNotificacao: true,
 				// Com próximo passo (corretor), a ação dele vive só no card do resumo: repetida no verde da
 				// navbar e no cabeçalho, eram três botões iguais na mesma tela (teste de 28/09).
 				acao:

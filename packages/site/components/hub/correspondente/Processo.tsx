@@ -83,7 +83,6 @@ export function Processo(props: ProcessoProps) {
 				iniciais: props.iniciaisUsuario,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao: { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: ir(props.hrefs.retorno) },
 			}}
 		>

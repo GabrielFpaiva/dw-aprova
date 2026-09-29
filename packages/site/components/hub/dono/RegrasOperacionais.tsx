@@ -117,7 +117,6 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 				// O pen destaca "Visão geral": as regras não são área do menu, como a C06.
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>

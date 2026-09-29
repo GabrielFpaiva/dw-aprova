@@ -41,7 +41,6 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: pendente('cadastrar-lead') },
 			}}
 		>

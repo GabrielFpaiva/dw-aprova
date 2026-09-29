@@ -82,7 +82,6 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao:
 					props.salvando || !props.aoRegistrar
 						? { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true }

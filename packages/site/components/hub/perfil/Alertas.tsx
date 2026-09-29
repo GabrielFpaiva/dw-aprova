@@ -46,7 +46,6 @@ export function Alertas(props: AlertasProps) {
 				ativa: 'visao-geral',
 				areas: props.areas,
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>

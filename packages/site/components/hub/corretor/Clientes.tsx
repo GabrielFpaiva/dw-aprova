@@ -80,7 +80,6 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente },
 			}}
 		>

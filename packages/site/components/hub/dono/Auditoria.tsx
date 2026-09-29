@@ -26,7 +26,6 @@ export function Auditoria(props: AuditoriaProps) {
 			navbar={{
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Ver detalhe',
 					icone: ScanSearch,

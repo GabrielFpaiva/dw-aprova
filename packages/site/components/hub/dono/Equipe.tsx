@@ -76,7 +76,6 @@ export function Equipe(props: EquipeProps) {
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				ativa: props.doDono ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: props.aoConvidar ?? (() => {}) },
 			}}
 		>

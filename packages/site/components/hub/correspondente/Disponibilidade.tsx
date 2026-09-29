@@ -63,7 +63,6 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao:
 					props.salvando || !props.aoAlternarDisponivel
 						? {

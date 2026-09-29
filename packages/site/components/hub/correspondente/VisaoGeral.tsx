@@ -50,7 +50,6 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Nova simulação',
 					icone: Calculator,

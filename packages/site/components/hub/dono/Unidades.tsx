@@ -70,7 +70,6 @@ export function Unidades(props: UnidadesProps) {
 			navbar={{
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				...(props.consulta
 					? { areas: AREAS_DO_CORRETOR }
 					: {

@@ -6,9 +6,9 @@ describe('hub · pendências', () => {
 		expect(rotaDaPendencia('permissoes-do-usuario')).toBe('/dwhub/em-construcao/permissoes-do-usuario'))
 	it('id desconhecido não quebra: devolve nulo', () => expect(pendenciaPorId('xyz')).toBeNull())
 	it('id conhecido devolve o item com o id', () =>
-		expect(pendenciaPorId('central-de-notificacoes')).toMatchObject({
-			id: 'central-de-notificacoes',
-			task: '86e3dbq6d',
+		expect(pendenciaPorId('abas-do-cliente')).toMatchObject({
+			id: 'abas-do-cliente',
+			task: '86e3dbq00',
 		}))
 	it('a ordem põe as sem task primeiro, e dentro de cada grupo pelo título', () => {
 		const ordem = pendenciasEmOrdem()
@@ -27,9 +27,9 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('são 19, e 15 sem task (convidar usuário, os visualizadores da C03 e da B09 e o cadastro do estoque saíram em 28/09)', () => {
+	it('são 17, e 14 sem task (em 29/09 saíram, escondidas até existirem, a busca global e a central de notificações)', () => {
 		const lista = Object.values(PENDENCIAS)
-		expect(lista).toHaveLength(19)
-		expect(lista.filter(p => p.task === null)).toHaveLength(15)
+		expect(lista).toHaveLength(17)
+		expect(lista.filter(p => p.task === null)).toHaveLength(14)
 	})
 })

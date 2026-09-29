@@ -76,18 +76,6 @@ export const PENDENCIAS = {
 		falta: 'O histórico de envios e revisões dos documentos do cliente.',
 		task: null,
 	},
-	'central-de-notificacoes': {
-		titulo: 'Central de notificações',
-		telas: ['todas'],
-		falta: 'A tela G02, que o sino abre.',
-		task: '86e3dbq6d',
-	},
-	'busca-global': {
-		titulo: 'Busca global',
-		telas: ['todas'],
-		falta: 'A tela G01: resultados agrupados por cliente, CPF e unidade.',
-		task: null,
-	},
 	'busca-nas-listas': {
 		titulo: 'Busca nas listas',
 		telas: ['D04', 'A03', 'D03', 'A07', 'A10'],

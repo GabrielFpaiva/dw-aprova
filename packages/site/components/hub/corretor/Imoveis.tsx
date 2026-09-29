@@ -73,7 +73,6 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Iniciar negociação',
 					icone: Building2,

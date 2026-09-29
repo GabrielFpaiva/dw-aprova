@@ -61,7 +61,6 @@ export function Clientes(props: ClientesProps) {
 			navbar={{
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				...props.navbarDoPapel,
 			}}
 		>

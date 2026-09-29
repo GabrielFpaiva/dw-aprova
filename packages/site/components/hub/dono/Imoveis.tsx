@@ -75,7 +75,6 @@ export function Imoveis(props: ImoveisProps) {
 			navbar={{
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: props.aoNovoEmpreendimento
 					? { rotulo: 'Novo empreendimento', icone: Building2, aoClicar: props.aoNovoEmpreendimento }
 					: { rotulo: 'Novo empreendimento', icone: Building2, desabilitado: true },
