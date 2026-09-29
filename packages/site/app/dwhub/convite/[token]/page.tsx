@@ -356,7 +356,8 @@ export default function ConvitePage({ params }: PageProps) {
 							/>
 						) : (
 							<p className="dwhub-convite-ajuda">
-								{carregandoQr ? 'Gerando o código…' : 'Não foi possível carregar o QR code.'}
+								{/* no primeiro quadro o enroll ainda não começou: é espera, não erro */}
+								{erroQr && !carregandoQr ? 'Não foi possível carregar o QR code.' : 'Gerando o código…'}
 							</p>
 						)}
 					</div>

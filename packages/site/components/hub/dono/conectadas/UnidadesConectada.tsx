@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
+import { useAcao } from '@/lib/hub/useAcao'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoUnidade, Unidades } from '../Unidades'
@@ -42,7 +44,9 @@ export function UnidadesConectada({
 }) {
 	const [aba, setAba] = useState<'TODAS' | EstadoUnidade>('TODAS')
 	const caminho = `/hub/admin/imoveis/${empreendimentoId}${aba === 'TODAS' ? '' : `?estado=${aba}`}`
-	const leitura = useLeitura<UnidadesLidas>(caminho)
+	const leitura = useLeitura<UnidadesLidas>(caminho, { manterAoTrocar: true })
+	/** Publicar, bloquear e desbloquear: uma por vez, com o anel no controle e o erro visível. */
+	const andamento = useAcao()
 	const navbar = consulta
 		? { ativa: 'imoveis' as const, iniciais, ...NAVBAR_DO_CORRETOR }
 		: { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
@@ -65,51 +69,66 @@ export function UnidadesConectada({
 
 	/** Publicar e ocultar são a mesma rota: o `PATCH` leva o estado que se quer. */
 	async function alternarPublicacao() {
-		await chamarApi(`/empreendimentos/${empreendimentoId}/publicacao`, {
-			metodo: 'PATCH',
-			corpo: { publicado: !empreendimento.publicado },
+		await andamento.executar('publicacao', async () => {
+			await chamarApi(`/empreendimentos/${empreendimentoId}/publicacao`, {
+				metodo: 'PATCH',
+				corpo: { publicado: !empreendimento.publicado },
+			})
+			await leitura.recarregar()
 		})
-		leitura.recarregar()
 	}
 
 	async function agir(id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') {
 		if (acao === 'HISTORICO') return pendente('historico-da-unidade')()
+		if (andamento.ocupada) return
 		if (acao === 'BLOQUEAR') {
 			// O motivo é opcional na API; o pen não desenha onde escrevê-lo (mesma lacuna da recusa).
-			const motivo = window.prompt('Motivo do bloqueio (opcional)')?.trim()
-			await chamarApi(`/unidades/${id}/bloqueio`, { metodo: 'PATCH', corpo: motivo ? { motivo } : {} })
-		} else {
-			await chamarApi(`/unidades/${id}/liberacao`, { metodo: 'PATCH', corpo: {} })
+			// Cancelar o prompt (null) desiste; antes, bloqueava do mesmo jeito, só que sem motivo.
+			const digitado = window.prompt('Motivo do bloqueio (opcional)')
+			if (digitado === null) return
+			const motivo = digitado.trim()
+			await andamento.executar(`${id}:BLOQUEAR`, async () => {
+				await chamarApi(`/unidades/${id}/bloqueio`, { metodo: 'PATCH', corpo: motivo ? { motivo } : {} })
+				await leitura.recarregar()
+			})
+			return
 		}
-		leitura.recarregar()
+		await andamento.executar(`${id}:LIBERAR`, async () => {
+			await chamarApi(`/unidades/${id}/liberacao`, { metodo: 'PATCH', corpo: {} })
+			await leitura.recarregar()
+		})
 	}
 
 	return (
-		<Unidades
-			iniciais={iniciais}
-			consulta={consulta}
-			empreendimento={{ nome: empreendimento.nome, dados, publicado: empreendimento.publicado }}
-			contagem={contagem}
-			abaAtiva={aba}
-			aoTrocarAba={setAba}
-			aoAgir={agir}
-			aoAlternarPublicacao={alternarPublicacao}
-			aoEditar={() => irPara(`/dwhub/imoveis/${empreendimentoId}/editar`)}
-			aoNovaUnidade={() => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
-			// a edição da unidade é só do Dono: para o corretor, o nome fica texto
-			aoEditarUnidade={
-				consulta ? undefined : id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
-			}
-			unidades={unidades.map(u => ({
-				id: u.id,
-				nome: `${u.bloco} · ${u.numero}`,
-				andar: `${u.andar}º`,
-				quartos: u.quartos,
-				metragem: `${Number(u.metragem)} m²`,
-				valor: dinheiro(u.valor),
-				estado: u.estado,
-				acao: u.acao,
-			}))}
-		/>
+		<>
+			<Unidades
+				iniciais={iniciais}
+				ocupada={andamento.ocupada}
+				consulta={consulta}
+				empreendimento={{ nome: empreendimento.nome, dados, publicado: empreendimento.publicado }}
+				contagem={contagem}
+				abaAtiva={aba}
+				aoTrocarAba={setAba}
+				aoAgir={agir}
+				aoAlternarPublicacao={alternarPublicacao}
+				aoEditar={() => irPara(`/dwhub/imoveis/${empreendimentoId}/editar`)}
+				aoNovaUnidade={() => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
+				// a edição da unidade é só do Dono: para o corretor, o nome fica texto
+				aoEditarUnidade={
+					consulta ? undefined : id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
+				}
+				unidades={unidades.map(u => ({
+					id: u.id,
+					nome: `${u.bloco} · ${u.numero}`,
+					andar: `${u.andar}º`,
+					quartos: u.quartos,
+					metragem: `${Number(u.metragem)} m²`,
+					valor: dinheiro(u.valor),
+					estado: u.estado,
+					acao: u.acao,
+				}))}
+			/>
+			<ErroFlutuante texto={andamento.erro} />
+		</>
 	)
 }

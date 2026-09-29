@@ -58,6 +58,8 @@ export interface InteressesProps {
 	visita?: VisitaProps
 	aoAlternarEncerrados?: () => void
 	aoAgir?: (interesseId: string, acao: AcaoDaLinha['id']) => void
+	/** A ação em andamento (`"<id>:<acao>"`): o botão dela gira. */
+	ocupada?: string | null
 }
 
 /** B05 · Corretor — interesses (ywYcV). */
@@ -117,6 +119,7 @@ export function Interesses(props: InteressesProps) {
 										variante={acao.tom === 'green' ? 'aprovar' : 'secundario'}
 										compacto
 										tom={acao.tom === 'danger' ? 'danger' : undefined}
+										carregando={props.ocupada === `${item.id}:${acao.id}`}
 										aoClicar={() => props.aoAgir?.(item.id, acao.id)}
 									>
 										{acao.rotulo}

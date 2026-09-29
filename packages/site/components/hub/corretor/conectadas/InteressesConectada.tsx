@@ -4,6 +4,8 @@ import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { useAcao } from '@/lib/hub/useAcao'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AcaoDaLinha, InteresseNaFila, SituacaoDoInteresse } from '../Interesses'
 import { Interesses } from '../Interesses'
@@ -114,9 +116,13 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [texto, setTexto] = useState('')
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** "Atender" avança o interesse: um duplo clique avançava duas vezes (varredura de 28/09). */
+	const andamento = useAcao()
 
 	const leitura = useLeitura<InteressesLidos>(
 		`/hub/corretor/interesses${encerrados ? '?encerrados=true' : ''}`,
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
 	)
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -161,8 +167,10 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			if (alvo) window.location.href = `/dwhub/negociacoes/nova?cliente=${alvo.clienteId}`
 			return
 		}
-		await chamarApi(`/interesses/${interesseId}/etapa`, { metodo: 'PATCH' })
-		leitura.recarregar()
+		await andamento.executar(`${interesseId}:${acao}`, async () => {
+			await chamarApi(`/interesses/${interesseId}/etapa`, { metodo: 'PATCH' })
+			await leitura.recarregar()
+		})
 	}
 
 	const confirmar = async () => {
@@ -213,40 +221,44 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	}))
 
 	return (
-		<Interesses
-			iniciais={iniciais}
-			subtitulo={`${novos} ${novos === 1 ? 'novo' : 'novos'} · marcar interesse não bloqueia a unidade`}
-			encerrados={encerrados}
-			interesses={linhas}
-			aoAlternarEncerrados={() => setEncerrados(v => !v)}
-			aoAgir={agir}
-			visita={
-				escolhido && aberto
-					? {
-							modo: aberto.modo,
-							titulo: aberto.modo === 'AGENDAR' ? 'Agendar visita' : `Visita de ${escolhido.cliente}`,
-							detalhe:
-								aberto.modo === 'AGENDAR'
-									? `${escolhido.cliente} · ${escolhido.unidade}`
-									: escolhido.visita
-										? quandoPorExtenso(escolhido.visita, escolhido.unidade)
-										: dataPorExtenso(escolhido.desdeEm),
-							data: dia,
-							hora,
-							local,
-							texto,
-							salvando,
-							erro,
-							aoTrocarModo: modo => setAberto({ ...aberto, modo }),
-							aoMudarData: setDia,
-							aoMudarHora: setHora,
-							aoMudarLocal: setLocal,
-							aoEscrever: setTexto,
-							aoVoltar: fechar,
-							aoConfirmar: confirmar,
-						}
-					: undefined
-			}
-		/>
+		<>
+			<Interesses
+				iniciais={iniciais}
+				subtitulo={`${novos} ${novos === 1 ? 'novo' : 'novos'} · marcar interesse não bloqueia a unidade`}
+				encerrados={encerrados}
+				interesses={linhas}
+				aoAlternarEncerrados={() => setEncerrados(v => !v)}
+				aoAgir={agir}
+				ocupada={andamento.ocupada}
+				visita={
+					escolhido && aberto
+						? {
+								modo: aberto.modo,
+								titulo: aberto.modo === 'AGENDAR' ? 'Agendar visita' : `Visita de ${escolhido.cliente}`,
+								detalhe:
+									aberto.modo === 'AGENDAR'
+										? `${escolhido.cliente} · ${escolhido.unidade}`
+										: escolhido.visita
+											? quandoPorExtenso(escolhido.visita, escolhido.unidade)
+											: dataPorExtenso(escolhido.desdeEm),
+								data: dia,
+								hora,
+								local,
+								texto,
+								salvando,
+								erro,
+								aoTrocarModo: modo => setAberto({ ...aberto, modo }),
+								aoMudarData: setDia,
+								aoMudarHora: setHora,
+								aoMudarLocal: setLocal,
+								aoEscrever: setTexto,
+								aoVoltar: fechar,
+								aoConfirmar: confirmar,
+							}
+						: undefined
+				}
+			/>
+			<ErroFlutuante texto={andamento.erro} />
+		</>
 	)
 }

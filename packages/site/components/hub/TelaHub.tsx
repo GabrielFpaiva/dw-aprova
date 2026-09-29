@@ -2,6 +2,7 @@
 
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
+import { BarraDeAtividade } from './BarraDeAtividade'
 import { Navbar, type NavbarProps } from './Navbar'
 import './catalogo.css'
 
@@ -12,6 +13,7 @@ import './catalogo.css'
 export function TelaHub({ navbar, children }: { navbar: NavbarProps; children: ReactNode }) {
 	return (
 		<div className="dwhub-tela">
+			<BarraDeAtividade />
 			<Navbar {...navbar} />
 			<motion.div
 				className="dwhub-tela-corpo"

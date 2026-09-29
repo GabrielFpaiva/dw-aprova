@@ -12,6 +12,7 @@ import {
 } from '@/lib/hub/dono'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
+import { useAcao } from '@/lib/hub/useAcao'
 import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
@@ -81,8 +82,12 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [aba, setAba] = useState<AbaEquipe>('TODOS')
 	const leitura = useLeitura<EquipeLida>(
 		aba === 'TODOS' ? '/hub/admin/equipe' : `/hub/admin/equipe?aba=${aba}`,
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
 	)
 	const [erro, setErro] = useState<string | undefined>()
+	/** Desativar e reativar direto: uma por vez, com o anel no link (varredura de 28/09). */
+	const andamento = useAcao(mensagemDoErroDaEquipe)
 	const [desativando, setDesativando] = useState<EquipeLida['pessoas'][number] | null>(null)
 	const [destinoId, setDestinoId] = useState('')
 	const [enviando, setEnviando] = useState(false)
@@ -117,17 +122,19 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			setDesativando(quem)
 		}
 		if (acaoId === 'DESATIVAR' && pessoa && exigeDestino(pessoa)) return pedirDestino(pessoa)
-		try {
-			await chamarApi(`/equipe/${pessoaId}/ativo`, {
-				metodo: 'PATCH',
-				corpo: { ativo: acaoId === 'REATIVAR' },
-			})
-			leitura.recarregar()
-		} catch (e) {
-			// A carteira que a tela não conta (negociação, interesse, visita) também exige destino.
-			if (acaoId === 'DESATIVAR' && pessoa && pedeDestino(e)) return pedirDestino(pessoa)
-			setErro(mensagemDoErroDaEquipe(e))
-		}
+		await andamento.executar(`${pessoaId}:${acaoId}`, async () => {
+			try {
+				await chamarApi(`/equipe/${pessoaId}/ativo`, {
+					metodo: 'PATCH',
+					corpo: { ativo: acaoId === 'REATIVAR' },
+				})
+				await leitura.recarregar()
+			} catch (e) {
+				// A carteira que a tela não conta (negociação, interesse, visita) também exige destino.
+				if (acaoId === 'DESATIVAR' && pessoa && pedeDestino(e)) return pedirDestino(pessoa)
+				throw e
+			}
+		})
 	}
 
 	async function desativarComDestino() {
@@ -212,6 +219,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			abaAtiva={aba}
 			aoTrocarAba={setAba}
 			aoAgir={agir}
+			ocupada={andamento.ocupada}
 			aoConvidar={abrirConvite}
 			pessoas={pessoas.map(p => ({
 				id: p.id,
@@ -269,9 +277,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 							aoConfirmar={reenviarConvite}
 						/>
 					) : null}
-					{erro ? (
+					{(erro ?? andamento.erro) ? (
 						<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
-							{erro}
+							{erro ?? andamento.erro}
 						</p>
 					) : null}
 				</>

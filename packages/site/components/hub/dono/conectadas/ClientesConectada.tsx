@@ -73,6 +73,8 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
 	const leitura = useLeitura<CarteiraLida>(
 		aba === 'TODOS' ? '/hub/admin/clientes' : `/hub/admin/clientes?aba=${aba}`,
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
 	)
 	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
 	if (leitura.estado !== 'pronta')

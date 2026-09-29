@@ -12,7 +12,7 @@ import {
 	Wallet,
 } from 'lucide-react'
 import { rotaDaPendencia } from '@/lib/hub/pendencias'
-import { AvisoFlutuante } from '../AvisoFlutuante'
+import { AvisoFlutuante, ErroFlutuante } from '../AvisoFlutuante'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
@@ -20,6 +20,7 @@ import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
 import { Dialogo } from '../Dialogo'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
@@ -102,6 +103,10 @@ export interface DocumentosDoClienteProps {
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
 	aoSumirAviso?: () => void
+	/** A linha com a ação em andamento ("Pedir acesso ao Dono"): o link dela gira. */
+	ocupada?: string | null
+	/** O erro de uma ação da linha, no aviso flutuante. */
+	erroDaLinha?: string
 	/**
 	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
 	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
@@ -185,6 +190,7 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 				<ListaDeDocumentos {...props} />
 			)}
 			{props.anexo ? <AnexarDocumento {...props} anexo={props.anexo} /> : null}
+			<ErroFlutuante texto={props.erroDaLinha} />
 			<AvisoFlutuante
 				texto={props.aviso?.texto ?? null}
 				chave={props.aviso?.chave}
@@ -225,14 +231,12 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 									{acao}
 								</Botao>
 							) : (
-								<button
-									type="button"
-									className="dwhub-link"
-									data-slot="link"
-									onClick={() => props.aoAgir?.(doc.chave, acao)}
+								<LinkDeAcao
+									carregando={props.ocupada === doc.chave}
+									aoClicar={() => props.aoAgir?.(doc.chave, acao)}
 								>
 									{acao}
-								</button>
+								</LinkDeAcao>
 							)}
 						</div>
 					)

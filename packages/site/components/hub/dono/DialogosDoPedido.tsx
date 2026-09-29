@@ -95,6 +95,8 @@ export interface RegistrarPedidoProps {
 	ajudaDoRecebimento: string
 	/** Os titulares achados pela busca, abaixo do campo. */
 	sugestoes?: { id: string; rotulo: string }[]
+	/** A busca de titular em andamento, sem resultado ou com erro: uma linha embaixo do campo diz qual. */
+	situacaoDaBusca?: 'buscando' | 'nada' | 'erro' | null
 	registrando?: boolean
 	erro?: string
 	aoMudar?: <K extends keyof RegistrarPedidoValores>(campo: K, valor: RegistrarPedidoValores[K]) => void
@@ -143,6 +145,19 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 							</li>
 						))}
 					</ul>
+				) : null}
+				{props.situacaoDaBusca ? (
+					<p
+						className="dwhub-sugestoes-estado"
+						role={props.situacaoDaBusca === 'erro' ? 'alert' : 'status'}
+						aria-busy={props.situacaoDaBusca === 'buscando' || undefined}
+					>
+						{props.situacaoDaBusca === 'buscando'
+							? 'Buscando…'
+							: props.situacaoDaBusca === 'nada'
+								? 'Nenhum cliente com esse nome ou CPF.'
+								: 'Não deu para buscar agora. Tente de novo.'}
+					</p>
 				) : null}
 			</div>
 			<div className="dwhub-formulario-linha">

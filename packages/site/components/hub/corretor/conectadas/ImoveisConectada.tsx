@@ -1,7 +1,7 @@
 'use client'
 
 import { Building2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
 import { destinoDepoisDoInteresse } from '@/lib/hub/negociacaoDoCliente'
@@ -51,7 +51,16 @@ export function ImoveisConectada({
 	abrir?: boolean
 }) {
 	const [aba, setAba] = useState<AbaDeImoveis>('DISPONIVEL')
-	const [registrando, setRegistrando] = useState(false)
+	/**
+	 * A unidade sendo registrada ou aberta agora: o link dela gira até a navegação. A ref trava o
+	 * segundo clique no mesmo tick, que o estado deixava passar.
+	 */
+	const [registrando, setRegistrandoEstado] = useState<string | null>(null)
+	const emVoo = useRef(false)
+	const setRegistrando = (unidadeId: string | null) => {
+		emVoo.current = unidadeId !== null
+		setRegistrandoEstado(unidadeId)
+	}
 	const [busca, setBusca] = useState('')
 	const [escolhido, setEscolhido] = useState<string | null>(null)
 
@@ -69,6 +78,8 @@ export function ImoveisConectada({
 			: null)
 	const unidades = useLeitura<UnidadesLidas>(
 		empreendimentoId ? `/hub/admin/imoveis/${empreendimentoId}?estado=${aba}` : null,
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
 	)
 
 	const navbar = {
@@ -106,9 +117,15 @@ export function ImoveisConectada({
 				: 'Ver detalhes',
 		}))
 
+	/**
+	 * Trocando de empreendimento ou de aba, a lista anterior fica na tela até a nova chegar
+	 * (`manterAoTrocar`). Uma ação nela, nesse intervalo, agiria sobre a unidade que já não é a
+	 * escolhida: as ações esperam a releitura acabar (a barra do topo avisa).
+	 */
+	const listaVelha = unidades.recarregando
 	const abrirNegociacao = async (unidadeId: string) => {
-		if (!clienteId || registrando) return
-		setRegistrando(true)
+		if (!clienteId || emVoo.current || listaVelha) return
+		setRegistrando(unidadeId)
 		try {
 			const { id } = await chamarApi<{ id: string }>('/negociacoes/direta', {
 				metodo: 'POST',
@@ -116,7 +133,7 @@ export function ImoveisConectada({
 			})
 			window.location.href = `/dwhub/negociacoes/${id}`
 		} catch (falha) {
-			setRegistrando(false)
+			setRegistrando(null)
 			const codigo = falha instanceof ErroDaApi ? falha.codigo : null
 			window.alert(
 				codigo === 'UNIDADE_INDISPONIVEL' || codigo === 'UNIDADE_JA_EM_NEGOCIACAO'
@@ -133,14 +150,14 @@ export function ImoveisConectada({
 	}
 
 	const registrarInteresse = async (unidadeId: string) => {
-		if (!clienteId || registrando) return
-		setRegistrando(true)
+		if (!clienteId || emVoo.current || listaVelha) return
+		setRegistrando(unidadeId)
 		try {
 			await chamarApi(`/clientes/${clienteId}/interesses`, { metodo: 'POST', corpo: { unidadeId } })
 		} catch (falha) {
 			// Interesse repetido é a mesma notícia boa: ele já está na fila.
 			if (!(falha instanceof ErroDaApi && falha.codigo === 'INTERESSE_JA_REGISTRADO')) {
-				setRegistrando(false)
+				setRegistrando(null)
 				window.alert(
 					falha instanceof ErroDaApi && falha.codigo === 'UNIDADE_INDISPONIVEL'
 						? 'Essa unidade acabou de sair do estoque. Escolha outra.'
@@ -181,7 +198,9 @@ export function ImoveisConectada({
 			unidades={lista}
 			aoTrocarAba={setAba}
 			aoBuscar={setBusca}
+			agindo={registrando}
 			aoAgir={unidadeId => {
+				if (listaVelha) return
 				if (clienteId) return abrir ? abrirNegociacao(unidadeId) : registrarInteresse(unidadeId)
 				setEscolhido(empreendimentoId)
 				window.location.href = `/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`

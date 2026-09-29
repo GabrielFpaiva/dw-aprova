@@ -3,6 +3,7 @@ import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { AREAS_DO_CORRETOR } from '../Navbar'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
@@ -46,6 +47,8 @@ export interface UnidadesProps {
 	aoAgir?: (id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') => void
 	/** Publica ou oculta o empreendimento no app, conforme `empreendimento.publicado`. */
 	aoAlternarPublicacao?: () => void
+	/** A ação em andamento (`publicacao`, `"<id>:BLOQUEAR"`…): o controle dela gira. */
+	ocupada?: string | null
 	aoEditar?: () => void
 	/**
 	 * O corretor, que abre esta tela pelo "Ver detalhes" da B10: lê o estoque e não mexe nele
@@ -95,6 +98,7 @@ export function Unidades(props: UnidadesProps) {
 						<Botao
 							variante="secundario"
 							icone={empreendimento.publicado ? EyeOff : Eye}
+							carregando={props.ocupada === 'publicacao'}
 							aoClicar={props.aoAlternarPublicacao}
 						>
 							{empreendimento.publicado ? 'Ocultar do app' : 'Publicar no app'}
@@ -165,25 +169,21 @@ export function Unidades(props: UnidadesProps) {
 									Histórico
 								</button>
 								{u.acao === 'BLOQUEAR' && !props.consulta ? (
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										data-tom="danger"
-										onClick={() => props.aoAgir?.(u.id, 'BLOQUEAR')}
+									<LinkDeAcao
+										tom="danger"
+										carregando={props.ocupada === `${u.id}:BLOQUEAR`}
+										aoClicar={() => props.aoAgir?.(u.id, 'BLOQUEAR')}
 									>
 										Bloquear
-									</button>
+									</LinkDeAcao>
 								) : null}
 								{u.acao === 'LIBERAR' && !props.consulta ? (
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										onClick={() => props.aoAgir?.(u.id, 'LIBERAR')}
+									<LinkDeAcao
+										carregando={props.ocupada === `${u.id}:LIBERAR`}
+										aoClicar={() => props.aoAgir?.(u.id, 'LIBERAR')}
 									>
 										Desbloquear
-									</button>
+									</LinkDeAcao>
 								) : null}
 							</span>,
 						],

@@ -102,6 +102,8 @@ export interface NovoClienteProps {
 	aoAbrirExistente?: () => void
 	aoVoltar?: () => void
 	aoAbrirLead?: () => void
+	/** O lead sendo aberto agora: a linha gira e não aceita outro clique. */
+	abrindoLead?: boolean
 	aoRegistrarInteresse?: () => void
 	aoAbrirCliente?: () => void
 	aoCadastrarOutro?: () => void
@@ -117,6 +119,8 @@ export interface Passo {
 	detalhe: string
 	selo: [TomSelo, string]
 	aoClicar?: () => void
+	/** A ação da linha em andamento: o anel gira no fim da linha e ela desliga. */
+	carregando?: boolean
 }
 
 export function Passos({ passos }: { passos: Passo[] }) {
@@ -139,7 +143,9 @@ export function Passos({ passos }: { passos: Passo[] }) {
 						className="dwhub-linha-acao"
 						data-slot="linha-acao"
 						data-respiro="13"
-						onClick={p.aoClicar}
+						aria-disabled={p.carregando || undefined}
+						aria-busy={p.carregando || undefined}
+						onClick={p.carregando ? undefined : p.aoClicar}
 					>
 						{conteudo}
 					</button>
@@ -317,6 +323,7 @@ export function NovoCliente(props: NovoClienteProps) {
 												detalhe: 'Para acompanhar no funil comercial',
 												selo: estado.leadAberto ? ['green', 'Aberto'] : ['green', 'Sugerido'],
 												aoClicar: estado.leadAberto ? undefined : props.aoAbrirLead,
+												carregando: props.abrindoLead,
 											} satisfies Passo,
 										]
 									: []),

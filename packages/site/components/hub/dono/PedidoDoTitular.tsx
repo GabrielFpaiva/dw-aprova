@@ -17,6 +17,8 @@ export interface AcaoDoPedido {
 	aoClicar?: () => void
 	/** Enquanto a chamada anda: o segundo clique não manda o mesmo e-mail duas vezes. */
 	desabilitado?: boolean
+	/** A ação em andamento: o anel gira no botão. */
+	carregando?: boolean
 }
 
 export interface PedidoDoTitularProps {
@@ -67,6 +69,7 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 						variante={acao.variante}
 						icone={acao.icone}
 						desabilitado={acao.desabilitado}
+						carregando={acao.carregando}
 						aoClicar={acao.aoClicar}
 					>
 						{acao.rotulo}

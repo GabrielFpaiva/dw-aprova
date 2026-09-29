@@ -3,6 +3,7 @@ import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
@@ -60,6 +61,8 @@ export interface ImoveisDoCorretorProps {
 	aoTrocarAba?: (aba: AbaDeImoveis) => void
 	aoBuscar?: (texto: string) => void
 	aoAgir?: (unidadeId: string) => void
+	/** A unidade sendo aberta ou registrada agora: o link dela gira até a próxima tela. */
+	agindo?: string | null
 }
 
 /** B10 · Corretor — imóveis (wcGVg). Só consulta: quem mexe no estoque é o administrador. */
@@ -116,14 +119,9 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 							<div className="dwhub-cartao-rodape">
 								<strong>{u.valor}</strong>
 								{u.acao ? (
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										onClick={() => props.aoAgir?.(u.id)}
-									>
+									<LinkDeAcao carregando={props.agindo === u.id} aoClicar={() => props.aoAgir?.(u.id)}>
 										{u.acao}
-									</button>
+									</LinkDeAcao>
 								) : null}
 							</div>
 						</div>

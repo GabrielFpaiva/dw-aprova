@@ -15,8 +15,8 @@ export interface BotaoProps {
 	/** Por que está desligado (vai no `title`): pedido antigo na B08, sem negociação na B09. */
 	dica?: string
 	/**
-	 * A ação está em andamento: o ícone vira um anel girando, o botão desliga (um segundo clique não
-	 * dispara de novo) e anuncia `aria-busy`. Sem isso, o botão parado passa a sensação de que o
+	 * A ação está em andamento: o ícone vira um anel girando, o clique não passa (um segundo clique
+	 * não dispara de novo) e o botão anuncia `aria-busy`, sem perder o foco. Sem isso, o botão parado passa a sensação de que o
 	 * clique não foi.
 	 */
 	carregando?: boolean
@@ -43,8 +43,11 @@ export function Botao({
 			data-variante={variante}
 			data-compacto={compacto || undefined}
 			data-tom={tom}
-			onClick={aoClicar}
-			disabled={desabilitado || carregando}
+			// carregando não usa `disabled`: o botão desligado perde o foco, e quem está no teclado
+			// cairia no começo da página no meio da ação. O clique é que não passa.
+			onClick={carregando ? undefined : aoClicar}
+			disabled={desabilitado}
+			aria-disabled={carregando || undefined}
 			aria-busy={carregando || undefined}
 			title={dica}
 		>
