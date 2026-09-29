@@ -593,8 +593,12 @@ export async function novaNegociacao(
 	corretorId: string,
 	clienteId: string,
 ): Promise<NovaNegociacaoLida | null> {
-	const { rows: donos } = await db.execute<{ nome: string | null }>(sql`
-		select nome from cliente where id = ${clienteId} and corretor_id = ${corretorId}
+	const { rows: donos } = await db.execute<{ nome: string | null; credito_pendente: boolean }>(sql`
+		select c.nome, exists (
+			select 1 from jornada j
+			where j.cliente_id = c.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+		) as credito_pendente
+		from cliente c where c.id = ${clienteId} and c.corretor_id = ${corretorId}
 	`)
 	const dono = donos[0]
 	if (!dono) return null
@@ -636,13 +640,16 @@ export async function novaNegociacao(
 			 * `IniciarNegociacao` só aceita `UNIDADE_ESCOLHIDA`, e marcar outro como escolhível
 			 * dava 409 no "Confirmar bloqueio" (anexo B, item 2).
 			 */
-			const motivo = linha.em_negociacao
-				? 'Em negociação com outro cliente'
-				: linha.estado !== 'DISPONIVEL'
-					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
-					: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
-						? 'Cliente ainda não escolheu'
-						: null
+			// Crédito pendente é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra (item 19).
+			const motivo = dono.credito_pendente
+				? 'Crédito não liberado'
+				: linha.em_negociacao
+					? 'Em negociação com outro cliente'
+					: linha.estado !== 'DISPONIVEL'
+						? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+						: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
+							? 'Cliente ainda não escolheu'
+							: null
 			return {
 				interesseId: linha.interesse_id,
 				unidadeId: linha.unidade_id,

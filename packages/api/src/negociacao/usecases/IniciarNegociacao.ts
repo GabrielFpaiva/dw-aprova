@@ -6,9 +6,11 @@ import { EstadoInteresse } from '@interesse/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 import { carregarNoAlcance } from '@interesse/usecases'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
 import { Negociacao } from '@negociacao/entities'
 import type { ApplicationErrors } from '@negociacao/errors'
-import { moverUnidade } from '@negociacao/objects'
+import { exigirCreditoLiberado, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -51,6 +53,7 @@ export class IniciarNegociacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly interesses: InteresseRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly jornadas: JornadaRepository,
 	) {
 		super()
 	}
@@ -70,6 +73,8 @@ export class IniciarNegociacao extends Handler<
 					estado: interesse.estado,
 				})
 			}
+
+			await exigirCreditoLiberado(this.jornadas, interesse.clienteId.value, transaction)
 
 			const unidade = await this.unidades.findById(interesse.unidadeId.value, transaction)
 			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {

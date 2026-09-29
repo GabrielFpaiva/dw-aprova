@@ -8,6 +8,7 @@ import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
@@ -38,6 +39,7 @@ describe('IniciarNegociacao · corrida', () => {
 				ESTOQUE_REGISTRY,
 				CLIENTE_REGISTRY,
 				EQUIPE_REGISTRY,
+				JORNADA_REGISTRY,
 			],
 			tables: TABELAS,
 		})
