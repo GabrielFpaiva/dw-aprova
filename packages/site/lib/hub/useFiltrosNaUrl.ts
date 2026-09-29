@@ -26,6 +26,8 @@ export function useFiltrosNaUrl(): { consulta: ConsultaDaUrl; trocar: (mudancas:
 	atual.current = consulta
 	/** Parte do que já foi mandado e ainda não chegou à URL (`criarTrocaDeFiltros`). */
 	const troca = useRef(criarTrocaDeFiltros())
+	// cada URL nova chega à troca: é como ela sabe o que das escritas dela já chegou
+	useEffect(() => troca.current.observar(consulta), [consulta])
 	const trocar = useCallback(
 		(mudancas: MudancaDeFiltros) => {
 			const destino = troca.current(rota, atual.current, mudancas)

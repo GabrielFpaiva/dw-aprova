@@ -144,24 +144,39 @@ export function opcoesDaLeitura(
 /**
  * A troca de filtros de uma tela. O router demora a pôr na URL o que se mandou: trocar um filtro
  * enquanto o `replace` da busca não chegou partia da URL velha e apagava a busca (revisar-pr da
- * #153). Por isso a troca parte do último destino que ela mesma mandou, enquanto a URL não mudar; a
- * URL que muda (a escrita chegou, ou outro mexeu nela) volta a ser a base.
+ * #153). Por isso a troca guarda a fila do que mandou e parte do último destino dela.
+ *
+ * O hook avisa cada URL nova (`observar`). A URL que chega a um destino da fila descarta só os
+ * anteriores a ele — uma segunda escrita em voo continua valendo. A URL fora da fila (a navbar, o
+ * Voltar) descarta a fila inteira, mesmo que volte ao que era antes da primeira escrita (revisar-pr
+ * da #165).
  *
  * Devolve o destino, ou null quando a troca não muda nada.
  */
-export function criarTrocaDeFiltros(): (
-	rota: string,
-	consulta: ConsultaDaUrl,
-	mudancas: MudancaDeFiltros,
-) => string | null {
-	let aCaminho: { de: string; para: string } | null = null
-	return (rota, consulta, mudancas) => {
+export interface TrocaDeFiltros {
+	(rota: string, consulta: ConsultaDaUrl, mudancas: MudancaDeFiltros): string | null
+	observar(consulta: ConsultaDaUrl): void
+}
+
+export function criarTrocaDeFiltros(): TrocaDeFiltros {
+	/** As consultas mandadas que a URL ainda não mostrou, em ordem. */
+	let fila: string[] = []
+	let vista: string | null = null
+	const observar = (consulta: ConsultaDaUrl) => {
 		const naUrl = consulta.toString()
-		if (aCaminho && naUrl !== aCaminho.de) aCaminho = null
-		const base = aCaminho ? new URLSearchParams(aCaminho.para) : consulta
+		if (naUrl === vista) return
+		vista = naUrl
+		const chegou = fila.indexOf(naUrl)
+		fila = chegou >= 0 ? fila.slice(chegou + 1) : []
+	}
+	const trocar = (rota: string, consulta: ConsultaDaUrl, mudancas: MudancaDeFiltros) => {
+		observar(consulta)
+		const ultimo = fila.at(-1)
+		const base = ultimo === undefined ? consulta : new URLSearchParams(ultimo)
 		const destino = comFiltros(rota, base, mudancas)
 		if (destino === comFiltros(rota, base, {})) return null
-		aCaminho = { de: aCaminho?.de ?? naUrl, para: destino.split('?')[1] ?? '' }
+		fila = [...fila, destino.split('?')[1] ?? '']
 		return destino
 	}
+	return Object.assign(trocar, { observar })
 }
