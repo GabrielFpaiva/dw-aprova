@@ -40,7 +40,8 @@ export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date
 	return { corpo: { protocolo: p, enviadoEm: enviadoEm.toISOString() } }
 }
 
-const MUDOU = 'O processo mudou de etapa enquanto isso. Feche e confira a tela, que já foi atualizada.'
+const MUDOU =
+	'O processo mudou de etapa enquanto isso. A tela já foi atualizada: confira antes de tentar de novo.'
 
 /** Os erros das ações da C02 (envio, avançar e reenviar) que têm o que dizer além do genérico. */
 const MENSAGEM: Record<string, string> = {
