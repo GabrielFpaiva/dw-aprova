@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { corpoDaRenda, mascararDinheiro, rotuloDaRenda } from './rendaDeclarada'
+import { corpoDaRenda, mascararDinheiro, rotuloDaRenda, textoDaPrimeiraLeva } from './rendaDeclarada'
 
 describe('hub · renda declarada (B09)', () => {
 	it('sem tipo não há o que enviar', () => {
@@ -56,4 +56,15 @@ describe('hub · renda declarada (B09)', () => {
 		expect(corpoDaRenda('FORMAL', 'R$ 2.500,50')).toEqual({
 			corpo: { tipo: 'FORMAL', valorMensalCentavos: 250_050 },
 		}))
+})
+
+/** Anexo B, P2 do A4: o painel dizia "Formal pede dois contracheques" também para a renda informal. */
+describe('hub · o que a renda muda na primeira leva', () => {
+	it('formal, e formal e informal, pedem dois contracheques; informal, nenhum', () => {
+		expect(textoDaPrimeiraLeva('FORMAL')).toBe('Formal pede dois contracheques na primeira leva.')
+		expect(textoDaPrimeiraLeva('FORMAL_E_INFORMAL')).toBe('Formal pede dois contracheques na primeira leva.')
+		expect(textoDaPrimeiraLeva('INFORMAL')).toBe(
+			'Informal não pede contracheque na primeira leva; o extrato bancário vem na segunda.',
+		)
+	})
 })

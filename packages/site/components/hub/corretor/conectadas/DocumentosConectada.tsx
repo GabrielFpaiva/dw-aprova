@@ -26,6 +26,7 @@ import {
 	type RendaDeclarada,
 	rotuloDaRenda,
 	type TipoRenda,
+	textoDaPrimeiraLeva,
 } from '@/lib/hub/rendaDeclarada'
 import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
@@ -469,6 +470,7 @@ export function DocumentosConectada({
 				somenteLeitura={somenteLeitura}
 				renda={{
 					rotulo: declarada ? rotuloDaRenda(declarada) : null,
+					leva: declarada ? textoDaPrimeiraLeva(declarada.tipo) : undefined,
 					aoDeclarar: somenteLeitura ? undefined : abrirRenda,
 				}}
 				iniciais={iniciais}

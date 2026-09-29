@@ -147,7 +147,7 @@ export const NaVisaoDoDono: StoryObj<typeof DocumentosDoCliente> = {
 		...Padrao.args,
 		embutido: true,
 		somenteLeitura: true,
-		renda: { rotulo: 'Formal · R$ 4.200,00' },
+		renda: { rotulo: 'Formal · R$ 4.200,00', leva: 'Formal pede dois contracheques na primeira leva.' },
 		documentos: (Padrao.args?.documentos ?? []).map(d =>
 			d.situacao === 'APROVADO'
 				? { ...d, detalhe: d.detalhe.replace('por você', 'pelo corretor') }

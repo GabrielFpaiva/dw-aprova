@@ -52,3 +52,14 @@ export function corpoDaRenda(
 	if (centavos <= 0) return { erro: 'Use reais com até dois centavos: 2.500 ou 2.500,50.' }
 	return { corpo: { tipo, valorMensalCentavos: centavos } }
 }
+
+/**
+ * O que a renda muda na primeira leva (`exigencias`, na API): formal pede dois contracheques; informal
+ * não pede documento de renda nela, e o extrato vem na segunda. O painel dizia "Formal pede dois
+ * contracheques" para qualquer renda.
+ */
+export function textoDaPrimeiraLeva(tipo: TipoRenda): string {
+	return tipo === 'INFORMAL'
+		? 'Informal não pede contracheque na primeira leva; o extrato bancário vem na segunda.'
+		: 'Formal pede dois contracheques na primeira leva.'
+}

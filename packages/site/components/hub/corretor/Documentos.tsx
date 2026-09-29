@@ -111,7 +111,8 @@ export interface DocumentosDoClienteProps {
 	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
 	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
 	 */
-	renda?: { rotulo: string | null; aoDeclarar?: () => void }
+	/** `leva`: o que a renda declarada muda na primeira leva (`textoDaPrimeiraLeva`). */
+	renda?: { rotulo: string | null; leva?: string; aoDeclarar?: () => void }
 	/**
 	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
 	 * cabeçalho, que a tela do cliente já tem.
@@ -250,14 +251,19 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
  * Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". Na visão do Dono, só o
  * que foi declarado: quem declara é o corretor.
  */
-function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void; somenteLeitura?: boolean }) {
+function PainelDaRenda(props: {
+	rotulo: string | null
+	leva?: string
+	aoDeclarar?: () => void
+	somenteLeitura?: boolean
+}) {
 	if (props.somenteLeitura)
 		return (
 			<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
 				<div className="dwhub-pendencia">
 					<p>
 						{props.rotulo
-							? 'Formal pede dois contracheques na primeira leva.'
+							? props.leva
 							: 'O corretor ainda não declarou a renda: sem ela, a documentação anexada não pode ser sinalizada.'}
 					</p>
 				</div>
@@ -268,7 +274,7 @@ function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void; 
 			<div className="dwhub-pendencia">
 				<p>
 					{props.rotulo
-						? 'Formal pede dois contracheques na primeira leva. Troque se a renda do cliente mudou.'
+						? `${props.leva ?? ''} Troque se a renda do cliente mudou.`.trim()
 						: 'A primeira leva depende da renda: sem ela, a documentação anexada não pode ser sinalizada.'}
 				</p>
 				<Botao variante={props.rotulo ? 'secundario' : 'primario'} icone={Wallet} aoClicar={props.aoDeclarar}>
