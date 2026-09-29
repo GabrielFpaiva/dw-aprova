@@ -34,3 +34,26 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string
 			return GENERICA
 	}
 }
+
+/**
+ * A B07 de um cliente. Com `interesseId`, a tela já abre com aquele interesse marcado: a B05 sabia
+ * qual linha foi clicada e a URL perdia (anexo B, item 3).
+ */
+export function destinoDaNovaNegociacao(clienteId: string, interesseId?: string): string {
+	const base = `/dwhub/negociacoes/nova?cliente=${encodeURIComponent(clienteId)}`
+	return interesseId ? `${base}&interesse=${encodeURIComponent(interesseId)}` : base
+}
+
+/**
+ * O interesse marcado na B07: o que o corretor escolheu na tela; senão, o que veio pedido na URL,
+ * se ainda for escolhível; senão, a primeira disponível, que é o que ele quase sempre quer.
+ */
+export function unidadeMarcada(
+	opcoes: readonly { interesseId: string; disponivel: boolean }[],
+	escolhido: string | null,
+	pedido: string | null,
+): string | null {
+	if (escolhido) return escolhido
+	const doPedido = opcoes.find(o => o.interesseId === pedido && o.disponivel)
+	return doPedido?.interesseId ?? opcoes.find(o => o.disponivel)?.interesseId ?? null
+}

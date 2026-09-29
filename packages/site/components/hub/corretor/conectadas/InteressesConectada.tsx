@@ -4,6 +4,7 @@ import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -164,7 +165,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		if (acao === 'CANCELAR') return abrir(interesseId, 'CANCELAR')
 		if (acao === 'INICIAR_NEGOCIACAO') {
 			const alvo = interesses.find(i => i.id === interesseId)
-			if (alvo) window.location.href = `/dwhub/negociacoes/nova?cliente=${alvo.clienteId}`
+			if (alvo) window.location.href = destinoDaNovaNegociacao(alvo.clienteId, alvo.id)
 			return
 		}
 		await andamento.executar(`${interesseId}:${acao}`, async () => {

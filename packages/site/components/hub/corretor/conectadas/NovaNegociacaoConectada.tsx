@@ -4,7 +4,7 @@ import { Handshake } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
-import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
+import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao, unidadeMarcada } from '@/lib/hub/novaNegociacao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { NovaNegociacao } from '../NovaNegociacao'
@@ -33,7 +33,16 @@ const descrever = (o: NovaNegociacaoLida['opcoes'][number]) =>
 	`${o.andar}º andar · ${o.quartos} ${o.quartos === 1 ? 'quarto' : 'quartos'} · ${Number(o.metragem)} m² · ${dinheiro(o.valor)}`
 
 /** B07, com a B12 quando a unidade é bloqueada entre a tela e a confirmação. */
-export function NovaNegociacaoConectada({ iniciais, clienteId }: { iniciais: string; clienteId: string }) {
+export function NovaNegociacaoConectada({
+	iniciais,
+	clienteId,
+	interesseId = null,
+}: {
+	iniciais: string
+	clienteId: string
+	/** `?interesse=`: a linha clicada na B05. */
+	interesseId?: string | null
+}) {
 	const [escolhido, setEscolhido] = useState<string | null>(null)
 	const [confirmando, setConfirmando] = useState(false)
 	const [tomada, setTomada] = useState<UnidadeTomadaProps | null>(null)
@@ -52,8 +61,7 @@ export function NovaNegociacaoConectada({ iniciais, clienteId }: { iniciais: str
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const { cliente, opcoes } = leitura.dados
-	/** A primeira disponível já vem marcada: é o que o corretor quase sempre quer. */
-	const marcado = escolhido ?? opcoes.find(o => o.disponivel)?.interesseId ?? null
+	const marcado = unidadeMarcada(opcoes, escolhido, interesseId)
 	const alvo = opcoes.find(o => o.interesseId === marcado)
 
 	const confirmar = async () => {

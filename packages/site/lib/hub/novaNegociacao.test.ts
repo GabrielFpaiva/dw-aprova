@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao } from './novaNegociacao'
+import {
+	destinoDaNovaNegociacao,
+	ehCorridaPelaUnidade,
+	mensagemDaNovaNegociacao,
+	unidadeMarcada,
+} from './novaNegociacao'
 
 describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 	it('a corrida pela unidade vira a B12, não uma mensagem', () => {
@@ -38,5 +43,33 @@ describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 		expect(mensagemDaNovaNegociacao(new Error('rede'), 'Thiago')).toBe(
 			'Não foi possível iniciar a negociação. Tente de novo.',
 		)
+	})
+})
+
+describe('hub · B07 qual unidade vem marcada (anexo B, item 3)', () => {
+	const opcoes = [
+		{ interesseId: 'a', disponivel: true },
+		{ interesseId: 'b', disponivel: true },
+		{ interesseId: 'c', disponivel: false },
+	]
+
+	it('a B05 leva o interesse clicado na URL', () => {
+		expect(destinoDaNovaNegociacao('cli-1', 'b')).toBe('/dwhub/negociacoes/nova?cliente=cli-1&interesse=b')
+		expect(destinoDaNovaNegociacao('cli-1')).toBe('/dwhub/negociacoes/nova?cliente=cli-1')
+	})
+
+	it('o interesse pedido vem marcado, e não a primeira disponível', () => {
+		expect(unidadeMarcada(opcoes, null, 'b')).toBe('b')
+	})
+
+	it('a escolha do corretor na tela vale mais que o pedido', () => {
+		expect(unidadeMarcada(opcoes, 'a', 'b')).toBe('a')
+	})
+
+	it('pedido indisponível ou que não está na lista cai na primeira disponível', () => {
+		expect(unidadeMarcada(opcoes, null, 'c')).toBe('a')
+		expect(unidadeMarcada(opcoes, null, 'sumiu')).toBe('a')
+		expect(unidadeMarcada(opcoes, null, null)).toBe('a')
+		expect(unidadeMarcada([{ interesseId: 'c', disponivel: false }], null, null)).toBeNull()
 	})
 })
