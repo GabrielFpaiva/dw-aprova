@@ -123,6 +123,24 @@ describe('hub · A12 auditoria', () => {
 		expect((await ler({ ...periodo, papel: 'ADMIN_IMOVEIS' })).eventos).toHaveLength(0)
 	})
 
+	/**
+	 * O seletor da A12 só oferece "Dono": a atividade de quem era administrador antes da fase 2 guarda
+	 * `ADMIN_GERAL`/`ADMIN_IMOVEIS`, e sumia do filtro (review da #153).
+	 */
+	it('papel DONO inclui os papéis de admin que os eventos antigos guardaram', async () => {
+		for (const autorPapel of ['DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS', 'CORRETOR'])
+			await criarEvento({
+				acao: autorPapel,
+				autorTipo: 'USUARIO',
+				autorId: ADMIN_ID,
+				autorPapel,
+				em: diasAtras(1, AGORA),
+			})
+
+		const acoes = (await ler({ papel: 'DONO' })).eventos.map(e => e.acao).sort()
+		expect(acoes).toEqual(['ADMIN_GERAL', 'ADMIN_IMOVEIS', 'DONO'])
+	})
+
 	/** Task 20: os cinco filtros da A12 voltam, todos no servidor. */
 	describe('os filtros da barra', () => {
 		it('o período escolhido troca a janela a partir de agora', async () => {

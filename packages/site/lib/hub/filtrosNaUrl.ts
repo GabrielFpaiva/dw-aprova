@@ -20,7 +20,13 @@ export function lerFiltro<T extends string>(
 	return valor !== null && (aceitos as readonly string[]).includes(valor) ? (valor as T) : null
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/**
+ * A mesma regra do `z.uuid()` da API (zod 4, `uuid()` em `zod/v4/core/regexes`): versão de 1 a 8,
+ * variante do RFC 9562, mais o nil e o max. O site não depende do zod; a regra é copiada, e o teste
+ * prende os casos que a forma solta (8-4-4-4-12) deixava passar e a API recusava (#153).
+ */
+const UUID =
+	/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/
 
 /**
  * O id de um filtro por registro (empreendimento, corretor, pessoa), se tem forma de uuid. Outro

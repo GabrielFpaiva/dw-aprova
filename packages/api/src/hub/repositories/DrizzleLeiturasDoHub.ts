@@ -1023,7 +1023,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const onde = sql`
 			${periodo}
 			${filtro.autorId ? sql`and e.autor_id = ${filtro.autorId}` : sql``}
-			${filtro.papel ? sql`and e.autor_papel = ${filtro.papel}` : sql``}
+			${filtro.papeis?.length ? sql`and e.autor_papel in (${lista(filtro.papeis)})` : sql``}
 			${filtro.categoria ? sql`and e.entidade in (${lista(CATEGORIAS_DA_TRILHA[filtro.categoria])})` : sql``}
 			${busca}
 		`

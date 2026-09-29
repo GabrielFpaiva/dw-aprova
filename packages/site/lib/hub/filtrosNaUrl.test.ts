@@ -37,6 +37,17 @@ describe('hub · filtros na URL', () => {
 		const id = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 		expect(lerId(consulta(`empreendimento=${id}`), 'empreendimento')).toBe(id)
 		expect(lerId(consulta('empreendimento=vista'), 'empreendimento')).toBeNull()
+		// com a forma de uuid, mas fora da versão e da variante do RFC: o `z.uuid()` da API recusa (#153)
+		expect(
+			lerId(consulta('empreendimento=aaaaaaaa-aaaa-9aaa-0aaa-aaaaaaaaaaaa'), 'empreendimento'),
+		).toBeNull()
+		expect(
+			lerId(consulta('empreendimento=1d4c8b72-3e5f-4a69-1b80-2c7d1e5f6a3b'), 'empreendimento'),
+		).toBeNull()
+		// o nil e o max o `z.uuid()` aceita
+		expect(lerId(consulta('e=00000000-0000-0000-0000-000000000000'), 'e')).toBe(
+			'00000000-0000-0000-0000-000000000000',
+		)
 		expect(lerId(consulta(''), 'empreendimento')).toBeNull()
 	})
 

@@ -111,6 +111,40 @@ test.describe('B04 · Meus clientes do corretor', () => {
 	})
 })
 
+test.describe('B05 · Interesses do corretor', () => {
+	/**
+	 * Review da #153: as opções de empreendimento são as da lista aberta (ativos ou encerrados). Ao
+	 * trocar de lista, o empreendimento escolhido seguia na URL e na API, e o rótulo caía em "Todos os
+	 * empreendimentos": a lista vazia parecia sem filtro. A troca de lista limpa o filtro.
+	 */
+	test('trocar para os encerrados tira o filtro de empreendimento da URL e da API', async ({ page }) => {
+		await entrarComo(page, 'CORRETOR', 'Marina Souza')
+		const pedidos = anotar(page, /^\/hub\/corretor\/interesses$/)
+		await page.route(new RegExp(`^${API}/hub/corretor/interesses`), route =>
+			json(route, {
+				novos: 0,
+				empreendimentos: new URL(route.request().url()).searchParams.has('encerrados')
+					? []
+					: [{ id: ALTO_DA_SERRA, nome: 'Alto da Serra' }],
+				interesses: [],
+			}),
+		)
+		await page.goto('/dwhub/interesses')
+		await page.getByRole('button', { name: 'Filtrar por empreendimento: Todos os empreendimentos' }).click()
+		await page.getByRole('option', { name: 'Alto da Serra' }).click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/interesses\\?empreendimento=${ALTO_DA_SERRA}$`))
+		expect(pedidos).toContain(`/hub/corretor/interesses?empreendimentoId=${ALTO_DA_SERRA}`)
+
+		await page.getByRole('button', { name: 'Ver encerrados' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/interesses$/)
+		await expect(page.getByText('Nenhum interesse encerrado.')).toBeVisible()
+		await expect(
+			page.getByRole('button', { name: 'Filtrar por empreendimento: Todos os empreendimentos' }),
+		).toBeVisible()
+		expect(pedidos.at(-1)).toBe('/hub/corretor/interesses?encerrados=true')
+	})
+})
+
 const PROCESSO = {
 	id: 'p1',
 	cliente: 'Ana Paula Santos',

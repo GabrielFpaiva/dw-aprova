@@ -11,6 +11,15 @@ import { z } from 'zod'
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
 
+/**
+ * "Dono" no filtro de perfil da A12 inclui quem era administrador antes da fase 2: a migration 0036
+ * não toca `evento_auditoria`, que guarda o papel da época (review da #153). Os papéis antigos
+ * pedidos um a um continuam valendo sozinhos.
+ */
+const PAPEIS_DO_FILTRO: Partial<Record<string, readonly string[]>> = {
+	DONO: ['DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS'],
+}
+
 /** As janelas do seletor de período da A12, em dias até agora. */
 export const PERIODOS_DA_TRILHA = ['1', '7', '30', '90'] as const
 const CATEGORIAS = Object.keys(CATEGORIAS_DA_TRILHA) as [
@@ -84,7 +93,7 @@ export class TrilhaDeAuditoria extends Handler<
 			de,
 			ate,
 			autorId: input.autorId,
-			papel: input.papel,
+			papeis: input.papel ? (PAPEIS_DO_FILTRO[input.papel] ?? [input.papel]) : undefined,
 			categoria: input.categoria,
 			busca: input.busca,
 		})

@@ -404,7 +404,8 @@ export interface FiltroDaTrilha {
 	de: Date
 	ate: Date
 	autorId?: string
-	papel?: string
+	/** O papel gravado no evento, em qualquer um destes (o Dono de hoje e os admins de antes). */
+	papeis?: readonly string[]
 	categoria?: CategoriaDaTrilha
 	/** Cliente (nome ou dígitos do CPF) ou unidade ("Reserva do Vale · T2 · 704"), por trecho. */
 	busca?: string

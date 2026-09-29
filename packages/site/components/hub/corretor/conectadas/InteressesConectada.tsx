@@ -243,7 +243,12 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				empreendimentoId={empreendimentoId}
 				aoFiltrarEmpreendimento={id => trocar({ empreendimento: id })}
 				interesses={linhas}
-				aoAlternarEncerrados={() => setEncerrados(v => !v)}
+				// as opções de empreendimento são as da lista aberta: a troca de lista limpa o filtro, senão
+				// ele seguia valendo com o rótulo "Todos os empreendimentos" (review da #153)
+				aoAlternarEncerrados={() => {
+					setEncerrados(v => !v)
+					trocar({ empreendimento: null })
+				}}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
 				visita={
