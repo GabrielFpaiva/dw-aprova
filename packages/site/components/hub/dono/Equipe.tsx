@@ -112,7 +112,7 @@ export function Equipe(props: EquipeProps) {
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"
 				// o mesmo diálogo do "Convidar usuário" da navbar (D03.3); era uma âncora `#convidar` solta
-				acao={{ rotulo: 'Convidar pessoa', aoClicar: props.aoConvidar }}
+				acao={{ rotulo: 'Convidar usuário', aoClicar: props.aoConvidar }}
 			>
 				<Tabela
 					respiro={10}

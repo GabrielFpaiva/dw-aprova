@@ -220,12 +220,13 @@ test.describe('Linha clicável da Tabela', () => {
 	})
 
 	/** Era uma âncora `#convidar` para lugar nenhum; desde a #101 abre o convite (D03.3). */
-	test('"Convidar pessoa" do painel abre o diálogo de convite', async ({ page }) => {
+	test('"Convidar usuário" do painel abre o diálogo de convite', async ({ page }) => {
 		await entrar(page, 'DONO')
 		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
 
 		await page.goto('/dwhub/equipe')
-		await page.getByRole('button', { name: 'Convidar pessoa' }).click()
+		// O mesmo nome da ação da navbar (P2 do N4: eram "Convidar pessoa" e "Convidar usuário").
+		await page.getByRole('region', { name: 'Pessoas' }).getByRole('button', { name: 'Convidar usuário' }).click()
 
 		await expect(page.getByRole('dialog', { name: 'Convidar usuário' })).toBeVisible()
 		await expect(page).toHaveURL(/\/dwhub\/equipe$/)
