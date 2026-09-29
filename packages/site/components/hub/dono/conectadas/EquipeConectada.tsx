@@ -210,6 +210,13 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			setConvite(null)
 			leitura.recarregar()
 		} catch (e) {
+			// O convite foi gravado e só o e-mail falhou: fecha o diálogo, e a linha nova tem o reenvio.
+			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_DO_CONVITE_FALHOU') {
+				setConvite(null)
+				setErro(mensagemDoErroDoConvite(e))
+				leitura.recarregar()
+				return
+			}
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
 			// Convidado por outra aba ou outro Dono: a linha que a mensagem manda usar ainda não está na lista.
 			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_JA_CONVIDADO') leitura.recarregar()

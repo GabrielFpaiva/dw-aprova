@@ -52,6 +52,22 @@ describe('ConvidarUsuario', () => {
 		expect(email.enviados[0]?.html).toContain(token)
 	})
 
+	/**
+	 * Anexo B, P2 do N6: o e-mail sai depois do commit. Falhando, a resposta era um 500 genérico com o
+	 * convite já gravado — o Dono tentava de novo e levava "já tem convite esperando". Agora a recusa
+	 * diz que o convite existe e o e-mail não saiu, e a tela manda reenviar.
+	 */
+	it('se o e-mail falha, o convite fica gravado e a recusa diz isso', async () => {
+		email.enviar = async () => {
+			throw new Error('provedor fora do ar')
+		}
+		const { error } = await tryCatchAsync(() =>
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO)),
+		)
+		expect((error as BaseError).code).toBe('EMAIL_DO_CONVITE_FALHOU')
+		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+	})
+
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },

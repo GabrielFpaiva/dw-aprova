@@ -125,12 +125,24 @@ export class ConvidarUsuario extends Handler<
 			return { convite, token }
 		})
 
-		/** Depois do commit: envio é efeito externo, e não deve fazer o convite já gravado desfazer transação. */
-		await this.emailProvider.enviar({
-			para: convite.email,
-			assunto: 'Você foi convidado para o DW Aprova',
-			html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
-		})
+		/**
+		 * Depois do commit: envio é efeito externo, e não deve fazer o convite já gravado desfazer
+		 * transação. Falhando, a recusa diz que o convite existe e o e-mail não saiu: um 500 genérico
+		 * levava o Dono a convidar de novo e esbarrar em `EMAIL_JA_CONVIDADO` (anexo B, P2 do N6).
+		 */
+		const envio = await tryCatchAsync(() =>
+			this.emailProvider.enviar({
+				para: convite.email,
+				assunto: 'Você foi convidado para o DW Aprova',
+				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
+			}),
+		)
+		if (envio.error) {
+			throw new BaseError<ApplicationErrors>('EMAIL_DO_CONVITE_FALHOU', {
+				conviteId: convite.id.value,
+				erro: String(envio.error),
+			})
+		}
 
 		return { id: convite.id.value, token, expiraEm: convite.expiraEm }
 	}

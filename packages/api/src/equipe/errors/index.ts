@@ -32,4 +32,6 @@ export type ApplicationErrors =
 	| 'CARTEIRA_SEM_DESTINO'
 	/** O correspondente com processo aberto só sai passando os processos a outro (anexo B, item 43). */
 	| 'PROCESSOS_SEM_DESTINO'
+	/** O convite foi gravado, mas o e-mail não saiu: a tela manda reenviar pela linha dele. */
+	| 'EMAIL_DO_CONVITE_FALHOU'
 	| 'CARTEIRA_NAO_VAZIA'

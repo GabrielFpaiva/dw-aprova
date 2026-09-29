@@ -154,6 +154,8 @@ export function mensagemDoErroDoConvite(erro: unknown): string {
 			return erro.detalhes.ativo === 'false'
 				? 'Este e-mail é de alguém desativado. Reative a pessoa na aba Desativados.'
 				: 'Este e-mail já é de alguém da equipe.'
+		case 'EMAIL_DO_CONVITE_FALHOU':
+			return 'O convite foi criado, mas o e-mail não saiu. Use "Reenviar convite" na linha dele.'
 		case 'EMAIL_JA_CONVIDADO':
 			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
 		case 'CONVITE_JA_UTILIZADO':
