@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleCheck, FileSignature, Handshake, Paperclip, Send, Wrench } from 'lucide-react'
+import { CircleCheck, FileSignature, Handshake, KeyRound, Paperclip, Send, Wrench } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
@@ -87,6 +87,8 @@ export function ClienteConectada({
 	 * que atendeu. Um contador reabriria o modal toda vez que a aba remontasse.
 	 */
 	const [pedirAnexo, setPedirAnexo] = useState(false)
+	/** O "Registrar entrega" do próximo passo pediu o diálogo da entrega, que mora na aba Negociação. */
+	const [pedirEntrega, setPedirEntrega] = useState(false)
 	const [agindo, setAgindo] = useState(false)
 	const agindoAgora = useRef(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
@@ -217,6 +219,25 @@ export function ClienteConectada({
 						aoClicar: () => agir(`/processos-caixa/${passo.processoId}/contrato-assinado`),
 					},
 				})
+			case 'REGISTRAR_ENTREGA':
+				return com({
+					titulo: 'Contrato assinado',
+					detalhe: 'Quando entregar as chaves ao cliente, registre a entrega do imóvel.',
+					botao: {
+						rotulo: 'Registrar entrega',
+						icone: KeyRound,
+						aoClicar: () => {
+							setAba('NEGOCIACAO')
+							setPedirEntrega(true)
+						},
+					},
+				})
+			case 'ENTREGUE':
+				return com({
+					titulo: 'Imóvel entregue',
+					detalhe: 'A negociação terminou com a entrega do imóvel.',
+					botao: { rotulo: 'Ver negociação', icone: Handshake, aoClicar: () => setAba('NEGOCIACAO') },
+				})
 			case 'ACOMPANHAR':
 				return com({
 					titulo: 'Com o correspondente',
@@ -252,6 +273,8 @@ export function ClienteConectada({
 					id={negociacaoId}
 					aoAnexarDocumentos={anexarDocumentos}
 					aoMudar={recarregar}
+					abrirEntrega={pedirEntrega}
+					aoAtenderEntrega={() => setPedirEntrega(false)}
 				/>
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
