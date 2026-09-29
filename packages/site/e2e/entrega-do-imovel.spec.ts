@@ -143,16 +143,17 @@ const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Confirmar entr
 
 test.describe('B08 · Registrar a entrega do imóvel', () => {
 	test('com o contrato assinado, confirma a entrega e a B08 mostra o estado final', async ({ page }) => {
-		const api = await entrarComoCorretor(page, { atrasoMs: 400 })
+		const api = await entrarComoCorretor(page, { atrasoMs: 1500 })
 		await page.goto(`/dwhub/negociacoes/${NEGOCIACAO}`)
 		await expect(page.getByText('Contrato assinado.')).toBeVisible()
 
 		await page.getByRole('button', { name: 'Atualizar etapa' }).click()
 		await expect(dialogo(page)).toContainText('Ana Paula Santos · Reserva do Vale · T2 · 704')
-		const confirmar = dialogo(page).getByRole('button', { name: 'Confirmar entrega' })
-		await confirmar.click()
-		// o segundo clique no mesmo envio não sai: o botão gira e a trava segura
-		await dialogo(page).getByRole('button', { name: 'Registrando…' }).click({ force: true })
+		// dois cliques colados: a trava do `useAcao` deixa sair um PATCH só
+		await dialogo(page).getByRole('button', { name: 'Confirmar entrega' }).dblclick()
+		const registrando = dialogo(page).getByRole('button', { name: 'Registrando…' })
+		await expect(registrando).toHaveAttribute('aria-busy', 'true')
+		await expect(registrando).toBeFocused()
 		await page.keyboard.press('Escape')
 		await expect(dialogo(page)).toBeVisible()
 

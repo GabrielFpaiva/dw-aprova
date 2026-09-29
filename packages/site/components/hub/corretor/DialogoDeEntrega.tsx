@@ -33,7 +33,7 @@ export function DialogoDeEntrega(props: DialogoDeEntregaProps) {
 			primario={{
 				rotulo: props.registrando ? 'Registrando…' : 'Confirmar entrega',
 				icone: KeyRound,
-				desabilitado: props.registrando,
+				// em andamento é `carregando` (aria-busy, clique ignorado), não `disabled`: o foco fica no botão
 				carregando: props.registrando,
 				aoClicar: props.aoConfirmar,
 			}}
