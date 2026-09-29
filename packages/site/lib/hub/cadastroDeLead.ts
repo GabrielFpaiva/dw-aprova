@@ -55,25 +55,37 @@ export function corpoDoLead(v: ValoresDoLead) {
  * O 409 do CPF repetido, lido como a B14 lê (`cpfRepetido`): da carteira, a mensagem e o id do cliente
  * para o diálogo oferecer "Abrir o cliente"; de outra carteira, ou de ninguém, só a mensagem.
  */
-export function cpfRepetidoNoLead(erro: unknown): { mensagem: string; clienteId?: string } | null {
+export function cpfRepetidoNoLead(
+	erro: unknown,
+	/** O Dono vê todos os clientes: o 409 dele sempre traz o id, e o texto não fala em carteira. */
+	doDono = false,
+): { mensagem: string; clienteId?: string } | null {
 	if (!(erro instanceof ErroDaApi)) return null
 	const repetido = cpfRepetido(erro.codigo, erro.detalhes)
 	if (!repetido) return null
 	if (repetido.tipo === 'fora-da-carteira') return { mensagem: CPF_DE_OUTRA_CARTEIRA.mensagem }
-	const mensagem = 'Esse CPF já é cliente da sua carteira.'
+	const mensagem = doDono ? 'Esse CPF já é cliente.' : 'Esse CPF já é cliente da sua carteira.'
 	return repetido.tipo === 'na-carteira' ? { mensagem, clienteId: repetido.clienteId } : { mensagem }
 }
 
 /** O erro que não é de campo, no rodapé do diálogo (`useAcao`). */
 export function mensagemDoCadastroDeLead(erro: unknown): string {
-	return mensagemDaAcao(erro, e =>
-		e instanceof ErroDaApi && e.codigo === 'ENTRADA_INVALIDA'
-			? 'A API recusou algum campo. Confira os dados e tente de novo.'
-			: 'Não foi possível cadastrar o lead. Nada foi salvo — tente de novo.',
-	)
+	return mensagemDaAcao(erro, e => {
+		const codigo = e instanceof ErroDaApi ? e.codigo : null
+		if (codigo === 'ENTRADA_INVALIDA') return 'A API recusou algum campo. Confira os dados e tente de novo.'
+		// só o Dono recebe: o lead dele vai para um corretor ativo
+		if (codigo === 'SEM_CORRETOR_ATIVO')
+			return 'Não há corretor ativo para receber o lead. Ative um corretor na Equipe e tente de novo.'
+		return 'Não foi possível cadastrar o lead. Nada foi salvo — tente de novo.'
+	})
 }
 
-/** O aviso verde depois do cadastro: o lead não aparece na B01, e sim na B02. */
-export function avisoDoLeadCadastrado(nome: string): string {
-	return `Lead de ${nome.trim()} cadastrado. Ele está em Meus leads.`
+/**
+ * O aviso verde depois do cadastro: o do corretor está em Meus leads (B02). O do Dono foi para o corretor
+ * com menos clientes, e o aviso diz isso como a B14 diz do cliente (sem o nome: a API não o devolve).
+ */
+export function avisoDoLeadCadastrado(nome: string, doDono = false): string {
+	return doDono
+		? `Lead de ${nome.trim()} cadastrado e já na carteira do corretor com menos clientes.`
+		: `Lead de ${nome.trim()} cadastrado. Ele está em Meus leads.`
 }

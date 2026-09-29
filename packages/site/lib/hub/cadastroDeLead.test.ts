@@ -107,3 +107,23 @@ describe('novo lead · mensagens', () => {
 		)
 	})
 })
+
+/** Decisão de 30/09: o Dono também cadastra, e o lead vai para o corretor com menos clientes (como a B14). */
+describe('novo lead · pelo Dono', () => {
+	it('CPF repetido: o Dono vê todos os clientes, então não fala em carteira, e leva ao cliente', () => {
+		const erro = new ErroDaApi(409, 'CLIENTE_JA_CADASTRADO', { clienteId: 'c-1' })
+		expect(cpfRepetidoNoLead(erro, true)).toEqual({ mensagem: 'Esse CPF já é cliente.', clienteId: 'c-1' })
+	})
+
+	it('sem corretor ativo, manda ativar um na Equipe', () => {
+		expect(mensagemDoCadastroDeLead(new ErroDaApi(409, 'SEM_CORRETOR_ATIVO', {}))).toBe(
+			'Não há corretor ativo para receber o lead. Ative um corretor na Equipe e tente de novo.',
+		)
+	})
+
+	it('o aviso diz para onde o lead foi, como a B14 diz do cliente', () => {
+		expect(avisoDoLeadCadastrado('Marcos Vieira', true)).toBe(
+			'Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.',
+		)
+	})
+})

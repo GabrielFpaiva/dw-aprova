@@ -23,7 +23,7 @@ const responder = (route: Route, status: number, corpo: unknown) =>
 
 type RespostaDoCadastro = { status: number; corpo: unknown } | 'cair'
 
-async function montarApi(page: Page) {
+async function montarApi(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') {
 	const estado = {
 		posts: [] as unknown[],
 		leiturasDaVisaoGeral: 0,
@@ -35,8 +35,16 @@ async function montarApi(page: Page) {
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
 		const caminho = new URL(req.url()).pathname
 
-		if (caminho === '/equipe/me')
-			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marina Souza', papel: 'CORRETOR' })
+		if (caminho === '/equipe/me') return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel })
+		if (caminho === '/hub/dono/visao-geral') {
+			estado.leiturasDaVisaoGeral += 1
+			return responder(route, 200, {
+				equipe: { corretoresAtivos: 2, correspondentesAtivos: 1, convitesPendentes: 0 },
+				liberacoes: [],
+				desistencias: [],
+				pedidosDoTitular: [],
+			})
+		}
 		if (caminho === '/hub/corretor/visao-geral') {
 			estado.leiturasDaVisaoGeral += 1
 			// a releitura depois do cadastro demora: o diálogo só pode fechar depois dela
@@ -71,15 +79,15 @@ async function montarApi(page: Page) {
 	return estado
 }
 
-async function entrarNaB01(page: Page) {
+async function entrarNaB01(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
-	const api = await montarApi(page)
+	const api = await montarApi(page, papel)
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await expect(page).toHaveURL(/\/dwhub$/)
-	await expect(page.getByText('Ninguém na sua fila agora.')).toBeVisible()
+	if (papel === 'CORRETOR') await expect(page.getByText('Ninguém na sua fila agora.')).toBeVisible()
 	return api
 }
 
@@ -196,5 +204,47 @@ test.describe('B01 · Novo lead', () => {
 		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
 		await expect(dialogo).toBeHidden()
 		expect(api.posts).toHaveLength(2)
+	})
+
+	/** Decisão de 30/09: o Dono também cadastra, e o lead vai para o corretor com menos clientes (B14). */
+	test('o Dono cadastra da visão geral dele, e o aviso diz para onde o lead foi', async ({ page }) => {
+		const api = await entrarNaB01(page, 'DONO')
+		await page.getByRole('button', { name: 'Novo lead' }).click()
+		const dialogo = await preencher(page, MARCOS)
+		await expect(dialogo.getByText('A pessoa vai para o corretor com menos clientes')).toBeVisible()
+		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
+
+		await expect(dialogo).toBeHidden()
+		expect(api.posts).toEqual([{ nome: 'Marcos Vieira', cpf: '52998224725', telefone: '83998765432' }])
+		await expect(
+			page.getByText('Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.'),
+		).toBeVisible()
+	})
+
+	test('o Dono sem corretor ativo: o diálogo manda ativar um na Equipe', async ({ page }) => {
+		const api = await entrarNaB01(page, 'DONO')
+		api.resposta = { status: 409, corpo: { error: 'SEM_CORRETOR_ATIVO' } }
+		await page.getByRole('button', { name: 'Novo lead' }).click()
+		const dialogo = await preencher(page, MARCOS)
+		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
+
+		await expect(
+			dialogo.getByText(
+				'Não há corretor ativo para receber o lead. Ative um corretor na Equipe e tente de novo.',
+			),
+		).toBeVisible()
+	})
+
+	test('o Dono com CPF já cadastrado: sem falar em carteira, e com o caminho até o cliente', async ({
+		page,
+	}) => {
+		const api = await entrarNaB01(page, 'DONO')
+		api.resposta = { status: 409, corpo: { error: 'CLIENTE_JA_CADASTRADO', clienteId: CLIENTE_EXISTENTE } }
+		await page.getByRole('button', { name: 'Novo lead' }).click()
+		const dialogo = await preencher(page, MARCOS)
+		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
+
+		await expect(dialogo.getByText('Esse CPF já é cliente.', { exact: true })).toBeVisible()
+		await expect(dialogo.getByRole('button', { name: 'Abrir o cliente' })).toBeVisible()
 	})
 })

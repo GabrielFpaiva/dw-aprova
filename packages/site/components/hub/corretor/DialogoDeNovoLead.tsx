@@ -12,6 +12,8 @@ export interface DialogoDeNovoLeadProps {
 	/** O CPF é de um cliente da carteira: o diálogo oferece abrir o cliente em vez de repetir o cadastro. */
 	aoAbrirExistente?: () => void
 	enviando?: boolean
+	/** O Dono cadastra para o corretor com menos clientes: só o subtítulo muda. */
+	doDono?: boolean
 	/** "Abrir o cliente" clicado, com a tela do cliente a caminho: o diálogo não fecha nem envia mais. */
 	indo?: boolean
 	/** O erro que não é de campo (a API fora, a sessão, a permissão). */
@@ -43,7 +45,11 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			icone={UserPlus}
 			tom="navy"
 			titulo="Novo lead"
-			subtitulo="A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato"
+			subtitulo={
+				props.doDono
+					? 'A pessoa vai para o corretor com menos clientes e aparece na fila de leads dele'
+					: 'A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato'
+			}
 			erro={props.erro}
 			bloqueado={enviando || props.indo}
 			aoCancelar={props.aoCancelar}

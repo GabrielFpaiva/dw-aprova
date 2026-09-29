@@ -9,7 +9,7 @@ import { Indicador } from '../Indicador'
 import type { ItemDoMenuDePerfil } from '../MenuDePerfil'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_DONO } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_DONO } from './navbar'
 
 /** Uma linha de um dos três blocos: o que espera o Dono e para onde ela leva. Texto já formatado. */
 export interface PendenciaDoDono {
@@ -40,6 +40,11 @@ export interface VisaoGeralDonoProps {
 	pedidosDoTitular: PendenciaDoDono[]
 	/** Liberar ou recusar um pedido de liberação de acesso (decisão 12). */
 	aoDecidirLiberacao?: (id: string, decisao: 'aprovar' | 'recusar') => void
+	/**
+	 * O "Novo lead" (decisão de 30/09, task 18). Sem ele, a navbar fica como o pen desenha a A01, sem
+	 * botão verde.
+	 */
+	aoNovoLead?: () => void
 	/** A decisão em andamento (`"<id>:<decisao>"`): o botão dela gira. */
 	decidindo?: string | null
 	/** A recusa da API ao decidir, no aviso flutuante. */
@@ -102,6 +107,7 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				menuDoPerfil: props.menuDoPerfil,
+				...(props.aoNovoLead ? { acao: acaoNovoLead(props.aoNovoLead) } : {}),
 			}}
 		>
 			<Cabecalho titulo="Visão geral" subtitulo={props.subtitulo} />
