@@ -72,3 +72,13 @@ export const ProtocoloJaUsado: Story = {
 		erro: 'Esse protocolo já está registrado em outro processo. Confira o número que o banco deu.',
 	},
 }
+
+/**
+ * A mesma tela com o movimento ligado (supertask de 29/09, A8): a entrada do corpo, as linhas em
+ * cascata e o diálogo. Fora da régua — ela mede as stories paradas —, e com o movimento reduzido do
+ * sistema vale só o fade.
+ */
+export const ComMovimento: Story = {
+	args: Preenchido.args,
+	parameters: { movimento: true },
+}

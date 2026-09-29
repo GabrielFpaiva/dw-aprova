@@ -43,3 +43,13 @@ export const ComPdf: StoryObj<typeof DialogoDoVisualizador> = {
 		},
 	},
 }
+
+/**
+ * A mesma tela com o movimento ligado (supertask de 29/09, A8): a entrada do corpo, as linhas em
+ * cascata e o diálogo. Fora da régua — ela mede as stories paradas —, e com o movimento reduzido do
+ * sistema vale só o fade.
+ */
+export const ComMovimento: StoryObj<typeof DialogoDoVisualizador> = {
+	args: ComImagem.args,
+	parameters: { movimento: true },
+}
