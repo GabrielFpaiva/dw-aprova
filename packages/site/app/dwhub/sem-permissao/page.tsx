@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Mail, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { obterClienteAuth } from '../../../lib/auth'
 import { AuthLayout } from '../components/AuthLayout'
@@ -54,6 +54,7 @@ import { papelLegivel } from './mapaPapeis'
  * auditoria.
  */
 function SemPermissaoConteudo() {
+	const router = useRouter()
 	const searchParams = useSearchParams()
 	const pagina = searchParams.get('pagina')
 
@@ -97,9 +98,10 @@ function SemPermissaoConteudo() {
 		}
 	}, [])
 
+	// `replace`: voltar do login não deve trazer de novo a tela que acabou de falhar
 	useEffect(() => {
-		if (falhou) window.location.href = '/dwhub/login'
-	}, [falhou])
+		if (falhou) router.replace('/dwhub/login')
+	}, [falhou, router])
 
 	const agora = new Date().toLocaleString('pt-BR', {
 		day: 'numeric',

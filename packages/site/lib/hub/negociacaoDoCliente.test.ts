@@ -4,6 +4,7 @@ import {
 	destinoDeAbrirNegociacao,
 	destinoDepoisDoInteresse,
 	destinoDeRegistrarInteresse,
+	leiturasDepoisDoInteresse,
 } from './negociacaoDoCliente'
 
 const ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -56,5 +57,15 @@ describe('destinoDepoisDoInteresse', () => {
 	/** O interesse registrado na B10 volta ao cliente, onde ele aparece (jornada, unidade, aba). */
 	it('volta ao detalhe do cliente', () => {
 		expect(destinoDepoisDoInteresse(ID)).toBe(`/dwhub/clientes/${ID}`)
+	})
+})
+
+describe('leiturasDepoisDoInteresse', () => {
+	/** Sem recarregar a página (N1), o detalhe lido antes mostraria o cliente sem o interesse novo. */
+	it('relê o detalhe do cliente e a aba de interesses dele', () => {
+		expect(leiturasDepoisDoInteresse(ID)).toEqual([
+			`/hub/admin/clientes/${ID}`,
+			`/hub/admin/clientes/${ID}/interesses`,
+		])
 	})
 })

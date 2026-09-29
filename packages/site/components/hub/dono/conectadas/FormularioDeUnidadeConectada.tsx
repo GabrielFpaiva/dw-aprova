@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	type CampoDaUnidade,
+	caminhoDasUnidades,
 	corpoDaUnidade,
 	ehDuplicata,
 	erroDeUnidadeDuplicada,
@@ -15,13 +16,10 @@ import {
 	valoresDaUnidade,
 	valorMexeEmNegociacao,
 } from '@/lib/hub/cadastroDoEstoque'
+import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EstadoDoFormulario } from '../FormularioDeEmpreendimento'
 import { FormularioDeUnidade } from '../FormularioDeUnidade'
-
-const irPara = (href: string) => {
-	window.location.href = href
-}
 
 const AVISO: Partial<Record<UnidadeLida['estado'], string>> = {
 	EM_NEGOCIACAO:
@@ -70,7 +68,8 @@ function Formulario({
 		try {
 			if (lida) await chamarApi(`/unidades/${lida.id}`, { metodo: 'PUT', corpo })
 			else await chamarApi('/unidades', { metodo: 'POST', corpo })
-			irPara(voltar)
+			await relerLeituras([caminhoDasUnidades(empreendimento.id)])
+			navegar(voltar)
 		} catch (e) {
 			const codigo = e instanceof ErroDaApi ? e.codigo : null
 			if (codigo === 'UNIDADE_DUPLICADA') {
@@ -101,8 +100,8 @@ function Formulario({
 			erro={erro}
 			aoMudar={mudar}
 			aoSalvar={salvar}
-			aoCancelar={() => irPara(voltar)}
-			aoNovaUnidade={lida ? () => irPara(`${voltar}/unidades/nova`) : undefined}
+			aoCancelar={() => navegar(voltar)}
+			aoNovaUnidade={lida ? () => navegar(`${voltar}/unidades/nova`) : undefined}
 		/>
 	)
 }

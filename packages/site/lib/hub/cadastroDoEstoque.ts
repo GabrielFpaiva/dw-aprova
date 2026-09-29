@@ -322,3 +322,11 @@ export function erroDeUnidadeDuplicada(v: ValoresDaUnidade): ErrosDe<CampoDaUnid
 export function ehDuplicata(erro: ErroDoCampo | undefined): boolean {
 	return erro?.pendencia === PENDENCIA_DA_DUPLICATA
 }
+
+/**
+ * A leitura da lista de unidades de um empreendimento (A10), na aba Todas. Os formulários voltam a ela
+ * depois de salvar e a releem antes de ir, para a lista não abrir sem o que acabou de ser salvo.
+ */
+export function caminhoDasUnidades(empreendimentoId: string): string {
+	return `/hub/admin/imoveis/${empreendimentoId}`
+}

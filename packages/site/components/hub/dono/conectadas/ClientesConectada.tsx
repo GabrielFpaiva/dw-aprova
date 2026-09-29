@@ -4,6 +4,7 @@ import { Calculator, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import type { Perfil } from '@/lib/hub/perfil'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
@@ -65,9 +66,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				acao: {
 					rotulo: 'Novo cliente',
 					icone: UserPlus,
-					aoClicar: () => {
-						window.location.href = '/dwhub/clientes/novo'
-					},
+					aoClicar: () => navegar('/dwhub/clientes/novo'),
 				},
 			}
 	const [aba, setAba] = useState<AbaClientes>('TODOS')

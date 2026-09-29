@@ -9,6 +9,7 @@ import {
 	TriangleAlert,
 	X,
 } from 'lucide-react'
+import { navegar } from '@/lib/hub/navegacao'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -73,9 +74,7 @@ const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.include
 /** C02 · Correspondente — processo de financiamento (D9JHcC). */
 export function Processo(props: ProcessoProps) {
 	const { processo, contagem } = props
-	const ir = (href: string) => () => {
-		window.location.href = href
-	}
+	const ir = (href: string) => () => navegar(href)
 	return (
 		<TelaHub
 			navbar={{

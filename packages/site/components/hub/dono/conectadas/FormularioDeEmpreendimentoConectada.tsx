@@ -6,6 +6,7 @@ import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
 import {
 	type CampoDoEmpreendimento,
+	caminhoDasUnidades,
 	corpoDoEmpreendimento,
 	EMPREENDIMENTO_VAZIO,
 	type EmpreendimentoLido,
@@ -19,6 +20,7 @@ import {
 	validarEmpreendimento,
 	valoresDoEmpreendimento,
 } from '@/lib/hub/cadastroDoEstoque'
+import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoDoFormulario, FormularioDeEmpreendimento } from '../FormularioDeEmpreendimento'
 
@@ -26,10 +28,6 @@ import { type EstadoDoFormulario, FormularioDeEmpreendimento } from '../Formular
 interface EnvioDaGaleria {
 	chave: string
 	uploadUrl: string
-}
-
-const irPara = (href: string) => {
-	window.location.href = href
 }
 
 /**
@@ -154,10 +152,12 @@ function Formulario({
 		try {
 			if (lido) {
 				await chamarApi(`/empreendimentos/${lido.id}`, { metodo: 'PUT', corpo })
-				irPara(`/dwhub/imoveis/${lido.id}`)
+				await relerLeituras([caminhoDasUnidades(lido.id)])
+				navegar(`/dwhub/imoveis/${lido.id}`)
 			} else {
 				const { id } = await chamarApi<{ id: string }>('/empreendimentos', { metodo: 'POST', corpo })
-				irPara(`/dwhub/imoveis/${id}`)
+				// empreendimento novo: o destino não tem leitura em cache para ficar velha
+				navegar(`/dwhub/imoveis/${id}`)
 			}
 		} catch (e) {
 			const codigo = e instanceof ErroDaApi ? e.codigo : null
@@ -186,8 +186,8 @@ function Formulario({
 			aoEscolherImagens={escolherImagens}
 			aoRemoverImagem={chave => setGaleria(g => g.filter(i => i.chave !== chave))}
 			aoSalvar={salvar}
-			aoCancelar={() => irPara(lido ? `/dwhub/imoveis/${lido.id}` : '/dwhub/imoveis')}
-			aoNovoEmpreendimento={lido ? () => irPara('/dwhub/imoveis/novo') : undefined}
+			aoCancelar={() => navegar(lido ? `/dwhub/imoveis/${lido.id}` : '/dwhub/imoveis')}
+			aoNovoEmpreendimento={lido ? () => navegar('/dwhub/imoveis/novo') : undefined}
 		/>
 	)
 }
