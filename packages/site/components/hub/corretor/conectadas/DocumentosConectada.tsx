@@ -2,7 +2,7 @@
 
 import { Paperclip } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
 	dicaDoAnexar,
 	enviarAnexo,
@@ -249,6 +249,18 @@ export function DocumentosConectada({
 	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[] }>(
 		historicoAberto ? `/clientes/${clienteId}/documentos/historico` : null,
 	)
+	/**
+	 * Reaberto com o histórico já no cache, relê (review da #150): abrir um documento grava o "Aberto"
+	 * por um GET (`/documentos/:id/arquivo`), que não invalida o cache, e dentro da validade de 60 s a
+	 * linha do tempo voltava sem o acesso que o corretor acabou de fazer. Sem cache, não: a leitura já
+	 * vai à API ao abrir, e reler repetiria o GET. É o `recarregar` do Hub, que fura a deduplicação.
+	 */
+	const { recarregar: relerHistorico } = leituraDoHistorico
+	const historicoEmCache = useRef(false)
+	historicoEmCache.current = leituraDoHistorico.estado === 'pronta'
+	useEffect(() => {
+		if (historicoAberto && historicoEmCache.current) void relerHistorico()
+	}, [historicoAberto, relerHistorico])
 	const sumirAviso = useCallback(() => setAviso(null), [])
 	/** "Pedir acesso ao Dono": um pedido por clique, com o anel no link e o erro visível. */
 	const pedido = useAcao(mensagemDoPedidoDeAcesso)

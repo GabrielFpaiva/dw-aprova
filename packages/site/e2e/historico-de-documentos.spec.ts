@@ -150,6 +150,34 @@ test.describe('B09 · Histórico dos documentos', () => {
 		await expect(page.locator('.dwhub-linha-documento', { hasText: 'Extrato bancário' })).toBeVisible()
 	})
 
+	test('reaberto dentro da validade do cache, o histórico relê e mostra o acesso que acabou de acontecer', async ({
+		page,
+	}) => {
+		await entrarComoCorretor(page)
+		// entre a primeira leitura e a segunda, o corretor abriu o RG (`GET /documentos/:id/arquivo`)
+		const aberto = evento({
+			id: 'e5',
+			evento: 'ABERTO',
+			em: '2026-08-15T12:00:00.000Z',
+			documentoId: 'doc-rg-2',
+			autor: { nome: 'Marcos Silva', papel: 'CORRETOR' },
+			doLeitor: true,
+		})
+		const leituras = await mockar(page, { depois: { eventos: [...HISTORICO.eventos, aberto] } })
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await page.getByRole('button', { name: 'Ver histórico' }).click()
+		const rg = painel(page, 'Histórico dos documentos').getByRole('region', { name: 'RG e CPF' })
+		await expect(rg.locator('.dwhub-historico-item')).toHaveCount(4)
+		// a primeira abertura lê uma vez só
+		expect(leituras.historico).toBe(1)
+		await page.getByRole('button', { name: 'Ver documentos' }).click()
+		await page.getByRole('button', { name: 'Ver histórico' }).click()
+
+		await expect(rg.locator('.dwhub-historico-item').last()).toHaveText(/Aberto por você.*15\/08 · 09:00/)
+		expect(leituras.historico).toBe(2)
+	})
+
 	test('a leitura do histórico que falha avisa no painel, e a lista continua a um clique', async ({
 		page,
 	}) => {
