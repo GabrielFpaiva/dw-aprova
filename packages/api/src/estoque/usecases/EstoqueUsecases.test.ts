@@ -235,6 +235,83 @@ describe('regressões da revisão de estoque', () => {
 			).toBe(false)
 		}
 	})
+	/**
+	 * Anexo B, item 42: o filtro de publicação olhava o papel CLIENTE, que ninguém tem — o app chega
+	 * com o token de cliente (`clienteId`), sem `usuario`, e era recusado. "Publicar/Ocultar no app"
+	 * não mudava nada. Agora o app lê com o token dele, e só o que está publicado.
+	 */
+	describe('publicação: o app só vê o que está publicado', () => {
+		const doApp = { clienteId: '33333333-3333-4333-8333-333333333333' }
+
+		async function montar() {
+			const empreendimentos = new MockEmpreendimentoRepository()
+			const unidades = new MockUnidadeRepository()
+			const storage = new MockDocumentoStorage()
+			const publicado = Empreendimento.criar({ ...dadosEmpreendimento, nome: 'Publicado' })
+			publicado.publicar()
+			await empreendimentos.save(publicado)
+			const oculto = Empreendimento.criar({ ...dadosEmpreendimento, nome: 'Oculto' })
+			await empreendimentos.save(oculto)
+			const unidade = (empreendimentoId: string, numero: string) =>
+				new CriarUnidade(empreendimentos, unidades).execute(
+					{
+						empreendimentoId,
+						bloco: 'A',
+						numero,
+						andar: 1,
+						planta: '2Q',
+						quartos: 2,
+						metragem: 48,
+						valor: '210000.00',
+					},
+					admin,
+				)
+			await unidade(publicado.id.value, '101')
+			const { unidade: emNegociacao } = await unidade(publicado.id.value, '102')
+			const u = await unidades.findById(emNegociacao.id)
+			u?.entrarEmNegociacao()
+			if (u) await unidades.save(u)
+			await unidade(oculto.id.value, '201')
+			return {
+				listar: (ctx: object) => new ListarEmpreendimentos(storage, empreendimentos).execute({}, ctx),
+				obter: (id: string, ctx: object) =>
+					new ObterEmpreendimento(storage, empreendimentos).execute({ id }, ctx),
+				unidadesDe: (empreendimentoId: string, ctx: object) =>
+					new ListarUnidades(empreendimentos, unidades).execute({ empreendimentoId }, ctx),
+				publicado,
+				oculto,
+			}
+		}
+
+		{
+			const ctx = doApp
+			it('o app, com o token de cliente: lista só o publicado, e o oculto é 404 no detalhe e nas unidades', async () => {
+				const m = await montar()
+				expect((await m.listar(ctx)).empreendimentos.map(e => e.nome)).toEqual(['Publicado'])
+				expect((await erroDe(m.obter(m.oculto.id.value, ctx))).code).toBe('EMPREENDIMENTO_NAO_ENCONTRADO')
+				expect((await erroDe(m.unidadesDe(m.oculto.id.value, ctx))).code).toBe(
+					'EMPREENDIMENTO_NAO_ENCONTRADO',
+				)
+				// do publicado, só a unidade disponível
+				expect((await m.unidadesDe(m.publicado.id.value, ctx)).unidades.map(u => u.numero)).toEqual(['101'])
+			})
+		}
+
+		it('sem conta e sem o token do app, continua recusado', async () => {
+			const m = await montar()
+			expect((await erroDe(m.listar({}))).code).toBe('NAO_AUTENTICADO')
+			expect((await erroDe(m.obter(m.publicado.id.value, {}))).code).toBe('NAO_AUTENTICADO')
+			expect((await erroDe(m.unidadesDe(m.publicado.id.value, {}))).code).toBe('NAO_AUTENTICADO')
+		})
+
+		it('a equipe do Hub continua vendo tudo', async () => {
+			const m = await montar()
+			expect((await m.listar(admin)).empreendimentos.map(e => e.nome).sort()).toEqual(['Oculto', 'Publicado'])
+			expect((await m.obter(m.oculto.id.value, admin)).empreendimento.nome).toBe('Oculto')
+			expect((await m.unidadesDe(m.publicado.id.value, admin)).unidades).toHaveLength(2)
+		})
+	})
+
 	it('omite imagens ausentes e nunca assina documentos de registros antigos', async () => {
 		const repo = new MockEmpreendimentoRepository()
 		const storage = new MockDocumentoStorage()

@@ -6,7 +6,8 @@ import { assinarGaleria, chavesDaGaleria, galeriaKey } from '@estoque/objects'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
-import { Papel } from '@shared/auth/Papel'
+import type { AuthErrors } from '@shared/auth/AuthErrors'
+import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
@@ -57,6 +58,26 @@ const unidadeView = {
 	motivoBloqueio: z.string().nullable(),
 }
 const dono = [Papel.DONO] as const
+
+/**
+ * Quem vê o estoque como o app: só o publicado e, dele, só a unidade disponível. É todo mundo que
+ * não é da equipe do Hub — o app chega anônimo ou com o token de cliente (`clienteId`), sem
+ * `usuario`. Antes o filtro olhava o papel CLIENTE, que ninguém tem, e "Ocultar do app" não ocultava
+ * nada (anexo B, item 42).
+ */
+function vistoPeloApp(ctx: ExecutionContext): boolean {
+	const papel = ctx.usuario?.papel
+	return !papel || !PAPEIS_INTERNOS.includes(papel as PapelInterno)
+}
+
+/**
+ * As leituras do estoque são `publico` só para aceitar o token curto do app, como a
+ * `ObterMinhaNegociacao`: sem conta e sem esse token, continuam recusadas.
+ */
+function exigirContaOuApp(ctx: ExecutionContext): void {
+	if (!ctx.usuario && !ctx.clienteId)
+		throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem conta e sem token de cliente' })
+}
 const view = (u: Unidade) => ({
 	id: u.id.value,
 	empreendimentoId: u.empreendimentoId.value,
@@ -274,6 +295,8 @@ export class ListarEmpreendimentos extends Handler<
 > {
 	readonly name = 'listar_empreendimentos'
 	readonly auditoria = 'somente-leitura'
+	/** O app lê com o token dele (`exigirContaOuApp`). */
+	override readonly publico = true
 	readonly inputSchema = ListarEmpreendimentosInputSchema
 	readonly outputSchema = ListarEmpreendimentosOutputSchema
 	constructor(
@@ -283,10 +306,8 @@ export class ListarEmpreendimentos extends Handler<
 		super()
 	}
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const rows = await this.repo.list(
-			{ publicado: ctx.usuario?.papel === Papel.CLIENTE ? true : undefined },
-			ctx.tx,
-		)
+		exigirContaOuApp(ctx)
+		const rows = await this.repo.list({ publicado: vistoPeloApp(ctx) ? true : undefined }, ctx.tx)
 		return { empreendimentos: await Promise.all(rows.map(e => viewEmpreendimento(e, this.storage))) }
 	}
 }
@@ -299,6 +320,8 @@ export class ObterEmpreendimento extends Handler<
 > {
 	readonly name = 'obter_empreendimento'
 	readonly auditoria = 'somente-leitura'
+	/** O app lê com o token dele (`exigirContaOuApp`). */
+	override readonly publico = true
 	readonly inputSchema = ObterEmpreendimentoInputSchema
 	readonly outputSchema = ObterEmpreendimentoOutputSchema
 	constructor(
@@ -308,8 +331,9 @@ export class ObterEmpreendimento extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		exigirContaOuApp(ctx)
 		const e = await this.repo.findById(input.id, ctx.tx)
-		if (!e || (ctx.usuario?.papel === Papel.CLIENTE && !e.publicado))
+		if (!e || (vistoPeloApp(ctx) && !e.publicado))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
 		return { empreendimento: await viewEmpreendimento(e, this.storage) }
 	}
@@ -453,6 +477,8 @@ export class ListarUnidades extends Handler<
 > {
 	readonly name = 'listar_unidades'
 	readonly auditoria = 'somente-leitura'
+	/** O app lê com o token dele (`exigirContaOuApp`). */
+	override readonly publico = true
 	readonly inputSchema = ListarUnidadesInputSchema
 	readonly outputSchema = ListarUnidadesOutputSchema
 	constructor(
@@ -462,12 +488,13 @@ export class ListarUnidades extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		exigirContaOuApp(ctx)
 		const e = await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)
-		if (!e || (ctx.usuario?.papel === Papel.CLIENTE && !e.publicado))
+		if (!e || (vistoPeloApp(ctx) && !e.publicado))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
 		const filtro = {
 			empreendimentoId: input.empreendimentoId,
-			...(ctx.usuario?.papel === Papel.CLIENTE ? { estado: EstadoUnidade.DISPONIVEL } : {}),
+			...(vistoPeloApp(ctx) ? { estado: EstadoUnidade.DISPONIVEL } : {}),
 		}
 		return { unidades: (await this.repo.list(filtro, ctx.tx)).map(view) }
 	}
