@@ -107,14 +107,14 @@ describe('ProcessoCaixa · retorno da Caixa', () => {
 	for (const etapa of [E.EM_ANALISE, E.INCONFORME])
 		it(`conformidade em ${etapa} encerra em CONFORME`, () => {
 			const p = naEtapa(etapa)
-			p.registrarRetorno(TipoRetorno.CONFORMIDADE, false)
+			p.registrarRetorno(TipoRetorno.CONFORMIDADE, [])
 			expect(p.etapa).toBe(E.CONFORME)
 			expect(p.estaVivo).toBe(false)
 			expect(p.encerradoEm).toBeInstanceOf(Date)
 		})
 	it('não está em conformidade leva a INCONFORME, venha ou não para o corretor', () => {
 		const p = naEtapa(E.EM_ANALISE)
-		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, false)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, [])
 		expect(p.etapa).toBe(E.INCONFORME)
 	})
 	it('corrigido, o correspondente reenvia e volta à análise', () => {
@@ -124,21 +124,37 @@ describe('ProcessoCaixa · retorno da Caixa', () => {
 	})
 	it('inconformidade para o corretor leva a INCONFORME', () => {
 		const p = naEtapa(E.EM_ANALISE)
-		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, true)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, [])
 		expect(p.etapa).toBe(E.INCONFORME)
 	})
 	it('outra inconformidade com o processo inconforme o mantém INCONFORME', () => {
 		const p = naEtapa(E.INCONFORME)
-		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, true)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, [])
+		expect(p.etapa).toBe(E.INCONFORME)
+	})
+	/**
+	 * Conformidade com a correção do corretor aberta deixava o processo CONFORME com a pendência
+	 * viva: a B08 mostrava "Corrigido" e "Registrar contrato" juntos (anexo B, item 35). Recusa.
+	 */
+	it('conformidade com correção do corretor em aberto é recusada, e o processo fica INCONFORME', () => {
+		const p = naEtapa(E.INCONFORME)
+		const aberta = id()
+		expect(() => p.registrarRetorno(TipoRetorno.CONFORMIDADE, [aberta])).toThrow('CORRECAO_EM_ABERTO')
+		expect(p.etapa).toBe(E.INCONFORME)
+		expect(p.encerradoEm).toBeNull()
+	})
+	it('outra inconformidade com correção em aberto continua aceita', () => {
+		const p = naEtapa(E.INCONFORME)
+		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, [id()])
 		expect(p.etapa).toBe(E.INCONFORME)
 	})
 	for (const etapa of [E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO, E.AGUARDANDO_ASSINATURA, E.DOCUMENTACAO_ENVIADA])
 		for (const tipo of Object.values(TipoRetorno))
 			it(`${tipo} antes da análise é recusado (${etapa})`, () =>
-				expect(() => naEtapa(etapa).registrarRetorno(tipo, false)).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA'))
+				expect(() => naEtapa(etapa).registrarRetorno(tipo, [])).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA'))
 	for (const etapa of [E.CONFORME, E.CANCELADO])
 		it(`processo encerrado em ${etapa} não recebe retorno`, () =>
-			expect(() => naEtapa(etapa).registrarRetorno(TipoRetorno.INCONFORMIDADE, false)).toThrow(
+			expect(() => naEtapa(etapa).registrarRetorno(TipoRetorno.INCONFORMIDADE, [])).toThrow(
 				'TRANSICAO_DE_PROCESSO_INVALIDA',
 			))
 })

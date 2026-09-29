@@ -20,7 +20,14 @@ export const Padrao: StoryObj<typeof Processo> = {
 				'Reserva do Vale · T2 · 704  ·  corretora Marina Souza  ·  contato com o cliente é sempre por ela',
 		},
 		// O pen desenha as quatro ações e o "Avançar etapa" ligado; a API só liga o que a etapa admite.
-		acoes: ['REGISTRAR_CONFORMIDADE', 'CADASTRAR_SIMULACAO', 'REENVIAR', 'REGISTRAR_ENVIO', 'AVANCAR_ETAPA'],
+		acoes: [
+			'REGISTRAR_CONFORMIDADE',
+			'REGISTRAR_INCONFORMIDADE',
+			'CADASTRAR_SIMULACAO',
+			'REENVIAR',
+			'REGISTRAR_ENVIO',
+			'AVANCAR_ETAPA',
+		],
 		contagem: { documentos: 9, simulacoes: 2, retornos: 3 },
 		abaAtiva: 'ETAPAS',
 		etapas: [
@@ -52,5 +59,17 @@ export const Padrao: StoryObj<typeof Processo> = {
 		documentos: [],
 		simulacoes: [],
 		hrefs: { retorno: '#', simulacao: '#', pendencia: '#' },
+	},
+}
+
+/** Correção pedida ao corretor e ainda aberta: sem conformidade, com o aviso; outra correção cabe. */
+export const CorrecaoComOCorretor: StoryObj<typeof Processo> = {
+	args: {
+		...Padrao.args,
+		processo: {
+			...(Padrao.args?.processo as NonNullable<NonNullable<typeof Padrao.args>['processo']>),
+			situacao: { rotulo: 'Não conforme há 2 dias', tom: 'danger' },
+		},
+		acoes: ['REGISTRAR_INCONFORMIDADE'],
 	},
 }

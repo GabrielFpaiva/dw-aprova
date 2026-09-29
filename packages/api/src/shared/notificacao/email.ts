@@ -1,3 +1,4 @@
+import { Papel } from '@shared/auth/Papel'
 import type { EnvioDeEmail } from '@shared/email'
 
 function escaparHtml(texto: string): string {
@@ -9,8 +10,39 @@ function escaparHtml(texto: string): string {
 		.replaceAll("'", '&#39;')
 }
 
-function linkDaCentral(): string {
-	return `${process.env.HUB_URL ?? 'http://localhost:3000'}/dwhub/notificacoes`
+function linkNoHub(caminho: string): string {
+	return `${process.env.HUB_URL ?? 'http://localhost:3000'}${caminho}`
+}
+
+/** Para onde a notificação aponta: o `alvo` da regra, ou a entidade do evento. */
+export interface AlvoDaNotificacao {
+	entidade: string
+	entidadeId: string
+	clienteId: string | null
+}
+
+/**
+ * A tela do Hub que mostra a entidade da notificação a quem a recebe, ou o início do Hub. Não há
+ * central de notificações (a `G02` não nasceu): o link ia a `/dwhub/notificacoes`, que dá 404
+ * (anexo B, item 7). Cada caminho daqui existe em `packages/site/app/dwhub` e abre para o papel
+ * listado — o `ExigePapel` da página manda os outros embora, então o papel entra na conta.
+ */
+export function caminhoNoHub(alvo: AlvoDaNotificacao, papel: Papel): string {
+	const donoOuCorretor = papel === Papel.DONO || papel === Papel.CORRETOR
+	switch (alvo.entidade) {
+		case 'negociacao':
+			return donoOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
+		case 'cliente':
+			return donoOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
+		case 'processo_caixa':
+			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
+		case 'documento':
+			if (papel === Papel.CORRESPONDENTE) return `/dwhub/documentos/${alvo.entidadeId}`
+			if (papel === Papel.CORRETOR && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}/documentos`
+			return '/dwhub'
+		default:
+			return '/dwhub'
+	}
 }
 
 /** Quantos títulos o resumo lista; o resto vira "e mais N". */
@@ -24,7 +56,7 @@ export function emailDoResumo(para: string, titulos: readonly string[]): EnvioDe
 	const listados = titulos.slice(0, TITULOS_NO_RESUMO)
 	const restantes = titulos.length - listados.length
 	const itens = listados.map(titulo => `<li>${escaparHtml(titulo)}</li>`).join('\n')
-	const link = linkDaCentral()
+	const link = linkNoHub('/dwhub')
 	return {
 		para,
 		assunto: 'DW Aprova · Resumo do dia',
@@ -32,22 +64,22 @@ export function emailDoResumo(para: string, titulos: readonly string[]): EnvioDe
 <ul>
 ${itens}
 </ul>
-${restantes > 0 ? `<p>e mais ${restantes}.</p>\n` : ''}<p><a href="${escaparHtml(link)}">Abrir a central de notificações</a></p>`,
+${restantes > 0 ? `<p>e mais ${restantes}.</p>\n` : ''}<p><a href="${escaparHtml(link)}">Abrir o DW Hub</a></p>`,
 	}
 }
 
 /**
  * O e-mail de uma notificação leva só o título e o caminho para o Hub. Nome de cliente e texto da
  * Caixa não saem para o provedor nem para a caixa de entrada: quem abre o Hub vê o detalhe com a
- * permissão dele. A rota `/dwhub/notificacoes` nasce com a tela `G02`.
+ * permissão dele. O `caminho` sai de `caminhoNoHub`; sem ele, o início do Hub.
  */
-export function emailDaNotificacao(para: string, titulo: string): EnvioDeEmail {
-	const link = linkDaCentral()
+export function emailDaNotificacao(para: string, titulo: string, caminho = '/dwhub'): EnvioDeEmail {
+	const link = linkNoHub(caminho)
 	return {
 		para,
 		assunto: `DW Aprova · ${titulo}`,
 		html: `<p><strong>${escaparHtml(titulo)}</strong></p>
 <p>Você tem uma nova notificação no DW Aprova.</p>
-<p><a href="${escaparHtml(link)}">Abrir a central de notificações</a></p>`,
+<p><a href="${escaparHtml(link)}">Abrir no DW Hub</a></p>`,
 	}
 }

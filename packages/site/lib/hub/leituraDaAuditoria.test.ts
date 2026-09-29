@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from './leituraDaAuditoria'
 
-const evento = (acao: string, dados: Record<string, unknown> = {}, cliente: string | null = null) => ({
+const evento = (
+	acao: string,
+	dados: Record<string, unknown> = {},
+	cliente: string | null = null,
+	entidade = 'interesse',
+) => ({
 	acao,
-	entidade: 'interesse',
+	entidade,
 	cliente,
 	dados,
 })
@@ -39,15 +44,102 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			alvoDoEvento(evento('devolver_documento', { tipo: 'RG_CPF', motivo: 'Foto borrada' }, 'Ana Paula')),
 		).toBe('Ana Paula · rg e cpf · Foto borrada')
 		expect(
-			alvoDoEvento(evento('avancar_etapa', { de: 'INICIADA', para: 'FINANCIAMENTO_EM_ANDAMENTO' })),
-		).toBe('iniciada → financiamento em andamento')
+			alvoDoEvento(
+				evento('avancar_etapa', { de: 'INICIADA', para: 'FINANCIAMENTO_EM_ANDAMENTO' }, null, 'negociacao'),
+			),
+		).toBe('Negociação iniciada → Financiamento em andamento')
 		expect(alvoDoEvento(evento('avancar_interesse', { unidadeId: 'u1', estado: 'CONTATO_REALIZADO' }))).toBe(
 			'contato realizado',
 		)
 	})
 
-	it('sem nada para dizer, o alvo é a entidade', () => {
+	it('sem nada para dizer, o alvo é a entidade, pelo nome e nunca pelo identificador cru', () => {
 		expect(alvoDoEvento(evento('iniciar_jornada'))).toBe('interesse')
+		expect(alvoDoEvento(evento('avancar_etapa_bancaria', {}, null, 'processo_caixa'))).toBe('financiamento')
+		expect(alvoDoEvento(evento('pedir_copia', {}, null, 'pedido_titular'))).toBe('pedido do titular')
+		expect(alvoDoEvento(evento('x', {}, null, 'regra_operacional'))).toBe('regras operacionais')
+		expect(alvoDoEvento(evento('x', {}, null, 'entidade_nova'))).not.toContain('_')
+	})
+
+	/** Anexo B, item 8: a A12 e as abas Histórico escreviam o enum cru, e o último "caixa" visível. */
+	describe('nenhum enum cru nem "Caixa" no alvo', () => {
+		const semEnumCru = (texto: string) => {
+			expect(texto).not.toMatch(/[A-Z]{2,}_|_[a-z]/)
+			expect(texto.toLowerCase()).not.toContain('caixa')
+		}
+
+		it('a etapa do processo sai com o rótulo da etapa bancária', () => {
+			const emAnalise = alvoDoEvento(
+				evento('avancar_etapa_bancaria', { etapa: 'EM_ANALISE' }, null, 'processo_caixa'),
+			)
+			const enviada = alvoDoEvento(
+				evento(
+					'registrar_envio_a_caixa',
+					{ etapa: 'DOCUMENTACAO_ENVIADA', protocolo: 'x' },
+					null,
+					'processo_caixa',
+				),
+			)
+
+			expect(emAnalise).toBe('Em análise')
+			expect(enviada).toBe('Enviado')
+			semEnumCru(emAnalise)
+			semEnumCru(enviada)
+		})
+
+		it('a etapa da negociação sai com o rótulo da negociação', () => {
+			expect(
+				alvoDoEvento(evento('avisar_desistencia', { etapa: 'IMOVEL_ENTREGUE' }, null, 'negociacao')),
+			).toBe('Imóvel entregue')
+			expect(
+				alvoDoEvento(
+					evento('cancelar_negociacao', { de: 'CONTRATO_ASSINADO', para: 'CANCELADA' }, null, 'negociacao'),
+				),
+			).toBe('Contrato assinado → Cancelada')
+		})
+
+		it('a finalidade do download não fala em Caixa', () => {
+			const alvo = alvoDoEvento(
+				evento('baixar_documento', { tipo: 'RG_CPF', finalidade: 'ENVIAR_CAIXA' }, 'Ana Paula', 'documento'),
+			)
+
+			expect(alvo).toBe('Ana Paula · rg e cpf · para enviar ao banco')
+			semEnumCru(alvo)
+			expect(
+				alvoDoEvento(evento('baixar_documento', { finalidade: 'ANEXAR_EXIGENCIA' }, null, 'documento')),
+			).toBe('para anexar a uma exigência')
+		})
+
+		/**
+		 * Review dos textos P0: o motivo da recusa de pedido do titular é enum (`MotivoRecusa`), e saía
+		 * cru na A12 e no Histórico do cliente — "PROCESSO_NA_CAIXA", o "Caixa" que o item 8 dava por
+		 * extinto. O motivo livre (devolução, cancelamento) continua como foi escrito.
+		 */
+		it('o motivo da recusa do pedido do titular sai com o rótulo da A16', () => {
+			const alvo = alvoDoEvento(
+				evento(
+					'recusar_pedido_titular',
+					{ tipo: 'ELIMINACAO', motivo: 'PROCESSO_NA_CAIXA', email: 'ana@exemplo.com' },
+					'Ana Paula',
+					'pedido_titular',
+				),
+			)
+
+			expect(alvo).toBe('Ana Paula · Processo de financiamento em análise')
+			semEnumCru(alvo)
+			expect(
+				alvoDoEvento(evento('devolver_documento', { motivo: 'PROCESSO_NA_CAIXA' }, null, 'documento')),
+			).toBe('PROCESSO_NA_CAIXA')
+		})
+
+		it('o papel trocado sai legível, e o estado com acento', () => {
+			expect(
+				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'DONO' }, null, 'usuario')),
+			).toBe('Corretor → Dono')
+			expect(
+				alvoDoEvento(evento('liberar_unidade', { de: 'BLOQUEADA', para: 'DISPONIVEL' }, null, 'unidade')),
+			).toBe('bloqueada → disponível')
+		})
 	})
 
 	it('o autor: a pessoa com o papel legível; sem pessoa, o cliente pelo app ou o sistema', () => {

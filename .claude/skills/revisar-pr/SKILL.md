@@ -59,6 +59,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Recusa nova, dado velho.** Quando a PR passa a recusar uma combinação de estados (conformidade
+  com correção aberta → `CORRECAO_EM_ABERTO`), as linhas gravadas antes continuam nela. Toda
+  leitura e toda notificação que deduz "tem tarefa" da combinação filtra pelo estado, como a
+  leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
+  CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
+  correspondente, 29/09.*
+- **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
+  genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
+  só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
+  pedido do titular, e "PROCESSO_NA_CAIXA" seguiu na A12. *Textos P0, `leituraDaAuditoria`.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 - **Escolha que antecede uma ação com critério aproximado.** O diálogo que escolhe o item antes de
@@ -99,6 +109,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `mutate` do SWR não deduplica. A última releitura fica no módulo, por caminho: na B16 a aba
   Negociação monta a negociação duas vezes e relia duas a cada 30 s e duas a cada foco.
   *Releitura entre usuários (N5, `useReleituraSozinha`).*
+- **Marca de estado da chave guardada numa ref do hook.** O que vale para o caminho (o SWR divide
+  `isValidating` entre todas as telas que montam a chave) não pode viver numa `useRef` de quem
+  disparou: a outra montagem vê o `isValidating`, não vê a marca e age como se fosse outra coisa. A
+  marca fica no módulo, por caminho, com assinatura (`useSyncExternalStore`) para quem lê re-renderizar
+  quando ela muda, e sai no fim (sucesso ou erro). *#127: a releitura sozinha apagava a barra do topo
+  só na tela que a disparou; na B16 a outra montagem da negociação acendia a barra a cada 30 s e a cada
+  foco (`relendoSozinhos`, em `lib/hub/api.ts`).*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
@@ -135,6 +152,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
+- **Link do Hub montado fora do site.** O `rotasDoHub.test.ts` só lê `packages/site`: o link que a
+  API escreve (e-mail de notificação) escapa dele, e foi assim que `/dwhub/notificacoes` saiu 404.
+  Cruze com `app/dwhub` **e** com o `ExigePapel` da página, pelo papel de quem recebe: rota certa
+  para o papel errado cai em `/dwhub/sem-permissao`. *Textos P0, `caminhoNoHub` (`email.test.ts`).*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
@@ -170,6 +191,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
   baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
   só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*
+- **Outra leitura de `evento_auditoria` por entidade.** A tabela só tem índice por `(cliente_id, em)`
+  e por `em`: filtrar por `entidade`/`entidade_id` é seq scan e cresce com o histórico. Antes de
+  somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
+  (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
+  fala com o Gabriel. *#131, C02.*
 
 ### 8. Stories e régua de fidelidade
 

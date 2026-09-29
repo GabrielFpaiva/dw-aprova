@@ -7,16 +7,18 @@ import { lerItens } from './lerItens'
 
 /**
  * A leitura com o pdf.js (via `unpdf`, sem dependência nativa). O PDF do simulador é gerado por
- * sistema, então o texto sai com posição e não precisa de OCR. A página 1 tem tudo; a 2 vem em
- * branco, e texto fora da página 1 quer dizer que não é o simulador.
+ * sistema, então o texto sai com posição e não precisa de OCR. A página 1 tem o título e o
+ * resultado; o que transborda dela (as perguntas, com mais proponentes na tabela) vai para a 2.
+ * Texto depois da página 1 não recusa mais o PDF (anexo B, item 37): a regra "página 2 em branco"
+ * saiu de um PDF real só. As páginas seguintes entram abaixo da 1, com o y descontado da altura
+ * das de cima, e a leitura por posição segue igual.
  */
 @injectable()
 export class UnpdfLeitorDeSimulacaoCaixa extends LeitorDeSimulacaoCaixa {
 	async ler(bytes: Uint8Array): Promise<LeituraDaSimulacao> {
-		const paginas = await this.paginas(bytes)
-		if (paginas.length === 0 || paginas.slice(1).some(p => p.length > 0))
-			throw new BaseError<ApplicationErrors>('PDF_NAO_RECONHECIDO', { motivo: 'páginas' })
-		return lerItens(paginas[0] as ItemDeTexto[])
+		const [primeira, ...seguintes] = await this.paginas(bytes)
+		if (!primeira) throw new BaseError<ApplicationErrors>('PDF_NAO_RECONHECIDO', { motivo: 'páginas' })
+		return lerItens(primeira, seguintes.flat())
 	}
 
 	private async paginas(bytes: Uint8Array): Promise<ItemDeTexto[][]> {
@@ -24,8 +26,10 @@ export class UnpdfLeitorDeSimulacaoCaixa extends LeitorDeSimulacaoCaixa {
 			// Cópia: o pdf.js transfere o buffer que recebe, e o chamador ainda pode precisar dele.
 			const pdf = await getDocumentProxy(new Uint8Array(bytes))
 			const paginas: ItemDeTexto[][] = []
+			let descida = 0
 			for (let n = 1; n <= pdf.numPages; n++) {
-				const { items } = await (await pdf.getPage(n)).getTextContent()
+				const pagina = await pdf.getPage(n)
+				const { items } = await pagina.getTextContent()
 				paginas.push(
 					items
 						.filter((i): i is typeof i & { str: string; transform: number[]; width: number } => 'str' in i)
@@ -33,10 +37,11 @@ export class UnpdfLeitorDeSimulacaoCaixa extends LeitorDeSimulacaoCaixa {
 						.map(i => ({
 							str: i.str,
 							x: i.transform[4] as number,
-							y: i.transform[5] as number,
+							y: (i.transform[5] as number) - descida,
 							largura: i.width,
 						})),
 				)
+				descida += pagina.getViewport({ scale: 1 }).height
 			}
 			return paginas
 		} catch {

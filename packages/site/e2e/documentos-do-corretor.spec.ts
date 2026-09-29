@@ -25,6 +25,7 @@ type Item = {
 		nomeArquivo: string
 		origem: 'APP' | 'HUB'
 		revisadoPor: string | null
+		revisadoPorNome: string | null
 		revisadoEm: string | null
 		motivoDevolucao: string | null
 		enviadoEm: string
@@ -42,7 +43,8 @@ function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } =
 			situacao: 'APROVADO',
 			nomeArquivo: `${tipo}.pdf`,
 			origem: 'APP',
-			revisadoPor: 'Rodrigo Caldas',
+			revisadoPor: '9923c25f-4b1e-4c2a-8d3f-6a7b8c9d0e1f',
+			revisadoPorNome: 'Rodrigo Caldas',
 			revisadoEm: '2026-08-14T12:00:00.000Z',
 			motivoDevolucao: null,
 			enviadoEm: '2026-08-10T12:00:00.000Z',
@@ -60,6 +62,7 @@ function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } =
 					nomeArquivo: 'residencia.pdf',
 					origem: 'HUB',
 					revisadoPor: null,
+					revisadoPorNome: null,
 					revisadoEm: null,
 					motivoDevolucao: null,
 					enviadoEm: '2026-09-28T12:00:00.000Z',
@@ -144,6 +147,9 @@ test.describe('B09 · Anexar documento em modal', () => {
 
 		await expect(linha(page, 'Extrato bancário')).toBeVisible()
 		await expect(page.getByText('Anexar novo documento')).toHaveCount(0)
+		// anexo B, item 6: o nome de quem aprovou, nunca o id
+		await expect(linha(page, 'RG')).toContainText('aprovado por Rodrigo Caldas')
+		await expect(linha(page, 'RG')).not.toContainText('9923c25f')
 	})
 
 	test('"Anexar" na linha abre o modal com o tipo da linha, só leitura', async ({ page }) => {

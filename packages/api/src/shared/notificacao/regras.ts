@@ -9,11 +9,12 @@ import {
 	interesse,
 	negociacao,
 	processoCaixa,
+	retornoCaixa,
 	unidade,
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
@@ -227,6 +228,48 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 		titulo: tituloDoRetorno(tipoRetorno),
 		descricao: juntar(nome, await unidadeDescrita(linha.unidadeId, tx)),
 		destinatarios,
+	}
+}
+
+/**
+ * O corretor marcou "Corrigido" (`resolver_pendencia`): quem reenvia à análise é o correspondente,
+ * e sem aviso o processo ficava parado em INCONFORME (anexo B, item 36). O aviso diz se ele já pode
+ * reenviar ou quantas correções ainda estão com o corretor — `AvancarEtapaBancaria` recusa o
+ * reenvio (CORRECAO_EM_ABERTO) até a última. O correspondente que marca ele mesmo sai como autor, na
+ * derivação. O tipo é `RETORNO_DA_CAIXA` ("Conformidade" na G04): é a volta da inconformidade, e um
+ * tipo novo pediria migration de enum. Correspondente ausente ou inativo passa o aviso aos Donos.
+ * Só avisa com o processo INCONFORME: a correção antiga que a conformidade atropelou (antes da
+ * recusa, CORRECAO_EM_ABERTO) ainda pode ser marcada num processo CONFORME, e lá não há o que reenviar.
+ */
+const correcaoFeita: Regra = async (evento, _autor, tx) => {
+	const [linha] = await tx
+		.select({ correspondenteId: negociacao.correspondenteId, etapa: processoCaixa.etapa })
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (linha?.etapa !== 'INCONFORME') return null
+
+	const abertas = (
+		await tx
+			.select({ id: retornoCaixa.id })
+			.from(retornoCaixa)
+			.where(
+				and(
+					eq(retornoCaixa.processoId, evento.entidadeId),
+					eq(retornoCaixa.abrePendencia, true),
+					isNull(retornoCaixa.resolvidoEm),
+				),
+			)
+	).length
+	const falta =
+		abertas === 0
+			? 'pronto para reenviar à análise'
+			: `ainda ${abertas === 1 ? 'falta 1 correção' : `faltam ${abertas} correções`} com o corretor`
+	return {
+		tipo: 'RETORNO_DA_CAIXA',
+		titulo: 'Correção feita pelo corretor',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${falta}`,
+		destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
 	}
 }
 
@@ -527,6 +570,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	confirmar_documento_do_onboarding: documentoParaRevisar,
 	devolver_documento: documentoDevolvido,
 	registrar_retorno: retornoDaCaixa,
+	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
