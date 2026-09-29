@@ -1,6 +1,7 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { LeiturasDoHub, PASSOS_DA_JORNADA, SITUACOES_DA_NEGOCIACAO } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -39,9 +40,45 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 		metragem: z.string(),
 		desdeEm: z.date(),
 	}),
+	/** A etapa crua: a `situacao` derivada some sob um pedido antigo, e os botões dependem dela. */
+	etapa: z.enum(etapaNegociacao.enumValues),
+	financiamento: z
+		.object({
+			processoId: z.string(),
+			correspondente: z.string().nullable(),
+			etapa: z.enum(etapaProcesso.enumValues),
+			parcelaEstimada: z.string().nullable(),
+			entrada: z.string().nullable(),
+			atualizadoEm: z.date(),
+			/** A vigente; "Ver PDF" e "Baixar PDF" vão por `POST /simulacoes/:id/pdf`. */
+			simulacao: z
+				.object({
+					id: z.string(),
+					registradaEm: z.date(),
+					dataSimulacao: z.string().nullable(),
+					temPdf: z.boolean(),
+				})
+				.nullable(),
+			inconformidade: z.object({ retornoId: z.string(), texto: z.string(), criadaEm: z.date() }).nullable(),
+		})
+		.nullable(),
+	/** Os tipos obrigatórios que faltam para a "documentação anexada"; vazio, pode sinalizar. */
+	documentacaoQueFalta: z.array(z.string()),
+	pendencia: z
+		.object({
+			documentoId: z.string(),
+			criadaPor: z.string().nullable(),
+			criadaEm: z.date(),
+			texto: z.string(),
+		})
+		.nullable(),
 })
 
-/** A06 · Negociação, na visão do Dono (D06): só leitura. */
+/**
+ * A06 · Negociação, na visão do Dono (D06), e as abas Negociação e Financiamento do cliente (D05):
+ * só leitura, de qualquer carteira. Traz o que a B08 traz — o financiamento, a pendência com o
+ * corretor, o que falta para a documentação — menos o telefone: o Dono vê, não opera (decisão 11).
+ */
 @injectable()
 export class DetalheDaNegociacao extends Handler<
 	typeof DetalheDaNegociacaoInputSchema,

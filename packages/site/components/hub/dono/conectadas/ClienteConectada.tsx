@@ -244,6 +244,21 @@ export function ClienteConectada({
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
 			)
+		// O Dono vê as mesmas abas, só leitura (decisão 11 do Hub sem admin): a negociação pela A06 dele.
+		if (!doCorretor && aba === 'DOCUMENTOS')
+			return <DocumentosConectada embutido somenteLeitura iniciais={iniciais} clienteId={id} />
+		if (!doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))
+			return leitura.dados.negociacaoId ? (
+				<NegociacaoDoCorretorConectada
+					embutido
+					somenteLeitura
+					soFinanciamento={aba === 'FINANCIAMENTO'}
+					iniciais={iniciais}
+					id={leitura.dados.negociacaoId}
+				/>
+			) : (
+				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
+			)
 		return <AvisoEmConstrucao id="abas-do-cliente" />
 	}
 	const dados = [`CPF ${cliente.cpf}`, cliente.telefone, `cliente desde ${data(cliente.desdeEm)}`]

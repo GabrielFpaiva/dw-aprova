@@ -221,3 +221,24 @@ export const ComSimulacaoPronta: StoryObj<typeof NegociacaoDoCorretor> = {
 		pdfDaSimulacao: {},
 	},
 }
+
+/**
+ * As abas Negociação do cliente na visão do Dono (D05): só leitura, decisão 11 do Hub sem admin.
+ * Sem frame no pen: é a B08 embutida sem os botões da barra e das pendências.
+ */
+export const NaVisaoDoDono: StoryObj<typeof NegociacaoDoCorretor> = {
+	name: 'D05 · Aba Negociação do cliente (Dono, só leitura)',
+	args: {
+		...ComSimulacaoPronta.args,
+		embutido: true,
+		somenteLeitura: true,
+		acoes: {
+			trocar: 'oculto',
+			cancelar: 'oculto',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
+			registrarContrato: false,
+		},
+	},
+}
