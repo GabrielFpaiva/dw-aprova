@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { codigoDoErro, detalhesDoErro, estadoDoCache, invalidaOCache, reviverDatas } from './api'
+import {
+	codigoDoErro,
+	detalhesDoErro,
+	estadoDoCache,
+	invalidaOCache,
+	releAposEscrita,
+	reviverDatas,
+} from './api'
 
 const ler = (json: string) => JSON.parse(json, reviverDatas)
 
@@ -70,12 +77,22 @@ describe('hub · o estado da leitura a partir do cache', () => {
 		})
 	})
 
-	it('erro sem nova tentativa em curso, erro', () => {
+	it('erro sem dado lido, erro', () => {
 		expect(estadoDoCache({ data: undefined, error: erro, isValidating: false })).toEqual({
 			estado: 'erro',
 			erro,
 		})
-		expect(estadoDoCache({ data: dados, error: erro, isValidating: false })).toEqual({ estado: 'erro', erro })
+	})
+
+	/**
+	 * Auditoria de 29/09: a ação deu certo, a releitura que vem depois falhou, e a tela inteira virava
+	 * "Não foi possível carregar" — a pessoa achava que a ação tinha falhado e repetia.
+	 */
+	it('releitura que falha não troca o dado lido pelo erro', () => {
+		expect(estadoDoCache({ data: dados, error: erro, isValidating: false })).toEqual({
+			estado: 'pronta',
+			dados,
+		})
 	})
 
 	/**
@@ -105,5 +122,15 @@ describe('hub · o que uma chamada faz com o cache', () => {
 		expect(invalidaOCache('POST')).toBe(true)
 		expect(invalidaOCache('PATCH')).toBe(true)
 		expect(invalidaOCache('PUT')).toBe(true)
+	})
+
+	/**
+	 * Auditoria de 29/09: o perfil (`/equipe/me`) não muda com as ações do Hub, e relê-lo a cada
+	 * escrita só dava chance de a falha dele desmontar a tela pelo `ExigePapel`.
+	 */
+	it('a escrita relê as telas, não o perfil', () => {
+		expect(releAposEscrita('/hub/corretor/negociacoes/n1')).toBe(true)
+		expect(releAposEscrita('/hub/admin/clientes')).toBe(true)
+		expect(releAposEscrita('/equipe/me')).toBe(false)
 	})
 })
