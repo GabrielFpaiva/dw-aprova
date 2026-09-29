@@ -68,8 +68,9 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi(`/negociacoes/${id}/cancelamento`, { metodo: 'POST', corpo: { motivo: motivo.trim() } })
+			// fecha com a negociação já relida, cancelada
+			await leitura.recarregar()
 			setCancelando(false)
-			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErro(e))
 		} finally {

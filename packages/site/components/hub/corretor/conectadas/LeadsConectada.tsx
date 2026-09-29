@@ -99,8 +99,9 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		setErro(undefined)
 		try {
 			await chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } })
+			// fecha com a lista já relida: fechado antes, o lead liberado ficava na lista por um instante
+			await leitura.recarregar()
 			fechar()
-			leitura.recarregar()
 		} catch (falha) {
 			setErro(mensagemDaLiberacao(falha))
 		} finally {

@@ -154,8 +154,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				metodo: 'PATCH',
 				corpo: { ativo: false, destinoId },
 			})
+			// fecha com a lista já relida: fechado antes, a pessoa desativada aparecia ativa por um instante
+			await leitura.recarregar()
 			setDesativando(null)
-			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome))
 		} finally {
@@ -178,8 +179,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				metodo: 'POST',
 				corpo: { nome: convite.nome.trim(), email: convite.email.trim(), papel: convite.papel },
 			})
+			await leitura.recarregar()
 			setConvite(null)
-			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
 			// Convidado por outra aba ou outro Dono: a linha que a mensagem manda usar ainda não está na lista.
@@ -195,8 +196,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi(`/equipe/convites/${reenviando.id}/reenvio`, { metodo: 'POST' })
+			await leitura.recarregar()
 			setReenviando(null)
-			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
 		} finally {

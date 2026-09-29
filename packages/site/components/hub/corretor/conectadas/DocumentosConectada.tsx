@@ -290,8 +290,9 @@ export function DocumentosConectada({
 		setRenda({ ...renda, erro: undefined, salvando: true })
 		try {
 			await chamarApi(`/clientes/${clienteId}/renda`, { metodo: 'PUT', corpo: pedido.corpo })
+			// fecha com a renda nova já na tela
+			await leitura.recarregar()
 			setRenda(null)
-			leitura.recarregar()
 		} catch {
 			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
 		}

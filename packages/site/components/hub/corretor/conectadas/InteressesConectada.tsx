@@ -201,8 +201,9 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 					})
 				}
 			}
+			// fecha com a fila já relida, e não com a visita antiga por um instante
+			await leitura.recarregar()
 			fechar()
-			leitura.recarregar()
 		} catch (falha) {
 			setErro(mensagemDaVisita(falha))
 			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.

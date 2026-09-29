@@ -261,11 +261,14 @@ export function NegociacaoDoCorretorConectada({
 		setErro(undefined)
 		try {
 			await chamarApi(caminho, { metodo: 'POST', corpo })
+			// fecha com a B08 já relida: fechado antes, o diálogo deixava a etapa velha por um instante
+			await leitura.recarregar()
 			setAberto(null)
-			leitura.recarregar()
 			aoMudar?.()
 		} catch (e) {
 			setErro(mensagemDoErro(e))
+			// 409: a tela estava velha; relê por baixo do diálogo, que fica com o erro
+			if (e instanceof ErroDaApi && e.status === 409) void leitura.recarregar()
 		} finally {
 			setEnviando(false)
 		}
