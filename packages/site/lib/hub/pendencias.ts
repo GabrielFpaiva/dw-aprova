@@ -64,12 +64,6 @@ export const PENDENCIAS = {
 		falta: 'Escolher o cliente antes: a B07 exige ?cliente=.',
 		task: null,
 	},
-	'registrar-entrega-do-imovel': {
-		titulo: 'Registrar a entrega do imóvel',
-		telas: ['B08'],
-		falta: 'A confirmação da entrega (desenho e diálogo). A API está pronta: PATCH /negociacoes/:id/etapa.',
-		task: null,
-	},
 	'historico-de-documentos': {
 		titulo: 'Histórico de documentos',
 		telas: ['B09'],

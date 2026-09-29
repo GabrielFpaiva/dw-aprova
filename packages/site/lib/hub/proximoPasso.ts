@@ -28,6 +28,10 @@ export type ProximoPasso =
 	| { tipo: 'REANEXAR'; texto: string }
 	| { tipo: 'ACEITAR_SIMULACAO'; processoId: string }
 	| { tipo: 'REGISTRAR_CONTRATO'; processoId: string }
+	/** Contrato assinado: falta o corretor confirmar a entrega (task 12 do backlog). */
+	| { tipo: 'REGISTRAR_ENTREGA' }
+	/** O fim da negociação: não sobra passo, e o card não oferece mais nada a registrar. */
+	| { tipo: 'ENTREGUE' }
 	| { tipo: 'ACOMPANHAR' }
 
 /**
@@ -35,11 +39,12 @@ export type ProximoPasso =
  * no botão verde e no card do resumo, no lugar do "Abrir negociação" e do "Quem cuida".
  *
  * A ordem é a de urgência: a correção que o correspondente pediu trava o processo; depois o que
- * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato).
- * Sem nada dele, é acompanhar.
+ * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato,
+ * entrega). Sem nada dele, é acompanhar.
  */
 export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPasso {
 	if (!leitura) return { tipo: 'ABRIR_NEGOCIACAO' }
+	if (leitura.etapa === 'IMOVEL_ENTREGUE') return { tipo: 'ENTREGUE' }
 	const { financiamento } = leitura
 	if (financiamento?.inconformidade)
 		return {
@@ -72,5 +77,6 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 		return { tipo: 'ACEITAR_SIMULACAO', processoId: financiamento.processoId }
 	if (financiamento && acoes.registrarContrato)
 		return { tipo: 'REGISTRAR_CONTRATO', processoId: financiamento.processoId }
+	if (acoes.registrarEntrega) return { tipo: 'REGISTRAR_ENTREGA' }
 	return { tipo: 'ACOMPANHAR' }
 }

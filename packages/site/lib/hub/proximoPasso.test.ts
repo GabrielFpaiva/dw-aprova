@@ -135,4 +135,36 @@ describe('proximoPasso', () => {
 		})
 		expect(passo).toEqual({ tipo: 'DECLARAR_RENDA' })
 	})
+
+	/** Task 12 do backlog: depois do contrato, o que resta ao corretor é registrar a entrega. */
+	it('com o contrato assinado, registrar a entrega do imóvel', () => {
+		expect(proximoPasso({ ...base, etapa: 'CONTRATO_ASSINADO' })).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+	})
+
+	/**
+	 * A ordem entre o reanexar e a entrega: registrar o contrato encerra o processo, e a leitura volta
+	 * sem financiamento. Um documento devolvido que sobrou não tira do corretor o registro da entrega.
+	 */
+	it('com o contrato assinado e um documento devolvido, registrar a entrega', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'CONTRATO_ASSINADO',
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+	})
+
+	it('com o imóvel entregue, nem a renda nem o documento devolvido voltam a ser passo', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'IMOVEL_ENTREGUE',
+			documentacaoQueFalta: ['RENDA'],
+			pendencia: { texto: 'Extrato do FGTS: ilegível' },
+		})
+		expect(passo).toEqual({ tipo: 'ENTREGUE' })
+	})
+
+	it('com o imóvel entregue, a negociação terminou: nada mais a registrar', () => {
+		expect(proximoPasso({ ...base, etapa: 'IMOVEL_ENTREGUE' })).toEqual({ tipo: 'ENTREGUE' })
+	})
 })
