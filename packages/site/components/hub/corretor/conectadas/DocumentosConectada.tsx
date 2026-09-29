@@ -2,7 +2,14 @@
 
 import { Paperclip } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { dicaDoAnexar, SEM_NEGOCIACAO_PARA_ANEXAR, textoDoAviso, tiposParaAnexar } from '@/lib/hub/anexo'
+import {
+	dicaDoAnexar,
+	enviarAnexo,
+	mensagemDoAnexo,
+	SEM_NEGOCIACAO_PARA_ANEXAR,
+	textoDoAviso,
+	tiposParaAnexar,
+} from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
@@ -391,26 +398,27 @@ export function DocumentosConectada({
 		setAnexando(true)
 		setErro(undefined)
 		try {
-			const { documentoId, uploadUrl } = await chamarApi<{ documentoId: string; uploadUrl: string }>(
-				'/documentos',
-				{
-					metodo: 'POST',
-					corpo: {
-						negociacaoId: negociacaoAtivaId,
-						tipo: tipoEscolhido,
-						nomeArquivo: arquivo.name,
-						contentType: arquivo.type,
-						tamanhoBytes: arquivo.size,
-					},
+			await enviarAnexo({
+				iniciar: () =>
+					chamarApi<{ documentoId: string; uploadUrl: string }>('/documentos', {
+						metodo: 'POST',
+						corpo: {
+							negociacaoId: negociacaoAtivaId,
+							tipo: tipoEscolhido,
+							nomeArquivo: arquivo.name,
+							contentType: arquivo.type,
+							tamanhoBytes: arquivo.size,
+						},
+					}),
+				subir: url =>
+					fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo }).then(
+						r => r.ok,
+						() => false,
+					),
+				confirmar: async id => {
+					await chamarApi(`/documentos/${id}/confirmar`, { metodo: 'POST' })
 				},
-			)
-			const envio = await fetch(uploadUrl, {
-				method: 'PUT',
-				headers: { 'Content-Type': arquivo.type },
-				body: arquivo,
 			})
-			if (!envio.ok) throw new Error('upload falhou')
-			await chamarApi(`/documentos/${documentoId}/confirmar`, { metodo: 'POST' })
 			// o modal fica em "Anexando…" até a lista chegar com a linha em revisão: fechar antes
 			// mostraria a linha velha por um instante, sob o aviso de que deu certo
 			await leitura.recarregar()
@@ -430,7 +438,7 @@ export function DocumentosConectada({
 						: 'O arquivo passa do limite de tamanho por arquivo. Recarregue a página para ver o limite atual.',
 				)
 			} else {
-				setErro('Não foi possível anexar agora. Tente de novo.')
+				setErro(mensagemDoAnexo(e))
 			}
 		} finally {
 			setAnexando(false)

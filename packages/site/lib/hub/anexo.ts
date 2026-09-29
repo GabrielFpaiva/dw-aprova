@@ -1,3 +1,5 @@
+import { ErroDaApi } from './api'
+
 /**
  * O modal de anexo da B09 (spec `2026-09-28-b09-anexar-em-modal-design.md`): que tipos aceitam anexo
  * agora, por que o "Anexar documento" da navbar desliga, e o texto do aviso de sucesso.
@@ -38,4 +40,46 @@ export function dicaDoAnexar(negociacaoAtiva: boolean, tipos: readonly unknown[]
 /** O aviso depois de anexar: cumpre a promessa da nota do modal ("o correspondente é avisado"). */
 export function textoDoAviso(nome: string): string {
 	return `${nome} anexado. O correspondente foi avisado.`
+}
+
+/**
+ * Os três passos do anexo: `IniciarAnexo` devolve a URL assinada, o navegador sobe o arquivo direto
+ * ao storage, e só então `ConfirmarAnexo` abre o documento para revisão.
+ *
+ * O upload que deu certo com o `/confirmar` falho não se recuperava (anexo B, item 26): na nova
+ * tentativa, o `IniciarAnexo` retoma o mesmo documento, mas a URL assinada não sobrescreve o objeto
+ * e o PUT falha. Por isso o PUT recusado não é o fim: confirma assim mesmo, e quem decide é a API,
+ * que olha o storage (`DOCUMENTO_NAO_ENVIADO` quando não há nada lá).
+ */
+export async function enviarAnexo(passos: {
+	iniciar: () => Promise<{ documentoId: string; uploadUrl: string }>
+	/** Recusa ou falha de rede é `false`, não exceção: quem decide se o arquivo chegou é o `confirmar`. */
+	subir: (uploadUrl: string) => Promise<boolean>
+	confirmar: (documentoId: string) => Promise<void>
+}): Promise<void> {
+	const { documentoId, uploadUrl } = await passos.iniciar()
+	await passos.subir(uploadUrl)
+	await passos.confirmar(documentoId)
+}
+
+const MENSAGEM_DO_ANEXO: Record<string, string> = {
+	DOCUMENTO_JA_ANEXADO: 'Esse documento já foi anexado. Atualize a página para ver a lista como está.',
+	TIPO_NAO_EXIGIDO: 'Esse tipo de documento não é pedido para este cliente.',
+	ARQUIVO_DO_DOCUMENTO_INVALIDO: 'O arquivo não foi aceito. Envie um PDF, JPG ou PNG.',
+	DOCUMENTO_NAO_ENCONTRADO: 'A negociação deste cliente não aceita mais anexos. Atualize a página.',
+	DOCUMENTO_NAO_ENVIADO: 'O arquivo não chegou ao servidor. Confira a conexão e tente de novo.',
+}
+
+/**
+ * O texto do erro do anexo, por código: antes todo erro virava "Tente de novo", inclusive os que
+ * tentar de novo não resolve. O limite de tamanho (`ARQUIVO_ACIMA_DO_LIMITE`) a tela trata à parte,
+ * porque relê o limite novo.
+ */
+export function mensagemDoAnexo(erro: unknown): string {
+	if (erro instanceof ErroDaApi) {
+		if (erro.status === 401) return 'Sua sessão expirou. Entre de novo para continuar.'
+		const texto = erro.codigo ? MENSAGEM_DO_ANEXO[erro.codigo] : undefined
+		if (texto) return texto
+	}
+	return 'Não foi possível anexar agora. Tente de novo.'
 }

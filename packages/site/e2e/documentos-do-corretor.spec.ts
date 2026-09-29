@@ -89,10 +89,14 @@ function json(route: Route, corpo: unknown, status = 200) {
 	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
 }
 
-/** A API falsa da B09. `falharEnvio` faz o PUT no storage falhar; `atraso` segura a confirmação. */
+/**
+ * A API falsa da B09. `falharEnvio` faz o PUT no storage falhar; `atraso` segura a confirmação.
+ * `jaNoStorage` é a retomada: o PUT falha porque o arquivo já subiu numa tentativa anterior, e a
+ * confirmação o encontra. Sem ele, o PUT falho deixa o storage vazio e a confirmação recusa.
+ */
 async function mockarB09(
 	page: Page,
-	opcoes: { falharEnvio?: boolean; atrasoMs?: number; negociacaoAtiva?: boolean } = {},
+	opcoes: { falharEnvio?: boolean; jaNoStorage?: boolean; atrasoMs?: number; negociacaoAtiva?: boolean } = {},
 ) {
 	let anexado = false
 	const iniciados: unknown[] = []
@@ -109,6 +113,7 @@ async function mockarB09(
 	)
 	await page.route(new RegExp(`^${API}/documentos/${DOCUMENTO}/confirmar$`), async route => {
 		if (opcoes.atrasoMs) await new Promise(r => setTimeout(r, opcoes.atrasoMs))
+		if (opcoes.falharEnvio && !opcoes.jaNoStorage) return json(route, { error: 'DOCUMENTO_NAO_ENVIADO' }, 409)
 		anexado = true
 		return json(route, { id: DOCUMENTO })
 	})
@@ -215,9 +220,25 @@ test.describe('B09 · Anexar documento em modal', () => {
 		await modal(page).locator('input[type="file"]').setInputFiles(arquivoPdf)
 		await modal(page).getByRole('button', { name: 'Anexar ao processo' }).click()
 
-		await expect(modal(page).getByRole('alert')).toHaveText('Não foi possível anexar agora. Tente de novo.')
+		await expect(modal(page).getByRole('alert')).toHaveText(
+			'O arquivo não chegou ao servidor. Confira a conexão e tente de novo.',
+		)
 		await expect(modal(page)).toContainText('residencia.pdf')
 		await expect(modal(page).getByRole('button', { name: 'Anexar ao processo' })).toBeEnabled()
+	})
+
+	/** Anexo B, item 26: o upload deu certo antes e o `/confirmar` falhou; o PUT de novo é recusado. */
+	test('retomada: o PUT recusado não impede confirmar o arquivo que já subiu', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page, { falharEnvio: true, jaNoStorage: true })
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'Comprovante de residência').getByRole('button', { name: 'Anexar' }).click()
+		await modal(page).locator('input[type="file"]').setInputFiles(arquivoPdf)
+		await modal(page).getByRole('button', { name: 'Anexar ao processo' }).click()
+
+		await expect(modal(page)).toBeHidden()
+		await expect(linha(page, 'Comprovante de residência')).toContainText('Em revisão')
 	})
 
 	test('arquivo acima do limite: erro no modal, sem chamar a API', async ({ page }) => {
