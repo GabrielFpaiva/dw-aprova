@@ -4,6 +4,7 @@ import { Landmark } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
+import { avisoDoRetorno } from '@/lib/hub/avisosDeSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, dataDigitada, diaMes } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
@@ -13,6 +14,7 @@ import {
 	correcaoComOCorretor,
 	mensagemDoErroDoRetorno,
 } from '@/lib/hub/retornoDoProcesso'
+import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA } from '../../etapas'
 import type { TipoRetorno } from '../Processo'
@@ -41,6 +43,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 	const [descricao, setDescricao] = useState('')
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string>()
+	const avisar = useAvisar()
 	const processo = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -78,6 +81,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 			// a C02 é a mesma leitura desta tela: relida, ela já abre com o retorno na lista
 			await leitura.recarregar()
 			navegar(processo)
+			avisar(avisoDoRetorno({ tipo, paraOCorretor: corpo.abrePendencia }))
 		} catch (e) {
 			setErro(mensagemDoErroDoRetorno(e))
 			setSalvando(false)

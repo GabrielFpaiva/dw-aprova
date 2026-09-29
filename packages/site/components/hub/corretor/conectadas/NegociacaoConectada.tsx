@@ -4,6 +4,7 @@ import { CircleArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
@@ -200,6 +201,8 @@ export function NegociacaoDoCorretorConectada({
 			await chamarApi(caminho, { metodo, corpo: {} })
 			// o botão gira até a etapa nova estar na tela
 			await leitura.recarregar()
+			const texto = avisoDaAcaoDoFinanciamento(caminho)
+			if (texto) setAviso({ texto, chave: Date.now() })
 			aoMudar?.()
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))

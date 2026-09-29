@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { SIMULACAO_SALVA } from '@/lib/hub/avisosDeSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
@@ -18,6 +19,7 @@ import {
 	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
 } from '@/lib/hub/simulacao'
+import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type AbaDaSimulacao, CadastrarSimulacao, type EstadoDoAnexo } from '../CadastrarSimulacao'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -48,6 +50,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 	const [erros, setErros] = useState<Record<string, string>>({})
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string>()
+	const avisar = useAvisar()
 	const processo = `/dwhub/financiamentos/${id}`
 
 	const navbar = {
@@ -133,6 +136,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			// a C02 é a mesma leitura desta tela: relida, ela já abre com a simulação nova vigente
 			await leitura.recarregar()
 			navegar(processo)
+			avisar(SIMULACAO_SALVA)
 		} catch (falha) {
 			setSalvando(false)
 			const doCampo = erroDoCampo(falha)
@@ -145,6 +149,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 				// O primeiro "Salvar" já gravou: a simulação está no processo.
 				await leitura.recarregar()
 				navegar(processo)
+				avisar(SIMULACAO_SALVA)
 				return
 			}
 			setErro(mensagemDoErroAoSalvar(falha))

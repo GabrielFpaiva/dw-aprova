@@ -1,15 +1,16 @@
 'use client'
 
 import { CircleCheck } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
 import { useEffect } from 'react'
+import { ENTRADA_DO_AVISO, semDeslize } from '@/lib/hub/movimento'
 
 /** Quanto tempo o aviso fica na tela antes de sumir sozinho. */
 export const DURACAO_DO_AVISO_MS = 5000
 
 /**
  * O aviso de sucesso do Hub, no mesmo lugar do aviso de erro (`dwhub-erro-flutuante`: embaixo, no
- * centro), em verde. Sobe de baixo com uma mola curta, some sozinho em 5 s e anuncia o texto por
+ * centro), em verde. Sobe de baixo (`ENTRADA_DO_AVISO`), some sozinho em 5 s e anuncia o texto por
  * `role="status"` para o leitor de tela.
  *
  * `chave` muda a cada aviso novo: um segundo anexo com o mesmo texto reinicia o tempo em vez de
@@ -19,11 +20,17 @@ export function AvisoFlutuante({
 	texto,
 	chave,
 	aoSumir,
+	semPapel = false,
 }: {
 	/** Sem texto, nada na tela. */
 	texto: string | null
 	chave?: number
 	aoSumir: () => void
+	/**
+	 * A região viva sem o `role="status"` (só `aria-live`), para o aviso do layout (`AvisoDoHub`), que
+	 * está em toda tela: o leitor de tela anuncia igual, e o "status" da tela continua um só.
+	 */
+	semPapel?: boolean
 }) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `chave` reinicia o tempo de um aviso repetido
 	useEffect(() => {
@@ -31,19 +38,18 @@ export function AvisoFlutuante({
 		const tempo = setTimeout(aoSumir, DURACAO_DO_AVISO_MS)
 		return () => clearTimeout(tempo)
 	}, [texto, chave, aoSumir])
+	// com o movimento reduzido, só esmaece: o deslize viria na hora, num pulo (`semDeslize`)
+	const reduzido = useReducedMotionConfig()
 
 	return (
-		<div className="dwhub-aviso-flutuante-lugar" role="status" aria-live="polite">
+		<div className="dwhub-aviso-flutuante-lugar" role={semPapel ? undefined : 'status'} aria-live="polite">
 			<AnimatePresence>
 				{texto ? (
 					<motion.p
 						key={chave ?? texto}
 						className="dwhub-aviso-flutuante"
 						data-tom="green"
-						initial={{ opacity: 0, y: 16, scale: 0.96 }}
-						animate={{ opacity: 1, y: 0, scale: 1 }}
-						exit={{ opacity: 0, y: 8, transition: { duration: 0.18 } }}
-						transition={{ type: 'spring', stiffness: 420, damping: 30, mass: 0.7 }}
+						{...(reduzido ? AVISO_SEM_DESLIZE : ENTRADA_DO_AVISO)}
 					>
 						<CircleCheck size={19} aria-hidden />
 						<span>{texto}</span>
@@ -53,6 +59,8 @@ export function AvisoFlutuante({
 		</div>
 	)
 }
+
+const AVISO_SEM_DESLIZE = semDeslize(ENTRADA_DO_AVISO)
 
 /**
  * O erro de uma ação da tela, no mesmo lugar do aviso (`dwhub-erro-flutuante`, que a B08, a C02 e a
