@@ -435,8 +435,11 @@ export interface LeadDoCorretorLido {
 	cliente: string
 	/** Já mascarado: "•••.318.•••-••". */
 	cpf: string
-	/** Sem fonte no domínio — a mesma lacuna da A02; ver a spec. */
-	motivoDoBloqueio: null
+	/**
+	 * O motivo que o domínio sabe: a jornada bloqueada pela consulta de crédito ("Crédito reprovado na
+	 * consulta"). Nada do bureau vai para a tela (hub-sem-admin). Sem bloqueio, null.
+	 */
+	motivoDoBloqueio: string | null
 	/** Desde quando o lead espera este corretor. */
 	esperandoDesdeEm: Date
 	estado: EstadoNaFilaDoCorretor
@@ -448,6 +451,11 @@ export interface LeadDoCorretorLido {
 	 * desenha "Registrar" nessa linha; ver a lacuna na spec.
 	 */
 	proximoContato: EstadoNaFilaDoCorretor | null
+	/**
+	 * A consulta de crédito ficou sem resposta (a jornada segue em `CPF_INFORMADO`) e o lead está vivo:
+	 * a B02 mostra "Consulta pendente" com o "Tentar de novo" (task 18).
+	 */
+	creditoPendente: boolean
 }
 
 export interface LeadsDoCorretorLidos {

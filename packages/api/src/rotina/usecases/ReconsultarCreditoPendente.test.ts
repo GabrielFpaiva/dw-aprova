@@ -13,8 +13,12 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
+import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
+import { Papel } from '@shared/auth'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
 import { consultaSerasa, jornada, notificacao } from '@shared/db/drizzle/schema'
@@ -101,6 +105,28 @@ describe('ReconsultarCreditoPendente', () => {
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
 		const [aviso] = await db.select().from(notificacao)
 		expect(aviso).toMatchObject({ destinatarioId: CORRETOR_ID, titulo: 'Consulta de crédito liberada' })
+	})
+
+	/**
+	 * O lead do Hub (task 18): o corretor declarou a autorização e a consulta ficou sem resposta. Quando
+	 * a rotina recebe a aprovação, o lead é liberado em nome de quem declarou (o autor da consulta),
+	 * senão ele seguiria na fila e seguraria a negociação.
+	 */
+	it('aprovação na reconsulta libera o lead do Hub em nome de quem declarou a autorização', async () => {
+		const leads = bed.resolve<LeadRepository>(LeadRepository)
+		await leads.save(Lead.create({ clienteId }))
+		const corretor = { usuario: { id: CORRETOR_ID, email: 'c@dw.com', papel: Papel.CORRETOR } }
+		// uma tentativa com a autorização declarada pelo corretor, que ainda falha
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		await bed.resolve<ConsultarCredito>(ConsultarCredito).execute({ cpf: CPF, consentimento: true }, corretor)
+		relogio.avancar(INTERVALO_ENTRE_TENTATIVAS_MS)
+		bureau.cenario = 'LIBERA'
+
+		expect((await rotina.execute({}, sistema)).resolvidas).toBe(1)
+
+		const liberado = await leads.findByClienteId(clienteId)
+		expect(liberado?.estado).toBe(EstadoLead.RECUPERADO)
+		expect(liberado?.liberadoPor?.value).toBe(CORRETOR_ID)
 	})
 
 	it('falha de novo conta a tentativa, e para no teto', async () => {

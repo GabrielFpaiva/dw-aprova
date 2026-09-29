@@ -115,7 +115,13 @@ export class ReconsultarCreditoPendente extends Handler<
 
 				// A jornada pode ter andado entre a leitura acima e agora: só conta o que aplicou.
 				const { aplicado } = await this.aplicarResultado.execute(
-					{ clienteId: cliente.id.value, resultado: consulta.resultado, reconsulta: true },
+					{
+						clienteId: cliente.id.value,
+						resultado: consulta.resultado,
+						reconsulta: true,
+						// quem declarou a autorização responde pela liberação do lead do Hub (task 18)
+						responsavelId: pendente.autorId,
+					},
 					ctx,
 				)
 				if (aplicado) contagem.resolvidas += 1

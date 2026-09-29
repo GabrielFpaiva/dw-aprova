@@ -66,6 +66,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   linha do cliente, `findByIdForUpdate`) e cada um confere o outro depois da trava (o `AbrirLead`
   recusa cliente que já negocia). Teste determinista: um lado numa transação aberta de fora, o outro
   começa no meio. *#151, `exigirCreditoLiberado` × `AbrirLead`.*
+- **Efeito novo de um resultado só no caminho que motivou.** Quando o resultado de algo assíncrono
+  passa a mexer em outro agregado (o crédito aprovado libera o lead), ponha o efeito onde o resultado
+  é aplicado para todos os chamadores (cadastro, "Tentar de novo" e a rotina que reconsulta), e
+  confira o que cada um tem para gravar: a rotina não tem sessão, e a liberação exige autor
+  (`responsavelId` = quem declarou a autorização). *Task 18, `AplicarResultadoDeCredito`.*
 - **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*

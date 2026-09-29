@@ -8,10 +8,14 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
+import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { lead } from '@shared/db/drizzle/schema'
-import { CORRETOR_ID, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
+import { ADMIN_ID, CORRETOR_ID, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { AplicarResultadoDeCredito } from './AplicarResultadoDeCredito'
 
 const sistema = { sistema: true as const }
@@ -51,6 +55,55 @@ describe('AplicarResultadoDeCredito', () => {
 		expect(saida).toMatchObject({ estado: EstadoJornada.PODE_CONTINUAR, aplicado: true, leadId: null })
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
 		expect(await db.select().from(lead)).toHaveLength(0)
+	})
+
+	/**
+	 * O lead do Hub (task 18): nasce com a jornada em `CPF_INFORMADO` e o lead em `NOVO`, e a consulta
+	 * vem depois do commit. Aprovado, o lead é liberado pelo mesmo caminho da liberação manual
+	 * (`Lead.liberar`, com motivo e autor), senão a trava de lead vivo seguraria a negociação de quem
+	 * o bureau aprovou. O autor é quem pediu a consulta: a sessão, ou, na rotina, quem declarou a
+	 * autorização (`responsavelId`, o autor da consulta).
+	 */
+	describe('LIBERADO com lead vivo', () => {
+		const leadVivo = async () => {
+			const aberto = Lead.create({ clienteId })
+			await bed.resolve<LeadRepository>(LeadRepository).save(aberto)
+			return aberto.id.value
+		}
+		const lido = () => bed.resolve<LeadRepository>(LeadRepository).findByClienteId(clienteId)
+
+		it('libera o lead em nome de quem pediu a consulta, na mesma escrita', async () => {
+			const leadId = await leadVivo()
+			const corretor = { usuario: { id: CORRETOR_ID, email: 'c@dw.com', papel: Papel.CORRETOR } }
+
+			const saida = await usecase.execute({ clienteId, resultado: ResultadoConsulta.LIBERADO }, corretor)
+
+			expect(saida).toMatchObject({ estado: EstadoJornada.PODE_CONTINUAR, aplicado: true, leadId })
+			const liberado = await lido()
+			expect(liberado?.estado).toBe(EstadoLead.RECUPERADO)
+			expect(liberado?.motivoLiberacao).toBe('Crédito aprovado na consulta')
+			expect(liberado?.liberadoPor?.value).toBe(CORRETOR_ID)
+		})
+
+		it('na rotina, sem sessão, responde quem declarou a autorização', async () => {
+			await leadVivo()
+
+			await usecase.execute(
+				{ clienteId, resultado: ResultadoConsulta.LIBERADO, reconsulta: true, responsavelId: ADMIN_ID },
+				sistema,
+			)
+
+			expect((await lido())?.liberadoPor?.value).toBe(ADMIN_ID)
+		})
+
+		it('sem ninguém para responder, a jornada anda e o lead espera a liberação manual', async () => {
+			await leadVivo()
+
+			await usecase.execute({ clienteId, resultado: ResultadoConsulta.LIBERADO }, sistema)
+
+			expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+			expect((await lido())?.estado).toBe(EstadoLead.NOVO)
+		})
 	})
 
 	it('BLOQUEADO leva a BLOQUEADO_CORRETOR e abre o lead, na mesma escrita', async () => {

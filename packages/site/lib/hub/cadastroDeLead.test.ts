@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	avisoDaNovaTentativa,
 	avisoDoLeadCadastrado,
 	corpoDoLead,
 	cpfRepetidoNoLead,
+	mensagemDaNovaTentativa,
 	mensagemDoCadastroDeLead,
 	validarLead,
 } from './cadastroDeLead'
@@ -13,6 +15,7 @@ const valido = {
 	cpf: '529.982.247-25',
 	telefone: '(83) 9 9876-5432',
 	email: '',
+	consentimento: true,
 }
 
 describe('novo lead · validação (a mesma régua do POST /leads/cadastro)', () => {
@@ -58,6 +61,7 @@ describe('novo lead · corpo do POST /leads/cadastro', () => {
 			cpf: '52998224725',
 			telefone: '83998765432',
 			email: 'marcos@exemplo.com',
+			consentimento: true,
 		})
 	})
 
@@ -102,7 +106,7 @@ describe('novo lead · mensagens', () => {
 	})
 
 	it('o aviso de sucesso diz onde o lead está', () => {
-		expect(avisoDoLeadCadastrado('Marcos Vieira')).toBe(
+		expect(avisoDoLeadCadastrado('Marcos Vieira', false, null)).toBe(
 			'Lead de Marcos Vieira cadastrado. Ele está em Meus leads.',
 		)
 	})
@@ -122,7 +126,7 @@ describe('novo lead · pelo Dono', () => {
 	})
 
 	it('o aviso diz para onde o lead foi, como a B14 diz do cliente', () => {
-		expect(avisoDoLeadCadastrado('Marcos Vieira', true)).toBe(
+		expect(avisoDoLeadCadastrado('Marcos Vieira', true, null)).toBe(
 			'Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.',
 		)
 	})
@@ -148,5 +152,55 @@ describe('novo lead · e-mail com a régua da API', () => {
 	it('o que a API aceita passa, com maiúsculas e espaço nas pontas', () => {
 		for (const email of [' Marcos.Vieira@Example.com ', "o'neil+dw@exemplo.com.br", 'a_b-c@sub.dominio.io'])
 			expect(validarLead({ ...valido, email }).email).toBeUndefined()
+	})
+})
+
+/**
+ * A análise de crédito automática (decisão do Gabriel, 30/09): o diálogo exige a autorização declarada,
+ * e o aviso do cadastro diz o que a análise deu.
+ */
+describe('novo lead · autorização e análise de crédito', () => {
+	it('sem a autorização declarada, o lead não é cadastrado', () => {
+		expect(validarLead({ ...valido, consentimento: false }).consentimento).toBe(
+			'Confirme que o cliente autorizou a consulta de crédito.',
+		)
+		expect(validarLead(valido).consentimento).toBeUndefined()
+	})
+
+	it('o corpo leva a declaração', () => {
+		expect(corpoDoLead(valido)).toMatchObject({ consentimento: true })
+	})
+
+	it('o aviso do cadastro diz o que a análise deu', () => {
+		expect(avisoDoLeadCadastrado('Marcos Vieira', false, 'LIBERADO')).toBe(
+			'Lead de Marcos Vieira cadastrado, com o crédito aprovado: já pode negociar.',
+		)
+		expect(avisoDoLeadCadastrado('Marcos Vieira', false, 'BLOQUEADO')).toBe(
+			'Lead de Marcos Vieira cadastrado, com o crédito reprovado. Ele está em Meus leads.',
+		)
+		expect(avisoDoLeadCadastrado('Marcos Vieira', false, 'PENDENTE')).toBe(
+			'Lead de Marcos Vieira cadastrado. A análise de crédito não respondeu: tente de novo em Meus leads.',
+		)
+		expect(avisoDoLeadCadastrado('Marcos Vieira', true, 'BLOQUEADO')).toBe(
+			'Lead de Marcos Vieira cadastrado na carteira do corretor com menos clientes, com o crédito reprovado.',
+		)
+	})
+
+	it('o "Tentar de novo" diz o que a análise deu, e a pendência segue como erro', () => {
+		expect(avisoDaNovaTentativa('LIBERADO')).toBe('Crédito aprovado: o lead foi liberado.')
+		expect(avisoDaNovaTentativa('BLOQUEADO')).toBe('Crédito reprovado: o lead segue na fila.')
+		expect(avisoDaNovaTentativa('PENDENTE')).toBeNull()
+	})
+
+	it('as recusas do "Tentar de novo" mandam ao que resolve', () => {
+		expect(mensagemDaNovaTentativa(new ErroDaApi(409, 'CONSULTA_NAO_PENDENTE', {}))).toBe(
+			'A consulta deste lead já respondeu. Atualize a página.',
+		)
+		expect(mensagemDaNovaTentativa(new ErroDaApi(409, 'BUREAU_NAO_CONFIGURADO', {}))).toBe(
+			'A consulta de crédito não está ligada. Libere o lead com o motivo.',
+		)
+		expect(mensagemDaNovaTentativa(new Error('rede'))).toBe(
+			'Não foi possível tentar a consulta agora. Tente de novo.',
+		)
 	})
 })

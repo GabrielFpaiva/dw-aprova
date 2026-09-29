@@ -1,6 +1,7 @@
 import { IdCard, Mail, Phone, User, UserPlus } from 'lucide-react'
-import type { CampoDoLead, ValoresDoLead } from '@/lib/hub/cadastroDeLead'
+import type { CampoDeTextoDoLead, CampoDoLead, ValoresDoLead } from '@/lib/hub/cadastroDeLead'
 import { Campo } from '../Campo'
+import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { Dialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
 
@@ -18,7 +19,9 @@ export interface DialogoDeNovoLeadProps {
 	indo?: boolean
 	/** O erro que não é de campo (a API fora, a sessão, a permissão). */
 	erro?: string
-	aoMudar?: (campo: CampoDoLead, valor: string) => void
+	aoMudar?: (campo: CampoDeTextoDoLead, valor: string) => void
+	/** A caixa "O cliente autorizou a consulta de crédito" (LGPD), obrigatória. */
+	aoConsentir?: (marcado: boolean) => void
 	aoCancelar?: () => void
 	aoCadastrar?: () => void
 }
@@ -33,7 +36,7 @@ export interface DialogoDeNovoLeadProps {
  */
 export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 	const { valores, erros, enviando } = props
-	const campo = (nome: CampoDoLead) => ({
+	const campo = (nome: CampoDeTextoDoLead) => ({
 		value: valores[nome],
 		erro: erros[nome],
 		readOnly: enviando,
@@ -87,6 +90,19 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				placeholder="nome@exemplo.com"
 				{...campo('email')}
 			/>
+			{/* Com o bureau, o cadastro consulta o crédito sozinho: a autorização vem antes (decisão de 30/09). */}
+			<CampoDeConfirmacao
+				rotulo="O cliente autorizou a consulta de crédito"
+				marcado={valores.consentimento}
+				erro={erros.consentimento}
+				aoMarcar={enviando ? undefined : props.aoConsentir}
+			/>
+			{erros.consentimento ? (
+				// a mesma pintura do erro de campo (`.dwhub-campo[data-erro]`), lida junto pelo leitor de tela
+				<div className="dwhub-campo" data-erro role="alert">
+					<p className="dwhub-campo-ajuda">{erros.consentimento}</p>
+				</div>
+			) : null}
 		</Dialogo>
 	)
 }
