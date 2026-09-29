@@ -19,7 +19,6 @@ export const Padrao: StoryObj<typeof Clientes> = {
 		navbarDoPapel: {
 			acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: pendente('nova-acao-sem-definicao') },
 		},
-		filtroCorretor: 'Todos os corretores',
 		contagem: {
 			TODOS: 342,
 			EM_NEGOCIACAO: 87,

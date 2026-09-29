@@ -35,7 +35,6 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<Auditoria
 			iniciais={iniciais}
-			periodo="Últimos 7 dias"
 			contagem={`${total} ${total === 1 ? 'evento' : 'eventos'} no período`}
 			aoVerDetalhe={pendente('detalhe-do-evento-de-auditoria')}
 			eventos={eventos.map(e => ({

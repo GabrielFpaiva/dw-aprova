@@ -62,7 +62,6 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 			<Imoveis
 				iniciais={iniciais}
 				liberando={andamento.ocupada}
-				filtroSituacao="Todas as situações"
 				disponiveis={{ valor: i.disponiveis, detalhe: `${porcentagem}% do estoque` }}
 				emNegociacao={{
 					valor: i.emNegociacao,

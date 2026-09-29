@@ -1,13 +1,11 @@
-import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
+import { BriefcaseBusiness, Landmark, Mail, UserPlus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -40,7 +38,6 @@ export interface PessoaDaEquipe {
 
 export interface EquipeProps {
 	iniciais: string
-	filtroPerfil: string
 	corretores: { valor: number; detalhe: string }
 	correspondentes: { valor: number; detalhe: string }
 	convites: { valor: number; detalhe: string }
@@ -81,9 +78,7 @@ export function Equipe(props: EquipeProps) {
 			<Cabecalho
 				titulo="Equipe"
 				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra só quando o imóvel vai para negociação`}
-			>
-				<Seletor icone={Users} rotulo={props.filtroPerfil} aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="CORRETORES ATIVOS"

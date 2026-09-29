@@ -59,7 +59,6 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<Financiamentos
 			iniciais={iniciais}
-			filtroCorrespondente="Seus processos"
 			navbarDoPapel={navbarDoPapel}
 			ativos={{
 				valor: i.abertos,

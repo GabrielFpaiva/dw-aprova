@@ -76,12 +76,6 @@ export const PENDENCIAS = {
 		falta: 'O histórico de envios e revisões dos documentos do cliente.',
 		task: null,
 	},
-	'filtros-das-listas': {
-		titulo: 'Filtros das listas',
-		telas: ['D04', 'A03', 'A12', 'D03', 'A07', 'A09', 'C01', 'B01', 'B04', 'B02', 'B05'],
-		falta: 'O menu de opções do filtro e o recorte na API.',
-		task: '86e3dbq8w',
-	},
 	'historico-do-processo': {
 		titulo: 'Histórico do processo',
 		telas: ['C02'],

@@ -1,13 +1,11 @@
-import { Funnel, UserPlus } from 'lucide-react'
+import { UserPlus } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -86,9 +84,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 			<Cabecalho
 				titulo="Meus clientes"
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
-			>
-				<Seletor icone={Funnel} rotulo="Todas as etapas" aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeClientes)}

@@ -27,9 +27,9 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('são 16, e 14 sem task (em 29/09 saíram, escondidas até existirem, a busca global, a das listas e a central de notificações)', () => {
+	it('são 15, e 14 sem task (em 29/09 saíram, escondidas até existirem, a busca global, a das listas, os filtros das listas e a central de notificações)', () => {
 		const lista = Object.values(PENDENCIAS)
-		expect(lista).toHaveLength(16)
+		expect(lista).toHaveLength(15)
 		expect(lista.filter(p => p.task === null)).toHaveLength(14)
 	})
 })

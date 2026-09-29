@@ -76,7 +76,6 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		<VisaoGeralCorretor
 			iniciais={iniciais}
 			saudacao={saudacao(nome, agora)}
-			periodo="Últimos 30 dias"
 			clientes={{
 				valor: clientes.total,
 				detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,

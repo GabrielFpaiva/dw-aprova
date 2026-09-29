@@ -83,7 +83,6 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	return (
 		<Clientes
 			iniciais={iniciais}
-			filtroCorretor="Todos os corretores"
 			escopo={correspondente ? 'clientes dos seus processos' : undefined}
 			navbarDoPapel={navbarDoPapel}
 			contagem={leitura.dados.contagem}

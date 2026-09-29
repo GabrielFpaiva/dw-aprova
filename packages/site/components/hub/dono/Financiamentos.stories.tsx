@@ -12,7 +12,6 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 	parameters: { fidelity: { pen: 's1u8HC', kind: 'screens' } },
 	args: {
 		iniciais: 'GF',
-		filtroCorrespondente: 'Todos os correspondentes',
 		ativos: { valor: 51, detalhe: 'Média de 19 dias em análise' },
 		pendencias: { valor: 8, detalhe: '3 com o corretor' },
 		aprovadosNoMes: { valor: 6, detalhe: '2 contratos assinados' },

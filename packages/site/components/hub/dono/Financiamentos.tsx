@@ -1,4 +1,4 @@
-import { BadgeCheck, Calculator, FolderOpen, TriangleAlert, Users } from 'lucide-react'
+import { BadgeCheck, Calculator, FolderOpen, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
@@ -7,7 +7,6 @@ import { ETAPA_BANCARIA, type EtapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
 import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -47,7 +46,6 @@ export interface ProcessoNaFila {
 
 export interface FinanciamentosProps {
 	iniciais: string
-	filtroCorrespondente: string
 	ativos: { valor: number; detalhe: string }
 	pendencias: { valor: number; detalhe: string }
 	aprovadosNoMes: { valor: number; detalhe: string }
@@ -80,13 +78,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 			<Cabecalho
 				titulo="Financiamentos"
 				subtitulo={`${props.ativos.valor} processos ativos · troca de arquivos com o banco acontece fora do Hub`}
-			>
-				<Seletor
-					icone={Users}
-					rotulo={props.filtroCorrespondente}
-					aoClicar={pendente('filtros-das-listas')}
-				/>
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="PROCESSOS ATIVOS"

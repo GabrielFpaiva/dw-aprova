@@ -1,11 +1,9 @@
-import { BadgeCheck, Building2, CircleCheck, Funnel, Handshake, Lock } from 'lucide-react'
+import { BadgeCheck, Building2, CircleCheck, Handshake, Lock } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaComAcao } from '../LinhaComAcao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -54,7 +52,6 @@ export interface UnidadeBloqueada {
 
 export interface ImoveisProps {
 	iniciais: string
-	filtroSituacao: string
 	disponiveis: { valor: number; detalhe: string }
 	emNegociacao: { valor: number; detalhe: string }
 	vendidasNoMes: { valor: number; detalhe: string }
@@ -83,9 +80,7 @@ export function Imoveis(props: ImoveisProps) {
 			<Cabecalho
 				titulo="Imóveis"
 				subtitulo={`${props.empreendimentos.length} empreendimentos · ${total} unidades · estoque individual por unidade`}
-			>
-				<Seletor icone={Funnel} rotulo={props.filtroSituacao} aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="UNIDADES DISPONÍVEIS"
