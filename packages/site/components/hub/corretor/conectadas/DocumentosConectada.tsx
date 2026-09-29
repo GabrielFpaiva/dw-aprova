@@ -69,7 +69,8 @@ interface Resumo {
 	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' | 'ABANDONADO'
 	nomeArquivo: string
 	origem: 'APP' | 'HUB'
-	revisadoPor: string | null
+	/** O nome de quem revisou; `revisadoPor`, o id, não vai para a tela. */
+	revisadoPorNome: string | null
 	revisadoEm: Date | null
 	motivoDevolucao: string | null
 	enviadoEm: Date
@@ -151,7 +152,7 @@ function detalheDaLinha(item: ItemLido, somenteLeitura = false): string {
 	if (d.situacao === 'DEVOLVIDO')
 		return `Devolvido: ${d.motivoDevolucao ?? (somenteLeitura ? 'o corretor pede um novo ao cliente' : 'peça um novo ao cliente')}`
 	if (d.situacao === 'APROVADO')
-		return `${origem} · aprovado${d.revisadoPor ? ` por ${d.revisadoPor}` : ''}${d.revisadoEm ? ` em ${diaMes(d.revisadoEm)}` : ''}`
+		return `${origem} · aprovado${d.revisadoPorNome ? ` por ${d.revisadoPorNome}` : ''}${d.revisadoEm ? ` em ${diaMes(d.revisadoEm)}` : ''}`
 	return `${origem} em ${diaMes(d.enviadoEm)} · aguardando o correspondente`
 }
 

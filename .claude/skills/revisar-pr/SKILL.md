@@ -84,6 +84,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
+  genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
+  só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
+  pedido do titular, e "PROCESSO_NA_CAIXA" seguiu na A12. *Textos P0, `leituraDaAuditoria`.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 
@@ -149,6 +153,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
+- **Link do Hub montado fora do site.** O `rotasDoHub.test.ts` só lê `packages/site`: o link que a
+  API escreve (e-mail de notificação) escapa dele, e foi assim que `/dwhub/notificacoes` saiu 404.
+  Cruze com `app/dwhub` **e** com o `ExigePapel` da página, pelo papel de quem recebe: rota certa
+  para o papel errado cai em `/dwhub/sem-permissao`. *Textos P0, `caminhoNoHub` (`email.test.ts`).*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
