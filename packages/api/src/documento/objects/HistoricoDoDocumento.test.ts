@@ -64,6 +64,7 @@ const doc = (
 	situacao,
 	criadoEm,
 	devolvidoEm: null,
+	abandonadoEm: null,
 	...extra,
 })
 
@@ -102,11 +103,21 @@ describe('vagasDoHistorico — de que vaga é cada documento (review da #150)', 
 	it('o envio não concluído deixa a vaga para o próximo', () => {
 		const vagas = vagasDoHistorico([
 			doc('c1', 1, SituacaoDocumento.APROVADO),
-			doc('c2', 2, SituacaoDocumento.ABANDONADO),
+			doc('c2', 2, SituacaoDocumento.ABANDONADO, { abandonadoEm: 2 }),
 			doc('c3', 3, SituacaoDocumento.AGUARDANDO_REVISAO),
 		])
 
 		expect(Object.fromEntries(vagas)).toEqual({ c1: 'c1', c2: 'c2', c3: 'c2' })
+	})
+
+	it('o abandono depois de o outro nascer não faz dele um reenvio: eram dois envios em paralelo (segundo review da #150)', () => {
+		const vagas = vagasDoHistorico([
+			doc('c1', 1, SituacaoDocumento.ABANDONADO, { abandonadoEm: 5 }),
+			doc('c2', 2, SituacaoDocumento.AGUARDANDO_REVISAO),
+			doc('c3', 6, SituacaoDocumento.AGUARDANDO_REVISAO),
+		])
+
+		expect(Object.fromEntries(vagas)).toEqual({ c1: 'c1', c2: 'c2', c3: 'c1' })
 	})
 
 	it('o do onboarding não é reenvio de devolução: a correção volta anexada na negociação', () => {

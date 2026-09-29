@@ -68,6 +68,11 @@ export interface DocumentoNaVaga {
 	criadoEm: number
 	/** Quando virou `DEVOLVIDO`; nulo fora dele, ou em linha antiga sem a data (vale `criadoEm`). */
 	devolvidoEm: number | null
+	/**
+	 * Quando virou `ABANDONADO`, lido da trilha (o documento não grava a data); nulo fora dele, ou sem
+	 * o evento na trilha (vale `criadoEm`).
+	 */
+	abandonadoEm: number | null
 }
 
 /**
@@ -78,8 +83,9 @@ export interface DocumentoNaVaga {
  * A vaga não é gravada: é a sequência de documentos em que cada um tomou o lugar do anterior. O
  * pareamento é o de `devolucoesEmAberto`, o mesmo que tira o "Corrigir" da B09: por tipo, em ordem
  * de `(criadoEm, id)`, o documento novo continua a vaga mais antiga que espera um arquivo — a do
- * devolvido antes de ele nascer, se ele veio pela negociação, ou a do envio não concluído. Senão,
- * abre uma vaga. Devolve, por id de documento, o id do documento que abriu a vaga dele.
+ * devolvido antes de ele nascer, se ele veio pela negociação, ou a do envio abandonado antes de ele
+ * nascer. Senão, abre uma vaga: dois contracheques sobem em paralelo (`IniciarAnexo` deixa), e o
+ * abandono de um depois de o outro nascer não faz do outro um reenvio (segundo review da #150). Devolve, por id de documento, o id do documento que abriu a vaga dele.
  */
 export function vagasDoHistorico(documentos: readonly DocumentoNaVaga[]): Map<string, string> {
 	const ordenados = [...documentos].sort(
@@ -99,7 +105,8 @@ export function vagasDoHistorico(documentos: readonly DocumentoNaVaga[]): Map<st
 }
 
 function esperaArquivo(ultimo: DocumentoNaVaga, novo: DocumentoNaVaga): boolean {
-	if (ultimo.situacao === SituacaoDocumento.ABANDONADO) return true
+	if (ultimo.situacao === SituacaoDocumento.ABANDONADO)
+		return (ultimo.abandonadoEm ?? ultimo.criadoEm) <= novo.criadoEm
 	return (
 		ultimo.situacao === SituacaoDocumento.DEVOLVIDO &&
 		novo.comNegociacao &&

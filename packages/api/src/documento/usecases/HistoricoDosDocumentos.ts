@@ -108,6 +108,12 @@ export class HistoricoDosDocumentos extends Handler<
 			todos.filter(d => alcancePorNegociacao.get(d.negociacaoId?.value ?? null)).map(d => [d.id.value, d]),
 		)
 
+		const linhas = await this.trilha.linhas(cliente.id.value, [...porId.keys()], ctx.tx)
+		/** O documento não grava quando foi abandonado: a data é a do evento na trilha. */
+		const abandonoEm = new Map<string, number>()
+		for (const linha of linhas)
+			if (eventoDoHistorico(linha) === EventoDoHistorico.ABANDONADO && !abandonoEm.has(linha.documentoId))
+				abandonoEm.set(linha.documentoId, linha.em.getTime())
 		const vagas = vagasDoHistorico(
 			[...porId.values()].map(d => ({
 				id: d.id.value,
@@ -116,10 +122,11 @@ export class HistoricoDosDocumentos extends Handler<
 				situacao: d.situacao,
 				criadoEm: d.enviadoEm.getTime(),
 				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,
+				abandonadoEm:
+					d.situacao === SituacaoDocumento.ABANDONADO ? (abandonoEm.get(d.id.value) ?? null) : null,
 			})),
 		)
 
-		const linhas = await this.trilha.linhas(cliente.id.value, [...porId.keys()], ctx.tx)
 		const eventos: this['output']['eventos'] = []
 		for (const linha of linhas) {
 			const evento = eventoDoHistorico(linha)
@@ -127,8 +134,10 @@ export class HistoricoDosDocumentos extends Handler<
 			if (!evento || !documento) continue
 			const doLeitor = linha.autorTipo === 'USUARIO' && linha.autorId === usuario.id
 			if (ehAcesso(evento)) {
+				// o papel da época: o que o corretor de hoje abriu quando era Dono ou correspondente não é
+				// acesso de corretor (segundo review da #150)
 				const doCorretor = linha.autorPapel === Papel.CORRETOR
-				if (usuario.papel === Papel.CORRETOR ? !doLeitor : !doCorretor) continue
+				if (usuario.papel === Papel.CORRETOR ? !(doLeitor && doCorretor) : !doCorretor) continue
 			}
 			eventos.push({
 				id: linha.id,

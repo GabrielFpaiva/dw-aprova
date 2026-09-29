@@ -402,4 +402,57 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			[segundo, EventoDoHistorico.APROVADO, segundo],
 		])
 	})
+
+	it('o acesso "por você" é só o que o leitor fez como corretor (segundo review da #150)', async () => {
+		const id = await anexar(TipoDocumento.RG_CPF)
+		// o corretor de hoje já foi Dono: o que ele abriu naquela época não é acesso de corretor
+		await trocarPapel(CORRETOR_ID, Papel.DONO)
+		await abrir(id, { usuario: { ...corretor.usuario, papel: Papel.DONO } })
+		await trocarPapel(CORRETOR_ID, Papel.CORRETOR)
+		await abrir(id, corretor)
+
+		const { eventos } = await historico()
+
+		const acessos = eventos.filter(e => e.evento === EventoDoHistorico.ABERTO)
+		expect(acessos.map(e => [e.doLeitor, e.autor?.papel])).toEqual([[true, Papel.CORRETOR]])
+	})
+
+	it('o contracheque em paralelo com um envio que só depois foi abandonado abre a sua vaga', async () => {
+		const em = (minuto: number) => new Date(`2026-08-20T12:${String(minuto).padStart(2, '0')}:00Z`)
+		const base = { clienteId, negociacaoId, tipo: 'CONTRACHEQUE' as const, origem: 'WHATSAPP' as const }
+		const preso = await criarDocumento({ ...base, situacao: 'ABANDONADO', tentativa: 1, enviadoEm: em(1) })
+		const paralelo = await criarDocumento({
+			...base,
+			situacao: 'AGUARDANDO_REVISAO',
+			tentativa: 2,
+			enviadoEm: em(2),
+		})
+		await criarEvento({
+			acao: 'confirmar_anexo',
+			autorTipo: 'USUARIO',
+			autorId: CORRETOR_ID,
+			autorPapel: Papel.CORRETOR,
+			entidade: 'documento',
+			entidadeId: paralelo.id,
+			clienteId,
+			dados: { tipo: 'CONTRACHEQUE', situacao: 'AGUARDANDO_REVISAO' },
+			em: em(3),
+		})
+		await criarEvento({
+			acao: 'recolher_anexo_abandonado',
+			autorTipo: 'SISTEMA',
+			entidade: 'documento',
+			entidadeId: preso.id,
+			clienteId,
+			dados: { enviadoEm: em(1).toISOString(), horas: 24 },
+			em: em(9),
+		})
+
+		const { eventos } = await historico()
+
+		expect(eventos.map(e => [e.documentoId, e.evento, e.vaga])).toEqual([
+			[paralelo.id, EventoDoHistorico.ANEXADO, paralelo.id],
+			[preso.id, EventoDoHistorico.ABANDONADO, preso.id],
+		])
+	})
 })
