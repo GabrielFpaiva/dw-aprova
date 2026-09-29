@@ -4,6 +4,7 @@ import {
 	Download,
 	Eye,
 	FileCheck,
+	KeyRound,
 	Paperclip,
 	Repeat,
 	Stamp,
@@ -49,6 +50,11 @@ export interface NegociacaoDoCorretorProps {
 		/** O cliente viu a simulação e aceitou: o processo passa a aguardar a assinatura. */
 		aceitarSimulacao: boolean
 		registrarContrato: boolean
+		/**
+		 * Contrato assinado: confirmar a entrega (task 12). Na página, é o "Atualizar etapa" da navbar
+		 * (XHcq3); dentro do cliente (B16), sem navbar, vira botão na barra da aba.
+		 */
+		registrarEntrega?: boolean
 	}
 	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
 	inconformidade?: { subtitulo: string; texto: string } | null
@@ -81,6 +87,10 @@ export interface NegociacaoDoCorretorProps {
 	aoAnexar?: () => void
 	/** O diálogo aberto, desenhado por cima da tela (TEUzt, wJ9yy, dpig6). */
 	dialogo?: ReactNode
+	/** O aviso de sucesso de uma ação (`AvisoFlutuante`), no mesmo lugar do erro. */
+	aviso?: ReactNode
+	/** Abre o "Confirmar entrega do imóvel"; na página, o mesmo que o `aoAtualizarEtapa`. */
+	aoRegistrarEntrega?: () => void
 	/** Pendente em CONTRATO_ASSINADO; fora dele, desabilitado (a etapa avança pelo financiamento). */
 	aoAtualizarEtapa?: () => void
 	/**
@@ -142,6 +152,12 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			{props.acoes.avisarDesistencia ? (
 				<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
 					Avisar o Dono que o cliente quer desistir
+				</Botao>
+			) : null}
+			{/* Na página, a entrega é o "Atualizar etapa" da navbar; na aba do cliente não há navbar. */}
+			{props.embutido && props.acoes.registrarEntrega ? (
+				<Botao variante="primario" icone={KeyRound} aoClicar={props.aoRegistrarEntrega}>
+					Registrar entrega
 				</Botao>
 			) : null}
 		</>
@@ -287,6 +303,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	const avisos = (
 		<>
 			{props.dialogo}
+			{props.aviso}
 			{props.erro ? (
 				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
 					{props.erro}

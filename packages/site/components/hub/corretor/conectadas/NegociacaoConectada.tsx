@@ -1,13 +1,14 @@
 'use client'
 
 import { CircleArrowRight } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
-import { pendente } from '@/lib/hub/pendencias'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
+import { useAcao } from '@/lib/hub/useAcao'
+import { AvisoFlutuante } from '../../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
@@ -15,6 +16,7 @@ import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
+import { DialogoDeEntrega } from '../DialogoDeEntrega'
 import type { AbaDaNegociacao } from '../Negociacao'
 import { NegociacaoDoCorretor } from '../Negociacao'
 import { DocumentosConectada } from './DocumentosConectada'
@@ -73,7 +75,10 @@ const TITULO: Record<string, string> = {
 	IMOVEL_ENTREGUE: 'Imóvel entregue',
 }
 
-type Aberto = 'trocar' | 'cancelar' | 'avisar' | null
+type Aberto = 'trocar' | 'cancelar' | 'avisar' | 'entrega' | null
+
+/** O aviso verde depois de confirmar a entrega. */
+const ENTREGA_REGISTRADA = 'Entrega registrada. A negociação foi concluída.'
 
 /** Na visão do Dono, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
 const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
@@ -83,6 +88,7 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	sinalizarDocumentacao: 'oculto',
 	aceitarSimulacao: false,
 	registrarContrato: false,
+	registrarEntrega: false,
 }
 
 /**
@@ -97,6 +103,8 @@ export function NegociacaoDoCorretorConectada({
 	somenteLeitura = false,
 	aoAnexarDocumentos,
 	aoMudar,
+	abrirEntrega = false,
+	aoAtenderEntrega,
 }: {
 	iniciais: string
 	id: string
@@ -110,6 +118,12 @@ export function NegociacaoDoCorretorConectada({
 	aoAnexarDocumentos?: () => void
 	/** Avisa a tela do cliente que a negociação mudou, para ela reler o próximo passo. */
 	aoMudar?: () => void
+	/**
+	 * O "Registrar entrega" do próximo passo do cliente (B16) pediu o diálogo: ele abre assim que a
+	 * leitura mostrar o contrato assinado, e `aoAtenderEntrega` avisa que o pedido foi atendido.
+	 */
+	abrirEntrega?: boolean
+	aoAtenderEntrega?: () => void
 }) {
 	const [aba, setAba] = useState<AbaDaNegociacao>('JORNADA')
 	const leitura = useLeitura<NegociacaoLida>(
@@ -128,6 +142,41 @@ export function NegociacaoDoCorretorConectada({
 	const financiamentoEmVoo = useRef(false)
 	const enviandoFinanciamento = emCurso !== null
 	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
+	/** A entrega (task 12): a trava de duplo clique e o erro, que fica no diálogo. */
+	const entrega = useAcao(mensagemDoErroDaEntrega)
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const semAviso = useCallback(() => setAviso(null), [])
+	const contratoAssinado = leitura.estado === 'pronta' && leitura.dados.etapa === 'CONTRATO_ASSINADO'
+
+	useEffect(() => {
+		if (!abrirEntrega || leitura.estado !== 'pronta') return
+		if (contratoAssinado && !somenteLeitura) {
+			setAberto('entrega')
+			entrega.limparErro()
+		}
+		aoAtenderEntrega?.()
+	}, [abrirEntrega, leitura.estado, contratoAssinado, somenteLeitura, aoAtenderEntrega, entrega.limparErro])
+
+	/**
+	 * `PATCH /negociacoes/:id/etapa`, sem corpo: com o contrato assinado, o único passo comercial é a
+	 * entrega (`AvancarEtapa`). O diálogo fecha só depois de a B08 reler a etapa nova; um erro fica
+	 * nele. Um 409 quer dizer que a tela estava velha, e ela relê por baixo do diálogo.
+	 */
+	async function registrarEntrega() {
+		const certo = await entrega.executar('entrega', async () => {
+			try {
+				await chamarApi(`/negociacoes/${id}/etapa`, { metodo: 'PATCH', corpo: {} })
+			} catch (e) {
+				if (e instanceof ErroDaApi && e.status === 409) void leitura.recarregar()
+				throw e
+			}
+			await leitura.recarregar()
+		})
+		if (!certo) return
+		setAberto(null)
+		setAviso({ texto: ENTREGA_REGISTRADA, chave: Date.now() })
+		aoMudar?.()
+	}
 
 	/**
 	 * As duas ações da 1D, sem diálogo: o erro vai no aviso flutuante. Um 409 quer dizer que a tela
@@ -198,6 +247,7 @@ export function NegociacaoDoCorretorConectada({
 	)
 
 	function abrir(qual: Exclude<Aberto, null>) {
+		entrega.limparErro()
 		setAberto(qual)
 		setMotivo('')
 		setErro(undefined)
@@ -303,6 +353,14 @@ export function NegociacaoDoCorretorConectada({
 				{...comMotivo}
 				aoConfirmar={() => enviar(`/negociacoes/${id}/aviso-de-desistencia`, { motivo: motivo.trim() })}
 			/>
+		) : aberto === 'entrega' ? (
+			<DialogoDeEntrega
+				subtitulo={subtitulo}
+				registrando={entrega.ocupada === 'entrega'}
+				erro={entrega.erro}
+				aoCancelar={() => setAberto(null)}
+				aoConfirmar={registrarEntrega}
+			/>
 		) : null
 
 	return (
@@ -394,11 +452,11 @@ export function NegociacaoDoCorretorConectada({
 			}
 			erro={erroDaTela}
 			dialogo={dialogo}
+			aviso={<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />}
 			aoTrocarAba={setAba}
 			aoAnexar={irAnexar}
-			aoAtualizarEtapa={
-				leitura.dados.etapa === 'CONTRATO_ASSINADO' ? pendente('registrar-entrega-do-imovel') : undefined
-			}
+			aoAtualizarEtapa={contratoAssinado && !somenteLeitura ? () => abrir('entrega') : undefined}
+			aoRegistrarEntrega={() => abrir('entrega')}
 			dicaDaEtapa={
 				leitura.dados.etapa === 'IMOVEL_ENTREGUE'
 					? 'O imóvel já foi entregue'
