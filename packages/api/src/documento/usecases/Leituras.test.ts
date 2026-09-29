@@ -10,6 +10,8 @@ import {
 	MockDocumentoRepository,
 	MockEventoDocumentoRepository,
 } from '@documento/repositories'
+import { Usuario } from '@equipe/entities'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -69,6 +71,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	let eventos: MockEventoDocumentoRepository
 	let storage: MockDocumentoStorage
 	let acessos: MockAcessoDocumentoRepository
+	let usuarios: MockUsuarioRepository
 	let negociacaoId: string
 
 	beforeEach(async () => {
@@ -80,6 +83,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		eventos = new MockEventoDocumentoRepository()
 		storage = new MockDocumentoStorage()
 		acessos = new MockAcessoDocumentoRepository()
+		usuarios = new MockUsuarioRepository()
 
 		await clientes.save(
 			Cliente.restore({
@@ -127,7 +131,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		new DevolverDocumento(documentos, negociacoes, clientes, acessos).execute({ id, motivo }, ctx)
 
 	const listarDoCliente = (ctx = corretor, clienteId = CLIENTE) =>
-		new ListarDocumentosDoCliente(documentos, negociacoes, clientes, acessos).execute({ id: clienteId }, ctx)
+		new ListarDocumentosDoCliente(documentos, negociacoes, clientes, acessos, usuarios).execute(
+			{ id: clienteId },
+			ctx,
+		)
 
 	/** Os itens das duas levas e os de fora da regra, numa lista só: quem procura um tipo não liga para a seção. */
 	const todosOsItens = async (ctx = corretor) => {
@@ -257,6 +264,28 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			const rg = itens.find(i => i.tipo === TipoDocumento.RG_CPF)
 
 			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'DONO' })
+		})
+
+		/** Anexo B, item 6: a linha escrevia "aprovado por 9923c25f-…", o id de quem decidiu. */
+		it('traz o nome de quem aprovou, e nulo quando ninguém revisou', async () => {
+			await usuarios.insert(
+				Usuario.create({
+					id: CORRESPONDENTE,
+					nome: 'Rodrigo Caldas',
+					email: 'correspondente@dw.com',
+					papel: Papel.CORRESPONDENTE,
+				}),
+			)
+			const rg = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await anexarEConfirmar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+			await aprovar(rg)
+
+			const itens = await todosOsItens(corretor)
+			const aprovado = itens.find(i => i.tipo === TipoDocumento.RG_CPF)?.documento
+			const emRevisao = itens.find(i => i.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA)?.documento
+
+			expect(aprovado?.revisadoPorNome).toBe('Rodrigo Caldas')
+			expect(emRevisao?.revisadoPorNome).toBeNull()
 		})
 
 		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {

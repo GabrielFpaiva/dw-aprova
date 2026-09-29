@@ -1,3 +1,4 @@
+import type { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { notificacao, usuario } from '@shared/db/drizzle/schema'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -5,7 +6,22 @@ import { EmailProvider } from '@shared/email'
 import { comLimite } from '@shared/utils/comLimite'
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { emailDaNotificacao, emailDoResumo } from './email'
+import { caminhoNoHub, emailDaNotificacao, emailDoResumo } from './email'
+
+/** O que o e-mail de uma notificação lê da linha: o título, a quem vai e para onde o link leva. */
+const LINHA_DO_EMAIL = {
+	id: notificacao.id,
+	titulo: notificacao.titulo,
+	para: usuario.email,
+	papel: usuario.papel,
+	entidade: notificacao.entidade,
+	entidadeId: notificacao.entidadeId,
+	clienteId: notificacao.clienteId,
+}
+
+type LinhaDoEmail = { id: string; titulo: string; para: string; papel: string } & Parameters<
+	typeof caminhoNoHub
+>[0]
 
 /** O despacho da própria requisição tem esse tempo para terminar antes de o reenvio assumir. */
 const PENDENTE_ESQUECIDO_MS = 5 * 60_000
@@ -34,7 +50,7 @@ export class DespachoDeNotificacoes {
 		if (ids.length === 0) return
 		try {
 			const linhas = await db
-				.select({ id: notificacao.id, titulo: notificacao.titulo, para: usuario.email })
+				.select(LINHA_DO_EMAIL)
 				.from(notificacao)
 				.innerJoin(usuario, eq(usuario.id, notificacao.destinatarioId))
 				.where(and(inArray(notificacao.id, [...ids]), eq(notificacao.email, 'PENDENTE')))
@@ -105,12 +121,7 @@ export class DespachoDeNotificacoes {
 		const pendenteEsquecido = new Date(agora.getTime() - PENDENTE_ESQUECIDO_MS)
 		const podeTentarDeNovo = new Date(agora.getTime() - INTERVALO_ENTRE_TENTATIVAS_MS)
 		const linhas = await db
-			.select({
-				id: notificacao.id,
-				titulo: notificacao.titulo,
-				para: usuario.email,
-				email: notificacao.email,
-			})
+			.select({ ...LINHA_DO_EMAIL, email: notificacao.email })
 			.from(notificacao)
 			.innerJoin(usuario, eq(usuario.id, notificacao.destinatarioId))
 			.where(
@@ -138,13 +149,15 @@ export class DespachoDeNotificacoes {
 	 * estado em que foi lida: outro despacho que chegou antes vence.
 	 */
 	private async enviar(
-		linha: { id: string; titulo: string; para: string },
+		linha: LinhaDoEmail,
 		estadoLido: 'PENDENTE' | 'FALHOU',
 	): Promise<'ENVIADO' | 'FALHOU'> {
 		let estado: 'ENVIADO' | 'FALHOU' = 'ENVIADO'
 		try {
 			await comLimite(
-				this.emailProvider.enviar(emailDaNotificacao(linha.para, linha.titulo)),
+				this.emailProvider.enviar(
+					emailDaNotificacao(linha.para, linha.titulo, caminhoNoHub(linha, linha.papel as Papel)),
+				),
 				this.limiteDoEnvioMs,
 			)
 		} catch (erro) {

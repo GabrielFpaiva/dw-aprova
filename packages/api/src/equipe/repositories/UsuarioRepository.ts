@@ -39,6 +39,11 @@ export abstract class UsuarioRepository {
 	 * passam, deixando o sistema sem ninguém que administre gente.
 	 */
 	abstract travarDonosAtivos(tx: Transaction): Promise<string[]>
+	/**
+	 * O nome de cada id pedido, numa leitura só: a tela escreve "aprovado por Rodrigo Caldas", não o
+	 * id de quem decidiu. Quem não existe fica fora do mapa, e o chamador decide o que escrever.
+	 */
+	abstract nomesPorId(ids: readonly string[], tx?: Transaction): Promise<Map<string, string>>
 	/** Insere. A unicidade de e-mail e de código é do banco, e o usecase traduz a violação. */
 	abstract insert(usuario: Usuario, tx?: Transaction): Promise<void>
 	abstract save(usuario: Usuario, tx?: Transaction): Promise<void>

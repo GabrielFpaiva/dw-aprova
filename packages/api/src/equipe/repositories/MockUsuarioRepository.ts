@@ -74,6 +74,15 @@ export class MockUsuarioRepository extends UsuarioRepository {
 		return [...this.registros.values()].filter(p => p.papel === Papel.DONO && p.ativo).map(p => p.id.value)
 	}
 
+	async nomesPorId(ids: readonly string[]): Promise<Map<string, string>> {
+		const nomes = new Map<string, string>()
+		for (const id of ids) {
+			const pessoa = this.registros.get(id)
+			if (pessoa) nomes.set(id, pessoa.nome)
+		}
+		return nomes
+	}
+
 	async insert(usuario: Usuario): Promise<void> {
 		this.registros.set(usuario.id.value, copiar(usuario))
 	}
