@@ -98,6 +98,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
+- **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
+  página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
+  `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
+  `public/` com `ROTAS_PUBLICAS`. *#124.*
 
 ### 5. CSS e layout
 
