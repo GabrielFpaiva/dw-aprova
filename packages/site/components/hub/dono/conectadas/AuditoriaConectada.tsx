@@ -2,6 +2,7 @@
 
 import { ScanSearch } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { hora } from '@/lib/hub/formatar'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
 import { pendente } from '@/lib/hub/pendencias'
@@ -35,7 +36,13 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<TrilhaLida>('/hub/admin/auditoria')
 	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Ver detalhe', icone: ScanSearch } }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A12}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { total, eventos } = leitura.dados
 	return (

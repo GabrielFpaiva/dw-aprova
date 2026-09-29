@@ -3633,6 +3633,136 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 	}
 }
 
+/* ─── Carregamento com a forma da tela (supertask de 29/09, A7) ─────────────────────────────────
+   O esqueleto de cada forma (`Esqueleto.tsx`, `lib/hub/esqueleto.ts`) usa as caixas da própria tela
+   (`dwhub-indicador`, `dwhub-entidade`, `dwhub-colunas`, `dwhub-painel`); aqui só o que é do
+   esqueleto: a linha de texto com o osso no meio, a tabela, a grade, os campos e a folha. */
+
+.dwhub-esqueleto-texto {
+	display: flex;
+	align-items: center;
+}
+
+.dwhub-esqueleto-abas {
+	height: 48px;
+}
+
+.dwhub-esqueleto-capa {
+	height: 180px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-esqueleto-tabela-colunas {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	height: 38px;
+	padding: 0 var(--espaco-10) 0 calc(34px + var(--espaco-4) + var(--espaco-10));
+	background: var(--bg);
+}
+
+.dwhub-esqueleto-tabela-linha {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding: var(--espaco-5) var(--espaco-10);
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-esqueleto-linha-painel {
+	padding: var(--espaco-8) var(--espaco-10);
+}
+
+.dwhub-esqueleto-duas {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.dwhub-esqueleto-grade {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--espaco-8);
+}
+
+.dwhub-esqueleto-cartao {
+	height: 260px;
+	border-radius: var(--radius-card);
+}
+
+.dwhub-esqueleto-formulario-corpo,
+.dwhub-esqueleto-pares {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-10);
+	padding: var(--espaco-10);
+}
+
+.dwhub-esqueleto-campos {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--espaco-8);
+}
+
+.dwhub-esqueleto-campo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-1);
+}
+
+.dwhub-esqueleto-par {
+	display: flex;
+	justify-content: space-between;
+}
+
+.dwhub-esqueleto-folha {
+	align-items: center;
+	justify-content: center;
+	min-height: 560px;
+	padding: var(--espaco-16);
+}
+
+.dwhub-esqueleto-folha > .dwhub-osso {
+	width: min(100%, 380px);
+	aspect-ratio: 1 / 1.414;
+	border-radius: 4px;
+}
+
+/* O lugar da navbar antes do perfil (EstadoSemPerfil): a altura da `.dwhub-navbar` */
+.dwhub-esqueleto-navbar {
+	height: 68px;
+	border-radius: 24px;
+	opacity: 0.6;
+}
+
+/* O conteúdo do corpo (TelaHub): uma caixa só para o sinal de recarregando, sem mexer no gap do corpo */
+.dwhub-tela-conteudo {
+	display: contents;
+}
+
+/* A lista que relê com o dado anterior à vista esmaece até o novo chegar (anexo B, item 60). O
+   atraso é o da barra do topo: uma leitura instantânea não pisca. */
+.dwhub-tela-conteudo :is(.dwhub-tabela tbody, .dwhub-painel-corpo, .dwhub-lista, .dwhub-cartoes) {
+	transition: opacity 0.15s ease;
+}
+
+.dwhub-tela-conteudo[data-recarregando]
+	:is(.dwhub-tabela tbody, .dwhub-painel-corpo, .dwhub-lista, .dwhub-cartoes) {
+	opacity: 0.5;
+	transition-delay: 0.15s;
+}
+
+/* A capa da B10 enquanto a imagem baixa: o lugar dela no tom do esqueleto, e não um branco (item 63) */
+.dwhub-capa-faixa {
+	background: var(--border-soft);
+}
+
+/* O quadro montado debaixo da splash no F5 (item 57): lê a API, mas não aparece nem age até ela sair */
+.dwhub-tela[data-coberto] {
+	visibility: hidden;
+}
+
 /*
  * ==========================================================================================
  * Celular e telas estreitas (frente N2 da supertask de 29/09; anexo B, itens 10–14 e 65–69)

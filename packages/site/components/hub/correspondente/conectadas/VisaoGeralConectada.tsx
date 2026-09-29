@@ -2,6 +2,7 @@
 
 import { Calculator } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
@@ -63,7 +64,13 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 		acao: { rotulo: 'Nova simulação', icone: Calculator },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.C01}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { total, indicadores: i, processos } = leitura.dados
 	const agora = new Date()

@@ -1,6 +1,7 @@
 'use client'
 
 import { useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { chavesDaFila } from '@/lib/hub/filaDoCorretor'
 import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -67,7 +68,13 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		...NAVBAR_DO_CORRETOR,
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B01}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { clientes, negociacoes, precisaDeVoce, fila } = leitura.dados
 	const agora = new Date()

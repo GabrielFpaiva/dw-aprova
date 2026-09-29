@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -260,11 +261,14 @@ export function NegociacaoDoCorretorConectada({
 		setErro(undefined)
 		try {
 			await chamarApi(caminho, { metodo: 'POST', corpo })
+			// fecha com a B08 já relida: fechado antes, o diálogo deixava a etapa velha por um instante
+			await leitura.recarregar()
 			setAberto(null)
-			leitura.recarregar()
 			aoMudar?.()
 		} catch (e) {
 			setErro(mensagemDoErro(e))
+			// 409: a tela estava velha; relê por baixo do diálogo, que fica com o erro
+			if (e instanceof ErroDaApi && e.status === 409) void leitura.recarregar()
 		} finally {
 			setEnviando(false)
 		}
@@ -279,7 +283,11 @@ export function NegociacaoDoCorretorConectada({
 		return embutido ? (
 			<EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 		) : (
-			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B08}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
 		)
 
 	const { negociacao, jornada, financiamento, pendencia } = leitura.dados

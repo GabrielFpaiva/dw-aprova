@@ -5,6 +5,7 @@ import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
 import { LOGIN_COM_SESSAO_ENCERRADA, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
+import { acompanharReleituraDaEscrita, relerSemRepetir } from './releituraDaEscrita'
 
 /**
  * O cliente HTTP do Hub para a API (`packages/api`): `NEXT_PUBLIC_API_URL` + o token da sessão
@@ -145,7 +146,7 @@ export async function chamarApi<T>(
 		// a escrita pode estar gravada: as telas releem, para a pessoa conferir antes de repetir
 		if (invalidaOCache(init.metodo) && aAcaoPodeTerAcontecido(erro)) {
 			esquecerReleiturasSozinhas()
-			void mutate(releAposEscrita)
+			void relerAsLeituras()
 		}
 		throw erro
 	}
@@ -153,7 +154,7 @@ export async function chamarApi<T>(
 		// a releitura que a escrita dispara é de alguém que clicou: acende a barra mesmo se uma
 		// releitura sozinha do caminho ainda está em curso
 		esquecerReleiturasSozinhas()
-		void mutate(releAposEscrita)
+		void relerAsLeituras()
 	}
 	return corpo as T
 }
@@ -173,6 +174,15 @@ export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | undefi
  */
 export function releAposEscrita(chave: unknown): boolean {
 	return chave !== '/equipe/me'
+}
+
+/**
+ * Relê as leituras montadas (menos o perfil): o que a escrita faz, e o "Tentar de novo" da tela que
+ * falhou, que antes recarregava a página inteira, com a splash (anexo B, item 18). O `recarregar`
+ * que vem logo depois espera por esta releitura em vez de repetir o GET.
+ */
+export function relerAsLeituras(): Promise<void> {
+	return acompanharReleituraDaEscrita(mutate(releAposEscrita))
 }
 
 /**
@@ -408,9 +418,10 @@ export function useLeitura<T>(
 	 * espera por ela mantém o botão em "carregando" até a tela mostrar o resultado — o anexo da B09
 	 * só fecha o modal com a linha já em revisão.
 	 */
-	const recarregar = useCallback(async () => {
-		await reler().catch(() => undefined)
-	}, [reler])
+	const recarregar = useCallback(
+		() => relerSemRepetir(reler, { aEscritaRele: releAposEscrita(caminho) }),
+		[reler, caminho],
+	)
 	return { ...estadoDoCache({ data, error, isValidating }), recarregando, recarregar }
 }
 

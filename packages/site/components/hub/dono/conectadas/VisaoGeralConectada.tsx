@@ -5,6 +5,7 @@ import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components
 import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
 import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/dono'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -58,7 +59,13 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const navbar = { ...NAVBAR_DO_DONO, ativa: 'visao-geral' as const, iniciais }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A01}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { equipe, liberacoes, desistencias, pedidosDoTitular } = leitura.dados
 	const agora = new Date()
@@ -84,8 +91,9 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 					decisao === 'aprovar' ? { tipo: 'aprovar' } : { tipo: 'recusar', motivo },
 				)
 				if (!enviada) return
-				setDecidindo(null)
+				// fecha com a fila já relida: fechado antes, o pedido decidido seguia com os botões ligados
 				await leitura.recarregar()
+				setDecidindo(null)
 			} catch (e) {
 				falhou = e
 			}

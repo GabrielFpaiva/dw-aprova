@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRESPONDENTE } from './conectadas/navbar'
 import { Documento, type DocumentoProps } from './Documento'
 
 const meta: Meta<typeof Documento> = {
@@ -59,4 +62,11 @@ export const ComImagem: StoryObj<typeof Documento> = {
 
 export const ArquivoIndisponivel: StoryObj<typeof Documento> = {
 	args: { ...base, arquivo: { estado: 'erro', mensagem: 'O arquivo não está mais no armazenamento.' } },
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.C03} navbar={{ ...NAVBAR_DO_CORRESPONDENTE, iniciais: 'RC' }} />
+	),
 }

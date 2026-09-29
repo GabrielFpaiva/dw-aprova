@@ -13,6 +13,7 @@ import {
 	mascararData,
 	mensagemDoErroDoProcesso,
 } from '@/lib/hub/envioAoBanco'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
@@ -82,7 +83,13 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.C02}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const l = leitura.dados
 	const agora = new Date()

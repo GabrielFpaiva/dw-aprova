@@ -10,12 +10,14 @@ import {
 	mensagemDoErroDoConvite,
 	pedeDestino,
 } from '@/lib/hub/dono'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
 import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { ConvidarUsuario, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
 import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
@@ -118,7 +120,13 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		acao: { rotulo: 'Convidar usuário', icone: UserPlus },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A11}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { indicadores: i, contagem, pessoas } = leitura.dados
 	const agora = new Date()
@@ -156,8 +164,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi(`/equipe/${quem.id}/ativo`, { metodo: 'PATCH', corpo: { ativo: false } })
+			// fecha com a lista já relida, como a desativação com destino
+			await leitura.recarregar()
 			setConfirmando(null)
-			leitura.recarregar()
 		} catch (e) {
 			// A carteira ou o processo que a tela não conta também exige destino: vira o diálogo dele.
 			if (pedeDestino(e)) {
@@ -181,8 +190,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				metodo: 'PATCH',
 				corpo: { ativo: false, destinoId },
 			})
+			// fecha com a lista já relida: fechado antes, a pessoa desativada aparecia ativa por um instante
+			await leitura.recarregar()
 			setDesativando(null)
-			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(
 				mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome, desativando.papel),
@@ -207,8 +217,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				metodo: 'POST',
 				corpo: { nome: convite.nome.trim(), email: convite.email.trim(), papel: convite.papel },
 			})
+			await leitura.recarregar()
 			setConvite(null)
-			leitura.recarregar()
 		} catch (e) {
 			// O convite foi gravado e só o e-mail falhou: fecha o diálogo, e a linha nova tem o reenvio.
 			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_DO_CONVITE_FALHOU') {
@@ -231,8 +241,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi(`/equipe/convites/${reenviando.id}/reenvio`, { metodo: 'POST' })
+			await leitura.recarregar()
 			setReenviando(null)
-			leitura.recarregar()
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
 		} finally {
@@ -241,103 +251,105 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	}
 
 	return (
-		<Equipe
-			doDono
-			iniciais={iniciais}
-			corretores={{
-				valor: i.corretoresAtivos,
-				detalhe: `${i.corretoresSemLeadNaSemana} sem cliente novo há 7 dias`,
-			}}
-			correspondentes={{
-				valor: i.correspondentesAtivos,
-				detalhe: `carga média de ${i.cargaMediaDoCorrespondente} ${i.cargaMediaDoCorrespondente === 1 ? 'processo' : 'processos'}`,
-			}}
-			convites={{
-				valor: i.convitesPendentes,
-				detalhe: i.conviteMaisAntigoEm
-					? `o mais antigo ${duracaoDesde(i.conviteMaisAntigoEm, agora)}`
-					: 'nenhum esperando',
-			}}
-			contagem={contagem}
-			abaAtiva={aba}
-			aoTrocarAba={setAba}
-			aoAgir={agir}
-			ocupada={andamento.ocupada}
-			aoConvidar={abrirConvite}
-			pessoas={pessoas.map(p => ({
-				id: p.id,
-				nome: p.nome,
-				iniciais: p.nome
-					.split(/\s+/)
-					.filter(Boolean)
-					.map(parte => parte[0])
-					.slice(0, 2)
-					.join('')
-					.toUpperCase(),
-				email: p.email,
-				perfil: papelLegivel(p.papel),
-				carga: carga(p.papel, p.carga),
-				ultimoAcesso: p.ultimoAcessoEm ? duracaoDesde(p.ultimoAcessoEm, agora) : null,
-				situacao: SITUACAO[p.situacao],
-				acoes: p.acoes.map(acao => ({
-					id: acao,
-					rotulo: ROTULO_DA_ACAO[acao],
-					perigosa: acao === 'DESATIVAR',
-				})),
-			}))}
-			sobreposicao={
-				<>
-					{desativando ? (
-						<DesativarCorretor
-							nome={desativando.nome}
-							doCorrespondente={desativando.papel === 'CORRESPONDENTE'}
-							subtitulo={subtituloDeQuemSai(desativando)}
-							destinos={destinosDaCarteira(pessoas, desativando.id)}
-							destinoId={destinoId}
-							enviando={enviando}
-							erro={erroDoDialogo}
-							aoEscolherDestino={setDestinoId}
-							aoVoltar={() => setDesativando(null)}
-							aoConfirmar={desativarComDestino}
-						/>
-					) : null}
-					{confirmando ? (
-						<ConfirmarDesativacao
-							nome={confirmando.nome}
-							subtitulo={`${papelLegivel(confirmando.papel)} · ${confirmando.email}`}
-							enviando={enviando}
-							erro={erroDoDialogo}
-							aoCancelar={() => setConfirmando(null)}
-							aoConfirmar={desativarConfirmado}
-						/>
-					) : null}
-					{convite ? (
-						<ConvidarUsuario
-							valores={convite}
-							enviando={enviando}
-							erro={erroDoDialogo}
-							aoMudar={(campo, valor) => setConvite({ ...convite, [campo]: valor })}
-							aoCancelar={() => setConvite(null)}
-							aoEnviar={enviarConvite}
-						/>
-					) : null}
-					{reenviando ? (
-						<ReenviarConvite
-							nome={reenviando.nome}
-							email={reenviando.email}
-							enviando={enviando}
-							erro={erroDoDialogo}
-							aoCancelar={() => setReenviando(null)}
-							aoConfirmar={reenviarConvite}
-						/>
-					) : null}
-					{(erro ?? andamento.erro) ? (
-						<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
-							{erro ?? andamento.erro}
-						</p>
-					) : null}
-				</>
-			}
-		/>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<Equipe
+				doDono
+				iniciais={iniciais}
+				corretores={{
+					valor: i.corretoresAtivos,
+					detalhe: `${i.corretoresSemLeadNaSemana} sem cliente novo há 7 dias`,
+				}}
+				correspondentes={{
+					valor: i.correspondentesAtivos,
+					detalhe: `carga média de ${i.cargaMediaDoCorrespondente} ${i.cargaMediaDoCorrespondente === 1 ? 'processo' : 'processos'}`,
+				}}
+				convites={{
+					valor: i.convitesPendentes,
+					detalhe: i.conviteMaisAntigoEm
+						? `o mais antigo ${duracaoDesde(i.conviteMaisAntigoEm, agora)}`
+						: 'nenhum esperando',
+				}}
+				contagem={contagem}
+				abaAtiva={aba}
+				aoTrocarAba={setAba}
+				aoAgir={agir}
+				ocupada={andamento.ocupada}
+				aoConvidar={abrirConvite}
+				pessoas={pessoas.map(p => ({
+					id: p.id,
+					nome: p.nome,
+					iniciais: p.nome
+						.split(/\s+/)
+						.filter(Boolean)
+						.map(parte => parte[0])
+						.slice(0, 2)
+						.join('')
+						.toUpperCase(),
+					email: p.email,
+					perfil: papelLegivel(p.papel),
+					carga: carga(p.papel, p.carga),
+					ultimoAcesso: p.ultimoAcessoEm ? duracaoDesde(p.ultimoAcessoEm, agora) : null,
+					situacao: SITUACAO[p.situacao],
+					acoes: p.acoes.map(acao => ({
+						id: acao,
+						rotulo: ROTULO_DA_ACAO[acao],
+						perigosa: acao === 'DESATIVAR',
+					})),
+				}))}
+				sobreposicao={
+					<>
+						{desativando ? (
+							<DesativarCorretor
+								nome={desativando.nome}
+								doCorrespondente={desativando.papel === 'CORRESPONDENTE'}
+								subtitulo={subtituloDeQuemSai(desativando)}
+								destinos={destinosDaCarteira(pessoas, desativando.id)}
+								destinoId={destinoId}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoEscolherDestino={setDestinoId}
+								aoVoltar={() => setDesativando(null)}
+								aoConfirmar={desativarComDestino}
+							/>
+						) : null}
+						{confirmando ? (
+							<ConfirmarDesativacao
+								nome={confirmando.nome}
+								subtitulo={`${papelLegivel(confirmando.papel)} · ${confirmando.email}`}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoCancelar={() => setConfirmando(null)}
+								aoConfirmar={desativarConfirmado}
+							/>
+						) : null}
+						{convite ? (
+							<ConvidarUsuario
+								valores={convite}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoMudar={(campo, valor) => setConvite({ ...convite, [campo]: valor })}
+								aoCancelar={() => setConvite(null)}
+								aoEnviar={enviarConvite}
+							/>
+						) : null}
+						{reenviando ? (
+							<ReenviarConvite
+								nome={reenviando.nome}
+								email={reenviando.email}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoCancelar={() => setReenviando(null)}
+								aoConfirmar={reenviarConvite}
+							/>
+						) : null}
+						{(erro ?? andamento.erro) ? (
+							<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+								{erro ?? andamento.erro}
+							</p>
+						) : null}
+					</>
+				}
+			/>
+		</EsmaeceAoRecarregar>
 	)
 }

@@ -16,6 +16,7 @@ import {
 	valoresDaUnidade,
 	valorMexeEmNegociacao,
 } from '@/lib/hub/cadastroDoEstoque'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EstadoDoFormulario } from '../FormularioDeEmpreendimento'
@@ -145,7 +146,7 @@ export function FormularioDeUnidadeConectada({
 						? new Error('unidade não encontrada')
 						: undefined
 		const navbar = { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
-		return <EstadoDaTela navbar={navbar} erro={falha} />
+		return <EstadoDaTela forma={ESQUELETO_DA_TELA.UNIDADE} navbar={navbar} erro={falha} />
 	}
 	const { id, nome } = empreendimento.dados.empreendimento
 	return <Formulario iniciais={iniciais} empreendimento={{ id, nome }} lida={lida ?? undefined} />
