@@ -83,6 +83,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Lista velha à vista com ação ligada.** Com `manterAoTrocar`, a lista anterior fica na tela
   enquanto a nova lê; uma ação nela age sobre o que já não foi escolhido. Ações esperam
   `recarregando` acabar. *Varredura de 28/09, B10.*
+- **Releitura periódica por tela, não por caminho.** Intervalo e ouvinte de foco dentro do hook de
+  leitura multiplicam as requisições pelo número de telas que montam o mesmo caminho, e o
+  `mutate` do SWR não deduplica. A última releitura fica no módulo, por caminho: na B16 a aba
+  Negociação monta a negociação duas vezes e relia duas a cada 30 s e duas a cada foco.
+  *Releitura entre usuários (N5, `useReleituraSozinha`).*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
