@@ -134,9 +134,28 @@ test('a 390 px a navbar abre em gaveta com o menu, o sino, a ação e o Sair', a
 	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
+	// o primeiro Esc fecha só o menu do perfil; o segundo, a gaveta
 	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Perfil' })).toBeFocused()
 	await page.keyboard.press('Escape')
 	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+})
+
+/**
+ * O Esc fecha a gaveta, e o que tinha o foco some com ela: sem devolver o foco ao botão, quem usa
+ * teclado ou leitor de tela cai no `body` e o próximo Tab continua do meio da página.
+ */
+test('a 390 px o Esc na gaveta devolve o foco ao botão do menu', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [b01] = await storiesDe(page, ['B01'])
+	await abrir(page, (b01 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await navbar.getByRole('link', { name: 'Leads' }).focus()
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
 })
 
 test('acima de 900 px a navbar é a do pen, sem o botão da gaveta', async ({ page }) => {

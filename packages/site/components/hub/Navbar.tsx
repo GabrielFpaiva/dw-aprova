@@ -3,7 +3,7 @@
 import { Bell, Building2, type LucideIcon, Menu, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import Link from 'next/link'
-import { useContext, useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
@@ -93,10 +93,21 @@ export function Navbar({
 	const [gavetaAberta, setGavetaAberta] = useState(false)
 	const idDaGaveta = useId()
 
+	const barra = useRef<HTMLElement>(null)
+	const botaoDaGaveta = useRef<HTMLButtonElement>(null)
+
 	useEffect(() => {
 		if (!gavetaAberta) return
 		const aoTeclar = (evento: KeyboardEvent) => {
-			if (evento.key === 'Escape') setGavetaAberta(false)
+			if (evento.key !== 'Escape') return
+			const foco = document.activeElement
+			// O Esc de um diálogo aberto por cima é dele; com o menu do perfil aberto, o primeiro Esc
+			// fecha só o menu (o `MenuDePerfil` devolve o foco ao avatar) e o segundo, a gaveta.
+			if (foco?.closest('[aria-modal="true"]')) return
+			if (barra.current?.querySelector('.dwhub-perfil[aria-expanded="true"]')) return
+			setGavetaAberta(false)
+			// O menu e as ações somem com a gaveta: o foco que estava neles voltaria ao `body`.
+			if (foco && barra.current?.contains(foco)) botaoDaGaveta.current?.focus()
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
@@ -104,6 +115,7 @@ export function Navbar({
 
 	return (
 		<nav
+			ref={barra}
 			className="dwhub-navbar"
 			data-slot="navbar"
 			aria-label="Hub"
@@ -116,6 +128,7 @@ export function Navbar({
 				DW HUB
 			</Link>
 			<button
+				ref={botaoDaGaveta}
 				type="button"
 				className="dwhub-navbar-gaveta"
 				aria-label={gavetaAberta ? 'Fechar menu' : 'Abrir menu'}

@@ -147,7 +147,28 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   item a item contra a `main`; hover e cursor não aparecem na captura, cor aparece.
   *Varredura de 28/09.*
 
-### 9. Teste que não prova o que diz
+### 9. Celular e telas estreitas
+
+O pen desenha o Hub a 1440 px; o que muda abaixo disso mora no bloco "Celular e telas estreitas" do
+fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook estático, 390 e 768 px).
+
+- **Gaveta ou menu que some com o foco dentro.** Fechar pelo Esc esconde o controle que tinha o
+  foco, e o foco cai no `body`: o próximo Tab continua do meio da página. Devolva o foco ao botão
+  que abriu; o Esc de um diálogo aberto por cima é do diálogo, e o de um submenu (perfil) fecha só
+  ele. *Revisão da N2 de 29/09, gaveta da `Navbar`.*
+- **Saída de celular que contorna o caminho auditado.** O substituto do que não roda no celular
+  (o `iframe` do PDF) não pode abrir o arquivo original numa aba: o leitor do navegador baixa sem
+  carimbo e sem `DOWNLOAD`, e o Chrome do Android baixa direto. Quem tem o download carimbado é
+  mandado a ele. *Revisão da N2 de 29/09, `Visualizador` (ver a seção 7).*
+- **Estado de página preso em JS.** Trava de rolagem atrás do diálogo por `html:has(...)` no CSS se
+  desfaz sozinha (diálogo desmontado sem fechar, dois abertos); um `body.style.overflow` num
+  `useEffect` fica preso no primeiro caminho que esquece de limpar. *N2 de 29/09.*
+- **Regra de celular fora da media query.** Tudo que muda o layout abaixo de 900 px vai no bloco
+  final, dentro do `@media`: uma regra solta muda a captura da régua a 1440 px. Rolagem só onde a
+  janela é estreita ou baixa: `overflow` no corpo do diálogo troca o antialiasing do texto.
+  *N2 de 29/09.*
+
+### 10. Teste que não prova o que diz
 
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
