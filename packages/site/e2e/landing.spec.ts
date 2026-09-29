@@ -1,6 +1,6 @@
 import { devices, expect, type Locator, type Page, test } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { FRASES, IMOVEIS } from '../lib/conteudo'
+import { conversaSobreImovel, FRASES, IMOVEIS } from '../lib/conteudo'
 
 /**
  * A9 · Landing (supertask de 29/09): o carrossel de empreendimentos embaixo da dobra e a troca
@@ -20,6 +20,20 @@ async function andouEm(faixa: Locator, ms: number) {
 }
 
 test.describe('carrossel de empreendimentos', () => {
+	test('cada card abre o WhatsApp já falando daquele imóvel', async ({ page }) => {
+		await page.goto('/')
+		for (const imovel of IMOVEIS) {
+			const card = janela(page).getByRole('link', { name: new RegExp(imovel.nome) })
+			await expect(card).toHaveCount(1)
+			await expect(card).toHaveAttribute('href', conversaSobreImovel(imovel))
+		}
+	})
+
+	test('a home não tem mais o botão flutuante do WhatsApp', async ({ page }) => {
+		await page.goto('/')
+		await expect(page.locator('.zap')).toHaveCount(0)
+	})
+
 	test('desfila sozinho, da direita para a esquerda', async ({ page }) => {
 		await page.goto('/')
 		const faixa = janela(page)
@@ -94,15 +108,18 @@ test.describe('carrossel de empreendimentos', () => {
 		const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 		test.use(pixel7)
 
-		// tocar numa região com `tabIndex` dá foco a ela; se o foco pausasse, o primeiro toque
-		// parava a faixa até a pessoa tocar fora dela
+		// o toque dá foco ao que tocou: ao card, que é link, ou à própria faixa, que tem `tabIndex`.
+		// Se o foco pausasse, o primeiro toque parava a faixa até a pessoa tocar fora dela. O Chrome
+		// de celular puxa o toque para o link mais perto, então o toque cai num card de qualquer
+		// jeito; a conversa que ele abre numa aba nova fica bloqueada aqui.
 		test('volta a andar depois de soltar o dedo, mesmo com o foco que o toque deu à faixa', async ({
 			page,
 		}) => {
+			await page.context().route(/wa\.me/, rota => rota.abort())
 			await page.goto('/')
 			const faixa = janela(page)
 			await faixa.tap()
-			await expect(faixa).toBeFocused()
+			await expect.poll(() => faixa.evaluate(el => el.contains(document.activeElement))).toBe(true)
 			await page.waitForTimeout(3000)
 			expect(await andouEm(faixa, 1200)).toBeGreaterThan(10)
 		})
@@ -348,7 +365,7 @@ test.describe('contraste do texto da dobra sobre um quadro branco', () => {
 			await page.goto('/?motion=0')
 			await page.addStyleTag({
 				content: `.slide { background: #fff !important; opacity: 1 !important; transition: none !important; }
-					.dobra h1 { animation: none !important; } .carrossel, .zap { visibility: hidden !important; }`,
+					.dobra h1 { animation: none !important; } .carrossel { visibility: hidden !important; }`,
 			})
 			await page.waitForTimeout(300)
 			const linhas = await page.evaluate(() =>

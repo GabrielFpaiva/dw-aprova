@@ -149,6 +149,13 @@ export const conversaNoWhatsapp = (destino: string, mensagem: string) => {
 	return url.toString()
 }
 
+/** O card do imóvel abre a conversa já dizendo de qual empreendimento a pessoa veio. */
+export const conversaSobreImovel = (imovel: Imovel) =>
+	conversaNoWhatsapp(
+		WHATSAPP,
+		`Olá! Tenho interesse no ${imovel.nome}, em ${imovel.bairro}. Pode me contar mais?`,
+	)
+
 /**
  * Conteúdo de `/como-funciona`.
  *

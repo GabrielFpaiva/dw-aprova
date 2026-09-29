@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { COMO_FUNCIONA, IMOVEIS, VELOCIDADE_CARROSSEL } from './conteudo'
+import { COMO_FUNCIONA, conversaSobreImovel, IMOVEIS, VELOCIDADE_CARROSSEL, WHATSAPP } from './conteudo'
 
 describe('COMO_FUNCIONA', () => {
 	it('abre explicando o que a DW vende', () => {
@@ -94,5 +94,21 @@ describe('IMOVEIS no carrossel da home', () => {
 	it('desfila numa velocidade de leitura', () => {
 		expect(VELOCIDADE_CARROSSEL).toBeGreaterThanOrEqual(20)
 		expect(VELOCIDADE_CARROSSEL).toBeLessThanOrEqual(60)
+	})
+})
+
+describe('conversaSobreImovel', () => {
+	const [imovel] = IMOVEIS
+
+	it('abre o WhatsApp da DW com o nome e o bairro do imóvel já escritos', () => {
+		const url = new URL(conversaSobreImovel(imovel))
+		expect(`${url.origin}${url.pathname}`).toBe(WHATSAPP)
+		expect(url.searchParams.get('text')).toBe(
+			`Olá! Tenho interesse no ${imovel.nome}, em ${imovel.bairro}. Pode me contar mais?`,
+		)
+	})
+
+	it('cada imóvel tem a sua mensagem', () => {
+		expect(new Set(IMOVEIS.map(conversaSobreImovel)).size).toBe(IMOVEIS.length)
 	})
 })
