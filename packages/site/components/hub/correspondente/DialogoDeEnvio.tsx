@@ -59,7 +59,7 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				inputMode="numeric"
 				placeholder="dd/mm/aaaa"
 				maxLength={10}
-				ajuda="Hoje ou um dia antes"
+				ajuda="Hoje ou qualquer dia antes; nunca depois de hoje"
 				erro={erroDe('data')}
 				value={props.data}
 				onChange={e => props.aoMudarData?.(e.target.value)}

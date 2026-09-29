@@ -32,7 +32,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** O que o erro diz quando não tem texto próprio (`mensagemDoErroDoProcesso`). */
 const NAO_REGISTROU = 'Não foi possível registrar. Tente de novo.'
 const mensagemDaAcao = (e: unknown) => mensagemDoErroDoProcesso(e, NAO_REGISTROU)
-/** Os erros que dizem que a tela está velha: ela relê (por trás do diálogo, no envio, que continua aberto). */
+/** Os erros que dizem que a tela está velha: ela relê (no envio, o diálogo fica aberto só se a ação continuar na tela). */
 const TELA_VELHA = new Set([
 	'TRANSICAO_DE_PROCESSO_INVALIDA',
 	'NEGOCIACAO_ENCERRADA',
@@ -131,6 +131,13 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		setAviso({ texto: `Envio registrado com o protocolo ${pedido.corpo.protocolo}.`, chave: Date.now() })
 	}
 
+	/**
+	 * O diálogo só fica aberto enquanto a tela oferece o envio. Se a API disse que o processo andou
+	 * (outra aba já registrou) e a releitura tirou a ação, ele fecha e o erro fica sobre a tela relida:
+	 * "confira" com o modal por cima não dá para seguir, e o botão dele só falharia de novo.
+	 */
+	const envioAberto = envio && l.acoes.includes('REGISTRAR_ENVIO') ? envio : null
+
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
@@ -190,11 +197,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				aoAgir={agir}
 				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
 			/>
-			{envio ? (
+			{envioAberto ? (
 				<DialogoDeEnvio
-					protocolo={envio.protocolo}
-					data={envio.data}
-					erroNoCampo={envio.erroNoCampo}
+					protocolo={envioAberto.protocolo}
+					data={envioAberto.data}
+					erroNoCampo={envioAberto.erroNoCampo}
 					erro={andamento.erro}
 					salvando={andamento.ocupada === 'REGISTRAR_ENVIO'}
 					aoMudarProtocolo={p => mudarEnvio('protocolo', p)}

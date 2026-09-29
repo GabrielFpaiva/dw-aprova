@@ -80,6 +80,8 @@ async function montarApi(page: Page) {
 		posts: [] as { protocolo: string; enviadoEm: string }[],
 		/** O código com que o próximo `POST` recusa; `null` aceita. */
 		recusarCom: null as string | null,
+		/** O envio que outra aba já registrou quando o `POST` recusa: a leitura seguinte o mostra. */
+		registradoPorOutro: null as { protocolo: string; enviadoEm: string } | null,
 		/** Segura a resposta do `POST`, para o duplo clique cair enquanto a API trabalha. */
 		atrasoMs: 0,
 		leituras: 0,
@@ -98,7 +100,10 @@ async function montarApi(page: Page) {
 			const corpo = JSON.parse(req.postData() as string)
 			estado.posts.push(corpo)
 			if (estado.atrasoMs) await new Promise(r => setTimeout(r, estado.atrasoMs))
-			if (estado.recusarCom) return responder(route, 409, { error: estado.recusarCom })
+			if (estado.recusarCom) {
+				if (estado.registradoPorOutro) estado.envio = estado.registradoPorOutro
+				return responder(route, 409, { error: estado.recusarCom })
+			}
 			estado.envio = corpo
 			return responder(route, 200, { etapa: 'DOCUMENTACAO_ENVIADA' })
 		}
@@ -132,6 +137,8 @@ test.describe('C02 · Registrar envio ao banco', () => {
 		await page.getByRole('button', { name: 'Registrar envio externo' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
 		await expect(dialogo.getByLabel('Data do envio')).toHaveValue(hoje())
+		// a ajuda diz a regra do `corpoDoEnvio`: qualquer dia passado vale, não só ontem
+		await expect(dialogo.getByText('Hoje ou qualquer dia antes; nunca depois de hoje')).toBeVisible()
 		await dialogo.getByLabel('Protocolo').fill('  2026-0841 ')
 		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
 
@@ -224,5 +231,26 @@ test.describe('C02 · Registrar envio ao banco', () => {
 		await expect(dialogo).toBeVisible()
 		// a tela relê por trás do diálogo
 		await expect.poll(() => api.leituras).toBeGreaterThan(antes)
+	})
+
+	test('processo que já não aceita o envio: o diálogo fecha e a mensagem fica sobre a tela relida', async ({
+		page,
+	}) => {
+		const api = await entrarNaC02(page)
+		// o envio já foi registrado em outra aba: a API recusa e a leitura seguinte já está adiante
+		api.recusarCom = 'TRANSICAO_DE_PROCESSO_INVALIDA'
+		api.registradoPorOutro = { protocolo: '2026-0799', enviadoEm: '2026-09-28T15:00:00.000Z' }
+		await page.getByRole('button', { name: 'Registrar envio externo' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
+		await dialogo.getByLabel('Protocolo').fill('2026-0841')
+		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+
+		// "confira a tela" com um diálogo modal por cima não dá para seguir, e o botão dele só falharia de novo
+		await expect(page.getByText(/^\d{2}\/\d{2} · protocolo 2026-0799$/)).toBeVisible()
+		await expect(dialogo).toBeHidden()
+		await expect(
+			page.getByRole('alert').filter({ hasText: 'O processo mudou de etapa enquanto isso' }),
+		).toBeVisible()
+		expect(api.posts).toHaveLength(1)
 	})
 })

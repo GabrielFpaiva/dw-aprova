@@ -59,6 +59,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Ajuda do campo que diz outra regra.** O texto de ajuda é a regra para quem digita: se ele diz
+  menos (ou mais) do que a validação aceita, a pessoa obedece ao texto e grava o dado errado. "Hoje
+  ou um dia antes" num campo que aceita qualquer dia passado leva a registrar hoje um envio de
+  três dias atrás. *Diálogo de envio da C02.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 
@@ -75,6 +79,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
+
+- **Diálogo que sobrevive à ação que o abriu.** Quando o erro diz que a tela está velha e ela
+  relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
+  falha de novo. Condicione o diálogo à ação ainda estar na leitura (`acoes.includes(...)`): se ela
+  sumiu, feche e deixe o erro sobre a tela relida. *Diálogo de envio da C02, envio já registrado em
+  outra aba.*
 
 - **Ação que chama a API sem retorno e sem trava.** Todo clique que espera a API usa `useAcao`
   (ou uma ref): o controle gira (`Botao carregando`, `LinkDeAcao`), o segundo clique não passa e a
