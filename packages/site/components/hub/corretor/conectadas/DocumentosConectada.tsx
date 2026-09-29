@@ -192,6 +192,8 @@ export function DocumentosConectada({
 	aoMudar,
 	abrirAnexo = false,
 	aoAtenderAnexo,
+	pedirRenda = false,
+	aoAtenderRenda,
 }: {
 	iniciais: string
 	clienteId: string
@@ -207,12 +209,17 @@ export function DocumentosConectada({
 	 */
 	abrirAnexo?: boolean
 	aoAtenderAnexo?: () => void
+	/** O "Declarar renda" do próximo passo (B16): o diálogo de renda abre assim que a leitura chegar. */
+	pedirRenda?: boolean
+	aoAtenderRenda?: () => void
 }) {
 	/** O modal aberto: o tipo fixo da linha (ou nenhum, para escolher) e o escolhido. */
 	const [anexo, setAnexo] = useState<{ fixo: Tipo | null; escolhido: Tipo | null } | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	/** O pedido do próximo passo, aceito: o modal abre na próxima renderização, com os tipos lidos. */
 	const [querAbrir, setQuerAbrir] = useState(false)
+	/** O pedido de declarar a renda, aceito: o diálogo abre na próxima renderização, com a renda lida. */
+	const [querRenda, setQuerRenda] = useState(false)
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
@@ -237,6 +244,11 @@ export function DocumentosConectada({
 		setQuerAbrir(true)
 		aoAtenderAnexo?.()
 	}, [abrirAnexo, pronta, aoAtenderAnexo, somenteLeitura])
+	useEffect(() => {
+		if (!pedirRenda || !pronta || somenteLeitura) return
+		setQuerRenda(true)
+		aoAtenderRenda?.()
+	}, [pedirRenda, pronta, aoAtenderRenda, somenteLeitura])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -341,6 +353,10 @@ export function DocumentosConectada({
 	if (querAbrir) {
 		setQuerAbrir(false)
 		abrirOAnexo()
+	}
+	if (querRenda) {
+		setQuerRenda(false)
+		abrirRenda()
 	}
 	const anexoAberto: AnexoAberto | null = anexo
 		? {

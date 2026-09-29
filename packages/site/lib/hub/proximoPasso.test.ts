@@ -115,4 +115,24 @@ describe('proximoPasso', () => {
 		})
 		expect(passo.tipo).toBe('CORRIGIR')
 	})
+
+	/**
+	 * Anexo B, item 29: sem renda, o card dizia "Faltam: RENDA, …" e o botão abria o anexo, não o
+	 * "Declarar renda". A API põe `RENDA` na frente do que falta; é ela o primeiro passo.
+	 */
+	it('sem a renda declarada, declarar a renda antes de anexar', () => {
+		expect(proximoPasso({ ...base, documentacaoQueFalta: ['RENDA', 'RG_CPF'] })).toEqual({
+			tipo: 'DECLARAR_RENDA',
+		})
+	})
+
+	it('com o processo aberto e a renda faltando, também declarar a renda', () => {
+		const passo = proximoPasso({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'EM_ANALISE', inconformidade: null },
+			documentacaoQueFalta: ['RENDA'],
+		})
+		expect(passo).toEqual({ tipo: 'DECLARAR_RENDA' })
+	})
 })

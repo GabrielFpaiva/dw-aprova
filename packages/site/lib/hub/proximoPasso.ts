@@ -18,6 +18,8 @@ export interface LeituraParaProximoPasso {
 
 export type ProximoPasso =
 	| { tipo: 'ABRIR_NEGOCIACAO' }
+	/** A renda define a primeira leva: sem ela, a sinalização recusa com `RENDA_NAO_DECLARADA`. */
+	| { tipo: 'DECLARAR_RENDA' }
 	/** `simulacaoPronta`: a simulação já chegou, e o documento é o que falta para o aceite. */
 	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[]; simulacaoPronta?: true }
 	| { tipo: 'SINALIZAR' }
@@ -46,6 +48,9 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			retornoId: financiamento.inconformidade.retornoId,
 			texto: financiamento.inconformidade.texto,
 		}
+	// A API põe `RENDA` na frente do que falta: sem ela, o card dizia "Faltam: RENDA" e o botão abria
+	// o anexo em vez do "Declarar renda" (anexo B, item 29).
+	if (leitura.documentacaoQueFalta.includes('RENDA')) return { tipo: 'DECLARAR_RENDA' }
 	// Documento devolvido pelo correspondente no meio do financiamento: a API diz que falta, e o
 	// corretor precisa reanexar em vez de esperar (review do Codex na #109).
 	// Com a simulação já pronta, o card avisa que ela chegou (teste de 28/09).

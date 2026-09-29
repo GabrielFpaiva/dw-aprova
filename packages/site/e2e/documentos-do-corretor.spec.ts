@@ -360,6 +360,39 @@ test.describe('B09 · Anexar documento em modal', () => {
 	})
 
 	/** Pedido de 29/09: abrir um documento mostra uma tela de carregamento até o arquivo chegar. */
+	/** Anexo B, item 29: sem renda, o card dizia "Faltam: RENDA" e o botão abria o anexo. */
+	test('na B16, sem renda, o próximo passo abre o "Declarar renda"', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.route(new RegExp(`^${API}/hub/admin/clientes/${CLIENTE}$`), route =>
+			json(route, {
+				cliente: {
+					id: CLIENTE,
+					nome: 'Ana Paula Santos',
+					cpf: '123.456.789-00',
+					telefone: '83999994821',
+					desdeEm: '2026-08-01T12:00:00.000Z',
+					etapa: 'NEGOCIACAO_INICIADA',
+				},
+				contagem: { interesses: 1, documentos: 3, visitas: 0, historico: 0 },
+				jornada: [],
+				responsaveis: [{ papel: 'CORRETOR', nome: 'Marcos Silva' }],
+				unidade: null,
+				negociacaoId: NEGOCIACAO,
+			}),
+		)
+		await page.route(new RegExp(`^${API}/hub/corretor/negociacoes/${NEGOCIACAO}$`), route =>
+			json(route, { etapa: 'INICIADA', financiamento: null, documentacaoQueFalta: ['RENDA', 'RG_CPF'] }),
+		)
+		await page.goto(`/dwhub/clientes/${CLIENTE}`)
+
+		await expect(page.getByText('Faltam: RENDA')).toHaveCount(0)
+		await page.getByRole('button', { name: 'Declarar renda' }).first().click()
+
+		await expect(page.getByRole('dialog', { name: 'Declarar renda' })).toBeVisible()
+		await expect(modal(page)).toHaveCount(0)
+	})
+
 	test('abrir um documento mostra "Abrindo o documento…" até o arquivo chegar', async ({ page }) => {
 		await entrarComoCorretor(page)
 		await mockarB09(page)

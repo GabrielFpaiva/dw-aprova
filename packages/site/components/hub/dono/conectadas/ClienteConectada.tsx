@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleCheck, FileSignature, Handshake, Paperclip, Send, Wrench } from 'lucide-react'
+import { CircleCheck, FileSignature, Handshake, Paperclip, Send, Wallet, Wrench } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
@@ -89,6 +89,8 @@ export function ClienteConectada({
 	 * que atendeu. Um contador reabriria o modal toda vez que a aba remontasse.
 	 */
 	const [pedirAnexo, setPedirAnexo] = useState(false)
+	/** O "Declarar renda" do próximo passo: a aba Documentos abre com o diálogo de renda. */
+	const [pedirRenda, setPedirRenda] = useState(false)
 	const [agindo, setAgindo] = useState(false)
 	const agindoAgora = useRef(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
@@ -169,6 +171,19 @@ export function ClienteConectada({
 								},
 							}
 						: {}),
+				})
+			case 'DECLARAR_RENDA':
+				return com({
+					titulo: 'Declarar a renda',
+					detalhe: 'A renda do cliente define os documentos da primeira leva.',
+					botao: {
+						rotulo: 'Declarar renda',
+						icone: Wallet,
+						aoClicar: () => {
+							setAba('DOCUMENTOS')
+							setPedirRenda(true)
+						},
+					},
 				})
 			case 'ANEXAR_DOCUMENTOS': {
 				const faltam = passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')
@@ -251,6 +266,8 @@ export function ClienteConectada({
 					aoMudar={recarregar}
 					abrirAnexo={pedirAnexo}
 					aoAtenderAnexo={() => setPedirAnexo(false)}
+					pedirRenda={pedirRenda}
+					aoAtenderRenda={() => setPedirRenda(false)}
 				/>
 			)
 		if (doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))
