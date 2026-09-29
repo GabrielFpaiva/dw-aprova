@@ -1,6 +1,16 @@
 'use client'
 
-import { Download, FileText, LoaderCircle, RotateCw, ShieldCheck, X, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+	Download,
+	ExternalLink,
+	FileText,
+	LoaderCircle,
+	RotateCw,
+	ShieldCheck,
+	X,
+	ZoomIn,
+	ZoomOut,
+} from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { abrirArquivo, ErroDaApi } from '@/lib/hub/api'
@@ -123,8 +133,39 @@ function ConteudoDoVisualizador(props: {
 	if (arquivo?.estado === 'pronto' && arquivo.como === 'pdf') {
 		// `toolbar=0` tira a barra (e o botão de salvar) do leitor no Chrome e no Edge; o Firefox e o
 		// Safari ignoram. É mitigação: o arquivo aberto aqui não tem carimbo (risco aceito na PR #102).
+		//
+		// No celular o `iframe` não serve: o Chrome do Android não mostra o PDF e o Safari do iOS mostra só a
+		// primeira página. Abaixo de 900 px o CSS troca o `iframe` pelo link, que abre o arquivo no leitor
+		// do aparelho (bloco "Celular e telas estreitas" do `catalogo.css`; anexo B de 29/09, item 65).
+		//
+		// Aberto numa aba, o original sai do leitor do navegador sem carimbo e sem evento `DOWNLOAD` (no
+		// Android, o Chrome já baixa). Quem tem o download carimbado (o correspondente) é mandado a ele; o
+		// link fica só para quem não tem outro jeito de ver o PDF no celular — o mesmo risco do `iframe` no
+		// Firefox e no Safari, aceito na #102 até a decisão do pdf.js.
 		return (
-			<iframe className="dwhub-visualizador-pdf" src={`${arquivo.url}#toolbar=0`} title={props.nomeArquivo} />
+			<>
+				<iframe
+					className="dwhub-visualizador-pdf"
+					src={`${arquivo.url}#toolbar=0`}
+					title={props.nomeArquivo}
+				/>
+				<div className="dwhub-visualizador-pagina dwhub-visualizador-pdf-celular">
+					{props.podeBaixar ? (
+						<p className="dwhub-visualizador-aviso">
+							O celular não mostra o PDF dentro da página. Use “Baixar para enviar ao banco”: o arquivo sai
+							com a sua marca d'água.
+						</p>
+					) : (
+						<>
+							<p className="dwhub-visualizador-aviso">O celular não mostra o PDF dentro da página.</p>
+							<a className="dwhub-visualizador-baixar" href={arquivo.url} target="_blank" rel="noopener">
+								<ExternalLink size={15} aria-hidden />
+								Abrir o PDF em outra aba
+							</a>
+						</>
+					)}
+				</div>
+			</>
 		)
 	}
 	if (arquivo?.estado === 'pronto') {

@@ -32,7 +32,12 @@ export function CampoDeEscolha({
 			<label htmlFor={id}>{rotulo}</label>
 			<div className="dwhub-campo-caixa" data-slot="campo">
 				<Icone size={18} />
-				<select id={id} aria-invalid={erro ? true : undefined} {...select}>
+				<select
+					id={id}
+					aria-invalid={erro ? true : undefined}
+					aria-describedby={texto ? `${id}-texto` : undefined}
+					{...select}
+				>
 					{vazio ? <option value="">{vazio}</option> : null}
 					{opcoes.map(o => (
 						<option key={o.valor} value={o.valor}>
@@ -41,7 +46,12 @@ export function CampoDeEscolha({
 					))}
 				</select>
 			</div>
-			{texto ? <p className="dwhub-campo-ajuda">{texto}</p> : null}
+			{texto ? (
+				// o leitor de tela lê o erro (ou a ajuda) junto com o campo
+				<p className="dwhub-campo-ajuda" id={`${id}-texto`}>
+					{texto}
+				</p>
+			) : null}
 		</div>
 	)
 }
