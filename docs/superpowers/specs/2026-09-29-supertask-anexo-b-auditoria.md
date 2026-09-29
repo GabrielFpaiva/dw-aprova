@@ -38,8 +38,8 @@ Itens marcados ✔ eu conferi no código; o resto foi conferido pelo agente lend
 ## P1 — atrapalha ou confunde
 
 **Regressões da #111 (cache) — eu introduzi**
-16. **[fora: já em correção na branch `fix/cache-regressoes-111`, outra sessão, 29/09]** ✔ **N5** · site `lib/hub/api.ts:154` · `estadoDoCache` prefere erro a dado: releitura que falha depois de uma ação que deu certo troca a tela inteira por "Não foi possível carregar" · com dado no cache, manter a tela e avisar discreto.
-17. **[fora: já em correção na branch `fix/cache-regressoes-111`, outra sessão, 29/09]** **N5** · site `dono/conectadas/ExigePapel.tsx:40` · toda escrita relê `/equipe/me`; se falhar, o ExigePapel desmonta a tela (diálogo e texto digitado somem) · tirar `/equipe/me` da invalidação global e manter o último perfil.
+16. **[fora: corrigido na PR #126, branch `fix/cache-regressoes-111`]** ✔ **N5** · site `lib/hub/api.ts:154` · `estadoDoCache` prefere erro a dado: releitura que falha depois de uma ação que deu certo troca a tela inteira por "Não foi possível carregar" · com dado no cache, manter a tela e avisar discreto.
+17. **[fora: corrigido na PR #126, branch `fix/cache-regressoes-111`]** **N5** · site `dono/conectadas/ExigePapel.tsx:40` · toda escrita relê `/equipe/me`; se falhar, o ExigePapel desmonta a tela (diálogo e texto digitado somem) · tirar `/equipe/me` da invalidação global e manter o último perfil.
 18. **A7** · site `lib/hub/api.ts:86` + `EstadoDaTela.tsx:85` · escrita dispara `mutate` global e a tela ainda chama `recarregar` (2 GETs); "Tentar de novo" é reload com splash · uma releitura só; retry chama `recarregar()`.
 
 **Corretor [A4]**

@@ -82,7 +82,7 @@ atrasar a 1. A **onda 3** junta tudo.
 | N1 | Navegação sem recarregar a página | 1 | 1 |
 | N2 | Celular e telas estreitas | 1 | 10 a 14, 65 a 69 |
 | N4 | Textos (os P0) | 1 | 6 a 8 |
-| N5 | Cache e releitura entre usuários | 1 | 15 e 18 (16 e 17 já em correção) |
+| N5 | Cache e releitura entre usuários | 1 | 15 e 18 (16 e 17 na #126) |
 | A6 | Pendências visíveis: implementar ou esconder | 2 | P2 `A6` |
 | A7 | Carregamento com a forma da tela | 2 | 57 a 64 e o anexo A7 |
 | A8 | Animações | 2 | P2 `A8` |
@@ -255,8 +255,8 @@ Vieram do anexo B. A onda de cada uma está no título.
 - **Item 15, promovido a P0:** o SWR não relê ao voltar o foco nem por intervalo (`api.ts:190`). Com
   corretor e correspondente usando ao mesmo tempo, na reunião, um não vê a ação do outro sem F5.
   `revalidateOnFocus` e `refreshInterval` de ~30 s em negociação, processo, filas e documentos.
-- **Itens 16 e 17 ficam fora:** a outra sessão já os corrige na branch `fix/cache-regressoes-111`.
-  Antes de começar, atualize a sua branch com a `main` depois que essa PR mesclar.
+- **Itens 16 e 17 ficam fora:** corrigidos na PR #126 (`fix/cache-regressoes-111`). Atualize a sua
+  branch com a `main` depois da #126.
 - Item 18 com o A7 (uma releitura só depois da escrita).
 
 #### N6 · Telas do Dono (onda 2)
