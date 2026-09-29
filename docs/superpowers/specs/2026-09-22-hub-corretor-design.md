@@ -114,8 +114,12 @@ Como na spec do correspondente, nenhuma vira dado inventado: sai `null`, e a tel
 5. **"Compartilhar link"** (B10). O link com o código do corretor existe no domínio
    (`usuario.codigo_corretor`), mas o `MeuPerfil` não devolve o código. Botão desligado até alguém
    decidir o formato do link.
-6. **"Novo lead" na navbar** (B01). `AbrirLead` precisa de um cliente bloqueado; não há tela para
-   escolher. A ação leva para a carteira.
+6. ~~**"Novo lead" na navbar** (B01). `AbrirLead` precisa de um cliente bloqueado; não há tela para
+   escolher. A ação leva para a carteira.~~ **Resolvida em 30/09 (task 18):** enquanto o app não
+   existe, os leads entram pelo Hub. O botão abre um diálogo (nome, CPF, telefone, e-mail opcional) e
+   `POST /leads/cadastro` (`CadastrarLeadPeloHub`) cria o cliente `HUB`, sem jornada nem consulta de
+   crédito, na carteira do corretor, com o lead em `NOVO`, numa transação auditada. CPF repetido
+   responde como a B14. O pen não desenha o diálogo.
 7. **Prazo de contato** (B01, "vencendo o prazo hoje"). O prazo vive na `G05`, que ainda não é
    editável; vale o padrão de 2 dias, como a leitura do administrador já faz.
 
