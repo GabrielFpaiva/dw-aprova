@@ -150,6 +150,17 @@ export function Processo(props: ProcessoProps) {
 										Corrigido: reenviar para análise
 									</Botao>
 								) : null}
+								{/* Em documentação enviada é a única ação: sem ela o painel ficava em branco. */}
+								{pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR') ? (
+									<Botao
+										variante="primario"
+										icone={CircleArrowRight}
+										carregando={props.ocupada === 'AVANCAR_ETAPA'}
+										aoClicar={() => props.aoAgir?.('AVANCAR_ETAPA')}
+									>
+										Avançar etapa
+									</Botao>
+								) : null}
 								{pode(props, 'CADASTRAR_SIMULACAO') ? (
 									<Botao variante="secundario" icone={Calculator} aoClicar={ir(props.hrefs.simulacao)}>
 										Cadastrar nova simulação
