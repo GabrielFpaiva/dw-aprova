@@ -1,6 +1,14 @@
-import { IdCard, Mail, Phone, User, UserPlus } from 'lucide-react'
-import type { CampoDeTextoDoLead, CampoDoLead, ValoresDoLead } from '@/lib/hub/cadastroDeLead'
+import { IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
+import {
+	type CampoDeTextoDoLead,
+	type CampoDoLead,
+	ORIGENS_DO_LEAD,
+	OBSERVACAO_MAXIMA,
+	type ValoresDoLead,
+} from '@/lib/hub/cadastroDeLead'
+import { AreaDeTexto } from '../AreaDeTexto'
 import { Campo } from '../Campo'
+import { CampoDeEscolha } from '../CampoDeEscolha'
 import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { Dialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
@@ -89,6 +97,26 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				inputMode="email"
 				placeholder="nome@exemplo.com"
 				{...campo('email')}
+			/>
+			{/* De onde veio e o que o corretor anotou: opcionais (decisão do Gabriel, 30/09). */}
+			<CampoDeEscolha
+				rotulo="Origem (opcional)"
+				icone={Megaphone}
+				vazio="De onde a pessoa veio"
+				opcoes={[...ORIGENS_DO_LEAD]}
+				value={valores.origem}
+				disabled={enviando}
+				onChange={e => props.aoMudar?.('origem', e.target.value)}
+			/>
+			<AreaDeTexto
+				rotulo="Observação (opcional)"
+				altura={72}
+				maxLength={OBSERVACAO_MAXIMA}
+				placeholder="O que a pessoa procura, melhor horário para ligar…"
+				value={valores.observacao}
+				readOnly={enviando}
+				ajuda={erros.observacao}
+				onChange={e => props.aoMudar?.('observacao', e.target.value)}
 			/>
 			{/* Com o bureau, o cadastro consulta o crédito sozinho: a autorização vem antes (decisão de 30/09). */}
 			<CampoDeConfirmacao
