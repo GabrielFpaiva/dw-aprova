@@ -4063,6 +4063,14 @@ html:has(.dwhub-fundo-escurecido) {
 	}
 }
 
+/* o mesmo deslize pelo `top`, sem `transform`: ver a troca de aba, abaixo */
+@keyframes dwhub-sobe-8-no-lugar {
+	from {
+		top: 8px;
+		opacity: 0;
+	}
+}
+
 @keyframes dwhub-sobe-4 {
 	from {
 		opacity: 0;
@@ -4105,24 +4113,34 @@ html:has(.dwhub-fundo-escurecido) {
 	pointer-events: none;
 }
 
-/* A troca de aba e o próximo passo que muda (`EntraAoTrocar`): a caixa não entra no layout, e o
-   conteúdo novo entra com fade e 8 px. Na montagem da tela não anima: a entrada é do corpo. */
+/*
+ * A troca de aba e o próximo passo que muda (`EntraAoTrocar`): a caixa não entra no layout, e o
+ * conteúdo novo entra com fade e 8 px. Na montagem da tela não anima: a entrada é do corpo.
+ *
+ * O deslize é pelo `top`, e não por `transform`: a aba nova pode abrir um diálogo na hora (o
+ * "Anexar documentos" do próximo passo da B16), e um ancestral com `transform` vira o bloco de
+ * contenção do fundo `position: fixed`, que cobriria só a aba em vez da janela. O que já é fixo (o
+ * diálogo, os avisos) fica de fora: o `top` e o `position` dele são outros.
+ */
 .dwhub-entra-ao-trocar {
 	display: contents;
 }
 
-.dwhub-entra-ao-trocar[data-trocou] > * {
-	animation: dwhub-sobe-8 0.18s cubic-bezier(0.2, 0, 0, 1) both;
+.dwhub-entra-ao-trocar[data-trocou]
+	> :not(.dwhub-fundo-escurecido, .dwhub-aviso-flutuante-lugar, .dwhub-erro-flutuante) {
+	position: relative;
+	animation: dwhub-sobe-8-no-lugar 0.18s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 
 /*
  * As linhas das listas entram em cascata curta quando montam: na primeira carga da tela ou da aba.
  * A releitura (a de 30 s, a que vem depois de uma ação) mantém as linhas pela `key`, e nada reanima;
  * só a linha que chegou de novo entra. Até a sexta linha o atraso cresce 15 ms; depois fica em 90.
+ * `backwards`, e não `both`: acabada a animação, a linha não guarda `transform` nenhum.
  */
 .dwhub-tabela-linha,
 .dwhub-lista > * {
-	animation: dwhub-sobe-4 0.16s cubic-bezier(0.2, 0, 0, 1) both;
+	animation: dwhub-sobe-4 0.16s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 
 :is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(2) {
@@ -4152,11 +4170,11 @@ html:has(.dwhub-fundo-escurecido) {
 /* A mudança de estado com a tela aberta: o selo novo (em revisão → aprovado) e o valor novo do
    indicador (`Selo.tsx`, `Indicador.tsx`, `data-trocou`). */
 .dwhub-selo[data-trocou] {
-	animation: dwhub-selo-troca 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+	animation: dwhub-selo-troca 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 
 .dwhub-indicador-valor[data-trocou] {
-	animation: dwhub-sobe-8 0.2s cubic-bezier(0.2, 0, 0, 1) both;
+	animation: dwhub-sobe-8 0.2s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 
 /* O aviso verde do layout (`AvisoDoHub`) mora fora do `.dwhub-tela`: a fonte e a altura de linha dela. */
@@ -4166,7 +4184,8 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.dwhub-entra-ao-trocar[data-trocou] > *,
+	.dwhub-entra-ao-trocar[data-trocou]
+		> :not(.dwhub-fundo-escurecido, .dwhub-aviso-flutuante-lugar, .dwhub-erro-flutuante),
 	.dwhub-tabela-linha,
 	.dwhub-lista > *,
 	.dwhub-selo[data-trocou],
@@ -4177,7 +4196,8 @@ html:has(.dwhub-fundo-escurecido) {
 
 [data-movimento="nao"]
 	:is(
-		.dwhub-entra-ao-trocar[data-trocou] > *,
+		.dwhub-entra-ao-trocar[data-trocou]
+			> :not(.dwhub-fundo-escurecido, .dwhub-aviso-flutuante-lugar, .dwhub-erro-flutuante),
 		.dwhub-tabela-linha,
 		.dwhub-lista > *,
 		.dwhub-selo[data-trocou],

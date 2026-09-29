@@ -128,86 +128,88 @@ export function Processo(props: ProcessoProps) {
 					{ id: 'RETORNOS', rotulo: 'Conformidade', contagem: contagem.retornos },
 				]}
 			/>
-			<EntraAoTrocar chave={props.abaAtiva}>
-				<Colunas
-					lateral={
-						<>
-							<Painel titulo="O que fazer agora">
-								<div className="dwhub-acoes-empilhadas">
-									{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
-										<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>
-											Registrar conformidade
-										</Botao>
-									) : null}
-									{correcaoComOCorretor(props.acoes) ? (
-										<p className="dwhub-vazio">{CONFORMIDADE_ESPERA_O_CORRETOR}</p>
-									) : null}
-									{pode(props, 'REENVIAR') ? (
-										<Botao
-											variante="secundario"
-											icone={CircleArrowRight}
-											carregando={props.ocupada === 'REENVIAR'}
-											aoClicar={() => props.aoAgir?.('REENVIAR')}
-										>
-											Corrigido: reenviar para análise
-										</Botao>
-									) : null}
-									{/* Em documentação enviada é a única ação: sem ela o painel ficava em branco. */}
-									{pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR') ? (
-										<Botao
-											variante="primario"
-											icone={CircleArrowRight}
-											carregando={props.ocupada === 'AVANCAR_ETAPA'}
-											aoClicar={() => props.aoAgir?.('AVANCAR_ETAPA')}
-										>
-											Avançar etapa
-										</Botao>
-									) : null}
-									{pode(props, 'CADASTRAR_SIMULACAO') ? (
-										<Botao variante="secundario" icone={Calculator} aoClicar={ir(props.hrefs.simulacao)}>
-											Cadastrar nova simulação
-										</Botao>
-									) : null}
-									{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
-										<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
-											Pedir correção ao corretor
-										</Botao>
-									) : null}
-									{pode(props, 'REGISTRAR_ENVIO') ? (
-										<Botao
-											variante="secundario"
-											icone={Send}
-											carregando={props.ocupada === 'REGISTRAR_ENVIO'}
-											aoClicar={() => props.aoAgir?.('REGISTRAR_ENVIO')}
-										>
-											Registrar envio externo
-										</Botao>
-									) : null}
-									{props.acoes.length === 0 ? (
-										<p className="dwhub-vazio">
-											Nada a fazer agora: o processo espera o corretor, o banco ou já terminou.
-										</p>
-									) : null}
-								</div>
-							</Painel>
-							{/* Com quem troca a aba, troca aqui mesmo: o link para `?aba=RETORNOS` na mesma rota não
-							    remonta a tela sem recarregar a página, e a aba ficava onde estava (revisão da N1). */}
-							<Painel
-								titulo="Conformidade"
-								acao={
-									props.aoTrocarAba
-										? { rotulo: 'Ver todos', aoClicar: () => props.aoTrocarAba?.('RETORNOS') }
-										: { rotulo: 'Ver todos', href: '?aba=RETORNOS' }
-								}
-							>
-								<ListaRetornos retornos={props.retornos.slice(0, 2)} />
-							</Painel>
-						</>
-					}
-				>
+			<Colunas
+				lateral={
+					<>
+						<Painel titulo="O que fazer agora">
+							<div className="dwhub-acoes-empilhadas">
+								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
+									<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>
+										Registrar conformidade
+									</Botao>
+								) : null}
+								{correcaoComOCorretor(props.acoes) ? (
+									<p className="dwhub-vazio">{CONFORMIDADE_ESPERA_O_CORRETOR}</p>
+								) : null}
+								{pode(props, 'REENVIAR') ? (
+									<Botao
+										variante="secundario"
+										icone={CircleArrowRight}
+										carregando={props.ocupada === 'REENVIAR'}
+										aoClicar={() => props.aoAgir?.('REENVIAR')}
+									>
+										Corrigido: reenviar para análise
+									</Botao>
+								) : null}
+								{/* Em documentação enviada é a única ação: sem ela o painel ficava em branco. */}
+								{pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR') ? (
+									<Botao
+										variante="primario"
+										icone={CircleArrowRight}
+										carregando={props.ocupada === 'AVANCAR_ETAPA'}
+										aoClicar={() => props.aoAgir?.('AVANCAR_ETAPA')}
+									>
+										Avançar etapa
+									</Botao>
+								) : null}
+								{pode(props, 'CADASTRAR_SIMULACAO') ? (
+									<Botao variante="secundario" icone={Calculator} aoClicar={ir(props.hrefs.simulacao)}>
+										Cadastrar nova simulação
+									</Botao>
+								) : null}
+								{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
+									<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
+										Pedir correção ao corretor
+									</Botao>
+								) : null}
+								{pode(props, 'REGISTRAR_ENVIO') ? (
+									<Botao
+										variante="secundario"
+										icone={Send}
+										carregando={props.ocupada === 'REGISTRAR_ENVIO'}
+										aoClicar={() => props.aoAgir?.('REGISTRAR_ENVIO')}
+									>
+										Registrar envio externo
+									</Botao>
+								) : null}
+								{props.acoes.length === 0 ? (
+									<p className="dwhub-vazio">
+										Nada a fazer agora: o processo espera o corretor, o banco ou já terminou.
+									</p>
+								) : null}
+							</div>
+						</Painel>
+						{/* Com quem troca a aba, troca aqui mesmo: o link para `?aba=RETORNOS` na mesma rota não
+						    remonta a tela sem recarregar a página, e a aba ficava onde estava (revisão da N1). */}
+						<Painel
+							titulo="Conformidade"
+							acao={
+								props.aoTrocarAba
+									? { rotulo: 'Ver todos', aoClicar: () => props.aoTrocarAba?.('RETORNOS') }
+									: { rotulo: 'Ver todos', href: '?aba=RETORNOS' }
+							}
+						>
+							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
+						</Painel>
+					</>
+				}
+			>
+				{/* só o conteúdo da aba entra de novo: a lateral é a mesma em toda aba, e o "Ver todos" dela,
+				    que troca de aba, não pode perder o foco numa remontagem */}
+				<EntraAoTrocar chave={props.abaAtiva}>
 					<ConteudoDaAba {...props} />
-				</Colunas>
-			</EntraAoTrocar>
+				</EntraAoTrocar>
+			</Colunas>
 		</TelaHub>
 	)
 }

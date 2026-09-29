@@ -119,8 +119,12 @@ async function deslocamentosDurante(page: Page, acao: () => Promise<void>): Prom
 		const sublinhado = new Set<number>()
 		const quadro = () => {
 			for (const el of document.querySelectorAll<HTMLElement>(seletores.join(','))) {
-				const t = getComputedStyle(el).transform
+				const estilo = getComputedStyle(el)
+				const t = estilo.transform
 				if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') w.__deslocados.push(`${el.className} ${t}`)
+				// a aba nova desliza pelo `top` (um `transform` prenderia o diálogo fixo dentro dela)
+				if (estilo.position === 'relative' && estilo.top !== '0px' && estilo.top !== 'auto')
+					w.__deslocados.push(`${el.className} top ${estilo.top}`)
 			}
 			// o sublinhado pula de uma aba para a outra: uma terceira posição, só se deslizou
 			const s = document.querySelector('.dwhub-aba-sublinhado')?.getBoundingClientRect().left
