@@ -6,6 +6,7 @@ import {
 	decimalDigitado,
 	diaMes,
 	diaRelativo,
+	diasNaEtapa,
 	dinheiro,
 	esperaDesde,
 	iniciais,
@@ -87,5 +88,17 @@ describe('hub · formatar', () => {
 		expect(dataHora(new Date('2026-08-20T17:32:00Z'))).toBe('20/08/2026 · 14:32')
 		expect(tamanhoDeArquivo(1_468_006)).toBe('1,4 MB')
 		expect(tamanhoDeArquivo(250_000)).toBe('244 KB')
+	})
+
+	/**
+	 * Achado do percurso de 29/09: "Documentos há 0 dias" no mesmo dia. Conta dias civis de
+	 * Fortaleza, não blocos de 24 h: 23 h atrás, mas ontem, já é "há 1 dia".
+	 */
+	it('dias numa etapa: "desde hoje" no mesmo dia civil, "há N dias" depois', () => {
+		expect(diasNaEtapa(antes(3 * H), agora)).toBe('desde hoje')
+		expect(diasNaEtapa(new Date('2026-09-20T23:30:00-03:00'), agora)).toBe('há 1 dia')
+		expect(diasNaEtapa(new Date('2026-09-21T00:30:00-03:00'), agora)).toBe('desde hoje')
+		expect(diasNaEtapa(antes(11 * D), agora)).toBe('há 11 dias')
+		expect(diasNaEtapa(new Date(agora.getTime() + H), agora)).toBe('desde hoje')
 	})
 })
