@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ehProducao } from '@/lib/hub/ambiente'
+import { houveNavegacaoNoHub } from '@/lib/hub/navegacao'
 import { pendenciaPorId, pendenciasEmOrdem } from '@/lib/hub/pendencias'
 import type { Perfil } from '@/lib/hub/perfil'
 import { destinoDoVoltar } from '@/lib/hub/voltar'
@@ -36,7 +37,12 @@ export function EmConstrucaoConectada({
 			idPedido={id}
 			producao={ehProducao()}
 			aoVoltar={() => {
-				const destino = destinoDoVoltar(window.history.length, document.referrer, window.location.origin)
+				const destino = destinoDoVoltar(
+					window.history.length,
+					document.referrer,
+					window.location.origin,
+					houveNavegacaoNoHub(),
+				)
 				if (destino === 'voltar') router.back()
 				else router.push(destino)
 			}}
