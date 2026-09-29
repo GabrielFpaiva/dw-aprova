@@ -54,8 +54,10 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			texto: financiamento.inconformidade.texto,
 		}
 	// A API põe `RENDA` na frente do que falta: sem ela, o card dizia "Faltam: RENDA" e o botão abria
-	// o anexo em vez do "Declarar renda" (anexo B, item 29).
-	if (leitura.documentacaoQueFalta.includes('RENDA')) return { tipo: 'DECLARAR_RENDA' }
+	// o anexo em vez do "Declarar renda" (anexo B, item 29). Só antes do contrato: a API conta o que
+	// falta em qualquer etapa, e depois dele a renda não destrava nada (nem tira o "Registrar entrega").
+	const antesDoContrato = leitura.etapa === 'INICIADA' || leitura.etapa === 'FINANCIAMENTO_EM_ANDAMENTO'
+	if (antesDoContrato && leitura.documentacaoQueFalta.includes('RENDA')) return { tipo: 'DECLARAR_RENDA' }
 	// Documento devolvido pelo correspondente no meio do financiamento: a API diz que falta, e o
 	// corretor precisa reanexar em vez de esperar (review do Codex na #109).
 	// Com a simulação já pronta, o card avisa que ela chegou (teste de 28/09).
