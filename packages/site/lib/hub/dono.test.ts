@@ -6,6 +6,7 @@ import {
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
+	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
 	pedeDestino,
 	prazoDoPedido,
@@ -168,5 +169,21 @@ describe('hub · convite da equipe (D03)', () => {
 			'Este convite não existe mais.',
 		)
 		expect(mensagemDoErroDoConvite(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})
+
+/** Anexo B, item 39: a recusa do bloqueio aparecia genérica, ou nem aparecia. */
+describe('hub · recusa do bloqueio de unidade (A10)', () => {
+	it('mudou de estado, sumiu, sem motivo e o resto', () => {
+		expect(mensagemDoErroDoBloqueio(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).toBe(
+			'A unidade mudou de estado e não está mais disponível. Atualize a página.',
+		)
+		expect(mensagemDoErroDoBloqueio(new ErroDaApi(404, 'UNIDADE_NAO_ENCONTRADA'))).toBe(
+			'Esta unidade não existe mais.',
+		)
+		expect(mensagemDoErroDoBloqueio(new ErroDaApi(422, 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO'))).toBe(
+			'Escreva o motivo do bloqueio.',
+		)
+		expect(mensagemDoErroDoBloqueio(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})
 })

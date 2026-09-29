@@ -96,6 +96,22 @@ export function mensagemDoErroDaLiberacao(erro: unknown): string {
 	}
 }
 
+/** O texto que a A10 mostra no diálogo quando a API recusa bloquear a unidade (anexo B, item 39). */
+export function mensagemDoErroDoBloqueio(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		// Só DISPONIVEL bloqueia: a unidade entrou em negociação ou foi bloqueada por outra aba.
+		case 'TRANSICAO_DE_UNIDADE_INVALIDA':
+			return 'A unidade mudou de estado e não está mais disponível. Atualize a página.'
+		case 'UNIDADE_NAO_ENCONTRADA':
+			return 'Esta unidade não existe mais.'
+		case 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO':
+			return 'Escreva o motivo do bloqueio.'
+		default:
+			return GENERICA
+	}
+}
+
 /** Os limites de `ConvidarUsuarioInputSchema` e do `EmailSchema`, na API. */
 const MAXIMO_DO_NOME = 120
 const MAXIMO_DO_EMAIL = 160

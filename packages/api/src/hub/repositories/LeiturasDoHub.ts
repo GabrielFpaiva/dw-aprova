@@ -265,7 +265,7 @@ export interface UnidadesLidas {
 		metragem: string
 		valor: string
 		estado: EstadoDeUnidade
-		/** Decidido aqui: bloqueada libera, vendida não admite nada, o resto bloqueia. */
+		/** Decidido aqui: bloqueada libera, disponível bloqueia, o resto não admite nada. */
 		acao: 'BLOQUEAR' | 'LIBERAR' | null
 	}[]
 }

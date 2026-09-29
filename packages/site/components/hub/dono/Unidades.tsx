@@ -1,4 +1,5 @@
 import { Building2, Eye, EyeOff, Pencil, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
@@ -60,6 +61,8 @@ export interface UnidadesProps {
 	aoNovaUnidade?: () => void
 	/** Com ela, o nome da unidade vira o link da edição. */
 	aoEditarUnidade?: (id: string) => void
+	/** O diálogo aberto por cima da tela (o motivo do bloqueio). */
+	sobreposicao?: ReactNode
 }
 
 /** A10 · Admin — unidades do empreendimento (E7L41C). */
@@ -190,6 +193,7 @@ export function Unidades(props: UnidadesProps) {
 					}))}
 				/>
 			</Painel>
+			{props.sobreposicao}
 		</TelaHub>
 	)
 }

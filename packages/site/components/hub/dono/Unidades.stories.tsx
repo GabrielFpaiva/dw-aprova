@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { Lock } from 'lucide-react'
+import { DialogoDeMotivo } from '../DialogoDeMotivo'
 import { Unidades } from './Unidades'
 
 const meta: Meta<typeof Unidades> = {
@@ -82,5 +84,46 @@ export const Padrao: StoryObj<typeof Unidades> = {
 				acao: null,
 			},
 		],
+	},
+}
+
+/*
+ * O pen (E7L41C) desenha "Bloquear" também nas linhas em negociação e reservada, e a story acima o
+ * segue. Desde o anexo B, item 39, a API só oferece o bloqueio à unidade disponível: a entidade
+ * recusa os outros (409). Achado contra o pen.
+ */
+
+const bloqueio = (motivo: string, erro?: string) => (
+	<DialogoDeMotivo
+		icone={Lock}
+		tom="danger"
+		titulo="Bloquear T1 · 205"
+		subtitulo="Reserva do Vale"
+		texto="A unidade sai do estoque à venda até alguém desbloqueá-la. O motivo aparece na lista de bloqueadas e na auditoria."
+		acao={{ rotulo: 'Bloquear unidade', icone: Lock }}
+		motivo={motivo}
+		erro={erro}
+	/>
+)
+
+/** Anexo B, item 39: o motivo é obrigatório, e em branco o botão não confirma. Sem nó no pen. */
+export const BloquearSemMotivo: StoryObj<typeof Unidades> = {
+	name: 'A10 · Bloquear unidade (sem motivo)',
+	args: { ...Padrao.args, sobreposicao: bloqueio('') },
+}
+
+export const BloquearComMotivo: StoryObj<typeof Unidades> = {
+	name: 'A10 · Bloquear unidade (com motivo)',
+	args: { ...Padrao.args, sobreposicao: bloqueio('Laudo de vistoria pendente') },
+}
+
+export const BloquearRecusado: StoryObj<typeof Unidades> = {
+	name: 'A10 · Bloquear unidade (recusado pela API)',
+	args: {
+		...Padrao.args,
+		sobreposicao: bloqueio(
+			'Laudo de vistoria pendente',
+			'A unidade mudou de estado e não está mais disponível. Atualize a página.',
+		),
 	},
 }

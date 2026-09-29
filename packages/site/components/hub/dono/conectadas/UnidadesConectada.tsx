@@ -1,15 +1,17 @@
 'use client'
 
-import { Plus } from 'lucide-react'
+import { Lock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
+import { mensagemDoErroDoBloqueio } from '@/lib/hub/dono'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
+import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoUnidade, Unidades } from '../Unidades'
 
@@ -49,6 +51,11 @@ export function UnidadesConectada({
 	const leitura = useLeitura<UnidadesLidas>(caminho, { manterAoTrocar: true })
 	/** Publicar, bloquear e desbloquear: uma por vez, com o anel no controle e o erro visível. */
 	const andamento = useAcao()
+	/** A unidade cujo bloqueio espera o motivo, no diálogo. */
+	const [bloqueando, setBloqueando] = useState<{ id: string; nome: string } | null>(null)
+	const [motivo, setMotivo] = useState('')
+	const [enviando, setEnviando] = useState(false)
+	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const navbar = consulta
 		? { ativa: 'imoveis' as const, iniciais, ...NAVBAR_DO_CORRETOR }
 		: { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
@@ -80,21 +87,37 @@ export function UnidadesConectada({
 		if (acao === 'HISTORICO') return pendente('historico-da-unidade')()
 		if (andamento.ocupada) return
 		if (acao === 'BLOQUEAR') {
-			// O motivo é opcional na API; o pen não desenha onde escrevê-lo (mesma lacuna da recusa).
-			// Cancelar o prompt (null) desiste; antes, bloqueava do mesmo jeito, só que sem motivo.
-			const digitado = window.prompt('Motivo do bloqueio (opcional)')
-			if (digitado === null) return
-			const motivo = digitado.trim()
-			await andamento.executar(`${id}:BLOQUEAR`, async () => {
-				await chamarApi(`/unidades/${id}/bloqueio`, { metodo: 'PATCH', corpo: motivo ? { motivo } : {} })
-				await leitura.recarregar()
-			})
+			// A `Unidade` exige o motivo (422 sem ele): o diálogo só confirma com ele escrito.
+			const u = unidades.find(x => x.id === id)
+			setMotivo('')
+			setErroDoDialogo(undefined)
+			setBloqueando({ id, nome: u ? `${u.bloco} · ${u.numero}` : 'Unidade' })
 			return
 		}
 		await andamento.executar(`${id}:LIBERAR`, async () => {
 			await chamarApi(`/unidades/${id}/liberacao`, { metodo: 'PATCH', corpo: {} })
 			await leitura.recarregar()
 		})
+	}
+
+	async function bloquear() {
+		if (!bloqueando || !motivo.trim()) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/unidades/${bloqueando.id}/bloqueio`, {
+				metodo: 'PATCH',
+				corpo: { motivo: motivo.trim() },
+			})
+			setBloqueando(null)
+			await leitura.recarregar()
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErroDoBloqueio(e))
+			// a unidade mudou por baixo: a lista relida já não oferece o bloqueio
+			leitura.recarregar()
+		} finally {
+			setEnviando(false)
+		}
 	}
 
 	return (
@@ -125,6 +148,24 @@ export function UnidadesConectada({
 					estado: u.estado,
 					acao: u.acao,
 				}))}
+				sobreposicao={
+					bloqueando ? (
+						<DialogoDeMotivo
+							icone={Lock}
+							tom="danger"
+							titulo={`Bloquear ${bloqueando.nome}`}
+							subtitulo={empreendimento.nome}
+							texto="A unidade sai do estoque à venda até alguém desbloqueá-la. O motivo aparece na lista de bloqueadas e na auditoria."
+							acao={{ rotulo: 'Bloquear unidade', icone: Lock }}
+							motivo={motivo}
+							enviando={enviando}
+							erro={erroDoDialogo}
+							aoMudarMotivo={setMotivo}
+							aoCancelar={() => setBloqueando(null)}
+							aoConfirmar={bloquear}
+						/>
+					) : null
+				}
 			/>
 			<ErroFlutuante texto={andamento.erro} />
 		</>
