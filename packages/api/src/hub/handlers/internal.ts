@@ -12,7 +12,24 @@ export const rotasInternas: RouteRegistrar = rota => {
 	// Antes de `/:id`: senão "por-cpf" seria lido como o id de um cliente.
 	rota.get('/hub/admin/clientes/por-cpf', leituras.ClientePorCpf, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
 	rota.get('/hub/admin/clientes/:id', leituras.DetalheDoCliente, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
+	// As abas do cliente (D05 e B16): o corretor lê as do cliente da carteira dele.
+	rota.get('/hub/admin/clientes/:id/interesses', leituras.InteressesDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	rota.get('/hub/admin/clientes/:id/visitas', leituras.VisitasDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	rota.get('/hub/admin/clientes/:id/historico', leituras.HistoricoDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
 	rota.get('/hub/admin/negociacoes/:id', leituras.DetalheDaNegociacao, {
+		erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 },
+	})
+	// As abas da negociação (B08): o corretor lê as da negociação dele.
+	rota.get('/hub/admin/negociacoes/:id/visitas', leituras.VisitasDaNegociacao, {
+		erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 },
+	})
+	rota.get('/hub/admin/negociacoes/:id/historico', leituras.HistoricoDaNegociacao, {
 		erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 },
 	})
 	rota.get('/hub/admin/financiamentos', leituras.FilaDeProcessos)

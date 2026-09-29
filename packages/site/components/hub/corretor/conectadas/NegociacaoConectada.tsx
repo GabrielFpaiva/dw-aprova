@@ -9,6 +9,7 @@ import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/
 import { pendente } from '@/lib/hub/pendencias'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
+import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
@@ -384,7 +385,11 @@ export function NegociacaoDoCorretorConectada({
 						: undefined
 			}
 			conteudoDaAba={
-				aba === 'DOCUMENTOS' ? (
+				aba === 'VISITAS' ? (
+					<VisitasConectada de="negociacoes" id={id} />
+				) : aba === 'HISTORICO' ? (
+					<HistoricoConectada de="negociacoes" id={id} />
+				) : aba === 'DOCUMENTOS' ? (
 					<DocumentosConectada
 						embutido
 						iniciais={iniciais}

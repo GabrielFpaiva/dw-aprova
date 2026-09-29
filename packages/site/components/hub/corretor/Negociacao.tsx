@@ -87,7 +87,7 @@ export interface NegociacaoDoCorretorProps {
 	 * falso — o `Conectada` manda o texto certo para cada uma.
 	 */
 	dicaDaEtapa?: string
-	/** O corpo das abas além de Jornada e Financiamento: hoje, o aviso de "ainda não implementado". */
+	/** O corpo das abas além de Jornada e Financiamento: Visitas e Histórico; Documentos, ainda o aviso. */
 	conteudoDaAba?: ReactNode
 	/** Dentro da aba Negociação do cliente (B16): sem moldura, cabeçalho nem abas próprias. */
 	embutido?: boolean
