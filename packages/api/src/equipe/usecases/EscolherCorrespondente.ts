@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -56,20 +57,40 @@ export class EscolherCorrespondente extends Handler<
 			throw new BaseError<ApplicationErrors>('SEM_CORRESPONDENTE_DISPONIVEL')
 		}
 
-		const ids = candidatos.map(pessoa => pessoa.id.value)
+		let ids = candidatos.map(pessoa => pessoa.id.value)
 		const carga = await this.processos.contarAbertosPorCorrespondente(ids, ctx.tx)
 
-		const menor = Math.min(...ids.map(id => carga.get(id) ?? 0))
-		const empatados = ids.filter(id => (carga.get(id) ?? 0) === menor)
+		while (ids.length > 0) {
+			const menor = Math.min(...ids.map(id => carga.get(id) ?? 0))
+			const empatados = ids.filter(id => (carga.get(id) ?? 0) === menor)
 
-		/**
-		 * Sorteio, e não o primeiro da lista: com a fila vazia todo mundo empata em zero, e
-		 * "o primeiro" seria sempre a mesma pessoa — quem tem o menor id receberia todo
-		 * processo novo até acumular um a mais que os outros.
-		 *
-		 * `randomInt` do `node:crypto` pelo mesmo motivo do código do corretor: distribuição
-		 * uniforme de verdade, sem o viés de módulo que `Math.random()` mal usado produz.
-		 */
-		return { correspondenteId: empatados[randomInt(empatados.length)] as string }
+			/**
+			 * Sorteio, e não o primeiro da lista: com a fila vazia todo mundo empata em zero, e
+			 * "o primeiro" seria sempre a mesma pessoa — quem tem o menor id receberia todo
+			 * processo novo até acumular um a mais que os outros.
+			 *
+			 * `randomInt` do `node:crypto` pelo mesmo motivo do código do corretor: distribuição
+			 * uniforme de verdade, sem o viés de módulo que `Math.random()` mal usado produz.
+			 */
+			const escolhido = empatados[randomInt(empatados.length)] as string
+			if (await this.segueNaFila(escolhido, ctx)) return { correspondenteId: escolhido }
+			ids = ids.filter(id => id !== escolhido)
+		}
+		throw new BaseError<ApplicationErrors>('SEM_CORRESPONDENTE_DISPONIVEL')
+	}
+
+	/**
+	 * Trava o escolhido para leitura (`for share`) até o fim da transação de quem chamou e reconfere,
+	 * como a `EscolherCorretor`. A saída do correspondente (`DesativarUsuario`) trava a linha dele e
+	 * passa adiante os processos que já estão gravados: sem esta trava, uma saída que terminasse entre
+	 * a escolha e a gravação deixava o processo novo com uma conta inativa, fora de toda fila (review
+	 * das telas do Dono, item 43). Com ela, a saída espera e leva o processo junto; se a saída chegou
+	 * antes, o próximo da fila atende.
+	 */
+	private async segueNaFila(id: string, ctx: ExecutionContext): Promise<boolean> {
+		const pessoa = ctx.tx
+			? await this.usuarioRepository.findByIdCompartilhado(id, ctx.tx)
+			: await this.usuarioRepository.findById(id)
+		return pessoa?.ativo === true && pessoa.disponivel && pessoa.papel === Papel.CORRESPONDENTE
 	}
 }

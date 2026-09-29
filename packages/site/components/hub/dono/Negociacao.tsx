@@ -24,10 +24,6 @@ export interface NegociacaoProps {
 }
 
 /**
- * A06 · Negociação vista pelo Dono (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
- * API recusa a ele, e "Cancelar negociação" só aparece quando `podeCancelar` (decisão 7a).
- */
-/**
  * O título do painel da unidade. "Unidade bloqueada" é o do pen, com a negociação em andamento;
  * cancelada, a unidade voltou ao estoque, e entregue, foi vendida (anexo B, P2 do N6).
  */
@@ -37,6 +33,10 @@ export function tituloDaUnidade(situacao: SituacaoNegociacao): string {
 	return 'Unidade bloqueada'
 }
 
+/**
+ * A06 · Negociação vista pelo Dono (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
+ * API recusa a ele, e "Cancelar negociação" só aparece quando `podeCancelar` (decisão 7a).
+ */
 export function Negociacao(props: NegociacaoProps) {
 	const { negociacao } = props
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
