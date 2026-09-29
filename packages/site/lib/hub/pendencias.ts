@@ -19,12 +19,6 @@ export interface Pendencia {
 }
 
 export const PENDENCIAS = {
-	'nova-simulacao-pela-lista': {
-		titulo: 'Nova simulação a partir da lista',
-		telas: ['A03', 'A07', 'C01'],
-		falta: 'Escolher o processo antes de abrir a C04: a simulação é sempre de um processo.',
-		task: null,
-	},
 	'detalhe-do-evento-de-auditoria': {
 		titulo: 'Detalhe de um evento da auditoria',
 		telas: ['A12'],

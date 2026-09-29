@@ -1,6 +1,5 @@
-import { BadgeCheck, Calculator, FolderOpen, TriangleAlert } from 'lucide-react'
+import { BadgeCheck, FolderOpen, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria } from '../etapas'
@@ -67,11 +66,6 @@ export function Financiamentos(props: FinanciamentosProps) {
 			navbar={{
 				ativa: 'financiamentos',
 				iniciais: props.iniciais,
-				acao: {
-					rotulo: 'Nova simulação',
-					icone: Calculator,
-					aoClicar: pendente('nova-simulacao-pela-lista'),
-				},
 				...props.navbarDoPapel,
 			}}
 		>

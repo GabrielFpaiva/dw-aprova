@@ -1,6 +1,5 @@
 import { Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
@@ -37,6 +36,8 @@ export interface VisaoGeralCorrespondenteProps {
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
+	/** O verde da navbar: abre o diálogo que escolhe o processo e leva à C04 (`useNovaSimulacao`). */
+	aoNovaSimulacao: () => void
 }
 
 /** C01 · Correspondente — visão geral (P4p8F). */
@@ -52,7 +53,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				acao: {
 					rotulo: 'Nova simulação',
 					icone: Calculator,
-					aoClicar: pendente('nova-simulacao-pela-lista'),
+					aoClicar: props.aoNovaSimulacao,
 				},
 			}}
 		>
