@@ -102,8 +102,13 @@ export interface NegociacaoDoCorretorProps {
 	 * falso — o `Conectada` manda o texto certo para cada uma.
 	 */
 	dicaDaEtapa?: string
-	/** O corpo das abas além de Jornada e Financiamento: Visitas e Histórico; Documentos, ainda o aviso. */
+	/** O corpo das abas além de Jornada e Financiamento: Documentos, Visitas e Histórico. */
 	conteudoDaAba?: ReactNode
+	/**
+	 * O número ao lado de Documentos e Visitas, como no pen (P8i5D); o Histórico vai sem número. Sem
+	 * ele (leitura a caminho), só o nome.
+	 */
+	contagem?: Partial<Record<AbaDaNegociacao, number>>
 	/** Dentro da aba Negociação do cliente (B16): sem moldura, cabeçalho nem abas próprias. */
 	embutido?: boolean
 	/** Embutido na aba Financiamento do cliente: só o bloco do financiamento, sem a barra da unidade. */
@@ -364,7 +369,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaNegociacao)}
-				abas={ABAS}
+				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem?.[aba.id] }))}
 			/>
 			<EntraAoTrocar chave={props.abaAtiva}>
 				{props.abaAtiva === 'JORNADA' ? (

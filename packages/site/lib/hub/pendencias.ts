@@ -70,12 +70,6 @@ export const PENDENCIAS = {
 			'Nada no site: as seis abas estão ligadas. No pen, o frame FZBr5 ainda desenha a aba em construção.',
 		task: '86e3dbq00',
 	},
-	'abas-da-negociacao': {
-		titulo: 'Abas da negociação',
-		telas: ['B08'],
-		falta: 'As contagens das abas. No pen, o frame LigPx ainda desenha a aba Documentos em construção.',
-		task: null,
-	},
 } as const satisfies Record<string, Pendencia>
 
 export type IdDaPendencia = keyof typeof PENDENCIAS

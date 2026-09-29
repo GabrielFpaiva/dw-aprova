@@ -4,9 +4,10 @@ import { AvisoFlutuante } from '../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../etapas'
-import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DialogoDeEntrega } from './DialogoDeEntrega'
+import { DocumentosDoCliente, type DocumentosDoClienteProps } from './Documentos'
+import { Padrao as DocumentosPadrao } from './Documentos.stories'
 import { NegociacaoDoCorretor } from './Negociacao'
 
 const meta: Meta<typeof NegociacaoDoCorretor> = {
@@ -24,6 +25,7 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 		etapa: rotuloNoCabecalho('FINANCIAMENTO', SITUACAO_NEGOCIACAO.FINANCIAMENTO),
 		dados: 'Reserva do Vale · T2 · 704  ·  R$ 342.000  ·  negociação iniciada em 18/08',
 		abaAtiva: 'JORNADA',
+		contagem: { DOCUMENTOS: 7, VISITAS: 2 },
 		acoes: {
 			trocar: 'ligado',
 			cancelar: 'ligado',
@@ -61,13 +63,16 @@ export const Padrao: StoryObj<typeof NegociacaoDoCorretor> = {
 	},
 }
 
-/** LigPx: a B08 com a aba Documentos ativa, em construção (spec, "Pen"). */
-export const AbaDocumentosEmConstrucao: StoryObj<typeof NegociacaoDoCorretor> = {
+/**
+ * LigPx: a B08 com a aba Documentos ativa, que é a B09 embutida (#121). O LigPx do pen ainda desenha
+ * a aba em construção: a régua reprova até a task 36 redesenhá-lo.
+ */
+export const AbaDocumentos: StoryObj<typeof NegociacaoDoCorretor> = {
 	parameters: { fidelity: { pen: 'LigPx', kind: 'screens' } },
 	args: {
 		...Padrao.args,
 		abaAtiva: 'DOCUMENTOS',
-		conteudoDaAba: <AvisoEmConstrucao id="abas-da-negociacao" />,
+		conteudoDaAba: <DocumentosDoCliente {...(DocumentosPadrao.args as DocumentosDoClienteProps)} embutido />,
 	},
 }
 
