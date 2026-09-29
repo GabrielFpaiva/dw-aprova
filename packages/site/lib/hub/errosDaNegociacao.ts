@@ -34,6 +34,8 @@ const MENSAGEM: Record<string, string> = {
 	TRANSICAO_DE_PROCESSO_INVALIDA: MUDOU_DE_ETAPA,
 	PROCESSO_NAO_ENCONTRADO: MUDOU_DE_ETAPA,
 	ENTRADA_INVALIDA: 'Escreva o motivo.',
+	/** A entrega (task 12): a negociação já saiu do contrato assinado por baixo da tela. */
+	TRANSICAO_DE_NEGOCIACAO_INVALIDA: MUDOU_DE_ETAPA,
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
@@ -41,4 +43,23 @@ const GENERICA = 'Não foi possível concluir. Tente de novo.'
 /** O texto que a tela mostra para o erro de uma ação da negociação. */
 export function mensagemDoErro(erro: unknown): string {
 	return erro instanceof ErroDaApi && erro.codigo ? (MENSAGEM[erro.codigo] ?? GENERICA) : GENERICA
+}
+
+/** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Dono. */
+const UNIDADE_NA_ENTREGA =
+	'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.'
+
+/**
+ * O texto do erro da entrega do imóvel (task 12). Os códigos da unidade são de várias ações — o
+ * cancelamento do Dono e as decisões de pedido também respondem `TRANSICAO_DE_UNIDADE_INVALIDA` —,
+ * então o texto que fala de entrega fica só aqui, e não no mapa comum. `UNIDADE_INDISPONIVEL` também:
+ * o "Escolha outra" do mapa comum pede um seletor que o diálogo da entrega não tem.
+ */
+export function mensagemDoErroDaEntrega(erro: unknown): string {
+	if (
+		erro instanceof ErroDaApi &&
+		(erro.codigo === 'TRANSICAO_DE_UNIDADE_INVALIDA' || erro.codigo === 'UNIDADE_INDISPONIVEL')
+	)
+		return UNIDADE_NA_ENTREGA
+	return mensagemDoErro(erro)
 }

@@ -65,6 +65,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
   CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
   correspondente, 29/09.*
+- **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
+  genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
+  só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
+  pedido do titular, e "PROCESSO_NA_CAIXA" seguiu na A12. *Textos P0, `leituraDaAuditoria`.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 
@@ -122,8 +126,18 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
+- **Texto de uma ação no mapa de erros de todas.** `mensagemDoErro` serve a B08, a B16 e o Dono; um
+  código que várias rotas respondem (`TRANSICAO_DE_UNIDADE_INVALIDA` vem também do cancelamento e das
+  decisões de pedido) não pode ganhar ali o texto de uma ação só, e o texto comum não pode mandar
+  usar um controle que aquela ação não tem ("Escolha outra" no diálogo da entrega). Texto de uma ação
+  fica num mapeador dela (`mensagemDoErroDaEntrega`) que cai no comum. *Entrega do imóvel da B08
+  (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
+- **Link do Hub montado fora do site.** O `rotasDoHub.test.ts` só lê `packages/site`: o link que a
+  API escreve (e-mail de notificação) escapa dele, e foi assim que `/dwhub/notificacoes` saiu 404.
+  Cruze com `app/dwhub` **e** com o `ExigePapel` da página, pelo papel de quem recebe: rota certa
+  para o papel errado cai em `/dwhub/sem-permissao`. *Textos P0, `caminhoNoHub` (`email.test.ts`).*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
