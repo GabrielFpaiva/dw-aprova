@@ -1,5 +1,6 @@
 import { devices, expect, type Locator, type Page, test } from '@playwright/test'
 import { PNG } from 'pngjs'
+import { CAPA_DA_ROTA } from '../lib/capas'
 import { conversaSobreImovel, FRASES, IMOVEIS } from '../lib/conteudo'
 
 /**
@@ -480,4 +481,85 @@ test.describe('contraste do texto da dobra sobre um quadro branco', () => {
 			expect(pior.contraste, JSON.stringify(pior)).toBeGreaterThanOrEqual(4.5)
 		})
 	}
+})
+
+/** Os `scrollY` de cada quadro por `ms`, a partir de agora. */
+async function rolagemPorQuadro(page: Page, ms: number): Promise<number[]> {
+	return page.evaluate(
+		duracao =>
+			new Promise<number[]>(resolve => {
+				const ys: number[] = []
+				const t0 = performance.now()
+				const passo = (t: number) => {
+					ys.push(Math.round(window.scrollY))
+					if (t - t0 < duracao) requestAnimationFrame(passo)
+					else resolve(ys)
+				}
+				requestAnimationFrame(passo)
+			}),
+		ms,
+	)
+}
+
+test.describe('as fotos e a rolagem das rotas internas', () => {
+	test('a foto de capa das outras rotas já está baixada antes do clique', async ({ page }) => {
+		await page.goto('/colaboradores')
+		const outras = Object.entries(CAPA_DA_ROTA).flatMap(([href, url]) =>
+			href === '/colaboradores' ? [] : [url],
+		)
+		await expect
+			.poll(() =>
+				page.evaluate(
+					urls =>
+						urls.filter(url =>
+							performance
+								.getEntriesByType('resource')
+								.some(e => e.name.endsWith(url) && (e as PerformanceResourceTiming).responseEnd > 0),
+						),
+					outras,
+				),
+			)
+			.toEqual(outras)
+	})
+
+	test('o botão de descer rola até a seção, e não pula para ela', async ({ page }) => {
+		await page.goto('/colaboradores')
+		await page.waitForLoadState('networkidle')
+		const quadros = rolagemPorQuadro(page, 1200)
+		await page.locator('.story-scroll-hint').click({ force: true })
+		const ys = await quadros
+		const alvo = ys.at(-1) ?? 0
+		expect(alvo).toBeGreaterThan(300)
+		// passou por posições intermediárias: é rolagem, não salto
+		expect(new Set(ys.filter(y => y > 0 && y < alvo)).size).toBeGreaterThan(3)
+	})
+
+	test('trocar de rota pela barra ainda volta ao topo na hora, sem rolar', async ({ page }) => {
+		await page.goto('/duvidas')
+		await page.goto('/colaboradores')
+		await page.waitForLoadState('networkidle')
+		await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
+		await page
+			.getByRole('navigation', { name: 'Seções' })
+			.getByRole('link', { name: 'Dúvidas', exact: true })
+			.click()
+		await expect(page).toHaveURL(/\/duvidas$/)
+		const ys = await rolagemPorQuadro(page, 300)
+		expect(ys.every(y => y === 0)).toBe(true)
+	})
+
+	test.describe('com movimento reduzido', () => {
+		test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+		test('o botão de descer vai direto, sem animar a rolagem', async ({ page }) => {
+			await page.goto('/colaboradores')
+			await page.waitForLoadState('networkidle')
+			const quadros = rolagemPorQuadro(page, 600)
+			await page.locator('.story-scroll-hint').click({ force: true })
+			const ys = await quadros
+			const alvo = ys.at(-1) ?? 0
+			expect(alvo).toBeGreaterThan(300)
+			expect(ys.filter(y => y > 0 && y < alvo)).toEqual([])
+		})
+	})
 })

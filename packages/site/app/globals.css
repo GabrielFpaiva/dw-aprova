@@ -776,6 +776,18 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+/*
+ * O botao de descer das rotas internas e um link #ancora: sem rolagem suave, a pagina pulava
+ * para a secao num quadro so (medido em 29/09: 0 -> 1076px de uma vez em /colaboradores).
+ * So nas paginas de historia, e nao no Hub, que rola por conta propria. A troca de rota segue
+ * indo ao topo na hora: com o `data-scroll-behavior="smooth"` do <html> (app/layout.tsx), o
+ * Next desliga a rolagem suave enquanto navega.
+ */
+@media (prefers-reduced-motion: no-preference) {
+	html:has(.story-page) {
+		scroll-behavior: smooth;
+	}
+}
 .story-scroll-hint {
 	/* sem texto ao lado, o disco e o alvo: 56px ja passa o piso de 48px do handoff.
 	   centralizado por margem, e nao por translateX, para o transform sobrar
