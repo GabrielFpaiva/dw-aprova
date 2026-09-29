@@ -81,8 +81,11 @@ test.describe('B09 · Declarar renda', () => {
 		await page.getByRole('button', { name: 'Declarar renda' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Declarar renda' })
 		await dialogo.getByLabel('Tipo de renda').selectOption('FORMAL')
-		// A máscara preenche pelos centavos: só dígitos.
-		await dialogo.getByLabel('Renda mensal (opcional)').pressSequentially('250050')
+		// A máscara digita reais (achado do percurso de 29/09: "3500" gravava R$ 35); a vírgula abre os centavos.
+		await dialogo.getByLabel('Renda mensal (opcional)').pressSequentially('3500')
+		await expect(dialogo.getByLabel('Renda mensal (opcional)')).toHaveValue('R$ 3.500')
+		await dialogo.getByLabel('Renda mensal (opcional)').fill('')
+		await dialogo.getByLabel('Renda mensal (opcional)').pressSequentially('2500,50')
 		await expect(dialogo.getByLabel('Renda mensal (opcional)')).toHaveValue('R$ 2.500,50')
 		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
 

@@ -29,6 +29,7 @@ import {
 	rotuloDaRenda,
 	type TipoRenda,
 	textoDaPrimeiraLeva,
+	valorDaRendaNoCampo,
 } from '@/lib/hub/rendaDeclarada'
 import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
@@ -275,7 +276,7 @@ export function DocumentosConectada({
 	const abrirRenda = () =>
 		setRenda({
 			tipo: declarada?.tipo ?? '',
-			valor: declarada?.valorMensalCentavos ? mascararDinheiro(String(declarada.valorMensalCentavos)) : '',
+			valor: declarada?.valorMensalCentavos ? valorDaRendaNoCampo(declarada.valorMensalCentavos) : '',
 		})
 
 	/** `PUT /clientes/:id/renda` e recarrega: a B09 conta as vagas de novo com a renda nova. */
