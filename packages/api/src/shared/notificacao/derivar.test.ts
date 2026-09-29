@@ -12,6 +12,7 @@ import {
 	notificacao,
 	preferenciaNotificacao,
 	processoCaixa,
+	retornoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
 import { emailDaNotificacao } from '@shared/notificacao/email'
@@ -345,6 +346,71 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linha?.tipo).toBe('RETORNO_DA_CAIXA')
 			expect(linha?.titulo).toBe('Em conformidade')
 			expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
+		})
+	})
+
+	/**
+	 * Anexo B, item 36: o "Corrigido" do corretor não avisava ninguém, e o processo ficava parado em
+	 * INCONFORME esperando o correspondente reenviar sem que ele soubesse.
+	 */
+	describe('correção feita pelo corretor', () => {
+		const correcao = async (processoId: string, resolvida: boolean) => {
+			const id = randomUUID()
+			await db.insert(retornoCaixa).values({
+				id,
+				processoId,
+				tipo: 'INCONFORMIDADE',
+				abrePendencia: true,
+				descricao: 'Falta o contracheque',
+				recebidoEm: new Date(),
+				registradoPor: CORRESPONDENTE_ID,
+				resolvidoEm: resolvida ? new Date() : null,
+				resolvidoPor: resolvida ? CORRETOR_ID : null,
+			})
+			return id
+		}
+		const inconforme = async () => {
+			await db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+			const processo = await semearProcesso()
+			await db.update(processoCaixa).set({ etapa: 'INCONFORME' }).where(eq(processoCaixa.id, processo))
+			return processo
+		}
+		const resolver = (processo: string, retornoId: string, ctx: ExecutionContext) =>
+			gravar('resolver_pendencia', 'processo_caixa', processo, { retornoId, etapa: 'INCONFORME' }, ctx)
+
+		it('a última correção resolvida avisa o correspondente que pode reenviar', async () => {
+			const processo = await inconforme()
+			const retorno = await correcao(processo, true)
+			await resolver(processo, retorno, corretor)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
+				[CORRESPONDENTE_ID, 'RETORNO_DA_CAIXA', 'processo_caixa', processo],
+			])
+			expect(linhas[0]?.titulo).toBe('Correção feita pelo corretor')
+			expect(linhas[0]?.descricao).toBe('Thiago Souza · pronto para reenviar à análise')
+		})
+
+		it('com outra correção ainda com o corretor, o aviso diz quantas faltam', async () => {
+			const processo = await inconforme()
+			const retorno = await correcao(processo, true)
+			await correcao(processo, false)
+			await resolver(processo, retorno, corretor)
+
+			const [linha] = await notificacoes()
+			expect(linha?.destinatarioId).toBe(CORRESPONDENTE_ID)
+			expect(linha?.descricao).toBe('Thiago Souza · ainda falta 1 correção com o corretor')
+		})
+
+		it('o correspondente que marca a correção ele mesmo não é avisado', async () => {
+			const processo = await inconforme()
+			const retorno = await correcao(processo, true)
+			await resolver(processo, retorno, correspondente)
+
+			expect(await notificacoes()).toEqual([])
 		})
 	})
 
