@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
 	dicaDoAnexar,
 	enviarAnexo,
+	erroDoArquivo,
 	mensagemDoAnexo,
 	SEM_NEGOCIACAO_PARA_ANEXAR,
 	textoDoAviso,
@@ -408,9 +409,10 @@ export function DocumentosConectada({
 			setErro(SEM_NEGOCIACAO_PARA_ANEXAR)
 			return
 		}
-		/** O limite da G05 recusa aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
-		if (arquivo.size > limiteDeArquivoMb * 1024 * 1024) {
-			setErro(`O arquivo passa do limite de ${limiteDeArquivoMb} MB.`)
+		/** Formato e limite da G05 recusam aqui, antes de subir nada: a API e o bucket recusariam do mesmo jeito. */
+		const invalido = erroDoArquivo(arquivo, limiteDeArquivoMb)
+		if (invalido) {
+			setErro(invalido)
 			return
 		}
 		setAnexando(true)

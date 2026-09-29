@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
 	dicaDoAnexar,
 	enviarAnexo,
+	erroDoArquivo,
 	mensagemDoAnexo,
 	NADA_A_ANEXAR,
 	SEM_NEGOCIACAO_PARA_ANEXAR,
@@ -127,5 +128,25 @@ describe('hub · envio do anexo e os erros dele (anexo B, item 26)', () => {
 			'Não foi possível anexar agora. Tente de novo.',
 		)
 		expect(mensagemDoAnexo(new Error('rede'))).toBe('Não foi possível anexar agora. Tente de novo.')
+	})
+
+	/**
+	 * Review da varredura do corretor: o arraste passa por cima do `accept` do campo, e um .docx solto
+	 * na área ia à API, que recusava com ENTRADA_INVALIDA e a tela dizia "Tente de novo".
+	 */
+	it('arquivo fora de PDF, JPG ou PNG é recusado na tela, antes de ir à API', () => {
+		const docx = { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 10 }
+		expect(erroDoArquivo(docx, 10)).toBe('O arquivo não foi aceito. Envie um PDF, JPG ou PNG.')
+		expect(erroDoArquivo({ type: '', size: 10 }, 10)).toBe(
+			'O arquivo não foi aceito. Envie um PDF, JPG ou PNG.',
+		)
+		for (const type of ['application/pdf', 'image/jpeg', 'image/png'])
+			expect(erroDoArquivo({ type, size: 10 }, 10)).toBeUndefined()
+	})
+
+	it('arquivo acima do limite da G05 é recusado na tela', () => {
+		expect(erroDoArquivo({ type: 'application/pdf', size: 10 * 1024 * 1024 + 1 }, 10)).toBe(
+			'O arquivo passa do limite de 10 MB.',
+		)
 	})
 })

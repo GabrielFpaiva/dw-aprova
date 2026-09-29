@@ -83,3 +83,22 @@ export function mensagemDoAnexo(erro: unknown): string {
 	}
 	return 'Não foi possível anexar agora. Tente de novo.'
 }
+
+/** Os formatos que o `IniciarAnexo` aceita (`CONTENT_TYPES_DOCUMENTO`, na API). */
+const FORMATOS_ACEITOS: ReadonlySet<string> = new Set([
+	'application/pdf',
+	'image/png',
+	'image/jpeg',
+	'image/jpg',
+])
+
+/**
+ * O que a tela recusa antes de ir à API: formato e limite da G05. O arraste passa por cima do `accept`
+ * do campo, e o formato errado voltava como `ENTRADA_INVALIDA` com "Tente de novo" (review da varredura
+ * do corretor).
+ */
+export function erroDoArquivo(arquivo: { type: string; size: number }, limiteMb: number): string | undefined {
+	if (!FORMATOS_ACEITOS.has(arquivo.type)) return MENSAGEM_DO_ANEXO.ARQUIVO_DO_DOCUMENTO_INVALIDO
+	if (arquivo.size > limiteMb * 1024 * 1024) return `O arquivo passa do limite de ${limiteMb} MB.`
+	return undefined
+}

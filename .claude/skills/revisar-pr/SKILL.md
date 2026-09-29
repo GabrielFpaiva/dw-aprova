@@ -56,6 +56,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
+- **Limite do banco só na tela.** Coluna `integer` (32 bits), `varchar(n)`: se a tela recusa acima
+  do limite, o schema zod da API recusa também, ou a chamada direta (ou a outra tela que manda o
+  mesmo campo) vira um 500 do Postgres. *Varredura do corretor, renda em `DeclararRenda` e
+  `CadastrarCliente` × `renda_valor_centavos`.*
+- **Arraste que pula o `accept`.** `onDrop` entrega qualquer arquivo; o `accept` do `<input>` só
+  filtra o seletor. Formato e tamanho se conferem no handler comum aos dois caminhos, antes da API,
+  senão o `ENTRADA_INVALIDA` volta como "Tente de novo". *Varredura do corretor, área de envio da B09.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
@@ -148,6 +155,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Varredura de 28/09.*
 
 ### 9. Teste que não prova o que diz
+
+- **Título promete mais do que o corpo testa.** "`%` e `_` são letras" com uma asserção só de `%`:
+  tirar o escape do `_` deixava o teste verde. Cada caso do título tem a sua asserção, e cada uma
+  passa pela prova do vermelho. *Varredura do corretor, busca da B04.*
 
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo

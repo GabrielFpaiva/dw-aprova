@@ -108,6 +108,8 @@ describe('hub · B04 carteira do corretor', () => {
 			await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
 
 			expect((await ler({ busca: '%' })).clientes).toHaveLength(0)
+			// `_` casaria qualquer letra: "Thiago_Souza" acharia "Thiago Souza".
+			expect((await ler({ busca: 'Thiago_Souza' })).clientes).toHaveLength(0)
 		})
 	})
 
