@@ -158,7 +158,8 @@ describe('hub · C02 processo do correspondente', () => {
 				['CONFORME', 'futuro', null],
 			])
 			expect(tela.complemento).toEqual({
-				documentos: { quantidade: 3, ultimoAnexadoPor: 'Outro Corretor' },
+				// os dois da aba: o devolvido já reenviado e o que ainda sobe não contam (task 54)
+				documentos: { quantidade: 2, ultimoAnexadoPor: 'Outro Corretor' },
 				simulacao: { parcelaEstimada: '1847.00' },
 				envio: { protocolo: '2026-0841', enviadoEm: diasAtras(11, AGORA) },
 				analise: { desdeEm: diasAtras(10, AGORA), ultimoRetornoEm: diasAtras(3, AGORA) },
@@ -474,6 +475,81 @@ describe('hub · C02 processo do correspondente', () => {
 			const tela = await ler(p.id)
 
 			expect(tela.documentos.map(d => d.id)).toEqual(vivos.map(d => d.id).reverse())
+		},
+		LENTO,
+	)
+
+	/**
+	 * Task 54: "recebeu 8, mostra 7". A etapa "Documentos recebidos" contava todo arquivo que não
+	 * estava subindo — o devolvido que já tem reenvio e o envio abandonado inclusive — enquanto a aba
+	 * Documentos conta a lista. As duas dizem o mesmo número, e o número é o da lista.
+	 */
+	it(
+		'a etapa "Documentos recebidos" conta os mesmos documentos que a aba lista',
+		async () => {
+			const { c, n, p } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const doc = (tipo: string, situacao: string, dias: number, extra: Record<string, unknown> = {}) =>
+				criarDocumento({
+					clienteId: c.id,
+					negociacaoId: n.id,
+					origem: 'WHATSAPP',
+					anexadoPor: CORRETOR_ID,
+					tipo: tipo as never,
+					situacao: situacao as never,
+					enviadoEm: diasAtras(dias, AGORA),
+					...extra,
+				})
+			// renda formal e informal: as oito vagas das duas levas, com os dois contracheques
+			await doc('RG_CPF', 'APROVADO', 9)
+			await doc('COMPROVANTE_RESIDENCIA', 'DEVOLVIDO', 9)
+			await doc('COMPROVANTE_RESIDENCIA', 'AGUARDANDO_REVISAO', 6)
+			await doc('CONTRACHEQUE', 'APROVADO', 8)
+			await doc('CONTRACHEQUE', 'ABANDONADO', 8)
+			await doc('CONTRACHEQUE', 'AGUARDANDO_REVISAO', 7)
+			await doc('FGTS', 'APROVADO', 5)
+			await doc('CERTIDAO_NASCIMENTO', 'APROVADO', 5)
+			await doc('CERTIDAO_ESTADO_CIVIL', 'AGUARDANDO_REVISAO', 4)
+			await doc('EXTRATO_BANCARIO', 'AGUARDANDO_REVISAO', 3, { anexadoPor: OUTRO_CORRETOR })
+
+			const tela = await ler(p.id)
+
+			expect(tela.documentos).toHaveLength(8)
+			expect(tela.contagem.documentos).toBe(8)
+			expect(tela.complemento.documentos).toEqual({ quantidade: 8, ultimoAnexadoPor: 'Outro Corretor' })
+		},
+		LENTO,
+	)
+
+	it(
+		'o último a anexar é o do documento mais recente da lista, não o de um envio abandonado',
+		async () => {
+			const { c, n, p } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			await criarDocumento({
+				clienteId: c.id,
+				negociacaoId: n.id,
+				tipo: 'RG_CPF',
+				situacao: 'AGUARDANDO_REVISAO',
+				anexadoPor: CORRETOR_ID,
+				enviadoEm: diasAtras(3, AGORA),
+			})
+			await criarDocumento({
+				clienteId: c.id,
+				negociacaoId: n.id,
+				tipo: 'FGTS',
+				situacao: 'ABANDONADO',
+				anexadoPor: OUTRO_CORRETOR,
+				enviadoEm: diasAtras(1, AGORA),
+			})
+
+			const tela = await ler(p.id)
+
+			expect(tela.complemento.documentos).toEqual({ quantidade: 1, ultimoAnexadoPor: 'Corretor de Teste' })
 		},
 		LENTO,
 	)
