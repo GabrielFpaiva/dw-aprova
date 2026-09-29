@@ -255,8 +255,7 @@ Vieram do anexo B. A onda de cada uma está no título.
 - **Item 15, promovido a P0:** o SWR não relê ao voltar o foco nem por intervalo (`api.ts:190`). Com
   corretor e correspondente usando ao mesmo tempo, na reunião, um não vê a ação do outro sem F5.
   `revalidateOnFocus` e `refreshInterval` de ~30 s em negociação, processo, filas e documentos.
-- **Itens 16 e 17 ficam fora:** corrigidos na PR #126 (`fix/cache-regressoes-111`). Atualize a sua
-  branch com a `main` depois da #126.
+- **Itens 16 e 17 ficam fora:** já corrigidos na `main` pela PR #126.
 - Item 18 com o A7 (uma releitura só depois da escrita).
 
 #### N6 · Telas do Dono (onda 2)
