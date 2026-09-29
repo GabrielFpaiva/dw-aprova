@@ -26,4 +26,40 @@ describe('hub · B16 cliente do corretor', () => {
 		expect(vezes(html, 'Anexar documentos')).toBe(2)
 		expect(html).not.toContain('Abrir negociação')
 	})
+
+	/** Task 17 (B14): a entrada fixa para registrar interesse fica no painel da unidade, no Resumo. */
+	describe('registrar interesse', () => {
+		const base = {
+			...(Padrao.args as ComponentProps<typeof Cliente>),
+			doCorretor: true,
+			proximoPasso: { titulo: 'Abrir a negociação', detalhe: 'Escolha a unidade.' },
+		}
+
+		it('sem unidade em vista, o painel da unidade aparece só com o botão', () => {
+			const html = renderToStaticMarkup(<Cliente {...base} unidade={null} aoRegistrarInteresse={() => {}} />)
+			expect(html).toContain('Unidade de interesse')
+			expect(vezes(html, 'Registrar interesse')).toBe(1)
+			expect(html).not.toContain('Unidade em negociação')
+		})
+
+		it('com a unidade do interesse, o botão vem abaixo dos dados, sob o título que o painel recebe', () => {
+			const html = renderToStaticMarkup(
+				<Cliente
+					{...base}
+					unidade={{ ...(base.unidade as NonNullable<typeof base.unidade>), titulo: 'Unidade de interesse' }}
+					aoRegistrarInteresse={() => {}}
+				/>,
+			)
+			expect(html).toContain('Unidade de interesse')
+			expect(html).toContain('Reserva do Vale')
+			expect(vezes(html, 'Registrar interesse')).toBe(1)
+		})
+
+		it('sem a ação (negociação viva, ou o Dono), não há botão', () => {
+			const html = renderToStaticMarkup(<Cliente {...base} />)
+			expect(html).not.toContain('Registrar interesse')
+			expect(html).toContain('Unidade em negociação')
+			expect(renderToStaticMarkup(<Cliente {...base} unidade={null} />)).not.toContain('Unidade de interesse')
+		})
+	})
 })

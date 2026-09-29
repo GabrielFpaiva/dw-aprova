@@ -5,7 +5,7 @@ import { type ReactNode, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { destinoDeAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
+import { destinoDeAbrirNegociacao, destinoDeRegistrarInteresse } from '@/lib/hub/negociacaoDoCliente'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
@@ -118,6 +118,8 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
+	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
+	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
 	/** Abre a aba Documentos com o modal de anexo aberto. */
 	const anexarDocumentos = () => {
 		setAba('DOCUMENTOS')
@@ -280,6 +282,13 @@ export function ClienteConectada({
 						}
 					: undefined
 			}
+			aoRegistrarInteresse={
+				destinoDoInteresse
+					? () => {
+							window.location.href = destinoDoInteresse
+						}
+					: undefined
+			}
 			cliente={{
 				nome: cliente.nome,
 				iniciais: iniciaisDe(cliente.nome),
@@ -308,6 +317,8 @@ export function ClienteConectada({
 			unidade={
 				unidade
 					? {
+							// Sem negociação, a unidade que a API devolve é a do interesse mais recente, ainda livre.
+							...(leitura.dados.negociacaoId ? {} : { titulo: 'Unidade de interesse' }),
 							// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
 							href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
 							dados: [

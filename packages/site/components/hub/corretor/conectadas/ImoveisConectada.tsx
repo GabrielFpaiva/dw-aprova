@@ -4,6 +4,7 @@ import { Building2 } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dinheiro } from '@/lib/hub/formatar'
+import { destinoDepoisDoInteresse } from '@/lib/hub/negociacaoDoCliente'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
 import { ImoveisDoCorretor } from '../Imoveis'
@@ -35,7 +36,7 @@ interface UnidadesLidas {
  *
  * Com `clienteId` (vindo do detalhe do cliente ou do fim do cadastro), a tela serve para escolher a
  * unidade: cada unidade disponível oferece "Registrar interesse", que registra pelo cliente da
- * carteira e leva à fila de interesses (lacuna 3, fechada em 28/09).
+ * carteira (lacuna 3, fechada em 28/09) e volta ao cliente, onde o interesse aparece (task 17).
  *
  * Com `abrir` (o "Abrir negociação" da B16), a ação vira "Abrir negociação": escolhe a unidade e
  * abre a negociação num passo (`POST /negociacoes/direta`), e leva à B08.
@@ -148,7 +149,7 @@ export function ImoveisConectada({
 				return
 			}
 		}
-		window.location.href = '/dwhub/interesses'
+		window.location.href = destinoDepoisDoInteresse(clienteId)
 	}
 
 	const { contagem } = unidades.dados

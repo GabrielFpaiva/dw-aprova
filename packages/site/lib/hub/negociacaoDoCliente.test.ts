@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import type { EtapaCliente } from '@/components/hub/etapas'
-import { destinoDeAbrirNegociacao } from './negociacaoDoCliente'
+import {
+	destinoDeAbrirNegociacao,
+	destinoDepoisDoInteresse,
+	destinoDeRegistrarInteresse,
+} from './negociacaoDoCliente'
 
 const ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
@@ -25,5 +29,32 @@ describe('destinoDeAbrirNegociacao', () => {
 		'CONTRATO_ASSINADO',
 	])('não oferece com negociação viva (%s)', etapa => {
 		expect(destinoDeAbrirNegociacao(etapa, ID)).toBeNull()
+	})
+})
+
+describe('destinoDeRegistrarInteresse', () => {
+	/** B16: o corretor registra o interesse escolhendo a unidade na B10, enquanto não há negociação. */
+	it.each<EtapaCliente>(['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'])(
+		'sem negociação viva (%s), vai à B10 escolher a unidade do interesse',
+		etapa => {
+			expect(destinoDeRegistrarInteresse(etapa, ID)).toBe(`/dwhub/imoveis?cliente=${ID}`)
+		},
+	)
+
+	it.each<EtapaCliente>([
+		'NEGOCIACAO_INICIADA',
+		'FINANCIAMENTO',
+		'INCONFORME',
+		'CONFORME',
+		'CONTRATO_ASSINADO',
+	])('não oferece com negociação viva (%s)', etapa => {
+		expect(destinoDeRegistrarInteresse(etapa, ID)).toBeNull()
+	})
+})
+
+describe('destinoDepoisDoInteresse', () => {
+	/** O interesse registrado na B10 volta ao cliente, onde ele aparece (jornada, unidade, aba). */
+	it('volta ao detalhe do cliente', () => {
+		expect(destinoDepoisDoInteresse(ID)).toBe(`/dwhub/clientes/${ID}`)
 	})
 })
