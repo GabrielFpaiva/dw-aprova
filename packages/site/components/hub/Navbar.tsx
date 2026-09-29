@@ -1,9 +1,9 @@
 'use client'
 
-import { Building2, type LucideIcon } from 'lucide-react'
+import { Building2, type LucideIcon, Menu, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import Link from 'next/link'
-import { useContext } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
@@ -72,6 +72,10 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
  * C · Navbar (b001Qn). O pen desenha a busca global (G01) e o sino da central de notificações
  * (G02) à direita; os dois saem até as telas existirem (supertask de 29/09, A6): um campo que só
  * leva ao "ainda não implementado" e uma bolinha sempre acesa não dizem nada a quem usa.
+ *
+ * Abaixo de ~900 px (o bloco "Celular e telas estreitas" no fim do `catalogo.css`) o menu e as ações
+ * não cabem na barra: saem dela e ficam atrás do botão de gaveta, que abre a navbar para baixo. O
+ * pen não desenha essa versão; no desktop o botão não aparece e a barra é a do nó.
  */
 export function Navbar({
 	ativa,
@@ -84,21 +88,62 @@ export function Navbar({
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
+	const [gavetaAberta, setGavetaAberta] = useState(false)
+	const idDaGaveta = useId()
+
+	const barra = useRef<HTMLElement>(null)
+	const botaoDaGaveta = useRef<HTMLButtonElement>(null)
+
+	useEffect(() => {
+		if (!gavetaAberta) return
+		const aoTeclar = (evento: KeyboardEvent) => {
+			if (evento.key !== 'Escape') return
+			const foco = document.activeElement
+			// O Esc de um diálogo aberto por cima é dele; com o menu do perfil aberto, o primeiro Esc
+			// fecha só o menu (o `MenuDePerfil` devolve o foco ao avatar) e o segundo, a gaveta.
+			if (foco?.closest('[aria-modal="true"]')) return
+			if (barra.current?.querySelector('.dwhub-perfil[aria-expanded="true"]')) return
+			setGavetaAberta(false)
+			// O menu e as ações somem com a gaveta: o foco que estava neles voltaria ao `body`.
+			if (foco && barra.current?.contains(foco)) botaoDaGaveta.current?.focus()
+		}
+		document.addEventListener('keydown', aoTeclar)
+		return () => document.removeEventListener('keydown', aoTeclar)
+	}, [gavetaAberta])
+
 	return (
-		<nav className="dwhub-navbar" data-slot="navbar" aria-label="Hub">
+		<nav
+			ref={barra}
+			className="dwhub-navbar"
+			data-slot="navbar"
+			aria-label="Hub"
+			data-gaveta-aberta={gavetaAberta || undefined}
+		>
 			<Link className="dwhub-navbar-marca" href="/dwhub">
 				<span className="dwhub-navbar-simbolo">
 					<Building2 size={18} />
 				</span>
 				DW HUB
 			</Link>
-			<div className="dwhub-navbar-menu">
+			<button
+				ref={botaoDaGaveta}
+				type="button"
+				className="dwhub-navbar-gaveta"
+				aria-label={gavetaAberta ? 'Fechar menu' : 'Abrir menu'}
+				aria-expanded={gavetaAberta}
+				aria-controls={`${idDaGaveta}-menu ${idDaGaveta}-acoes`}
+				onClick={() => setGavetaAberta(aberta => !aberta)}
+			>
+				{gavetaAberta ? <X size={20} /> : <Menu size={20} />}
+			</button>
+			<div className="dwhub-navbar-menu" id={`${idDaGaveta}-menu`}>
 				{menu.map(item => (
 					<Link
 						key={item.area}
 						className="dwhub-item-menu"
 						href={item.href}
 						aria-current={item.area === ativa ? 'page' : undefined}
+						onClick={() => setGavetaAberta(false)}
 					>
 						{item.area === ativa ? (
 							// O fundo do item ativo desliza de uma área para a outra ao trocar de tela.
@@ -113,7 +158,7 @@ export function Navbar({
 				))}
 			</div>
 			<div className="dwhub-navbar-espaco" />
-			<div className="dwhub-navbar-acoes">
+			<div className="dwhub-navbar-acoes" id={`${idDaGaveta}-acoes`}>
 				{acao ? (
 					<Botao
 						variante="primario"
