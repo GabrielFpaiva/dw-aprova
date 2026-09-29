@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
+import { Busca } from '../Busca'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { AREAS_DO_CORRETOR } from '../Navbar'
@@ -44,6 +45,9 @@ export interface UnidadesProps {
 	contagem: Record<'TODAS' | EstadoUnidade, number>
 	abaAtiva: 'TODAS' | EstadoUnidade
 	unidades: UnidadeNoEstoque[]
+	/** "Buscar bloco ou número" (task 20): local — as unidades de um empreendimento vêm inteiras. */
+	busca?: string
+	aoBuscar?: (texto: string) => void
 	aoTrocarAba?: (aba: 'TODAS' | EstadoUnidade) => void
 	aoAgir?: (id: string, acao: 'BLOQUEAR' | 'LIBERAR' | 'HISTORICO') => void
 	/** Publica ou oculta o empreendimento no app, conforme `empreendimento.publicado`. */
@@ -122,14 +126,23 @@ export function Unidades(props: UnidadesProps) {
 						contagem: props.contagem[estado],
 					})),
 				]}
-			></Abas>
+			>
+				<Busca
+					placeholder="Buscar bloco ou número"
+					largura={300}
+					valor={props.busca}
+					aoMudar={texto => props.aoBuscar?.(texto)}
+				/>
+			</Abas>
 			<Painel titulo="Unidades" subtitulo="Estoque individual · bloco, número, planta e valor">
 				<Tabela
 					respiro={12}
 					vazio={
-						props.abaAtiva === 'TODAS'
-							? 'Nenhuma unidade cadastrada neste empreendimento.'
-							: 'Nenhuma unidade nesta situação.'
+						props.busca?.trim()
+							? 'Nenhuma unidade com esse bloco ou número.'
+							: props.abaAtiva === 'TODAS'
+								? 'Nenhuma unidade cadastrada neste empreendimento.'
+								: 'Nenhuma unidade nesta situação.'
 					}
 					colunas={[
 						{ rotulo: 'UNIDADE', destaque: true },

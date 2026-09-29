@@ -3,6 +3,8 @@
 import { Lock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
 import { mensagemDoErroDoBloqueio } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -34,6 +36,8 @@ interface UnidadesLidas {
 	}[]
 }
 
+const ESTADOS: readonly EstadoUnidade[] = ['DISPONIVEL', 'EM_NEGOCIACAO', 'RESERVADA', 'VENDIDA', 'BLOQUEADA']
+
 /**
  * A10 ligada à API. "Histórico" ainda não tem tela; cai em pendente.
  *
@@ -48,7 +52,10 @@ export function UnidadesConectada({
 	iniciais: string
 	consulta?: boolean
 }) {
-	const [aba, setAba] = useState<'TODAS' | EstadoUnidade>('TODAS')
+	/** A aba e a busca moram na URL (`?estado=&busca=`, task 20). */
+	const { consulta: naUrl, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(naUrl, 'estado', ESTADOS) ?? 'TODAS'
+	const busca = useBuscaNaUrl(naUrl, trocar)
 	const caminho = `${caminhoDasUnidades(empreendimentoId)}${aba === 'TODAS' ? '' : `?estado=${aba}`}`
 	const leitura = useLeitura<UnidadesLidas>(caminho, { manterAoTrocar: true })
 	/** Publicar, bloquear e desbloquear: uma por vez, com o anel no controle e o erro visível. */
@@ -138,7 +145,9 @@ export function UnidadesConectada({
 				empreendimento={{ nome: empreendimento.nome, dados, publicado: empreendimento.publicado }}
 				contagem={contagem}
 				abaAtiva={aba}
-				aoTrocarAba={setAba}
+				aoTrocarAba={nova => trocar({ estado: nova === 'TODAS' ? null : nova })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
 				aoAgir={agir}
 				aoAlternarPublicacao={alternarPublicacao}
 				aoEditar={() => navegar(`/dwhub/imoveis/${empreendimentoId}/editar`)}
@@ -147,7 +156,10 @@ export function UnidadesConectada({
 				aoEditarUnidade={
 					consulta ? undefined : id => navegar(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
 				}
-				unidades={unidades.map(u => ({
+				// a busca é local: as unidades do empreendimento vêm inteiras (sem limite de linhas)
+				unidades={unidades
+					.filter(u => casaComTexto([`${u.bloco} · ${u.numero}`, `${u.bloco} ${u.numero}`], busca.texto))
+					.map(u => ({
 					id: u.id,
 					nome: `${u.bloco} · ${u.numero}`,
 					andar: `${u.andar}º`,
@@ -156,7 +168,7 @@ export function UnidadesConectada({
 					valor: dinheiro(u.valor),
 					estado: u.estado,
 					acao: u.acao,
-				}))}
+					}))}
 				sobreposicao={
 					bloqueando ? (
 						<DialogoDeMotivo

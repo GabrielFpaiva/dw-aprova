@@ -1,10 +1,20 @@
 'use client'
 
 import { useParams } from 'next/navigation'
+import { Suspense } from 'react'
 import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 import { UnidadesConectada } from '@/components/hub/dono/conectadas/UnidadesConectada'
 
+/** A aba e a busca moram na URL (`useSearchParams`): a página embrulha em `Suspense`. */
 export default function UnidadesPage() {
+	return (
+		<Suspense fallback={null}>
+			<Tela />
+		</Suspense>
+	)
+}
+
+function Tela() {
 	const { empreendimentoId } = useParams<{ empreendimentoId: string }>()
 	return (
 		<ExigePapel papeis={['DONO', 'CORRETOR']} pagina="Imóveis">
