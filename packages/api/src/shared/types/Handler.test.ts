@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { Papel } from '@shared/auth/Papel'
-import type { BaseError } from '@shared/types/BaseError'
+import { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { z } from 'zod'
+import { ZodError, z } from 'zod'
 import type { ExecutionContext } from './ExecutionContext'
 import { Handler } from './Handler'
 
@@ -94,5 +94,35 @@ describe('Handler · autorização', () => {
 		const { error } = await tryCatchAsync(() => new Restrito().execute({ valor: 123 }))
 
 		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')
+	})
+})
+
+class SaidaTorta extends Handler<typeof InputSchema, typeof OutputSchema> {
+	readonly name = 'saida_torta'
+	readonly auditoria = 'somente-leitura'
+	readonly inputSchema = InputSchema
+	readonly outputSchema = OutputSchema
+	override readonly publico = true
+
+	protected async handle(): Promise<this['output']> {
+		return { eco: 42 } as unknown as this['output']
+	}
+}
+
+describe('Handler · saída fora do schema', () => {
+	it('é erro do servidor (SAIDA_INVALIDA), e não um ZodError que a rota leria como entrada inválida', async () => {
+		const { error } = await tryCatchAsync(() => new SaidaTorta().execute({ valor: 'oi' }))
+
+		expect(error).toBeInstanceOf(BaseError)
+		expect(error).not.toBeInstanceOf(ZodError)
+		expect((error as BaseError).code).toBe('SAIDA_INVALIDA')
+		expect((error as BaseError).details).toEqual({ usecase: 'saida_torta' })
+		expect((error as Error).cause).toBeInstanceOf(ZodError)
+	})
+
+	it('a entrada inválida continua sendo ZodError', async () => {
+		const { error } = await tryCatchAsync(() => new SaidaTorta().execute({ valor: 1 }))
+
+		expect(error).toBeInstanceOf(ZodError)
 	})
 })

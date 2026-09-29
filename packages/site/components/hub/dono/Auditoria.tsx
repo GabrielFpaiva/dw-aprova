@@ -49,6 +49,7 @@ export function Auditoria(props: AuditoriaProps) {
 				<span className="dwhub-filtros-contagem">{props.contagem}</span>
 			</div>
 			<Painel titulo="Eventos" subtitulo="Nenhum registro pode ser editado ou apagado">
+				{props.eventos.length === 0 ? <p className="dwhub-vazio">Nenhum evento registrado ainda.</p> : null}
 				<ListaDeEventos eventos={props.eventos} aoVerDetalhe={id => props.aoVerDetalhe?.(id)} />
 			</Painel>
 		</TelaHub>

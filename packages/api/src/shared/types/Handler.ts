@@ -4,7 +4,7 @@ import type { AuthErrors } from '@shared/auth/AuthErrors'
 import type { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { despacharNotificacoes } from '@shared/notificacao/despacho'
-import type { infer as Infer, ZodType } from 'zod'
+import { type infer as Infer, ZodError, type ZodType } from 'zod'
 import { BaseError } from './BaseError'
 import type { ExecutionContext } from './ExecutionContext'
 import type { Transaction } from './UnitOfWork'
@@ -69,7 +69,7 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 
 	private async executarComAuditoria(parsed: Infer<TInput>, ctx: ExecutionContext): Promise<Infer<TOutput>> {
 		if (this.auditoria === 'somente-leitura') {
-			return this.outputSchema.parse(await this.handle(parsed, ctx)) as Infer<TOutput>
+			return this.validarSaida(await this.handle(parsed, ctx))
 		}
 
 		/**
@@ -90,7 +90,26 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 		if (registro.eventos === 0) {
 			throw new BaseError('AUDITORIA_NAO_REGISTRADA', { usecase: this.name })
 		}
-		return this.outputSchema.parse(result) as Infer<TOutput>
+		return this.validarSaida(result)
+	}
+
+	/**
+	 * Saída que não bate com o próprio schema é bug do servidor, e não entrada ruim de quem chamou.
+	 *
+	 * Deixar o `ZodError` subir fazia a rota responder 400 ENTRADA_INVALIDA — e, num usecase de
+	 * escrita, isso acontece **depois** do commit: a pessoa lê "confira os dados", repete e duplica
+	 * a ação. Como `SAIDA_INVALIDA`, código que nenhuma rota mapeia, vira 500 e entra no log do
+	 * `Router`, com o ZodError na `cause` dizendo qual campo saiu errado.
+	 */
+	private validarSaida(saida: unknown): Infer<TOutput> {
+		try {
+			return this.outputSchema.parse(saida) as Infer<TOutput>
+		} catch (error) {
+			if (!(error instanceof ZodError)) throw error
+			const erro = new BaseError('SAIDA_INVALIDA', { usecase: this.name })
+			erro.cause = error
+			throw erro
+		}
 	}
 
 	/**

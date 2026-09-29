@@ -29,6 +29,12 @@ export interface TabelaProps {
 	linhas: LinhaDaTabela[]
 	/** Padding vertical da linha, como está no nó: 13 (A02), 12 (A03) ou 10 (A11). */
 	respiro?: 10 | 12 | 13
+	/**
+	 * A frase de quando não há linha nenhuma ("Nenhum cliente na sua carteira ainda."). Sem ela, a
+	 * tabela vazia era só o cabeçalho, e parecia que a tela não tinha terminado de carregar (anexo B,
+	 * item 45).
+	 */
+	vazio?: string
 }
 
 /** O que já tem ação própria dentro da linha: o clique é dele, não da linha. */
@@ -73,7 +79,7 @@ function aoClicarNaLinha(href: string) {
 }
 
 /** Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). */
-export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
+export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 	const estilo = (coluna: Coluna) =>
 		coluna.largura === undefined ? { flex: 1, minWidth: 0 } : { width: coluna.largura, flexShrink: 0 }
 	return (
@@ -88,6 +94,14 @@ export function Tabela({ colunas, linhas, respiro = 13 }: TabelaProps) {
 				</tr>
 			</thead>
 			<tbody>
+				{linhas.length === 0 && vazio ? (
+					<tr>
+						{/* o `<p>`, e não a classe na célula: `.dwhub-tabela td` zera o padding da célula */}
+						<td colSpan={colunas.length}>
+							<p className="dwhub-vazio">{vazio}</p>
+						</td>
+					</tr>
+				) : null}
 				{linhas.map(linha => (
 					<tr
 						key={linha.id}

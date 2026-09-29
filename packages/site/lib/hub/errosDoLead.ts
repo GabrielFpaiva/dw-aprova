@@ -1,0 +1,32 @@
+import { ErroDaApi } from './api'
+import { mensagemDaAcao } from './falhas'
+
+/**
+ * Os textos das ações da fila de leads (B02 e B03), pelos códigos que as rotas `/leads/:id/…`
+ * mapeiam (`packages/api/src/lead/handlers/internal.ts`). Antes, só a falta de jornada tinha texto: o
+ * resto caía no "Tente de novo", inclusive o lead que já tinha mudado de situação, que falha igual.
+ */
+const MUDOU = 'Este lead mudou de situação. Atualize a página.'
+const SAIU = 'Este lead não está mais na sua fila. Atualize a página.'
+
+const DA_LIBERACAO: Record<string, string> = {
+	JORNADA_NAO_ENCONTRADA: 'Este lead está sem jornada no app. Avise o Dono antes de liberar.',
+	JORNADA_NAO_BLOQUEADA: 'A consulta deste CPF ainda não terminou. Tente de novo em alguns minutos.',
+	MOTIVO_OBRIGATORIO: 'Escreva o motivo da liberação.',
+	TRANSICAO_INVALIDA: MUDOU,
+	LEAD_NAO_ENCONTRADO: SAIU,
+}
+
+const DO_CONTATO: Record<string, string> = {
+	LIBERACAO_EXIGE_MOTIVO: 'Para liberar o lead, use "Liberar" e escreva o motivo.',
+	TRANSICAO_INVALIDA: MUDOU,
+	LEAD_NAO_ENCONTRADO: SAIU,
+}
+
+function pelo(mapa: Record<string, string>, generica: string) {
+	return (erro: unknown) =>
+		mensagemDaAcao(erro, e => (e instanceof ErroDaApi && e.codigo ? (mapa[e.codigo] ?? generica) : generica))
+}
+
+export const mensagemDaLiberacao = pelo(DA_LIBERACAO, 'Não foi possível liberar agora. Tente de novo.')
+export const mensagemDoContato = pelo(DO_CONTATO, 'Não foi possível registrar o contato. Tente de novo.')

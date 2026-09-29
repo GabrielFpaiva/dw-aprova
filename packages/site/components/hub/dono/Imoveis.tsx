@@ -108,6 +108,7 @@ export function Imoveis(props: ImoveisProps) {
 			>
 				<Tabela
 					respiro={12}
+					vazio={'Nenhum empreendimento cadastrado ainda.'}
 					colunas={[
 						{ rotulo: 'EMPREENDIMENTO', destaque: true },
 						{ rotulo: 'UNIDADES', largura: 90, alinhar: 'right' },
@@ -153,6 +154,7 @@ export function Imoveis(props: ImoveisProps) {
 				acao={SEM_LISTA_DE_UNIDADES('Gerenciar')}
 				compacto
 			>
+				{props.bloqueadas.length === 0 ? <p className="dwhub-vazio">Nenhuma unidade bloqueada.</p> : null}
 				{props.bloqueadas.map(b => (
 					<LinhaComAcao
 						key={b.id}

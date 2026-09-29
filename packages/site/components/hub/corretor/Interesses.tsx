@@ -93,6 +93,11 @@ export function Interesses(props: InteressesProps) {
 				}}
 			>
 				<div className="dwhub-lista">
+					{props.interesses.length === 0 ? (
+						<p className="dwhub-vazio">
+							{props.encerrados ? 'Nenhum interesse encerrado.' : 'Nenhum interesse recebido agora.'}
+						</p>
+					) : null}
 					{props.interesses.map(item => (
 						<div key={item.id} className="dwhub-linha-interesse">
 							<Avatar iniciais={item.iniciais} />

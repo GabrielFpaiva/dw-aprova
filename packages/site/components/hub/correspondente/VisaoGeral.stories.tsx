@@ -76,3 +76,15 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 		],
 	},
 }
+
+/** Nada esperando o correspondente: a fila diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
+export const FilaVazia: StoryObj<typeof VisaoGeral> = {
+	args: {
+		...Padrao.args,
+		total: 0,
+		esperamVoce: { valor: 0, detalhe: 'nada agora' },
+		emAnalise: { valor: 0, detalhe: 'nenhum processo' },
+		pendencias: { valor: 0, detalhe: 'nenhuma' },
+		processos: [],
+	},
+}

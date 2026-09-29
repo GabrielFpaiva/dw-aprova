@@ -105,3 +105,12 @@ export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 		},
 	},
 }
+
+/** A fila sem lead: a tabela diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
+export const Vazia: StoryObj<typeof LeadsDoCorretor> = {
+	args: {
+		...FILA,
+		leads: [],
+		contagem: Object.fromEntries(Object.keys(FILA.contagem).map(k => [k, 0])) as typeof FILA.contagem,
+	},
+}

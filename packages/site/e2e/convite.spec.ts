@@ -44,6 +44,27 @@ test.describe('Tela 04 · Convite', () => {
 		expect(chamouApi).toBe(false)
 	})
 
+	/**
+	 * A API aceita de 12 a 72 caracteres (o limite do bcrypt no Auth). Acima de 72 ela devolvia
+	 * ENTRADA_INVALIDA, e a tela dizia "pelo menos 12" a quem tinha digitado 80.
+	 */
+	test('valida senha longa demais no client, sem chamar a API', async ({ page }) => {
+		let chamouApi = false
+		await page.route('**/equipe/convites/**', async route => {
+			chamouApi = true
+			await route.abort()
+		})
+		const longa = 'a'.repeat(73)
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('Nova senha').fill(longa)
+		await page.getByLabel('Confirmar senha').fill(longa)
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(page.getByText('A senha pode ter no máximo 72 caracteres.')).toBeVisible()
+		expect(chamouApi).toBe(false)
+	})
+
 	test('valida senhas diferentes no client, sem chamar a API', async ({ page }) => {
 		let chamouApi = false
 		await page.route('**/equipe/convites/**', async route => {
