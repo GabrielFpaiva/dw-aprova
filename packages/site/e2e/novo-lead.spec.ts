@@ -100,7 +100,8 @@ async function preencher(
 	await dialogo.getByLabel('CPF').pressSequentially(campos.cpf)
 	await dialogo.getByLabel('Telefone (WhatsApp)').pressSequentially(campos.telefone)
 	if (campos.email) await dialogo.getByLabel('E-mail (opcional)').fill(campos.email)
-	if (!campos.semAutorizacao) await dialogo.getByText('O cliente autorizou a consulta de crédito', { exact: true }).click()
+	if (!campos.semAutorizacao)
+		await dialogo.getByText('O cliente autorizou a consulta de crédito', { exact: true }).click()
 	return dialogo
 }
 
