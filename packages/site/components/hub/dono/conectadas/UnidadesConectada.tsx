@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
@@ -53,7 +54,13 @@ export function UnidadesConectada({
 		? { ativa: 'imoveis' as const, iniciais, ...NAVBAR_DO_CORRETOR }
 		: { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A10}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { empreendimento, contagem, unidades } = leitura.dados
 	const dados = [

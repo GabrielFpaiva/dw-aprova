@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { CancelarNegociacao } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -52,7 +53,13 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const navbar = { ...NAVBAR_DO_DONO, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A06}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { negociacao: n, jornada, unidade: u } = leitura.dados
 

@@ -3,6 +3,7 @@
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import {
@@ -104,6 +105,7 @@ export function ImoveisConectada({
 	if (estoque.estado !== 'pronta' || unidades.estado !== 'pronta')
 		return (
 			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B10}
 				navbar={navbar}
 				erro={
 					estoque.estado === 'erro' ? estoque.erro : unidades.estado === 'erro' ? unidades.erro : undefined

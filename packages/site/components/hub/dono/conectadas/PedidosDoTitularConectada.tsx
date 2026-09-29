@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { prazoDoPedido } from '@/lib/hub/dono'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -74,7 +75,13 @@ export function PedidosDoTitularConectada({
 
 	const navbar = { iniciais, acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: aoRegistrar } }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A15}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { indicadores: i, abas, pedidos } = leitura.dados
 	const proximoTipo = () =>

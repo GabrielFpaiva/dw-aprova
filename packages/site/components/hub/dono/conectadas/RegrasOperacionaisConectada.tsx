@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type CampoDoPrazo, RegrasOperacionais, type RegrasOperacionaisProps } from '../RegrasOperacionais'
@@ -82,6 +83,7 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 	if (!lidas || !valores) {
 		return (
 			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.G05}
 				navbar={{
 					ativa: 'visao-geral',
 					iniciais,

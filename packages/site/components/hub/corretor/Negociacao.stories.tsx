@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { AvisoFlutuante } from '../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../DialogosDaNegociacao'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../etapas'
 import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DialogoDeEntrega } from './DialogoDeEntrega'
 import { NegociacaoDoCorretor } from './Negociacao'
 
@@ -331,4 +334,11 @@ export const ImovelEntregue: StoryObj<typeof NegociacaoDoCorretor> = {
 		dicaDaEtapa: 'O imóvel já foi entregue',
 		aviso: <AvisoFlutuante texto="Entrega registrada. A negociação foi concluída." aoSumir={() => {}} />,
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B08} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

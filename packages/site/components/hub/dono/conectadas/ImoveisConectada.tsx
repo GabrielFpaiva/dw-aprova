@@ -2,6 +2,7 @@
 
 import { Building2 } from 'lucide-react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -44,7 +45,13 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 		acao: { rotulo: 'Novo empreendimento', icone: Building2 },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A09}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { indicadores: i, empreendimentos, bloqueadas } = leitura.dados
 	const agora = new Date()

@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { Interesses, type InteressesProps } from './Interesses'
 
 const meta: Meta<typeof Interesses> = {
@@ -125,4 +128,11 @@ export const Cancelando: StoryObj<typeof Interesses> = {
 			texto: 'Conflito de agenda do corretor.',
 		},
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B11} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

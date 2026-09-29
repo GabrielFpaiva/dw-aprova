@@ -3,6 +3,7 @@
 import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, iniciais } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { ItemDoHistorico } from '../../Historico'
@@ -456,7 +457,13 @@ export function PedidoDoTitularConectada({
 		acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: aoRegistrar },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A16}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const d = leitura.dados
 	const p = d.pedido

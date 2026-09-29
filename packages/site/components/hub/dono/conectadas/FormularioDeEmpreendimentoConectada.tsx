@@ -20,6 +20,7 @@ import {
 	validarEmpreendimento,
 	valoresDoEmpreendimento,
 } from '@/lib/hub/cadastroDoEstoque'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EstadoDoFormulario, FormularioDeEmpreendimento } from '../FormularioDeEmpreendimento'
@@ -220,7 +221,13 @@ export function EditarEmpreendimentoConectada({
 			iniciais,
 			acao: { rotulo: 'Novo empreendimento', icone: Building2 },
 		}
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.EMPREENDIMENTO}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 	}
 	return <Formulario iniciais={iniciais} lido={lido} />
 }

@@ -10,6 +10,7 @@ import {
 	mensagemDoErroDoConvite,
 	pedeDestino,
 } from '@/lib/hub/dono'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -101,7 +102,13 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		acao: { rotulo: 'Convidar usuário', icone: UserPlus },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A11}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { indicadores: i, contagem, pessoas } = leitura.dados
 	const agora = new Date()

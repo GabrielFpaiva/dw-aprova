@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { ImoveisDoCorretor, ImoveisSemEmpreendimento } from './Imoveis'
 
 const meta: Meta<typeof ImoveisDoCorretor> = {
@@ -74,4 +77,11 @@ export const Padrao: StoryObj<typeof ImoveisDoCorretor> = {
 /** Estoque sem empreendimento: a tela diz isso em vez de ficar no esqueleto. */
 export const SemEmpreendimento: StoryObj<typeof ImoveisDoCorretor> = {
 	render: () => <ImoveisSemEmpreendimento iniciais="MS" />,
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B10} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

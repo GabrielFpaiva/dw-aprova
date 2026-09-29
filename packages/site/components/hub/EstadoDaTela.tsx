@@ -2,6 +2,7 @@
 
 import { LogOut, type LucideIcon, RotateCw } from 'lucide-react'
 import { useState } from 'react'
+import type { DesenhoDoEsqueleto, FormaDaTela } from '@/lib/hub/esqueleto'
 import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
 import { Botao } from './Botao'
 import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
@@ -10,14 +11,17 @@ import { TelaHub } from './TelaHub'
 
 /**
  * Carregando ou erro de uma tela do Hub, dentro do mesmo quadro. Carregando segue o G03: a navbar
- * fica e só o corpo vira esqueleto.
+ * fica e só o corpo vira esqueleto, com a `forma` da tela que vai chegar (`lib/hub/esqueleto.ts`:
+ * a tela passa o seu desenho de `ESQUELETO_DA_TELA`, ou só a forma).
  */
 export function EstadoDaTela({
 	navbar,
 	erro,
+	forma,
 }: {
 	navbar: Omit<NavbarProps, 'acao'> & { acao?: { rotulo: string; icone: LucideIcon } }
 	erro?: Error
+	forma?: FormaDaTela | DesenhoDoEsqueleto
 }) {
 	// Carregando e erro não agem: a ação da navbar aparece, mas desenhada desabilitada.
 	const acao = navbar.acao
@@ -30,7 +34,7 @@ export function EstadoDaTela({
 			) : (
 				<div role="status">
 					<span className="dwhub-sr">Carregando…</span>
-					<Esqueleto />
+					<Esqueleto forma={forma ?? 'painel'} />
 				</div>
 			)}
 		</TelaHub>

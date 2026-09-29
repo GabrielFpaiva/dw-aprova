@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Ban, FileDown, Pause, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import type { ComponentProps } from 'react'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { CopiaDosDados, CorrecaoDeDados, DescricaoDoPedido, RespostaEnviada } from './ColunaDoPedido'
 import {
 	ComentarPedido,
@@ -9,6 +11,7 @@ import {
 	RecusarPedido,
 	ResponderPedido,
 } from './DialogosDoPedido'
+import { NAVBAR_DO_DONO } from './navbar'
 import { PedidoDoTitular } from './PedidoDoTitular'
 
 const meta: Meta<typeof PedidoDoTitular> = {
@@ -308,4 +311,9 @@ export const CopiaExpirada: StoryObj<typeof PedidoDoTitular> = {
 			</>
 		),
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A16} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
 }

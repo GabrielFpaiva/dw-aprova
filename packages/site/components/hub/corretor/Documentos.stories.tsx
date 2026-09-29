@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { DocumentosDoCliente } from './Documentos'
 
 const meta: Meta<typeof DocumentosDoCliente> = {
@@ -154,4 +157,11 @@ export const NaVisaoDoDono: StoryObj<typeof DocumentosDoCliente> = {
 				: { ...d, acao: undefined },
 		),
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B09} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

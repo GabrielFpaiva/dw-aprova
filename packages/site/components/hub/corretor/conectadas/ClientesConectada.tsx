@@ -4,6 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
@@ -45,7 +46,13 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: aoNovoCliente },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B04}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const agora = new Date()
 	const clientes: ClienteDoCorretor[] = leitura.dados.clientes.map(c => ({

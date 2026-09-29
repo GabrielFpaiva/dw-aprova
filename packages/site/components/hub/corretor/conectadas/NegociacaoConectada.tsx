@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -279,7 +280,11 @@ export function NegociacaoDoCorretorConectada({
 		return embutido ? (
 			<EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 		) : (
-			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B08}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
 		)
 
 	const { negociacao, jornada, financiamento, pendencia } = leitura.dados

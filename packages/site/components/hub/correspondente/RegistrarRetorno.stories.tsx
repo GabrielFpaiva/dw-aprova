@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRESPONDENTE } from './conectadas/navbar'
 import { RegistrarRetorno } from './RegistrarRetorno'
 
 const meta: Meta<typeof RegistrarRetorno> = {
@@ -29,4 +32,11 @@ export const CorrecaoComOCorretor: StoryObj<typeof RegistrarRetorno> = {
 		conformidadeBloqueada:
 			'A correção pedida ao corretor ainda está em aberto: registre a conformidade depois que ele marcar "Corrigido".',
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.C05} navbar={{ ...NAVBAR_DO_CORRESPONDENTE, iniciais: 'RC' }} />
+	),
 }

@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { ITENS_DO_DONO } from '../menuDoPerfil'
+import { NAVBAR_DO_DONO } from './navbar'
 import { VisaoGeralDono } from './VisaoGeral'
 
 const meta: Meta<typeof VisaoGeralDono> = {
@@ -96,4 +99,9 @@ export const MenuDoPerfil: StoryObj<typeof VisaoGeralDono> = {
 /** A recusa da API ao liberar ou recusar um acesso, no aviso flutuante. O pen não desenha o aviso. */
 export const RecusaDaApi: StoryObj<typeof VisaoGeralDono> = {
 	args: { ...Padrao.args, erro: 'Este pedido já foi decidido.' },
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A01} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
 }

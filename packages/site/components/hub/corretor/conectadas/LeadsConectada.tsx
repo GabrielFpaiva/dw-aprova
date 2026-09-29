@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -75,7 +76,13 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			})) ?? []
 
 	if (!dados)
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B02}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const escolhido = dados.leads.find(l => l.id === liberando)
 
