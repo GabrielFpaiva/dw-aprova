@@ -10,6 +10,8 @@ import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
 import { Jornada } from '@jornada/entities'
 import { MockJornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
+import { MockLeadRepository } from '@lead/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -32,6 +34,7 @@ describe('IniciarNegociacao', () => {
 	let unidades: MockUnidadeRepository
 	let clientes: MockClienteRepository
 	let jornadas: MockJornadaRepository
+	let leads: MockLeadRepository
 	let clienteId: string
 	let unidadeId: string
 
@@ -52,7 +55,7 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas)
+	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
@@ -62,6 +65,7 @@ describe('IniciarNegociacao', () => {
 		unidades = new MockUnidadeRepository()
 		clientes = new MockClienteRepository()
 		jornadas = new MockJornadaRepository()
+		leads = new MockLeadRepository(clientes)
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
 		await clientes.save(cliente)
@@ -235,6 +239,26 @@ describe('IniciarNegociacao', () => {
 		const bloqueado = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
 		expect((bloqueado.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	/**
+	 * O "Novo lead" da B01 (task 18) cria cliente do Hub sem jornada nem consulta: sem esta trava, o lead
+	 * negociaria sem crédito consultado e sem liberação. Lead vivo espera a liberação, com motivo, como
+	 * o bloqueado do bureau; recuperado, segue.
+	 */
+	it('cliente com lead vivo é recusado até a liberação, mesmo sem jornada', async () => {
+		const interesseId = await cenario()
+		const lead = Lead.create({ clienteId })
+		await leads.save(lead)
+
+		const vivo = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
+		expect((vivo.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+
+		lead.liberar({ motivo: 'Conversamos, segue', usuarioId: CORRETOR })
+		await leads.save(lead)
+		const { id } = await usecase().execute({ interesseId }, corretor)
+		expect(id).toBeString()
 	})
 
 	it('crédito liberado, ou cliente do Hub sem jornada, inicia normalmente', async () => {

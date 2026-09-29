@@ -9,6 +9,7 @@ import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
@@ -44,6 +45,7 @@ describe('IniciarNegociacao · corrida', () => {
 				CLIENTE_REGISTRY,
 				EQUIPE_REGISTRY,
 				JORNADA_REGISTRY,
+				LEAD_REGISTRY,
 			],
 			tables: TABELAS,
 		})

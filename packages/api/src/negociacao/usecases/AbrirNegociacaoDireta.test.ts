@@ -11,6 +11,8 @@ import { MockInteresseRepository } from '@interesse/repositories'
 import { RegistrarInteresseDoCorretor } from '@interesse/usecases'
 import { Jornada } from '@jornada/entities'
 import { MockJornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
+import { MockLeadRepository } from '@lead/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -37,6 +39,7 @@ describe('AbrirNegociacaoDireta', () => {
 	let unidades: MockUnidadeRepository
 	let clientes: MockClienteRepository
 	let jornadas: MockJornadaRepository
+	let leads: MockLeadRepository
 	let visitas: MockVisitaRepository
 	let clienteId: string
 	let unidadeId: string
@@ -46,9 +49,10 @@ describe('AbrirNegociacaoDireta', () => {
 			clientes,
 			interesses,
 			jornadas,
+			leads,
 			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas),
+			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads),
 		)
 
 	beforeEach(async () => {
@@ -58,6 +62,7 @@ describe('AbrirNegociacaoDireta', () => {
 		unidades = new MockUnidadeRepository()
 		clientes = new MockClienteRepository()
 		jornadas = new MockJornadaRepository()
+		leads = new MockLeadRepository(clientes)
 		visitas = new MockVisitaRepository()
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
@@ -135,6 +140,16 @@ describe('AbrirNegociacaoDireta', () => {
 		const bloqueado = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
 		expect((bloqueado.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	/** O lead do Hub (task 18) não tem jornada: é o lead vivo que segura a negociação até a liberação. */
+	it('cliente com lead vivo é recusado antes de registrar o interesse', async () => {
+		await leads.save(Lead.create({ clienteId }))
+
+		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
+
+		expect((error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
 	})
 
 	it('crédito liberado abre normalmente', async () => {
