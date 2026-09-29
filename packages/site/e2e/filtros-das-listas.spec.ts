@@ -100,6 +100,14 @@ test.describe('B04 · Meus clientes do corretor', () => {
 		await page.getByRole('button', { name: 'Filtrar por etapa: Simulação pronta' }).click()
 		await page.getByRole('option', { name: 'Todas as etapas' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/clientes\?busca=Thiago$/)
+
+		// o "Clientes" da navbar, na própria tela, limpa a URL: o campo segue, e não devolve o texto
+		await page.getByRole('navigation').getByRole('link', { name: 'Clientes' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/clientes$/)
+		await expect(page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })).toHaveValue('')
+		await page.waitForTimeout(600)
+		await expect(page).toHaveURL(/\/dwhub\/clientes$/)
+		await expect(page.getByRole('link', { name: 'Thiago Souza' })).toBeVisible()
 	})
 })
 

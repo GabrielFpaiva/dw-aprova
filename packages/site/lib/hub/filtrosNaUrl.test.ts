@@ -10,6 +10,7 @@ import {
 	opcoesDaLeitura,
 	opcoesDePeriodo,
 	rotuloDoFiltro,
+	textoDaBusca,
 } from './filtrosNaUrl'
 
 const consulta = (texto: string) => new URLSearchParams(texto)
@@ -151,5 +152,14 @@ describe('hub · filtros na URL', () => {
 	 */
 	it('opcoesDaLeitura: sem a lista (API de antes do deploy), nenhuma opção, sem quebrar', () => {
 		expect(opcoesDaLeitura(undefined)).toEqual([])
+	})
+
+	/**
+	 * As buscas da API recusam mais de 100 letras (`busca: z.string().trim().max(100)`): um texto
+	 * colado maior ia à API, voltava 400 e a tela inteira caía no erro.
+	 */
+	it('textoDaBusca apara e corta no que a API aceita', () => {
+		expect(textoDaBusca('  Ana  ')).toBe('Ana')
+		expect(textoDaBusca(` ${'a'.repeat(150)} `)).toHaveLength(100)
 	})
 })

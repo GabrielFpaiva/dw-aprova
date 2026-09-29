@@ -31,6 +31,14 @@ export function lerId(consulta: ConsultaDaUrl, chave: string): string | null {
 	return valor !== null && UUID.test(valor) ? valor : null
 }
 
+/** O que as buscas da API aceitam (`busca: z.string().trim().max(100)`, nas leituras do Hub). */
+export const MAXIMO_DA_BUSCA = 100
+
+/** O texto que a busca manda: aparado e cortado no que a API aceita, senão ela recusa (400). */
+export function textoDaBusca(texto: string): string {
+	return texto.trim().slice(0, MAXIMO_DA_BUSCA)
+}
+
 /** O texto livre (a busca), aparado; sem a chave, vazio. */
 export function lerTexto(consulta: ConsultaDaUrl, chave: string): string {
 	return consulta.get(chave)?.trim() ?? ''
