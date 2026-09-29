@@ -27,7 +27,9 @@ async function storiesDe(page: Page, codigos: string[]): Promise<Entrada[]> {
 	const resposta = await page.request.get('/index.json')
 	const { entries } = (await resposta.json()) as { entries: Record<string, Entrada> }
 	return Object.values(entries).filter(
-		e => e.type === 'story' && codigos.some(codigo => e.title.split('/').at(-1)?.startsWith(`${codigo} `)),
+		e =>
+			e.type === 'story' &&
+			codigos.some(codigo => new RegExp(`^${codigo}[ –]`).test(e.title.split('/').at(-1) ?? '')),
 	)
 }
 
@@ -37,32 +39,50 @@ async function abrir(page: Page, id: string) {
 	await expect(page.locator('#storybook-root > *').first()).toBeAttached()
 }
 
+async function medir(page: Page, codigo: string, largura: number) {
+	await page.setViewportSize({ width: largura, height: 800 })
+	const stories = await storiesDe(page, [codigo])
+	expect(stories.length, `nenhuma story com o código ${codigo}`).toBeGreaterThan(0)
+
+	const falhas: string[] = []
+	for (const story of stories) {
+		await abrir(page, story.id)
+		const medida = await page.evaluate(() => ({
+			rolagem: document.documentElement.scrollWidth,
+			janela: window.innerWidth,
+			// a coluna principal de um detalhe ia a 0 px (item 10)
+			colunasEstreitas: [...document.querySelectorAll('.dwhub-coluna')].filter(
+				coluna => coluna.getBoundingClientRect().width < 200,
+			).length,
+		}))
+		if (medida.rolagem > medida.janela)
+			falhas.push(`${story.id}: scrollWidth ${medida.rolagem} > ${medida.janela}`)
+		if (medida.colunasEstreitas > 0)
+			falhas.push(`${story.id}: ${medida.colunasEstreitas} coluna(s) com menos de 200 px`)
+	}
+	expect(falhas).toEqual([])
+}
+
 for (const codigo of TELAS) {
 	for (const largura of LARGURAS) {
 		test(`${codigo} a ${largura} px não rola de lado e nenhuma coluna some`, async ({ page }) => {
-			await page.setViewportSize({ width: largura, height: 800 })
-			const stories = await storiesDe(page, [codigo])
-			expect(stories.length, `nenhuma story com o código ${codigo}`).toBeGreaterThan(0)
-
-			const falhas: string[] = []
-			for (const story of stories) {
-				await abrir(page, story.id)
-				const medida = await page.evaluate(() => ({
-					rolagem: document.documentElement.scrollWidth,
-					janela: window.innerWidth,
-					// a coluna principal de um detalhe ia a 0 px (item 10)
-					colunasEstreitas: [...document.querySelectorAll('.dwhub-coluna')].filter(
-						coluna => coluna.getBoundingClientRect().width < 200,
-					).length,
-				}))
-				if (medida.rolagem > medida.janela)
-					falhas.push(`${story.id}: scrollWidth ${medida.rolagem} > ${medida.janela}`)
-				if (medida.colunasEstreitas > 0)
-					falhas.push(`${story.id}: ${medida.colunasEstreitas} coluna(s) com menos de 200 px`)
-			}
-			expect(falhas).toEqual([])
+			await medir(page, codigo, largura)
 		})
 	}
+}
+
+/**
+ * Abas com busca ao lado vazavam no desktop estreito (item 69): A07 a 1280 px, B02 e D04 a 1024.
+ * A A07 a 1024 fica de fora: a navbar do administrador, com cinco áreas e a ação, não cabe ali.
+ */
+for (const [codigo, largura] of [
+	['A07', 1280],
+	['B02', 1024],
+	['D04', 1024],
+] as const) {
+	test(`${codigo} a ${largura} px: abas e busca não vazam`, async ({ page }) => {
+		await medir(page, codigo, largura)
+	})
 }
 
 /** Telas em que o teste exige ao menos um diálogo: o B05 reagendando e os diálogos da B08. */
