@@ -383,6 +383,7 @@ export class EditarUnidade extends Handler<
 			if (await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, input.id, tx))
 				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
 			const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
+			const alteracoes = alteracoesDaUnidade(atual, u)
 			try {
 				await this.repo.updateMetadata(u, tx)
 			} catch (e) {
@@ -394,12 +395,53 @@ export class EditarUnidade extends Handler<
 				entidade: 'unidade',
 				entidadeId: u.id.value,
 				clienteId: null,
-				dados: { empreendimentoId: input.empreendimentoId, bloco: input.bloco, numero: input.numero },
+				dados: {
+					empreendimentoId: input.empreendimentoId,
+					bloco: input.bloco,
+					numero: input.numero,
+					estado: u.estado,
+					alteracoes,
+				},
 			})
 			return { unidade: view(u) }
 		}
 		return ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op)
 	}
+}
+
+const CAMPOS_DA_UNIDADE = [
+	'empreendimentoId',
+	'bloco',
+	'numero',
+	'andar',
+	'planta',
+	'quartos',
+	'metragem',
+	'valor',
+] as const
+
+/**
+ * O antes e depois de cada campo que a edição mudou (anexo B, item 41). A edição continua livre em
+ * qualquer estado — corrigir o valor de uma unidade vendida é legítimo —, mas o valor anterior fica
+ * na auditoria. O valor se compara como dinheiro ("250000" e "250000.00" são o mesmo).
+ */
+function alteracoesDaUnidade(
+	antes: Unidade,
+	depois: Unidade,
+): Record<string, { de: string | number; para: string | number }> {
+	const normal = (campo: (typeof CAMPOS_DA_UNIDADE)[number], u: Unidade): string | number =>
+		campo === 'valor'
+			? Number(u.valor).toFixed(2)
+			: campo === 'empreendimentoId'
+				? u.empreendimentoId.value
+				: u[campo]
+	const alteracoes: Record<string, { de: string | number; para: string | number }> = {}
+	for (const campo of CAMPOS_DA_UNIDADE) {
+		const de = normal(campo, antes)
+		const para = normal(campo, depois)
+		if (de !== para) alteracoes[campo] = { de, para }
+	}
+	return alteracoes
 }
 
 export const ListarUnidadesInputSchema = z.object({ empreendimentoId: z.uuid() })

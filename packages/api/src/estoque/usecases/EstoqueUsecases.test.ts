@@ -145,6 +145,51 @@ describe('estoque · usecases', () => {
 		})
 	})
 
+	/**
+	 * Anexo B, item 41: mudar o valor de uma unidade vendida ou reservada não deixava rastro do valor
+	 * anterior — a auditoria só guardava bloco e número. Agora o evento leva o estado da unidade e o
+	 * antes/depois de cada campo que mudou, e só dos que mudaram.
+	 */
+	it('editar unidade vendida audita o estado e o antes e depois do que mudou', async () => {
+		const empreendimentos = new MockEmpreendimentoRepository()
+		const unidades = new MockUnidadeRepository()
+		const { id } = await new CriarEmpreendimento(empreendimentos).execute(dadosEmpreendimento, admin)
+		const unidade = {
+			empreendimentoId: id,
+			bloco: 'A',
+			numero: '101',
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: 48,
+			valor: '210000.00',
+		}
+		const { unidade: criada } = await new CriarUnidade(empreendimentos, unidades).execute(unidade, admin)
+		const u = await unidades.findById(criada.id)
+		if (!u) throw new Error('unidade não criada')
+		u.entrarEmNegociacao()
+		u.reservar()
+		u.vender()
+		await unidades.save(u)
+
+		await new EditarUnidade(unidades, empreendimentos).execute(
+			{ id: criada.id, ...unidade, valor: '250000', metragem: 48.5 },
+			admin,
+		)
+
+		const evento = eventosEmMemoria.find(e => e.acao === 'editar_unidade')
+		expect(evento?.dados).toEqual({
+			empreendimentoId: id,
+			bloco: 'A',
+			numero: '101',
+			estado: EstadoUnidade.VENDIDA,
+			alteracoes: {
+				valor: { de: '210000.00', para: '250000.00' },
+				metragem: { de: 48, para: 48.5 },
+			},
+		})
+	})
+
 	it('rejeita unidade duplicada', async () => {
 		const empreendimentos = new MockEmpreendimentoRepository()
 		const unidades = new MockUnidadeRepository()
