@@ -10,6 +10,8 @@ import { Lead } from '@lead/entities'
 import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -49,6 +51,7 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 		private readonly clienteRepository: ClienteRepository,
 		private readonly jornadaRepository: JornadaRepository,
 		private readonly consultas: ConsultaSerasaRepository,
+		private readonly negociacoes: NegociacaoRepository,
 	) {
 		super()
 	}
@@ -60,9 +63,19 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 			 * ainda não existe para ter escopo próprio. Cliente de outro corretor responde o
 			 * mesmo que cliente inexistente, como em `ObterCliente`.
 			 */
-			const cliente = await this.clienteRepository.findById(input.clienteId, transaction)
+			const cliente = await this.clienteRepository.findByIdForUpdate(input.clienteId, transaction)
 			if (!cliente || !alcanca(escopoDe(ctx.usuario!), cliente.corretorId?.value ?? null)) {
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
+			}
+
+			/**
+			 * Lead vivo trava a negociação (`exigirCreditoLiberado`); a volta também vale: cliente que já
+			 * negocia não ganha lead. A linha do cliente, travada acima, é o recurso comum dos dois
+			 * caminhos (review do Codex na #151): uma negociação iniciando ao mesmo tempo espera este
+			 * commit, ou este espera o dela e a vê aqui.
+			 */
+			if (await this.negociacoes.findAtivaDoCliente(input.clienteId, transaction)) {
+				throw new BaseError<ApplicationErrors>('CLIENTE_EM_NEGOCIACAO')
 			}
 
 			/**

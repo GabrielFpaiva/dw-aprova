@@ -5,7 +5,7 @@ import { LinhaDeLista } from '../LinhaDeLista'
 import { Painel } from '../Painel'
 import type { TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
 /** Uma linha da fila do dia, com o texto já pronto. */
 export interface ItemDaFila {
@@ -28,6 +28,8 @@ export interface VisaoGeralCorretorProps {
 	negociacoes: { valor: number; detalhe: string }
 	precisaDeVoce: { valor: number; detalhe: string }
 	fila: ItemDaFila[]
+	/** O "Novo lead" da navbar (task 18): abre o diálogo de cadastro. Sem ele, o botão fica desligado. */
+	aoNovoLead?: () => void
 }
 
 /** B01 · Corretor — visão geral (xaHtp). */
@@ -38,6 +40,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
+				acao: acaoNovoLead(props.aoNovoLead),
 			}}
 		>
 			<Cabecalho

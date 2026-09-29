@@ -1,0 +1,146 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { Usuario } from '@equipe/entities'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { UsuarioRepository } from '@equipe/repositories'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
+import type { AuthenticatedUser } from '@shared/auth'
+import { Papel } from '@shared/auth'
+import type { HonoEnv } from '@shared/http/HonoEnv'
+import { createRouter } from '@shared/http/Router'
+import { registerAll } from '@shared/types/Registry'
+import { ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR, TABELAS, truncar } from '@test/support'
+import { Hono } from 'hono'
+import { container } from 'tsyringe-neo'
+import { rotasInternas } from './index'
+
+const CPF = '52998224725'
+
+const corretor: AuthenticatedUser = { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR }
+const outroCorretor: AuthenticatedUser = { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR }
+const dono: AuthenticatedUser = { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO }
+
+/**
+ * O contrato do `POST /leads/cadastro` (o "Novo lead" da B01), com o Router e o usecase reais sobre os
+ * repositórios Mock. O 201 grava o evento de auditoria no banco local, como o `POST /clientes`.
+ */
+describe('lead · POST /leads/cadastro', () => {
+	let app: Hono<HonoEnv>
+	let usuarioAtual: AuthenticatedUser | undefined
+	let existenteId: string
+	let clientes: ClienteRepository
+	let leads: LeadRepository
+
+	beforeAll(async () => {
+		for (const registry of [
+			CLIENTE_REGISTRY,
+			EQUIPE_REGISTRY,
+			JORNADA_REGISTRY,
+			LEAD_REGISTRY,
+			CREDITO_REGISTRY,
+		])
+			registerAll(container, registry.mock)
+
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		clientes = container.resolve(ClienteRepository as any) as ClienteRepository
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		leads = container.resolve(LeadRepository as any) as LeadRepository
+		const existente = Cliente.create({ cpf: CPF, corretorId: CORRETOR_ID, origem: 'HUB' })
+		await clientes.save(existente)
+		existenteId = existente.id.value
+
+		app = new Hono<HonoEnv>()
+		app.use('*', async (c, next) => {
+			if (usuarioAtual) c.set('usuario', usuarioAtual)
+			await next()
+		})
+		rotasInternas(createRouter(app))
+	})
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+	})
+
+	afterAll(async () => {
+		container.clearInstances()
+		await truncar(TABELAS)
+	})
+
+	const cadastrar = async (quem: AuthenticatedUser, extra: Record<string, unknown> = {}) => {
+		usuarioAtual = quem
+		const resposta = await app.request('/leads/cadastro', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ nome: 'Marcos Vieira', cpf: CPF, telefone: '83998765432', ...extra }),
+		})
+		return { status: resposta.status, body: await resposta.json() }
+	}
+
+	it('201 com o cliente e o lead, na carteira de quem cadastra', async () => {
+		const resposta = await cadastrar(corretor, { cpf: '39053344705' })
+
+		expect(resposta.status).toBe(201)
+		const { clienteId, leadId } = resposta.body as { clienteId: string; leadId: string }
+		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
+		expect((await leads.findByClienteId(clienteId))?.id.value).toBe(leadId)
+	})
+
+	it('CPF da própria carteira: 409 com o id, para a tela abrir o cliente', async () => {
+		expect(await cadastrar(corretor)).toEqual({
+			status: 409,
+			body: { error: 'CLIENTE_JA_CADASTRADO', clienteId: existenteId },
+		})
+	})
+
+	it('CPF da carteira de outro corretor: 409 só com o código', async () => {
+		expect(await cadastrar(outroCorretor)).toEqual({
+			status: 409,
+			body: { error: 'CLIENTE_FORA_DA_CARTEIRA' },
+		})
+	})
+
+	it('telefone sem DDD: 400', async () => {
+		expect((await cadastrar(corretor, { cpf: '39053344705', telefone: '98765432' })).status).toBe(400)
+	})
+
+	/** Decisão de 30/09: o Dono cadastra, e o lead vai para um corretor ativo, como na B14. */
+	it('o Dono sem corretor ativo: 409 SEM_CORRETOR_ATIVO', async () => {
+		expect(await cadastrar(dono, { cpf: '15350946056' })).toEqual({
+			status: 409,
+			body: { error: 'SEM_CORRETOR_ATIVO' },
+		})
+	})
+
+	it('o Dono: 201, e o lead nasce na carteira de um corretor ativo', async () => {
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		const usuarios = container.resolve(UsuarioRepository as any) as UsuarioRepository
+		await usuarios.save(
+			Usuario.restore({
+				id: OUTRO_CORRETOR,
+				nome: 'Outro',
+				email: 'outro@dw.com',
+				papel: Papel.CORRETOR,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}),
+		)
+
+		const resposta = await cadastrar(dono, { cpf: '11144477735' })
+
+		expect(resposta.status).toBe(201)
+		const { clienteId } = resposta.body as { clienteId: string }
+		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
+	})
+
+	it('o correspondente: 403', async () => {
+		const correspondente: AuthenticatedUser = { id: 'c', email: 'c@dw.com', papel: Papel.CORRESPONDENTE }
+		expect((await cadastrar(correspondente, { cpf: '39053344705' })).status).toBe(403)
+	})
+})

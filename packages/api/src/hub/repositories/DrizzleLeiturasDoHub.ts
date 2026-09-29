@@ -297,9 +297,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			}>(sql`
 				${CARTEIRA}
 				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
-					exists (
-						select 1 from jornada j
-						where j.cliente_id = carteira.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+					(
+						exists (
+							select 1 from jornada j
+							where j.cliente_id = carteira.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+						)
+						-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
+						or exists (select 1 from lead l where l.cliente_id = carteira.id and l.estado <> 'RECUPERADO')
 					) as credito_pendente
 				from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}

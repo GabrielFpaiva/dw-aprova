@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { jornada } from '@shared/db/drizzle/schema'
+import { jornada, lead } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -171,6 +171,22 @@ describe('hub · B07 nova negociação', () => {
 			expect(opcoes[0]?.disponivel).toBe(false)
 			expect(opcoes[0]?.motivo).toBe('Crédito não liberado')
 		}
+	})
+
+	/** Task 18: o lead vivo do Hub, sem jornada, espera a liberação como o bloqueado do bureau. */
+	it('com lead vivo, nenhuma unidade é escolhível', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Lead do Hub', origem: 'HUB' })
+		await db.insert(lead).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CONTATO_REALIZADO' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes[0]?.motivo).toBe('Crédito não liberado')
 	})
 
 	/**

@@ -85,8 +85,8 @@ for (const [codigo, largura] of [
 	})
 }
 
-/** Telas em que o teste exige ao menos um diálogo: o B05 reagendando e os diálogos da B08. */
-const DIALOGO_OBRIGATORIO = new Set(['B05', 'B08'])
+/** Telas em que o teste exige ao menos um diálogo: o novo lead da B01, o B05 reagendando e os da B08. */
+const DIALOGO_OBRIGATORIO = new Set(['B01', 'B05', 'B08'])
 
 for (const codigo of TELAS_COM_DIALOGO) {
 	test(`${codigo}: o diálogo a 390×667 mostra o rodapé com os botões`, async ({ page }) => {

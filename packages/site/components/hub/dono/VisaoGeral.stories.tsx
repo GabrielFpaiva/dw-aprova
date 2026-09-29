@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { DialogoDeNovoLead } from '../corretor/DialogoDeNovoLead'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { ITENS_DO_DONO } from '../menuDoPerfil'
 import { AutorizarAcesso, RecusarAcesso } from './DecisaoDeAcesso'
@@ -138,4 +139,22 @@ export const RecusarAcessoRecusado: StoryObj<typeof VisaoGeralDono> = {
 			/>
 		),
 	},
+}
+
+/**
+ * O "Novo lead" do Dono (decisão de 30/09, task 18): o verde na navbar e o diálogo aberto. Sem nó no
+ * pen, como o da B01: fora da régua.
+ */
+export const NovoLead: StoryObj<typeof VisaoGeralDono> = {
+	args: { ...Padrao.args, aoNovoLead: () => {} },
+	render: args => (
+		<>
+			<VisaoGeralDono {...args} />
+			<DialogoDeNovoLead
+				doDono
+				valores={{ nome: 'Marcos Vieira', cpf: '529.982.247-25', telefone: '(83) 9 9876-5432', email: '' }}
+				erros={{}}
+			/>
+		</>
+	),
 }
