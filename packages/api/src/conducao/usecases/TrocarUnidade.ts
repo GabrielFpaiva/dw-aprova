@@ -82,7 +82,7 @@ export class TrocarUnidade extends Handler<
 				})
 			}
 
-			const nova = await this.unidades.findById(input.unidadeNovaId, transaction)
+			const nova = await this.unidades.findAVenda(input.unidadeNovaId, transaction)
 			if (!nova || nova.estado !== EstadoUnidade.DISPONIVEL) {
 				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: input.unidadeNovaId })
 			}

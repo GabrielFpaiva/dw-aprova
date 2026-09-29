@@ -77,6 +77,15 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 		expect((await c.unidades.findById(c.unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 	})
 
+	/** A B08 já só oferecia empreendimento publicado; pela URL passava (decisões da supertask de 29/09, item 3). */
+	it('unidade de empreendimento fora de venda é recusada, e nada se move', async () => {
+		c.unidades.ocultarEmpreendimento(CONDUCAO.EMPREENDIMENTO)
+
+		expect((await erroDe(trocar())).code).toBe('UNIDADE_INDISPONIVEL')
+		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId.value).toBe(c.unidadeAtual)
+		expect((await c.unidades.findById(c.unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
 	it('não troca pela unidade que já é da negociação', async () => {
 		expect((await erroDe(trocar(comoCorretor, c.unidadeAtual))).code).toBe('TROCA_PELA_MESMA_UNIDADE')
 	})

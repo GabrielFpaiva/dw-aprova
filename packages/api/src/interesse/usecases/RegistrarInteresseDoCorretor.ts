@@ -32,7 +32,8 @@ export const RegistrarInteresseDoCorretorOutputSchema = z.object({
  * O `Tenho interesse` feito pelo corretor, no Hub (lacuna 3 da spec, fechada em 28/09). O cliente
  * cadastrado no Hub não tem o app aberto, e sem interesse não há negociação.
  *
- * Mesmas regras do `RegistrarInteresse` do app: a unidade tem de estar no estoque, não é bloqueada,
+ * Mesmas regras do `RegistrarInteresse` do app: a unidade tem de estar no estoque e num
+ * empreendimento publicado (pré-lançamento não se negocia; decisões da supertask de 29/09, item 3), não é bloqueada,
  * e o índice parcial arbitra o interesse repetido. O que muda é quem fala pelo cliente: o corretor,
  * só na própria carteira. Cliente de outra carteira responde como inexistente.
  */
@@ -65,7 +66,7 @@ export class RegistrarInteresseDoCorretor extends Handler<
 				throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
 			}
 
-			const unidade = await this.unidades.findById(input.unidadeId, transaction)
+			const unidade = await this.unidades.findAVenda(input.unidadeId, transaction)
 			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
 				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: input.unidadeId })
 			}

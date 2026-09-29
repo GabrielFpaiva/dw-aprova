@@ -85,7 +85,7 @@ export class IniciarNegociacao extends Handler<
 
 			await exigirCreditoLiberado(this.jornadas, lido.clienteId.value, transaction)
 
-			const unidade = await this.unidades.findById(lido.unidadeId.value, transaction)
+			const unidade = await this.unidades.findAVenda(lido.unidadeId.value, transaction)
 			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
 				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
 					unidadeId: lido.unidadeId.value,

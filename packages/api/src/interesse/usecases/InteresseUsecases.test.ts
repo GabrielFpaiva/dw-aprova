@@ -284,6 +284,16 @@ describe('interesse · usecases', () => {
 			expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 		})
 
+		/** O corretor só negocia o que está à venda: pré-lançamento é o que o Dono ainda não publicou (item 3). */
+		it('unidade de empreendimento em pré-lançamento é recusada', async () => {
+			unidades.ocultarEmpreendimento(EMPREENDIMENTO)
+
+			const { error } = await tryCatchAsync(() => pelo(corretor))
+
+			expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
+			expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
+		})
+
 		it('só o corretor registra: o Dono não opera o funil', async () => {
 			const { error } = await tryCatchAsync(() => pelo(dono))
 

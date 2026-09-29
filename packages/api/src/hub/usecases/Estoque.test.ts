@@ -76,7 +76,7 @@ describe('hub · A09/A10 estoque', () => {
 			motivo: 'Laudo de vistoria pendente',
 			criadoEm: diasAtras(6, AGORA),
 		})
-		return { vale, bloqueada }
+		return { vale, serra, bloqueada }
 	}
 
 	/**
@@ -96,6 +96,27 @@ describe('hub · A09/A10 estoque', () => {
 				}),
 			),
 		).toMatchObject({ code: 'NAO_AUTORIZADO' })
+	})
+
+	/**
+	 * Pré-lançamento (não publicado) não está à venda para o corretor: a B10 listava e deixava negociar
+	 * (anexo B, item 24; decisões da supertask de 29/09, item 3). O Dono segue vendo tudo.
+	 */
+	it('B10: o corretor lê só o publicado, nos cartões e nos números; as unidades do oculto são 404', async () => {
+		const { serra } = await semear()
+
+		const tela = await estoque(corretor)
+
+		expect(tela.empreendimentos.map(e => e.nome)).toEqual(['Reserva do Vale'])
+		expect(tela.indicadores).toMatchObject({ unidades: 6, disponiveis: 2 })
+		expect(
+			await erroDe(
+				bed
+					.resolve<UnidadesDoEmpreendimento>(UnidadesDoEmpreendimento)
+					.execute({ empreendimentoId: serra.id }, corretor),
+			),
+		).toMatchObject({ code: 'EMPREENDIMENTO_NAO_ENCONTRADO' })
+		expect((await unidades({ empreendimentoId: serra.id })).unidades).toHaveLength(1)
 	})
 
 	it('A09: contagem por estado em cada empreendimento, e a situação de publicação', async () => {
