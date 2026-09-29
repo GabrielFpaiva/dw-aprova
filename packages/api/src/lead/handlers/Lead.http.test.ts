@@ -15,7 +15,14 @@ import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { registerAll } from '@shared/types/Registry'
-import { ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR, TABELAS, truncar } from '@test/support'
+import {
+	ADMIN_ID,
+	BUREAU_NAO_CONFIGURADO_REGISTRY,
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	TABELAS,
+	truncar,
+} from '@test/support'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 import { rotasInternas } from './index'
@@ -44,6 +51,7 @@ describe('lead · POST /leads/cadastro', () => {
 			JORNADA_REGISTRY,
 			LEAD_REGISTRY,
 			CREDITO_REGISTRY,
+			BUREAU_NAO_CONFIGURADO_REGISTRY,
 		])
 			registerAll(container, registry.mock)
 
@@ -77,7 +85,13 @@ describe('lead · POST /leads/cadastro', () => {
 		const resposta = await app.request('/leads/cadastro', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ nome: 'Marcos Vieira', cpf: CPF, telefone: '83998765432', ...extra }),
+			body: JSON.stringify({
+				nome: 'Marcos Vieira',
+				cpf: CPF,
+				telefone: '83998765432',
+				consentimento: true,
+				...extra,
+			}),
 		})
 		return { status: resposta.status, body: await resposta.json() }
 	}
@@ -86,7 +100,13 @@ describe('lead · POST /leads/cadastro', () => {
 		const resposta = await cadastrar(corretor, { cpf: '39053344705' })
 
 		expect(resposta.status).toBe(201)
-		const { clienteId, leadId } = resposta.body as { clienteId: string; leadId: string }
+		const { clienteId, leadId, credito } = resposta.body as {
+			clienteId: string
+			leadId: string
+			credito: null
+		}
+		// sem bureau configurado, sem análise: a liberação manual é o caminho
+		expect(credito).toBeNull()
 		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
 		expect((await leads.findByClienteId(clienteId))?.id.value).toBe(leadId)
 	})
@@ -103,6 +123,10 @@ describe('lead · POST /leads/cadastro', () => {
 			status: 409,
 			body: { error: 'CLIENTE_FORA_DA_CARTEIRA' },
 		})
+	})
+
+	it('sem a autorização da consulta: 400', async () => {
+		expect((await cadastrar(corretor, { cpf: '39053344705', consentimento: undefined })).status).toBe(400)
 	})
 
 	it('telefone sem DDD: 400', async () => {
