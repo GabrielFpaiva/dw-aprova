@@ -77,7 +77,7 @@ export function Equipe(props: EquipeProps) {
 		>
 			<Cabecalho
 				titulo="Equipe"
-				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra só quando o imóvel vai para negociação`}
+				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra quando o corretor sinaliza a documentação anexada`}
 			/>
 			<div className="dwhub-indicadores">
 				<Indicador
