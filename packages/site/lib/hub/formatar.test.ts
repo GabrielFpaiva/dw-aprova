@@ -129,3 +129,16 @@ describe('hub · formatar', () => {
 		expect(diasNaEtapa(new Date(agora.getTime() + H), agora)).toBe('desde hoje')
 	})
 })
+
+/** P2 do N4: `join(' e ')` escrevia "RG e CPF e Contracheque e Extrato". */
+describe('hub · lista por extenso', () => {
+	it('junta com vírgula e põe o "e" só antes do último', async () => {
+		const { listaPorExtenso } = await import('./formatar')
+		expect(listaPorExtenso([])).toBe('')
+		expect(listaPorExtenso(['RG e CPF'])).toBe('RG e CPF')
+		expect(listaPorExtenso(['Contracheque', 'Extrato'])).toBe('Contracheque e Extrato')
+		expect(listaPorExtenso(['Contracheque', 'Extrato', 'Comprovante de residência'])).toBe(
+			'Contracheque, Extrato e Comprovante de residência',
+		)
+	})
+})

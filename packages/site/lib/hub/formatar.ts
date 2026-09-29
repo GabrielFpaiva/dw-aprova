@@ -173,3 +173,9 @@ export function dataDigitada(texto: string): Date | null {
 		? instante
 		: null
 }
+
+/** "A", "A e B", "A, B e C": a lista numa frase, com o "e" só antes do último. */
+export function listaPorExtenso(itens: readonly string[]): string {
+	if (itens.length < 2) return itens[0] ?? ''
+	return `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`
+}

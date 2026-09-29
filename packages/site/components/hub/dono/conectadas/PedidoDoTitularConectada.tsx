@@ -3,7 +3,7 @@
 import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { data, diaMes, iniciais } from '@/lib/hub/formatar'
+import { data, diaMes, iniciais, listaPorExtenso } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { ItemDoHistorico } from '../../Historico'
 import type { TomSelo } from '../../Selo'
@@ -193,7 +193,7 @@ function quemSeraAvisado(s: DetalheLido['titular']['situacao']): string {
 		s.corretor ? `${s.corretor} (corretor)` : null,
 	].filter((p): p is string => p !== null)
 	if (pessoas.length === 0) return 'O Dono será avisado: há negociação ativa. O aviso fica no histórico.'
-	const lista = pessoas.join(' e ')
+	const lista = listaPorExtenso(pessoas)
 	return `${lista} ${pessoas.length > 1 ? 'serão avisados' : 'será avisado'}: há negociação ativa. O aviso fica no histórico.`
 }
 
@@ -314,8 +314,7 @@ function quemFoiAvisado(dados: Record<string, unknown>): string {
 	const papeis = [
 		...new Set(((dados.avisados as { papel: string }[]) ?? []).map(a => PAPEL_AVISADO[a.papel] ?? a.papel)),
 	]
-	const lista =
-		papeis.length > 1 ? `${papeis.slice(0, -1).join(', ')} e ${papeis.at(-1)}` : (papeis[0] ?? 'ninguém')
+	const lista = listaPorExtenso(papeis) || 'ninguém'
 	const frase = lista.charAt(0).toUpperCase() + lista.slice(1)
 	return `${frase} ${papeis.length > 1 ? 'avisados' : 'avisado'}`
 }
