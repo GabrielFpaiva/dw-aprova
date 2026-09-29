@@ -4,7 +4,9 @@ import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { UsuarioRepository } from '@equipe/repositories'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
@@ -107,7 +109,38 @@ describe('lead · POST /leads/cadastro', () => {
 		expect((await cadastrar(corretor, { cpf: '39053344705', telefone: '98765432' })).status).toBe(400)
 	})
 
-	it('o Dono: 403', async () => {
-		expect((await cadastrar(dono, { cpf: '39053344705' })).status).toBe(403)
+	/** Decisão de 30/09: o Dono cadastra, e o lead vai para um corretor ativo, como na B14. */
+	it('o Dono sem corretor ativo: 409 SEM_CORRETOR_ATIVO', async () => {
+		expect(await cadastrar(dono, { cpf: '15350946056' })).toEqual({
+			status: 409,
+			body: { error: 'SEM_CORRETOR_ATIVO' },
+		})
+	})
+
+	it('o Dono: 201, e o lead nasce na carteira de um corretor ativo', async () => {
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		const usuarios = container.resolve(UsuarioRepository as any) as UsuarioRepository
+		await usuarios.save(
+			Usuario.restore({
+				id: OUTRO_CORRETOR,
+				nome: 'Outro',
+				email: 'outro@dw.com',
+				papel: Papel.CORRETOR,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}),
+		)
+
+		const resposta = await cadastrar(dono, { cpf: '11144477735' })
+
+		expect(resposta.status).toBe(201)
+		const { clienteId } = resposta.body as { clienteId: string }
+		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
+	})
+
+	it('o correspondente: 403', async () => {
+		const correspondente: AuthenticatedUser = { id: 'c', email: 'c@dw.com', papel: Papel.CORRESPONDENTE }
+		expect((await cadastrar(correspondente, { cpf: '39053344705' })).status).toBe(403)
 	})
 })

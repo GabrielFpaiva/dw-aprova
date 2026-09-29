@@ -12,7 +12,7 @@ import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, lead } from '@shared/db/drizzle/schema'
+import { cliente, lead, usuario } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import {
 	ADMIN_ID,
@@ -27,6 +27,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import { ZodError } from 'zod'
 import { CadastrarLeadPeloHub } from './CadastrarLeadPeloHub'
 import { LiberarContinuacao } from './LiberarContinuacao'
@@ -161,7 +162,7 @@ describe('CadastrarLeadPeloHub', () => {
 			entidade: 'lead',
 			entidadeId: leadId,
 			clienteId,
-			dados: { estado: EstadoLead.NOVO },
+			dados: { estado: EstadoLead.NOVO, corretorId: CORRETOR_ID },
 		})
 		const gravado = JSON.stringify(eventos[0]?.dados)
 		for (const pessoal of ['52998224725', 'Marcos', '83998765432', 'exemplo.com']) {
@@ -225,13 +226,53 @@ describe('CadastrarLeadPeloHub', () => {
 		})
 	})
 
-	describe('quem cadastra', () => {
-		/** Hub sem admin: o Dono vê, não opera o funil (decisão 11), como no `AbrirLead`. */
-		it('o Dono não cadastra lead', async () => {
-			expect((await erroDe(usecase.execute(pedido(), dono))).code).toBe('NAO_AUTORIZADO')
-			expect(await db.select().from(cliente)).toHaveLength(0)
+	/**
+	 * Decisão do Gabriel (30/09): o Dono também cadastra lead, como cadastra cliente na B14 desde 28/09.
+	 * O lead vai para o corretor do `EscolherCorretor` (o de menos clientes em atendimento), e sem
+	 * corretor ativo o cadastro é recusado: o cliente não nasce sem corretor.
+	 */
+	describe('o Dono cadastra', () => {
+		it('o lead vai para o corretor com menos clientes em atendimento', async () => {
+			// o lead aberto conta como atendimento: o corretor de teste fica com um
+			await usecase.execute(pedido({ cpf: '390.533.447-05' }), corretor)
+
+			const { clienteId, leadId } = await usecase.execute(pedido(), dono)
+
+			const salvo = await clientes.findById(clienteId)
+			expect(salvo?.corretorId?.value).toBe(OUTRO_CORRETOR)
+			expect(salvo?.origem).toBe('HUB')
+			expect((await leads.findByClienteId(clienteId))?.id.value).toBe(leadId)
+			expect((await leadsDoCorretor(OUTRO_CORRETOR)).leads.map(l => l.id)).toEqual([leadId])
 		})
 
+		it('sem corretor ativo, é recusado e nada é gravado', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.papel, Papel.CORRETOR))
+
+			expect((await erroDe(usecase.execute(pedido(), dono))).code).toBe('SEM_CORRETOR_ATIVO')
+			expect(await db.select().from(cliente)).toHaveLength(0)
+			expect(await db.select().from(lead)).toHaveLength(0)
+		})
+
+		it('CPF já cadastrado em qualquer carteira leva o id: o Dono vê todos os clientes', async () => {
+			const { clienteId } = await usecase.execute(pedido(), outroCorretor)
+
+			const erro = (await erroDe(usecase.execute(pedido(), dono))) as BaseError
+
+			expect(erro.code).toBe('CLIENTE_JA_CADASTRADO')
+			expect(erro.publicDetails).toEqual({ clienteId })
+		})
+
+		it('audita o Dono como autor e o corretor que recebeu o lead', async () => {
+			const { clienteId } = await usecase.execute(pedido(), dono)
+			const corretorId = (await clientes.findById(clienteId))?.corretorId?.value
+
+			const [evento] = await eventosDe('cadastrar_lead_pelo_hub')
+			expect(evento?.autorId).toBe(ADMIN_ID)
+			expect(evento?.dados).toEqual({ estado: EstadoLead.NOVO, corretorId })
+		})
+	})
+
+	describe('quem cadastra', () => {
 		it('o correspondente não cadastra lead', async () => {
 			expect((await erroDe(usecase.execute(pedido(), correspondente))).code).toBe('NAO_AUTORIZADO')
 		})
