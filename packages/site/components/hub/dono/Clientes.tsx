@@ -1,13 +1,9 @@
-import { Users } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -40,7 +36,6 @@ export interface ClienteNaCarteira {
 
 export interface ClientesProps {
 	iniciais: string
-	filtroCorretor: string
 	/** "carteira de todos os corretores" para o administrador. */
 	escopo?: string
 	contagem: Record<AbaClientes, number>
@@ -61,23 +56,18 @@ export function Clientes(props: ClientesProps) {
 			navbar={{
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				...props.navbarDoPapel,
 			}}
 		>
 			<Cabecalho
 				titulo="Clientes"
 				subtitulo={`${props.contagem.TODOS} clientes · ${props.escopo ?? 'carteira de todos os corretores'}`}
-			>
-				<Seletor icone={Users} rotulo={props.filtroCorretor} aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaClientes)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
-				<Busca placeholder="Buscar por nome ou CPF" largura={300} />
-			</Abas>
+			></Abas>
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}

@@ -259,6 +259,27 @@ describe('hub · B08 negociação do corretor', () => {
 		expect((await ler(negociacao.id)).financiamento?.inconformidade).toBeNull()
 	})
 
+	/**
+	 * Revisão da varredura do correspondente: a conformidade passava por cima da correção aberta
+	 * antes da recusa (CORRECAO_EM_ABERTO), e esses processos seguem CONFORME com a linha aberta. A
+	 * B08 mostrava "Corrigido" no lugar de "Registrar contrato" (anexo B, item 35), como a fila do
+	 * corretor já não mostra (`listarExigenciasAbertasDoCorretor`).
+	 */
+	it('correção aberta de processo já em conformidade não aparece: o próximo passo é o contrato', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'CONFORME',
+			encerradoEm: new Date(),
+		})
+		await criarRetorno({ processoId: processo.id, registradoPor: CORRESPONDENTE_ID })
+
+		const { financiamento } = await ler(negociacao.id)
+		expect(financiamento?.etapa).toBe('CONFORME')
+		expect(financiamento?.inconformidade).toBeNull()
+	})
+
 	/** Teste em produção de 28/09: sem os documentos, o B08 leva a anexá-los em vez de só recusar. */
 	it('diz o que falta para a documentação anexada, com a regra da sinalização', async () => {
 		const { cliente, negociacao } = await negociacaoDele()
@@ -335,7 +356,8 @@ describe('hub · B08 negociação do corretor', () => {
 
 		const { pendencia } = await ler(negociacao.id)
 
-		expect(pendencia?.texto).toBe('Comprovante de residência ilegível.')
+		// Anexo B, item 4: a pendência diz qual documento, não só o motivo.
+		expect(pendencia?.texto).toBe('Comprovante de residência: Comprovante de residência ilegível.')
 		expect(pendencia?.documentoId).not.toBeNull()
 	})
 
@@ -375,7 +397,7 @@ describe('hub · B08 negociação do corretor', () => {
 
 		const { pendencia } = await ler(negociacao.id)
 
-		expect(pendencia?.texto).toBe('Foto cortada.')
+		expect(pendencia?.texto).toBe('RG e CPF: Foto cortada.')
 	})
 
 	/** Fora da negociação ativa não há onde reanexar: o devolvido do onboarding não é pendência dela. */
@@ -412,7 +434,7 @@ describe('hub · B08 negociação do corretor', () => {
 			usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
 		}
 
-		expect((await ler(ativa.id)).pendencia?.texto).toBe('Foto cortada.')
+		expect((await ler(ativa.id)).pendencia?.texto).toBe('RG e CPF: Foto cortada.')
 		expect((await ler(antiga.id, corretorAntigo)).pendencia).toBeNull()
 	})
 

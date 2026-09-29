@@ -295,6 +295,21 @@ export function erroDoCampo(erro: unknown): { campo: string; mensagem: string } 
 	return typeof campo === 'string' ? { campo, mensagem: 'O simulador não aceita este valor. Confira.' } : null
 }
 
+const NAO_SALVOU = 'Não foi possível salvar. Confira os valores e tente de novo.'
+
+/** As recusas do "Salvar" que não são de valor: o processo mudou, e conferir os valores não resolve. */
+const ERRO_AO_SALVAR: Record<string, string> = {
+	TRANSICAO_DE_PROCESSO_INVALIDA:
+		'O processo não está mais na simulação. Volte ao processo e confira a etapa.',
+	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
+}
+
+/** O texto do erro do "Salvar" da C04 que não é de um campo (`erroDoCampo`) nem `PDF_JA_USADO`. */
+export function mensagemDoErroAoSalvar(erro: unknown): string {
+	return erro instanceof ErroDaApi && erro.codigo ? (ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU) : NAO_SALVOU
+}
+
 /** Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". */
 export function mensagemDoErroDoPdf(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return 'Não foi possível ler o PDF. Tente de novo.'

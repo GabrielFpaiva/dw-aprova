@@ -12,6 +12,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 	parameters: { fidelity: { pen: 'P4p8F', kind: 'screens' } },
 	args: {
 		iniciais: 'RC',
+		aoNovaSimulacao: () => {},
 		saudacao: 'Bom dia, Rodrigo',
 		total: 23,
 		esperamVoce: { valor: 9, detalhe: '5 simulações, 4 envios' },

@@ -1,7 +1,10 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -109,6 +112,73 @@ describe('hub · B07 nova negociação', () => {
 
 		expect(opcoes[0]?.disponivel).toBe(false)
 		expect(opcoes[0]?.motivo).toBe('Em negociação com outro cliente')
+	})
+
+	it('interesse em que o cliente ainda não escolheu a unidade sai indisponível, com o motivo', async () => {
+		// Anexo B, item 2: a B07 pré-marcava um interesse em RECEBIDO e o "Confirmar bloqueio" dava 409.
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		for (const estado of ['RECEBIDO', 'CONTATO_REALIZADO', 'VISITA_AGENDADA'] as const) {
+			await criarInteresse({
+				clienteId: cliente.id,
+				unidadeId: (await unidade()).id,
+				corretorId: CORRETOR_ID,
+				estado,
+			})
+		}
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes).toHaveLength(3)
+		for (const opcao of opcoes) {
+			expect(opcao.disponivel).toBe(false)
+			expect(opcao.motivo).toBe('Cliente ainda não escolheu')
+		}
+	})
+
+	/** Anexo B, item 19: a B07 deixava confirmar, e a API passou a recusar com CREDITO_NAO_LIBERADO. */
+	it('com o crédito ainda sem resposta do bureau, ou bloqueado, nenhuma unidade é escolhível', async () => {
+		for (const estado of ['CPF_INFORMADO', 'BLOQUEADO_CORRETOR'] as const) {
+			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Cliente ${estado}` })
+			await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado })
+			await criarInteresse({
+				clienteId: cliente.id,
+				unidadeId: (await unidade()).id,
+				corretorId: CORRETOR_ID,
+				estado: 'UNIDADE_ESCOLHIDA',
+			})
+
+			const { opcoes } = await ler(cliente.id)
+
+			expect(opcoes[0]?.disponivel).toBe(false)
+			expect(opcoes[0]?.motivo).toBe('Crédito não liberado')
+		}
+	})
+
+	/**
+	 * Review da #133: o bloqueio permanente da unidade fala antes do crédito. Com o crédito pendente,
+	 * a unidade vendida ou em negociação de outro cliente saía como "Crédito não liberado", e o
+	 * corretor esperaria uma liberação que não a destravaria.
+	 */
+	it('com o crédito pendente, a unidade vendida ou em outra negociação diz o motivo dela', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CPF_INFORMADO' })
+		const vendida = await unidade({ estado: 'VENDIDA' })
+		const disputada = await unidade()
+		for (const u of [vendida, disputada])
+			await criarInteresse({
+				clienteId: cliente.id,
+				unidadeId: u.id,
+				corretorId: CORRETOR_ID,
+				estado: 'UNIDADE_ESCOLHIDA',
+			})
+		const outro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Chegou antes' })
+		await criarNegociacao({ clienteId: outro.id, unidadeId: disputada.id, corretorId: OUTRO_CORRETOR })
+
+		const { opcoes } = await ler(cliente.id)
+		const motivoDe = (unidadeId: string) => opcoes.find(o => o.unidadeId === unidadeId)?.motivo
+
+		expect(motivoDe(vendida.id)).toBe('Vendida')
+		expect(motivoDe(disputada.id)).toBe('Em negociação com outro cliente')
 	})
 
 	it('interesse encerrado não é opção', async () => {

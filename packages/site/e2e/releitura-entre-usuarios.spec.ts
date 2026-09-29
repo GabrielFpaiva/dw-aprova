@@ -238,14 +238,53 @@ function negociacaoDoCorretor() {
 }
 
 /**
+ * Conta quantas vezes a barra do topo entrou na página. Um `toHaveCount(0)` num instante não pega a
+ * barra que acende e apaga entre duas olhadas; o observador vê cada entrada.
+ */
+async function contarBarrasDoTopo(
+	page: Page,
+): Promise<{ zerar: () => Promise<void>; total: () => Promise<number> }> {
+	await page.addInitScript(() => {
+		const janela = window as unknown as { barrasDoTopo: number }
+		janela.barrasDoTopo = 0
+		const ehBarra = (no: Node) =>
+			no instanceof Element &&
+			(no.matches('[role="progressbar"][aria-label="Atualizando"]') ||
+				no.querySelector('[role="progressbar"][aria-label="Atualizando"]') !== null)
+		new MutationObserver(mudancas => {
+			for (const mudanca of mudancas)
+				for (const no of mudanca.addedNodes) if (ehBarra(no)) janela.barrasDoTopo++
+		}).observe(document, { childList: true, subtree: true })
+	})
+	return {
+		zerar: () =>
+			page.evaluate(() => {
+				;(window as unknown as { barrasDoTopo: number }).barrasDoTopo = 0
+			}),
+		total: () => page.evaluate(() => (window as unknown as { barrasDoTopo: number }).barrasDoTopo),
+	}
+}
+
+/**
  * Na B16 do corretor, a aba Negociação monta a mesma leitura duas vezes: o próximo passo do cliente e
  * o painel da negociação. Cada uma com o seu intervalo fazia dois GETs a cada volta e dois a cada foco.
+ * E a barra do topo fica apagada para as duas: a marca de "relendo sozinha" era de quem disparou a
+ * releitura, e a outra montagem acendia a barra a cada volta e a cada foco (#127).
  */
-test('a mesma leitura viva montada duas vezes relê uma vez só', async ({ page }) => {
+test('a mesma leitura viva montada duas vezes relê uma vez só, sem acender a barra do topo', async ({
+	page,
+}) => {
 	servir(page, /\/equipe\/me$/, () => ({ id: 'corretor-e2e', nome: 'Paula Reis', papel: 'CORRETOR' }))
 	await page.route(/\/hub\/corretor\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
 	servir(page, new RegExp(`/hub/admin/clientes/${CLIENTE}$`), clienteDoCorretor)
-	const leituras = servir(page, new RegExp(`/hub/corretor/negociacoes/${NEGOCIACAO}$`), negociacaoDoCorretor)
+	const demora = { ms: 0 }
+	const leituras = servir(
+		page,
+		new RegExp(`/hub/corretor/negociacoes/${NEGOCIACAO}$`),
+		negociacaoDoCorretor,
+		demora,
+	)
+	const barras = await contarBarrasDoTopo(page)
 
 	await entrar(page)
 	await page.goto(`/dwhub/clientes/${CLIENTE}`)
@@ -254,6 +293,9 @@ test('a mesma leitura viva montada duas vezes relê uma vez só', async ({ page 
 	await page.getByRole('button', { name: 'Ver negociação' }).click()
 	await expect(page.getByRole('region', { name: 'Etapa comercial' })).toBeVisible()
 	const antes = leituras.total
+	// daqui em diante só relê sozinha, e a API demora um pouco: tempo de a barra aparecer, se acender
+	demora.ms = 150
+	await barras.zerar()
 
 	// duas voltas do intervalo: uma releitura por volta, não uma por quem montou a leitura
 	for (const volta of [1, 2]) {
@@ -270,4 +312,5 @@ test('a mesma leitura viva montada duas vezes relê uma vez só', async ({ page 
 	await sairEVoltarAAba(page)
 	await page.waitForTimeout(1_000)
 	expect(leituras.total - antes).toBe(3)
+	expect(await barras.total()).toBe(0)
 })

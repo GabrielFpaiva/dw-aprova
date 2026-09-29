@@ -19,29 +19,10 @@ export interface Pendencia {
 }
 
 export const PENDENCIAS = {
-	'nova-simulacao-pela-lista': {
-		titulo: 'Nova simulação a partir da lista',
-		telas: ['A03', 'A07', 'C01'],
-		falta: 'Escolher o processo antes de abrir a C04: a simulação é sempre de um processo.',
-		task: null,
-	},
 	'detalhe-do-evento-de-auditoria': {
 		titulo: 'Detalhe de um evento da auditoria',
 		telas: ['A12'],
 		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
-		task: null,
-	},
-	'nova-acao-sem-definicao': {
-		titulo: 'Nova ação',
-		telas: ['G04', 'G05', 'B16', 'A03'],
-		falta: 'O pen desenhou o botão e ninguém definiu o que ele faz.',
-		task: null,
-		talvezRemover: true,
-	},
-	'cadastrar-lead': {
-		titulo: 'Cadastrar lead',
-		telas: ['B01'],
-		falta: 'Criar lead pelo Hub; hoje ele só nasce na B14 ("Abrir um lead").',
 		task: null,
 	},
 	'registrar-contato-pela-navbar': {
@@ -58,52 +39,10 @@ export const PENDENCIAS = {
 		task: null,
 		talvezRemover: true,
 	},
-	'iniciar-negociacao-pelo-estoque': {
-		titulo: 'Iniciar negociação a partir do estoque',
-		telas: ['B10'],
-		falta: 'Escolher o cliente antes: a B07 exige ?cliente=.',
-		task: null,
-	},
-	'registrar-entrega-do-imovel': {
-		titulo: 'Registrar a entrega do imóvel',
-		telas: ['B08'],
-		falta: 'A confirmação da entrega (desenho e diálogo). A API está pronta: PATCH /negociacoes/:id/etapa.',
-		task: null,
-	},
 	'historico-de-documentos': {
 		titulo: 'Histórico de documentos',
 		telas: ['B09'],
 		falta: 'O histórico de envios e revisões dos documentos do cliente.',
-		task: null,
-	},
-	'central-de-notificacoes': {
-		titulo: 'Central de notificações',
-		telas: ['todas'],
-		falta: 'A tela G02, que o sino abre.',
-		task: '86e3dbq6d',
-	},
-	'busca-global': {
-		titulo: 'Busca global',
-		telas: ['todas'],
-		falta: 'A tela G01: resultados agrupados por cliente, CPF e unidade.',
-		task: null,
-	},
-	'busca-nas-listas': {
-		titulo: 'Busca nas listas',
-		telas: ['D04', 'A03', 'D03', 'A07', 'A10'],
-		falta: 'Filtrar a lista pelo texto digitado.',
-		task: '86e3dbq8w',
-	},
-	'filtros-das-listas': {
-		titulo: 'Filtros das listas',
-		telas: ['D04', 'A03', 'A12', 'D03', 'A07', 'A09', 'C01', 'B01', 'B04', 'B02', 'B05'],
-		falta: 'O menu de opções do filtro e o recorte na API.',
-		task: '86e3dbq8w',
-	},
-	'historico-do-processo': {
-		titulo: 'Histórico do processo',
-		telas: ['C02'],
-		falta: 'A aba "Histórico" do processo de financiamento.',
 		task: null,
 	},
 	'redistribuir-carteira-pela-linha': {

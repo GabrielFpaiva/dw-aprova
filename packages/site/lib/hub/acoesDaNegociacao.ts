@@ -19,7 +19,8 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  *
  * "Documentação anexada" antes do contrato e sem processo; "Cliente aceitou a simulação" com o
  * processo em `SIMULACAO`; "Registrar contrato assinado" com o processo em conformidade
- * (`CONFORME`), a etapa final.
+ * (`CONFORME`), a etapa final. "Registrar entrega" com o contrato assinado (task 12 do backlog):
+ * é o único passo comercial que sobrou (`PATCH /negociacoes/:id/etapa`).
  */
 /**
  * O painel do financiamento sem processo vivo. Registrar o contrato encerra o processo e a leitura
@@ -43,6 +44,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	sinalizarDocumentacao: EstadoDoBotao
 	aceitarSimulacao: boolean
 	registrarContrato: boolean
+	registrarEntrega: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
 	return {
@@ -52,5 +54,6 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		sinalizarDocumentacao: antes && leitura.financiamento === null ? 'ligado' : 'oculto',
 		aceitarSimulacao: leitura.financiamento?.etapa === 'SIMULACAO',
 		registrarContrato: antes && leitura.financiamento?.etapa === 'CONFORME',
+		registrarEntrega: leitura.etapa === 'CONTRATO_ASSINADO',
 	}
 }

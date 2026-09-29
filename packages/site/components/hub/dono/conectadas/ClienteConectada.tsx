@@ -1,6 +1,15 @@
 'use client'
 
-import { CircleCheck, FileSignature, Handshake, Paperclip, Send, Wrench } from 'lucide-react'
+import {
+	CircleCheck,
+	FileSignature,
+	Handshake,
+	KeyRound,
+	Paperclip,
+	Send,
+	Wallet,
+	Wrench,
+} from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
@@ -35,6 +44,8 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
+		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre. */
+		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: {
@@ -92,6 +103,10 @@ export function ClienteConectada({
 	 * que atendeu. Um contador reabriria o modal toda vez que a aba remontasse.
 	 */
 	const [pedirAnexo, setPedirAnexo] = useState(false)
+	/** O "Declarar renda" do próximo passo: a aba Documentos abre com o diálogo de renda. */
+	const [pedirRenda, setPedirRenda] = useState(false)
+	/** O "Registrar entrega" do próximo passo pediu o diálogo da entrega, que mora na aba Negociação. */
+	const [pedirEntrega, setPedirEntrega] = useState(false)
 	const [agindo, setAgindo] = useState(false)
 	const agindoAgora = useRef(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
@@ -127,7 +142,7 @@ export function ClienteConectada({
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
-	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
+	const destino = destinoDeAbrirNegociacao(cliente.etapa, id, cliente.creditoPendente)
 	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
 	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
 	/** Abre a aba Documentos com o modal de anexo aberto. */
@@ -158,7 +173,9 @@ export function ClienteConectada({
 			case 'ABRIR_NEGOCIACAO':
 				return com({
 					titulo: 'Abrir a negociação',
-					detalhe: 'Escolha a unidade com o cliente para começar.',
+					detalhe: cliente.creditoPendente
+						? 'O crédito do cliente ainda não foi liberado. A negociação abre depois da liberação.'
+						: 'Escolha a unidade com o cliente para começar.',
 					...(destino
 						? {
 								botao: {
@@ -168,6 +185,19 @@ export function ClienteConectada({
 								},
 							}
 						: {}),
+				})
+			case 'DECLARAR_RENDA':
+				return com({
+					titulo: 'Declarar a renda',
+					detalhe: 'A renda do cliente define os documentos da primeira leva.',
+					botao: {
+						rotulo: 'Declarar renda',
+						icone: Wallet,
+						aoClicar: () => {
+							setAba('DOCUMENTOS')
+							setPedirRenda(true)
+						},
+					},
 				})
 			case 'ANEXAR_DOCUMENTOS': {
 				const faltam = passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')
@@ -179,6 +209,12 @@ export function ClienteConectada({
 					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
 				})
 			}
+			case 'REANEXAR':
+				return com({
+					titulo: 'Anexar de novo o documento devolvido',
+					detalhe: passo.texto,
+					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
+				})
 			case 'SINALIZAR':
 				return com({
 					titulo: 'Enviar ao correspondente',
@@ -220,6 +256,25 @@ export function ClienteConectada({
 						aoClicar: () => agir(`/processos-caixa/${passo.processoId}/contrato-assinado`),
 					},
 				})
+			case 'REGISTRAR_ENTREGA':
+				return com({
+					titulo: 'Contrato assinado',
+					detalhe: 'Quando entregar as chaves ao cliente, registre a entrega do imóvel.',
+					botao: {
+						rotulo: 'Registrar entrega',
+						icone: KeyRound,
+						aoClicar: () => {
+							setAba('NEGOCIACAO')
+							setPedirEntrega(true)
+						},
+					},
+				})
+			case 'ENTREGUE':
+				return com({
+					titulo: 'Imóvel entregue',
+					detalhe: 'A negociação terminou com a entrega do imóvel.',
+					botao: { rotulo: 'Ver negociação', icone: Handshake, aoClicar: () => setAba('NEGOCIACAO') },
+				})
 			case 'ACOMPANHAR':
 				return com({
 					titulo: 'Com o correspondente',
@@ -244,6 +299,8 @@ export function ClienteConectada({
 					aoMudar={recarregar}
 					abrirAnexo={pedirAnexo}
 					aoAtenderAnexo={() => setPedirAnexo(false)}
+					pedirRenda={pedirRenda}
+					aoAtenderRenda={() => setPedirRenda(false)}
 				/>
 			)
 		if (doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))
@@ -255,6 +312,8 @@ export function ClienteConectada({
 					id={negociacaoId}
 					aoAnexarDocumentos={anexarDocumentos}
 					aoMudar={recarregar}
+					abrirEntrega={pedirEntrega}
+					aoAtenderEntrega={() => setPedirEntrega(false)}
 				/>
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>

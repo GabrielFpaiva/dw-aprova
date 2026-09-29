@@ -7,6 +7,13 @@ export abstract class InteresseRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Interesse | null>
 
 	/**
+	 * A mesma leitura com a linha travada (`FOR UPDATE`) até o commit. Todo caminho que muda a etapa
+	 * do interesse lê por aqui: duas abas que mudam a etapa ao mesmo tempo se enfileiram, e a segunda
+	 * confere a etapa que a primeira gravou (review da #133).
+	 */
+	abstract findByIdTravado(id: string, tx: Transaction): Promise<Interesse | null>
+
+	/**
 	 * Os interesses vivos daquele cliente. `IniciarNegociacao` usa para encerrar os outros:
 	 * o cliente escolheu uma unidade, e manter as demais na fila do corretor produziria
 	 * atendimento para uma decisão que já foi tomada.

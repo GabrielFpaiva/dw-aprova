@@ -98,7 +98,6 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 				...NAVBAR_DO_DONO,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				menuDoPerfil: props.menuDoPerfil,
 			}}
 		>

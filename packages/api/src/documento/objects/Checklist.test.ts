@@ -61,12 +61,57 @@ describe('montarChecklist', () => {
 		expect(item?.documento?.id.value).toBe(recente.id.value)
 	})
 
-	it('o devolvido não ocupa a vaga do tipo — o item fica aguardando de novo', () => {
+	it('o devolvido já corrigido não ocupa a vaga do tipo — o item fica aguardando de novo', () => {
 		const devolvido = doc(TipoDocumento.RG_CPF)
 		devolvido.confirmarEnvio()
 		devolvido.devolver(CORRETOR, 'ilegível')
 
 		const [item] = montarChecklist([um(TipoDocumento.RG_CPF)], [devolvido], null)
+		expect(item?.documento).toBeNull()
+	})
+
+	/** Anexo B, item 4: sem ele, a vaga dizia "aguardando envio do cliente" e o motivo sumia. */
+	it('a devolução em aberto ocupa a vaga vazia, com o motivo', () => {
+		const devolvido = doc(TipoDocumento.RG_CPF)
+		devolvido.confirmarEnvio()
+		devolvido.devolver(CORRETOR, 'ilegível')
+
+		const [item] = montarChecklist(
+			[um(TipoDocumento.RG_CPF)],
+			[devolvido],
+			null,
+			new Set([devolvido.id.value]),
+		)
+		expect(item?.documento?.id.value).toBe(devolvido.id.value)
+		expect(item?.documento?.motivoDevolucao).toBe('ilegível')
+	})
+
+	it('o vivo ocupa a vaga antes da devolução em aberto: dois contracheques, um chegou e outro foi devolvido', () => {
+		const chegou = doc(TipoDocumento.CONTRACHEQUE)
+		const devolvido = doc(TipoDocumento.CONTRACHEQUE)
+		devolvido.confirmarEnvio()
+		devolvido.devolver(CORRETOR, 'mês errado')
+
+		const itens = montarChecklist(
+			[{ tipo: TipoDocumento.CONTRACHEQUE, quantidade: 2 }],
+			[devolvido, chegou],
+			null,
+			new Set([devolvido.id.value]),
+		)
+		expect(itens.map(i => i.documento?.id.value ?? null)).toEqual([chegou.id.value, devolvido.id.value])
+	})
+
+	it('a devolução em aberto de outra negociação não ocupa a vaga da ativa', () => {
+		const devolvido = doc(TipoDocumento.RG_CPF)
+		devolvido.confirmarEnvio()
+		devolvido.devolver(CORRETOR, 'ilegível')
+
+		const [item] = montarChecklist(
+			[um(TipoDocumento.RG_CPF)],
+			[devolvido],
+			'5c8e2a41-7d3b-4f69-8a10-2e6d9b4c1f73',
+			new Set([devolvido.id.value]),
+		)
 		expect(item?.documento).toBeNull()
 	})
 })

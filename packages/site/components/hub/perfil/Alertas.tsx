@@ -1,6 +1,5 @@
-import { Check, MessageSquareOff, Plus } from 'lucide-react'
+import { Check, MessageSquareOff } from 'lucide-react'
 import type { TipoDaG04 } from '@/lib/hub/alertas'
-import { pendente } from '@/lib/hub/pendencias'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -46,13 +45,11 @@ export function Alertas(props: AlertasProps) {
 				ativa: 'visao-geral',
 				areas: props.areas,
 				iniciais: props.iniciais,
-				temNotificacao: true,
-				acao: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>
 			<Cabecalho
 				titulo="Alertas por e-mail"
-				subtitulo="Vale só para o seu usuário. No Hub você continua vendo tudo na central de notificações."
+				subtitulo="Vale só para o seu usuário. Desligar o e-mail não esconde nada no Hub."
 			>
 				<Botao variante="primario" icone={Check} desabilitado={props.salvando} aoClicar={props.aoSalvar}>
 					{props.salvando ? 'Salvando…' : 'Salvar alertas'}

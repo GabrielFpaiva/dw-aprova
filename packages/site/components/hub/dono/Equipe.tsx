@@ -1,14 +1,11 @@
-import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
+import { BriefcaseBusiness, Landmark, Mail, UserPlus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
-import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -41,7 +38,6 @@ export interface PessoaDaEquipe {
 
 export interface EquipeProps {
 	iniciais: string
-	filtroPerfil: string
 	corretores: { valor: number; detalhe: string }
 	correspondentes: { valor: number; detalhe: string }
 	convites: { valor: number; detalhe: string }
@@ -76,16 +72,13 @@ export function Equipe(props: EquipeProps) {
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
 				ativa: props.doDono ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: props.aoConvidar ?? (() => {}) },
 			}}
 		>
 			<Cabecalho
 				titulo="Equipe"
 				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra só quando o imóvel vai para negociação`}
-			>
-				<Seletor icone={Users} rotulo={props.filtroPerfil} aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="CORRETORES ATIVOS"
@@ -114,9 +107,7 @@ export function Equipe(props: EquipeProps) {
 					rotulo: props.doDono && aba.id === 'ADMINISTRADORES' ? 'Donos' : aba.rotulo,
 					contagem: props.contagem[aba.id],
 				}))}
-			>
-				<Busca placeholder="Buscar pessoa" largura={300} />
-			</Abas>
+			></Abas>
 			<Painel
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"

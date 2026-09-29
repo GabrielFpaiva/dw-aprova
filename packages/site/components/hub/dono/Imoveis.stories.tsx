@@ -13,7 +13,6 @@ export const Padrao: StoryObj<typeof Imoveis> = {
 	args: {
 		aoNovoEmpreendimento: () => {},
 		iniciais: 'GF',
-		filtroSituacao: 'Todas as situações',
 		disponiveis: { valor: 123, detalhe: '46% do estoque' },
 		emNegociacao: { valor: 42, detalhe: '16 reservadas' },
 		vendidasNoMes: { valor: 9, detalhe: '84 no total' },

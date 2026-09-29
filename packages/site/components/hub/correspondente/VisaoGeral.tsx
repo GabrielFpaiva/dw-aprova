@@ -1,11 +1,9 @@
-import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import { Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -38,6 +36,8 @@ export interface VisaoGeralCorrespondenteProps {
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
+	/** O verde da navbar: abre o diálogo que escolhe o processo e leva à C04 (`useNovaSimulacao`). */
+	aoNovaSimulacao: () => void
 }
 
 /** C01 · Correspondente — visão geral (P4p8F). */
@@ -50,24 +50,17 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Nova simulação',
 					icone: Calculator,
-					aoClicar: pendente('nova-simulacao-pela-lista'),
+					aoClicar: props.aoNovaSimulacao,
 				},
 			}}
 		>
 			<Cabecalho
 				titulo={props.saudacao}
 				subtitulo={`${props.total} ${props.total === 1 ? 'processo atribuído' : 'processos atribuídos'} · ${props.esperamVoce.valor} esperam ação sua`}
-			>
-				<Seletor
-					icone={Building2}
-					rotulo="Todos os empreendimentos"
-					aoClicar={pendente('filtros-das-listas')}
-				/>
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="ESPERAM VOCÊ"
