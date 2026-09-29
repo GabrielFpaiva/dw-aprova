@@ -105,7 +105,11 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				// com a fila vazia, "Ver todos os 0" levaria a uma lista vazia
 				acao={
 					props.total > 0
-						? { rotulo: `Ver todos os ${props.total}`, href: '/dwhub/financiamentos' }
+						? {
+								// a fila (A07) não tem o recorte por empreendimento: com ele, o número não seria o dela
+								rotulo: props.empreendimentoId ? 'Ver a fila inteira' : `Ver todos os ${props.total}`,
+								href: '/dwhub/financiamentos',
+							}
 						: undefined
 				}
 			>

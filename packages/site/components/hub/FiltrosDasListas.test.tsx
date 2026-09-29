@@ -82,6 +82,20 @@ describe('hub · filtros e buscas das listas', () => {
 		expect(html).toContain('Nenhum processo seu neste empreendimento agora.')
 	})
 
+	/** A A07 não tem o filtro de empreendimento: "Ver todos os 2" levava a uma fila de 9. */
+	it('C01 · com o empreendimento escolhido, o "Ver todos" não promete o número do recorte', () => {
+		const props = args<Parameters<typeof VisaoGeralCorrespondente>[0]>(VisaoGeralCorrespondenteStories.Padrao)
+		const html = renderToStaticMarkup(
+			<VisaoGeralCorrespondente
+				{...props}
+				empreendimentos={[{ id: 'e1', rotulo: 'Alto da Serra' }]}
+				empreendimentoId="e1"
+			/>,
+		)
+		expect(html).toContain('Ver a fila inteira')
+		expect(html).not.toContain(`Ver todos os ${props.total}`)
+	})
+
 	it('A03 · o corretor e a busca voltam, com os vazios de cada um', () => {
 		const props = args<Parameters<typeof Clientes>[0]>(ClientesStories.Padrao)
 		const doCorretor = renderToStaticMarkup(
@@ -150,5 +164,17 @@ describe('hub · filtros e buscas das listas', () => {
 		for (const rotulo of ['Últimos 30 dias', 'Documentos', 'Rodrigo Caldas', 'Correspondente', 'Ana Paula'])
 			expect(html).toContain(rotulo)
 		expect(html).toContain('Nenhum evento com esses filtros no período.')
+	})
+
+	/**
+	 * As opções de pessoa são quem agiu no período: trocando o período, a pessoa escolhida pode sair
+	 * delas. O seletor dizia "Todas as pessoas" com o filtro valendo, e a lista vazia parecia um erro.
+	 */
+	it('A12 · pessoa escolhida sem evento no período não vira "Todas as pessoas"', () => {
+		const props = args<Parameters<typeof Auditoria>[0]>(AuditoriaStories.Padrao)
+		const html = renderToStaticMarkup(
+			<Auditoria {...props} eventos={[]} filtros={{ ...props.filtros, pessoa: 'p9', pessoas: [] }} />,
+		)
+		expect(html).toContain('aria-label="Filtrar por pessoa: Pessoa sem evento no período"')
 	})
 })
