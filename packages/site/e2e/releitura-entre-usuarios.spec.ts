@@ -183,3 +183,91 @@ test('a releitura não desmonta o formulário com o texto digitado', async ({ pa
 	await expect(descricao).toHaveValue('Falta a página 2 do contracheque')
 	await expect(descricao).toBeFocused()
 })
+
+const CLIENTE = '33333333-3333-4333-8333-333333333333'
+const NEGOCIACAO = '44444444-4444-4444-8444-444444444444'
+
+function clienteDoCorretor() {
+	return {
+		cliente: {
+			id: CLIENTE,
+			nome: ANA.cliente,
+			cpf: '***.456.789-**',
+			telefone: null,
+			telefoneParaContato: null,
+			desdeEm: '2026-09-01T12:00:00.000Z',
+			etapa: 'FINANCIAMENTO',
+		},
+		contagem: { interesses: 0, documentos: 0, visitas: 0, historico: 0 },
+		jornada: [],
+		responsaveis: [{ papel: 'CORRESPONDENTE', nome: 'Bruno Sales' }],
+		unidade: null,
+		negociacaoId: NEGOCIACAO,
+	}
+}
+
+function negociacaoDoCorretor() {
+	const agora = new Date().toISOString()
+	return {
+		negociacao: {
+			id: NEGOCIACAO,
+			clienteId: CLIENTE,
+			cliente: ANA.cliente,
+			unidade: 'Bloco A · 101',
+			valor: '350000.00',
+			situacao: 'FINANCIAMENTO',
+			iniciadaEm: agora,
+		},
+		etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		telefone: null,
+		jornada: [],
+		unidade: { empreendimento: 'Residencial Aurora', bloco: 'A', numero: '101' },
+		financiamento: {
+			processoId: ANA.id,
+			correspondente: 'Bruno Sales',
+			etapa: 'EM_ANALISE',
+			parcelaEstimada: null,
+			entrada: null,
+			atualizadoEm: agora,
+			simulacao: null,
+			inconformidade: null,
+		},
+		pendencia: null,
+		documentacaoQueFalta: [],
+	}
+}
+
+/**
+ * Na B16 do corretor, a aba Negociação monta a mesma leitura duas vezes: o próximo passo do cliente e
+ * o painel da negociação. Cada uma com o seu intervalo fazia dois GETs a cada volta e dois a cada foco.
+ */
+test('a mesma leitura viva montada duas vezes relê uma vez só', async ({ page }) => {
+	servir(page, /\/equipe\/me$/, () => ({ id: 'corretor-e2e', nome: 'Paula Reis', papel: 'CORRETOR' }))
+	await page.route(/\/hub\/corretor\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
+	servir(page, new RegExp(`/hub/admin/clientes/${CLIENTE}$`), clienteDoCorretor)
+	const leituras = servir(page, new RegExp(`/hub/corretor/negociacoes/${NEGOCIACAO}$`), negociacaoDoCorretor)
+
+	await entrar(page)
+	await page.goto(`/dwhub/clientes/${CLIENTE}`)
+	// o corretor lê o resumo um pouco antes de abrir a aba: os dois intervalos nascem defasados
+	await page.clock.fastForward(10_000)
+	await page.getByRole('button', { name: 'Ver negociação' }).click()
+	await expect(page.getByRole('region', { name: 'Etapa comercial' })).toBeVisible()
+	const antes = leituras.total
+
+	// duas voltas do intervalo: uma releitura por volta, não uma por quem montou a leitura
+	for (const volta of [1, 2]) {
+		// de 5 em 5 s, com a resposta chegando entre um passo e outro, como no relógio de verdade
+		for (let passo = 0; passo < 6; passo++) {
+			await page.clock.fastForward(5_000)
+			await page.waitForTimeout(300)
+		}
+		expect({ volta, releituras: leituras.total - antes }).toEqual({ volta, releituras: volta })
+	}
+
+	// e a volta à aba também relê uma vez só
+	await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 10_000)
+	await sairEVoltarAAba(page)
+	await page.waitForTimeout(1_000)
+	expect(leituras.total - antes).toBe(3)
+})

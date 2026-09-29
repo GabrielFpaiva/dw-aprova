@@ -179,17 +179,35 @@ export function releSozinha(chave: string | null): boolean {
 }
 
 /**
+ * Quanto antes da volta inteira o intervalo ainda relê: o `setInterval` não bate no milissegundo, e
+ * sem folga a leitura de uma tela só pularia uma volta sim, outra não.
+ */
+const FOLGA_DO_INTERVALO_MS = 1_000
+
+/**
  * Se a leitura viva relê agora, pelo intervalo ou por ter voltado o foco. Só com a aba à vista e o
  * dado na tela: sem dado, a tela está no esqueleto ou no erro com "Tentar de novo", e a releitura
  * trocaria o erro pelo esqueleto a cada volta. Com outra releitura em curso, ela já traz o novo.
+ *
+ * `msDesdeAUltima` é da última releitura sozinha do caminho, por qualquer tela: a mesma leitura
+ * montada duas vezes (o próximo passo e o painel da negociação, na B16) relê uma vez por volta, e
+ * não uma por tela (releitura entre usuários).
  */
 export function deveRelerSozinha(
 	motivo: 'intervalo' | 'foco',
 	tela: { visivel: boolean; temDado: boolean; relendo: boolean; msDesdeAUltima: number },
 ): boolean {
 	if (!tela.visivel || !tela.temDado || tela.relendo) return false
-	return motivo === 'intervalo' || tela.msDesdeAUltima >= INTERVALO_MINIMO_AO_VOLTAR_MS
+	const minimo =
+		motivo === 'intervalo' ? INTERVALO_DA_RELEITURA_MS - FOLGA_DO_INTERVALO_MS : INTERVALO_MINIMO_AO_VOLTAR_MS
+	return tela.msDesdeAUltima >= minimo
 }
+
+/**
+ * Quando cada caminho releu sozinho pela última vez. É do módulo, não da tela: cada tela que monta a
+ * leitura tem o seu intervalo e ouve o foco, e o foco chega a todas no mesmo instante.
+ */
+const ultimaReleituraSozinha = new Map<string, number>()
 
 /**
  * O estado da leitura a partir do cache (SWR). Dado no cache aparece na hora, mesmo relendo por
@@ -283,20 +301,22 @@ function useReleituraSozinha(
 	reler: () => Promise<unknown>,
 ): { readonly current: boolean } {
 	const sozinha = useRef(false)
-	const agora = useRef(tela)
-	agora.current = tela
+	const agora = useRef({ caminho, ...tela })
+	agora.current = { caminho, ...tela }
 	const viva = releSozinha(caminho)
 	useEffect(() => {
 		if (!viva) return
-		let ultima = Date.now()
 		const tentar = (motivo: 'intervalo' | 'foco') => {
+			// o `reler` do SWR segue o caminho atual: a troca de aba (`?aba=`) não reinicia o intervalo
+			const { caminho: chave, ...estado } = agora.current
+			if (chave === null) return
 			const pode = deveRelerSozinha(motivo, {
 				visivel: document.visibilityState === 'visible',
-				...agora.current,
-				msDesdeAUltima: Date.now() - ultima,
+				...estado,
+				msDesdeAUltima: Date.now() - (ultimaReleituraSozinha.get(chave) ?? Number.NEGATIVE_INFINITY),
 			})
 			if (!pode) return
-			ultima = Date.now()
+			ultimaReleituraSozinha.set(chave, Date.now())
 			sozinha.current = true
 			void reler()
 				.catch(() => undefined)

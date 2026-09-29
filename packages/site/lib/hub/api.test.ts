@@ -217,7 +217,8 @@ describe('hub · o que relê sozinho', () => {
 })
 
 describe('hub · quando a leitura viva relê', () => {
-	const aberta = { visivel: true, temDado: true, relendo: false, msDesdeAUltima: 0 }
+	/** Uma tela aberta há uma volta inteira, desde a última releitura sozinha do caminho. */
+	const aberta = { visivel: true, temDado: true, relendo: false, msDesdeAUltima: INTERVALO_DA_RELEITURA_MS }
 
 	it('o intervalo é de uns 30 s, menor que a validade do cache', () => {
 		expect(INTERVALO_DA_RELEITURA_MS).toBe(30_000)
@@ -247,6 +248,22 @@ describe('hub · quando a leitura viva relê', () => {
 	it('com outra releitura em curso, não', () => {
 		expect(deveRelerSozinha('intervalo', { ...aberta, relendo: true })).toBe(false)
 		expect(deveRelerSozinha('foco', { ...aberta, relendo: true, msDesdeAUltima: 60_000 })).toBe(false)
+	})
+
+	/**
+	 * A mesma leitura montada em duas telas (o próximo passo e o painel da negociação, na B16) tem dois
+	 * intervalos defasados: o segundo não relê o que o primeiro acabou de reler (releitura entre usuários).
+	 */
+	it('no intervalo, não se o caminho releu sozinho há menos de uma volta', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: 10_000 })).toBe(false)
+		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: 0 })).toBe(false)
+	})
+
+	/** O `setInterval` não bate no milissegundo: a tela sozinha não pula uma volta por atraso. */
+	it('no intervalo, com a volta quase inteira', () => {
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: INTERVALO_DA_RELEITURA_MS - 20 })).toBe(
+			true,
+		)
 	})
 
 	/** Trocar de janela e voltar logo não relê de novo: foco e desfoco vêm aos pares. */
