@@ -5,6 +5,7 @@ import {
 	lerFiltrosDosLeads,
 	rotaDosLeads,
 	subtituloDaFila,
+	textoDoCampoDeBusca,
 	vazioDaFila,
 } from './leadsDoDono'
 
@@ -40,6 +41,13 @@ describe('hub · leads do Dono', () => {
 			expect(caminhoDosLeadsDoDono({ estado: null, corretor: null, busca: 'a'.repeat(150) })).toBe(
 				`/hub/dono/leads?busca=${'a'.repeat(100)}`,
 			)
+		})
+
+		/** Review da task 53: a URL guarda a busca aparada, e o campo perdia o espaço que a pessoa digitou. */
+		it('o campo só troca de texto quando a URL diz outra busca', () => {
+			expect(textoDoCampoDeBusca('Ana ', 'Ana')).toBe('Ana ')
+			expect(textoDoCampoDeBusca('Ana', 'Bruno')).toBe('Bruno')
+			expect(textoDoCampoDeBusca('Ana ', '')).toBe('')
 		})
 
 		it('a rota da tela guarda os mesmos filtros', () => {

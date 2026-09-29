@@ -53,6 +53,12 @@ function comFiltros(base: string, filtros: FiltrosDosLeads): string {
 	return texto ? `${base}?${texto}` : base
 }
 
+/**
+ * O texto do campo de busca quando a busca da URL muda (o "voltar" do navegador). A URL guarda a busca
+ * aparada: se ela é a mesma do campo, o campo fica como está, com o espaço que a pessoa acabou de digitar.
+ */
+export const textoDoCampoDeBusca = (atual: string, daUrl: string) => (atual.trim() === daUrl ? atual : daUrl)
+
 /** O caminho de `GET /hub/dono/leads` com o recorte escolhido. */
 export const caminhoDosLeadsDoDono = (filtros: FiltrosDosLeads) => comFiltros('/hub/dono/leads', filtros)
 

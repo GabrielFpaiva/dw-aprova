@@ -223,6 +223,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   e só então fecha (a releitura é a da escrita, não um GET a mais). Confira também o que chega pela
   `main` no merge: o padrão vale para diálogo novo. *Carregamento com a forma da tela (A7): bloqueio
   da A10, desativação sem destino da A11 e decisão de acesso da D01, vindos do #141.*
+- **Busca com espera que usa a URL do render em que foi agendada.** O `setTimeout` da digitação fecha
+  sobre os filtros daquele render: a aba trocada nos 300 ms some quando a busca chega à URL. Leia os
+  filtros de agora (ref) na hora de gravar. E a URL guarda a busca aparada: o campo que se sincroniza
+  com ela perde o espaço que a pessoa acabou de digitar ("Ana " + "Paula" vira "AnaPaula"); só troque
+  o texto do campo quando a URL disser outra busca. *Task 53, A02 do Dono (`LeadsConectada`).*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 

@@ -152,6 +152,24 @@ test('a aba, o corretor e a busca vão à URL e à API', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Diego Barros' })).toBeVisible()
 })
 
+/** Review da task 53: a busca que espera a digitação parar não pode desfazer a aba trocada no meio. */
+test('trocar a aba enquanto a busca espera mantém as duas, e o espaço digitado fica no campo', async ({
+	page,
+}) => {
+	await entrar(page, 'DONO')
+	const pedidos = await fila(page)
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(3)
+	const campo = page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })
+
+	await campo.fill('Ana ')
+	await page.getByRole('tab', { name: /Novo/ }).click()
+
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&busca=Ana')
+	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO&busca=Ana$/)
+	await expect(campo).toHaveValue('Ana ')
+})
+
 test('a linha abre o cliente (A04)', async ({ page }) => {
 	await entrar(page, 'DONO')
 	await fila(page)

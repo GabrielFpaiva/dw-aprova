@@ -14,6 +14,7 @@ import {
 	lerFiltrosDosLeads,
 	rotaDosLeads,
 	subtituloDaFila,
+	textoDoCampoDeBusca,
 	vazioDaFila,
 } from '@/lib/hub/leadsDoDono'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -54,9 +55,16 @@ export function LeadsDoDonoConectada({ iniciais }: { iniciais: string }) {
 	const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
 	useEffect(() => () => clearTimeout(espera.current), [])
 
+	/**
+	 * Os filtros da URL de agora, e não os do render em que a busca foi agendada: a aba trocada nos
+	 * 300 ms da espera sumia quando a busca chegava à URL (review da task 53).
+	 */
+	const atuais = useRef(filtros)
+	atuais.current = filtros
+
 	const trocar = (mudanca: Partial<FiltrosDosLeads>) =>
 		// sem rolar para o topo: quem troca a aba está olhando a lista
-		router.replace(rotaDosLeads({ ...filtros, ...mudanca }), { scroll: false })
+		router.replace(rotaDosLeads({ ...atuais.current, ...mudanca }), { scroll: false })
 
 	const buscar = (novo: string) => {
 		setTexto(novo)
@@ -69,7 +77,7 @@ export function LeadsDoDonoConectada({ iniciais }: { iniciais: string }) {
 
 	// O "voltar" do navegador troca a busca da URL: o campo acompanha, se ninguém está digitando.
 	useEffect(() => {
-		if (espera.current === undefined) setTexto(filtros.busca)
+		if (espera.current === undefined) setTexto(atual => textoDoCampoDeBusca(atual, filtros.busca))
 	}, [filtros.busca])
 
 	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoDono(filtros), { manterAoTrocar: true })
