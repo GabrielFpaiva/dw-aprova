@@ -2492,6 +2492,13 @@ a.dwhub-linha-acao:hover {
 }
 
 /* A coluna AÇÕES da B02: dois links verdes lado a lado */
+.dwhub-lead-com-origem {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--espaco-2);
+}
+
 .dwhub-tabela-acoes {
 	display: flex;
 	gap: var(--espaco-6);
