@@ -124,6 +124,30 @@ describe('ConvidarUsuario', () => {
 		expect((error as BaseError).code).toBe('EMAIL_JA_CADASTRADO')
 	})
 
+	/**
+	 * Anexo B, P2 do N6: convidar o e-mail de alguém desativado dizia "já é de alguém da equipe", e o
+	 * Dono não achava a pessoa entre os ativos. A recusa leva se a conta está ativa, para a tela
+	 * mandar reativar em vez de convidar.
+	 */
+	it('a recusa diz se a conta de quem já está na equipe está desativada', async () => {
+		const existente = await usuarios.findByEmail('corretor@dwimoveisjp.com.br')
+		if (!existente) throw new Error('semente sem o corretor')
+		const convidarDeNovo = () =>
+			tryCatchAsync(() =>
+				convidar.execute(
+					{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
+					como(Papel.DONO),
+				),
+			)
+
+		expect(((await convidarDeNovo()).error as BaseError).publicDetails).toEqual({ ativo: 'true' })
+		existente.desativar()
+		await usuarios.save(existente)
+		const { error } = await convidarDeNovo()
+		expect((error as BaseError).code).toBe('EMAIL_JA_CADASTRADO')
+		expect((error as BaseError).publicDetails).toEqual({ ativo: 'false' })
+	})
+
 	it('reconvidar quem já aceitou e saiu não é bloqueado pelo convite antigo', async () => {
 		const { convite } = Convite.create({
 			nome: 'Ex',

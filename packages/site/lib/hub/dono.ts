@@ -151,7 +151,9 @@ export function mensagemDoErroDoConvite(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		case 'EMAIL_JA_CADASTRADO':
-			return 'Este e-mail já é de alguém da equipe.'
+			return erro.detalhes.ativo === 'false'
+				? 'Este e-mail é de alguém desativado. Reative a pessoa na aba Desativados.'
+				: 'Este e-mail já é de alguém da equipe.'
 		case 'EMAIL_JA_CONVIDADO':
 			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
 		case 'CONVITE_JA_UTILIZADO':

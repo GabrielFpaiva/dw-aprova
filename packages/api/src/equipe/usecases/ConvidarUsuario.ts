@@ -81,8 +81,12 @@ export class ConvidarUsuario extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const { convite, token } = await this.withTransaction(ctx, async transaction => {
-			if (await this.usuarioRepository.findByEmail(input.email, transaction)) {
-				throw new BaseError<ApplicationErrors>('EMAIL_JA_CADASTRADO')
+			const existente = await this.usuarioRepository.findByEmail(input.email, transaction)
+			if (existente) {
+				// Desativado, a tela manda reativar em vez de dizer "já é da equipe" (anexo B, P2 do N6).
+				throw new BaseError<ApplicationErrors>('EMAIL_JA_CADASTRADO', undefined, {
+					ativo: String(existente.ativo),
+				})
 			}
 
 			if (await this.conviteRepository.findPendentePorEmail(input.email, transaction)) {

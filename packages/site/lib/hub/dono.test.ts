@@ -193,6 +193,10 @@ describe('hub · convite da equipe (D03)', () => {
 		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CADASTRADO'))).toBe(
 			'Este e-mail já é de alguém da equipe.',
 		)
+		// anexo B, P2 do N6: a conta existe, mas desativada — convidar não é o caminho
+		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CADASTRADO', { ativo: 'false' }))).toBe(
+			'Este e-mail é de alguém desativado. Reative a pessoa na aba Desativados.',
+		)
 		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CONVIDADO'))).toBe(
 			'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.',
 		)
