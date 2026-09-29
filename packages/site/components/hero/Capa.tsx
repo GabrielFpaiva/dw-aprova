@@ -11,10 +11,14 @@ type Midia = 'imagem' | 'video'
 /**
  * Capa da dobra: mídia de fundo e a frase que gira com ela.
  *
- * Dois modos, decididos na montagem. Vídeo só onde ele não custa caro — tela larga, sem
+ * O bloco do texto (título, subtítulo, botão e credenciais) fica centrado na dobra, e os
+ * empreendimentos desfilam numa faixa embaixo dele: o `carrossel` é o último filho do hero,
+ * e não uma coluna ao lado do título.
+ *
+ * Dois modos de mídia, decididos na montagem. Vídeo só onde ele não custa caro — tela larga, sem
  * pedido de menos movimento, sem economia de dados. Nos demais fica a imagem, que é de graça.
  */
-export function Capa({ barra, pilha }: { barra: ReactNode; pilha: ReactNode }) {
+export function Capa({ barra, carrossel }: { barra: ReactNode; carrossel: ReactNode }) {
 	const movimento = useMovimento()
 	const [indice, setIndice] = useState(0)
 	const [midia, setMidia] = useState<Midia>('imagem')
@@ -67,32 +71,28 @@ export function Capa({ barra, pilha }: { barra: ReactNode; pilha: ReactNode }) {
 			{barra}
 
 			<div className="shell dobra">
-				<div>
-					<h1 key={indice}>{FRASES[indice]}</h1>
-					<p className="dobra-sub" style={{ margin: '1.2rem 0 1.7rem' }}>
-						{SUBTITULO}
-					</p>
+				<h1 key={indice}>{FRASES[indice]}</h1>
+				<p className="dobra-sub">{SUBTITULO}</p>
 
-					<a className="btn btn-cta" href={WHATSAPP}>
-						<IconeZap tamanho={20} />
-						Falar conosco
-					</a>
+				<a className="btn btn-cta" href={WHATSAPP}>
+					<IconeZap tamanho={20} />
+					Falar conosco
+				</a>
 
-					<p className="cred" style={{ marginTop: '1.5rem' }}>
-						{CREDENCIAIS.map((c, i) => (
-							<span key={c.termo} style={{ display: 'contents' }}>
-								{i > 0 && <i aria-hidden="true" />}
-								<span>
-									<b>{c.termo}</b>
-									{c.detalhe && ` ${c.detalhe}`}
-								</span>
+				<p className="cred">
+					{CREDENCIAIS.map((c, i) => (
+						<span key={c.termo} style={{ display: 'contents' }}>
+							{i > 0 && <i aria-hidden="true" />}
+							<span>
+								<b>{c.termo}</b>
+								{c.detalhe && ` ${c.detalhe}`}
 							</span>
-						))}
-					</p>
-				</div>
-
-				{pilha}
+						</span>
+					))}
+				</p>
 			</div>
+
+			{carrossel}
 		</header>
 	)
 }
