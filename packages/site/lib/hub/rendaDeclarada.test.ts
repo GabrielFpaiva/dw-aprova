@@ -68,3 +68,15 @@ describe('hub · o que a renda muda na primeira leva', () => {
 		)
 	})
 })
+
+/** Anexo B, P2 do A4: acima de R$ 21 milhões o valor estourava a coluna, e a API respondia 500. */
+describe('hub · o valor da renda cabe no que a API guarda', () => {
+	it('recusa na tela o valor que não cabe', () => {
+		expect(corpoDaRenda('FORMAL', 'R$ 21.474.836,48')).toEqual({
+			erro: 'Confira o valor: a renda mensal passa de R$ 21 milhões.',
+		})
+		expect(corpoDaRenda('FORMAL', 'R$ 21.474.836,47')).toEqual({
+			corpo: { tipo: 'FORMAL', valorMensalCentavos: 2_147_483_647 },
+		})
+	})
+})
