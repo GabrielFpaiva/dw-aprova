@@ -115,7 +115,8 @@ export function montarHistoricoDosDocumentos(
 					}
 				case 'ABERTO':
 					return { ...base, rotulo: `Aberto ${porQuem(e)}`, tom: 'comentario' }
-				case 'BAIXADO':
+				// o que sobra é o download (o `switch` cobre os sete)
+				default:
 					return {
 						...base,
 						rotulo: `Baixado ${porQuem(e)}`,
