@@ -254,8 +254,15 @@ export function Liberacao(props: LiberacaoProps) {
 						<p>{props.lead}</p>
 					</div>
 				</header>
-				{/* a observação do "Novo lead" pode ter 500 caracteres: o corpo rola para o rodapé caber */}
-				<div className="dwhub-dialogo-corpo" data-respiro="18" data-rolavel>
+				{/*
+				 * a observação do "Novo lead" pode ter 500 caracteres: com ela o corpo rola para o rodapé
+				 * caber. Sem dado do cadastro fica como no pen (ZcQjY): o overflow troca o antialiasing.
+				 */}
+				<div
+					className="dwhub-dialogo-corpo"
+					data-respiro="18"
+					data-rolavel={props.origem || props.observacao ? true : undefined}
+				>
 					<p className="dwhub-dialogo-explicacao">{props.explicacao}</p>
 					{props.origem || props.observacao ? (
 						<p className="dwhub-dialogo-explicacao" data-slot="dados-do-cadastro">

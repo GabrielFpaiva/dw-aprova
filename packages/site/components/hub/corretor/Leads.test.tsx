@@ -30,12 +30,16 @@ describe('hub · B02 meus leads · origem e observação do "Novo lead"', () => 
 			motivo: '',
 			registro: 'Registro imutável',
 		}
-		expect(renderToStaticMarkup(<Liberacao {...liberacao} />)).not.toContain('Observação')
+		const semDados = renderToStaticMarkup(<Liberacao {...liberacao} />)
+		expect(semDados).not.toContain('Observação')
+		// sem dado do cadastro, o corpo não rola: fica como no pen (ZcQjY), que está na régua
+		expect(semDados).not.toContain('data-rolavel')
 
 		const html = renderToStaticMarkup(
 			<Liberacao {...liberacao} origem="Indicação" observacao="Quer 2 quartos, liga depois das 18h" />,
 		)
 		expect(html).toContain('Origem: Indicação')
 		expect(html).toContain('Observação: Quer 2 quartos, liga depois das 18h')
+		expect(html).toContain('data-rolavel')
 	})
 })
