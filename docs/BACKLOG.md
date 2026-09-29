@@ -107,14 +107,31 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 
 | # | Tarefa | Quem | Depende de |
 |---|---|---|---|
-| 32 | API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)` | Gabriel | migration `0044`, com o SQL e as notas de aplicação na decisão 5. Sem código junto: as consultas da C02, C06 e A06 já têm a forma que o índice atende |
-| 33 | API · Guardar qual banco analisa o processo | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
-| 34 | API · Abrir documento já carimbado pela API | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
-| 35 | Hub · "Manter venda" no aviso de desistência (A01) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
-| 36 | Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09 | Gabriel | — (ver a lista abaixo) |
-| 37 | Hub · Régua de fidelidade dos grupos `corretor` e `correspondente` | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
-| 38 | Infra · CI do GitHub sem runner | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
-| 39 | Infra · Limite diário de deploy da Vercel | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
+| 32 | API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)` · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | migration `0044`, com o SQL e as notas de aplicação na decisão 5. Sem código junto: as consultas da C02, C06 e A06 já têm a forma que o índice atende |
+| 33 | API · Guardar qual banco analisa o processo · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
+| 34 | API · Abrir documento já carimbado pela API · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
+| 35 | Hub · "Manter venda" no aviso de desistência (A01) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
+| 36 | Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09 · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | — (ver a lista abaixo) |
+| 37 | Hub · Régua de fidelidade dos grupos `corretor` e `correspondente` · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
+| 38 | Infra · CI do GitHub sem runner · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
+| 39 | Infra · Limite diário de deploy da Vercel · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
+| 40 | API · Validações que só a tela faz · [spec](superpowers/specs/2026-09-30-task-40-validacoes-que-so-a-tela-faz-design.md) | sem dono | — (`enviadoEm` no futuro no envio ao banco, #129; senha do convite medida em bytes, #137) |
+| 41 | API · Selo "Imóvel entregue" na carteira · [spec](superpowers/specs/2026-09-30-task-41-selo-imovel-entregue-design.md) | sem dono | — (a leitura `CARTEIRA` junta entregue com contrato assinado, #130) |
+| 42 | Hub · Paginação das listas · [spec](superpowers/specs/2026-09-30-task-42-paginacao-das-listas-design.md) | sem dono | desenho da paginação no pen (A03, B04, A07, A12 cortam em 50 sem aviso, #131) |
+| 43 | Hub · Link do e-mail leva à tela certa · [spec](superpowers/specs/2026-09-30-task-43-link-do-email-leva-a-tela-certa-design.md) | sem dono | — (login sem destino; notificação da conformidade sem a negociação, #132) |
+| 44 | Hub · P2 restantes do corretor · [spec](superpowers/specs/2026-09-30-task-44-p2-restantes-do-corretor-design.md) | sem dono | desenho do encerrar lead no pen (#133) |
+| 45 | Produto · Aceite com documento faltando · [spec](superpowers/specs/2026-09-30-task-45-aceite-com-documento-faltando-design.md) | Gabriel | decisão entre travar o aceite (A, recomendada) ou mover a checagem para o envio (B) (#133) |
+| 46 | Hub · Acessibilidade dos diálogos feitos à mão e do Seletor · [spec](superpowers/specs/2026-09-30-task-46-acessibilidade-dos-dialogos-design.md) | sem dono | — (#138, #142, #145) |
+| 47 | Hub · Navbar a 1024 px · [spec](superpowers/specs/2026-09-30-task-47-navbar-a-1024-design.md) | sem dono | — (medir primeiro; o menu de 5 áreas é o das stories de admin, #138) |
+| 48 | Hub · Textos e mensagens que sobraram · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
+| 49 | API · Log de erro sem dado pessoal fora do Router · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
+| 50 | Testes · Cobertura que faltou · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
+| 51 | Hub · Dar corretor a um cliente · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | emenda à decisão 11 do Hub sem admin; migration só se houver notificação nova (decisão 2) |
+| 52 | Segurança · Emissão do token de cliente · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
+
+Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
+(arquivo:linha), o que muda, o que fica fora, as perguntas para o Gabriel e o critério de pronto. As
+40 a 52 saíram da seção "P2 que ficaram de fora", abaixo.
 
 A **32** vem primeiro, porque a 19 é mais uma leitura por entidade. A **36** e a **37** fecham a
 régua das telas da supertask, que nenhuma PR de 29/09 rodou (o app Pen não estava no ambiente), e
@@ -146,8 +163,10 @@ já responde ao token de cliente só com o publicado (#141, #143).
 
 ## P2 que ficaram de fora em 29/09
 
-Achados que as PRs da supertask registraram em "Fora desta PR" e ainda valem. Não têm task: viram
-uma quando alguém pegar, pelo critério acima.
+Achados que as PRs da supertask registraram em "Fora desta PR" e ainda valem. Em 30/09 viraram as
+tasks **40 a 52** (tabela acima, cada uma com spec). Ficam sem task própria: o CSS do sino sem uso
+(#134), que vai junto na próxima PR de tela; a spec de 23/09 dos pedidos do titular, que vai junto da
+33; e o percurso num celular de verdade (#138), que é o teste do P.O. em 30/09.
 
 | Origem | O que é |
 |---|---|
@@ -229,7 +248,7 @@ Cota do conector esgotada em 28/09. Na próxima sessão, fazer nesta ordem:
    decisão 1, a volta à simulação com novo aceite) — a 02 fecha, e esse resto fica com a 03.
 3. Comentar na **13**, **17**, **18**, **19**, **20**, **22**, **23**, **24** e **26** a situação da tabela acima; na
    19, colar o escopo da decisão 6.
-4. Criar as **32 a 39** no `Backlog`, com a descrição desta página e o link para a decisão de cada uma.
+4. Criar as **32 a 52** no `Backlog`, com a descrição desta página e o link para a spec de cada uma.
 
 ## Fechadas na revisão de 28/09
 
