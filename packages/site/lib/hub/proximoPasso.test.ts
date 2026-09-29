@@ -7,7 +7,7 @@ const base: LeituraParaProximoPasso = {
 	documentacaoQueFalta: [],
 }
 
-/** Teste de 28/09: a B16 do corretor mostra o próximo passo no lugar do "Abrir negociação". */
+/** Teste de 28/09: a B16 do corretor mostra o próximo passo no lugar do "Iniciar negociação". */
 describe('proximoPasso', () => {
 	it('sem negociação, abrir negociação', () => {
 		expect(proximoPasso(null).tipo).toBe('ABRIR_NEGOCIACAO')

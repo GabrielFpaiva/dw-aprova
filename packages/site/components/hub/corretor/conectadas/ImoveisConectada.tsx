@@ -45,7 +45,7 @@ interface UnidadesLidas {
  * unidade: cada unidade disponível oferece "Registrar interesse", que registra pelo cliente da
  * carteira (lacuna 3, fechada em 28/09) e volta ao cliente, onde o interesse aparece (task 17).
  *
- * Com `abrir` (o "Abrir negociação" da B16), a ação vira "Abrir negociação": escolhe a unidade e
+ * Com `abrir` (o "Iniciar negociação" da B16), a ação vira "Iniciar negociação": escolhe a unidade e
  * abre a negociação num passo (`POST /negociacoes/direta`), e leva à B08.
  */
 export function ImoveisConectada({
@@ -124,7 +124,7 @@ export function ImoveisConectada({
 			acao: clienteId
 				? u.estado === 'DISPONIVEL'
 					? abrir
-						? 'Abrir negociação'
+						? 'Iniciar negociação'
 						: 'Registrar interesse'
 					: null
 				: 'Ver detalhes',

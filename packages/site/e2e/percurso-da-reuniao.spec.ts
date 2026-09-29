@@ -117,13 +117,13 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 	test('4 · abre a negociação na unidade (B07 → B08)', async () => {
 		await corretor
 			.getByRole('region', { name: 'Próximo passo' })
-			.getByRole('button', { name: 'Abrir negociação' })
+			.getByRole('button', { name: 'Iniciar negociação' })
 			.click()
 		await expect(corretor.getByRole('heading', { level: 1, name: 'Imóveis' })).toBeVisible()
 		await corretor
 			.getByRole('article')
 			.filter({ hasText: UNIDADE })
-			.getByRole('button', { name: 'Abrir negociação' })
+			.getByRole('button', { name: 'Iniciar negociação' })
 			.click()
 
 		await expect(corretor).toHaveURL(/\/dwhub\/negociacoes\/[0-9a-f-]{36}$/)

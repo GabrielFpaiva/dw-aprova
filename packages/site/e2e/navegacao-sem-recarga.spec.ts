@@ -153,10 +153,10 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
 
-		// 5. "Abrir negociação" leva ao estoque, agora para abrir
-		await page.getByRole('button', { name: 'Abrir negociação' }).click()
+		// 5. "Iniciar negociação" leva ao estoque, agora para iniciar
+		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1$`))
-		await expect(page.getByText('Abrir negociação')).toBeVisible()
+		await expect(page.getByRole('article').getByText('Iniciar negociação').first()).toBeVisible()
 
 		expect(carregamentos.total).toBe(1)
 	})

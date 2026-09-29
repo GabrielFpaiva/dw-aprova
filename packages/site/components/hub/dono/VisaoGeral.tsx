@@ -173,7 +173,7 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 						itens={props.desistencias}
 						icone={UserX}
 						tom="danger"
-						acao="Abrir negociação"
+						acao="Ver negociação"
 						vazio="Nenhum cliente com contrato assinado quer desistir."
 					/>
 				</Painel>
