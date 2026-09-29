@@ -170,6 +170,12 @@ describe('hub · C04 · erros da API', () => {
 		)
 		expect(mensagemDoErroDoPdf(new Error('rede'))).toBe('Não foi possível ler o PDF. Tente de novo.')
 	})
+	/** Simulação nova só antes do aceite (decisões da supertask de 29/09, item 1): tentar de novo não resolve. */
+	it('processo que já passou da simulação diz por quê, e não pede para tentar de novo', () => {
+		expect(mensagemDoErroDoPdf(new ErroDaApi(409, 'TRANSICAO_DE_PROCESSO_INVALIDA'))).toBe(
+			'O processo não está mais na simulação: depois do aceite do cliente não entra simulação nova.',
+		)
+	})
 })
 
 describe('hub · C04 · o que faltou na leitura', () => {

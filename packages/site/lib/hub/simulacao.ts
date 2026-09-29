@@ -320,6 +320,8 @@ export function mensagemDoErroDoPdf(erro: unknown): string {
 			return 'O arquivo não é um PDF válido.'
 		case 'PDF_NAO_ENVIADO':
 			return 'O envio do arquivo não terminou. Tente de novo.'
+		case 'TRANSICAO_DE_PROCESSO_INVALIDA':
+			return 'O processo não está mais na simulação: depois do aceite do cliente não entra simulação nova.'
 		case 'ARQUIVO_ACIMA_DO_LIMITE':
 			return typeof erro.detalhes.limiteMb === 'string'
 				? `O arquivo passa do limite de ${erro.detalhes.limiteMb} MB.`
