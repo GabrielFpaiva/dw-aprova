@@ -158,6 +158,8 @@ function situacaoDoTitular(
 const ERRO: Record<string, string> = {
 	PEDIDO_EM_ESTADO_INVALIDO: 'O pedido mudou enquanto você estava aqui. Recarregue a página.',
 	RESPOSTA_SEM_CANAL: 'O titular não tem e-mail: escolha por onde a resposta foi entregue.',
+	RESPOSTA_SEM_NOME_DO_BANCO:
+		'Troque "[nome do banco]" pelo banco que analisa o crédito deste titular antes de enviar.',
 	CORRECAO_SEM_CAMPOS: 'Nada mudou: altere pelo menos um campo antes de salvar.',
 	CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO: 'Só pedido de correção altera o cadastro.',
 	RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO:
@@ -175,7 +177,8 @@ const LINKS_ANTIGOS_VALENDO = 'Os links antigos podem continuar válidos até a 
 
 const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não respondeu. Tente reenviar o link.'
 
-const mensagem = (falha: unknown) =>
+/** O erro de uma ação da A16 como a tela o diz. */
+export const mensagemDoErroDoPedido = (falha: unknown) =>
 	(falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
 	'Não foi possível concluir. Tente de novo.'
 
@@ -499,7 +502,7 @@ export function PedidoDoTitularConectada({
 			setCorrecao(null)
 			return resposta
 		} catch (falha) {
-			setErro(mensagem(falha))
+			setErro(mensagemDoErroDoPedido(falha))
 			return undefined
 		} finally {
 			emVoo.current = false
@@ -578,8 +581,8 @@ export function PedidoDoTitularConectada({
 			// do navegador sobre a área de transferência.
 			.catch(falha =>
 				links.then(
-					() => setErro(mensagem(falha)),
-					daApi => setErro(mensagem(daApi)),
+					() => setErro(mensagemDoErroDoPedido(falha)),
+					daApi => setErro(mensagemDoErroDoPedido(daApi)),
 				),
 			)
 			.finally(() => setEnviando(false))
