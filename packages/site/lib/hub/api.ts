@@ -95,6 +95,22 @@ async function tokenDaSessao(): Promise<string> {
 	return token
 }
 
+/**
+ * O corpo de uma resposta, com as datas revividas. Erro que não é JSON — a página HTML do 502 do
+ * Render com a API subindo — vira corpo nulo: sem isto, o `JSON.parse` lançava um `SyntaxError` e o
+ * erro perdia o status, e a tela não sabia mais se era 5xx, 403 ou 401. Sucesso que não é JSON
+ * continua lançando: é a API respondendo o que não devia.
+ */
+export function lerCorpo(texto: string, ok: boolean): unknown {
+	if (!texto) return null
+	if (ok) return JSON.parse(texto, reviverDatas)
+	try {
+		return JSON.parse(texto, reviverDatas)
+	} catch {
+		return null
+	}
+}
+
 export async function chamarApi<T>(
 	caminho: string,
 	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
@@ -112,8 +128,7 @@ export async function chamarApi<T>(
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 	})
 	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
-	const texto = await resposta.text()
-	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
+	const corpo = lerCorpo(await resposta.text(), resposta.ok)
 	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
 	if (invalidaOCache(init.metodo)) void mutate(releAposEscrita)
 	return corpo as T

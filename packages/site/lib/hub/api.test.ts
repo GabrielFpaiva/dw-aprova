@@ -8,6 +8,7 @@ import {
 	INTERVALO_DA_RELEITURA_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
 	invalidaOCache,
+	lerCorpo,
 	releAposEscrita,
 	releSozinha,
 	reviverDatas,
@@ -284,5 +285,27 @@ describe('hub · a resposta que encerra a sessão', () => {
 
 	it('403, 404 e 5xx não: a sessão continua valendo', () => {
 		for (const status of [200, 400, 403, 404, 409, 500, 502]) expect(encerraASessao(status)).toBe(false)
+	})
+})
+
+describe('hub · o corpo da resposta', () => {
+	it('JSON vira objeto, com as datas revividas', () => {
+		expect(lerCorpo('{"criadaEm":"2026-09-21T15:00:00.000Z"}', true)).toEqual({
+			criadaEm: new Date('2026-09-21T15:00:00.000Z'),
+		})
+	})
+
+	it('corpo vazio é null', () => {
+		expect(lerCorpo('', true)).toBeNull()
+		expect(lerCorpo('', false)).toBeNull()
+	})
+
+	/** O 502 do Render quando a API está subindo vem em HTML: o erro tem que continuar sendo da API. */
+	it('erro que não é JSON (a página HTML de um 502) vira corpo nulo, não SyntaxError', () => {
+		expect(lerCorpo('<!DOCTYPE html><html><body>Bad Gateway</body></html>', false)).toBeNull()
+	})
+
+	it('sucesso que não é JSON continua sendo erro', () => {
+		expect(() => lerCorpo('<html></html>', true)).toThrow(SyntaxError)
 	})
 })
