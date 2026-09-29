@@ -3,7 +3,7 @@ import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
-import { EstadoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
 import {
@@ -78,6 +78,39 @@ describe('LeadRepository', () => {
 		expect(lido?.motivoLiberacao).toBe('Comprovou renda por fora')
 		expect(lido?.liberadoPor?.value).toBe(CORRETOR_ID)
 		expect(lido?.liberadoEm).toBeInstanceOf(Date)
+	})
+
+	it('preserva a origem e a observação do cadastro, pelo save e pelo insertOrFind', async () => {
+		const a = await clienteSalvo(CPF_A)
+		const b = await clienteSalvo(CPF_B)
+		const pelaGravacao = Lead.create({
+			clienteId: a.id.value,
+			origem: OrigemDoLead.PLANTAO_LOJA,
+			observacao: 'veio no plantão de sábado',
+		})
+		await leads.save(pelaGravacao)
+		pelaGravacao.registrarContato(EstadoLead.CONTATO_PENDENTE)
+		await leads.save(pelaGravacao)
+		await leads.insertOrFind(
+			Lead.create({ clienteId: b.id.value, origem: OrigemDoLead.SITE, observacao: 'pediu retorno' }),
+		)
+
+		const lidoA = await leads.findByClienteId(a.id.value)
+		const lidoB = await leads.findByClienteId(b.id.value)
+
+		expect([lidoA?.origem, lidoA?.observacao]).toEqual([OrigemDoLead.PLANTAO_LOJA, 'veio no plantão de sábado'])
+		expect([lidoB?.origem, lidoB?.observacao]).toEqual([OrigemDoLead.SITE, 'pediu retorno'])
+	})
+
+	it('o banco recusa uma origem fora da lista', async () => {
+		const cliente = await clienteSalvo(CPF_A)
+		const lead = Lead.create({ clienteId: cliente.id.value })
+		await leads.save(lead)
+
+		const tentar = async () => {
+			await db.execute(sql`update lead set origem = 'TIKTOK' where id = ${lead.id.value}`)
+		}
+		expect(tentar()).rejects.toThrow()
 	})
 
 	it('regrava o mesmo lead sem duplicar', async () => {
