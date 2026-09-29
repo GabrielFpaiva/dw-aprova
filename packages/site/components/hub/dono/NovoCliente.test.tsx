@@ -33,6 +33,11 @@ describe('hub · novo cliente pelo Dono', () => {
 		expect(html).toContain('Vai para um corretor')
 	})
 
+	/** Review da #157: a B14 do Dono desenhava o menu dele sem a aba Leads da task 53. */
+	it('o menu do Dono tem Leads', () => {
+		expect(tela({ doDono: true })).toContain('href="/dwhub/leads"')
+	})
+
 	it('criado, a nota diz para onde o cliente foi', () => {
 		const html = tela({ doDono: true, estado: { tipo: 'criado', credito: 'LIBERADO' } })
 		expect(html).not.toContain('sua carteira')

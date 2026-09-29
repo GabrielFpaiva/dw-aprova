@@ -23,6 +23,7 @@ describe('rotas de leitura do Hub', () => {
 	it('toda leitura do Dono e do correspondente existe e exige sessão', async () => {
 		const rotas = [
 			'/hub/dono/visao-geral',
+			'/hub/dono/leads',
 			'/hub/admin/clientes',
 			'/hub/admin/clientes/por-cpf?cpf=52998224725',
 			`/hub/admin/clientes/${randomUUID()}`,

@@ -1,9 +1,157 @@
+import { mascararCpf, mesCivil } from '@hub/objects'
+import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
-import { sql } from 'drizzle-orm'
-import type { FilaDePedidosLida, VisaoGeralDoDonoLida } from './LeiturasDoHub'
+import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { type SQL, sql } from 'drizzle-orm'
+import {
+	ESTADOS_DA_FILA,
+	type EstadoNaFila,
+	type FilaDePedidosLida,
+	type FiltroDosLeadsDoDono,
+	type LeadsDoDonoLidos,
+	type VisaoGeralDoDonoLida,
+} from './LeiturasDoHub'
 
 /** Onde a A15 conta "vence em até 3 dias": a visão geral mostra os mesmos pedidos. */
 const URGENTE_EM_DIAS = 3
+
+const DIA_MS = 24 * 60 * 60 * 1000
+const SEMANA_MS = 7 * DIA_MS
+/** O corte das listas do Hub; a paginação é a task 42. A prioridade vem antes, e cabe sempre. */
+const LINHAS_DA_FILA = 50
+
+/** `('A', 'B')` com os valores como parâmetros. */
+const umaLista = (valores: readonly string[]) =>
+	sql`(${sql.join(
+		valores.map(v => sql`${v}`),
+		sql`, `,
+	)})`
+
+/**
+ * A busca da fila: trecho do nome, sem diferença de maiúsculas, ou dígitos do CPF (três ou mais) —
+ * a mesma régua da busca da B04 (`DrizzleLeiturasDoCorretor.filtroDaBusca`). `%` e `_` são letras.
+ */
+function filtroDaBusca(busca: string | undefined): SQL {
+	const texto = busca?.trim() ?? ''
+	if (!texto) return sql``
+	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
+	const digitos = texto.replace(/\D/g, '')
+	return sql`and (
+		c.nome ilike ${literal(texto)}
+		${digitos.length >= 3 ? sql`or c.cpf like ${literal(digitos)}` : sql``}
+	)`
+}
+
+/**
+ * A02 · Leads para recuperar, do Dono (task 53). A régua da fila é a da B02 — quem já tem negociação
+ * viva não está mais "para recuperar" — sem o recorte da carteira: o Dono vê todos os corretores.
+ *
+ * O corretor escolhido recorta tudo (lista, contagem, indicadores); a aba e a busca, só a lista, para as
+ * abas continuarem dizendo quanto há em cada estado. "Vencendo o prazo" é o `CONTATO_PENDENTE` parado
+ * há mais que o prazo da G05, lido agora: a mudança do Dono na regra vale na próxima leitura.
+ */
+export async function leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos> {
+	const { leadSemContatoDias } = await prazosVigentes()
+	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS).toISOString()
+	const semana = new Date(agora.getTime() - SEMANA_MS).toISOString()
+	const mes = mesCivil(agora)
+
+	const doCorretor = filtro.corretorId ? sql`and c.corretor_id = ${filtro.corretorId}` : sql``
+	const semNegociacaoViva = sql`not exists (
+		select 1 from negociacao n
+		where n.cliente_id = l.cliente_id and n.etapa not in ${umaLista(ETAPAS_ENCERRADAS)}
+	)`
+	const naFila = sql`l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${semNegociacaoViva} ${doCorretor}`
+	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
+
+	const { rows } = await db.execute<{
+		id: string
+		cliente_id: string
+		cliente: string | null
+		cpf: string | null
+		corretor: string | null
+		esperando_desde_em: string
+		estado: EstadoNaFila
+		vencendo: boolean
+	}>(sql`
+		select l.id, l.cliente_id, c.nome as cliente, c.cpf, u.nome as corretor,
+			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo
+		from lead l
+			join cliente c on c.id = l.cliente_id
+			left join usuario u on u.id = c.corretor_id
+		where ${naFila}
+			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
+			${filtroDaBusca(filtro.busca)}
+		order by ${vencendo} desc, l.updated_at asc, l.id asc
+		limit ${LINHAS_DA_FILA}
+	`)
+
+	/** A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. */
+	const [n] = (
+		await db.execute<Record<string, number>>(sql`
+			select
+				count(*) filter (where ${naFila})::int as "naFila",
+				count(*) filter (where ${naFila} and l.created_at >= ${semana}::timestamptz)::int as "novosNaSemana",
+				count(*) filter (where ${naFila} and l.estado = 'CONTATO_PENDENTE')::int as "contatoPendente",
+				count(*) filter (where ${naFila} and ${vencendo})::int as "vencendoOPrazo",
+				${sql.join(
+					ESTADOS_DA_FILA.map(
+						e => sql`count(*) filter (where ${naFila} and l.estado = ${e})::int as ${sql.identifier(e)}`,
+					),
+					sql`, `,
+				)},
+				-- Os de recuperação medem trabalho feito, e não saem quando o recuperado vira negociação.
+				count(*) filter (where l.estado = 'RECUPERADO' and l.liberado_em >= ${mes.inicio.toISOString()}::timestamptz
+					and l.liberado_em < ${mes.fim.toISOString()}::timestamptz ${doCorretor})::int as "recuperadosNoMes",
+				count(*) filter (where l.estado = 'RECUPERADO' ${doCorretor})::int as "recuperados",
+				count(*) filter (where l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
+					${doCorretor})::int as "contatados"
+			from lead l join cliente c on c.id = l.cliente_id
+		`)
+	).rows
+	const numero = (chave: string) => Number(n?.[chave] ?? 0)
+
+	const { rows: corretores } = await db.execute<{ id: string; nome: string }>(sql`
+		select u.id, u.nome
+		from usuario u
+		where u.papel = 'CORRETOR'
+			and (u.ativo or exists (
+				select 1 from lead l join cliente c on c.id = l.cliente_id
+				where c.corretor_id = u.id and l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${semNegociacaoViva}
+			))
+		order by u.nome, u.id
+	`)
+
+	return {
+		indicadores: {
+			naFila: numero('naFila'),
+			novosNaSemana: numero('novosNaSemana'),
+			contatoPendente: numero('contatoPendente'),
+			vencendoOPrazo: numero('vencendoOPrazo'),
+			recuperadosNoMes: numero('recuperadosNoMes'),
+			recuperadosSobreContatados: numero('contatados')
+				? Math.round((100 * numero('recuperados')) / numero('contatados'))
+				: 0,
+		},
+		prazoDeContatoDias: leadSemContatoDias,
+		contagem: {
+			TODOS: numero('naFila'),
+			...(Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, numero(e)])) as Record<EstadoNaFila, number>),
+		},
+		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
+		leads: rows.map(l => ({
+			id: l.id,
+			clienteId: l.cliente_id,
+			cliente: l.cliente ?? 'Cliente sem nome',
+			cpf: mascararCpf(l.cpf ?? ''),
+			corretor: l.corretor,
+			motivoDoBloqueio: null,
+			esperandoDesdeEm: new Date(l.esperando_desde_em),
+			estado: l.estado,
+			vencendoOPrazo: Boolean(l.vencendo),
+		})),
+	}
+}
 
 /**
  * As consultas da visão geral do Dono (fase 2D), fora de `DrizzleLeiturasDoHub` como as do corretor,

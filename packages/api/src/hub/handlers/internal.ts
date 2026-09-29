@@ -8,6 +8,8 @@ import type { RouteRegistrar } from '@shared/http/App'
  */
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralDono)
+	// A02 do Dono (task 53): a fila de leads de todos os corretores, só leitura.
+	rota.get('/hub/dono/leads', leituras.LeadsDoDono)
 	rota.get('/hub/admin/clientes', leituras.CarteiraDeClientes)
 	// Antes de `/:id`: senão "por-cpf" seria lido como o id de um cliente.
 	rota.get('/hub/admin/clientes/por-cpf', leituras.ClientePorCpf, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })

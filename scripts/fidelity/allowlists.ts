@@ -23,6 +23,100 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 			why: 'legenda "fixo por enquanto" no item que nenhuma regra lê ainda (exigência, interruptores de distribuição)',
 		})),
 	],
+	/**
+	 * 2026-09-30 · Task 53 (`docs/superpowers/specs/2026-09-30-task-53-leads-do-dono-design.md`,
+	 * "Divergência com o pen"). O Dono ganhou a aba Leads, e o pen ainda desenha o item Leads da
+	 * navbar b001Qn (`VbuHa`) com `enabled: false` nas telas do Dono e na G06: o item a mais empurra
+	 * Clientes, Equipe e Imóveis uma casa, e o sublinhado do ativo com eles. Só os tiles do menu que
+	 * a aba mudou, medidos contra a mesma tela sem Leads. Sai quando o `VbuHa` for ligado nesses nós
+	 * no `dw-hub.pen`, com os alvos reexportados (task 36).
+	 */
+	...Object.fromEntries(
+		(
+			[
+				[
+					'GdHgq',
+					[
+						[540, 0],
+						[600, 0],
+					],
+				],
+				[
+					'zJlsH',
+					[
+						[540, 0],
+						[600, 0],
+					],
+				],
+				[
+					'Vnnm7',
+					[
+						[540, 0],
+						[600, 0],
+					],
+				],
+				[
+					'Hznv4',
+					[
+						[600, 0],
+						[360, 60],
+					],
+				],
+				['xjBPH', [[480, 0]]],
+				['MPaej', [[480, 0]]],
+				[
+					'yr68K',
+					[
+						[540, 0],
+						[600, 0],
+						[300, 60],
+					],
+				],
+				[
+					'm4HQL',
+					[
+						[540, 0],
+						[600, 0],
+						[300, 60],
+					],
+				],
+				[
+					'FZBr5',
+					[
+						[540, 0],
+						[600, 0],
+						[300, 60],
+					],
+				],
+				[
+					'xU4S6',
+					[
+						[540, 0],
+						[600, 0],
+						[300, 60],
+					],
+				],
+				[
+					'R3Y4K',
+					[
+						[540, 0],
+						[600, 0],
+						[300, 60],
+					],
+				],
+				['DzIRS', [[600, 0]]],
+				['E5xGb', [[600, 0]]],
+				['wJTBY', [[600, 0]]],
+			] as [string, [number, number][]][]
+		).map(([pen, tiles]) => [
+			pen,
+			tiles.map(([x, y]) => ({
+				x,
+				y,
+				why: 'aba Leads do Dono (task 53) que o pen ainda desenha desligada: o menu anda uma casa até a task 36 ligar o VbuHa',
+			})),
+		]),
+	),
 }
 
 /** Aceite integral da pista de região — decisão explícita do dono do produto. */

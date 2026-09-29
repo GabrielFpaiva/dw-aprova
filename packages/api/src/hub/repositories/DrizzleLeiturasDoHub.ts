@@ -33,8 +33,10 @@ import {
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
+	type FiltroDosLeadsDoDono,
 	type HistoricoLido,
 	type InteresseDoClienteLido,
+	type LeadsDoDonoLidos,
 	LeiturasDoHub,
 	type NegociacaoComFinanciamentoLida,
 	type NegociacaoDoCorretorLida,
@@ -239,6 +241,10 @@ const lista = (etapas: readonly string[]) =>
 export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida> {
 		return doDono.visaoGeralDoDono(() => this.filaDePedidosDoTitular(agora, {}))
+	}
+
+	leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos> {
+		return doDono.leadsDoDono(agora, filtro)
 	}
 
 	async carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida> {
