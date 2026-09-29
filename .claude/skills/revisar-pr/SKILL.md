@@ -40,6 +40,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o comentário dizia que o aceite usava, e o aceite não usava. *#101, `AceitarConvite`.*
 - **Duas requisições iguais ao mesmo tempo.** A trava as enfileira, mas as duas executam. Veja se
   a segunda precisa ser deduplicada ou se o efeito duplo é aceitável (e diga por quê). *#101.*
+- **Etapa esperada conferida sem trava.** O `de` que recusa a aba velha só vale com a linha travada
+  até o commit: lida sem `FOR UPDATE`, as duas abas passam a checagem e a última gravação
+  sobrescreve a primeira ("escolheu a unidade" × "agendar visita"). Todo caminho que muda a etapa
+  lê pela leitura travada (`findByIdTravado`). Confira a ordem das travas: quem também escreve na
+  linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
+  ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
+  *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+- **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
+  os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
+  contracheque em `IniciarAnexo`.*
 - **Atalho que pula as regras do caminho normal.** Um usecase novo que chega ao mesmo estado por
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
@@ -56,9 +66,38 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
+- **Limite do banco só na tela.** Coluna `integer` (32 bits), `varchar(n)`: se a tela recusa acima
+  do limite, o schema zod da API recusa também, ou a chamada direta (ou a outra tela que manda o
+  mesmo campo) vira um 500 do Postgres. *Varredura do corretor, renda em `DeclararRenda` e
+  `CadastrarCliente` × `renda_valor_centavos`.*
+- **Arraste que pula o `accept`.** `onDrop` entrega qualquer arquivo; o `accept` do `<input>` só
+  filtra o seletor. Formato e tamanho se conferem no handler comum aos dois caminhos, antes da API,
+  senão o `ENTRADA_INVALIDA` volta como "Tente de novo". *Varredura do corretor, área de envio da B09.*
+- **Filtro que tira mais do que a duplicata.** Esconder o que outra linha já mostra vale só para o
+  que tem essa outra linha: o documento da negociação anterior sai quando o checklist atual tem vaga
+  do tipo; carteira de trabalho e imposto de renda não têm, e sumiam da B09. *#133,
+  `foraDasVagasVisiveis`.*
+- **Motivo transitório na frente do permanente.** Com vários bloqueios, diga primeiro o que não se
+  resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
+  pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
+  `novaNegociacao`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Ajuda do campo que diz outra regra.** O texto de ajuda é a regra para quem digita: se ele diz
+  menos (ou mais) do que a validação aceita, a pessoa obedece ao texto e grava o dado errado. "Hoje
+  ou um dia antes" num campo que aceita qualquer dia passado leva a registrar hoje um envio de
+  três dias atrás. *Diálogo de envio da C02.*
+- **Limite nativo que conta antes da normalização.** `maxLength` no `<input>` corta o valor bruto,
+  antes do `trim` que a validação e a API fazem: 200 caracteres colados com espaços nas pontas
+  perdiam o fim, calados. Se o limite é do valor normalizado, quem conta é a validação. *#129,
+  protocolo do envio na C02.* Vale também para máscara: `maxLength={10}` num campo de data mascarado
+  corta o colado antes da máscara (" 29/09/2026 " virava "29/09/20"); quem limita é a máscara. *#129,
+  data do envio na C02.*
+- **Ano de 4 dígitos que o `Date` remapeia.** `Date.UTC`/`new Date(ano, …)` tratam 0–99 como
+  1900–1999: "29/09/0026" passava como 1926, e a checagem de dia e mês não pega (bate). Data digitada
+  confere o ano de volta ou tem faixa (o envio ao banco recusa antes de 2000). *#129, data do envio
+  na C02.*
 - **Recusa nova, dado velho.** Quando a PR passa a recusar uma combinação de estados (conformidade
   com correção aberta → `CORRECAO_EM_ABERTO`), as linhas gravadas antes continuam nela. Toda
   leitura e toda notificação que deduz "tem tarefa" da combinação filtra pelo estado, como a
@@ -92,10 +131,21 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ordem da rede. Se a ordem importa (a primeira imagem é a capa), aplique tudo de uma vez, na
   ordem da escolha. *#105, galeria.*
 - **Erro limpo no campo errado.** Mexer no campo A tira o erro de A; só tira o de B se o erro de B
-  for causado por A (duplicata). *#105, bloco × número.*
+  for causado por A (duplicata). *#105, bloco × número; #129, protocolo × data do envio.*
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
+
+- **Diálogo que sobrevive à ação que o abriu.** Quando o erro diz que a tela está velha e ela
+  relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
+  falha de novo. Condicione o diálogo à ação ainda estar na leitura (`acoes.includes(...)`): se ela
+  sumiu, feche e deixe o erro sobre a tela relida. *Diálogo de envio da C02, envio já registrado em
+  outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
+  (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
+  diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+- **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
+  enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
+  enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
 
 - **Ação que chama a API sem retorno e sem trava.** Todo clique que espera a API usa `useAcao`
   (ou uma ref): o controle gira (`Botao carregando`, `LinkDeAcao`), o segundo clique não passa e a
@@ -174,6 +224,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Altura mínima fixa dentro de diálogo com `overflow: hidden`.** Em tela baixa (< ~800 px) o
   conteúdo é cortado e a rolagem calcula errado. Dentro do diálogo, `min-height: 0` e a área de
   rolagem fica com o que sobra. *#107.*
+- **Diálogo mais alto que a janela.** O `.dwhub-fundo-escurecido` é `fixed` e não rola: com o
+  `padding-top` do pen (107 px na C02) numa janela baixa (768 px com zoom 200%), o rodapé com os
+  botões fica fora de alcance. A regra é compartilhada (`max-height` no cartão, corpo com rolagem,
+  cabeçalho e rodapé presos, no `catalogo.css`), não um `topo` por diálogo. *#129, resolvido na
+  frente N2 (`fix/hub-celular`).*
 - **Item de flex que encolhe.** Zoom que aumenta `width` num filho de flex é desfeito pelo
   `flex-shrink: 1` padrão. `flex-shrink: 0` no item e `margin-inline: auto` para centrar, senão a
   sobra vai para fora da rolagem. *#102.*
@@ -223,6 +278,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Varredura de 28/09.*
 
 ### 9. Teste que não prova o que diz
+
+- **Título promete mais do que o corpo testa.** "`%` e `_` são letras" com uma asserção só de `%`:
+  tirar o escape do `_` deixava o teste verde. Cada caso do título tem a sua asserção, e cada uma
+  passa pela prova do vermelho. *Varredura do corretor, busca da B04.*
 
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo

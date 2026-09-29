@@ -1,15 +1,25 @@
 import { describe, expect, it } from 'bun:test'
 import type { EtapaCliente } from '@/components/hub/etapas'
+import { ErroDaApi } from './api'
 import {
 	destinoDeAbrirNegociacao,
 	destinoDepoisDoInteresse,
 	destinoDeRegistrarInteresse,
 	leiturasDepoisDoInteresse,
+	mensagemDeAbrirNegociacao,
 } from './negociacaoDoCliente'
 
 const ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 describe('destinoDeAbrirNegociacao', () => {
+	/** Anexo B, item 22: a B16 oferecia abrir, e a API recusava com CREDITO_NAO_LIBERADO. */
+	it.each<EtapaCliente>(['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'UNIDADE_ESCOLHIDA'])(
+		'com o crédito pendente, não oferece (%s)',
+		etapa => {
+			expect(destinoDeAbrirNegociacao(etapa, ID, true)).toBeNull()
+		},
+	)
+
 	it('com a unidade escolhida, vai à B07 confirmar o interesse que já existe', () => {
 		expect(destinoDeAbrirNegociacao('UNIDADE_ESCOLHIDA', ID)).toBe(`/dwhub/negociacoes/nova?cliente=${ID}`)
 	})
@@ -57,6 +67,27 @@ describe('destinoDepoisDoInteresse', () => {
 	/** O interesse registrado na B10 volta ao cliente, onde ele aparece (jornada, unidade, aba). */
 	it('volta ao detalhe do cliente', () => {
 		expect(destinoDepoisDoInteresse(ID)).toBe(`/dwhub/clientes/${ID}`)
+	})
+})
+
+describe('mensagemDeAbrirNegociacao (B10)', () => {
+	/** Anexo B, item 22: o erro vinha por `window.alert`, e o FALHOU mandava "ver em Leads", onde ele não está. */
+	it('cada recusa tem o seu texto, sem mandar a Leads', () => {
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'CREDITO_NAO_LIBERADO'))).toBe(
+			'O crédito deste cliente ainda não foi liberado. A negociação abre depois da liberação.',
+		)
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'UNIDADE_JA_EM_NEGOCIACAO'))).toBe(
+			'Essa unidade acabou de sair do estoque. Escolha outra.',
+		)
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'CLIENTE_JA_NEGOCIA'))).toBe(
+			'Este cliente já tem uma negociação aberta. Continue por ela, na página do cliente.',
+		)
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'VISITA_AGENDADA_EM_ABERTO'))).toBe(
+			'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.',
+		)
+		expect(mensagemDeAbrirNegociacao(new Error('rede'))).toBe(
+			'Não foi possível abrir a negociação agora. Tente de novo.',
+		)
 	})
 })
 

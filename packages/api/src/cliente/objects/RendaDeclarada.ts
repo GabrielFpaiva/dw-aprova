@@ -2,6 +2,12 @@ import { TipoRenda } from '@cliente/enums'
 import type { DomainErrors } from '@cliente/errors'
 import { BaseError } from '@shared/types/BaseError'
 
+/**
+ * O maior valor que a coluna `renda_valor_centavos` (inteiro de 32 bits) guarda. Os schemas de entrada
+ * param aqui: acima, o banco recusava com um 500 (review da varredura do corretor).
+ */
+export const MAIOR_RENDA_EM_CENTAVOS = 2_147_483_647
+
 export interface RendaProps {
 	tipo: TipoRenda
 	/** Renda mensal bruta somada, em centavos. Opcional: o cadastro rápido declara só o tipo. */

@@ -111,9 +111,13 @@ describe('cadastro de cliente · CPF já cadastrado (A14.1)', () => {
 		})
 	})
 
-	it('de outro corretor: o texto da spec, sem dado nenhum', () => {
+	/**
+	 * Anexo B, item 23: a API responde o mesmo código para o cliente de outro corretor e para o que
+	 * ainda não tem corretor (de propósito: não diz de quem é). "Com outro corretor" mentia no segundo.
+	 */
+	it('fora da carteira (de outro corretor ou sem corretor): um texto que vale para os dois, sem dado nenhum', () => {
 		expect(cpfRepetido('CLIENTE_FORA_DA_CARTEIRA', {})).toEqual({ tipo: 'fora-da-carteira' })
-		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado com outro corretor.')
+		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado fora da sua carteira. Fale com o Dono.')
 	})
 
 	/** A API de antes da fase 1C, se o site subir primeiro: o 409 vem sem id. */

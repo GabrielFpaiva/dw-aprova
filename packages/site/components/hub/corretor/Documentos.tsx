@@ -72,7 +72,7 @@ export interface AnexoAberto {
 export interface DocumentosDoClienteProps {
 	iniciais: string
 	cliente: string
-	/** "7 de 9 aprovados pelo correspondente" */
+	/** "Primeira leva anexada · 7 de 9 aprovados pelo correspondente" (`resumoDaB09`) */
 	resumo: string
 	/** "Acesso ativo enquanto a negociação estiver aberta" */
 	prazo: string
@@ -111,7 +111,8 @@ export interface DocumentosDoClienteProps {
 	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
 	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
 	 */
-	renda?: { rotulo: string | null; aoDeclarar?: () => void }
+	/** `leva`: o que a renda declarada muda na primeira leva (`textoDaPrimeiraLeva`). */
+	renda?: { rotulo: string | null; leva?: string; aoDeclarar?: () => void }
 	/**
 	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
 	 * cabeçalho, que a tela do cliente já tem.
@@ -249,14 +250,19 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
  * Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". Na visão do Dono, só o
  * que foi declarado: quem declara é o corretor.
  */
-function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void; somenteLeitura?: boolean }) {
+function PainelDaRenda(props: {
+	rotulo: string | null
+	leva?: string
+	aoDeclarar?: () => void
+	somenteLeitura?: boolean
+}) {
 	if (props.somenteLeitura)
 		return (
 			<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
 				<div className="dwhub-pendencia">
 					<p>
 						{props.rotulo
-							? 'Formal pede dois contracheques na primeira leva.'
+							? props.leva
 							: 'O corretor ainda não declarou a renda: sem ela, a documentação anexada não pode ser sinalizada.'}
 					</p>
 				</div>
@@ -267,7 +273,7 @@ function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void; 
 			<div className="dwhub-pendencia">
 				<p>
 					{props.rotulo
-						? 'Formal pede dois contracheques na primeira leva. Troque se a renda do cliente mudou.'
+						? `${props.leva ?? ''} Troque se a renda do cliente mudou.`.trim()
 						: 'A primeira leva depende da renda: sem ela, a documentação anexada não pode ser sinalizada.'}
 				</p>
 				<Botao variante={props.rotulo ? 'secundario' : 'primario'} icone={Wallet} aoClicar={props.aoDeclarar}>
@@ -307,7 +313,20 @@ function AnexarDocumento(props: DocumentosDoClienteProps & { anexo: AnexoAberto 
 			}}
 		>
 			<div className="dwhub-anexo-novo">
-				<label className="dwhub-area-envio" data-slot="area-envio">
+				{/*
+				 * O "Arraste o arquivo" precisa de quem receba o arquivo: sem `onDrop`, o navegador abria o
+				 * PDF solto na aba e o corretor saía do Hub (anexo B, item 27).
+				 */}
+				<label
+					className="dwhub-area-envio"
+					data-slot="area-envio"
+					onDragOver={e => e.preventDefault()}
+					onDrop={e => {
+						e.preventDefault()
+						const arquivo = e.dataTransfer.files?.[0]
+						if (arquivo && !props.anexando) props.aoEscolherArquivo?.(arquivo)
+					}}
+				>
 					<input
 						type="file"
 						accept=".pdf,.jpg,.jpeg,.png"

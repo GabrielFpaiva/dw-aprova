@@ -9,7 +9,11 @@ import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { visitaLembrete as visitaLembreteTable, visita as visitaTable } from '@shared/db/drizzle/schema'
+import {
+	interesse as interesseTable,
+	visitaLembrete as visitaLembreteTable,
+	visita as visitaTable,
+} from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -23,6 +27,7 @@ import {
 } from '@test/support'
 import { INSTANCE_REGISTRY } from '@visita/registry'
 import { VisitaRepository } from '@visita/repositories'
+import { eq } from 'drizzle-orm'
 import { AgendarVisita } from './AgendarVisita'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
@@ -120,5 +125,33 @@ describe('AgendarVisita · corrida', () => {
 		const fila = await db.select().from(visitaLembreteTable)
 		expect(fila).toHaveLength(3)
 		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
+	})
+
+	/**
+	 * Review da #133: o interesse era lido sem trava. Com o "Cliente escolheu a unidade" gravando na
+	 * outra aba, o agendamento lia `CONTATO_REALIZADO`, avançava e sobrescrevia a escolha com
+	 * `VISITA_AGENDADA`. Com a trava, ele lê a escolha e agenda sem mexer na etapa.
+	 */
+	it('a escolha da unidade na outra aba não é sobrescrita pelo agendamento', async () => {
+		const interesseId = await comContato()
+		const esperar = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+		let agendamento: Promise<unknown> | undefined
+		await db.transaction(async tx => {
+			await tx.select().from(interesseTable).where(eq(interesseTable.id, interesseId)).for('update')
+			agendamento = usecase.execute(
+				{ interesseId, inicioEm: daquiA(72), local: 'Estande de vendas' },
+				corretor,
+			)
+			await esperar(300)
+			await tx
+				.update(interesseTable)
+				.set({ estado: EstadoInteresse.UNIDADE_ESCOLHIDA })
+				.where(eq(interesseTable.id, interesseId))
+		})
+		await agendamento
+
+		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+		expect(await visitas.findVivaDoInteresse(interesseId)).not.toBeNull()
 	})
 })

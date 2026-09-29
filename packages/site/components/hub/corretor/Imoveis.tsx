@@ -131,3 +131,16 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 		</TelaHub>
 	)
 }
+
+/**
+ * B10 sem nenhum empreendimento no estoque: a tela ficava no esqueleto para sempre, esperando as
+ * unidades de um empreendimento que não existe (anexo B, item 25).
+ */
+export function ImoveisSemEmpreendimento({ iniciais }: { iniciais: string }) {
+	return (
+		<TelaHub navbar={{ ...NAVBAR_DO_CORRETOR, ativa: 'imoveis', iniciais, temNotificacao: true }}>
+			<Cabecalho titulo="Imóveis" subtitulo="Consulta apenas, o estoque é do Dono" />
+			<p className="dwhub-estado">Nenhum empreendimento no estoque ainda. Quem cadastra é o Dono.</p>
+		</TelaHub>
+	)
+}

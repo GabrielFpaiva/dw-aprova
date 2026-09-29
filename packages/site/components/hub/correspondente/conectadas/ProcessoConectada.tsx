@@ -2,13 +2,24 @@
 
 import { Landmark } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
-import { useState } from 'react'
-import { chamarApi } from '@/lib/hub/api'
-import { data, dataDigitada, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { useCallback, useState } from 'react'
+import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import {
+	corpoDoEnvio,
+	type EnvioDigitado,
+	editarEnvio,
+	encerraOEnvio,
+	hojeDigitado,
+	mascararData,
+	mensagemDoErroDoProcesso,
+} from '@/lib/hub/envioAoBanco'
+import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
+import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import { type ProcessoLido, resumoDaSimulacao, useProcessoDoCorrespondente } from './processo'
@@ -26,6 +37,16 @@ const ABAS: AbaDoProcesso[] = ['ETAPAS', 'DOCUMENTOS', 'SIMULACOES', 'RETORNOS',
 const DIA = 24 * 60 * 60 * 1000
 const dias = (desde: Date, agora: Date) => Math.max(0, Math.floor((agora.getTime() - desde.getTime()) / DIA))
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/** O que o erro diz quando não tem texto próprio (`mensagemDoErroDoProcesso`). */
+const NAO_REGISTROU = 'Não foi possível registrar. Tente de novo.'
+const mensagemDaAcao = (e: unknown) => mensagemDoErroDoProcesso(e, NAO_REGISTROU)
+/** Os erros que dizem que a tela está velha: ela relê (no envio, o diálogo fica aberto só se a ação continuar na tela e o erro não for terminal, `encerraOEnvio`). */
+const TELA_VELHA = new Set([
+	'TRANSICAO_DE_PROCESSO_INVALIDA',
+	'NEGOCIACAO_ENCERRADA',
+	'PROCESSO_NAO_ENCONTRADO',
+])
 
 /** O complemento de cada etapa alcançada, sem a data — a data vem da trilha, na frente. */
 function complementos(
@@ -53,9 +74,9 @@ function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
 }
 
 /**
- * C02 ligada à API. "Registrar envio externo" não tem formulário no pen (lacuna 8 da spec): pede
- * protocolo e data com `prompt`, como a recusa da A06. "Avançar etapa" é a única transição manual
- * que a API aceita (enviado → em análise).
+ * C02 ligada à API. "Registrar envio externo" não tem formulário no pen (lacuna 8 da spec): abre o
+ * `DialogoDeEnvio`, que valida protocolo e data antes de chamar a API e mostra o erro dela sem
+ * fechar. "Avançar etapa" é a única transição manual que a API aceita (enviado → em análise).
  */
 export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useProcessoDoCorrespondente(id)
@@ -63,9 +84,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	// antes de o endereço mudar, e `window.location.search` ainda seria o da C04.
 	const pedida = useSearchParams().get('aba') as AbaDoProcesso | null
 	const [aba, setAba] = useState<AbaDoProcesso>(() => (pedida && ABAS.includes(pedida) ? pedida : 'ETAPAS'))
-	const [erro, setErro] = useState<string | null>(null)
-	/** Avançar e reenviar mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
-	const andamento = useAcao(() => 'Não foi possível registrar. Recarregue a página e tente de novo.')
+	/** Avançar, reenviar e o envio mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
+	const andamento = useAcao(mensagemDaAcao)
+	const [envio, setEnvio] = useState<EnvioDigitado | null>(null)
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const semAviso = useCallback(() => setAviso(null), [])
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -83,24 +106,59 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 
 	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
 		if (andamento.ocupada) return
-		setErro(null)
-		if (qual === 'AVANCAR_ETAPA' || qual === 'REENVIAR') {
-			await andamento.executar(qual, async () => {
-				await chamarApi(`/processos-caixa/${id}/etapa`, { metodo: 'PATCH', corpo: {} })
-				await leitura.recarregar()
-			})
+		andamento.limparErro()
+		// os dados do envio vêm antes, no diálogo: o anel só gira enquanto a API trabalha
+		if (qual === 'REGISTRAR_ENVIO') return setEnvio({ protocolo: '', data: hojeDigitado() })
+		await andamento.executar(qual, () => escreverEReler(`/processos-caixa/${id}/etapa`, 'PATCH', {}))
+	}
+
+	/** Escreve e relê. Se a API diz que a tela está velha, relê do mesmo jeito e devolve o erro. */
+	async function escreverEReler(caminho: string, metodo: 'POST' | 'PATCH', corpo: unknown) {
+		try {
+			await chamarApi(caminho, { metodo, corpo })
+		} catch (e) {
+			if (e instanceof ErroDaApi && e.codigo && TELA_VELHA.has(e.codigo)) void leitura.recarregar()
+			throw e
+		}
+		await leitura.recarregar()
+	}
+
+	/**
+	 * Valida no diálogo; a API só é chamada com protocolo e data que ela aceita. Salvo, relê e fecha.
+	 * Recusado por um erro que nenhuma nova tentativa resolve (`encerraOEnvio`), fecha também, e o erro
+	 * fica sobre a tela.
+	 */
+	async function registrarEnvio() {
+		if (!envio || andamento.ocupada) return
+		const pedido = corpoDoEnvio(envio.protocolo, envio.data)
+		if ('erro' in pedido)
+			return setEnvio({ ...envio, erroNoCampo: { campo: pedido.campo, texto: pedido.erro } })
+		let encerrou = false
+		const registrou = await andamento.executar('REGISTRAR_ENVIO', () =>
+			escreverEReler(`/processos-caixa/${id}/envio`, 'POST', pedido.corpo).catch(e => {
+				encerrou = encerraOEnvio(e)
+				throw e
+			}),
+		)
+		if (!registrou) {
+			if (encerrou) setEnvio(null)
 			return
 		}
-		// os dados do envio vêm antes: o anel só gira enquanto a API trabalha
-		const protocolo = window.prompt('Protocolo que o banco deu ao envio')?.trim()
-		if (!protocolo) return
-		const quando = window.prompt('Data do envio (dd/mm/aaaa)', data(new Date()))?.trim()
-		const enviadoEm = quando ? dataDigitada(quando) : null
-		if (!enviadoEm) return setErro('Data do envio inválida. Use dd/mm/aaaa.')
-		await andamento.executar(qual, async () => {
-			await chamarApi(`/processos-caixa/${id}/envio`, { metodo: 'POST', corpo: { protocolo, enviadoEm } })
-			await leitura.recarregar()
-		})
+		setEnvio(null)
+		setAviso({ texto: `Envio registrado com o protocolo ${pedido.corpo.protocolo}.`, chave: Date.now() })
+	}
+
+	/**
+	 * O diálogo só fica aberto enquanto a tela oferece o envio. Se a API disse que o processo andou
+	 * (outra aba já registrou) e a releitura tirou a ação, ele fecha e o erro fica sobre a tela relida:
+	 * "confira" com o modal por cima não dá para seguir, e o botão dele só falharia de novo.
+	 */
+	const envioAberto = envio && l.acoes.includes('REGISTRAR_ENVIO') ? envio : null
+
+	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
+		if (!envio) return
+		andamento.limparErro()
+		setEnvio(editarEnvio(envio, campo, valor))
 	}
 
 	return (
@@ -156,11 +214,25 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				aoAgir={agir}
 				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
 			/>
-			{(erro ?? andamento.erro) ? (
-				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
-					{erro ?? andamento.erro}
-				</p>
-			) : null}
+			{envioAberto ? (
+				<DialogoDeEnvio
+					protocolo={envioAberto.protocolo}
+					data={envioAberto.data}
+					erroNoCampo={envioAberto.erroNoCampo}
+					erro={andamento.erro}
+					salvando={andamento.ocupada === 'REGISTRAR_ENVIO'}
+					aoMudarProtocolo={p => mudarEnvio('protocolo', p)}
+					aoMudarData={d => mudarEnvio('data', mascararData(d))}
+					aoCancelar={() => {
+						andamento.limparErro()
+						setEnvio(null)
+					}}
+					aoSalvar={registrarEnvio}
+				/>
+			) : (
+				<ErroFlutuante texto={andamento.erro} />
+			)}
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />
 		</>
 	)
 }
