@@ -1,3 +1,5 @@
+import { TipoRenda } from '@cliente/enums'
+import { exigencias } from '@documento/objects'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
@@ -35,6 +37,20 @@ const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', 
 const data = (valor: Date | string | null | undefined): Date | null => (valor ? new Date(valor) : null)
 
 type Etapa = (typeof ETAPAS_DO_PROCESSO)[number]
+
+/**
+ * Quantos documentos de cada tipo a C02 mostra: as vagas que a regra das levas pede, com a renda
+ * que pede mais (formal e informal). Tipo fora da regra tem uma vaga. Vira um `case` no SQL.
+ */
+const VAGAS_POR_TIPO = (() => {
+	const vagas = [
+		...exigencias('PRIMEIRA', TipoRenda.FORMAL_E_INFORMAL),
+		...exigencias('SEGUNDA', TipoRenda.FORMAL_E_INFORMAL),
+	]
+		.filter(e => e.quantidade > 1)
+		.map(e => `when '${e.tipo}' then ${e.quantidade}`)
+	return sql.raw(vagas.length ? `(case d.tipo ${vagas.join(' ')} else 1 end)` : '1')
+})()
 
 /**
  * As oito etapas com a data de cada uma pela trilha — a primeira vez que a auditoria viu o
@@ -337,7 +353,11 @@ export async function processoDoCorrespondente(
 		resolvidoEm: data(r.resolvido_em),
 	}))
 
-	// O mais recente de cada tipo; `order by tipo` num enum do Postgres é a ordem do enum.
+	/**
+	 * Um documento por vaga do tipo: dois contracheques para a renda formal, um do resto
+	 * (`VAGAS_POR_TIPO`). O vivo ocupa a vaga antes do devolvido, como na checklist da B09; entre
+	 * iguais, o mais recente. `order by tipo` num enum do Postgres é a ordem do enum.
+	 */
 	const documentos = (
 		await db.execute<{
 			id: string
@@ -345,9 +365,17 @@ export async function processoDoCorrespondente(
 			situacao: SituacaoDeDocumentoLida
 			enviado_em: string | Date
 		}>(sql`
-			select distinct on (d.tipo) d.id, d.tipo, d.situacao, d.enviado_em from documento d
-			where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
-			order by d.tipo, d.enviado_em desc, d.tentativa desc
+			select id, tipo, situacao, enviado_em from (
+				select d.id, d.tipo, d.situacao, d.enviado_em, d.tentativa,
+					row_number() over (
+						partition by d.tipo
+						order by d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
+					) as ordem
+				from documento d
+				where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
+			) d
+			where d.ordem <= ${VAGAS_POR_TIPO}
+			order by d.tipo, d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
 		`)
 	).rows.map(d => ({ id: d.id, tipo: d.tipo, situacao: d.situacao, enviadoEm: data(d.enviado_em) as Date }))
 

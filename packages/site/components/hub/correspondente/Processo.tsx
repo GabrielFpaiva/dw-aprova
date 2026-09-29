@@ -224,7 +224,7 @@ function ConteudoDaAba(props: ProcessoProps) {
 	switch (props.abaAtiva) {
 		case 'DOCUMENTOS':
 			return (
-				<Painel titulo="Documentos" subtitulo="O mais recente de cada tipo · abra para revisar ou baixar">
+				<Painel titulo="Documentos" subtitulo="Os que valem de cada tipo · abra para revisar ou baixar">
 					<ListaDocumentos documentos={props.documentos} />
 				</Painel>
 			)
