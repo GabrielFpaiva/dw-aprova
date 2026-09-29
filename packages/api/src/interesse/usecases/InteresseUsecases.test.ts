@@ -101,6 +101,20 @@ describe('interesse · usecases', () => {
 		expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 	})
 
+	/**
+	 * `publicado` é o que o app mostra (#141, item 42), e o `Tenho interesse` não conferia: pela API,
+	 * o app registrava interesse em unidade de empreendimento oculto (decisões da supertask de 29/09,
+	 * item 10).
+	 */
+	it('não registra interesse em unidade de empreendimento que não está publicado', async () => {
+		unidades.ocultarEmpreendimento(EMPREENDIMENTO)
+
+		const { error } = await tryCatchAsync(registrar)
+
+		expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
+		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
+	})
+
 	it('o corretor avança a própria fila', async () => {
 		const { id } = await registrar()
 

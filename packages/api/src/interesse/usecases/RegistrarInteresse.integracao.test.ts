@@ -3,18 +3,21 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { INSTANCE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
-import { pool } from '@shared/db/drizzle'
+import { db, pool } from '@shared/db/drizzle'
+import { empreendimento } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
+	EMPREENDIMENTO_ID,
 	semearCliente,
 	semearCorretores,
 	semearUnidade,
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { RegistrarInteresse } from './RegistrarInteresse'
 
 const UNIDADE_ID = '4c6e8a02-3d5f-4b71-9a20-6e8f1a2b3c40'
@@ -49,6 +52,17 @@ describe('RegistrarInteresse · integração', () => {
 
 	afterAll(async () => {
 		await testBed.destroy()
+	})
+
+	/** O `findAVenda` do Postgres, pelo join com o empreendimento (decisões da supertask de 29/09, item 10). */
+	it('empreendimento oculto do app não recebe interesse', async () => {
+		await db.update(empreendimento).set({ publicado: false }).where(eq(empreendimento.id, EMPREENDIMENTO_ID))
+
+		const { error } = await tryCatchAsync(() =>
+			registrarInteresse.execute({ unidadeId: UNIDADE_ID }, { clienteId: CLIENTE_ID }),
+		)
+
+		expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 	})
 
 	it('a segunda tentativa do mesmo cliente na mesma unidade vira INTERESSE_JA_REGISTRADO, não 500', async () => {
