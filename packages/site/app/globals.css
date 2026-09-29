@@ -923,7 +923,12 @@
 
 /* ---------------- troca de rota ---------------- */
 /*
- * Sem animacao no momento. Duas tentativas ficaram piores que a troca seca:
+ * Entrada da rota nova, no sentido do item clicado na barra (ver TrocaDeRota.tsx). O atributo
+ * `data-entrada` e posto antes da primeira pintura da rota nova, entao a animacao comeca no
+ * mesmo quadro em que ela aparece.
+ *
+ * O que desliza e o conteudo, nao a pagina inteira. Duas tentativas anteriores deslizavam a
+ * moldura toda e ficaram piores que a troca seca:
  *
  *   deslizar 4% com fade  — a pagina que entra e a unica camada pintada, entao sair do
  *                           lugar ou baixar a opacidade descobre o bege do body: dava faixa
@@ -931,9 +936,10 @@
  *   escala 1.015          — nao descobre fundo nenhum, mas em foto de tela cheia le como
  *                           zoom que vai e volta
  *
- * O deslize de verdade precisa da pagina que sai continuar pintada, deslizando junto. Isso
- * sao duas camadas ao mesmo tempo — o que o <ViewTransition> do React faz e o 19.2 estavel
- * ainda nao exporta.
+ * Aqui a barra fica parada (e a mesma nas quatro rotas, e foi nela que a pessoa clicou), a foto
+ * de fundo troca seca, e so o texto e a faixa de empreendimentos entram deslizando por cima
+ * dela. Nada descobre o bege: o que se move esta sobre a capa escura. Os filhos da capa ficam
+ * de fora de proposito: a frase da home e a seta de rolagem tem animacao propria.
  *
  * A moldura fica porque a corrente de flex depende dela: o body e coluna flex e o .hero
  * tira a altura da dobra de um `flex: 1`.
@@ -942,4 +948,80 @@
 	flex: 1;
 	display: flex;
 	flex-direction: column;
+	--troca-rota: 250ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+}
+.troca-rota[data-entrada] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+	animation: rota-esmaece var(--troca-rota);
+}
+.troca-rota[data-entrada="avanca"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+	animation-name: rota-entra-pela-direita;
+}
+.troca-rota[data-entrada="volta"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+	animation-name: rota-entra-pela-esquerda;
+}
+@keyframes rota-entra-pela-direita {
+	from {
+		opacity: 0;
+		transform: translateX(3rem);
+	}
+}
+@keyframes rota-entra-pela-esquerda {
+	from {
+		opacity: 0;
+		transform: translateX(-3rem);
+	}
+}
+@keyframes rota-esmaece {
+	from {
+		opacity: 0;
+	}
+}
+/* movimento reduzido: a rota nova so esmaece, sem deslocamento */
+@media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion)
+		.troca-rota[data-entrada]
+		:is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+		animation-name: rota-esmaece;
+	}
+}
+
+/*
+ * Fio de carregamento no topo (IndicadorDeCarga.tsx). So aparece se a espera passar de um
+ * instante: em producao as rotas ja vem pre-carregadas e a troca e imediata, e um fio que
+ * pisca por um quadro parece defeito.
+ */
+.carga-rota {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 60;
+	height: 3px;
+	pointer-events: none;
+	opacity: 0;
+	background: var(--grad);
+	transform-origin: left;
+	transform: scaleX(0);
+}
+.carga-rota[data-carregando] {
+	animation:
+		carga-aparece 0.2s ease 0.12s forwards,
+		carga-avanca 2.4s cubic-bezier(0.1, 0.6, 0.3, 1) 0.12s forwards;
+}
+@keyframes carga-aparece {
+	to {
+		opacity: 1;
+	}
+}
+@keyframes carga-avanca {
+	from {
+		transform: scaleX(0.08);
+	}
+	to {
+		transform: scaleX(0.85);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion) .carga-rota[data-carregando] {
+		transform: scaleX(1);
+		animation: carga-aparece 0.2s ease 0.12s forwards;
+	}
 }

@@ -2,7 +2,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { FRASES, IMOVEIS } from '../lib/conteudo'
 
 /**
- * A9 · Landing (supertask de 29/09): o carrossel de empreendimentos embaixo da dobra.
+ * A9 · Landing (supertask de 29/09): o carrossel de empreendimentos embaixo da dobra e a troca
+ * de página pela barra.
  *
  * O carrossel anda pelo `scrollLeft` da faixa, então "andou" e "parou" se leem nele.
  */
@@ -90,6 +91,127 @@ test.describe('carrossel de empreendimentos', () => {
 				})
 				expect(medida, frase).toEqual({ rolagem: 0, dobraTransborda: 0, fimDaFaixa: 0 })
 			}
+		})
+	})
+})
+
+type Medida = {
+	quadroDoMovimento: number
+	quadroDaUrl: number
+	animacao: string
+	maiorVaoAteMover: number
+}
+
+/**
+ * Clica num item da barra e acompanha os quadros até a rota nova se mover: em que quadro a URL
+ * mudou, em que quadro a animação de entrada estava rodando, e o maior intervalo entre dois
+ * quadros até lá (a tela congelada da tentativa com view transitions ficava sem quadro nenhum
+ * por mais de meio segundo).
+ */
+async function clicarEMedir(page: Page, item: string): Promise<Medida> {
+	await page.evaluate(() => {
+		const w = window as unknown as { __medida: unknown }
+		w.__medida = undefined
+		const origem = location.pathname
+		// a rota que sai pode ser remontada pelo router no meio da troca: vale só a moldura nova e visível
+		const velhas = new Set(document.querySelectorAll('.troca-rota'))
+		addEventListener(
+			'click',
+			() => {
+				const clique = performance.now()
+				const quadros: number[] = []
+				let quadroDaUrl = -1
+				const passo = (t: number) => {
+					quadros.push(t)
+					if (quadroDaUrl < 0 && location.pathname !== origem) quadroDaUrl = quadros.length - 1
+					const nova = [...document.querySelectorAll<HTMLElement>('.troca-rota')].find(
+						el => !velhas.has(el) && el.checkVisibility(),
+					)
+					const rodando =
+						nova && location.pathname !== origem
+							? nova
+									.getAnimations({ subtree: true })
+									.map(a => (a as CSSAnimation).animationName)
+									.find(nome => nome?.startsWith('rota-'))
+							: undefined
+					if (rodando) {
+						const vaos = quadros.map((q, i) => q - (i ? quadros[i - 1] : clique))
+						w.__medida = {
+							quadroDoMovimento: quadros.length - 1,
+							quadroDaUrl,
+							animacao: rodando,
+							maiorVaoAteMover: Math.max(...vaos),
+						}
+						return
+					}
+					if (t - clique < 15_000) requestAnimationFrame(passo)
+				}
+				requestAnimationFrame(passo)
+			},
+			{ capture: true, once: true },
+		)
+	})
+	await page
+		.getByRole('navigation', { name: 'Seções' })
+		.getByRole('link', { name: item, exact: true })
+		.click()
+	const medida = await page.waitForFunction(() => (window as unknown as { __medida?: Medida }).__medida)
+	return (await medida.jsonValue()) as Medida
+}
+
+test.describe('troca de página pela barra', () => {
+	// o `next dev` compila cada rota na primeira visita; a medida é da troca, não da compilação
+	test.beforeEach(async ({ page }) => {
+		for (const rota of ['/como-funciona', '/colaboradores', '/duvidas', '/']) await page.goto(rota)
+		await page.waitForLoadState('networkidle')
+	})
+
+	test('a rota nova entra pelo lado do item clicado, no quadro em que aparece, sem congelar', async ({
+		page,
+	}) => {
+		const ida = await clicarEMedir(page, 'Dúvidas')
+		expect(ida.animacao).toBe('rota-entra-pela-direita')
+		expect(ida.quadroDoMovimento).toBe(ida.quadroDaUrl)
+		expect(ida.maiorVaoAteMover).toBeLessThan(250)
+		await expect(page).toHaveURL(/\/duvidas$/)
+
+		const volta = await clicarEMedir(page, 'Como funciona')
+		expect(volta.animacao, JSON.stringify(volta)).toBe('rota-entra-pela-esquerda')
+		expect(volta.quadroDoMovimento).toBe(volta.quadroDaUrl)
+		expect(volta.maiorVaoAteMover).toBeLessThan(250)
+	})
+
+	test('com a rota demorando, um fio de carregamento aparece no topo e some quando ela chega', async ({
+		page,
+	}) => {
+		await page.route(/\/duvidas\?_rsc=/, async rota => {
+			await new Promise(r => setTimeout(r, 1500))
+			await rota.continue()
+		})
+		const fio = page.locator('.carga-rota[data-carregando]')
+		await page
+			.getByRole('navigation', { name: 'Seções' })
+			.getByRole('link', { name: 'Dúvidas', exact: true })
+			.click()
+		await expect(fio).toBeVisible()
+		await expect.poll(() => fio.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9)
+		await expect(page).toHaveURL(/\/duvidas$/)
+		await expect(page.locator('.carga-rota[data-carregando]')).toHaveCount(0)
+	})
+
+	test('voltar do navegador só esmaece', async ({ page }) => {
+		await clicarEMedir(page, 'Colaboradores')
+		await page.goBack()
+		await expect(page).toHaveURL(/\/$/)
+		await expect(page.locator('.troca-rota')).toHaveAttribute('data-entrada', 'esmaece')
+	})
+
+	test.describe('com movimento reduzido', () => {
+		test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+		test('a rota nova só esmaece, sem deslocamento', async ({ page }) => {
+			const ida = await clicarEMedir(page, 'Dúvidas')
+			expect(ida.animacao).toBe('rota-esmaece')
 		})
 	})
 })
