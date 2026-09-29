@@ -384,4 +384,22 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 		expect(new Set(eventos.map(e => e.documentoId)).size).toBe(4)
 		expect(chamadas).toEqual({ negociacao: 1, concessao: 1 })
 	})
+
+	it('dois contracheques, duas vagas: cada evento diz a vaga do documento (review da #150)', async () => {
+		const primeiro = await anexar(TipoDocumento.CONTRACHEQUE)
+		const segundo = await anexar(TipoDocumento.CONTRACHEQUE)
+		await devolver(primeiro, 'Mês errado')
+		const reenvio = await anexar(TipoDocumento.CONTRACHEQUE)
+		await aprovar(segundo)
+
+		const { eventos } = await historico()
+
+		expect(eventos.map(e => [e.documentoId, e.evento, e.vaga])).toEqual([
+			[primeiro, EventoDoHistorico.ANEXADO, primeiro],
+			[segundo, EventoDoHistorico.ANEXADO, segundo],
+			[primeiro, EventoDoHistorico.CORRECAO_SOLICITADA, primeiro],
+			[reenvio, EventoDoHistorico.ANEXADO, primeiro],
+			[segundo, EventoDoHistorico.APROVADO, segundo],
+		])
+	})
 })

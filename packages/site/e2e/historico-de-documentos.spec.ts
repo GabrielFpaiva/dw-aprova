@@ -52,6 +52,7 @@ const B09 = {
 
 const evento = (dados: Record<string, unknown>) => ({
 	documentoId: 'doc-rg',
+	vaga: 'doc-rg',
 	tipo: 'RG_CPF',
 	tentativa: 1,
 	autor: null,
@@ -105,13 +106,17 @@ async function entrarComoCorretor(page: Page) {
 	await expect(page).toHaveURL(/\/dwhub$/)
 }
 
-/** A B09 e o histórico falsos; `falhar` faz a leitura do histórico responder 500. Conta as leituras. */
-async function mockar(page: Page, opcoes: { falhar?: boolean } = {}) {
+/**
+ * A B09 e o histórico falsos; `falhar` faz a leitura do histórico responder 500. Conta as leituras.
+ * `depois`, se vier, é o histórico das leituras seguintes à primeira: o que aconteceu entre elas.
+ */
+async function mockar(page: Page, opcoes: { falhar?: boolean; depois?: typeof HISTORICO } = {}) {
 	const leituras = { historico: 0 }
 	await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/documentos$`), route => json(route, B09))
 	await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/documentos/historico$`), route => {
 		leituras.historico += 1
-		return opcoes.falhar ? json(route, { error: 'ERRO' }, 500) : json(route, HISTORICO)
+		if (opcoes.falhar) return json(route, { error: 'ERRO' }, 500)
+		return json(route, leituras.historico > 1 && opcoes.depois ? opcoes.depois : HISTORICO)
 	})
 	return leituras
 }

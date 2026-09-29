@@ -67,6 +67,10 @@ describe('hub · B09, o histórico dos documentos', () => {
 		expect(html).toContain('Foto do RG ilegível')
 		expect(html).toContain('14/08 · 10:05')
 		expect(html).not.toContain('Aguardando envio do cliente')
+		// os dois contracheques, cada um com a sua linha do tempo
+		expect(html).toContain('>Contracheque 1<')
+		expect(html).toContain('>Contracheque 2<')
+		expect(html).toContain('Mês errado')
 	})
 
 	it('carregando, com erro e vazio', () => {

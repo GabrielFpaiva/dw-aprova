@@ -93,7 +93,10 @@ const VOCE = {
 	doLeitor: true,
 }
 
-/** A trilha fixa da story: o comprovante devolvido e reanexado, o RG do app aprovado e aberto. */
+/**
+ * A trilha fixa da story: o comprovante devolvido e reanexado, o RG do app aprovado e aberto, e os dois
+ * contracheques da renda formal, cada um na sua vaga — um aprovado, o outro devolvido.
+ */
 const TRILHA: EventoDoHistoricoLido[] = [
 	['RG_CPF', 'd1', 'ENVIADO_NO_APP', '2026-08-12T12:40:00Z', { autor: null, autorTipo: 'CLIENTE' as const }],
 	['RG_CPF', 'd1', 'APROVADO', '2026-08-14T13:05:00Z', RODRIGO],
@@ -107,9 +110,15 @@ const TRILHA: EventoDoHistoricoLido[] = [
 	],
 	['COMPROVANTE_RESIDENCIA', 'd3', 'ANEXADO', '2026-08-22T09:15:00Z', VOCE],
 	['RG_CPF', 'd1', 'BAIXADO', '2026-08-23T10:00:00Z', { ...VOCE, finalidade: 'ENVIAR_CAIXA' as const }],
+	['CONTRACHEQUE', 'c1', 'ANEXADO', '2026-08-18T12:00:00Z', VOCE],
+	['CONTRACHEQUE', 'c2', 'ANEXADO', '2026-08-18T12:05:00Z', VOCE],
+	['CONTRACHEQUE', 'c1', 'APROVADO', '2026-08-19T13:00:00Z', RODRIGO],
+	['CONTRACHEQUE', 'c2', 'CORRECAO_SOLICITADA', '2026-08-19T13:10:00Z', { ...RODRIGO, motivo: 'Mês errado' }],
 ].map(([tipo, documentoId, evento, em, quem], i) => ({
 	id: `e${i}`,
 	documentoId: documentoId as string,
+	// o reanexo do comprovante segue na vaga do devolvido; o resto abre a sua
+	vaga: documentoId === 'd3' ? 'd2' : (documentoId as string),
 	tipo: tipo as string,
 	tentativa: 1,
 	evento: evento as EventoDoHistoricoLido['evento'],
@@ -123,6 +132,7 @@ const TRILHA: EventoDoHistoricoLido[] = [
 const NOME_DA_STORY: Record<string, string> = {
 	RG_CPF: 'RG e CPF',
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+	CONTRACHEQUE: 'Contracheque',
 }
 
 /**

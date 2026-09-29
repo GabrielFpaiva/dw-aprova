@@ -5,6 +5,7 @@ const NOME: Record<string, string> = {
 	RG_CPF: 'RG e CPF',
 	COMPROVANTE_RENDA: 'Comprovante de renda',
 	FGTS: 'FGTS',
+	CONTRACHEQUE: 'Contracheque',
 }
 const nomeDoTipo = (tipo: string) => NOME[tipo] ?? tipo
 
@@ -17,6 +18,7 @@ function evento(
 	return {
 		id: `e${proximo}`,
 		documentoId: 'd1',
+		vaga: dados.vaga ?? dados.documentoId ?? 'd1',
 		tipo: 'RG_CPF',
 		tentativa: 1,
 		em: new Date(`2026-08-14T13:${String(proximo).padStart(2, '0')}:00Z`),
@@ -36,8 +38,8 @@ describe('montarHistoricoDosDocumentos — a linha do tempo da B09', () => {
 			[
 				evento({ evento: 'ANEXADO' }),
 				evento({ evento: 'CORRECAO_SOLICITADA', motivo: 'Foto do RG ilegível', ...rodrigo }),
-				evento({ evento: 'ANEXADO', documentoId: 'd2', tentativa: 2 }),
-				evento({ evento: 'APROVADO', documentoId: 'd2', tentativa: 2, ...rodrigo }),
+				evento({ evento: 'ANEXADO', documentoId: 'd2', vaga: 'd1', tentativa: 2 }),
+				evento({ evento: 'APROVADO', documentoId: 'd2', vaga: 'd1', tentativa: 2, ...rodrigo }),
 			],
 			nomeDoTipo,
 		)
@@ -104,7 +106,7 @@ describe('montarHistoricoDosDocumentos — a linha do tempo da B09', () => {
 		const [fgts] = montarHistoricoDosDocumentos(
 			[
 				evento({ evento: 'ABANDONADO', tipo: 'FGTS' }),
-				evento({ evento: 'ANEXADO', tipo: 'FGTS', documentoId: 'd2' }),
+				evento({ evento: 'ANEXADO', tipo: 'FGTS', documentoId: 'd2', vaga: 'd1' }),
 			],
 			nomeDoTipo,
 		)
@@ -167,6 +169,42 @@ describe('montarHistoricoDosDocumentos — a linha do tempo da B09', () => {
 		)
 
 		expect(rg?.itens[0]?.quando).toBe('14/08 · 10:05')
+	})
+
+	it('dois contracheques, duas linhas do tempo: cada um diz se foi aprovado ou devolvido (review da #150)', () => {
+		const grupos = montarHistoricoDosDocumentos(
+			[
+				evento({ evento: 'ANEXADO', tipo: 'CONTRACHEQUE', documentoId: 'c1' }),
+				evento({ evento: 'ANEXADO', tipo: 'CONTRACHEQUE', documentoId: 'c2' }),
+				evento({ evento: 'CORRECAO_SOLICITADA', tipo: 'CONTRACHEQUE', documentoId: 'c1', ...rodrigo }),
+				evento({ evento: 'ANEXADO', tipo: 'CONTRACHEQUE', documentoId: 'c3', vaga: 'c1', tentativa: 3 }),
+				evento({ evento: 'APROVADO', tipo: 'CONTRACHEQUE', documentoId: 'c2', ...rodrigo }),
+			],
+			nomeDoTipo,
+		)
+
+		expect(grupos.map(g => [g.nome, g.itens.map(i => i.rotulo)])).toEqual([
+			['Contracheque 2', ['Anexado por você', 'Aprovado por Rodrigo Caldas']],
+			[
+				'Contracheque 1',
+				['Anexado por você', 'Correção solicitada por Rodrigo Caldas', 'Reanexado por você'],
+			],
+		])
+		expect(new Set(grupos.map(g => g.chave)).size).toBe(2)
+	})
+
+	it('a correção de um contracheque não faz do anexo do outro um reanexo', () => {
+		const grupos = montarHistoricoDosDocumentos(
+			[
+				evento({ evento: 'ANEXADO', tipo: 'CONTRACHEQUE', documentoId: 'c1' }),
+				evento({ evento: 'CORRECAO_SOLICITADA', tipo: 'CONTRACHEQUE', documentoId: 'c1', ...rodrigo }),
+				evento({ evento: 'ANEXADO', tipo: 'CONTRACHEQUE', documentoId: 'c2' }),
+			],
+			nomeDoTipo,
+		)
+
+		const segundo = grupos.find(g => g.itens.some(i => i.id.endsWith(String(proximo))))
+		expect(segundo?.itens.map(i => i.rotulo)).toEqual(['Anexado por você'])
 	})
 
 	it('sem eventos, nenhum grupo', () => expect(montarHistoricoDosDocumentos([], nomeDoTipo)).toEqual([]))

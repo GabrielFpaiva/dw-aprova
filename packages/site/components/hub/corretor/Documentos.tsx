@@ -319,7 +319,7 @@ const semAviso = () => {}
 /** Abrir e baixar ganham a marca deles; o resto fica com a do tom (`Historico`). */
 const MARCA_DO_EVENTO: Partial<Record<EventoDoHistorico, LucideIcon>> = { ABERTO: Eye, BAIXADO: Download }
 
-/** Um bloco por documento, com o nome do tipo e a linha do tempo dele (A16 · Histórico). */
+/** Um bloco por vaga, com o nome do tipo e a linha do tempo dela (A16 · Histórico). */
 function HistoricoDosDocumentos(props: { grupos: GrupoDoHistorico[] | null; erro?: string }) {
 	if (props.erro)
 		return (
@@ -338,7 +338,7 @@ function HistoricoDosDocumentos(props: { grupos: GrupoDoHistorico[] | null; erro
 	return (
 		<div className="dwhub-lista">
 			{props.grupos.map(grupo => (
-				<section key={grupo.tipo} className="dwhub-historico-documento" aria-label={grupo.nome}>
+				<section key={grupo.chave} className="dwhub-historico-documento" aria-label={grupo.nome}>
 					<h3>{grupo.nome}</h3>
 					<Historico itens={grupo.itens.map(item => ({ ...item, icone: MARCA_DO_EVENTO[item.evento] }))} />
 				</section>

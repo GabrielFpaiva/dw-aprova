@@ -15,6 +15,11 @@ export type EventoDoHistorico =
 export interface EventoDoHistoricoLido {
 	id: string
 	documentoId: string
+	/**
+	 * O id do documento que abriu a vaga deste (`vagasDoHistorico`, na API): uma linha do tempo por
+	 * vaga. Dois contracheques são duas vagas; o reenvio de um devolvido segue na vaga dele.
+	 */
+	vaga: string
 	tipo: string
 	tentativa: number
 	evento: EventoDoHistorico
@@ -32,7 +37,10 @@ export interface EventoDoHistoricoLido {
 export type ItemDoHistoricoDoDocumento = Omit<ItemDoHistorico, 'icone'> & { evento: EventoDoHistorico }
 
 export interface GrupoDoHistorico {
+	/** A vaga: única por grupo, mesmo com dois do mesmo tipo. */
+	chave: string
 	tipo: string
+	/** O nome do tipo; numerado quando o tipo tem mais de uma vaga ("Contracheque 1", "Contracheque 2"). */
 	nome: string
 	itens: ItemDoHistoricoDoDocumento[]
 }
@@ -55,22 +63,35 @@ function porQuem(e: EventoDoHistoricoLido): string {
 const quando = (em: Date) => `${diaMes(em)} · ${hora(em)}`
 
 /**
- * A linha do tempo da B09 (task 14): um grupo por tipo de documento — o que mexeu por último
- * primeiro —, e dentro dele os eventos na ordem em que aconteceram, como o histórico do atendimento
- * (A16). O anexo seguinte a uma correção ou a um envio não concluído é um "Reanexado"; o último
- * anexo, ainda sem revisão, fica em andamento.
+ * A linha do tempo da B09 (task 14): um grupo por vaga — o que mexeu por último primeiro —, e dentro
+ * dele os eventos na ordem em que aconteceram, como o histórico do atendimento (A16). O anexo seguinte
+ * a uma correção ou a um envio não concluído, na mesma vaga, é um "Reanexado"; o último anexo, ainda
+ * sem revisão, fica em andamento.
+ *
+ * Por vaga, e não por tipo (review da #150): os dois contracheques da renda formal se misturavam numa
+ * linha só, a correção de um fazia do anexo do outro um "Reanexado", e ninguém sabia qual contracheque
+ * foi aprovado e qual voltou. O tipo com mais de uma vaga ganha o número, na ordem em que cada uma abriu.
  */
 export function montarHistoricoDosDocumentos(
 	eventos: readonly EventoDoHistoricoLido[],
 	nomeDoTipo: (tipo: string) => string,
 ): GrupoDoHistorico[] {
-	const porTipo = new Map<string, EventoDoHistoricoLido[]>()
+	const porVaga = new Map<string, EventoDoHistoricoLido[]>()
 	const lidos = eventos
 		.map(e => ({ ...e, em: new Date(e.em) }))
 		.sort((a, b) => a.em.getTime() - b.em.getTime())
-	for (const e of lidos) porTipo.set(e.tipo, [...(porTipo.get(e.tipo) ?? []), e])
+	for (const e of lidos) porVaga.set(e.vaga, [...(porVaga.get(e.vaga) ?? []), e])
+	/** Quantas vagas cada tipo tem, e o número de cada vaga no tipo, na ordem em que abriu. */
+	const vagasDoTipo = new Map<string, number>()
+	const numero = new Map<string, number>()
+	for (const [vaga, [primeiro]] of porVaga) {
+		const tipo = primeiro?.tipo ?? ''
+		vagasDoTipo.set(tipo, (vagasDoTipo.get(tipo) ?? 0) + 1)
+		numero.set(vaga, vagasDoTipo.get(tipo) ?? 1)
+	}
 
-	const grupos = [...porTipo.entries()].map(([tipo, doTipo]) => {
+	const grupos = [...porVaga.entries()].map(([vaga, doTipo]) => {
+		const tipo = doTipo[0]?.tipo ?? ''
 		/** Correções e envios não concluídos que ainda esperam o arquivo novo. */
 		let aReenviar = 0
 		const itens = doTipo.map((e, i): ItemDoHistoricoDoDocumento => {
@@ -125,7 +146,9 @@ export function montarHistoricoDosDocumentos(
 					}
 			}
 		})
-		return { tipo, nome: nomeDoTipo(tipo), itens, ultimo: doTipo.at(-1)?.em.getTime() ?? 0 }
+		const nome =
+			(vagasDoTipo.get(tipo) ?? 1) > 1 ? `${nomeDoTipo(tipo)} ${numero.get(vaga)}` : nomeDoTipo(tipo)
+		return { chave: vaga, tipo, nome, itens, ultimo: doTipo.at(-1)?.em.getTime() ?? 0 }
 	})
 
 	return grupos.sort((a, b) => b.ultimo - a.ultimo).map(({ ultimo: _, ...grupo }) => grupo)

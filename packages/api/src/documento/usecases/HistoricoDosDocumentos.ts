@@ -2,8 +2,8 @@ import type { ApplicationErrors as ClienteApplicationErrors } from '@cliente/err
 import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { EventoDoHistorico, FinalidadeDownload, TipoDocumento } from '@documento/enums'
-import { alcanca, ehAcesso, eventoDoHistorico } from '@documento/objects'
+import { EventoDoHistorico, FinalidadeDownload, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { alcanca, ehAcesso, eventoDoHistorico, vagasDoHistorico } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository, TrilhaDosDocumentos } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -25,6 +25,11 @@ export const EventoDoHistoricoSchema = z.object({
 	tipo: z.enum(TipoDocumento),
 	/** O reenvio é outro documento, com a tentativa seguinte: é o que a tela chama de "reanexado". */
 	tentativa: z.number(),
+	/**
+	 * O id do documento que abriu a vaga deste (`vagasDoHistorico`): a tela conta uma linha do tempo
+	 * por vaga. Dois contracheques são duas vagas; o reenvio de um devolvido segue na vaga dele.
+	 */
+	vaga: z.string(),
 	evento: z.enum(EventoDoHistorico),
 	em: z.date(),
 	/** Nulo quando quem agiu foi o cliente (pelo app) ou o sistema (a rotina): `autorTipo` diz qual. */
@@ -103,6 +108,17 @@ export class HistoricoDosDocumentos extends Handler<
 			todos.filter(d => alcancePorNegociacao.get(d.negociacaoId?.value ?? null)).map(d => [d.id.value, d]),
 		)
 
+		const vagas = vagasDoHistorico(
+			[...porId.values()].map(d => ({
+				id: d.id.value,
+				tipo: d.tipo,
+				comNegociacao: d.negociacaoId !== null,
+				situacao: d.situacao,
+				criadoEm: d.enviadoEm.getTime(),
+				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,
+			})),
+		)
+
 		const linhas = await this.trilha.linhas(cliente.id.value, [...porId.keys()], ctx.tx)
 		const eventos: this['output']['eventos'] = []
 		for (const linha of linhas) {
@@ -119,6 +135,7 @@ export class HistoricoDosDocumentos extends Handler<
 				documentoId: linha.documentoId,
 				tipo: documento.tipo,
 				tentativa: documento.tentativa,
+				vaga: vagas.get(linha.documentoId) ?? linha.documentoId,
 				evento,
 				em: linha.em,
 				autor: linha.autorTipo === 'USUARIO' ? { nome: linha.autorNome, papel: linha.autorPapel } : null,
