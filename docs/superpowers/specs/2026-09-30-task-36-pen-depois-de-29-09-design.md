@@ -102,6 +102,15 @@ Também saíram da navbar na #134 (`c3f1aad3`): "Novo lead" da B01 e as "Nova a�
 Antes, conferir no componente da tela que a ação não voltou com outra função
 (`corretor/VisaoGeral.tsx`, `dono/Cliente.tsx`, `perfil/Alertas.tsx`, `dono/RegrasOperacionais.tsx`).
 
+#### Texto da B01: últimos 30 dias (task 20, #153)
+
+- `xaHtp` (B01), indicador "SEUS CLIENTES": o detalhe "5 entraram este mês" vira "5 entraram nos
+  últimos 30 dias". O seletor de período do cabeçalho (`TP69k`, "Últimos 30 dias") voltou com a task 20
+  e troca a janela; o padrão de 30 dias é decisão do Gabriel. Até o pen mudar, os tiles do detalhe estão
+  em `ITEM_TILE_ALLOWLIST.xaHtp` (`scripts/fidelity/allowlists.ts`); saem de lá junto com esta troca.
+- Os seletores e buscas da tabela acima voltaram ao código com a task 20 (#153): **não apagar**, salvo
+  `nCRt7` ("Todos os correspondentes", A07), que continua fora.
+
 ### 4. Aba Histórico da C02 escondida (A6, #134, `c1f417aa`)
 
 - `D9JHcC` (C02): apagar a aba `PcHO8` ("Histórico"). Código: `correspondente/Processo.tsx:43-47`.

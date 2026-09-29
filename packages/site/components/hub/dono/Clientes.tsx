@@ -79,7 +79,12 @@ export function Clientes(props: ClientesProps) {
 				<Seletor
 					icone={Users}
 					nome="Filtrar por corretor"
-					rotulo={rotuloDoFiltro(corretores, props.corretorId ?? null, 'Todos os corretores')}
+					rotulo={rotuloDoFiltro(
+						corretores,
+						props.corretorId ?? null,
+						'Todos os corretores',
+						'Corretor sem cliente',
+					)}
 					opcoes={corretores}
 					aoEscolher={id => props.aoFiltrarCorretor?.(id || null)}
 				/>

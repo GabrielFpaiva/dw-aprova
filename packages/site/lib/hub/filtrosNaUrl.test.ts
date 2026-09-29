@@ -4,6 +4,7 @@ import {
 	casaComTexto,
 	comFiltros,
 	comTodos,
+	criarTrocaDeFiltros,
 	lerFiltro,
 	lerId,
 	lerTexto,
@@ -116,6 +117,19 @@ describe('hub · filtros na URL', () => {
 			expect(rotuloDoFiltro(opcoes, null, 'Todos os empreendimentos')).toBe('Todos os empreendimentos')
 			expect(rotuloDoFiltro(opcoes, 'z', 'Todos os empreendimentos')).toBe('Todos os empreendimentos')
 		})
+
+		/**
+		 * Revisar-pr da #153: as opções vêm da leitura, e o escolhido sai delas quando fica sem resultado
+		 * (o último processo encerrou). O rótulo voltava a "todos" com o filtro valendo.
+		 */
+		it('escolha fora das opções, com o rótulo de ausente, diz que está escolhida sem resultado', () => {
+			expect(
+				rotuloDoFiltro(opcoes, 'z', 'Todos os empreendimentos', 'Empreendimento sem processo aberto'),
+			).toBe('Empreendimento sem processo aberto')
+			expect(
+				rotuloDoFiltro(opcoes, null, 'Todos os empreendimentos', 'Empreendimento sem processo aberto'),
+			).toBe('Todos os empreendimentos')
+		})
 	})
 
 	it('comTodos põe a opção que limpa o filtro no topo da lista, com id vazio', () => {
@@ -172,5 +186,36 @@ describe('hub · filtros na URL', () => {
 	it('textoDaBusca apara e corta no que a API aceita', () => {
 		expect(textoDaBusca('  Ana  ')).toBe('Ana')
 		expect(textoDaBusca(` ${'a'.repeat(150)} `)).toHaveLength(100)
+	})
+
+	/**
+	 * Revisar-pr da #153: o router demora a pôr na URL o `replace` da busca. Trocar um filtro nesse
+	 * meio partia da URL velha e apagava a busca. A troca parte do que ela mesma mandou, até a URL
+	 * mudar.
+	 */
+	describe('criarTrocaDeFiltros', () => {
+		it('com a busca ainda a caminho, o filtro novo a mantém', () => {
+			const trocar = criarTrocaDeFiltros()
+			const antes = consulta('aba=A')
+			expect(trocar('/r', antes, { busca: 'Ana' })).toBe('/r?aba=A&busca=Ana')
+			// o router ainda não mudou a URL
+			expect(trocar('/r', antes, { etapa: 'X' })).toBe('/r?aba=A&busca=Ana&etapa=X')
+		})
+
+		it('quando a URL chega, é dela que a próxima troca parte', () => {
+			const trocar = criarTrocaDeFiltros()
+			trocar('/r', consulta('aba=A'), { busca: 'Ana' })
+			expect(trocar('/r', consulta('aba=A&busca=Ana'), { aba: null })).toBe('/r?busca=Ana')
+		})
+
+		it('a URL mudada por outro (a navbar, o Voltar) descarta o que ia a caminho', () => {
+			const trocar = criarTrocaDeFiltros()
+			trocar('/r', consulta('aba=A'), { busca: 'Ana' })
+			expect(trocar('/r', consulta(''), { etapa: 'Y' })).toBe('/r?etapa=Y')
+		})
+
+		it('troca que não muda nada não navega', () => {
+			expect(criarTrocaDeFiltros()('/r', consulta('aba=A'), { aba: 'A' })).toBeNull()
+		})
 	})
 })

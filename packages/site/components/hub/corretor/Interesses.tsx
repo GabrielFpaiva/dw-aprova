@@ -91,7 +91,12 @@ export function Interesses(props: InteressesProps) {
 				<Seletor
 					icone={Building2}
 					nome="Filtrar por empreendimento"
-					rotulo={rotuloDoFiltro(empreendimentos, props.empreendimentoId ?? null, 'Todos os empreendimentos')}
+					rotulo={rotuloDoFiltro(
+						empreendimentos,
+						props.empreendimentoId ?? null,
+						'Todos os empreendimentos',
+						'Empreendimento sem interesse nesta lista',
+					)}
 					opcoes={empreendimentos}
 					aoEscolher={id => props.aoFiltrarEmpreendimento?.(id || null)}
 				/>

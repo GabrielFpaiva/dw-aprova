@@ -24,6 +24,20 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		})),
 	],
 	/**
+	 * 2026-09-30 · B01. Divergência de produto: o pen escreve "5 entraram este mês", e a tela diz
+	 * "nos últimos 30 dias" porque o seletor de período do cabeçalho (task 20) troca a janela, e o Gabriel
+	 * decidiu os 30 dias como padrão. Os tiles são os do detalhe do indicador "SEUS CLIENTES" (texto de
+	 * x 33 a ~250, y ~284–299), declarados sem medir: o Chromium da régua (1228) não está na máquina.
+	 * Sai quando o pen trocar o texto (spec da task 36).
+	 */
+	xaHtp: [0, 60, 120, 180, 240].flatMap(x =>
+		[240, 300].map(y => ({
+			x,
+			y,
+			why: 'detalhe "entraram nos últimos 30 dias" no lugar de "este mês": decisão do Gabriel pelos 30 dias do seletor de período (task 20)',
+		})),
+	),
+	/**
 	 * 2026-09-30 · Task 53 (`docs/superpowers/specs/2026-09-30-task-53-leads-do-dono-design.md`,
 	 * "Divergência com o pen"). O Dono ganhou a aba Leads, e o pen ainda desenha o item Leads da
 	 * navbar b001Qn (`VbuHa`) com `enabled: false` nas telas do Dono e na G06: o item a mais empurra

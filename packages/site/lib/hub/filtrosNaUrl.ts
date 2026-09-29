@@ -80,13 +80,21 @@ export function caminhoComFiltros(base: string, filtros: MudancaDeFiltros): stri
 	return texto ? `${base}?${texto}` : base
 }
 
-/** O rótulo do seletor: o da opção escolhida, ou o de "todos" quando nada (válido) está escolhido. */
+/**
+ * O rótulo do seletor: o da opção escolhida, ou o de "todos" sem escolha. Quando as opções vêm da
+ * leitura, o escolhido sai delas ao ficar sem resultado (o último processo do empreendimento
+ * encerrou): com `ausente`, o rótulo diz isso, em vez de "todos" com o filtro valendo (revisar-pr
+ * da #153).
+ */
 export function rotuloDoFiltro(
 	opcoes: readonly { id: string; rotulo: string }[],
 	escolhido: string | null,
 	todos: string,
+	ausente?: string,
 ): string {
-	return opcoes.find(o => o.id === escolhido)?.rotulo ?? todos
+	const opcao = opcoes.find(o => o.id === escolhido)
+	if (opcao) return opcao.rotulo
+	return escolhido && ausente ? ausente : todos
 }
 
 /**
@@ -131,4 +139,29 @@ export function opcoesDaLeitura(
 	lista: readonly { id: string; nome: string }[] | undefined,
 ): { id: string; rotulo: string }[] {
 	return (lista ?? []).map(item => ({ id: item.id, rotulo: item.nome }))
+}
+
+/**
+ * A troca de filtros de uma tela. O router demora a pôr na URL o que se mandou: trocar um filtro
+ * enquanto o `replace` da busca não chegou partia da URL velha e apagava a busca (revisar-pr da
+ * #153). Por isso a troca parte do último destino que ela mesma mandou, enquanto a URL não mudar; a
+ * URL que muda (a escrita chegou, ou outro mexeu nela) volta a ser a base.
+ *
+ * Devolve o destino, ou null quando a troca não muda nada.
+ */
+export function criarTrocaDeFiltros(): (
+	rota: string,
+	consulta: ConsultaDaUrl,
+	mudancas: MudancaDeFiltros,
+) => string | null {
+	let aCaminho: { de: string; para: string } | null = null
+	return (rota, consulta, mudancas) => {
+		const naUrl = consulta.toString()
+		if (aCaminho && naUrl !== aCaminho.de) aCaminho = null
+		const base = aCaminho ? new URLSearchParams(aCaminho.para) : consulta
+		const destino = comFiltros(rota, base, mudancas)
+		if (destino === comFiltros(rota, base, {})) return null
+		aCaminho = { de: aCaminho?.de ?? naUrl, para: destino.split('?')[1] ?? '' }
+		return destino
+	}
 }

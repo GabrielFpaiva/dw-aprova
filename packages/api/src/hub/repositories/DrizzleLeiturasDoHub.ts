@@ -1007,7 +1007,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
 		const periodo = sql`e.em >= ${filtro.de} and e.em < ${filtro.ate}`
 		const texto = filtro.busca?.trim() ?? ''
-		const digitos = texto.replace(/\D/g, '')
+		// o CPF só entra quando o texto é de CPF: os dígitos de "T2 · 704" achavam o CPF com 2704
+		const digitos = /^[\d.\-\s]+$/.test(texto) ? texto.replace(/\D/g, '') : ''
 		/**
 		 * Cliente pelo nome ou pelos dígitos do CPF; unidade pelo "empreendimento · bloco · número",
 		 * no evento da própria unidade ou da negociação dela.

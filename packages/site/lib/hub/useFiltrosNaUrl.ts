@@ -2,7 +2,13 @@
 
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type ConsultaDaUrl, comFiltros, lerTexto, type MudancaDeFiltros, textoDaBusca } from './filtrosNaUrl'
+import {
+	type ConsultaDaUrl,
+	criarTrocaDeFiltros,
+	lerTexto,
+	type MudancaDeFiltros,
+	textoDaBusca,
+} from './filtrosNaUrl'
 import { navegar } from './navegacao'
 import { useAtrasado } from './useAtrasado'
 
@@ -18,11 +24,12 @@ export function useFiltrosNaUrl(): { consulta: ConsultaDaUrl; trocar: (mudancas:
 	/** A consulta da vez: a troca que chega atrasada (a busca) não pode apagar um filtro trocado antes. */
 	const atual = useRef<ConsultaDaUrl>(consulta)
 	atual.current = consulta
+	/** Parte do que já foi mandado e ainda não chegou à URL (`criarTrocaDeFiltros`). */
+	const troca = useRef(criarTrocaDeFiltros())
 	const trocar = useCallback(
 		(mudancas: MudancaDeFiltros) => {
-			const destino = comFiltros(rota, atual.current, mudancas)
-			const agora = comFiltros(rota, atual.current, {})
-			if (destino !== agora) navegar(destino, { substituir: true, rolar: false })
+			const destino = troca.current(rota, atual.current, mudancas)
+			if (destino) navegar(destino, { substituir: true, rolar: false })
 		},
 		[rota],
 	)

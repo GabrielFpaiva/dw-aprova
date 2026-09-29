@@ -177,4 +177,33 @@ describe('hub · filtros e buscas das listas', () => {
 		)
 		expect(html).toContain('aria-label="Filtrar por pessoa: Pessoa sem evento no período"')
 	})
+
+	/** Revisar-pr da #153: o escolhido que saiu das opções não vira "Todos…" com o filtro valendo. */
+	describe('escolhido que saiu das opções', () => {
+		it('C01 · empreendimento sem processo aberto', () => {
+			const props = args<Parameters<typeof VisaoGeralCorrespondente>[0]>(
+				VisaoGeralCorrespondenteStories.FilaVazia,
+			)
+			const html = renderToStaticMarkup(
+				<VisaoGeralCorrespondente {...props} empreendimentos={[]} empreendimentoId="e1" />,
+			)
+			expect(html).toContain('aria-label="Filtrar por empreendimento: Empreendimento sem processo aberto"')
+		})
+
+		it('B05 · empreendimento sem interesse nesta lista', () => {
+			const props = args<Parameters<typeof Interesses>[0]>(InteressesStories.Padrao)
+			const html = renderToStaticMarkup(
+				<Interesses {...props} empreendimentos={[]} empreendimentoId="e1" interesses={[]} />,
+			)
+			expect(html).toContain(
+				'aria-label="Filtrar por empreendimento: Empreendimento sem interesse nesta lista"',
+			)
+		})
+
+		it('A03 · corretor sem cliente', () => {
+			const props = args<Parameters<typeof Clientes>[0]>(ClientesStories.Padrao)
+			const html = renderToStaticMarkup(<Clientes {...props} corretores={[]} corretorId="c1" clientes={[]} />)
+			expect(html).toContain('aria-label="Filtrar por corretor: Corretor sem cliente"')
+		})
+	})
 })
