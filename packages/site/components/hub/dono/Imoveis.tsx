@@ -160,6 +160,7 @@ export function Imoveis(props: ImoveisProps) {
 				acao={SEM_LISTA_DE_UNIDADES('Gerenciar')}
 				compacto
 			>
+				{props.bloqueadas.length === 0 ? <p className="dwhub-vazio">Nenhuma unidade bloqueada.</p> : null}
 				{props.bloqueadas.map(b => (
 					<LinhaComAcao
 						key={b.id}
