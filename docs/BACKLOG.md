@@ -73,7 +73,7 @@ cobrar a DW.
 |---|---|---|---|
 | 11 | [Hub · Formulário de envio externo (tirar o `window.prompt`)](https://app.clickup.com/t/86e3de9px) | Gabriel | ✅ #129 (diálogo com protocolo e data na C02) |
 | 12 | [Hub · Registrar a entrega do imóvel (B08)](https://app.clickup.com/t/86e3ff5y5) | sem dono | ✅ #130 (diálogo na B08 e próximo passo na B16) |
-| 13 | [Hub · Abas da negociação do corretor (B08)](https://app.clickup.com/t/86e3ff6fn) | sem dono | ✅ #121, #122 (Documentos, Visitas e Histórico) e `feat/contagens-das-abas-b08` (os números de Documentos e Visitas, como no pen) |
+| 13 | [Hub · Abas da negociação do corretor (B08)](https://app.clickup.com/t/86e3ff6fn) | sem dono | ✅ #121, #122 (Documentos, Visitas e Histórico) e #149 (os números de Documentos e Visitas, como no pen) |
 | 14 | [Hub · Histórico de documentos do cliente (B09)](https://app.clickup.com/t/86e3ff6f3) | sem dono | 09 |
 | 15 | [Hub · Iniciar negociação a partir do estoque (B10)](https://app.clickup.com/t/86e3ff643) | sem dono | ✅ #134 (diálogo escolhe o cliente e abre a B07 com `?cliente=`) |
 | 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | ✅ #134 (diálogo escolhe o processo e abre a C04) |
