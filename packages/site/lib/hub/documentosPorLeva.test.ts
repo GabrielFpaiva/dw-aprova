@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { achatarLevas, chaveDaLinha, resumoDaB09 } from './documentosPorLeva'
+import {
+	achatarLevas,
+	chaveDaLinha,
+	foraDasVagasVisiveis,
+	resumoDaB09,
+	seloDoAcesso,
+} from './documentosPorLeva'
 
 const item = (tipo: string, situacao: string | null) => ({
 	tipo,
@@ -72,5 +78,45 @@ describe('hub · o resumo da B09 separa o que falta anexar do que já foi aprova
 		expect(resumoDaB09(dados, 1, 4)).toBe(
 			'Primeira leva: faltam 3 de 4 · 1 de 4 aprovados pelo correspondente',
 		)
+	})
+})
+
+/**
+ * Anexo B, item 28: com negociação aberta, os documentos da negociação anterior viravam linhas
+ * "Pendente" repetidas (a vaga vazia já pede o anexo) e punham o selo "já saíram do seu acesso".
+ */
+describe('hub · a B09 com negociação aberta e documentos da anterior', () => {
+	const ATIVA = 'neg-ativa'
+	const doc = (negociacaoId: string | null, extra: Record<string, unknown> = {}) => ({
+		tipo: 'RG_CPF',
+		documento: { situacao: 'APROVADO', negociacaoId },
+		acesso: { alcanca: true } as { alcanca: boolean },
+		acessoTerminaEm: null as Date | null,
+		...extra,
+	})
+
+	it('os de fora das vagas que são de outra negociação saem da lista; os do onboarding e da ativa ficam', () => {
+		const anterior = doc('neg-velha', { acesso: { alcanca: false } })
+		const onboarding = doc(null)
+		const daAtiva = doc(ATIVA)
+		expect(foraDasVagasVisiveis([anterior, onboarding, daAtiva], ATIVA)).toEqual([onboarding, daAtiva])
+	})
+
+	it('sem negociação ativa, nada sai', () => {
+		const anterior = doc('neg-velha')
+		expect(foraDasVagasVisiveis([anterior], null)).toEqual([anterior])
+	})
+
+	it('o selo olha só as vagas: documento sem acesso fora delas não diz que saiu do acesso', () => {
+		expect(seloDoAcesso([doc(ATIVA)], ATIVA)).toBe('Acesso ativo enquanto a negociação estiver aberta')
+	})
+
+	it('sem negociação ativa, vaga sem acesso diz que saiu; senão, até quando vai', () => {
+		expect(seloDoAcesso([doc('neg-velha', { acesso: { alcanca: false } })], null)).toBe(
+			'Alguns documentos já saíram do seu acesso',
+		)
+		expect(
+			seloDoAcesso([doc('neg-velha', { acessoTerminaEm: new Date('2026-10-25T15:00:00Z') })], null),
+		).toBe('Acesso até 25/10')
 	})
 })

@@ -11,7 +11,13 @@ import {
 	tiposParaAnexar,
 } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { achatarLevas, chaveDaLinha, resumoDaB09 } from '@/lib/hub/documentosPorLeva'
+import {
+	achatarLevas,
+	chaveDaLinha,
+	foraDasVagasVisiveis,
+	resumoDaB09,
+	seloDoAcesso,
+} from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
 import {
@@ -270,22 +276,15 @@ export function DocumentosConectada({
 			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
 		}
 	}
-	const { itens, aprovados, exigidos } = achatarLevas(leitura.dados)
+	const { itens, aprovados, exigidos } = achatarLevas({
+		levas: leitura.dados.levas,
+		// O Dono vê tudo; o corretor não vê a negociação anterior repetir a vaga vazia (item 28).
+		outros: somenteLeitura
+			? leitura.dados.outros
+			: foraDasVagasVisiveis(leitura.dados.outros, negociacaoAtivaId),
+	})
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
-	/** O prazo é do acesso, e o acesso é o mesmo para a ficha inteira enquanto a negociação vive. */
-	const expirado = itens.some(i => i.acesso?.alcanca === false)
-	/**
-	 * A data real em que o acesso desta negociação termina, gravada no encerramento com o prazo da
-	 * G05 daquele instante — nunca um "30 dias" fixo. Enquanto algum documento for de negociação
-	 * aberta, o acesso não tem fim marcado e o selo diz isso; a data só aparece quando nenhum for.
-	 */
-	const temNegociacaoAberta = itens.some(
-		i => i.acesso?.alcanca === true && i.acesso.porque === 'NEGOCIACAO_ABERTA',
-	)
-	const fimDoAcesso = temNegociacaoAberta
-		? null
-		: (itens.find(i => i.documento?.negociacaoId === negociacaoId)?.acessoTerminaEm ?? null)
 
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
 		if (somenteLeitura) return linhaDoDono(item, indice, negociacaoAtivaId)
@@ -462,13 +461,10 @@ export function DocumentosConectada({
 				limiteDeArquivoMb={limiteDeArquivoMb}
 				telefone={telefone}
 				dicaDoAnexar={dica}
-				prazo={
-					expirado
-						? 'Alguns documentos já saíram do seu acesso'
-						: fimDoAcesso
-							? `Acesso até ${diaMes(fimDoAcesso)}`
-							: 'Acesso ativo enquanto a negociação estiver aberta'
-				}
+				prazo={seloDoAcesso(
+					leitura.dados.levas.flatMap(l => l.itens),
+					negociacaoAtivaId,
+				)}
 				documentos={documentos}
 				anexo={anexoAberto}
 				arquivo={arquivo?.name ?? null}
