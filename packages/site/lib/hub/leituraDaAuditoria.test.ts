@@ -110,6 +110,28 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			).toBe('para anexar a uma exigência')
 		})
 
+		/**
+		 * Review dos textos P0: o motivo da recusa de pedido do titular é enum (`MotivoRecusa`), e saía
+		 * cru na A12 e no Histórico do cliente — "PROCESSO_NA_CAIXA", o "Caixa" que o item 8 dava por
+		 * extinto. O motivo livre (devolução, cancelamento) continua como foi escrito.
+		 */
+		it('o motivo da recusa do pedido do titular sai com o rótulo da A16', () => {
+			const alvo = alvoDoEvento(
+				evento(
+					'recusar_pedido_titular',
+					{ tipo: 'ELIMINACAO', motivo: 'PROCESSO_NA_CAIXA', email: 'ana@exemplo.com' },
+					'Ana Paula',
+					'pedido_titular',
+				),
+			)
+
+			expect(alvo).toBe('Ana Paula · Processo de financiamento em análise')
+			semEnumCru(alvo)
+			expect(
+				alvoDoEvento(evento('devolver_documento', { motivo: 'PROCESSO_NA_CAIXA' }, null, 'documento')),
+			).toBe('PROCESSO_NA_CAIXA')
+		})
+
 		it('o papel trocado sai legível, e o estado com acento', () => {
 			expect(
 				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'DONO' }, null, 'usuario')),

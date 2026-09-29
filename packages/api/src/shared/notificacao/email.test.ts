@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { Papel } from '@shared/auth/Papel'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { PAPEIS_INTERNOS, Papel } from '@shared/auth/Papel'
 import { caminhoNoHub, emailDaNotificacao, emailDoResumo } from './email'
 
 const ID = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
@@ -63,4 +65,78 @@ describe('o link do e-mail de notificação', () => {
 		expect(html).not.toContain('/dwhub/notificacoes')
 		expect(html.toLowerCase()).not.toContain('central')
 	})
+})
+
+/**
+ * Review dos textos P0: os casos acima afirmam o mapa, não que ele bate com o site. O link do e-mail
+ * mora na API, fora do `rotasDoHub.test.ts` do site — foi assim que `/dwhub/notificacoes` saiu 404
+ * (anexo B, item 7). Aqui cada caminho que `caminhoNoHub` devolve é cruzado com `app/dwhub` e com o
+ * `ExigePapel` da página: rota que não existe, ou que manda o papel de quem recebe para
+ * `/dwhub/sem-permissao`, reprova.
+ */
+describe('o link do e-mail bate com as rotas do site', () => {
+	const APP = join(import.meta.dir, '..', '..', '..', '..', 'site', 'app', 'dwhub')
+
+	function paginas(pasta: string): string[] {
+		return readdirSync(pasta).flatMap(nome => {
+			const caminho = join(pasta, nome)
+			if (statSync(caminho).isDirectory()) return paginas(caminho)
+			return nome === 'page.tsx' ? [caminho] : []
+		})
+	}
+
+	/** Cada `page.tsx` como segmentos da URL: grupos `(x)` somem, `[x]` casa qualquer segmento. */
+	const rotas = paginas(APP).map(arquivo => ({
+		arquivo,
+		segmentos: [
+			'dwhub',
+			...relative(APP, arquivo)
+				.split(sep)
+				.slice(0, -1)
+				.filter(segmento => !/^\(.*\)$/.test(segmento)),
+		],
+	}))
+
+	function paginaDe(caminho: string): string | undefined {
+		const segmentos = caminho.split('/').filter(Boolean)
+		return rotas.find(
+			rota =>
+				rota.segmentos.length === segmentos.length &&
+				rota.segmentos.every((parte, i) =>
+					/^\[.*\]$/.test(parte) ? segmentos[i] === ID || segmentos[i] === CLIENTE : parte === segmentos[i],
+				),
+		)?.arquivo
+	}
+
+	/** As entidades que uma notificação aponta hoje (`regras.ts`: a do evento ou o `alvo`), e uma estranha. */
+	const ENTIDADES = [
+		'negociacao',
+		'cliente',
+		'processo_caixa',
+		'documento',
+		'interesse',
+		'solicitacao',
+		'jornada',
+		'entidade_nova',
+	]
+
+	it('a árvore do site foi lida', () => {
+		expect(paginaDe('/dwhub')).toBeDefined()
+		expect(paginaDe(`/dwhub/negociacoes/${ID}`)).toBeDefined()
+		expect(paginaDe('/dwhub/notificacoes')).toBeUndefined()
+	})
+
+	for (const papel of PAPEIS_INTERNOS)
+		for (const entidade of ENTIDADES)
+			for (const clienteId of [CLIENTE, null])
+				it(`${entidade} para ${papel}${clienteId ? '' : ', sem cliente'}: a rota existe e abre para o papel`, () => {
+					const caminho = caminhoNoHub({ entidade, entidadeId: ID, clienteId }, papel)
+					const pagina = paginaDe(caminho)
+
+					expect(pagina, caminho).toBeDefined()
+					if (caminho === '/dwhub') return
+					const exige = /<ExigePapel\s+papeis=\{\[([^\]]*)\]\}/.exec(readFileSync(pagina as string, 'utf8'))
+					expect(exige?.[1], `${caminho} sem ExigePapel`).toBeDefined()
+					expect(exige?.[1]).toContain(`'${papel}'`)
+				})
 })

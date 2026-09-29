@@ -1,4 +1,5 @@
 import { NOME_DO_DOCUMENTO } from '@/components/hub/dono/conectadas/documentos'
+import { MOTIVO_DE_RECUSA } from '@/components/hub/dono/rotulosDoPedido'
 import {
 	ETAPA_BANCARIA,
 	type EtapaBancaria,
@@ -165,6 +166,16 @@ const FINALIDADE: Record<string, string> = {
 }
 
 /**
+ * O motivo da linha. No pedido do titular ele é o `MotivoRecusa` da API, e sai com o rótulo da A16
+ * ("PROCESSO_NA_CAIXA" era o "Caixa" cru que sobrava); nas outras ações é texto livre de quem agiu.
+ */
+function motivoDoEvento(entidade: string, motivo: string): string {
+	if (entidade === 'pedido_titular' && Object.hasOwn(MOTIVO_DE_RECUSA, motivo))
+		return MOTIVO_DE_RECUSA[motivo as keyof typeof MOTIVO_DE_RECUSA]
+	return motivo
+}
+
+/**
  * O nome de cada entidade da trilha, para a linha que não tem mais nada a dizer. A `entidade` crua
  * ("processo_caixa") não vai para a tela; a que ainda não está aqui sai sem complemento.
  */
@@ -211,7 +222,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		evento.cliente,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,
-		texto(dados.motivo),
+		texto(dados.motivo) ? motivoDoEvento(evento.entidade, dados.motivo as string) : undefined,
 		texto(dados.de) && texto(dados.para)
 			? `${valor(dados.de as string)} → ${valor(dados.para as string)}`
 			: texto(dados.para)
