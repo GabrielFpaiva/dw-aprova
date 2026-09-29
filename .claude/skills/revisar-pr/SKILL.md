@@ -328,6 +328,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `disabled` nativo durante a ação e desfaz o que o `carregando` do `Botao` garante. O andamento vai
   só no `carregando`; o `desabilitado` fica para o que não pode ser feito ("nada escolhido").
   *#134, `DialogoDeEscolha`.*
+- **`role="status"` num componente de toda tela.** A navbar está em todas as telas: um
+  `role="status"` nela (o anúncio de uma busca) faz o `getByRole('status')` de cada tela achar dois
+  e o aviso da tela ("Documento anexado.") ficar ambíguo. O anúncio da navbar é `aria-live`, sem
+  o papel. *Task 22, `BuscaGlobal`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
 

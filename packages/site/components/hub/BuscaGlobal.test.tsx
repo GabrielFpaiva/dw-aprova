@@ -52,6 +52,12 @@ describe('hub · G01 busca global', () => {
 		expect(html).toContain('Tentar de novo')
 	})
 
+	it('anuncia o resultado sem ocupar o papel de status, que é do aviso de cada tela', () => {
+		const html = renderToStaticMarkup(<BuscaGlobal papel="DONO" inicial={pronto(RESULTADO)} />)
+		expect(html).toContain('aria-live="polite"')
+		expect(html).not.toContain('role="status"')
+	})
+
 	it('fechada, a lista não aparece e o combobox diz que não está expandido', () => {
 		const html = renderToStaticMarkup(<BuscaGlobal papel="CORRETOR" />)
 		expect(html).toContain('aria-expanded="false"')

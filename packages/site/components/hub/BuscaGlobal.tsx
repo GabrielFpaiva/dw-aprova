@@ -177,7 +177,9 @@ export function BuscaGlobal({ papel, buscar = buscarNaApi, inicial, aoEscolher }
 					</button>
 				) : null}
 			</label>
-			<p className="dwhub-sr" role="status" aria-live="polite">
+			{/* anuncia sem ser `role="status"`: a navbar está em toda tela, e o aviso de cada tela (o
+			    "Documento anexado.") é achado por esse papel */}
+			<p className="dwhub-sr" aria-live="polite" aria-atomic="true">
 				{mostrar ? textoDoEstado(estado, opcoes.length) : ''}
 			</p>
 			<div className="dwhub-busca-global-painel" hidden={!mostrar}>
