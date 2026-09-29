@@ -946,7 +946,11 @@ export abstract class LeiturasDoHub {
 	): Promise<FilaDeProcessosLida>
 	/** `soPublicados`: o estoque do corretor (B10), sem o pré-lançamento. */
 	/** `situacao`: o seletor da A09, que recorta só a lista de empreendimentos. */
-	abstract estoque(agora: Date, soPublicados?: boolean, situacao?: SituacaoDoEmpreendimento): Promise<EstoqueLido>
+	abstract estoque(
+		agora: Date,
+		soPublicados?: boolean,
+		situacao?: SituacaoDoEmpreendimento,
+	): Promise<EstoqueLido>
 	/** null quando o empreendimento não existe. */
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>

@@ -63,7 +63,9 @@ describe('hub · filtros na URL', () => {
 		})
 
 		it('undefined não mexe na chave', () => {
-			expect(comFiltros('/dwhub/leads', consulta('aba=NOVO'), { busca: undefined })).toBe('/dwhub/leads?aba=NOVO')
+			expect(comFiltros('/dwhub/leads', consulta('aba=NOVO'), { busca: undefined })).toBe(
+				'/dwhub/leads?aba=NOVO',
+			)
 		})
 
 		it('o texto vai aparado e codificado', () => {

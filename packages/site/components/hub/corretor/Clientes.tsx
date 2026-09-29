@@ -152,8 +152,8 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 							: props.etapa
 								? `Nenhum cliente na etapa "${ETAPA[props.etapa].rotulo}".`
 								: props.abaAtiva === 'TODOS'
-								? 'Nenhum cliente na sua carteira ainda.'
-								: 'Nenhum cliente nesta etapa.'
+									? 'Nenhum cliente na sua carteira ainda.'
+									: 'Nenhum cliente nesta etapa.'
 					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },

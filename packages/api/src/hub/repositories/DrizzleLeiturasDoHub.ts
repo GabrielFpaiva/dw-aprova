@@ -11,11 +11,11 @@ import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
-	CATEGORIAS_DA_TRILHA,
 	type AbaDaCarteira,
 	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
+	CATEGORIAS_DA_TRILHA,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
 	type DetalheDaNegociacaoLido,

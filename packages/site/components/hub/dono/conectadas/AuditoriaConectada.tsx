@@ -14,8 +14,8 @@ import {
 	CATEGORIAS_DA_A12,
 	type CategoriaDaA12,
 	PERFIS_DA_A12,
-	type PerfilDaA12,
 	PERIODOS_DA_A12,
+	type PerfilDaA12,
 } from '../Auditoria'
 
 /** O que `GET /hub/admin/auditoria` devolve (TrilhaDeAuditoriaOutputSchema, na API). */
@@ -84,7 +84,8 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			}}
 			aoFiltrar={mudanca =>
 				trocar({
-					periodo: mudanca.periodo === undefined ? undefined : mudanca.periodo === '7' ? null : mudanca.periodo,
+					periodo:
+						mudanca.periodo === undefined ? undefined : mudanca.periodo === '7' ? null : mudanca.periodo,
 					categoria: mudanca.categoria,
 					pessoa: mudanca.pessoa,
 					perfil: mudanca.perfil,

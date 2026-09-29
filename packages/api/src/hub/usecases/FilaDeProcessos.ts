@@ -66,6 +66,11 @@ export class FilaDeProcessos extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.filaDeProcessos(this.relogio.agora(), correspondenteDe(ctx), input.etapa, input.busca)
+		return this.leituras.filaDeProcessos(
+			this.relogio.agora(),
+			correspondenteDe(ctx),
+			input.etapa,
+			input.busca,
+		)
 	}
 }

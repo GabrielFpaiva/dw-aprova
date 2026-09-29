@@ -265,7 +265,10 @@ export async function visaoGeralDoCorretor(
 	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS)
 
 	return {
-		clientes: { total: Number(contagens?.clientes ?? 0), novosNoPeriodo: Number(contagens?.novos_no_periodo ?? 0) },
+		clientes: {
+			total: Number(contagens?.clientes ?? 0),
+			novosNoPeriodo: Number(contagens?.novos_no_periodo ?? 0),
+		},
 		negociacoes: {
 			ativas: Number(contagens?.negociacoes_ativas ?? 0),
 			aguardandoCaixa: Number(contagens?.aguardando_caixa ?? 0),

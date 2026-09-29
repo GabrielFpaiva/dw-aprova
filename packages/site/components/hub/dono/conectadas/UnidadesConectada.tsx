@@ -3,15 +3,15 @@
 import { Lock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
 import { mensagemDoErroDoBloqueio } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
@@ -160,14 +160,14 @@ export function UnidadesConectada({
 				unidades={unidades
 					.filter(u => casaComTexto([`${u.bloco} · ${u.numero}`, `${u.bloco} ${u.numero}`], busca.texto))
 					.map(u => ({
-					id: u.id,
-					nome: `${u.bloco} · ${u.numero}`,
-					andar: `${u.andar}º`,
-					quartos: u.quartos,
-					metragem: `${Number(u.metragem)} m²`,
-					valor: dinheiro(u.valor),
-					estado: u.estado,
-					acao: u.acao,
+						id: u.id,
+						nome: `${u.bloco} · ${u.numero}`,
+						andar: `${u.andar}º`,
+						quartos: u.quartos,
+						metragem: `${Number(u.metragem)} m²`,
+						valor: dinheiro(u.valor),
+						estado: u.estado,
+						acao: u.acao,
 					}))}
 				sobreposicao={
 					bloqueando ? (

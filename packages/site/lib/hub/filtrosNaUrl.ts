@@ -11,7 +11,11 @@ export interface ConsultaDaUrl {
 }
 
 /** O valor do filtro, se é uma das opções; fora da lista (URL editada, opção que sumiu), nenhum. */
-export function lerFiltro<T extends string>(consulta: ConsultaDaUrl, chave: string, aceitos: readonly T[]): T | null {
+export function lerFiltro<T extends string>(
+	consulta: ConsultaDaUrl,
+	chave: string,
+	aceitos: readonly T[],
+): T | null {
 	const valor = consulta.get(chave)
 	return valor !== null && (aceitos as readonly string[]).includes(valor) ? (valor as T) : null
 }

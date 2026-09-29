@@ -4,7 +4,6 @@ import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { caminhoComFiltros, lerId } from '@/lib/hub/filtrosNaUrl'
 import {
 	acoesDaLinha,
 	type EstadoDoInteresse,
@@ -12,6 +11,7 @@ import {
 	mensagemDaVisita,
 	mensagemDoAtendimento,
 } from '@/lib/hub/filaDeInteresses'
+import { caminhoComFiltros, lerId } from '@/lib/hub/filtrosNaUrl'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'

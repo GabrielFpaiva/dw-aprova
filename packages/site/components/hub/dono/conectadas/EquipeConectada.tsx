@@ -4,8 +4,6 @@ import { UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import {
 	destinosDaCarteira,
 	exigeDestino,
@@ -14,9 +12,11 @@ import {
 	pedeDestino,
 } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
@@ -91,7 +91,12 @@ function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string 
 
 const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
 
-const ABAS_DA_EQUIPE: readonly AbaEquipe[] = ['CORRETORES', 'CORRESPONDENTES', 'ADMINISTRADORES', 'DESATIVADOS']
+const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
+	'CORRETORES',
+	'CORRESPONDENTES',
+	'ADMINISTRADORES',
+	'DESATIVADOS',
+]
 
 /**
  * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir e permissões
@@ -289,25 +294,25 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				pessoas={pessoas
 					.filter(p => casaComTexto([p.nome, p.email], busca.texto))
 					.map(p => ({
-					id: p.id,
-					nome: p.nome,
-					iniciais: p.nome
-						.split(/\s+/)
-						.filter(Boolean)
-						.map(parte => parte[0])
-						.slice(0, 2)
-						.join('')
-						.toUpperCase(),
-					email: p.email,
-					perfil: papelLegivel(p.papel),
-					carga: carga(p.papel, p.carga),
-					ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
-					situacao: SITUACAO[p.situacao],
-					acoes: p.acoes.map(acao => ({
-						id: acao,
-						rotulo: ROTULO_DA_ACAO[acao],
-						perigosa: acao === 'DESATIVAR',
-					})),
+						id: p.id,
+						nome: p.nome,
+						iniciais: p.nome
+							.split(/\s+/)
+							.filter(Boolean)
+							.map(parte => parte[0])
+							.slice(0, 2)
+							.join('')
+							.toUpperCase(),
+						email: p.email,
+						perfil: papelLegivel(p.papel),
+						carga: carga(p.papel, p.carga),
+						ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
+						situacao: SITUACAO[p.situacao],
+						acoes: p.acoes.map(acao => ({
+							id: acao,
+							rotulo: ROTULO_DA_ACAO[acao],
+							perigosa: acao === 'DESATIVAR',
+						})),
 					}))}
 				sobreposicao={
 					<AnimatePresence>

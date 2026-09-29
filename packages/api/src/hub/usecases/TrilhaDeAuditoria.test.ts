@@ -5,19 +5,19 @@ import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import {
 	ADMIN_ID,
-	CORRETOR_ID,
 	CORRESPONDENTE_ID,
+	CORRETOR_ID,
 	criarCliente,
 	criarEmpreendimento,
-	criarUnidade,
 	criarEvento,
+	criarUnidade,
 	diasAtras,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import type { InjectionToken } from 'tsyringe-neo'
 import { erroDe } from '@test/support/erro'
+import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 

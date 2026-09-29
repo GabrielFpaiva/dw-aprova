@@ -68,7 +68,9 @@ describe('hub · filtros e buscas das listas', () => {
 	})
 
 	it('C01 · o empreendimento escolhido, e o vazio dele', () => {
-		const props = args<Parameters<typeof VisaoGeralCorrespondente>[0]>(VisaoGeralCorrespondenteStories.FilaVazia)
+		const props = args<Parameters<typeof VisaoGeralCorrespondente>[0]>(
+			VisaoGeralCorrespondenteStories.FilaVazia,
+		)
 		const html = renderToStaticMarkup(
 			<VisaoGeralCorrespondente
 				{...props}
@@ -83,7 +85,12 @@ describe('hub · filtros e buscas das listas', () => {
 	it('A03 · o corretor e a busca voltam, com os vazios de cada um', () => {
 		const props = args<Parameters<typeof Clientes>[0]>(ClientesStories.Padrao)
 		const doCorretor = renderToStaticMarkup(
-			<Clientes {...props} corretores={[{ id: 'c1', rotulo: 'Marina Souza' }]} corretorId="c1" clientes={[]} />,
+			<Clientes
+				{...props}
+				corretores={[{ id: 'c1', rotulo: 'Marina Souza' }]}
+				corretorId="c1"
+				clientes={[]}
+			/>,
 		)
 		expect(doCorretor).toContain('aria-label="Filtrar por corretor: Marina Souza"')
 		expect(doCorretor).toContain('Nenhum cliente na carteira deste corretor.')
@@ -116,7 +123,9 @@ describe('hub · filtros e buscas das listas', () => {
 
 	it('A11 · o perfil do seletor é o da aba, e a busca volta com o vazio dela', () => {
 		const props = args<Parameters<typeof Equipe>[0]>(EquipeStories.Padrao)
-		const html = renderToStaticMarkup(<Equipe {...props} abaAtiva="CORRESPONDENTES" busca="zé" pessoas={[]} />)
+		const html = renderToStaticMarkup(
+			<Equipe {...props} abaAtiva="CORRESPONDENTES" busca="zé" pessoas={[]} />,
+		)
 		expect(html).toContain('aria-label="Filtrar por perfil: Correspondentes"')
 		expect(html).toContain('placeholder="Buscar pessoa"')
 		expect(html).toContain('Ninguém da equipe com esse nome ou e-mail.')

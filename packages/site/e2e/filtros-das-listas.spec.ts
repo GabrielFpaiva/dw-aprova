@@ -183,7 +183,9 @@ test.describe('C01 e A07 · correspondente', () => {
 		await expect(page).toHaveURL(new RegExp(`/dwhub\\?empreendimento=${ALTO_DA_SERRA}$`))
 		await expect(page.getByText('Nenhum processo seu neste empreendimento agora.')).toBeVisible()
 		expect(pedidos).toContain(`/hub/correspondente/visao-geral?empreendimentoId=${ALTO_DA_SERRA}`)
-		await expect(page.getByRole('button', { name: 'Filtrar por empreendimento: Alto da Serra' })).toBeVisible()
+		await expect(
+			page.getByRole('button', { name: 'Filtrar por empreendimento: Alto da Serra' }),
+		).toBeVisible()
 
 		await page.goto('/dwhub/financiamentos')
 		await expect(page.getByRole('link', { name: 'Ana Paula Santos' })).toBeVisible()

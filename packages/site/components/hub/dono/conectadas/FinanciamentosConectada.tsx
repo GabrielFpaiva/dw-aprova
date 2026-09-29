@@ -3,10 +3,10 @@
 import { Calculator } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
-import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -62,7 +62,10 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 	const aba = lerFiltro(consulta, 'etapa', ETAPAS) ?? 'TODOS'
 	const busca = useBuscaNaUrl(consulta, trocar)
 	const leitura = useLeitura<FilaLida>(
-		caminhoComFiltros('/hub/admin/financiamentos', { etapa: aba === 'TODOS' ? null : aba, busca: busca.aplicada }),
+		caminhoComFiltros('/hub/admin/financiamentos', {
+			etapa: aba === 'TODOS' ? null : aba,
+			busca: busca.aplicada,
+		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)

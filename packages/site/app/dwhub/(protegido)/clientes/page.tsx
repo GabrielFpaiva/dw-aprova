@@ -9,15 +9,15 @@ import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 export default function ClientesPage() {
 	return (
 		<Suspense fallback={null}>
-		<ExigePapel papeis={['DONO', 'CORRESPONDENTE', 'CORRETOR']} pagina="Clientes">
-			{(iniciais, perfil) =>
-				perfil.papel === 'CORRETOR' ? (
-					<ClientesDoCorretorConectada iniciais={iniciais} />
-				) : (
-					<ClientesConectada iniciais={iniciais} papel={perfil.papel} />
-				)
-			}
-		</ExigePapel>
+			<ExigePapel papeis={['DONO', 'CORRESPONDENTE', 'CORRETOR']} pagina="Clientes">
+				{(iniciais, perfil) =>
+					perfil.papel === 'CORRETOR' ? (
+						<ClientesDoCorretorConectada iniciais={iniciais} />
+					) : (
+						<ClientesConectada iniciais={iniciais} papel={perfil.papel} />
+					)
+				}
+			</ExigePapel>
 		</Suspense>
 	)
 }
