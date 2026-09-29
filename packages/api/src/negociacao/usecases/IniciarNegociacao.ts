@@ -6,9 +6,11 @@ import { EstadoInteresse } from '@interesse/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 import { carregarNoAlcance } from '@interesse/usecases'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
 import { Negociacao } from '@negociacao/entities'
 import type { ApplicationErrors } from '@negociacao/errors'
-import { moverUnidade } from '@negociacao/objects'
+import { exigirCreditoLiberado, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -51,6 +53,7 @@ export class IniciarNegociacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly interesses: InteresseRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly jornadas: JornadaRepository,
 	) {
 		super()
 	}
@@ -59,22 +62,33 @@ export class IniciarNegociacao extends Handler<
 		const usuario = ctx.usuario as AuthenticatedUser
 
 		return this.withTransaction(ctx, async transaction => {
-			const interesse = await carregarNoAlcance(this.interesses, input.interesseId, usuario, transaction)
+			/**
+			 * Sem trava aqui, de propósito: quem serializa duas negociações é a unidade (o
+			 * compare-and-set do estoque) e os índices únicos da negociação. Travar o interesse antes
+			 * deixava os dois lados da corrida segurando o próprio interesse e esperando o do outro,
+			 * que o `encerrarConcorrentes` encerra: deadlock. O interesse é travado e conferido de novo
+			 * depois que a negociação é desta transação (review da #133).
+			 */
+			const lido = await carregarNoAlcance(this.interesses, input.interesseId, usuario, transaction, {
+				travar: false,
+			})
 
 			/**
 			 * Iniciar antes de o cliente escolher tiraria a unidade do estoque por um interesse
 			 * que ninguém confirmou — e a fila do corretor esvaziaria sozinha.
 			 */
-			if (interesse.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
+			if (lido.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
 				throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ESTA_PRONTO', {
-					estado: interesse.estado,
+					estado: lido.estado,
 				})
 			}
 
-			const unidade = await this.unidades.findById(interesse.unidadeId.value, transaction)
+			await exigirCreditoLiberado(this.jornadas, lido.clienteId.value, transaction)
+
+			const unidade = await this.unidades.findById(lido.unidadeId.value, transaction)
 			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
 				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
-					unidadeId: interesse.unidadeId.value,
+					unidadeId: lido.unidadeId.value,
 				})
 			}
 
@@ -87,11 +101,11 @@ export class IniciarNegociacao extends Handler<
 			)
 
 			const negociacao = Negociacao.criar({
-				clienteId: interesse.clienteId.value,
-				unidadeId: interesse.unidadeId.value,
+				clienteId: lido.clienteId.value,
+				unidadeId: lido.unidadeId.value,
 				// Dono do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
-				corretorId: interesse.corretorId?.value ?? usuario.id,
-				interesseId: interesse.id.value,
+				corretorId: lido.corretorId?.value ?? usuario.id,
+				interesseId: lido.id.value,
 				correspondenteId: null,
 			})
 
@@ -112,6 +126,13 @@ export class IniciarNegociacao extends Handler<
 				throw erro
 			}
 
+			/** A etapa conferida acima, agora com a linha travada: outra aba pode ter mudado no meio. */
+			const interesse = await this.interesses.findByIdTravado(lido.id.value, transaction)
+			if (interesse?.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
+				throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ESTA_PRONTO', {
+					estado: interesse?.estado ?? null,
+				})
+			}
 			interesse.converter()
 			await this.interesses.save(interesse, transaction)
 

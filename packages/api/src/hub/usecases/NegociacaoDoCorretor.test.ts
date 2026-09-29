@@ -356,7 +356,8 @@ describe('hub · B08 negociação do corretor', () => {
 
 		const { pendencia } = await ler(negociacao.id)
 
-		expect(pendencia?.texto).toBe('Comprovante de residência ilegível.')
+		// Anexo B, item 4: a pendência diz qual documento, não só o motivo.
+		expect(pendencia?.texto).toBe('Comprovante de residência: Comprovante de residência ilegível.')
 		expect(pendencia?.documentoId).not.toBeNull()
 	})
 
@@ -396,7 +397,7 @@ describe('hub · B08 negociação do corretor', () => {
 
 		const { pendencia } = await ler(negociacao.id)
 
-		expect(pendencia?.texto).toBe('Foto cortada.')
+		expect(pendencia?.texto).toBe('RG e CPF: Foto cortada.')
 	})
 
 	/** Fora da negociação ativa não há onde reanexar: o devolvido do onboarding não é pendência dela. */
@@ -433,7 +434,7 @@ describe('hub · B08 negociação do corretor', () => {
 			usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
 		}
 
-		expect((await ler(ativa.id)).pendencia?.texto).toBe('Foto cortada.')
+		expect((await ler(ativa.id)).pendencia?.texto).toBe('RG e CPF: Foto cortada.')
 		expect((await ler(antiga.id, corretorAntigo)).pendencia).toBeNull()
 	})
 

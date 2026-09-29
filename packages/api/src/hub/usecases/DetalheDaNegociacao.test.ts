@@ -127,7 +127,7 @@ describe('hub · A06 negociação na visão do Dono', () => {
 		const lida = await ler(n.id)
 
 		expect(lida.financiamento?.inconformidade?.texto).toBe('certidão vencida')
-		expect(lida.pendencia?.texto).toBe('Comprovante ilegível.')
+		expect(lida.pendencia?.texto).toBe('Comprovante de residência: Comprovante ilegível.')
 	})
 
 	/** O telefone completo é da carteira do corretor, para o WhatsApp; o Dono não opera. */

@@ -2,9 +2,17 @@
 
 import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import {
+	acoesDaLinha,
+	type EstadoDoInteresse,
+	erroDoCancelamento,
+	mensagemDaVisita,
+	mensagemDoAtendimento,
+} from '@/lib/hub/filaDeInteresses'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
+import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -12,14 +20,6 @@ import type { AcaoDaLinha, InteresseNaFila, SituacaoDoInteresse } from '../Inter
 import { Interesses } from '../Interesses'
 import type { ModoDaVisita } from '../Visita'
 import { NAVBAR_DO_CORRETOR } from './navbar'
-
-type EstadoDoInteresse =
-	| 'RECEBIDO'
-	| 'CONTATO_REALIZADO'
-	| 'VISITA_AGENDADA'
-	| 'UNIDADE_ESCOLHIDA'
-	| 'CONVERTIDO'
-	| 'NAO_SELECIONADO'
 
 interface VisitaLida {
 	id: string
@@ -52,25 +52,6 @@ const SITUACAO: Record<EstadoDoInteresse, SituacaoDoInteresse> = {
 	UNIDADE_ESCOLHIDA: 'CLIENTE_ESCOLHEU',
 	CONVERTIDO: 'CONVERTIDO',
 	NAO_SELECIONADO: 'NAO_SELECIONADO',
-}
-
-/**
- * O que a linha oferece. Quem manda é a visita viva, não o rótulo do interesse: visita cancelada
- * devolve a linha para "agendar", ainda que o interesse continue em `VISITA_AGENDADA`.
- */
-function acoesDaLinha(estado: EstadoDoInteresse, temVisita: boolean): AcaoDaLinha[] {
-	if (temVisita)
-		return [
-			{ id: 'REAGENDAR', rotulo: 'Reagendar' },
-			{ id: 'CANCELAR', rotulo: 'Cancelar', tom: 'danger' },
-		]
-	if (estado === 'UNIDADE_ESCOLHIDA')
-		return [{ id: 'INICIAR_NEGOCIACAO', rotulo: 'Iniciar negociação', tom: 'green' }]
-	if (estado === 'CONVERTIDO' || estado === 'NAO_SELECIONADO') return []
-	return [
-		{ id: 'AGENDAR', rotulo: 'Agendar visita' },
-		{ id: 'ATENDER', rotulo: 'Atender' },
-	]
 }
 
 /** "05/09/2026" e "15:00" como instante, em Fortaleza (UTC−3, sem horário de verão). */
@@ -118,7 +99,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 	/** "Atender" avança o interesse: um duplo clique avançava duas vezes (varredura de 28/09). */
-	const andamento = useAcao()
+	const andamento = useAcao(mensagemDoAtendimento)
 
 	const leitura = useLeitura<InteressesLidos>(
 		`/hub/corretor/interesses${encerrados ? '?encerrados=true' : ''}`,
@@ -165,12 +146,17 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		if (acao === 'CANCELAR') return abrir(interesseId, 'CANCELAR')
 		if (acao === 'INICIAR_NEGOCIACAO') {
 			const alvo = interesses.find(i => i.id === interesseId)
-			if (alvo) navegar(`/dwhub/negociacoes/nova?cliente=${alvo.clienteId}`)
+			if (alvo) navegar(destinoDaNovaNegociacao(alvo.clienteId, alvo.id))
 			return
 		}
+		const alvo = interesses.find(i => i.id === interesseId)
 		await andamento.executar(`${interesseId}:${acao}`, async () => {
-			await chamarApi(`/interesses/${interesseId}/etapa`, { metodo: 'PATCH' })
-			await leitura.recarregar()
+			try {
+				// A etapa que a tela mostra: numa aba velha, a API recusa em vez de avançar de novo (item 21).
+				await chamarApi(`/interesses/${interesseId}/etapa`, { metodo: 'PATCH', corpo: { de: alvo?.estado } })
+			} finally {
+				await leitura.recarregar()
+			}
 		})
 	}
 
@@ -180,6 +166,11 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		setErro(undefined)
 		try {
 			if (aberto.modo === 'CANCELAR') {
+				const invalido = erroDoCancelamento(texto)
+				if (invalido) {
+					setErro(invalido)
+					return
+				}
 				await chamarApi(`/visitas/${escolhido.visita?.id}/cancelar`, {
 					metodo: 'POST',
 					corpo: { motivo: texto },
@@ -204,8 +195,10 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			}
 			fechar()
 			leitura.recarregar()
-		} catch {
-			setErro('Não foi possível salvar agora. Tente de novo.')
+		} catch (falha) {
+			setErro(mensagemDaVisita(falha))
+			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.
+			if (falha instanceof ErroDaApi && falha.status === 409) leitura.recarregar()
 		} finally {
 			setSalvando(false)
 		}

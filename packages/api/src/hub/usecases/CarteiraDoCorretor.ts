@@ -11,7 +11,11 @@ const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as [
 	...(keyof typeof ABAS_DA_CARTEIRA_DO_CORRETOR)[],
 ]
 
-export const CarteiraDoCorretorInputSchema = z.object({ aba: z.enum(ABAS).optional() })
+export const CarteiraDoCorretorInputSchema = z.object({
+	aba: z.enum(ABAS).optional(),
+	/** Trecho do nome ou dígitos do CPF. */
+	busca: z.string().trim().max(100).optional(),
+})
 
 export const CarteiraDoCorretorOutputSchema = z.object({
 	contagem: z.object({
@@ -55,6 +59,6 @@ export class CarteiraDoCorretor extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.carteiraDoCorretor(ctx.usuario!.id, input.aba)
+		return this.leituras.carteiraDoCorretor(ctx.usuario!.id, input.aba, input.busca)
 	}
 }

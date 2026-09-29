@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
+import {
+	destinoDaNovaNegociacao,
+	ehCorridaPelaUnidade,
+	mensagemDaNovaNegociacao,
+	unidadeMarcada,
+} from './novaNegociacao'
+
+describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
+	it('a corrida pela unidade vira a B12, não uma mensagem', () => {
+		expect(ehCorridaPelaUnidade(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).toBe(true)
+		expect(ehCorridaPelaUnidade(new ErroDaApi(409, 'UNIDADE_JA_EM_NEGOCIACAO'))).toBe(true)
+		expect(ehCorridaPelaUnidade(new ErroDaApi(409, 'CLIENTE_JA_NEGOCIA'))).toBe(false)
+		expect(ehCorridaPelaUnidade(new Error('rede'))).toBe(false)
+	})
+
+	it('cada recusa da API tem o seu texto, com o nome do cliente', () => {
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'INTERESSE_NAO_ESTA_PRONTO'), 'Thiago Souza')).toBe(
+			'Thiago ainda não escolheu essa unidade. Registre a escolha em Interesses antes de iniciar.',
+		)
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'CLIENTE_JA_NEGOCIA'), 'Thiago Souza')).toBe(
+			'Thiago já tem uma negociação aberta. Continue por ela, na página do cliente.',
+		)
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'CREDITO_NAO_LIBERADO'), 'Thiago Souza')).toBe(
+			'O crédito de Thiago ainda não foi liberado. A negociação abre depois da liberação.',
+		)
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'), 'Thiago Souza')).toBe(
+			'Esse interesse não está mais ativo. Atualize a página.',
+		)
+	})
+
+	it('sessão expirada pede para entrar de novo', () => {
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(401, 'NAO_AUTENTICADO'), 'Thiago')).toBe(
+			'Sua sessão expirou. Entre de novo para continuar.',
+		)
+	})
+
+	it('falha sem código conhecido, ou que não é da API, cai no genérico e não some calada', () => {
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(500, 'ERRO_INESPERADO'), 'Thiago')).toBe(
+			'Não foi possível iniciar a negociação. Tente de novo.',
+		)
+		expect(mensagemDaNovaNegociacao(new Error('rede'), 'Thiago')).toBe(
+			'Não foi possível iniciar a negociação. Tente de novo.',
+		)
+	})
+})
+
+describe('hub · B07 qual unidade vem marcada (anexo B, item 3)', () => {
+	const opcoes = [
+		{ interesseId: 'a', disponivel: true },
+		{ interesseId: 'b', disponivel: true },
+		{ interesseId: 'c', disponivel: false },
+	]
+
+	it('a B05 leva o interesse clicado na URL', () => {
+		expect(destinoDaNovaNegociacao('cli-1', 'b')).toBe('/dwhub/negociacoes/nova?cliente=cli-1&interesse=b')
+		expect(destinoDaNovaNegociacao('cli-1')).toBe('/dwhub/negociacoes/nova?cliente=cli-1')
+	})
+
+	it('o interesse pedido vem marcado, e não a primeira disponível', () => {
+		expect(unidadeMarcada(opcoes, null, 'b')).toBe('b')
+	})
+
+	it('a escolha do corretor na tela vale mais que o pedido', () => {
+		expect(unidadeMarcada(opcoes, 'a', 'b')).toBe('a')
+	})
+
+	it('pedido indisponível ou que não está na lista cai na primeira disponível', () => {
+		expect(unidadeMarcada(opcoes, null, 'c')).toBe('a')
+		expect(unidadeMarcada(opcoes, null, 'sumiu')).toBe('a')
+		expect(unidadeMarcada(opcoes, null, null)).toBe('a')
+		expect(unidadeMarcada([{ interesseId: 'c', disponivel: false }], null, null)).toBeNull()
+	})
+})

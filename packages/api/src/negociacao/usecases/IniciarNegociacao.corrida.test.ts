@@ -8,9 +8,13 @@ import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { interesse as interesseTable, negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
@@ -20,6 +24,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { IniciarNegociacao } from './IniciarNegociacao'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
@@ -38,6 +43,7 @@ describe('IniciarNegociacao · corrida', () => {
 				ESTOQUE_REGISTRY,
 				CLIENTE_REGISTRY,
 				EQUIPE_REGISTRY,
+				JORNADA_REGISTRY,
 			],
 			tables: TABELAS,
 		})
@@ -92,5 +98,31 @@ describe('IniciarNegociacao · corrida', () => {
 		 */
 		const codigo = ((perdeu[0] as PromiseRejectedResult).reason as BaseError).code
 		expect(['UNIDADE_JA_EM_NEGOCIACAO', 'UNIDADE_INDISPONIVEL']).toContain(codigo)
+	})
+
+	/**
+	 * Review da #133: o interesse não é travado na entrada (a corrida entre duas negociações travava
+	 * em deadlock), então a etapa é conferida de novo com a linha travada. Encerrado na outra aba no
+	 * meio, a negociação não nasce.
+	 */
+	it('o interesse encerrado na outra aba no meio do início: recusa e desfaz tudo', async () => {
+		const interesseId = await pronto(CLIENTE_ID)
+		const esperar = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+		let inicio: ReturnType<typeof tryCatchAsync<unknown>> | undefined
+		await db.transaction(async tx => {
+			await tx.select().from(interesseTable).where(eq(interesseTable.id, interesseId)).for('update')
+			inicio = tryCatchAsync(() => usecase.execute({ interesseId }, corretor))
+			await esperar(300)
+			await tx
+				.update(interesseTable)
+				.set({ estado: EstadoInteresse.NAO_SELECIONADO, encerradoEm: new Date() })
+				.where(eq(interesseTable.id, interesseId))
+		})
+		const { error } = await (inicio as NonNullable<typeof inicio>)
+
+		expect((error as BaseError).code).toBe('INTERESSE_NAO_ESTA_PRONTO')
+		expect(await db.select().from(negociacaoTable)).toHaveLength(0)
+		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
 	})
 })

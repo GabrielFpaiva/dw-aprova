@@ -2,6 +2,7 @@
 
 import { UserPlus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
+import { chavesDaFila } from '@/lib/hub/filaDoCorretor'
 import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
@@ -72,6 +73,7 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 
 	const { clientes, negociacoes, precisaDeVoce, fila } = leitura.dados
 	const agora = new Date()
+	const chaves = chavesDaFila(fila)
 	return (
 		<VisaoGeralCorretor
 			iniciais={iniciais}
@@ -89,8 +91,8 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 				valor: precisaDeVoce.total,
 				detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
 			}}
-			fila={fila.map(item => ({
-				id: `${item.tipo}:${item.clienteId}`,
+			fila={fila.map((item, i) => ({
+				id: chaves[i] as string,
 				iniciais: iniciaisDe(item.cliente),
 				cliente: item.cliente,
 				detalhe: item.detalhe,
