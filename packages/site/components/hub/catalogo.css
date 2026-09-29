@@ -998,10 +998,13 @@
 
 /*
  * Controle cujo foco já aparece na caixa em volta (`:focus-within`): o anel de cima desenharia um
- * segundo retângulo dentro dela (teste em produção de 28/09, "inputs errados").
+ * segundo retângulo dentro dela (teste em produção de 28/09, "inputs errados"; o `select` do
+ * "Declarar renda" e o valor da G05 tinham ficado de fora).
  */
 .dwhub-tela .dwhub-busca input:focus-visible,
 .dwhub-tela .dwhub-campo-caixa input:focus-visible,
+.dwhub-tela .dwhub-campo-caixa select:focus-visible,
+.dwhub-tela .dwhub-g05-valor input:focus-visible,
 .dwhub-tela .dwhub-area-texto-caixa textarea:focus-visible {
 	outline: 0;
 }

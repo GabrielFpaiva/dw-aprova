@@ -113,7 +113,7 @@ for (const mode of ['mock', 'integration'] as const)
 			expect(await erroDe(ss.anexar(antiga))).toBeInstanceOf(Error)
 			expect(await ss.listarDoProcesso(crypto.randomUUID())).toHaveLength(0)
 		})
-		it('a simulação volta inteira: proponentes em ordem, perguntas e o PDF', async () => {
+		it('a simulação volta inteira: perguntas e o PDF', async () => {
 			const s = Simulacao.criar({
 				...valores,
 				processoId: p.id.value,
@@ -122,10 +122,21 @@ for (const mode of ['mock', 'integration'] as const)
 			})
 			await ss.anexar(s)
 			expect((await ss.findById(s.id.value))?.toProps()).toEqual(s.toProps())
-			expect(
-				(await ss.vigenteDoProcesso(p.id.value))?.toProps().proponentes.map(x => x.participacaoPct),
-			).toEqual(['60.00', '40.00'])
 			expect(await ss.findById(crypto.randomUUID())).toBeNull()
+		})
+		it('perguntas parciais voltam iguais', async () => {
+			const parcial = Simulacao.criar({
+				...valores,
+				perguntas: { ...Simulacao.SEM_PERGUNTAS, servidorPublico: true },
+				processoId: p.id.value,
+				registradaPor: correspondente.usuario.id,
+				pdf: pdfDoProcesso(p.id.value),
+			})
+			await ss.anexar(parcial)
+			expect((await ss.findById(parcial.id.value))?.toProps().perguntas).toEqual({
+				...Simulacao.SEM_PERGUNTAS,
+				servidorPublico: true,
+			})
 		})
 		it('a antiga, sem nada do PDF, volta com os campos novos nulos', async () => {
 			const antiga = Simulacao.restore({

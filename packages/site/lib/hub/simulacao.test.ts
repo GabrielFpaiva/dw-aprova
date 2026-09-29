@@ -9,6 +9,7 @@ import {
 	formularioVazio,
 	mensagemDoErroDoPdf,
 	nomeDoPdfDaSimulacao,
+	obrigatoriosQueFaltaram,
 	PERGUNTAS_DA_SIMULACAO,
 	rotuloDoCampo,
 	simulacaoPronta,
@@ -39,7 +40,6 @@ const leitura = {
 	rendaConsiderada: '3500.00',
 	prazoConstrucaoMeses: null,
 	dataSimulacao: '2026-09-20',
-	proponentes: [{ nascimento: '1990-03-15', renda: '2100.00', participacaoPct: '60.00' }],
 	perguntas: {
 		fgtsTresAnos: true,
 		subsidioAnterior: false,
@@ -59,9 +59,6 @@ describe('hub · C04 · a leitura vira formulário', () => {
 		expect(formulario.prazoMeses).toBe('420')
 		expect(formulario.carenciaMeses).toBe('0')
 		expect(formulario.dataSimulacao).toBe('20/09/2026')
-		expect(formulario.proponentes).toEqual([
-			{ nascimento: '15/03/1990', renda: 'R$ 2.100', participacao: '60' },
-		])
 		expect(formulario.perguntas.maisDeUmComprador).toBe(true)
 		expect(doPdf.has('valorAvaliacao')).toBe(true)
 		expect(doPdf.has('descontoJurosPct')).toBe(true)
@@ -102,42 +99,64 @@ describe('hub · C04 · o formulário vira o corpo da API', () => {
 			descontoJurosPct: null,
 			prazoConstrucaoMeses: null,
 			dataSimulacao: '2026-09-20',
-			proponentes: [{ nascimento: '1990-03-15', renda: '2100.00', participacaoPct: '60.00' }],
 		})
 	})
 	it('obrigatório vazio e formato errado viram erro no próprio campo', () => {
 		const r = corpoDoFormulario(
-			{ ...completo(), itemProduto: '', dataSimulacao: '31/02/2026', cotaMaximaPct: '120' },
+			{ ...completo(), valorFinanciado: '', dataSimulacao: '31/02/2026', cotaMaximaPct: '120' },
 			'k',
 		)
 		expect('erros' in r && r.erros).toEqual({
-			itemProduto: 'Preencha este campo.',
+			valorFinanciado: 'Preencha este campo.',
 			dataSimulacao: 'Data como "20/09/2026".',
 			cotaMaximaPct: 'Percentual entre 0 e 100, como "29,87".',
 		})
 	})
-	it('pergunta sem resposta, proponente pela metade e nenhum proponente', () => {
+	it('pergunta sem resposta vai como null, sem erro', () => {
 		const f = completo()
-		const semResposta = corpoDoFormulario({ ...f, perguntas: { ...f.perguntas, servidorPublico: null } }, 'k')
-		expect('erros' in semResposta && semResposta.erros).toEqual({
-			'perguntas.servidorPublico': 'Responda sim ou não.',
-		})
-		const metade = corpoDoFormulario(
-			{ ...f, proponentes: [...f.proponentes, { nascimento: '01/01/1990', renda: '', participacao: '40' }] },
-			'k',
-		)
-		expect('erros' in metade && metade.erros).toEqual({ 'proponentes.1.renda': 'Preencha este campo.' })
-		const nenhum = corpoDoFormulario({ ...f, proponentes: [] }, 'k')
-		expect('erros' in nenhum && nenhum.erros).toEqual({ proponentes: 'Adicione pelo menos um proponente.' })
+		const r = corpoDoFormulario({ ...f, perguntas: { ...f.perguntas, servidorPublico: null } }, 'k')
+		expect('corpo' in r && (r.corpo.perguntas as Record<string, unknown>).servidorPublico).toBeNull()
+	})
+	it('os oito campos do PDF vazios vão como null; sem valor de base, não salva', () => {
+		const oito = [
+			'valorAvaliacao',
+			'cotaMaximaPct',
+			'comprometimentoRendaPct',
+			'sistemaAmortizacao',
+			'jurosNominais',
+			'jurosEfetivos',
+			'itemProduto',
+			'dataSimulacao',
+		] as const
+		const vazios = { ...completo(), ...Object.fromEntries(oito.map(c => [c, ''])) }
+		const r = corpoDoFormulario(vazios, 'k')
+		if ('erros' in r) throw new Error(JSON.stringify(r.erros))
+		for (const c of oito) expect(r.corpo[c]).toBeNull()
+
+		const semBase = corpoDoFormulario({ ...completo(), valorFinanciado: '' }, 'k')
+		expect('erros' in semBase && semBase.erros).toEqual({ valorFinanciado: 'Preencha este campo.' })
 	})
 	it('o formulário vazio não passa', () =>
 		expect('erros' in corpoDoFormulario(formularioVazio(), 'k')).toBe(true))
 })
 
+describe('hub · C04 · o que faltou na leitura do PDF', () => {
+	/** Spec 2026-09-28-simulacao-campos-opcionais: só o que é obrigatório vira pedido de preencher. */
+	it('só os obrigatórios que o PDF não trouxe são cobrados; opcional e pergunta, não', () =>
+		expect(
+			obrigatoriosQueFaltaram([
+				'valorAvaliacao',
+				'valorFinanciado',
+				'perguntas.servidorPublico',
+				'seguradora',
+			]),
+		).toEqual(['valorFinanciado']))
+})
+
 describe('hub · C04 · erros da API', () => {
 	it('SIMULACAO_INVALIDA com o campo vira erro nele', () =>
-		expect(erroDoCampo(new ErroDaApi(422, 'SIMULACAO_INVALIDA', { campo: 'proponentes.1.renda' }))).toEqual({
-			campo: 'proponentes.1.renda',
+		expect(erroDoCampo(new ErroDaApi(422, 'SIMULACAO_INVALIDA', { campo: 'cotaMaximaPct' }))).toEqual({
+			campo: 'cotaMaximaPct',
 			mensagem: 'O simulador não aceita este valor. Confira.',
 		}))
 	it('outro erro não é de campo', () => expect(erroDoCampo(new ErroDaApi(409, 'PDF_JA_USADO'))).toBeNull())
@@ -155,7 +174,6 @@ describe('hub · C04 · erros da API', () => {
 describe('hub · C04 · o que faltou na leitura', () => {
 	it('diz o rótulo da tela, não a chave da API', () => {
 		expect(rotuloDoCampo('valorAvaliacao')).toBe('Valor de avaliação')
-		expect(rotuloDoCampo('proponentes')).toBe('Proponentes')
 		expect(rotuloDoCampo('perguntas.servidorPublico')).toBe('Algum dos participantes é servidor público?')
 	})
 })

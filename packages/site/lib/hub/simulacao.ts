@@ -17,7 +17,7 @@ export const CAMPOS_DA_SIMULACAO = [
 		campo: 'valorAvaliacao',
 		rotulo: 'Valor de avaliação',
 		formato: 'dinheiro',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'RESULTADO',
 	},
 	{
@@ -40,14 +40,14 @@ export const CAMPOS_DA_SIMULACAO = [
 		campo: 'cotaMaximaPct',
 		rotulo: 'Cota máxima de financiamento (%)',
 		formato: 'percentual',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'RESULTADO',
 	},
 	{
 		campo: 'comprometimentoRendaPct',
 		rotulo: 'Comprometimento da renda (%)',
 		formato: 'percentual',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'RESULTADO',
 	},
 	{ campo: 'prazoMeses', rotulo: 'Prazo (meses)', formato: 'meses', obrigatorio: true, secao: 'RESULTADO' },
@@ -69,7 +69,7 @@ export const CAMPOS_DA_SIMULACAO = [
 		campo: 'sistemaAmortizacao',
 		rotulo: 'Sistema de amortização',
 		formato: 'texto',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'RESULTADO',
 	},
 	{ campo: 'seguradora', rotulo: 'Seguradora', formato: 'texto', obrigatorio: false, secao: 'RESULTADO' },
@@ -91,14 +91,14 @@ export const CAMPOS_DA_SIMULACAO = [
 		campo: 'jurosNominais',
 		rotulo: 'Juros nominais',
 		formato: 'texto',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'RESULTADO',
 	},
 	{
 		campo: 'jurosEfetivos',
 		rotulo: 'Juros efetivos',
 		formato: 'texto',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'RESULTADO',
 	},
 	{
@@ -117,7 +117,13 @@ export const CAMPOS_DA_SIMULACAO = [
 		secao: 'OPERACAO',
 	},
 	{ campo: 'cidade', rotulo: 'Cidade', formato: 'texto', obrigatorio: false, secao: 'OPERACAO' },
-	{ campo: 'itemProduto', rotulo: 'Item de produto', formato: 'texto', obrigatorio: true, secao: 'OPERACAO' },
+	{
+		campo: 'itemProduto',
+		rotulo: 'Item de produto',
+		formato: 'texto',
+		obrigatorio: false,
+		secao: 'OPERACAO',
+	},
 	{
 		campo: 'rendaConsiderada',
 		rotulo: 'Renda bruta',
@@ -136,7 +142,7 @@ export const CAMPOS_DA_SIMULACAO = [
 		campo: 'dataSimulacao',
 		rotulo: 'Data da simulação',
 		formato: 'data',
-		obrigatorio: true,
+		obrigatorio: false,
 		secao: 'OPERACAO',
 	},
 ] as const satisfies readonly {
@@ -160,27 +166,18 @@ export const PERGUNTAS_DA_SIMULACAO = [
 ] as const
 export type PerguntaDaSimulacao = (typeof PERGUNTAS_DA_SIMULACAO)[number]['pergunta']
 
-export interface ProponenteDoFormulario {
-	nascimento: string
-	renda: string
-	participacao: string
-}
-
 export type FormularioDaSimulacao = Record<CampoDaSimulacao, string> & {
-	proponentes: ProponenteDoFormulario[]
 	perguntas: Record<PerguntaDaSimulacao, boolean | null>
 }
 
 /** O que a leitura do PDF devolve: o formato da API, com o que faltou de fora. */
 export type CamposLidos = Partial<Record<CampoDaSimulacao, string | number | null>> & {
-	proponentes?: { nascimento: string; renda: string; participacaoPct: string }[]
 	perguntas?: Partial<Record<PerguntaDaSimulacao, boolean>>
 }
 
 export function formularioVazio(): FormularioDaSimulacao {
 	return {
 		...(Object.fromEntries(CAMPOS_DA_SIMULACAO.map(c => [c.campo, ''])) as Record<CampoDaSimulacao, string>),
-		proponentes: [{ nascimento: '', renda: '', participacao: '' }],
 		perguntas: Object.fromEntries(PERGUNTAS_DA_SIMULACAO.map(p => [p.pergunta, null])) as Record<
 			PerguntaDaSimulacao,
 			null
@@ -222,14 +219,6 @@ export function formularioDaLeitura(campos: CamposLidos): {
 		const valor = campos[c.campo]
 		formulario[c.campo] = valor === null || valor === undefined ? '' : legivel(valor, c.formato)
 		doPdf.add(c.campo)
-	}
-	if (campos.proponentes?.length) {
-		formulario.proponentes = campos.proponentes.map(p => ({
-			nascimento: dataLegivel(p.nascimento),
-			renda: dinheiro(p.renda),
-			participacao: percentualLegivel(p.participacaoPct),
-		}))
-		doPdf.add('proponentes')
 	}
 	for (const { pergunta } of PERGUNTAS_DA_SIMULACAO) {
 		const resposta = campos.perguntas?.[pergunta]
@@ -274,7 +263,7 @@ function paraApi(texto: string, formato: Formato): string | number | null {
 
 /**
  * O corpo do "Salvar", ou os erros por campo (chave como a API diz o `campo`:
- * `'valorAvaliacao'`, `'proponentes.1.renda'`, `'perguntas.servidorPublico'`).
+ * `'valorAvaliacao'`, `'cotaMaximaPct'`, `'perguntas.servidorPublico'`).
  */
 export function corpoDoFormulario(
 	f: FormularioDaSimulacao,
@@ -292,30 +281,9 @@ export function corpoDoFormulario(
 		if (valor === null) erros[c.campo] = MENSAGEM[c.formato]
 		else corpo[c.campo] = valor
 	}
-	if (f.proponentes.length === 0) erros.proponentes = 'Adicione pelo menos um proponente.'
-	corpo.proponentes = f.proponentes.map((p, i) => {
-		const campos = [
-			['nascimento', p.nascimento, 'data'],
-			['renda', p.renda, 'dinheiro'],
-			['participacaoPct', p.participacao, 'percentual'],
-		] as const
-		const lido: Record<string, unknown> = {}
-		for (const [campo, texto, formato] of campos) {
-			const chave = `proponentes.${i}.${campo}`
-			if (!texto.trim()) erros[chave] = VAZIO
-			else {
-				const valor = paraApi(texto, formato)
-				if (valor === null) erros[chave] = MENSAGEM[formato]
-				else lido[campo] = valor
-			}
-		}
-		return lido
-	})
+	// Cada pergunta é opcional sozinha (spec 2026-09-28-simulacao-campos-opcionais): vazia vai `null`.
 	corpo.perguntas = Object.fromEntries(
-		PERGUNTAS_DA_SIMULACAO.map(({ pergunta }) => {
-			if (f.perguntas[pergunta] === null) erros[`perguntas.${pergunta}`] = 'Responda sim ou não.'
-			return [pergunta, f.perguntas[pergunta]]
-		}),
+		PERGUNTAS_DA_SIMULACAO.map(({ pergunta }) => [pergunta, f.perguntas[pergunta]]),
 	)
 	return Object.keys(erros).length ? { erros } : { corpo }
 }
@@ -346,9 +314,16 @@ export function mensagemDoErroDoPdf(erro: unknown): string {
 	}
 }
 
+/**
+ * Do que a leitura do PDF não achou, só o que é obrigatório: é o que a C04 marca e pede para
+ * completar. Opcional e pergunta ficam vazios sem cobrança (spec 2026-09-28-simulacao-campos-opcionais).
+ */
+export function obrigatoriosQueFaltaram(naoEncontrados: readonly string[]): string[] {
+	return naoEncontrados.filter(chave => CAMPOS_DA_SIMULACAO.some(c => c.campo === chave && c.obrigatorio))
+}
+
 /** O rótulo da tela para uma chave da API (o "Complete: …" depois da leitura). */
 export function rotuloDoCampo(chave: string): string {
-	if (chave === 'proponentes') return 'Proponentes'
 	const pergunta = PERGUNTAS_DA_SIMULACAO.find(p => `perguntas.${p.pergunta}` === chave)
 	if (pergunta) return pergunta.rotulo
 	return CAMPOS_DA_SIMULACAO.find(c => c.campo === chave)?.rotulo ?? chave

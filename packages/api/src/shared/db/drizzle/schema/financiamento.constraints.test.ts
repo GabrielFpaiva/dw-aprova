@@ -8,7 +8,7 @@ import { ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { correspondente, pdfDoProcesso, prepararFinanciamento, valores } from '@test/support/financiamento'
 import { eq, sql } from 'drizzle-orm'
-import { processoCaixa, retornoCaixa, simulacao, simulacaoProponente } from './financiamento'
+import { processoCaixa, retornoCaixa, simulacao } from './financiamento'
 
 describe('financiamento · constraints no Postgres', () => {
 	let env: Awaited<ReturnType<typeof prepararFinanciamento>>, p: ProcessoCaixa
@@ -114,7 +114,6 @@ describe('financiamento · constraints no Postgres', () => {
 			['carenciaMeses', -1, 'simulacao_campos_do_pdf_check'],
 			['itemProduto', ' com espaço ', 'simulacao_textos_check'],
 			['cidade', 'x'.repeat(121), 'simulacao_textos_check'],
-			['servidorPublico', null, 'simulacao_perguntas_check'],
 			['pdfTipo', null, 'simulacao_pdf_check'],
 			[
 				'pdfChave',
@@ -136,47 +135,27 @@ describe('financiamento · constraints no Postgres', () => {
 			)
 			expect(ehViolacaoDeUnicidade(error, 'simulacao_pdf_chave_unico')).toBe(true)
 		})
-		it('proponente: participação acima de zero e até 100, renda não negativa, ordem única', async () => {
-			const s = nova()
-			await db.insert(simulacao).values(paraLinha(s))
-			const proponente = {
-				simulacaoId: s.id.value,
-				ordem: 1,
-				nascimento: '1990-01-01',
-				renda: '1000.00',
-				participacaoPct: '50.00',
-			}
-			for (const errado of [
-				{ participacaoPct: '0.00' },
-				{ participacaoPct: '100.01' },
-				{ renda: '-1.00' },
-				{ ordem: 0 },
-			]) {
-				const { error } = await tryCatchAsync(() =>
-					db.insert(simulacaoProponente).values({ ...proponente, ...errado }),
-				)
-				expect(constraintDe(error)).toBe('simulacao_proponente_check')
-			}
-			await db.insert(simulacaoProponente).values(proponente)
-			const { error } = await tryCatchAsync(() => db.insert(simulacaoProponente).values(proponente))
-			expect(ehViolacaoDeUnicidade(error, 'simulacao_proponente_simulacao_id_ordem_pk')).toBe(true)
-			await db.delete(simulacao).where(eq(simulacao.id, s.id.value))
-			expect(await db.select().from(simulacaoProponente)).toHaveLength(0)
+		it('perguntas respondidas pela metade gravam (cada uma é opcional)', async () => {
+			await db.insert(simulacao).values({ ...paraLinha(nova()), servidorPublico: null, loteAlienado: null })
+		})
+		it('a tabela de proponentes não existe mais', async () => {
+			const r = await db.execute(sql`select to_regclass('simulacao_proponente') as t`)
+			expect(r.rows[0]?.t).toBeNull()
 		})
 		it('a simulação antiga, sem nada do PDF, continua cabendo', async () => {
 			const antiga = Simulacao.restore({ ...nova().toProps(), ...Simulacao.SEM_CAMPOS_DO_PDF })
 			await db.insert(simulacao).values(paraLinha(antiga))
 		})
 	})
-	it('as quatro tabelas têm RLS', async () => {
+	it('as três tabelas têm RLS', async () => {
 		const result = await db.execute(
 			// O Postgres de teste é compartilhado: cada worktree tem o seu schema com as mesmas tabelas.
 			sql`select c.relname, c.relrowsecurity from pg_class c
 				join pg_namespace n on n.oid = c.relnamespace
 				where n.nspname = current_schema()
-					and c.relname in ('processo_caixa','simulacao','retorno_caixa','simulacao_proponente')`,
+					and c.relname in ('processo_caixa','simulacao','retorno_caixa')`,
 		)
-		expect(result.rows).toHaveLength(4)
+		expect(result.rows).toHaveLength(3)
 		expect(result.rows.every(r => r.relrowsecurity)).toBe(true)
 	})
 })

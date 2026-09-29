@@ -12,6 +12,7 @@ import {
 	formularioDaLeitura,
 	formularioVazio,
 	mensagemDoErroDoPdf,
+	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
 } from '@/lib/hub/simulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -89,14 +90,15 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			const { formulario: preenchido, doPdf: vieram } = formularioDaLeitura(lido.campos)
 			setFormulario(preenchido)
 			setDoPdf(vieram)
-			setErros(Object.fromEntries(lido.naoEncontrados.map(k => [k, NAO_ENCONTRADO])))
+			const faltaram = obrigatoriosQueFaltaram(lido.naoEncontrados)
+			setErros(Object.fromEntries(faltaram.map(k => [k, NAO_ENCONTRADO])))
 			setChave(envio.chave)
 			setAnexo({
 				fase: 'lido',
 				arquivo: arquivo.name,
 				lidos: lido.total - lido.naoEncontrados.length,
 				total: lido.total,
-				faltaram: lido.naoEncontrados.map(rotuloDoCampo),
+				faltaram: faltaram.map(rotuloDoCampo),
 			})
 			setAba('DADOS')
 		} catch (falha) {
@@ -161,23 +163,6 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 				setFormulario(f => ({ ...f, [campo]: valor }))
 				semErro(campo)
 			}}
-			aoMudarProponente={(i, campo, valor) => {
-				setFormulario(f => ({
-					...f,
-					proponentes: f.proponentes.map((p, j) => (j === i ? { ...p, [campo]: valor } : p)),
-				}))
-				semErro(`proponentes.${i}.${campo === 'participacao' ? 'participacaoPct' : campo}`)
-			}}
-			aoAdicionarProponente={() => {
-				setFormulario(f => ({
-					...f,
-					proponentes: [...f.proponentes, { nascimento: '', renda: '', participacao: '' }],
-				}))
-				semErro('proponentes')
-			}}
-			aoRemoverProponente={i =>
-				setFormulario(f => ({ ...f, proponentes: f.proponentes.filter((_, j) => j !== i) }))
-			}
 			aoResponder={(pergunta, resposta) => {
 				setFormulario(f => ({ ...f, perguntas: { ...f.perguntas, [pergunta]: resposta } }))
 				semErro(`perguntas.${pergunta}`)

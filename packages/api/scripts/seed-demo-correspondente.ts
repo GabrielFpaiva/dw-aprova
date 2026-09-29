@@ -543,7 +543,6 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 						rendaConsiderada: '3500.00',
 						prazoConstrucaoMeses: null,
 						dataSimulacao: new Date().toISOString().slice(0, 10),
-						proponentes: [{ nascimento: '1990-01-01', renda: '3500.00', participacaoPct: '100.00' }],
 						perguntas: {
 							fgtsTresAnos: true,
 							subsidioAnterior: false,

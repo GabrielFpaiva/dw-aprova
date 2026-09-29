@@ -1,34 +1,34 @@
 import { db } from '@shared/db/drizzle'
-import { simulacaoProponente as proponentes, simulacao as tabela } from '@shared/db/drizzle/schema'
+import { simulacao as tabela } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { asc, desc, eq, inArray, type SQL } from 'drizzle-orm'
+import { desc, eq, type SQL } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { type PerguntasDaSimulacao, Simulacao, type SimulacaoProps } from '../entities'
+import { type PerguntasDaSimulacao, Simulacao } from '../entities'
 import { SimulacaoRepository } from './SimulacaoRepository'
 
 type Linha = typeof tabela.$inferSelect
 
-/** A simulação como a linha de `simulacao`: `perguntas` e `pdf` viram colunas; os proponentes, outra tabela. */
+/** A simulação como a linha de `simulacao`: `perguntas` e `pdf` viram colunas. */
 export function paraLinha(s: Simulacao): typeof tabela.$inferInsert {
-	const { perguntas, pdf, proponentes: _proponentes, ...resto } = s.toProps()
+	const { perguntas, pdf, ...resto } = s.toProps()
 	return {
 		...resto,
-		fgtsTresAnos: perguntas?.fgtsTresAnos ?? null,
-		subsidioAnterior: perguntas?.subsidioAnterior ?? null,
-		relacionamentoCaixa: perguntas?.relacionamentoCaixa ?? null,
-		servidorPublico: perguntas?.servidorPublico ?? null,
-		creditoSalarioOuPrevidencia: perguntas?.creditoSalarioOuPrevidencia ?? null,
-		maisDeUmComprador: perguntas?.maisDeUmComprador ?? null,
-		loteAlienado: perguntas?.loteAlienado ?? null,
+		fgtsTresAnos: perguntas.fgtsTresAnos,
+		subsidioAnterior: perguntas.subsidioAnterior,
+		relacionamentoCaixa: perguntas.relacionamentoCaixa,
+		servidorPublico: perguntas.servidorPublico,
+		creditoSalarioOuPrevidencia: perguntas.creditoSalarioOuPrevidencia,
+		maisDeUmComprador: perguntas.maisDeUmComprador,
+		loteAlienado: perguntas.loteAlienado,
 		pdfChave: pdf?.chave ?? null,
 		pdfTipo: pdf?.tipo ?? null,
 		pdfTamanhoBytes: pdf?.tamanhoBytes ?? null,
 	}
 }
 
-function daLinha(l: Linha, dela: SimulacaoProps['proponentes']): Simulacao {
+function daLinha(l: Linha): Simulacao {
 	const {
 		// A coluna ainda existe só para a versão anterior da API durante o deploy (schema/financiamento.ts):
 		// não é campo do modelo e não pode voltar para a entidade.
@@ -45,21 +45,17 @@ function daLinha(l: Linha, dela: SimulacaoProps['proponentes']): Simulacao {
 		pdfTamanhoBytes,
 		...resto
 	} = l
-	const perguntas =
-		fgtsTresAnos === null
-			? null
-			: ({
-					fgtsTresAnos,
-					subsidioAnterior,
-					relacionamentoCaixa,
-					servidorPublico,
-					creditoSalarioOuPrevidencia,
-					maisDeUmComprador,
-					loteAlienado,
-				} as PerguntasDaSimulacao)
+	const perguntas: PerguntasDaSimulacao = {
+		fgtsTresAnos,
+		subsidioAnterior,
+		relacionamentoCaixa,
+		servidorPublico,
+		creditoSalarioOuPrevidencia,
+		maisDeUmComprador,
+		loteAlienado,
+	}
 	return Simulacao.restore({
 		...resto,
-		proponentes: dela,
 		perguntas,
 		pdf:
 			pdfChave === null
@@ -71,17 +67,8 @@ function daLinha(l: Linha, dela: SimulacaoProps['proponentes']): Simulacao {
 @injectable()
 export class DrizzleSimulacaoRepository extends SimulacaoRepository {
 	async anexar(s: Simulacao, tx?: Transaction) {
-		const escrever = async (t: Transaction) => {
-			await t.insert(tabela).values(paraLinha(s))
-			const lista = s.toProps().proponentes
-			if (lista.length)
-				await t
-					.insert(proponentes)
-					.values(lista.map((p, i) => ({ simulacaoId: s.id.value, ordem: i + 1, ...p })))
-		}
 		try {
-			// Linha e proponentes juntos: sem transação de fora, abre a própria.
-			await (tx ? escrever(tx) : db.transaction(escrever))
+			await (tx ?? db).insert(tabela).values(paraLinha(s))
 		} catch (erro) {
 			// Um arquivo, uma simulação: o "Salvar" repetido perde aqui, não num 500.
 			if (ehViolacaoDeUnicidade(erro, CONSTRAINT.SIMULACAO_PDF_CHAVE_UNICO))
@@ -106,24 +93,6 @@ export class DrizzleSimulacaoRepository extends SimulacaoRepository {
 			.where(onde)
 			.orderBy(desc(tabela.registradaEm), desc(tabela.id))
 		const linhas = limite ? await consulta.limit(limite) : await consulta
-		if (linhas.length === 0) return []
-		const dos = await conexao
-			.select()
-			.from(proponentes)
-			.where(
-				inArray(
-					proponentes.simulacaoId,
-					linhas.map(l => l.id),
-				),
-			)
-			.orderBy(asc(proponentes.simulacaoId), asc(proponentes.ordem))
-		return linhas.map(l =>
-			daLinha(
-				l,
-				dos
-					.filter(p => p.simulacaoId === l.id)
-					.map(p => ({ nascimento: p.nascimento, renda: p.renda, participacaoPct: p.participacaoPct })),
-			),
-		)
+		return linhas.map(daLinha)
 	}
 }

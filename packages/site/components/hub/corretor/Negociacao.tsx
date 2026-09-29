@@ -89,10 +89,12 @@ export interface NegociacaoDoCorretorProps {
 	 * falso — o `Conectada` manda o texto certo para cada uma.
 	 */
 	dicaDaEtapa?: string
-	/** O corpo de hoje é só da aba Jornada; nas outras, o aviso de "ainda não implementado". */
+	/** O corpo das abas além de Jornada e Financiamento: hoje, o aviso de "ainda não implementado". */
 	conteudoDaAba?: ReactNode
 	/** Dentro da aba Negociação do cliente (B16): sem moldura, cabeçalho nem abas próprias. */
 	embutido?: boolean
+	/** Embutido na aba Financiamento do cliente: só o bloco do financiamento, sem a barra da unidade. */
+	soFinanciamento?: boolean
 }
 
 const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
@@ -137,125 +139,125 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			) : null}
 		</>
 	)
-	const jornada = (
-		<Colunas
-			larguraLateral={400}
-			lateral={
-				<>
-					<Painel titulo="Financiamento" subtitulo="O que o correspondente registrou">
-						{props.financiamento ? (
-							<>
-								<ListaDados dados={props.financiamento} />
-								{props.pdfDaSimulacao ? (
-									<div className="dwhub-pendencia" data-continua>
-										<Botao
-											variante="secundario"
-											icone={Eye}
-											desabilitado={props.pdfDaSimulacao.abrindo}
-											aoClicar={props.pdfDaSimulacao.aoVer}
-										>
-											Ver PDF
-										</Botao>
-										<Botao
-											variante="secundario"
-											icone={Download}
-											desabilitado={props.pdfDaSimulacao.abrindo}
-											aoClicar={props.pdfDaSimulacao.aoBaixar}
-										>
-											Baixar PDF
-										</Botao>
-									</div>
-								) : null}
-								{props.acoes.aceitarSimulacao ? (
-									<div className="dwhub-pendencia" data-continua>
-										<Botao
-											variante="primario"
-											icone={Stamp}
-											desabilitado={props.enviandoFinanciamento}
-											carregando={props.financiamentoEmCurso === 'aceite'}
-											aoClicar={props.aoAceitarSimulacao}
-										>
-											Cliente aceitou a simulação
-										</Botao>
-									</div>
-								) : null}
-								{props.acoes.registrarContrato ? (
-									<div className="dwhub-pendencia" data-continua>
-										<Botao
-											variante="primario"
-											icone={Stamp}
-											desabilitado={props.enviandoFinanciamento}
-											carregando={props.financiamentoEmCurso === 'contrato'}
-											aoClicar={props.aoRegistrarContrato}
-										>
-											Registrar contrato assinado
-										</Botao>
-									</div>
-								) : null}
-							</>
-						) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
-							<p className="dwhub-estado" role="status">
-								{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
-							</p>
-						) : props.documentosQueFaltam?.length ? (
-							<div className="dwhub-pendencia">
-								<p>
-									Para o processo nascer com um correspondente, anexe primeiro:{' '}
-									{props.documentosQueFaltam.join(' e ')}.
-								</p>
-								<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
-									Anexar documentos
-								</Botao>
-							</div>
-						) : (
-							<div className="dwhub-pendencia">
-								<p>
-									A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um
-									correspondente atribuído.
-								</p>
+	/**
+	 * O que o correspondente registrou e o que o corretor faz com isso: a lateral da Jornada e, sozinho,
+	 * a aba Financiamento (teste de 28/09: a simulação estava só na lateral da Negociação).
+	 */
+	const financiamento = (
+		<>
+			<Painel titulo="Financiamento" subtitulo="O que o correspondente registrou">
+				{props.financiamento ? (
+					<>
+						<ListaDados dados={props.financiamento} />
+						{props.pdfDaSimulacao ? (
+							<div className="dwhub-pendencia" data-continua>
 								<Botao
-									variante="primario"
-									icone={FileCheck}
-									desabilitado={
-										props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento
-									}
-									carregando={props.financiamentoEmCurso === 'sinalizacao'}
-									aoClicar={props.aoSinalizarDocumentacao}
+									variante="secundario"
+									icone={Eye}
+									desabilitado={props.pdfDaSimulacao.abrindo}
+									aoClicar={props.pdfDaSimulacao.aoVer}
 								>
-									Documentação anexada
+									Ver PDF
+								</Botao>
+								<Botao
+									variante="secundario"
+									icone={Download}
+									desabilitado={props.pdfDaSimulacao.abrindo}
+									aoClicar={props.pdfDaSimulacao.aoBaixar}
+								>
+									Baixar PDF
 								</Botao>
 							</div>
-						)}
-					</Painel>
-					{props.inconformidade ? (
-						<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
-							<div className="dwhub-pendencia">
-								<p>{props.inconformidade.texto}</p>
+						) : null}
+						{props.acoes.aceitarSimulacao ? (
+							<div className="dwhub-pendencia" data-continua>
 								<Botao
 									variante="primario"
-									icone={FileCheck}
+									icone={Stamp}
 									desabilitado={props.enviandoFinanciamento}
-									carregando={props.financiamentoEmCurso === 'correcao'}
-									aoClicar={props.aoMarcarCorrigido}
+									carregando={props.financiamentoEmCurso === 'aceite'}
+									aoClicar={props.aoAceitarSimulacao}
 								>
-									Corrigido
+									Cliente aceitou a simulação
 								</Botao>
 							</div>
-						</Painel>
-					) : null}
-					{props.pendencia ? (
-						<Painel titulo="Pendência com você" subtitulo={props.pendencia.subtitulo}>
-							<div className="dwhub-pendencia">
-								<p>{props.pendencia.texto}</p>
-								<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexar}>
-									Anexar documento
+						) : null}
+						{props.acoes.registrarContrato ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao
+									variante="primario"
+									icone={Stamp}
+									desabilitado={props.enviandoFinanciamento}
+									carregando={props.financiamentoEmCurso === 'contrato'}
+									aoClicar={props.aoRegistrarContrato}
+								>
+									Registrar contrato assinado
 								</Botao>
 							</div>
-						</Painel>
-					) : null}
-				</>
-			}
-		>
+						) : null}
+					</>
+				) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
+					<p className="dwhub-estado" role="status">
+						{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
+					</p>
+				) : props.documentosQueFaltam?.length ? (
+					<div className="dwhub-pendencia">
+						<p>
+							Para o processo nascer com um correspondente, anexe primeiro:{' '}
+							{props.documentosQueFaltam.join(' e ')}.
+						</p>
+						<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
+							Anexar documentos
+						</Botao>
+					</div>
+				) : (
+					<div className="dwhub-pendencia">
+						<p>
+							A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um correspondente
+							atribuído.
+						</p>
+						<Botao
+							variante="primario"
+							icone={FileCheck}
+							desabilitado={props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento}
+							carregando={props.financiamentoEmCurso === 'sinalizacao'}
+							aoClicar={props.aoSinalizarDocumentacao}
+						>
+							Documentação anexada
+						</Botao>
+					</div>
+				)}
+			</Painel>
+			{props.inconformidade ? (
+				<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
+					<div className="dwhub-pendencia">
+						<p>{props.inconformidade.texto}</p>
+						<Botao
+							variante="primario"
+							icone={FileCheck}
+							desabilitado={props.enviandoFinanciamento}
+							carregando={props.financiamentoEmCurso === 'correcao'}
+							aoClicar={props.aoMarcarCorrigido}
+						>
+							Corrigido
+						</Botao>
+					</div>
+				</Painel>
+			) : null}
+			{props.pendencia ? (
+				<Painel titulo="Pendência com você" subtitulo={props.pendencia.subtitulo}>
+					<div className="dwhub-pendencia">
+						<p>{props.pendencia.texto}</p>
+						<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexar}>
+							Anexar documento
+						</Botao>
+					</div>
+				</Painel>
+			) : null}
+		</>
+	)
+	const jornada = (
+		<Colunas larguraLateral={400} lateral={financiamento}>
 			<Painel
 				titulo="Etapa comercial"
 				subtitulo="Você atualiza o lado comercial · o banco é com o correspondente"
@@ -279,6 +281,13 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	 * cliente. Sem moldura, sem cabeçalho de entidade nem abas próprias — a unidade e os botões numa
 	 * barra, e o corpo da jornada com o financiamento.
 	 */
+	if (props.embutido && props.soFinanciamento)
+		return (
+			<>
+				<div className="dwhub-coluna">{financiamento}</div>
+				{avisos}
+			</>
+		)
 	if (props.embutido)
 		return (
 			<>
@@ -320,7 +329,13 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaNegociacao)}
 				abas={ABAS}
 			/>
-			{props.abaAtiva === 'JORNADA' ? jornada : props.conteudoDaAba}
+			{props.abaAtiva === 'JORNADA' ? (
+				jornada
+			) : props.abaAtiva === 'FINANCIAMENTO' ? (
+				<div className="dwhub-coluna">{financiamento}</div>
+			) : (
+				props.conteudoDaAba
+			)}
 			{avisos}
 		</TelaHub>
 	)

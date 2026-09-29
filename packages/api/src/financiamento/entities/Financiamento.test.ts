@@ -263,33 +263,29 @@ describe('Simulacao · os campos do PDF da Caixa', () => {
 		return null
 	}
 
-	it('guarda tudo o que o correspondente conferiu, com proponentes, perguntas e o PDF', () => {
+	it('guarda tudo o que o correspondente conferiu, com perguntas e o PDF', () => {
 		const p = nova().toProps()
 		expect(p).toMatchObject({
 			...valores,
 			processoId,
 			pdf: { tipo: 'application/pdf', tamanhoBytes: 48_213 },
 		})
-		expect(p.proponentes).toHaveLength(2)
 		expect(p.perguntas?.maisDeUmComprador).toBe(true)
 	})
 
 	for (const [campo, valor] of [
 		['valorAvaliacao', '1.000,00'],
-		['valorAvaliacao', null],
 		['cotaMaximaPct', '100.01'],
 		['cotaMaximaPct', '80,5'],
 		['comprometimentoRendaPct', '-1'],
 		['descontoJurosPct', '101'],
 		['sistemaAmortizacao', '   '],
-		['sistemaAmortizacao', null],
 		['jurosNominais', 'x'.repeat(121)],
 		['jurosEfetivos', ''],
 		['itemProduto', ''],
 		['seguradora', 'x'.repeat(121)],
 		['dataSimulacao', '20/09/2026'],
 		['dataSimulacao', '2026-02-31'],
-		['dataSimulacao', null],
 		['prazoMaximoMeses', 421],
 		['prazoMaximoMeses', 0],
 		['carenciaMeses', -1],
@@ -297,36 +293,6 @@ describe('Simulacao · os campos do PDF da Caixa', () => {
 	] as const)
 		it(`recusa ${campo}=${JSON.stringify(valor)}`, () =>
 			expect(campoDoErro({ [campo]: valor })).toEqual({ code: 'SIMULACAO_INVALIDA', campo }))
-
-	it('recusa pergunta sem resposta', () =>
-		expect(campoDoErro({ perguntas: { ...valores.perguntas, servidorPublico: undefined } })).toEqual({
-			code: 'SIMULACAO_INVALIDA',
-			campo: 'perguntas.servidorPublico',
-		}))
-
-	it('recusa simulação sem proponente', () =>
-		expect(campoDoErro({ proponentes: [] })).toEqual({ code: 'SIMULACAO_INVALIDA', campo: 'proponentes' }))
-
-	for (const [campo, valor] of [
-		['participacaoPct', '0'],
-		['participacaoPct', '100.5'],
-		['renda', '-1'],
-		['renda', '2.100,00'],
-		['nascimento', '1990-13-01'],
-	] as const)
-		it(`recusa proponente com ${campo}=${valor}, e diz qual`, () =>
-			expect(
-				campoDoErro({ proponentes: [valores.proponentes[0], { ...valores.proponentes[1], [campo]: valor }] }),
-			).toEqual({ code: 'SIMULACAO_INVALIDA', campo: `proponentes.1.${campo}` }))
-
-	it('não põe nascimento nem renda do proponente no erro', () => {
-		try {
-			nova({ proponentes: [{ ...valores.proponentes[0], renda: '-5' }] })
-		} catch (erro) {
-			expect(JSON.stringify((erro as { details: unknown }).details)).not.toContain('-5')
-			expect(JSON.stringify((erro as { details: unknown }).details)).not.toContain('1990')
-		}
-	})
 
 	it('opcionais podem vir nulos; texto é aparado e percentual normalizado', () => {
 		const p = nova({
@@ -339,12 +305,44 @@ describe('Simulacao · os campos do PDF da Caixa', () => {
 			cidade: null,
 			sistemaAmortizacao: '  PRICE / TR  ',
 			cotaMaximaPct: '80',
-			proponentes: [{ nascimento: '1990-03-15', renda: '2100', participacaoPct: '100' }],
 		}).toProps()
 		expect(p.sistemaAmortizacao).toBe('PRICE / TR')
 		expect(p.cotaMaximaPct).toBe('80.00')
-		expect(p.proponentes).toEqual([{ nascimento: '1990-03-15', renda: '2100.00', participacaoPct: '100.00' }])
 	})
+
+	/** Spec 2026-09-28-simulacao-campos-opcionais: só o PDF e os sete valores de base são exigidos. */
+	it('salva só com o PDF e os valores de base: os oito campos do PDF e as perguntas vêm vazios', () => {
+		const p = nova({
+			valorAvaliacao: null,
+			cotaMaximaPct: null,
+			comprometimentoRendaPct: null,
+			sistemaAmortizacao: null,
+			jurosNominais: null,
+			jurosEfetivos: null,
+			itemProduto: null,
+			dataSimulacao: null,
+			perguntas: Simulacao.SEM_PERGUNTAS,
+		}).toProps()
+		expect(p.valorAvaliacao).toBeNull()
+		expect(p.dataSimulacao).toBeNull()
+		expect(p.perguntas).toEqual(Simulacao.SEM_PERGUNTAS)
+	})
+
+	it('cada pergunta é opcional sozinha', () => {
+		const p = nova({ perguntas: { ...Simulacao.SEM_PERGUNTAS, servidorPublico: false } }).toProps()
+		expect(p.perguntas.servidorPublico).toBe(false)
+		expect(p.perguntas.fgtsTresAnos).toBeNull()
+	})
+
+	it('pergunta com algo que não é sim, não ou vazio é recusada', () =>
+		expect(campoDoErro({ perguntas: { ...valores.perguntas, servidorPublico: 'talvez' } })).toEqual({
+			code: 'SIMULACAO_INVALIDA',
+			campo: 'perguntas.servidorPublico',
+		}))
+
+	for (const campo of ['valorUnidade', 'valorFinanciado', 'parcelaEstimada', 'prazoMeses'] as const)
+		it(`valor de base continua obrigatório: sem ${campo}, recusa`, () =>
+			expect(campoDoErro({ [campo]: null })).toEqual({ code: 'SIMULACAO_INVALIDA', campo }))
 
 	it('o PDF tem de ser deste processo: o de outro processo nunca vira desta simulação', () => {
 		expect(campoDoErro({ pdf: pdfDoProcesso(id()) })).toEqual({ code: 'SIMULACAO_INVALIDA', campo: 'pdf' })
@@ -374,8 +372,7 @@ describe('Simulacao · os campos do PDF da Caixa', () => {
 			...Simulacao.SEM_CAMPOS_DO_PDF,
 		})
 		expect(antiga.pdf).toBeNull()
-		expect(antiga.toProps().proponentes).toEqual([])
-		expect(antiga.toProps().perguntas).toBeNull()
+		expect(antiga.toProps().perguntas).toEqual(Simulacao.SEM_PERGUNTAS)
 	})
 
 	it('valor mal formado é recusado do mesmo jeito venha do leitor ou da mão', () => {

@@ -62,7 +62,8 @@ describe('leitor do PDF da Caixa · o fixture sintético', () => {
 		expect(naoEncontrados).toEqual(['valorAvaliacao', 'valorUnidade'])
 	})
 
-	it('conta o total de campos para o "Lido: X de Y"', () => expect(TOTAL_DE_CAMPOS).toBe(32))
+	/** Os escalares e as sete perguntas; os proponentes saíram em 28/09. */
+	it('conta o total de campos para o "Lido: X de Y"', () => expect(TOTAL_DE_CAMPOS).toBe(31))
 
 	it('PDF sem o título do simulador não é reconhecido', async () => {
 		const itens = await itensDoFixture({ semTitulo: true })
@@ -83,19 +84,10 @@ describe('leitor do PDF da Caixa · formatos, sobre itens escritos à mão', () 
 	})
 	it('juros ficam como o PDF imprime, com ponto', () =>
 		expect(ler(...par('Juros Nominais:', 'TR + 4.5000% a.a.', 700)).jurosNominais).toBe('TR + 4.5000% a.a.'))
-	it('participação do proponente vem com ponto', () => {
-		const itens = pagina(
-			{ str: 'Data de Nascimento', x: 40, y: 390, largura: 80 },
-			{ str: 'Renda Individual', x: 200, y: 390, largura: 70 },
-			{ str: 'Participação', x: 360, y: 390, largura: 50 },
-			{ str: '01/02/1985', x: 40, y: 375, largura: 45 },
-			{ str: 'R$ 5.000,00', x: 200, y: 375, largura: 45 },
-			{ str: '100.00%', x: 360, y: 375, largura: 30 },
-			{ str: '1 item(ns) encontrado(s)', x: 40, y: 360, largura: 90 },
-		)
-		expect(lerItens(itens).campos.proponentes).toEqual([
-			{ nascimento: '1985-02-01', renda: '5000.00', participacaoPct: '100.00' },
-		])
+	it('não procura proponentes: nem nos campos, nem no que faltou', () => {
+		const { campos, naoEncontrados } = lerItens(pagina({ str: 'Prazo:', x: 40, y: 700, largura: 30 }))
+		expect('proponentes' in campos).toBe(false)
+		expect(naoEncontrados).not.toContain('proponentes')
 	})
 	it('prazo com e sem "meses"', () => {
 		expect(ler(...par('Prazo:', '360 meses', 700)).prazoMeses).toBe(360)

@@ -75,6 +75,7 @@ export function NegociacaoDoCorretorConectada({
 	iniciais,
 	id,
 	embutido = false,
+	soFinanciamento = false,
 	aoAnexarDocumentos,
 	aoMudar,
 }: {
@@ -82,6 +83,8 @@ export function NegociacaoDoCorretorConectada({
 	id: string
 	/** Dentro da aba Negociação do cliente (B16, teste de 28/09): sem moldura de página. */
 	embutido?: boolean
+	/** Na aba Financiamento do cliente: só o bloco do financiamento. */
+	soFinanciamento?: boolean
 	/** Dentro do cliente, "Anexar documentos" troca para a aba Documentos em vez de sair da tela. */
 	aoAnexarDocumentos?: () => void
 	/** Avisa a tela do cliente que a negociação mudou, para ela reler o próximo passo. */
@@ -326,6 +329,7 @@ export function NegociacaoDoCorretorConectada({
 				})
 			}
 			embutido={embutido}
+			soFinanciamento={soFinanciamento}
 			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
 			inconformidade={
 				financiamento?.inconformidade
