@@ -300,7 +300,7 @@ const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 	const { tipo } = evento.dados as { tipo: string }
 	return {
 		tipo: 'SOLICITACAO_ADMINISTRATIVA',
-		titulo: 'Solicitação administrativa',
+		titulo: 'Solicitação ao Dono',
 		descricao: `${autor.nome ?? 'Um corretor'} pediu ${rotuloSolicitacao(tipo)} para ${await nomeDoCliente(evento.clienteId, tx)}`,
 		destinatarios: await donosAtivos(tx),
 	}

@@ -112,7 +112,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA']])
-			expect(linhas[0]?.titulo).toBe('Solicitação administrativa')
+			expect(linhas[0]?.titulo).toBe('Solicitação ao Dono')
 			expect(linhas[0]?.descricao).toBe('Corretor de Teste pediu cancelamento para Thiago Souza')
 			expect(linhas[0]?.clienteId).toBe(CLIENTE_ID)
 			expect(pendentes).toEqual([linhas[0]?.id as string])
