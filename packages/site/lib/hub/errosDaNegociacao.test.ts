@@ -52,3 +52,16 @@ describe('hub · erros das ações do financiamento (fase 1E-b)', () => {
 			)
 	})
 })
+
+describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
+	it('a negociação que já saiu do contrato assinado pede para atualizar a página', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_NEGOCIACAO_INVALIDA'))).toBe(
+			'A negociação mudou de etapa. Atualize a página.',
+		)
+	})
+	it('a unidade fora de reserva não deixa entregar, e o Dono precisa saber', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).toBe(
+			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
+		)
+	})
+})

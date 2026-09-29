@@ -34,6 +34,11 @@ const MENSAGEM: Record<string, string> = {
 	TRANSICAO_DE_PROCESSO_INVALIDA: MUDOU_DE_ETAPA,
 	PROCESSO_NAO_ENCONTRADO: MUDOU_DE_ETAPA,
 	ENTRADA_INVALIDA: 'Escreva o motivo.',
+	/** A entrega (task 12): a negociação já saiu do contrato assinado por baixo da tela. */
+	TRANSICAO_DE_NEGOCIACAO_INVALIDA: MUDOU_DE_ETAPA,
+	/** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Dono. */
+	TRANSICAO_DE_UNIDADE_INVALIDA:
+		'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
