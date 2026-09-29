@@ -716,15 +716,19 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 	`)
 	const p = processos[0]
 
-	const inconformidade = p
-		? (
-				await db.execute<{ id: string; descricao: string; recebido_em: string }>(sql`
+	// Só no processo INCONFORME, como a fila do corretor (`listarExigenciasAbertasDoCorretor`): a
+	// correção que a conformidade atropelou antes da recusa (CORRECAO_EM_ABERTO) segue aberta num
+	// processo CONFORME, e "Corrigido" tomaria o lugar de "Registrar contrato" (anexo B, item 35).
+	const inconformidade =
+		p?.etapa === 'INCONFORME'
+			? (
+					await db.execute<{ id: string; descricao: string; recebido_em: string }>(sql`
 					select id, descricao, recebido_em from retorno_caixa
 					where processo_id = ${p.processo_id} and abre_pendencia and resolvido_em is null
 					order by recebido_em desc, id desc limit 1
 				`)
-			).rows[0]
-		: undefined
+				).rows[0]
+			: undefined
 
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where id = ${negociacaoId}`,

@@ -1,4 +1,5 @@
 import { Calendar, Check, CircleArrowRight, Hash, Landmark, Smartphone, UserRoundCheck } from 'lucide-react'
+import { retornoRegistravel } from '@/lib/hub/retornoDoProcesso'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -39,6 +40,11 @@ export interface RegistrarRetornoProps {
 	/** Do envio, não do retorno: só leitura (lacuna 4 da spec). */
 	protocolo: string
 	tipo: TipoRetorno
+	/**
+	 * Por que a conformidade não cabe agora (a correção do corretor está aberta): a opção fica
+	 * desligada e o texto aparece embaixo dela. Sem ele, as duas opções valem.
+	 */
+	conformidadeBloqueada?: string
 	/** Só na inconformidade: a correção vai para o corretor, como pendência dele. */
 	paraOCorretor: boolean
 	aoEscolherParaOCorretor?: (sim: boolean) => void
@@ -56,6 +62,8 @@ export interface RegistrarRetornoProps {
 
 /** C05 · Correspondente — registrar a conformidade (S8M8LB). */
 export function RegistrarRetorno(props: RegistrarRetornoProps) {
+	// A mesma trava nos dois "Registrar conformidade", o lateral e o da navbar (anexo B, item 34).
+	const registravel = !props.salvando && retornoRegistravel(props.tipo, props.descricao)
 	const tipo = TIPOS.find(t => t.id === props.tipo) ?? (TIPOS[0] as (typeof TIPOS)[number])
 	const consequencias = [
 		{ icone: CircleArrowRight, titulo: tipo.etapa, detalhe: 'Visível ao corretor e ao Dono' },
@@ -84,9 +92,9 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				perfilRotulo: props.perfilRotulo,
 				temNotificacao: true,
 				acao:
-					props.salvando || !props.aoRegistrar
-						? { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true }
-						: { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: props.aoRegistrar },
+					registravel && props.aoRegistrar
+						? { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: props.aoRegistrar }
+						: { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true },
 			}}
 		>
 			<Cabecalho titulo="Registrar conformidade" subtitulo={props.subtitulo} />
@@ -118,7 +126,7 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 							<Botao
 								variante="primario"
 								icone={Check}
-								desabilitado={props.salvando || (props.tipo === 'INCONFORMIDADE' && !props.descricao.trim())}
+								desabilitado={!registravel}
 								aoClicar={props.aoRegistrar}
 							>
 								{props.salvando ? 'Registrando…' : 'Registrar conformidade'}
@@ -150,12 +158,16 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 											name="tipo-retorno"
 											value={t.id}
 											checked={props.tipo === t.id}
+											disabled={t.id === 'CONFORMIDADE' && Boolean(props.conformidadeBloqueada)}
 											onChange={() => props.aoEscolherTipo?.(t.id)}
 										/>
 										{t.rotulo}
 									</label>
 								))}
 							</div>
+							{props.conformidadeBloqueada ? (
+								<p className="dwhub-vazio">{props.conformidadeBloqueada}</p>
+							) : null}
 						</fieldset>
 						{props.tipo === 'INCONFORMIDADE' ? (
 							<label

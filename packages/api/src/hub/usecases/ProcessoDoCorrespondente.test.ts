@@ -1,9 +1,10 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { pool } from '@shared/db/drizzle'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
@@ -204,12 +205,102 @@ describe('hub · C02 processo do correspondente', () => {
 			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
 			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual(['REGISTRAR_ENVIO'])
 			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
-			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual(['REGISTRAR_CONFORMIDADE'])
-			expect(await acoes('INCONFORME', { protocolo: 'P-3' })).toEqual(['REGISTRAR_CONFORMIDADE', 'REENVIAR'])
-			// Com correção do corretor em aberto, reenviar some: o correspondente espera o corretor.
+			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([
+				'REGISTRAR_CONFORMIDADE',
+				'REGISTRAR_INCONFORMIDADE',
+			])
+			expect(await acoes('INCONFORME', { protocolo: 'P-3' })).toEqual([
+				'REGISTRAR_CONFORMIDADE',
+				'REGISTRAR_INCONFORMIDADE',
+				'REENVIAR',
+			])
+			// Com correção do corretor em aberto, reenviar e a conformidade somem (anexo B, item 35):
+			// o correspondente espera o corretor, e só outra inconformidade continua cabendo.
 			const { p: comCorrecao } = await processo('INCONFORME', { protocolo: 'P-4' })
 			await criarRetorno({ processoId: comCorrecao.id, registradoPor: CORRESPONDENTE_ID })
-			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_CONFORMIDADE'])
+			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_INCONFORMIDADE'])
+		},
+		LENTO,
+	)
+
+	/**
+	 * Anexo B, P2 do A5: "na etapa desde" era o `atualizado_em`, que o "Corrigido" do corretor, outra
+	 * inconformidade ou uma simulação nova tocam sem mudar a etapa, e a contagem voltava a zero.
+	 */
+	it(
+		'na etapa desde é a entrada mais recente na etapa atual, não o último toque no processo',
+		async () => {
+			const { p } = await processo('INCONFORME', {
+				protocolo: 'P-10',
+				criadoEm: diasAtras(15, AGORA),
+				atualizadoEm: diasAtras(1, AGORA),
+			})
+			const trilha: [string, string, number][] = [
+				['avancar_etapa_bancaria', 'EM_ANALISE', 10],
+				['registrar_retorno', 'INCONFORME', 8],
+				['avancar_etapa_bancaria', 'EM_ANALISE', 6],
+				['registrar_retorno', 'INCONFORME', 4],
+				['registrar_retorno', 'INCONFORME', 3],
+				['resolver_pendencia', 'INCONFORME', 1],
+			]
+			for (const [acao, etapa, dias] of trilha)
+				await criarEvento({
+					acao,
+					entidade: 'processo_caixa',
+					entidadeId: p.id,
+					dados: { etapa },
+					em: diasAtras(dias, AGORA),
+				})
+			// Evento da trilha sem etapa (um sinal de parado) não quebra a sequência.
+			await criarEvento({
+				acao: 'sinalizar_processo_parado',
+				entidade: 'processo_caixa',
+				entidadeId: p.id,
+				dados: { desde: diasAtras(4, AGORA).toISOString(), dias: 2 },
+				em: diasAtras(2, AGORA),
+			})
+			expect((await ler(p.id)).processo.naEtapaDesdeEm).toEqual(diasAtras(4, AGORA))
+
+			// Sem trilha (processo de antes da auditoria), fica o último toque, como antes.
+			const { p: semTrilha } = await processo('EM_ANALISE', {
+				protocolo: 'P-11',
+				atualizadoEm: diasAtras(2, AGORA),
+			})
+			expect((await ler(semTrilha.id)).processo.naEtapaDesdeEm).toEqual(diasAtras(2, AGORA))
+		},
+		LENTO,
+	)
+
+	/**
+	 * Review da #131 (P2): `evento_auditoria` não tem índice por entidade, então cada leitura dela
+	 * na C02 varre a tabela. O "na etapa desde" sai da mesma leitura que monta as etapas.
+	 */
+	it(
+		'a C02 lê a trilha de auditoria uma vez só',
+		async () => {
+			const { p } = await processo('EM_ANALISE', { protocolo: 'P-12' })
+			await criarEvento({
+				acao: 'avancar_etapa_bancaria',
+				entidade: 'processo_caixa',
+				entidadeId: p.id,
+				dados: { etapa: 'EM_ANALISE' },
+				em: diasAtras(3, AGORA),
+			})
+			const consultas: string[] = []
+			const query = pool.query.bind(pool) as (...args: unknown[]) => unknown
+			const espiao = spyOn(pool, 'query').mockImplementation(((...args: unknown[]) => {
+				const [texto] = args
+				consultas.push(typeof texto === 'string' ? texto : String((texto as { text?: unknown })?.text))
+				return query(...args)
+			}) as never)
+			let lido: Awaited<ReturnType<typeof ler>>
+			try {
+				lido = await ler(p.id)
+			} finally {
+				espiao.mockRestore()
+			}
+			expect(lido.processo.naEtapaDesdeEm).toEqual(diasAtras(3, AGORA))
+			expect(consultas.filter(q => q.includes('evento_auditoria'))).toHaveLength(1)
 		},
 		LENTO,
 	)

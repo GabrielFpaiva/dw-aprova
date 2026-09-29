@@ -3,8 +3,13 @@ export type DomainErrors =
 	| 'PROCESSO_CORROMPIDO'
 	| 'SIMULACAO_INVALIDA'
 	| 'RETORNO_NAO_ADMITE_RESOLUCAO'
+	/**
+	 * A correção passada ao corretor ainda não foi marcada "Corrigido": o correspondente não reenvia
+	 * (a tiraria da fila dele) nem registra conformidade (encerraria com ela viva).
+	 */
+	| 'CORRECAO_EM_ABERTO'
 export type ApplicationErrors =
-	/** O arquivo não é o PDF do simulador da Caixa: sem o título, ou com texto em mais de uma página. */
+	/** O arquivo não é o PDF do simulador da Caixa: sem o título dele na página 1, ou ilegível. */
 	| 'PDF_NAO_RECONHECIDO'
 	/**
 	 * O arquivo não serve: a chave não é deste processo (o PDF do cliente A nunca vira do cliente B),
@@ -28,8 +33,6 @@ export type ApplicationErrors =
 	| 'PROTOCOLO_JA_USADO'
 	| 'RETORNO_NAO_ENCONTRADO'
 	| 'PENDENCIA_JA_RESOLVIDA'
-	/** O correspondente tentou reenviar com correção do corretor ainda aberta. */
-	| 'CORRECAO_EM_ABERTO'
 	/**
 	 * Processo da Caixa vivo prende a negociação ao apartamento dele: protocolo, simulação e
 	 * contrato emitido são daquele imóvel, e o índice único do processo vivo ainda impediria
