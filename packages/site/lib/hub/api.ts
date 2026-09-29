@@ -83,7 +83,7 @@ export async function chamarApi<T>(
 	const texto = await resposta.text()
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
 	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
-	if (invalidaOCache(init.metodo)) void mutate(() => true)
+	if (invalidaOCache(init.metodo)) void mutate(releAposEscrita)
 	return corpo as T
 }
 
@@ -94,6 +94,14 @@ export async function chamarApi<T>(
  */
 export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | undefined): boolean {
 	return metodo !== undefined && metodo !== 'GET'
+}
+
+/**
+ * Menos o perfil (`/equipe/me`): nenhuma ação do Hub muda quem está logado, e uma falha ao relê-lo
+ * fazia o `ExigePapel` desmontar a tela no meio da ação (auditoria de 29/09).
+ */
+export function releAposEscrita(chave: unknown): boolean {
+	return chave !== '/equipe/me'
 }
 
 /**
@@ -140,8 +148,10 @@ export const VALIDADE_DA_LEITURA_MS = 60_000
 
 /**
  * O estado da leitura a partir do cache (SWR). Dado no cache aparece na hora, mesmo relendo por
- * trás. Erro vale enquanto não há nova tentativa em curso: durante ela, a tela volta a carregar —
- * a releitura do perfil no layout espera a resposta em vez de sair com o erro antigo.
+ * trás, e continua na tela se a releitura falhar: depois de uma ação que deu certo, trocar a tela
+ * pelo erro fazia a pessoa achar que a ação tinha falhado (auditoria de 29/09). Sem dado, o erro
+ * vale enquanto não há nova tentativa em curso: durante ela, a tela volta a carregar — a releitura
+ * do perfil no layout espera a resposta em vez de sair com o erro antigo.
  *
  * O cache é por caminho: caminho novo (outro empreendimento na troca de unidade da B08) não herda o
  * dado do anterior, para ninguém escolher a unidade de A com B selecionado.
@@ -151,8 +161,8 @@ export function estadoDoCache<T>(cache: {
 	error: Error | undefined
 	isValidating: boolean
 }): Leitura<T> {
-	if (cache.error && !cache.isValidating) return { estado: 'erro', erro: cache.error }
 	if (cache.data !== undefined) return { estado: 'pronta', dados: cache.data }
+	if (cache.error && !cache.isValidating) return { estado: 'erro', erro: cache.error }
 	return { estado: 'carregando' }
 }
 
