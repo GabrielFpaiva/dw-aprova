@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
 	CPF_DE_OUTRA_CARTEIRA,
 	corpoDoCadastro,
 	cpfRepetido,
+	EMAIL_DA_API,
 	mascararCpf,
 	mascararTelefone,
 	somenteDigitos,
@@ -129,5 +132,33 @@ describe('cadastro de cliente · CPF já cadastrado (A14.1)', () => {
 	it('outro código não é CPF repetido', () => {
 		expect(cpfRepetido('CORRETOR_INVALIDO', {})).toBeNull()
 		expect(cpfRepetido(null, {})).toBeNull()
+	})
+})
+
+/**
+ * A cópia da regra do `z.email()` (review do Codex na #151) não pode divergir do Zod que a API usa:
+ * lê a regex do pacote instalado na API e compara as duas nos mesmos endereços.
+ */
+describe('cadastro de cliente · e-mail igual ao da API', () => {
+	const fonte = readFileSync(
+		join(import.meta.dir, '..', '..', '..', 'api', 'node_modules', 'zod', 'v4', 'core', 'regexes.js'),
+		'utf8',
+	)
+	const doZod = new RegExp((fonte.match(/export const email = \/(.+)\/;/) as RegExpMatchArray)[1] as string)
+
+	it('as duas regras concordam', () => {
+		for (const email of [
+			'ana.paula.santos@gmail.com',
+			"o'neil+dw@exemplo.com.br",
+			'a_b-c@sub.dominio.io',
+			'marcos..vieira@example.com',
+			'marcos@example.c',
+			'.marcos@example.com',
+			'marcos.@example.com',
+			'marcos@-example.com',
+			'marcos@example..com',
+			'marcos@exemplo.com.',
+		])
+			expect([email, EMAIL_DA_API.test(email)]).toEqual([email, doZod.test(email)])
 	})
 })

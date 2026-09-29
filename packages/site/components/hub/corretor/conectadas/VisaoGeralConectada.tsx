@@ -9,7 +9,8 @@ import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { PERIODOS_DA_B01, VisaoGeralCorretor } from '../VisaoGeral'
-import { NAVBAR_DO_CORRETOR } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './navbar'
+import { useNovoLead } from './useNovoLead'
 
 type TipoDaFila =
 	| 'LEAD_SEM_CONTATO'
@@ -73,52 +74,63 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		caminhoComFiltros('/hub/corretor/visao-geral', { dias: periodo === '30' ? null : periodo }),
 		{ manterAoTrocar: true },
 	)
+	const novoLead = useNovoLead(leitura.recarregar)
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
+		acao: acaoNovoLead(novoLead.abrir),
 	}
 	if (leitura.estado !== 'pronta')
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.B01}
-				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
+			<>
+				<EstadoDaTela
+					forma={ESQUELETO_DA_TELA.B01}
+					navbar={navbar}
+					erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				/>
+				{novoLead.dialogo}
+			</>
 		)
 
 	const { clientes, negociacoes, precisaDeVoce, fila } = leitura.dados
 	const agora = new Date()
 	const chaves = chavesDaFila(fila)
 	return (
-		<VisaoGeralCorretor
-			iniciais={iniciais}
-			saudacao={saudacao(nome, agora)}
-			periodo={periodo}
-			aoTrocarPeriodo={novo => trocar({ periodo: novo === '30' ? null : novo })}
-			clientes={{
-				valor: clientes.total,
-				detalhe: `${plural(clientes.novosNoPeriodo ?? 0, 'entrou', 'entraram')} nos últimos ${periodo} dias`,
-			}}
-			negociacoes={{
-				valor: negociacoes.ativas,
-				detalhe: `${negociacoes.aguardandoCaixa} em financiamento`,
-			}}
-			precisaDeVoce={{
-				valor: precisaDeVoce.total,
-				detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
-			}}
-			fila={fila.map((item, i) => ({
-				id: chaves[i] as string,
-				iniciais: iniciaisDe(item.cliente),
-				cliente: item.cliente,
-				detalhe: item.detalhe,
-				// A visita ainda vai acontecer: o pen escreve o dia, não o tempo de espera.
-				quando:
-					item.tipo === 'VISITA_AMANHA' ? diaRelativo(item.desdeEm, agora) : esperaDesde(item.desdeEm, agora),
-				selo: SELO[item.tipo],
-				href: item.href,
-			}))}
-		/>
+		<>
+			<VisaoGeralCorretor
+				iniciais={iniciais}
+				aoNovoLead={novoLead.abrir}
+				saudacao={saudacao(nome, agora)}
+				periodo={periodo}
+				aoTrocarPeriodo={novo => trocar({ periodo: novo === '30' ? null : novo })}
+				clientes={{
+					valor: clientes.total,
+					detalhe: `${plural(clientes.novosNoPeriodo ?? 0, 'entrou', 'entraram')} nos últimos ${periodo} dias`,
+				}}
+				negociacoes={{
+					valor: negociacoes.ativas,
+					detalhe: `${negociacoes.aguardandoCaixa} em financiamento`,
+				}}
+				precisaDeVoce={{
+					valor: precisaDeVoce.total,
+					detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
+				}}
+				fila={fila.map((item, i) => ({
+					id: chaves[i] as string,
+					iniciais: iniciaisDe(item.cliente),
+					cliente: item.cliente,
+					detalhe: item.detalhe,
+					// A visita ainda vai acontecer: o pen escreve o dia, não o tempo de espera.
+					quando:
+						item.tipo === 'VISITA_AMANHA'
+							? diaRelativo(item.desdeEm, agora)
+							: esperaDesde(item.desdeEm, agora),
+					selo: SELO[item.tipo],
+					href: item.href,
+				}))}
+			/>
+			{novoLead.dialogo}
+		</>
 	)
 }

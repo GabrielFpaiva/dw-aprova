@@ -7,7 +7,7 @@ import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import type { TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
 /** As janelas do seletor de período (`PERIODOS_DA_VISAO_GERAL`, na API); o pen abre em 30 dias. */
 export const PERIODOS_DA_B01 = ['7', '30', '90'] as const
@@ -38,6 +38,8 @@ export interface VisaoGeralCorretorProps {
 	negociacoes: { valor: number; detalhe: string }
 	precisaDeVoce: { valor: number; detalhe: string }
 	fila: ItemDaFila[]
+	/** O "Novo lead" da navbar (task 18): abre o diálogo de cadastro. Sem ele, o botão fica desligado. */
+	aoNovoLead?: () => void
 }
 
 /** B01 · Corretor — visão geral (xaHtp). */
@@ -48,6 +50,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
+				acao: acaoNovoLead(props.aoNovoLead),
 			}}
 		>
 			<Cabecalho

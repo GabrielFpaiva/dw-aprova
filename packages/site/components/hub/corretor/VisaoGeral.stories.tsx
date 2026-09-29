@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
-import { VisaoGeralCorretor } from './VisaoGeral'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { DialogoDeNovoLead } from './DialogoDeNovoLead'
+import { VisaoGeralCorretor, type VisaoGeralCorretorProps } from './VisaoGeral'
 
 const meta: Meta<typeof VisaoGeralCorretor> = {
 	title: 'Hub/Corretor/B01 Visão geral',
@@ -15,6 +16,8 @@ export const Padrao: StoryObj<typeof VisaoGeralCorretor> = {
 	parameters: { fidelity: { pen: 'xaHtp', kind: 'screens' } },
 	args: {
 		iniciais: 'MS',
+		// o verde "Novo lead" do pen (M8sWBf); na story, não abre nada
+		aoNovoLead: () => {},
 		saudacao: 'Bom dia, Marina',
 		periodo: '30',
 		clientes: { valor: 32, detalhe: '5 entraram nos últimos 30 dias' },
@@ -82,7 +85,10 @@ export const Padrao: StoryObj<typeof VisaoGeralCorretor> = {
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => (
-		<EstadoDaTela forma={ESQUELETO_DA_TELA.B01} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+		<EstadoDaTela
+			forma={ESQUELETO_DA_TELA.B01}
+			navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS', acao: acaoNovoLead(() => {}) }}
+		/>
 	),
 }
 
@@ -94,4 +100,74 @@ export const Carregando = {
 export const ComMovimento: StoryObj<typeof VisaoGeralCorretor> = {
 	args: Padrao.args,
 	parameters: { movimento: true },
+}
+
+const LEAD = { nome: 'Marcos Vieira', cpf: '529.982.247-25', telefone: '(83) 9 9876-5432', email: '' }
+
+/**
+ * O diálogo do "Novo lead" (task 18) sobre a B01. Sem nó no pen: o pen desenha só o botão da navbar,
+ * e o diálogo segue os outros do Hub até o desenho chegar. Fora da régua por isso.
+ */
+export const NovoLead = {
+	render: () => (
+		<>
+			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
+			<DialogoDeNovoLead valores={LEAD} erros={{}} />
+		</>
+	),
+}
+
+/** Enviado: os campos ficam só de leitura, o botão gira e o diálogo não fecha até a resposta. */
+export const NovoLeadEnviando = {
+	render: () => (
+		<>
+			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
+			<DialogoDeNovoLead valores={LEAD} erros={{}} enviando />
+		</>
+	),
+}
+
+/** O que a tela recusa antes de enviar, com as mensagens da B14. */
+export const NovoLeadInvalido = {
+	render: () => (
+		<>
+			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
+			<DialogoDeNovoLead
+				valores={{ nome: '', cpf: '529.982.247-2', telefone: '9876-5432', email: 'marcos@gmail' }}
+				erros={{
+					nome: 'Informe o nome completo.',
+					cpf: 'CPF incompleto. Confira os 11 dígitos.',
+					telefone: 'Telefone incompleto. Inclua o DDD.',
+					email: 'Falta o domínio depois do @.',
+				}}
+			/>
+		</>
+	),
+}
+
+/** O CPF já é cliente da carteira: o erro no campo e o caminho para o cliente, sem repetir o cadastro. */
+export const NovoLeadCpfDaCarteira = {
+	render: () => (
+		<>
+			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
+			<DialogoDeNovoLead
+				valores={LEAD}
+				erros={{ cpf: 'Esse CPF já é cliente da sua carteira.' }}
+				aoAbrirExistente={() => {}}
+			/>
+		</>
+	),
+}
+
+/** O CPF é de outra carteira (ou de ninguém): a mesma frase da B14, sem dado nenhum do cliente. */
+export const NovoLeadCpfDeOutraCarteira = {
+	render: () => (
+		<>
+			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
+			<DialogoDeNovoLead
+				valores={LEAD}
+				erros={{ cpf: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.' }}
+			/>
+		</>
+	),
 }
