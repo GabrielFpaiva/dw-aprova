@@ -1,10 +1,12 @@
 import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
+import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
@@ -84,6 +86,16 @@ async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 	]
 }
 
+/**
+ * O nome do documento de alias `d` ("Comprovante de residência"), para a fila e a pendência dizerem
+ * qual documento voltou, e não só "Documento devolvido" (anexo B, item 4).
+ */
+const NOME_DO_DOCUMENTO = sql.raw(
+	`case d.tipo::text ${Object.values(TipoDocumento)
+		.map(tipo => `when '${tipo}' then '${rotuloDocumento(tipo).replaceAll("'", "''")}'`)
+		.join(' ')} else 'Documento' end`,
+)
+
 /** O documento de alias `d` é uma das devoluções em aberto. */
 const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTexto(abertas)})`
 
@@ -151,7 +163,7 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 
 		union all
 		select 'DOCUMENTO_DEVOLVIDO', c.id, c.nome,
-			'Documento devolvido · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
+			${NOME_DO_DOCUMENTO} || ' · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
 			'/dwhub/clientes/' || c.id || '/documentos'
 		from documento d
 			left join negociacao n on n.id = d.negociacao_id
@@ -743,8 +755,9 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		motivo_devolucao: string | null
 		updated_at: string
 		devolvido_por: string | null
+		documento: string
 	}>(sql`
-		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por
+		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por, ${NOME_DO_DOCUMENTO} as documento
 		from documento d
 			left join usuario u on u.id = d.revisado_por
 		where (
@@ -793,7 +806,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 					documentoId: d.id,
 					criadaPor: d.devolvido_por,
 					criadaEm: data(d.updated_at) as Date,
-					texto: d.motivo_devolucao ?? 'Documento devolvido pelo correspondente.',
+					texto: `${d.documento}: ${d.motivo_devolucao ?? 'devolvido pelo correspondente.'}`,
 				}
 			: null,
 	}
