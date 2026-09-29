@@ -91,8 +91,9 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 					decisao === 'aprovar' ? { tipo: 'aprovar' } : { tipo: 'recusar', motivo },
 				)
 				if (!enviada) return
-				setDecidindo(null)
+				// fecha com a fila já relida: fechado antes, o pedido decidido seguia com os botões ligados
 				await leitura.recarregar()
+				setDecidindo(null)
 			} catch (e) {
 				falhou = e
 			}

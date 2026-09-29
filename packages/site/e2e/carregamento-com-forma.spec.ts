@@ -228,3 +228,36 @@ test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash',
 	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
 	expect(telaEm - perfilEm).toBeLessThan(250)
 })
+
+/**
+ * A tela monta debaixo da splash, inerte: o diálogo que o endereço abre (`?registrar=1`, o
+ * "Registrar pedido" da A16) nascia ali e não pegava o foco, que ficava no `body` quando a splash
+ * saía. O leitor de tela não o anunciava, e o primeiro Tab caía fora dele.
+ */
+test('no F5, o diálogo aberto pelo endereço pega o foco quando a splash sai', async ({ page }) => {
+	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'DONO' }))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_DONO))
+	await page.route(/\/hub\/admin\/pedidos-do-titular\?/, route =>
+		json(route, {
+			indicadores: {
+				abertos: 0,
+				aguardandoTitular: 0,
+				vencemEmAte3Dias: 0,
+				proximoVencimento: null,
+				respondidosNoMes: 0,
+				recusadosNoMes: 0,
+			},
+			abas: { TODOS: 0, ABERTOS: 0, AGUARDANDO_TITULAR: 0, RESPONDIDOS: 0, RECUSADOS: 0 },
+			pedidos: [],
+		}),
+	)
+
+	await entrar(page)
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await page.goto('/dwhub/pedidos-do-titular?registrar=1')
+
+	const dialogo = page.getByRole('dialog', { name: 'Registrar pedido do titular' })
+	await expect(dialogo).toBeVisible()
+	await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+	await expect(dialogo).toBeFocused()
+})

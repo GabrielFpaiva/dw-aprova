@@ -117,8 +117,9 @@ export function UnidadesConectada({
 				metodo: 'PATCH',
 				corpo: { motivo: motivo.trim() },
 			})
-			setBloqueando(null)
+			// fecha com a lista já relida: fechado antes, a unidade aparecia disponível, com o "Bloquear"
 			await leitura.recarregar()
+			setBloqueando(null)
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoBloqueio(e))
 			// a unidade mudou por baixo: a lista relida já não oferece o bloqueio

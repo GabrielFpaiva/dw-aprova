@@ -19,6 +19,8 @@ const responder = (route: Route, status: number, corpo: unknown) =>
 async function montar(
 	page: Page,
 	respostaDaDecisao: { status: number; corpo: unknown } = { status: 200, corpo: {} },
+	/** Atraso da releitura da D01 depois da decisão, em ms. */
+	atrasoDaReleitura = 0,
 ) {
 	const decisoes: { caminho: string; corpo: unknown }[] = []
 	let decidida = false
@@ -28,7 +30,8 @@ async function montar(
 		const caminho = new URL(req.url()).pathname
 		if (caminho === '/equipe/me')
 			return responder(route, 200, { id: 'dono-e2e', nome: 'Ana Lima', papel: 'DONO' })
-		if (caminho === '/hub/dono/visao-geral')
+		if (caminho === '/hub/dono/visao-geral') {
+			if (decidida && atrasoDaReleitura) await new Promise(r => setTimeout(r, atrasoDaReleitura))
 			return responder(route, 200, {
 				equipe: { corretoresAtivos: 1, correspondentesAtivos: 1, convitesPendentes: 0 },
 				liberacoes: decidida
@@ -46,6 +49,7 @@ async function montar(
 				desistencias: [],
 				pedidosDoTitular: [],
 			})
+		}
 		if (/^\/solicitacoes\/s1\/(aprovar|recusar)$/.test(caminho) && req.method() === 'POST') {
 			decisoes.push({ caminho, corpo: JSON.parse(req.postData() ?? '{}') })
 			if (respostaDaDecisao.status < 400) decidida = true
@@ -104,6 +108,18 @@ test.describe('Hub · decisão do acesso ao documento (D01)', () => {
 		await dialogo.getByRole('button', { name: 'Autorizar acesso' }).click()
 		await expect(dialogo).toHaveCount(0)
 		expect(decisoes).toEqual([{ caminho: '/solicitacoes/s1/aprovar', corpo: {} }])
+	})
+
+	test('o diálogo só fecha com a fila já relida, sem o pedido decidido', async ({ page }) => {
+		await montar(page, undefined, 1_500)
+		await entrar(page)
+
+		await page.getByRole('button', { name: 'Autorizar acesso' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Autorizar acesso' })
+		await dialogo.getByRole('button', { name: 'Autorizar acesso' }).click()
+		await expect(dialogo).toHaveCount(0, { timeout: 5_000 })
+		// fechado antes da releitura, o pedido seguia na fila com "Autorizar acesso" ligado
+		expect(await page.getByRole('button', { name: 'Autorizar acesso' }).count()).toBe(0)
 	})
 
 	test('a recusa da API aparece dentro do diálogo', async ({ page }) => {

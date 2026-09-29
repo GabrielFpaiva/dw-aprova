@@ -164,8 +164,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi(`/equipe/${quem.id}/ativo`, { metodo: 'PATCH', corpo: { ativo: false } })
+			// fecha com a lista já relida, como a desativação com destino
+			await leitura.recarregar()
 			setConfirmando(null)
-			leitura.recarregar()
 		} catch (e) {
 			// A carteira ou o processo que a tela não conta também exige destino: vira o diálogo dele.
 			if (pedeDestino(e)) {

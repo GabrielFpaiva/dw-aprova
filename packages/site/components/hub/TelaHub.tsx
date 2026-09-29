@@ -12,6 +12,7 @@ import {
 	useState,
 } from 'react'
 import { BarraDeAtividade } from './BarraDeAtividade'
+import { CobertoContext } from './cobertura'
 import { Navbar, type NavbarProps } from './Navbar'
 import './catalogo.css'
 
@@ -53,20 +54,22 @@ export function QuadroDoHub({ children, coberto = false }: { children: ReactNode
 	const navbar = navbarDoQuadro(registro, rota)
 	return (
 		<QuadroContext.Provider value={registrar}>
-			{/* coberto pela splash, a tela já monta e lê, mas fica invisível e inerte: não recebe foco,
+			<CobertoContext.Provider value={coberto}>
+				{/* coberto pela splash, a tela já monta e lê, mas fica invisível e inerte: não recebe foco,
 			    clique nem texto (quem digitasse sob a splash perderia o que digitou) */}
-			<div className="dwhub-tela" inert={coberto || undefined} data-coberto={coberto || undefined}>
-				<BarraDeAtividade />
-				{navbar ? (
-					<Navbar key={`navbar ${rota}`} {...navbar} />
-				) : (
-					// antes do papel, o lugar da navbar: o corpo não pula quando ela chega
-					<span className="dwhub-osso dwhub-esqueleto-navbar" aria-hidden="true" />
-				)}
-				<motion.div key={`corpo ${rota}`} className="dwhub-tela-corpo" {...ENTRADA}>
-					{children}
-				</motion.div>
-			</div>
+				<div className="dwhub-tela" inert={coberto || undefined} data-coberto={coberto || undefined}>
+					<BarraDeAtividade />
+					{navbar ? (
+						<Navbar key={`navbar ${rota}`} {...navbar} />
+					) : (
+						// antes do papel, o lugar da navbar: o corpo não pula quando ela chega
+						<span className="dwhub-osso dwhub-esqueleto-navbar" aria-hidden="true" />
+					)}
+					<motion.div key={`corpo ${rota}`} className="dwhub-tela-corpo" {...ENTRADA}>
+						{children}
+					</motion.div>
+				</div>
+			</CobertoContext.Provider>
 		</QuadroContext.Provider>
 	)
 }
