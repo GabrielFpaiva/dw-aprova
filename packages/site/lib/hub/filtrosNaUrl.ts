@@ -16,6 +16,17 @@ export function lerFiltro<T extends string>(consulta: ConsultaDaUrl, chave: stri
 	return valor !== null && (aceitos as readonly string[]).includes(valor) ? (valor as T) : null
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * O id de um filtro por registro (empreendimento, corretor, pessoa), se tem forma de uuid. Outro
+ * texto iria à API, que recusa (400), e a tela ficaria no erro em vez de na lista sem filtro.
+ */
+export function lerId(consulta: ConsultaDaUrl, chave: string): string | null {
+	const valor = consulta.get(chave)
+	return valor !== null && UUID.test(valor) ? valor : null
+}
+
 /** O texto livre (a busca), aparado; sem a chave, vazio. */
 export function lerTexto(consulta: ConsultaDaUrl, chave: string): string {
 	return consulta.get(chave)?.trim() ?? ''
@@ -58,4 +69,20 @@ export function rotuloDoFiltro(
 	todos: string,
 ): string {
 	return opcoes.find(o => o.id === escolhido)?.rotulo ?? todos
+}
+
+/**
+ * As opções do seletor com a de "todos" no topo, de id vazio: escolhê-la tira o filtro da URL
+ * (`comFiltros` apaga a chave vazia).
+ */
+export function comTodos(
+	todos: string,
+	opcoes: readonly { id: string; rotulo: string }[],
+): { id: string; rotulo: string }[] {
+	return [{ id: '', rotulo: todos }, ...opcoes]
+}
+
+/** As opções do seletor de período (B01, A12): as janelas que a API aceita, em dias até agora. */
+export function opcoesDePeriodo(dias: readonly string[]): { id: string; rotulo: string }[] {
+	return dias.map(id => ({ id, rotulo: id === '1' ? 'Últimas 24 horas' : `Últimos ${id} dias` }))
 }

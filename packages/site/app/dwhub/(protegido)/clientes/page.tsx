@@ -1,11 +1,14 @@
 'use client'
 
+import { Suspense } from 'react'
 import { ClientesDoCorretorConectada } from '@/components/hub/corretor/conectadas/ClientesConectada'
 import { ClientesConectada } from '@/components/hub/dono/conectadas/ClientesConectada'
 import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
 
+/** A carteira guarda aba, filtro e busca na URL (`useSearchParams`): a página embrulha em `Suspense`. */
 export default function ClientesPage() {
 	return (
+		<Suspense fallback={null}>
 		<ExigePapel papeis={['DONO', 'CORRESPONDENTE', 'CORRETOR']} pagina="Clientes">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
@@ -15,5 +18,6 @@ export default function ClientesPage() {
 				)
 			}
 		</ExigePapel>
+		</Suspense>
 	)
 }

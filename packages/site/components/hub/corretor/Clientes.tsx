@@ -1,11 +1,13 @@
-import { UserPlus } from 'lucide-react'
+import { Funnel, UserPlus } from 'lucide-react'
 import Link from 'next/link'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -31,6 +33,35 @@ const ETAPA: Record<EtapaDoCliente, { rotulo: string; tom: TomSelo }> = {
 }
 
 export type AbaDeClientes = 'TODOS' | 'EM_NEGOCIACAO' | 'AGUARDANDO_DOCUMENTO' | 'SEM_NEGOCIACAO'
+
+/**
+ * As etapas que cada aba junta, na ordem do caminho — as mesmas de `ABAS_DA_CARTEIRA_DO_CORRETOR`, na
+ * API. O seletor "Todas as etapas" oferece as da aba aberta: escolher uma etapa de fora dela daria
+ * sempre a lista vazia.
+ */
+const EM_NEGOCIACAO: readonly EtapaDoCliente[] = [
+	'NEGOCIACAO_INICIADA',
+	'SIMULACAO_PRONTA',
+	'FINANCIAMENTO',
+	'INCONFORME',
+	'CONFORME',
+	'TROCA_SOLICITADA',
+	'CONTRATO_ASSINADO',
+]
+const SEM_NEGOCIACAO: readonly EtapaDoCliente[] = [
+	'SEM_CONTATO',
+	'SEM_NEGOCIACAO',
+	'INTERESSE_RECEBIDO',
+	'VISITA_AGENDADA',
+	'UNIDADE_ESCOLHIDA',
+]
+
+export const ETAPAS_DA_ABA: Record<AbaDeClientes, readonly EtapaDoCliente[]> = {
+	TODOS: [...SEM_NEGOCIACAO, 'DOCUMENTOS', ...EM_NEGOCIACAO],
+	EM_NEGOCIACAO,
+	AGUARDANDO_DOCUMENTO: ['DOCUMENTOS'],
+	SEM_NEGOCIACAO,
+}
 
 const ABAS: { id: AbaDeClientes; rotulo: string }[] = [
 	{ id: 'TODOS', rotulo: 'Todos' },
@@ -63,8 +94,11 @@ export interface ClientesDoCorretorProps {
 	contagem: Record<AbaDeClientes, number>
 	abaAtiva: AbaDeClientes
 	busca: string
+	/** O seletor "Todas as etapas" (task 20): null é todas. */
+	etapa?: EtapaDoCliente | null
 	clientes: ClienteDoCorretor[]
 	aoTrocarAba?: (aba: AbaDeClientes) => void
+	aoFiltrarEtapa?: (etapa: EtapaDoCliente | null) => void
 	aoBuscar?: (texto: string) => void
 	/** O botão da navbar, que leva à B14: nunca falta, o botão sempre age (spec 2026-09-25, decisão 3). */
 	aoNovoCliente: () => void
@@ -72,6 +106,10 @@ export interface ClientesDoCorretorProps {
 
 /** B04 · Corretor — meus clientes (nHnV7). */
 export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
+	const etapas = comTodos(
+		'Todas as etapas',
+		ETAPAS_DA_ABA[props.abaAtiva].map(id => ({ id, rotulo: ETAPA[id].rotulo })),
+	)
 	return (
 		<TelaHub
 			navbar={{
@@ -84,7 +122,15 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 			<Cabecalho
 				titulo="Meus clientes"
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
-			/>
+			>
+				<Seletor
+					icone={Funnel}
+					nome="Filtrar por etapa"
+					rotulo={rotuloDoFiltro(etapas, props.etapa ?? null, 'Todas as etapas')}
+					opcoes={etapas}
+					aoEscolher={id => props.aoFiltrarEtapa?.((id || null) as EtapaDoCliente | null)}
+				/>
+			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeClientes)}
@@ -103,7 +149,9 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 					vazio={
 						props.busca
 							? 'Nenhum cliente com esse nome ou CPF.'
-							: props.abaAtiva === 'TODOS'
+							: props.etapa
+								? `Nenhum cliente na etapa "${ETAPA[props.etapa].rotulo}".`
+								: props.abaAtiva === 'TODOS'
 								? 'Nenhum cliente na sua carteira ainda.'
 								: 'Nenhum cliente nesta etapa.'
 					}

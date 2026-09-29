@@ -1,17 +1,17 @@
 'use client'
 
 import { UserPlus } from 'lucide-react'
-import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
-import { useAtrasado } from '@/lib/hub/useAtrasado'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
-import { ClientesDoCorretor } from '../Clientes'
+import { ClientesDoCorretor, ETAPAS_DA_ABA } from '../Clientes'
 import { NAVBAR_DO_CORRETOR } from './navbar'
 
 /** O que `GET /hub/corretor/clientes` devolve (CarteiraDoCorretorOutputSchema, na API). */
@@ -30,13 +30,19 @@ interface CarteiraLida {
 	}[]
 }
 
-/** B04 ligada à API. */
+const ABAS: readonly AbaDeClientes[] = ['EM_NEGOCIACAO', 'AGUARDANDO_DOCUMENTO', 'SEM_NEGOCIACAO']
+
+/**
+ * B04 ligada à API. Aba, etapa e busca moram na URL (`?aba=&etapa=&busca=`, task 20) e vão à API: a
+ * lista chega com 50 linhas no máximo (item 33).
+ */
 export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) {
-	const [aba, setAba] = useState<AbaDeClientes>('TODOS')
-	const [busca, setBusca] = useState('')
-	/** A busca vai à API, depois de parar de digitar: a lista chega com 50 linhas no máximo (item 33). */
-	const buscaAtrasada = useAtrasado(busca)
-	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, buscaAtrasada), {
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'aba', ABAS) ?? 'TODOS'
+	const etapa = lerFiltro(consulta, 'etapa', ETAPAS_DA_ABA[aba])
+	/** A busca vai à API depois de parar de digitar. */
+	const busca = useBuscaNaUrl(consulta, trocar)
+	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, busca.aplicada, etapa), {
 		manterAoTrocar: true,
 	})
 	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
@@ -75,10 +81,18 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 				iniciais={iniciais}
 				contagem={leitura.dados.contagem}
 				abaAtiva={aba}
-				busca={busca}
+				busca={busca.texto}
+				etapa={etapa}
 				clientes={clientes}
-				aoTrocarAba={setAba}
-				aoBuscar={setBusca}
+				// a etapa de outra aba não cabe na nova: sai junto
+				aoTrocarAba={nova =>
+					trocar({
+						aba: nova === 'TODOS' ? null : nova,
+						etapa: etapa && ETAPAS_DA_ABA[nova].includes(etapa) ? etapa : null,
+					})
+				}
+				aoFiltrarEtapa={nova => trocar({ etapa: nova })}
+				aoBuscar={busca.aoMudar}
 				aoNovoCliente={aoNovoCliente}
 			/>
 		</EsmaeceAoRecarregar>

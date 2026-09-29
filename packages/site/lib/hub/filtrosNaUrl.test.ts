@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { caminhoComFiltros, comFiltros, lerFiltro, lerTexto, rotuloDoFiltro } from './filtrosNaUrl'
+import {
+	caminhoComFiltros,
+	comFiltros,
+	comTodos,
+	lerFiltro,
+	lerId,
+	lerTexto,
+	opcoesDePeriodo,
+	rotuloDoFiltro,
+} from './filtrosNaUrl'
 
 const consulta = (texto: string) => new URLSearchParams(texto)
 
@@ -19,6 +28,13 @@ describe('hub · filtros na URL', () => {
 			expect(lerFiltro(consulta('etapa=QUALQUER'), 'etapa', ETAPAS)).toBeNull()
 			expect(lerFiltro(consulta(''), 'etapa', ETAPAS)).toBeNull()
 		})
+	})
+
+	it('lerId só aceita um uuid: outro texto iria à API e voltaria 400, com a tela no erro', () => {
+		const id = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
+		expect(lerId(consulta(`empreendimento=${id}`), 'empreendimento')).toBe(id)
+		expect(lerId(consulta('empreendimento=vista'), 'empreendimento')).toBeNull()
+		expect(lerId(consulta(''), 'empreendimento')).toBeNull()
 	})
 
 	it('lerTexto apara e devolve vazio sem a chave', () => {
@@ -84,5 +100,20 @@ describe('hub · filtros na URL', () => {
 			expect(rotuloDoFiltro(opcoes, null, 'Todos os empreendimentos')).toBe('Todos os empreendimentos')
 			expect(rotuloDoFiltro(opcoes, 'z', 'Todos os empreendimentos')).toBe('Todos os empreendimentos')
 		})
+	})
+
+	it('comTodos põe a opção que limpa o filtro no topo da lista, com id vazio', () => {
+		expect(comTodos('Todas as etapas', [{ id: 'CONFORME', rotulo: 'Em conformidade' }])).toEqual([
+			{ id: '', rotulo: 'Todas as etapas' },
+			{ id: 'CONFORME', rotulo: 'Em conformidade' },
+		])
+	})
+
+	it('opcoesDePeriodo: os rótulos do seletor de período, na ordem que a API aceita', () => {
+		expect(opcoesDePeriodo(['1', '7', '30'])).toEqual([
+			{ id: '1', rotulo: 'Últimas 24 horas' },
+			{ id: '7', rotulo: 'Últimos 7 dias' },
+			{ id: '30', rotulo: 'Últimos 30 dias' },
+		])
 	})
 })
