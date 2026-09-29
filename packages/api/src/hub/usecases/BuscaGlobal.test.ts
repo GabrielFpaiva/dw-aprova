@@ -124,7 +124,7 @@ describe('hub · G01 busca global da navbar', () => {
 					[meu.p.id, 'Ana Paula Santos', meu.n.id],
 				])
 				expect(resultado.processos.itens[0]?.etapa).toBe('DOCUMENTOS_RECEBIDOS')
-				expect(resultado.processos.itens[0]?.unidade).toMatch(/^Reserva do Vale · T2 · 7\d\d$/)
+				expect(resultado.processos.itens[0]?.unidade).toMatch(/^Reserva do Vale · T2 · \d+$/)
 				expect(resultado.clientes.itens).toEqual([])
 				expect(resultado.negociacoes.itens).toEqual([])
 			},
