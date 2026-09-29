@@ -38,6 +38,10 @@ pegar a task pode reabrir, com o motivo.
 4. **Origem imutável.** O lead grava uma vez: canal (`CAPTURA`, `HUB`, `APP`), campanha, anúncio, link
    (a URL com UTM) e `corretor_origem_id`. Redistribuir muda só o responsável (`cliente.corretor_id`).
    O follow-up volta sempre ao corretor de origem; sem ele, ao responsável **(Claude)**.
+   **Já existe parte disto:** a #169 (task 18, migration `0045`) criou `lead.origem`, um enum declarado à mão
+   (`INDICACAO`, `PLANTAO_LOJA`, `INSTAGRAM`, `FACEBOOK`, `WHATSAPP`, `SITE`, `OUTRO`), e `lead.observacao`.
+   A 60 reaproveita a `origem` como o canal e acrescenta campanha, anúncio, link e `corretor_origem_id`,
+   sem criar uma segunda coluna de origem. A captura (61) grava `origem` a partir do `utm_source`.
 5. **Triagem.** Campo do lead: `NOME_LIMPO`, `NOME_SUJO`, `NOME_LIMPAVEL`, `CARTA_COM_OUTRO_CORRESPONDENTE`,
    `OUTRO` (com descrição obrigatória). Não é análise de crédito. Faz o Gerente; ele pode delegar a
    triagem de um lead a um correspondente (`triagem_delegada_a`).
