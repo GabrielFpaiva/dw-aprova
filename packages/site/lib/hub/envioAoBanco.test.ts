@@ -58,6 +58,22 @@ describe('corpoDoEnvio', () => {
 		}
 	})
 
+	/**
+	 * Review da #129: `Date.UTC` remapeia os anos 0–99 para 1900–1999, e "29/09/0026" passava como
+	 * 29/09/1926, um dia no passado. Envio ao banco antes de 2000 é erro de digitação.
+	 */
+	it('ano antes de 2000 recusa no campo da data, em vez de virar 19xx', () => {
+		for (const texto of ['29/09/0026', '29/09/0099', '29/09/1999', '01/01/0000']) {
+			expect(corpoDoEnvio('2026-0841', texto, MANHA)).toEqual({
+				erro: 'Confira o ano: o envio ao banco não é de antes de 2000.',
+				campo: 'data',
+			})
+		}
+		expect(corpoDoEnvio('2026-0841', '01/01/2000', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: '2000-01-01T15:00:00.000Z' },
+		})
+	})
+
 	it('data no futuro recusa: o envio já aconteceu', () => {
 		expect(corpoDoEnvio('2026-0841', '30/09/2026', MANHA)).toEqual({
 			erro: 'A data do envio não pode ser depois de hoje.',

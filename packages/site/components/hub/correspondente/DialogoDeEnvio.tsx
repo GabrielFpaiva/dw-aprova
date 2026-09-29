@@ -23,7 +23,9 @@ export interface DialogoDeEnvioProps {
  * a lacuna 8 da spec da C02, e a casca é a do `Dialogo` compartilhado, como o `DialogoDeRenda`.
  *
  * O protocolo não tem `maxLength`: o nativo corta antes do trim, e 200 caracteres colados com espaços
- * nas pontas perdiam o fim. Quem conta é o `corpoDoEnvio`, depois do trim (review da #129).
+ * nas pontas perdiam o fim. Quem conta é o `corpoDoEnvio`, depois do trim (review da #129). A data
+ * também não: " 29/09/2026 " colado virava "29/09/20" antes da `mascararData`, que já limita a 8
+ * dígitos (segunda review da #129).
  * Salvando, os campos ficam só de leitura (e não `disabled`, que tiraria o foco do diálogo): o erro
  * da API tem de aparecer ao lado do valor que foi enviado (review da #129).
  */
@@ -62,7 +64,6 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				icone={Calendar}
 				inputMode="numeric"
 				placeholder="dd/mm/aaaa"
-				maxLength={10}
 				readOnly={props.salvando}
 				ajuda="Hoje ou qualquer dia antes; nunca depois de hoje"
 				erro={erroDe('data')}

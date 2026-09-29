@@ -21,6 +21,16 @@ describe('hub · C02 diálogo de envio', () => {
 	})
 
 	/**
+	 * Review da #129 (segunda): o `maxLength={10}` da data cortava o valor colado antes da
+	 * `mascararData`, e " 29/09/2026 " virava "29/09/20". A máscara já limita a 8 dígitos.
+	 */
+	it('a data não tem limite bruto no input: quem limita é a máscara', () => {
+		const html = renderToStaticMarkup(<DialogoDeEnvio protocolo="" data="29/09/2026" />)
+		expect(campo(html, DATA)).not.toContain('maxLength')
+		expect(campo(html, DATA)).not.toContain('maxlength')
+	})
+
+	/**
 	 * Review da #129: com o POST em voo os campos continuavam editáveis, e o erro da API aparecia ao
 	 * lado de um valor que não foi o enviado.
 	 */

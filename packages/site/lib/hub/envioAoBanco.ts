@@ -4,6 +4,9 @@ import { data, dataDigitada } from './formatar'
 /** O `max(200)` do `protocolo` em `RegistrarEnvioACaixa` (API), contado depois do trim, como lá. */
 export const PROTOCOLO_MAXIMO = 200
 
+/** Antes disso a data do envio é erro de digitação, e é abaixo dele que o `Date.UTC` remapeia 0–99. */
+const ANO_MINIMO = 2000
+
 export type PedidoDeEnvio =
 	| { corpo: { protocolo: string; enviadoEm: string } }
 	| { erro: string; campo: 'protocolo' | 'data' }
@@ -49,6 +52,9 @@ export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date
 		return { erro: `O protocolo tem no máximo ${PROTOCOLO_MAXIMO} caracteres.`, campo: 'protocolo' }
 	const dia = dataDigitada(quando)
 	if (!dia) return { erro: 'Data inválida. Use dd/mm/aaaa.', campo: 'data' }
+	// `Date.UTC` remapeia os anos 0–99 para 1900–1999: "29/09/0026" voltaria como 1926 (segunda review da #129)
+	if (dia.getUTCFullYear() < ANO_MINIMO)
+		return { erro: `Confira o ano: o envio ao banco não é de antes de ${ANO_MINIMO}.`, campo: 'data' }
 	const hoje = dataDigitada(hojeDigitado(agora)) as Date
 	if (dia.getTime() > hoje.getTime())
 		return { erro: 'A data do envio não pode ser depois de hoje.', campo: 'data' }
