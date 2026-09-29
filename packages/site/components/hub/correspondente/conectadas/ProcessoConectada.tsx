@@ -1,6 +1,7 @@
 'use client'
 
 import { Landmark } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
@@ -206,24 +207,27 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				aoAgir={agir}
 				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
 			/>
-			{envioAberto ? (
-				<DialogoDeEnvio
-					protocolo={envioAberto.protocolo}
-					data={envioAberto.data}
-					erroNoCampo={envioAberto.erroNoCampo}
-					erro={andamento.erro}
-					salvando={andamento.ocupada === 'REGISTRAR_ENVIO'}
-					aoMudarProtocolo={p => mudarEnvio('protocolo', p)}
-					aoMudarData={d => mudarEnvio('data', mascararData(d))}
-					aoCancelar={() => {
-						andamento.limparErro()
-						setEnvio(null)
-					}}
-					aoSalvar={registrarEnvio}
-				/>
-			) : (
-				<ErroFlutuante texto={andamento.erro} />
-			)}
+			<AnimatePresence>
+				{envioAberto ? (
+					<DialogoDeEnvio
+						key="envio"
+						protocolo={envioAberto.protocolo}
+						data={envioAberto.data}
+						erroNoCampo={envioAberto.erroNoCampo}
+						erro={andamento.erro}
+						salvando={andamento.ocupada === 'REGISTRAR_ENVIO'}
+						aoMudarProtocolo={p => mudarEnvio('protocolo', p)}
+						aoMudarData={d => mudarEnvio('data', mascararData(d))}
+						aoCancelar={() => {
+							andamento.limparErro()
+							setEnvio(null)
+						}}
+						aoSalvar={registrarEnvio}
+					/>
+				) : (
+					<ErroFlutuante key="erro" texto={andamento.erro} />
+				)}
+			</AnimatePresence>
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />
 		</>
 	)

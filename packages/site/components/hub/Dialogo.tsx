@@ -1,8 +1,9 @@
 'use client'
 
 import type { LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
-import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { type HTMLMotionProps, motion, useIsPresent, useReducedMotionConfig } from 'motion/react'
+import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react'
+import { MOVIMENTO_DO_CARTAO, MOVIMENTO_DO_FUNDO, semDeslize } from '@/lib/hub/movimento'
 import { Botao } from './Botao'
 import { useCoberto } from './cobertura'
 
@@ -48,8 +49,10 @@ const FOCAVEIS =
  * O que o `aria-modal` promete (lista do `revisar-pr`, seção 6): o foco entra no diálogo ao abrir,
  * Tab e Shift+Tab ficam dentro dele, Esc cancela, e ao fechar o foco volta para quem abriu.
  *
- * Entra com o fundo em fade e o cartão subindo 12 px com uma mola curta — o mesmo movimento do corpo
- * da `TelaHub`. Nas stories o `MotionConfig skipAnimations` desliga isso, e a régua mede o estado final.
+ * Entra com o fundo em fade e o cartão subindo 12 px, e sai do mesmo jeito ao contrário
+ * (`lib/hub/movimento.ts`). A saída precisa de um `AnimatePresence` em volta de quem abre o diálogo;
+ * sem ele o diálogo só some. Nas stories o `MotionConfig skipAnimations` desliga isso, e a régua mede o
+ * estado final.
  */
 export function Dialogo(props: DialogoProps) {
 	const Icone = props.icone
@@ -67,16 +70,18 @@ export function Dialogo(props: DialogoProps) {
 	 * quando ela sai. Antes, o foco ficava no `body` e o leitor de tela não anunciava o diálogo.
 	 */
 	const coberto = useCoberto()
+	// saindo (a animação de saída), o diálogo já fechou: o foco volta na hora, e o Esc e o Tab são da tela
+	const presente = useIsPresent()
 	useEffect(() => {
-		if (coberto) return
+		if (coberto || !presente) return
 		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
 		dialogo.current?.focus()
 		return () => antes?.focus()
-	}, [coberto])
+	}, [coberto, presente])
 
 	useEffect(() => {
 		// debaixo da splash, o Esc não fecha o que ninguém vê
-		if (coberto) return
+		if (coberto || !presente) return
 		const aoTeclar = (evento: KeyboardEvent) => {
 			if (evento.key === 'Escape') {
 				if (!bloqueado) aoCancelar?.()
@@ -98,17 +103,11 @@ export function Dialogo(props: DialogoProps) {
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
-	}, [aoCancelar, bloqueado, coberto])
+	}, [aoCancelar, bloqueado, coberto, presente])
 
 	return (
-		<motion.div
-			className="dwhub-fundo-escurecido"
-			data-topo={props.topo}
-			initial={{ opacity: 0 }}
-			animate={{ opacity: 1 }}
-			transition={{ duration: 0.16 }}
-		>
-			<motion.div
+		<FundoDoDialogo topo={props.topo}>
+			<CartaoDoDialogo
 				ref={dialogo}
 				className="dwhub-dialogo"
 				role="dialog"
@@ -117,9 +116,6 @@ export function Dialogo(props: DialogoProps) {
 				aria-describedby={`${id}-subtitulo`}
 				aria-busy={props.primario.carregando || undefined}
 				tabIndex={-1}
-				initial={{ opacity: 0, y: 12, scale: 0.98 }}
-				animate={{ opacity: 1, y: 0, scale: 1 }}
-				transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom={props.tom === 'navy' ? undefined : props.tom}>
@@ -153,7 +149,47 @@ export function Dialogo(props: DialogoProps) {
 						{props.primario.rotulo}
 					</Botao>
 				</footer>
-			</motion.div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
+	)
+}
+
+/**
+ * O fundo escurecido de todo diálogo do Hub, também dos feitos à mão (os da negociação, a visita, a
+ * unidade tomada…), que antes apareciam e sumiam secos. Na saída ele fica inerte e fora da árvore de
+ * acessibilidade: o fade de 140 ms não segura o clique na tela nem responde a um leitor de tela.
+ */
+export function FundoDoDialogo({
+	topo,
+	className,
+	children,
+}: {
+	topo?: number | string
+	className?: string
+	children: ReactNode
+}) {
+	const presente = useIsPresent()
+	return (
+		<motion.div
+			className={className ? `dwhub-fundo-escurecido ${className}` : 'dwhub-fundo-escurecido'}
+			data-topo={topo}
+			data-saindo={presente ? undefined : ''}
+			inert={!presente || undefined}
+			aria-hidden={presente ? undefined : true}
+			{...MOVIMENTO_DO_FUNDO}
+		>
+			{children}
 		</motion.div>
 	)
 }
+
+/**
+ * O cartão de todo diálogo do Hub: sobe 12 px ao entrar e desce 8 px ao sair (`MOVIMENTO_DO_CARTAO`).
+ * Com o movimento reduzido, só esmaece (`semDeslize`).
+ */
+export function CartaoDoDialogo({ ref, ...props }: HTMLMotionProps<'div'> & { ref?: Ref<HTMLDivElement> }) {
+	const reduzido = useReducedMotionConfig()
+	return <motion.div ref={ref} {...(reduzido ? CARTAO_SEM_DESLIZE : MOVIMENTO_DO_CARTAO)} {...props} />
+}
+
+const CARTAO_SEM_DESLIZE = semDeslize(MOVIMENTO_DO_CARTAO)

@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 import { AreaDeTexto } from './AreaDeTexto'
 import { Botao } from './Botao'
 import { CampoDeEscolha } from './CampoDeEscolha'
+import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
 
 /**
  * Os três diálogos da B08 (fase 1E; pen TEUzt, wJ9yy, dpig6). São da família do B13 (`p63D6Y`):
@@ -44,8 +45,13 @@ function Casca(props: CascaProps) {
 	const Icone = props.icone
 	const IconeNota = props.nota.icone
 	return (
-		<div className="dwhub-fundo-escurecido" data-topo={props.topo}>
-			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+		<FundoDoDialogo topo={props.topo}>
+			<CartaoDoDialogo
+				className="dwhub-dialogo"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="dwhub-dialogo-titulo"
+			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom={props.tomIcone}>
 						<Icone size={21} />
@@ -89,8 +95,8 @@ function Casca(props: CascaProps) {
 						{props.enviando ? 'Enviando…' : props.acao.rotulo}
 					</Botao>
 				</footer>
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }
 

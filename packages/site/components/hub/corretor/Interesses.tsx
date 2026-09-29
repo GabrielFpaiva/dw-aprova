@@ -1,4 +1,5 @@
 import { CalendarPlus, Info } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
@@ -127,7 +128,7 @@ export function Interesses(props: InteressesProps) {
 					))}
 				</div>
 			</Painel>
-			{props.visita ? <Visita {...props.visita} /> : null}
+			<AnimatePresence>{props.visita ? <Visita {...props.visita} /> : null}</AnimatePresence>
 		</TelaHub>
 	)
 }

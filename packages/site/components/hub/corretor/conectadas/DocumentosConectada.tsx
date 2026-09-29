@@ -1,6 +1,7 @@
 'use client'
 
 import { Paperclip } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
 import {
 	dicaDoAnexar,
@@ -521,27 +522,31 @@ export function DocumentosConectada({
 				ocupada={pedido.ocupada}
 				erroDaLinha={pedido.erro}
 			/>
-			{aberto ? (
-				<DialogoDoDocumento
-					id={aberto.id}
-					titulo={NOME[aberto.tipo]}
-					nomeArquivo={aberto.nomeArquivo}
-					aoFechar={() => setAberto(null)}
-				/>
-			) : null}
-			{renda ? (
-				<DialogoDeRenda
-					tipo={renda.tipo}
-					valor={renda.valor}
-					trocando={declarada !== null}
-					salvando={renda.salvando}
-					erro={renda.erro}
-					aoMudarTipo={tipo => setRenda({ ...renda, tipo, erro: undefined })}
-					aoMudarValor={valor => setRenda({ ...renda, valor: mascararDinheiro(valor), erro: undefined })}
-					aoCancelar={() => setRenda(null)}
-					aoSalvar={salvarRenda}
-				/>
-			) : null}
+			<AnimatePresence>
+				{aberto ? (
+					<DialogoDoDocumento
+						key="documento"
+						id={aberto.id}
+						titulo={NOME[aberto.tipo]}
+						nomeArquivo={aberto.nomeArquivo}
+						aoFechar={() => setAberto(null)}
+					/>
+				) : null}
+				{renda ? (
+					<DialogoDeRenda
+						key="renda"
+						tipo={renda.tipo}
+						valor={renda.valor}
+						trocando={declarada !== null}
+						salvando={renda.salvando}
+						erro={renda.erro}
+						aoMudarTipo={tipo => setRenda({ ...renda, tipo, erro: undefined })}
+						aoMudarValor={valor => setRenda({ ...renda, valor: mascararDinheiro(valor), erro: undefined })}
+						aoCancelar={() => setRenda(null)}
+						aoSalvar={salvarRenda}
+					/>
+				) : null}
+			</AnimatePresence>
 		</>
 	)
 }

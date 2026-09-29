@@ -1,6 +1,7 @@
 'use client'
 
 import { Calculator } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
@@ -110,7 +111,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 					processoHref: `/dwhub/financiamentos/${p.id}`,
 				}))}
 			/>
-			{novaSimulacao.dialogo}
+			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>
 		</>
 	)
 }

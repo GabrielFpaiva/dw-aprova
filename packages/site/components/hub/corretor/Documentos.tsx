@@ -11,6 +11,7 @@ import {
 	Upload,
 	Wallet,
 } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { rotaDaPendencia } from '@/lib/hub/pendencias'
 import { AvisoFlutuante, ErroFlutuante } from '../AvisoFlutuante'
 import { Botao } from '../Botao'
@@ -191,7 +192,9 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 			) : (
 				<ListaDeDocumentos {...props} />
 			)}
-			{props.anexo ? <AnexarDocumento {...props} anexo={props.anexo} /> : null}
+			<AnimatePresence>
+				{props.anexo ? <AnexarDocumento {...props} anexo={props.anexo} /> : null}
+			</AnimatePresence>
 			<ErroFlutuante texto={props.erroDaLinha} />
 			<AvisoFlutuante
 				texto={props.aviso?.texto ?? null}

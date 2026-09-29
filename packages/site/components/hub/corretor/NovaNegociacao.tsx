@@ -1,4 +1,5 @@
 import { Bell, Check, CircleX, Handshake, Lock, TriangleAlert, UserRoundCog } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -167,7 +168,7 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 					</div>
 				</Painel>
 			</Colunas>
-			{props.tomada ? <UnidadeTomada {...props.tomada} /> : null}
+			<AnimatePresence>{props.tomada ? <UnidadeTomada {...props.tomada} /> : null}</AnimatePresence>
 		</TelaHub>
 	)
 }

@@ -14,6 +14,7 @@ import {
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Campo } from '../Campo'
+import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
 
 /** O que o corretor está fazendo com a visita: agendar (B06) ou mexer numa que existe (B11/B13). */
 export type ModoDaVisita = 'AGENDAR' | 'REAGENDAR' | 'CANCELAR'
@@ -60,8 +61,13 @@ export function Visita(props: VisitaProps) {
 	/** Onde o pen põe cada diálogo: a B06 e a B13 mais baixas, a B11 mais alta. */
 	const topo = agendando ? '154' : cancelando ? '159' : '112'
 	return (
-		<div className="dwhub-fundo-escurecido" data-topo={topo}>
-			<div className="dwhub-dialogo" role="dialog" aria-modal="true" aria-labelledby="dwhub-dialogo-titulo">
+		<FundoDoDialogo topo={topo}>
+			<CartaoDoDialogo
+				className="dwhub-dialogo"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="dwhub-dialogo-titulo"
+			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom={agendando ? 'green' : 'warn'}>
 						{agendando ? <CalendarPlus size={21} /> : <CalendarClock size={21} />}
@@ -183,7 +189,7 @@ export function Visita(props: VisitaProps) {
 									: 'Salvar e avisar cliente'}
 					</Botao>
 				</footer>
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }

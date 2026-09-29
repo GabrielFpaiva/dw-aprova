@@ -1,6 +1,7 @@
 'use client'
 
 import { Building2 } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capaQueFica } from '@/lib/hub/capaEstavel'
@@ -231,7 +232,7 @@ export function ImoveisConectada({
 					navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
 				}}
 			/>
-			{iniciarNegociacao.dialogo}
+			<AnimatePresence>{iniciarNegociacao.dialogo}</AnimatePresence>
 			<ErroFlutuante texto={erro} />
 		</EsmaeceAoRecarregar>
 	)
