@@ -87,4 +87,13 @@ describe('proximoPasso', () => {
 		})
 		expect(passo.tipo).toBe('ACOMPANHAR')
 	})
+
+	/** Task 12 do backlog: depois do contrato, o que resta ao corretor é registrar a entrega. */
+	it('com o contrato assinado, registrar a entrega do imóvel', () => {
+		expect(proximoPasso({ ...base, etapa: 'CONTRATO_ASSINADO' })).toEqual({ tipo: 'REGISTRAR_ENTREGA' })
+	})
+
+	it('com o imóvel entregue, a negociação terminou: nada mais a registrar', () => {
+		expect(proximoPasso({ ...base, etapa: 'IMOVEL_ENTREGUE' })).toEqual({ tipo: 'ENTREGUE' })
+	})
 })
