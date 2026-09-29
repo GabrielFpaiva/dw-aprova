@@ -5,8 +5,9 @@ Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
 a `main` em `1961de7a` (PR #145, a última da supertask). O número na frente do
 nome da task no ClickUp é a posição nesta lista.
 
-> ⚠️ **O ClickUp ficou para trás desta página.** A cota diária do conector (100 chamadas) acabou em
-> 28/09, e as movimentações de 28/09 e de 29/09 estão em "Pendente no ClickUp", no fim.
+> O ClickUp foi sincronizado com esta página em 29/09 (tarde): toda task aberta aqui tem a sua lá, com o
+> mesmo número, e as entregues estão com status `concluído`. O time fecha a task mudando o status na
+> própria List, sem mover para `Concluídos`.
 
 - [Sprint Atual](https://app.clickup.com/90171414705/v/li/901716835791) · Backlog `901716835789` · Concluídos `901716835798`
 - O que já foi entregue, sprint a sprint: `sprint-atual.md`
@@ -72,18 +73,18 @@ cobrar a DW.
 |---|---|---|---|
 | 11 | [Hub · Formulário de envio externo (tirar o `window.prompt`)](https://app.clickup.com/t/86e3de9px) | Gabriel | ✅ #129 (diálogo com protocolo e data na C02) |
 | 12 | [Hub · Registrar a entrega do imóvel (B08)](https://app.clickup.com/t/86e3ff5y5) | sem dono | ✅ #130 (diálogo na B08 e próximo passo na B16) |
-| 13 | [Hub · Abas da negociação do corretor (B08)](https://app.clickup.com/t/86e3ff6fn) | sem dono | 🟡 Financiamento feita (#117); a negociação vive dentro do cliente (#109). Faltam Documentos, Visitas e Histórico |
+| 13 | [Hub · Abas da negociação do corretor (B08)](https://app.clickup.com/t/86e3ff6fn) | sem dono | ✅ #121, #122 (Documentos, Visitas e Histórico) e `feat/contagens-das-abas-b08` (os números de Documentos e Visitas, como no pen) |
 | 14 | [Hub · Histórico de documentos do cliente (B09)](https://app.clickup.com/t/86e3ff6f3) | sem dono | 09 |
 | 15 | [Hub · Iniciar negociação a partir do estoque (B10)](https://app.clickup.com/t/86e3ff643) | sem dono | ✅ #134 (diálogo escolhe o cliente e abre a B07 com `?cliente=`) |
 | 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | ✅ #134 (diálogo escolhe o processo e abre a C04) |
-| 17 | [Hub · Registrar interesse do cliente pelo Hub (B14)](https://app.clickup.com/t/86e3ff64q) | sem dono | 🟡 API e B10 com `?cliente=` prontas (#93); falta um botão fixo no cliente — o da navbar saiu no #112 (só aparecia enquanto a tela carregava) |
+| 17 | [Hub · Registrar interesse do cliente pelo Hub (B14)](https://app.clickup.com/t/86e3ff64q) | sem dono | ✅ #120 (botão fixo no Resumo da B16, que abre a B10 com `?cliente=` e volta ao cliente) |
 | 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | — (o "Novo lead" da B01 saiu da tela na #134: o lead vem do app) |
 | 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | sem dono | 32. A aba está escondida desde a #134. Escopo decidido em `specs/2026-09-29-decisoes-da-supertask.md`, item 6: eventos do processo, das simulações, dos retornos e dos documentos da negociação dele; quem vê é o correspondente atribuído (inclusive a trilha do anterior); quando, quem e a ação pelos rótulos da auditoria, sem `dados` crus; abrir não grava evento. Precisa de leitura nova na API |
 | 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | — (os seletores e as buscas sem função saíram da tela na #134; a task agora é fazê-los funcionar) |
 | 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | ✅ #134 (a "Nova ação" sem definição saiu; o sino e a busca ficam com a 22 e a 23) |
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | — (escondida na #134 até existir) |
 | 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | — (o sino e a bolinha saíram na #134; os e-mails já não prometem a central, #132) |
-| 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | — (as do corretor já existem: Documentos, Negociação e Financiamento, #109 e #117) |
+| 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | 🟡 o site está pronto (#121, #122: as seis abas, só leitura); falta o pen, o FZBr5 ainda desenha a aba em construção. Fecha com a 36 |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | melhor depois da 07 |
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — (ao desativar, a redistribuição já pede destino: #141) |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | 06 |
@@ -94,8 +95,9 @@ levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, log
 32. **20 a 23** são a navegação comum (filtros, navbar, busca, notificações), hoje escondida na tela
 até existir. **24 a 28** são telas que só o Dono vê, e ele só lê.
 
-Depois da #134, `packages/site/lib/hub/pendencias.ts` tem 9 itens, e só o `abas-do-cliente` traz o
-id da task (a 24); os das tasks 13, 14 e 25 a 28 estão lá com `task: null`. O que foi escondido saiu
+Depois da #134 e das contagens da B08, `packages/site/lib/hub/pendencias.ts` tem 8 itens, e só o
+`abas-do-cliente` traz o id da task (a 24, que espera o pen); os das tasks 14 e 25 a 28 estão lá com
+`task: null`. O que foi escondido saiu
 da lista junto com o controle. Ao entregar uma pendência,
 liga-se o controle e tira-se o item: o teste `pendenciasEmUso` falha se sobrar item sem uso, e agora
 também se aparecer `<Busca>` sem `aoMudar`.
@@ -107,27 +109,27 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 
 | # | Tarefa | Quem | Depende de |
 |---|---|---|---|
-| 32 | API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)` · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | migration `0044`, com o SQL e as notas de aplicação na decisão 5. Sem código junto: as consultas da C02, C06 e A06 já têm a forma que o índice atende |
-| 33 | API · Guardar qual banco analisa o processo · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
-| 34 | API · Abrir documento já carimbado pela API · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
-| 35 | Hub · "Manter venda" no aviso de desistência (A01) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
-| 36 | Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09 · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | — (ver a lista abaixo) |
-| 37 | Hub · Régua de fidelidade dos grupos `corretor` e `correspondente` · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
-| 38 | Infra · CI do GitHub sem runner · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
-| 39 | Infra · Limite diário de deploy da Vercel · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
-| 40 | API · Validações que só a tela faz · [spec](superpowers/specs/2026-09-30-task-40-validacoes-que-so-a-tela-faz-design.md) | sem dono | — (`enviadoEm` no futuro no envio ao banco, #129; senha do convite medida em bytes, #137) |
-| 41 | API · Selo "Imóvel entregue" na carteira · [spec](superpowers/specs/2026-09-30-task-41-selo-imovel-entregue-design.md) | sem dono | — (a leitura `CARTEIRA` junta entregue com contrato assinado, #130) |
-| 42 | Hub · Paginação das listas · [spec](superpowers/specs/2026-09-30-task-42-paginacao-das-listas-design.md) | sem dono | desenho da paginação no pen (A03, B04, A07, A12 cortam em 50 sem aviso, #131) |
-| 43 | Hub · Link do e-mail leva à tela certa · [spec](superpowers/specs/2026-09-30-task-43-link-do-email-leva-a-tela-certa-design.md) | sem dono | — (login sem destino; notificação da conformidade sem a negociação, #132) |
-| 44 | Hub · P2 restantes do corretor · [spec](superpowers/specs/2026-09-30-task-44-p2-restantes-do-corretor-design.md) | sem dono | desenho do encerrar lead no pen (#133) |
-| 45 | Produto · Aceite com documento faltando · [spec](superpowers/specs/2026-09-30-task-45-aceite-com-documento-faltando-design.md) | Gabriel | decisão entre travar o aceite (A, recomendada) ou mover a checagem para o envio (B) (#133) |
-| 46 | Hub · Acessibilidade dos diálogos feitos à mão e do Seletor · [spec](superpowers/specs/2026-09-30-task-46-acessibilidade-dos-dialogos-design.md) | sem dono | — (#138, #142, #145) |
-| 47 | Hub · Navbar a 1024 px · [spec](superpowers/specs/2026-09-30-task-47-navbar-a-1024-design.md) | sem dono | — (medir primeiro; o menu de 5 áreas é o das stories de admin, #138) |
-| 48 | Hub · Textos e mensagens que sobraram · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
-| 49 | API · Log de erro sem dado pessoal fora do Router · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
-| 50 | Testes · Cobertura que faltou · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
-| 51 | Hub · Dar corretor a um cliente · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | emenda à decisão 11 do Hub sem admin; migration só se houver notificação nova (decisão 2) |
-| 52 | Segurança · Emissão do token de cliente · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
+| 32 | [API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)`](https://app.clickup.com/t/86e3g4udu) · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | migration `0044`, com o SQL e as notas de aplicação na decisão 5. Sem código junto: as consultas da C02, C06 e A06 já têm a forma que o índice atende |
+| 33 | [API · Guardar qual banco analisa o processo](https://app.clickup.com/t/86e3g4uej) · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
+| 34 | [API · Abrir documento já carimbado pela API](https://app.clickup.com/t/86e3g4ug6) · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
+| 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
+| 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | — (ver a lista abaixo) |
+| 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
+| 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
+| 39 | [Infra · Limite diário de deploy da Vercel](https://app.clickup.com/t/86e3g4upb) · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
+| 40 | [API · Validações que só a tela faz](https://app.clickup.com/t/86e3g50y5) · [spec](superpowers/specs/2026-09-30-task-40-validacoes-que-so-a-tela-faz-design.md) | sem dono | — (`enviadoEm` no futuro no envio ao banco, #129; senha do convite medida em bytes, #137) |
+| 41 | [API · Selo "Imóvel entregue" na carteira](https://app.clickup.com/t/86e3g50yg) · [spec](superpowers/specs/2026-09-30-task-41-selo-imovel-entregue-design.md) | sem dono | — (a leitura `CARTEIRA` junta entregue com contrato assinado, #130) |
+| 42 | [Hub · Paginação das listas](https://app.clickup.com/t/86e3g50z8) · [spec](superpowers/specs/2026-09-30-task-42-paginacao-das-listas-design.md) | sem dono | desenho da paginação no pen (A03, B04, A07, A12 cortam em 50 sem aviso, #131) |
+| 43 | [Hub · Link do e-mail leva à tela certa](https://app.clickup.com/t/86e3g50zp) · [spec](superpowers/specs/2026-09-30-task-43-link-do-email-leva-a-tela-certa-design.md) | sem dono | — (login sem destino; notificação da conformidade sem a negociação, #132) |
+| 44 | [Hub · P2 restantes do corretor](https://app.clickup.com/t/86e3g5103) · [spec](superpowers/specs/2026-09-30-task-44-p2-restantes-do-corretor-design.md) | sem dono | desenho do encerrar lead no pen (#133) |
+| 45 | [Produto · Aceite com documento faltando](https://app.clickup.com/t/86e3g510t) · [spec](superpowers/specs/2026-09-30-task-45-aceite-com-documento-faltando-design.md) | Gabriel | decisão entre travar o aceite (A, recomendada) ou mover a checagem para o envio (B) (#133) |
+| 46 | [Hub · Acessibilidade dos diálogos feitos à mão e do Seletor](https://app.clickup.com/t/86e3g5119) · [spec](superpowers/specs/2026-09-30-task-46-acessibilidade-dos-dialogos-design.md) | sem dono | — (#138, #142, #145) |
+| 47 | [Hub · Navbar a 1024 px](https://app.clickup.com/t/86e3g511w) · [spec](superpowers/specs/2026-09-30-task-47-navbar-a-1024-design.md) | sem dono | — (medir primeiro; o menu de 5 áreas é o das stories de admin, #138) |
+| 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
+| 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
+| 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
+| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | emenda à decisão 11 do Hub sem admin; migration só se houver notificação nova (decisão 2) |
+| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
 (arquivo:linha), o que muda, o que fica fora, as perguntas para o Gabriel e o critério de pronto. As
@@ -148,7 +150,11 @@ O que a **36** leva ao pen:
   reproduzem e mudam junto (#140);
 - a regra de atribuição da fase 1D na B07, na C06 e na D03 (N4, #144), e o rótulo do tempo médio
   da C06, que mede até a primeira resposta (#131);
-- "Bloquear" só em unidade disponível, na A10 (N6, #141).
+- "Bloquear" só em unidade disponível, na A10 (N6, #141);
+- o LigPx, a B08 com a aba Documentos, que hoje é a B09 embutida (#121), e os números de Documentos
+  e Visitas na linha de abas (task 13);
+- o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
+  a 24 fecha.
 
 ## Backlog — app do cliente
 
@@ -237,18 +243,6 @@ Saiu do teste em produção de 28/09 (Gabriel e Cauet). Nenhuma tem task; ficam 
 | #114 | B09 anexa documento em modal e avisa quando termina |
 | #116 | Simulação: só PDF e valores de base obrigatórios, sem proponentes (a migration `0043` está aplicada em produção desde 28/09) |
 | #117 | Aba Financiamento do cliente mostra a simulação; o próximo passo avisa que ela chegou |
-
-## Pendente no ClickUp
-
-Cota do conector esgotada em 28/09. Na próxima sessão, fazer nesta ordem:
-
-1. Mover para `Concluídos`, com comentário apontando a PR: **01, 02, 04, 05, 06, 07, 08, 09** (28/09)
-   e **11, 12, 15, 16, 21** (29/09).
-2. Comentar na **03** o que falta (marcos de `AGUARDANDO_ASSINATURA`, trava da segunda leva e, pela
-   decisão 1, a volta à simulação com novo aceite) — a 02 fecha, e esse resto fica com a 03.
-3. Comentar na **13**, **17**, **18**, **19**, **20**, **22**, **23**, **24** e **26** a situação da tabela acima; na
-   19, colar o escopo da decisão 6.
-4. Criar as **32 a 52** no `Backlog`, com a descrição desta página e o link para a spec de cada uma.
 
 ## Fechadas na revisão de 28/09
 
