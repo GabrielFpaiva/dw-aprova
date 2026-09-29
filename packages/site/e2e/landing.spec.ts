@@ -319,6 +319,34 @@ test.describe('troca de página pela barra', () => {
 		await expect(page.locator('.carga-rota[data-carregando]')).toHaveCount(0)
 	})
 
+	test('a página que sai desliza para o lado oposto enquanto a nova entra, e depois some', async ({
+		page,
+	}) => {
+		const saida = (await page.evaluate(() => {
+			return new Promise<string[]>(resolve => {
+				addEventListener(
+					'click',
+					() => {
+						const inicio = performance.now()
+						const passo = () => {
+							const copia = document.querySelector<HTMLElement>('.rota-saindo .rota-copia')
+							const nomes = copia ? copia.getAnimations().map(a => (a as CSSAnimation).animationName) : []
+							if (nomes.length || performance.now() - inicio > 10_000) resolve(nomes)
+							else requestAnimationFrame(passo)
+						}
+						requestAnimationFrame(passo)
+					},
+					{ capture: true, once: true },
+				)
+				document.querySelector<HTMLAnchorElement>('nav[aria-label="Seções"] a[href="/duvidas"]')?.click()
+			})
+		})) as string[]
+		expect(saida).toContain('rota-sai-pela-esquerda')
+		await expect(page).toHaveURL(/\/duvidas$/)
+		await expect(page.locator('.rota-saindo')).toHaveCount(0)
+		await expect(page.locator('.troca-rota')).toHaveCount(1)
+	})
+
 	test('voltar do navegador só esmaece', async ({ page }) => {
 		await clicarEMedir(page, 'Colaboradores')
 		await page.goBack()
@@ -330,8 +358,16 @@ test.describe('troca de página pela barra', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 		test('a rota nova só esmaece, sem deslocamento', async ({ page }) => {
+			await page.evaluate(() => {
+				const w = window as unknown as { __copia: boolean }
+				w.__copia = false
+				new MutationObserver(() => {
+					if (document.querySelector('.rota-saindo')) w.__copia = true
+				}).observe(document.body, { childList: true })
+			})
 			const ida = await clicarEMedir(page, 'Dúvidas')
 			expect(ida.animacao).toBe('rota-esmaece')
+			expect(await page.evaluate(() => (window as unknown as { __copia: boolean }).__copia)).toBe(false)
 		})
 	})
 })

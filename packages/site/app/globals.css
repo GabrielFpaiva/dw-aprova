@@ -1053,26 +1053,47 @@
 	display: flex;
 	flex-direction: column;
 	--troca-rota: 250ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+	/* mola criticamente amortecida (sem quique), a curva das folhas do iOS */
+	--empurra: 520ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-.troca-rota[data-entrada] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
+
+/* Sem eixo (voltar do navegador, link de fora da barra): so esmaece o conteudo, como antes. */
+.troca-rota[data-entrada="esmaece"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
 	animation: rota-esmaece var(--troca-rota);
 }
-.troca-rota[data-entrada="avanca"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
-	animation-name: rota-entra-pela-direita;
+
+/*
+ * Com eixo, a pagina inteira empurra a outra, como a pilha de telas do iOS: a nova entra pelo
+ * lado do item clicado, por cima, e a copia da velha (lib/saida.ts) recua um terco para o outro
+ * lado e escurece por baixo dela. Entrar e sair pelo mesmo eixo, em sentidos opostos, e o que
+ * faz voltar parecer voltar.
+ */
+html[data-trocando-rota] body {
+	overflow-x: clip;
 }
-.troca-rota[data-entrada="volta"] :is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
-	animation-name: rota-entra-pela-esquerda;
+.troca-rota[data-entrada="avanca"] {
+	animation: rota-entra-pela-direita var(--empurra);
+}
+.troca-rota[data-entrada="volta"] {
+	animation: rota-entra-pela-esquerda var(--empurra);
+}
+html[data-trocando-rota] .troca-rota {
+	position: relative;
+	z-index: 45;
+	box-shadow: 0 0 60px rgb(3 10 22 / 0.45);
+}
+/* a barra nao viaja: a parada (a da copia) fica por cima ate a troca acabar */
+html[data-trocando-rota] .troca-rota .barra {
+	visibility: hidden;
 }
 @keyframes rota-entra-pela-direita {
 	from {
-		opacity: 0;
-		transform: translateX(3rem);
+		transform: translateX(100%);
 	}
 }
 @keyframes rota-entra-pela-esquerda {
 	from {
-		opacity: 0;
-		transform: translateX(-3rem);
+		transform: translateX(-100%);
 	}
 }
 @keyframes rota-esmaece {
@@ -1080,12 +1101,136 @@
 		opacity: 0;
 	}
 }
-/* movimento reduzido: a rota nova so esmaece, sem deslocamento */
+
+/* O conteudo da nova chega logo atras da pagina: frase, apoio, botao e cards em cascata. */
+/* A frase da home fica de fora: ela ja tem a entrada propria (`frase-entra`). */
+.troca-rota:is([data-entrada="avanca"], [data-entrada="volta"])
+:is(.dobra > :not(h1), .story-hero-copy > *, .carrossel-grupo:first-child > .imovel-item) {
+	animation: surge 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+	animation-delay: calc(140ms + var(--ordem, 0) * 55ms);
+}
+.troca-rota[data-entrada] :is(.dobra, .story-hero-copy) > :nth-child(2),
+.troca-rota[data-entrada] .imovel-item:nth-child(2) {
+	--ordem: 1;
+}
+.troca-rota[data-entrada] :is(.dobra, .story-hero-copy) > :nth-child(3),
+.troca-rota[data-entrada] .imovel-item:nth-child(3) {
+	--ordem: 2;
+}
+.troca-rota[data-entrada] :is(.dobra, .story-hero-copy) > :nth-child(n + 4),
+.troca-rota[data-entrada] .imovel-item:nth-child(n + 4) {
+	--ordem: 3;
+}
+.troca-rota[data-entrada="volta"] {
+	--surge-x: -1.5rem;
+}
+@keyframes surge {
+	from {
+		opacity: 0;
+		transform: translateX(var(--surge-x, 1.5rem));
+	}
+}
+/* Movimento reduzido: nada desliza. A pagina nova so esmaece o conteudo e nao ha copia. */
 @media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion) .troca-rota[data-entrada],
+	html:not(.forca-motion) .troca-rota[data-entrada] :is(.dobra > *, .story-hero-copy > *, .imovel-item) {
+		animation: none;
+	}
 	html:not(.forca-motion)
 		.troca-rota[data-entrada]
 		:is(.hero > .dobra, .hero > .carrossel, .story-hero-copy) {
-		animation-name: rota-esmaece;
+		animation: rota-esmaece var(--troca-rota);
+	}
+}
+
+/* A copia da pagina que sai (lib/saida.ts): parada por cima ate a nova montar, depois recua. */
+.rota-saindo {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	overflow: hidden;
+	pointer-events: none;
+}
+.rota-copia {
+	position: absolute;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+}
+/* animacao copiada recomeca do zero (a frase da home sumia e voltava): a copia fica parada */
+.rota-copia *,
+.rota-copia *::before,
+.rota-copia *::after {
+	/* biome-ignore lint/complexity/noImportantStyles: precisa vencer toda animacao da pagina copiada, inclusive `.hero[data-midia] .slide[data-ativo]` */
+	animation: none !important;
+	/* biome-ignore lint/complexity/noImportantStyles: idem, para as transicoes */
+	transition: none !important;
+}
+.rota-saindo::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: rgb(3 10 22);
+	opacity: 0;
+}
+.rota-saindo[data-saindo="avanca"] .rota-copia {
+	animation: rota-sai-pela-esquerda var(--empurra-saida);
+}
+.rota-saindo[data-saindo="volta"] .rota-copia {
+	animation: rota-sai-pela-direita var(--empurra-saida);
+}
+.rota-saindo[data-saindo]::after {
+	animation: rota-escurece var(--empurra-saida);
+}
+.rota-saindo,
+.rota-saindo-barra {
+	--empurra-saida: 520ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+@keyframes rota-sai-pela-esquerda {
+	to {
+		transform: translateX(-30%);
+	}
+}
+@keyframes rota-sai-pela-direita {
+	to {
+		transform: translateX(30%);
+	}
+}
+@keyframes rota-escurece {
+	to {
+		opacity: 0.35;
+	}
+}
+
+/* A barra parada, e o sublinhado verde indo do item de onde se saiu ate o clicado. */
+.rota-saindo-barra {
+	position: fixed;
+	z-index: 50;
+	pointer-events: none;
+}
+.rota-saindo-barra nav {
+	position: relative;
+}
+.rota-saindo-barra nav a::after {
+	display: none;
+}
+.barra-sublinhado {
+	position: absolute;
+	left: 0;
+	bottom: -2px;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--color-lime);
+	width: var(--de-largura);
+	transform: translateX(var(--de-x));
+}
+.rota-saindo-barra[data-saindo] .barra-sublinhado {
+	animation: sublinhado-desliza var(--empurra-saida);
+}
+@keyframes sublinhado-desliza {
+	to {
+		width: var(--ate-largura);
+		transform: translateX(var(--ate-x));
 	}
 }
 
@@ -1104,6 +1249,10 @@
 	background: var(--grad);
 	transform-origin: left;
 	transform: scaleX(0);
+}
+/* o fio mora na barra da rota nova, escondida durante a troca: ele continua a vista */
+html[data-trocando-rota] .troca-rota .barra .carga-rota {
+	visibility: visible;
 }
 .carga-rota[data-carregando] {
 	animation:
