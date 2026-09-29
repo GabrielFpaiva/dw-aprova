@@ -4035,3 +4035,153 @@ html:has(.dwhub-fundo-escurecido) {
 		content: "";
 	}
 }
+
+/*
+ * ==========================================================================================
+ * Animações (frente A8 da supertask de 29/09; anexo B, P2 "A8")
+ * ==========================================================================================
+ *
+ * O que anima em CSS; o que anima pelo `motion` (o corpo da tela, o diálogo, o sublinhado das abas,
+ * o aviso) tem as durações em `lib/hub/movimento.ts`. A regra vale para os dois: até 250 ms, nada
+ * segura clique (animação de CSS não bloqueia ponteiro, e o diálogo que sai fica sem ponteiro), e
+ * com movimento reduzido nada se desloca — sobra o fade (`e2e/movimento-reduzido.spec.ts`).
+ *
+ * Nas stories sem `parameters.movimento` (`data-movimento="nao"`, em `.storybook/preview.tsx`),
+ * nada daqui anima: a régua mede o estado final.
+ */
+
+@keyframes dwhub-surge {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes dwhub-sobe-8 {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+@keyframes dwhub-sobe-4 {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+@keyframes dwhub-selo-troca {
+	from {
+		opacity: 0.4;
+		transform: scale(0.9);
+	}
+}
+
+/* O diálogo que sai (o fade de 140 ms do `FundoDoDialogo`) já não recebe clique: passa para a tela. */
+.dwhub-fundo-escurecido[data-saindo] {
+	pointer-events: none;
+}
+
+/*
+ * O sublinhado da aba ativa é um elemento só, que desliza de uma aba para a outra (`Abas.tsx`, com
+ * `layoutId`). A borda de 3 px continua em toda aba, transparente, para a altura não mudar, e o
+ * sublinhado fica em cima dela, no mesmo lugar e na mesma cor de antes.
+ */
+.dwhub-aba {
+	position: relative;
+}
+
+.dwhub-abas-lista .dwhub-aba[aria-selected="true"] {
+	border-bottom-color: transparent;
+}
+
+.dwhub-aba-sublinhado {
+	position: absolute;
+	right: 0;
+	bottom: -3px;
+	left: 0;
+	height: 3px;
+	background: var(--navy);
+	pointer-events: none;
+}
+
+/* A troca de aba e o próximo passo que muda (`EntraAoTrocar`): a caixa não entra no layout, e o
+   conteúdo novo entra com fade e 8 px. Na montagem da tela não anima: a entrada é do corpo. */
+.dwhub-entra-ao-trocar {
+	display: contents;
+}
+
+.dwhub-entra-ao-trocar[data-trocou] > * {
+	animation: dwhub-sobe-8 0.18s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/*
+ * As linhas das listas entram em cascata curta quando montam: na primeira carga da tela ou da aba.
+ * A releitura (a de 30 s, a que vem depois de uma ação) mantém as linhas pela `key`, e nada reanima;
+ * só a linha que chegou de novo entra. Até a sexta linha o atraso cresce 15 ms; depois fica em 90.
+ */
+.dwhub-tabela-linha,
+.dwhub-lista > * {
+	animation: dwhub-sobe-4 0.16s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+:is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(2) {
+	animation-delay: 15ms;
+}
+
+:is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(3) {
+	animation-delay: 30ms;
+}
+
+:is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(4) {
+	animation-delay: 45ms;
+}
+
+:is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(5) {
+	animation-delay: 60ms;
+}
+
+:is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(6) {
+	animation-delay: 75ms;
+}
+
+:is(.dwhub-tabela-linha, .dwhub-lista > *):nth-child(n + 7) {
+	animation-delay: 90ms;
+}
+
+/* A mudança de estado com a tela aberta: o selo novo (em revisão → aprovado) e o valor novo do
+   indicador (`Selo.tsx`, `Indicador.tsx`, `data-trocou`). */
+.dwhub-selo[data-trocou] {
+	animation: dwhub-selo-troca 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.dwhub-indicador-valor[data-trocou] {
+	animation: dwhub-sobe-8 0.2s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* O aviso verde do layout (`AvisoDoHub`) mora fora do `.dwhub-tela`: a fonte e a altura de linha dela. */
+.dwhub-aviso-flutuante-lugar {
+	font-family: var(--fonte, "Nunito Sans"), system-ui, sans-serif;
+	line-height: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dwhub-entra-ao-trocar[data-trocou] > *,
+	.dwhub-tabela-linha,
+	.dwhub-lista > *,
+	.dwhub-selo[data-trocou],
+	.dwhub-indicador-valor[data-trocou] {
+		animation-name: dwhub-surge;
+	}
+}
+
+[data-movimento="nao"]
+	:is(
+		.dwhub-entra-ao-trocar[data-trocou] > *,
+		.dwhub-tabela-linha,
+		.dwhub-lista > *,
+		.dwhub-selo[data-trocou],
+		.dwhub-indicador-valor[data-trocou]
+	) {
+	animation: none;
+}

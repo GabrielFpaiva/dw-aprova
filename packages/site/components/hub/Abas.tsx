@@ -1,5 +1,7 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import { motion, useReducedMotionConfig } from 'motion/react'
+import { type KeyboardEvent, type ReactNode, useId } from 'react'
 import { espaco } from '@/lib/hub/escala'
+import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 
 export interface Aba {
 	id: string
@@ -36,8 +38,15 @@ export function abaPelaTecla(ids: readonly string[], atual: string, tecla: strin
 /**
  * Linha de abas com C · Aba (f89ylV): sublinhado navy de 3px na ativa. Pelo teclado, o Tab entra só na
  * aba ativa e as setas trocam de aba (anexo B de 29/09, P2 da frente N2).
+ *
+ * O sublinhado desliza da aba antiga para a nova (`layoutId`, como o fundo do item da navbar; anexo
+ * B, P2 da frente A8). O `layoutId` é desta linha de abas: outra linha, na mesma tela ou na próxima,
+ * não puxa o sublinhado desta.
  */
 export function Abas({ abas, ativa, aoTrocar, children, gap = 26 }: AbasProps) {
+	const sublinhado = `dwhub-aba-sublinhado-${useId()}`
+	// com o movimento reduzido, sem `layoutId`: o sublinhado pula para a aba nova (ver a `Navbar`)
+	const reduzido = useReducedMotionConfig()
 	function aoTeclar(evento: KeyboardEvent<HTMLDivElement>) {
 		const proxima = abaPelaTecla(
 			abas.map(aba => aba.id),
@@ -71,6 +80,14 @@ export function Abas({ abas, ativa, aoTrocar, children, gap = 26 }: AbasProps) {
 					>
 						{aba.rotulo}
 						{aba.contagem === undefined ? null : `  ${aba.contagem}`}
+						{aba.id === ativa ? (
+							<motion.span
+								className="dwhub-aba-sublinhado"
+								layoutId={reduzido ? undefined : sublinhado}
+								transition={TRANSICAO_DO_SUBLINHADO}
+								aria-hidden="true"
+							/>
+						) : null}
 					</button>
 				))}
 			</div>
