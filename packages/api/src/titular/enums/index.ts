@@ -4,7 +4,7 @@ export enum TipoPedido {
 	COPIA = 'COPIA',
 	CORRECAO = 'CORRECAO',
 	ELIMINACAO = 'ELIMINACAO',
-	/** "Com quem compartilhamos": resposta fixa, a Caixa, para a análise de crédito (P.O., 2.1). */
+	/** "Com quem compartilhamos": resposta sugerida, o banco do financiamento (P.O., 2.1). */
 	COMPARTILHAMENTO = 'COMPARTILHAMENTO',
 }
 

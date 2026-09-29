@@ -1,10 +1,13 @@
 import { MotivoRecusa } from '@titular/enums'
 
-/** A resposta fixa de "com quem compartilhamos" (P.O., 2.1). O administrador pode editar antes de enviar. */
+/**
+ * A resposta fixa de "com quem compartilhamos" (P.O., 2.1). O Dono pode editar antes de enviar — e
+ * deve, para nomear o banco do processo daquele titular: o financiamento não é sempre na Caixa, e a
+ * sugestão não pode afirmar um banco que não é o dele.
+ */
 export const RESPOSTA_COMPARTILHAMENTO =
-	'Seus dados pessoais e os documentos que você enviou são compartilhados com a Caixa Econômica ' +
-	'Federal, para a análise de crédito do financiamento imobiliário. Não compartilhamos seus dados ' +
-	'com mais ninguém.'
+	'Seus dados pessoais e os documentos que você enviou são compartilhados com o banco que analisa ' +
+	'o crédito do seu financiamento imobiliário. Não compartilhamos seus dados com mais ninguém.'
 
 /** O motivo da recusa como o titular lê — ele vai na resposta (P.O., 6.2). */
 export const MOTIVO_POR_EXTENSO: Record<MotivoRecusa, string> = {
