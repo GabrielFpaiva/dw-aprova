@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	caminhoDasUnidades,
 	corpoDaUnidade,
 	corpoDoEmpreendimento,
 	EMPREENDIMENTO_VAZIO,
@@ -171,5 +172,12 @@ describe('cadastro do estoque · unidade', () => {
 		expect(valores).toMatchObject({ metragem: '78,5', valor: '342.000' })
 		expect(corpoDaUnidade('e1', valores)).toMatchObject({ metragem: 78.5, valor: '342000.00' })
 		expect(valoresDaUnidade({ ...lida, valor: '342000.50' }).valor).toBe('342.000,50')
+	})
+})
+
+describe('caminhoDasUnidades', () => {
+	/** Salvar no formulário volta à lista, que relê por esta chave antes (N1): sem ela, a unidade nova faltava. */
+	it('é a leitura da aba Todas, que é onde a lista abre', () => {
+		expect(caminhoDasUnidades('e1')).toBe('/hub/admin/imoveis/e1')
 	})
 })

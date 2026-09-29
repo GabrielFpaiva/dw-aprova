@@ -1,8 +1,9 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ehProducao } from '@/lib/hub/ambiente'
+import { chegouPeloRouter } from '@/lib/hub/navegacao'
 import { pendenciaPorId, pendenciasEmOrdem } from '@/lib/hub/pendencias'
 import type { Perfil } from '@/lib/hub/perfil'
 import { destinoDoVoltar } from '@/lib/hub/voltar'
@@ -15,7 +16,7 @@ const AREAS: Partial<Record<Perfil['papel'], AreaHub[]>> = {
 }
 
 function navbarDoPapel(iniciais: string, papel: Perfil['papel']): NavbarProps {
-	return { iniciais, areas: AREAS[papel], temNotificacao: true }
+	return { iniciais, areas: AREAS[papel] }
 }
 
 /** G06 ligada: o "Voltar" volta, ou vai ao início quando a tela foi aberta direto. */
@@ -29,6 +30,7 @@ export function EmConstrucaoConectada({
 	papel: Perfil['papel']
 }) {
 	const router = useRouter()
+	const rota = usePathname()
 	return (
 		<EmConstrucao
 			navbar={navbarDoPapel(iniciais, papel)}
@@ -36,7 +38,12 @@ export function EmConstrucaoConectada({
 			idPedido={id}
 			producao={ehProducao()}
 			aoVoltar={() => {
-				const destino = destinoDoVoltar(window.history.length, document.referrer, window.location.origin)
+				const destino = destinoDoVoltar(
+					window.history.length,
+					document.referrer,
+					window.location.origin,
+					chegouPeloRouter(rota),
+				)
 				if (destino === 'voltar') router.back()
 				else router.push(destino)
 			}}

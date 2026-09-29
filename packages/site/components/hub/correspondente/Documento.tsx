@@ -55,7 +55,6 @@ export function Documento(props: DocumentoProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao:
 					props.podeDecidir && !props.ocupado && props.aoAprovar
 						? { rotulo: 'Aprovar documento', icone: Check, aoClicar: props.aoAprovar }

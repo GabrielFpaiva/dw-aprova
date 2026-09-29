@@ -60,6 +60,43 @@ describe('Interesse', () => {
 		}
 	})
 
+	/**
+	 * Anexo B, item 21: o "Atender" da B05 chamava `avancar()`, e o segundo clique marcava "visita
+	 * agendada" sem visita nenhuma. Quem leva a VISITA_AGENDADA é o agendamento da visita.
+	 */
+	it('atender: do contato recebido registra o contato; depois dele, a unidade escolhida', () => {
+		const interesse = novo()
+
+		interesse.atender()
+		expect(interesse.estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
+		interesse.atender()
+		expect(interesse.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+	})
+
+	it('atender depois da visita leva à unidade escolhida', () => {
+		const interesse = novo()
+		interesse.avancar()
+		interesse.avancar()
+
+		interesse.atender()
+
+		expect(interesse.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+	})
+
+	it('atender com a unidade já escolhida, ou encerrado, é transição inválida', () => {
+		const escolhido = novo()
+		escolhido.escolherUnidade()
+		expect((tryCatch(() => escolhido.atender()).error as BaseError).code).toBe(
+			'TRANSICAO_DE_INTERESSE_INVALIDA',
+		)
+
+		const encerrado = novo()
+		encerrado.encerrar()
+		expect((tryCatch(() => encerrado.atender()).error as BaseError).code).toBe(
+			'TRANSICAO_DE_INTERESSE_INVALIDA',
+		)
+	})
+
 	it('escolher de novo a unidade já escolhida não muda nada', () => {
 		const interesse = novo()
 		interesse.escolherUnidade()

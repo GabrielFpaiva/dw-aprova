@@ -115,5 +115,22 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 
 			expect(travados).toEqual([admin.id.value])
 		})
+
+		/** "aprovado por <UUID>" na B09 (anexo B, item 6): a tela precisa do nome de quem decidiu. */
+		it('devolve o nome de cada id pedido, e ignora quem não existe', async () => {
+			const correspondente = await criar(Papel.CORRESPONDENTE, 'm')
+			const corretor = await criar(Papel.CORRETOR, 'n')
+			await usuarios.insert(correspondente)
+			await usuarios.insert(corretor)
+
+			const nomes = await usuarios.nomesPorId([
+				correspondente.id.value,
+				randomUUID(),
+				correspondente.id.value,
+			])
+
+			expect(nomes).toEqual(new Map([[correspondente.id.value, 'Pessoa m']]))
+			expect(await usuarios.nomesPorId([])).toEqual(new Map())
+		})
 	})
 }

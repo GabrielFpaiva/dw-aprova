@@ -17,6 +17,7 @@ export function useMovimento(): boolean {
 	const [movimento, setMovimento] = useState(true)
 
 	useEffect(() => {
+		// No efeito, o endereço já é o desta página; e o `?motion` vale para a página inteira, não por tela.
 		const forcado = new URLSearchParams(window.location.search).get('motion')
 		if (forcado === '1') {
 			document.documentElement.classList.add('forca-motion')

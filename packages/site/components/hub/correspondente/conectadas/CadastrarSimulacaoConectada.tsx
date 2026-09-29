@@ -4,6 +4,7 @@ import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import { data } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import {
 	type CamposLidos,
 	corpoDoFormulario,
@@ -11,6 +12,7 @@ import {
 	type FormularioDaSimulacao,
 	formularioDaLeitura,
 	formularioVazio,
+	mensagemDoErroAoSalvar,
 	mensagemDoErroDoPdf,
 	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
@@ -121,7 +123,9 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 		setSalvando(true)
 		try {
 			await chamarApi(`/processos-caixa/${id}/simulacoes`, { metodo: 'POST', corpo: pronto.corpo })
-			window.location.href = processo
+			// a C02 é a mesma leitura desta tela: relida, ela já abre com a simulação nova vigente
+			await leitura.recarregar()
+			navegar(processo)
 		} catch (falha) {
 			setSalvando(false)
 			const doCampo = erroDoCampo(falha)
@@ -132,10 +136,11 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			}
 			if (falha instanceof ErroDaApi && falha.codigo === 'PDF_JA_USADO') {
 				// O primeiro "Salvar" já gravou: a simulação está no processo.
-				window.location.href = processo
+				await leitura.recarregar()
+				navegar(processo)
 				return
 			}
-			setErro('Não foi possível salvar. Confira os valores e tente de novo.')
+			setErro(mensagemDoErroAoSalvar(falha))
 		}
 	}
 
@@ -176,9 +181,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			salvando={salvando}
 			erro={erro}
 			aoSalvar={salvar}
-			aoCancelar={() => {
-				window.location.href = processo
-			}}
+			aoCancelar={() => navegar(processo)}
 		/>
 	)
 }

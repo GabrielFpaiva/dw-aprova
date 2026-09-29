@@ -120,8 +120,8 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 
 			/**
 			 * O contracheque tem duas vagas e sai do índice único: quem decide é `contrachequeParaRetomar`,
-			 * que só devolve o envio do mesmo arquivo. Um contracheque preso em envio ainda ocupa a vaga
-			 * até a rotina de recolhimento — o abandono abaixo vale para os tipos de uma vaga só.
+			 * que só devolve o envio do mesmo arquivo, e abandona o envio preso de outro arquivo quando
+			 * ele é o que lotaria as vagas (anexo B, item 5). O abandono abaixo é o dos tipos de uma vaga.
 			 */
 			const existente =
 				input.tipo === TipoDocumento.CONTRACHEQUE
@@ -130,6 +130,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 							negociacao.clienteId.value,
 							input,
 							transaction,
+							ctx,
 						)
 					: await this.documentos.findVivoDoTipo(
 							negociacao.clienteId.value,
@@ -236,9 +237,10 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 		clienteId: string,
 		input: this['input'],
 		transaction: Transaction,
+		ctx: ExecutionContext,
 	): Promise<Documento | null> {
 		await this.negociacoes.findByIdTravada(negociacaoId, transaction)
-		const vivos = (await this.documentos.findDoCliente(clienteId, transaction)).filter(
+		let vivos = (await this.documentos.findDoCliente(clienteId, transaction)).filter(
 			d => d.tipo === TipoDocumento.CONTRACHEQUE && d.negociacaoId?.value === negociacaoId && d.estaVivo,
 		)
 		const emEnvio = vivos.find(
@@ -249,6 +251,36 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				d.tamanhoBytes === input.tamanhoBytes,
 		)
 		if (emEnvio) return emEnvio
+		/**
+		 * Vagas cheias com um envio que não terminou: o preso é de outro arquivo (o mesmo teria sido
+		 * retomado acima), e o corretor está aqui anexando de novo. Abandona e conta outra vez, como a
+		 * rotina de recolhimento faria depois. Com vaga livre, o envio em curso fica: podem ser os dois
+		 * contracheques subindo juntos.
+		 *
+		 * Só o necessário para abrir uma vaga, do mais antigo para o mais novo (review da #133): com as
+		 * duas vagas em envio (duas abas), abandonar as duas matava um upload que ainda podia terminar,
+		 * e o confirmar dele falharia.
+		 */
+		const sobra = vivos.length - VAGAS_DE_CONTRACHEQUE + 1
+		if (sobra > 0) {
+			// O repositório lista do mais novo para o mais antigo; o `reverse` desempata o mesmo instante.
+			const presos = vivos
+				.filter(d => d.situacao === SituacaoDocumento.ENVIANDO)
+				.reverse()
+				.sort((a, b) => a.enviadoEm.getTime() - b.enviadoEm.getTime())
+				.slice(0, sobra)
+			for (const preso of presos) {
+				preso.abandonar()
+				await this.documentos.save(preso, transaction)
+				await this.auditar(transaction, ctx, {
+					entidade: 'documento',
+					entidadeId: preso.id.value,
+					clienteId: preso.clienteId.value,
+					dados: { tipo: preso.tipo, situacao: preso.situacao, retomada: false },
+				})
+			}
+			vivos = vivos.filter(d => d.estaVivo)
+		}
 		if (vivos.length >= VAGAS_DE_CONTRACHEQUE) {
 			throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', {
 				tipo: input.tipo,

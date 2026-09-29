@@ -19,6 +19,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 		telefoneParaContato: z.string().nullable(),
 		desdeEm: z.date(),
 		etapa: z.enum(ETAPAS_COMERCIAIS),
+		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre (anexo B, item 22). */
+		creditoPendente: z.boolean(),
 	}),
 	contagem: z.object({
 		interesses: z.number(),

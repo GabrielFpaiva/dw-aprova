@@ -30,7 +30,7 @@ async function idsUsados(arquivos: string[]): Promise<Set<string>> {
 		/AvisoEmConstrucao id="([a-z0-9-]+)"/g,
 		/pendencia="([a-z0-9-]+)"/g,
 	]
-	const usados = new Set<string>(['busca-nas-listas']) // padrão da Busca (acaoDaBusca.ts)
+	const usados = new Set<string>()
 	for (const arquivo of arquivos) {
 		const texto = await Bun.file(arquivo).text()
 		for (const re of padroes) for (const m of texto.matchAll(re)) usados.add(m[1] as string)
@@ -47,9 +47,9 @@ async function idsUsados(arquivos: string[]): Promise<Set<string>> {
  */
 const SEM_AOCLICAR_PERMITIDO = new Set([path.join(RAIZ_DO_SITE, 'components/hub/corretor/Imoveis.tsx')])
 
-/** Cada uso de `<Seletor ... />`, do `<Seletor` até o `/>` que o fecha — o componente é sempre auto-fechado. */
-function usosDoSeletor(texto: string): string[] {
-	return [...texto.matchAll(/<Seletor\b[\s\S]*?\/>/g)].map(m => m[0])
+/** Cada uso de `<Componente ... />`, até o `/>` que o fecha — Seletor e Busca são sempre auto-fechados. */
+function usosDe(componente: 'Seletor' | 'Busca', texto: string): string[] {
+	return [...texto.matchAll(new RegExp(`<${componente}\\b[\\s\\S]*?\\/>`, 'g'))].map(m => m[0])
 }
 
 describe('hub · a lista de pendências não mente', () => {
@@ -69,8 +69,24 @@ describe('hub · nenhum Seletor mudo', () => {
 		for (const arquivo of await arquivosDoHub()) {
 			if (SEM_AOCLICAR_PERMITIDO.has(arquivo)) continue
 			const texto = await Bun.file(arquivo).text()
-			for (const uso of usosDoSeletor(texto)) if (!uso.includes('aoClicar')) mudos.push(`${arquivo}: ${uso}`)
+			for (const uso of usosDe('Seletor', texto))
+				if (!uso.includes('aoClicar')) mudos.push(`${arquivo}: ${uso}`)
 		}
 		expect(mudos).toEqual([])
+	})
+})
+
+/**
+ * Uma `<Busca>` sem `aoMudar` era um campo que só levava ao "ainda não implementado". Desde 29/09
+ * (A6) a busca que não filtra sai da tela: a que fica, filtra.
+ */
+describe('hub · nenhuma Busca que não filtra', () => {
+	it('toda <Busca> de produto tem aoMudar', async () => {
+		const mudas: string[] = []
+		for (const arquivo of await arquivosDoHub()) {
+			const texto = await Bun.file(arquivo).text()
+			for (const uso of usosDe('Busca', texto)) if (!uso.includes('aoMudar')) mudas.push(`${arquivo}: ${uso}`)
+		}
+		expect(mudas).toEqual([])
 	})
 })

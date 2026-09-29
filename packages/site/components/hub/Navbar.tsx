@@ -1,13 +1,11 @@
 'use client'
 
-import { Bell, Building2, type LucideIcon } from 'lucide-react'
+import { Building2, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import Link from 'next/link'
 import { useContext } from 'react'
-import { pendente } from '@/lib/hub/pendencias'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
-import { Busca } from './Busca'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
@@ -57,7 +55,6 @@ export interface NavbarProps {
 	perfilRotulo?: string
 	/** Só para a story do menu aberto (cjkut): os itens e o menu já aberto. */
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
-	temNotificacao?: boolean
 	/**
 	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
 	 * oferece ação a quem só lê — o Dono vê, não opera.
@@ -71,7 +68,11 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
 	| { desabilitado: true; dica?: string; aoClicar?: never }
 )
 
-/** C · Navbar (b001Qn). */
+/**
+ * C · Navbar (b001Qn). O pen desenha a busca global (G01) e o sino da central de notificações
+ * (G02) à direita; os dois saem até as telas existirem (supertask de 29/09, A6): um campo que só
+ * leva ao "ainda não implementado" e uma bolinha sempre acesa não dizem nada a quem usa.
+ */
 export function Navbar({
 	ativa,
 	areas,
@@ -79,7 +80,6 @@ export function Navbar({
 	perfilHref,
 	perfilRotulo,
 	menuDoPerfil,
-	temNotificacao = false,
 	acao,
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
@@ -114,17 +114,6 @@ export function Navbar({
 			</div>
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes">
-				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} pendencia="busca-global" />
-				<button
-					type="button"
-					className="dwhub-notificacoes"
-					data-slot="notificacoes"
-					aria-label="Notificações"
-					onClick={pendente('central-de-notificacoes')}
-				>
-					<Bell size={19} />
-					{temNotificacao ? <span className="dwhub-notificacoes-marcador" /> : null}
-				</button>
 				{acao ? (
 					<Botao
 						variante="primario"

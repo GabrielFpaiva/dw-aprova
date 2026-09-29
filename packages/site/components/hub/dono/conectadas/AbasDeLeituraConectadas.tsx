@@ -9,6 +9,7 @@ import {
 	visitaNaAba,
 } from '@/lib/hub/abasDeLeitura'
 import { useLeitura } from '@/lib/hub/api'
+import { caminhoDosInteressesDoCliente } from '@/lib/hub/negociacaoDoCliente'
 import { AbaHistorico, AbaInteresses, AbaVisitas } from '../../AbasDeLeitura'
 import { EstadoNaAba } from '../../EstadoDaTela'
 
@@ -19,7 +20,7 @@ import { EstadoNaAba } from '../../EstadoDaTela'
  */
 
 export function InteressesDoClienteConectada({ clienteId }: { clienteId: string }) {
-	const leitura = useLeitura<{ interesses: InteresseLido[] }>(`/hub/admin/clientes/${clienteId}/interesses`)
+	const leitura = useLeitura<{ interesses: InteresseLido[] }>(caminhoDosInteressesDoCliente(clienteId))
 	if (leitura.estado !== 'pronta')
 		return <EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 	return <AbaInteresses interesses={leitura.dados.interesses.map(interesseNaAba)} />

@@ -4,9 +4,10 @@ import { Calculator, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
-import { pendente } from '@/lib/hub/pendencias'
+import { navegar } from '@/lib/hub/navegacao'
 import type { Perfil } from '@/lib/hub/perfil'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
+import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { type AbaClientes, Clientes } from '../Clientes'
@@ -47,6 +48,7 @@ export function destinoDoCliente(
  */
 export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
 	const correspondente = papel === 'CORRESPONDENTE'
+	const novaSimulacao = useNovaSimulacao()
 	/**
 	 * O Dono cadastra cliente desde 28/09 (B14 com o menu dele): o cliente vai para o corretor com
 	 * menos clientes em atendimento.
@@ -57,7 +59,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				acao: {
 					rotulo: 'Nova simulação',
 					icone: Calculator,
-					aoClicar: pendente('nova-simulacao-pela-lista'),
+					aoClicar: novaSimulacao.abrir,
 				},
 			}
 		: {
@@ -65,9 +67,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				acao: {
 					rotulo: 'Novo cliente',
 					icone: UserPlus,
-					aoClicar: () => {
-						window.location.href = '/dwhub/clientes/novo'
-					},
+					aoClicar: () => navegar('/dwhub/clientes/novo'),
 				},
 			}
 	const [aba, setAba] = useState<AbaClientes>('TODOS')
@@ -82,25 +82,27 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 
 	const agora = new Date()
 	return (
-		<Clientes
-			iniciais={iniciais}
-			filtroCorretor="Todos os corretores"
-			escopo={correspondente ? 'clientes dos seus processos' : undefined}
-			navbarDoPapel={navbarDoPapel}
-			contagem={leitura.dados.contagem}
-			abaAtiva={aba}
-			aoTrocarAba={setAba}
-			clientes={leitura.dados.clientes.map(c => ({
-				id: c.id,
-				nome: c.nome,
-				href: destinoDoCliente(correspondente, c),
-				cpf: c.cpf,
-				unidade: c.unidade,
-				corretor: c.corretor ?? '—',
-				correspondente: c.correspondente,
-				atualizado: tempoDesde(c.atualizadoEm, agora),
-				etapa: c.etapa,
-			}))}
-		/>
+		<>
+			<Clientes
+				iniciais={iniciais}
+				escopo={correspondente ? 'clientes dos seus processos' : undefined}
+				navbarDoPapel={navbarDoPapel}
+				contagem={leitura.dados.contagem}
+				abaAtiva={aba}
+				aoTrocarAba={setAba}
+				clientes={leitura.dados.clientes.map(c => ({
+					id: c.id,
+					nome: c.nome,
+					href: destinoDoCliente(correspondente, c),
+					cpf: c.cpf,
+					unidade: c.unidade,
+					corretor: c.corretor ?? '—',
+					correspondente: c.correspondente,
+					atualizado: tempoDesde(c.atualizadoEm, agora),
+					etapa: c.etapa,
+				}))}
+			/>
+			{novaSimulacao.dialogo}
+		</>
 	)
 }

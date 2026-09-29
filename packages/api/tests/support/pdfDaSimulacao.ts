@@ -137,8 +137,12 @@ export const VALORES_DO_FIXTURE: ValoresSimulacao = {
 export interface OpcoesDoFixture {
 	/** Tira o título: vira um PDF que não é do simulador. */
 	semTitulo?: boolean
-	/** Escreve na página 2, que no simulador vem em branco. */
+	/** Escreve na página 2, que no PDF real da reunião veio em branco. */
 	textoNaSegundaPagina?: boolean
+	/** As sete perguntas vão para o topo da página 2, como com mais proponentes na tabela. */
+	perguntasNaSegundaPagina?: boolean
+	/** A página 1 sai sem o título, e ele aparece só na página 2. */
+	tituloNaSegundaPagina?: boolean
 	/** Rótulos (a última linha deles, como aparece no PDF) que somem do fixture. */
 	semRotulo?: string[]
 }
@@ -201,17 +205,30 @@ export async function itensDoFixture(opcoes: OpcoesDoFixture = {}): Promise<Item
 	return itens
 }
 
+/** Onde as perguntas começam na página 1 (`itensDoFixture`): abaixo disto, só elas. */
+const TOPO_DAS_PERGUNTAS = 330
+/** Quanto sobem as perguntas levadas à página 2: a primeira sai em y=770, no topo dela. */
+const SUBIDA_NA_SEGUNDA = 450
+
 /** O fixture como PDF de verdade: os mesmos itens na página 1 e a página 2 em branco. */
 export async function gerarPdfDaSimulacao(opcoes: OpcoesDoFixture = {}): Promise<Uint8Array> {
 	const doc = await PDFDocument.create()
 	const f = await doc.embedFont(StandardFonts.Helvetica)
 	const pagina = doc.addPage([595.28, 841.89])
-	for (const i of await itensDoFixture(opcoes)) {
+	const segunda = doc.addPage([595.28, 841.89])
+	const itens = await itensDoFixture({
+		...opcoes,
+		semTitulo: opcoes.semTitulo || opcoes.tituloNaSegundaPagina,
+	})
+	for (const i of itens) {
 		// O tamanho volta da largura: título 12, cabeçalhos 10, perguntas 7, o resto 8.
 		const tamanho = [12, 10, 8, 7].find(t => Math.abs(f.widthOfTextAtSize(i.str, t) - i.largura) < 0.01) ?? 8
-		pagina.drawText(i.str, { x: i.x, y: i.y, size: tamanho, font: f })
+		if (opcoes.perguntasNaSegundaPagina && i.y < TOPO_DAS_PERGUNTAS)
+			segunda.drawText(i.str, { x: i.x, y: i.y + SUBIDA_NA_SEGUNDA, size: tamanho, font: f })
+		else pagina.drawText(i.str, { x: i.x, y: i.y, size: tamanho, font: f })
 	}
-	const segunda = doc.addPage([595.28, 841.89])
 	if (opcoes.textoNaSegundaPagina) segunda.drawText('Observações', { x: 40, y: 800, size: 8, font: f })
+	if (opcoes.tituloNaSegundaPagina)
+		segunda.drawText('SIMULAÇÃO - Simula Operação Imobiliária', { x: 40, y: 800, size: 12, font: f })
 	return doc.save()
 }

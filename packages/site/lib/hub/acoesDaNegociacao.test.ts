@@ -63,6 +63,14 @@ describe('hub · ações da 1D na B08 (fase 1E-b, decisão 13)', () => {
 	})
 })
 
+describe('hub · a entrega do imóvel na B08 (task 12 do backlog)', () => {
+	it('registrar a entrega só com o contrato assinado', () => {
+		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' }).registrarEntrega).toBe(true)
+		for (const etapa of ['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO', 'IMOVEL_ENTREGUE', 'CANCELADA'] as const)
+			expect(acoesDaNegociacao({ ...base, etapa }).registrarEntrega).toBe(false)
+	})
+})
+
 describe('hub · painel do financiamento sem processo vivo (fase 1E-b)', () => {
 	/** Registrar o contrato encerra o processo: a leitura volta sem financiamento. */
 	it('depois do contrato, a situação da negociação no lugar de "ainda não abriu"', () => {
