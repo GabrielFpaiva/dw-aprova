@@ -324,6 +324,8 @@ export interface EquipeLida {
 
 export interface TrilhaLida {
 	total: number
+	/** As opções de "Todas as pessoas": quem agiu no período, sem o recorte de pessoa. */
+	autores: { id: string; nome: string }[]
 	eventos: {
 		id: string
 		em: Date
@@ -337,11 +339,30 @@ export interface TrilhaLida {
 	}[]
 }
 
+/**
+ * O "Todos os eventos" da A12 (task 20): cada categoria junta as entidades de um assunto. Entidade
+ * fora daqui (dispositivo, notificação) só aparece em "Todos os eventos" — a trilha não esconde.
+ */
+export const CATEGORIAS_DA_TRILHA = {
+	DOCUMENTOS: ['documento'],
+	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
+	NEGOCIACOES: ['negociacao', 'solicitacao'],
+	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa'],
+	INTERESSES_E_VISITAS: ['interesse', 'visita'],
+	IMOVEIS: ['empreendimento', 'unidade'],
+	EQUIPE: ['usuario', 'convite', 'regra_operacional'],
+	TITULAR: ['pedido_titular'],
+} as const satisfies Record<string, readonly string[]>
+export type CategoriaDaTrilha = keyof typeof CATEGORIAS_DA_TRILHA
+
 export interface FiltroDaTrilha {
 	de: Date
 	ate: Date
 	autorId?: string
 	papel?: string
+	categoria?: CategoriaDaTrilha
+	/** Cliente (nome ou dígitos do CPF) ou unidade ("Reserva do Vale · T2 · 704"), por trecho. */
+	busca?: string
 }
 
 /**

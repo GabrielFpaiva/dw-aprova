@@ -11,6 +11,7 @@ import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
 	ABAS_DE_FINANCIAMENTO,
+	CATEGORIAS_DA_TRILHA,
 	type AbaDaCarteira,
 	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
@@ -991,10 +992,37 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
+		const periodo = sql`e.em >= ${filtro.de} and e.em < ${filtro.ate}`
+		const texto = filtro.busca?.trim() ?? ''
+		const digitos = texto.replace(/\D/g, '')
+		/**
+		 * Cliente pelo nome ou pelos dígitos do CPF; unidade pelo "empreendimento · bloco · número",
+		 * no evento da própria unidade ou da negociação dela.
+		 */
+		const busca = texto
+			? sql`and (
+				exists (
+					select 1 from cliente bc where bc.id = e.cliente_id and (
+						bc.nome ilike ${doCorretor.trecho(texto)}
+						${digitos.length >= 3 ? sql`or bc.cpf like ${doCorretor.trecho(digitos)}` : sql``}
+					)
+				)
+				or exists (
+					select 1 from unidade bu join empreendimento be on be.id = bu.empreendimento_id
+					where (be.nome || ' · ' || bu.bloco || ' · ' || bu.numero) ilike ${doCorretor.trecho(texto)}
+						and (
+							(e.entidade = 'unidade' and bu.id = e.entidade_id)
+							or (e.entidade = 'negociacao' and bu.id = (select bn.unidade_id from negociacao bn where bn.id = e.entidade_id))
+						)
+				)
+			)`
+			: sql``
 		const onde = sql`
-			e.em >= ${filtro.de} and e.em < ${filtro.ate}
+			${periodo}
 			${filtro.autorId ? sql`and e.autor_id = ${filtro.autorId}` : sql``}
 			${filtro.papel ? sql`and e.autor_papel = ${filtro.papel}` : sql``}
+			${filtro.categoria ? sql`and e.entidade in (${lista(CATEGORIAS_DA_TRILHA[filtro.categoria])})` : sql``}
+			${busca}
 		`
 		const [total] = (
 			await db.execute<{ total: number }>(
@@ -1022,8 +1050,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				limit 50
 			`)
 		).rows
+		// O nome mais recente de cada pessoa: o evento guarda o nome da época.
+		const autores = (
+			await db.execute<{ id: string; nome: string }>(sql`
+				select id, nome from (
+					select distinct on (e.autor_id) e.autor_id as id, coalesce(e.autor_nome, 'Sem nome') as nome
+					from evento_auditoria e
+					where ${periodo} and e.autor_tipo = 'USUARIO' and e.autor_id is not null
+					order by e.autor_id, e.em desc
+				) pessoas
+				order by nome, id
+			`)
+		).rows
 		return {
 			total: total?.total ?? 0,
+			autores,
 			eventos: eventos.map(e => ({
 				id: e.id,
 				em: data(e.em) as Date,
