@@ -39,12 +39,6 @@ export const PENDENCIAS = {
 		task: null,
 		talvezRemover: true,
 	},
-	'registrar-entrega-do-imovel': {
-		titulo: 'Registrar a entrega do imóvel',
-		telas: ['B08'],
-		falta: 'A confirmação da entrega (desenho e diálogo). A API está pronta: PATCH /negociacoes/:id/etapa.',
-		task: null,
-	},
 	'historico-de-documentos': {
 		titulo: 'Histórico de documentos',
 		telas: ['B09'],

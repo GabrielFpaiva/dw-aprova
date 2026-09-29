@@ -127,6 +127,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
+- **Texto de uma ação no mapa de erros de todas.** `mensagemDoErro` serve a B08, a B16 e o Dono; um
+  código que várias rotas respondem (`TRANSICAO_DE_UNIDADE_INVALIDA` vem também do cancelamento e das
+  decisões de pedido) não pode ganhar ali o texto de uma ação só, e o texto comum não pode mandar
+  usar um controle que aquela ação não tem ("Escolha outra" no diálogo da entrega). Texto de uma ação
+  fica num mapeador dela (`mensagemDoErroDaEntrega`) que cai no comum. *Entrega do imóvel da B08
+  (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
