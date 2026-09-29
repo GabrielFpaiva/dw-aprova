@@ -2,9 +2,8 @@
 
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CREDENCIAIS, FRASES, IMAGENS_CAPA, INTERVALO_CAPA, SUBTITULO, VIDEO, WHATSAPP } from '@/lib/conteudo'
+import { CREDENCIAIS, FRASES, IMAGENS_CAPA, INTERVALO_CAPA, SUBTITULO, VIDEO } from '@/lib/conteudo'
 import { useIntervalo, useMovimento } from '@/lib/useMovimento'
-import { IconeZap } from './icones'
 
 type Midia = 'imagem' | 'video'
 
@@ -73,11 +72,6 @@ export function Capa({ barra, carrossel }: { barra: ReactNode; carrossel: ReactN
 			<div className="shell dobra">
 				<h1 key={indice}>{FRASES[indice]}</h1>
 				<p className="dobra-sub">{SUBTITULO}</p>
-
-				<a className="btn btn-cta" href={WHATSAPP}>
-					<IconeZap tamanho={20} />
-					Falar conosco
-				</a>
 
 				<p className="cred">
 					{CREDENCIAIS.map((c, i) => (
