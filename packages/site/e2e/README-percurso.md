@@ -27,8 +27,10 @@ A config (`playwright.percurso.config.ts`) sobe três coisas e derruba as três 
 Antes da API, `packages/api/scripts/seed-percurso.ts` **apaga** as tabelas da bateria da API e semeia
 o ponto de partida: o corretor, o correspondente (o único disponível) e o dono de
 `scripts/percurso/contas.ts`, e um empreendimento publicado com a unidade A · 101. Por isso só roda
-com `DATABASE_URL` em `localhost`/`127.0.0.1` — o `.env` da raiz aponta para o remoto e nenhum dos
-dois scripts o lê.
+com `DATABASE_URL` em `localhost`/`127.0.0.1` (inclusive o `?host=` da query, que o `pg` usa) — o
+`.env` da raiz aponta para o remoto e nenhum dos dois scripts o lê. Se ele chegar pelo ambiente (o
+`nx` o injeta), os segredos e destinos externos da API do percurso são sobrescritos por
+`scripts/percurso/ambiente.ts`: o Supabase de mentira nunca assina com o `AUTH_JWT_SECRET` herdado.
 
 Para usar o mesmo ambiente na mão (ensaiar a reunião), de dentro de `packages/api`:
 
