@@ -171,8 +171,9 @@ const AJUDA: Partial<Record<CampoDoCliente, string>> = {
 }
 
 /**
- * B14 · Novo cliente (dKog9), com os estados da A14 (A14.1 a A14.6) e o B15 (TpWaq). Só o corretor
- * cadastra, e o cliente nasce na carteira dele: não há corretor responsável para escolher.
+ * B14 · Novo cliente (dKog9), com os estados da A14 (A14.1 a A14.6) e o B15 (TpWaq). O cliente que o
+ * corretor cadastra nasce na carteira dele; o que o Dono cadastra (`doDono`) vai para o corretor com
+ * menos clientes em atendimento. Em nenhum dos dois há responsável para escolher.
  */
 export function NovoCliente(props: NovoClienteProps) {
 	const { estado } = props
@@ -225,7 +226,9 @@ export function NovoCliente(props: NovoClienteProps) {
 				if (estado.credito === 'BLOQUEADO')
 					return (
 						<Nota tom="warn" icone={ShieldAlert}>
-							Cliente criado, mas a consulta de crédito bloqueou a continuação. O lead abriu na sua fila.
+							{props.doDono
+								? 'Cliente criado, mas a consulta de crédito bloqueou a continuação. O lead abriu na fila do corretor.'
+								: 'Cliente criado, mas a consulta de crédito bloqueou a continuação. O lead abriu na sua fila.'}
 						</Nota>
 					)
 				if (estado.credito === 'FALHOU')
@@ -236,7 +239,9 @@ export function NovoCliente(props: NovoClienteProps) {
 					)
 				return (
 					<Nota tom="green" icone={CircleCheckBig}>
-						Cliente criado e já na sua carteira. O cadastro foi registrado na auditoria com o seu nome.
+						{props.doDono
+							? 'Cliente criado e já na carteira do corretor com menos clientes. O cadastro foi registrado na auditoria com o seu nome.'
+							: 'Cliente criado e já na sua carteira. O cadastro foi registrado na auditoria com o seu nome.'}
 					</Nota>
 				)
 			case 'criando':
@@ -248,7 +253,9 @@ export function NovoCliente(props: NovoClienteProps) {
 			default:
 				return (
 					<Nota icone={ShieldCheck}>
-						O cadastro e o consentimento entram na auditoria com o seu nome. O cliente nasce na sua carteira.
+						{props.doDono
+							? 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente vai para um corretor.'
+							: 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente nasce na sua carteira.'}
 					</Nota>
 				)
 		}
@@ -382,16 +389,28 @@ export function NovoCliente(props: NovoClienteProps) {
 							detalhe: 'Se já existir, abre o cliente em vez de criar outro',
 							selo: ['info-neutro', 'Automático'],
 						},
-						{
-							titulo: 'Entra na sua carteira',
-							detalhe: 'Sem escolher responsável — quem cadastra fica com o cliente',
-							selo: ['info-neutro', 'Automático'],
-						},
-						{
-							titulo: 'Oferece abrir um lead',
-							detalhe: 'Para acompanhar o cliente no funil comercial',
-							selo: ['neutro', 'Opcional'],
-						},
+						// O cliente do Dono vai ao corretor com menos clientes (`CadastrarCliente`), e o
+						// `AbrirLead` é só do corretor: o Dono não lê a promessa de carteira nem de lead.
+						...(props.doDono
+							? [
+									{
+										titulo: 'Vai para um corretor',
+										detalhe: 'O de menos clientes em atendimento fica com o cliente',
+										selo: ['info-neutro', 'Automático'],
+									} satisfies Passo,
+								]
+							: [
+									{
+										titulo: 'Entra na sua carteira',
+										detalhe: 'Sem escolher responsável — quem cadastra fica com o cliente',
+										selo: ['info-neutro', 'Automático'],
+									} satisfies Passo,
+									{
+										titulo: 'Oferece abrir um lead',
+										detalhe: 'Para acompanhar o cliente no funil comercial',
+										selo: ['neutro', 'Opcional'],
+									} satisfies Passo,
+								]),
 					] satisfies Passo[],
 					botoes: [
 						{ rotulo: 'Criar cliente', icone: UserPlus, aoClicar: props.aoCriar },
