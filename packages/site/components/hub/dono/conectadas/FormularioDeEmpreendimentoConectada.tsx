@@ -14,7 +14,9 @@ import {
 	galeriaDoEmpreendimento,
 	type ImagemDaGaleria,
 	mascararCep,
+	mensagemDoEnvioDaImagem,
 	type RespostaDoViaCep,
+	TETO_DA_IMAGEM_BYTES,
 	TIPOS_DE_IMAGEM,
 	type ValoresDoEmpreendimento,
 	validarEmpreendimento,
@@ -117,25 +119,25 @@ function Formulario({
 	const escolherImagens = async (arquivos: File[]) => {
 		setErro(undefined)
 		const aceitos = arquivos.filter(a => (TIPOS_DE_IMAGEM as readonly string[]).includes(a.type))
+		const falhas: string[] = []
 		if (aceitos.length < arquivos.length)
-			setErro('A galeria aceita só PNG ou JPG. As outras imagens ficaram de fora.')
+			falhas.push('A galeria aceita só PNG ou JPG. As outras imagens ficaram de fora.')
 		setEnviando(n => n + aceitos.length)
 		const enviadas = await Promise.all(
 			aceitos.map(async arquivo => {
 				try {
+					if (arquivo.size > TETO_DA_IMAGEM_BYTES) throw 'acima-do-teto'
 					return await enviarImagem(arquivo)
 				} catch (e) {
-					setErro(
-						e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE'
-							? `${arquivo.name} passa do limite de ${e.detalhes.limiteMb ?? '?'} MB por arquivo.`
-							: `Não deu para enviar ${arquivo.name}. Tente de novo.`,
-					)
+					falhas.push(mensagemDoEnvioDaImagem(arquivo.name, e))
 					return null
 				} finally {
 					setEnviando(n => n - 1)
 				}
 			}),
 		)
+		// Todas as falhas juntas: uma por vez, a última apagava as outras.
+		setErro(falhas.length ? falhas.join(' ') : undefined)
 		// Na ordem em que foram escolhidas, não na em que o envio terminou: a primeira é a capa.
 		setGaleria(g => [...g, ...enviadas.filter((i): i is ImagemDaGaleria => i !== null)])
 	}

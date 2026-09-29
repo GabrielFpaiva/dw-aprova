@@ -1,3 +1,4 @@
+import { ErroDaApi } from './api'
 import { somenteDigitos } from './cadastroDeCliente'
 import { decimalDigitado } from './formatar'
 
@@ -173,6 +174,26 @@ export function enderecoDoViaCep(r: RespostaDoViaCep): Partial<ValoresDoEmpreend
 
 /** Tipos que o bucket aceita para a galeria (o `IniciarEnvioDaGaleria` recusa o resto). */
 export const TIPOS_DE_IMAGEM = ['image/png', 'image/jpeg'] as const
+
+/**
+ * O teto técnico de arquivo (`TETO_DE_ARQUIVO_MB`, na API): acima dele o zod recusa com
+ * `ENTRADA_INVALIDA`, antes de o usecase olhar o limite da G05. A tela confere antes de pedir.
+ */
+export const TETO_DA_IMAGEM_MB = 50
+export const TETO_DA_IMAGEM_BYTES = TETO_DA_IMAGEM_MB * 1024 * 1024
+
+/**
+ * A frase de uma imagem que não entrou na galeria. `'acima-do-teto'` é a recusa da própria tela,
+ * antes de chamar a API. A tela junta as frases de todas as que falharam (anexo B, P2 do N6: a
+ * última falha apagava as outras, e a foto grande demais caía em "Tente de novo").
+ */
+export function mensagemDoEnvioDaImagem(nome: string, erro: unknown): string {
+	if (erro instanceof ErroDaApi && erro.codigo === 'ARQUIVO_ACIMA_DO_LIMITE')
+		return `${nome} passa do limite de ${erro.detalhes.limiteMb ?? '?'} MB por arquivo.`
+	if (erro === 'acima-do-teto' || (erro instanceof ErroDaApi && erro.codigo === 'ENTRADA_INVALIDA'))
+		return `${nome} passa do limite de ${TETO_DA_IMAGEM_MB} MB por arquivo.`
+	return `Não deu para enviar ${nome}. Tente de novo.`
+}
 
 // ─── Unidade ───────────────────────────────────────────────────────────────────
 
