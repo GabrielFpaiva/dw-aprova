@@ -115,6 +115,7 @@ describe('cadastro do estoque · unidade', () => {
 	it('valor vira a string de duas casas que a API aceita', () => {
 		expect(valorDigitado('R$ 342.000')).toBe('342000.00')
 		expect(valorDigitado('342.000,5')).toBe('342000.50')
+		expect(valorDigitado('342000.50')).toBe('342000.50') // anexo B, item 40
 		expect(valorDigitado('12345678901')).toBeNull() // 11 dígitos inteiros: a regex da API recusa
 		expect(valorDigitado('trezentos mil')).toBeNull()
 		expect(valorDigitado('1,234')).toBeNull()
