@@ -1,9 +1,11 @@
-import { BadgeCheck, Building2, CircleCheck, Handshake, Lock } from 'lucide-react'
+import { BadgeCheck, Building2, CircleCheck, Funnel, Handshake, Lock } from 'lucide-react'
 import Link from 'next/link'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaComAcao } from '../LinhaComAcao'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -14,6 +16,12 @@ const SITUACAO: Record<SituacaoEmpreendimento, { rotulo: string; tom: TomSelo }>
 	PUBLICADO: { rotulo: 'Publicado', tom: 'green' },
 	PRE_LANCAMENTO: { rotulo: 'Pré-lançamento', tom: 'info' },
 }
+
+/** O seletor "Todas as situações" (task 20): a de publicação, a mesma coluna SITUAÇÃO da tabela. */
+const SITUACOES = comTodos(
+	'Todas as situações',
+	(Object.keys(SITUACAO) as SituacaoEmpreendimento[]).map(id => ({ id, rotulo: SITUACAO[id].rotulo })),
+)
 
 /**
  * "Ver unidades" e "Gerenciar" levam à lista de todas as unidades, sem empreendimento fixo: a
@@ -52,6 +60,9 @@ export interface UnidadeBloqueada {
 
 export interface ImoveisProps {
 	iniciais: string
+	/** A situação escolhida no seletor; null é todas. Recorta só a tabela de empreendimentos. */
+	situacao?: SituacaoEmpreendimento | null
+	aoFiltrarSituacao?: (situacao: SituacaoEmpreendimento | null) => void
 	disponiveis: { valor: number; detalhe: string }
 	emNegociacao: { valor: number; detalhe: string }
 	vendidasNoMes: { valor: number; detalhe: string }
@@ -80,7 +91,15 @@ export function Imoveis(props: ImoveisProps) {
 			<Cabecalho
 				titulo="Imóveis"
 				subtitulo={`${props.empreendimentos.length} empreendimentos · ${total} unidades · estoque individual por unidade`}
-			/>
+			>
+				<Seletor
+					icone={Funnel}
+					nome="Filtrar por situação"
+					rotulo={rotuloDoFiltro(SITUACOES, props.situacao ?? null, 'Todas as situações')}
+					opcoes={SITUACOES}
+					aoEscolher={id => props.aoFiltrarSituacao?.((id || null) as SituacaoEmpreendimento | null)}
+				/>
+			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="UNIDADES DISPONÍVEIS"
@@ -108,7 +127,11 @@ export function Imoveis(props: ImoveisProps) {
 			>
 				<Tabela
 					respiro={12}
-					vazio={'Nenhum empreendimento cadastrado ainda.'}
+					vazio={
+						props.situacao
+							? `Nenhum empreendimento em "${SITUACAO[props.situacao].rotulo}".`
+							: 'Nenhum empreendimento cadastrado ainda.'
+					}
 					colunas={[
 						{ rotulo: 'EMPREENDIMENTO', destaque: true },
 						{ rotulo: 'UNIDADES', largura: 90, alinhar: 'right' },

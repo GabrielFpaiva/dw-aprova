@@ -5,12 +5,14 @@ import { useRef } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { Imoveis } from '../Imoveis'
+import { Imoveis, type SituacaoEmpreendimento } from '../Imoveis'
 
 /** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
 interface EstoqueLido {
@@ -37,9 +39,16 @@ interface EstoqueLido {
 	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
 }
 
+const SITUACOES: readonly SituacaoEmpreendimento[] = ['PUBLICADO', 'PRE_LANCAMENTO']
+
 /** A09 ligada à API. */
 export function ImoveisConectada({ iniciais }: { iniciais: string }) {
-	const leitura = useLeitura<EstoqueLido>('/hub/admin/imoveis')
+	/** A situação mora na URL (`?situacao=`, task 20) e vai à API, que recorta a tabela. */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const situacao = lerFiltro(consulta, 'situacao', SITUACOES)
+	const leitura = useLeitura<EstoqueLido>(caminhoComFiltros('/hub/admin/imoveis', { situacao }), {
+		manterAoTrocar: true,
+	})
 	const andamento = useAcao()
 	const capasNaTela = useRef<ReadonlyMap<string, CapaNaTela>>(new Map())
 	const navbar = {
@@ -78,6 +87,8 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 		<>
 			<Imoveis
 				iniciais={iniciais}
+				situacao={situacao}
+				aoFiltrarSituacao={nova => trocar({ situacao: nova })}
 				liberando={andamento.ocupada}
 				disponiveis={{ valor: i.disponiveis, detalhe: `${porcentagem}% do estoque` }}
 				emNegociacao={{
