@@ -1,0 +1,252 @@
+import { expect, type Page, test } from '@playwright/test'
+
+/**
+ * Celular e telas estreitas (supertask de 29/09, frente N2; anexo B, itens 10 a 14).
+ *
+ * Roda sobre o Storybook estático (`playwright.celular.config.ts`): cada tela do percurso da
+ * reunião, em todas as stories que ela tem, a 390 px (celular) e a 768 px (tablet em pé).
+ * As stories são lidas do `index.json` do build, então uma story nova de uma dessas telas entra
+ * no teste sem mexer aqui.
+ */
+
+/** As telas do percurso da reunião (seção 1 da spec), pelo código do título da story. */
+const TELAS = ['B01', 'B04', 'B16', 'B08', 'B09', 'B07', 'B10', 'B14', 'C01', 'C02', 'C03', 'C04', 'C05']
+
+/** Diálogos do percurso, mais o B05 (reagendar), que o anexo B cita a 390×667. */
+const TELAS_COM_DIALOGO = [...TELAS, 'B05']
+
+const LARGURAS = [390, 768]
+
+interface Entrada {
+	id: string
+	title: string
+	type: string
+}
+
+async function storiesDe(page: Page, codigos: string[]): Promise<Entrada[]> {
+	const resposta = await page.request.get('/index.json')
+	const { entries } = (await resposta.json()) as { entries: Record<string, Entrada> }
+	return Object.values(entries).filter(
+		e =>
+			e.type === 'story' &&
+			codigos.some(codigo => new RegExp(`^${codigo}[ –]`).test(e.title.split('/').at(-1) ?? '')),
+	)
+}
+
+async function abrir(page: Page, id: string) {
+	await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`, { waitUntil: 'networkidle' })
+	await page.evaluate(() => document.fonts.ready)
+	await expect(page.locator('#storybook-root > *').first()).toBeAttached()
+}
+
+async function medir(page: Page, codigo: string, largura: number) {
+	await page.setViewportSize({ width: largura, height: 800 })
+	const stories = await storiesDe(page, [codigo])
+	expect(stories.length, `nenhuma story com o código ${codigo}`).toBeGreaterThan(0)
+
+	const falhas: string[] = []
+	for (const story of stories) {
+		await abrir(page, story.id)
+		const medida = await page.evaluate(() => ({
+			rolagem: document.documentElement.scrollWidth,
+			janela: window.innerWidth,
+			// a coluna principal de um detalhe ia a 0 px (item 10)
+			colunasEstreitas: [...document.querySelectorAll('.dwhub-coluna')].filter(
+				coluna => coluna.getBoundingClientRect().width < 200,
+			).length,
+		}))
+		if (medida.rolagem > medida.janela)
+			falhas.push(`${story.id}: scrollWidth ${medida.rolagem} > ${medida.janela}`)
+		if (medida.colunasEstreitas > 0)
+			falhas.push(`${story.id}: ${medida.colunasEstreitas} coluna(s) com menos de 200 px`)
+	}
+	expect(falhas).toEqual([])
+}
+
+for (const codigo of TELAS) {
+	for (const largura of LARGURAS) {
+		test(`${codigo} a ${largura} px não rola de lado e nenhuma coluna some`, async ({ page }) => {
+			await medir(page, codigo, largura)
+		})
+	}
+}
+
+/**
+ * Abas com busca ao lado vazavam no desktop estreito (item 69): A07 a 1280 px, B02 e D04 a 1024.
+ * A A07 a 1024 fica de fora: a navbar do administrador, com cinco áreas e a ação, não cabe ali.
+ */
+for (const [codigo, largura] of [
+	['A07', 1280],
+	['B02', 1024],
+	['D04', 1024],
+] as const) {
+	test(`${codigo} a ${largura} px: abas e busca não vazam`, async ({ page }) => {
+		await medir(page, codigo, largura)
+	})
+}
+
+/** Telas em que o teste exige ao menos um diálogo: o B05 reagendando e os diálogos da B08. */
+const DIALOGO_OBRIGATORIO = new Set(['B05', 'B08'])
+
+for (const codigo of TELAS_COM_DIALOGO) {
+	test(`${codigo}: o diálogo a 390×667 mostra o rodapé com os botões`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 667 })
+		const falhas: string[] = []
+		let dialogos = 0
+		for (const story of await storiesDe(page, [codigo])) {
+			await abrir(page, story.id)
+			const rodape = page.locator('[role="dialog"] .dwhub-dialogo-rodape')
+			if ((await rodape.count()) === 0) continue
+			dialogos++
+			const caixa = await rodape.boundingBox()
+			if (!caixa || caixa.y < 0 || caixa.y + caixa.height > 667)
+				falhas.push(`${story.id}: rodapé fora da janela (${JSON.stringify(caixa)})`)
+			for (const botao of await rodape.locator('button').all()) {
+				const b = await botao.boundingBox()
+				if (!b || b.x < 0 || b.x + b.width > 390) falhas.push(`${story.id}: botão do rodapé cortado`)
+			}
+		}
+		if (DIALOGO_OBRIGATORIO.has(codigo)) expect(dialogos).toBeGreaterThan(0)
+		expect(falhas).toEqual([])
+	})
+}
+
+test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	// a B04 tem ação na navbar ("Novo cliente"); a B01 perdeu a dela com a A6
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
+	await expect(navbar.getByRole('button', { name: 'Novo cliente' })).toBeHidden()
+
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')
+	for (const alvo of [
+		navbar.getByRole('link', { name: 'Leads' }),
+		navbar.getByRole('button', { name: 'Novo cliente' }),
+	]) {
+		await expect(alvo).toBeInViewport()
+	}
+
+	await navbar.getByRole('button', { name: 'Perfil' }).click()
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeInViewport()
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+	// o primeiro Esc fecha só o menu do perfil; o segundo, a gaveta
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Perfil' })).toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+})
+
+/**
+ * O Esc fecha a gaveta, e o que tinha o foco some com ela: sem devolver o foco ao botão, quem usa
+ * teclado ou leitor de tela cai no `body` e o próximo Tab continua do meio da página.
+ */
+test('a 390 px o Esc na gaveta devolve o foco ao botão do menu', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [b01] = await storiesDe(page, ['B01'])
+	await abrir(page, (b01 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await navbar.getByRole('link', { name: 'Leads' }).focus()
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
+})
+
+test('acima de 900 px a navbar é a do pen, sem o botão da gaveta', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	const [b01] = await storiesDe(page, ['B01'])
+	await abrir(page, (b01 as Entrada).id)
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeHidden()
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeVisible()
+	await expect(navbar).toHaveCSS('height', '68px')
+})
+
+/**
+ * Área de toque de 44 px (item 66): os links de ação em texto ("Abrir", "Ver histórico") tinham 22 px
+ * de altura, e os botões de zoom e girar do visualizador, 17. Num aparelho de toque a área cresce
+ * por um `::before` transparente; o desenho não muda.
+ */
+test.describe('no toque', () => {
+	test.use({ hasTouch: true })
+
+	const ALVOS =
+		'a.dwhub-link, button.dwhub-link, a.dwhub-painel-acao, button.dwhub-painel-acao, .dwhub-visualizador-icone, .dwhub-dialogo-fechar'
+
+	for (const codigo of ['B09', 'C03', 'B04', 'B16', 'C01', 'C02']) {
+		test(`${codigo}: os links e os ícones de ação têm 44 px de toque`, async ({ page }) => {
+			await page.setViewportSize({ width: 390, height: 800 })
+			const falhas: string[] = []
+			let medidos = 0
+			for (const story of await storiesDe(page, [codigo])) {
+				await abrir(page, story.id)
+				const pequenos = await page.evaluate(seletor => {
+					const px = (valor: string) => Number.parseFloat(valor) || 0
+					return [...document.querySelectorAll<HTMLElement>(seletor)]
+						.filter(el => el.getClientRects().length > 0)
+						.map(el => {
+							const caixa = el.getBoundingClientRect()
+							const antes = getComputedStyle(el, '::before')
+							return {
+								rotulo: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30),
+								largura: Math.max(caixa.width, px(antes.width)),
+								altura: Math.max(caixa.height, px(antes.height)),
+							}
+						})
+				}, ALVOS)
+				medidos += pequenos.length
+				// a área maior não pode empurrar a página para o lado
+				const rolagem = await page.evaluate(() => document.documentElement.scrollWidth)
+				if (rolagem > 390) falhas.push(`${story.id}: scrollWidth ${rolagem} > 390`)
+				for (const alvo of pequenos)
+					if (alvo.largura < 44 || alvo.altura < 44)
+						falhas.push(
+							`${story.id}: "${alvo.rotulo}" ${Math.round(alvo.largura)}×${Math.round(alvo.altura)}`,
+						)
+			}
+			// os links de linha da B09 e os ícones do visualizador da C03 são os que o item cita
+			if (codigo === 'B09' || codigo === 'C03') expect(medidos).toBeGreaterThan(0)
+			expect(falhas).toEqual([])
+		})
+	}
+})
+
+/**
+ * O PDF no celular (item 65): o `iframe` com o leitor do navegador não aparece no Chrome do Android e
+ * mostra só a primeira página no iOS. Abaixo de 900 px, o visualizador oferece abrir o arquivo em
+ * outra aba, no leitor do próprio aparelho.
+ */
+test('o PDF abre em outra aba no celular e no iframe no desktop', async ({ page }) => {
+	const [pdf] = (await storiesDe(page, ['B09'])).filter(s => s.id.endsWith('--com-pdf'))
+	const link = page.getByRole('link', { name: 'Abrir o PDF em outra aba' })
+	const leitor = page.locator('iframe.dwhub-visualizador-pdf')
+
+	await page.setViewportSize({ width: 390, height: 667 })
+	await abrir(page, (pdf as Entrada).id)
+	await expect(link).toBeVisible()
+	await expect(link).toHaveAttribute('target', '_blank')
+	await expect(link).toHaveAttribute('href', /^data:application\/pdf/)
+	await expect(leitor).toBeHidden()
+
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await expect(leitor).toBeVisible()
+	await expect(link).toBeHidden()
+})
+
+/** Com o diálogo aberto, a tela de trás não rola junto (P2 da frente N2 no anexo B). */
+test('a página atrás do diálogo não rola', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [reagendando] = (await storiesDe(page, ['B05'])).filter(s => s.id.endsWith('--reagendando'))
+	await abrir(page, (reagendando as Entrada).id)
+	await expect(page.getByRole('dialog')).toBeVisible()
+	await page.mouse.move(195, 20)
+	await page.mouse.wheel(0, 600)
+	await page.waitForTimeout(300)
+	expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})

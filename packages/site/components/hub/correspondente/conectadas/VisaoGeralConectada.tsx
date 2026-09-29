@@ -7,6 +7,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
 import { VisaoGeral } from '../VisaoGeral'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
+import { useNovaSimulacao } from './useNovaSimulacao'
 
 /** O que `GET /hub/correspondente/visao-geral` devolve (VisaoGeralCorrespondenteOutputSchema, na API). */
 interface VisaoGeralLida {
@@ -54,6 +55,7 @@ function destino(id: string, acao: AcaoNaFila): string {
 /** C01 ligada à API. */
 export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
 	const leitura = useLeitura<VisaoGeralLida>('/hub/correspondente/visao-geral')
+	const novaSimulacao = useNovaSimulacao()
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
@@ -67,36 +69,40 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 	const agora = new Date()
 	const maisAntigo = i.emAnalise.maisAntigoDesdeEm
 	return (
-		<VisaoGeral
-			iniciais={iniciais}
-			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
-			perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
-			saudacao={saudacao(nome, agora)}
-			total={total}
-			esperamVoce={{
-				valor: i.esperamVoce.simular + i.esperamVoce.enviar,
-				detalhe: `${plural(i.esperamVoce.simular, 'simulação', 'simulações')}, ${plural(i.esperamVoce.enviar, 'envio', 'envios')}`,
-			}}
-			emAnalise={{
-				valor: i.emAnalise.total,
-				detalhe: maisAntigo
-					? `mais antigo: ${plural(Math.floor((agora.getTime() - maisAntigo.getTime()) / DIA), 'dia', 'dias')}`
-					: 'nenhum em análise',
-			}}
-			pendencias={{
-				valor: i.pendencias.total,
-				detalhe: `${i.pendencias.paradasHaMaisDe3Dias} há mais de 3 dias`,
-			}}
-			processos={processos.map(p => ({
-				id: p.id,
-				cliente: p.cliente,
-				unidade: p.unidade,
-				protocolo: p.protocolo,
-				paradoHa: duracaoDesde(p.paradoDesdeEm, agora),
-				situacao: p.situacao,
-				acao: p.acao,
-				href: destino(p.id, p.acao),
-			}))}
-		/>
+		<>
+			<VisaoGeral
+				iniciais={iniciais}
+				aoNovaSimulacao={novaSimulacao.abrir}
+				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
+				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
+				saudacao={saudacao(nome, agora)}
+				total={total}
+				esperamVoce={{
+					valor: i.esperamVoce.simular + i.esperamVoce.enviar,
+					detalhe: `${plural(i.esperamVoce.simular, 'simulação', 'simulações')}, ${plural(i.esperamVoce.enviar, 'envio', 'envios')}`,
+				}}
+				emAnalise={{
+					valor: i.emAnalise.total,
+					detalhe: maisAntigo
+						? `mais antigo: ${plural(Math.floor((agora.getTime() - maisAntigo.getTime()) / DIA), 'dia', 'dias')}`
+						: 'nenhum em análise',
+				}}
+				pendencias={{
+					valor: i.pendencias.total,
+					detalhe: `${i.pendencias.paradasHaMaisDe3Dias} há mais de 3 dias`,
+				}}
+				processos={processos.map(p => ({
+					id: p.id,
+					cliente: p.cliente,
+					unidade: p.unidade,
+					protocolo: p.protocolo,
+					paradoHa: duracaoDesde(p.paradoDesdeEm, agora),
+					situacao: p.situacao,
+					acao: p.acao,
+					href: destino(p.id, p.acao),
+				}))}
+			/>
+			{novaSimulacao.dialogo}
+		</>
 	)
 }

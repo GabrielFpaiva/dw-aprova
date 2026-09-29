@@ -290,9 +290,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				etapa: string
 				unidade_id: string | null
 				corretor_id: string | null
+				credito_pendente: boolean
 			}>(sql`
 				${CARTEIRA}
-				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id from carteira
+				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
+					exists (
+						select 1 from jornada j
+						where j.cliente_id = carteira.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+					) as credito_pendente
+				from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}
 			`)
 		).rows
@@ -504,6 +510,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				telefoneCompleto: base.telefone,
 				desdeEm: new Date(base.created_at),
 				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
+				creditoPendente: base.credito_pendente,
 			},
 			contagem: contagem as DetalheDoClienteLido['contagem'],
 			jornada,
@@ -905,8 +912,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.leadsDoCorretor(corretorId, estado)
 	}
 
-	async carteiraDoCorretor(corretorId: string, aba?: AbaDaCarteiraDoCorretor) {
-		return doCorretor.carteiraDoCorretor(corretorId, aba)
+	async carteiraDoCorretor(corretorId: string, aba?: AbaDaCarteiraDoCorretor, busca?: string) {
+		return doCorretor.carteiraDoCorretor(corretorId, aba, busca)
 	}
 
 	async interessesDoCorretor(corretorId: string, encerrados?: boolean) {

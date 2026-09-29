@@ -1,10 +1,8 @@
-import { Calendar, Handshake, TriangleAlert, UserPlus, Users } from 'lucide-react'
-import { pendente } from '@/lib/hub/pendencias'
+import { Handshake, TriangleAlert, Users } from 'lucide-react'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaDeLista } from '../LinhaDeLista'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import type { TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
@@ -26,7 +24,6 @@ export interface VisaoGeralCorretorProps {
 	iniciais: string
 	/** "Bom dia, Marina" */
 	saudacao: string
-	periodo: string
 	clientes: { valor: number; detalhe: string }
 	negociacoes: { valor: number; detalhe: string }
 	precisaDeVoce: { valor: number; detalhe: string }
@@ -41,8 +38,6 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				temNotificacao: true,
-				acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: pendente('cadastrar-lead') },
 			}}
 		>
 			<Cabecalho
@@ -52,9 +47,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 						? '1 item precisa de você hoje'
 						: `${props.precisaDeVoce.valor} itens precisam de você hoje`
 				}
-			>
-				<Seletor icone={Calendar} rotulo={props.periodo} aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="SEUS CLIENTES"
@@ -81,6 +74,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				acao={{ rotulo: 'Ver tudo', href: '/dwhub/clientes' }}
 			>
 				<div className="dwhub-lista">
+					{props.fila.length === 0 ? <p className="dwhub-vazio">Ninguém na sua fila agora.</p> : null}
 					{props.fila.map(item => (
 						<LinhaDeLista
 							key={item.id}

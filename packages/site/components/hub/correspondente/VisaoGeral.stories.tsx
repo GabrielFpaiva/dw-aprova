@@ -12,6 +12,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 	parameters: { fidelity: { pen: 'P4p8F', kind: 'screens' } },
 	args: {
 		iniciais: 'RC',
+		aoNovaSimulacao: () => {},
 		saudacao: 'Bom dia, Rodrigo',
 		total: 23,
 		esperamVoce: { valor: 9, detalhe: '5 simulações, 4 envios' },
@@ -73,5 +74,17 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				acao: 'ABRIR',
 			},
 		],
+	},
+}
+
+/** Nada esperando o correspondente: a fila diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
+export const FilaVazia: StoryObj<typeof VisaoGeral> = {
+	args: {
+		...Padrao.args,
+		total: 0,
+		esperamVoce: { valor: 0, detalhe: 'nada agora' },
+		emAnalise: { valor: 0, detalhe: 'nenhum processo' },
+		pendencias: { valor: 0, detalhe: 'nenhuma' },
+		processos: [],
 	},
 }

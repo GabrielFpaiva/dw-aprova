@@ -1,13 +1,11 @@
-import { Funnel, UserPlus } from 'lucide-react'
+import { UserPlus } from 'lucide-react'
 import Link from 'next/link'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -80,16 +78,13 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente },
 			}}
 		>
 			<Cabecalho
 				titulo="Meus clientes"
 				subtitulo={`${props.contagem.TODOS} ${props.contagem.TODOS === 1 ? 'cliente' : 'clientes'} na sua carteira`}
-			>
-				<Seletor icone={Funnel} rotulo="Todas as etapas" aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			/>
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeClientes)}
@@ -105,6 +100,13 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.busca
+							? 'Nenhum cliente com esse nome ou CPF.'
+							: props.abaAtiva === 'TODOS'
+								? 'Nenhum cliente na sua carteira ainda.'
+								: 'Nenhum cliente nesta etapa.'
+					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'CPF', largura: 140 },

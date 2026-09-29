@@ -72,7 +72,6 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 		<TelaHub
 			navbar={{
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: props.aoRegistrar },
 				menuDoPerfil: props.menuDoPerfil,
 			}}
@@ -119,6 +118,13 @@ export function PedidosDoTitular(props: PedidosDoTitularProps) {
 			<Painel titulo="Pedidos" subtitulo="Ordenados pelo prazo, o mais urgente primeiro">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.busca
+							? 'Nenhum pedido com esse nome.'
+							: props.abaAtiva === 'TODOS'
+								? 'Nenhum pedido do titular registrado.'
+								: 'Nenhum pedido nesta situação.'
+					}
 					colunas={[
 						{ rotulo: 'TITULAR', destaque: true },
 						{ rotulo: 'TIPO', largura: 210 },

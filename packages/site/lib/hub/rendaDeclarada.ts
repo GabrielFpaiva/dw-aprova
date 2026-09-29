@@ -50,5 +50,22 @@ export function corpoDaRenda(
 	const decimal = valorDigitado(valor)
 	const centavos = decimal === null ? 0 : Math.round(Number(decimal) * 100)
 	if (centavos <= 0) return { erro: 'Use reais com até dois centavos: 2.500 ou 2.500,50.' }
+	// A API guarda os centavos num inteiro de 32 bits: acima disso, a coluna estourava num 500.
+	if (centavos > MAIOR_VALOR_EM_CENTAVOS)
+		return { erro: 'Confira o valor: a renda mensal passa de R$ 21 milhões.' }
 	return { corpo: { tipo, valorMensalCentavos: centavos } }
+}
+
+/** O maior valor que a coluna `renda_valor_centavos` (inteiro de 32 bits) guarda. */
+const MAIOR_VALOR_EM_CENTAVOS = 2_147_483_647
+
+/**
+ * O que a renda muda na primeira leva (`exigencias`, na API): formal pede dois contracheques; informal
+ * não pede documento de renda nela, e o extrato vem na segunda. O painel dizia "Formal pede dois
+ * contracheques" para qualquer renda.
+ */
+export function textoDaPrimeiraLeva(tipo: TipoRenda): string {
+	return tipo === 'INFORMAL'
+		? 'Informal não pede contracheque na primeira leva; o extrato bancário vem na segunda.'
+		: 'Formal pede dois contracheques na primeira leva.'
 }

@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
+import {
+	corpoDoEnvio,
+	editarEnvio,
+	encerraOEnvio,
+	hojeDigitado,
+	mascararData,
+	mensagemDoErroDoProcesso,
+	PROTOCOLO_MAXIMO,
+} from './envioAoBanco'
+
+/** 29/09/2026, 8h30 em Fortaleza: de manhã, o meio-dia de hoje ainda é futuro. */
+const MANHA = new Date('2026-09-29T08:30:00-03:00')
+
+describe('corpoDoEnvio', () => {
+	it('envio de hoje vai com o instante do registro, não com o meio-dia (que de manhã é futuro)', () => {
+		expect(corpoDoEnvio('  2026-0841 ', '29/09/2026', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: MANHA.toISOString() },
+		})
+	})
+
+	it('envio de outro dia vai como o meio-dia de Fortaleza daquele dia', () => {
+		expect(corpoDoEnvio('2026-0841', '25/09/2026', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: '2026-09-25T15:00:00.000Z' },
+		})
+	})
+
+	it('à noite em Fortaleza (já amanhã em UTC), hoje ainda é hoje', () => {
+		const noite = new Date('2026-09-29T23:30:00-03:00')
+		expect(corpoDoEnvio('2026-0841', '29/09/2026', noite)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: noite.toISOString() },
+		})
+	})
+
+	it('sem protocolo, recusa no campo do protocolo', () => {
+		expect(corpoDoEnvio('   ', '29/09/2026', MANHA)).toEqual({
+			erro: 'Escreva o protocolo que o banco deu ao envio.',
+			campo: 'protocolo',
+		})
+	})
+
+	it('protocolo acima do que a API aceita (200, depois do trim) recusa antes de chamar', () => {
+		expect(PROTOCOLO_MAXIMO).toBe(200)
+		expect(corpoDoEnvio(` ${'1'.repeat(200)} `, '29/09/2026', MANHA)).toHaveProperty('corpo')
+		expect(corpoDoEnvio('1'.repeat(201), '29/09/2026', MANHA)).toEqual({
+			erro: 'O protocolo tem no máximo 200 caracteres.',
+			campo: 'protocolo',
+		})
+	})
+
+	it('data que não existe ou fora do formato recusa no campo da data', () => {
+		for (const texto of ['', '31/02/2026', '29/9/2026', 'ontem']) {
+			expect(corpoDoEnvio('2026-0841', texto, MANHA)).toEqual({
+				erro: 'Data inválida. Use dd/mm/aaaa.',
+				campo: 'data',
+			})
+		}
+	})
+
+	/**
+	 * Review da #129: `Date.UTC` remapeia os anos 0–99 para 1900–1999, e "29/09/0026" passava como
+	 * 29/09/1926, um dia no passado. Envio ao banco antes de 2000 é erro de digitação.
+	 */
+	it('ano antes de 2000 recusa no campo da data, em vez de virar 19xx', () => {
+		for (const texto of ['29/09/0026', '29/09/0099', '29/09/1999', '01/01/0000']) {
+			expect(corpoDoEnvio('2026-0841', texto, MANHA)).toEqual({
+				erro: 'Confira o ano: o envio ao banco não é de antes de 2000.',
+				campo: 'data',
+			})
+		}
+		expect(corpoDoEnvio('2026-0841', '01/01/2000', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: '2000-01-01T15:00:00.000Z' },
+		})
+	})
+
+	it('data no futuro recusa: o envio já aconteceu', () => {
+		expect(corpoDoEnvio('2026-0841', '30/09/2026', MANHA)).toEqual({
+			erro: 'A data do envio não pode ser depois de hoje.',
+			campo: 'data',
+		})
+	})
+})
+
+describe('hojeDigitado', () => {
+	it('é o dia civil de Fortaleza, mesmo quando em UTC já é amanhã', () => {
+		expect(hojeDigitado(new Date('2026-09-29T23:30:00-03:00'))).toBe('29/09/2026')
+	})
+})
+
+describe('mascararData', () => {
+	it('só dígitos, com as barras no lugar enquanto se digita', () => {
+		expect(mascararData('2')).toBe('2')
+		expect(mascararData('290')).toBe('29/0')
+		expect(mascararData('29092026')).toBe('29/09/2026')
+		expect(mascararData('29/09/2026')).toBe('29/09/2026')
+		expect(mascararData('29-09-2026 extra 1')).toBe('29/09/2026')
+		expect(mascararData('abc')).toBe('')
+	})
+})
+
+describe('mensagemDoErroDoProcesso', () => {
+	const GENERICA = 'Não foi possível registrar o envio. Tente de novo.'
+
+	it('protocolo repetido diz o que conferir', () => {
+		expect(mensagemDoErroDoProcesso(new ErroDaApi(409, 'PROTOCOLO_JA_USADO'), GENERICA)).toBe(
+			'Esse protocolo já está registrado em outro processo. Confira o número que o banco deu.',
+		)
+	})
+
+	it('processo que mudou de etapa, correção em aberto e negociação encerrada têm texto próprio', () => {
+		const textos = [
+			'TRANSICAO_DE_PROCESSO_INVALIDA',
+			'CORRECAO_EM_ABERTO',
+			'NEGOCIACAO_ENCERRADA',
+			'PROCESSO_NAO_ENCONTRADO',
+			'ENTRADA_INVALIDA',
+		].map(codigo => mensagemDoErroDoProcesso(new ErroDaApi(409, codigo), GENERICA))
+		for (const texto of textos) expect(texto).not.toBe(GENERICA)
+		expect(new Set(textos).size).toBe(textos.length)
+	})
+
+	it('erro sem código conhecido, ou que nem veio da API, fica com a genérica de quem chamou', () => {
+		expect(mensagemDoErroDoProcesso(new ErroDaApi(500, 'ERRO_INESPERADO'), GENERICA)).toBe(GENERICA)
+		expect(mensagemDoErroDoProcesso(new TypeError('Failed to fetch'), GENERICA)).toBe(GENERICA)
+	})
+
+	it('nenhum texto fala em Caixa', () => {
+		const codigos = [
+			'PROTOCOLO_JA_USADO',
+			'TRANSICAO_DE_PROCESSO_INVALIDA',
+			'CORRECAO_EM_ABERTO',
+			'NEGOCIACAO_ENCERRADA',
+			'PROCESSO_NAO_ENCONTRADO',
+			'ENTRADA_INVALIDA',
+		]
+		for (const codigo of codigos)
+			expect(mensagemDoErroDoProcesso(new ErroDaApi(409, codigo), GENERICA)).not.toMatch(/caixa/i)
+	})
+})
+
+describe('editarEnvio', () => {
+	const comErroNa = (campo: 'protocolo' | 'data') => ({
+		protocolo: '',
+		data: '01/01/2099',
+		erroNoCampo: { campo, texto: 'o erro' },
+	})
+
+	it('mexer no campo do erro limpa o erro', () => {
+		expect(editarEnvio(comErroNa('protocolo'), 'protocolo', '2026-0841').erroNoCampo).toBeUndefined()
+		expect(editarEnvio(comErroNa('data'), 'data', '25/09/2026').erroNoCampo).toBeUndefined()
+	})
+
+	/** Review da #129: toda edição limpava o erro, mesmo o do outro campo, que continuava errado. */
+	it('mexer no outro campo mantém o erro onde ele está', () => {
+		expect(editarEnvio(comErroNa('data'), 'protocolo', '2026-0841')).toEqual({
+			protocolo: '2026-0841',
+			data: '01/01/2099',
+			erroNoCampo: { campo: 'data', texto: 'o erro' },
+		})
+		expect(editarEnvio(comErroNa('protocolo'), 'data', '25/09/2026').erroNoCampo).toEqual({
+			campo: 'protocolo',
+			texto: 'o erro',
+		})
+	})
+})
+
+describe('encerraOEnvio', () => {
+	/**
+	 * Review da #129: nesses dois a ação continua na leitura (ou o SWR guarda a antiga), e o diálogo
+	 * ficava aberto com um botão que só repetia a falha.
+	 */
+	it('negociação encerrada e processo que não é mais seu fecham o diálogo', () => {
+		expect(encerraOEnvio(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(true)
+		expect(encerraOEnvio(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(true)
+	})
+
+	it('o que se corrige no diálogo, ou tenta de novo, não fecha', () => {
+		for (const codigo of [
+			'PROTOCOLO_JA_USADO',
+			'TRANSICAO_DE_PROCESSO_INVALIDA',
+			'ENTRADA_INVALIDA',
+			'ERRO_INESPERADO',
+		])
+			expect(encerraOEnvio(new ErroDaApi(409, codigo))).toBe(false)
+		expect(encerraOEnvio(new TypeError('Failed to fetch'))).toBe(false)
+	})
+})

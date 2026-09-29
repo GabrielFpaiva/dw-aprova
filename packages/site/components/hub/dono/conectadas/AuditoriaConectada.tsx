@@ -24,6 +24,12 @@ interface TrilhaLida {
 	}[]
 }
 
+/**
+ * A leitura não manda `de`/`ate`, e a API corta nos últimos 7 dias (`TrilhaDeAuditoria`, `SEMANA_MS`).
+ * Mudou lá? Muda aqui.
+ */
+const PERIODO = 'Últimos 7 dias'
+
 /** A12 ligada à API. Os filtros do pen ainda não têm estado: a leitura abre na última semana. */
 export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<TrilhaLida>('/hub/admin/auditoria')
@@ -35,7 +41,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<Auditoria
 			iniciais={iniciais}
-			periodo="Últimos 7 dias"
+			periodo={PERIODO}
 			contagem={`${total} ${total === 1 ? 'evento' : 'eventos'} no período`}
 			aoVerDetalhe={pendente('detalhe-do-evento-de-auditoria')}
 			eventos={eventos.map(e => ({

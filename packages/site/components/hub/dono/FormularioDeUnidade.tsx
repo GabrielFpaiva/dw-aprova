@@ -161,7 +161,6 @@ export function FormularioDeUnidade(props: FormularioDeUnidadeProps) {
 			navbar={{
 				ativa: 'imoveis',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: props.aoNovaUnidade
 					? { rotulo: 'Nova unidade', icone: Plus, aoClicar: props.aoNovaUnidade }
 					: { rotulo: 'Nova unidade', icone: Plus, desabilitado: true, dica: 'Você já está no cadastro' },

@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
+import { LOGIN_COM_SESSAO_ENCERRADA, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 
 /**
@@ -62,15 +63,72 @@ export function detalhesDoErro(corpo: unknown): Readonly<Record<string, unknown>
 	return detalhes
 }
 
+/**
+ * Os códigos do que falhou depois de o usecase terminar — numa escrita, depois do commit
+ * (`ERROS_DEPOIS_DA_ACAO`, no `Router` da API). A tela não pode mandar repetir: a ação pode estar
+ * gravada.
+ */
+const DEPOIS_DA_ACAO = new Set(['SAIDA_INVALIDA', 'AUDITORIA_NAO_REGISTRADA'])
+
+export function aAcaoPodeTerAcontecido(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo !== null && DEPOIS_DA_ACAO.has(erro.codigo)
+}
+
+/**
+ * A resposta que diz que a sessão não vale mais. A API só responde 401 com `NAO_AUTENTICADO` (token
+ * vencido, revogado ou de conta desativada); 403 é papel sem permissão, e a sessão continua.
+ */
+export function encerraASessao(status: number): boolean {
+	return status === 401
+}
+
+let saindoPorSessaoPerdida = false
+
+/**
+ * A sessão caiu com a pessoa no Hub: sai e vai ao login (anexo B, item 44). Sem isto, cada leitura
+ * mostrava "Não foi possível carregar" com um "Tentar de novo" que dava 401 outra vez, sem fim.
+ * É o mesmo "Sair" do menu (`lib/auth/sair.ts`), que recarrega de propósito: o cache das leituras de
+ * quem saiu não fica para quem entra. Várias leituras falham juntas; sai uma vez só.
+ */
+function sairPorSessaoPerdida(): void {
+	if (saindoPorSessaoPerdida) return
+	saindoPorSessaoPerdida = true
+	void sair(LOGIN_COM_SESSAO_ENCERRADA)
+}
+
+async function tokenDaSessao(): Promise<string> {
+	const { data } = await obterClienteAuth().auth.getSession()
+	const token = data.session?.access_token
+	if (!token) {
+		sairPorSessaoPerdida()
+		throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	}
+	return token
+}
+
+/**
+ * O corpo de uma resposta, com as datas revividas. Erro que não é JSON — a página HTML do 502 do
+ * Render com a API subindo — vira corpo nulo: sem isto, o `JSON.parse` lançava um `SyntaxError` e o
+ * erro perdia o status, e a tela não sabia mais se era 5xx, 403 ou 401. Sucesso que não é JSON
+ * continua lançando: é a API respondendo o que não devia.
+ */
+export function lerCorpo(texto: string, ok: boolean): unknown {
+	if (!texto) return null
+	if (ok) return JSON.parse(texto, reviverDatas)
+	try {
+		return JSON.parse(texto, reviverDatas)
+	} catch {
+		return null
+	}
+}
+
 export async function chamarApi<T>(
 	caminho: string,
 	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
 ): Promise<T> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-	const { data } = await obterClienteAuth().auth.getSession()
-	const token = data.session?.access_token
-	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	const token = await tokenDaSessao()
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		method: init.metodo ?? 'GET',
@@ -80,10 +138,23 @@ export async function chamarApi<T>(
 		},
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 	})
-	const texto = await resposta.text()
-	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
-	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
-	if (invalidaOCache(init.metodo)) void mutate(releAposEscrita)
+	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
+	const corpo = lerCorpo(await resposta.text(), resposta.ok)
+	if (!resposta.ok) {
+		const erro = new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+		// a escrita pode estar gravada: as telas releem, para a pessoa conferir antes de repetir
+		if (invalidaOCache(init.metodo) && aAcaoPodeTerAcontecido(erro)) {
+			esquecerReleiturasSozinhas()
+			void mutate(releAposEscrita)
+		}
+		throw erro
+	}
+	if (invalidaOCache(init.metodo)) {
+		// a releitura que a escrita dispara é de alguém que clicou: acende a barra mesmo se uma
+		// releitura sozinha do caminho ainda está em curso
+		esquecerReleiturasSozinhas()
+		void mutate(releAposEscrita)
+	}
 	return corpo as T
 }
 
@@ -124,14 +195,13 @@ export function abrirArquivo(caminho: string): Promise<Blob> {
 async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-	const { data } = await obterClienteAuth().auth.getSession()
-	const token = data.session?.access_token
-	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	const token = await tokenDaSessao()
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		...init,
 		headers: { ...init.headers, Authorization: `Bearer ${token}` },
 	})
+	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	if (!resposta.ok) {
 		throw new ErroDaApi(resposta.status, codigoDoErro(await resposta.json().catch(() => null)))
 	}
@@ -210,6 +280,63 @@ export function deveRelerSozinha(
 const ultimaReleituraSozinha = new Map<string, number>()
 
 /**
+ * Os caminhos relendo sozinhos agora, cada um com a marca de quem começou. É do módulo, não da tela,
+ * pelo mesmo motivo do `ultimaReleituraSozinha`: a mesma leitura montada duas vezes (o próximo passo
+ * e o painel da negociação, na B16) relê uma vez só, e a tela que não disparou a releitura também vê
+ * o `isValidating` do SWR. Com a marca na tela, só quem disparou apagava a barra do topo; a outra
+ * acendia a cada 30 s e a cada foco (#127).
+ */
+const relendoSozinhos = new Map<string, symbol>()
+const ouvintesDaReleitura = new Set<() => void>()
+
+function avisarReleitura() {
+	for (const ouvir of ouvintesDaReleitura) ouvir()
+}
+
+/**
+ * Marca o caminho como relendo sozinho; a função devolvida desmarca, ao fim da releitura (com
+ * sucesso ou erro). Desmarca só a própria marca: se uma escrita já a esqueceu e outra releitura
+ * sozinha marcou o caminho, o fim da primeira não apaga a da segunda.
+ */
+export function comecarReleituraSozinha(caminho: string): () => void {
+	const marca = Symbol(caminho)
+	relendoSozinhos.set(caminho, marca)
+	avisarReleitura()
+	return () => {
+		if (relendoSozinhos.get(caminho) !== marca) return
+		relendoSozinhos.delete(caminho)
+		avisarReleitura()
+	}
+}
+
+/** Se o caminho está relendo sozinho agora, para qualquer tela que o leia. */
+export function estaRelendoSozinha(caminho: string | null): boolean {
+	return caminho !== null && relendoSozinhos.has(caminho)
+}
+
+/** Uma escrita relê tudo por causa de um clique: nenhuma releitura em curso é mais "sozinha". */
+export function esquecerReleiturasSozinhas(): void {
+	if (relendoSozinhos.size === 0) return
+	relendoSozinhos.clear()
+	avisarReleitura()
+}
+
+function assinarReleitura(ouvir: () => void) {
+	ouvintesDaReleitura.add(ouvir)
+	return () => {
+		ouvintesDaReleitura.delete(ouvir)
+	}
+}
+
+/**
+ * A barra do topo acende quando a tela relê com o dado anterior à vista: sem esqueleto, é ela quem
+ * avisa. A releitura sozinha não acende: ninguém clicou em nada, e a barra piscaria a cada 30 s.
+ */
+export function acendeABarra(leitura: { relendo: boolean; temDado: boolean; sozinha: boolean }): boolean {
+	return leitura.relendo && leitura.temDado && !leitura.sozinha
+}
+
+/**
  * O estado da leitura a partir do cache (SWR). Dado no cache aparece na hora, mesmo relendo por
  * trás, e continua na tela se a releitura falhar: depois de uma ação que deu certo, trocar a tela
  * pelo erro fazia a pessoa achar que a ação tinha falhado (auditoria de 29/09). Sem dado, o erro
@@ -267,12 +394,14 @@ export function useLeitura<T>(
 		shouldRetryOnError: false,
 		keepPreviousData: opcoes.manterAoTrocar ?? false,
 	})
-	const sozinha = useReleituraSozinha(caminho, { temDado: data !== undefined, relendo: isValidating }, reler)
-	/**
-	 * Relendo com o dado anterior à vista: sem esqueleto, quem avisa é a barra do topo. A releitura
-	 * sozinha não acende a barra: ninguém clicou em nada, e ela piscaria a cada 30 s.
-	 */
-	const recarregando = isValidating && data !== undefined && !sozinha.current
+	useReleituraSozinha(caminho, { temDado: data !== undefined, relendo: isValidating }, reler)
+	// a marca é do caminho, não desta tela: quem só monta a mesma leitura também não acende a barra
+	const sozinha = useSyncExternalStore(
+		assinarReleitura,
+		() => estaRelendoSozinha(caminho),
+		() => false,
+	)
+	const recarregando = acendeABarra({ relendo: isValidating, temDado: data !== undefined, sozinha })
 	useEffect(() => (recarregando ? comecarAtividade() : undefined), [recarregando])
 	/**
 	 * Relê o caminho; a promessa resolve quando o dado novo está no cache (ou a leitura falha). Quem
@@ -287,7 +416,8 @@ export function useLeitura<T>(
 
 /**
  * Relê sozinha a leitura viva (`releSozinha`): a cada `INTERVALO_DA_RELEITURA_MS` e ao voltar o foco
- * à aba. Devolve a marca de "relendo sozinha", para a barra do topo não acender.
+ * à aba. Marca o caminho como relendo sozinho (`comecarReleituraSozinha`) enquanto a releitura
+ * dura, para a barra do topo não acender em nenhuma tela que o leia.
  *
  * Não é o `refreshInterval` nem o `revalidateOnFocus` do SWR: os dois passam pela deduplicação, e
  * com a validade de 60 s do cache nenhuma releitura de 30 s sairia; baixar a validade faria voltar a
@@ -299,8 +429,7 @@ function useReleituraSozinha(
 	caminho: string | null,
 	tela: { temDado: boolean; relendo: boolean },
 	reler: () => Promise<unknown>,
-): { readonly current: boolean } {
-	const sozinha = useRef(false)
+): void {
 	const agora = useRef({ caminho, ...tela })
 	agora.current = { caminho, ...tela }
 	const viva = releSozinha(caminho)
@@ -317,12 +446,10 @@ function useReleituraSozinha(
 			})
 			if (!pode) return
 			ultimaReleituraSozinha.set(chave, Date.now())
-			sozinha.current = true
+			const terminar = comecarReleituraSozinha(chave)
 			void reler()
 				.catch(() => undefined)
-				.finally(() => {
-					sozinha.current = false
-				})
+				.finally(terminar)
 		}
 		const noIntervalo = setInterval(() => tentar('intervalo'), INTERVALO_DA_RELEITURA_MS)
 		const aoVoltar = () => tentar('foco')
@@ -337,5 +464,4 @@ function useReleituraSozinha(
 			document.removeEventListener('visibilitychange', aoMudarVisibilidade)
 		}
 	}, [viva, reler])
-	return sozinha
 }

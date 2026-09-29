@@ -40,6 +40,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o comentário dizia que o aceite usava, e o aceite não usava. *#101, `AceitarConvite`.*
 - **Duas requisições iguais ao mesmo tempo.** A trava as enfileira, mas as duas executam. Veja se
   a segunda precisa ser deduplicada ou se o efeito duplo é aceitável (e diga por quê). *#101.*
+- **Etapa esperada conferida sem trava.** O `de` que recusa a aba velha só vale com a linha travada
+  até o commit: lida sem `FOR UPDATE`, as duas abas passam a checagem e a última gravação
+  sobrescreve a primeira ("escolheu a unidade" × "agendar visita"). Todo caminho que muda a etapa
+  lê pela leitura travada (`findByIdTravado`). Confira a ordem das travas: quem também escreve na
+  linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
+  ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
+  *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+- **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
+  os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
+  contracheque em `IniciarAnexo`.*
 - **Atalho que pula as regras do caminho normal.** Um usecase novo que chega ao mesmo estado por
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
@@ -47,6 +57,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
+
+- **Log de erro com dado pessoal.** Logar `error.stack` não é neutro: o `DrizzleQueryError` põe na
+  mensagem `params: ...`, os valores da query (CPF, e-mail, nome de quem se grava), e o erro do `pg`
+  ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
+  tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
+  saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -56,15 +72,61 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
+- **Limite do banco só na tela.** Coluna `integer` (32 bits), `varchar(n)`: se a tela recusa acima
+  do limite, o schema zod da API recusa também, ou a chamada direta (ou a outra tela que manda o
+  mesmo campo) vira um 500 do Postgres. *Varredura do corretor, renda em `DeclararRenda` e
+  `CadastrarCliente` × `renda_valor_centavos`.*
+- **Arraste que pula o `accept`.** `onDrop` entrega qualquer arquivo; o `accept` do `<input>` só
+  filtra o seletor. Formato e tamanho se conferem no handler comum aos dois caminhos, antes da API,
+  senão o `ENTRADA_INVALIDA` volta como "Tente de novo". *Varredura do corretor, área de envio da B09.*
+- **Filtro que tira mais do que a duplicata.** Esconder o que outra linha já mostra vale só para o
+  que tem essa outra linha: o documento da negociação anterior sai quando o checklist atual tem vaga
+  do tipo; carteira de trabalho e imposto de renda não têm, e sumiam da B09. *#133,
+  `foraDasVagasVisiveis`.*
+- **Motivo transitório na frente do permanente.** Com vários bloqueios, diga primeiro o que não se
+  resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
+  pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
+  `novaNegociacao`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Ajuda do campo que diz outra regra.** O texto de ajuda é a regra para quem digita: se ele diz
+  menos (ou mais) do que a validação aceita, a pessoa obedece ao texto e grava o dado errado. "Hoje
+  ou um dia antes" num campo que aceita qualquer dia passado leva a registrar hoje um envio de
+  três dias atrás. *Diálogo de envio da C02.*
+- **Limite nativo que conta antes da normalização.** `maxLength` no `<input>` corta o valor bruto,
+  antes do `trim` que a validação e a API fazem: 200 caracteres colados com espaços nas pontas
+  perdiam o fim, calados. Se o limite é do valor normalizado, quem conta é a validação. *#129,
+  protocolo do envio na C02.* Vale também para máscara: `maxLength={10}` num campo de data mascarado
+  corta o colado antes da máscara (" 29/09/2026 " virava "29/09/20"); quem limita é a máscara. *#129,
+  data do envio na C02.*
+- **Ano de 4 dígitos que o `Date` remapeia.** `Date.UTC`/`new Date(ano, …)` tratam 0–99 como
+  1900–1999: "29/09/0026" passava como 1926, e a checagem de dia e mês não pega (bate). Data digitada
+  confere o ano de volta ou tem faixa (o envio ao banco recusa antes de 2000). *#129, data do envio
+  na C02.*
+- **Recusa nova, dado velho.** Quando a PR passa a recusar uma combinação de estados (conformidade
+  com correção aberta → `CORRECAO_EM_ABERTO`), as linhas gravadas antes continuam nela. Toda
+  leitura e toda notificação que deduz "tem tarefa" da combinação filtra pelo estado, como a
+  leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
+  CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
+  correspondente, 29/09.*
 - **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
   genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
   só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
   pedido do titular, e "PROCESSO_NA_CAIXA" seguiu na A12. *Textos P0, `leituraDaAuditoria`.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
+- **Escolha que antecede uma ação com critério aproximado.** O diálogo que escolhe o item antes de
+  abrir a tela da ação filtra pelo que o usecase dessa ação aceita, não por um rótulo de resumo. O
+  "Iniciar negociação" da B10 oferecia cliente com interesse recebido ou visita agendada (etapa da
+  carteira, que ainda só reflete o interesse mais recente), e o `IniciarNegociacao` só aceita
+  `UNIDADE_ESCOLHIDA`: a B07 abria e o confirmar falhava. E o contrário: o "Nova simulação" tirava o
+  processo com troca pendente, que a C02 e a API aceitam. *Pendências visíveis (A6, 29/09).*
+- **Filtro no cliente depois do corte da API.** Leitura com `limit 50` filtrada na tela esconde opção
+  sem aviso: a aba "sem negociação" da carteira vem com os 50 mais recentes, clientes sem interesse
+  inclusive, e quem tem interesse cai fora. Leia uma fonte sem corte ou recortada pelo critério, e,
+  quando o corte for inevitável, compare com a `contagem` e avise quantos ficaram de fora.
+  *Pendências visíveis (A6, 29/09).*
 
 ### 3. Estado assíncrono na tela
 
@@ -75,10 +137,21 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ordem da rede. Se a ordem importa (a primeira imagem é a capa), aplique tudo de uma vez, na
   ordem da escolha. *#105, galeria.*
 - **Erro limpo no campo errado.** Mexer no campo A tira o erro de A; só tira o de B se o erro de B
-  for causado por A (duplicata). *#105, bloco × número.*
+  for causado por A (duplicata). *#105, bloco × número; #129, protocolo × data do envio.*
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
+
+- **Diálogo que sobrevive à ação que o abriu.** Quando o erro diz que a tela está velha e ela
+  relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
+  falha de novo. Condicione o diálogo à ação ainda estar na leitura (`acoes.includes(...)`): se ela
+  sumiu, feche e deixe o erro sobre a tela relida. *Diálogo de envio da C02, envio já registrado em
+  outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
+  (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
+  diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+- **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
+  enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
+  enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
 
 - **Ação que chama a API sem retorno e sem trava.** Todo clique que espera a API usa `useAcao`
   (ou uma ref): o controle gira (`Botao carregando`, `LinkDeAcao`), o segundo clique não passa e a
@@ -92,6 +165,17 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `mutate` do SWR não deduplica. A última releitura fica no módulo, por caminho: na B16 a aba
   Negociação monta a negociação duas vezes e relia duas a cada 30 s e duas a cada foco.
   *Releitura entre usuários (N5, `useReleituraSozinha`).*
+- **Marca de estado da chave guardada numa ref do hook.** O que vale para o caminho (o SWR divide
+  `isValidating` entre todas as telas que montam a chave) não pode viver numa `useRef` de quem
+  disparou: a outra montagem vê o `isValidating`, não vê a marca e age como se fosse outra coisa. A
+  marca fica no módulo, por caminho, com assinatura (`useSyncExternalStore`) para quem lê re-renderizar
+  quando ela muda, e sai no fim (sucesso ou erro). *#127: a releitura sozinha apagava a barra do topo
+  só na tela que a disparou; na B16 a outra montagem da negociação acendia a barra a cada 30 s e a cada
+  foco (`relendoSozinhos`, em `lib/hub/api.ts`).*
+- **Diálogo que fecha com a próxima tela a caminho.** Confirmou e a navegação está em voo (`indo`):
+  o diálogo vai `bloqueado` (Cancelar desliga, Esc não faz nada), ou a pessoa fecha, segue na tela e
+  o `router.push` a leva embora depois. Girar só o primário não trava o resto do rodapé. *#134,
+  `DialogoDeEscolha`.*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
@@ -131,12 +215,23 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
+- **Falha depois do commit que manda "tente de novo".** Erro que o usecase só descobre depois do
+  `handle` (`SAIDA_INVALIDA`, `AUDITORIA_NAO_REGISTRADA`) chega com a escrita já gravada. Como 500
+  genérico, a tela dizia "Tente de novo" e a pessoa duplicava a ação: a resposta leva o código, a tela
+  manda conferir antes de repetir e relê as leituras. *Erros, vazio e sessão.*
+- **Saída forçada sem dizer por quê.** Quando a tela tira a pessoa sozinha (401 → login), o destino
+  explica: a conta desativada entrava, caía e voltava ao login em silêncio a cada tentativa.
+  *Erros, vazio e sessão, `LOGIN_COM_SESSAO_ENCERRADA`.*
 - **Texto de uma ação no mapa de erros de todas.** `mensagemDoErro` serve a B08, a B16 e o Dono; um
   código que várias rotas respondem (`TRANSICAO_DE_UNIDADE_INVALIDA` vem também do cancelamento e das
   decisões de pedido) não pode ganhar ali o texto de uma ação só, e o texto comum não pode mandar
   usar um controle que aquela ação não tem ("Escolha outra" no diálogo da entrega). Texto de uma ação
   fica num mapeador dela (`mensagemDoErroDaEntrega`) que cai no comum. *Entrega do imóvel da B08
   (task 12): o cancelamento do Dono diria "a entrega não pode ser registrada. Avise o Dono".*
+- **Controle escondido que o texto ainda cita.** Ao esconder um controle até ele existir, procure o
+  que dependia dele: a contagem "eventos no período" da A12 ficou sem dizer qual período quando o
+  seletor saiu (o recorte padrão da API vira rótulo fixo, "Últimos 7 dias"), e a G04 e a C06
+  prometiam "notificação no Hub" com o sino escondido. *#134.*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
 - **Link do Hub montado fora do site.** O `rotasDoHub.test.ts` só lê `packages/site`: o link que a
@@ -153,6 +248,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Altura mínima fixa dentro de diálogo com `overflow: hidden`.** Em tela baixa (< ~800 px) o
   conteúdo é cortado e a rolagem calcula errado. Dentro do diálogo, `min-height: 0` e a área de
   rolagem fica com o que sobra. *#107.*
+- **Diálogo mais alto que a janela.** O `.dwhub-fundo-escurecido` é `fixed` e não rola: com o
+  `padding-top` do pen (107 px na C02) numa janela baixa (768 px com zoom 200%), o rodapé com os
+  botões fica fora de alcance. A regra é compartilhada (`max-height` no cartão, corpo com rolagem,
+  cabeçalho e rodapé presos, no `catalogo.css`), não um `topo` por diálogo. *#129, resolvido na
+  frente N2 (`fix/hub-celular`).*
 - **Item de flex que encolhe.** Zoom que aumenta `width` num filho de flex é desfeito pelo
   `flex-shrink: 1` padrão. `flex-shrink: 0` no item e `margin-inline: auto` para centrar, senão a
   sobra vai para fora da rolagem. *#102.*
@@ -179,6 +279,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Controle em andamento com `disabled`.** O botão que desliga no meio da ação perde o foco, e
   quem usa teclado cai no começo da página. Em andamento é `aria-disabled` + `aria-busy` e o
   clique ignorado; `disabled` fica para o que não pode ser feito. *Varredura de 28/09.*
+- **Andamento somado ao `desabilitado` de quem chama.** `desabilitado: !escolhido || indo` liga o
+  `disabled` nativo durante a ação e desfaz o que o `carregando` do `Botao` garante. O andamento vai
+  só no `carregando`; o `desabilitado` fica para o que não pode ser feito ("nada escolhido").
+  *#134, `DialogoDeEscolha`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
 
@@ -187,6 +291,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
   baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
   só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*
+- **Outra leitura de `evento_auditoria` por entidade.** A tabela só tem índice por `(cliente_id, em)`
+  e por `em`: filtrar por `entidade`/`entidade_id` é seq scan e cresce com o histórico. Antes de
+  somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
+  (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
+  fala com o Gabriel. *#131, C02.*
 
 ### 8. Stories e régua de fidelidade
 
@@ -201,11 +310,50 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   item a item contra a `main`; hover e cursor não aparecem na captura, cor aparece.
   *Varredura de 28/09.*
 
-### 9. Teste que não prova o que diz
+### 9. Celular e telas estreitas
+
+O pen desenha o Hub a 1440 px; o que muda abaixo disso mora no bloco "Celular e telas estreitas" do
+fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook estático, 390 e 768 px).
+
+- **Gaveta ou menu que some com o foco dentro.** Fechar pelo Esc esconde o controle que tinha o
+  foco, e o foco cai no `body`: o próximo Tab continua do meio da página. Devolva o foco ao botão
+  que abriu; o Esc de um diálogo aberto por cima é do diálogo, e o de um submenu (perfil) fecha só
+  ele. *Revisão da N2 de 29/09, gaveta da `Navbar`.*
+- **Saída de celular que contorna o caminho auditado.** O substituto do que não roda no celular
+  (o `iframe` do PDF) não pode abrir o arquivo original numa aba: o leitor do navegador baixa sem
+  carimbo e sem `DOWNLOAD`, e o Chrome do Android baixa direto. Quem tem o download carimbado é
+  mandado a ele. *Revisão da N2 de 29/09, `Visualizador` (ver a seção 7).*
+- **Estado de página preso em JS.** Trava de rolagem atrás do diálogo por `html:has(...)` no CSS se
+  desfaz sozinha (diálogo desmontado sem fechar, dois abertos); um `body.style.overflow` num
+  `useEffect` fica preso no primeiro caminho que esquece de limpar. *N2 de 29/09.*
+- **Regra de celular fora da media query.** Tudo que muda o layout abaixo de 900 px vai no bloco
+  final, dentro do `@media`: uma regra solta muda a captura da régua a 1440 px. Rolagem só onde a
+  janela é estreita ou baixa: `overflow` no corpo do diálogo troca o antialiasing do texto.
+  *N2 de 29/09.*
+
+### 10. Teste que não prova o que diz
+
+- **Título promete mais do que o corpo testa.** "`%` e `_` são letras" com uma asserção só de `%`:
+  tirar o escape do `_` deixava o teste verde. Cada caso do título tem a sua asserção, e cada uma
+  passa pela prova do vermelho. *Varredura do corretor, busca da B04.*
 
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+
+### 11. Script local, banco e segredo
+
+- **Trava de banco que confere só o `hostname`.** O `pg` lê a URL com o `pg-connection-string`,
+  que deixa `?host=`/`?hostaddr=` da query valerem sobre a autoridade: `new URL(u).hostname` diz
+  `127.0.0.1` e o `TRUNCATE` vai para o remoto. Confira todo host que o driver usa. *E2E do
+  percurso, `scripts/percurso/bancoLocal.ts` (o `tests/setup.ts` tem a mesma brecha).*
+- **Segredo com `??=` num processo que assina token.** O `nx` e o `bun` na raiz carregam o `.env`
+  da raiz (o remoto); um script local que herda `AUTH_JWT_SECRET` e emite sessão para quem pede
+  (senha fixa, refresh sem senha) emite JWT que o remoto aceita. Segredo e destino externo de
+  script local são impostos (`=`), nunca padrão. *E2E do percurso, `scripts/percurso/ambiente.ts`.*
+- **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
+  roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
+  `playwright test --list`. *E2E do percurso.*
 
 ## Responder na PR
 
