@@ -1,4 +1,4 @@
-import type { etapaNegociacao } from '@shared/db/drizzle/schema'
+import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
 	CanalResposta,
@@ -12,6 +12,51 @@ import type {
 
 /** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
 export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
+
+/**
+ * G01 · Busca global da navbar. Quem busca decide o alcance: o corretor, a carteira dele (clientes
+ * e negociações); o correspondente, os processos das negociações atribuídas a ele; o Dono, tudo.
+ */
+export type RecorteDaBusca =
+	| { papel: 'CORRETOR'; id: string }
+	| { papel: 'CORRESPONDENTE'; id: string }
+	| { papel: 'DONO' }
+
+/** Um grupo da busca: até o limite, e se ficou gente de fora. */
+export interface GrupoDaBusca<T> {
+	itens: T[]
+	temMais: boolean
+}
+
+export interface BuscaGlobalLida {
+	clientes: GrupoDaBusca<{
+		id: string
+		nome: string
+		/** Mascarado (`•••.482.•••-••`): a busca acha pelos dígitos, mas nunca devolve o CPF inteiro. */
+		cpf: string
+		/** A unidade da negociação mais recente, se houver. */
+		unidade: string | null
+		/** Quem cuida da carteira; o corretor lê o próprio nome. */
+		corretor: string | null
+	}>
+	negociacoes: GrupoDaBusca<{
+		id: string
+		clienteId: string
+		cliente: string
+		cpf: string
+		unidade: string
+		etapa: EtapaDaNegociacaoLida
+		corretor: string
+	}>
+	processos: GrupoDaBusca<{
+		id: string
+		negociacaoId: string
+		cliente: string
+		cpf: string
+		unidade: string
+		etapa: (typeof etapaProcesso.enumValues)[number]
+	}>
+}
 
 /**
  * As consultas das telas do Hub: do Dono, do corretor e do correspondente. Uma por tela, cada uma devolvendo a
@@ -1003,4 +1048,6 @@ export abstract class LeiturasDoHub {
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
 	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
 	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
+	/** G01: nome por trecho ou dígitos do CPF (a partir de 3), `limite` por grupo, no recorte de quem busca. */
+	abstract buscaGlobal(termo: string, recorte: RecorteDaBusca, limite: number): Promise<BuscaGlobalLida>
 }

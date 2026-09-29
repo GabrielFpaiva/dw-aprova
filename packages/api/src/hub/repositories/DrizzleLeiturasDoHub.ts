@@ -3,6 +3,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
@@ -15,6 +16,7 @@ import {
 	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
+	type BuscaGlobalLida,
 	CATEGORIAS_DA_TRILHA,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
@@ -45,6 +47,7 @@ import {
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
 	type RecorteDaAba,
+	type RecorteDaBusca,
 	type SituacaoDoEmpreendimento,
 	type TitularLido,
 	type TrilhaLida,
@@ -1113,5 +1116,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
 		return doTitular.detalheDoPedidoDoTitular(agora, id)
+	}
+
+	buscaGlobal(termo: string, recorte: RecorteDaBusca, limite: number): Promise<BuscaGlobalLida> {
+		return daBusca.buscaGlobal(termo, recorte, limite)
 	}
 }

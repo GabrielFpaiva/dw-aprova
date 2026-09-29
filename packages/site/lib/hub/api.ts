@@ -125,7 +125,12 @@ export function lerCorpo(texto: string, ok: boolean): unknown {
 
 export async function chamarApi<T>(
 	caminho: string,
-	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
+	init: {
+		metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'
+		corpo?: unknown
+		/** Cancela a leitura em voo: a busca da navbar (G01) cancela a anterior a cada tecla. */
+		sinal?: AbortSignal
+	} = {},
 ): Promise<T> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
@@ -138,6 +143,7 @@ export async function chamarApi<T>(
 			...(init.corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
 		},
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
+		signal: init.sinal,
 	})
 	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	const corpo = lerCorpo(await resposta.text(), resposta.ok)
