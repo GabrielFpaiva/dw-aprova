@@ -51,7 +51,7 @@ export const EMAIL_MAXIMO = 160
  * `ENTRADA_INVALIDA`). Trocar o Zod da API pede conferir esta linha.
  */
 export const EMAIL_DA_API =
-	/^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
+	/^(?!\.)(?!.*\.\.)([A-Za-z0-9_\x27+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
 
 /**
  * Um campo por vez, para a B14 e o "Novo lead" da B01 (`cadastroDeLead.ts`) dizerem o mesmo do mesmo
