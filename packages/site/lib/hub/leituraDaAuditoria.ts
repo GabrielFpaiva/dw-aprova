@@ -83,6 +83,47 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	cancelar_visita: { titulo: 'Visita cancelada', tipo: 'ACESSO_NEGADO' },
 	registrar_desfecho_da_visita: { titulo: 'Desfecho da visita registrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	iniciar_pdf_da_simulacao: { titulo: 'Envio do PDF da simulação iniciado', tipo: 'DOCUMENTO_ANEXADO' },
+	// equipe e estoque
+	aceitar_convite: { titulo: 'Convite aceito', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	editar_permissoes: { titulo: 'Permissões alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	definir_disponibilidade: { titulo: 'Disponibilidade alterada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	criar_empreendimento: { titulo: 'Empreendimento cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	editar_empreendimento: { titulo: 'Empreendimento editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	publicar_empreendimento: { titulo: 'Empreendimento publicado', tipo: 'TROCA_APROVADA' },
+	ocultar_empreendimento: { titulo: 'Empreendimento ocultado', tipo: 'ACESSO_NEGADO' },
+	criar_unidade: { titulo: 'Unidade cadastrada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// avisos e app
+	marcar_notificacao_como_lida: { titulo: 'Notificação lida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	marcar_todas_como_lidas: { titulo: 'Notificações marcadas como lidas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	editar_preferencias_de_notificacao: {
+		titulo: 'Alertas por e-mail alterados',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	registrar_dispositivo: { titulo: 'Celular registrado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	remover_dispositivo: { titulo: 'Celular removido do app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_lembrete_de_visita: { titulo: 'Lembrete da visita enviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// pedidos do titular (A15, A16)
+	registrar_pedido_titular: { titulo: 'Pedido do titular registrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	confirmar_identidade_do_titular: {
+		titulo: 'Identidade do titular confirmada',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	iniciar_analise_do_pedido: {
+		titulo: 'Análise do pedido do titular iniciada',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	pausar_pedido_titular: { titulo: 'Prazo do pedido do titular pausado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	retomar_pedido_titular: { titulo: 'Prazo do pedido do titular retomado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	comentar_pedido_titular: { titulo: 'Comentário no pedido do titular', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	corrigir_dados_do_titular: { titulo: 'Dados do titular corrigidos', tipo: 'TROCA_APROVADA' },
+	responder_pedido_titular: { titulo: 'Pedido do titular respondido', tipo: 'TROCA_APROVADA' },
+	recusar_pedido_titular: { titulo: 'Pedido do titular recusado', tipo: 'ACESSO_NEGADO' },
+	reenviar_resposta_ao_titular: { titulo: 'Resposta ao titular reenviada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	gerar_copia_do_titular: { titulo: 'Cópia dos dados gerada', tipo: 'DOCUMENTO_ANEXADO' },
+	reenviar_link_da_copia: { titulo: 'Links da cópia reenviados', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	registrar_link_copiado: { titulo: 'Links da cópia copiados', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	expirar_copia_do_titular: { titulo: 'Cópia dos dados apagada no prazo', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }
 
 export function leituraDaAcao(acao: string): { titulo: string; tipo: TipoEventoAuditoria } {
