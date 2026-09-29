@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
+import {
+	avisoDoLeadCadastrado,
+	corpoDoLead,
+	cpfRepetidoNoLead,
+	mensagemDoCadastroDeLead,
+	validarLead,
+} from './cadastroDeLead'
+
+const valido = {
+	nome: 'Marcos Vieira',
+	cpf: '529.982.247-25',
+	telefone: '(83) 9 9876-5432',
+	email: '',
+}
+
+describe('novo lead · validação (a mesma régua do POST /leads/cadastro)', () => {
+	it('nome, CPF e telefone bastam: o e-mail é opcional', () => {
+		expect(validarLead(valido)).toEqual({})
+	})
+
+	it('nome em branco e nome acima de 120 caracteres', () => {
+		expect(validarLead({ ...valido, nome: ' ' }).nome).toBe('Informe o nome completo.')
+		expect(validarLead({ ...valido, nome: 'a'.repeat(121) }).nome).toBe('Use até 120 caracteres no nome.')
+		expect(validarLead({ ...valido, nome: ` ${'a'.repeat(120)} ` }).nome).toBeUndefined()
+	})
+
+	it('CPF incompleto e CPF com dígito que não confere', () => {
+		expect(validarLead({ ...valido, cpf: '529.982.247-2' }).cpf).toBe(
+			'CPF incompleto. Confira os 11 dígitos.',
+		)
+		expect(validarLead({ ...valido, cpf: '529.982.247-26' }).cpf).toBe('CPF inválido. Confira os números.')
+		expect(validarLead({ ...valido, cpf: '' }).cpf).toBe('Informe o CPF.')
+	})
+
+	it('telefone sem DDD', () => {
+		expect(validarLead({ ...valido, telefone: '9876-5432' }).telefone).toBe(
+			'Telefone incompleto. Inclua o DDD.',
+		)
+		expect(validarLead({ ...valido, telefone: '' }).telefone).toBe('Informe o telefone.')
+	})
+
+	it('e-mail preenchido é conferido: sem @, sem domínio, acima de 160', () => {
+		expect(validarLead({ ...valido, email: 'marcos' }).email).toBe('Falta o @ do e-mail.')
+		expect(validarLead({ ...valido, email: 'marcos@gmail' }).email).toBe('Falta o domínio depois do @.')
+		expect(validarLead({ ...valido, email: `${'a'.repeat(150)}@exemplo.com` }).email).toBe(
+			'Use até 160 caracteres no e-mail.',
+		)
+		expect(validarLead({ ...valido, email: '  ' }).email).toBeUndefined()
+	})
+})
+
+describe('novo lead · corpo do POST /leads/cadastro', () => {
+	it('sem máscara e sem espaço nas pontas', () => {
+		expect(corpoDoLead({ ...valido, nome: ' Marcos Vieira ', email: ' marcos@exemplo.com ' })).toEqual({
+			nome: 'Marcos Vieira',
+			cpf: '52998224725',
+			telefone: '83998765432',
+			email: 'marcos@exemplo.com',
+		})
+	})
+
+	it('e-mail em branco não vai no corpo (a API recusaria a string vazia)', () => {
+		expect(corpoDoLead({ ...valido, email: '  ' })).not.toHaveProperty('email')
+	})
+})
+
+describe('novo lead · CPF já cadastrado', () => {
+	it('da carteira de quem cadastra: a mensagem no CPF e o id para abrir o cliente', () => {
+		const erro = new ErroDaApi(409, 'CLIENTE_JA_CADASTRADO', { clienteId: 'c-1' })
+		expect(cpfRepetidoNoLead(erro)).toEqual({
+			mensagem: 'Esse CPF já é cliente da sua carteira.',
+			clienteId: 'c-1',
+		})
+	})
+
+	it('de outra carteira, ou de ninguém: a mensagem da B14, sem dado nenhum do cliente', () => {
+		const erro = new ErroDaApi(409, 'CLIENTE_FORA_DA_CARTEIRA', {})
+		expect(cpfRepetidoNoLead(erro)).toEqual({
+			mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
+		})
+	})
+
+	it('outro erro não é CPF repetido', () => {
+		expect(cpfRepetidoNoLead(new ErroDaApi(400, 'ENTRADA_INVALIDA', {}))).toBeNull()
+		expect(cpfRepetidoNoLead(new Error('rede'))).toBeNull()
+	})
+})
+
+describe('novo lead · mensagens', () => {
+	it('entrada recusada pela API manda conferir os campos', () => {
+		expect(mensagemDoCadastroDeLead(new ErroDaApi(400, 'ENTRADA_INVALIDA', {}))).toBe(
+			'A API recusou algum campo. Confira os dados e tente de novo.',
+		)
+	})
+
+	it('falha antes de gravar: nada foi salvo', () => {
+		expect(mensagemDoCadastroDeLead(new Error('rede'))).toBe(
+			'Não foi possível cadastrar o lead. Nada foi salvo — tente de novo.',
+		)
+	})
+
+	it('o aviso de sucesso diz onde o lead está', () => {
+		expect(avisoDoLeadCadastrado('Marcos Vieira')).toBe(
+			'Lead de Marcos Vieira cadastrado. Ele está em Meus leads.',
+		)
+	})
+})
