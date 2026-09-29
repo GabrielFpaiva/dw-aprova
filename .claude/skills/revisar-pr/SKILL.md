@@ -58,6 +58,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
 
+- **Log de erro com dado pessoal.** Logar `error.stack` não é neutro: o `DrizzleQueryError` põe na
+  mensagem `params: ...`, os valores da query (CPF, e-mail, nome de quem se grava), e o erro do `pg`
+  ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
+  tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
+  saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+
 ### 2. A mesma regra em dois lugares
 
 - **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
@@ -198,6 +204,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
+- **Falha depois do commit que manda "tente de novo".** Erro que o usecase só descobre depois do
+  `handle` (`SAIDA_INVALIDA`, `AUDITORIA_NAO_REGISTRADA`) chega com a escrita já gravada. Como 500
+  genérico, a tela dizia "Tente de novo" e a pessoa duplicava a ação: a resposta leva o código, a tela
+  manda conferir antes de repetir e relê as leituras. *Erros, vazio e sessão.*
+- **Saída forçada sem dizer por quê.** Quando a tela tira a pessoa sozinha (401 → login), o destino
+  explica: a conta desativada entrava, caía e voltava ao login em silêncio a cada tentativa.
+  *Erros, vazio e sessão, `LOGIN_COM_SESSAO_ENCERRADA`.*
 - **Texto de uma ação no mapa de erros de todas.** `mensagemDoErro` serve a B08, a B16 e o Dono; um
   código que várias rotas respondem (`TRANSICAO_DE_UNIDADE_INVALIDA` vem também do cancelamento e das
   decisões de pedido) não pode ganhar ali o texto de uma ação só, e o texto comum não pode mandar
@@ -286,6 +299,20 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+
+### 10. Script local, banco e segredo
+
+- **Trava de banco que confere só o `hostname`.** O `pg` lê a URL com o `pg-connection-string`,
+  que deixa `?host=`/`?hostaddr=` da query valerem sobre a autoridade: `new URL(u).hostname` diz
+  `127.0.0.1` e o `TRUNCATE` vai para o remoto. Confira todo host que o driver usa. *E2E do
+  percurso, `scripts/percurso/bancoLocal.ts` (o `tests/setup.ts` tem a mesma brecha).*
+- **Segredo com `??=` num processo que assina token.** O `nx` e o `bun` na raiz carregam o `.env`
+  da raiz (o remoto); um script local que herda `AUTH_JWT_SECRET` e emite sessão para quem pede
+  (senha fixa, refresh sem senha) emite JWT que o remoto aceita. Segredo e destino externo de
+  script local são impostos (`=`), nunca padrão. *E2E do percurso, `scripts/percurso/ambiente.ts`.*
+- **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
+  roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
+  `playwright test --list`. *E2E do percurso.*
 
 ## Responder na PR
 

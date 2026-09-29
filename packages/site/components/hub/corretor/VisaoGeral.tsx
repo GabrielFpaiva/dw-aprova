@@ -74,6 +74,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				acao={{ rotulo: 'Ver tudo', href: '/dwhub/clientes' }}
 			>
 				<div className="dwhub-lista">
+					{props.fila.length === 0 ? <p className="dwhub-vazio">Ninguém na sua fila agora.</p> : null}
 					{props.fila.map(item => (
 						<LinhaDeLista
 							key={item.id}

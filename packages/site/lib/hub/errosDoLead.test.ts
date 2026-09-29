@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
+import { mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
+
+const erro = (status: number, codigo: string | null) => new ErroDaApi(status, codigo)
+
+describe('hub · o texto do erro ao liberar um lead (B03)', () => {
+	it('lead sem jornada mantém o aviso ao Dono', () => {
+		expect(mensagemDaLiberacao(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(
+			'Este lead está sem jornada no app. Avise o Dono antes de liberar.',
+		)
+	})
+
+	it('cada código que a rota devolve tem o seu texto, e nenhum manda só "tentar de novo"', () => {
+		for (const [status, codigo] of [
+			[422, 'MOTIVO_OBRIGATORIO'],
+			[409, 'TRANSICAO_INVALIDA'],
+			[409, 'JORNADA_NAO_BLOQUEADA'],
+			[404, 'LEAD_NAO_ENCONTRADO'],
+		] as const) {
+			expect(mensagemDaLiberacao(erro(status, codigo))).not.toBe(
+				'Não foi possível liberar agora. Tente de novo.',
+			)
+		}
+	})
+
+	it('o motivo vazio pede o motivo', () => {
+		expect(mensagemDaLiberacao(erro(422, 'MOTIVO_OBRIGATORIO'))).toContain('motivo')
+	})
+
+	it('o que não é da rota é a falha genérica', () => {
+		expect(mensagemDaLiberacao(erro(500, 'ERRO_INESPERADO'))).toBe(
+			'Não foi possível liberar agora. Tente de novo.',
+		)
+		expect(mensagemDaLiberacao(new TypeError('Failed to fetch'))).toBe(
+			'Não foi possível liberar agora. Tente de novo.',
+		)
+	})
+})
+
+describe('hub · o texto do erro ao registrar o contato de um lead (B02)', () => {
+	it('o lead que mudou de situação pede para atualizar', () => {
+		expect(mensagemDoContato(erro(409, 'TRANSICAO_INVALIDA'))).toContain('Atualize a página')
+	})
+
+	it('o lead que saiu da fila diz isso', () => {
+		expect(mensagemDoContato(erro(404, 'LEAD_NAO_ENCONTRADO'))).toContain('não está mais')
+	})
+
+	it('liberar pelo contato aponta para o "Liberar"', () => {
+		expect(mensagemDoContato(erro(422, 'LIBERACAO_EXIGE_MOTIVO'))).toContain('Liberar')
+	})
+
+	it('o resto é a falha genérica', () => {
+		expect(mensagemDoContato(erro(500, null))).toBe('Não foi possível registrar o contato. Tente de novo.')
+	})
+})

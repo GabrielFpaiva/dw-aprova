@@ -5,7 +5,7 @@ import { toHttpResponse } from '@shared/utils/HttpError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { container } from 'tsyringe-neo'
-import type { ZodType } from 'zod'
+import { ZodError, type ZodType } from 'zod'
 import type { HonoEnv } from './HonoEnv'
 
 type HandlerClass = new (
@@ -62,6 +62,16 @@ const ERROS_DE_ACESSO: Record<string, number> = {
 }
 
 /**
+ * Os erros que o `Handler` só descobre depois de o `handle` terminar — numa escrita, depois do
+ * commit. Continuam 500 (e entram no log), mas com o próprio código na resposta: o 500 genérico
+ * fazia a tela dizer "Tente de novo", e a pessoa repetia uma ação que já estava gravada.
+ */
+const ERROS_DEPOIS_DA_ACAO: Record<string, number> = {
+	SAIDA_INVALIDA: 500,
+	AUDITORIA_NAO_REGISTRADA: 500,
+}
+
+/**
  * Junta os pedaços de onde a entrada pode vir numa única entrada para o usecase.
  *
  * A precedência é body, depois query, depois parâmetro de rota: o `:id` da URL é a
@@ -103,6 +113,83 @@ async function registrarAcessoNegado(usecase: string, usuario: { id: string; pap
 			papel: usuario.papel,
 			usecase,
 		}),
+	)
+}
+
+/** E-mail e CPF/CNPJ (com ou sem pontuação) que aparecerem no texto do log. */
+const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g
+const DOCUMENTO = /\b(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})\b/g
+
+/** A rede de segurança do log: o que escapou da descrição de cada erro não sai com CPF nem e-mail. */
+export function semDadoPessoal(texto: string): string {
+	return texto.replace(EMAIL, '[e-mail]').replace(DOCUMENTO, '[documento]')
+}
+
+function propriedade(erro: Error, nome: string): unknown {
+	return (erro as unknown as Record<string, unknown>)[nome]
+}
+
+/**
+ * A mensagem de um erro, sem o que a biblioteca copia da entrada para dentro dela:
+ *
+ * - `DrizzleQueryError` traz `params: ...`, os valores da query (CPF, nome, e-mail de quem se
+ *   grava). Fica a query, que tem só os `$1`.
+ * - O erro do `pg` ecoa o valor recusado entre aspas (`invalid input syntax for type uuid: "..."`).
+ *   Fica o código SQLSTATE e a mensagem sem o valor.
+ * - O `stack` do `ZodError` do Zod 4 é só "ZodError": o que saiu errado vai como caminho e código
+ *   de cada problema, sem a mensagem, que pode ser montada com o valor.
+ */
+function mensagemSegura(erro: Error): string {
+	if (erro instanceof ZodError) {
+		return erro.issues.map(i => `${i.path.map(String).join('.') || '(raiz)'}: ${i.code}`).join('; ')
+	}
+	const query = propriedade(erro, 'query')
+	if (typeof query === 'string' && 'params' in erro) return `Failed query: ${query}`
+	const sqlstate = propriedade(erro, 'code')
+	if (typeof sqlstate === 'string' && 'severity' in erro) {
+		return `${sqlstate} ${erro.message.replace(/"[^"]*"/g, '"…"')}`
+	}
+	return erro.message
+}
+
+/** Nome, mensagem segura e as linhas `at` da stack — sem a primeira, que repete a mensagem crua. */
+function descreverErro(erro: unknown): string {
+	if (!(erro instanceof Error)) return String(erro)
+	const nome = erro.name === 'Error' ? erro.constructor.name : erro.name
+	const linhas = (erro.stack ?? '').split('\n').filter(linha => /^\s+at /.test(linha))
+	return [`${nome}: ${mensagemSegura(erro)}`, ...linhas].join('\n')
+}
+
+/**
+ * O erro e a cadeia de `cause` dele, prontos para o log. Exportado para o `onError` do App usar o
+ * mesmo filtro.
+ */
+export function erroParaOLog(erro: unknown): string {
+	const partes = [descreverErro(erro)]
+	let causa = erro instanceof Error ? erro.cause : undefined
+	for (let nivel = 0; causa !== undefined && nivel < 4; nivel++) {
+		partes.push(`causa: ${descreverErro(causa)}`)
+		causa = causa instanceof Error ? causa.cause : undefined
+	}
+	return semDadoPessoal(partes.join('\n'))
+}
+
+/**
+ * Registra no log do servidor (o do Render) o erro que virou 5xx.
+ *
+ * O `Router` devolve a resposta de erro por conta própria, então o `onError` do App nunca vê o
+ * que passa por aqui: sem este log, um 500 em produção não deixa rastro. 4xx não entra — é
+ * recusa esperada, não incidente.
+ *
+ * Leva o método, a rota **declarada** (`/negociacoes/:id`, não o id de verdade), o usecase, o
+ * código e a stack. Nunca o corpo nem a query, que carregam CPF, nome e renda; nem o `details`
+ * do `BaseError`, que é contexto interno sem garantia de não ter dado pessoal. A causa entra
+ * pela stack dela, filtrada por `erroParaOLog` (a falha de banco traz os parâmetros da query).
+ */
+function logarErroDoServidor(c: Context<HonoEnv>, usecase: string, status: number, error: unknown): void {
+	const codigo = error instanceof BaseError ? error.code : 'ERRO_INESPERADO'
+	console.error(
+		`[api] ${status} ${c.req.method} ${c.req.routePath} (${usecase}) ${codigo}\n${erroParaOLog(error)}`,
 	)
 }
 
@@ -149,7 +236,12 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 					await registrarAcessoNegado(usecase.name, c.get('usuario'))
 				}
 
-				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })
+				const { body, status } = toHttpResponse(error, {
+					...ERROS_DE_ACESSO,
+					...ERROS_DEPOIS_DA_ACAO,
+					...opcoes.erros,
+				})
+				if (status >= 500) logarErroDoServidor(c, usecase.name, status, error)
 				return c.json(body, status as 400)
 			}
 		}

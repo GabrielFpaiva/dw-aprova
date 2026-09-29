@@ -5,12 +5,14 @@ import {
 	comecarReleituraSozinha,
 	detalhesDoErro,
 	deveRelerSozinha,
+	encerraASessao,
 	esquecerReleiturasSozinhas,
 	estadoDoCache,
 	estaRelendoSozinha,
 	INTERVALO_DA_RELEITURA_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
 	invalidaOCache,
+	lerCorpo,
 	releAposEscrita,
 	releSozinha,
 	reviverDatas,
@@ -276,6 +278,39 @@ describe('hub · quando a leitura viva relê', () => {
 		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_VOLTAR_MS - 1 })).toBe(
 			false,
 		)
+	})
+})
+
+describe('hub · a resposta que encerra a sessão', () => {
+	/** A API só responde 401 com `NAO_AUTENTICADO`: o token não vale mais (anexo B, item 44). */
+	it('401 encerra: a pessoa vai ao login, em vez de ficar no "tente de novo"', () => {
+		expect(encerraASessao(401)).toBe(true)
+	})
+
+	it('403, 404 e 5xx não: a sessão continua valendo', () => {
+		for (const status of [200, 400, 403, 404, 409, 500, 502]) expect(encerraASessao(status)).toBe(false)
+	})
+})
+
+describe('hub · o corpo da resposta', () => {
+	it('JSON vira objeto, com as datas revividas', () => {
+		expect(lerCorpo('{"criadaEm":"2026-09-21T15:00:00.000Z"}', true)).toEqual({
+			criadaEm: new Date('2026-09-21T15:00:00.000Z'),
+		})
+	})
+
+	it('corpo vazio é null', () => {
+		expect(lerCorpo('', true)).toBeNull()
+		expect(lerCorpo('', false)).toBeNull()
+	})
+
+	/** O 502 do Render quando a API está subindo vem em HTML: o erro tem que continuar sendo da API. */
+	it('erro que não é JSON (a página HTML de um 502) vira corpo nulo, não SyntaxError', () => {
+		expect(lerCorpo('<!DOCTYPE html><html><body>Bad Gateway</body></html>', false)).toBeNull()
+	})
+
+	it('sucesso que não é JSON continua sendo erro', () => {
+		expect(() => lerCorpo('<html></html>', true)).toThrow(SyntaxError)
 	})
 })
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { comecarAtividade } from './atividade'
+import { mensagemDaAcao } from './falhas'
 
 const GENERICA = () => 'Não foi possível concluir. Tente de novo.'
 
@@ -14,7 +15,8 @@ const GENERICA = () => 'Não foi possível concluir. Tente de novo.'
  *   botão ou link certo girar.
  * - A trava é uma ref, não estado: dois cliques no mesmo tick passariam pelo estado antes de ele
  *   mudar. Enquanto uma ação roda, as outras da mesma tela esperam a vez (não disparam).
- * - O erro vira texto (`mensagem`) e fica em `erro` até a próxima ação ou `limparErro`.
+ * - O erro vira texto (`mensagem`) e fica em `erro` até a próxima ação ou `limparErro`. Sessão
+ *   expirada e falta de permissão têm texto próprio em qualquer tela (`mensagemDaAcao`).
  */
 export function useAcao(mensagem: (erro: unknown) => string = GENERICA) {
 	const emAndamento = useRef(false)
@@ -32,7 +34,7 @@ export function useAcao(mensagem: (erro: unknown) => string = GENERICA) {
 				await acao()
 				return true
 			} catch (e) {
-				setErro(mensagem(e))
+				setErro(mensagemDaAcao(e, mensagem))
 				return false
 			} finally {
 				terminar()

@@ -1,4 +1,8 @@
-import { type LucideIcon, RotateCw } from 'lucide-react'
+'use client'
+
+import { LogOut, type LucideIcon, RotateCw } from 'lucide-react'
+import { useState } from 'react'
+import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
 import { Botao } from './Botao'
 import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
 import type { NavbarProps } from './Navbar'
@@ -22,10 +26,7 @@ export function EstadoDaTela({
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
 			{erro ? (
-				<div className="dwhub-estado-erro" role="alert">
-					<p className="dwhub-estado">Não foi possível carregar esta tela.</p>
-					<TentarDeNovo />
-				</div>
+				<FalhaDaLeitura erro={erro} />
 			) : (
 				<div role="status">
 					<span className="dwhub-sr">Carregando…</span>
@@ -48,7 +49,11 @@ export function EstadoSemPerfil({ erro }: { erro?: boolean }) {
 				{erro ? (
 					<div className="dwhub-estado-erro" role="alert">
 						<p className="dwhub-estado">Não foi possível carregar o seu perfil.</p>
-						<TentarDeNovo />
+						{/* Conta desativada ou sessão sem perfil: sem o Sair, a pessoa ficava presa aqui. */}
+						<div className="dwhub-acoes-linha">
+							<TentarDeNovo />
+							<Sair />
+						</div>
 					</div>
 				) : (
 					<div role="status">
@@ -63,6 +68,7 @@ export function EstadoSemPerfil({ erro }: { erro?: boolean }) {
 
 /** O carregando e o erro de um conteúdo que aparece dentro de uma aba, sem moldura de página. */
 export function EstadoNaAba({ erro }: { erro?: Error }) {
+	if (erro && motivoDaFalha(erro) !== 'falha') return <FalhaDaLeitura erro={erro} classe="dwhub-erro" />
 	return erro ? (
 		<div className="dwhub-estado-erro" role="alert">
 			<p className="dwhub-erro">Não deu para carregar agora.</p>
@@ -73,6 +79,43 @@ export function EstadoNaAba({ erro }: { erro?: Error }) {
 			<span className="dwhub-sr">Carregando…</span>
 			<EsqueletoDePainel linhas={3} />
 		</div>
+	)
+}
+
+/**
+ * O erro de leitura pelo motivo (`lib/hub/falhas.ts`): só a falha passageira oferece "Tentar de novo".
+ * Sem permissão (403) ou o que não existe mais (404) diz isso, em vez de mandar a pessoa tentar de
+ * novo o que vai falhar igual.
+ */
+function FalhaDaLeitura({ erro, classe = 'dwhub-estado' }: { erro: Error; classe?: string }) {
+	const { texto, tentarDeNovo } = textoDaFalhaDeLeitura(motivoDaFalha(erro))
+	return (
+		<div className="dwhub-estado-erro" role="alert">
+			<p className={classe}>{texto}</p>
+			{tentarDeNovo ? <TentarDeNovo /> : null}
+		</div>
+	)
+}
+
+/**
+ * O "Sair" do menu do perfil, para quando não há menu. O `import()` no clique pelo mesmo motivo do
+ * `MenuDePerfil`: o SDK de auth fica fora do grafo das telas e das stories.
+ */
+function Sair() {
+	const [saindo, setSaindo] = useState(false)
+	return (
+		<Botao
+			variante="secundario"
+			icone={LogOut}
+			carregando={saindo}
+			aoClicar={async () => {
+				setSaindo(true)
+				const { sair } = await import('@/lib/auth/sair')
+				await sair()
+			}}
+		>
+			{saindo ? 'Saindo…' : 'Sair'}
+		</Botao>
 	)
 }
 
