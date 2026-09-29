@@ -5,6 +5,7 @@ import {
 	erroDoArquivo,
 	mensagemDoAnexo,
 	NADA_A_ANEXAR,
+	notaDoAnexo,
 	SEM_NEGOCIACAO_PARA_ANEXAR,
 	textoDoAviso,
 	tiposParaAnexar,
@@ -52,7 +53,17 @@ describe('hub · anexo da B09', () => {
 	})
 
 	it('o aviso diz o que entrou e que o correspondente soube', () => {
-		expect(textoDoAviso('RG e CPF')).toBe('RG e CPF anexado. O correspondente foi avisado.')
+		expect(textoDoAviso('RG e CPF', true)).toBe('RG e CPF anexado. O correspondente foi avisado.')
+	})
+
+	/**
+	 * Achado do percurso de 29/09: antes da sinalização a negociação não tem correspondente, o
+	 * anexo não avisa ninguém, e o aviso e a nota do modal diziam que avisava.
+	 */
+	it('sem correspondente na negociação, nem o aviso nem a nota dizem que ele soube', () => {
+		expect(textoDoAviso('RG e CPF', false)).toBe('RG e CPF anexado.')
+		expect(notaDoAnexo(false)).not.toMatch(/avisad/)
+		expect(notaDoAnexo(true)).toBe('O correspondente é avisado assim que você anexar.')
 	})
 })
 

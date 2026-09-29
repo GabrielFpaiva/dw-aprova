@@ -229,6 +229,28 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect((await listarDoCliente(corretor)).negociacaoAtivaId).toBeNull()
 		})
 
+		/**
+		 * Achado do percurso de 29/09: o aviso da B09 dizia "O correspondente foi avisado." antes de a
+		 * negociação ter correspondente, quando o aviso (`documentoParaRevisar`) não vai a ninguém.
+		 */
+		it('diz se a negociação ativa já tem correspondente, que é quem o anexo avisa', async () => {
+			expect((await listarDoCliente(corretor)).correspondenteNaNegociacao).toBe(true)
+
+			await encerrarANegociacao()
+			expect((await listarDoCliente(corretor)).correspondenteNaNegociacao).toBe(false)
+
+			await negociacoes.save(
+				Negociacao.criar({
+					clienteId: CLIENTE,
+					unidadeId: UNIDADE,
+					corretorId: CORRETOR,
+					interesseId: INTERESSE,
+					correspondenteId: null,
+				}),
+			)
+			expect((await listarDoCliente(corretor)).correspondenteNaNegociacao).toBe(false)
+		})
+
 		/** O WhatsApp do cabeçalho da B09: o telefone completo, para quem passou no gate do cliente. */
 		it('traz o telefone do cliente', async () => {
 			expect((await listarDoCliente(corretor)).telefone).toBeNull()

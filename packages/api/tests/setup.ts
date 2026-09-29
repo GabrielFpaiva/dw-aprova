@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { hostNaoLocal } from './travaDeBanco'
 
 process.env.NODE_ENV ??= 'test'
 
@@ -10,7 +11,7 @@ process.env.NODE_ENV ??= 'test'
  * O `??=` abaixo não protege: se a variável já vem do `.env`, ela vence. Então o teste recusa
  * qualquer host que não seja local, em vez de confiar em quem chamou.
  */
-const HOSTS_LOCAIS = ['localhost', '127.0.0.1', '::1', 'host.docker.internal']
+// Os hosts aceitos e a conferência de cada um moram em `travaDeBanco.ts`, para o teste dela.
 
 /**
  * A única exceção: um Postgres compartilhado onde o projeto tem schema próprio (sem Docker na
@@ -27,11 +28,11 @@ function schemaProprioNaNuvem(valor: string): boolean {
 function exigirLocal(variavel: 'DATABASE_URL' | 'SUPABASE_URL', oQueFaz: string): void {
 	const valor = process.env[variavel]
 	if (!valor) return
-	const host = new URL(valor).hostname
-	if (HOSTS_LOCAIS.includes(host)) return
+	const host = hostNaoLocal(valor)
+	if (host === undefined) return
 	if (variavel === 'DATABASE_URL' && schemaProprioNaNuvem(valor)) return
 	throw new Error(
-		`A bateria ${oQueFaz} e ${variavel} aponta para ${host}, que não é local. ` +
+		`A bateria ${oQueFaz} e ${variavel} aponta para ${host || '(sem host)'}, que não é local. ` +
 			'Rode os testes de dentro de packages/api (sem o .env da raiz) ou exporte as URLs locais.',
 	)
 }

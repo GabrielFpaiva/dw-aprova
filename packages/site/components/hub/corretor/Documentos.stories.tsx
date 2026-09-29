@@ -99,6 +99,7 @@ export const AnexarNoModal: StoryObj<typeof DocumentosDoCliente> = {
 			fixo: { valor: 'COMPROVANTE_RESIDENCIA', nome: 'Comprovante de residência' },
 			tipos: TIPOS_PARA_ANEXAR,
 			escolhido: 'COMPROVANTE_RESIDENCIA',
+			nota: 'O correspondente é avisado assim que você anexar.',
 		},
 	},
 }
@@ -108,7 +109,12 @@ export const AnexarPelaNavbar: StoryObj<typeof DocumentosDoCliente> = {
 	name: 'B09.1 · Anexar pela navbar (escolher o tipo)',
 	args: {
 		...Padrao.args,
-		anexo: { fixo: null, tipos: TIPOS_PARA_ANEXAR, escolhido: null },
+		anexo: {
+			fixo: null,
+			tipos: TIPOS_PARA_ANEXAR,
+			escolhido: null,
+			nota: 'O correspondente é avisado assim que você anexar.',
+		},
 	},
 }
 

@@ -56,7 +56,7 @@ export interface ProcessoProps {
 		titulo: string
 		iniciais: string
 		situacao: { rotulo: string; tom: TomSelo }
-		/** Unidade, corretora e o aviso de que o contato com o cliente é sempre por ela. */
+		/** Unidade e quem cuida do cliente: o contato com ele é sempre pelo corretor. */
 		dados: string
 	}
 	acoes: AcaoDoProcesso[]
@@ -150,6 +150,17 @@ export function Processo(props: ProcessoProps) {
 										Corrigido: reenviar para análise
 									</Botao>
 								) : null}
+								{/* Em documentação enviada é a única ação: sem ela o painel ficava em branco. */}
+								{pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR') ? (
+									<Botao
+										variante="primario"
+										icone={CircleArrowRight}
+										carregando={props.ocupada === 'AVANCAR_ETAPA'}
+										aoClicar={() => props.aoAgir?.('AVANCAR_ETAPA')}
+									>
+										Avançar etapa
+									</Botao>
+								) : null}
 								{pode(props, 'CADASTRAR_SIMULACAO') ? (
 									<Botao variante="secundario" icone={Calculator} aoClicar={ir(props.hrefs.simulacao)}>
 										Cadastrar nova simulação
@@ -224,7 +235,7 @@ function ConteudoDaAba(props: ProcessoProps) {
 	switch (props.abaAtiva) {
 		case 'DOCUMENTOS':
 			return (
-				<Painel titulo="Documentos" subtitulo="O mais recente de cada tipo · abra para revisar ou baixar">
+				<Painel titulo="Documentos" subtitulo="Os que valem de cada tipo · abra para revisar ou baixar">
 					<ListaDocumentos documentos={props.documentos} />
 				</Painel>
 			)

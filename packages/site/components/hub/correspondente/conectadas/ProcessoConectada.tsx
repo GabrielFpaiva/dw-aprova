@@ -13,7 +13,7 @@ import {
 	mascararData,
 	mensagemDoErroDoProcesso,
 } from '@/lib/hub/envioAoBanco'
-import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
@@ -22,7 +22,13 @@ import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
-import { type ProcessoLido, resumoDaSimulacao, useProcessoDoCorrespondente } from './processo'
+import {
+	complementosDasEtapas,
+	dadosDoProcesso,
+	type ProcessoLido,
+	resumoDaSimulacao,
+	useProcessoDoCorrespondente,
+} from './processo'
 
 const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
@@ -34,9 +40,6 @@ const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> =
 }
 
 const ABAS: AbaDoProcesso[] = ['ETAPAS', 'DOCUMENTOS', 'SIMULACOES', 'RETORNOS', 'HISTORICO']
-const DIA = 24 * 60 * 60 * 1000
-const dias = (desde: Date, agora: Date) => Math.max(0, Math.floor((agora.getTime() - desde.getTime()) / DIA))
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 /** O que o erro diz quando não tem texto próprio (`mensagemDoErroDoProcesso`). */
 const NAO_REGISTROU = 'Não foi possível registrar. Tente de novo.'
@@ -47,24 +50,6 @@ const TELA_VELHA = new Set([
 	'NEGOCIACAO_ENCERRADA',
 	'PROCESSO_NAO_ENCONTRADO',
 ])
-
-/** O complemento de cada etapa alcançada, sem a data — a data vem da trilha, na frente. */
-function complementos(
-	l: ProcessoLido,
-	agora: Date,
-): Partial<Record<ProcessoLido['etapas'][number]['etapa'], string>> {
-	const { documentos, simulacao, envio, analise } = l.complemento
-	const semRetorno = analise.ultimoRetornoEm ?? analise.desdeEm
-	return {
-		DOCUMENTOS_RECEBIDOS: `${plural(documentos.quantidade, 'arquivo anexado', 'arquivos anexados')}${documentos.ultimoAnexadoPor ? ` por ${documentos.ultimoAnexadoPor}` : ''}`,
-		SIMULACAO: simulacao ? `parcela estimada de ${dinheiro(simulacao.parcelaEstimada)}` : undefined,
-		DOCUMENTACAO_ENVIADA: envio.protocolo ? `protocolo ${envio.protocolo}` : undefined,
-		EM_ANALISE:
-			analise.desdeEm && semRetorno
-				? `desde ${diaMes(analise.desdeEm)} · sem resposta há ${plural(dias(semRetorno, agora), 'dia', 'dias')}`
-				: undefined,
-	}
-}
 
 function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
 	const rotulo = r.tipo === 'CONFORMIDADE' ? 'Em conformidade' : 'Não está em conformidade'
@@ -101,7 +86,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 
 	const l = leitura.dados
 	const agora = new Date()
-	const complemento = complementos(l, agora)
+	const complemento = complementosDasEtapas(l, agora)
 	const etapa = rotuloNoCabecalho(l.processo.etapa, ETAPA_BANCARIA[l.processo.etapa])
 
 	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
@@ -171,10 +156,10 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					titulo: [l.processo.cliente, l.processo.protocolo].filter(Boolean).join(' · '),
 					iniciais: iniciaisDe(l.processo.cliente),
 					situacao: {
-						rotulo: `${etapa.rotulo} há ${plural(dias(l.processo.naEtapaDesdeEm, agora), 'dia', 'dias')}`,
+						rotulo: `${etapa.rotulo} ${diasNaEtapa(l.processo.naEtapaDesdeEm, agora)}`,
 						tom: etapa.tom,
 					},
-					dados: `${l.processo.unidade}  ·  corretora ${l.processo.corretor}  ·  contato com o cliente é sempre por ela`,
+					dados: dadosDoProcesso(l.processo),
 				}}
 				acoes={l.acoes}
 				contagem={l.contagem}

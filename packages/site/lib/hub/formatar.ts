@@ -80,17 +80,30 @@ export function diaMes(instante: Date): string {
  * fila do corretor escreve na visita que já tem hora marcada.
  */
 export function diaRelativo(instante: Date, agora = new Date()): string {
-	const dia = (quando: Date) =>
-		new Intl.DateTimeFormat('en-CA', {
-			year: 'numeric',
-			month: '2-digit',
-			day: '2-digit',
-			timeZone: FORTALEZA,
-		}).format(quando)
-	const hoje = dia(agora)
-	if (dia(instante) === hoje) return 'hoje'
-	if (dia(instante) === dia(new Date(agora.getTime() + 24 * HORA))) return 'amanhã'
+	const hoje = diaCivil(agora)
+	if (diaCivil(instante) === hoje) return 'hoje'
+	if (diaCivil(instante) === diaCivil(new Date(agora.getTime() + 24 * HORA))) return 'amanhã'
 	return diaMes(instante)
+}
+
+/** "2026-09-21": o dia civil de Fortaleza, comparável como texto. */
+function diaCivil(quando: Date): string {
+	return new Intl.DateTimeFormat('en-CA', {
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		timeZone: FORTALEZA,
+	}).format(quando)
+}
+
+/**
+ * "desde hoje", "há 1 dia", "há 11 dias": quanto tempo algo está parado numa etapa, em dias civis de
+ * Fortaleza. No mesmo dia não há "há 0 dias"; no dia seguinte já é "há 1 dia", mesmo com menos de 24 h.
+ */
+export function diasNaEtapa(desde: Date, agora = new Date()): string {
+	const dias = Math.round((Date.parse(diaCivil(agora)) - Date.parse(diaCivil(desde))) / DIA)
+	if (dias <= 0) return 'desde hoje'
+	return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`
 }
 
 /** "12/08/2026", no dia civil de Fortaleza. */
@@ -140,14 +153,23 @@ export function decimalDigitado(texto: string): string | null {
 	return Number(limpo).toFixed(2)
 }
 
+/** Nenhuma data que o Hub pede (pedido, envio, retorno, simulação) é anterior a esta. */
+export const PRIMEIRO_ANO_DIGITAVEL = 2000
+
 /**
  * "03/09/2026" como instante: meio-dia daquele dia em Fortaleza (UTC−3, sem horário de verão),
- * longe da virada do dia em qualquer fuso do país. null se a data não existe.
+ * longe da virada do dia em qualquer fuso do país. null se a data não existe ou é anterior a 2000 —
+ * `Date.UTC` leria "0026" como 1926, e o erro de digitação passaria como outra data.
  */
 export function dataDigitada(texto: string): Date | null {
 	const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto.trim())
 	if (!partes) return null
 	const [, dia, mes, ano] = partes.map(Number) as [number, number, number, number]
+	if (ano < PRIMEIRO_ANO_DIGITAVEL) return null
 	const instante = new Date(Date.UTC(ano, mes - 1, dia, 15))
-	return instante.getUTCDate() === dia && instante.getUTCMonth() === mes - 1 ? instante : null
+	return instante.getUTCFullYear() === ano &&
+		instante.getUTCDate() === dia &&
+		instante.getUTCMonth() === mes - 1
+		? instante
+		: null
 }

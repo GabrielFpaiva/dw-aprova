@@ -6,6 +6,7 @@ import {
 	decimalDigitado,
 	diaMes,
 	diaRelativo,
+	diasNaEtapa,
 	dinheiro,
 	esperaDesde,
 	iniciais,
@@ -99,9 +100,32 @@ describe('hub · formatar', () => {
 		expect(dataDigitada('2026-09-03')).toBeNull()
 	})
 
+	/**
+	 * Achado do percurso de 29/09: `Date.UTC` lê o ano 0–99 como 19xx, e "03/09/0026" virava 1926 sem
+	 * erro. Nenhuma data que o Hub pede (pedido, envio, retorno, simulação) é anterior a 2000.
+	 */
+	it('ano antes de 2000 é recusado, em vez de virar outro ano', () => {
+		expect(dataDigitada('03/09/0026')).toBeNull()
+		expect(dataDigitada('03/09/0099')).toBeNull()
+		expect(dataDigitada('03/09/1999')).toBeNull()
+		expect(dataDigitada('03/09/2000')?.toISOString()).toBe('2000-09-03T15:00:00.000Z')
+	})
+
 	it('data e hora como o pen escreve, e o tamanho do arquivo em KB ou MB', () => {
 		expect(dataHora(new Date('2026-08-20T17:32:00Z'))).toBe('20/08/2026 · 14:32')
 		expect(tamanhoDeArquivo(1_468_006)).toBe('1,4 MB')
 		expect(tamanhoDeArquivo(250_000)).toBe('244 KB')
+	})
+
+	/**
+	 * Achado do percurso de 29/09: "Documentos há 0 dias" no mesmo dia. Conta dias civis de
+	 * Fortaleza, não blocos de 24 h: 23 h atrás, mas ontem, já é "há 1 dia".
+	 */
+	it('dias numa etapa: "desde hoje" no mesmo dia civil, "há N dias" depois', () => {
+		expect(diasNaEtapa(antes(3 * H), agora)).toBe('desde hoje')
+		expect(diasNaEtapa(new Date('2026-09-20T23:30:00-03:00'), agora)).toBe('há 1 dia')
+		expect(diasNaEtapa(new Date('2026-09-21T00:30:00-03:00'), agora)).toBe('desde hoje')
+		expect(diasNaEtapa(antes(11 * D), agora)).toBe('há 11 dias')
+		expect(diasNaEtapa(new Date(agora.getTime() + H), agora)).toBe('desde hoje')
 	})
 })

@@ -37,9 +37,19 @@ export function dicaDoAnexar(negociacaoAtiva: boolean, tipos: readonly unknown[]
 	return undefined
 }
 
-/** O aviso depois de anexar: cumpre a promessa da nota do modal ("o correspondente é avisado"). */
-export function textoDoAviso(nome: string): string {
-	return `${nome} anexado. O correspondente foi avisado.`
+/**
+ * O aviso depois de anexar. O anexo só avisa o correspondente quando a negociação já tem um
+ * (`documentoParaRevisar`, na API); antes da sinalização não tem, e dizer que avisou seria mentira.
+ */
+export function textoDoAviso(nome: string, comCorrespondente: boolean): string {
+	return comCorrespondente ? `${nome} anexado. O correspondente foi avisado.` : `${nome} anexado.`
+}
+
+/** A nota do modal de anexo, com a mesma condição de `textoDoAviso`. */
+export function notaDoAnexo(comCorrespondente: boolean): string {
+	return comCorrespondente
+		? 'O correspondente é avisado assim que você anexar.'
+		: 'O correspondente vê o documento quando for atribuído a este cliente.'
 }
 
 /**
