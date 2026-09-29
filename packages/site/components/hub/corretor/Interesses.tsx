@@ -3,6 +3,7 @@ import { pendente } from '@/lib/hub/pendencias'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
+import { ETAPA_DO_INTERESSE } from '../etapas'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
@@ -17,13 +18,14 @@ export type SituacaoDoInteresse =
 	| 'CONVERTIDO'
 	| 'NAO_SELECIONADO'
 
+/** A situação da linha da B05/B10 com o nome de `ETAPA_DO_INTERESSE`: um nome por estado. */
 export const SITUACAO_DO_INTERESSE: Record<SituacaoDoInteresse, { rotulo: string; tom: TomSelo }> = {
-	AGUARDANDO_CONTATO: { rotulo: 'Aguardando contato', tom: 'warn' },
-	CONTATO_FEITO: { rotulo: 'Contato feito', tom: 'info' },
-	VISITA_MARCADA: { rotulo: 'Visita marcada', tom: 'info' },
-	CLIENTE_ESCOLHEU: { rotulo: 'Cliente escolheu', tom: 'green' },
-	CONVERTIDO: { rotulo: 'Virou negociação', tom: 'green' },
-	NAO_SELECIONADO: { rotulo: 'Não selecionado', tom: 'neutro' },
+	AGUARDANDO_CONTATO: ETAPA_DO_INTERESSE.RECEBIDO,
+	CONTATO_FEITO: ETAPA_DO_INTERESSE.CONTATO_REALIZADO,
+	VISITA_MARCADA: ETAPA_DO_INTERESSE.VISITA_AGENDADA,
+	CLIENTE_ESCOLHEU: ETAPA_DO_INTERESSE.UNIDADE_ESCOLHIDA,
+	CONVERTIDO: ETAPA_DO_INTERESSE.CONVERTIDO,
+	NAO_SELECIONADO: ETAPA_DO_INTERESSE.NAO_SELECIONADO,
 }
 
 /** O que a linha oferece. `null` no rótulo desliga o botão (ver as lacunas na spec). */
