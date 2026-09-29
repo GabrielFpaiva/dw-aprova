@@ -931,8 +931,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.carteiraDoCorretor(corretorId, aba, busca, etapa)
 	}
 
-	async interessesDoCorretor(corretorId: string, encerrados?: boolean) {
-		return doCorretor.interessesDoCorretor(corretorId, encerrados)
+	async interessesDoCorretor(corretorId: string, encerrados?: boolean, empreendimentoId?: string) {
+		return doCorretor.interessesDoCorretor(corretorId, encerrados, empreendimentoId)
 	}
 
 	// As abas de leitura do cliente e da negociação moram em DrizzleLeiturasDasAbas.ts.

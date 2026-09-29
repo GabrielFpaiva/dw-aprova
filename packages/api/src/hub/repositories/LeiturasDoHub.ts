@@ -499,6 +499,8 @@ export interface InteresseDoCorretorLido {
 export interface InteressesDoCorretorLidos {
 	/** Quantos ainda esperam o primeiro contato — o "4 novos" do cabeçalho. */
 	novos: number
+	/** As opções do seletor de empreendimento: os da fila dele, sem o recorte do filtro. */
+	empreendimentos: { id: string; nome: string }[]
 	interesses: InteresseDoCorretorLido[]
 }
 
@@ -921,7 +923,11 @@ export abstract class LeiturasDoHub {
 		etapa?: EtapaDoCliente,
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
-	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
+	abstract interessesDoCorretor(
+		corretorId: string,
+		encerrados?: boolean,
+		empreendimentoId?: string,
+	): Promise<InteressesDoCorretorLidos>
 	/** null quando o cliente não existe ou, com `corretorId`, não é da carteira dele. */
 	abstract interessesDoCliente(
 		clienteId: string,

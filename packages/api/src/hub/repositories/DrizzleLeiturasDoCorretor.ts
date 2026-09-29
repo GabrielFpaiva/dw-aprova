@@ -536,6 +536,7 @@ export async function carteiraDoCorretor(
 export async function interessesDoCorretor(
 	corretorId: string,
 	encerrados = false,
+	empreendimentoId?: string,
 ): Promise<InteressesDoCorretorLidos> {
 	const estados = encerrados
 		? arrayDeTexto(['CONVERTIDO', 'NAO_SELECIONADO'])
@@ -575,11 +576,22 @@ export async function interessesDoCorretor(
 				limit 1
 			) v on true
 		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
+			${empreendimentoId ? sql`and e.id = ${empreendimentoId}` : sql``}
 		order by i.updated_at asc
+	`)
+
+	const { rows: empreendimentos } = await db.execute<{ id: string; nome: string }>(sql`
+		select distinct e.id, e.nome
+		from interesse i
+			join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
+		order by e.nome
 	`)
 
 	return {
 		novos: Number(rows[0]?.novos ?? 0),
+		empreendimentos,
 		interesses: rows.map(linha => ({
 			id: linha.id,
 			clienteId: linha.cliente_id,
