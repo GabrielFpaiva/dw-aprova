@@ -612,7 +612,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
 				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE'],
 			])
-			expect(linhas[0]?.titulo).toBe('Correção de documento pedida')
+			expect(linhas[0]?.titulo).toBe('Correção de documento solicitada')
 			expect(linhas[0]?.descricao).toBe(
 				'Comprovante de residência de Thiago Souza · Ilegível na parte do endereço.',
 			)

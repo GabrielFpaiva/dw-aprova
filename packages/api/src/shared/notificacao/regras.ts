@@ -190,7 +190,7 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 
 	return {
 		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
-		titulo: 'Correção de documento pedida',
+		titulo: 'Correção de documento solicitada',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
 		destinatarios: await responsavelOuDonos(corretorId, tx),
 		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },

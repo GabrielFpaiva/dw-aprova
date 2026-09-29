@@ -43,6 +43,14 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(semTitulo).toEqual([])
 	})
 
+	/**
+	 * P2 do N4: devolver documento tinha quatro nomes. O correspondente clica "Solicitar correção"
+	 * (C03), o e-mail diz "Correção de documento solicitada", e a trilha diz o mesmo.
+	 */
+	it('a devolução do documento se lê como a correção que o correspondente solicitou', () => {
+		expect(leituraDaAcao('devolver_documento').titulo).toBe('Correção de documento solicitada')
+	})
+
 	it('as ações do atendimento do cliente têm título próprio', () => {
 		for (const acao of [
 			'registrar_interesse',
