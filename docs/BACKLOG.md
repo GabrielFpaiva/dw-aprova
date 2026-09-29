@@ -156,7 +156,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
-| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | emenda à decisão 11 do Hub sem admin; migration só se houver notificação nova (decisão 2) |
+| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | **absorvida pela 63** (reunião de 29/09 à noite): a atribuição passa a ser do Gerente, com aceite em 5 min |
 | 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
@@ -183,6 +183,39 @@ O que a **36** leva ao pen:
   e Visitas na linha de abas (task 13);
 - o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
   a 24 fecha.
+
+## Backlog — reunião de 29/09 (noite)
+
+As 19 anotações da reunião, com as decisões do Gabriel da mesma noite: [spec da supertask](superpowers/specs/2026-09-29-supertask-reuniao-gerente-design.md).
+A ordem das frentes (A → H) é a de entrega; cada task abre a própria spec antes do código. Todas vão
+para o `Backlog` do ClickUp com prioridade `normal`.
+
+> **Pendente no ClickUp:** as tasks 55–74 ainda não existem lá (29/09: a cota diária do MCP acabou e o
+> token da API direta está inválido). Criar com estes nomes, no `Backlog` `901716835789`, e trocar o
+> número desta tabela pelo link. A 51 muda de descrição para "absorvida pela 63".
+
+| # | Frente | Tarefa | Depende de |
+|---|---|---|---|
+| 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só | — |
+| 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade | — |
+| 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado | — (migration; mexe na trava da 2ª leva da 03) |
+| 58 | B · Serasa | API · O Serasa sai do fluxo | — (desfaz a análise automática da #158) |
+| 59 | C · Gerente | API + Hub · Dono vira Gerente | — (entra com a fila de PRs vazia; migration) |
+| 60 | D · lead como porta de entrada | API · Lead para todo cliente, com origem, na fila do Gerente | 58, 59 |
+| 61 | D · lead como porta de entrada | Landing · Página de captura com UTM que leva ao WhatsApp | 60 |
+| 62 | D · lead como porta de entrada | Hub · Triagem do lead e delegação ao correspondente | 60 |
+| 63 | E · atribuição | API + Hub · Atribuir lead ao corretor com aceite em 5 min | 60 (absorve a 51) |
+| 64 | E · atribuição | Hub · Convite de corretor com CRECI, WhatsApp e CPF | — |
+| 65 | F · jornada | API + Hub · Análise de crédito como etapa do processo | 59 |
+| 66 | F · jornada | Hub · Simulação pelo corretor | — |
+| 67 | F · jornada | API + Hub · Etapas personalizadas na linha do tempo | — |
+| 68 | G · financeiro | API · Módulo financeiro e papel `FINANCEIRO` | 59 |
+| 69 | G · financeiro | API + Hub · Etapas depois da conformidade | 68 |
+| 70 | G · financeiro | API + Hub · VGV e comissão | 68 |
+| 71 | H · acompanhamento | API + Hub · Follow-up mensal | 60, 65 |
+| 72 | H · acompanhamento | Hub · Filtros e etiquetas da fila do Gerente | 62, 63, 65 |
+| 73 | H · acompanhamento | API + Hub · Metas e desempenho dos corretores | 70 |
+| 74 | H · acompanhamento | API + Hub · Fotos do empreendimento no Storage | — |
 
 ## Backlog — app do cliente
 
