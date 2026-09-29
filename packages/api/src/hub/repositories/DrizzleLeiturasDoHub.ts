@@ -27,6 +27,7 @@ import {
 	type EstadoDeUnidade,
 	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
+	type EtapaDoCliente,
 	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
@@ -921,8 +922,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.leadsDoCorretor(corretorId, estado)
 	}
 
-	async carteiraDoCorretor(corretorId: string, aba?: AbaDaCarteiraDoCorretor, busca?: string) {
-		return doCorretor.carteiraDoCorretor(corretorId, aba, busca)
+	async carteiraDoCorretor(
+		corretorId: string,
+		aba?: AbaDaCarteiraDoCorretor,
+		busca?: string,
+		etapa?: EtapaDoCliente,
+	) {
+		return doCorretor.carteiraDoCorretor(corretorId, aba, busca, etapa)
 	}
 
 	async interessesDoCorretor(corretorId: string, encerrados?: boolean) {

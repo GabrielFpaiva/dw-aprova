@@ -461,6 +461,7 @@ export async function carteiraDoCorretor(
 	corretorId: string,
 	aba?: AbaDaCarteiraDoCorretor,
 	busca?: string,
+	etapa?: EtapaDoCliente,
 ): Promise<CarteiraDoCorretorLida> {
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
@@ -502,6 +503,7 @@ export async function carteiraDoCorretor(
 		left join usuario correspondente on correspondente.id = carteira.correspondente_id
 		where true
 			${aba ? sql`and carteira.etapa = any(${etapasDa(aba)})` : sql``}
+			${etapa ? sql`and carteira.etapa = ${etapa}` : sql``}
 			${filtroDaBusca(busca)}
 		order by carteira.atualizado_em desc
 		limit 50

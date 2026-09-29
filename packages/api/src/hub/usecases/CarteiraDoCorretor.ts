@@ -15,6 +15,8 @@ export const CarteiraDoCorretorInputSchema = z.object({
 	aba: z.enum(ABAS).optional(),
 	/** Trecho do nome ou dígitos do CPF. */
 	busca: z.string().trim().max(100).optional(),
+	/** O seletor "Todas as etapas": uma etapa só, somada à aba e à busca. */
+	etapa: z.enum(ETAPAS_DO_CLIENTE).optional(),
 })
 
 export const CarteiraDoCorretorOutputSchema = z.object({
@@ -59,6 +61,6 @@ export class CarteiraDoCorretor extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.carteiraDoCorretor(ctx.usuario!.id, input.aba, input.busca)
+		return this.leituras.carteiraDoCorretor(ctx.usuario!.id, input.aba, input.busca, input.etapa)
 	}
 }

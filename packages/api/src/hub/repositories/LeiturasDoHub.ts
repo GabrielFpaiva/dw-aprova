@@ -918,6 +918,7 @@ export abstract class LeiturasDoHub {
 		corretorId: string,
 		aba?: AbaDaCarteiraDoCorretor,
 		busca?: string,
+		etapa?: EtapaDoCliente,
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
