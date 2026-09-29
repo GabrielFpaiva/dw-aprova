@@ -15,6 +15,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
 import { ImoveisDoCorretor, ImoveisSemEmpreendimento } from '../Imoveis'
 import { NAVBAR_DO_CORRETOR } from './navbar'
+import { useNegociacaoPeloEstoque } from './useNegociacaoPeloEstoque'
 
 /** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
 interface EstoqueLido {
@@ -69,6 +70,7 @@ export function ImoveisConectada({
 	}
 	const [busca, setBusca] = useState('')
 	const [escolhido, setEscolhido] = useState<string | null>(null)
+	const iniciarNegociacao = useNegociacaoPeloEstoque()
 	/** O erro da última ação, na tela: antes era um `window.alert` (anexo B, item 22). */
 	const [erro, setErro] = useState<string | undefined>()
 
@@ -178,6 +180,7 @@ export function ImoveisConectada({
 		<>
 			<ImoveisDoCorretor
 				iniciais={iniciais}
+				aoIniciarNegociacao={iniciarNegociacao.abrir}
 				subtitulo={
 					clienteId
 						? abrir
@@ -211,6 +214,7 @@ export function ImoveisConectada({
 					navegar(`/dwhub/imoveis/${empreendimentoId}?unidade=${unidadeId}`)
 				}}
 			/>
+			{iniciarNegociacao.dialogo}
 			<ErroFlutuante texto={erro} />
 		</>
 	)

@@ -53,7 +53,6 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 		<TelaHub
 			navbar={{
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: props.aoRegistrar },
 			}}
 		>

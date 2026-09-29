@@ -189,15 +189,30 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await montarApi(page)
 		await entrar(page)
 
-		await page.getByRole('navigation').getByRole('link', { name: 'Imóveis' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
-		// a ação da navbar do estoque do corretor ainda é uma pendência (`pendente()`)
-		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/em-construcao\/iniciar-negociacao-pelo-estoque$/)
+		await page.route(new RegExp(`^${API}/hub/corretor/leads(\\?.*)?$`), route =>
+			json(route, {
+				contagem: {
+					TODOS: 0,
+					NOVO: 0,
+					CONTATO_PENDENTE: 0,
+					CONTATO_REALIZADO: 0,
+					EM_AVALIACAO: 0,
+					RECUPERADO: 0,
+					SEM_POSSIBILIDADE: 0,
+				},
+				leads: [],
+			}),
+		)
+		await page.getByRole('navigation').getByRole('link', { name: 'Leads' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		// a ação da navbar dos leads do corretor ainda é uma pendência (`pendente()`); o "Iniciar
+		// negociação" do estoque, o exemplo de antes, ganhou diálogo em 29/09 (A6)
+		await page.getByRole('button', { name: 'Registrar contato' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/em-construcao\/registrar-contato-pela-navbar$/)
 
 		// o `referrer` é o do login; quem diz que o passo anterior é do Hub é a navegação no client
 		await page.getByRole('button', { name: 'Voltar' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
+		await expect(page).toHaveURL(/\/dwhub\/leads$/)
 
 		expect(carregamentos.total).toBe(1)
 	})

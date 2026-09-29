@@ -1,4 +1,4 @@
-import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
+import { KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
@@ -8,7 +8,6 @@ import { Cabecalho } from '../Cabecalho'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
-import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -85,7 +84,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'leads',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: {
 					rotulo: 'Registrar contato',
 					icone: PhoneCall,
@@ -93,9 +91,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				},
 			}}
 		>
-			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
-				<Seletor icone={Funnel} rotulo="Todos os status" aoClicar={pendente('filtros-das-listas')} />
-			</Cabecalho>
+			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo} />
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeLeads)}

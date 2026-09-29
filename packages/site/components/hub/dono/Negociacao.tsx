@@ -31,9 +31,7 @@ export function Negociacao(props: NegociacaoProps) {
 	const { negociacao } = props
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 	return (
-		<TelaHub
-			navbar={{ ...NAVBAR_DO_DONO, ativa: 'clientes', iniciais: props.iniciaisUsuario, temNotificacao: true }}
-		>
+		<TelaHub navbar={{ ...NAVBAR_DO_DONO, ativa: 'clientes', iniciais: props.iniciaisUsuario }}>
 			<CabecalhoEntidade
 				iniciais={negociacao.iniciais}
 				nome={negociacao.titulo}

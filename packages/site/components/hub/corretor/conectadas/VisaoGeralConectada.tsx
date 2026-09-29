@@ -1,6 +1,5 @@
 'use client'
 
-import { UserPlus } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { chavesDaFila } from '@/lib/hub/filaDoCorretor'
 import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -66,7 +65,6 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		ativa: 'visao-geral' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Novo lead', icone: UserPlus },
 	}
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
@@ -78,7 +76,6 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		<VisaoGeralCorretor
 			iniciais={iniciais}
 			saudacao={saudacao(nome, agora)}
-			periodo="Últimos 30 dias"
 			clientes={{
 				valor: clientes.total,
 				detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,

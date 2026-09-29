@@ -2,12 +2,10 @@ import {
 	Calculator,
 	Check,
 	CircleArrowRight,
-	FileCheck,
 	Landmark,
 	type LucideIcon,
 	Send,
 	TriangleAlert,
-	X,
 } from 'lucide-react'
 import { navegar } from '@/lib/hub/navegacao'
 import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/retornoDoProcesso'
@@ -19,7 +17,6 @@ import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
-import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
@@ -42,6 +39,11 @@ const RETORNO: Record<TipoRetorno, { icone: LucideIcon; tom: 'green' | 'warn' | 
 	INCONFORMIDADE: { icone: TriangleAlert, tom: 'danger' },
 }
 
+/**
+ * `HISTORICO` fica no tipo só porque a `ProcessoConectada` (do A2 na supertask de 29/09) ainda o lista
+ * ao ler `?aba=`: a aba saiu da tela em 29/09 (A6) até a leitura dos eventos do processo existir, e
+ * quem chega com ela abre as etapas.
+ */
 export type AbaDoProcesso = 'ETAPAS' | 'DOCUMENTOS' | 'SIMULACOES' | 'RETORNOS' | 'HISTORICO'
 
 export interface ProcessoProps {
@@ -86,7 +88,6 @@ export function Processo(props: ProcessoProps) {
 				iniciais: props.iniciaisUsuario,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao: pode(props, 'REGISTRAR_CONFORMIDADE')
 					? { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: ir(props.hrefs.retorno) }
 					: { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true },
@@ -117,14 +118,13 @@ export function Processo(props: ProcessoProps) {
 				</Botao>
 			</CabecalhoEntidade>
 			<Abas
-				ativa={props.abaAtiva}
+				ativa={props.abaAtiva === 'HISTORICO' ? 'ETAPAS' : props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDoProcesso)}
 				abas={[
 					{ id: 'ETAPAS', rotulo: 'Etapas' },
 					{ id: 'DOCUMENTOS', rotulo: 'Documentos', contagem: contagem.documentos },
 					{ id: 'SIMULACOES', rotulo: 'Simulações', contagem: contagem.simulacoes },
 					{ id: 'RETORNOS', rotulo: 'Conformidade', contagem: contagem.retornos },
-					{ id: 'HISTORICO', rotulo: 'Histórico' },
 				]}
 			/>
 			<Colunas
@@ -238,12 +238,6 @@ function ConteudoDaAba(props: ProcessoProps) {
 			return (
 				<Painel titulo="Conformidade" subtitulo="Mais recente primeiro">
 					<ListaRetornos retornos={props.retornos} />
-				</Painel>
-			)
-		case 'HISTORICO':
-			return (
-				<Painel titulo="Histórico" subtitulo="A trilha completa fica na auditoria, com o Dono">
-					<AvisoEmConstrucao id="historico-do-processo" avulso={false} />
 				</Painel>
 			)
 		default:

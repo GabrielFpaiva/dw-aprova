@@ -125,7 +125,6 @@ export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				temNotificacao: true,
 				acao:
 					props.salvando || !props.aoSalvar
 						? { rotulo: 'Salvar simulação', icone: Check, desabilitado: true }

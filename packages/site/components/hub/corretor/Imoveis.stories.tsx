@@ -12,6 +12,7 @@ export const Padrao: StoryObj<typeof ImoveisDoCorretor> = {
 	parameters: { fidelity: { pen: 'wcGVg', kind: 'screens' } },
 	args: {
 		iniciais: 'MS',
+		aoIniciarNegociacao: () => {},
 		subtitulo: '123 unidades disponíveis · consulta apenas, o estoque é do Dono',
 		empreendimento: 'Reserva do Vale',
 		abaAtiva: 'DISPONIVEL',

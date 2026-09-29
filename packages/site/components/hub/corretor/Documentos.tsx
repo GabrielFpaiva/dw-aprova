@@ -149,7 +149,6 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao: props.dicaDoAnexar
 					? { rotulo: 'Anexar documento', icone: Paperclip, desabilitado: true, dica: props.dicaDoAnexar }
 					: { rotulo: 'Anexar documento', icone: Paperclip, aoClicar: () => props.aoAbrirAnexo?.() },
