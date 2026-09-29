@@ -204,6 +204,15 @@ grupo `corretor`:
 - as stories `AnexarNoModal` e `Anexado` (`corretor/Documentos.stories.tsx:96,131`) ganham
   `parameters.fidelity` e os nós entram no grupo `corretor`.
 
+### 11. Ligar Leads no menu do Dono (task 53, #157)
+
+O Dono ganhou a aba Leads (`AREAS_DO_DONO`, `components/hub/Navbar.tsx`). No pen, o item Leads da
+navbar `b001Qn` (`VbuHa`) está com `enabled: false` nas telas do Dono e na G06. Ligar Leads no menu do
+Dono nos 11 nós que a régua mede (`GdHgq`, `zJlsH`, `Vnnm7`, `Hznv4`, `xjBPH`, `MPaej`, `yr68K`,
+`m4HQL`, `FZBr5`, `xU4S6`, `R3Y4K`) e nos 3 da G06 (`DzIRS`, `E5xGb`, `wJTBY`): tirar o
+`enabled: false` do `VbuHa`. Os sem alvo (`bMO7v`, `bQnOe`, `NqphL`, `bYhNi`) vão junto. Reexportados
+os alvos, sai a entrada da task 53 do `ITEM_TILE_ALLOWLIST` (`scripts/fidelity/allowlists.ts`).
+
 ### Depois de editar
 
 - `bun fidelity:pen export <id…>` de cada frame mudado (com o app Pen aberto no `.pen`), para os

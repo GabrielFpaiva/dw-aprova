@@ -82,6 +82,18 @@
   "Nenhum lead com esse nome ou CPF.". Erro e carregamento pelo `EstadoDaTela`, com o esqueleto
   `A02` (lista com 3 indicadores).
 
+## Divergência com o pen
+
+O pen desenha o item Leads da navbar `b001Qn` (`VbuHa`) com `enabled: false` nas telas do Dono e na
+G06, que usam `AREAS_DO_DONO`. Com Leads no menu, Clientes, Equipe e Imóveis andam uma casa, e a régua
+reprovava os tiles do menu em 14 nós: `GdHgq`, `zJlsH`, `Vnnm7`, `Hznv4`, `xjBPH`, `MPaej`, `yr68K`,
+`m4HQL`, `FZBr5`, `xU4S6`, `R3Y4K` (grupo `dono`) e `DzIRS`, `E5xGb`, `wJTBY` (G06, grupo `perfil`).
+
+Até o pen ligar o item, os tiles que a aba mudou estão declarados no `ITEM_TILE_ALLOWLIST`
+(`scripts/fidelity/allowlists.ts`), nó a nó. Foram medidos contra a mesma tela sem Leads, e com a
+entrada cada nó volta exatamente aos tiles que já reprovava antes. A entrada sai quando o `VbuHa` for
+ligado nesses nós no `dw-hub.pen`, com os alvos reexportados (task 36, item 11).
+
 ## Fora do escopo
 
 - Qualquer ação sobre o lead pelo Dono (decisão 11).
