@@ -29,6 +29,7 @@ import {
 import { type AcaoDoPedido, PedidoDoTitular } from '../PedidoDoTitular'
 import {
 	CANAL_DO_PEDIDO,
+	ENTREGA_DA_RESPOSTA,
 	type EstadoDoPedido,
 	MEIO_DE_CONFIRMACAO,
 	TIPO_DO_PEDIDO,
@@ -596,7 +597,7 @@ export function PedidoDoTitularConectada({
 		p.estado === 'RESPONDIDO' || p.estado === 'RECUSADO' ? (
 			<RespostaEnviada
 				subtitulo={`Anexada ao pedido em ${p.encerradoEm ? diaMes(new Date(p.encerradoEm)) : ''} · ${
-					p.respostaCanal ? `entregue por ${p.respostaCanal.toLowerCase()}` : `para ${d.titular.email ?? ''}`
+					p.respostaCanal ? ENTREGA_DA_RESPOSTA[p.respostaCanal] : `para ${d.titular.email ?? ''}`
 				}`}
 				texto={ultimaResposta?.texto ?? ''}
 				falhou={p.respostaEmail === 'FALHOU'}
