@@ -147,7 +147,7 @@ export function opcoesDaLeitura(
  * #153). Por isso a troca guarda a fila do que mandou e parte do último destino dela.
  *
  * O hook avisa cada URL nova (`observar`). A URL que chega a um destino da fila descarta só os
- * anteriores a ele — uma segunda escrita em voo continua valendo. A URL fora da fila (a navbar, o
+ * anteriores a ele (até a última vez que ele foi mandado) — uma segunda escrita em voo continua valendo. A URL fora da fila (a navbar, o
  * Voltar) descarta a fila inteira, mesmo que volte ao que era antes da primeira escrita (revisar-pr
  * da #165).
  *
@@ -166,7 +166,7 @@ export function criarTrocaDeFiltros(): TrocaDeFiltros {
 		const naUrl = consulta.toString()
 		if (naUrl === vista) return
 		vista = naUrl
-		const chegou = fila.indexOf(naUrl)
+		const chegou = fila.lastIndexOf(naUrl)
 		fila = chegou >= 0 ? fila.slice(chegou + 1) : []
 	}
 	const trocar = (rota: string, consulta: ConsultaDaUrl, mudancas: MudancaDeFiltros) => {

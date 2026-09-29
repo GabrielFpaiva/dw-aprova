@@ -239,6 +239,20 @@ describe('hub · filtros na URL', () => {
 			expect(trocar('/r', consulta('busca=Ana'), { etapa: 'Y' })).toBe('/r?busca=Ana&aba=X&etapa=Y')
 		})
 
+		/**
+		 * Revisar-pr da #167: o mesmo destino duas vezes na fila (a busca apagada e redigitada antes de
+		 * a URL andar). A chegada do último descarta tudo até ele, e não só até o primeiro igual.
+		 */
+		it('o destino repetido que chega descarta tudo até a última vez em que foi mandado', () => {
+			const trocar = nova()
+			trocar('/r', consulta(''), { busca: 'A' })
+			trocar('/r', consulta(''), { busca: null })
+			trocar('/r', consulta(''), { busca: 'A' })
+			trocar.observar(consulta('busca=A'))
+			trocar.observar(consulta(''))
+			expect(trocar('/r', consulta(''), { aba: 'X' })).toBe('/r?aba=X')
+		})
+
 		it('troca que não muda nada não navega', () => {
 			expect(nova()('/r', consulta('aba=A'), { aba: 'A' })).toBeNull()
 		})
