@@ -1,13 +1,16 @@
 # Backlog — ordem de entrega
 
-Revisado em **28/09/2026 (noite)**, cruzando cada task com a `main` em `91b9cb0` (PR #117). O
-número na frente do nome da task no ClickUp é a posição nesta lista.
+Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
+(`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`), cruzando cada task com
+a `main` em `0172d249` (PR #144) mais o A8 (animações), que entra em seguida. O número na frente do
+nome da task no ClickUp é a posição nesta lista.
 
 > ⚠️ **O ClickUp ficou para trás desta página.** A cota diária do conector (100 chamadas) acabou em
-> 28/09, então as movimentações abaixo em "Pendente no ClickUp" ainda não foram feitas lá.
+> 28/09, e as movimentações de 28/09 e de 29/09 estão em "Pendente no ClickUp", no fim.
 
 - [Sprint Atual](https://app.clickup.com/90171414705/v/li/901716835791) · Backlog `901716835789` · Concluídos `901716835798`
 - O que já foi entregue, sprint a sprint: `sprint-atual.md`
+- As decisões de 29/09 que viraram task: `superpowers/specs/2026-09-29-decisoes-da-supertask.md`
 
 ## O critério
 
@@ -21,8 +24,8 @@ cara depois que houver processo gravado em produção.
 
 ## Como entra uma task nova
 
-1. **Nome:** `NN · Área · O que é`, com a área entre `API`, `Hub`, `Landing`, `App do cliente`
-   e `Infra`. Exemplo: `32 · Hub · Paginação da lista de clientes`.
+1. **Nome:** `NN · Área · O que é`, com a área entre `API`, `Hub`, `Landing`, `App do cliente`,
+   `Pen` e `Infra`. Exemplo: `32 · Hub · Paginação da lista de clientes`.
 2. **Posição:** escolher o grupo pela pergunta *"sem isto, a DW consegue operar o Hub com dado real?"*
    - não consegue, e mexe no modelo ou no banco → junto das 01–03;
    - não consegue, e é tela ou bug que trava o uso → junto das 04–09;
@@ -37,13 +40,17 @@ cara depois que houver processo gravado em produção.
 5. **Descrição:** caminhos `dono/`, papel `DONO`. Não existe mais `admin/` nem `ADMIN_GERAL`.
    Se depender de outra task, dizer qual na descrição e na coluna "Depende de" desta página.
 
+As tasks que saíram da supertask (32 a 39) pegaram os números livres do fim, sem renumerar as de
+cima, porque o ClickUp está atrasado e renumerar lá agora faria os dois divergirem. A posição de cada
+uma na fila está dita na seção delas.
+
 ## Sprint Atual — o que trava a operação
 
 | # | Tarefa | Quem | Situação |
 |---|---|---|---|
 | 01 | [API · Conformidade e inconformidade](https://app.clickup.com/t/86e3de9g5) | Pablo | ✅ #93, #94 |
 | 02 | [API · Documentos em duas levas](https://app.clickup.com/t/86e3cunh8) | Gabriel | ✅ #98 (falta a trava da segunda leva no envio, ver 03) |
-| 03 | [API · Etapa pós-simulação (`AGUARDANDO_ASSINATURA`)](https://app.clickup.com/t/86e3cunjb) | Cauet | 🟡 a etapa existe (#93); faltam os marcos de dentro dela (formulário liberado, entrevista, assinado recebido) e a trava da segunda leva |
+| 03 | [API · Etapa pós-simulação (`AGUARDANDO_ASSINATURA`)](https://app.clickup.com/t/86e3cunjb) | Cauet | 🟡 a etapa existe (#93); faltam os marcos de dentro dela (formulário liberado, entrevista, assinado recebido) e a trava da segunda leva. Ficou fora da supertask de propósito (muda o modelo e pede migration) |
 | 04 | [Hub · Bugs de navegação](https://app.clickup.com/t/86e3dbptv) | Pablo | ✅ #99, #106 |
 | 05 | [Hub · Ligar botões e tirar "Caixa" dos textos](https://app.clickup.com/t/86e3dbpx7) | Cauet | ✅ #91, #96 |
 | 06 | [Hub · Telas de empreendimento e unidade](https://app.clickup.com/t/86e3dbq47) | Pablo | ✅ #105 |
@@ -54,40 +61,77 @@ cara depois que houver processo gravado em produção.
 
 Da Sprint Atual sobram a **03** e a **10**. A 03 é a próxima da trilha crítica: com ela o processo
 anda de `AGUARDANDO_ASSINATURA` até o envio ao banco com marcos, e a segunda leva passa a travar o
-envio. A 10 não é código; é cobrar a DW.
+envio. Pela decisão 1 de 29/09, é também nela que entra a volta à simulação com novo aceite, se o
+banco mudar as condições depois do aceite (hoje simulação nova só entra antes dele). O percurso da
+reunião funciona sem a 03: o envio ao banco já tira o processo dessa etapa. A 10 não é código; é
+cobrar a DW.
 
 ## Backlog — acabamento do Hub
 
 | # | Tarefa | Quem | Depende de |
 |---|---|---|---|
-| 11 | [Hub · Formulário de envio externo (tirar o `window.prompt`)](https://app.clickup.com/t/86e3de9px) | Gabriel | — |
-| 12 | [Hub · Registrar a entrega do imóvel (B08)](https://app.clickup.com/t/86e3ff5y5) | sem dono | — (a API já existe; falta o diálogo no pen) |
+| 11 | [Hub · Formulário de envio externo (tirar o `window.prompt`)](https://app.clickup.com/t/86e3de9px) | Gabriel | ✅ #129 (diálogo com protocolo e data na C02) |
+| 12 | [Hub · Registrar a entrega do imóvel (B08)](https://app.clickup.com/t/86e3ff5y5) | sem dono | ✅ #130 (diálogo na B08 e próximo passo na B16) |
 | 13 | [Hub · Abas da negociação do corretor (B08)](https://app.clickup.com/t/86e3ff6fn) | sem dono | 🟡 Financiamento feita (#117); a negociação vive dentro do cliente (#109). Faltam Documentos, Visitas e Histórico |
 | 14 | [Hub · Histórico de documentos do cliente (B09)](https://app.clickup.com/t/86e3ff6f3) | sem dono | 09 |
-| 15 | [Hub · Iniciar negociação a partir do estoque (B10)](https://app.clickup.com/t/86e3ff643) | sem dono | combinar com a 04 |
-| 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | — |
+| 15 | [Hub · Iniciar negociação a partir do estoque (B10)](https://app.clickup.com/t/86e3ff643) | sem dono | ✅ #134 (diálogo escolhe o cliente e abre a B07 com `?cliente=`) |
+| 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | ✅ #134 (diálogo escolhe o processo e abre a C04) |
 | 17 | [Hub · Registrar interesse do cliente pelo Hub (B14)](https://app.clickup.com/t/86e3ff64q) | sem dono | 🟡 API e B10 com `?cliente=` prontas (#93); falta um botão fixo no cliente — o da navbar saiu no #112 (só aparecia enquanto a tela carregava) |
-| 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | — |
-| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | sem dono | escopo em `specs/2026-09-29-decisoes-da-supertask.md`, item 6; melhor depois do índice do item 5 |
-| 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | — |
-| 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | decisão do Gabriel no pen |
-| 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | — |
-| 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | — |
+| 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | — (o "Novo lead" da B01 saiu da tela na #134: o lead vem do app) |
+| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | sem dono | 32. A aba está escondida desde a #134. Escopo decidido em `specs/2026-09-29-decisoes-da-supertask.md`, item 6: eventos do processo, das simulações, dos retornos e dos documentos da negociação dele; quem vê é o correspondente atribuído (inclusive a trilha do anterior); quando, quem e a ação pelos rótulos da auditoria, sem `dados` crus; abrir não grava evento. Precisa de leitura nova na API |
+| 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | — (os seletores e as buscas sem função saíram da tela na #134; a task agora é fazê-los funcionar) |
+| 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | ✅ #134 (a "Nova ação" sem definição saiu; o sino e a busca ficam com a 22 e a 23) |
+| 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | — (escondida na #134 até existir) |
+| 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | — (o sino e a bolinha saíram na #134; os e-mails já não prometem a central, #132) |
 | 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | — (as do corretor já existem: Documentos, Negociação e Financiamento, #109 e #117) |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | melhor depois da 07 |
-| 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — |
+| 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — (ao desativar, a redistribuição já pede destino: #141) |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | 06 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | — |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
-levar um cliente do cadastro à entrega; a 11 é a primeira porque o `window.prompt` fica na tela
-do correspondente. **20 a 23** são a navegação comum (filtros, navbar, busca, notificações); a 21
-anda junto da 05, que liga os botões com destino. **24 a 28** são telas que só o Dono vê, e ele só lê.
+levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, logo depois do índice da
+32. **20 a 23** são a navegação comum (filtros, navbar, busca, notificações), hoje escondida na tela
+até existir. **24 a 28** são telas que só o Dono vê, e ele só lê.
 
-As tasks que vieram do PR #91 (07 e as de controle sem destino) levam hoje à tela G06 "Ainda não
-implementado" por uma pendência em `packages/site/lib/hub/pendencias.ts`, e cada uma diz qual. Ao
-entregar, liga-se o controle e tira-se o item da lista: o teste `pendenciasEmUso` falha se sobrar
-item sem uso.
+Depois da #134, `packages/site/lib/hub/pendencias.ts` tem 9 itens, e só o `abas-do-cliente` traz o
+id da task (a 24); os das tasks 13, 14 e 25 a 28 estão lá com `task: null`. O que foi escondido saiu
+da lista junto com o controle. Ao entregar uma pendência,
+liga-se o controle e tira-se o item: o teste `pendenciasEmUso` falha se sobrar item sem uso, e agora
+também se aparecer `<Busca>` sem `aoMudar`.
+
+## Backlog — saído da supertask de 29/09
+
+Tasks novas das decisões de 29/09, do que as PRs deixaram de fora e da infraestrutura que travou o
+dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136).
+
+| # | Tarefa | Quem | Depende de |
+|---|---|---|---|
+| 32 | API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)` | Gabriel | migration `0044`, com o SQL e as notas de aplicação na decisão 5. Sem código junto: as consultas da C02, C06 e A06 já têm a forma que o índice atende |
+| 33 | API · Guardar qual banco analisa o processo | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
+| 34 | API · Abrir documento já carimbado pela API | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
+| 35 | Hub · "Manter venda" no aviso de desistência (A01) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
+| 36 | Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09 | Gabriel | — (ver a lista abaixo) |
+| 37 | Hub · Régua de fidelidade dos grupos `corretor` e `correspondente` | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
+| 38 | Infra · CI do GitHub sem runner | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
+| 39 | Infra · Limite diário de deploy da Vercel | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
+
+A **32** vem primeiro, porque a 19 é mais uma leitura por entidade. A **36** e a **37** fecham a
+régua das telas da supertask, que nenhuma PR de 29/09 rodou (o app Pen não estava no ambiente), e
+entram antes de qualquer tela nova do corretor ou do correspondente. A **33** e a **35** esperam o
+Gabriel.
+
+O que a **36** leva ao pen:
+
+- os tokens `$text-muted` mais escuro (4,5:1) e `$warn-dark`, do selo de alerta (N2, #138);
+- a gaveta da navbar abaixo de 900 px e o link do PDF no celular, na B09 e na C03 (N2, #138);
+- a navbar sem o sino e sem a busca global, e as telas sem os filtros e buscas escondidos (A6, #134);
+- "Última atividade" no lugar de "Último acesso" na A11 (decisão 8, #143);
+- os textos neutros da C02 ("quem cuida do cliente é X", sem "corretora … por ela"), que as stories
+  reproduzem e mudam junto (#140);
+- a regra de atribuição da fase 1D na B07, na C06 e na D03 (N4, #144), e o rótulo do tempo médio
+  da C06, que mede até a primeira resposta (#131);
+- "Bloquear" só em unidade disponível, na A10 (N6, #141).
 
 ## Backlog — app do cliente
 
@@ -97,7 +141,66 @@ item sem uso.
 | 30 | [Infra · Firebase e push no celular](https://app.clickup.com/t/86e3dq508) | Gabriel |
 | 31 | [App · Catálogo, interesse, acompanhamento e push](https://app.clickup.com/t/86e34a90r) | Gabriel |
 
-`packages/app` ainda não existe. A 29 desceu da Sprint Atual pelo critério acima.
+`packages/app` ainda não existe. A 29 desceu da Sprint Atual pelo critério acima. A API do catálogo
+já responde ao token de cliente só com o publicado (#141, #143).
+
+## P2 que ficaram de fora em 29/09
+
+Achados que as PRs da supertask registraram em "Fora desta PR" e ainda valem. Não têm task: viram
+uma quando alguém pegar, pelo critério acima.
+
+| Origem | O que é |
+|---|---|
+| #129 | A API aceita `enviadoEm` no futuro no envio ao banco; só a tela barra |
+| #130 | Depois da entrega, o selo do cliente na A03/B16 segue "Contrato assinado": a leitura `CARTEIRA` junta as duas etapas |
+| #131 | Listas cortadas em 50 sem aviso (fila, clientes, auditoria): pedem um contrato de paginação |
+| #131 | O leitor da simulação com pergunta na página 2 só foi testado com PDF sintético, não com um real |
+| #132 | O login não guarda o destino: quem clica no e-mail sem sessão cai em `/dwhub` depois de entrar |
+| #132 | O corretor avisado do resultado da conformidade vai para `/dwhub`: a notificação não guarda a negociação |
+| #133, anexo B | Os demais P2 do A4: aviso de desistência sem confirmação e reenviável, encerrar lead sem tela, HEIC/JFIF sem aviso e upload sem progresso, aba "ainda não tem negociação" para cliente com negociação cancelada, aceite com documento faltando (decisão de produto) |
+| #134 | Regras de CSS do sino sem uso no `catalogo.css` |
+| #135 | Escrita durante uma releitura automática coberta só por teste unitário, sem e2e |
+| #136 | Devolução de documento e inconformidade seguida de correção fora do E2E do percurso |
+| #137 | Ações de escrita fora do `useAcao` (Equipe, Documentos, simulação) mostram texto genérico no 403 |
+| #137 | `App.onError` ainda faz `console.error` cru para falha de middleware, sem o filtro de dado pessoal do Router |
+| #137 | O limite de 72 da senha do convite conta caracteres, e o bcrypt conta bytes |
+| #138 | A navbar do Dono ainda vaza a 1024 px |
+| #138 | O `Seletor` não fecha com Esc; seis diálogos feitos à mão usam o id fixo do título |
+| #138 | O percurso num celular de verdade não foi registrado |
+| #140 | Na linha "Em análise" da C02, a data aparece repetida |
+| #140 | Com o correspondente inativo, o aviso vai aos Donos, mas a B09 diz "O correspondente foi avisado" |
+| #141 | Risco aceito: o token de cliente sai para qualquer CPF válido, e o catálogo publicado, com preço, pode ser raspado |
+| #142 | Diálogos que não usam o `Dialogo` seguem sem gestão de foco |
+| #144 | A spec de 23/09 dos pedidos do titular ainda cita a resposta fixa com o banco; a decisão 12 a substitui |
+| decisão 2 | O Dono não tem ação de "dar corretor a este cliente" (só a transferência da carteira inteira); entra se o "fale com o Dono" virar rotina |
+
+## Entregue em 29/09 — supertask da reunião
+
+A supertask levou o percurso da reunião (corretor e correspondente, do cadastro à entrega do imóvel)
+a passar de ponta a ponta contra a API real: **15/15** no E2E do A1. Fecharam a **11** (#129), a
+**12** (#130), a **15** e a **16** (#134) e a **21** (#134).
+
+| PR | Frente | O que é |
+|---|---|---|
+| #126 | — | Duas regressões do cache da #111 (itens 16 e 17 do anexo B) |
+| #127, #135 | N5 | As telas compartilhadas releem sozinhas a cada 30 s e no foco, sem acender a barra do topo |
+| #128 | N1 | O Hub troca de tela sem recarregar a página |
+| #129 | A2 | Envio ao banco num diálogo, sem `window.prompt` (task 11) |
+| #130 | A3 | Entrega do imóvel na B08 e na B16 (task 12) |
+| #131 | A5 | Varredura do correspondente: conformidade com correção aberta recusada, aviso do "Corrigido", PDF de 2 páginas |
+| #132 | N4 | Textos P0: nome de quem aprovou, link dos e-mails, auditoria sem enum cru |
+| #133 | A4 | Varredura do corretor: P0 2 a 5 e P1 19 a 33 |
+| #134 | A6 | Nada no percurso leva ao "ainda não implementado": nova simulação e iniciar negociação implementadas, o resto escondido |
+| #136 | A1 | E2E do percurso da reunião contra a API real |
+| #137 | N3 | Erros, vazio e sessão: 5xx no log, sessão expirada, sem permissão, tabela vazia |
+| #138 | N2 | O Hub no celular e em telas estreitas |
+| #139 | A9 | Landing: heros centrados, carrossel de empreendimentos e troca de página deslizante |
+| #140 | — | Achados do E2E do percurso (contracheque na C02, renda em reais, fila da C01, textos) |
+| #141 | N6 | Telas do Dono: bloquear em diálogo, valor digitado, auditoria da unidade, app lê o estoque publicado, desativar com destino |
+| #142 | A7 | Carregamento com a forma de cada tela, uma releitura só por escrita e quadro único do Hub |
+| #143 | — | Decisões pendentes da supertask e as correções que cabiam sem migration |
+| #144 | N4 | Textos 48 a 56 e resposta ao titular pedindo o nome do banco |
+| A8 (animações) | A8 | Animações do Hub, pela seção A8 da spec, respeitando `prefers-reduced-motion` |
 
 ## Entregue em 28/09 sem task no ClickUp
 
@@ -113,18 +216,22 @@ Saiu do teste em produção de 28/09 (Gabriel e Cauet). Nenhuma tem task; ficam 
 | #112 | Próximo passo do cliente só no card (eram três botões iguais) |
 | #113 | Correspondente abre o processo pela lista de clientes |
 | #114 | B09 anexa documento em modal e avisa quando termina |
-| #116 | Simulação: só PDF e valores de base obrigatórios, sem proponentes — ⚠️ **a migration `0043` ainda não foi aplicada em produção** |
+| #116 | Simulação: só PDF e valores de base obrigatórios, sem proponentes (a migration `0043` está aplicada em produção desde 28/09) |
 | #117 | Aba Financiamento do cliente mostra a simulação; o próximo passo avisa que ela chegou |
 
 ## Pendente no ClickUp
 
 Cota do conector esgotada em 28/09. Na próxima sessão, fazer nesta ordem:
 
-1. Mover para `Concluídos`, com comentário apontando a PR: **01, 02, 04, 05, 06, 07, 08, 09**.
-2. Comentar na **03** o que falta (marcos de `AGUARDANDO_ASSINATURA` e trava da segunda leva) — a 02 fecha, e esse resto fica com a 03.
-3. Comentar na **13**, **17** e **24** a situação da tabela acima.
+1. Mover para `Concluídos`, com comentário apontando a PR: **01, 02, 04, 05, 06, 07, 08, 09** (28/09)
+   e **11, 12, 15, 16, 21** (29/09).
+2. Comentar na **03** o que falta (marcos de `AGUARDANDO_ASSINATURA`, trava da segunda leva e, pela
+   decisão 1, a volta à simulação com novo aceite) — a 02 fecha, e esse resto fica com a 03.
+3. Comentar na **13**, **17**, **18**, **19**, **20**, **22**, **23**, **24** e **26** a situação da tabela acima; na
+   19, colar o escopo da decisão 6.
+4. Criar as **32 a 39** no `Backlog`, com a descrição desta página e o link para a decisão de cada uma.
 
-## Fechadas nesta revisão
+## Fechadas na revisão de 28/09
 
 Nenhuma task foi apagada: as quatro que pareciam velhas já estavam entregues na `main`, então
 foram para `Concluídos` com um comentário dizendo onde.
@@ -145,3 +252,4 @@ com o que mudou; **ler o comentário antes da descrição**. O principal:
 - **01:** o processo já morre com a negociação cancelada (etapa `DESISTENCIA`, fase 1A). O resto segue aberto.
 - **05:** o "Novo cliente" do corretor já está ligado (fase 1C).
 - **04:** conferir o avanço de etapa do corretor contra a fase 1D antes de fazer.
+- **20:** desde a #134 os filtros e as buscas sem função não aparecem; quem pegar a task os traz de volta funcionando.
