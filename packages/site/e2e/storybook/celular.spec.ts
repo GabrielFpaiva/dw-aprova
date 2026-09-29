@@ -113,18 +113,19 @@ for (const codigo of TELAS_COM_DIALOGO) {
 
 test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 667 })
-	const [b01] = await storiesDe(page, ['B01'])
-	await abrir(page, (b01 as Entrada).id)
+	// a B04 tem ação na navbar ("Novo cliente"); a B01 perdeu a dela com a A6
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
 
 	const navbar = page.getByRole('navigation', { name: 'Hub' })
 	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
-	await expect(navbar.getByRole('button', { name: 'Novo lead' })).toBeHidden()
+	await expect(navbar.getByRole('button', { name: 'Novo cliente' })).toBeHidden()
 
 	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
 	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')
 	for (const alvo of [
 		navbar.getByRole('link', { name: 'Leads' }),
-		navbar.getByRole('button', { name: 'Novo lead' }),
+		navbar.getByRole('button', { name: 'Novo cliente' }),
 	]) {
 		await expect(alvo).toBeInViewport()
 	}
