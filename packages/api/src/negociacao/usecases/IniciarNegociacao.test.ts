@@ -8,6 +8,8 @@ import { MockUnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
+import { Jornada } from '@jornada/entities'
+import { MockJornadaRepository } from '@jornada/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -29,6 +31,7 @@ describe('IniciarNegociacao', () => {
 	let interesses: MockInteresseRepository
 	let unidades: MockUnidadeRepository
 	let clientes: MockClienteRepository
+	let jornadas: MockJornadaRepository
 	let clienteId: string
 	let unidadeId: string
 
@@ -49,7 +52,7 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades)
+	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
@@ -58,6 +61,7 @@ describe('IniciarNegociacao', () => {
 		interesses = new MockInteresseRepository()
 		unidades = new MockUnidadeRepository()
 		clientes = new MockClienteRepository()
+		jornadas = new MockJornadaRepository()
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
 		await clientes.save(cliente)
@@ -197,5 +201,34 @@ describe('IniciarNegociacao', () => {
 		)
 
 		expect((error as BaseError).code).toBe('INTERESSE_NAO_ENCONTRADO')
+	})
+
+	/**
+	 * Anexo B, item 19: a B07 chama este usecase direto, e só o `AbrirNegociacaoDireta` conferia o
+	 * crédito. Cliente bloqueado no bureau abria negociação pela fila de interesses.
+	 */
+	it('crédito bloqueado ou ainda sem resposta do bureau é recusado, e a unidade fica no estoque', async () => {
+		const interesseId = await cenario()
+		const jornada = Jornada.create({ clienteId })
+		await jornadas.save(jornada)
+
+		const semResposta = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
+		expect((semResposta.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+
+		jornada.serasaBloqueou()
+		await jornadas.save(jornada)
+		const bloqueado = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
+		expect((bloqueado.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	it('crédito liberado, ou cliente do Hub sem jornada, inicia normalmente', async () => {
+		const jornada = Jornada.create({ clienteId })
+		jornada.serasaLiberou()
+		await jornadas.save(jornada)
+
+		const { id } = await usecase().execute({ interesseId: await cenario() }, corretor)
+
+		expect(id).toBeString()
 	})
 })

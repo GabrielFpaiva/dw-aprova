@@ -16,9 +16,11 @@ export interface ItemDoChecklist {
  * "Aguardando envio do cliente" é o que sobra quando a vaga não tem documento vivo, calculado aqui,
  * na leitura — nunca gravado.
  *
- * Documento devolvido não ocupa a vaga: `estaVivo` já exclui `DEVOLVIDO`, então a vaga volta a
- * aparecer como aguardando. Os vivos chegam do mais recente para o mais antigo, e os mais recentes
- * ocupam as vagas.
+ * Documento devolvido não é vivo, mas a **devolução em aberto** (`abertas`, de `devolucoesEmAberto`:
+ * a que nenhum reenvio fechou) ocupa a vaga que os vivos deixaram vazia: é ela que diz ao corretor
+ * o que corrigir e por quê. Sem isso, a vaga voltava a "aguardando envio do cliente" e o motivo
+ * sumia (anexo B da supertask de 29/09, item 4). Devolução já fechada não aparece. Os documentos
+ * chegam do mais recente para o mais antigo, e os mais recentes ocupam as vagas.
  *
  * Com negociação ativa, a vaga aceita o mesmo que a sinalização conta (`oQueFalta`): documento desta
  * negociação ou do onboarding. O de negociação anterior não fica verde numa leva que a sinalização
@@ -28,10 +30,15 @@ export function montarChecklist(
 	exigidas: readonly Exigencia[],
 	documentos: Documento[],
 	negociacaoId: string | null,
+	abertas: ReadonlySet<string> = new Set(),
 ): ItemDoChecklist[] {
 	const vivosPorTipo = new Map<TipoDocumento, Documento[]>()
 	for (const documento of documentos) {
 		if (!documento.estaVivo || !contaNaLeva(documento, negociacaoId)) continue
+		vivosPorTipo.set(documento.tipo, [...(vivosPorTipo.get(documento.tipo) ?? []), documento])
+	}
+	for (const documento of documentos) {
+		if (!abertas.has(documento.id.value) || !contaNaLeva(documento, negociacaoId)) continue
 		vivosPorTipo.set(documento.tipo, [...(vivosPorTipo.get(documento.tipo) ?? []), documento])
 	}
 

@@ -159,6 +159,35 @@ describe('notificação · e-mail depois do commit', () => {
 		expect(linha?.emailTentadoEm).toBeInstanceOf(Date)
 	})
 
+	/** Anexo B, item 7: o link ia a `/dwhub/notificacoes`, que dá 404. */
+	it('o link leva à tela da entidade para o papel de quem recebe, ou ao início do Hub', async () => {
+		await new Abrir().execute({}, corretor)
+		const [doDono] = await notificacoes()
+		const negociacaoId = randomUUID()
+		const [paraOCorretor] = await db
+			.insert(notificacao)
+			.values({
+				id: randomUUID(),
+				destinatarioId: CORRETOR_ID,
+				tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+				titulo: 'Nova pendência',
+				descricao: 'd',
+				entidade: 'negociacao',
+				entidadeId: negociacaoId,
+				clienteId: CLIENTE_ID,
+				eventoAuditoriaId: doDono?.eventoAuditoriaId as string,
+				email: 'PENDENTE',
+			})
+			.returning()
+
+		await new DespachoDeNotificacoes(email).despachar([paraOCorretor?.id as string])
+
+		const [solicitacao, pendencia] = email.enviados
+		expect(solicitacao?.html).toMatch(/href="[^"]*\/dwhub"/)
+		expect(pendencia?.html).toContain(`/dwhub/negociacoes/${negociacaoId}"`)
+		for (const envio of email.enviados) expect(envio.html).not.toContain('/dwhub/notificacoes')
+	})
+
 	it('a preferência desligada bloqueia o e-mail, e a notificação fica no Hub', async () => {
 		await db
 			.insert(preferenciaNotificacao)

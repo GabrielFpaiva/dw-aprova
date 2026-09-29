@@ -16,6 +16,8 @@ import {
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -98,7 +100,11 @@ const MotivoDeAcessoSchema = z.discriminatedUnion('alcanca', [
 
 const ItemSchema = z.object({
 	tipo: z.enum(TipoDocumento),
-	documento: DocumentoResumoSchema.nullable(),
+	/**
+	 * `revisadoPorNome` é o que a B09 escreve em "aprovado por …": `revisadoPor` é o id, e o id na
+	 * tela foi o item 6 do anexo B. Nulo sem revisão, ou se a pessoa não existe mais na equipe.
+	 */
+	documento: DocumentoResumoSchema.extend({ revisadoPorNome: z.string().nullable() }).nullable(),
 	/** Nulo quando não há documento — não existe acesso a motivar quando não há o quê ver. */
 	acesso: MotivoDeAcessoSchema.nullable(),
 	/**
@@ -167,6 +173,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly acessos: AcessoDocumentoRepository,
+		private readonly usuarios: UsuarioRepository,
 	) {
 		super()
 	}
@@ -186,6 +193,10 @@ export class ListarDocumentosDoCliente extends Handler<
 
 		const documentosDoCliente = await this.documentos.findDoCliente(input.id, ctx.tx)
 		const renda = cliente.renda?.tipo ?? null
+		const revisores = await this.usuarios.nomesPorId(
+			documentosDoCliente.flatMap(d => (d.revisadoPor ? [d.revisadoPor.value] : [])),
+			ctx.tx,
+		)
 		const negociacaoAtivaId =
 			(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null
 
@@ -211,7 +222,10 @@ export class ListarDocumentosDoCliente extends Handler<
 					const motivo = alcanca(usuario, contexto)
 					return {
 						tipo: item.tipo,
-						documento: paraResumo(item.documento),
+						documento: {
+							...paraResumo(item.documento),
+							revisadoPorNome: revisores.get(item.documento.revisadoPor?.value ?? '') ?? null,
+						},
 						acesso: motivo,
 						/** Prazo de negociação alheia não é da conta de quem lê: só o motivo vai. */
 						acessoTerminaEm:
@@ -220,9 +234,31 @@ export class ListarDocumentosDoCliente extends Handler<
 				}),
 			)
 
+		/**
+		 * As devoluções que nenhum reenvio fechou, com o mesmo pareamento da fila de correções: o
+		 * recorte é o cliente inteiro (as negociações que aparecem nos documentos dele e o onboarding).
+		 */
+		const abertas = new Set(
+			(
+				await this.documentos.findDevolvidosEmAberto(
+					{
+						negociacaoIds: [
+							...new Set(documentosDoCliente.flatMap(d => (d.negociacaoId ? [d.negociacaoId.value] : []))),
+						],
+						clienteIdsDoOnboarding: [cliente.id.value],
+					},
+					{ limite: documentosDoCliente.length || 1, offset: 0 },
+					ctx.tx,
+				)
+			).map(d => d.id.value),
+		)
 		const vagas = LEVAS.map(leva => {
 			const exigidas = exigencias(leva, renda)
-			return { leva, exigidas, vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId) }
+			return {
+				leva,
+				exigidas,
+				vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId, abertas),
+			}
 		})
 		const levas = await Promise.all(
 			vagas.map(async ({ leva, exigidas, vagas: daLeva }) => {

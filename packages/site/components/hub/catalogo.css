@@ -1193,6 +1193,14 @@
 	align-items: center;
 }
 
+.dwhub-filtros-periodo {
+	display: inline-flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
 .dwhub-filtros-contagem {
 	color: var(--text-muted);
 	font-size: var(--texto-3);
@@ -3744,11 +3752,6 @@ html:has(.dwhub-fundo-escurecido) {
 		flex-basis: 100%;
 		flex-wrap: wrap;
 		padding-bottom: var(--espaco-2);
-	}
-
-	.dwhub-navbar-acoes > .dwhub-busca {
-		flex-basis: 100%;
-		max-width: 100%;
 	}
 
 	/* Colunas de um detalhe empilham (item 10): a principal primeiro, a lateral embaixo. */

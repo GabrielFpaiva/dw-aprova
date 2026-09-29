@@ -413,7 +413,6 @@ export function NovoCliente(props: NovoClienteProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				areas: props.doDono ? AREAS_DO_DONO : AREAS_DO_CORRETOR,
-				temNotificacao: true,
 				acao: props.aoNovoCliente
 					? { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente }
 					: {

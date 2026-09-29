@@ -7,13 +7,18 @@
 		"tsc": {
 			"executor": "nx:run-commands",
 			"cache": true,
-			"inputs": ["{projectRoot}/src/**/*.ts", "{projectRoot}/tsconfig.json"],
+			"inputs": ["{projectRoot}/src/**/*.ts", "{projectRoot}/scripts/**/*.ts", "{projectRoot}/tsconfig.json"],
 			"options": { "command": "bun x tsc -p tsconfig.json --noEmit", "cwd": "packages/api" }
 		},
 		"test": {
 			"executor": "nx:run-commands",
 			"cache": true,
-			"inputs": ["{projectRoot}/src/**/*", "{projectRoot}/tests/**/*", "sharedGlobals"],
+			"inputs": [
+				"{projectRoot}/src/**/*",
+				"{projectRoot}/tests/**/*",
+				"{projectRoot}/scripts/**/*",
+				"sharedGlobals"
+			],
 			"options": { "command": "bun test", "cwd": "packages/api" }
 		},
 		"dev": {

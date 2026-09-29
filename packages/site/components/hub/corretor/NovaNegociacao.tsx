@@ -68,7 +68,6 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				temNotificacao: true,
 				acao:
 					marcado?.disponivel && !props.confirmando && props.aoConfirmar
 						? { rotulo: 'Iniciar negociação', icone: Handshake, aoClicar: props.aoConfirmar }

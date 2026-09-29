@@ -1,10 +1,12 @@
 import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
+import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
+import { rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
@@ -84,6 +86,16 @@ async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 	]
 }
 
+/**
+ * O nome do documento de alias `d` ("Comprovante de residência"), para a fila e a pendência dizerem
+ * qual documento voltou, e não só "Documento devolvido" (anexo B, item 4).
+ */
+const NOME_DO_DOCUMENTO = sql.raw(
+	`case d.tipo::text ${Object.values(TipoDocumento)
+		.map(tipo => `when '${tipo}' then '${rotuloDocumento(tipo).replaceAll("'", "''")}'`)
+		.join(' ')} else 'Documento' end`,
+)
+
 /** O documento de alias `d` é uma das devoluções em aberto. */
 const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTexto(abertas)})`
 
@@ -151,7 +163,7 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 
 		union all
 		select 'DOCUMENTO_DEVOLVIDO', c.id, c.nome,
-			'Documento devolvido · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
+			${NOME_DO_DOCUMENTO} || ' · ' || coalesce(d.motivo_devolucao, 'peça um novo ao cliente'), d.updated_at,
 			'/dwhub/clientes/' || c.id || '/documentos'
 		from documento d
 			left join negociacao n on n.id = d.negociacao_id
@@ -429,9 +441,26 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 	)
 `
 
+/**
+ * A busca da B04, no servidor (anexo B, item 33): antes era local, sobre as 50 linhas lidas, e
+ * comparava o CPF mascarado. Nome por trecho, sem diferença de maiúsculas; CPF pelos dígitos. `%` e
+ * `_` são letras, não curingas do `ilike`.
+ */
+function filtroDaBusca(busca: string | undefined): SQL {
+	const texto = busca?.trim() ?? ''
+	if (!texto) return sql``
+	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
+	const digitos = texto.replace(/\D/g, '')
+	return sql`and (
+		carteira.nome ilike ${literal(texto)}
+		${digitos.length >= 3 ? sql`or carteira.cpf like ${literal(digitos)}` : sql``}
+	)`
+}
+
 export async function carteiraDoCorretor(
 	corretorId: string,
 	aba?: AbaDaCarteiraDoCorretor,
+	busca?: string,
 ): Promise<CarteiraDoCorretorLida> {
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
@@ -471,7 +500,9 @@ export async function carteiraDoCorretor(
 		left join unidade u on u.id = carteira.unidade_id
 		left join empreendimento e on e.id = u.empreendimento_id
 		left join usuario correspondente on correspondente.id = carteira.correspondente_id
-		${aba ? sql`where carteira.etapa = any(${etapasDa(aba)})` : sql``}
+		where true
+			${aba ? sql`and carteira.etapa = any(${etapasDa(aba)})` : sql``}
+			${filtroDaBusca(busca)}
 		order by carteira.atualizado_em desc
 		limit 50
 	`)
@@ -581,8 +612,12 @@ export async function novaNegociacao(
 	corretorId: string,
 	clienteId: string,
 ): Promise<NovaNegociacaoLida | null> {
-	const { rows: donos } = await db.execute<{ nome: string | null }>(sql`
-		select nome from cliente where id = ${clienteId} and corretor_id = ${corretorId}
+	const { rows: donos } = await db.execute<{ nome: string | null; credito_pendente: boolean }>(sql`
+		select c.nome, exists (
+			select 1 from jornada j
+			where j.cliente_id = c.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+		) as credito_pendente
+		from cliente c where c.id = ${clienteId} and c.corretor_id = ${corretorId}
 	`)
 	const dono = donos[0]
 	if (!dono) return null
@@ -596,11 +631,13 @@ export async function novaNegociacao(
 		metragem: string
 		valor: string
 		estado: string
+		estado_interesse: string
 		em_negociacao: boolean
 	}>(sql`
 		select i.id as interesse_id, u.id as unidade_id,
 			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 			u.andar, u.quartos, u.metragem, u.valor, u.estado::text as estado,
+			i.estado::text as estado_interesse,
 			exists (
 				select 1 from negociacao n
 				where n.unidade_id = u.id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
@@ -617,11 +654,24 @@ export async function novaNegociacao(
 		clienteId,
 		cliente: dono.nome ?? 'Cliente sem nome',
 		opcoes: rows.map(linha => {
+			/**
+			 * A unidade fala primeiro (é o que o corretor não resolve); depois o crédito; depois o
+			 * interesse: o `IniciarNegociacao` só aceita `UNIDADE_ESCOLHIDA`, e marcar outro como
+			 * escolhível dava 409 no "Confirmar bloqueio" (anexo B, item 2).
+			 *
+			 * Crédito pendente é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra
+			 * (item 19). Vem depois da unidade (review da #133): a liberação não destrava a unidade
+			 * vendida ou em outra negociação, e o "Crédito não liberado" escondia o bloqueio de vez.
+			 */
 			const motivo = linha.em_negociacao
 				? 'Em negociação com outro cliente'
-				: linha.estado === 'DISPONIVEL'
-					? null
-					: (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+				: linha.estado !== 'DISPONIVEL'
+					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+					: dono.credito_pendente
+						? 'Crédito não liberado'
+						: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
+							? 'Cliente ainda não escolheu'
+							: null
 			return {
 				interesseId: linha.interesse_id,
 				unidadeId: linha.unidade_id,
@@ -716,15 +766,19 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 	`)
 	const p = processos[0]
 
-	const inconformidade = p
-		? (
-				await db.execute<{ id: string; descricao: string; recebido_em: string }>(sql`
+	// Só no processo INCONFORME, como a fila do corretor (`listarExigenciasAbertasDoCorretor`): a
+	// correção que a conformidade atropelou antes da recusa (CORRECAO_EM_ABERTO) segue aberta num
+	// processo CONFORME, e "Corrigido" tomaria o lugar de "Registrar contrato" (anexo B, item 35).
+	const inconformidade =
+		p?.etapa === 'INCONFORME'
+			? (
+					await db.execute<{ id: string; descricao: string; recebido_em: string }>(sql`
 					select id, descricao, recebido_em from retorno_caixa
 					where processo_id = ${p.processo_id} and abre_pendencia and resolvido_em is null
 					order by recebido_em desc, id desc limit 1
 				`)
-			).rows[0]
-		: undefined
+				).rows[0]
+			: undefined
 
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where id = ${negociacaoId}`,
@@ -734,8 +788,9 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		motivo_devolucao: string | null
 		updated_at: string
 		devolvido_por: string | null
+		documento: string
 	}>(sql`
-		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por
+		select d.id, d.motivo_devolucao, d.updated_at, u.nome as devolvido_por, ${NOME_DO_DOCUMENTO} as documento
 		from documento d
 			left join usuario u on u.id = d.revisado_por
 		where (
@@ -784,7 +839,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 					documentoId: d.id,
 					criadaPor: d.devolvido_por,
 					criadaEm: data(d.updated_at) as Date,
-					texto: d.motivo_devolucao ?? 'Documento devolvido pelo correspondente.',
+					texto: `${d.documento}: ${d.motivo_devolucao ?? 'devolvido pelo correspondente.'}`,
 				}
 			: null,
 	}

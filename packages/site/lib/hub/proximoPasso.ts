@@ -9,16 +9,29 @@ export interface LeituraParaProximoPasso {
 		inconformidade: { retornoId: string; texto: string } | null
 	} | null
 	documentacaoQueFalta: readonly string[]
+	/**
+	 * O documento devolvido em aberto, com o nome e o motivo ("Extrato do FGTS: ilegível"). Pode ser
+	 * da segunda leva, que o `documentacaoQueFalta` não conta.
+	 */
+	pendencia?: { texto: string } | null
 }
 
 export type ProximoPasso =
 	| { tipo: 'ABRIR_NEGOCIACAO' }
+	/** A renda define a primeira leva: sem ela, a sinalização recusa com `RENDA_NAO_DECLARADA`. */
+	| { tipo: 'DECLARAR_RENDA' }
 	/** `simulacaoPronta`: a simulação já chegou, e o documento é o que falta para o aceite. */
 	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[]; simulacaoPronta?: true }
 	| { tipo: 'SINALIZAR' }
 	| { tipo: 'CORRIGIR'; processoId: string; retornoId: string; texto: string }
+	/** Um documento devolvido que não está no que falta para sinalizar: reanexar. */
+	| { tipo: 'REANEXAR'; texto: string }
 	| { tipo: 'ACEITAR_SIMULACAO'; processoId: string }
 	| { tipo: 'REGISTRAR_CONTRATO'; processoId: string }
+	/** Contrato assinado: falta o corretor confirmar a entrega (task 12 do backlog). */
+	| { tipo: 'REGISTRAR_ENTREGA' }
+	/** O fim da negociação: não sobra passo, e o card não oferece mais nada a registrar. */
+	| { tipo: 'ENTREGUE' }
 	| { tipo: 'ACOMPANHAR' }
 
 /**
@@ -26,11 +39,12 @@ export type ProximoPasso =
  * no botão verde e no card do resumo, no lugar do "Abrir negociação" e do "Quem cuida".
  *
  * A ordem é a de urgência: a correção que o correspondente pediu trava o processo; depois o que
- * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato).
- * Sem nada dele, é acompanhar.
+ * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato,
+ * entrega). Sem nada dele, é acompanhar.
  */
 export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPasso {
 	if (!leitura) return { tipo: 'ABRIR_NEGOCIACAO' }
+	if (leitura.etapa === 'IMOVEL_ENTREGUE') return { tipo: 'ENTREGUE' }
 	const { financiamento } = leitura
 	if (financiamento?.inconformidade)
 		return {
@@ -39,6 +53,11 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			retornoId: financiamento.inconformidade.retornoId,
 			texto: financiamento.inconformidade.texto,
 		}
+	// A API põe `RENDA` na frente do que falta: sem ela, o card dizia "Faltam: RENDA" e o botão abria
+	// o anexo em vez do "Declarar renda" (anexo B, item 29). Só antes do contrato: a API conta o que
+	// falta em qualquer etapa, e depois dele a renda não destrava nada (nem tira o "Registrar entrega").
+	const antesDoContrato = leitura.etapa === 'INICIADA' || leitura.etapa === 'FINANCIAMENTO_EM_ANDAMENTO'
+	if (antesDoContrato && leitura.documentacaoQueFalta.includes('RENDA')) return { tipo: 'DECLARAR_RENDA' }
 	// Documento devolvido pelo correspondente no meio do financiamento: a API diz que falta, e o
 	// corretor precisa reanexar em vez de esperar (review do Codex na #109).
 	// Com a simulação já pronta, o card avisa que ela chegou (teste de 28/09).
@@ -48,6 +67,9 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			faltam: leitura.documentacaoQueFalta,
 			...(financiamento.etapa === 'SIMULACAO' ? { simulacaoPronta: true as const } : {}),
 		}
+	// A devolução da segunda leva não entra no que falta, e o card ficava em "Com o correspondente"
+	// (anexo B, item 30): com o processo aberto, a pendência também é passo do corretor.
+	if (financiamento && leitura.pendencia) return { tipo: 'REANEXAR', texto: leitura.pendencia.texto }
 	const acoes = acoesDaNegociacao(leitura)
 	if (acoes.sinalizarDocumentacao !== 'oculto')
 		return leitura.documentacaoQueFalta.length > 0
@@ -57,5 +79,6 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 		return { tipo: 'ACEITAR_SIMULACAO', processoId: financiamento.processoId }
 	if (financiamento && acoes.registrarContrato)
 		return { tipo: 'REGISTRAR_CONTRATO', processoId: financiamento.processoId }
+	if (acoes.registrarEntrega) return { tipo: 'REGISTRAR_ENTREGA' }
 	return { tipo: 'ACOMPANHAR' }
 }

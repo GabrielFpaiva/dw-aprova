@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
 import { comecarAtividade } from './atividade'
@@ -83,7 +83,12 @@ export async function chamarApi<T>(
 	const texto = await resposta.text()
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
 	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
-	if (invalidaOCache(init.metodo)) void mutate(releAposEscrita)
+	if (invalidaOCache(init.metodo)) {
+		// a releitura que a escrita dispara é de alguém que clicou: acende a barra mesmo se uma
+		// releitura sozinha do caminho ainda está em curso
+		esquecerReleiturasSozinhas()
+		void mutate(releAposEscrita)
+	}
 	return corpo as T
 }
 
@@ -147,6 +152,126 @@ export type Leitura<T> =
 export const VALIDADE_DA_LEITURA_MS = 60_000
 
 /**
+ * De quanto em quanto tempo uma leitura viva (`releSozinha`) relê com a aba à vista. Na reunião,
+ * corretor e correspondente usam o Hub ao mesmo tempo, e a escrita de um só invalida o cache dele:
+ * sem isto, o outro só via a ação depois de navegar ou dar F5 (anexo B, item 15).
+ */
+export const INTERVALO_DA_RELEITURA_MS = 30_000
+
+/** Voltar o foco relê a leitura viva, mas não duas vezes neste intervalo: foco e desfoco vêm aos pares. */
+export const INTERVALO_MINIMO_AO_VOLTAR_MS = 5_000
+
+/**
+ * As leituras que mudam pela ação de outra pessoa: as filas (visões gerais e listas de trabalho), a
+ * negociação, o processo e os documentos. O caminho inteiro tem que bater — as abas de leitura do
+ * detalhe (histórico, visitas, interesses) não entram. O perfil (`/equipe/me`) fica de fora de
+ * propósito: nenhuma ação muda quem está logado, e a falha dele desmonta a tela pelo `ExigePapel`.
+ * As demais (estoque, equipe, regras, preferências, auditoria) só mudam por quem está nelas.
+ */
+const LEITURAS_VIVAS: readonly RegExp[] = [
+	/^\/hub\/(corretor|correspondente|dono)\/visao-geral$/,
+	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
+	/^\/hub\/admin\/financiamentos(\?.*)?$/,
+	/^\/hub\/(corretor|admin)\/negociacoes\/[^/?]+$/,
+	/^\/hub\/admin\/clientes\/[^/?]+$/,
+	/^\/hub\/correspondente\/processos\/[^/?]+$/,
+	/^\/clientes\/[^/?]+\/documentos$/,
+	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
+]
+
+export function releSozinha(chave: string | null): boolean {
+	return chave !== null && LEITURAS_VIVAS.some(viva => viva.test(chave))
+}
+
+/**
+ * Quanto antes da volta inteira o intervalo ainda relê: o `setInterval` não bate no milissegundo, e
+ * sem folga a leitura de uma tela só pularia uma volta sim, outra não.
+ */
+const FOLGA_DO_INTERVALO_MS = 1_000
+
+/**
+ * Se a leitura viva relê agora, pelo intervalo ou por ter voltado o foco. Só com a aba à vista e o
+ * dado na tela: sem dado, a tela está no esqueleto ou no erro com "Tentar de novo", e a releitura
+ * trocaria o erro pelo esqueleto a cada volta. Com outra releitura em curso, ela já traz o novo.
+ *
+ * `msDesdeAUltima` é da última releitura sozinha do caminho, por qualquer tela: a mesma leitura
+ * montada duas vezes (o próximo passo e o painel da negociação, na B16) relê uma vez por volta, e
+ * não uma por tela (releitura entre usuários).
+ */
+export function deveRelerSozinha(
+	motivo: 'intervalo' | 'foco',
+	tela: { visivel: boolean; temDado: boolean; relendo: boolean; msDesdeAUltima: number },
+): boolean {
+	if (!tela.visivel || !tela.temDado || tela.relendo) return false
+	const minimo =
+		motivo === 'intervalo' ? INTERVALO_DA_RELEITURA_MS - FOLGA_DO_INTERVALO_MS : INTERVALO_MINIMO_AO_VOLTAR_MS
+	return tela.msDesdeAUltima >= minimo
+}
+
+/**
+ * Quando cada caminho releu sozinho pela última vez. É do módulo, não da tela: cada tela que monta a
+ * leitura tem o seu intervalo e ouve o foco, e o foco chega a todas no mesmo instante.
+ */
+const ultimaReleituraSozinha = new Map<string, number>()
+
+/**
+ * Os caminhos relendo sozinhos agora, cada um com a marca de quem começou. É do módulo, não da tela,
+ * pelo mesmo motivo do `ultimaReleituraSozinha`: a mesma leitura montada duas vezes (o próximo passo
+ * e o painel da negociação, na B16) relê uma vez só, e a tela que não disparou a releitura também vê
+ * o `isValidating` do SWR. Com a marca na tela, só quem disparou apagava a barra do topo; a outra
+ * acendia a cada 30 s e a cada foco (#127).
+ */
+const relendoSozinhos = new Map<string, symbol>()
+const ouvintesDaReleitura = new Set<() => void>()
+
+function avisarReleitura() {
+	for (const ouvir of ouvintesDaReleitura) ouvir()
+}
+
+/**
+ * Marca o caminho como relendo sozinho; a função devolvida desmarca, ao fim da releitura (com
+ * sucesso ou erro). Desmarca só a própria marca: se uma escrita já a esqueceu e outra releitura
+ * sozinha marcou o caminho, o fim da primeira não apaga a da segunda.
+ */
+export function comecarReleituraSozinha(caminho: string): () => void {
+	const marca = Symbol(caminho)
+	relendoSozinhos.set(caminho, marca)
+	avisarReleitura()
+	return () => {
+		if (relendoSozinhos.get(caminho) !== marca) return
+		relendoSozinhos.delete(caminho)
+		avisarReleitura()
+	}
+}
+
+/** Se o caminho está relendo sozinho agora, para qualquer tela que o leia. */
+export function estaRelendoSozinha(caminho: string | null): boolean {
+	return caminho !== null && relendoSozinhos.has(caminho)
+}
+
+/** Uma escrita relê tudo por causa de um clique: nenhuma releitura em curso é mais "sozinha". */
+export function esquecerReleiturasSozinhas(): void {
+	if (relendoSozinhos.size === 0) return
+	relendoSozinhos.clear()
+	avisarReleitura()
+}
+
+function assinarReleitura(ouvir: () => void) {
+	ouvintesDaReleitura.add(ouvir)
+	return () => {
+		ouvintesDaReleitura.delete(ouvir)
+	}
+}
+
+/**
+ * A barra do topo acende quando a tela relê com o dado anterior à vista: sem esqueleto, é ela quem
+ * avisa. A releitura sozinha não acende: ninguém clicou em nada, e a barra piscaria a cada 30 s.
+ */
+export function acendeABarra(leitura: { relendo: boolean; temDado: boolean; sozinha: boolean }): boolean {
+	return leitura.relendo && leitura.temDado && !leitura.sozinha
+}
+
+/**
  * O estado da leitura a partir do cache (SWR). Dado no cache aparece na hora, mesmo relendo por
  * trás, e continua na tela se a releitura falhar: depois de uma ação que deu certo, trocar a tela
  * pelo erro fazia a pessoa achar que a ação tinha falhado (auditoria de 29/09). Sem dado, o erro
@@ -174,7 +299,8 @@ export function estadoDoCache<T>(cache: {
  * A leitura fica em cache no módulo, por caminho: voltar a uma tela lida há menos de
  * `VALIDADE_DA_LEITURA_MS` não vai à API, e depois disso mostra o que tinha enquanto relê. Duas
  * telas pedindo o mesmo caminho juntas fazem uma requisição só. O cache some no "Sair", que
- * recarrega a página (`lib/auth/sair.ts`).
+ * recarrega a página (`lib/auth/sair.ts`). As leituras vivas (`releSozinha`) também releem com a
+ * tela aberta, a cada 30 s e ao voltar o foco, para uma pessoa ver a ação da outra.
  */
 export interface OpcoesDaLeitura {
 	/**
@@ -197,13 +323,20 @@ export function useLeitura<T>(
 		mutate: reler,
 	} = useSWR<T, Error>(caminho, chamarApi<T>, {
 		dedupingInterval: VALIDADE_DA_LEITURA_MS,
+		// O foco e o intervalo das leituras vivas são do `useReleituraSozinha`, não do SWR.
 		revalidateOnFocus: false,
 		// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
 		shouldRetryOnError: false,
 		keepPreviousData: opcoes.manterAoTrocar ?? false,
 	})
-	/** Relendo com o dado anterior à vista: sem esqueleto, quem avisa é a barra do topo. */
-	const recarregando = isValidating && data !== undefined
+	useReleituraSozinha(caminho, { temDado: data !== undefined, relendo: isValidating }, reler)
+	// a marca é do caminho, não desta tela: quem só monta a mesma leitura também não acende a barra
+	const sozinha = useSyncExternalStore(
+		assinarReleitura,
+		() => estaRelendoSozinha(caminho),
+		() => false,
+	)
+	const recarregando = acendeABarra({ relendo: isValidating, temDado: data !== undefined, sozinha })
 	useEffect(() => (recarregando ? comecarAtividade() : undefined), [recarregando])
 	/**
 	 * Relê o caminho; a promessa resolve quando o dado novo está no cache (ou a leitura falha). Quem
@@ -214,4 +347,56 @@ export function useLeitura<T>(
 		await reler().catch(() => undefined)
 	}, [reler])
 	return { ...estadoDoCache({ data, error, isValidating }), recarregando, recarregar }
+}
+
+/**
+ * Relê sozinha a leitura viva (`releSozinha`): a cada `INTERVALO_DA_RELEITURA_MS` e ao voltar o foco
+ * à aba. Marca o caminho como relendo sozinho (`comecarReleituraSozinha`) enquanto a releitura
+ * dura, para a barra do topo não acender em nenhuma tela que o leia.
+ *
+ * Não é o `refreshInterval` nem o `revalidateOnFocus` do SWR: os dois passam pela deduplicação, e
+ * com a validade de 60 s do cache nenhuma releitura de 30 s sairia; baixar a validade faria voltar a
+ * uma tela lida ir de novo à API. E o intervalo do SWR para de vez depois de uma releitura que falha,
+ * até alguém reler à mão. Aqui a releitura é a mesma do `recarregar`: fura a deduplicação, e se
+ * falhar o dado lido continua na tela (`estadoDoCache`) e a próxima volta tenta de novo.
+ */
+function useReleituraSozinha(
+	caminho: string | null,
+	tela: { temDado: boolean; relendo: boolean },
+	reler: () => Promise<unknown>,
+): void {
+	const agora = useRef({ caminho, ...tela })
+	agora.current = { caminho, ...tela }
+	const viva = releSozinha(caminho)
+	useEffect(() => {
+		if (!viva) return
+		const tentar = (motivo: 'intervalo' | 'foco') => {
+			// o `reler` do SWR segue o caminho atual: a troca de aba (`?aba=`) não reinicia o intervalo
+			const { caminho: chave, ...estado } = agora.current
+			if (chave === null) return
+			const pode = deveRelerSozinha(motivo, {
+				visivel: document.visibilityState === 'visible',
+				...estado,
+				msDesdeAUltima: Date.now() - (ultimaReleituraSozinha.get(chave) ?? Number.NEGATIVE_INFINITY),
+			})
+			if (!pode) return
+			ultimaReleituraSozinha.set(chave, Date.now())
+			const terminar = comecarReleituraSozinha(chave)
+			void reler()
+				.catch(() => undefined)
+				.finally(terminar)
+		}
+		const noIntervalo = setInterval(() => tentar('intervalo'), INTERVALO_DA_RELEITURA_MS)
+		const aoVoltar = () => tentar('foco')
+		const aoMudarVisibilidade = () => {
+			if (document.visibilityState === 'visible') aoVoltar()
+		}
+		window.addEventListener('focus', aoVoltar)
+		document.addEventListener('visibilitychange', aoMudarVisibilidade)
+		return () => {
+			clearInterval(noIntervalo)
+			window.removeEventListener('focus', aoVoltar)
+			document.removeEventListener('visibilitychange', aoMudarVisibilidade)
+		}
+	}, [viva, reler])
 }
