@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { mutate } from 'swr'
 import { chamarApi } from './api'
 
@@ -65,22 +65,30 @@ export async function relerLeituras(
 }
 
 /**
- * Houve troca de tela no client desde que a página carregou. O `voltar` da G06 usa isso: o
+ * A primeira tela que o Hub mostrou nesta página, a do carregamento. O `voltar` da G06 usa isso: o
  * `document.referrer` é o do carregamento, e deixou de dizer qual foi a tela anterior.
  */
-let navegouNoHub = false
+let primeiraTela: string | null = null
 
-export function houveNavegacaoNoHub(): boolean {
-	return navegouNoHub
+/** Anota a tela mostrada; só a primeira da página fica. */
+export function anotarTela(rota: string): void {
+	if (primeiraTela === null) primeiraTela = rota
 }
 
-/** No layout do Hub: registra o router para o `navegar` e anota a primeira troca de tela. */
+/**
+ * A tela `rota` foi aberta por uma troca de tela no client, e o passo anterior do histórico é desta
+ * página, logo do Hub. Não basta ter havido alguma troca: aberta direto (a G06 pelo endereço), ir a
+ * outra tela e voltar a ela com o Voltar do navegador deixa antes dela o que havia antes da página,
+ * que pode ser outro site (revisão da N1).
+ */
+export function chegouPeloRouter(rota: string): boolean {
+	return primeiraTela !== null && rota !== primeiraTela
+}
+
+/** No layout do Hub: registra o router para o `navegar` e anota a primeira tela da página. */
 export function useNavegacaoDoHub(): void {
 	const router = useRouter()
 	const rota = usePathname()
-	const primeira = useRef(rota)
 	useEffect(() => registrarNavegador(router), [router])
-	useEffect(() => {
-		if (rota !== primeira.current) navegouNoHub = true
-	}, [rota])
+	useEffect(() => anotarTela(rota), [rota])
 }

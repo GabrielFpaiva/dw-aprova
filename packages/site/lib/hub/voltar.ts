@@ -5,14 +5,14 @@
  * desta mesma origem: só aí "voltar" garante que o passo anterior é do próprio Hub.
  *
  * Desde que o Hub troca de tela pelo router, o `referrer` é o do carregamento da página e não muda
- * a cada clique. Uma troca de tela no client (`navegouNoHub`) diz o mesmo que ele dizia: o passo
- * anterior do histórico é desta página, logo do Hub.
+ * a cada clique. Uma tela aberta pelo router (`chegouPeloRouter`, em `navegacao.ts`) diz o mesmo
+ * que ele dizia: o passo anterior do histórico é desta página, logo do Hub.
  */
 export function destinoDoVoltar(
 	tamanhoDoHistorico: number,
 	referrer: string,
 	origem: string,
-	navegouNoHub = false,
+	chegouPeloRouter = false,
 ): 'voltar' | '/dwhub' {
-	return tamanhoDoHistorico > 1 && (navegouNoHub || referrer.startsWith(origem)) ? 'voltar' : '/dwhub'
+	return tamanhoDoHistorico > 1 && (chegouPeloRouter || referrer.startsWith(origem)) ? 'voltar' : '/dwhub'
 }

@@ -1,9 +1,9 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ehProducao } from '@/lib/hub/ambiente'
-import { houveNavegacaoNoHub } from '@/lib/hub/navegacao'
+import { chegouPeloRouter } from '@/lib/hub/navegacao'
 import { pendenciaPorId, pendenciasEmOrdem } from '@/lib/hub/pendencias'
 import type { Perfil } from '@/lib/hub/perfil'
 import { destinoDoVoltar } from '@/lib/hub/voltar'
@@ -30,6 +30,7 @@ export function EmConstrucaoConectada({
 	papel: Perfil['papel']
 }) {
 	const router = useRouter()
+	const rota = usePathname()
 	return (
 		<EmConstrucao
 			navbar={navbarDoPapel(iniciais, papel)}
@@ -41,7 +42,7 @@ export function EmConstrucaoConectada({
 					window.history.length,
 					document.referrer,
 					window.location.origin,
-					houveNavegacaoNoHub(),
+					chegouPeloRouter(rota),
 				)
 				if (destino === 'voltar') router.back()
 				else router.push(destino)

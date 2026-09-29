@@ -169,7 +169,16 @@ export function Processo(props: ProcessoProps) {
 								) : null}
 							</div>
 						</Painel>
-						<Painel titulo="Conformidade" acao={{ rotulo: 'Ver todos', href: '?aba=RETORNOS' }}>
+						{/* Com quem troca a aba, troca aqui mesmo: o link para `?aba=RETORNOS` na mesma rota não
+						    remonta a tela sem recarregar a página, e a aba ficava onde estava (revisão da N1). */}
+						<Painel
+							titulo="Conformidade"
+							acao={
+								props.aoTrocarAba
+									? { rotulo: 'Ver todos', aoClicar: () => props.aoTrocarAba?.('RETORNOS') }
+									: { rotulo: 'Ver todos', href: '?aba=RETORNOS' }
+							}
+						>
 							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
 						</Painel>
 					</>

@@ -201,4 +201,101 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 
 		expect(carregamentos.total).toBe(1)
 	})
+	/**
+	 * A sessão cai com a pessoa no Hub e a "sem permissão" manda para o login. Sem recarregar, o cache
+	 * das leituras ia junto para a próxima pessoa que entrasse na mesma aba: o perfil de quem saiu
+	 * (`/equipe/me`, relido só depois de 60 s) e as telas dela. O caminho até o login recarrega a página,
+	 * como o "Sair" (`lib/auth/sair.ts`).
+	 */
+	test('a sessão que cai na "sem permissão" não deixa o cache para quem entra depois', async ({ page }) => {
+		const carregamentos = contarCarregamentos(page)
+		await montarApi(page)
+		let quem: 'ana' | 'nenhum' | 'bruna' = 'ana'
+		await page.route(`${API}/equipe/me`, route => {
+			if (quem === 'nenhum') return route.fulfill({ status: 401, body: '' })
+			return json(route, {
+				id: quem,
+				nome: quem === 'ana' ? 'Ana Lima' : 'Bruna Dias',
+				papel: 'CORRETOR',
+			})
+		})
+		await entrar(page)
+		await expect(page.getByText('AL', { exact: true }).first()).toBeVisible()
+
+		// a sessão cai; uma tela que o corretor não abre leva, pelo router, à "sem permissão"
+		quem = 'nenhum'
+		await page.evaluate(() =>
+			(window as unknown as { next: { router: { push(href: string): void } } }).next.router.push(
+				'/dwhub/equipe',
+			),
+		)
+		await expect(page).toHaveURL(/\/dwhub\/login$/)
+		await expect.poll(() => carregamentos.total).toBe(2)
+
+		quem = 'bruna'
+		await page.getByLabel('E-mail').fill('bruna.dias@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+		await expect(page).toHaveURL(/\/dwhub$/)
+		await expect(page.getByText('BD', { exact: true }).first()).toBeVisible()
+		await expect(page.getByText('AL', { exact: true })).toHaveCount(0)
+	})
+	/**
+	 * O "Ver todos" do painel de conformidade da C02 era um link para `?aba=RETORNOS` na mesma rota. Sem
+	 * recarregar, a tela não remonta e a aba, lida só na chegada, ficava onde estava.
+	 */
+	test('o "Ver todos" da conformidade na C02 abre a aba de conformidade', async ({ page }) => {
+		const PROCESSO = '44444444-4444-4444-8444-444444444444'
+		await montarApi(page)
+		await page.route(`${API}/equipe/me`, route =>
+			json(route, { id: 'e2e', nome: 'Carla Souza', papel: 'CORRESPONDENTE' }),
+		)
+		await page.route(`${API}/hub/correspondente/processos/${PROCESSO}`, route =>
+			json(route, {
+				processo: {
+					id: PROCESSO,
+					cliente: 'Bruno Sales',
+					protocolo: null,
+					etapa: 'EM_ANALISE',
+					naEtapaDesdeEm: '2026-09-20T12:00:00.000Z',
+					unidade: 'Reserva do Vale · T2 704',
+					corretor: 'Ana Lima',
+				},
+				contagem: { documentos: 0, simulacoes: 0, retornos: 1 },
+				etapas: [],
+				complemento: {
+					documentos: { quantidade: 0, ultimoAnexadoPor: null },
+					simulacao: null,
+					envio: { protocolo: null, enviadoEm: null },
+					analise: { desdeEm: null, ultimoRetornoEm: null },
+				},
+				acoes: [],
+				limiteDeArquivoMb: 10,
+				simulacoes: [],
+				retornos: [
+					{
+						id: 'r1',
+						tipo: 'CONFORMIDADE',
+						abrePendencia: false,
+						descricao: 'Tudo conforme',
+						recebidoEm: '2026-09-25T12:00:00.000Z',
+						resolvidoEm: null,
+					},
+				],
+				documentos: [],
+			}),
+		)
+		await entrar(page)
+		await page.goto(`/dwhub/financiamentos/${PROCESSO}`)
+		const aba = (nome: RegExp) => page.getByRole('tab', { name: nome })
+		await expect(aba(/^Etapas/)).toHaveAttribute('aria-selected', 'true')
+
+		await page.getByText('Ver todos', { exact: true }).click()
+		await expect(aba(/^Conformidade/)).toHaveAttribute('aria-selected', 'true')
+
+		// e de novo, depois de a pessoa ter voltado a outra aba
+		await aba(/^Etapas/).click()
+		await page.getByText('Ver todos', { exact: true }).click()
+		await expect(aba(/^Conformidade/)).toHaveAttribute('aria-selected', 'true')
+	})
 })

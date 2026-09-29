@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { type Navegador, navegar, registrarNavegador, relerLeituras } from './navegacao'
+import {
+	anotarTela,
+	chegouPeloRouter,
+	type Navegador,
+	navegar,
+	registrarNavegador,
+	relerLeituras,
+} from './navegacao'
 
 function navegadorDeTeste() {
 	const idas: string[] = []
@@ -92,5 +99,21 @@ describe('hub · reler antes de navegar depois de uma escrita', () => {
 				},
 			),
 		).resolves.toBeUndefined()
+	})
+})
+
+describe('hub · a tela chegou pelo router (o Voltar da G06)', () => {
+	/**
+	 * A G06 aberta direto pelo endereço, depois outra tela, e o Voltar do navegador de volta à G06: o
+	 * que há antes dela no histórico é o que havia antes da página, talvez outro site. Ter havido uma
+	 * troca de tela não basta para o "voltar" ser do Hub.
+	 */
+	it('a primeira tela da página não chegou pelo router, mesmo depois de outras trocas', () => {
+		anotarTela('/dwhub/em-construcao/iniciar-negociacao-pelo-estoque')
+		anotarTela('/dwhub/clientes')
+		anotarTela('/dwhub/em-construcao/iniciar-negociacao-pelo-estoque')
+		expect(chegouPeloRouter('/dwhub/em-construcao/iniciar-negociacao-pelo-estoque')).toBe(false)
+		expect(chegouPeloRouter('/dwhub/clientes')).toBe(true)
+		expect(chegouPeloRouter('/dwhub/em-construcao/outra')).toBe(true)
 	})
 })

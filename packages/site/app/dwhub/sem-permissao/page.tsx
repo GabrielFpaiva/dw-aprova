@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Mail, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { obterClienteAuth } from '../../../lib/auth'
 import { AuthLayout } from '../components/AuthLayout'
@@ -54,7 +54,6 @@ import { papelLegivel } from './mapaPapeis'
  * auditoria.
  */
 function SemPermissaoConteudo() {
-	const router = useRouter()
 	const searchParams = useSearchParams()
 	const pagina = searchParams.get('pagina')
 
@@ -98,10 +97,13 @@ function SemPermissaoConteudo() {
 		}
 	}, [])
 
-	// `replace`: voltar do login não deve trazer de novo a tela que acabou de falhar
+	// De propósito `window.location`, e não o router: a sessão caiu, e o login tem que começar com a
+	// página recarregada, como no "Sair" (`lib/auth/sair.ts`). Pelo router, o cache das leituras ia
+	// junto, e quem entrasse depois na mesma aba via o perfil e as telas de quem saiu (revisão da N1).
+	// `replace`: voltar do login não deve trazer de novo a tela que acabou de falhar.
 	useEffect(() => {
-		if (falhou) router.replace('/dwhub/login')
-	}, [falhou, router])
+		if (falhou) window.location.replace('/dwhub/login')
+	}, [falhou])
 
 	const agora = new Date().toLocaleString('pt-BR', {
 		day: 'numeric',
