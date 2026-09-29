@@ -1,0 +1,94 @@
+import { ErroDaApi } from './api'
+import { data, dataDigitada } from './formatar'
+
+/** O `max(200)` do `protocolo` em `RegistrarEnvioACaixa` (API), contado depois do trim, como lá. */
+export const PROTOCOLO_MAXIMO = 200
+
+/** Antes disso a data do envio é erro de digitação, e é abaixo dele que o `Date.UTC` remapeia 0–99. */
+const ANO_MINIMO = 2000
+
+export type PedidoDeEnvio =
+	| { corpo: { protocolo: string; enviadoEm: string } }
+	| { erro: string; campo: 'protocolo' | 'data' }
+
+/** O que o diálogo de envio tem digitado, com o erro da validação no campo que ele aponta. */
+export interface EnvioDigitado {
+	protocolo: string
+	data: string
+	erroNoCampo?: { campo: 'protocolo' | 'data'; texto: string }
+}
+
+/**
+ * Uma edição no diálogo de envio. O erro da validação só some quando se mexe no campo dele: o do
+ * outro campo continua valendo (review da #129).
+ */
+export function editarEnvio(envio: EnvioDigitado, campo: 'protocolo' | 'data', valor: string): EnvioDigitado {
+	const erroNoCampo = envio.erroNoCampo?.campo === campo ? undefined : envio.erroNoCampo
+	return { ...envio, [campo]: valor, erroNoCampo }
+}
+
+/** "29/09/2026": o dia civil de Fortaleza, o padrão do campo da data. */
+export function hojeDigitado(agora = new Date()): string {
+	return data(agora)
+}
+
+/** A data enquanto se digita: só dígitos, com as barras no lugar ("29092026" → "29/09/2026"). */
+export function mascararData(texto: string): string {
+	const d = texto.replace(/\D/g, '').slice(0, 8)
+	return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/')
+}
+
+/**
+ * O corpo de `POST /processos-caixa/:id/envio` (C02 · Registrar envio), validado antes de chamar a API.
+ *
+ * A API aceita qualquer data (`z.coerce.date()`), então quem barra o envio no futuro é a tela. Como no
+ * `recebimento.ts`, `dataDigitada` devolve o meio-dia de Fortaleza, que de manhã ainda é futuro: hoje
+ * vai com o instante do registro, e outro dia com o meio-dia dele, longe da virada em qualquer fuso.
+ */
+export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date()): PedidoDeEnvio {
+	const p = protocolo.trim()
+	if (!p) return { erro: 'Escreva o protocolo que o banco deu ao envio.', campo: 'protocolo' }
+	if (p.length > PROTOCOLO_MAXIMO)
+		return { erro: `O protocolo tem no máximo ${PROTOCOLO_MAXIMO} caracteres.`, campo: 'protocolo' }
+	const dia = dataDigitada(quando)
+	if (!dia) return { erro: 'Data inválida. Use dd/mm/aaaa.', campo: 'data' }
+	// `Date.UTC` remapeia os anos 0–99 para 1900–1999: "29/09/0026" voltaria como 1926 (segunda review da #129)
+	if (dia.getUTCFullYear() < ANO_MINIMO)
+		return { erro: `Confira o ano: o envio ao banco não é de antes de ${ANO_MINIMO}.`, campo: 'data' }
+	const hoje = dataDigitada(hojeDigitado(agora)) as Date
+	if (dia.getTime() > hoje.getTime())
+		return { erro: 'A data do envio não pode ser depois de hoje.', campo: 'data' }
+	const enviadoEm = dia.getTime() === hoje.getTime() ? agora : dia
+	return { corpo: { protocolo: p, enviadoEm: enviadoEm.toISOString() } }
+}
+
+const MUDOU =
+	'O processo mudou de etapa enquanto isso. A tela já foi atualizada: confira antes de tentar de novo.'
+
+/** Os erros das ações da C02 (envio, avançar e reenviar) que têm o que dizer além do genérico. */
+const MENSAGEM: Record<string, string> = {
+	PROTOCOLO_JA_USADO:
+		'Esse protocolo já está registrado em outro processo. Confira o número que o banco deu.',
+	TRANSICAO_DE_PROCESSO_INVALIDA: MUDOU,
+	CORRECAO_EM_ABERTO:
+		'A correção pedida ao corretor ainda está em aberto: o processo só volta para análise quando ele resolver.',
+	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
+	ENTRADA_INVALIDA: 'Confira o protocolo e a data do envio e tente de novo.',
+}
+
+/**
+ * Os erros do envio que nenhuma nova tentativa resolve: a negociação acabou ou o processo não é mais
+ * de quem está na tela. A releitura não tira a ação (encerrada) ou nem troca a leitura (o SWR guarda a
+ * anterior quando ela falha), então o diálogo fecha por eles, e não pelas `acoes` (review da #129).
+ */
+const ENCERRA_O_ENVIO = new Set(['NEGOCIACAO_ENCERRADA', 'PROCESSO_NAO_ENCONTRADO'])
+
+export function encerraOEnvio(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && !!erro.codigo && ENCERRA_O_ENVIO.has(erro.codigo)
+}
+
+/** O texto de um erro de ação da C02; o que não tem texto próprio fica com a `generica` de quem chamou. */
+export function mensagemDoErroDoProcesso(erro: unknown, generica: string): string {
+	return erro instanceof ErroDaApi && erro.codigo ? (MENSAGEM[erro.codigo] ?? generica) : generica
+}

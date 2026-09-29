@@ -84,6 +84,20 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Ajuda do campo que diz outra regra.** O texto de ajuda é a regra para quem digita: se ele diz
+  menos (ou mais) do que a validação aceita, a pessoa obedece ao texto e grava o dado errado. "Hoje
+  ou um dia antes" num campo que aceita qualquer dia passado leva a registrar hoje um envio de
+  três dias atrás. *Diálogo de envio da C02.*
+- **Limite nativo que conta antes da normalização.** `maxLength` no `<input>` corta o valor bruto,
+  antes do `trim` que a validação e a API fazem: 200 caracteres colados com espaços nas pontas
+  perdiam o fim, calados. Se o limite é do valor normalizado, quem conta é a validação. *#129,
+  protocolo do envio na C02.* Vale também para máscara: `maxLength={10}` num campo de data mascarado
+  corta o colado antes da máscara (" 29/09/2026 " virava "29/09/20"); quem limita é a máscara. *#129,
+  data do envio na C02.*
+- **Ano de 4 dígitos que o `Date` remapeia.** `Date.UTC`/`new Date(ano, …)` tratam 0–99 como
+  1900–1999: "29/09/0026" passava como 1926, e a checagem de dia e mês não pega (bate). Data digitada
+  confere o ano de volta ou tem faixa (o envio ao banco recusa antes de 2000). *#129, data do envio
+  na C02.*
 - **Recusa nova, dado velho.** Quando a PR passa a recusar uma combinação de estados (conformidade
   com correção aberta → `CORRECAO_EM_ABERTO`), as linhas gravadas antes continuam nela. Toda
   leitura e toda notificação que deduz "tem tarefa" da combinação filtra pelo estado, como a
@@ -106,10 +120,21 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ordem da rede. Se a ordem importa (a primeira imagem é a capa), aplique tudo de uma vez, na
   ordem da escolha. *#105, galeria.*
 - **Erro limpo no campo errado.** Mexer no campo A tira o erro de A; só tira o de B se o erro de B
-  for causado por A (duplicata). *#105, bloco × número.*
+  for causado por A (duplicata). *#105, bloco × número; #129, protocolo × data do envio.*
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
+
+- **Diálogo que sobrevive à ação que o abriu.** Quando o erro diz que a tela está velha e ela
+  relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
+  falha de novo. Condicione o diálogo à ação ainda estar na leitura (`acoes.includes(...)`): se ela
+  sumiu, feche e deixe o erro sobre a tela relida. *Diálogo de envio da C02, envio já registrado em
+  outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
+  (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
+  diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+- **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
+  enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
+  enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
 
 - **Ação que chama a API sem retorno e sem trava.** Todo clique que espera a API usa `useAcao`
   (ou uma ref): o controle gira (`Botao carregando`, `LinkDeAcao`), o segundo clique não passa e a
@@ -180,6 +205,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Altura mínima fixa dentro de diálogo com `overflow: hidden`.** Em tela baixa (< ~800 px) o
   conteúdo é cortado e a rolagem calcula errado. Dentro do diálogo, `min-height: 0` e a área de
   rolagem fica com o que sobra. *#107.*
+- **Diálogo mais alto que a janela.** O `.dwhub-fundo-escurecido` é `fixed` e não rola: com o
+  `padding-top` do pen (107 px na C02) numa janela baixa (768 px com zoom 200%), o rodapé com os
+  botões fica fora de alcance. A regra é compartilhada (`max-height` no cartão, corpo com rolagem,
+  cabeçalho e rodapé presos, no `catalogo.css`), não um `topo` por diálogo. *#129, resolvido na
+  frente N2 (`fix/hub-celular`).*
 - **Item de flex que encolhe.** Zoom que aumenta `width` num filho de flex é desfeito pelo
   `flex-shrink: 1` padrão. `flex-shrink: 0` no item e `margin-inline: auto` para centrar, senão a
   sobra vai para fora da rolagem. *#102.*
