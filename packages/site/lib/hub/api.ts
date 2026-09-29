@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
+import { LOGIN_COM_SESSAO_ENCERRADA, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 
 /**
@@ -62,15 +63,72 @@ export function detalhesDoErro(corpo: unknown): Readonly<Record<string, unknown>
 	return detalhes
 }
 
+/**
+ * Os códigos do que falhou depois de o usecase terminar — numa escrita, depois do commit
+ * (`ERROS_DEPOIS_DA_ACAO`, no `Router` da API). A tela não pode mandar repetir: a ação pode estar
+ * gravada.
+ */
+const DEPOIS_DA_ACAO = new Set(['SAIDA_INVALIDA', 'AUDITORIA_NAO_REGISTRADA'])
+
+export function aAcaoPodeTerAcontecido(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo !== null && DEPOIS_DA_ACAO.has(erro.codigo)
+}
+
+/**
+ * A resposta que diz que a sessão não vale mais. A API só responde 401 com `NAO_AUTENTICADO` (token
+ * vencido, revogado ou de conta desativada); 403 é papel sem permissão, e a sessão continua.
+ */
+export function encerraASessao(status: number): boolean {
+	return status === 401
+}
+
+let saindoPorSessaoPerdida = false
+
+/**
+ * A sessão caiu com a pessoa no Hub: sai e vai ao login (anexo B, item 44). Sem isto, cada leitura
+ * mostrava "Não foi possível carregar" com um "Tentar de novo" que dava 401 outra vez, sem fim.
+ * É o mesmo "Sair" do menu (`lib/auth/sair.ts`), que recarrega de propósito: o cache das leituras de
+ * quem saiu não fica para quem entra. Várias leituras falham juntas; sai uma vez só.
+ */
+function sairPorSessaoPerdida(): void {
+	if (saindoPorSessaoPerdida) return
+	saindoPorSessaoPerdida = true
+	void sair(LOGIN_COM_SESSAO_ENCERRADA)
+}
+
+async function tokenDaSessao(): Promise<string> {
+	const { data } = await obterClienteAuth().auth.getSession()
+	const token = data.session?.access_token
+	if (!token) {
+		sairPorSessaoPerdida()
+		throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	}
+	return token
+}
+
+/**
+ * O corpo de uma resposta, com as datas revividas. Erro que não é JSON — a página HTML do 502 do
+ * Render com a API subindo — vira corpo nulo: sem isto, o `JSON.parse` lançava um `SyntaxError` e o
+ * erro perdia o status, e a tela não sabia mais se era 5xx, 403 ou 401. Sucesso que não é JSON
+ * continua lançando: é a API respondendo o que não devia.
+ */
+export function lerCorpo(texto: string, ok: boolean): unknown {
+	if (!texto) return null
+	if (ok) return JSON.parse(texto, reviverDatas)
+	try {
+		return JSON.parse(texto, reviverDatas)
+	} catch {
+		return null
+	}
+}
+
 export async function chamarApi<T>(
 	caminho: string,
 	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
 ): Promise<T> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-	const { data } = await obterClienteAuth().auth.getSession()
-	const token = data.session?.access_token
-	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	const token = await tokenDaSessao()
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		method: init.metodo ?? 'GET',
@@ -80,9 +138,17 @@ export async function chamarApi<T>(
 		},
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 	})
-	const texto = await resposta.text()
-	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
-	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
+	const corpo = lerCorpo(await resposta.text(), resposta.ok)
+	if (!resposta.ok) {
+		const erro = new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+		// a escrita pode estar gravada: as telas releem, para a pessoa conferir antes de repetir
+		if (invalidaOCache(init.metodo) && aAcaoPodeTerAcontecido(erro)) {
+			esquecerReleiturasSozinhas()
+			void mutate(releAposEscrita)
+		}
+		throw erro
+	}
 	if (invalidaOCache(init.metodo)) {
 		// a releitura que a escrita dispara é de alguém que clicou: acende a barra mesmo se uma
 		// releitura sozinha do caminho ainda está em curso
@@ -129,14 +195,13 @@ export function abrirArquivo(caminho: string): Promise<Blob> {
 async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-	const { data } = await obterClienteAuth().auth.getSession()
-	const token = data.session?.access_token
-	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	const token = await tokenDaSessao()
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		...init,
 		headers: { ...init.headers, Authorization: `Bearer ${token}` },
 	})
+	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	if (!resposta.ok) {
 		throw new ErroDaApi(resposta.status, codigoDoErro(await resposta.json().catch(() => null)))
 	}

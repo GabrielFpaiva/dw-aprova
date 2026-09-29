@@ -100,6 +100,13 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.busca
+							? 'Nenhum cliente com esse nome ou CPF.'
+							: props.abaAtiva === 'TODOS'
+								? 'Nenhum cliente na sua carteira ainda.'
+								: 'Nenhum cliente nesta etapa.'
+					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'CPF', largura: 140 },

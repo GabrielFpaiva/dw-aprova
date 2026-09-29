@@ -122,6 +122,11 @@ export function Unidades(props: UnidadesProps) {
 			<Painel titulo="Unidades" subtitulo="Estoque individual · bloco, número, planta e valor">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.abaAtiva === 'TODAS'
+							? 'Nenhuma unidade cadastrada neste empreendimento.'
+							: 'Nenhuma unidade nesta situação.'
+					}
 					colunas={[
 						{ rotulo: 'UNIDADE', destaque: true },
 						{ rotulo: 'ANDAR', largura: 80, alinhar: 'right' },

@@ -102,6 +102,11 @@ export function Financiamentos(props: FinanciamentosProps) {
 			<Painel titulo="Processos" subtitulo="Situação bancária de cada cliente">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.abaAtiva === 'TODOS'
+							? 'Nenhum processo de financiamento aberto.'
+							: 'Nenhum processo nesta etapa.'
+					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'UNIDADE', largura: 210 },

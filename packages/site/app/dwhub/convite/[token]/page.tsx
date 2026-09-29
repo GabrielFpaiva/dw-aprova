@@ -49,7 +49,7 @@ const MENSAGENS_ACEITAR_CONVITE: Record<CodigoErroAceitarConvite, string> = {
 		'Este convite já foi utilizado. Se o seu acesso já existe, entre normalmente pelo login.',
 	EMAIL_JA_CADASTRADO: 'Já existe uma conta com este e-mail. Em vez de aceitar o convite, faça login.',
 	FALHA_NA_CONTA_DE_ACESSO: 'Não foi possível criar sua conta agora. Tente novamente em instantes.',
-	ENTRADA_INVALIDA: 'A senha precisa ter pelo menos 12 caracteres.',
+	ENTRADA_INVALIDA: 'A senha precisa ter de 12 a 72 caracteres.',
 	ERRO_INESPERADO: 'Algo deu errado do nosso lado. Tente novamente.',
 	ERRO_DE_REDE: 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.',
 }
@@ -141,6 +141,12 @@ export default function ConvitePage({ params }: PageProps) {
 
 		if (senha.length < 12) {
 			setErroSenha('A senha precisa ter pelo menos 12 caracteres.')
+			return
+		}
+		// o teto da API (`AceitarConvite`), que é o do bcrypt no Auth: acima dele, a API recusava e a
+		// tela dizia "pelo menos 12" a quem tinha digitado demais
+		if (senha.length > 72) {
+			setErroSenha('A senha pode ter no máximo 72 caracteres.')
 			return
 		}
 		if (senha !== confirmarSenha) {

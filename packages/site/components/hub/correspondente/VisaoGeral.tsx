@@ -84,10 +84,16 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 			<Painel
 				titulo="Sua fila"
 				subtitulo="O que espera você, depois o que não está em conformidade, depois análise; em cada grupo, o parado há mais tempo primeiro"
-				acao={{ rotulo: `Ver todos os ${props.total}`, href: '/dwhub/financiamentos' }}
+				// com a fila vazia, "Ver todos os 0" levaria a uma lista vazia
+				acao={
+					props.total > 0
+						? { rotulo: `Ver todos os ${props.total}`, href: '/dwhub/financiamentos' }
+						: undefined
+				}
 			>
 				<Tabela
 					respiro={12}
+					vazio={'Nenhum processo esperando por você agora.'}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'UNIDADE', largura: 210 },

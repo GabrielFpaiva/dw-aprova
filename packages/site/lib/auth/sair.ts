@@ -17,11 +17,23 @@ import { obterClienteAuth } from './cliente'
  * em "Saindo…" — e é justamente quando ela mais quer sair. O `localStorage` é limpo pelo SDK
  * antes da chamada remota, então a sessão local já morreu quando chegamos aqui.
  */
-export async function sair(): Promise<void> {
+export async function sair(destino = '/dwhub/login'): Promise<void> {
 	try {
 		await obterClienteAuth().auth.signOut()
 	} catch {
 		// segue para o login de qualquer jeito — ver acima
 	}
-	window.location.replace('/dwhub/login')
+	window.location.replace(destino)
+}
+
+/**
+ * O login para onde vai quem teve a sessão encerrada pela API (401 no Hub, `lib/hub/api.ts`). O 401
+ * é também o de conta desativada: sem aviso, a pessoa entrava, caía e voltava ao login em silêncio.
+ */
+export const LOGIN_COM_SESSAO_ENCERRADA = '/dwhub/login?sessao=encerrada'
+
+/** O aviso que o login mostra ao chegar, pela query (`location.search`); `null` é nenhum. */
+export function avisoDoLogin(busca: string): string | null {
+	if (new URLSearchParams(busca).get('sessao') !== 'encerrada') return null
+	return 'A sua sessão terminou. Entre de novo. Se voltar a acontecer, o seu acesso pode ter sido desativado: fale com o Dono.'
 }

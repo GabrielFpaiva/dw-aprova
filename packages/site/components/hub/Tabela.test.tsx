@@ -92,3 +92,25 @@ describe('hub · Tabela', () => {
 		expect(efeitoDoClique(clique(null), '123.456.789-00')).toBe('nada')
 	})
 })
+
+describe('hub · Tabela vazia', () => {
+	it('sem linhas, mostra a frase do vazio abaixo do cabeçalho', () => {
+		const html = renderToStaticMarkup(
+			<Tabela colunas={colunas} linhas={[]} vazio="Nenhum cliente na sua carteira ainda." />,
+		)
+		expect(html).toContain('NOME')
+		expect(html).toContain('Nenhum cliente na sua carteira ainda.')
+		expect(html).toContain('dwhub-vazio')
+	})
+
+	it('com linhas, a frase não aparece', () => {
+		const html = renderToStaticMarkup(
+			<Tabela
+				colunas={colunas}
+				linhas={[{ id: '1', celulas }]}
+				vazio="Nenhum cliente na sua carteira ainda."
+			/>,
+		)
+		expect(html).not.toContain('Nenhum cliente')
+	})
+})

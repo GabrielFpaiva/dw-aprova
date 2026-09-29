@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ALERTAS, TIPOS_DA_G04, type TipoDaG04 } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, type AreaHub } from '../../Navbar'
@@ -71,7 +71,7 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 			await chamarApi('/notificacoes/preferencias', { metodo: 'PUT', corpo: rascunho })
 			leitura.recarregar()
 		} catch (e) {
-			setErro(mensagemDoErro(e))
+			setErro(mensagemAoSalvar(e))
 		} finally {
 			setSalvando(false)
 		}

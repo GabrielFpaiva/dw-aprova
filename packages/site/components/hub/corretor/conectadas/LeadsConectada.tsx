@@ -2,8 +2,9 @@
 
 import { PhoneCall } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
+import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -43,7 +44,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [enviando, setEnviando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
-	const contato = useAcao()
+	const contato = useAcao(mensagemDoContato)
 
 	const leitura = useLeitura<LeadsLidos>(`/hub/corretor/leads${aba === 'TODOS' ? '' : `?estado=${aba}`}`, {
 		manterAoTrocar: true,
@@ -93,11 +94,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			fechar()
 			leitura.recarregar()
 		} catch (falha) {
-			setErro(
-				falha instanceof ErroDaApi && falha.codigo === 'JORNADA_NAO_ENCONTRADA'
-					? 'Este lead está sem jornada no app. Avise o Dono antes de liberar.'
-					: 'Não foi possível liberar agora. Tente de novo.',
-			)
+			setErro(mensagemDaLiberacao(falha))
 		} finally {
 			setEnviando(false)
 		}
