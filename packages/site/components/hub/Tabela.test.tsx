@@ -21,7 +21,7 @@ function alvo(dentroDe: 'a' | 'button' | null) {
 }
 const clique = (
 	dentroDe: 'a' | 'button' | null,
-	teclas: Partial<Record<'ctrlKey' | 'metaKey', boolean>> = {},
+	teclas: Partial<Record<'ctrlKey' | 'metaKey', boolean>> & { button?: number } = {},
 ) => ({
 	target: alvo(dentroDe),
 	defaultPrevented: false,
@@ -71,6 +71,21 @@ describe('hub · Tabela', () => {
 	it('Ctrl/Cmd+clique no espaço vazio abre em nova aba', () => {
 		expect(efeitoDoClique(clique(null, { ctrlKey: true }))).toBe('abrir-em-nova-aba')
 		expect(efeitoDoClique(clique(null, { metaKey: true }))).toBe('abrir-em-nova-aba')
+	})
+
+	/** O clique do meio chega como `auxclick`, com `button` 1: é o "abrir em nova aba" do mouse. */
+	it('clique do meio no espaço vazio abre em nova aba', () => {
+		expect(efeitoDoClique(clique(null, { button: 1 }))).toBe('abrir-em-nova-aba')
+	})
+
+	it('clique do meio no link fica com o link, que já abre a aba sozinho', () => {
+		expect(efeitoDoClique(clique('a', { button: 1 }))).toBe('nada')
+	})
+
+	/** O botão direito abre o menu de contexto; o da frente e o de trás do mouse são do histórico. */
+	it('outros botões do mouse não navegam', () => {
+		expect(efeitoDoClique(clique(null, { button: 2 }))).toBe('nada')
+		expect(efeitoDoClique(clique(null, { button: 3 }))).toBe('nada')
 	})
 
 	it('arrastar para selecionar texto não navega', () => {

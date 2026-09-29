@@ -4,11 +4,13 @@ import { Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
+import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { useArquivo } from '../../Visualizador'
 import { Documento, type Finalidade } from '../Documento'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
+import { caminhoDoProcesso } from './processo'
 
 /** O que `GET /hub/correspondente/documentos/:id` devolve (DocumentoEmRevisaoOutputSchema, na API). */
 interface DocumentoLido {
@@ -75,8 +77,11 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 
 	const d = leitura.dados
 	const tipo = NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo
-	const voltar = () => {
-		window.location.href = d.processoId ? `/dwhub/financiamentos/${d.processoId}?aba=DOCUMENTOS` : '/dwhub'
+	/** Depois da decisão: a C02 abre com o documento já na situação nova, não com a de antes. */
+	const voltar = async () => {
+		if (!d.processoId) return navegar('/dwhub')
+		await relerLeituras([caminhoDoProcesso(d.processoId)])
+		navegar(`/dwhub/financiamentos/${d.processoId}?aba=DOCUMENTOS`)
 	}
 
 	async function decidir(acao: 'aprovar' | 'devolver') {
@@ -90,7 +95,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 				metodo: 'POST',
 				corpo: acao === 'aprovar' ? {} : { motivo: motivo.trim() },
 			})
-			voltar()
+			await voltar()
 		} catch {
 			setErro('Não foi possível registrar a decisão: o documento pode já ter sido revisado. Recarregue.')
 			setOcupado(false)

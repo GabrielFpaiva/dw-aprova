@@ -57,8 +57,13 @@ export interface ProcessoLido {
 	documentos: { id: string; tipo: string; situacao: SituacaoDocumentoLista; enviadoEm: Date }[]
 }
 
+/** A chave da leitura: quem escreve no processo e volta para a C02 relê por ela antes de ir. */
+export function caminhoDoProcesso(id: string): string {
+	return `/hub/correspondente/processos/${id}`
+}
+
 export function useProcessoDoCorrespondente(id: string) {
-	return useLeitura<ProcessoLido>(`/hub/correspondente/processos/${id}`)
+	return useLeitura<ProcessoLido>(caminhoDoProcesso(id))
 }
 
 /** "Parcela R$ 1.847 · prazo 360 meses" — a linha de uma simulação na C02 e na C04. */

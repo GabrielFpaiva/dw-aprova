@@ -1,9 +1,11 @@
 'use client'
 
 import { Landmark } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada, diaMes } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import {
 	CONFORMIDADE_ESPERA_O_CORRETOR,
 	corpoDoRetorno,
@@ -26,14 +28,14 @@ const TIPOS: TipoRetorno[] = ['CONFORMIDADE', 'INCONFORMIDADE']
  */
 export function RegistrarRetornoConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useProcessoDoCorrespondente(id)
-	// Só renderiza no navegador (o guard de papel espera o perfil), então `window` existe aqui.
+	// Pelo router, e não por `window.location`: vindo da C02 sem recarregar, a tela nova renderiza
+	// antes de o endereço mudar, e `window.location.search` ainda seria o da C02.
+	const daUrl = useSearchParams()
 	const [tipoEscolhido, setTipo] = useState<TipoRetorno>(() => {
-		const daUrl = new URLSearchParams(window.location.search).get('tipo') as TipoRetorno | null
-		return daUrl && TIPOS.includes(daUrl) ? daUrl : 'CONFORMIDADE'
+		const pedido = daUrl.get('tipo') as TipoRetorno | null
+		return pedido && TIPOS.includes(pedido) ? pedido : 'CONFORMIDADE'
 	})
-	const [paraOCorretor, setParaOCorretor] = useState(
-		() => new URLSearchParams(window.location.search).get('corretor') === '1',
-	)
+	const [paraOCorretor, setParaOCorretor] = useState(() => daUrl.get('corretor') === '1')
 	const [quando, setQuando] = useState(() => data(new Date()))
 	const [descricao, setDescricao] = useState('')
 	const [salvando, setSalvando] = useState(false)
@@ -66,7 +68,9 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 				metodo: 'POST',
 				corpo,
 			})
-			window.location.href = processo
+			// a C02 é a mesma leitura desta tela: relida, ela já abre com o retorno na lista
+			await leitura.recarregar()
+			navegar(processo)
 		} catch (e) {
 			setErro(mensagemDoErroDoRetorno(e))
 			setSalvando(false)
@@ -99,9 +103,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 			salvando={salvando}
 			erro={erro}
 			aoRegistrar={registrar}
-			aoCancelar={() => {
-				window.location.href = processo
-			}}
+			aoCancelar={() => navegar(processo)}
 		/>
 	)
 }

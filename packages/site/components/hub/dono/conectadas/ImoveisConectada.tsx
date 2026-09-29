@@ -3,6 +3,7 @@
 import { Building2 } from 'lucide-react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -88,9 +89,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 					quando: tempoDesde(b.desdeEm, agora),
 				}))}
 				aoLiberar={liberar}
-				aoNovoEmpreendimento={() => {
-					window.location.href = '/dwhub/imoveis/novo'
-				}}
+				aoNovoEmpreendimento={() => navegar('/dwhub/imoveis/novo')}
 			/>
 			<ErroFlutuante texto={andamento.erro} />
 		</>
