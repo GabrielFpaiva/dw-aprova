@@ -27,6 +27,12 @@ export abstract class ProcessosDoCorrespondente {
 	abstract contarAbertosPorCorrespondente(ids: string[], tx?: Transaction): Promise<Map<string, number>>
 
 	/**
+	 * Os ids dos processos abertos deste correspondente: o que a desativação dele precisa passar
+	 * adiante (anexo B, item 43), para nenhum ficar preso a uma conta inativa.
+	 */
+	abstract listarAbertosDe(correspondenteId: string, tx?: Transaction): Promise<string[]>
+
+	/**
 	 * Move todos os processos para o destino, ou nenhum.
 	 *
 	 * Falha com `PROCESSO_NAO_ENCONTRADO` se algum id não existe ou já está encerrado. Lote

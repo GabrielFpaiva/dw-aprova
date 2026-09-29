@@ -67,6 +67,8 @@ export interface AnexoAberto {
 	tipos: { valor: string; rotulo: string }[]
 	/** O tipo escolhido (o fixo, ou o que o corretor escolheu). */
 	escolhido: string | null
+	/** A nota do pé do modal (`notaDoAnexo`): só promete aviso ao correspondente quando há um. */
+	nota: string
 }
 
 export interface DocumentosDoClienteProps {
@@ -359,7 +361,7 @@ function AnexarDocumento(props: DocumentosDoClienteProps & { anexo: AnexoAberto 
 						onChange={e => props.aoEscolherTipo?.(e.target.value)}
 					/>
 				)}
-				<Nota icone={ShieldCheck}>O correspondente é avisado assim que você anexar.</Nota>
+				<Nota icone={ShieldCheck}>{anexo.nota}</Nota>
 			</div>
 		</Dialogo>
 	)

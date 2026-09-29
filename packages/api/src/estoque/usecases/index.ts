@@ -6,7 +6,8 @@ import { assinarGaleria, chavesDaGaleria, galeriaKey } from '@estoque/objects'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RegrasOperacionais } from '@regra/repositories'
-import { Papel } from '@shared/auth/Papel'
+import type { AuthErrors } from '@shared/auth/AuthErrors'
+import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
@@ -57,6 +58,26 @@ const unidadeView = {
 	motivoBloqueio: z.string().nullable(),
 }
 const dono = [Papel.DONO] as const
+
+/**
+ * Quem vê o estoque como o app: só o publicado e, dele, só a unidade disponível. É todo mundo que
+ * não é da equipe do Hub — o app chega anônimo ou com o token de cliente (`clienteId`), sem
+ * `usuario`. Antes o filtro olhava o papel CLIENTE, que ninguém tem, e "Ocultar do app" não ocultava
+ * nada (anexo B, item 42).
+ */
+function vistoPeloApp(ctx: ExecutionContext): boolean {
+	const papel = ctx.usuario?.papel
+	return !papel || !PAPEIS_INTERNOS.includes(papel as PapelInterno)
+}
+
+/**
+ * As leituras do estoque são `publico` só para aceitar o token curto do app, como a
+ * `ObterMinhaNegociacao`: sem conta e sem esse token, continuam recusadas.
+ */
+function exigirContaOuApp(ctx: ExecutionContext): void {
+	if (!ctx.usuario && !ctx.clienteId)
+		throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem conta e sem token de cliente' })
+}
 const view = (u: Unidade) => ({
 	id: u.id.value,
 	empreendimentoId: u.empreendimentoId.value,
@@ -274,6 +295,8 @@ export class ListarEmpreendimentos extends Handler<
 > {
 	readonly name = 'listar_empreendimentos'
 	readonly auditoria = 'somente-leitura'
+	/** O app lê com o token dele (`exigirContaOuApp`). */
+	override readonly publico = true
 	readonly inputSchema = ListarEmpreendimentosInputSchema
 	readonly outputSchema = ListarEmpreendimentosOutputSchema
 	constructor(
@@ -283,10 +306,8 @@ export class ListarEmpreendimentos extends Handler<
 		super()
 	}
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const rows = await this.repo.list(
-			{ publicado: ctx.usuario?.papel === Papel.CLIENTE ? true : undefined },
-			ctx.tx,
-		)
+		exigirContaOuApp(ctx)
+		const rows = await this.repo.list({ publicado: vistoPeloApp(ctx) ? true : undefined }, ctx.tx)
 		return { empreendimentos: await Promise.all(rows.map(e => viewEmpreendimento(e, this.storage))) }
 	}
 }
@@ -299,6 +320,8 @@ export class ObterEmpreendimento extends Handler<
 > {
 	readonly name = 'obter_empreendimento'
 	readonly auditoria = 'somente-leitura'
+	/** O app lê com o token dele (`exigirContaOuApp`). */
+	override readonly publico = true
 	readonly inputSchema = ObterEmpreendimentoInputSchema
 	readonly outputSchema = ObterEmpreendimentoOutputSchema
 	constructor(
@@ -308,8 +331,9 @@ export class ObterEmpreendimento extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		exigirContaOuApp(ctx)
 		const e = await this.repo.findById(input.id, ctx.tx)
-		if (!e || (ctx.usuario?.papel === Papel.CLIENTE && !e.publicado))
+		if (!e || (vistoPeloApp(ctx) && !e.publicado))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
 		return { empreendimento: await viewEmpreendimento(e, this.storage) }
 	}
@@ -383,6 +407,7 @@ export class EditarUnidade extends Handler<
 			if (await this.repo.existsByLocation(input.empreendimentoId, input.bloco, input.numero, input.id, tx))
 				throw new BaseError<ApplicationErrors>('UNIDADE_DUPLICADA')
 			const u = Unidade.restore({ ...input, estado: atual.estado, motivoBloqueio: atual.motivoBloqueio })
+			const alteracoes = alteracoesDaUnidade(atual, u)
 			try {
 				await this.repo.updateMetadata(u, tx)
 			} catch (e) {
@@ -394,12 +419,53 @@ export class EditarUnidade extends Handler<
 				entidade: 'unidade',
 				entidadeId: u.id.value,
 				clienteId: null,
-				dados: { empreendimentoId: input.empreendimentoId, bloco: input.bloco, numero: input.numero },
+				dados: {
+					empreendimentoId: input.empreendimentoId,
+					bloco: input.bloco,
+					numero: input.numero,
+					estado: u.estado,
+					alteracoes,
+				},
 			})
 			return { unidade: view(u) }
 		}
 		return ctx.tx ? op(ctx.tx) : this.repo.withTransaction(op)
 	}
+}
+
+const CAMPOS_DA_UNIDADE = [
+	'empreendimentoId',
+	'bloco',
+	'numero',
+	'andar',
+	'planta',
+	'quartos',
+	'metragem',
+	'valor',
+] as const
+
+/**
+ * O antes e depois de cada campo que a edição mudou (anexo B, item 41). A edição continua livre em
+ * qualquer estado — corrigir o valor de uma unidade vendida é legítimo —, mas o valor anterior fica
+ * na auditoria. O valor se compara como dinheiro ("250000" e "250000.00" são o mesmo).
+ */
+function alteracoesDaUnidade(
+	antes: Unidade,
+	depois: Unidade,
+): Record<string, { de: string | number; para: string | number }> {
+	const normal = (campo: (typeof CAMPOS_DA_UNIDADE)[number], u: Unidade): string | number =>
+		campo === 'valor'
+			? Number(u.valor).toFixed(2)
+			: campo === 'empreendimentoId'
+				? u.empreendimentoId.value
+				: u[campo]
+	const alteracoes: Record<string, { de: string | number; para: string | number }> = {}
+	for (const campo of CAMPOS_DA_UNIDADE) {
+		const de = normal(campo, antes)
+		const para = normal(campo, depois)
+		if (de !== para) alteracoes[campo] = { de, para }
+	}
+	return alteracoes
 }
 
 export const ListarUnidadesInputSchema = z.object({ empreendimentoId: z.uuid() })
@@ -411,6 +477,8 @@ export class ListarUnidades extends Handler<
 > {
 	readonly name = 'listar_unidades'
 	readonly auditoria = 'somente-leitura'
+	/** O app lê com o token dele (`exigirContaOuApp`). */
+	override readonly publico = true
 	readonly inputSchema = ListarUnidadesInputSchema
 	readonly outputSchema = ListarUnidadesOutputSchema
 	constructor(
@@ -420,12 +488,13 @@ export class ListarUnidades extends Handler<
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		exigirContaOuApp(ctx)
 		const e = await this.empreendimentos.findById(input.empreendimentoId, ctx.tx)
-		if (!e || (ctx.usuario?.papel === Papel.CLIENTE && !e.publicado))
+		if (!e || (vistoPeloApp(ctx) && !e.publicado))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
 		const filtro = {
 			empreendimentoId: input.empreendimentoId,
-			...(ctx.usuario?.papel === Papel.CLIENTE ? { estado: EstadoUnidade.DISPONIVEL } : {}),
+			...(vistoPeloApp(ctx) ? { estado: EstadoUnidade.DISPONIVEL } : {}),
 		}
 		return { unidades: (await this.repo.list(filtro, ctx.tx)).map(view) }
 	}

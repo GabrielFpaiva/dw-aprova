@@ -45,6 +45,8 @@ export interface VisaoGeralDonoProps {
 	erro?: string
 	/** Só para a story do menu aberto (D02). */
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
+	/** O diálogo aberto por cima da tela: autorizar ou recusar o acesso. */
+	sobreposicao?: ReactNode
 }
 
 function Pendencias(props: {
@@ -181,6 +183,7 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 					{props.erro}
 				</p>
 			) : null}
+			{props.sobreposicao}
 		</TelaHub>
 	)
 }

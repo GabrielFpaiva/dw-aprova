@@ -1,11 +1,8 @@
 import { ErroDaApi } from './api'
-import { data, dataDigitada } from './formatar'
+import { data, dataDigitada, PRIMEIRO_ANO_DIGITAVEL } from './formatar'
 
 /** O `max(200)` do `protocolo` em `RegistrarEnvioACaixa` (API), contado depois do trim, como lá. */
 export const PROTOCOLO_MAXIMO = 200
-
-/** Antes disso a data do envio é erro de digitação, e é abaixo dele que o `Date.UTC` remapeia 0–99. */
-const ANO_MINIMO = 2000
 
 export type PedidoDeEnvio =
 	| { corpo: { protocolo: string; enviadoEm: string } }
@@ -50,11 +47,16 @@ export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date
 	if (!p) return { erro: 'Escreva o protocolo que o banco deu ao envio.', campo: 'protocolo' }
 	if (p.length > PROTOCOLO_MAXIMO)
 		return { erro: `O protocolo tem no máximo ${PROTOCOLO_MAXIMO} caracteres.`, campo: 'protocolo' }
+	// `dataDigitada` recusa o ano antes de 2000 (que `Date.UTC` leria como 19xx, segunda review da #129);
+	// aqui o ano digitado é conferido antes, para dizer o que está errado em vez de "data inválida".
+	const ano = Number(/\/(\d{4})$/.exec(quando.trim())?.[1])
+	if (ano < PRIMEIRO_ANO_DIGITAVEL)
+		return {
+			erro: `Confira o ano: o envio ao banco não é de antes de ${PRIMEIRO_ANO_DIGITAVEL}.`,
+			campo: 'data',
+		}
 	const dia = dataDigitada(quando)
 	if (!dia) return { erro: 'Data inválida. Use dd/mm/aaaa.', campo: 'data' }
-	// `Date.UTC` remapeia os anos 0–99 para 1900–1999: "29/09/0026" voltaria como 1926 (segunda review da #129)
-	if (dia.getUTCFullYear() < ANO_MINIMO)
-		return { erro: `Confira o ano: o envio ao banco não é de antes de ${ANO_MINIMO}.`, campo: 'data' }
 	const hoje = dataDigitada(hojeDigitado(agora)) as Date
 	if (dia.getTime() > hoje.getTime())
 		return { erro: 'A data do envio não pode ser depois de hoje.', campo: 'data' }

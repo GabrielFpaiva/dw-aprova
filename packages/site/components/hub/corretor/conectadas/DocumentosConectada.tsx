@@ -7,6 +7,7 @@ import {
 	enviarAnexo,
 	erroDoArquivo,
 	mensagemDoAnexo,
+	notaDoAnexo,
 	SEM_NEGOCIACAO_PARA_ANEXAR,
 	textoDoAviso,
 	tiposParaAnexar,
@@ -29,6 +30,7 @@ import {
 	rotuloDaRenda,
 	type TipoRenda,
 	textoDaPrimeiraLeva,
+	valorDaRendaNoCampo,
 } from '@/lib/hub/rendaDeclarada'
 import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
@@ -100,6 +102,8 @@ interface DocumentosLidos {
 	limiteDeArquivoMb: number
 	/** A negociação ativa do cliente, onde o anexo pendura (fase 1E, decisão 4). */
 	negociacaoAtivaId: string | null
+	/** Se a negociação ativa já tem correspondente: só então o anexo avisa alguém. */
+	correspondenteNaNegociacao: boolean
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	/** Nula enquanto ninguém declarou: a sinalização recusa com `RENDA_NAO_DECLARADA`. */
@@ -270,13 +274,14 @@ export function DocumentosConectada({
 			/>
 		)
 
-	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, telefone } = leitura.dados
+	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, correspondenteNaNegociacao, telefone } =
+		leitura.dados
 	const declarada = leitura.dados.renda
 
 	const abrirRenda = () =>
 		setRenda({
 			tipo: declarada?.tipo ?? '',
-			valor: declarada?.valorMensalCentavos ? mascararDinheiro(String(declarada.valorMensalCentavos)) : '',
+			valor: declarada?.valorMensalCentavos ? valorDaRendaNoCampo(declarada.valorMensalCentavos) : '',
 		})
 
 	/** `PUT /clientes/:id/renda` e recarrega: a B09 conta as vagas de novo com a renda nova. */
@@ -376,6 +381,7 @@ export function DocumentosConectada({
 				fixo: anexo.fixo ? { valor: anexo.fixo, nome: NOME[anexo.fixo] } : null,
 				tipos,
 				escolhido: anexo.escolhido,
+				nota: notaDoAnexo(correspondenteNaNegociacao),
 			}
 		: null
 
@@ -455,7 +461,7 @@ export function DocumentosConectada({
 			await leitura.recarregar()
 			setArquivo(null)
 			setAnexo(null)
-			setAviso({ texto: textoDoAviso(NOME[tipoEscolhido]), chave: Date.now() })
+			setAviso({ texto: textoDoAviso(NOME[tipoEscolhido], correspondenteNaNegociacao), chave: Date.now() })
 			aoMudar?.()
 		} catch (e) {
 			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.

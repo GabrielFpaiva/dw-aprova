@@ -96,7 +96,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 			]
 				.filter(Boolean)
 				.join(' · ')}
-			corretora={p.corretor}
+			corretor={p.corretor}
 			protocolo={p.protocolo ?? '—'}
 			tipo={tipo}
 			conformidadeBloqueada={conformidadeBloqueada}

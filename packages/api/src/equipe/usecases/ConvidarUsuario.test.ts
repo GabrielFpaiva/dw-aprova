@@ -52,6 +52,22 @@ describe('ConvidarUsuario', () => {
 		expect(email.enviados[0]?.html).toContain(token)
 	})
 
+	/**
+	 * Anexo B, P2 do N6: o e-mail sai depois do commit. Falhando, a resposta era um 500 genérico com o
+	 * convite já gravado — o Dono tentava de novo e levava "já tem convite esperando". Agora a recusa
+	 * diz que o convite existe e o e-mail não saiu, e a tela manda reenviar.
+	 */
+	it('se o e-mail falha, o convite fica gravado e a recusa diz isso', async () => {
+		email.enviar = async () => {
+			throw new Error('provedor fora do ar')
+		}
+		const { error } = await tryCatchAsync(() =>
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO)),
+		)
+		expect((error as BaseError).code).toBe('EMAIL_DO_CONVITE_FALHOU')
+		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+	})
+
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
@@ -122,6 +138,30 @@ describe('ConvidarUsuario', () => {
 		)
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CADASTRADO')
+	})
+
+	/**
+	 * Anexo B, P2 do N6: convidar o e-mail de alguém desativado dizia "já é de alguém da equipe", e o
+	 * Dono não achava a pessoa entre os ativos. A recusa leva se a conta está ativa, para a tela
+	 * mandar reativar em vez de convidar.
+	 */
+	it('a recusa diz se a conta de quem já está na equipe está desativada', async () => {
+		const existente = await usuarios.findByEmail('corretor@dwimoveisjp.com.br')
+		if (!existente) throw new Error('semente sem o corretor')
+		const convidarDeNovo = () =>
+			tryCatchAsync(() =>
+				convidar.execute(
+					{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
+					como(Papel.DONO),
+				),
+			)
+
+		expect(((await convidarDeNovo()).error as BaseError).publicDetails).toEqual({ ativo: 'true' })
+		existente.desativar()
+		await usuarios.save(existente)
+		const { error } = await convidarDeNovo()
+		expect((error as BaseError).code).toBe('EMAIL_JA_CADASTRADO')
+		expect((error as BaseError).publicDetails).toEqual({ ativo: 'false' })
 	})
 
 	it('reconvidar quem já aceitou e saiu não é bloqueado pelo convite antigo', async () => {

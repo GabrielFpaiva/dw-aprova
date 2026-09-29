@@ -76,10 +76,15 @@ export const DADOS_POR_ACAO = {
 	aceitar_convite: z.object({ papel: z.string() }),
 	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
+	/**
+	 * `destinoId`/`destinoNome`: quem recebeu a carteira do corretor ou os processos do
+	 * correspondente; `processoIds`, os processos que o correspondente passou adiante (item 43).
+	 */
 	desativar_usuario: z.object({
 		ativo: z.boolean(),
 		destinoId: z.string().optional(),
 		destinoNome: z.string().optional(),
+		processoIds: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
@@ -128,7 +133,22 @@ export const DADOS_POR_ACAO = {
 	publicar_empreendimento: z.object({ publicado: z.boolean() }),
 	ocultar_empreendimento: z.object({ publicado: z.boolean() }),
 	criar_unidade: z.object({ empreendimentoId: z.string(), bloco: z.string(), numero: z.string() }),
-	editar_unidade: z.object({ empreendimentoId: z.string(), bloco: z.string(), numero: z.string() }),
+	/**
+	 * `estado` da unidade na edição e o antes/depois de cada campo que mudou (anexo B, item 41: o valor
+	 * de uma unidade vendida mudava sem rastro). Opcionais só pelos eventos gravados antes de 29/09.
+	 */
+	editar_unidade: z.object({
+		empreendimentoId: z.string(),
+		bloco: z.string(),
+		numero: z.string(),
+		estado: z.string().optional(),
+		alteracoes: z
+			.record(
+				z.string(),
+				z.object({ de: z.union([z.string(), z.number()]), para: z.union([z.string(), z.number()]) }),
+			)
+			.optional(),
+	}),
 	bloquear_unidade: z.object({ de: z.string(), para: z.string(), motivo: z.string().nullable() }),
 	liberar_unidade: z.object({ de: z.string(), para: z.string() }),
 	// visita — datas em ISO; o histórico completo da remarcação fica em `visita_historico`

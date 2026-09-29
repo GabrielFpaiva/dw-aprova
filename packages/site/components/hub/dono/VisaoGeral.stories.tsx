@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { ITENS_DO_DONO } from '../menuDoPerfil'
+import { AutorizarAcesso, RecusarAcesso } from './DecisaoDeAcesso'
 import { NAVBAR_DO_DONO } from './navbar'
 import { VisaoGeralDono } from './VisaoGeral'
 
@@ -104,4 +105,37 @@ export const RecusaDaApi: StoryObj<typeof VisaoGeralDono> = {
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A01} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
+}
+
+/** Anexo B, P2 do N6: autorizar o acesso pergunta antes. Sem nó no pen. */
+export const AutorizarAcessoAberto: StoryObj<typeof VisaoGeralDono> = {
+	name: 'D01 · Autorizar acesso',
+	args: {
+		...Padrao.args,
+		sobreposicao: <AutorizarAcesso cliente="Carlos Henrique Lima" solicitante="Marina Souza" />,
+	},
+}
+
+/** Anexo B, P2 do N6: a recusa pede o motivo no diálogo, e não num `window.prompt`. Sem nó no pen. */
+export const RecusarAcessoSemMotivo: StoryObj<typeof VisaoGeralDono> = {
+	name: 'D01 · Recusar acesso (sem motivo)',
+	args: {
+		...Padrao.args,
+		sobreposicao: <RecusarAcesso cliente="Carlos Henrique Lima" solicitante="Marina Souza" motivo="" />,
+	},
+}
+
+export const RecusarAcessoRecusado: StoryObj<typeof VisaoGeralDono> = {
+	name: 'D01 · Recusar acesso (recusado pela API)',
+	args: {
+		...Padrao.args,
+		sobreposicao: (
+			<RecusarAcesso
+				cliente="Carlos Henrique Lima"
+				solicitante="Marina Souza"
+				motivo="O contrato já foi registrado"
+				erro="Este pedido já foi decidido."
+			/>
+		),
+	},
 }

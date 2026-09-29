@@ -83,6 +83,7 @@ function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } =
 		outros: [],
 		limiteDeArquivoMb: 1,
 		negociacaoAtivaId: opcoes.negociacaoAtiva === false ? null : NEGOCIACAO,
+		correspondenteNaNegociacao: opcoes.negociacaoAtiva !== false,
 		telefone: '83999994821',
 		renda: null,
 	}

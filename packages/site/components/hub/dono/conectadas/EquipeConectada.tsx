@@ -19,7 +19,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { ConvidarUsuario, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
-import { DesativarCorretor } from '../DesativarCorretor'
+import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_DONO } from '../navbar'
 
@@ -71,6 +71,21 @@ function carga(papel: string, valor: number | null): string | null {
 	return `${valor} ${valor === 1 ? 'cliente' : 'clientes'}`
 }
 
+/**
+ * "Corretor · 32 clientes na carteira"; "Correspondente · 3 processos abertos". Com a carga da tela
+ * em zero, foi a API que pediu o destino (negociação, interesse ou visita sem cliente na conta da
+ * tela): o subtítulo não diz "0 clientes" de quem tem o que passar adiante.
+ */
+function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string {
+	const n = p.carga ?? 0
+	const papel = papelLegivel(p.papel)
+	if (p.papel === 'CORRESPONDENTE')
+		return n > 0
+			? `${papel} · ${n} ${n === 1 ? 'processo aberto' : 'processos abertos'}`
+			: `${papel} · com processos abertos`
+	return n > 0 ? `${papel} · ${carga(p.papel, n)} na carteira` : `${papel} · com carteira em andamento`
+}
+
 const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
 
 /**
@@ -91,6 +106,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	/** Desativar e reativar direto: uma por vez, com o anel no link (varredura de 28/09). */
 	const andamento = useAcao(mensagemDoErroDaEquipe)
 	const [desativando, setDesativando] = useState<EquipeLida['pessoas'][number] | null>(null)
+	/** Desativar sem nada a passar adiante também pergunta antes (anexo B, item 43). */
+	const [confirmando, setConfirmando] = useState<EquipeLida['pessoas'][number] | null>(null)
 	const [destinoId, setDestinoId] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
@@ -129,20 +146,38 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			setErroDoDialogo(undefined)
 			setDesativando(quem)
 		}
-		if (acaoId === 'DESATIVAR' && pessoa && exigeDestino(pessoa)) return pedirDestino(pessoa)
+		if (acaoId === 'DESATIVAR' && pessoa) {
+			if (exigeDestino(pessoa)) return pedirDestino(pessoa)
+			setErroDoDialogo(undefined)
+			return setConfirmando(pessoa)
+		}
 		await andamento.executar(`${pessoaId}:${acaoId}`, async () => {
-			try {
-				await chamarApi(`/equipe/${pessoaId}/ativo`, {
-					metodo: 'PATCH',
-					corpo: { ativo: acaoId === 'REATIVAR' },
-				})
-				await leitura.recarregar()
-			} catch (e) {
-				// A carteira que a tela não conta (negociação, interesse, visita) também exige destino.
-				if (acaoId === 'DESATIVAR' && pessoa && pedeDestino(e)) return pedirDestino(pessoa)
-				throw e
-			}
+			await chamarApi(`/equipe/${pessoaId}/ativo`, { metodo: 'PATCH', corpo: { ativo: true } })
+			await leitura.recarregar()
 		})
+	}
+
+	async function desativarConfirmado() {
+		if (!confirmando) return
+		const quem = confirmando
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/${quem.id}/ativo`, { metodo: 'PATCH', corpo: { ativo: false } })
+			setConfirmando(null)
+			leitura.recarregar()
+		} catch (e) {
+			// A carteira ou o processo que a tela não conta também exige destino: vira o diálogo dele.
+			if (pedeDestino(e)) {
+				setConfirmando(null)
+				setDestinoId('')
+				setDesativando(quem)
+				return
+			}
+			setErroDoDialogo(mensagemDoErroDaEquipe(e, undefined, quem.papel))
+		} finally {
+			setEnviando(false)
+		}
 	}
 
 	async function desativarComDestino() {
@@ -158,7 +193,9 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 			setDesativando(null)
 		} catch (e) {
-			setErroDoDialogo(mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome))
+			setErroDoDialogo(
+				mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome, desativando.papel),
+			)
 		} finally {
 			setEnviando(false)
 		}
@@ -182,6 +219,13 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 			setConvite(null)
 		} catch (e) {
+			// O convite foi gravado e só o e-mail falhou: fecha o diálogo, e a linha nova tem o reenvio.
+			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_DO_CONVITE_FALHOU') {
+				setConvite(null)
+				setErro(mensagemDoErroDoConvite(e))
+				leitura.recarregar()
+				return
+			}
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
 			// Convidado por outra aba ou outro Dono: a linha que a mensagem manda usar ainda não está na lista.
 			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_JA_CONVIDADO') leitura.recarregar()
@@ -256,7 +300,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						{desativando ? (
 							<DesativarCorretor
 								nome={desativando.nome}
-								subtitulo={`${papelLegivel(desativando.papel)} · ${carga(desativando.papel, desativando.carga)} na carteira`}
+								doCorrespondente={desativando.papel === 'CORRESPONDENTE'}
+								subtitulo={subtituloDeQuemSai(desativando)}
 								destinos={destinosDaCarteira(pessoas, desativando.id)}
 								destinoId={destinoId}
 								enviando={enviando}
@@ -264,6 +309,16 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 								aoEscolherDestino={setDestinoId}
 								aoVoltar={() => setDesativando(null)}
 								aoConfirmar={desativarComDestino}
+							/>
+						) : null}
+						{confirmando ? (
+							<ConfirmarDesativacao
+								nome={confirmando.nome}
+								subtitulo={`${papelLegivel(confirmando.papel)} · ${confirmando.email}`}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoCancelar={() => setConfirmando(null)}
+								aoConfirmar={desativarConfirmado}
 							/>
 						) : null}
 						{convite ? (

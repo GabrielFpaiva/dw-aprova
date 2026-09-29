@@ -35,8 +35,8 @@ export interface RegistrarRetornoProps {
 	perfilRotulo?: string
 	/** "Ana Paula Santos · processo 2026-0841 · em análise desde 23/08" */
 	subtitulo: string
-	/** Quem é avisada: a corretora da carteira. */
-	corretora: string
+	/** Quem recebe o aviso: o corretor da carteira. */
+	corretor: string
 	/** Do envio, não do retorno: só leitura (lacuna 4 da spec). */
 	protocolo: string
 	tipo: TipoRetorno
@@ -78,7 +78,7 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 			detalhe:
 				props.tipo === 'INCONFORMIDADE' && !props.paraOCorretor
 					? 'O corretor não é avisado'
-					: `${props.corretora} é avisada por e-mail e no Hub`,
+					: `${props.corretor} recebe o aviso por e-mail`,
 		},
 		{ icone: Smartphone, titulo: 'O cliente vê só a situação', detalhe: tipo.noApp },
 	]
