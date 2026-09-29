@@ -244,18 +244,47 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect(tela.contagem.historico).toBe(3)
 	})
 
-	it('a contagem de documentos é a dos vivos: o devolvido e o abandonado não aparecem na aba', async () => {
+	it('a contagem de documentos é a da aba: os vivos e a devolução ainda sem reenvio', async () => {
 		const ana = await criarCliente({ nome: 'Ana Paula Santos', corretorId: CORRETOR_ID })
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const t2 = await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })
+		const doT2 = await criarInteresse({ clienteId: ana.id, unidadeId: t2.id, estado: 'CONVERTIDO' })
+		const n = await criarNegociacao({
+			clienteId: ana.id,
+			unidadeId: t2.id,
+			corretorId: CORRETOR_ID,
+			interesseId: doT2.id,
+		})
+		const dia = (d: string) => new Date(`2026-08-${d}T10:00:00-03:00`)
 		await criarDocumento({ clienteId: ana.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
-		await criarDocumento({ clienteId: ana.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'DEVOLVIDO' })
+		// devolvido e já reenviado: a aba mostra o reenvio, não os dois
 		await criarDocumento({
 			clienteId: ana.id,
+			negociacaoId: n.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			createdAt: dia('10'),
+			revisadoEm: dia('11'),
+		})
+		await criarDocumento({
+			clienteId: ana.id,
+			negociacaoId: n.id,
 			tipo: 'COMPROVANTE_RESIDENCIA',
 			situacao: 'AGUARDANDO_REVISAO',
+			createdAt: dia('12'),
 		})
-		await criarDocumento({ clienteId: ana.id, tipo: 'EXTRATO_BANCARIO', situacao: 'ABANDONADO' })
+		// devolvido e ainda sem reenvio: a B09 o põe na vaga, como "Corrigir"
+		await criarDocumento({
+			clienteId: ana.id,
+			negociacaoId: n.id,
+			tipo: 'EXTRATO_BANCARIO',
+			situacao: 'DEVOLVIDO',
+			createdAt: dia('10'),
+			revisadoEm: dia('11'),
+		})
+		await criarDocumento({ clienteId: ana.id, tipo: 'CERTIDAO_NASCIMENTO', situacao: 'ABANDONADO' })
 
-		expect((await ler(ana.id)).contagem.documentos).toBe(2)
+		expect((await ler(ana.id)).contagem.documentos).toBe(3)
 	})
 
 	it('cliente que não existe é 404 com nome, não tela vazia', async () => {

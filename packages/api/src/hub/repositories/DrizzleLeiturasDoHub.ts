@@ -304,15 +304,19 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		if (!base) return null
 
-		const [contagem] = (
-			await db.execute<DetalheDoClienteLido['contagem']>(sql`
+		const [contagemSemDocumentos] = (
+			await db.execute<Omit<DetalheDoClienteLido['contagem'], 'documentos'>>(sql`
 				select
 					(select count(*) from interesse where cliente_id = ${id})::int as interesses,
-					${dasAbas.documentosVivosDoCliente(id)} as documentos,
 					(select count(*) from visita where cliente_id = ${id})::int as visitas,
 					(select count(*) from evento_auditoria ev where ev.cliente_id = ${id} ${corretorId ? dasAbas.historicoVisivelAoCorretor('ev') : sql``})::int as historico
 			`)
 		).rows
+		const contagem = contagemSemDocumentos && {
+			...contagemSemDocumentos,
+			// como a aba lista: os vivos e as devoluções sem reenvio
+			documentos: await dasAbas.documentosNaAba(sql`select ${id}::uuid`),
+		}
 
 		// A negociação que conta: a mais recente que não foi cancelada.
 		const [neg] = (

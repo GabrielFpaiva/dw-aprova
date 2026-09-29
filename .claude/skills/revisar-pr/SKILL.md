@@ -98,6 +98,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
   pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
   `novaNegociacao`.*
+- **Contagem que não é a da lista.** O número de uma aba conta o que a lista da aba mostra, pela
+  mesma regra, e não pelas linhas da tabela. Na B09 isso são os documentos vivos e mais as
+  devoluções ainda sem reenvio, que o checklist põe de volta na vaga (`devolucoesEmAberto`). O
+  `count(*)` contava o devolvido já reenviado e o upload abandonado; a primeira correção tirou todo
+  devolvido e deixou o número um abaixo da lista. Antes de contar, leia o usecase da lista.
+  *#149, contagens da B08 e da D05.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
