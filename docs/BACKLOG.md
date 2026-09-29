@@ -2,7 +2,7 @@
 
 Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
 (`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`), cruzando cada task com
-a `main` em `0172d249` (PR #144) mais o A8 (animações), que entra em seguida. O número na frente do
+a `main` em `1961de7a` (PR #145, a última da supertask). O número na frente do
 nome da task no ClickUp é a posição nesta lista.
 
 > ⚠️ **O ClickUp ficou para trás desta página.** A cota diária do conector (100 chamadas) acabou em
@@ -200,7 +200,7 @@ a passar de ponta a ponta contra a API real: **15/15** no E2E do A1. Fecharam a 
 | #142 | A7 | Carregamento com a forma de cada tela, uma releitura só por escrita e quadro único do Hub |
 | #143 | — | Decisões pendentes da supertask e as correções que cabiam sem migration |
 | #144 | N4 | Textos 48 a 56 e resposta ao titular pedindo o nome do banco |
-| A8 (animações) | A8 | Animações do Hub, pela seção A8 da spec, respeitando `prefers-reduced-motion` |
+| #145 | A8 | Animações do Hub, pela seção A8 da spec, respeitando `prefers-reduced-motion` |
 
 ## Entregue em 28/09 sem task no ClickUp
 

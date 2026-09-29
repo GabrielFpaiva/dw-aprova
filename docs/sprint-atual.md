@@ -18,7 +18,7 @@ que estavam aqui em 23/09 foram entregues ou reordenadas lá.
 
 A supertask da reunião de 29/09
 (`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`) fechou as tasks 11,
-12, 15, 16 e 21 (PRs #126 a #144 e o A8, das animações). O que ela entregou, o que ficou de fora e
+12, 15, 16 e 21 (PRs #126 a #145). O que ela entregou, o que ficou de fora e
 as tasks novas 32 a 39 estão no `BACKLOG.md`. Da Sprint Atual sobram a 03 e a 10.
 
 ## Entrega de Financiamento Caixa — 18/09
