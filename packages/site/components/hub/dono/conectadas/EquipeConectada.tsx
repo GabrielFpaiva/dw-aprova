@@ -41,7 +41,7 @@ interface EquipeLida {
 		email: string
 		papel: string
 		carga: number | null
-		ultimoAcessoEm: Date | null
+		ultimaAtividadeEm: Date | null
 		situacao: SituacaoPessoa
 		acoes: AcaoDaEquipe[]
 	}[]
@@ -277,7 +277,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				email: p.email,
 				perfil: papelLegivel(p.papel),
 				carga: carga(p.papel, p.carga),
-				ultimoAcesso: p.ultimoAcessoEm ? duracaoDesde(p.ultimoAcessoEm, agora) : null,
+				ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
 				situacao: SITUACAO[p.situacao],
 				acoes: p.acoes.map(acao => ({
 					id: acao,

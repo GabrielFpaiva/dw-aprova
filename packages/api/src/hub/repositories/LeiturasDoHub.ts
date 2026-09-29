@@ -303,7 +303,8 @@ export interface EquipeLida {
 		papel: string
 		/** Clientes na carteira (corretor) ou processos abertos (correspondente); null para os demais. */
 		carga: number | null
-		ultimoAcessoEm: Date | null
+		/** O último evento da auditoria de que a pessoa é autora: atividade, não login (item 8 das decisões de 29/09). */
+		ultimaAtividadeEm: Date | null
 		situacao: 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
 		acoes: (typeof ACOES_DA_EQUIPE)[number][]
 	}[]

@@ -52,7 +52,7 @@ async function montar(page: Page, pessoas: Pessoa[], processosNaApi: Record<stri
 				contagem: { TODOS: pessoas.length, CORRETORES: 1, CORRESPONDENTES: 2, CONVITES: 0, DESATIVADOS: 0 },
 				pessoas: pessoas.map(p => ({
 					...p,
-					ultimoAcessoEm: null,
+					ultimaAtividadeEm: null,
 					acoes: p.situacao === 'ATIVO' ? ['DESATIVAR'] : ['REATIVAR'],
 				})),
 			})

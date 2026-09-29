@@ -790,7 +790,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			),
 			pessoas as (
 				select u.id, u.nome, u.email, u.papel::text as papel, u.ativo, carga.carga,
-					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultimo_acesso
+					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
 			)
 		`
@@ -831,7 +831,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				papel: string
 				ativo: boolean
 				carga: number | null
-				ultimo_acesso: string | Date | null
+				ultima_atividade: string | Date | null
 			}>(sql`
 				${PESSOAS}
 				select * from pessoas ${aba ? sql`where ${filtro[aba]}` : sql``} order by nome
@@ -858,7 +858,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					email: l.email,
 					papel: l.papel,
 					carga: l.carga ?? null,
-					ultimoAcessoEm: data(l.ultimo_acesso),
+					ultimaAtividadeEm: data(l.ultima_atividade),
 					situacao: (!l.ativo
 						? 'DESATIVADO'
 						: sobrecarregado
@@ -877,7 +877,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				email: c.email,
 				papel: c.papel,
 				carga: null,
-				ultimoAcessoEm: null,
+				ultimaAtividadeEm: null,
 				situacao: 'CONVITE_PENDENTE' as const,
 				acoes: ['REENVIAR_CONVITE' as const],
 			})),
