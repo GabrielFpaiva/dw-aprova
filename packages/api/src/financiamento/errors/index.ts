@@ -9,7 +9,7 @@ export type DomainErrors =
 	 */
 	| 'CORRECAO_EM_ABERTO'
 export type ApplicationErrors =
-	/** O arquivo não é o PDF do simulador da Caixa: sem o título, ou com texto em mais de uma página. */
+	/** O arquivo não é o PDF do simulador da Caixa: sem o título dele na página 1, ou ilegível. */
 	| 'PDF_NAO_RECONHECIDO'
 	/**
 	 * O arquivo não serve: a chave não é deste processo (o PDF do cliente A nunca vira do cliente B),
