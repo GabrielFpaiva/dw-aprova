@@ -222,6 +222,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   simples lê o salto como "alguém rolou" e a animação trava. Compare no laço (módulo o período) e
   teste com o relógio do `requestAnimationFrame` simulado a 120/144 Hz: o Chromium sem cabeça pinta
   a 60 e nunca mostra o defeito. *Landing (A9), `CarrosselImoveis` × `distanciaNoLaco`.*
+- **Cópia do DOM pareada por índice depois de mexer nela.** `cloneNode` não leva rolagem nem o
+  estado das animações (elas recomeçam do zero). Quem copia a rolagem pareando
+  `querySelectorAll('*')` por índice tem que parear antes de trocar qualquer nó da cópia: trocar o
+  `<video>` por canvas tirou dois `<source>` e tudo depois dele caiu dois nós adiante. *#148,
+  `lib/saida.ts`.*
 - **Animação que retoma sobre a rolagem de outra pessoa.** Uma espera fixa depois do `touchend` não
   cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
   dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
@@ -301,6 +306,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   pausa "com foco de teclado" virava pausa até tocar fora, e o carrossel parava no primeiro toque.
   Pause pelo `:focus-visible`, e deixe o toque com a pausa própria, que acaba sozinha. *Landing
   (A9), `CarrosselImoveis`.*
+  O `:focus-visible` é de quem recebeu o foco: com filho focável (o card virou link), olhar só a
+  região (`currentTarget`) deixa o card com foco de teclado sair andando da tela. Leia o `target`.
+  *#148, `CarrosselImoveis`.*
 
 - **Foco pedido debaixo da splash.** A tela que monta coberta (`inert`, `visibility: hidden`) não
   recebe foco: o diálogo aberto pelo endereço (`?registrar=1` da A15) chamava `focus()` ali, e quando
