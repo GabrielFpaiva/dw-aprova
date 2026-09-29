@@ -37,7 +37,7 @@ interface Unidade {
 	quartos: number
 	metragem: number
 	valor: string
-	estado: 'DISPONIVEL'
+	estado: 'DISPONIVEL' | 'EM_NEGOCIACAO' | 'BLOQUEADA'
 }
 
 /** O que a API falsa guardou e o que recebeu, para o teste conferir o corpo exato. */
@@ -53,6 +53,8 @@ class ApiFalsa {
 	envioLentoAcimaDe = Number.POSITIVE_INFINITY
 	/** Atraso da resposta do ViaCEP, em ms. */
 	atrasoDoViaCep = 0
+	/** A unidade entra em negociação por outra aba no instante do bloqueio: o 409 do `BloquearUnidade`. */
+	bloqueioChegaTarde = false
 	private n = 0
 
 	novoId() {
@@ -93,11 +95,11 @@ function unidadesDoEmpreendimento(api: ApiFalsa, e: Empreendimento) {
 		empreendimento: { id: e.id, nome: e.nome, publicado: e.publicado },
 		contagem: {
 			TODAS: unidades.length,
-			DISPONIVEL: unidades.length,
-			EM_NEGOCIACAO: 0,
+			DISPONIVEL: unidades.filter(u => u.estado === 'DISPONIVEL').length,
+			EM_NEGOCIACAO: unidades.filter(u => u.estado === 'EM_NEGOCIACAO').length,
 			RESERVADA: 0,
 			VENDIDA: 0,
-			BLOQUEADA: 0,
+			BLOQUEADA: unidades.filter(u => u.estado === 'BLOQUEADA').length,
 		},
 		unidades: unidades.map(u => ({
 			id: u.id,
@@ -108,7 +110,8 @@ function unidadesDoEmpreendimento(api: ApiFalsa, e: Empreendimento) {
 			metragem: String(u.metragem),
 			valor: u.valor,
 			estado: u.estado,
-			acao: 'BLOQUEAR',
+			// A regra da `DrizzleLeiturasDoHub`: só a disponível bloqueia (anexo B, item 39).
+			acao: u.estado === 'BLOQUEADA' ? 'LIBERAR' : u.estado === 'DISPONIVEL' ? 'BLOQUEAR' : null,
 		})),
 	}
 }
@@ -208,6 +211,17 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 			return responder(route, 200, {
 				unidades: api.unidades.filter(u => u.empreendimentoId === listaDeUnidades[1]),
 			})
+
+		const bloqueio = /^\/unidades\/([^/]+)\/bloqueio$/.exec(caminho)
+		if (bloqueio && metodo === 'PATCH') {
+			const u = api.unidades.find(x => x.id === bloqueio[1])
+			if (!u) return responder(route, 404, { error: 'UNIDADE_NAO_ENCONTRADA' })
+			if (api.bloqueioChegaTarde) u.estado = 'EM_NEGOCIACAO'
+			if (u.estado !== 'DISPONIVEL') return responder(route, 409, { error: 'TRANSICAO_DE_UNIDADE_INVALIDA' })
+			if (!corpo?.motivo?.trim()) return responder(route, 422, { error: 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO' })
+			u.estado = 'BLOQUEADA'
+			return responder(route, 200, { unidade: u })
+		}
 
 		if (caminho === '/unidades' && metodo === 'POST') {
 			// As mesmas duas recusas do `CriarUnidade`: formato (zod) e bloco + número repetidos.
@@ -518,5 +532,80 @@ test.describe('Hub · cadastro do estoque', () => {
 		await expect(page.getByLabel('Número', { exact: true })).toHaveAttribute('aria-invalid', 'true')
 		await page.getByLabel('Bloco ou torre').fill('T3')
 		await expect(page.getByLabel('Número', { exact: true })).not.toHaveAttribute('aria-invalid', 'true')
+	})
+
+	test('bloquear pede o motivo num diálogo e só confirma com ele escrito', async ({ page }) => {
+		const api = await entrar(page, PERFIL.DONO)
+		const e = empreendimentoPronto(api)
+		const unidade = (numero: string, estado: Unidade['estado']): Unidade => ({
+			id: api.novoId(),
+			empreendimentoId: e.id,
+			bloco: 'T2',
+			numero,
+			andar: 7,
+			planta: '3Q',
+			quartos: 3,
+			metragem: 78,
+			valor: '342000.00',
+			estado,
+		})
+		const livre = unidade('704', 'DISPONIVEL')
+		api.unidades.push(livre, unidade('705', 'EM_NEGOCIACAO'))
+		let prompts = 0
+		page.on('dialog', d => {
+			prompts += 1
+			void d.dismiss()
+		})
+
+		await page.goto(`/dwhub/imoveis/${e.id}`)
+		// Só a disponível oferece o bloqueio: a em negociação recusaria (409).
+		await expect(page.getByRole('button', { name: 'Bloquear', exact: true })).toHaveCount(1)
+		await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
+
+		const dialogo = page.getByRole('dialog', { name: 'Bloquear T2 · 704' })
+		await expect(dialogo).toBeVisible()
+		const confirmar = dialogo.getByRole('button', { name: 'Bloquear unidade' })
+		await expect(confirmar).toBeDisabled()
+		await dialogo.getByLabel('Motivo (obrigatório, fica na auditoria)').fill('   ')
+		await expect(confirmar).toBeDisabled()
+		await dialogo.getByLabel('Motivo (obrigatório, fica na auditoria)').fill('  Laudo de vistoria pendente ')
+		await confirmar.click()
+
+		await expect(dialogo).toHaveCount(0)
+		await expect(page.getByRole('button', { name: 'Desbloquear' })).toBeVisible()
+		expect(api.corpos('PATCH', `/unidades/${livre.id}/bloqueio`)).toEqual([
+			{ motivo: 'Laudo de vistoria pendente' },
+		])
+		expect(prompts).toBe(0)
+	})
+
+	test('o bloqueio recusado mostra o motivo no diálogo e a lista relida tira o botão', async ({ page }) => {
+		const api = await entrar(page, PERFIL.DONO)
+		const e = empreendimentoPronto(api)
+		api.unidades.push({
+			id: api.novoId(),
+			empreendimentoId: e.id,
+			bloco: 'T2',
+			numero: '704',
+			andar: 7,
+			planta: '3Q',
+			quartos: 3,
+			metragem: 78,
+			valor: '342000.00',
+			estado: 'DISPONIVEL',
+		})
+		api.bloqueioChegaTarde = true
+
+		await page.goto(`/dwhub/imoveis/${e.id}`)
+		await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Bloquear T2 · 704' })
+		await dialogo.getByLabel('Motivo (obrigatório, fica na auditoria)').fill('Laudo pendente')
+		await dialogo.getByRole('button', { name: 'Bloquear unidade' }).click()
+
+		await expect(
+			dialogo.getByText('A unidade mudou de estado e não está mais disponível. Atualize a página.'),
+		).toBeVisible()
+		await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+		await expect(page.getByRole('button', { name: 'Bloquear', exact: true })).toHaveCount(0)
 	})
 })

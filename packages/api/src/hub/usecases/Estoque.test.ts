@@ -177,11 +177,13 @@ describe('hub · A09/A10 estoque', () => {
 			BLOQUEADA: 1,
 		})
 		const acao = Object.fromEntries(tela.unidades.map(u => [u.numero, u.acao]))
+		// Anexo B, item 39: a entidade só bloqueia a partir de DISPONIVEL. Oferecer "Bloquear" à unidade
+		// em negociação ou reservada levava o Dono a um 409.
 		expect(acao).toEqual({
 			'101': 'BLOQUEAR',
 			'102': 'BLOQUEAR',
-			'704': 'BLOQUEAR',
-			'806': 'BLOQUEAR',
+			'704': null,
+			'806': null,
 			'902': null,
 			'1201': 'LIBERAR',
 		})

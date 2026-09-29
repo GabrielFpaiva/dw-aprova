@@ -33,22 +33,27 @@ interface PessoaDaEquipe {
 const ATIVO = ['ATIVO', 'SOBRECARREGADO']
 
 /**
- * Para quem a carteira de um corretor pode ir quando ele sai (A11, D03.1): corretores ativos, sem
- * ele mesmo. A API confere de novo e recusa com `DESTINO_INVALIDO`.
+ * Para quem vai o trabalho de quem sai (A11, D03.1): a carteira do corretor vai a outro corretor
+ * ativo, e os processos do correspondente a outro correspondente ativo (anexo B, item 43) — sempre
+ * do mesmo papel de quem sai, e sem ele mesmo. A API confere de novo e recusa com `DESTINO_INVALIDO`.
  */
 export function destinosDaCarteira(
 	pessoas: PessoaDaEquipe[],
 	alvoId: string,
 ): { valor: string; rotulo: string }[] {
+	const papel = pessoas.find(p => p.id === alvoId)?.papel ?? 'CORRETOR'
 	return pessoas
-		.filter(p => p.papel === 'CORRETOR' && ATIVO.includes(p.situacao) && p.id !== alvoId)
+		.filter(p => p.papel === papel && ATIVO.includes(p.situacao) && p.id !== alvoId)
 		.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 		.map(p => ({ valor: p.id, rotulo: p.nome }))
 }
 
-/** Só corretor com cliente na carteira precisa de destino; os outros desativam direto. */
+/**
+ * Precisa de destino o corretor com cliente na carteira e o correspondente com processo aberto; os
+ * outros desativam com uma confirmação.
+ */
 export function exigeDestino(p: PessoaDaEquipe): boolean {
-	return p.papel === 'CORRETOR' && (p.carga ?? 0) > 0
+	return (p.papel === 'CORRETOR' || p.papel === 'CORRESPONDENTE') && (p.carga ?? 0) > 0
 }
 
 /**
@@ -57,19 +62,28 @@ export function exigeDestino(p: PessoaDaEquipe): boolean {
  * Quando as duas divergem, é esta recusa que abre o diálogo — em vez de um aviso sem saída.
  */
 export function pedeDestino(erro: unknown): boolean {
-	return erro instanceof ErroDaApi && erro.codigo === 'CARTEIRA_SEM_DESTINO'
+	return (
+		erro instanceof ErroDaApi &&
+		(erro.codigo === 'CARTEIRA_SEM_DESTINO' || erro.codigo === 'PROCESSOS_SEM_DESTINO')
+	)
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
 
-/** O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. */
-export function mensagemDoErroDaEquipe(erro: unknown, destino?: string): string {
+/**
+ * O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. `papel` é o de quem
+ * sai, que é o mesmo do destino.
+ */
+export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 'CORRETOR'): string {
 	if (!(erro instanceof ErroDaApi)) return GENERICA
+	const quem = papel === 'CORRESPONDENTE' ? 'correspondente' : 'corretor'
 	switch (erro.codigo) {
 		case 'CARTEIRA_SEM_DESTINO':
 			return 'Escolha quem recebe a carteira antes de desativar.'
+		case 'PROCESSOS_SEM_DESTINO':
+			return 'Escolha quem recebe os processos antes de desativar.'
 		case 'DESTINO_INVALIDO':
-			return `${destino ?? 'O corretor escolhido'} não é mais corretor ativo. Escolha outro corretor.`
+			return `${destino ?? `O ${quem} escolhido`} não é mais ${quem} ativo. Escolha outro ${quem}.`
 		case 'ULTIMO_DONO':
 			return 'Este é o último Dono ativo. Convide outro Dono antes de desativá-lo.'
 		case 'NAO_PODE_DESATIVAR_A_SI_MESMO':
@@ -91,6 +105,22 @@ export function mensagemDoErroDaLiberacao(erro: unknown): string {
 			return 'A negociação deste pedido não existe mais.'
 		case 'MOTIVO_OBRIGATORIO':
 			return 'Escreva o motivo da recusa.'
+		default:
+			return GENERICA
+	}
+}
+
+/** O texto que a A10 mostra no diálogo quando a API recusa bloquear a unidade (anexo B, item 39). */
+export function mensagemDoErroDoBloqueio(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		// Só DISPONIVEL bloqueia: a unidade entrou em negociação ou foi bloqueada por outra aba.
+		case 'TRANSICAO_DE_UNIDADE_INVALIDA':
+			return 'A unidade mudou de estado e não está mais disponível. Atualize a página.'
+		case 'UNIDADE_NAO_ENCONTRADA':
+			return 'Esta unidade não existe mais.'
+		case 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO':
+			return 'Escreva o motivo do bloqueio.'
 		default:
 			return GENERICA
 	}
@@ -121,7 +151,11 @@ export function mensagemDoErroDoConvite(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		case 'EMAIL_JA_CADASTRADO':
-			return 'Este e-mail já é de alguém da equipe.'
+			return erro.detalhes.ativo === 'false'
+				? 'Este e-mail é de alguém desativado. Reative a pessoa na aba Desativados.'
+				: 'Este e-mail já é de alguém da equipe.'
+		case 'EMAIL_DO_CONVITE_FALHOU':
+			return 'O convite foi criado, mas o e-mail não saiu. Use "Reenviar convite" na linha dele.'
 		case 'EMAIL_JA_CONVIDADO':
 			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
 		case 'CONVITE_JA_UTILIZADO':

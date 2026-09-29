@@ -9,6 +9,7 @@ import {
 } from '@/components/hub/etapas'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
+import { dinheiro } from './formatar'
 
 /**
  * Como cada ação auditada se lê na tela — na A12 e nas abas Histórico do cliente (D05, B16) e da
@@ -74,6 +75,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	convidar_usuario: { titulo: 'Usuário convidado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	reenviar_convite: { titulo: 'Convite reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	desativar_usuario: { titulo: 'Acesso desativado', tipo: 'ACESSO_NEGADO' },
+	editar_unidade: { titulo: 'Unidade editada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	bloquear_unidade: { titulo: 'Unidade bloqueada', tipo: 'ACESSO_NEGADO' },
 	liberar_unidade: { titulo: 'Unidade desbloqueada', tipo: 'TROCA_APROVADA' },
 	agendar_visita: { titulo: 'Visita agendada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -114,6 +116,47 @@ function carteiraMovida(dados: Record<string, unknown>): string | undefined {
 	if (typeof dados.origemNome !== 'string' || typeof dados.destinoNome !== 'string') return undefined
 	const clientes = typeof dados.clientes === 'number' ? dados.clientes : 0
 	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
+}
+
+/**
+ * Para quem foi o trabalho de quem saiu: os processos do correspondente (anexo B, item 43) ou a
+ * carteira do corretor. O correspondente não tem carteira, e a A12 dizia que tinha.
+ */
+function saidaComDestino(dados: Record<string, unknown>): string | undefined {
+	if (typeof dados.destinoNome !== 'string') return undefined
+	if (!Array.isArray(dados.processoIds)) return `carteira para ${dados.destinoNome}`
+	const n = dados.processoIds.length
+	return `${n} ${n === 1 ? 'processo' : 'processos'} para ${dados.destinoNome}`
+}
+
+/** O que a edição de unidade mudou, pelo nome do campo na A10 (anexo B, item 41). */
+const CAMPO_DA_UNIDADE: Record<string, string> = {
+	bloco: 'bloco',
+	numero: 'número',
+	andar: 'andar',
+	planta: 'planta',
+	quartos: 'quartos',
+	metragem: 'metragem',
+	valor: 'valor',
+}
+
+function valorDoCampo(campo: string, v: unknown): string {
+	if (campo === 'valor') return dinheiro(String(v))
+	if (campo === 'metragem') return Number(v).toLocaleString('pt-BR')
+	return String(v)
+}
+
+/** "valor R$ 210.000 → R$ 250.000, metragem 48 → 48,5 m²"; o empreendimento, sem o id cru. */
+function edicaoDaUnidade(dados: Record<string, unknown>): string | undefined {
+	const alteracoes = dados.alteracoes as Record<string, { de: unknown; para: unknown }> | undefined
+	if (!alteracoes) return undefined
+	const partes = Object.entries(alteracoes).map(([campo, { de, para }]) => {
+		const nome = CAMPO_DA_UNIDADE[campo]
+		if (!nome) return 'empreendimento trocado'
+		const unidade = campo === 'metragem' ? ' m²' : ''
+		return `${nome} ${valorDoCampo(campo, de)} → ${valorDoCampo(campo, para)}${unidade}`
+	})
+	return partes.length ? partes.join(', ') : undefined
 }
 
 /**
@@ -216,8 +259,9 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 	const valor = (v: string) => rotuloDoValor(evento.entidade, v)
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
-		evento.acao === 'desativar_usuario' && dados.destinoNome
-			? `carteira para ${dados.destinoNome}`
+		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
+		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
+			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,
 		evento.cliente,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
@@ -230,6 +274,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 				: undefined,
 		texto(dados.estado) ? valor(dados.estado as string) : undefined,
 		texto(dados.etapa) ? valor(dados.etapa as string) : undefined,
+		evento.acao === 'editar_unidade' ? edicaoDaUnidade(evento.dados) : undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')

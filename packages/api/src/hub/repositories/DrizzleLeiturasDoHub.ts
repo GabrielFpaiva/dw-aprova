@@ -762,7 +762,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			contagem: contagem as UnidadesLidas['contagem'],
 			unidades: linhas.map(u => ({
 				...u,
-				acao: u.estado === 'BLOQUEADA' ? 'LIBERAR' : u.estado === 'VENDIDA' ? null : 'BLOQUEAR',
+				// A `Unidade` só bloqueia a partir de DISPONIVEL: em negociação ou reservada, cancela-se antes.
+				acao: u.estado === 'BLOQUEADA' ? 'LIBERAR' : u.estado === 'DISPONIVEL' ? 'BLOQUEAR' : null,
 			})),
 		}
 	}

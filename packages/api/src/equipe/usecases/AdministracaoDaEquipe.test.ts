@@ -2,13 +2,25 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
-import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, RedistribuicaoRepository, UsuarioRepository } from '@equipe/repositories'
 import { DesativarUsuario, EditarPermissoes } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { negociacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { criarCliente, eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import {
+	criarCliente,
+	criarEmpreendimento,
+	criarNegociacao,
+	criarUnidade,
+	eventosDe,
+	semearContaDeAcesso,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { eq } from 'drizzle-orm'
 
 const como = (id: string, papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'quem@dwimoveisjp.com.br', papel },
@@ -69,6 +81,113 @@ describe('administração da equipe', () => {
 		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.DONO))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
+	})
+
+	/**
+	 * Anexo B, item 43: o correspondente saía em um clique e os processos abertos ficavam presos a uma
+	 * conta inativa — ninguém os via na fila. Agora, com processo aberto, ele só sai passando os
+	 * processos a outro correspondente ativo, na mesma transação, com o rastro da redistribuição.
+	 */
+	describe('correspondente com processos abertos', () => {
+		const montar = async () => {
+			const admin = await criar(Papel.DONO, 'admin')
+			const corretor = await criar(Papel.CORRETOR, 'corretor')
+			const sai = await criar(Papel.CORRESPONDENTE, 'sai')
+			const fica = await criar(Papel.CORRESPONDENTE, 'fica')
+			const e = await criarEmpreendimento()
+			const negociacaoCom = async (
+				correspondenteId: string,
+				extra: Partial<typeof negociacao.$inferInsert> = {},
+			) => {
+				const c = await criarCliente()
+				const u = await criarUnidade(e.id)
+				return criarNegociacao({
+					clienteId: c.id,
+					unidadeId: u.id,
+					corretorId: corretor.id.value,
+					correspondenteId,
+					etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+					...extra,
+				})
+			}
+			const aberta = await negociacaoCom(sai.id.value)
+			const encerrada = await negociacaoCom(sai.id.value, { etapa: 'CANCELADA', encerradaEm: new Date() })
+			return { admin, corretor, sai, fica, aberta, encerrada }
+		}
+		const correspondenteDe = async (id: string) =>
+			(await db.select().from(negociacao).where(eq(negociacao.id, id)))[0]?.correspondenteId
+
+		it('sem destino, recusa e ele continua ativo', async () => {
+			const { admin, sai } = await montar()
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute({ id: sai.id.value, ativo: false }, como(admin.id.value, Papel.DONO)),
+			)
+			expect((error as BaseError).code).toBe('PROCESSOS_SEM_DESTINO')
+			expect((await usuarios.findById(sai.id.value))?.ativo).toBe(true)
+		})
+
+		it('com destino, os processos abertos vão para ele, com rastro e auditoria', async () => {
+			const { admin, sai, fica, aberta, encerrada } = await montar()
+			await desativar.execute(
+				{ id: sai.id.value, ativo: false, destinoId: fica.id.value },
+				como(admin.id.value, Papel.DONO),
+			)
+			expect((await usuarios.findById(sai.id.value))?.ativo).toBe(false)
+			expect(await correspondenteDe(aberta.id)).toBe(fica.id.value)
+			// a encerrada fica como estava: é histórico de quem saiu
+			expect(await correspondenteDe(encerrada.id)).toBe(sai.id.value)
+			expect(
+				await testBed
+					.resolve<RedistribuicaoRepository>(RedistribuicaoRepository)
+					.listarPorProcesso(aberta.id),
+			).toEqual([
+				{
+					processoId: aberta.id,
+					origemId: sai.id.value,
+					destinoId: fica.id.value,
+					movidoPor: admin.id.value,
+				},
+			])
+			expect((await eventosDe('desativar_usuario'))[0]).toMatchObject({
+				entidadeId: sai.id.value,
+				dados: {
+					ativo: false,
+					destinoId: fica.id.value,
+					destinoNome: fica.nome,
+					processoIds: [aberta.id],
+				},
+			})
+		})
+
+		it('o destino é outro correspondente ativo, e não um corretor', async () => {
+			const { admin, corretor, sai, aberta } = await montar()
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute(
+					{ id: sai.id.value, ativo: false, destinoId: corretor.id.value },
+					como(admin.id.value, Papel.DONO),
+				),
+			)
+			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
+			expect((await usuarios.findById(sai.id.value))?.ativo).toBe(true)
+			expect(await correspondenteDe(aberta.id)).toBe(sai.id.value)
+		})
+
+		it('o destino não pode ser ele mesmo', async () => {
+			const { admin, sai } = await montar()
+			const { error } = await tryCatchAsync(() =>
+				desativar.execute(
+					{ id: sai.id.value, ativo: false, destinoId: sai.id.value },
+					como(admin.id.value, Papel.DONO),
+				),
+			)
+			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
+		})
+
+		it('sem processo aberto, sai direto', async () => {
+			const { admin, fica } = await montar()
+			await desativar.execute({ id: fica.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
+			expect((await usuarios.findById(fica.id.value))?.ativo).toBe(false)
+		})
 	})
 
 	it('ninguém se desativa: o Dono ficaria trancado do lado de fora', async () => {

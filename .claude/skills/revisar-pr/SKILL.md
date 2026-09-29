@@ -58,6 +58,17 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
 
+- **Quem passa adiante só vê o que já está gravado.** A saída de alguém (correspondente, corretor)
+  trava a linha dele e leva o que encontra; a escolha que atribui trabalho novo a essa pessoa lê a
+  fila sem trava e grava depois. Uma saída que termina no meio deixa o trabalho novo com a conta
+  inativa. Quem escolhe trava o escolhido para leitura (`findByIdCompartilhado`) e reconfere, como a
+  `EscolherCorretor`. *Telas do Dono, `EscolherCorrespondente` × `DesativarUsuario` (item 43).*
+- **Leitura que vira `publico`.** O `Handler` deixa de barrar e a decisão passa ao `handle`: confira
+  (a) a mesma classe em outra rota (`/empreendimentos-admin` usa o mesmo usecase), (b) quem obtém a
+  credencial nova (o token de cliente sai do `IdentificarCliente` para qualquer CPF válido: é quase
+  anônimo), (c) a conta da equipe desativada ou sem perfil, que o middleware deixa anônima, e (d) o
+  filtro por id conhecido (`/:id/unidades` do oculto). Prove com os dois middlewares de identidade de
+  verdade, não com o `ctx` montado à mão. *Telas do Dono, estoque do app (item 42).*
 - **Log de erro com dado pessoal.** Logar `error.stack` não é neutro: o `DrizzleQueryError` põe na
   mensagem `params: ...`, os valores da query (CPF, e-mail, nome de quem se grava), e o erro do `pg`
   ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
@@ -114,6 +125,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
   só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
   pedido do titular, e "PROCESSO_NA_CAIXA" seguiu na A12. *Textos P0, `leituraDaAuditoria`.*
+- **Ação que ganha outro sentido, leitura que fica no antigo.** Quando uma ação auditada passa a
+  cobrir outro caso (a desativação do correspondente leva processos, não carteira) ou a gravar dado
+  novo (o antes e depois da unidade), a linha da A12 (`leituraDaAuditoria`) tem de acompanhar: dizia
+  "carteira para Rodrigo" de quem não tem carteira, e o valor anterior só existia no banco. *Telas do
+  Dono (itens 41 e 43).*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 - **Escolha que antecede uma ação com critério aproximado.** O diálogo que escolhe o item antes de

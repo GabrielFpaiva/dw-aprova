@@ -37,7 +37,7 @@ const limiteDoAceite = criarRateLimit()
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/equipe/convites', ConvidarUsuario, {
 		status: 201,
-		erros: { EMAIL_JA_CADASTRADO: 409, EMAIL_JA_CONVIDADO: 409 },
+		erros: { EMAIL_JA_CADASTRADO: 409, EMAIL_JA_CONVIDADO: 409, EMAIL_DO_CONVITE_FALHOU: 502 },
 	})
 	rota.post('/equipe/convites/:id/reenvio', ReenviarConvite, {
 		erros: { CONVITE_NAO_ENCONTRADO: 404, CONVITE_JA_UTILIZADO: 409 },
@@ -61,6 +61,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			NAO_PODE_DESATIVAR_A_SI_MESMO: 422,
 			PAPEL_SEM_USO: 409,
 			CARTEIRA_SEM_DESTINO: 422,
+			PROCESSOS_SEM_DESTINO: 422,
 			DESTINO_INVALIDO: 422,
 			ORIGEM_INVALIDA: 422,
 		},

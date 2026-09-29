@@ -24,6 +24,16 @@ export interface NegociacaoProps {
 }
 
 /**
+ * O título do painel da unidade. "Unidade bloqueada" é o do pen, com a negociação em andamento;
+ * cancelada, a unidade voltou ao estoque, e entregue, foi vendida (anexo B, P2 do N6).
+ */
+export function tituloDaUnidade(situacao: SituacaoNegociacao): string {
+	if (situacao === 'CANCELADA') return 'Unidade devolvida ao estoque'
+	if (situacao === 'ENTREGUE') return 'Unidade vendida'
+	return 'Unidade bloqueada'
+}
+
+/**
  * A06 · Negociação vista pelo Dono (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
  * API recusa a ele, e "Cancelar negociação" só aparece quando `podeCancelar` (decisão 7a).
  */
@@ -47,7 +57,10 @@ export function Negociacao(props: NegociacaoProps) {
 			<Colunas
 				larguraLateral={420}
 				lateral={
-					<Painel titulo="Unidade bloqueada" acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}>
+					<Painel
+						titulo={tituloDaUnidade(negociacao.situacao)}
+						acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+					>
 						<ListaDados dados={props.unidade.dados} />
 					</Painel>
 				}

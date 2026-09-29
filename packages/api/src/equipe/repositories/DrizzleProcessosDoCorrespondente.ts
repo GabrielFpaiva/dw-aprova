@@ -4,7 +4,7 @@ import { db } from '@shared/db/drizzle'
 import { negociacao } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, count, inArray, notInArray } from 'drizzle-orm'
+import { and, count, eq, inArray, notInArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type MovimentoDeProcesso, ProcessosDoCorrespondente } from './ProcessosDoCorrespondente'
 
@@ -40,6 +40,16 @@ export class DrizzleProcessosDoCorrespondente extends ProcessosDoCorrespondente 
 		}
 
 		return carga
+	}
+
+	async listarAbertosDe(correspondenteId: string, tx?: Transaction): Promise<string[]> {
+		const conn = tx ?? db
+		const linhas = await conn
+			.select({ id: negociacao.id })
+			.from(negociacao)
+			.where(and(eq(negociacao.correspondenteId, correspondenteId), notInArray(negociacao.etapa, TERMINAIS)))
+			.orderBy(negociacao.id)
+		return linhas.map(l => l.id)
 	}
 
 	/**

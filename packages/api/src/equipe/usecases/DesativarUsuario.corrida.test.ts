@@ -3,20 +3,25 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
-import { DesativarUsuario, TransferirCarteira } from '@equipe/usecases'
+import { DesativarUsuario, EscolherCorrespondente, TransferirCarteira } from '@equipe/usecases'
 import { Papel } from '@shared/auth'
 import { db, pool } from '@shared/db/drizzle'
+import { negociacao } from '@shared/db/drizzle/schema'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
+	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarEmpreendimento,
+	criarNegociacao,
+	criarUnidade,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 
 const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
 const corretorDoCliente = async (id: string) =>
@@ -138,5 +143,58 @@ describe('carteira e saída do corretor · Postgres', () => {
 
 		expect(await bed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor).tamanho(maior)).toBe(0)
 		expect((await bed.resolve<UsuarioRepository>(UsuarioRepository).findById(maior))?.ativo).toBe(false)
+	})
+})
+
+/**
+ * Review das telas do Dono (item 43): a saída do correspondente passa os processos abertos a outro,
+ * mas só vê os que já estão gravados. A escolha do correspondente da sinalização lia a fila sem
+ * trava: uma saída que terminasse entre a escolha e a gravação deixava o processo novo com a conta
+ * inativa, fora de toda fila — o que o item 43 prometia acabar. Agora a escolha trava o escolhido
+ * para leitura, como a `EscolherCorretor`: a saída espera, e depois leva o processo novo junto.
+ */
+describe('saída do correspondente × escolha em andamento · Postgres', () => {
+	let bed: TestBed
+	const OUTRO_CORRESPONDENTE = randomUUID()
+	const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		// Ativo, mas fora do rodízio: a escolha só tem o CORRESPONDENTE_ID, e a saída pode mandar para este.
+		await db.execute(
+			sql`insert into usuario (id, nome, email, papel, ativo, disponivel) values (${OUTRO_CORRESPONDENTE}, 'Outro correspondente', ${`c-${OUTRO_CORRESPONDENTE}@dw.com`}, 'CORRESPONDENTE', true, false)`,
+		)
+	})
+	afterAll(() => bed.destroy())
+
+	it('a saída espera a escolha em andamento e leva o processo que ela atribuiu', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID })
+		const empreendimento = await criarEmpreendimento()
+		const unidade = await criarUnidade(empreendimento.id)
+		const n = await criarNegociacao({ clienteId: cliente.id, unidadeId: unidade.id, corretorId: CORRETOR_ID })
+
+		const atribuicao = db.transaction(async tx => {
+			const { correspondenteId } = await bed
+				.resolve<EscolherCorrespondente>(EscolherCorrespondente)
+				.execute({}, { ...corretor, tx })
+			await new Promise(resolve => setTimeout(resolve, 300))
+			await tx.update(negociacao).set({ correspondenteId }).where(eq(negociacao.id, n.id))
+			return correspondenteId
+		})
+		await new Promise(resolve => setTimeout(resolve, 100))
+		const saida = bed
+			.resolve<DesativarUsuario>(DesativarUsuario)
+			.execute({ id: CORRESPONDENTE_ID, ativo: false, destinoId: OUTRO_CORRESPONDENTE }, dono)
+
+		expect(await atribuicao).toBe(CORRESPONDENTE_ID)
+		await saida
+		const [linha] = await db
+			.select({ correspondenteId: negociacao.correspondenteId })
+			.from(negociacao)
+			.where(eq(negociacao.id, n.id))
+		expect(linha?.correspondenteId).toBe(OUTRO_CORRESPONDENTE)
 	})
 })

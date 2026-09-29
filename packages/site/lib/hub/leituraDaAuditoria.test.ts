@@ -53,6 +53,56 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		)
 	})
 
+	/**
+	 * Review das telas do Dono: a saída do correspondente passou a levar os processos (item 43), e a
+	 * A12 dizia "carteira para Rodrigo" — o correspondente não tem carteira. E a edição de unidade
+	 * passou a gravar o antes e depois (item 41), que a trilha não mostrava: o valor anterior de uma
+	 * unidade vendida só existia no banco.
+	 */
+	it('a saída do correspondente diz os processos, e a do corretor a carteira', () => {
+		const desativar = (dados: Record<string, unknown>) =>
+			alvoDoEvento(evento('desativar_usuario', { ativo: false, ...dados }, null, 'usuario'))
+		expect(desativar({ destinoId: 'd', destinoNome: 'Rodrigo', processoIds: ['p1', 'p2', 'p3'] })).toBe(
+			'3 processos para Rodrigo',
+		)
+		expect(desativar({ destinoId: 'd', destinoNome: 'Rodrigo', processoIds: ['p1'] })).toBe(
+			'1 processo para Rodrigo',
+		)
+		expect(desativar({ destinoId: 'd', destinoNome: 'Bruno' })).toBe('carteira para Bruno')
+	})
+
+	it('a edição de unidade tem título e mostra o estado e o antes e depois do que mudou', () => {
+		expect(leituraDaAcao('editar_unidade').titulo).toBe('Unidade editada')
+		expect(
+			alvoDoEvento(
+				evento(
+					'editar_unidade',
+					{
+						empreendimentoId: 'e1',
+						bloco: 'A',
+						numero: '101',
+						estado: 'VENDIDA',
+						alteracoes: {
+							valor: { de: '210000.00', para: '250000.50' },
+							metragem: { de: 48, para: 48.5 },
+							empreendimentoId: { de: 'e0', para: 'e1' },
+						},
+					},
+					null,
+					'unidade',
+				),
+			),
+		).toBe(
+			'unidade 101 do bloco A · vendida · valor R$ 210.000 → R$ 250.000,50, metragem 48 → 48,5 m², empreendimento trocado',
+		)
+		// evento de antes de 29/09, sem estado nem alterações
+		expect(
+			alvoDoEvento(
+				evento('editar_unidade', { empreendimentoId: 'e1', bloco: 'A', numero: '101' }, null, 'unidade'),
+			),
+		).toBe('unidade 101 do bloco A')
+	})
+
 	it('sem nada para dizer, o alvo é a entidade, pelo nome e nunca pelo identificador cru', () => {
 		expect(alvoDoEvento(evento('iniciar_jornada'))).toBe('interesse')
 		expect(alvoDoEvento(evento('avancar_etapa_bancaria', {}, null, 'processo_caixa'))).toBe('financiamento')

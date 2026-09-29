@@ -136,11 +136,19 @@ export function tamanhoDeArquivo(bytes: number): string {
 }
 
 /**
- * O valor que a pessoa digitou ("R$ 342.000", "1.847,50") como o decimal que a API espera
- * ("342000.00"). Ponto é milhar e vírgula é centavo, como se escreve no Brasil. null se não é número.
+ * O valor que a pessoa digitou ("R$ 342.000", "1.847,50", "342000.50") como o decimal que a API
+ * espera ("342000.00"). Com vírgula, ela é o centavo e o ponto é milhar, como se escreve no Brasil.
+ * Sem vírgula, o ponto é milhar só separando grupos de três ("342.000"); com uma ou duas casas depois
+ * dele, é o centavo, como a metragem lê (anexo B, item 40: "342000.50" virava R$ 34.200.050,00).
+ * null se não é número ou se é ambíguo ("342.000.50").
  */
 export function decimalDigitado(texto: string): string | null {
-	const limpo = texto.replace(/[R$\s.]/g, '').replace(',', '.')
+	const semMoeda = texto.replace(/[R$\s]/g, '')
+	const limpo = semMoeda.includes(',')
+		? semMoeda.replace(/\./g, '').replace(',', '.')
+		: /^\d{1,3}(\.\d{3})+$/.test(semMoeda)
+			? semMoeda.replace(/\./g, '')
+			: semMoeda
 	if (!/^\d+(\.\d{1,2})?$/.test(limpo)) return null
 	return Number(limpo).toFixed(2)
 }

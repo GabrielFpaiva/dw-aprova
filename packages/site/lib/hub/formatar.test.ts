@@ -78,6 +78,22 @@ describe('hub · formatar', () => {
 		expect(decimalDigitado('abc')).toBeNull()
 	})
 
+	/**
+	 * Anexo B, item 40: "342000.50" virava R$ 34.200.050,00 sem aviso — o ponto era sempre milhar.
+	 * Sem vírgula, o ponto é milhar só quando separa grupos de três ("342.000", "1.200.000"); com uma
+	 * ou duas casas depois dele, é o centavo, como a metragem já lê.
+	 */
+	it('sem vírgula, o ponto com uma ou duas casas é o centavo', () => {
+		expect(decimalDigitado('342000.50')).toBe('342000.50')
+		expect(decimalDigitado('342000.5')).toBe('342000.50')
+		expect(decimalDigitado('R$ 1.200.000')).toBe('1200000.00')
+		expect(decimalDigitado('1.200.000,75')).toBe('1200000.75')
+		// nem milhar nem centavo: ambíguo, a tela pede de novo em vez de adivinhar
+		expect(decimalDigitado('342.000.50')).toBeNull()
+		expect(decimalDigitado('3420.000')).toBeNull()
+		expect(decimalDigitado('342000.555')).toBeNull()
+	})
+
 	it('dd/mm/aaaa vira o meio-dia daquele dia em Fortaleza; data impossível é null', () => {
 		expect(dataDigitada('03/09/2026')?.toISOString()).toBe('2026-09-03T15:00:00.000Z')
 		expect(dataDigitada('31/02/2026')).toBeNull()

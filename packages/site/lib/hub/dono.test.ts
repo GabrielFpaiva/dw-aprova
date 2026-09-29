@@ -6,6 +6,7 @@ import {
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
+	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
 	pedeDestino,
 	prazoDoPedido,
@@ -60,6 +61,7 @@ describe('hub · destino da carteira ao desativar um corretor (A11)', () => {
 		pessoa('x', 'Xavier Lima', 'CORRETOR', 'DESATIVADO', 0),
 		pessoa('r', 'Rodrigo Caldas', 'CORRESPONDENTE', 'ATIVO', 23),
 		pessoa('s', 'Sérgio Prado', 'DONO', 'ATIVO', null),
+		pessoa('t', 'Tânia Dias', 'CORRESPONDENTE', 'ATIVO', 0),
 	]
 
 	it('só corretores ativos, sem o próprio, em ordem de nome', () => {
@@ -69,10 +71,43 @@ describe('hub · destino da carteira ao desativar um corretor (A11)', () => {
 		])
 	})
 
-	it('pede destino só a corretor com carteira', () => {
+	it('pede destino a corretor com carteira e a correspondente com processo', () => {
 		expect(exigeDestino(equipe[0])).toBe(true)
 		expect(exigeDestino(pessoa('z', 'Zé', 'CORRETOR', 'ATIVO', 0))).toBe(false)
-		expect(exigeDestino(equipe[5])).toBe(false)
+		expect(exigeDestino(equipe[6])).toBe(false)
+	})
+})
+
+/** Anexo B, item 43: o correspondente saía em um clique, com os processos presos à conta inativa. */
+describe('hub · destino dos processos ao desativar um correspondente (A11)', () => {
+	const equipe = [
+		pessoa('r', 'Rodrigo Caldas', 'CORRESPONDENTE', 'ATIVO', 23),
+		pessoa('b', 'Beatriz Melo', 'CORRESPONDENTE', 'SOBRECARREGADO', 31),
+		pessoa('a', 'André Luz', 'CORRESPONDENTE', 'ATIVO', 0),
+		pessoa('i', 'Ivo Reis', 'CORRESPONDENTE', 'DESATIVADO', 0),
+		pessoa('m', 'Marina Souza', 'CORRETOR', 'ATIVO', 32),
+	]
+
+	it('só correspondentes ativos, sem o próprio, em ordem de nome', () => {
+		expect(destinosDaCarteira(equipe, 'r')).toEqual([
+			{ valor: 'a', rotulo: 'André Luz' },
+			{ valor: 'b', rotulo: 'Beatriz Melo' },
+		])
+	})
+
+	it('pede destino só a quem tem processo aberto', () => {
+		expect(exigeDestino(equipe[0])).toBe(true)
+		expect(exigeDestino(equipe[2])).toBe(false)
+	})
+
+	it('a recusa e o destino recusado falam de processos e de correspondente', () => {
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'PROCESSOS_SEM_DESTINO'))).toBe(
+			'Escolha quem recebe os processos antes de desativar.',
+		)
+		expect(
+			mensagemDoErroDaEquipe(new ErroDaApi(422, 'DESTINO_INVALIDO'), 'Beatriz Melo', 'CORRESPONDENTE'),
+		).toBe('Beatriz Melo não é mais correspondente ativo. Escolha outro correspondente.')
+		expect(pedeDestino(new ErroDaApi(422, 'PROCESSOS_SEM_DESTINO'))).toBe(true)
 	})
 })
 
@@ -158,6 +193,14 @@ describe('hub · convite da equipe (D03)', () => {
 		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CADASTRADO'))).toBe(
 			'Este e-mail já é de alguém da equipe.',
 		)
+		// anexo B, P2 do N6: o convite foi gravado e só o e-mail falhou
+		expect(mensagemDoErroDoConvite(new ErroDaApi(502, 'EMAIL_DO_CONVITE_FALHOU'))).toBe(
+			'O convite foi criado, mas o e-mail não saiu. Use "Reenviar convite" na linha dele.',
+		)
+		// anexo B, P2 do N6: a conta existe, mas desativada — convidar não é o caminho
+		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CADASTRADO', { ativo: 'false' }))).toBe(
+			'Este e-mail é de alguém desativado. Reative a pessoa na aba Desativados.',
+		)
 		expect(mensagemDoErroDoConvite(new ErroDaApi(409, 'EMAIL_JA_CONVIDADO'))).toBe(
 			'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.',
 		)
@@ -168,5 +211,21 @@ describe('hub · convite da equipe (D03)', () => {
 			'Este convite não existe mais.',
 		)
 		expect(mensagemDoErroDoConvite(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})
+
+/** Anexo B, item 39: a recusa do bloqueio aparecia genérica, ou nem aparecia. */
+describe('hub · recusa do bloqueio de unidade (A10)', () => {
+	it('mudou de estado, sumiu, sem motivo e o resto', () => {
+		expect(mensagemDoErroDoBloqueio(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).toBe(
+			'A unidade mudou de estado e não está mais disponível. Atualize a página.',
+		)
+		expect(mensagemDoErroDoBloqueio(new ErroDaApi(404, 'UNIDADE_NAO_ENCONTRADA'))).toBe(
+			'Esta unidade não existe mais.',
+		)
+		expect(mensagemDoErroDoBloqueio(new ErroDaApi(422, 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO'))).toBe(
+			'Escreva o motivo do bloqueio.',
+		)
+		expect(mensagemDoErroDoBloqueio(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})
 })

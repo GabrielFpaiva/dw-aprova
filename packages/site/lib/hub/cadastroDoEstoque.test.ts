@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
 import {
 	caminhoDasUnidades,
 	corpoDaUnidade,
@@ -7,6 +8,7 @@ import {
 	enderecoDoViaCep,
 	galeriaDoEmpreendimento,
 	mascararCep,
+	mensagemDoEnvioDaImagem,
 	metragemDigitada,
 	UNIDADE_VAZIA,
 	validarEmpreendimento,
@@ -115,6 +117,7 @@ describe('cadastro do estoque · unidade', () => {
 	it('valor vira a string de duas casas que a API aceita', () => {
 		expect(valorDigitado('R$ 342.000')).toBe('342000.00')
 		expect(valorDigitado('342.000,5')).toBe('342000.50')
+		expect(valorDigitado('342000.50')).toBe('342000.50') // anexo B, item 40
 		expect(valorDigitado('12345678901')).toBeNull() // 11 dígitos inteiros: a regex da API recusa
 		expect(valorDigitado('trezentos mil')).toBeNull()
 		expect(valorDigitado('1,234')).toBeNull()
@@ -179,5 +182,33 @@ describe('caminhoDasUnidades', () => {
 	/** Salvar no formulário volta à lista, que relê por esta chave antes (N1): sem ela, a unidade nova faltava. */
 	it('é a leitura da aba Todas, que é onde a lista abre', () => {
 		expect(caminhoDasUnidades('e1')).toBe('/hub/admin/imoveis/e1')
+	})
+})
+
+/**
+ * Anexo B, P2 do N6: foto acima de 50 MB caía em "Tente de novo" (o zod da API recusa acima do teto
+ * com ENTRADA_INVALIDA, antes de olhar o limite da G05), e com várias fotos a última falha apagava as
+ * outras. Cada falha tem a sua frase, e a tela junta todas.
+ */
+describe('cadastro do estoque · falha no envio de imagem da galeria', () => {
+	it('acima do limite da G05, diz o limite', () => {
+		expect(
+			mensagemDoEnvioDaImagem('sala.png', new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE', { limiteMb: '10' })),
+		).toBe('sala.png passa do limite de 10 MB por arquivo.')
+	})
+
+	it('acima do teto, que a API recusa como entrada inválida, diz o teto', () => {
+		expect(mensagemDoEnvioDaImagem('fachada.jpg', new ErroDaApi(400, 'ENTRADA_INVALIDA'))).toBe(
+			'fachada.jpg passa do limite de 50 MB por arquivo.',
+		)
+		expect(mensagemDoEnvioDaImagem('fachada.jpg', 'acima-do-teto')).toBe(
+			'fachada.jpg passa do limite de 50 MB por arquivo.',
+		)
+	})
+
+	it('o resto é falha de envio', () => {
+		expect(mensagemDoEnvioDaImagem('sala.png', new Error('rede'))).toBe(
+			'Não deu para enviar sala.png. Tente de novo.',
+		)
 	})
 })
