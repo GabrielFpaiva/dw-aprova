@@ -388,7 +388,7 @@ const processoAtribuido: Regra = async (evento, autor, tx) => {
 	return {
 		tipo: 'PROCESSO_ATRIBUIDO',
 		titulo: 'Processo novo',
-		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · documentação anexada por ${autor.nome ?? 'o corretor'}`,
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · documentação anexada ${autor.nome ? `por ${autor.nome}` : 'pelo corretor'}`,
 		destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
 		alvo: { entidade: 'processo_caixa', entidadeId: processoId },
 	}
