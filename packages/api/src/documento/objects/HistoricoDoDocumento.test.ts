@@ -19,7 +19,9 @@ describe('eventoDoHistorico — o que cada ação da trilha conta na B09', () =>
 		expect(eventoDoHistorico(linha('confirmar_documento_do_onboarding', 'AGUARDANDO_REVISAO', false))).toBe(
 			EventoDoHistorico.ENVIADO_NO_APP,
 		)
-		expect(eventoDoHistorico(linha('confirmar_documento_do_onboarding', 'AGUARDANDO_REVISAO', true))).toBeNull()
+		expect(
+			eventoDoHistorico(linha('confirmar_documento_do_onboarding', 'AGUARDANDO_REVISAO', true)),
+		).toBeNull()
 		expect(eventoDoHistorico(linha('enviar_documento_do_onboarding', 'ENVIANDO'))).toBeNull()
 	})
 

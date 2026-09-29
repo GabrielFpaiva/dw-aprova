@@ -1,0 +1,321 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { EventoDoHistorico, FinalidadeDownload, TipoDocumento } from '@documento/enums'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import {
+	AcessoDocumentoRepository,
+	DocumentoRepository,
+	EventoDocumentoRepository,
+	TrilhaDosDocumentos,
+} from '@documento/repositories'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { UsuarioRepository } from '@equipe/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { Papel } from '@shared/auth/Papel'
+import { MockCarimbador } from '@shared/pdf'
+import { MockDocumentoStorage } from '@shared/storage'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarEvento,
+	criarNegociacao,
+	criarUnidade,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { AbrirArquivoDoDocumento } from './AbrirArquivoDoDocumento'
+import { AprovarDocumento } from './AprovarDocumento'
+import { BaixarDocumento } from './BaixarDocumento'
+import { ConfirmarAnexo } from './ConfirmarAnexo'
+import { DevolverDocumento } from './DevolverDocumento'
+import { HistoricoDosDocumentos } from './HistoricoDosDocumentos'
+import { IniciarAnexo } from './IniciarAnexo'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
+}
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+
+type Quem = typeof corretor | typeof dono | typeof correspondente
+
+/**
+ * A linha do tempo dos documentos da B09 (task 14), contra o Postgres: os eventos saem da trilha que
+ * os usecases de verdade gravam, com o nome de quem agiu lido de `usuario`, e no recorte de quem lê.
+ */
+describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
+	let bed: TestBed
+	let storage: MockDocumentoStorage
+	let clienteId: string
+	let negociacaoId: string
+
+	const repos = () => ({
+		documentos: bed.resolve<DocumentoRepository>(DocumentoRepository),
+		negociacoes: bed.resolve<NegociacaoRepository>(NegociacaoRepository),
+		clientes: bed.resolve<ClienteRepository>(ClienteRepository),
+		acessos: bed.resolve<AcessoDocumentoRepository>(AcessoDocumentoRepository),
+		eventos: bed.resolve<EventoDocumentoRepository>(EventoDocumentoRepository),
+		trilha: bed.resolve<TrilhaDosDocumentos>(TrilhaDosDocumentos),
+		usuarios: bed.resolve<UsuarioRepository>(UsuarioRepository),
+	})
+
+	const historico = (quem: Quem = corretor, id = clienteId) => {
+		const r = repos()
+		return new HistoricoDosDocumentos(r.clientes, r.documentos, r.negociacoes, r.acessos, r.trilha).execute(
+			{ id },
+			quem,
+		)
+	}
+
+	/** O anexo do corretor, pelos dois passos de verdade. */
+	async function anexar(tipo: TipoDocumento): Promise<string> {
+		const r = repos()
+		const { documentoId } = await new IniciarAnexo(r.documentos, r.negociacoes, r.clientes, storage).execute(
+			{ negociacaoId, tipo, nomeArquivo: 'rg.pdf', contentType: 'application/pdf', tamanhoBytes: 1_000 },
+			corretor,
+		)
+		storage.enviados.set(`documento/${documentoId}`, {
+			bytes: new Uint8Array(1_000),
+			contentType: 'application/pdf',
+		})
+		await new ConfirmarAnexo(r.documentos, r.negociacoes, r.clientes, storage, r.acessos).execute(
+			{ id: documentoId },
+			corretor,
+		)
+		return documentoId
+	}
+
+	const devolver = (id: string, motivo: string) => {
+		const r = repos()
+		return new DevolverDocumento(r.documentos, r.negociacoes, r.clientes, r.acessos).execute(
+			{ id, motivo },
+			correspondente,
+		)
+	}
+	const aprovar = (id: string) => {
+		const r = repos()
+		return new AprovarDocumento(r.documentos, r.negociacoes, r.clientes, r.acessos).execute(
+			{ id },
+			correspondente,
+		)
+	}
+	const abrir = (id: string, quem: Quem) => {
+		const r = repos()
+		return new AbrirArquivoDoDocumento(
+			r.documentos,
+			r.negociacoes,
+			r.clientes,
+			r.eventos,
+			storage,
+			r.acessos,
+		).execute({ id }, quem)
+	}
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [DOCUMENTO_REGISTRY, CLIENTE_REGISTRY, NEGOCIACAO_REGISTRY, EQUIPE_REGISTRY],
+			tables: TABELAS,
+		})
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		storage = new MockDocumentoStorage()
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const unidade = await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })
+		const ana = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725', corretorId: CORRETOR_ID })
+		clienteId = ana.id
+		negociacaoId = (
+			await criarNegociacao({
+				clienteId,
+				unidadeId: unidade.id,
+				corretorId: CORRETOR_ID,
+				correspondenteId: CORRESPONDENTE_ID,
+			})
+		).id
+	})
+	afterAll(() => bed.destroy())
+
+	it('anexado, correção com motivo, reanexado e aprovado, com o nome de quem fez e em ordem', async () => {
+		const primeiro = await anexar(TipoDocumento.RG_CPF)
+		await devolver(primeiro, 'Foto do RG ilegível')
+		const segundo = await anexar(TipoDocumento.RG_CPF)
+		await aprovar(segundo)
+
+		const { eventos } = await historico()
+
+		expect(eventos.map(e => [e.tipo, e.evento, e.autor?.nome ?? null])).toEqual([
+			[TipoDocumento.RG_CPF, EventoDoHistorico.ANEXADO, 'Corretor de Teste'],
+			[TipoDocumento.RG_CPF, EventoDoHistorico.CORRECAO_SOLICITADA, 'Correspondente de Teste'],
+			[TipoDocumento.RG_CPF, EventoDoHistorico.ANEXADO, 'Corretor de Teste'],
+			[TipoDocumento.RG_CPF, EventoDoHistorico.APROVADO, 'Correspondente de Teste'],
+		])
+		expect(eventos.map(e => e.documentoId)).toEqual([primeiro, primeiro, segundo, segundo])
+		expect(eventos.map(e => e.tentativa)).toEqual([1, 1, 2, 2])
+		expect(eventos[1]?.motivo).toBe('Foto do RG ilegível')
+		expect(eventos[1]?.autor?.papel).toBe(Papel.CORRESPONDENTE)
+		// o que o corretor fez vem marcado: a tela diz "você"
+		expect(eventos.map(e => e.doLeitor)).toEqual([true, false, true, false])
+	})
+
+	it('nada de `dados` crus: só o motivo da correção e a finalidade do download', async () => {
+		const id = await anexar(TipoDocumento.RG_CPF)
+		const r = repos()
+		await new BaixarDocumento(
+			r.documentos,
+			r.negociacoes,
+			r.clientes,
+			r.usuarios,
+			r.eventos,
+			storage,
+			new MockCarimbador(),
+			r.acessos,
+		).execute(
+			{ id, finalidade: FinalidadeDownload.OUTRO, descricao: 'mandar ao cartório do CPF 529...' },
+			corretor,
+		)
+
+		const { eventos } = await historico()
+
+		const baixado = eventos.find(e => e.evento === EventoDoHistorico.BAIXADO)
+		expect(baixado?.finalidade).toBe(FinalidadeDownload.OUTRO)
+		expect(JSON.stringify(eventos)).not.toContain('cartório')
+		for (const e of eventos) expect(Object.keys(e)).not.toContain('dados')
+	})
+
+	it('abrir e baixar: o corretor vê os dele, não os do correspondente', async () => {
+		const id = await anexar(TipoDocumento.RG_CPF)
+		await abrir(id, correspondente)
+		await abrir(id, corretor)
+
+		const { eventos } = await historico()
+
+		const acessos = eventos.filter(e => e.evento === EventoDoHistorico.ABERTO)
+		expect(acessos).toHaveLength(1)
+		expect(acessos[0]?.doLeitor).toBe(true)
+	})
+
+	it('o Dono lê só leitura: os mesmos eventos, e os acessos do corretor', async () => {
+		const id = await anexar(TipoDocumento.RG_CPF)
+		await abrir(id, correspondente)
+		await abrir(id, corretor)
+		await abrir(id, dono)
+
+		const { eventos } = await historico(dono)
+
+		expect(eventos.map(e => e.evento)).toEqual([EventoDoHistorico.ANEXADO, EventoDoHistorico.ABERTO])
+		expect(eventos.map(e => e.autor?.nome)).toEqual(['Corretor de Teste', 'Corretor de Teste'])
+		expect(eventos.every(e => !e.doLeitor)).toBe(true)
+	})
+
+	it('outro corretor não lê: responde como se o cliente não existisse', async () => {
+		await anexar(TipoDocumento.RG_CPF)
+
+		expect((await erroDe(historico(outroCorretor)))?.code).toBe('CLIENTE_NAO_ENCONTRADO')
+	})
+
+	it('o correspondente não lê a B09', async () => {
+		expect((await erroDe(historico(correspondente)))?.code).toBe('NAO_AUTORIZADO')
+	})
+
+	it('documento de negociação de outro corretor, ou com o acesso expirado, fica de fora', async () => {
+		const emp = await criarEmpreendimento({ nome: 'Parque das Flores' })
+		const unidade = await criarUnidade(emp.id, { bloco: 'T1', numero: '101' })
+		const encerrada = new Date('2026-06-01T12:00:00Z')
+		const deOutro = await criarNegociacao({
+			clienteId,
+			unidadeId: unidade.id,
+			corretorId: OUTRO_CORRETOR,
+			etapa: 'CANCELADA',
+			encerradaEm: encerrada,
+			motivoEncerramento: 'cliente desistiu',
+		})
+		const expirada = await criarNegociacao({
+			clienteId,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+			etapa: 'CANCELADA',
+			encerradaEm: encerrada,
+			motivoEncerramento: 'cliente desistiu',
+		})
+		for (const neg of [deOutro, expirada]) {
+			const doc = await criarDocumento({
+				clienteId,
+				negociacaoId: neg.id,
+				tipo: 'COMPROVANTE_RESIDENCIA',
+				situacao: 'APROVADO',
+				origem: 'WHATSAPP',
+				anexadoPor: neg.corretorId,
+				revisadoPor: CORRESPONDENTE_ID,
+				revisadoEm: encerrada,
+			})
+			await criarEvento({
+				acao: 'aprovar_documento',
+				autorTipo: 'USUARIO',
+				autorId: CORRESPONDENTE_ID,
+				entidade: 'documento',
+				entidadeId: doc.id,
+				clienteId,
+				dados: { tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'APROVADO' },
+			})
+		}
+
+		expect((await historico()).eventos).toEqual([])
+		// o Dono vê tudo
+		expect((await historico(dono)).eventos).toHaveLength(2)
+	})
+
+	it('o envio do app e o abandono pela rotina, sem nome de pessoa', async () => {
+		const doApp = await criarDocumento({
+			clienteId,
+			tipo: 'COMPROVANTE_RENDA',
+			situacao: 'AGUARDANDO_REVISAO',
+		})
+		await criarEvento({
+			acao: 'confirmar_documento_do_onboarding',
+			autorTipo: 'CLIENTE',
+			autorId: clienteId,
+			entidade: 'documento',
+			entidadeId: doApp.id,
+			clienteId,
+			dados: { tipo: 'COMPROVANTE_RENDA', situacao: 'AGUARDANDO_REVISAO', retomada: false },
+			em: new Date('2026-08-10T12:00:00Z'),
+		})
+		const preso = await criarDocumento({
+			clienteId,
+			negociacaoId,
+			tipo: 'FGTS',
+			situacao: 'ABANDONADO',
+			origem: 'WHATSAPP',
+			anexadoPor: CORRETOR_ID,
+		})
+		await criarEvento({
+			acao: 'recolher_anexo_abandonado',
+			autorTipo: 'SISTEMA',
+			entidade: 'documento',
+			entidadeId: preso.id,
+			clienteId,
+			dados: { enviadoEm: '2026-08-11T12:00:00.000Z', horas: 24 },
+			em: new Date('2026-08-12T12:00:00Z'),
+		})
+
+		const { eventos } = await historico()
+
+		expect(eventos.map(e => [e.tipo, e.evento, e.autorTipo, e.autor])).toEqual([
+			[TipoDocumento.COMPROVANTE_RENDA, EventoDoHistorico.ENVIADO_NO_APP, 'CLIENTE', null],
+			[TipoDocumento.FGTS, EventoDoHistorico.ABANDONADO, 'SISTEMA', null],
+		])
+	})
+})
