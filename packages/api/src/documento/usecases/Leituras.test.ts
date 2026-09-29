@@ -240,6 +240,22 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect((await listarDoCliente(corretor)).telefone).toBe('83999994821')
 		})
 
+		/** Anexo B, item 4: a vaga do devolvido aparecia "Pendente · aguardando envio do cliente", sem motivo. */
+		it('a vaga com devolução em aberto traz o devolvido e o motivo; o reenvio a fecha', async () => {
+			const devolvido = await anexarEConfirmar(TipoDocumento.RG_CPF)
+			await devolver(devolvido, 'foto cortada')
+
+			const rg = (await todosOsItens(corretor)).find(i => i.tipo === TipoDocumento.RG_CPF)
+			expect(rg?.documento?.id).toBe(devolvido)
+			expect(rg?.documento?.situacao).toBe(SituacaoDocumento.DEVOLVIDO)
+			expect(rg?.documento?.motivoDevolucao).toBe('foto cortada')
+
+			const reenvio = await anexarEConfirmar(TipoDocumento.RG_CPF)
+
+			const depois = (await todosOsItens(corretor)).filter(i => i.tipo === TipoDocumento.RG_CPF)
+			expect(depois.map(i => i.documento?.id)).toEqual([reenvio])
+		})
+
 		it('a B09 devolve o motivo do acesso por documento, não um booleano', async () => {
 			await anexarEConfirmar(TipoDocumento.RG_CPF)
 

@@ -220,9 +220,31 @@ export class ListarDocumentosDoCliente extends Handler<
 				}),
 			)
 
+		/**
+		 * As devoluções que nenhum reenvio fechou, com o mesmo pareamento da fila de correções: o
+		 * recorte é o cliente inteiro (as negociações que aparecem nos documentos dele e o onboarding).
+		 */
+		const abertas = new Set(
+			(
+				await this.documentos.findDevolvidosEmAberto(
+					{
+						negociacaoIds: [
+							...new Set(documentosDoCliente.flatMap(d => (d.negociacaoId ? [d.negociacaoId.value] : []))),
+						],
+						clienteIdsDoOnboarding: [cliente.id.value],
+					},
+					{ limite: documentosDoCliente.length || 1, offset: 0 },
+					ctx.tx,
+				)
+			).map(d => d.id.value),
+		)
 		const vagas = LEVAS.map(leva => {
 			const exigidas = exigencias(leva, renda)
-			return { leva, exigidas, vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId) }
+			return {
+				leva,
+				exigidas,
+				vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId, abertas),
+			}
 		})
 		const levas = await Promise.all(
 			vagas.map(async ({ leva, exigidas, vagas: daLeva }) => {
