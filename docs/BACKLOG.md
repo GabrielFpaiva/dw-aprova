@@ -60,12 +60,32 @@ uma na fila está dita na seção delas.
 | 09 | [Hub · Abrir documento pelo corretor (B09)](https://app.clickup.com/t/86e3ff5xu) | — | ✅ #107 |
 | 10 | [Landing · Tirar os dados de demonstração](https://app.clickup.com/t/86e3dgpc9) | sem dono | aberta — dados da DW (CRECI, telefone, empreendimentos) |
 
-Da Sprint Atual sobram a **03** e a **10**. A 03 é a próxima da trilha crítica: com ela o processo
+Do grupo original da Sprint Atual sobram a **03** e a **10**. A 03 é a próxima da trilha crítica: com ela o processo
 anda de `AGUARDANDO_ASSINATURA` até o envio ao banco com marcos, e a segunda leva passa a travar o
 envio. Pela decisão 1 de 29/09, é também nela que entra a volta à simulação com novo aceite, se o
 banco mudar as condições depois do aceite (hoje simulação nova só entra antes dele). O percurso da
 reunião funciona sem a 03: o envio ao banco já tira o processo dessa etapa. A 10 não é código; é
 cobrar a DW.
+
+### Puxadas para a Sprint Atual em 29/09
+
+Com o percurso da reunião de pé, as 10 seguintes da fila vieram para a Sprint Atual (prioridade `high`
+no ClickUp), na ordem em que se pegam. As linhas continuam nas seções de origem, com o "Depende de"
+de cada uma.
+
+1. **32**: índice de `evento_auditoria`. Vem antes da 19.
+2. **19**: aba Histórico do processo (C02). Depende da 32.
+3. **14**: histórico de documentos do cliente (B09).
+4. **18**: cadastrar lead pelo Hub (B01).
+5. **36**: atualizar o `dw-hub.pen` com o que mudou em 29/09.
+6. **37**: régua dos grupos `corretor` e `correspondente`. Depende da 36.
+7. **20**: filtros e buscas mortos.
+8. **22**: busca global da navbar (G01).
+9. **23**: central de notificações (G02).
+10. **24**: abas do cliente do Dono. Só falta o pen, e fecha com a 36.
+
+A regra 4 de "Como entra uma task nova" continua valendo para task nova. Estas subiram por decisão do
+Gabriel, e não por mudança de grupo.
 
 ## Backlog — acabamento do Hub
 
