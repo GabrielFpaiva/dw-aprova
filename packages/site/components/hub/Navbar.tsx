@@ -1,9 +1,9 @@
 'use client'
 
-import { Bell, Building2, type LucideIcon } from 'lucide-react'
+import { Bell, Building2, type LucideIcon, Menu, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import Link from 'next/link'
-import { useContext } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
@@ -71,7 +71,13 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
 	| { desabilitado: true; dica?: string; aoClicar?: never }
 )
 
-/** C · Navbar (b001Qn). */
+/**
+ * C · Navbar (b001Qn).
+ *
+ * Abaixo de ~900 px (o bloco "Celular e telas estreitas" no fim do `catalogo.css`) o menu e as ações
+ * não cabem na barra: saem dela e ficam atrás do botão de gaveta, que abre a navbar para baixo. O
+ * pen não desenha essa versão; no desktop o botão não aparece e a barra é a do nó.
+ */
 export function Navbar({
 	ativa,
 	areas,
@@ -84,21 +90,49 @@ export function Navbar({
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
+	const [gavetaAberta, setGavetaAberta] = useState(false)
+	const idDaGaveta = useId()
+
+	useEffect(() => {
+		if (!gavetaAberta) return
+		const aoTeclar = (evento: KeyboardEvent) => {
+			if (evento.key === 'Escape') setGavetaAberta(false)
+		}
+		document.addEventListener('keydown', aoTeclar)
+		return () => document.removeEventListener('keydown', aoTeclar)
+	}, [gavetaAberta])
+
 	return (
-		<nav className="dwhub-navbar" data-slot="navbar" aria-label="Hub">
+		<nav
+			className="dwhub-navbar"
+			data-slot="navbar"
+			aria-label="Hub"
+			data-gaveta-aberta={gavetaAberta || undefined}
+		>
 			<Link className="dwhub-navbar-marca" href="/dwhub">
 				<span className="dwhub-navbar-simbolo">
 					<Building2 size={18} />
 				</span>
 				DW HUB
 			</Link>
-			<div className="dwhub-navbar-menu">
+			<button
+				type="button"
+				className="dwhub-navbar-gaveta"
+				aria-label={gavetaAberta ? 'Fechar menu' : 'Abrir menu'}
+				aria-expanded={gavetaAberta}
+				aria-controls={`${idDaGaveta}-menu ${idDaGaveta}-acoes`}
+				onClick={() => setGavetaAberta(aberta => !aberta)}
+			>
+				{gavetaAberta ? <X size={20} /> : <Menu size={20} />}
+			</button>
+			<div className="dwhub-navbar-menu" id={`${idDaGaveta}-menu`}>
 				{menu.map(item => (
 					<Link
 						key={item.area}
 						className="dwhub-item-menu"
 						href={item.href}
 						aria-current={item.area === ativa ? 'page' : undefined}
+						onClick={() => setGavetaAberta(false)}
 					>
 						{item.area === ativa ? (
 							// O fundo do item ativo desliza de uma área para a outra ao trocar de tela.
@@ -113,7 +147,7 @@ export function Navbar({
 				))}
 			</div>
 			<div className="dwhub-navbar-espaco" />
-			<div className="dwhub-navbar-acoes">
+			<div className="dwhub-navbar-acoes" id={`${idDaGaveta}-acoes`}>
 				<Busca placeholder="Buscar cliente, CPF, unidade…" largura={280} pendencia="busca-global" />
 				<button
 					type="button"

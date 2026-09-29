@@ -3623,3 +3623,76 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 		animation-duration: 2.4s;
 	}
 }
+
+/*
+ * ==========================================================================================
+ * Celular e telas estreitas (frente N2 da supertask de 29/09; anexo B, itens 10–14 e 65–69)
+ * ==========================================================================================
+ *
+ * O pen desenha o Hub a 1440 px e nada abaixo disso. Este bloco é o único lugar do catálogo com
+ * media query de largura: acima de 900 px nenhuma regra daqui muda o que a régua mede. Abaixo, as
+ * colunas empilham, a tabela rola de lado, a navbar vira gaveta e o diálogo cabe na janela.
+ *
+ * O teste é `e2e/storybook/celular.spec.ts` (`bun run test:e2e:celular`): `scrollWidth <= innerWidth`
+ * a 390 e 768 px nas stories das telas do percurso, e o rodapé do diálogo visível a 390×667.
+ */
+
+/* O botão da gaveta da navbar só aparece abaixo de 900 px (ver a media query). */
+.dwhub-navbar-gaveta {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	margin-left: auto;
+	padding: 0;
+	background: var(--bg);
+	border: 0;
+	border-radius: var(--radius-ctrl);
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+@media (max-width: 900px) {
+	/* Navbar em gaveta (item 13): a barra mostra a marca e o botão; o menu e as ações descem ao abrir. */
+	.dwhub-navbar {
+		flex-wrap: wrap;
+		height: auto;
+		min-height: 68px;
+		padding: var(--espaco-5) var(--espaco-9);
+	}
+
+	.dwhub-navbar-gaveta {
+		display: flex;
+	}
+
+	.dwhub-navbar > .dwhub-navbar-menu,
+	.dwhub-navbar > .dwhub-navbar-espaco,
+	.dwhub-navbar > .dwhub-navbar-acoes {
+		display: none;
+	}
+
+	.dwhub-navbar[data-gaveta-aberta] > .dwhub-navbar-menu {
+		display: flex;
+		flex-basis: 100%;
+		flex-direction: column;
+		align-items: stretch;
+		padding-top: var(--espaco-2);
+	}
+
+	.dwhub-navbar[data-gaveta-aberta] .dwhub-item-menu {
+		justify-content: flex-start;
+	}
+
+	.dwhub-navbar[data-gaveta-aberta] > .dwhub-navbar-acoes {
+		display: flex;
+		flex-basis: 100%;
+		flex-wrap: wrap;
+		padding-bottom: var(--espaco-2);
+	}
+
+	.dwhub-navbar-acoes > .dwhub-busca {
+		flex-basis: 100%;
+		max-width: 100%;
+	}
+}
