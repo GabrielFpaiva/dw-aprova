@@ -69,3 +69,8 @@ jobs:
       - run: bun x nx run site:test-e2e
       - run: bun run test:e2e:2fa
         working-directory: packages/site
+
+      # As telas do percurso a 390 e 768 px, no Storybook estático (playwright.celular.config.ts):
+      # nenhuma rola de lado, o diálogo mostra o rodapé, a navbar vira gaveta.
+      - run: bun run test:e2e:celular
+        working-directory: packages/site

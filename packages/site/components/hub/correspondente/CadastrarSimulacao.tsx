@@ -18,6 +18,7 @@ import {
 	User,
 	Wallet,
 } from 'lucide-react'
+import { useFocoNoPrimeiroInvalido } from '@/lib/hub/focoNoInvalido'
 import {
 	CAMPOS_DA_SIMULACAO,
 	type CampoDaSimulacao,
@@ -117,6 +118,8 @@ const ABAS: { id: AbaDaSimulacao; rotulo: string }[] = [
  * a aba "Dados da simulação" vem preenchida para conferir. Um "Salvar simulação" só, fora das abas.
  */
 export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
+	// ao salvar com erro, o foco vai ao primeiro campo marcado (anexo B de 29/09, item 68)
+	useFocoNoPrimeiroInvalido(Object.keys(props.erros).join(','))
 	return (
 		<TelaHub
 			navbar={{
