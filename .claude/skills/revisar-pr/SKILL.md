@@ -59,6 +59,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Recusa nova, dado velho.** Quando a PR passa a recusar uma combinação de estados (conformidade
+  com correção aberta → `CORRECAO_EM_ABERTO`), as linhas gravadas antes continuam nela. Toda
+  leitura e toda notificação que deduz "tem tarefa" da combinação filtra pelo estado, como a
+  leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
+  CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
+  correspondente, 29/09.*
 - **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
   genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
   só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
@@ -167,6 +173,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
   baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
   só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*
+- **Outra leitura de `evento_auditoria` por entidade.** A tabela só tem índice por `(cliente_id, em)`
+  e por `em`: filtrar por `entidade`/`entidade_id` é seq scan e cresce com o histórico. Antes de
+  somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
+  (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
+  fala com o Gabriel. *#131, C02.*
 
 ### 8. Stories e régua de fidelidade
 

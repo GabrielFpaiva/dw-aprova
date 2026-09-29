@@ -105,7 +105,9 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 				detalhe:
 					d.tempoMedioDeAnaliseDias === null
 						? 'nenhum processo saiu da análise ainda'
-						: 'da análise à conformidade',
+						: // A conta vai da chegada à análise à primeira resposta, conforme ou não (MinhaDisponibilidade
+							// na API): "à conformidade", como no pen, prometia outra medida.
+							'da análise à primeira resposta',
 			}}
 			disponivel={d.disponivel}
 			avisarPorEmail={avisarPorEmail}

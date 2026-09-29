@@ -145,6 +145,32 @@ describe('financiamento · usecases', () => {
 			'PENDENCIA_JA_RESOLVIDA',
 		)
 	})
+	/** Anexo B, item 35: conformidade com a correção do corretor aberta encerrava com ela viva. */
+	it('conformidade com correção do corretor aberta é recusada; resolvida, encerra', async () => {
+		const id = await analisar()
+		const exigencia = await retorno(id, 'INCONFORMIDADE')
+		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('CORRECAO_EM_ABERTO')
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.INCONFORME)
+		expect(await rs.listarDoProcesso(id)).toHaveLength(1)
+		await new ResolverPendencia(ps, ns, rs).execute({ id, retornoId: exigencia.id }, corretor)
+		await retorno(id, 'CONFORMIDADE')
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
+	})
+	it('inconformidade que o correspondente mesmo corrige não trava a conformidade', async () => {
+		const id = await analisar()
+		await new RegistrarRetorno(ps, ns, rs).execute(
+			{
+				id,
+				tipo: 'INCONFORMIDADE',
+				abrePendencia: false,
+				descricao: 'Falta assinatura',
+				recebidoEm: new Date(),
+			},
+			dono,
+		)
+		await retorno(id, 'CONFORMIDADE')
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
+	})
 	it('registrar retorno e resolver pendência deixam evento, sem o texto livre do retorno', async () => {
 		const id = await analisar()
 		const exigencia = await retorno(id, 'INCONFORMIDADE')

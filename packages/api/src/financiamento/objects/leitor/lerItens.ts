@@ -338,11 +338,20 @@ function perguntasDe(itens: readonly ItemDeTexto[]): Partial<PerguntasDaSimulaca
 	return lidas
 }
 
-/** Lê os itens da página 1. Lança `PDF_NAO_RECONHECIDO` quando não acha o título do simulador. */
-export function lerItens(originais: readonly ItemDeTexto[]): LeituraDaSimulacao {
-	const texto = normal(originais.map(i => i.str).join(' '))
+/**
+ * Lê os itens da página 1 e, se houver, os das seguintes — o que transborda da 1 (as perguntas, com
+ * mais proponentes na tabela). O título tem de estar na página 1: lança `PDF_NAO_RECONHECIDO` sem
+ * ele. `seguintes` chega com o y já descontado da altura das páginas de cima (fica abaixo da 1, na
+ * ordem de leitura), e rótulo repetido vale o da página 1, que vem primeiro.
+ */
+export function lerItens(
+	pagina1: readonly ItemDeTexto[],
+	seguintes: readonly ItemDeTexto[] = [],
+): LeituraDaSimulacao {
+	const texto = normal(pagina1.map(i => i.str).join(' '))
 	if (!texto.includes(TITULO) || !texto.includes(RESULTADO))
 		throw new BaseError<ApplicationErrors>('PDF_NAO_RECONHECIDO', { motivo: 'título' })
+	const originais = [...pagina1, ...seguintes]
 
 	const { itens, anexos } = separar(originais)
 	const rotulos = acharRotulos(itens)
