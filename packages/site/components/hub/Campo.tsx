@@ -24,9 +24,19 @@ export function Campo({ rotulo, icone: Icone, ajuda, erro, ...input }: CampoProp
 			<label htmlFor={id}>{rotulo}</label>
 			<div className="dwhub-campo-caixa" data-slot="campo">
 				<Icone size={18} />
-				<input id={id} aria-invalid={erro ? true : undefined} {...input} />
+				<input
+					id={id}
+					aria-invalid={erro ? true : undefined}
+					aria-describedby={texto ? `${id}-texto` : undefined}
+					{...input}
+				/>
 			</div>
-			{texto ? <p className="dwhub-campo-ajuda">{texto}</p> : null}
+			{texto ? (
+				// o leitor de tela lê o erro (ou a ajuda) junto com o campo
+				<p className="dwhub-campo-ajuda" id={`${id}-texto`}>
+					{texto}
+				</p>
+			) : null}
 		</div>
 	)
 }
