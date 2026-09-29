@@ -148,7 +148,15 @@ test.describe('B01 · Novo lead', () => {
 		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
 
 		await expect(dialogo.getByText('Esse CPF já é cliente da sua carteira.')).toBeVisible()
+		// a tela do cliente demora a chegar: enquanto isso, o diálogo não fecha nem cadastra
+		await page.route(`**/dwhub/clientes/${CLIENTE_EXISTENTE}**`, async rota => {
+			await new Promise(resolve => setTimeout(resolve, 2000))
+			await rota.continue()
+		})
 		await dialogo.getByRole('button', { name: 'Abrir o cliente' }).click()
+		await expect(dialogo.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+		await page.keyboard.press('Escape')
+		await expect(dialogo).toBeVisible()
 		// a rota do cliente compila na primeira ida, no `next dev`
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE_EXISTENTE}$`), { timeout: 30_000 })
 	})

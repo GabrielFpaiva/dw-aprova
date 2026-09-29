@@ -12,6 +12,8 @@ export interface DialogoDeNovoLeadProps {
 	/** O CPF é de um cliente da carteira: o diálogo oferece abrir o cliente em vez de repetir o cadastro. */
 	aoAbrirExistente?: () => void
 	enviando?: boolean
+	/** "Abrir o cliente" clicado, com a tela do cliente a caminho: o diálogo não fecha nem envia mais. */
+	indo?: boolean
 	/** O erro que não é de campo (a API fora, a sessão, a permissão). */
 	erro?: string
 	aoMudar?: (campo: CampoDoLead, valor: string) => void
@@ -43,13 +45,13 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			titulo="Novo lead"
 			subtitulo="A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato"
 			erro={props.erro}
-			bloqueado={enviando}
+			bloqueado={enviando || props.indo}
 			aoCancelar={props.aoCancelar}
 			primario={{
 				rotulo: 'Cadastrar lead',
 				icone: UserPlus,
 				carregando: enviando,
-				aoClicar: props.aoCadastrar,
+				aoClicar: props.indo ? undefined : props.aoCadastrar,
 			}}
 		>
 			<Campo
@@ -61,7 +63,9 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			/>
 			<Campo rotulo="CPF" icone={IdCard} inputMode="numeric" placeholder="000.000.000-00" {...campo('cpf')} />
 			{props.aoAbrirExistente ? (
-				<LinkDeAcao aoClicar={props.aoAbrirExistente}>Abrir o cliente</LinkDeAcao>
+				<LinkDeAcao aoClicar={props.aoAbrirExistente} carregando={props.indo}>
+					Abrir o cliente
+				</LinkDeAcao>
 			) : null}
 			<Campo
 				rotulo="Telefone (WhatsApp)"

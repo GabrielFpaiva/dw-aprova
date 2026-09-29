@@ -87,6 +87,8 @@ function useNovoLead(recarregar: () => Promise<unknown>) {
 	const [valores, setValores] = useState<ValoresDoLead>(LEAD_VAZIO)
 	const [erros, setErros] = useState<Partial<Record<CampoDoLead, string>>>({})
 	const [existenteId, setExistenteId] = useState<string>()
+	/** "Abrir o cliente" a caminho: o diálogo trava até a outra tela chegar (revisar-pr, #134). */
+	const [indo, setIndo] = useState(false)
 	const acao = useAcao(mensagemDoCadastroDeLead)
 	const avisar = useAvisar()
 
@@ -94,6 +96,7 @@ function useNovoLead(recarregar: () => Promise<unknown>) {
 		setValores(LEAD_VAZIO)
 		setErros({})
 		setExistenteId(undefined)
+		setIndo(false)
 		acao.limparErro()
 		setAberto(true)
 	}
@@ -142,7 +145,15 @@ function useNovoLead(recarregar: () => Promise<unknown>) {
 					erros={erros}
 					enviando={acao.ocupada === 'cadastrar-lead'}
 					erro={acao.erro}
-					aoAbrirExistente={existenteId ? () => navegar(`/dwhub/clientes/${existenteId}`) : undefined}
+					indo={indo}
+					aoAbrirExistente={
+						existenteId
+							? () => {
+									setIndo(true)
+									navegar(`/dwhub/clientes/${existenteId}`)
+								}
+							: undefined
+					}
 					aoMudar={mudar}
 					aoCancelar={() => setAberto(false)}
 					aoCadastrar={cadastrar}
