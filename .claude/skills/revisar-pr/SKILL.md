@@ -101,6 +101,21 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
+- **Destino com leitura velha depois de escrever.** Sem recarregar a página, o cache do SWR
+  sobrevive à troca de tela: quem escreve e navega relê antes, pela chave do `useLeitura` do destino
+  (`relerLeituras`), ou o destino abre com o que tinha. *Navegação sem recarga, interesse → cliente.*
+- **Caminho até o login sem recarregar.** Quando a sessão acaba (Sair, perfil que falha na "sem
+  permissão"), o login começa com `window.location.replace`, nunca pelo router: o cache vai junto, e
+  quem entra depois na mesma aba vê o perfil (`/equipe/me`) e as telas de quem saiu. *Navegação sem
+  recarga, `sem-permissao/page.tsx`.*
+- **Estado lido do endereço só na montagem.** Um link que muda só a query na mesma rota não remonta a
+  tela: o `useState(() => searchParams…)` fica com o valor da chegada, e o controle não faz nada. Troque
+  o estado direto (`aoClicar`) ou siga o endereço. *Navegação sem recarga, "Ver todos" da C02.*
+- **"Veio do Hub" decidido pela página inteira.** Ter havido uma troca de tela no client não diz que
+  o passo anterior *desta* tela é do Hub: aberta direto, ida a outra tela e Voltar do navegador, e o
+  que há antes dela é o que havia antes da página. Compare com a primeira tela da página. *Navegação
+  sem recarga, Voltar da G06.*
+
 ### 4. Instrução que o usuário não consegue seguir
 
 - **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador

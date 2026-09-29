@@ -3,7 +3,9 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
 import { dinheiro } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -43,7 +45,7 @@ export function UnidadesConectada({
 	consulta?: boolean
 }) {
 	const [aba, setAba] = useState<'TODAS' | EstadoUnidade>('TODAS')
-	const caminho = `/hub/admin/imoveis/${empreendimentoId}${aba === 'TODAS' ? '' : `?estado=${aba}`}`
+	const caminho = `${caminhoDasUnidades(empreendimentoId)}${aba === 'TODAS' ? '' : `?estado=${aba}`}`
 	const leitura = useLeitura<UnidadesLidas>(caminho, { manterAoTrocar: true })
 	/** Publicar, bloquear e desbloquear: uma por vez, com o anel no controle e o erro visível. */
 	const andamento = useAcao()
@@ -62,10 +64,6 @@ export function UnidadesConectada({
 		`${contagem.VENDIDA} vendidas`,
 		`${contagem.BLOQUEADA} ${contagem.BLOQUEADA === 1 ? 'bloqueada' : 'bloqueadas'}`,
 	].join(' · ')
-
-	const irPara = (href: string) => {
-		window.location.href = href
-	}
 
 	/** Publicar e ocultar são a mesma rota: o `PATCH` leva o estado que se quer. */
 	async function alternarPublicacao() {
@@ -111,11 +109,11 @@ export function UnidadesConectada({
 				aoTrocarAba={setAba}
 				aoAgir={agir}
 				aoAlternarPublicacao={alternarPublicacao}
-				aoEditar={() => irPara(`/dwhub/imoveis/${empreendimentoId}/editar`)}
-				aoNovaUnidade={() => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
+				aoEditar={() => navegar(`/dwhub/imoveis/${empreendimentoId}/editar`)}
+				aoNovaUnidade={() => navegar(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
 				// a edição da unidade é só do Dono: para o corretor, o nome fica texto
 				aoEditarUnidade={
-					consulta ? undefined : id => irPara(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
+					consulta ? undefined : id => navegar(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
 				}
 				unidades={unidades.map(u => ({
 					id: u.id,
