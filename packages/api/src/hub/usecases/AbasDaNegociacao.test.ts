@@ -25,6 +25,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { HistoricoDaNegociacao } from './HistoricoDaNegociacao'
+import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
 import { VisitasDaNegociacao } from './VisitasDaNegociacao'
 
 const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
@@ -146,6 +147,23 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 				'agendar_visita',
 				'registrar_interesse',
 			])
+		})
+	})
+
+	describe('contagem das abas (B08)', () => {
+		it('cada número bate com a lista da aba: documentos do cliente e visitas da negociação', async () => {
+			const { ana, n } = await semearAna()
+			await criarDocumento({ clienteId: ana.id, negociacaoId: n.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
+			// a aba Documentos da B08 é a do cliente: o documento de antes da negociação conta
+			await criarDocumento({ clienteId: ana.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'APROVADO' })
+			// a visita ao outro interesse (T3) é do cliente, não desta negociação
+
+			const lida = await bed
+				.resolve<NegociacaoDoCorretor>(NegociacaoDoCorretor)
+				.execute({ id: n.id }, corretor)
+
+			expect(lida.contagem).toEqual({ documentos: 2, visitas: (await visitas(n.id)).visitas.length })
+			expect(lida.contagem).toEqual({ documentos: 2, visitas: 1 })
 		})
 	})
 

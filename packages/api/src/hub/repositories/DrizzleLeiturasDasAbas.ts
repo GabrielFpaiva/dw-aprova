@@ -1,6 +1,7 @@
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
 import type {
+	ContagemDaNegociacaoLida,
 	EstadoDoInteresse,
 	HistoricoLido,
 	InteresseDoClienteLido,
@@ -77,16 +78,37 @@ export async function interessesDoCliente(
 	}))
 }
 
+/** As visitas do recorte (alias `v`): o mesmo filtro da lista e da contagem da aba Visitas. */
+function ondeDasVisitas(recorte: RecorteDaAba): SQL {
+	return 'clienteId' in recorte
+		? sql`v.cliente_id = ${recorte.clienteId}`
+		: sql`v.interesse_id = (select interesse_id from negociacao where id = ${recorte.negociacaoId})`
+}
+
+/**
+ * Os números das abas da B08 que o pen conta (P8i5D: "Documentos  7", "Visitas  2"; o Histórico vai
+ * sem número), cada um com o filtro da lista da aba: os documentos do cliente (a aba Documentos é a
+ * B09 embutida) e as visitas do interesse de origem.
+ */
+export async function contagemDaNegociacao(negociacaoId: string): Promise<ContagemDaNegociacaoLida> {
+	const [contagem] = (
+		await db.execute<ContagemDaNegociacaoLida>(sql`
+			select
+				(select count(*) from documento
+					where cliente_id = (select cliente_id from negociacao where id = ${negociacaoId}))::int as documentos,
+				(select count(*) from visita v where ${ondeDasVisitas({ negociacaoId })})::int as visitas
+		`)
+	).rows
+	return contagem ?? { documentos: 0, visitas: 0 }
+}
+
 /**
  * As visitas do recorte. Na negociação, as do interesse que a originou (`negociacao.interesse_id`
  * é obrigatório): as de outra unidade que o cliente visitou são do cliente, não desta negociação.
  */
 export async function visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null> {
 	if (!(await visivel(recorte, corretorId))) return null
-	const onde =
-		'clienteId' in recorte
-			? sql`v.cliente_id = ${recorte.clienteId}`
-			: sql`v.interesse_id = (select interesse_id from negociacao where id = ${recorte.negociacaoId})`
+	const onde = ondeDasVisitas(recorte)
 	const { rows } = await db.execute<{
 		id: string
 		unidade: string
