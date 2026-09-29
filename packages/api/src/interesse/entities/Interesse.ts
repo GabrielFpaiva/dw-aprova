@@ -113,6 +113,30 @@ export class Interesse extends AggregateRoot {
 	}
 
 	/**
+	 * O "Atender" da fila do corretor (B05): do interesse recebido, o contato; depois do contato ou
+	 * da visita, a unidade escolhida. Nunca leva a `VISITA_AGENDADA`: quem leva é o agendamento da
+	 * visita (`AgendarVisita`), e o `avancar()` por clique marcava "visita agendada" sem visita
+	 * nenhuma (anexo B da supertask de 29/09, item 21).
+	 */
+	atender(): void {
+		if (this.estadoAtual === EstadoInteresse.RECEBIDO) {
+			this.estadoAtual = EstadoInteresse.CONTATO_REALIZADO
+			return
+		}
+		if (
+			this.estadoAtual === EstadoInteresse.CONTATO_REALIZADO ||
+			this.estadoAtual === EstadoInteresse.VISITA_AGENDADA
+		) {
+			this.estadoAtual = EstadoInteresse.UNIDADE_ESCOLHIDA
+			return
+		}
+		throw new BaseError<DomainErrors>('TRANSICAO_DE_INTERESSE_INVALIDA', {
+			de: this.estadoAtual,
+			motivo: 'não há próxima etapa no atendimento',
+		})
+	}
+
+	/**
 	 * O cliente escolheu a unidade: de qualquer etapa viva anterior, direto para
 	 * `UNIDADE_ESCOLHIDA`. Contato e visita são opcionais e não se registram se não aconteceram.
 	 * Já na unidade escolhida, não muda nada.

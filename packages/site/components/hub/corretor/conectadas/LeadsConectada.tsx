@@ -3,6 +3,7 @@
 import { PhoneCall } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -57,10 +58,9 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
 	const agora = new Date()
 	/** A busca é local: a fila é da carteira de um corretor só, e cabe inteira na tela. */
-	const procurado = busca.trim().toLowerCase()
 	const linhas: LeadDoCorretor[] =
 		dados?.leads
-			.filter(l => !procurado || l.cliente.toLowerCase().includes(procurado) || l.cpf.includes(procurado))
+			.filter(l => casaComABusca(l.cliente, l.cpf, busca))
 			.map(l => ({
 				id: l.id,
 				nome: l.cliente,

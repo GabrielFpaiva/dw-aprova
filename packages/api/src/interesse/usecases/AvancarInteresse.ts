@@ -13,7 +13,14 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const AvancarInteresseInputSchema = z.object({ id: z.uuid() })
+export const AvancarInteresseInputSchema = z.object({
+	id: z.uuid(),
+	/**
+	 * A etapa que a tela mostrava. Com ela, o clique numa aba velha recusa em vez de avançar de
+	 * novo (anexo B, item 21). Opcional: sem ela, avança da etapa em que o interesse estiver.
+	 */
+	de: z.enum(EstadoInteresse).optional(),
+})
 export const AvancarInteresseOutputSchema = z.object({ estado: z.enum(EstadoInteresse) })
 
 /**
@@ -25,14 +32,20 @@ export const AvancarInteresseOutputSchema = z.object({ estado: z.enum(EstadoInte
  *
  * Exportada porque `EncerrarInteresse` faz exatamente a mesma pergunta — copiar o `if`
  * garantiria que os dois divergissem na primeira mudança de regra.
+ *
+ * Com `tx`, trava a linha até o commit (review da #133): quem carrega aqui vai mudar a etapa, e a
+ * etapa conferida só vale travada. `travar: false` é para quem trava depois, numa ordem própria
+ * (`IniciarNegociacao`, que serializa pela unidade antes).
  */
 export async function carregarNoAlcance(
 	interesses: InteresseRepository,
 	id: string,
 	usuario: AuthenticatedUser,
 	tx?: Transaction,
+	{ travar = true }: { travar?: boolean } = {},
 ): Promise<Interesse> {
-	const interesse = await interesses.findById(id, tx)
+	const interesse =
+		tx && travar ? await interesses.findByIdTravado(id, tx) : await interesses.findById(id, tx)
 	const escopo = escopoDe(usuario)
 
 	if (!interesse || escopo.tipo === 'NENHUM') {
@@ -82,7 +95,14 @@ export class AvancarInteresse extends Handler<
 				transaction,
 			)
 
-			interesse.avancar()
+			if (input.de && interesse.estado !== input.de) {
+				throw new BaseError<ApplicationErrors>('INTERESSE_MUDOU_DE_ETAPA', {
+					esperado: input.de,
+					estado: interesse.estado,
+				})
+			}
+
+			interesse.atender()
 			await this.interesses.save(interesse, transaction)
 			await this.auditar(transaction, ctx, {
 				entidade: 'interesse',

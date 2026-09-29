@@ -40,6 +40,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o comentário dizia que o aceite usava, e o aceite não usava. *#101, `AceitarConvite`.*
 - **Duas requisições iguais ao mesmo tempo.** A trava as enfileira, mas as duas executam. Veja se
   a segunda precisa ser deduplicada ou se o efeito duplo é aceitável (e diga por quê). *#101.*
+- **Etapa esperada conferida sem trava.** O `de` que recusa a aba velha só vale com a linha travada
+  até o commit: lida sem `FOR UPDATE`, as duas abas passam a checagem e a última gravação
+  sobrescreve a primeira ("escolheu a unidade" × "agendar visita"). Todo caminho que muda a etapa
+  lê pela leitura travada (`findByIdTravado`). Confira a ordem das travas: quem também escreve na
+  linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
+  ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
+  *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+- **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
+  os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
+  contracheque em `IniciarAnexo`.*
 - **Atalho que pula as regras do caminho normal.** Um usecase novo que chega ao mesmo estado por
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
@@ -56,6 +66,21 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
+- **Limite do banco só na tela.** Coluna `integer` (32 bits), `varchar(n)`: se a tela recusa acima
+  do limite, o schema zod da API recusa também, ou a chamada direta (ou a outra tela que manda o
+  mesmo campo) vira um 500 do Postgres. *Varredura do corretor, renda em `DeclararRenda` e
+  `CadastrarCliente` × `renda_valor_centavos`.*
+- **Arraste que pula o `accept`.** `onDrop` entrega qualquer arquivo; o `accept` do `<input>` só
+  filtra o seletor. Formato e tamanho se conferem no handler comum aos dois caminhos, antes da API,
+  senão o `ENTRADA_INVALIDA` volta como "Tente de novo". *Varredura do corretor, área de envio da B09.*
+- **Filtro que tira mais do que a duplicata.** Esconder o que outra linha já mostra vale só para o
+  que tem essa outra linha: o documento da negociação anterior sai quando o checklist atual tem vaga
+  do tipo; carteira de trabalho e imposto de renda não têm, e sumiam da B09. *#133,
+  `foraDasVagasVisiveis`.*
+- **Motivo transitório na frente do permanente.** Com vários bloqueios, diga primeiro o que não se
+  resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
+  pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
+  `novaNegociacao`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
@@ -230,6 +255,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Varredura de 28/09.*
 
 ### 9. Teste que não prova o que diz
+
+- **Título promete mais do que o corpo testa.** "`%` e `_` são letras" com uma asserção só de `%`:
+  tirar o escape do `_` deixava o teste verde. Cada caso do título tem a sua asserção, e cada uma
+  passa pela prova do vermelho. *Varredura do corretor, busca da B04.*
 
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
