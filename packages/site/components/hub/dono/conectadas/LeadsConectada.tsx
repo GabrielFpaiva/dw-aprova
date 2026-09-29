@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
@@ -38,6 +39,8 @@ interface LeadsLidos {
 		esperandoDesdeEm: string | Date
 		estado: EstadoNaFilaDoDono
 		vencendoOPrazo: boolean
+		/** `OrigemDoLead`, do "Novo lead" do Hub. */
+		origem: string | null
 	}[]
 }
 
@@ -130,6 +133,7 @@ export function LeadsDoDonoConectada({ iniciais }: { iniciais: string }) {
 					espera: duracaoDesde(new Date(l.esperandoDesdeEm), agora),
 					estado: l.estado,
 					vencendoOPrazo: l.vencendoOPrazo,
+					origem: rotuloDaOrigem(l.origem),
 				}))}
 			/>
 		</EsmaeceAoRecarregar>

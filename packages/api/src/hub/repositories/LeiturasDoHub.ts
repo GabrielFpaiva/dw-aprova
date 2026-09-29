@@ -1028,6 +1028,8 @@ export interface LeadsDoDonoLidos {
 		esperandoDesdeEm: Date
 		estado: EstadoNaFila
 		vencendoOPrazo: boolean
+		/** De onde o lead veio (`OrigemDoLead`), do "Novo lead" do Hub; o lead do app não tem. */
+		origem: string | null
 	}[]
 }
 

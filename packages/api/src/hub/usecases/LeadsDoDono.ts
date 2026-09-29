@@ -43,6 +43,7 @@ export const LeadsDoDonoOutputSchema = z.object({
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA),
 			vencendoOPrazo: z.boolean(),
+			origem: z.string().nullable(),
 		}),
 	),
 })
