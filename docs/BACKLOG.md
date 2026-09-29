@@ -85,7 +85,7 @@ de cada uma.
 10. **24**: abas do cliente do Dono. Só falta o pen, e fecha com a 36.
 
 Situação no fim de 29/09: **14** (#150) e **22** (#152) entregues; **18** e **20** em andamento (Pablo); a
-próxima é a **32** (Gabriel). Entraram depois, fora dessa fila:
+**32** entregue (#161), e a próxima é a **19**, que dependia dela. Entraram depois, fora dessa fila:
 
 | # | Tarefa | Quem | Situação |
 |---|---|---|---|
@@ -137,7 +137,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 
 | # | Tarefa | Quem | Depende de |
 |---|---|---|---|
-| 32 | [API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)`](https://app.clickup.com/t/86e3g4udu) · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | migration `0044`, com o SQL e as notas de aplicação na decisão 5. Sem código junto: as consultas da C02, C06 e A06 já têm a forma que o índice atende |
+| 32 | [API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)`](https://app.clickup.com/t/86e3g4udu) · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | ✅ #161 (migration `0044`, aplicada em produção à mão em 29/09) |
 | 33 | [API · Guardar qual banco analisa o processo](https://app.clickup.com/t/86e3g4uej) · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
 | 34 | [API · Abrir documento já carimbado pela API](https://app.clickup.com/t/86e3g4ug6) · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
 | 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
