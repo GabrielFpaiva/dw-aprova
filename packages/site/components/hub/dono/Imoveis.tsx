@@ -114,6 +114,7 @@ export function Imoveis(props: ImoveisProps) {
 			>
 				<Tabela
 					respiro={12}
+					vazio={'Nenhum empreendimento cadastrado ainda.'}
 					colunas={[
 						{ rotulo: 'EMPREENDIMENTO', destaque: true },
 						{ rotulo: 'UNIDADES', largura: 90, alinhar: 'right' },

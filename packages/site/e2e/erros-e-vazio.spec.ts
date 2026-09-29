@@ -2,11 +2,12 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
- * N3 · Erros, vazio e sessão (anexo B, item 44, da supertask de 29/09).
+ * N3 · Erros, vazio e sessão (anexo B, itens 44 e 45, da supertask de 29/09).
  *
  * - A sessão que cai (401) levava a um laço de "Tentar de novo": agora a pessoa sai e vai ao login.
  * - Sem permissão (403) dizia "tente de novo"; agora diz que falta permissão, sem o botão.
  * - Sem perfil, a pessoa ficava presa: agora há "Sair" ao lado do "Tentar de novo".
+ * - A tabela vazia era só o cabeçalho; agora diz que não há nada.
  *
  * `packages/api` não roda aqui: a API é falsa (`page.route`).
  */
@@ -140,4 +141,22 @@ test('sem perfil, a pessoa pode sair', async ({ page }) => {
 	await expect.poll(() => logout.total).toBe(1)
 	await expect(page).toHaveURL(/\/dwhub\/login$/)
 	expect(await temSessaoGravada(page)).toBe(false)
+})
+
+test('a carteira vazia diz que não há cliente, em vez de mostrar só o cabeçalho', async ({ page }) => {
+	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_DONO))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DONO))
+	await page.route(/\/hub\/admin\/clientes(\?.*)?$/, route =>
+		json(route, {
+			contagem: { TODOS: 0, EM_NEGOCIACAO: 0, FINANCIAMENTO: 0, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 0 },
+			clientes: [],
+		}),
+	)
+
+	await entrar(page)
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await page.getByRole('navigation').getByRole('link', { name: 'Clientes' }).click()
+
+	await expect(page.getByText('CLIENTE', { exact: true })).toBeVisible()
+	await expect(page.getByText('Nenhum cliente na carteira ainda.')).toBeVisible()
 })

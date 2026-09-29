@@ -116,6 +116,13 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			>
 				<Tabela
 					respiro={12}
+					vazio={
+						props.busca
+							? 'Nenhum lead com esse nome ou CPF.'
+							: props.abaAtiva === 'TODOS'
+								? 'Nenhum lead na sua fila.'
+								: 'Nenhum lead nesta situação.'
+					}
 					colunas={[
 						{ rotulo: 'LEAD', destaque: true },
 						{ rotulo: 'CPF', largura: 140 },

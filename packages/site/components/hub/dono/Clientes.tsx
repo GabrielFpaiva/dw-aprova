@@ -81,6 +81,9 @@ export function Clientes(props: ClientesProps) {
 			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
 				<Tabela
 					respiro={12}
+					vazio={
+						props.abaAtiva === 'TODOS' ? 'Nenhum cliente na carteira ainda.' : 'Nenhum cliente nesta etapa.'
+					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'CPF', largura: 140 },

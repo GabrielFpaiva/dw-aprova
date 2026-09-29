@@ -95,6 +95,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 			>
 				<Tabela
 					respiro={12}
+					vazio={'Nenhum processo esperando por você agora.'}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'UNIDADE', largura: 210 },
