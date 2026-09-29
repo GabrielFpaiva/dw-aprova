@@ -123,10 +123,16 @@ export function Seletor({
 	if (!opcoes) return botao
 
 	return (
-		<div ref={raiz} className="dwhub-seletor-raiz" data-variante={variante} onKeyDown={aoTeclar}>
+		<div ref={raiz} className="dwhub-seletor-raiz" data-variante={variante}>
 			{botao}
 			{aberto ? (
-				<div id={idDaLista} className="dwhub-perfil-menu dwhub-seletor-menu" role="listbox" aria-label={nome}>
+				<div
+					id={idDaLista}
+					className="dwhub-perfil-menu dwhub-seletor-menu"
+					role="listbox"
+					aria-label={nome}
+					onKeyDown={aoTeclar}
+				>
 					{opcoes.map((o, i) => (
 						<button
 							key={o.id}
@@ -166,7 +172,13 @@ export interface SeletorDeBuscaProps {
  * outros filtros da barra, e o que ele abre é um campo de busca em vez de uma lista (task 20). Esc ou
  * Enter fecham e devolvem o foco ao gatilho; o texto continua valendo.
  */
-export function SeletorDeBusca({ icone: Icone, rotulo, valor, aoMudar, variante = 'padrao' }: SeletorDeBuscaProps) {
+export function SeletorDeBusca({
+	icone: Icone,
+	rotulo,
+	valor,
+	aoMudar,
+	variante = 'padrao',
+}: SeletorDeBuscaProps) {
 	const chip = variante === 'chip'
 	const [aberto, setAberto] = useState(false)
 	const raiz = useRef<HTMLDivElement>(null)
@@ -182,7 +194,7 @@ export function SeletorDeBusca({ icone: Icone, rotulo, valor, aoMudar, variante 
 		return () => document.removeEventListener('mousedown', fechar)
 	}, [aberto])
 
-	const aoTeclar = (evento: KeyboardEvent<HTMLDivElement>) => {
+	const aoTeclar = (evento: KeyboardEvent<HTMLInputElement>) => {
 		if (!aberto) return
 		// no campo `search`, o Esc do navegador apagaria o texto: aqui ele só fecha
 		if (evento.key === 'Escape' || evento.key === 'Enter') {
@@ -194,7 +206,7 @@ export function SeletorDeBusca({ icone: Icone, rotulo, valor, aoMudar, variante 
 
 	const texto = valor.trim()
 	return (
-		<div ref={raiz} className="dwhub-seletor-raiz" data-variante={variante} onKeyDown={aoTeclar}>
+		<div ref={raiz} className="dwhub-seletor-raiz" data-variante={variante}>
 			<button
 				ref={gatilho}
 				type="button"
@@ -213,7 +225,14 @@ export function SeletorDeBusca({ icone: Icone, rotulo, valor, aoMudar, variante 
 			</button>
 			{aberto ? (
 				<div id={idDoCampo} className="dwhub-perfil-menu dwhub-seletor-menu">
-					<Busca placeholder={rotulo} largura={300} valor={valor} aoMudar={aoMudar} autoFoco />
+					<Busca
+						placeholder={rotulo}
+						largura={300}
+						valor={valor}
+						aoMudar={aoMudar}
+						aoTeclar={aoTeclar}
+						autoFoco
+					/>
 				</div>
 			) : null}
 		</div>
