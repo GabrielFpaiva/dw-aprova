@@ -83,8 +83,28 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Lista velha à vista com ação ligada.** Com `manterAoTrocar`, a lista anterior fica na tela
   enquanto a nova lê; uma ação nela age sobre o que já não foi escolhido. Ações esperam
   `recarregando` acabar. *Varredura de 28/09, B10.*
+- **Releitura periódica por tela, não por caminho.** Intervalo e ouvinte de foco dentro do hook de
+  leitura multiplicam as requisições pelo número de telas que montam o mesmo caminho, e o
+  `mutate` do SWR não deduplica. A última releitura fica no módulo, por caminho: na B16 a aba
+  Negociação monta a negociação duas vezes e relia duas a cada 30 s e duas a cada foco.
+  *Releitura entre usuários (N5, `useReleituraSozinha`).*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
+
+- **Destino com leitura velha depois de escrever.** Sem recarregar a página, o cache do SWR
+  sobrevive à troca de tela: quem escreve e navega relê antes, pela chave do `useLeitura` do destino
+  (`relerLeituras`), ou o destino abre com o que tinha. *Navegação sem recarga, interesse → cliente.*
+- **Caminho até o login sem recarregar.** Quando a sessão acaba (Sair, perfil que falha na "sem
+  permissão"), o login começa com `window.location.replace`, nunca pelo router: o cache vai junto, e
+  quem entra depois na mesma aba vê o perfil (`/equipe/me`) e as telas de quem saiu. *Navegação sem
+  recarga, `sem-permissao/page.tsx`.*
+- **Estado lido do endereço só na montagem.** Um link que muda só a query na mesma rota não remonta a
+  tela: o `useState(() => searchParams…)` fica com o valor da chegada, e o controle não faz nada. Troque
+  o estado direto (`aoClicar`) ou siga o endereço. *Navegação sem recarga, "Ver todos" da C02.*
+- **"Veio do Hub" decidido pela página inteira.** Ter havido uma troca de tela no client não diz que
+  o passo anterior *desta* tela é do Hub: aberta direto, ida a outra tela e Voltar do navegador, e o
+  que há antes dela é o que havia antes da página. Compare com a primeira tela da página. *Navegação
+  sem recarga, Voltar da G06.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
