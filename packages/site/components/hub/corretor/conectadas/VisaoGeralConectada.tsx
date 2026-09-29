@@ -1,13 +1,29 @@
 'use client'
 
-import { useLeitura } from '@/lib/hub/api'
+import { AnimatePresence } from 'motion/react'
+import { useState } from 'react'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
+import {
+	avisoDoLeadCadastrado,
+	type CampoDoLead,
+	corpoDoLead,
+	cpfRepetidoNoLead,
+	mensagemDoCadastroDeLead,
+	type ValoresDoLead,
+	validarLead,
+} from '@/lib/hub/cadastroDeLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { chavesDaFila } from '@/lib/hub/filaDoCorretor'
 import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
+import { useAcao } from '@/lib/hub/useAcao'
+import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
+import { DialogoDeNovoLead } from '../DialogoDeNovoLead'
 import { VisaoGeralCorretor } from '../VisaoGeral'
-import { NAVBAR_DO_CORRETOR } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './navbar'
 
 type TipoDaFila =
 	| 'LEAD_SEM_CONTATO'
@@ -59,53 +75,142 @@ function saudacao(nome: string, agora: Date): string {
 	return `${periodo}, ${nome.split(' ')[0]}`
 }
 
+const LEAD_VAZIO: ValoresDoLead = { nome: '', cpf: '', telefone: '', email: '' }
+
+/**
+ * O "Novo lead" da B01 (task 18): o diálogo, o `POST /leads/cadastro` e o que vem depois. No sucesso,
+ * a visão geral relê (o lead novo entra na fila do dia) antes de o diálogo fechar, e o aviso verde diz
+ * que ele está em Meus leads. O CPF repetido vira erro do campo; da carteira, com "Abrir o cliente".
+ */
+function useNovoLead(recarregar: () => Promise<unknown>) {
+	const [aberto, setAberto] = useState(false)
+	const [valores, setValores] = useState<ValoresDoLead>(LEAD_VAZIO)
+	const [erros, setErros] = useState<Partial<Record<CampoDoLead, string>>>({})
+	const [existenteId, setExistenteId] = useState<string>()
+	const acao = useAcao(mensagemDoCadastroDeLead)
+	const avisar = useAvisar()
+
+	const abrir = () => {
+		setValores(LEAD_VAZIO)
+		setErros({})
+		setExistenteId(undefined)
+		acao.limparErro()
+		setAberto(true)
+	}
+
+	const mudar = (campo: CampoDoLead, valor: string) => {
+		const mascarado =
+			campo === 'cpf' ? mascararCpf(valor) : campo === 'telefone' ? mascararTelefone(valor) : valor
+		setValores(v => ({ ...v, [campo]: mascarado }))
+		// corrigir um campo tira só o erro dele; o "Abrir o cliente" é do CPF que mudou
+		setErros(({ [campo]: _corrigido, ...restantes }) => restantes)
+		if (campo === 'cpf') setExistenteId(undefined)
+	}
+
+	const cadastrar = async () => {
+		const invalidos = validarLead(valores)
+		setErros(invalidos)
+		setExistenteId(undefined)
+		if (Object.keys(invalidos).length) return
+		let repetido: ReturnType<typeof cpfRepetidoNoLead> = null
+		const ok = await acao.executar('cadastrar-lead', async () => {
+			try {
+				await chamarApi('/leads/cadastro', { metodo: 'POST', corpo: corpoDoLead(valores) })
+			} catch (e) {
+				repetido = cpfRepetidoNoLead(e)
+				if (repetido) return
+				throw e
+			}
+			await recarregar()
+		})
+		if (!ok) return
+		if (repetido) {
+			const { mensagem, clienteId } = repetido
+			setErros(atuais => ({ ...atuais, cpf: mensagem }))
+			setExistenteId(clienteId)
+			return
+		}
+		avisar(avisoDoLeadCadastrado(valores.nome))
+		setAberto(false)
+	}
+
+	const dialogo = (
+		<AnimatePresence>
+			{aberto ? (
+				<DialogoDeNovoLead
+					valores={valores}
+					erros={erros}
+					enviando={acao.ocupada === 'cadastrar-lead'}
+					erro={acao.erro}
+					aoAbrirExistente={existenteId ? () => navegar(`/dwhub/clientes/${existenteId}`) : undefined}
+					aoMudar={mudar}
+					aoCancelar={() => setAberto(false)}
+					aoCadastrar={cadastrar}
+				/>
+			) : null}
+		</AnimatePresence>
+	)
+	return { abrir, dialogo }
+}
+
 /** B01 ligada à API. */
 export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
 	const leitura = useLeitura<VisaoGeralLida>('/hub/corretor/visao-geral')
+	const novoLead = useNovoLead(leitura.recarregar)
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
+		acao: acaoNovoLead(novoLead.abrir),
 	}
 	if (leitura.estado !== 'pronta')
 		return (
-			<EstadoDaTela
-				forma={ESQUELETO_DA_TELA.B01}
-				navbar={navbar}
-				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
-			/>
+			<>
+				<EstadoDaTela
+					forma={ESQUELETO_DA_TELA.B01}
+					navbar={navbar}
+					erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+				/>
+				{novoLead.dialogo}
+			</>
 		)
 
 	const { clientes, negociacoes, precisaDeVoce, fila } = leitura.dados
 	const agora = new Date()
 	const chaves = chavesDaFila(fila)
 	return (
-		<VisaoGeralCorretor
-			iniciais={iniciais}
-			saudacao={saudacao(nome, agora)}
-			clientes={{
-				valor: clientes.total,
-				detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,
-			}}
-			negociacoes={{
-				valor: negociacoes.ativas,
-				detalhe: `${negociacoes.aguardandoCaixa} em financiamento`,
-			}}
-			precisaDeVoce={{
-				valor: precisaDeVoce.total,
-				detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
-			}}
-			fila={fila.map((item, i) => ({
-				id: chaves[i] as string,
-				iniciais: iniciaisDe(item.cliente),
-				cliente: item.cliente,
-				detalhe: item.detalhe,
-				// A visita ainda vai acontecer: o pen escreve o dia, não o tempo de espera.
-				quando:
-					item.tipo === 'VISITA_AMANHA' ? diaRelativo(item.desdeEm, agora) : esperaDesde(item.desdeEm, agora),
-				selo: SELO[item.tipo],
-				href: item.href,
-			}))}
-		/>
+		<>
+			<VisaoGeralCorretor
+				iniciais={iniciais}
+				aoNovoLead={novoLead.abrir}
+				saudacao={saudacao(nome, agora)}
+				clientes={{
+					valor: clientes.total,
+					detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,
+				}}
+				negociacoes={{
+					valor: negociacoes.ativas,
+					detalhe: `${negociacoes.aguardandoCaixa} em financiamento`,
+				}}
+				precisaDeVoce={{
+					valor: precisaDeVoce.total,
+					detalhe: `${precisaDeVoce.vencendoHoje} vencendo o prazo hoje`,
+				}}
+				fila={fila.map((item, i) => ({
+					id: chaves[i] as string,
+					iniciais: iniciaisDe(item.cliente),
+					cliente: item.cliente,
+					detalhe: item.detalhe,
+					// A visita ainda vai acontecer: o pen escreve o dia, não o tempo de espera.
+					quando:
+						item.tipo === 'VISITA_AMANHA'
+							? diaRelativo(item.desdeEm, agora)
+							: esperaDesde(item.desdeEm, agora),
+					selo: SELO[item.tipo],
+					href: item.href,
+				}))}
+			/>
+			{novoLead.dialogo}
+		</>
 	)
 }
