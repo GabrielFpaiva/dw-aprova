@@ -23,9 +23,10 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * é o único passo comercial que sobrou (`PATCH /negociacoes/:id/etapa`).
  */
 /**
- * O painel do financiamento sem processo vivo. Registrar o contrato encerra o processo e a leitura
- * volta sem financiamento: dali em diante o painel diz onde a negociação está, e não que o processo
- * ainda não foi aberto.
+ * O painel do financiamento sem processo na leitura. Depois do contrato o processo em conformidade
+ * segue na leitura, com o PDF da simulação (decisões da supertask de 29/09, item 4); estes textos
+ * ficam para a negociação sem ele (a cancelada, ou uma antiga cujo processo não chegou à conformidade),
+ * e dizem onde ela está, e não que o processo ainda não foi aberto.
  */
 export function textoSemProcesso(etapa: EtapaDaNegociacao): string {
 	return etapa === 'CONTRATO_ASSINADO'

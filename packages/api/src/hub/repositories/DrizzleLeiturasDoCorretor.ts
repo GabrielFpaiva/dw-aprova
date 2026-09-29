@@ -760,13 +760,11 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 				select s.id, s.registrada_em, s.parcela_estimada, s.entrada, s.pdf_chave, s.data_simulacao from simulacao s
 				where s.processo_id = p.id order by s.registrada_em desc, s.id desc limit 1
 			) s on true
-		-- O processo em conformidade continua no painel enquanto o contrato não foi registrado: é
-		-- dali que o corretor o registra. Depois do contrato o painel diz onde a negociação está.
+		-- O processo em conformidade continua no painel: é dali que o corretor registra o contrato, e
+		-- depois dele o corretor segue vendo correspondente, parcela e o PDF da simulação (achado 7 do
+		-- E2E do percurso; decisões da supertask de 29/09, item 4). Só a negociação cancelada o tira.
 		where p.negociacao_id = ${negociacaoId}
-			and (
-				p.encerrado_em is null
-				or (p.etapa = 'CONFORME' and n.etapa not in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE', 'CANCELADA'))
-			)
+			and (p.encerrado_em is null or (p.etapa = 'CONFORME' and n.etapa <> 'CANCELADA'))
 		order by p.criado_em desc
 		limit 1
 	`)
