@@ -111,6 +111,30 @@ for (const codigo of TELAS_COM_DIALOGO) {
 	})
 }
 
+/**
+ * No desktop o corpo do diálogo não rolava (a rolagem era só do celular), e o "Novo lead" e a B03 com
+ * origem e observação passavam da janela de 900 px: o botão ficava fora, sem rolagem (revisar-pr da
+ * origem do lead, task 18). 1440×900 é a janela de um notebook comum.
+ */
+for (const codigo of ['B01', 'B02']) {
+	test(`${codigo}: o diálogo a 1440×900 mostra o rodapé com os botões`, async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		const falhas: string[] = []
+		let dialogos = 0
+		for (const story of await storiesDe(page, [codigo])) {
+			await abrir(page, story.id)
+			const rodape = page.locator('[role="dialog"] .dwhub-dialogo-rodape')
+			if ((await rodape.count()) === 0) continue
+			dialogos++
+			const caixa = await rodape.boundingBox()
+			if (!caixa || caixa.y < 0 || caixa.y + caixa.height > 900)
+				falhas.push(`${story.id}: rodapé fora da janela (${JSON.stringify(caixa)})`)
+		}
+		expect(dialogos).toBeGreaterThan(0)
+		expect(falhas).toEqual([])
+	})
+}
+
 test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 667 })
 	// a B04 tem ação na navbar ("Novo cliente"); a B01 perdeu a dela com a A6

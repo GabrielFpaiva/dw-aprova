@@ -316,6 +316,13 @@
       "when": 1790709671328,
       "tag": "0044_indice_da_trilha_por_entidade",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1790710947280,
+      "tag": "0045_origem_e_observacao_do_lead",
+      "breakpoints": true
     }
   ]
 }

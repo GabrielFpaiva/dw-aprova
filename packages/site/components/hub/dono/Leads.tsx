@@ -51,6 +51,8 @@ export interface LeadNaFilaDoDono {
 	estado: EstadoNaFilaDoDono
 	/** Em contato pendente além do prazo da G05: vem no topo e com destaque. */
 	vencendoOPrazo: boolean
+	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
+	origem?: string | null
 }
 
 export interface LeadsParaRecuperarProps {
@@ -149,9 +151,21 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 						id: lead.id,
 						href: lead.href,
 						celulas: [
-							<Link key="nome" className="dwhub-celula-link" href={lead.href}>
-								{lead.nome}
-							</Link>,
+							// a origem só aparece quando existe: sem ela, a linha fica como no pen
+							lead.origem ? (
+								<span key="nome" className="dwhub-lead-com-origem">
+									<Link className="dwhub-celula-link" href={lead.href}>
+										{lead.nome}
+									</Link>
+									<span data-slot="origem-do-lead">
+										<Selo tom="neutro">{lead.origem}</Selo>
+									</span>
+								</span>
+							) : (
+								<Link key="nome" className="dwhub-celula-link" href={lead.href}>
+									{lead.nome}
+								</Link>
+							),
 							lead.cpf,
 							lead.motivo,
 							lead.corretor,

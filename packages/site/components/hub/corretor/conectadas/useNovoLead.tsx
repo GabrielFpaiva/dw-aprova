@@ -20,7 +20,15 @@ import { useAcao } from '@/lib/hub/useAcao'
 import { useAvisar } from '../../AvisoDoHub'
 import { DialogoDeNovoLead } from '../DialogoDeNovoLead'
 
-const LEAD_VAZIO: ValoresDoLead = { nome: '', cpf: '', telefone: '', email: '', consentimento: false }
+const LEAD_VAZIO: ValoresDoLead = {
+	nome: '',
+	cpf: '',
+	telefone: '',
+	email: '',
+	consentimento: false,
+	origem: '',
+	observacao: '',
+}
 
 /**
  * O "Novo lead" da B01 e da visão geral do Dono (task 18): o diálogo, o `POST /leads/cadastro` e o que vem depois. No sucesso,

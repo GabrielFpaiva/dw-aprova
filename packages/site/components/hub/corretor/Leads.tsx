@@ -70,6 +70,8 @@ export interface LeadDoCorretor {
 	contato: string | null
 	/** A análise de crédito do cadastro não respondeu: a linha oferece "Tentar de novo" (task 18). */
 	creditoPendente?: boolean
+	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
+	origem?: string | null
 }
 
 export interface LeadsDoCorretorProps {
@@ -157,7 +159,17 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 					linhas={props.leads.map(lead => ({
 						id: lead.id,
 						celulas: [
-							lead.nome,
+							// a origem só aparece quando existe: sem ela, a linha fica como no pen (ZcQjY)
+							lead.origem ? (
+								<span key="lead" className="dwhub-lead-com-origem">
+									{lead.nome}
+									<span data-slot="origem-do-lead">
+										<Selo tom="neutro">{lead.origem}</Selo>
+									</span>
+								</span>
+							) : (
+								lead.nome
+							),
 							lead.cpf,
 							lead.motivo,
 							lead.espera,
@@ -209,6 +221,9 @@ export interface LiberacaoProps {
 	motivo: string
 	/** "Registro imutável · 3 de setembro, 09:48 · Marina Souza" */
 	registro: string
+	/** O que o "Novo lead" guardou (decisão de 30/09), para quem libera saber de onde a pessoa veio. */
+	origem?: string | null
+	observacao?: string | null
 	liberando?: boolean
 	erro?: string
 	aoEscrever?: (motivo: string) => void
@@ -239,8 +254,26 @@ export function Liberacao(props: LiberacaoProps) {
 						<p>{props.lead}</p>
 					</div>
 				</header>
-				<div className="dwhub-dialogo-corpo" data-respiro="18">
+				{/*
+				 * a observação do "Novo lead" pode ter 500 caracteres: com ela o corpo rola para o rodapé
+				 * caber. Sem dado do cadastro fica como no pen (ZcQjY): o overflow troca o antialiasing.
+				 */}
+				<div
+					className="dwhub-dialogo-corpo"
+					data-respiro="18"
+					data-rolavel={props.origem || props.observacao ? true : undefined}
+				>
 					<p className="dwhub-dialogo-explicacao">{props.explicacao}</p>
+					{props.origem || props.observacao ? (
+						<p className="dwhub-dialogo-explicacao" data-slot="dados-do-cadastro">
+							{[
+								props.origem ? `Origem: ${props.origem}` : null,
+								props.observacao ? `Observação: ${props.observacao}` : null,
+							]
+								.filter(Boolean)
+								.join(' · ')}
+						</p>
+					) : null}
 					<AreaDeTexto
 						rotulo="Motivo da liberação (obrigatório)"
 						icone={MessageSquareText}

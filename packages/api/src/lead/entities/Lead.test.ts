@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EstadoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { BaseError } from '@shared/types/BaseError'
 import { Lead } from './Lead'
 
@@ -34,6 +34,44 @@ describe('Lead', () => {
 			expect(lead.motivoLiberacao).toBeNull()
 			expect(lead.liberadoPor).toBeNull()
 			expect(lead.liberadoEm).toBeNull()
+		})
+	})
+
+	describe('origem e observação', () => {
+		it('nasce sem as duas quando não são informadas', () => {
+			const lead = novoLead()
+			expect(lead.origem).toBeNull()
+			expect(lead.observacao).toBeNull()
+		})
+
+		it('guarda a origem e a observação do cadastro, sem os espaços das pontas', () => {
+			const lead = Lead.create({
+				clienteId: CLIENTE_ID,
+				origem: OrigemDoLead.INSTAGRAM,
+				observacao: '  quer 2 quartos, liga depois das 18h  ',
+			})
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(lead.observacao).toBe('quer 2 quartos, liga depois das 18h')
+		})
+
+		it('observação em branco vira nula', () => {
+			expect(Lead.create({ clienteId: CLIENTE_ID, observacao: '   ' }).observacao).toBeNull()
+		})
+
+		it('as duas sobrevivem a restore e às transições', () => {
+			const lead = Lead.restore({
+				id: '5c0d7e1a-2b3f-4a6c-9d8e-7f1a2b3c4d5e',
+				clienteId: CLIENTE_ID,
+				estado: EstadoLead.NOVO,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				origem: OrigemDoLead.INDICACAO,
+				observacao: 'indicada pela irmã',
+			})
+			lead.liberar({ motivo: 'Crédito aprovado', usuarioId: CORRETOR_ID })
+			expect(lead.origem).toBe(OrigemDoLead.INDICACAO)
+			expect(lead.observacao).toBe('indicada pela irmã')
 		})
 	})
 

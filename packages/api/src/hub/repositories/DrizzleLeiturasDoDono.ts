@@ -73,8 +73,9 @@ export async function leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Pr
 		esperando_desde_em: string
 		estado: EstadoNaFila
 		vencendo: boolean
+		origem: string | null
 	}>(sql`
-		select l.id, l.cliente_id, c.nome as cliente, c.cpf, u.nome as corretor,
+		select l.id, l.cliente_id, c.nome as cliente, c.cpf, u.nome as corretor, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo
 		from lead l
 			join cliente c on c.id = l.cliente_id
@@ -149,6 +150,7 @@ export async function leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Pr
 			esperandoDesdeEm: new Date(l.esperando_desde_em),
 			estado: l.estado,
 			vencendoOPrazo: Boolean(l.vencendo),
+			origem: l.origem,
 		})),
 	}
 }

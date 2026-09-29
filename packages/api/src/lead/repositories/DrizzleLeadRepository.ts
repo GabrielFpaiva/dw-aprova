@@ -1,6 +1,6 @@
 import type { EscopoDeClientes } from '@cliente/objects'
 import { Lead } from '@lead/entities'
-import type { EstadoLead } from '@lead/enums'
+import type { EstadoLead, OrigemDoLead } from '@lead/enums'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
@@ -19,6 +19,8 @@ const toEntity = (row: Row): Lead =>
 		motivoLiberacao: row.motivoLiberacao,
 		liberadoPor: row.liberadoPor,
 		liberadoEm: row.liberadoEm,
+		origem: row.origem as OrigemDoLead | null,
+		observacao: row.observacao,
 	})
 
 @injectable()
@@ -131,9 +133,16 @@ export class DrizzleLeadRepository extends LeadRepository {
 			updatedAt: new Date(),
 		}
 
+		/** Origem e observação nascem no cadastro e não mudam: entram só no insert, não no `set`. */
 		await conn
 			.insert(leadTable)
-			.values({ id: entity.id.value, clienteId: entity.clienteId.value, ...valores })
+			.values({
+				id: entity.id.value,
+				clienteId: entity.clienteId.value,
+				origem: entity.origem,
+				observacao: entity.observacao,
+				...valores,
+			})
 			.onConflictDoUpdate({ target: leadTable.id, set: valores })
 	}
 
@@ -153,6 +162,8 @@ export class DrizzleLeadRepository extends LeadRepository {
 				motivoLiberacao: entity.motivoLiberacao,
 				liberadoPor: entity.liberadoPor?.value ?? null,
 				liberadoEm: entity.liberadoEm,
+				origem: entity.origem,
+				observacao: entity.observacao,
 			})
 			.onConflictDoNothing({ target: leadTable.clienteId })
 			.returning()

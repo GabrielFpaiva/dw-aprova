@@ -1,4 +1,4 @@
-import { EstadoLead } from '@lead/enums'
+import { EstadoLead, type OrigemDoLead } from '@lead/enums'
 import type { DomainErrors } from '@lead/errors'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
@@ -37,6 +37,14 @@ export interface LeadProps {
 	motivoLiberacao: string | null
 	liberadoPor: string | null
 	liberadoEm: Date | null
+	origem?: OrigemDoLead | null
+	observacao?: string | null
+}
+
+/** O texto livre do cadastro: em branco não é observação. */
+const observacaoLimpa = (texto: string | null | undefined): string | null => {
+	const limpo = texto?.trim() ?? ''
+	return limpo.length > 0 ? limpo : null
 }
 
 export class Lead extends AggregateRoot {
@@ -47,12 +55,35 @@ export class Lead extends AggregateRoot {
 		private motivo: string | null,
 		private autor: Id | null,
 		private quando: Date | null,
+		/**
+		 * De onde veio e o que o corretor anotou no "Novo lead" (decisão do Gabriel, 30/09). Nascem
+		 * no cadastro e não mudam: nenhuma transição mexe nelas.
+		 */
+		readonly origem: OrigemDoLead | null = null,
+		readonly observacao: string | null = null,
 	) {
 		super(id)
 	}
 
-	static create({ clienteId }: { clienteId: string }): Lead {
-		return new Lead(new Id(), new Id(clienteId), EstadoLead.NOVO, null, null, null)
+	static create({
+		clienteId,
+		origem,
+		observacao,
+	}: {
+		clienteId: string
+		origem?: OrigemDoLead | null
+		observacao?: string | null
+	}): Lead {
+		return new Lead(
+			new Id(),
+			new Id(clienteId),
+			EstadoLead.NOVO,
+			null,
+			null,
+			null,
+			origem ?? null,
+			observacaoLimpa(observacao),
+		)
 	}
 
 	static restore(props: LeadProps): Lead {
@@ -63,6 +94,8 @@ export class Lead extends AggregateRoot {
 			props.motivoLiberacao,
 			props.liberadoPor ? new Id(props.liberadoPor) : null,
 			props.liberadoEm,
+			props.origem ?? null,
+			observacaoLimpa(props.observacao),
 		)
 	}
 

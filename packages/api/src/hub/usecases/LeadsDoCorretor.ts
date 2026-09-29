@@ -28,6 +28,8 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			motivoDoBloqueio: z.string().nullable(),
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR),
+			origem: z.string().nullable(),
+			observacao: z.string().nullable(),
 			podeLiberar: z.boolean(),
 			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
 			creditoPendente: z.boolean(),

@@ -93,6 +93,19 @@ describe('hub · A02 leads do Dono', () => {
 		expect(leads[0]?.esperandoDesdeEm).toEqual(diasAtras(3, AGORA))
 	})
 
+	/** O Dono vê de onde o lead veio, como o corretor na B02 (decisão do Gabriel, 30/09). */
+	it('traz a origem do "Novo lead", e o lead sem origem vem com null', async () => {
+		await lead('Com origem', 'NOVO', 2, { extra: { origem: 'INSTAGRAM' } })
+		await lead('Sem origem', 'NOVO', 1)
+
+		const { leads } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.origem])).toEqual([
+			['Com origem', 'INSTAGRAM'],
+			['Sem origem', null],
+		])
+	})
+
 	it('o encerrado e quem já tem negociação viva não estão na fila', async () => {
 		await lead('Encerrado', 'SEM_POSSIBILIDADE', 5)
 		const comprando = await lead('Já comprando', 'CONTATO_PENDENTE', 5)

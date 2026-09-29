@@ -8,6 +8,7 @@ import {
 	avisoDaNovaTentativa,
 	CONSULTA_AINDA_PENDENTE,
 	mensagemDaNovaTentativa,
+	rotuloDaOrigem,
 } from '@/lib/hub/cadastroDeLead'
 import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -38,6 +39,9 @@ interface LeadsLidos {
 		proximoContato: EstadoDoLead | null
 		/** A análise de crédito do cadastro sem resposta (task 18). */
 		creditoPendente: boolean
+		/** O que o "Novo lead" guardou (`OrigemDoLead` e o texto livre); o lead do app não tem. */
+		origem: string | null
+		observacao: string | null
 	}[]
 }
 
@@ -103,6 +107,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				podeLiberar: l.podeLiberar,
 				contato: rotuloDoContato(l.estado, l.proximoContato),
 				creditoPendente: l.creditoPendente,
+				origem: rotuloDaOrigem(l.origem),
 			})) ?? []
 
 	if (!dados)
@@ -192,6 +197,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 							'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
 						motivo,
 						registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
+						origem: rotuloDaOrigem(escolhido.origem),
+						observacao: escolhido.observacao,
 						liberando: enviando,
 						erro,
 						aoEscrever: setMotivo,

@@ -1,7 +1,14 @@
-import { IdCard, Mail, Phone, User, UserPlus } from 'lucide-react'
-import type { CampoDeTextoDoLead, CampoDoLead, ValoresDoLead } from '@/lib/hub/cadastroDeLead'
+import { IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
+import {
+	type CampoDeTextoDoLead,
+	type CampoDoLead,
+	ORIGENS_DO_LEAD,
+	type ValoresDoLead,
+} from '@/lib/hub/cadastroDeLead'
+import { AreaDeTexto } from '../AreaDeTexto'
 import { Campo } from '../Campo'
 import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
+import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Dialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
 
@@ -54,6 +61,7 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 					: 'A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato'
 			}
 			erro={props.erro}
+			rolavel
 			bloqueado={enviando || props.indo}
 			aoCancelar={props.aoCancelar}
 			primario={{
@@ -89,6 +97,25 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				inputMode="email"
 				placeholder="nome@exemplo.com"
 				{...campo('email')}
+			/>
+			{/* De onde veio e o que o corretor anotou: opcionais (decisão do Gabriel, 30/09). */}
+			<CampoDeEscolha
+				rotulo="Origem (opcional)"
+				icone={Megaphone}
+				vazio="De onde a pessoa veio"
+				opcoes={[...ORIGENS_DO_LEAD]}
+				value={valores.origem}
+				disabled={enviando}
+				onChange={e => props.aoMudar?.('origem', e.target.value)}
+			/>
+			<AreaDeTexto
+				rotulo="Observação (opcional)"
+				altura={72}
+				placeholder="O que a pessoa procura, melhor horário para ligar…"
+				value={valores.observacao}
+				readOnly={enviando}
+				erro={erros.observacao}
+				onChange={e => props.aoMudar?.('observacao', e.target.value)}
 			/>
 			{/* Com o bureau, o cadastro consulta o crédito sozinho: a autorização vem antes (decisão de 30/09). */}
 			<CampoDeConfirmacao

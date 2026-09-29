@@ -33,4 +33,18 @@ describe('hub · A02 leads do Dono', () => {
 			/href="\/dwhub\/leads"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dwhub\/leads"/,
 		)
 	})
+
+	/** A origem do "Novo lead" junto do nome, como na B02; o lead sem origem fica como no pen. */
+	it('a origem aparece junto do nome, e sem ela a linha fica como no pen', () => {
+		expect(html).not.toContain('data-slot="origem-do-lead"')
+		const primeiro = props.leads[0]!
+		const comOrigem = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[{ ...primeiro, origem: 'Instagram' }, ...props.leads.slice(1)]}
+			/>,
+		)
+		expect(comOrigem).toContain('data-slot="origem-do-lead"')
+		expect(comOrigem).toContain('Instagram')
+	})
 })

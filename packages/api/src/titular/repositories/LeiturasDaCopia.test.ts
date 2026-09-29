@@ -36,7 +36,7 @@ import {
  * Um titular com algo em todas as seções. Os textos carregam a marca do titular para o teste do
  * vazamento: nada com a marca do outro pode aparecer na cópia deste.
  */
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { DrizzleLeiturasDaCopia } from './DrizzleLeiturasDaCopia'
 
 async function titularCompleto(marca: string) {
@@ -48,6 +48,10 @@ async function titularCompleto(marca: string) {
 		corretorId: CORRETOR_ID,
 	})
 	await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
+	// o que o "Novo lead" guarda (task 18) também é dado do titular
+	await db.execute(
+		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`} where cliente_id = ${cliente.id}`,
+	)
 	const unidade = await criarUnidade((await criarEmpreendimento({ nome: `Residencial ${marca}` })).id)
 	const interesse = await criarInteresse({
 		clienteId: cliente.id,
@@ -182,6 +186,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			endereco: 'Rua ana, 1',
 		})
 		expect(dados?.lead).toHaveLength(1)
+		expect(dados?.lead[0]).toMatchObject({ origem: 'INDICACAO', observacao: 'indicada por ana' })
 		expect(dados?.interesses[0]?.observacao).toBe('interesse de ana')
 		expect(dados?.visitas[0]?.local).toBe('stand ana')
 		expect(dados?.negociacoes[0]).toMatchObject({

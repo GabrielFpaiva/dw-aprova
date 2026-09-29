@@ -40,7 +40,7 @@ O PDF tem uma seção por assunto, na ordem em que o titular viveu o processo. C
 |---|---|---|
 | Cadastro | `cliente` | nome, **CPF inteiro** (é dele), e-mail, telefone, endereço, origem, desde quando |
 | Jornada no app | `jornada` | estado, tipo de renda, documentos enviados |
-| Acompanhamento comercial | `lead` | estado, datas, motivo da liberação |
+| Acompanhamento comercial | `lead` | estado, datas, motivo da liberação, origem e observação do "Novo lead" (task 18) |
 | Interesses | `interesse` + unidade | imóvel (empreendimento · bloco · número), estado, datas, observação |
 | Visitas | `visita` + `visita_historico` | data, local, desfecho, remarcações |
 | Negociações | `negociacao` | imóvel, etapa, datas, corretor e correspondente (nome) |

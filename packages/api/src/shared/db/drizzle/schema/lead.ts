@@ -32,6 +32,13 @@ export const lead = pgTable(
 		motivoLiberacao: text('motivo_liberacao'),
 		liberadoPor: uuid('liberado_por').references(() => usuario.id),
 		liberadoEm: timestamp('liberado_em', { withTimezone: true }),
+		/**
+		 * De onde o lead veio e o que o corretor anotou no "Novo lead" do Hub (decisão do Gabriel,
+		 * 30/09). Opcionais: o lead que o app abre e o antigo não têm. A lista da origem é o enum
+		 * `OrigemDoLead`, repetida no CHECK pelo mesmo motivo do CHECK do rastro.
+		 */
+		origem: varchar('origem', { length: 16 }),
+		observacao: varchar('observacao', { length: 500 }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
@@ -40,6 +47,10 @@ export const lead = pgTable(
 		check(
 			'lead_recuperado_exige_rastro',
 			sql`${table.estado} <> 'RECUPERADO' or (${table.motivoLiberacao} is not null and ${table.liberadoPor} is not null and ${table.liberadoEm} is not null)`,
+		),
+		check(
+			'lead_origem_valida',
+			sql`${table.origem} is null or ${table.origem} in ('INDICACAO', 'PLANTAO_LOJA', 'INSTAGRAM', 'FACEBOOK', 'WHATSAPP', 'SITE', 'OUTRO')`,
 		),
 	],
 ).enableRLS()

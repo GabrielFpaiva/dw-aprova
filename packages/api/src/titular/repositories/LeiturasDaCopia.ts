@@ -23,7 +23,15 @@ export interface DadosDoTitular {
 		rendaValorCentavos: number | null
 	}
 	jornada: { estado: string; documentosEnviados: number; desde: Date }[]
-	lead: { estado: string; motivoLiberacao: string | null; liberadoEm: Date | null; desde: Date }[]
+	lead: {
+		estado: string
+		motivoLiberacao: string | null
+		liberadoEm: Date | null
+		desde: Date
+		/** O que o "Novo lead" do Hub guardou (task 18): `OrigemDoLead` e o texto livre do corretor. */
+		origem: string | null
+		observacao: string | null
+	}[]
 	interesses: {
 		imovel: string
 		estado: string

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ErroDaApi } from './api'
 import {
 	avisoDaNovaTentativa,
@@ -7,6 +9,8 @@ import {
 	cpfRepetidoNoLead,
 	mensagemDaNovaTentativa,
 	mensagemDoCadastroDeLead,
+	ORIGENS_DO_LEAD,
+	rotuloDaOrigem,
 	validarLead,
 } from './cadastroDeLead'
 
@@ -16,6 +20,8 @@ const valido = {
 	telefone: '(83) 9 9876-5432',
 	email: '',
 	consentimento: true,
+	origem: '',
+	observacao: '',
 }
 
 describe('novo lead · validação (a mesma régua do POST /leads/cadastro)', () => {
@@ -201,6 +207,40 @@ describe('novo lead · autorização e análise de crédito', () => {
 		)
 		expect(mensagemDaNovaTentativa(new Error('rede'))).toBe(
 			'Não foi possível tentar a consulta agora. Tente de novo.',
+		)
+	})
+})
+
+describe('novo lead · origem e observação (opcionais)', () => {
+	it('a lista de origens é a do enum da API, com rótulo em português', () => {
+		// lê o enum da API: se ela ganhar uma origem, o site não diverge em silêncio
+		const fonte = readFileSync(join(import.meta.dir, '../../../api/src/lead/enums/OrigemDoLead.ts'), 'utf-8')
+		const daApi = [...fonte.matchAll(/^\s*([A-Z_]+) = '([A-Z_]+)',?$/gm)].map(m => m[2])
+		expect(daApi.length).toBeGreaterThan(0)
+		expect(ORIGENS_DO_LEAD.map(o => o.valor as string)).toEqual(daApi as string[])
+		expect(rotuloDaOrigem('PLANTAO_LOJA')).toBe('Plantão/loja')
+		expect(rotuloDaOrigem(null)).toBeNull()
+	})
+
+	it('sem origem nem observação, nada vai no corpo', () => {
+		const corpo = corpoDoLead({ ...valido, observacao: '   ' })
+		expect(corpo).not.toHaveProperty('origem')
+		expect(corpo).not.toHaveProperty('observacao')
+	})
+
+	it('com as duas, vão no corpo, a observação sem espaço nas pontas', () => {
+		expect(
+			corpoDoLead({ ...valido, origem: 'INDICACAO', observacao: ' liga depois das 18h ' }),
+		).toMatchObject({
+			origem: 'INDICACAO',
+			observacao: 'liga depois das 18h',
+		})
+	})
+
+	it('observação acima de 500 caracteres é recusada no campo, como a API recusaria', () => {
+		expect(validarLead({ ...valido, observacao: 'x'.repeat(500) }).observacao).toBeUndefined()
+		expect(validarLead({ ...valido, observacao: 'x'.repeat(501) }).observacao).toBe(
+			'Use até 500 caracteres na observação.',
 		)
 	})
 })

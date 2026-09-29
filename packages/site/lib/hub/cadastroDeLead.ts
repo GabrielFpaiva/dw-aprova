@@ -23,11 +23,35 @@ export interface ValoresDoLead {
 	email: string
 	/** "O cliente autorizou a consulta de crédito." */
 	consentimento: boolean
+	/** Um dos `ORIGENS_DO_LEAD`, ou `''` enquanto ninguém escolheu (opcional). */
+	origem: string
+	/** O texto livre do corretor, até 500 caracteres (opcional). */
+	observacao: string
 }
 
 export type CampoDoLead = keyof ValoresDoLead
 /** Os campos digitados; a autorização é a caixa. */
 export type CampoDeTextoDoLead = Exclude<CampoDoLead, 'consentimento'>
+
+/** De onde o lead veio: o enum `OrigemDoLead` da API, na mesma ordem, com o rótulo da tela. */
+export const ORIGENS_DO_LEAD = [
+	{ valor: 'INDICACAO', rotulo: 'Indicação' },
+	{ valor: 'PLANTAO_LOJA', rotulo: 'Plantão/loja' },
+	{ valor: 'INSTAGRAM', rotulo: 'Instagram' },
+	{ valor: 'FACEBOOK', rotulo: 'Facebook' },
+	{ valor: 'WHATSAPP', rotulo: 'WhatsApp' },
+	{ valor: 'SITE', rotulo: 'Site' },
+	{ valor: 'OUTRO', rotulo: 'Outro' },
+] as const
+
+/** O rótulo da origem gravada; o lead do app, ou o antigo, não tem. */
+export function rotuloDaOrigem(origem: string | null): string | null {
+	if (!origem) return null
+	return ORIGENS_DO_LEAD.find(o => o.valor === origem)?.rotulo ?? origem
+}
+
+/** O `max(500)` do schema da API. */
+export const OBSERVACAO_MAXIMA = 500
 
 /** O que a análise automática deu (`credito` do `POST /leads/cadastro`); `null` é o bureau desligado. */
 export type CreditoDoLead = 'LIBERADO' | 'BLOQUEADO' | 'PENDENTE' | null
@@ -40,6 +64,11 @@ export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, strin
 		telefone: erroDoTelefone(v.telefone)?.mensagem,
 		email: v.email.trim() ? erroDoEmail(v.email)?.mensagem : undefined,
 		consentimento: v.consentimento ? undefined : 'Confirme que o cliente autorizou a consulta de crédito.',
+		origem: undefined,
+		observacao:
+			v.observacao.trim().length > OBSERVACAO_MAXIMA
+				? `Use até ${OBSERVACAO_MAXIMA} caracteres na observação.`
+				: undefined,
 	}
 	const erros: Partial<Record<CampoDoLead, string>> = {}
 	for (const campo of Object.keys(porCampo) as CampoDoLead[]) {
@@ -49,15 +78,21 @@ export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, strin
 	return erros
 }
 
-/** O corpo do `POST /leads/cadastro`, sem máscara. O e-mail em branco fica de fora: a API o recusaria. */
+/**
+ * O corpo do `POST /leads/cadastro`, sem máscara. O e-mail, a origem e a observação em branco ficam de
+ * fora: são opcionais, e a API recusaria a string vazia no e-mail e na origem.
+ */
 export function corpoDoLead(v: ValoresDoLead) {
 	const email = v.email.trim()
+	const observacao = v.observacao.trim()
 	return {
 		nome: v.nome.trim(),
 		cpf: somenteDigitos(v.cpf),
 		telefone: somenteDigitos(v.telefone),
 		...(email ? { email } : {}),
 		consentimento: true as const,
+		...(v.origem ? { origem: v.origem } : {}),
+		...(observacao ? { observacao } : {}),
 	}
 }
 

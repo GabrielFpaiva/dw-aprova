@@ -108,6 +108,8 @@ const LEAD = {
 	telefone: '(83) 9 9876-5432',
 	email: '',
 	consentimento: true,
+	origem: '',
+	observacao: '',
 }
 
 /**
@@ -145,6 +147,8 @@ export const NovoLeadInvalido = {
 					telefone: '9876-5432',
 					email: 'marcos@gmail',
 					consentimento: false,
+					origem: '',
+					observacao: '',
 				}}
 				erros={{
 					nome: 'Informe o nome completo.',

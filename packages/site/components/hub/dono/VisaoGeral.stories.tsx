@@ -158,6 +158,8 @@ export const NovoLead: StoryObj<typeof VisaoGeralDono> = {
 					telefone: '(83) 9 9876-5432',
 					email: '',
 					consentimento: true,
+					origem: '',
+					observacao: '',
 				}}
 				erros={{}}
 			/>
