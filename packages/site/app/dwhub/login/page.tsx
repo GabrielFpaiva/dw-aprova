@@ -3,8 +3,9 @@
 import { Button, InputGroup } from '@heroui/react'
 import { AlertCircle, Lock, LogIn, Mail } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { type AuthErrors, entrar } from '@/lib/auth'
+import { avisoDoLogin } from '@/lib/auth/sair'
 import { AuthLayout } from '../components/AuthLayout'
 import './login.css'
 
@@ -40,6 +41,13 @@ export default function LoginPage() {
 	const [carregando, setCarregando] = useState(false)
 	const [erro, setErro] = useState<string | null>(null)
 	const [emailInvalido, setEmailInvalido] = useState(false)
+
+	// Chegou aqui porque a API encerrou a sessão (401 no Hub): diz por quê. Lido depois da montagem
+	// para o HTML do servidor, que não tem a query, bater com o primeiro render.
+	useEffect(() => {
+		const aviso = avisoDoLogin(window.location.search)
+		if (aviso) setErro(aviso)
+	}, [])
 
 	async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
 		evento.preventDefault()

@@ -65,9 +65,31 @@ test('a sessão que cai numa leitura leva ao login, em vez do "Tentar de novo"',
 
 	// o login é também onde a pessoa começa: é o `signOut` que prova que ela passou pelo Hub e saiu
 	await expect.poll(() => logout.total).toBe(1)
-	await expect(page).toHaveURL(/\/dwhub\/login$/)
+	await expect(page).toHaveURL(/\/dwhub\/login\?sessao=encerrada$/)
 	await expect(page.getByLabel('E-mail')).toBeVisible()
+	await expect(page.getByText('A sua sessão terminou. Entre de novo.')).toBeVisible()
 	expect(await temSessaoGravada(page)).toBe(false)
+})
+
+/**
+ * A conta desativada: o token ainda vale no Auth, mas a API responde 401 a tudo, a começar pelo
+ * perfil. A pessoa vai ao login uma vez só, e o login diz por quê — sem o aviso, ela entrava, caía e
+ * voltava em silêncio.
+ */
+test('a conta desativada vai ao login uma vez, com o aviso', async ({ page }) => {
+	const logout = contarLogout(page)
+	let chamadas401 = 0
+	await page.route(new RegExp(`^${API}/`), route => {
+		chamadas401++
+		return json(route, { error: 'NAO_AUTENTICADO' }, 401)
+	})
+
+	await entrar(page)
+
+	await expect(page).toHaveURL(/\/dwhub\/login\?sessao=encerrada$/)
+	await expect(page.getByText('o seu acesso pode ter sido desativado')).toBeVisible()
+	expect(chamadas401).toBeGreaterThan(0)
+	expect(logout.total).toBe(1)
 })
 
 test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async ({ page }) => {
@@ -92,7 +114,7 @@ test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async
 	await page.getByRole('navigation').getByRole('link', { name: 'Clientes' }).click()
 
 	await expect.poll(() => logout.total).toBe(1)
-	await expect(page).toHaveURL(/\/dwhub\/login$/)
+	await expect(page).toHaveURL(/\/dwhub\/login\?sessao=encerrada$/)
 })
 
 test('403 numa leitura diz que falta permissão, sem "Tentar de novo"', async ({ page }) => {

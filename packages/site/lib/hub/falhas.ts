@@ -1,4 +1,4 @@
-import { ErroDaApi } from './api'
+import { aAcaoPodeTerAcontecido, ErroDaApi } from './api'
 
 /**
  * Por que uma chamada à API falhou, do ponto de vista de quem está na tela (anexo B, item 44).
@@ -30,13 +30,18 @@ export function textoDaFalhaDeLeitura(motivo: MotivoDaFalha): { texto: string; t
 }
 
 /**
- * O texto do erro de uma ação (`useAcao`). O 401 e o 403 valem para qualquer tela e vêm antes do mapa
- * dela: nenhum mapa conhece `NAO_AUTORIZADO`, e ele caía no "Tente de novo", que não resolve.
+ * O texto do erro de uma ação (`useAcao`). O 401, o 403 e a falha depois do commit valem para qualquer
+ * tela e vêm antes do mapa dela: nenhum mapa conhece `NAO_AUTORIZADO` nem `SAIDA_INVALIDA`, e eles
+ * caíam no "Tente de novo", que não resolve — e, no segundo, duplica a ação.
  */
 export function mensagemDaAcao(erro: unknown, mensagem: (erro: unknown) => string): string {
 	const motivo = motivoDaFalha(erro)
 	if (motivo === 'sessao') return TEXTO_DA_LEITURA.sessao
 	if (motivo === 'sem-permissao') return 'Você não tem permissão para fazer isso.'
+	// falhou depois do commit: "Tente de novo" duplicaria a ação
+	if (aAcaoPodeTerAcontecido(erro)) {
+		return 'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.'
+	}
 	return mensagem(erro)
 }
 

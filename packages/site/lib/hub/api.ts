@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
-import { sair } from '../auth/sair'
+import { LOGIN_COM_SESSAO_ENCERRADA, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 
 /**
@@ -64,6 +64,17 @@ export function detalhesDoErro(corpo: unknown): Readonly<Record<string, unknown>
 }
 
 /**
+ * Os códigos do que falhou depois de o usecase terminar — numa escrita, depois do commit
+ * (`ERROS_DEPOIS_DA_ACAO`, no `Router` da API). A tela não pode mandar repetir: a ação pode estar
+ * gravada.
+ */
+const DEPOIS_DA_ACAO = new Set(['SAIDA_INVALIDA', 'AUDITORIA_NAO_REGISTRADA'])
+
+export function aAcaoPodeTerAcontecido(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo !== null && DEPOIS_DA_ACAO.has(erro.codigo)
+}
+
+/**
  * A resposta que diz que a sessão não vale mais. A API só responde 401 com `NAO_AUTENTICADO` (token
  * vencido, revogado ou de conta desativada); 403 é papel sem permissão, e a sessão continua.
  */
@@ -82,7 +93,7 @@ let saindoPorSessaoPerdida = false
 function sairPorSessaoPerdida(): void {
 	if (saindoPorSessaoPerdida) return
 	saindoPorSessaoPerdida = true
-	void sair()
+	void sair(LOGIN_COM_SESSAO_ENCERRADA)
 }
 
 async function tokenDaSessao(): Promise<string> {
@@ -129,7 +140,12 @@ export async function chamarApi<T>(
 	})
 	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	const corpo = lerCorpo(await resposta.text(), resposta.ok)
-	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+	if (!resposta.ok) {
+		const erro = new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+		// a escrita pode estar gravada: as telas releem, para a pessoa conferir antes de repetir
+		if (invalidaOCache(init.metodo) && aAcaoPodeTerAcontecido(erro)) void mutate(releAposEscrita)
+		throw erro
+	}
 	if (invalidaOCache(init.metodo)) void mutate(releAposEscrita)
 	return corpo as T
 }
