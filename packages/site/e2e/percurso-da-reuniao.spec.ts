@@ -1,0 +1,392 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { type BrowserContext, type Dialog, expect, type Page, test } from '@playwright/test'
+
+/**
+ * O percurso da reunião de 29/09, de ponta a ponta (spec
+ * `docs/superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`, seção 1): um
+ * corretor e um correspondente levam um cliente do cadastro à entrega do imóvel, pelas telas, contra
+ * a **API local de verdade** — nenhum `page.route` para a API.
+ *
+ * Como rodar e o que é simulado: `e2e/README-percurso.md`. Em uma linha, de dentro de `packages/site`:
+ *   PERCURSO_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/<banco local>' \
+ *     flock /tmp/claude-0/e2e.lock env NODE_USE_ENV_PROXY=1 bun x playwright test -c playwright.percurso.config.ts
+ *
+ * Um teste por passo da tabela, em série: se um passo quebra, os seguintes não rodam, porque cada
+ * um parte do estado que o anterior deixou. O corretor e o correspondente têm cada um o seu
+ * navegador (contexto), abertos uma vez e usados até o fim, como duas pessoas na mesma reunião.
+ *
+ * Passos 11 e 15 ainda não estão na `main`: ficam em `test.fixme` com o agente dono (A2, A3). O 11
+ * tem uma ponte logo depois — o envio pelos dois `window.prompt` de hoje — para o percurso seguir
+ * até o 14; ela sai quando o A2 mesclar e o `fixme` do 11 cair.
+ */
+
+/** As contas de `packages/api/scripts/percurso/contas.ts`, que a semente grava. */
+const SENHA = 'Percurso#2026'
+const CORRETOR = { email: 'corretor.percurso@dwaprova.dev', nome: 'Marcos Corretor' }
+const CORRESPONDENTE = { email: 'correspondente.percurso@dwaprova.dev', nome: 'Rita Correspondente' }
+const EMPREENDIMENTO = 'Residencial Percurso'
+const UNIDADE = 'A · 101'
+const PROTOCOLO = 'PROTO-2026-0001'
+
+const CLIENTE = {
+	nome: 'Ana Paula Percurso',
+	cpf: '52998224725',
+	telefone: '83999994821',
+	email: 'ana.percurso@example.com',
+}
+
+const pdf = (arquivo: string) => ({
+	name: arquivo,
+	mimeType: 'application/pdf',
+	buffer: readFileSync(join(__dirname, 'fixtures', arquivo)),
+})
+
+/** A primeira leva de quem declara renda formal: o que a sinalização do passo 6 exige. */
+const PRIMEIRA_LEVA = ['RG e CPF', 'Comprovante de residência', 'Contracheque', 'Contracheque'] as const
+
+async function entrar(page: Page, email: string): Promise<void> {
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill(email)
+	await page.getByLabel('Senha').fill(SENHA)
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+}
+
+test.describe.configure({ mode: 'serial' })
+
+test.describe('Percurso da reunião · corretor e correspondente', () => {
+	let corretor: Page
+	let correspondente: Page
+	const contextos: BrowserContext[] = []
+	/** Preenchidos no caminho: as telas seguintes abrem pelas próprias URLs quando é o outro papel. */
+	let clienteUrl = ''
+	let negociacaoUrl = ''
+	let processoUrl = ''
+
+	/** Um navegador por pessoa: a sessão do Supabase fica no `localStorage` de cada contexto. */
+	test.beforeAll(async ({ browser }) => {
+		for (const contexto of [await browser.newContext(), await browser.newContext()]) contextos.push(contexto)
+		const [doCorretor, doCorrespondente] = contextos as [BrowserContext, BrowserContext]
+		corretor = await doCorretor.newPage()
+		correspondente = await doCorrespondente.newPage()
+	})
+
+	test.afterAll(async () => {
+		for (const contexto of contextos) await contexto.close()
+	})
+
+	test('1 · corretor entra no Hub e vê a visão geral (Login → B01)', async () => {
+		await entrar(corretor, CORRETOR.email)
+		await expect(corretor.getByRole('heading', { level: 1, name: /Marcos/ })).toBeVisible()
+		await expect(corretor.getByRole('region', { name: 'SEUS CLIENTES' })).toBeVisible()
+	})
+
+	test('2 · cadastra o cliente (B14)', async () => {
+		await corretor.getByRole('link', { name: 'Clientes' }).click()
+		await corretor.getByRole('button', { name: 'Novo cliente' }).click()
+		await expect(corretor.getByRole('heading', { level: 1, name: 'Novo cliente' })).toBeVisible()
+
+		await corretor.getByRole('textbox', { name: 'Nome completo' }).fill(CLIENTE.nome)
+		await corretor.getByRole('textbox', { name: 'CPF', exact: true }).fill(CLIENTE.cpf)
+		await corretor.getByRole('textbox', { name: 'Telefone' }).fill(CLIENTE.telefone)
+		await corretor.getByRole('textbox', { name: 'E-mail' }).fill(CLIENTE.email)
+		await corretor.getByText('Confirmo que a pessoa autorizou a consulta do CPF').click()
+		await corretor.getByRole('button', { name: 'Criar cliente' }).click()
+
+		await expect(corretor.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
+		await expect(corretor).toHaveURL(/\/dwhub\/clientes\/[0-9a-f-]{36}$/)
+		clienteUrl = corretor.url()
+	})
+
+	test('3 · registra interesse numa unidade (B16 → B10)', async () => {
+		await corretor
+			.getByRole('region', { name: 'Unidade de interesse' })
+			.getByRole('button', { name: 'Registrar interesse' })
+			.click()
+		await expect(corretor.getByRole('heading', { level: 1, name: 'Imóveis' })).toBeVisible()
+		await corretor
+			.getByRole('article')
+			.filter({ hasText: UNIDADE })
+			.getByRole('button', { name: 'Registrar interesse' })
+			.click()
+
+		await expect(corretor).toHaveURL(clienteUrl)
+		const unidade = corretor.getByRole('region', { name: 'Unidade de interesse' })
+		await expect(unidade).toContainText(EMPREENDIMENTO)
+		await expect(unidade).toContainText(UNIDADE)
+		await expect(corretor.getByRole('tab', { name: 'Interesses 1' })).toBeVisible()
+	})
+
+	test('4 · abre a negociação na unidade (B07 → B08)', async () => {
+		await corretor
+			.getByRole('region', { name: 'Próximo passo' })
+			.getByRole('button', { name: 'Abrir negociação' })
+			.click()
+		await expect(corretor.getByRole('heading', { level: 1, name: 'Imóveis' })).toBeVisible()
+		await corretor
+			.getByRole('article')
+			.filter({ hasText: UNIDADE })
+			.getByRole('button', { name: 'Abrir negociação' })
+			.click()
+
+		await expect(corretor).toHaveURL(/\/dwhub\/negociacoes\/[0-9a-f-]{36}$/)
+		negociacaoUrl = corretor.url()
+		await expect(corretor.getByRole('banner')).toContainText('Negociação iniciada')
+		await expect(corretor.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${UNIDADE}`)
+	})
+
+	test('5 · declara a renda e anexa a primeira leva no modal (B16 → Documentos)', async () => {
+		await corretor.goto(clienteUrl)
+		await corretor.getByRole('tab', { name: /^Documentos/ }).click()
+
+		const renda = corretor.getByRole('region', { name: 'Renda do cliente' })
+		await renda.getByRole('button', { name: 'Declarar renda' }).click()
+		const dialogo = corretor.getByRole('dialog', { name: 'Declarar renda' })
+		await dialogo.getByLabel('Tipo de renda').selectOption('Formal')
+		await dialogo.getByLabel('Renda mensal (opcional)').fill('350000')
+		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
+		await expect(renda).toContainText('Formal · R$ 3.500 por mês')
+
+		for (const [i, tipo] of PRIMEIRA_LEVA.entries()) {
+			// a primeira linha do tipo que ainda pede anexo: o segundo contracheque cai na segunda linha
+			const linha = corretor
+				.locator('.dwhub-linha-documento', { hasText: tipo })
+				.filter({ has: corretor.getByRole('button', { name: 'Anexar' }) })
+				.first()
+			await linha.getByRole('button', { name: 'Anexar' }).click()
+			const modal = corretor.getByRole('dialog', { name: 'Anexar novo documento' })
+			await modal
+				.locator('input[type="file"]')
+				.setInputFiles({ ...pdf('documento.pdf'), name: `documento-${i + 1}.pdf` })
+			await modal.getByRole('button', { name: 'Anexar ao processo' }).click()
+			await expect(modal).toHaveCount(0)
+			await expect(corretor.getByRole('status').last()).toContainText(`${tipo} anexado.`)
+		}
+
+		await expect(corretor.getByRole('tab', { name: 'Documentos 4' })).toBeVisible()
+		await expect(corretor.locator('.dwhub-linha-documento', { hasText: 'Em revisão' })).toHaveCount(4)
+	})
+
+	test('6 · sinaliza "documentação anexada" e o processo nasce com o correspondente (B16)', async () => {
+		await corretor.getByRole('tab', { name: 'Resumo' }).click()
+		const proximo = corretor.getByRole('region', { name: 'Próximo passo' })
+		await expect(proximo).toContainText('Enviar ao correspondente')
+		await proximo.getByRole('button', { name: 'Documentação anexada' }).click()
+
+		await expect(proximo).toContainText(`${CORRESPONDENTE.nome} está cuidando do financiamento.`)
+		await expect(corretor.getByRole('banner')).toContainText('Financiamento em andamento')
+	})
+	test('7 · correspondente vê o processo na fila e abre (C01 → C02)', async () => {
+		await entrar(correspondente, CORRESPONDENTE.email)
+		await expect(correspondente.getByRole('heading', { level: 1, name: /Rita/ })).toBeVisible()
+		const fila = correspondente.getByRole('region', { name: 'Sua fila' })
+		await expect(fila.getByRole('row', { name: new RegExp(CLIENTE.nome) })).toContainText(
+			`${EMPREENDIMENTO} · ${UNIDADE}`,
+		)
+
+		// a linha da fila não abre o processo (só a ação "Cadastrar simulação"): entra pela lista C02
+		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
+		await correspondente.getByRole('link', { name: CLIENTE.nome }).click()
+		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
+		await expect(correspondente.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
+		await expect(correspondente.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${UNIDADE}`)
+		processoUrl = correspondente.url()
+	})
+
+	test('8 · abre cada documento no visualizador e aprova (C03)', async () => {
+		for (const tipo of ['RG e CPF', 'Comprovante de residência', 'Contracheque']) {
+			await correspondente.getByRole('tab', { name: /^Documentos/ }).click()
+			const lista = correspondente.getByRole('region', { name: 'Documentos' })
+			await lista.getByRole('link', { name: tipo }).click()
+
+			await expect(correspondente.getByRole('heading', { level: 1, name: tipo })).toBeVisible()
+			// o visualizador baixa o arquivo pela API (que lê do storage) e mostra num blob
+			await expect(
+				correspondente.getByRole('region', { name: 'Visualizador' }).locator('iframe'),
+			).toHaveAttribute('src', /^blob:/)
+			await correspondente
+				.getByRole('region', { name: 'Decisão' })
+				.getByRole('button', { name: 'Aprovar documento' })
+				.click()
+
+			await expect(correspondente).toHaveURL(/aba=DOCUMENTOS/)
+			await expect(
+				correspondente
+					.getByRole('region', { name: 'Documentos' })
+					.getByRole('listitem')
+					.filter({ hasText: tipo }),
+			).toContainText('Aprovado')
+		}
+	})
+
+	test('9 · anexa o PDF da simulação, confere e salva (C04)', async () => {
+		await correspondente
+			.getByRole('region', { name: 'O que fazer agora' })
+			.getByRole('button', { name: 'Cadastrar nova simulação' })
+			.click()
+		await expect(correspondente.getByRole('heading', { level: 1, name: 'Cadastrar simulação' })).toBeVisible()
+
+		await correspondente
+			.getByRole('region', { name: 'Anexar PDF da simulação' })
+			.locator('input[type="file"]')
+			.setInputFiles(pdf('simulacao.pdf'))
+
+		// o leitor da API preenche os campos do PDF sintético e a tela troca para a conferência
+		await expect(correspondente.getByRole('tab', { name: 'Dados da simulação' })).toHaveAttribute(
+			'aria-selected',
+			'true',
+		)
+		await expect(correspondente.getByRole('textbox', { name: 'Valor financiado' })).toHaveValue('R$ 145.000')
+		await expect(correspondente.getByRole('textbox', { name: '1ª prestação' })).toHaveValue('R$ 849,31')
+
+		// dois "Salvar simulação": o da navbar e o do rodapé do formulário
+		await correspondente.getByRole('button', { name: 'Salvar simulação' }).last().click()
+
+		await expect(correspondente).toHaveURL(processoUrl)
+		await expect(correspondente.getByRole('tab', { name: 'Simulações 1' })).toBeVisible()
+		await expect(
+			correspondente
+				.getByRole('region', { name: 'Etapas' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Simulação' }),
+		).toContainText('parcela estimada de R$ 849,31')
+	})
+
+	test('10 · corretor registra o aceite da simulação → aguardando assinatura (B16 → Financiamento)', async () => {
+		await corretor.goto(clienteUrl)
+		const proximo = corretor.getByRole('region', { name: 'Próximo passo' })
+		await expect(proximo).toContainText('Simulação pronta')
+		await expect(proximo.getByRole('button', { name: 'Cliente aceitou' })).toBeVisible()
+
+		await corretor.getByRole('tab', { name: 'Financiamento' }).click()
+		const financiamento = corretor.getByRole('region', { name: 'Financiamento' })
+		await expect(financiamento).toContainText('Simulação pronta')
+		await expect(financiamento).toContainText('R$ 849,31')
+
+		// "Ver PDF" abre o PDF que o correspondente anexou numa aba nova, lido do storage pela API
+		const [resposta, aba] = await Promise.all([
+			corretor.waitForResponse(r => /\/simulacoes\/[0-9a-f-]{36}\/pdf$/.test(r.url())),
+			corretor.context().waitForEvent('page'),
+			financiamento.getByRole('button', { name: 'Ver PDF' }).click(),
+		])
+		expect(resposta.status()).toBe(200)
+		expect(resposta.headers()['content-type']).toContain('application/pdf')
+		await aba.close()
+
+		await financiamento.getByRole('button', { name: 'Cliente aceitou a simulação' }).click()
+
+		await expect(financiamento).toContainText('Aguardando assinatura')
+		await expect(financiamento.getByRole('button', { name: 'Cliente aceitou a simulação' })).toHaveCount(0)
+	})
+
+	test.fixme('11 · registra o envio ao banco num diálogo (C02) — agente A2', async () => {
+		await correspondente.goto(processoUrl)
+		await correspondente
+			.getByRole('region', { name: 'O que fazer agora' })
+			.getByRole('button', { name: 'Registrar envio externo' })
+			.click()
+		const dialogo = correspondente.getByRole('dialog', { name: 'Registrar envio ao banco' })
+		await dialogo.getByLabel('Protocolo').fill(PROTOCOLO)
+		await expect(dialogo.getByLabel('Data do envio')).not.toHaveValue('')
+		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+
+		await expect(correspondente.getByRole('status')).toContainText(
+			`Envio registrado com o protocolo ${PROTOCOLO}`,
+		)
+		await expect(correspondente.getByRole('heading', { level: 1 })).toContainText(PROTOCOLO)
+	})
+
+	/**
+	 * Ponte até o A2: o mesmo envio pelos dois `window.prompt` que a `main` ainda tem
+	 * (`ProcessoConectada.tsx`), para os passos 12 a 14 terem de onde partir. Sai junto com o
+	 * `fixme` do passo 11.
+	 */
+	test('11 (ponte até o A2) · registra o envio pelos window.prompt de hoje (C02)', async () => {
+		await correspondente.goto(processoUrl)
+		const respostas = [PROTOCOLO]
+		const perguntas: string[] = []
+		const responder = (dialogo: Dialog) => {
+			perguntas.push(dialogo.message())
+			// o segundo prompt (a data) já vem com hoje: aceitar o padrão
+			void dialogo.accept(respostas.shift() ?? dialogo.defaultValue())
+		}
+		correspondente.on('dialog', responder)
+		await correspondente
+			.getByRole('region', { name: 'O que fazer agora' })
+			.getByRole('button', { name: 'Registrar envio externo' })
+			.click()
+
+		await expect(correspondente.getByRole('heading', { level: 1 })).toContainText(PROTOCOLO)
+		correspondente.off('dialog', responder)
+		expect(perguntas).toEqual(['Protocolo que o banco deu ao envio', 'Data do envio (dd/mm/aaaa)'])
+		await expect(
+			correspondente
+				.getByRole('region', { name: 'Etapas' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Documentação enviada' }),
+		).toContainText(`protocolo ${PROTOCOLO}`)
+	})
+
+	test('12 · avança o processo para "em análise" (C02)', async () => {
+		const cabecalho = correspondente.getByRole('banner')
+		await expect(cabecalho).toContainText('Enviado')
+		await cabecalho.getByRole('button', { name: 'Avançar etapa' }).click()
+
+		await expect(cabecalho).toContainText('Em análise')
+		await expect(cabecalho.getByRole('button', { name: 'Avançar etapa' })).toBeDisabled()
+		await expect(
+			correspondente
+				.getByRole('region', { name: 'O que fazer agora' })
+				.getByRole('button', { name: 'Registrar conformidade' }),
+		).toBeVisible()
+	})
+
+	test('13 · registra a conformidade (C05)', async () => {
+		await correspondente
+			.getByRole('region', { name: 'O que fazer agora' })
+			.getByRole('button', { name: 'Registrar conformidade' })
+			.click()
+		await expect(
+			correspondente.getByRole('heading', { level: 1, name: 'Registrar conformidade' }),
+		).toBeVisible()
+
+		await expect(correspondente.getByRole('radio', { name: 'Em conformidade', exact: true })).toBeChecked()
+		await expect(correspondente.getByRole('textbox', { name: 'Protocolo' })).toHaveValue(PROTOCOLO)
+		// dois "Registrar conformidade": o da navbar e o do formulário
+		await correspondente.getByRole('button', { name: 'Registrar conformidade' }).last().click()
+
+		await expect(correspondente).toHaveURL(new RegExp(`^${processoUrl}`))
+		await expect(correspondente.getByRole('banner')).toContainText('Em conformidade')
+	})
+
+	test('14 · corretor registra o contrato assinado (B08)', async () => {
+		await corretor.goto(negociacaoUrl)
+		await expect(corretor.getByRole('banner')).toContainText('Em conformidade')
+		const financiamento = corretor.getByRole('region', { name: 'Financiamento' })
+		await financiamento.getByRole('button', { name: 'Registrar contrato assinado' }).click()
+
+		await expect(financiamento.getByRole('status')).toContainText('Contrato assinado.')
+		await expect(corretor.getByRole('banner')).toContainText('Contrato assinado')
+		await expect(
+			corretor
+				.getByRole('region', { name: 'Etapa comercial' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Contrato assinado' }),
+		).not.toContainText('—')
+	})
+
+	test.fixme('15 · corretor registra a entrega do imóvel (B08) — agente A3', async () => {
+		await corretor.goto(negociacaoUrl)
+		await corretor.getByRole('navigation').getByRole('button', { name: 'Atualizar etapa' }).click()
+		await corretor.getByRole('dialog').getByRole('button', { name: 'Confirmar entrega' }).click()
+
+		await expect(corretor.getByRole('banner')).toContainText('Imóvel entregue')
+		await expect(
+			corretor
+				.getByRole('region', { name: 'Etapa comercial' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Imóvel entregue' }),
+		).not.toContainText('—')
+	})
+})
