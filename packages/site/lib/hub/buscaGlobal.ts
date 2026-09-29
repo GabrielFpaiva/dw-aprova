@@ -4,6 +4,7 @@ import {
 	SITUACAO_NEGOCIACAO,
 	type SituacaoNegociacao,
 } from '@/components/hub/etapas'
+import type { TomSelo } from '@/components/hub/Selo'
 import type { Perfil } from './perfil'
 
 /**
@@ -67,7 +68,8 @@ export interface ItemDaBusca {
 	tipo: TipoDoResultado
 	titulo: string
 	detalhe: string
-	etapa: string | null
+	/** O selo da linha, com o rótulo e o tom das listas (`etapas.ts`), nunca o enum cru. */
+	etapa: { rotulo: string; tom: TomSelo } | null
 	href: string
 }
 
@@ -126,7 +128,7 @@ export function gruposDaBusca(papel: Papel, resultado: BuscaGlobalLida): GrupoDa
 				tipo: 'negociacao',
 				titulo: n.cliente,
 				detalhe: juntar(n.unidade, `CPF ${n.cpf}`, corretor(n.corretor)),
-				etapa: SITUACAO_NEGOCIACAO[SITUACAO_DA_ETAPA[n.etapa]]?.rotulo ?? null,
+				etapa: SITUACAO_NEGOCIACAO[SITUACAO_DA_ETAPA[n.etapa]] ?? null,
 				href: `/dwhub/negociacoes/${n.id}`,
 			})),
 		},
@@ -139,7 +141,7 @@ export function gruposDaBusca(papel: Papel, resultado: BuscaGlobalLida): GrupoDa
 				tipo: 'processo',
 				titulo: p.cliente,
 				detalhe: juntar(p.unidade, `CPF ${p.cpf}`),
-				etapa: ETAPA_BANCARIA[p.etapa]?.rotulo ?? null,
+				etapa: ETAPA_BANCARIA[p.etapa] ?? null,
 				href:
 					papel === 'CORRESPONDENTE'
 						? `/dwhub/financiamentos/${p.id}`
@@ -151,15 +153,12 @@ export function gruposDaBusca(papel: Papel, resultado: BuscaGlobalLida): GrupoDa
 	return todos.filter(g => doPapel.includes(g.id) && g.itens.length > 0)
 }
 
-/** Para onde as setas levam o destaque, em volta; -1 é nenhum. */
-export function moverDestaque(
-	atual: number,
-	total: number,
-	tecla: 'ArrowDown' | 'ArrowUp' | 'Home' | 'End',
-): number {
+/**
+ * Para onde as setas levam o destaque, em volta; -1 é nenhum. Home e End ficam com o campo (o cursor
+ * no texto), como no combobox editável da WAI-ARIA.
+ */
+export function moverDestaque(atual: number, total: number, tecla: 'ArrowDown' | 'ArrowUp'): number {
 	if (total === 0) return -1
-	if (tecla === 'Home') return 0
-	if (tecla === 'End') return total - 1
 	if (tecla === 'ArrowDown') return atual < 0 || atual >= total - 1 ? 0 : atual + 1
 	return atual <= 0 ? total - 1 : atual - 1
 }

@@ -5,8 +5,10 @@ import { motion, useReducedMotionConfig } from 'motion/react'
 import Link from 'next/link'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
+import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
+import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
@@ -61,6 +63,12 @@ export interface NavbarProps {
 	 * oferece ação a quem só lê — o Dono vê, não opera.
 	 */
 	acao?: AcaoDaNavbar
+	/**
+	 * A busca global (G01). Sem isto, a do papel de quem está logado (o perfil do layout do Hub); fora
+	 * do layout (as stories das telas) não há papel, e a navbar sai sem a busca. A story da navbar passa
+	 * a sua, com resposta fixa.
+	 */
+	buscaGlobal?: Omit<BuscaGlobalProps, 'aoEscolher'>
 }
 
 /** Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). */
@@ -70,9 +78,9 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
 )
 
 /**
- * C · Navbar (b001Qn). O pen desenha a busca global (G01) e o sino da central de notificações
- * (G02) à direita; os dois saem até as telas existirem (supertask de 29/09, A6): um campo que só
- * leva ao "ainda não implementado" e uma bolinha sempre acesa não dizem nada a quem usa.
+ * C · Navbar (b001Qn). À direita, a busca global (G01, `BuscaGlobal`), que acha no recorte do papel de
+ * quem busca. O sino da central de notificações (G02) saiu até a tela existir (supertask de 29/09, A6):
+ * uma bolinha sempre acesa não diz nada a quem usa.
  *
  * Abaixo de ~900 px (o bloco "Celular e telas estreitas" no fim do `catalogo.css`) o menu e as ações
  * não cabem na barra: saem dela e ficam atrás do botão de gaveta, que abre a navbar para baixo. O
@@ -86,8 +94,11 @@ export function Navbar({
 	perfilRotulo,
 	menuDoPerfil,
 	acao,
+	buscaGlobal,
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
+	const papel = useContext(PerfilDoHubContext)?.perfil?.papel
+	const busca = buscaGlobal ?? (papel ? { papel } : null)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	const [gavetaAberta, setGavetaAberta] = useState(false)
 	// Com o movimento reduzido, o fundo do item ativo pula para a área nova, sem `layoutId`: o
@@ -102,7 +113,8 @@ export function Navbar({
 	useEffect(() => {
 		if (!gavetaAberta) return
 		const aoTeclar = (evento: KeyboardEvent) => {
-			if (evento.key !== 'Escape') return
+			// o Esc que a busca usou (fechar a lista, limpar o campo) não fecha a gaveta
+			if (evento.key !== 'Escape' || evento.defaultPrevented) return
 			const foco = document.activeElement
 			// O Esc de um diálogo aberto por cima é dele; com o menu do perfil aberto, o primeiro Esc
 			// fecha só o menu (o `MenuDePerfil` devolve o foco ao avatar) e o segundo, a gaveta.
@@ -164,6 +176,7 @@ export function Navbar({
 			</div>
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes" id={`${idDaGaveta}-acoes`}>
+				{busca ? <BuscaGlobal {...busca} aoEscolher={() => setGavetaAberta(false)} /> : null}
 				{acao ? (
 					<Botao
 						variante="primario"

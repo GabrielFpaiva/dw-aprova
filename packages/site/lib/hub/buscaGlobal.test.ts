@@ -99,8 +99,11 @@ describe('hub · busca global · grupos e destinos por papel', () => {
 			titulo: 'Ana Paula Santos',
 			detalhe: 'CPF •••.482.•••-•• · Reserva do Vale · T2 · 704 · Marina Souza',
 		})
-		expect(negociacoes?.itens[0]).toMatchObject({ titulo: 'Ana Paula Santos', etapa: 'Financiamento' })
-		expect(processos?.itens[0]).toMatchObject({ etapa: 'Em análise' })
+		expect(negociacoes?.itens[0]).toMatchObject({
+			titulo: 'Ana Paula Santos',
+			etapa: { rotulo: 'Financiamento', tom: 'info' },
+		})
+		expect(processos?.itens[0]).toMatchObject({ etapa: { rotulo: 'Em análise', tom: 'info' } })
 	})
 
 	it('o corretor não lê o próprio nome em cada linha', () => {
@@ -128,11 +131,7 @@ describe('hub · busca global · o destaque das setas', () => {
 		expect(moverDestaque(-1, 3, 'ArrowUp')).toBe(2)
 		expect(moverDestaque(0, 3, 'ArrowUp')).toBe(2)
 	})
-	it('Home e End vão às pontas; sem opções não há destaque', () => {
-		expect(moverDestaque(1, 3, 'Home')).toBe(0)
-		expect(moverDestaque(1, 3, 'End')).toBe(2)
-		expect(moverDestaque(0, 0, 'ArrowDown')).toBe(-1)
-	})
+	it('sem opções não há destaque', () => expect(moverDestaque(0, 0, 'ArrowDown')).toBe(-1))
 })
 
 /** Um relógio de mentira: `passar(ms)` roda o que venceu, na ordem. */
@@ -146,7 +145,7 @@ function relogio() {
 			tarefas.set(id, { em: agora + ms, fn })
 			return id
 		},
-		desagendar: (id: number) => void tarefas.delete(id),
+		desagendar: (id: unknown) => void tarefas.delete(id as number),
 		passar(ms: number) {
 			agora += ms
 			for (const [id, t] of [...tarefas].sort((a, b) => a[1].em - b[1].em)) {
