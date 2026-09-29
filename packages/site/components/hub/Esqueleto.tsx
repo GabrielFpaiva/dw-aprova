@@ -254,3 +254,16 @@ export function EsqueletoDePainel({ linhas = 5 }: { linhas?: number }) {
 		</div>
 	)
 }
+
+/**
+ * O `loading.tsx` das rotas com `[id]` do Hub (anexo B, item 62): enquanto a rota nova carrega, o
+ * esqueleto da tela que vem, em vez da tela anterior parada depois do clique.
+ */
+export function CarregandoARota({ forma }: { forma: FormaDaTela | DesenhoDoEsqueleto }) {
+	return (
+		<div role="status">
+			<span className="dwhub-sr">Carregando…</span>
+			<Esqueleto forma={forma} />
+		</div>
+	)
+}
