@@ -97,3 +97,22 @@ describe('hub · B08 embutida na visão do Dono', () => {
 		expect(html).not.toContain('Documentação anexada')
 	})
 })
+
+/** Task 13: Documentos e Visitas levam o número, como no pen (P8i5D: "Documentos  7", "Visitas  2"). */
+describe('hub · B08 contagem das abas', () => {
+	it('o número vai ao lado de Documentos e Visitas', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...(Padrao.args as Props)} contagem={{ DOCUMENTOS: 7, VISITAS: 2 }} />,
+		)
+		const texto = html.replace(/<[^>]+>/g, '|')
+		expect(texto).toContain('Documentos  7')
+		expect(texto).toContain('Visitas  2')
+	})
+
+	it('sem a contagem (leitura a caminho), as abas ficam só com o nome', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...(Padrao.args as Props)} contagem={undefined} />,
+		)
+		expect(html.replace(/<[^>]+>/g, '|')).not.toMatch(/Documentos {2}\d/)
+	})
+})

@@ -618,9 +618,16 @@ export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido 
 	documentacaoQueFalta: string[]
 }
 
+/** Os números das abas Documentos e Visitas da B08; cada um conta o que a lista da aba mostra. */
+export type ContagemDaNegociacaoLida = {
+	documentos: number
+	visitas: number
+}
+
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
+	contagem: ContagemDaNegociacaoLida
 }
 
 export interface VisaoGeralDoCorrespondenteLida {

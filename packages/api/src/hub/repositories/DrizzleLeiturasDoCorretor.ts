@@ -56,7 +56,7 @@ const arrayDeTexto = (valores: readonly string[]) =>
  * em `documento/objects`), sobre a linha do tempo de documentos deles. Sem ele, a pendência do
  * corretor não fecha nunca: o reenvio é documento novo e o devolvido fica `DEVOLVIDO`.
  */
-async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
+export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 	const { rows } = await db.execute<{
 		id: string
 		cliente_id: string

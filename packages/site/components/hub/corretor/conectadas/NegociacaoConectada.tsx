@@ -18,7 +18,6 @@ import { type PassoDaJornada, TITULO_DO_PASSO } from '../../dono/conectadas/jorn
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
-import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { DialogoDeEntrega } from '../DialogoDeEntrega'
 import type { AbaDaNegociacao } from '../Negociacao'
 import { NegociacaoDoCorretor } from '../Negociacao'
@@ -60,6 +59,8 @@ interface NegociacaoLida {
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 	documentacaoQueFalta: string[]
+	/** Os números das abas Documentos e Visitas; não vem na leitura do Dono, que não tem essas abas. */
+	contagem?: { documentos: number; visitas: number }
 }
 
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
@@ -496,9 +497,13 @@ export function NegociacaoDoCorretorConectada({
 						abrirAnexo={pedirAnexo}
 						aoAtenderAnexo={() => setPedirAnexo(false)}
 					/>
-				) : aba === 'JORNADA' ? undefined : (
-					<AvisoEmConstrucao id="abas-da-negociacao" />
-				)
+				) : undefined
+			}
+			contagem={
+				leitura.dados.contagem && {
+					DOCUMENTOS: leitura.dados.contagem.documentos,
+					VISITAS: leitura.dados.contagem.visitas,
+				}
 			}
 		/>
 	)

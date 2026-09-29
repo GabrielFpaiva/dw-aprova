@@ -1,6 +1,9 @@
 import { db } from '@shared/db/drizzle'
+import { SITUACOES_VIVAS_NO_INDICE } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { devolucoesEmAbertoDe } from './DrizzleLeiturasDoCorretor'
 import type {
+	ContagemDaNegociacaoLida,
 	EstadoDoInteresse,
 	HistoricoLido,
 	InteresseDoClienteLido,
@@ -78,15 +81,56 @@ export async function interessesDoCliente(
 }
 
 /**
+ * Quantos documentos a aba Documentos (a B09, `ListarDocumentosDoCliente`) mostra dos clientes que
+ * `clientes` (uma subconsulta de ids) seleciona: os vivos (`SITUACOES_VIVAS`, pela lista do índice
+ * único parcial) e as devoluções ainda sem reenvio, que o checklist põe na vaga como "Corrigir". A
+ * devolução já reenviada não conta (o reenvio é outra linha, e vivo), nem o upload abandonado.
+ */
+export async function documentosNaAba(clientes: SQL): Promise<number> {
+	const [vivos] = (
+		await db.execute<{ total: number }>(sql`
+			select count(*)::int as total from documento
+			where cliente_id in (${clientes})
+				and situacao in (${sql.join(
+					SITUACOES_VIVAS_NO_INDICE.map(situacao => sql`${situacao}`),
+					sql`, `,
+				)})
+		`)
+	).rows
+	return (vivos?.total ?? 0) + (await devolucoesEmAbertoDe(clientes)).length
+}
+
+/** As visitas do recorte (alias `v`): o mesmo filtro da lista e da contagem da aba Visitas. */
+function ondeDasVisitas(recorte: RecorteDaAba): SQL {
+	return 'clienteId' in recorte
+		? sql`v.cliente_id = ${recorte.clienteId}`
+		: sql`v.interesse_id = (select interesse_id from negociacao where id = ${recorte.negociacaoId})`
+}
+
+/**
+ * Os números das abas da B08 que o pen conta (P8i5D: "Documentos  7", "Visitas  2"; o Histórico vai
+ * sem número), cada um com o filtro da lista da aba: os documentos do cliente (a aba Documentos é a
+ * B09 embutida) e as visitas do interesse de origem.
+ */
+export async function contagemDaNegociacao(negociacaoId: string): Promise<ContagemDaNegociacaoLida> {
+	const [visitas] = (
+		await db.execute<{ total: number }>(sql`
+			select count(*)::int as total from visita v where ${ondeDasVisitas({ negociacaoId })}
+		`)
+	).rows
+	return {
+		documentos: await documentosNaAba(sql`select cliente_id from negociacao where id = ${negociacaoId}`),
+		visitas: visitas?.total ?? 0,
+	}
+}
+
+/**
  * As visitas do recorte. Na negociação, as do interesse que a originou (`negociacao.interesse_id`
  * é obrigatório): as de outra unidade que o cliente visitou são do cliente, não desta negociação.
  */
 export async function visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null> {
 	if (!(await visivel(recorte, corretorId))) return null
-	const onde =
-		'clienteId' in recorte
-			? sql`v.cliente_id = ${recorte.clienteId}`
-			: sql`v.interesse_id = (select interesse_id from negociacao where id = ${recorte.negociacaoId})`
+	const onde = ondeDasVisitas(recorte)
 	const { rows } = await db.execute<{
 		id: string
 		unidade: string

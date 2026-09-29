@@ -13,6 +13,8 @@ export const NegociacaoDoCorretorInputSchema = z.object({ id: z.uuid() })
 export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.extend({
 	/** Completo — é a carteira dele — para o WhatsApp. */
 	telefone: z.string().nullable(),
+	/** Os números das abas Documentos e Visitas, com o filtro da lista de cada uma. */
+	contagem: z.object({ documentos: z.number(), visitas: z.number() }),
 })
 
 /**
