@@ -3690,6 +3690,11 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 	}
 }
 
+/* Com um diálogo aberto, a tela de trás não rola junto (P2 da frente N2 no anexo B). */
+html:has(.dwhub-fundo-escurecido) {
+	overflow: hidden;
+}
+
 /*
  * Abas com busca ao lado (item 69): o que não cabe desce para a linha de baixo em vez de vazar
  * (A07 a 1280 px, B02 e D04 a 1024). Quando cabe, nada muda.

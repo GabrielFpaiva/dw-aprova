@@ -219,3 +219,15 @@ test('o PDF abre em outra aba no celular e no iframe no desktop', async ({ page 
 	await expect(leitor).toBeVisible()
 	await expect(link).toBeHidden()
 })
+
+/** Com o diálogo aberto, a tela de trás não rola junto (P2 da frente N2 no anexo B). */
+test('a página atrás do diálogo não rola', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [reagendando] = (await storiesDe(page, ['B05'])).filter(s => s.id.endsWith('--reagendando'))
+	await abrir(page, (reagendando as Entrada).id)
+	await expect(page.getByRole('dialog')).toBeVisible()
+	await page.mouse.move(195, 20)
+	await page.mouse.wheel(0, 600)
+	await page.waitForTimeout(300)
+	expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
