@@ -59,7 +59,7 @@ export function emailDoResumo(para: string, titulos: readonly string[]): EnvioDe
 	const link = linkNoHub('/dwhub')
 	return {
 		para,
-		assunto: 'DW Aprova · Resumo do dia',
+		assunto: 'DW Hub · Resumo do dia',
 		html: `<p><strong>${titulos.length === 1 ? '1 notificação' : `${titulos.length} notificações`} desde o último resumo</strong></p>
 <ul>
 ${itens}
@@ -77,9 +77,9 @@ export function emailDaNotificacao(para: string, titulo: string, caminho = '/dwh
 	const link = linkNoHub(caminho)
 	return {
 		para,
-		assunto: `DW Aprova · ${titulo}`,
+		assunto: `DW Hub · ${titulo}`,
 		html: `<p><strong>${escaparHtml(titulo)}</strong></p>
-<p>Você tem uma nova notificação no DW Aprova.</p>
+<p>Você tem uma nova notificação no DW Hub.</p>
 <p><a href="${escaparHtml(link)}">Abrir no DW Hub</a></p>`,
 	}
 }

@@ -99,7 +99,7 @@ describe('despacho · rotinas de e-mail', () => {
 				'corretor@dwimoveisjp.com.br',
 			])
 			const doAdmin = email.enviados.find(e => e.para === 'admin@dwimoveisjp.com.br')
-			expect(doAdmin?.assunto).toBe('DW Aprova · Resumo do dia')
+			expect(doAdmin?.assunto).toBe('DW Hub · Resumo do dia')
 			expect(doAdmin?.html).toContain('Documento para revisar')
 			expect(doAdmin?.html).toContain('Processo parado há 11 dias')
 			expect(doAdmin?.html).not.toContain('Thiago')

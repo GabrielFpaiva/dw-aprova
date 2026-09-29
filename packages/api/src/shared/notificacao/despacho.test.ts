@@ -150,7 +150,7 @@ describe('notificação · e-mail depois do commit', () => {
 
 		expect(email.enviados).toHaveLength(1)
 		expect(email.enviados[0]?.para).toBe('admin@dwimoveisjp.com.br')
-		expect(email.enviados[0]?.assunto).toBe('DW Aprova · Solicitação ao Dono')
+		expect(email.enviados[0]?.assunto).toBe('DW Hub · Solicitação ao Dono')
 		expect(email.enviados[0]?.html).not.toContain('Thiago')
 
 		const [linha] = await notificacoes()
