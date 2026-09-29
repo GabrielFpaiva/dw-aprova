@@ -45,6 +45,15 @@ export const NOME_MAXIMO = 120
 export const EMAIL_MAXIMO = 160
 
 /**
+ * A regra do `z.email()` do Zod 4, que o `EmailSchema` da API usa (`zod/v4/core/regexes.ts`, `email`).
+ * O site não depende do Zod; a cópia existe para a tela não mandar o que a API recusa (review do
+ * Codex na #151: `marcos..vieira@example.com` e `marcos@example.c` passavam aqui e voltavam como
+ * `ENTRADA_INVALIDA`). Trocar o Zod da API pede conferir esta linha.
+ */
+export const EMAIL_DA_API =
+	/^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
+
+/**
  * Um campo por vez, para a B14 e o "Novo lead" da B01 (`cadastroDeLead.ts`) dizerem o mesmo do mesmo
  * dado. Onde o pen escreveu a mensagem (CPF incompleto, e-mail sem domínio), é a dele.
  */
@@ -84,6 +93,8 @@ export function erroDoEmail(valor: string): ErroDoCampo | undefined {
 	if (!email.includes('@')) return { mensagem: 'Falta o @ do e-mail.', pendencia: 'Endereço sem @' }
 	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
 		return { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' }
+	if (!EMAIL_DA_API.test(email))
+		return { mensagem: 'E-mail inválido. Confira o endereço.', pendencia: 'Endereço inválido' }
 	if (email.length > EMAIL_MAXIMO)
 		return { mensagem: `Use até ${EMAIL_MAXIMO} caracteres no e-mail.`, pendencia: 'E-mail longo demais' }
 	return undefined

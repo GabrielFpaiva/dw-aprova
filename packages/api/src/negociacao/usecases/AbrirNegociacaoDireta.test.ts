@@ -52,7 +52,7 @@ describe('AbrirNegociacaoDireta', () => {
 			leads,
 			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads),
+			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads, clientes),
 		)
 
 	beforeEach(async () => {

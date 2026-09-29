@@ -12,6 +12,7 @@ import { JornadaRepository } from '@jornada/repositories'
 import { EstadoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
@@ -53,7 +54,14 @@ describe('AbrirLead', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, CREDITO_REGISTRY, EQUIPE_REGISTRY],
+			registries: [
+				INSTANCE_REGISTRY,
+				CLIENTE_REGISTRY,
+				JORNADA_REGISTRY,
+				CREDITO_REGISTRY,
+				EQUIPE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		leads = testBed.resolve(LeadRepository)

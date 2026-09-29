@@ -81,7 +81,7 @@ export class AbrirNegociacaoDireta extends Handler<
 			}
 
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
-			await exigirCreditoLiberado(this.jornadas, this.leads, input.clienteId, tx)
+			await exigirCreditoLiberado(this.clientes, this.jornadas, this.leads, input.clienteId, tx)
 
 			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
 				i => i.unidadeId.value === input.unidadeId,

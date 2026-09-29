@@ -127,3 +127,26 @@ describe('novo lead · pelo Dono', () => {
 		)
 	})
 })
+
+/**
+ * Review do Codex na #151: a regra do e-mail era mais frouxa que o `z.email()` da API, e o diálogo
+ * mandava o que ela recusa, com o "confira os dados" genérico de volta.
+ */
+describe('novo lead · e-mail com a régua da API', () => {
+	it('ponto duplo e domínio de uma letra são recusados no campo', () => {
+		expect(validarLead({ ...valido, email: 'marcos..vieira@example.com' }).email).toBe(
+			'E-mail inválido. Confira o endereço.',
+		)
+		expect(validarLead({ ...valido, email: 'marcos@example.c' }).email).toBe(
+			'E-mail inválido. Confira o endereço.',
+		)
+		expect(validarLead({ ...valido, email: '.marcos@example.com' }).email).toBe(
+			'E-mail inválido. Confira o endereço.',
+		)
+	})
+
+	it('o que a API aceita passa, com maiúsculas e espaço nas pontas', () => {
+		for (const email of [' Marcos.Vieira@Example.com ', "o'neil+dw@exemplo.com.br", 'a_b-c@sub.dominio.io'])
+			expect(validarLead({ ...valido, email }).email).toBeUndefined()
+	})
+})

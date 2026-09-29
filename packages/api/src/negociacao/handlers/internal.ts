@@ -17,6 +17,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 			UNIDADE_INDISPONIVEL: 409,
 			UNIDADE_JA_EM_NEGOCIACAO: 409,
 			CLIENTE_JA_NEGOCIA: 409,
+			/** A B07 velha, ou quem chama direto, com o crédito pendente ou lead vivo (review da #151). */
+			CREDITO_NAO_LIBERADO: 409,
 		},
 	})
 	/** B16: o corretor escolhe a unidade e a negociação abre num passo (28/09). */

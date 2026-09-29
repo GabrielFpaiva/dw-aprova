@@ -18,7 +18,12 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/leads', ListarLeads)
 	rota.post('/leads', AbrirLead, {
 		status: 201,
-		erros: { CLIENTE_NAO_ENCONTRADO: 404, JORNADA_NAO_BLOQUEADA: 409, LEAD_JA_ABERTO: 409 },
+		erros: {
+			CLIENTE_NAO_ENCONTRADO: 404,
+			JORNADA_NAO_BLOQUEADA: 409,
+			LEAD_JA_ABERTO: 409,
+			CLIENTE_EM_NEGOCIACAO: 409,
+		},
 	})
 	/**
 	 * O "Novo lead" da B01: cliente do Hub e lead numa escrita só. O CPF repetido responde como o

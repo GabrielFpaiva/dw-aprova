@@ -60,6 +60,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `exigirCreditoLiberado` o deixava negociar na hora, sem crédito e sem liberar o lead. Ao abrir uma
   porta de criação, procure as travas (e as leituras que as espelham, como o `credito_pendente`) que
   leem o estado que ela produz. *Task 18, `CadastrarLeadPeloHub` × `exigirCreditoLiberado`.*
+- **Trava que confere a existência de algo que outro caminho cria sem a mesma trava.** "Sem lead
+  vivo, negocia" lido num `SELECT` simples, e o `AbrirLead` criando o lead sem travar nada em comum:
+  as duas transações veem "nada" e as duas confirmam. Os dois caminhos travam o mesmo recurso (a
+  linha do cliente, `findByIdForUpdate`) e cada um confere o outro depois da trava (o `AbrirLead`
+  recusa cliente que já negocia). Teste determinista: um lado numa transação aberta de fora, o outro
+  começa no meio. *#151, `exigirCreditoLiberado` × `AbrirLead`.*
 - **Estado deixado para trás pelo atalho.** O que o fluxo normal encerrava (visita `AGENDADA`,
   lembretes pendentes) continua vivo se o atalho pular a etapa: aparece na fila e dispara
   notificação obsoleta. Encerre na mesma transação ou recuse até resolver. *#97.*
@@ -86,6 +92,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
   (tamanho máximo, formato). Senão o usuário manda o que já se sabe que vai falhar e recebe a
   mensagem genérica. *#101, nome ≤ 120 e e-mail ≤ 160.*
+  Formato também: uma regex "tem @ e ponto" aceita `a..b@x.com` e `a@x.c`, que o `z.email()` recusa.
+  O site não tem Zod; a regra do Zod é copiada (`EMAIL_DA_API`) e um teste compara as duas lendo a
+  regex do pacote instalado na API. *#151, e-mail do novo lead e da B14.*
+- **Código novo que a rota não mapeia.** Quando um usecase passa a lançar um código (ou um código
+  passa a sair de outro usecase, pela trava que eles compartilham), confira o `erros` de **toda**
+  rota que chega a ele: o código fora do mapa vira 500 `ERRO_INESPERADO`. `/negociacoes/direta`
+  mapeava `CREDITO_NAO_LIBERADO`, e `/negociacoes`, que usa a mesma trava, não. *#151.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*

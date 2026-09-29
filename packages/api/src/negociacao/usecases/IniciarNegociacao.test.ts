@@ -55,7 +55,7 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads)
+	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads, clientes)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
