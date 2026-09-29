@@ -41,7 +41,7 @@ export async function exigirCreditoLiberado(
 	clienteId: string,
 	tx: Transaction,
 ): Promise<void> {
-	await clientes.findByIdForUpdate(clienteId, tx)
+	await clientes.travar(clienteId, tx)
 	const jornada = await jornadas.findByClienteId(clienteId, tx)
 	if (jornada && CREDITO_PENDENTE.has(jornada.estado)) {
 		throw new BaseError<ApplicationErrors>('CREDITO_NAO_LIBERADO', { estado: jornada.estado })

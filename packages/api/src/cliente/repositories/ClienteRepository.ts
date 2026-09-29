@@ -15,6 +15,12 @@ export abstract class ClienteRepository {
 	}
 
 	/**
+	 * Só a trava (`FOR UPDATE`) da linha, sem montar o cliente: o recurso comum de quem abre lead e de
+	 * quem inicia negociação para ele (review do Codex na #151). Cliente que não existe não trava nada.
+	 */
+	async travar(_id: string, _tx: Transaction): Promise<void> {}
+
+	/**
 	 * Trava a linha em modo compartilhado até o commit: quem cria filho copiando o corretor do
 	 * cliente espera uma atribuição em andamento (`atribuirCorretorSeVazio`), e a atribuição espera
 	 * o filho gravado, e então o leva junto (review da #84).
