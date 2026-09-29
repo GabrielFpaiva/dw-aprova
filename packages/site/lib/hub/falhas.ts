@@ -39,3 +39,11 @@ export function mensagemDaAcao(erro: unknown, mensagem: (erro: unknown) => strin
 	if (motivo === 'sem-permissao') return 'Você não tem permissão para fazer isso.'
 	return mensagem(erro)
 }
+
+/**
+ * O texto de um "salvar" de preferência (Alertas, Disponibilidade). As duas telas usavam o mapa da
+ * negociação, e uma entrada inválida pedia "Escreva o motivo" numa tela sem motivo nenhum.
+ */
+export function mensagemAoSalvar(erro: unknown): string {
+	return mensagemDaAcao(erro, () => 'Não foi possível salvar. Tente de novo.')
+}

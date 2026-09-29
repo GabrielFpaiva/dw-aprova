@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { mensagemDaAcao, motivoDaFalha, textoDaFalhaDeLeitura } from './falhas'
+import { mensagemAoSalvar, mensagemDaAcao, motivoDaFalha, textoDaFalhaDeLeitura } from './falhas'
 
 const GENERICA = () => 'Não foi possível concluir. Tente de novo.'
 
@@ -60,5 +60,20 @@ describe('hub · o texto de uma ação que falhou', () => {
 		const mapa = (e: unknown) => (e instanceof ErroDaApi && e.codigo === 'X' ? 'texto de X' : 'genérica')
 		expect(mensagemDaAcao(new ErroDaApi(409, 'X'), mapa)).toBe('texto de X')
 		expect(mensagemDaAcao(new ErroDaApi(500, null), mapa)).toBe('genérica')
+	})
+})
+
+describe('hub · o texto de um salvar que falhou (Alertas, Disponibilidade)', () => {
+	/** As duas telas usavam o mapa da negociação, e a entrada inválida pedia "Escreva o motivo". */
+	it('entrada inválida não fala de motivo nenhum', () => {
+		expect(mensagemAoSalvar(new ErroDaApi(400, 'ENTRADA_INVALIDA'))).toBe(
+			'Não foi possível salvar. Tente de novo.',
+		)
+	})
+
+	it('403 diz que falta permissão', () => {
+		expect(mensagemAoSalvar(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
 	})
 })
