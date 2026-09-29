@@ -2,8 +2,10 @@
 
 import { LogOut, type LucideIcon, RotateCw } from 'lucide-react'
 import { useState } from 'react'
+import { relerAsLeituras } from '@/lib/hub/api'
 import type { DesenhoDoEsqueleto, FormaDaTela } from '@/lib/hub/esqueleto'
 import { motivoDaFalha, textoDaFalhaDeLeitura } from '@/lib/hub/falhas'
+import { usePerfil } from '@/lib/hub/perfil'
 import { Botao } from './Botao'
 import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
 import type { NavbarProps } from './Navbar'
@@ -55,7 +57,7 @@ export function EstadoSemPerfil({ erro }: { erro?: boolean }) {
 						<p className="dwhub-estado">Não foi possível carregar o seu perfil.</p>
 						{/* Conta desativada ou sessão sem perfil: sem o Sair, a pessoa ficava presa aqui. */}
 						<div className="dwhub-acoes-linha">
-							<TentarDeNovo />
+							<TentarDeNovoOPerfil />
 							<Sair />
 						</div>
 					</div>
@@ -124,13 +126,20 @@ function Sair() {
 }
 
 /**
- * O que fazer com o erro de leitura: tentar de novo recarrega a página (o cache do SWR também), em
- * vez de só pedir que a pessoa descubra o F5 sozinha.
+ * O que fazer com o erro de leitura: tentar de novo relê as leituras da tela, sem recarregar a
+ * página (anexo B, item 18). Recarregar voltava à splash, relia o perfil e apagava o cache de todas
+ * as telas já lidas. Durante a releitura a tela volta ao esqueleto (`estadoDoCache`).
  */
-function TentarDeNovo() {
+function TentarDeNovo({ aoTentar = relerAsLeituras }: { aoTentar?: () => unknown }) {
 	return (
-		<Botao variante="secundario" icone={RotateCw} aoClicar={() => window.location.reload()}>
+		<Botao variante="secundario" icone={RotateCw} aoClicar={() => void aoTentar()}>
 			Tentar de novo
 		</Botao>
 	)
+}
+
+/** Sem perfil, o que falhou foi o perfil, que a releitura das telas deixa de fora: relê ele. */
+function TentarDeNovoOPerfil() {
+	const { recarregar } = usePerfil()
+	return <TentarDeNovo aoTentar={recarregar} />
 }
