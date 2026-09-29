@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { COMO_FUNCIONA } from './conteudo'
+import { COMO_FUNCIONA, IMOVEIS, VELOCIDADE_CARROSSEL } from './conteudo'
 
 describe('COMO_FUNCIONA', () => {
 	it('abre explicando o que a DW vende', () => {
@@ -70,5 +70,29 @@ describe('guardrails de /como-funciona', () => {
 
 	it('diz que quem aprova é a Caixa', () => {
 		expect(textoDaPagina()).toMatch(/quem aprova é a Caixa/i)
+	})
+})
+
+describe('IMOVEIS no carrossel da home', () => {
+	// o laço repete o grupo inteiro; id repetido viraria key repetida dentro de uma cópia
+	it('cada empreendimento tem id próprio', () => {
+		expect(new Set(IMOVEIS.map(i => i.id)).size).toBe(IMOVEIS.length)
+	})
+
+	it('tem cards bastantes para a faixa ser uma faixa', () => {
+		expect(IMOVEIS.length).toBeGreaterThanOrEqual(3)
+	})
+
+	it('mostra parcela mensal, com foto do próprio domínio', () => {
+		for (const imovel of IMOVEIS) {
+			expect(imovel.parcela).toBeGreaterThan(0)
+			expect(imovel.foto).toMatch(/^\/empreendimentos\/[\w-]+\.jpg$/)
+		}
+	})
+
+	// devagar o bastante para ler o nome do card enquanto ele passa, e não parado
+	it('desfila numa velocidade de leitura', () => {
+		expect(VELOCIDADE_CARROSSEL).toBeGreaterThanOrEqual(20)
+		expect(VELOCIDADE_CARROSSEL).toBeLessThanOrEqual(60)
 	})
 })
