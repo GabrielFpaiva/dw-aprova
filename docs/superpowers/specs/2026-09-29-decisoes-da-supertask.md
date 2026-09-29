@@ -125,7 +125,9 @@ uma coluna nova: fica para quando o Gabriel quiser, e a decisão aqui não a imp
 - B10: `GET /hub/admin/imoveis` devolve ao corretor só o publicado, nos cartões e nos indicadores, e
   `GET /hub/admin/imoveis/:id` de um pré-lançamento responde 404 a ele. O Dono segue vendo tudo;
 - B07: o interesse em unidade de empreendimento oculto sai indisponível com o motivo "Fora de venda";
-- o formulário do Dono diz que o pré-lançamento fica "fora do app e da venda";
+- o formulário do Dono diz que o pré-lançamento fica "fora do app e da venda", e a B10 vazia diz
+  "Nenhum empreendimento à venda ainda. Quem cadastra e publica é o Dono." (antes mandava cadastrar
+  o que podia já estar cadastrado; achado da revisão desta branch);
 - o `seed-demo-correspondente` publica o empreendimento de demonstração.
 
 Negociações já abertas em empreendimento que o Dono oculta depois seguem normalmente: ocultar não
