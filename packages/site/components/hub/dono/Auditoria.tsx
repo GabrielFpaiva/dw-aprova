@@ -112,11 +112,7 @@ export function Auditoria(props: AuditoriaProps) {
 					icone={User}
 					nome="Filtrar por pessoa"
 					// a pessoa escolhida pode não ter agido no período novo: as opções são só quem agiu nele
-					rotulo={
-						filtros.pessoa && !filtros.pessoas.some(p => p.id === filtros.pessoa)
-							? 'Pessoa sem evento no período'
-							: rotuloDoFiltro(pessoas, filtros.pessoa, 'Todas as pessoas')
-					}
+					rotulo={rotuloDoFiltro(pessoas, filtros.pessoa, 'Todas as pessoas', 'Pessoa sem evento no período')}
 					opcoes={pessoas}
 					aoEscolher={id => props.aoFiltrar?.({ pessoa: id || null })}
 				/>

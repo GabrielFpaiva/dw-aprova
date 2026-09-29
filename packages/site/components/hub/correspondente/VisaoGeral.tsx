@@ -74,7 +74,12 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				<Seletor
 					icone={Building2}
 					nome="Filtrar por empreendimento"
-					rotulo={rotuloDoFiltro(empreendimentos, props.empreendimentoId ?? null, 'Todos os empreendimentos')}
+					rotulo={rotuloDoFiltro(
+						empreendimentos,
+						props.empreendimentoId ?? null,
+						'Todos os empreendimentos',
+						'Empreendimento sem processo aberto',
+					)}
 					opcoes={empreendimentos}
 					aoEscolher={id => props.aoFiltrarEmpreendimento?.(id || null)}
 				/>

@@ -184,6 +184,26 @@ describe('hub · A12 auditoria', () => {
 			expect((await ler({ busca: '%' })).total).toBe(0)
 		})
 
+		/**
+		 * Revisar-pr da #153: os dígitos de "T2 · 704" (2704) eram comparados com o CPF, e o cliente
+		 * cujo CPF tem 2704 aparecia na busca pela unidade. O CPF só entra quando o texto é de CPF.
+		 */
+		it('buscar a unidade não traz o cliente cujo CPF tem os dígitos dela', async () => {
+			const alheio = await criarCliente({ nome: 'Bruno Reis', cpf: '11127040011' })
+			const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+			const u = await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })
+			await criarEvento({ acao: 'do_cliente', clienteId: alheio.id, em: diasAtras(1, AGORA) })
+			await criarEvento({
+				acao: 'da_unidade',
+				entidade: 'unidade',
+				entidadeId: u.id,
+				em: diasAtras(1, AGORA),
+			})
+
+			expect((await ler({ busca: 'T2 · 704' })).eventos.map(e => e.acao)).toEqual(['da_unidade'])
+			expect((await ler({ busca: '111.270' })).eventos.map(e => e.acao)).toEqual(['do_cliente'])
+		})
+
 		it('as opções de pessoa são quem agiu no período, sem o recorte de pessoa', async () => {
 			const autor = (autorId: string, autorNome: string, dias: number) =>
 				criarEvento({ acao: 'x', autorTipo: 'USUARIO', autorId, autorNome, em: diasAtras(dias, AGORA) })
