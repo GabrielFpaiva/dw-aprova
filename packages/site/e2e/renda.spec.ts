@@ -80,27 +80,30 @@ test.describe('B09 · Declarar renda', () => {
 		await page.getByRole('button', { name: 'Declarar renda' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Declarar renda' })
 		await dialogo.getByLabel('Tipo de renda').selectOption('FORMAL')
-		await dialogo.getByLabel('Renda mensal (opcional)').fill('2.500,50')
+		// A máscara preenche pelos centavos: só dígitos.
+		await dialogo.getByLabel('Renda mensal (opcional)').pressSequentially('250050')
+		await expect(dialogo.getByLabel('Renda mensal (opcional)')).toHaveValue('R$ 2.500,50')
 		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
 
 		await expect(dialogo).toBeHidden()
 		expect(api.puts).toEqual([{ tipo: 'FORMAL', valorMensalCentavos: 250_050 }])
 		await expect(page.getByText('Formal · R$ 2.500,50 por mês')).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Trocar' })).toBeVisible()
+
+		// Ao trocar, o diálogo abre com o valor declarado já mascarado.
+		await page.getByRole('button', { name: 'Trocar' }).click()
+		await expect(
+			page.getByRole('dialog', { name: 'Trocar a renda' }).getByLabel('Renda mensal (opcional)'),
+		).toHaveValue('R$ 2.500,50')
 	})
 
-	test('o valor é opcional, e valor inválido não chega à API', async ({ page }) => {
+	test('o valor é opcional, e letra não entra no campo', async ({ page }) => {
 		const api = await entrarNaB09(page)
 		await page.getByRole('button', { name: 'Declarar renda' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Declarar renda' })
 		await dialogo.getByLabel('Tipo de renda').selectOption('INFORMAL')
-		await dialogo.getByLabel('Renda mensal (opcional)').fill('dois mil')
-		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
-
-		await expect(dialogo.getByText('Use reais com até dois centavos')).toBeVisible()
-		expect(api.puts).toEqual([])
-
-		await dialogo.getByLabel('Renda mensal (opcional)').fill('')
+		await dialogo.getByLabel('Renda mensal (opcional)').pressSequentially('dois mil')
+		await expect(dialogo.getByLabel('Renda mensal (opcional)')).toHaveValue('')
 		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
 		await expect(dialogo).toBeHidden()
 		expect(api.puts).toEqual([{ tipo: 'INFORMAL' }])

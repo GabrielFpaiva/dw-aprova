@@ -6,7 +6,13 @@ import { dicaDoAnexar, SEM_NEGOCIACAO_PARA_ANEXAR, textoDoAviso, tiposParaAnexar
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
-import { corpoDaRenda, type RendaDeclarada, rotuloDaRenda, type TipoRenda } from '@/lib/hub/rendaDeclarada'
+import {
+	corpoDaRenda,
+	mascararDinheiro,
+	type RendaDeclarada,
+	rotuloDaRenda,
+	type TipoRenda,
+} from '@/lib/hub/rendaDeclarada'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
 import { DialogoDeRenda } from '../DialogoDeRenda'
@@ -198,9 +204,7 @@ export function DocumentosConectada({
 	const abrirRenda = () =>
 		setRenda({
 			tipo: declarada?.tipo ?? '',
-			valor: declarada?.valorMensalCentavos
-				? String(declarada.valorMensalCentavos / 100).replace('.', ',')
-				: '',
+			valor: declarada?.valorMensalCentavos ? mascararDinheiro(String(declarada.valorMensalCentavos)) : '',
 		})
 
 	/** `PUT /clientes/:id/renda` e recarrega: a B09 conta as vagas de novo com a renda nova. */
@@ -442,7 +446,7 @@ export function DocumentosConectada({
 					salvando={renda.salvando}
 					erro={renda.erro}
 					aoMudarTipo={tipo => setRenda({ ...renda, tipo, erro: undefined })}
-					aoMudarValor={valor => setRenda({ ...renda, valor, erro: undefined })}
+					aoMudarValor={valor => setRenda({ ...renda, valor: mascararDinheiro(valor), erro: undefined })}
 					aoCancelar={() => setRenda(null)}
 					aoSalvar={salvarRenda}
 				/>

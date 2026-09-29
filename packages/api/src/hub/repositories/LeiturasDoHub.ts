@@ -101,6 +101,8 @@ export interface DetalheDoClienteLido {
 		nome: string
 		cpf: string
 		telefone: string | null
+		/** O número inteiro, para o WhatsApp. Quem decide se sai é o usecase (só o corretor da carteira). */
+		telefoneCompleto: string | null
 		desdeEm: Date
 		etapa: EtapaComercial
 	}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { corpoDaRenda, rotuloDaRenda } from './rendaDeclarada'
+import { corpoDaRenda, mascararDinheiro, rotuloDaRenda } from './rendaDeclarada'
 
 describe('hub · renda declarada (B09)', () => {
 	it('sem tipo não há o que enviar', () => {
@@ -33,4 +33,27 @@ describe('hub · renda declarada (B09)', () => {
 		expect(rotuloDaRenda({ tipo: 'FORMAL', valorMensalCentavos: 250_000 })).toBe('Formal · R$ 2.500 por mês')
 		expect(rotuloDaRenda({ tipo: 'INFORMAL', valorMensalCentavos: null })).toBe('Informal')
 	})
+
+	it('a máscara preenche pelos centavos, como app de banco', () => {
+		expect(mascararDinheiro('5')).toBe('R$ 0,05')
+		expect(mascararDinheiro('250050')).toBe('R$ 2.500,50')
+		expect(mascararDinheiro('123456789')).toBe('R$ 1.234.567,89')
+	})
+
+	it('a máscara ignora o que não é dígito e reformata o que já estava mascarado', () => {
+		// Apagar o último caractere de "R$ 2.500,50" deixa "R$ 2.500,5": sobra um dígito a menos.
+		expect(mascararDinheiro('R$ 2.500,5')).toBe('R$ 250,05')
+		expect(mascararDinheiro('R$ 2.500,501')).toBe('R$ 25.005,01')
+	})
+
+	it('sem dígito, ou só zeros, o campo fica vazio (o valor é opcional)', () => {
+		expect(mascararDinheiro('')).toBe('')
+		expect(mascararDinheiro('abc')).toBe('')
+		expect(mascararDinheiro('000')).toBe('')
+	})
+
+	it('o valor mascarado vira centavos no envio', () =>
+		expect(corpoDaRenda('FORMAL', 'R$ 2.500,50')).toEqual({
+			corpo: { tipo: 'FORMAL', valorMensalCentavos: 250_050 },
+		}))
 })

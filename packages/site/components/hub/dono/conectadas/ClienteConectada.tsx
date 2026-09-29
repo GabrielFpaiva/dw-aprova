@@ -25,6 +25,8 @@ interface DetalheLido {
 		nome: string
 		cpf: string
 		telefone: string | null
+		/** Inteiro, para o WhatsApp; só o corretor da carteira recebe. */
+		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
 	}
@@ -252,6 +254,7 @@ export function ClienteConectada({
 			iniciaisUsuario={iniciais}
 			doCorretor={doCorretor}
 			doDono={!doCorretor}
+			telefoneParaContato={cliente.telefoneParaContato}
 			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 			proximoPasso={passoDoCorretor()}
