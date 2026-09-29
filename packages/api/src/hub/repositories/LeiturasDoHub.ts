@@ -902,9 +902,11 @@ export abstract class LeiturasDoHub {
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
 	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
 	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
+	/** `busca`: trecho do nome ou dígitos do CPF, filtrados no servidor (anexo B, item 33). */
 	abstract carteiraDoCorretor(
 		corretorId: string,
 		aba?: AbaDaCarteiraDoCorretor,
+		busca?: string,
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>

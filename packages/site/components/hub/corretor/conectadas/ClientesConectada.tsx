@@ -3,7 +3,9 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
+import { caminhoDaCarteira } from '@/lib/hub/buscaNaCarteira'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
 import { ClientesDoCorretor } from '../Clientes'
@@ -29,7 +31,9 @@ interface CarteiraLida {
 export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) {
 	const [aba, setAba] = useState<AbaDeClientes>('TODOS')
 	const [busca, setBusca] = useState('')
-	const leitura = useLeitura<CarteiraLida>(`/hub/corretor/clientes${aba === 'TODOS' ? '' : `?aba=${aba}`}`, {
+	/** A busca vai à API, depois de parar de digitar: a lista chega com 50 linhas no máximo (item 33). */
+	const buscaAtrasada = useAtrasado(busca)
+	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, buscaAtrasada), {
 		manterAoTrocar: true,
 	})
 	const aoNovoCliente = () => {
@@ -45,22 +49,18 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 
 	const agora = new Date()
-	/** A busca é local: a leitura já traz no máximo cinquenta linhas da carteira dele. */
-	const procurado = busca.trim().toLowerCase()
-	const clientes: ClienteDoCorretor[] = leitura.dados.clientes
-		.filter(c => !procurado || c.nome.toLowerCase().includes(procurado) || c.cpf.includes(procurado))
-		.map(c => ({
-			id: c.id,
-			nome: c.nome,
-			href: `/dwhub/clientes/${c.id}`,
-			cpf: c.cpf,
-			unidade: c.unidade,
-			correspondente: c.correspondente,
-			atualizado: tempoDesde(c.atualizadoEm, agora),
-			etapa: c.etapa,
-			negociacaoHref: c.negociacaoId ? `/dwhub/negociacoes/${c.negociacaoId}` : undefined,
-			telefone: c.telefone,
-		}))
+	const clientes: ClienteDoCorretor[] = leitura.dados.clientes.map(c => ({
+		id: c.id,
+		nome: c.nome,
+		href: `/dwhub/clientes/${c.id}`,
+		cpf: c.cpf,
+		unidade: c.unidade,
+		correspondente: c.correspondente,
+		atualizado: tempoDesde(c.atualizadoEm, agora),
+		etapa: c.etapa,
+		negociacaoHref: c.negociacaoId ? `/dwhub/negociacoes/${c.negociacaoId}` : undefined,
+		telefone: c.telefone,
+	}))
 
 	return (
 		<ClientesDoCorretor

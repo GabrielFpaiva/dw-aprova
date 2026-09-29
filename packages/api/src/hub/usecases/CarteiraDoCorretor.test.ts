@@ -81,6 +81,36 @@ describe('hub · B04 carteira do corretor', () => {
 
 	afterAll(() => bed.destroy())
 
+	/**
+	 * Anexo B, item 33: a busca era local, sobre as 50 linhas lidas, e comparava o CPF mascarado
+	 * ("•••.982.•••-••"): quem estava fora das 50 ou era buscado pelo CPF não aparecia.
+	 */
+	describe('a busca, no servidor', () => {
+		it('acha pelo nome, sem diferença de maiúsculas, só na carteira dele', async () => {
+			await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+			await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula' })
+			await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Thiago de Outro' })
+
+			const { clientes } = await ler({ busca: 'thiago' })
+
+			expect(clientes.map(c => c.nome)).toEqual(['Thiago Souza'])
+		})
+
+		it('acha pelos dígitos do CPF, com ou sem pontuação', async () => {
+			await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza', cpf: '52998224725' })
+			await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana Paula', cpf: '15350946056' })
+
+			expect((await ler({ busca: '529.982.247-25' })).clientes.map(c => c.nome)).toEqual(['Thiago Souza'])
+			expect((await ler({ busca: '5299822' })).clientes.map(c => c.nome)).toEqual(['Thiago Souza'])
+		})
+
+		it('% e _ na busca são letras, não curingas', async () => {
+			await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+
+			expect((await ler({ busca: '%' })).clientes).toHaveLength(0)
+		})
+	})
+
 	it('só o corretor lê', async () => {
 		for (const ctx of [
 			dono,

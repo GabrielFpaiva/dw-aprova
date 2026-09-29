@@ -441,9 +441,26 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 	)
 `
 
+/**
+ * A busca da B04, no servidor (anexo B, item 33): antes era local, sobre as 50 linhas lidas, e
+ * comparava o CPF mascarado. Nome por trecho, sem diferença de maiúsculas; CPF pelos dígitos. `%` e
+ * `_` são letras, não curingas do `ilike`.
+ */
+function filtroDaBusca(busca: string | undefined): SQL {
+	const texto = busca?.trim() ?? ''
+	if (!texto) return sql``
+	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
+	const digitos = texto.replace(/\D/g, '')
+	return sql`and (
+		carteira.nome ilike ${literal(texto)}
+		${digitos.length >= 3 ? sql`or carteira.cpf like ${literal(digitos)}` : sql``}
+	)`
+}
+
 export async function carteiraDoCorretor(
 	corretorId: string,
 	aba?: AbaDaCarteiraDoCorretor,
+	busca?: string,
 ): Promise<CarteiraDoCorretorLida> {
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
@@ -483,7 +500,9 @@ export async function carteiraDoCorretor(
 		left join unidade u on u.id = carteira.unidade_id
 		left join empreendimento e on e.id = u.empreendimento_id
 		left join usuario correspondente on correspondente.id = carteira.correspondente_id
-		${aba ? sql`where carteira.etapa = any(${etapasDa(aba)})` : sql``}
+		where true
+			${aba ? sql`and carteira.etapa = any(${etapasDa(aba)})` : sql``}
+			${filtroDaBusca(busca)}
 		order by carteira.atualizado_em desc
 		limit 50
 	`)
