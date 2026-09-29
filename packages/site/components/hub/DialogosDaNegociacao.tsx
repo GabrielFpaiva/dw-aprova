@@ -82,7 +82,8 @@ function Casca(props: CascaProps) {
 					<Botao
 						variante={props.acao.variante}
 						icone={props.acao.icone}
-						desabilitado={props.acao.desabilitado || props.enviando}
+						desabilitado={props.acao.desabilitado}
+						carregando={props.enviando}
 						aoClicar={props.aoConfirmar}
 					>
 						{props.enviando ? 'Enviando…' : props.acao.rotulo}
@@ -115,6 +116,11 @@ export interface TrocarUnidadeProps extends ComMotivo {
 	unidadeNovaId: string | null
 	aoEscolherEmpreendimento?: (id: string) => void
 	aoEscolherUnidade?: (id: string) => void
+	/** As listas ainda lendo: o campo diz "Carregando…" em vez de um "Escolha" vazio. */
+	carregandoEmpreendimentos?: boolean
+	carregandoUnidades?: boolean
+	/** A leitura de uma das listas falhou: o campo diz, em vez de ficar vazio calado. */
+	erroDasListas?: string
 }
 
 /** B08.1 · Trocar unidade (TEUzt). Trocar não aprova o crédito para a unidade nova (spec, decisão 8). */
@@ -148,18 +154,20 @@ export function TrocarUnidade(props: TrocarUnidadeProps) {
 				<CampoDeEscolha
 					rotulo="Empreendimento"
 					icone={Building2}
-					vazio="Escolha"
+					vazio={props.carregandoEmpreendimentos ? 'Carregando…' : 'Escolha'}
 					opcoes={props.empreendimentos.map(e => ({ valor: e.id, rotulo: e.nome }))}
 					value={props.empreendimentoId ?? ''}
+					disabled={props.carregandoEmpreendimentos}
+					erro={props.erroDasListas}
 					onChange={e => props.aoEscolherEmpreendimento?.(e.target.value)}
 				/>
 				<CampoDeEscolha
 					rotulo="Unidade disponível"
 					icone={DoorOpen}
-					vazio="Escolha"
+					vazio={props.carregandoUnidades ? 'Carregando…' : 'Escolha'}
 					opcoes={props.unidades.map(u => ({ valor: u.id, rotulo: u.rotulo }))}
 					value={props.unidadeNovaId ?? ''}
-					disabled={!props.empreendimentoId}
+					disabled={!props.empreendimentoId || props.carregandoUnidades}
 					onChange={e => props.aoEscolherUnidade?.(e.target.value)}
 				/>
 			</div>

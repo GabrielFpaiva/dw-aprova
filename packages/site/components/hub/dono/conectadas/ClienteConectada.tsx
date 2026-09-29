@@ -1,7 +1,7 @@
 'use client'
 
 import { CircleCheck, FileSignature, Handshake, Paperclip, Send, Wrench } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -85,23 +85,27 @@ export function ClienteConectada({
 	 */
 	const [pedirAnexo, setPedirAnexo] = useState(false)
 	const [agindo, setAgindo] = useState(false)
+	const agindoAgora = useRef(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
-	const recarregar = () => {
-		leitura.recarregar()
-		negociacao.recarregar()
+	const recarregar = async () => {
+		await Promise.all([leitura.recarregar(), negociacao.recarregar()])
 	}
 	/** A ação do próximo passo, sem diálogo; um 409 quer dizer tela velha, e ela recarrega. */
 	async function agir(caminho: string, metodo: 'POST' | 'PATCH' = 'POST') {
-		if (agindo) return
+		// a ref trava o segundo clique no mesmo tick, que o estado `agindo` deixava passar
+		if (agindoAgora.current) return
+		agindoAgora.current = true
 		setAgindo(true)
 		setErroDoPasso(undefined)
 		try {
 			await chamarApi(caminho, { metodo, corpo: {} })
-			recarregar()
+			// o botão gira até o passo novo estar na tela
+			await recarregar()
 		} catch (e) {
 			setErroDoPasso(mensagemDoErro(e))
-			if (e instanceof ErroDaApi && e.status === 409) recarregar()
+			if (e instanceof ErroDaApi && e.status === 409) await recarregar()
 		} finally {
+			agindoAgora.current = false
 			setAgindo(false)
 		}
 	}
@@ -130,8 +134,9 @@ export function ClienteConectada({
 		if (!doCorretor) return undefined
 		if (negociacaoId && negociacao.estado !== 'pronta')
 			return {
-				titulo: negociacao.estado === 'erro' ? 'Não foi possível ler a negociação' : 'Carregando…',
+				titulo: negociacao.estado === 'erro' ? 'Não foi possível ler a negociação' : 'Lendo a negociação',
 				detalhe: negociacao.estado === 'erro' ? 'Recarregue a página.' : '',
+				carregando: negociacao.estado === 'carregando',
 			}
 		const passo = proximoPasso(negociacaoId && negociacao.estado === 'pronta' ? negociacao.dados : null)
 		const com = (base: Omit<NonNullable<ClienteProps['proximoPasso']>, 'erro'>) => ({

@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
+import { comecarAtividade } from './atividade'
 
 /**
  * O cliente HTTP do Hub para a API (`packages/api`): `NEXT_PUBLIC_API_URL` + o token da sessão
@@ -165,7 +166,20 @@ export function estadoDoCache<T>(cache: {
  * telas pedindo o mesmo caminho juntas fazem uma requisição só. O cache some no "Sair", que
  * recarrega a página (`lib/auth/sair.ts`).
  */
-export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar: () => Promise<void> } {
+export interface OpcoesDaLeitura {
+	/**
+	 * A mesma lista recortada de outro jeito (aba, filtro, busca: B02, B10, A03, A15…): trocar de
+	 * caminho mantém o dado anterior na tela até o novo chegar (`keepPreviousData`). Sem isso, cada
+	 * clique numa aba voltava a tela inteira ao esqueleto e desmontava a busca no meio da digitação.
+	 * Não serve para caminho de outra coisa (outro empreendimento na troca de unidade da B08).
+	 */
+	manterAoTrocar?: boolean
+}
+
+export function useLeitura<T>(
+	caminho: string | null,
+	opcoes: OpcoesDaLeitura = {},
+): Leitura<T> & { recarregando: boolean; recarregar: () => Promise<void> } {
 	const {
 		data,
 		error,
@@ -176,7 +190,11 @@ export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar
 		revalidateOnFocus: false,
 		// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
 		shouldRetryOnError: false,
+		keepPreviousData: opcoes.manterAoTrocar ?? false,
 	})
+	/** Relendo com o dado anterior à vista: sem esqueleto, quem avisa é a barra do topo. */
+	const recarregando = isValidating && data !== undefined
+	useEffect(() => (recarregando ? comecarAtividade() : undefined), [recarregando])
 	/**
 	 * Relê o caminho; a promessa resolve quando o dado novo está no cache (ou a leitura falha). Quem
 	 * espera por ela mantém o botão em "carregando" até a tela mostrar o resultado — o anexo da B09
@@ -185,5 +203,5 @@ export function useLeitura<T>(caminho: string | null): Leitura<T> & { recarregar
 	const recarregar = useCallback(async () => {
 		await reler().catch(() => undefined)
 	}, [reler])
-	return { ...estadoDoCache({ data, error, isValidating }), recarregar }
+	return { ...estadoDoCache({ data, error, isValidating }), recarregando, recarregar }
 }

@@ -311,4 +311,30 @@ test.describe('B09 · Anexar documento em modal', () => {
 		await expect(linha(page, 'Extrato bancário')).toBeVisible()
 		await expect(modal(page)).toHaveCount(0)
 	})
+
+	/** Pedido de 29/09: abrir um documento mostra uma tela de carregamento até o arquivo chegar. */
+	test('abrir um documento mostra "Abrindo o documento…" até o arquivo chegar', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.route(new RegExp(`^${API}/documentos/doc-RG_CPF/arquivo$`), async route => {
+			await new Promise(r => setTimeout(r, 1200))
+			return route.fulfill({
+				status: 200,
+				contentType: 'image/png',
+				body: Buffer.from(
+					'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+					'base64',
+				),
+			})
+		})
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'RG e CPF').getByRole('button', { name: 'Abrir' }).click()
+
+		const carregando = page.locator('.dwhub-visualizador-carregando')
+		await expect(carregando).toContainText('Abrindo o documento…')
+		await expect(carregando).toContainText('RG_CPF.pdf')
+		await expect(carregando).toHaveCount(0)
+		await expect(page.locator('.dwhub-visualizador img')).toBeVisible()
+	})
 })

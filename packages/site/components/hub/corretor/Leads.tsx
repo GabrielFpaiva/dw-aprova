@@ -5,6 +5,7 @@ import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -71,6 +72,8 @@ export interface LeadsDoCorretorProps {
 	aoBuscar?: (texto: string) => void
 	aoLiberar?: (id: string) => void
 	aoRegistrarContato?: (id: string) => void
+	/** O lead com o contato sendo registrado agora: o link dele gira. */
+	registrandoContato?: string | null
 }
 
 /** B02 · Corretor — meus leads (K18Emj). */
@@ -133,14 +136,12 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							</Selo>,
 							<span key="acoes" className="dwhub-tabela-acoes">
 								{lead.contato ? (
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										onClick={() => props.aoRegistrarContato?.(lead.id)}
+									<LinkDeAcao
+										carregando={props.registrandoContato === lead.id}
+										aoClicar={() => props.aoRegistrarContato?.(lead.id)}
 									>
 										{lead.contato}
-									</button>
+									</LinkDeAcao>
 								) : null}
 								{lead.podeLiberar ? (
 									<button

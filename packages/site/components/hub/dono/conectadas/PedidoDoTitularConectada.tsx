@@ -1,7 +1,7 @@
 'use client'
 
 import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { data, diaMes, iniciais } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -440,6 +440,9 @@ export function PedidoDoTitularConectada({
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/pedidos-do-titular/${id}`)
 	const [dialogo, setDialogo] = useState<Dialogo>(null)
 	const [enviando, setEnviando] = useState(false)
+	/** A ação do pedido em curso (`analise`, `reenvio`…): o botão dela gira. */
+	const [emCurso, setEmCurso] = useState<string | null>(null)
+	const emVoo = useRef(false)
 	const [erro, setErro] = useState<string>()
 	const [meio, setMeio] = useState<MeioDeConfirmacao | null>(null)
 	const [texto, setTexto] = useState('')
@@ -471,20 +474,29 @@ export function PedidoDoTitularConectada({
 	}
 	const fechar = () => setDialogo(null)
 
-	/** POST numa ação do pedido; deu certo, fecha o diálogo e relê o detalhe. */
+	/**
+	 * POST numa ação do pedido; deu certo, fecha o diálogo e relê o detalhe. Uma por vez: a trava é a
+	 * ref, porque dois cliques no mesmo tick passariam pelo `enviando` antes de ele mudar — e
+	 * "Reenviar resposta" mandaria o e-mail duas vezes (varredura de 28/09).
+	 */
 	const agir = async <T,>(acao: string, corpo: object = {}): Promise<T | undefined> => {
+		if (emVoo.current) return undefined
+		emVoo.current = true
+		setEmCurso(acao)
 		setEnviando(true)
 		setErro(undefined)
 		try {
 			const resposta = await chamarApi<T>(`/titular/pedidos/${p.id}/${acao}`, { metodo: 'POST', corpo })
+			await leitura.recarregar()
 			setDialogo(null)
 			setCorrecao(null)
-			leitura.recarregar()
 			return resposta
 		} catch (falha) {
 			setErro(mensagem(falha))
 			return undefined
 		} finally {
+			emVoo.current = false
+			setEmCurso(null)
 			setEnviando(false)
 		}
 	}
@@ -611,14 +623,22 @@ export function PedidoDoTitularConectada({
 			/>
 		)
 
+	/** As ações do cabeçalho que chamam a API direto: a que está em curso gira, as outras esperam. */
+	const direta = (acao: string, rodar: () => void) => ({
+		desabilitado: enviando,
+		carregando: emCurso === acao,
+		aoClicar: rodar,
+	})
 	const todasAcoes = acoes(d, abrir, () => void agir('reenvio')).map(a =>
 		a.rotulo === 'Iniciar análise'
-			? { ...a, aoClicar: () => void agir('analise') }
+			? { ...a, ...direta('analise', () => void agir('analise')) }
 			: a.rotulo === 'Retomar prazo'
-				? { ...a, aoClicar: () => void agir('retomada') }
+				? { ...a, ...direta('retomada', () => void agir('retomada')) }
 				: a.rotulo === 'Reenviar link'
-					? { ...a, desabilitado: enviando, aoClicar: () => void reenviarLink() }
-					: a,
+					? { ...a, ...direta('copia/reenvio', () => void reenviarLink()) }
+					: a.rotulo === 'Reenviar resposta'
+						? { ...a, ...direta('reenvio', () => void agir('reenvio')) }
+						: a,
 	)
 
 	const urgente = p.diasRestantes !== null && p.diasRestantes <= URGENTE_EM_DIAS

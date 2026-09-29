@@ -1,5 +1,6 @@
-import type { LucideIcon } from 'lucide-react'
-import { Esqueleto } from './Esqueleto'
+import { type LucideIcon, RotateCw } from 'lucide-react'
+import { Botao } from './Botao'
+import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
 import type { NavbarProps } from './Navbar'
 import { TelaHub } from './TelaHub'
 
@@ -21,9 +22,10 @@ export function EstadoDaTela({
 	return (
 		<TelaHub navbar={{ ...navbar, acao }}>
 			{erro ? (
-				<p className="dwhub-estado" role="alert">
-					Não foi possível carregar esta tela. Recarregue a página para tentar de novo.
-				</p>
+				<div className="dwhub-estado-erro" role="alert">
+					<p className="dwhub-estado">Não foi possível carregar esta tela.</p>
+					<TentarDeNovo />
+				</div>
 			) : (
 				<div role="status">
 					<span className="dwhub-sr">Carregando…</span>
@@ -34,11 +36,54 @@ export function EstadoDaTela({
 	)
 }
 
+/**
+ * Carregando ou erro antes de saber quem está no Hub (o perfil relendo, no `ExigePapel`): o quadro da
+ * tela sem a navbar. Com ela, a navbar sem papel cairia no menu do administrador — e um corretor o
+ * veria por um instante, ou de vez, no erro.
+ */
+export function EstadoSemPerfil({ erro }: { erro?: boolean }) {
+	return (
+		<div className="dwhub-tela">
+			<div className="dwhub-tela-corpo">
+				{erro ? (
+					<div className="dwhub-estado-erro" role="alert">
+						<p className="dwhub-estado">Não foi possível carregar o seu perfil.</p>
+						<TentarDeNovo />
+					</div>
+				) : (
+					<div role="status">
+						<span className="dwhub-sr">Carregando…</span>
+						<Esqueleto />
+					</div>
+				)}
+			</div>
+		</div>
+	)
+}
+
 /** O carregando e o erro de um conteúdo que aparece dentro de uma aba, sem moldura de página. */
 export function EstadoNaAba({ erro }: { erro?: Error }) {
+	return erro ? (
+		<div className="dwhub-estado-erro" role="alert">
+			<p className="dwhub-erro">Não deu para carregar agora.</p>
+			<TentarDeNovo />
+		</div>
+	) : (
+		<div role="status">
+			<span className="dwhub-sr">Carregando…</span>
+			<EsqueletoDePainel linhas={3} />
+		</div>
+	)
+}
+
+/**
+ * O que fazer com o erro de leitura: tentar de novo recarrega a página (o cache do SWR também), em
+ * vez de só pedir que a pessoa descubra o F5 sozinha.
+ */
+function TentarDeNovo() {
 	return (
-		<p className={erro ? 'dwhub-erro' : 'dwhub-estado'} role={erro ? 'alert' : 'status'}>
-			{erro ? 'Não deu para carregar agora. Recarregue a página.' : 'Carregando…'}
-		</p>
+		<Botao variante="secundario" icone={RotateCw} aoClicar={() => window.location.reload()}>
+			Tentar de novo
+		</Botao>
 	)
 }

@@ -62,6 +62,8 @@ export interface ClienteProps {
 		detalhe: string
 		botao?: { rotulo: string; icone: LucideIcon; aoClicar: () => void; ocupado?: boolean }
 		erro?: string
+		/** A negociação ainda lendo: o card mostra o esqueleto no lugar do texto parado. */
+		carregando?: boolean
 	}
 }
 
@@ -119,12 +121,21 @@ export function Cliente(props: ClienteProps) {
 							{props.proximoPasso ? (
 								<Painel titulo="Próximo passo" subtitulo={props.proximoPasso.titulo}>
 									<div className="dwhub-pendencia">
-										<p>{props.proximoPasso.detalhe}</p>
+										{props.proximoPasso.carregando ? (
+											<div role="status" className="dwhub-esqueleto-cabecalho">
+												<span className="dwhub-sr">Carregando o próximo passo…</span>
+												<span className="dwhub-osso" style={{ width: '80%', height: 14 }} />
+												<span className="dwhub-osso" style={{ width: '55%', height: 14 }} />
+												<span className="dwhub-osso" style={{ width: 180, height: 48 }} />
+											</div>
+										) : (
+											<p>{props.proximoPasso.detalhe}</p>
+										)}
 										{props.proximoPasso.botao ? (
 											<Botao
 												variante="primario"
 												icone={props.proximoPasso.botao.icone}
-												desabilitado={props.proximoPasso.botao.ocupado}
+												carregando={props.proximoPasso.botao.ocupado}
 												aoClicar={props.proximoPasso.botao.aoClicar}
 											>
 												{props.proximoPasso.botao.rotulo}

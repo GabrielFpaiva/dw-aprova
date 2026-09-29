@@ -129,7 +129,7 @@ export default function LoginPage() {
 
 					<Button className="dwhub-login-botao" type="submit" isDisabled={carregando}>
 						<LogIn size={18} />
-						{carregando ? 'Entrando...' : 'Entrar'}
+						{carregando ? 'Entrando…' : 'Entrar'}
 					</Button>
 				</form>
 

@@ -6,6 +6,7 @@ import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
 import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/dono'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { NAVBAR_DO_DONO } from '../navbar'
 import { VisaoGeralDono } from '../VisaoGeral'
@@ -40,6 +41,8 @@ interface VisaoGeralLida {
 export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 	const leitura = useLeitura<VisaoGeralLida>('/hub/dono/visao-geral')
 	const [erro, setErro] = useState<string | undefined>()
+	/** Autorizar duas vezes mandava duas aprovações (varredura de 28/09): uma decisão por vez. */
+	const andamento = useAcao(mensagemDoErroDaLiberacao)
 	const navbar = { ...NAVBAR_DO_DONO, ativa: 'visao-geral' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
@@ -49,11 +52,9 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 
 	async function decidirLiberacao(id: string, decisao: 'aprovar' | 'recusar') {
 		setErro(undefined)
-		try {
-			if (await decidirSolicitacao(id, decisao)) leitura.recarregar()
-		} catch (e) {
-			setErro(mensagemDoErroDaLiberacao(e))
-		}
+		await andamento.executar(`${id}:${decisao}`, async () => {
+			if (await decidirSolicitacao(id, decisao)) await leitura.recarregar()
+		})
 	}
 
 	return (
@@ -85,7 +86,8 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 				quando: tempoDesde(l.criadaEm, agora),
 			}))}
 			aoDecidirLiberacao={decidirLiberacao}
-			erro={erro}
+			erro={erro ?? andamento.erro}
+			decidindo={andamento.ocupada}
 			desistencias={desistencias.map(d => ({
 				id: d.negociacaoId,
 				href: `/dwhub/negociacoes/${d.negociacaoId}`,

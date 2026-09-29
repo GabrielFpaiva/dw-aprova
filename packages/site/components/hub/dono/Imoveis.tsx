@@ -61,6 +61,8 @@ export interface ImoveisProps {
 	empreendimentos: EmpreendimentoNoEstoque[]
 	bloqueadas: UnidadeBloqueada[]
 	aoLiberar?: (id: string) => void
+	/** A unidade sendo desbloqueada agora: o link dela gira. */
+	liberando?: string | null
 	/** Sem ela (a story), o botão da navbar sai desligado. */
 	aoNovoEmpreendimento?: () => void
 }
@@ -165,7 +167,11 @@ export function Imoveis(props: ImoveisProps) {
 						titulo={b.unidade}
 						detalhe={b.motivo}
 						quando={b.quando}
-						acao={{ rotulo: 'Desbloquear', aoClicar: () => props.aoLiberar?.(b.id) }}
+						acao={{
+							rotulo: 'Desbloquear',
+							carregando: props.liberando === b.id,
+							aoClicar: () => props.aoLiberar?.(b.id),
+						}}
 					/>
 				))}
 			</Painel>

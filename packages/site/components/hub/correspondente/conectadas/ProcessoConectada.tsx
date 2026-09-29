@@ -4,6 +4,7 @@ import { Landmark } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { useAcao } from '@/lib/hub/useAcao'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
@@ -63,6 +64,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		return daUrl && ABAS.includes(daUrl) ? daUrl : 'ETAPAS'
 	})
 	const [erro, setErro] = useState<string | null>(null)
+	/** Avançar e reenviar mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
+	const andamento = useAcao(() => 'Não foi possível registrar. Recarregue a página e tente de novo.')
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -78,23 +81,26 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const complemento = complementos(l, agora)
 	const etapa = rotuloNoCabecalho(l.processo.etapa, ETAPA_BANCARIA[l.processo.etapa])
 
-	async function agir(acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
+	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
+		if (andamento.ocupada) return
 		setErro(null)
-		try {
-			if (acao === 'AVANCAR_ETAPA' || acao === 'REENVIAR') {
+		if (qual === 'AVANCAR_ETAPA' || qual === 'REENVIAR') {
+			await andamento.executar(qual, async () => {
 				await chamarApi(`/processos-caixa/${id}/etapa`, { metodo: 'PATCH', corpo: {} })
-			} else {
-				const protocolo = window.prompt('Protocolo que o banco deu ao envio')?.trim()
-				if (!protocolo) return
-				const quando = window.prompt('Data do envio (dd/mm/aaaa)', data(new Date()))?.trim()
-				const enviadoEm = quando ? dataDigitada(quando) : null
-				if (!enviadoEm) return setErro('Data do envio inválida. Use dd/mm/aaaa.')
-				await chamarApi(`/processos-caixa/${id}/envio`, { metodo: 'POST', corpo: { protocolo, enviadoEm } })
-			}
-			leitura.recarregar()
-		} catch {
-			setErro('Não foi possível registrar. Recarregue a página e tente de novo.')
+				await leitura.recarregar()
+			})
+			return
 		}
+		// os dados do envio vêm antes: o anel só gira enquanto a API trabalha
+		const protocolo = window.prompt('Protocolo que o banco deu ao envio')?.trim()
+		if (!protocolo) return
+		const quando = window.prompt('Data do envio (dd/mm/aaaa)', data(new Date()))?.trim()
+		const enviadoEm = quando ? dataDigitada(quando) : null
+		if (!enviadoEm) return setErro('Data do envio inválida. Use dd/mm/aaaa.')
+		await andamento.executar(qual, async () => {
+			await chamarApi(`/processos-caixa/${id}/envio`, { metodo: 'POST', corpo: { protocolo, enviadoEm } })
+			await leitura.recarregar()
+		})
 	}
 
 	return (
@@ -148,10 +154,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					pendencia: `${base}/retorno?tipo=INCONFORMIDADE&corretor=1`,
 				}}
 				aoAgir={agir}
+				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
 			/>
-			{erro ? (
+			{(erro ?? andamento.erro) ? (
 				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
-					{erro}
+					{erro ?? andamento.erro}
 				</p>
 			) : null}
 		</>

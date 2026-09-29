@@ -212,7 +212,11 @@ export default function DuasEtapasPage() {
 						disabled={reenviando || contagemReenvio > 0 || carregandoDesafio}
 						onClick={abrirDesafio}
 					>
-						{contagemReenvio > 0 ? `Reenviar código (${contagemReenvio}s)` : 'Reenviar código'}
+						{reenviando
+							? 'Reenviando…'
+							: contagemReenvio > 0
+								? `Reenviar código (${contagemReenvio}s)`
+								: 'Reenviar código'}
 					</button>
 
 					{/*

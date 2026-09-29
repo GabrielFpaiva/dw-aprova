@@ -39,6 +39,8 @@ export interface VisaoGeralDonoProps {
 	pedidosDoTitular: PendenciaDoDono[]
 	/** Liberar ou recusar um pedido de liberação de acesso (decisão 12). */
 	aoDecidirLiberacao?: (id: string, decisao: 'aprovar' | 'recusar') => void
+	/** A decisão em andamento (`"<id>:<decisao>"`): o botão dela gira. */
+	decidindo?: string | null
 	/** A recusa da API ao decidir, no aviso flutuante. */
 	erro?: string
 	/** Só para a story do menu aberto (D02). */
@@ -146,10 +148,18 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 						tom="info"
 						acao={item => (
 							<div className="dwhub-decisao-acoes">
-								<Botao variante="recusar" aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'recusar')}>
+								<Botao
+									variante="recusar"
+									carregando={props.decidindo === `${item.id}:recusar`}
+									aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'recusar')}
+								>
 									Recusar acesso
 								</Botao>
-								<Botao variante="aprovar" aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'aprovar')}>
+								<Botao
+									variante="aprovar"
+									carregando={props.decidindo === `${item.id}:aprovar`}
+									aoClicar={() => props.aoDecidirLiberacao?.(item.id, 'aprovar')}
+								>
 									Autorizar acesso
 								</Botao>
 							</div>

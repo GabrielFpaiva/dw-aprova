@@ -73,7 +73,7 @@ export default function RecuperarSenhaPage() {
 				tituloLateral="Perder a senha não pode travar a venda."
 				subtituloLateral="O link chega no e-mail corporativo e expira em 30 minutos."
 			>
-				<p className="rs-carregando">Verificando...</p>
+				<p className="rs-carregando">Verificando…</p>
 			</AuthLayout>
 		)
 	}
@@ -183,7 +183,7 @@ function PedirLink({
 				/>
 
 				<Botao icone={Send} type="submit" disabled={enviando}>
-					{enviando ? 'Enviando...' : 'Enviar link de recuperação'}
+					{enviando ? 'Enviando…' : 'Enviar link de recuperação'}
 				</Botao>
 
 				<button type="button" className="rs-link" onClick={() => router.push('/dwhub/login')}>
@@ -234,7 +234,7 @@ function LinkEnviado({ email }: { email: string }) {
 			{reenviado ? <p className="rs-carregando">Link reenviado.</p> : null}
 
 			<Botao icone={RefreshCw} secundario onClick={handleReenviar} disabled={reenviando}>
-				{reenviando ? 'Reenviando...' : 'Reenviar link'}
+				{reenviando ? 'Reenviando…' : 'Reenviar link'}
 			</Botao>
 
 			<button type="button" className="rs-link" onClick={() => router.push('/dwhub/login')}>
@@ -318,7 +318,7 @@ function DefinirNovaSenha({ onLinkExpirado }: { onLinkExpirado: () => void }) {
 				/>
 
 				<Botao icone={RefreshCw} type="submit" disabled={enviando}>
-					{enviando ? 'Salvando...' : 'Confirmar nova senha'}
+					{enviando ? 'Salvando…' : 'Confirmar nova senha'}
 				</Botao>
 			</form>
 		</>

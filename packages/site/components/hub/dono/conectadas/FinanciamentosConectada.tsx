@@ -42,6 +42,8 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 	const [aba, setAba] = useState<AbaFinanciamentos>('TODOS')
 	const leitura = useLeitura<FilaLida>(
 		aba === 'TODOS' ? '/hub/admin/financiamentos' : `/hub/admin/financiamentos?etapa=${aba}`,
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
 	)
 	const navbar = {
 		ativa: 'financiamentos' as const,

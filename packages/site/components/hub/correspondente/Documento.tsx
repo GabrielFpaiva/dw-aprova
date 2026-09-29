@@ -38,6 +38,8 @@ export interface DocumentoProps {
 	aoBaixar?: () => void
 	/** Enquanto uma ação está no ar, os botões ficam desligados. */
 	ocupado?: boolean
+	/** A decisão em andamento: o botão dela gira. */
+	decidindo?: 'aprovar' | 'devolver' | null
 	/** C07: o diálogo de download, por cima da C03. */
 	download?: DialogoDownloadProps
 	arquivo?: ArquivoNaTela
@@ -75,6 +77,7 @@ export function Documento(props: DocumentoProps) {
 									variante="primario"
 									icone={Check}
 									desabilitado={!props.podeDecidir || props.ocupado}
+									carregando={props.decidindo === 'aprovar'}
 									aoClicar={props.aoAprovar}
 								>
 									Aprovar documento
@@ -83,6 +86,7 @@ export function Documento(props: DocumentoProps) {
 									variante="secundario"
 									icone={RotateCcw}
 									desabilitado={!props.podeDecidir || props.ocupado || !props.motivo.trim()}
+									carregando={props.decidindo === 'devolver'}
 									aoClicar={props.aoSolicitarCorrecao}
 								>
 									Solicitar correção

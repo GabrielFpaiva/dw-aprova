@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import { data, dataDigitada } from '@/lib/hub/formatar'
 import { recebidoEmParaApi } from '@/lib/hub/recebimento'
+import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { RegistrarPedido, type RegistrarPedidoValores } from '../DialogosDoPedido'
 
 interface TitularLido {
@@ -41,23 +42,37 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 	})
 	const [clienteId, setClienteId] = useState<string | null>(null)
 	const [achados, setAchados] = useState<TitularLido[]>([])
+	/** O que a busca de titular está fazendo, embaixo do campo: antes, carregando, vazio e erro eram o mesmo nada. */
+	const [situacaoDaBusca, setSituacaoDaBusca] = useState<'buscando' | 'nada' | 'erro' | null>(null)
+	const termo = useAtrasado(valores.titular.trim(), 250)
 	const [registrando, setRegistrando] = useState(false)
 	const [erro, setErro] = useState<string>()
 
 	useEffect(() => {
-		if (clienteId || valores.titular.trim().length < 2) {
+		if (clienteId || termo.length < 2) {
 			setAchados([])
+			setSituacaoDaBusca(null)
 			return
 		}
 		let cancelado = false
-		const busca = encodeURIComponent(valores.titular.trim())
-		chamarApi<{ titulares: TitularLido[] }>(`/hub/admin/pedidos-do-titular/titulares?busca=${busca}`)
-			.then(({ titulares }) => !cancelado && setAchados(titulares))
-			.catch(() => !cancelado && setAchados([]))
+		setSituacaoDaBusca('buscando')
+		chamarApi<{ titulares: TitularLido[] }>(
+			`/hub/admin/pedidos-do-titular/titulares?busca=${encodeURIComponent(termo)}`,
+		)
+			.then(({ titulares }) => {
+				if (cancelado) return
+				setAchados(titulares)
+				setSituacaoDaBusca(titulares.length ? null : 'nada')
+			})
+			.catch(() => {
+				if (cancelado) return
+				setAchados([])
+				setSituacaoDaBusca('erro')
+			})
 		return () => {
 			cancelado = true
 		}
-	}, [valores.titular, clienteId])
+	}, [termo, clienteId])
 
 	const recebido = dataDigitada(valores.recebidoEm)
 	const ajuda = recebido
@@ -95,6 +110,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 			valores={valores}
 			ajudaDoRecebimento={ajuda}
 			sugestoes={achados.map(t => ({ id: t.clienteId, rotulo: rotuloDoTitular(t) }))}
+			situacaoDaBusca={situacaoDaBusca}
 			registrando={registrando}
 			erro={erro}
 			podeRegistrar={Boolean(clienteId && recebido && valores.descricao.trim())}

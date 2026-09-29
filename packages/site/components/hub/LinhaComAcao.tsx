@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
+import { LinkDeAcao } from './LinkDeAcao'
 
 export interface LinhaComAcaoProps {
 	icone: LucideIcon
@@ -7,7 +8,8 @@ export interface LinhaComAcaoProps {
 	detalhe: string
 	/** "há 6 d" */
 	quando: string
-	acao: { rotulo: string; aoClicar?: () => void }
+	/** `carregando`: a ação em andamento, com o anel ao lado do rótulo. */
+	acao: { rotulo: string; aoClicar?: () => void; carregando?: boolean }
 }
 
 /** Linha com ícone tonal 32, texto, quando e um link de ação (A09 · Unidades bloqueadas, d3BDyX). */
@@ -22,9 +24,9 @@ export function LinhaComAcao({ icone: Icone, tom, titulo, detalhe, quando, acao 
 				<span>{detalhe}</span>
 			</span>
 			<span className="dwhub-decisao-meta">{quando}</span>
-			<button type="button" className="dwhub-link" data-slot="link" onClick={acao.aoClicar}>
+			<LinkDeAcao aoClicar={acao.aoClicar} carregando={acao.carregando}>
 				{acao.rotulo}
-			</button>
+			</LinkDeAcao>
 		</div>
 	)
 }

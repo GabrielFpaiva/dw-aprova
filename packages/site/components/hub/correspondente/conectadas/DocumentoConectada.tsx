@@ -1,7 +1,7 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
@@ -54,6 +54,9 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	const leitura = useLeitura<DocumentoLido>(`/hub/correspondente/documentos/${id}`)
 	const [motivo, setMotivo] = useState('')
 	const [ocupado, setOcupado] = useState(false)
+	/** A decisão em curso (o anel no botão dela); a ref trava o segundo clique no mesmo tick. */
+	const [decidindo, setDecidindo] = useState<'aprovar' | 'devolver' | null>(null)
+	const emVoo = useRef(false)
 	const [erro, setErro] = useState<string>()
 	const [download, setDownload] = useState<{ finalidade: Finalidade; descricao: string } | null>(null)
 
@@ -75,8 +78,11 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	}
 
 	async function decidir(acao: 'aprovar' | 'devolver') {
+		if (emVoo.current) return
+		emVoo.current = true
 		setErro(undefined)
 		setOcupado(true)
+		setDecidindo(acao)
 		try {
 			await chamarApi(`/documentos/${id}/${acao}`, {
 				metodo: 'POST',
@@ -86,6 +92,8 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 		} catch {
 			setErro('Não foi possível registrar a decisão: o documento pode já ter sido revisado. Recarregue.')
 			setOcupado(false)
+			setDecidindo(null)
+			emVoo.current = false
 		}
 	}
 
@@ -138,6 +146,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 				aoSolicitarCorrecao={() => decidir('devolver')}
 				aoBaixar={() => setDownload({ finalidade: 'ENVIAR_CAIXA', descricao: '' })}
 				ocupado={ocupado}
+				decidindo={decidindo}
 				arquivo={arquivo}
 				download={
 					download

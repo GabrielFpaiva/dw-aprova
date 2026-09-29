@@ -1,7 +1,7 @@
 'use client'
 
 import { CircleArrowRight } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
@@ -95,7 +95,10 @@ export function NegociacaoDoCorretorConectada({
 	const [erro, setErro] = useState<string | undefined>()
 	const [empreendimentoId, setEmpreendimentoId] = useState<string | null>(null)
 	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
-	const [enviandoFinanciamento, setEnviandoFinanciamento] = useState(false)
+	/** A ação do financiamento em curso; a ref trava o segundo clique no mesmo tick. */
+	const [emCurso, setEmCurso] = useState<'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | null>(null)
+	const financiamentoEmVoo = useRef(false)
+	const enviandoFinanciamento = emCurso !== null
 	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
 
 	/**
@@ -103,18 +106,29 @@ export function NegociacaoDoCorretorConectada({
 	 * estava velha, e ela recarrega junto com o aviso.
 	 */
 	async function agirNoFinanciamento(caminho: string, metodo: 'POST' | 'PATCH' = 'POST') {
-		if (enviandoFinanciamento) return
-		setEnviandoFinanciamento(true)
+		if (financiamentoEmVoo.current) return
+		financiamentoEmVoo.current = true
+		setEmCurso(
+			caminho.endsWith('/aceite')
+				? 'aceite'
+				: caminho.endsWith('/contrato-assinado')
+					? 'contrato'
+					: caminho.endsWith('/resolucao')
+						? 'correcao'
+						: 'sinalizacao',
+		)
 		setErroDaTela(undefined)
 		try {
 			await chamarApi(caminho, { metodo, corpo: {} })
-			leitura.recarregar()
+			// o botão gira até a etapa nova estar na tela
+			await leitura.recarregar()
 			aoMudar?.()
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))
-			if (e instanceof ErroDaApi && e.status === 409) leitura.recarregar()
+			if (e instanceof ErroDaApi && e.status === 409) await leitura.recarregar()
 		} finally {
-			setEnviandoFinanciamento(false)
+			financiamentoEmVoo.current = false
+			setEmCurso(null)
 		}
 	}
 	const [abrindoPdf, setAbrindoPdf] = useState(false)
@@ -226,6 +240,13 @@ export function NegociacaoDoCorretorConectada({
 						: []
 				}
 				unidadeNovaId={unidadeNovaId}
+				carregandoEmpreendimentos={empreendimentos.estado === 'carregando'}
+				carregandoUnidades={Boolean(empreendimentoId) && unidades.estado === 'carregando'}
+				erroDasListas={
+					empreendimentos.estado === 'erro' || unidades.estado === 'erro'
+						? 'Não deu para carregar as unidades. Feche e abra de novo.'
+						: undefined
+				}
 				aoEscolherEmpreendimento={escolhido => {
 					setEmpreendimentoId(escolhido || null)
 					setUnidadeNovaId(null)
@@ -328,6 +349,7 @@ export function NegociacaoDoCorretorConectada({
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/contrato-assinado`)
 			}
 			enviandoFinanciamento={enviandoFinanciamento}
+			financiamentoEmCurso={emCurso}
 			pdfDaSimulacao={
 				financiamento?.simulacao?.temPdf
 					? {

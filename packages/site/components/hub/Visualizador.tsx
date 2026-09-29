@@ -1,6 +1,7 @@
 'use client'
 
-import { Download, FileText, RotateCw, ShieldCheck, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, FileText, LoaderCircle, RotateCw, ShieldCheck, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { abrirArquivo, ErroDaApi } from '@/lib/hub/api'
 import {
@@ -136,10 +137,13 @@ function ConteudoDoVisualizador(props: {
 				podeBaixar={props.podeBaixar && arquivo.baixavel === true}
 			/>
 		)
-	// Sem arquivo ou carregando: a folha esquemática do pen.
+	// Sem arquivo ou carregando: a folha esquemática do pen. Carregando, ela brilha como o esqueleto —
+	// antes era idêntica a "sem arquivo", e a espera parecia uma tela quebrada.
+	const carregando = arquivo?.estado === 'carregando'
 	return (
-		<div className="dwhub-visualizador-pagina" aria-hidden aria-busy={arquivo?.estado === 'carregando'}>
-			<div className="dwhub-visualizador-folha">
+		<div className="dwhub-visualizador-pagina" aria-busy={carregando || undefined}>
+			{carregando ? <AbrindoODocumento nomeArquivo={props.nomeArquivo} /> : null}
+			<div className="dwhub-visualizador-folha" aria-hidden data-carregando={carregando || undefined}>
 				<span data-forma="cabecalho" />
 				<span />
 				<span />
@@ -148,6 +152,27 @@ function ConteudoDoVisualizador(props: {
 				<span style={{ width: 300 }} />
 			</div>
 		</div>
+	)
+}
+
+/**
+ * A tela de carregamento ao abrir um documento (pedido de 29/09): o anel girando, "Abrindo o
+ * documento…" e o nome do arquivo, por cima da folha que brilha. Entra com 150 ms de atraso, para
+ * um arquivo que abre na hora não piscar a tela.
+ */
+function AbrindoODocumento({ nomeArquivo }: { nomeArquivo: string }) {
+	return (
+		<motion.div
+			className="dwhub-visualizador-carregando"
+			role="status"
+			initial={{ opacity: 0 }}
+			animate={{ opacity: 1 }}
+			transition={{ delay: 0.15, duration: 0.2 }}
+		>
+			<LoaderCircle className="dwhub-girando" size={36} aria-hidden />
+			<strong>Abrindo o documento…</strong>
+			<span>{nomeArquivo}</span>
+		</motion.div>
 	)
 }
 

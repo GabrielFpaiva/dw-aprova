@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { type ReactNode, useEffect } from 'react'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { AreasDoPapel } from '../../areasDoPapel'
+import { EstadoSemPerfil } from '../../EstadoDaTela'
 import { AREAS_DO_DONO } from '../../Navbar'
 
 /**
@@ -25,15 +26,19 @@ export function ExigePapel({
 	children: (iniciais: string, perfil: Perfil) => ReactNode
 }) {
 	const router = useRouter()
-	const { perfil, carregando, iniciais } = usePerfil()
+	const { perfil, carregando, erro, iniciais } = usePerfil()
 	const permitido = perfil !== null && papeis.includes(perfil.papel)
 
 	useEffect(() => {
-		if (!carregando && !permitido) {
+		// Falha de rede ao ler o perfil não é falta de permissão: fica na tela, com o "Tentar de novo".
+		if (!carregando && !erro && !permitido) {
 			router.replace(`/dwhub/sem-permissao?pagina=${encodeURIComponent(pagina)}&exigido=${papeis[0]}`)
 		}
-	}, [carregando, permitido, pagina, papeis, router])
+	}, [carregando, erro, permitido, pagina, papeis, router])
 
+	// Antes, releitura do perfil deixava a tela em branco e o erro de rede mandava para "sem permissão".
+	if (erro && !perfil) return <EstadoSemPerfil erro />
+	if (carregando && !perfil) return <EstadoSemPerfil />
 	if (!permitido || !perfil) return null
 	return (
 		<AreasDoPapel.Provider value={perfil.papel === 'DONO' ? AREAS_DO_DONO : undefined}>

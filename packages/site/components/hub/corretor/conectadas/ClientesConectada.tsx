@@ -29,7 +29,9 @@ interface CarteiraLida {
 export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) {
 	const [aba, setAba] = useState<AbaDeClientes>('TODOS')
 	const [busca, setBusca] = useState('')
-	const leitura = useLeitura<CarteiraLida>(`/hub/corretor/clientes${aba === 'TODOS' ? '' : `?aba=${aba}`}`)
+	const leitura = useLeitura<CarteiraLida>(`/hub/corretor/clientes${aba === 'TODOS' ? '' : `?aba=${aba}`}`, {
+		manterAoTrocar: true,
+	})
 	const aoNovoCliente = () => {
 		window.location.href = '/dwhub/clientes/novo'
 	}

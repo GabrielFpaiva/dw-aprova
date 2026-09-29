@@ -64,6 +64,8 @@ export interface ProcessoProps {
 	/** Para onde cada ação leva; a que não é navegação (envio, avançar) chega por `aoAgir`. */
 	hrefs: { retorno: string; simulacao: string; pendencia: string }
 	aoAgir?: (acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') => void
+	/** A ação em andamento: o botão dela gira e nenhum dispara de novo até ela acabar. */
+	ocupada?: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null
 }
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
@@ -104,6 +106,7 @@ export function Processo(props: ProcessoProps) {
 					variante="primario"
 					icone={CircleArrowRight}
 					desabilitado={!pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR')}
+					carregando={props.ocupada === 'AVANCAR_ETAPA' || props.ocupada === 'REENVIAR'}
 					aoClicar={() => props.aoAgir?.(pode(props, 'REENVIAR') ? 'REENVIAR' : 'AVANCAR_ETAPA')}
 				>
 					{pode(props, 'REENVIAR') ? 'Reenviar para análise' : 'Avançar etapa'}
@@ -134,6 +137,7 @@ export function Processo(props: ProcessoProps) {
 									<Botao
 										variante="secundario"
 										icone={CircleArrowRight}
+										carregando={props.ocupada === 'REENVIAR'}
 										aoClicar={() => props.aoAgir?.('REENVIAR')}
 									>
 										Corrigido: reenviar para análise
@@ -153,6 +157,7 @@ export function Processo(props: ProcessoProps) {
 									<Botao
 										variante="secundario"
 										icone={Send}
+										carregando={props.ocupada === 'REGISTRAR_ENVIO'}
 										aoClicar={() => props.aoAgir?.('REGISTRAR_ENVIO')}
 									>
 										Registrar envio externo

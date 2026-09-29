@@ -7,6 +7,7 @@ import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { achatarLevas, chaveDaLinha } from '@/lib/hub/documentosPorLeva'
 import { diaMes } from '@/lib/hub/formatar'
 import { corpoDaRenda, type RendaDeclarada, rotuloDaRenda, type TipoRenda } from '@/lib/hub/rendaDeclarada'
+import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
 import { DialogoDeRenda } from '../DialogoDeRenda'
@@ -172,6 +173,8 @@ export function DocumentosConectada({
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	const sumirAviso = useCallback(() => setAviso(null), [])
+	/** "Pedir acesso ao Dono": um pedido por clique, com o anel no link e o erro visível. */
+	const pedido = useAcao()
 	const pronta = leitura.estado === 'pronta'
 
 	useEffect(() => {
@@ -311,11 +314,13 @@ export function DocumentosConectada({
 		if (acao === 'Pedir acesso ao Dono') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return
-			await chamarApi(`/negociacoes/${alvo}/liberacao-de-acesso`, {
-				metodo: 'POST',
-				corpo: { motivo: `Preciso rever ${NOME[item?.tipo ?? 'RG_CPF']} deste cliente.` },
+			await pedido.executar(chave, async () => {
+				await chamarApi(`/negociacoes/${alvo}/liberacao-de-acesso`, {
+					metodo: 'POST',
+					corpo: { motivo: `Preciso rever ${NOME[item?.tipo ?? 'RG_CPF']} deste cliente.` },
+				})
+				await leitura.recarregar()
 			})
-			leitura.recarregar()
 			return
 		}
 		if (acao === 'Anexar') abrirOAnexo(tipo as Tipo)
@@ -425,6 +430,8 @@ export function DocumentosConectada({
 				}}
 				aoAnexar={anexar}
 				aoSumirAviso={sumirAviso}
+				ocupada={pedido.ocupada}
+				erroDaLinha={pedido.erro}
 			/>
 			{aberto ? (
 				<DialogoDoDocumento

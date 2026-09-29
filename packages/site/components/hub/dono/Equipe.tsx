@@ -6,6 +6,7 @@ import { Avatar } from '../Avatar'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -49,6 +50,8 @@ export interface EquipeProps {
 	pessoas: PessoaDaEquipe[]
 	aoTrocarAba?: (aba: AbaEquipe) => void
 	aoAgir?: (pessoaId: string, acaoId: string) => void
+	/** A ação em andamento (`"<pessoa>:<acao>"`): o link dela gira. */
+	ocupada?: string | null
 	/**
 	 * O "Convidar usuário" da navbar, que abre o diálogo de convite. Opcional só para as stories:
 	 * sem ele o botão continua com a cara do pen, sem ação.
@@ -148,16 +151,14 @@ export function Equipe(props: EquipeProps) {
 							</Selo>,
 							<span key="acoes" className="dwhub-acoes-linha">
 								{p.acoes.map(acao => (
-									<button
+									<LinkDeAcao
 										key={acao.id}
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										data-tom={acao.perigosa ? 'danger' : undefined}
-										onClick={() => props.aoAgir?.(p.id, acao.id)}
+										tom={acao.perigosa ? 'danger' : undefined}
+										carregando={props.ocupada === `${p.id}:${acao.id}`}
+										aoClicar={() => props.aoAgir?.(p.id, acao.id)}
 									>
 										{acao.rotulo}
-									</button>
+									</LinkDeAcao>
 								))}
 							</span>,
 						],

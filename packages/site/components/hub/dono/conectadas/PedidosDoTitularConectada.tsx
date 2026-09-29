@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { prazoDoPedido } from '@/lib/hub/dono'
 import { diaMes } from '@/lib/hub/formatar'
+import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type AbaDePedidos, PedidosDoTitular } from '../PedidosDoTitular'
 import { type EstadoDoPedido, TIPO_DO_PEDIDO, type TipoDoPedido } from '../rotulosDoPedido'
@@ -62,8 +63,14 @@ export function PedidosDoTitularConectada({
 	const [aba, setAba] = useState<AbaDePedidos>('TODOS')
 	const [tipo, setTipo] = useState<TipoDoPedido | null>(null)
 	const [busca, setBusca] = useState('')
-	const consulta = new URLSearchParams({ aba, ...(tipo ? { tipo } : {}), ...(busca ? { busca } : {}) })
-	const leitura = useLeitura<FilaLida>(`/hub/admin/pedidos-do-titular?${consulta}`)
+	/** A busca vai à API quando a pessoa para de digitar, e a lista fica na tela enquanto isso. */
+	const buscaAtrasada = useAtrasado(busca.trim())
+	const consulta = new URLSearchParams({
+		aba,
+		...(tipo ? { tipo } : {}),
+		...(buscaAtrasada ? { busca: buscaAtrasada } : {}),
+	})
+	const leitura = useLeitura<FilaLida>(`/hub/admin/pedidos-do-titular?${consulta}`, { manterAoTrocar: true })
 
 	const navbar = { iniciais, acao: { rotulo: 'Registrar pedido', icone: Plus, aoClicar: aoRegistrar } }
 	if (leitura.estado !== 'pronta')

@@ -69,6 +69,8 @@ export interface NegociacaoDoCorretorProps {
 	aoRegistrarContrato?: () => void
 	/** Uma ação do financiamento no ar: os dois botões desligam. */
 	enviandoFinanciamento?: boolean
+	/** Qual das ações do financiamento está em andamento: o botão dela gira, os outros esperam. */
+	financiamentoEmCurso?: 'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | null
 	/**
 	 * O PDF da simulação vigente, quando ela tem um (spec da simulação por PDF, §5): "Ver PDF" abre
 	 * numa aba e "Baixar PDF" salva. Sem finalidade e sem carimbo — não é o C07.
@@ -170,6 +172,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 											variante="primario"
 											icone={Stamp}
 											desabilitado={props.enviandoFinanciamento}
+											carregando={props.financiamentoEmCurso === 'aceite'}
 											aoClicar={props.aoAceitarSimulacao}
 										>
 											Cliente aceitou a simulação
@@ -182,6 +185,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 											variante="primario"
 											icone={Stamp}
 											desabilitado={props.enviandoFinanciamento}
+											carregando={props.financiamentoEmCurso === 'contrato'}
 											aoClicar={props.aoRegistrarContrato}
 										>
 											Registrar contrato assinado
@@ -215,6 +219,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									desabilitado={
 										props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento
 									}
+									carregando={props.financiamentoEmCurso === 'sinalizacao'}
 									aoClicar={props.aoSinalizarDocumentacao}
 								>
 									Documentação anexada
@@ -230,6 +235,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									variante="primario"
 									icone={FileCheck}
 									desabilitado={props.enviandoFinanciamento}
+									carregando={props.financiamentoEmCurso === 'correcao'}
 									aoClicar={props.aoMarcarCorrigido}
 								>
 									Corrigido

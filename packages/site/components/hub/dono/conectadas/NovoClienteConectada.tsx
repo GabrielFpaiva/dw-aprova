@@ -1,7 +1,7 @@
 'use client'
 
 import { UserPlus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
 	CPF_DE_OUTRA_CARTEIRA,
@@ -77,6 +77,9 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 	const [erro, setErro] = useState<string>()
 	const [clienteId, setClienteId] = useState<string>()
 	const [existenteId, setExistenteId] = useState<string>()
+	/** "Abrir um lead": a linha gira; a ref trava o segundo clique no mesmo tick. */
+	const [abrindo, setAbrindo] = useState(false)
+	const abrindoLead = useRef(false)
 
 	const mudar = (campo: CampoDoCliente, valor: string) => {
 		const mascarado =
@@ -177,7 +180,9 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 	const irParaCliente = (id: string | undefined) => id && irPara(`/dwhub/clientes/${id}`)
 
 	const abrirLead = async () => {
-		if (!clienteId) return
+		if (!clienteId || abrindoLead.current) return
+		abrindoLead.current = true
+		setAbrindo(true)
 		setErro(undefined)
 		try {
 			await chamarApi('/leads', { metodo: 'POST', corpo: { clienteId } })
@@ -188,6 +193,9 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 				return
 			}
 			setErro('Não deu para abrir o lead agora. O cliente já está salvo — tente de novo.')
+		} finally {
+			abrindoLead.current = false
+			setAbrindo(false)
 		}
 	}
 
@@ -213,6 +221,7 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
 			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
+			abrindoLead={abrindo}
 			// O corretor escolhe a unidade na B10; o Dono não opera o funil, e abre o cliente.
 			aoRegistrarInteresse={() =>
 				doDono ? irParaCliente(clienteId) : clienteId && irPara(`/dwhub/imoveis?cliente=${clienteId}`)

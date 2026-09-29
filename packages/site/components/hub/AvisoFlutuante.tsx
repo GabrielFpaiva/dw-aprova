@@ -53,3 +53,15 @@ export function AvisoFlutuante({
 		</div>
 	)
 }
+
+/**
+ * O erro de uma ação da tela, no mesmo lugar do aviso (`dwhub-erro-flutuante`, que a B08, a C02 e a
+ * D03 já usavam). Fica até a próxima ação: uma falha não some antes de ser lida.
+ */
+export function ErroFlutuante({ texto }: { texto?: string | null }) {
+	return texto ? (
+		<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+			{texto}
+		</p>
+	) : null
+}

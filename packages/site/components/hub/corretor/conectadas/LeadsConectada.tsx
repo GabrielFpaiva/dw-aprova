@@ -4,6 +4,8 @@ import { PhoneCall } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
+import { useAcao } from '@/lib/hub/useAcao'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
 import { LeadsDoCorretor } from '../Leads'
@@ -39,8 +41,12 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
+	const contato = useAcao()
 
-	const leitura = useLeitura<LeadsLidos>(`/hub/corretor/leads${aba === 'TODOS' ? '' : `?estado=${aba}`}`)
+	const leitura = useLeitura<LeadsLidos>(`/hub/corretor/leads${aba === 'TODOS' ? '' : `?estado=${aba}`}`, {
+		manterAoTrocar: true,
+	})
 	const navbar = {
 		ativa: 'leads' as const,
 		iniciais,
@@ -99,37 +105,44 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 
 	const registrarContato = async (id: string) => {
 		const lead = dados.leads.find(l => l.id === id)
-		if (!lead?.proximoContato) return
-		await chamarApi(`/leads/${id}/contato`, { metodo: 'PATCH', corpo: { estado: lead.proximoContato } })
-		leitura.recarregar()
+		const proximo = lead?.proximoContato
+		if (!proximo) return
+		await contato.executar(id, async () => {
+			await chamarApi(`/leads/${id}/contato`, { metodo: 'PATCH', corpo: { estado: proximo } })
+			await leitura.recarregar()
+		})
 	}
 
 	return (
-		<LeadsDoCorretor
-			iniciais={iniciais}
-			subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
-			contagem={dados.contagem}
-			abaAtiva={aba}
-			busca={busca}
-			leads={linhas}
-			aoTrocarAba={setAba}
-			aoBuscar={setBusca}
-			aoLiberar={setLiberando}
-			aoRegistrarContato={registrarContato}
-			liberacao={
-				escolhido && {
-					lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
-					explicacao:
-						'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
-					motivo,
-					registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
-					liberando: enviando,
-					erro,
-					aoEscrever: setMotivo,
-					aoCancelar: fechar,
-					aoConfirmar: confirmar,
+		<>
+			<LeadsDoCorretor
+				iniciais={iniciais}
+				subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
+				contagem={dados.contagem}
+				abaAtiva={aba}
+				busca={busca}
+				leads={linhas}
+				aoTrocarAba={setAba}
+				aoBuscar={setBusca}
+				aoLiberar={setLiberando}
+				aoRegistrarContato={registrarContato}
+				registrandoContato={contato.ocupada}
+				liberacao={
+					escolhido && {
+						lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
+						explicacao:
+							'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
+						motivo,
+						registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
+						liberando: enviando,
+						erro,
+						aoEscrever: setMotivo,
+						aoCancelar: fechar,
+						aoConfirmar: confirmar,
+					}
 				}
-			}
-		/>
+			/>
+			<ErroFlutuante texto={contato.erro} />
+		</>
 	)
 }
