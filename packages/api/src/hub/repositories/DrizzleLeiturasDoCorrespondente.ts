@@ -354,9 +354,10 @@ export async function processoDoCorrespondente(
 	}))
 
 	/**
-	 * Um documento por vaga do tipo: dois contracheques para a renda formal, um do resto
-	 * (`VAGAS_POR_TIPO`). O vivo ocupa a vaga antes do devolvido, como na checklist da B09; entre
-	 * iguais, o mais recente. `order by tipo` num enum do Postgres é a ordem do enum.
+	 * Todo documento vivo, e o devolvido só na vaga que nenhum vivo ocupa (`VAGAS_POR_TIPO`: dois
+	 * contracheques para a renda formal, um do resto), como na checklist da B09. Vivo que passa das
+	 * vagas (os quatro contracheques do onboarding) aparece também: escondido, ninguém o revisaria.
+	 * Entre iguais, o mais recente. `order by tipo` num enum do Postgres é a ordem do enum.
 	 */
 	const documentos = (
 		await db.execute<{
@@ -367,6 +368,7 @@ export async function processoDoCorrespondente(
 		}>(sql`
 			select id, tipo, situacao, enviado_em from (
 				select d.id, d.tipo, d.situacao, d.enviado_em, d.tentativa,
+					d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') as vivo,
 					row_number() over (
 						partition by d.tipo
 						order by d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
@@ -374,8 +376,8 @@ export async function processoDoCorrespondente(
 				from documento d
 				where d.cliente_id = ${p.cliente_id} and d.situacao <> 'ENVIANDO' and ${doProcesso}
 			) d
-			where d.ordem <= ${VAGAS_POR_TIPO}
-			order by d.tipo, d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
+			where d.vivo or d.ordem <= ${VAGAS_POR_TIPO}
+			order by d.tipo, d.vivo desc, d.enviado_em desc, d.tentativa desc
 		`)
 	).rows.map(d => ({ id: d.id, tipo: d.tipo, situacao: d.situacao, enviadoEm: data(d.enviado_em) as Date }))
 

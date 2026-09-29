@@ -449,6 +449,35 @@ describe('hub · C02 processo do correspondente', () => {
 		LENTO,
 	)
 
+	/**
+	 * O onboarding do app pede quatro contracheques ao cliente CLT (`DOCUMENTOS_EXIGIDOS`), mais que as
+	 * duas vagas da leva: nenhum documento vivo pode ficar fora da lista, ou ninguém o abre para revisar.
+	 */
+	it(
+		'todo documento vivo aparece, mesmo além das vagas do tipo',
+		async () => {
+			const { c, p } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const vivos = []
+			for (const dias of [4, 3, 2, 1])
+				vivos.push(
+					await criarDocumento({
+						clienteId: c.id,
+						tipo: 'CONTRACHEQUE',
+						situacao: 'AGUARDANDO_REVISAO',
+						enviadoEm: diasAtras(dias, AGORA),
+					}),
+				)
+
+			const tela = await ler(p.id)
+
+			expect(tela.documentos.map(d => d.id)).toEqual(vivos.map(d => d.id).reverse())
+		},
+		LENTO,
+	)
+
 	it('duas simulações no mesmo instante: a vigente é a de maior id (decisão 12)', async () => {
 		const { p } = await processo('SIMULACAO')
 		const em = diasAtras(1, AGORA)
