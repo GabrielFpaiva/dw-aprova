@@ -15,6 +15,7 @@ import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapa
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_DONO } from '../navbar'
+import { HistoricoConectada, InteressesDoClienteConectada, VisitasConectada } from './AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from './documentos'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
@@ -218,6 +219,10 @@ export function ClienteConectada({
 		}
 	}
 	const conteudoDaAba = (): ReactNode => {
+		// As abas de leitura, para os dois papéis: a API recorta o corretor pela carteira.
+		if (aba === 'INTERESSES') return <InteressesDoClienteConectada clienteId={id} />
+		if (aba === 'VISITAS') return <VisitasConectada de="clientes" id={id} />
+		if (aba === 'HISTORICO') return <HistoricoConectada de="clientes" id={id} />
 		if (doCorretor && aba === 'DOCUMENTOS')
 			return (
 				<DocumentosConectada

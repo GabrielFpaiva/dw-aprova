@@ -1213,6 +1213,13 @@
 	font-weight: 700;
 }
 
+/* Nas abas Histórico o evento atravessa dias: o dia fica acima da hora. */
+.dwhub-evento-hora[data-com-dia] {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
 .dwhub-evento-copy,
 .dwhub-evento-quem {
 	display: flex;
