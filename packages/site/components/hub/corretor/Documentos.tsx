@@ -308,7 +308,20 @@ function AnexarDocumento(props: DocumentosDoClienteProps & { anexo: AnexoAberto 
 			}}
 		>
 			<div className="dwhub-anexo-novo">
-				<label className="dwhub-area-envio" data-slot="area-envio">
+				{/*
+				 * O "Arraste o arquivo" precisa de quem receba o arquivo: sem `onDrop`, o navegador abria o
+				 * PDF solto na aba e o corretor saía do Hub (anexo B, item 27).
+				 */}
+				<label
+					className="dwhub-area-envio"
+					data-slot="area-envio"
+					onDragOver={e => e.preventDefault()}
+					onDrop={e => {
+						e.preventDefault()
+						const arquivo = e.dataTransfer.files?.[0]
+						if (arquivo && !props.anexando) props.aoEscolherArquivo?.(arquivo)
+					}}
+				>
 					<input
 						type="file"
 						accept=".pdf,.jpg,.jpeg,.png"

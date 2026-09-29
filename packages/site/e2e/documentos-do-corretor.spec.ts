@@ -241,6 +241,32 @@ test.describe('B09 · Anexar documento em modal', () => {
 		await expect(linha(page, 'Comprovante de residência')).toContainText('Em revisão')
 	})
 
+	/** Anexo B, item 27: soltar o arquivo abria o PDF na aba e saía do Hub. */
+	test('soltar o arquivo na área de envio escolhe o arquivo, e a página fica', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+		await linha(page, 'Comprovante de residência').getByRole('button', { name: 'Anexar' }).click()
+
+		const transferencia = await page.evaluateHandle(() => {
+			const dt = new DataTransfer()
+			dt.items.add(new File(['%PDF-1.4 teste'], 'solto.pdf', { type: 'application/pdf' }))
+			return dt
+		})
+		const area = modal(page).locator('[data-slot="area-envio"]')
+		await area.dispatchEvent('dragover', { dataTransfer: transferencia })
+		const soltou = await area.evaluate((el, dt) => {
+			const evento = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
+			el.dispatchEvent(evento)
+			return evento.defaultPrevented
+		}, transferencia)
+
+		expect(soltou).toBe(true)
+		await expect(modal(page)).toContainText('solto.pdf')
+		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}/documentos$`))
+		await expect(modal(page).getByRole('button', { name: 'Anexar ao processo' })).toBeEnabled()
+	})
+
 	test('arquivo acima do limite: erro no modal, sem chamar a API', async ({ page }) => {
 		await entrarComoCorretor(page)
 		const { iniciados } = await mockarB09(page)
