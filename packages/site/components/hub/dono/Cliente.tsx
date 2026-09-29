@@ -1,6 +1,5 @@
-import { Handshake, HousePlus, type LucideIcon, Plus, UserRoundCog } from 'lucide-react'
+import { Handshake, HousePlus, type LucideIcon, UserRoundCog } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -97,12 +96,9 @@ export function Cliente(props: ClienteProps) {
 				iniciais: props.iniciaisUsuario,
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
 				...(props.doDono ? NAVBAR_DO_DONO : {}),
-				// Com próximo passo (corretor), a ação dele vive só no card do resumo: repetida no verde da
-				// navbar e no cabeçalho, eram três botões iguais na mesma tela (teste de 28/09).
-				acao:
-					props.doDono || props.proximoPasso
-						? undefined
-						: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
+				// Sem verde na navbar: com próximo passo (corretor), a ação vive só no card do resumo (três
+				// botões iguais na mesma tela, teste de 28/09); sem ele, a "Nova ação" do pen não tem
+				// definição e saiu em 29/09 (A6).
 			}}
 		>
 			<CabecalhoEntidade

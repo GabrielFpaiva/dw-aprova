@@ -31,19 +31,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
 		task: null,
 	},
-	'nova-acao-sem-definicao': {
-		titulo: 'Nova ação',
-		telas: ['G04', 'G05', 'B16', 'A03'],
-		falta: 'O pen desenhou o botão e ninguém definiu o que ele faz.',
-		task: null,
-		talvezRemover: true,
-	},
-	'cadastrar-lead': {
-		titulo: 'Cadastrar lead',
-		telas: ['B01'],
-		falta: 'Criar lead pelo Hub; hoje ele só nasce na B14 ("Abrir um lead").',
-		task: null,
-	},
 	'registrar-contato-pela-navbar': {
 		titulo: 'Registrar contato pela barra',
 		telas: ['B02'],

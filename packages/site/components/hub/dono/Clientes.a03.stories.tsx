@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { UserPlus } from 'lucide-react'
-import { pendente } from '@/lib/hub/pendencias'
 import { Clientes } from './Clientes'
 
 const meta: Meta<typeof Clientes> = {
@@ -14,10 +13,9 @@ export const Padrao: StoryObj<typeof Clientes> = {
 	parameters: { fidelity: { pen: 'pfG6f', kind: 'screens' } },
 	args: {
 		iniciais: 'GF',
-		// O pen ainda desenha "Novo cliente" nesta versão genérica da A03; ninguém definiu a ação
-		// (o Dono não cadastra cliente, e quem cadastra é o corretor, na B14).
+		// O "Novo cliente" do Dono leva à B14 desde 28/09 (`ClientesConectada`); na story, não navega.
 		navbarDoPapel: {
-			acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: pendente('nova-acao-sem-definicao') },
+			acao: { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: () => {} },
 		},
 		contagem: {
 			TODOS: 342,

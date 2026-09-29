@@ -1,6 +1,5 @@
-import { Check, MessageSquareOff, Plus } from 'lucide-react'
+import { Check, MessageSquareOff } from 'lucide-react'
 import type { TipoDaG04 } from '@/lib/hub/alertas'
-import { pendente } from '@/lib/hub/pendencias'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
@@ -46,7 +45,6 @@ export function Alertas(props: AlertasProps) {
 				ativa: 'visao-geral',
 				areas: props.areas,
 				iniciais: props.iniciais,
-				acao: { rotulo: 'Nova ação', icone: Plus, aoClicar: pendente('nova-acao-sem-definicao') },
 			}}
 		>
 			<Cabecalho

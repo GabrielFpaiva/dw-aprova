@@ -1,5 +1,4 @@
-import { Handshake, TriangleAlert, UserPlus, Users } from 'lucide-react'
-import { pendente } from '@/lib/hub/pendencias'
+import { Handshake, TriangleAlert, Users } from 'lucide-react'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaDeLista } from '../LinhaDeLista'
@@ -39,7 +38,6 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
-				acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: pendente('cadastrar-lead') },
 			}}
 		>
 			<Cabecalho

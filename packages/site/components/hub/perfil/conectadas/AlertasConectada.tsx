@@ -1,6 +1,5 @@
 'use client'
 
-import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ALERTAS, TIPOS_DA_G04, type TipoDaG04 } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
@@ -43,7 +42,6 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 		ativa: 'visao-geral' as const,
 		iniciais,
 		areas: papel ? AREAS[papel] : undefined,
-		acao: { rotulo: 'Nova ação', icone: Plus },
 	}
 	if (leitura.estado !== 'pronta' || !rascunho)
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
