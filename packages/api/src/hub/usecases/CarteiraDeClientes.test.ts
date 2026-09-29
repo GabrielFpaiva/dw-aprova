@@ -7,6 +7,7 @@ import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	OUTRO_CORRETOR,
 	criarCliente,
 	criarCorrespondente,
 	criarEmpreendimento,
@@ -19,6 +20,7 @@ import {
 	TestBed,
 } from '@test/support'
 import type { InjectionToken } from 'tsyringe-neo'
+import { ZodError } from 'zod'
 import { CarteiraDeClientes } from './CarteiraDeClientes'
 
 /** Hub sem admin: o Dono vê, não opera (decisão 11). */
@@ -219,4 +221,60 @@ describe('hub · A03 carteira de clientes', () => {
 		expect(clientes.find(c => c.nome === 'Com processo')?.processoId).toBe(processo.id)
 		expect(clientes.find(c => c.nome === 'Sem processo')?.processoId).toBeNull()
 	}, 60_000)
+
+	/** Task 20: o seletor "Todos os corretores" e a busca da A03 voltam, no servidor. */
+	describe('o filtro de corretor e a busca', () => {
+		async function doisCorretores() {
+			const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+			await criarCliente({ nome: 'Thiago Souza', cpf: '52998224725', corretorId: CORRETOR_ID })
+			await criarCliente({ nome: 'Ana Lima', corretorId: CORRETOR_ID })
+			const doOutro = await criarCliente({ nome: 'Thiago Mendes', corretorId: OUTRO_CORRETOR })
+			await criarNegociacao({
+				clienteId: doOutro.id,
+				unidadeId: (await criarUnidade(emp.id, { bloco: 'T1', numero: '11' })).id,
+				corretorId: OUTRO_CORRETOR,
+				correspondenteId: CORRESPONDENTE_ID,
+			})
+		}
+
+		it('o corretor recorta lista e contagem; as opções são os corretores da carteira', async () => {
+			await doisCorretores()
+
+			const tudo = await ler()
+			expect(tudo.corretores).toEqual([
+				{ id: CORRETOR_ID, nome: 'Corretor de Teste' },
+				{ id: OUTRO_CORRETOR, nome: 'Outro Corretor' },
+			])
+			const doOutro = await ler({ corretorId: OUTRO_CORRETOR })
+			expect(doOutro.clientes.map(c => c.nome)).toEqual(['Thiago Mendes'])
+			expect(doOutro.contagem.TODOS).toBe(1)
+			expect(doOutro.contagem.EM_NEGOCIACAO).toBe(1)
+			expect(doOutro.corretores).toHaveLength(2)
+		})
+
+		it('a busca acha pelo nome e pelos dígitos do CPF, e não mexe na contagem', async () => {
+			await doisCorretores()
+
+			const thiagos = await ler({ busca: 'thiago' })
+			expect(thiagos.clientes.map(c => c.nome).sort()).toEqual(['Thiago Mendes', 'Thiago Souza'])
+			expect(thiagos.contagem.TODOS).toBe(3)
+			expect((await ler({ busca: '529.982' })).clientes.map(c => c.nome)).toEqual(['Thiago Souza'])
+			expect((await ler({ busca: 'thiago', corretorId: CORRETOR_ID })).clientes.map(c => c.nome)).toEqual([
+				'Thiago Souza',
+			])
+			expect((await ler({ busca: '%' })).clientes).toHaveLength(0)
+		})
+
+		it('o correspondente vê só os corretores do recorte dele', async () => {
+			await doisCorretores()
+
+			const dele = await ler({}, correspondente)
+			expect(dele.corretores).toEqual([{ id: OUTRO_CORRETOR, nome: 'Outro Corretor' }])
+		})
+
+		it('corretor que não é uuid é recusado', async () => {
+			const erro = await ler({ corretorId: 'ana' }).catch((e: unknown) => e)
+			expect(erro).toBeInstanceOf(ZodError)
+		})
+	})
 })

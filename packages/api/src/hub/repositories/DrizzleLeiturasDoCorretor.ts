@@ -447,7 +447,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
  * comparava o CPF mascarado. Nome por trecho, sem diferença de maiúsculas; CPF pelos dígitos. `%` e
  * `_` são letras, não curingas do `ilike`.
  */
-function filtroDaBusca(busca: string | undefined): SQL {
+export function filtroDaBusca(busca: string | undefined): SQL {
 	const texto = busca?.trim() ?? ''
 	if (!texto) return sql``
 	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`

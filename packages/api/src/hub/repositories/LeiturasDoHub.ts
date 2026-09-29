@@ -64,8 +64,17 @@ export interface ClienteNaCarteiraLido {
 	etapa: EtapaComercial
 }
 
+/** O recorte da A03: o do correspondente vem do papel; corretor e busca, dos filtros da tela. */
+export interface FiltroDaCarteira {
+	aba?: AbaDaCarteira
+	correspondenteId?: string
+	corretorId?: string
+	busca?: string
+}
+
 export interface CarteiraLida {
 	contagem: Record<'TODOS' | AbaDaCarteira, number>
+	corretores: { id: string; nome: string }[]
 	clientes: ClienteNaCarteiraLido[]
 }
 
@@ -896,7 +905,7 @@ export interface VisaoGeralDoDonoLida {
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
-	abstract carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida>
+	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
 	/** Com `corretorId`, só o cliente da carteira dele; fora dela é `null`, como se não existisse. */
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>

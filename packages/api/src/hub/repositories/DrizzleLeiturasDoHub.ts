@@ -30,6 +30,7 @@ import {
 	type EtapaDoCliente,
 	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
+	type FiltroDaCarteira,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
 	type HistoricoLido,
@@ -239,13 +240,18 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doDono.visaoGeralDoDono(() => this.filaDePedidosDoTitular(agora, {}))
 	}
 
-	async carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida> {
+	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
 		const abas = Object.entries(ABAS_DA_CARTEIRA) as [AbaDaCarteira, readonly string[]][]
 		/**
 		 * O recorte do correspondente é a negociação que decide a etapa — a mesma de onde sai a
 		 * coluna "correspondente". Cliente cuja negociação dele foi cancelada não é mais dele.
 		 */
-		const recorte = correspondenteId ? sql`carteira.correspondente_id = ${correspondenteId}` : sql`true`
+		const doCorrespondente = correspondenteId
+			? sql`carteira.correspondente_id = ${correspondenteId}`
+			: sql`true`
+		const recorte = corretorId
+			? sql`${doCorrespondente} and carteira.corretor_id = ${corretorId}`
+			: doCorrespondente
 		const contagens = await db.execute<Record<string, number>>(sql`
 			${CARTEIRA}
 			select count(*)::int as "TODOS",
@@ -259,9 +265,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			from carteira
 			where ${recorte}
 		`)
-		const filtro = aba
-			? sql`where ${recorte} and carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})`
-			: sql`where ${recorte}`
+		const filtro = sql`where ${recorte}
+			${aba ? sql`and carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})` : sql``}
+			${doCorretor.filtroDaBusca(busca)}`
 		const linhas = await db.execute<LinhaCarteira>(sql`
 			${CARTEIRA}
 			${LINHA_DA_CARTEIRA}
@@ -269,8 +275,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			order by carteira.atualizado_em desc
 			limit 50
 		`)
+		// As opções do seletor saem do recorte do papel, não do filtro: dá para trocar de corretor.
+		const corretores = await db.execute<{ id: string; nome: string }>(sql`
+			${CARTEIRA}
+			select distinct u.id, u.nome
+			from carteira join usuario u on u.id = carteira.corretor_id
+			where ${doCorrespondente}
+			order by u.nome, u.id
+		`)
 		return {
 			contagem: contagens.rows[0] as CarteiraLida['contagem'],
+			corretores: corretores.rows,
 			clientes: linhas.rows.map(paraCliente),
 		}
 	}
