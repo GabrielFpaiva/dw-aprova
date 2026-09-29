@@ -285,6 +285,41 @@ describe('anexo de documento', () => {
 		expect((error as BaseError).code).toBe('DOCUMENTO_JA_ANEXADO')
 	})
 
+	/**
+	 * Anexo B, item 5: o segundo contracheque falhou no envio e ficou ENVIANDO. Anexar outro arquivo
+	 * dava DOCUMENTO_JA_ANEXADO até a rotina de recolhimento passar.
+	 */
+	it('com as duas vagas ocupadas por um envio preso, outro arquivo abandona o preso e segue', async () => {
+		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+		storage.enviados.set(`documento/${primeiro.documentoId}`, {
+			bytes: new Uint8Array(1_400_000),
+			contentType: 'application/pdf',
+		})
+		await confirmar(primeiro.documentoId)
+		const preso = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+
+		const outro = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId, ...entrada(TipoDocumento.CONTRACHEQUE), nomeArquivo: 'outro.pdf' },
+			corretor,
+		)
+
+		expect(outro.documentoId).not.toBe(preso.documentoId)
+		expect((await documentos.findById(preso.documentoId))?.situacao).toBe(SituacaoDocumento.ABANDONADO)
+		expect((await documentos.findById(primeiro.documentoId))?.situacao).toBe(
+			SituacaoDocumento.AGUARDANDO_REVISAO,
+		)
+	})
+
+	it('com uma vaga livre, dois envios de arquivos diferentes seguem juntos', async () => {
+		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
+		await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{ negociacaoId, ...entrada(TipoDocumento.CONTRACHEQUE), nomeArquivo: 'outro.pdf' },
+			corretor,
+		)
+
+		expect((await documentos.findById(primeiro.documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
 	it('o contracheque em envio com o mesmo arquivo é retomado, não vira outro', async () => {
 		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
 		const retomado = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)
