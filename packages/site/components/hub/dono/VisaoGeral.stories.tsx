@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ITENS_DO_DONO } from '../menuDoPerfil'
+import { AutorizarAcesso, RecusarAcesso } from './DecisaoDeAcesso'
 import { VisaoGeralDono } from './VisaoGeral'
 
 const meta: Meta<typeof VisaoGeralDono> = {
@@ -96,4 +97,37 @@ export const MenuDoPerfil: StoryObj<typeof VisaoGeralDono> = {
 /** A recusa da API ao liberar ou recusar um acesso, no aviso flutuante. O pen não desenha o aviso. */
 export const RecusaDaApi: StoryObj<typeof VisaoGeralDono> = {
 	args: { ...Padrao.args, erro: 'Este pedido já foi decidido.' },
+}
+
+/** Anexo B, P2 do N6: autorizar o acesso pergunta antes. Sem nó no pen. */
+export const AutorizarAcessoAberto: StoryObj<typeof VisaoGeralDono> = {
+	name: 'D01 · Autorizar acesso',
+	args: {
+		...Padrao.args,
+		sobreposicao: <AutorizarAcesso cliente="Carlos Henrique Lima" solicitante="Marina Souza" />,
+	},
+}
+
+/** Anexo B, P2 do N6: a recusa pede o motivo no diálogo, e não num `window.prompt`. Sem nó no pen. */
+export const RecusarAcessoSemMotivo: StoryObj<typeof VisaoGeralDono> = {
+	name: 'D01 · Recusar acesso (sem motivo)',
+	args: {
+		...Padrao.args,
+		sobreposicao: <RecusarAcesso cliente="Carlos Henrique Lima" solicitante="Marina Souza" motivo="" />,
+	},
+}
+
+export const RecusarAcessoRecusado: StoryObj<typeof VisaoGeralDono> = {
+	name: 'D01 · Recusar acesso (recusado pela API)',
+	args: {
+		...Padrao.args,
+		sobreposicao: (
+			<RecusarAcesso
+				cliente="Carlos Henrique Lima"
+				solicitante="Marina Souza"
+				motivo="O contrato já foi registrado"
+				erro="Este pedido já foi decidido."
+			/>
+		),
+	},
 }

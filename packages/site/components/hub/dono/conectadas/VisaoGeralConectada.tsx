@@ -8,6 +8,7 @@ import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from 
 import { tempoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { AutorizarAcesso, RecusarAcesso } from '../DecisaoDeAcesso'
 import { NAVBAR_DO_DONO } from '../navbar'
 import { VisaoGeralDono } from '../VisaoGeral'
 
@@ -43,6 +44,18 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 	const [erro, setErro] = useState<string | undefined>()
 	/** Autorizar duas vezes mandava duas aprovações (varredura de 28/09): uma decisão por vez. */
 	const andamento = useAcao(mensagemDoErroDaLiberacao)
+	/**
+	 * A decisão esperando o diálogo (anexo B, P2 do N6): autorizar pedia um clique só, sem dizer o
+	 * que libera, e recusar pedia o motivo num `window.prompt`.
+	 */
+	const [decidindo, setDecidindo] = useState<{
+		id: string
+		decisao: 'aprovar' | 'recusar'
+		cliente: string
+		solicitante: string
+	} | null>(null)
+	const [motivo, setMotivo] = useState('')
+	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const navbar = { ...NAVBAR_DO_DONO, ativa: 'visao-geral' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
@@ -50,11 +63,48 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 	const { equipe, liberacoes, desistencias, pedidosDoTitular } = leitura.dados
 	const agora = new Date()
 
-	async function decidirLiberacao(id: string, decisao: 'aprovar' | 'recusar') {
+	function abrirDecisao(id: string, decisao: 'aprovar' | 'recusar') {
+		const l = liberacoes.find(x => x.id === id)
+		if (!l) return
 		setErro(undefined)
+		setErroDoDialogo(undefined)
+		setMotivo('')
+		setDecidindo({ id, decisao, cliente: l.cliente, solicitante: l.solicitante })
+	}
+
+	async function confirmarDecisao() {
+		if (!decidindo) return
+		const { id, decisao } = decidindo
+		setErroDoDialogo(undefined)
+		let falhou: unknown
 		await andamento.executar(`${id}:${decisao}`, async () => {
-			if (await decidirSolicitacao(id, decisao)) await leitura.recarregar()
+			try {
+				const enviada = await decidirSolicitacao(
+					id,
+					decisao === 'aprovar' ? { tipo: 'aprovar' } : { tipo: 'recusar', motivo },
+				)
+				if (!enviada) return
+				setDecidindo(null)
+				await leitura.recarregar()
+			} catch (e) {
+				falhou = e
+			}
 		})
+		// a recusa aparece no diálogo, onde a pessoa está olhando, e não no aviso flutuante
+		if (falhou) {
+			setErroDoDialogo(mensagemDoErroDaLiberacao(falhou))
+			// já decidido ou sumido: a lista relida já não traz o pedido
+			leitura.recarregar()
+		}
+	}
+
+	const dialogo = decidindo && {
+		cliente: decidindo.cliente,
+		solicitante: decidindo.solicitante,
+		enviando: andamento.ocupada === `${decidindo.id}:${decidindo.decisao}`,
+		erro: erroDoDialogo,
+		aoCancelar: () => setDecidindo(null),
+		aoConfirmar: confirmarDecisao,
 	}
 
 	return (
@@ -85,7 +135,7 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 				detalhe: `Pedido por ${l.solicitante} · ${l.motivo}`,
 				quando: tempoDesde(l.criadaEm, agora),
 			}))}
-			aoDecidirLiberacao={decidirLiberacao}
+			aoDecidirLiberacao={abrirDecisao}
 			erro={erro ?? andamento.erro}
 			decidindo={andamento.ocupada}
 			desistencias={desistencias.map(d => ({
@@ -106,6 +156,15 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 					urgente: tomDoPrazo === 'urgente',
 				}
 			})}
+			sobreposicao={
+				dialogo ? (
+					decidindo?.decisao === 'recusar' ? (
+						<RecusarAcesso {...dialogo} motivo={motivo} aoMudarMotivo={setMotivo} />
+					) : (
+						<AutorizarAcesso {...dialogo} />
+					)
+				) : null
+			}
 		/>
 	)
 }
