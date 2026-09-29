@@ -4,6 +4,8 @@ import { UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import {
 	destinosDaCarteira,
 	exigeDestino,
@@ -89,6 +91,8 @@ function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string 
 
 const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
 
+const ABAS_DA_EQUIPE: readonly AbaEquipe[] = ['CORRETORES', 'CORRESPONDENTES', 'ADMINISTRADORES', 'DESATIVADOS']
+
 /**
  * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir e permissões
  * pedem dados que o pen não desenha (papel novo, processos). Desativar corretor com carteira pede
@@ -97,9 +101,12 @@ const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
  * de quem não aceitou carrega o id do convite, que é o que o reenvio recebe.
  */
 export function EquipeConectada({ iniciais }: { iniciais: string }) {
-	const [aba, setAba] = useState<AbaEquipe>('TODOS')
+	/** A aba (e o perfil) e a busca moram na URL (`?aba=&busca=`, task 20). */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'aba', ABAS_DA_EQUIPE) ?? 'TODOS'
+	const busca = useBuscaNaUrl(consulta, trocar)
 	const leitura = useLeitura<EquipeLida>(
-		aba === 'TODOS' ? '/hub/admin/equipe' : `/hub/admin/equipe?aba=${aba}`,
+		caminhoComFiltros('/hub/admin/equipe', { aba: aba === 'TODOS' ? null : aba }),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
@@ -272,11 +279,16 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				}}
 				contagem={contagem}
 				abaAtiva={aba}
-				aoTrocarAba={setAba}
+				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
 				aoConvidar={abrirConvite}
-				pessoas={pessoas.map(p => ({
+				// a busca é local: a equipe vem inteira (sem limite de linhas) e é curta
+				pessoas={pessoas
+					.filter(p => casaComTexto([p.nome, p.email], busca.texto))
+					.map(p => ({
 					id: p.id,
 					nome: p.nome,
 					iniciais: p.nome
@@ -296,7 +308,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						rotulo: ROTULO_DA_ACAO[acao],
 						perigosa: acao === 'DESATIVAR',
 					})),
-				}))}
+					}))}
 				sobreposicao={
 					<AnimatePresence>
 						{desativando ? (

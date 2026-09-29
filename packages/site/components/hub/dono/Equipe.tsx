@@ -1,11 +1,14 @@
-import { BriefcaseBusiness, Landmark, Mail, UserPlus } from 'lucide-react'
+import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
+import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -48,6 +51,13 @@ export interface EquipeProps {
 	contagem: Record<AbaEquipe, number>
 	abaAtiva: AbaEquipe
 	pessoas: PessoaDaEquipe[]
+	/** "Buscar pessoa" (task 20): local, pelo nome ou e-mail — a equipe vem inteira e é curta. */
+	busca?: string
+	aoBuscar?: (texto: string) => void
+	/**
+	 * A aba e o seletor "Todos os perfis" (task 20) são o mesmo recorte: escolher um perfil marca a
+	 * aba dele, e voltar a "Todos os perfis" volta a "Todos".
+	 */
 	aoTrocarAba?: (aba: AbaEquipe) => void
 	aoAgir?: (pessoaId: string, acaoId: string) => void
 	/** A ação em andamento (`"<pessoa>:<acao>"`): o link dela gira. */
@@ -68,6 +78,16 @@ export interface EquipeProps {
 
 /** A11 · Admin — equipe (JK41B); D03 · Dono (Hznv4). */
 export function Equipe(props: EquipeProps) {
+	const rotuloDaAba = (aba: { id: AbaEquipe; rotulo: string }) =>
+		props.doDono && aba.id === 'ADMINISTRADORES' ? 'Donos' : aba.rotulo
+	// "Desativados" é a situação do acesso, não um perfil: fica só na aba
+	const perfis = comTodos(
+		'Todos os perfis',
+		ABAS.filter(aba => aba.id !== 'TODOS' && aba.id !== 'DESATIVADOS').map(aba => ({
+			id: aba.id,
+			rotulo: rotuloDaAba(aba),
+		})),
+	)
 	return (
 		// O pen do admin destaca "Visão geral" nesta tela, que não é item do menu dele — achado contra
 		// o pen, espelhado até o desenho decidir. No menu do Dono, Equipe é item.
@@ -82,7 +102,15 @@ export function Equipe(props: EquipeProps) {
 			<Cabecalho
 				titulo="Equipe"
 				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra quando o corretor sinaliza a documentação anexada`}
-			/>
+			>
+				<Seletor
+					icone={Users}
+					nome="Filtrar por perfil"
+					rotulo={rotuloDoFiltro(perfis, props.abaAtiva, 'Todos os perfis')}
+					opcoes={perfis}
+					aoEscolher={id => props.aoTrocarAba?.((id || 'TODOS') as AbaEquipe)}
+				/>
+			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="CORRETORES ATIVOS"
@@ -108,10 +136,17 @@ export function Equipe(props: EquipeProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaEquipe)}
 				abas={ABAS.map(aba => ({
 					...aba,
-					rotulo: props.doDono && aba.id === 'ADMINISTRADORES' ? 'Donos' : aba.rotulo,
+					rotulo: rotuloDaAba(aba),
 					contagem: props.contagem[aba.id],
 				}))}
-			></Abas>
+			>
+				<Busca
+					placeholder="Buscar pessoa"
+					largura={300}
+					valor={props.busca}
+					aoMudar={texto => props.aoBuscar?.(texto)}
+				/>
+			</Abas>
 			<Painel
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"
@@ -120,6 +155,13 @@ export function Equipe(props: EquipeProps) {
 			>
 				<Tabela
 					respiro={10}
+					vazio={
+						props.busca?.trim()
+							? 'Ninguém da equipe com esse nome ou e-mail.'
+							: props.abaAtiva === 'TODOS'
+								? 'Ninguém na equipe ainda.'
+								: 'Ninguém neste perfil.'
+					}
 					colunas={[
 						{ rotulo: 'PESSOA' },
 						{ rotulo: 'PERFIL', largura: 200 },

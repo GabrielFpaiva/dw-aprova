@@ -86,3 +86,20 @@ export function comTodos(
 export function opcoesDePeriodo(dias: readonly string[]): { id: string; rotulo: string }[] {
 	return dias.map(id => ({ id, rotulo: id === '1' ? 'Últimas 24 horas' : `Últimos ${id} dias` }))
 }
+
+/** O texto sem acento e em minúsculas, para a busca local comparar "Mônica" com "monica". */
+const normalizar = (texto: string) =>
+	texto
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+
+/**
+ * A busca local: algum dos campos contém o texto. Só para lista que vem inteira e é curta (a equipe,
+ * as unidades de um empreendimento); lista cortada na API busca na API.
+ */
+export function casaComTexto(campos: readonly (string | null | undefined)[], busca: string): boolean {
+	const texto = normalizar(busca.trim())
+	if (!texto) return true
+	return campos.some(campo => campo != null && normalizar(campo).includes(texto))
+}

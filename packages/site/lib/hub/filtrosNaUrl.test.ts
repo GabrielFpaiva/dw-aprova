@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
 	caminhoComFiltros,
+	casaComTexto,
 	comFiltros,
 	comTodos,
 	lerFiltro,
@@ -115,5 +116,22 @@ describe('hub · filtros na URL', () => {
 			{ id: '7', rotulo: 'Últimos 7 dias' },
 			{ id: '30', rotulo: 'Últimos 30 dias' },
 		])
+	})
+
+	/** A busca local da A11 (pessoa) e da A10 (bloco ou número): listas que vêm inteiras e são curtas. */
+	describe('casaComTexto', () => {
+		it('sem texto, tudo casa', () => {
+			expect(casaComTexto(['Rodrigo Caldas'], '  ')).toBe(true)
+		})
+
+		it('por trecho de qualquer campo, sem diferença de maiúsculas nem de acento', () => {
+			expect(casaComTexto(['Mônica Araújo', 'monica@dw.com'], 'monica ara')).toBe(true)
+			expect(casaComTexto(['Mônica Araújo', 'monica@dw.com'], '@DW.COM')).toBe(true)
+			expect(casaComTexto(['Mônica Araújo', 'monica@dw.com'], 'rodrigo')).toBe(false)
+		})
+
+		it('campo nulo não casa nem quebra', () => {
+			expect(casaComTexto([null, 'T2'], 't2')).toBe(true)
+		})
 	})
 })
