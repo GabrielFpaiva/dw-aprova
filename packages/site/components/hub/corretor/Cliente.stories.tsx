@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Handshake } from 'lucide-react'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { Cliente } from '../dono/Cliente'
 import { Padrao as A04 } from '../dono/Cliente.stories'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { ETAPA_CLIENTE, rotuloNoCabecalho } from '../etapas'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
 /** A A04 vista pelo corretor: navbar dele, sem trocar corretor nem correspondente (é do Dono). */
 const meta: Meta<typeof Cliente> = {
@@ -66,4 +69,11 @@ export const B16ComInteresse: StoryObj<typeof Cliente> = {
 			],
 		},
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B16} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

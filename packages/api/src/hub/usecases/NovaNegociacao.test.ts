@@ -135,6 +135,25 @@ describe('hub · B07 nova negociação', () => {
 		}
 	})
 
+	/**
+	 * O Dono tirou de venda o empreendimento depois do interesse: o `IniciarNegociacao` recusa, e a
+	 * B07 diz antes (decisões da supertask de 29/09, item 3).
+	 */
+	it('unidade de empreendimento fora de venda sai indisponível, com o motivo', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		const oculto = await criarEmpreendimento({ nome: 'Alto da Serra', publicado: false })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await criarUnidade(oculto.id, { bloco: 'A', numero: '101' })).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes).toEqual([expect.objectContaining({ disponivel: false, motivo: 'Fora de venda' })])
+	})
+
 	/** Anexo B, item 19: a B07 deixava confirmar, e a API passou a recusar com CREDITO_NAO_LIBERADO. */
 	it('com o crédito ainda sem resposta do bureau, ou bloqueado, nenhuma unidade é escolhível', async () => {
 		for (const estado of ['CPF_INFORMADO', 'BLOQUEADO_CORRETOR'] as const) {

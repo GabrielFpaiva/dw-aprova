@@ -29,7 +29,8 @@ export const RegistrarInteresseOutputSchema = z.object({
  *
  * Não bloqueia a unidade — é a regra que separa interesse de negociação. Exige, sim, que ela
  * esteja no estoque: interesse em imóvel já negociado vira fila que o corretor não tem como
- * atender.
+ * atender. E que o empreendimento esteja publicado (`findAVenda`): é o que o app mostra, e pela API
+ * dava para registrar interesse no que o Dono ocultou (decisões da supertask de 29/09, item 10).
  */
 @injectable()
 export class RegistrarInteresse extends Handler<
@@ -73,7 +74,7 @@ export class RegistrarInteresse extends Handler<
 				throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'cliente do token não existe' })
 			}
 
-			const unidade = await this.unidades.findById(input.unidadeId, transaction)
+			const unidade = await this.unidades.findAVenda(input.unidadeId, transaction)
 			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
 				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: input.unidadeId })
 			}

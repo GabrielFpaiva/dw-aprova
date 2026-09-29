@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
+import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 import { LeadsDoCorretor, type LeadsDoCorretorProps } from './Leads'
 
 const meta: Meta<typeof LeadsDoCorretor> = {
@@ -113,4 +116,11 @@ export const Vazia: StoryObj<typeof LeadsDoCorretor> = {
 		leads: [],
 		contagem: Object.fromEntries(Object.keys(FILA.contagem).map(k => [k, 0])) as typeof FILA.contagem,
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.B02} navbar={{ ...NAVBAR_DO_CORRETOR, iniciais: 'MS' }} />
+	),
 }

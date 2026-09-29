@@ -2,6 +2,7 @@
 import { ESTADOS_DE_UNIDADE, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -52,9 +53,11 @@ export class UnidadesDoEmpreendimento extends Handler<
 		super()
 	}
 
-	protected async handle(input: this['input']): Promise<this['output']> {
+	/** Pré-lançamento responde ao corretor como inexistente, como na B10 (decisões da supertask de 29/09, item 3). */
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const lidas = await this.leituras.unidades(input.empreendimentoId, input.estado)
-		if (!lidas) throw new BaseError('EMPREENDIMENTO_NAO_ENCONTRADO', { id: input.empreendimentoId })
+		if (!lidas || (ctx.usuario?.papel === Papel.CORRETOR && !lidas.empreendimento.publicado))
+			throw new BaseError('EMPREENDIMENTO_NAO_ENCONTRADO', { id: input.empreendimentoId })
 		return lidas
 	}
 }

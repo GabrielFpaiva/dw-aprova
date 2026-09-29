@@ -4,6 +4,7 @@ import { Landmark } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, dataDigitada, diaMes } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import {
@@ -48,7 +49,13 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.C05}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { processo: p } = leitura.dados
 	// Com a correção do corretor aberta, a API recusa a conformidade: só outra inconformidade cabe.

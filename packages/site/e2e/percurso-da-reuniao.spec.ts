@@ -347,8 +347,13 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		const financiamento = corretor.getByRole('region', { name: 'Financiamento' })
 		await financiamento.getByRole('button', { name: 'Registrar contrato assinado' }).click()
 
-		await expect(financiamento.getByRole('status')).toContainText('Contrato assinado.')
 		await expect(corretor.getByRole('banner')).toContainText('Contrato assinado')
+		await expect(financiamento.getByRole('button', { name: 'Registrar contrato assinado' })).toHaveCount(0)
+		// Achado 7 deste percurso: depois do contrato o painel ficava só com "Contrato assinado.", e o
+		// corretor perdia correspondente, parcela e o PDF da simulação (decisões da supertask, item 4).
+		await expect(financiamento).toContainText(CORRESPONDENTE.nome)
+		await expect(financiamento).toContainText('R$ 849,31')
+		await expect(financiamento.getByRole('button', { name: 'Ver PDF' })).toBeVisible()
 		await expect(
 			corretor
 				.getByRole('region', { name: 'Etapa comercial' })

@@ -66,7 +66,8 @@ export class IniciarPdfDaSimulacao extends Handler<typeof Input, typeof Output> 
 				{ ...ctx, tx },
 				true,
 			)
-			if (!p.estaVivo) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { etapa: p.etapa })
+			// A mesma trava do `RegistrarSimulacao`, antes de o arquivo subir: depois do aceite não há simulação nova.
+			if (!p.aceitaSimulacao) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { etapa: p.etapa })
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { Glob } from 'bun'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ErroDaApi } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela, EstadoNaAba, EstadoSemPerfil } from './EstadoDaTela'
 
 describe('hub · EstadoDaTela', () => {
@@ -56,5 +60,73 @@ describe('hub · EstadoDaTela pelo motivo da falha', () => {
 		const html = renderToStaticMarkup(<EstadoSemPerfil erro />)
 		expect(html).toContain('Tentar de novo')
 		expect(html).toContain('Sair')
+	})
+})
+
+/**
+ * Supertask de 29/09, A7: o carregamento tem a forma da tela que vai chegar, e não o esqueleto
+ * genérico (título, 4 cartões, uma lista) de toda tela.
+ */
+describe('hub · EstadoDaTela com a forma da tela', () => {
+	const contar = (html: string, trecho: string) => html.split(trecho).length - 1
+
+	it('o detalhe desenha o cabeçalho de entidade, as abas e as duas colunas', () => {
+		const html = renderToStaticMarkup(
+			<EstadoDaTela navbar={{ iniciais: 'GP' }} forma={ESQUELETO_DA_TELA.B08} />,
+		)
+		expect(html).toContain('data-forma="detalhe"')
+		expect(html).toContain('dwhub-esqueleto-entidade')
+		expect(html).toContain('dwhub-esqueleto-abas')
+		expect(html).toContain('data-lateral')
+		expect(html).not.toContain('data-forma="generica"')
+	})
+
+	it('a visão geral tem 3 indicadores, como a tela (anexo B, item 58)', () => {
+		const html = renderToStaticMarkup(
+			<EstadoDaTela navbar={{ iniciais: 'GP' }} forma={ESQUELETO_DA_TELA.B01} />,
+		)
+		expect(contar(html, 'dwhub-esqueleto-indicador"')).toBe(3)
+	})
+
+	it('a lista é cabeçalho, abas e a tabela com as linhas', () => {
+		const html = renderToStaticMarkup(<EstadoDaTela navbar={{ iniciais: 'GP' }} forma="lista" />)
+		expect(html).toContain('data-forma="lista"')
+		expect(contar(html, 'dwhub-esqueleto-tabela-linha"')).toBe(8)
+		expect(html).not.toContain('data-lateral')
+	})
+
+	it('o formulário desenha pares de campos e a coluna da direita', () => {
+		const html = renderToStaticMarkup(
+			<EstadoDaTela navbar={{ iniciais: 'GP' }} forma={ESQUELETO_DA_TELA.C04} />,
+		)
+		expect(html).toContain('data-forma="formulario"')
+		expect(contar(html, 'dwhub-esqueleto-campos"')).toBe(3)
+		expect(html).toContain('--coluna-lateral:420px')
+	})
+
+	it('a C03 desenha a folha do visualizador', () => {
+		const html = renderToStaticMarkup(
+			<EstadoDaTela navbar={{ iniciais: 'GP' }} forma={ESQUELETO_DA_TELA.C03} />,
+		)
+		expect(html).toContain('dwhub-esqueleto-folha')
+	})
+
+	it('sem perfil, o esqueleto guarda o lugar da navbar, para o corpo não pular quando ela chega', () => {
+		const html = renderToStaticMarkup(<EstadoSemPerfil />)
+		expect(html).toContain('dwhub-esqueleto-navbar')
+	})
+})
+
+/** "Nenhum `Esqueleto` genérico sobra fora do `EstadoSemPerfil`" (spec da supertask, A7). */
+describe('hub · toda tela conectada passa a sua forma', () => {
+	it('cada <EstadoDaTela> das telas conectadas tem `forma`', () => {
+		const semForma: string[] = []
+		for (const arquivo of new Glob('*/conectadas/*.tsx').scanSync(import.meta.dir)) {
+			const fonte = readFileSync(join(import.meta.dir, arquivo), 'utf8')
+			for (const [uso] of fonte.matchAll(/<EstadoDaTela\b[\s\S]*?\/>/g)) {
+				if (!/\bforma=/.test(uso)) semForma.push(arquivo)
+			}
+		}
+		expect(semForma).toEqual([])
 	})
 })

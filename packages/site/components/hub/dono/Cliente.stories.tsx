@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { ETAPA_CLIENTE, rotuloNoCabecalho } from '../etapas'
 import { Cliente } from './Cliente'
+import { NAVBAR_DO_DONO } from './navbar'
 
 const meta: Meta<typeof Cliente> = {
 	title: 'Hub/Admin/A04 Cliente',
@@ -55,4 +58,9 @@ export const Padrao: StoryObj<typeof Cliente> = {
 /** B16 · a mesma tela vista pelo corretor da carteira: o WhatsApp no cabeçalho, à mão em todas as abas. */
 export const DoCorretor: StoryObj<typeof Cliente> = {
 	args: { ...Padrao.args, doCorretor: true, telefoneParaContato: '83991234821' },
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A04} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
 }

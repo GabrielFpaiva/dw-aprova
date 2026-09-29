@@ -192,6 +192,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o diálogo vai `bloqueado` (Cancelar desliga, Esc não faz nada), ou a pessoa fecha, segue na tela e
   o `router.push` a leva embora depois. Girar só o primário não trava o resto do rodapé. *#134,
   `DialogoDeEscolha`.*
+- **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
+  a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
+  "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`
+  e só então fecha (a releitura é a da escrita, não um GET a mais). Confira também o que chega pela
+  `main` no merge: o padrão vale para diálogo novo. *Carregamento com a forma da tela (A7): bloqueio
+  da A10, desativação sem destino da A11 e decisão de acesso da D01, vindos do #141.*
 - **`window.prompt` cancelado que segue em frente.** `null` é desistir; `?.trim()` transforma o
   cancelar em "sem motivo" e a ação acontece. *Varredura de 28/09, bloquear unidade na A10.*
 
@@ -248,6 +254,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   que dependia dele: a contagem "eventos no período" da A12 ficou sem dizer qual período quando o
   seletor saiu (o recorte padrão da API vira rótulo fixo, "Últimos 7 dias"), e a G04 e a C06
   prometiam "notificação no Hub" com o sino escondido. *#134.*
+- **Filtro novo que muda o sentido do estado vazio.** Quando uma leitura passa a esconder parte
+  do que existe (só o publicado, só o da carteira), releia os textos de vazio e de 404 dela: "nenhum
+  empreendimento no estoque, quem cadastra é o Dono" mandava cadastrar o que já estava cadastrado,
+  só não publicado. *Decisões de 29/09 (branch `fix/decisoes-pendentes`), B10.*
 - **Link para rota inexistente.** Todo destino `/dwhub…` literal é cruzado com `app/` por
   `lib/hub/rotasDoHub.test.ts`; tela que ainda não existe entra com a ação desabilitada. *#106.*
 - **Link do Hub montado fora do site.** O `rotasDoHub.test.ts` só lê `packages/site`: o link que a
@@ -292,6 +302,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   Pause pelo `:focus-visible`, e deixe o toque com a pausa própria, que acaba sozinha. *Landing
   (A9), `CarrosselImoveis`.*
 
+- **Foco pedido debaixo da splash.** A tela que monta coberta (`inert`, `visibility: hidden`) não
+  recebe foco: o diálogo aberto pelo endereço (`?registrar=1` da A15) chamava `focus()` ali, e quando
+  a splash saía o foco estava no `body`. O que pega foco ao montar espera a cobertura sair
+  (`useCoberto`), e o teclado de documento (Esc) não age enquanto ela está. *Carregamento com a forma
+  da tela (A7), `Dialogo`.*
 - **Controle em andamento com `disabled`.** O botão que desliga no meio da ação perde o foco, e
   quem usa teclado cai no começo da página. Em andamento é `aria-disabled` + `aria-busy` e o
   clique ignorado; `disabled` fica para o que não pode ser feito. *Varredura de 28/09.*

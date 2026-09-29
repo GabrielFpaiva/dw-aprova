@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import {
@@ -56,7 +57,13 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 		acao: { rotulo: 'Salvar simulação', icone: Check },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.C04}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const l = leitura.dados
 	const semErro = (chaveDoCampo: string) => setErros(({ [chaveDoCampo]: _removido, ...resto }) => resto)

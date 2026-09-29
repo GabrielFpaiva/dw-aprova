@@ -20,6 +20,7 @@ import {
 	resumoDaB09,
 	seloDoAcesso,
 } from '@/lib/hub/documentosPorLeva'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
 import {
@@ -266,7 +267,11 @@ export function DocumentosConectada({
 		return embutido ? (
 			<EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 		) : (
-			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.B09}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
 		)
 
 	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, correspondenteNaNegociacao, telefone } =
@@ -290,8 +295,9 @@ export function DocumentosConectada({
 		setRenda({ ...renda, erro: undefined, salvando: true })
 		try {
 			await chamarApi(`/clientes/${clienteId}/renda`, { metodo: 'PUT', corpo: pedido.corpo })
+			// fecha com a renda nova já na tela
+			await leitura.recarregar()
 			setRenda(null)
-			leitura.recarregar()
 		} catch {
 			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
 		}

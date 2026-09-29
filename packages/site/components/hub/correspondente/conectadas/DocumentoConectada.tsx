@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
@@ -73,7 +74,13 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 		acao: { rotulo: 'Aprovar documento', icone: Check },
 	}
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.C03}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const d = leitura.dados
 	const tipo = NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo

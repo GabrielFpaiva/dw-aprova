@@ -30,7 +30,11 @@ export interface PessoaDaEquipe {
 	perfil: string
 	/** "32 clientes", "23 processos"; null vira travessão. */
 	carga: string | null
-	ultimoAcesso: string | null
+	/**
+	 * Há quanto tempo a pessoa fez algo no Hub: o último evento da auditoria de que ela é autora. Não é
+	 * o último login, e a coluna dizia "último acesso" (decisões da supertask de 29/09, item 8).
+	 */
+	ultimaAtividade: string | null
 	situacao: { rotulo: string; tom: TomSelo }
 	/** As ações que a API libera para esta pessoa, na ordem em que aparecem. */
 	acoes: { id: string; rotulo: string; perigosa?: boolean }[]
@@ -120,7 +124,7 @@ export function Equipe(props: EquipeProps) {
 						{ rotulo: 'PESSOA' },
 						{ rotulo: 'PERFIL', largura: 200 },
 						{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
-						{ rotulo: 'ÚLTIMO ACESSO', largura: 140, alinhar: 'right' },
+						{ rotulo: 'ÚLTIMA ATIVIDADE', largura: 140, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 175 },
 						{ rotulo: 'AÇÕES', largura: 190 },
 					]}
@@ -136,7 +140,7 @@ export function Equipe(props: EquipeProps) {
 							</span>,
 							p.perfil,
 							p.carga ?? '—',
-							p.ultimoAcesso ?? '—',
+							p.ultimaAtividade ?? '—',
 							<Selo key="situacao" tom={p.situacao.tom}>
 								{p.situacao.rotulo}
 							</Selo>,

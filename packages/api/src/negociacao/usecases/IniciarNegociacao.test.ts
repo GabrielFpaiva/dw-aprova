@@ -133,6 +133,21 @@ describe('IniciarNegociacao', () => {
 		expect((error as BaseError).code).toBe('INTERESSE_NAO_ESTA_PRONTO')
 	})
 
+	/**
+	 * O interesse nasceu com o empreendimento publicado, e o Dono o ocultou depois: fora de venda,
+	 * a unidade não é bloqueada para ninguém (decisões da supertask de 29/09, item 3).
+	 */
+	it('recusa unidade de empreendimento que o Dono tirou de venda, e a unidade fica disponível', async () => {
+		const interesseId = await cenario()
+		unidades.ocultarEmpreendimento(EMPREENDIMENTO)
+
+		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
+
+		expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+		expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+	})
+
 	it('recusa unidade que já saiu do estoque', async () => {
 		const interesseId = await cenario()
 		const unidade = await unidades.findById(unidadeId)

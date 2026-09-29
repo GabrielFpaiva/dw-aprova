@@ -103,6 +103,42 @@ describe('ProcessoCaixa · aceite da simulação', () => {
 		expect(p.etapa).toBe(E.DOCUMENTACAO_ENVIADA)
 	})
 })
+/**
+ * Simulação nova só antes do aceite, onde a C02 oferece `CADASTRAR_SIMULACAO` (spec do Hub do
+ * correspondente, tabela da C01). Depois do aceite o cliente assina em cima da simulação aceita: uma
+ * nova, registrada pela URL, mudava os números sem novo aceite nem volta de etapa (decisões da
+ * supertask de 29/09, item 1).
+ */
+describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
+	it('em documentos recebidos, a primeira simulação leva o processo à simulação', () => {
+		const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+		p.registrarSimulacao()
+		expect(p.etapa).toBe(E.SIMULACAO)
+	})
+	it('em simulação, refazer a simulação mantém a etapa', () => {
+		const p = naEtapa(E.SIMULACAO)
+		p.registrarSimulacao()
+		expect(p.etapa).toBe(E.SIMULACAO)
+	})
+	for (const etapa of [
+		E.AGUARDANDO_ASSINATURA,
+		E.DOCUMENTACAO_ENVIADA,
+		E.EM_ANALISE,
+		E.INCONFORME,
+		E.CONFORME,
+		E.CANCELADO,
+	])
+		it(`depois do aceite, ou encerrado, recusa (${etapa})`, () => {
+			const p = naEtapa(etapa)
+			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.etapa).toBe(etapa)
+			expect(p.aceitaSimulacao).toBe(false)
+		})
+	it('aceitaSimulacao diz o mesmo que registrarSimulacao', () => {
+		expect(naEtapa(E.DOCUMENTOS_RECEBIDOS).aceitaSimulacao).toBe(true)
+		expect(naEtapa(E.SIMULACAO).aceitaSimulacao).toBe(true)
+	})
+})
 describe('ProcessoCaixa · retorno da Caixa', () => {
 	for (const etapa of [E.EM_ANALISE, E.INCONFORME])
 		it(`conformidade em ${etapa} encerra em CONFORME`, () => {

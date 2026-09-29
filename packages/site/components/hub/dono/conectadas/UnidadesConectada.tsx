@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
 import { mensagemDoErroDoBloqueio } from '@/lib/hub/dono'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
@@ -13,6 +14,7 @@ import { ErroFlutuante } from '../../AvisoFlutuante'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type EstadoUnidade, Unidades } from '../Unidades'
 
 /** O que `GET /hub/admin/imoveis/:empreendimentoId` devolve (UnidadesDoEmpreendimentoOutputSchema). */
@@ -60,7 +62,13 @@ export function UnidadesConectada({
 		? { ativa: 'imoveis' as const, iniciais, ...NAVBAR_DO_CORRETOR }
 		: { ativa: 'imoveis' as const, iniciais, acao: { rotulo: 'Nova unidade', icone: Plus } }
 	if (leitura.estado !== 'pronta')
-		return <EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A10}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
 
 	const { empreendimento, contagem, unidades } = leitura.dados
 	const dados = [
@@ -109,8 +117,9 @@ export function UnidadesConectada({
 				metodo: 'PATCH',
 				corpo: { motivo: motivo.trim() },
 			})
-			setBloqueando(null)
+			// fecha com a lista já relida: fechado antes, a unidade aparecia disponível, com o "Bloquear"
 			await leitura.recarregar()
+			setBloqueando(null)
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoBloqueio(e))
 			// a unidade mudou por baixo: a lista relida já não oferece o bloqueio
@@ -121,7 +130,7 @@ export function UnidadesConectada({
 	}
 
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Unidades
 				iniciais={iniciais}
 				ocupada={andamento.ocupada}
@@ -168,6 +177,6 @@ export function UnidadesConectada({
 				}
 			/>
 			<ErroFlutuante texto={andamento.erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

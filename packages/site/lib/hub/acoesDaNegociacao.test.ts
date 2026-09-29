@@ -63,6 +63,24 @@ describe('hub · ações da 1D na B08 (fase 1E-b, decisão 13)', () => {
 	})
 })
 
+/**
+ * Desde 29/09 o processo em conformidade segue na leitura depois do contrato (decisões da supertask,
+ * item 4): o painel mostra os dados e o PDF, e nenhum botão do financiamento volta.
+ */
+describe('hub · o processo em conformidade depois do contrato', () => {
+	it('não oferece registrar o contrato de novo, nem sinalizar, trocar ou cancelar', () => {
+		for (const etapa of ['CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE'] as const)
+			expect(acoesDaNegociacao({ etapa, financiamento: { etapa: 'CONFORME' } })).toMatchObject({
+				trocar: 'oculto',
+				cancelar: 'oculto',
+				sinalizarDocumentacao: 'oculto',
+				aceitarSimulacao: false,
+				registrarContrato: false,
+				registrarEntrega: etapa === 'CONTRATO_ASSINADO',
+			})
+	})
+})
+
 describe('hub · a entrega do imóvel na B08 (task 12 do backlog)', () => {
 	it('registrar a entrega só com o contrato assinado', () => {
 		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' }).registrarEntrega).toBe(true)
@@ -72,7 +90,7 @@ describe('hub · a entrega do imóvel na B08 (task 12 do backlog)', () => {
 })
 
 describe('hub · painel do financiamento sem processo vivo (fase 1E-b)', () => {
-	/** Registrar o contrato encerra o processo: a leitura volta sem financiamento. */
+	/** Sem processo na leitura (antes da sinalização, ou negociação cancelada), o painel diz onde a negociação está. */
 	it('depois do contrato, a situação da negociação no lugar de "ainda não abriu"', () => {
 		expect(textoSemProcesso('CONTRATO_ASSINADO')).toBe('Contrato assinado.')
 		expect(textoSemProcesso('IMOVEL_ENTREGUE')).toBe('Imóvel entregue.')

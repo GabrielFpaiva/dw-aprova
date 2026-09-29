@@ -303,7 +303,8 @@ export interface EquipeLida {
 		papel: string
 		/** Clientes na carteira (corretor) ou processos abertos (correspondente); null para os demais. */
 		carga: number | null
-		ultimoAcessoEm: Date | null
+		/** O último evento da auditoria de que a pessoa é autora: atividade, não login (item 8 das decisões de 29/09). */
+		ultimaAtividadeEm: Date | null
 		situacao: 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
 		acoes: (typeof ACOES_DA_EQUIPE)[number][]
 	}[]
@@ -897,7 +898,8 @@ export abstract class LeiturasDoHub {
 		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
 	): Promise<FilaDeProcessosLida>
-	abstract estoque(agora: Date): Promise<EstoqueLido>
+	/** `soPublicados`: o estoque do corretor (B10), sem o pré-lançamento. */
+	abstract estoque(agora: Date, soPublicados?: boolean): Promise<EstoqueLido>
 	/** null quando o empreendimento não existe. */
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>

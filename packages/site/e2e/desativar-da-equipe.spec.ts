@@ -29,7 +29,13 @@ const responder = (route: Route, status: number, corpo: unknown) =>
 	route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(corpo) })
 
 /** `processosNaApi`: o que a API conta quando diverge da carga da tela. */
-async function montar(page: Page, pessoas: Pessoa[], processosNaApi: Record<string, number> = {}) {
+async function montar(
+	page: Page,
+	pessoas: Pessoa[],
+	processosNaApi: Record<string, number> = {},
+	/** Atraso da releitura da equipe depois de uma desativação, em ms. */
+	atrasoDaReleitura = 0,
+) {
 	const patches: { id: string; corpo: unknown }[] = []
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
@@ -39,7 +45,8 @@ async function montar(page: Page, pessoas: Pessoa[], processosNaApi: Record<stri
 			return responder(route, 200, { id: 'dono-e2e', nome: 'Ana Lima', papel: 'DONO' })
 		if (caminho === '/hub/dono/visao-geral')
 			return responder(route, 200, { equipe: {}, liberacoes: [], desistencias: [], pedidosDoTitular: [] })
-		if (caminho === '/hub/admin/equipe')
+		if (caminho === '/hub/admin/equipe') {
+			if (patches.length > 0 && atrasoDaReleitura) await new Promise(r => setTimeout(r, atrasoDaReleitura))
 			return responder(route, 200, {
 				indicadores: {
 					corretoresAtivos: 1,
@@ -52,10 +59,11 @@ async function montar(page: Page, pessoas: Pessoa[], processosNaApi: Record<stri
 				contagem: { TODOS: pessoas.length, CORRETORES: 1, CORRESPONDENTES: 2, CONVITES: 0, DESATIVADOS: 0 },
 				pessoas: pessoas.map(p => ({
 					...p,
-					ultimoAcessoEm: null,
+					ultimaAtividadeEm: null,
 					acoes: p.situacao === 'ATIVO' ? ['DESATIVAR'] : ['REATIVAR'],
 				})),
 			})
+		}
 		const ativo = /^\/equipe\/([^/]+)\/ativo$/.exec(caminho)
 		if (ativo && req.method() === 'PATCH') {
 			const corpo = JSON.parse(req.postData() ?? '{}')
@@ -121,6 +129,19 @@ test.describe('Hub · desativar alguém da equipe', () => {
 		await dialogo.getByRole('button', { name: 'Desativar', exact: true }).click()
 		await expect(dialogo).toHaveCount(0)
 		expect(patches).toEqual([{ id: 'c1', corpo: { ativo: false } }])
+	})
+
+	test('a confirmação só fecha com a lista já relida', async ({ page }) => {
+		await montar(page, equipe(), {}, 1_500)
+		await entrar(page)
+		await page.goto('/dwhub/equipe')
+
+		await desativarDe(page, 'Caio Rocha').click()
+		const dialogo = page.getByRole('dialog', { name: 'Desativar Caio Rocha' })
+		await dialogo.getByRole('button', { name: 'Desativar', exact: true }).click()
+		await expect(dialogo).toHaveCount(0, { timeout: 5_000 })
+		// fechado antes da releitura, o Caio seguia ativo, com o "Desativar" ligado, por uma ida à API
+		expect(await desativarDe(page, 'Caio Rocha').count()).toBe(0)
 	})
 
 	test('o correspondente com processos só sai escolhendo quem os recebe', async ({ page }) => {

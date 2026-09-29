@@ -90,7 +90,7 @@ const EQUIPE = {
 			email: 'carla@dwaprova.com.br',
 			papel: 'CORRETOR',
 			carga: 3,
-			ultimoAcessoEm: null,
+			ultimaAtividadeEm: null,
 			situacao: 'ATIVO',
 			acoes: [],
 		},

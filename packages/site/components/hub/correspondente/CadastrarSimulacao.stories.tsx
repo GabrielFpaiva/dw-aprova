@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { formularioDaLeitura } from '@/lib/hub/simulacao'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { CadastrarSimulacao } from './CadastrarSimulacao'
+import { NAVBAR_DO_CORRESPONDENTE } from './conectadas/navbar'
 
 const meta: Meta<typeof CadastrarSimulacao> = {
 	title: 'Hub/Correspondente/C04 Cadastrar simulação',
@@ -101,4 +104,11 @@ export const AnexoNaoReconhecido: StoryObj<typeof CadastrarSimulacao> = {
 			mensagem: 'Este PDF não é a simulação do simulador do banco.',
 		},
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.C04} navbar={{ ...NAVBAR_DO_CORRESPONDENTE, iniciais: 'RC' }} />
+	),
 }

@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { EstadoDaTela } from '../EstadoDaTela'
 import { Equipe } from './Equipe'
+import { NAVBAR_DO_DONO } from './navbar'
 
 const meta: Meta<typeof Equipe> = {
 	title: 'Hub/Admin/A11 Equipe',
@@ -30,7 +33,7 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				email: 'marina.souza@dwaprova.com.br',
 				perfil: 'Corretora',
 				carga: '32 clientes',
-				ultimoAcesso: 'hoje, 08:12',
+				ultimaAtividade: 'hoje, 08:12',
 				situacao: { rotulo: 'Ativa', tom: 'green' },
 				acoes: redistribuir,
 			},
@@ -41,7 +44,7 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				email: 'diego.barros@dwaprova.com.br',
 				perfil: 'Corretor',
 				carga: '27 clientes',
-				ultimoAcesso: 'hoje, 07:40',
+				ultimaAtividade: 'hoje, 07:40',
 				situacao: { rotulo: 'Ativo', tom: 'green' },
 				acoes: redistribuir,
 			},
@@ -52,7 +55,7 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				email: 'rodrigo.caldas@dwaprova.com.br',
 				perfil: 'Correspondente',
 				carga: '23 processos',
-				ultimoAcesso: 'hoje, 09:02',
+				ultimaAtividade: 'hoje, 09:02',
 				situacao: { rotulo: 'Sobrecarregado', tom: 'warn' },
 				acoes: redistribuir,
 			},
@@ -63,7 +66,7 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				email: 'fernanda.melo@dwaprova.com.br',
 				perfil: 'Correspondente',
 				carga: '19 processos',
-				ultimoAcesso: 'ontem, 18:20',
+				ultimaAtividade: 'ontem, 18:20',
 				situacao: { rotulo: 'Ativa', tom: 'green' },
 				acoes: redistribuir,
 			},
@@ -74,7 +77,7 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				email: 'sergio.prado@dwaprova.com.br',
 				perfil: 'Dono',
 				carga: null,
-				ultimoAcesso: 'ontem, 16:55',
+				ultimaAtividade: 'ontem, 16:55',
 				situacao: { rotulo: 'Ativo', tom: 'green' },
 				acoes: [
 					{ id: 'permissoes', rotulo: 'Permissões' },
@@ -88,10 +91,15 @@ export const Padrao: StoryObj<typeof Equipe> = {
 				email: 'paulo.nunes@dwaprova.com.br',
 				perfil: 'Corretor',
 				carga: '0 clientes',
-				ultimoAcesso: null,
+				ultimaAtividade: null,
 				situacao: { rotulo: 'Convite pendente', tom: 'info' },
 				acoes: [{ id: 'reenviar', rotulo: 'Reenviar convite' }],
 			},
 		],
 	},
+}
+
+/** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
+export const Carregando = {
+	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A11} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
 }

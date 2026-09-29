@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig } from 'motion/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
+import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
@@ -168,11 +169,18 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	// Uma vez fora, a splash não volta: a releitura depois de uma navegação acontece com as telas no ar.
 	const jaMostrou = useRef(false)
 	if (pronto && splashCumprida) jaMostrou.current = true
+	// A tela monta debaixo da splash assim que o perfil chega, e não depois do mínimo da splash: a
+	// leitura dela corre junto com a espera, em vez de começar só quando a splash sai (anexo B, item
+	// 57). Montada, não desmonta mais, mesmo se o perfil voltar a carregar antes de a splash sair.
+	const jaMontou = useRef(false)
+	if (pronto) jaMontou.current = true
+	const montarTelas = jaMontou.current
 	const mostrarTelas = jaMostrou.current
 	return (
 		<MotionConfig reducedMotion="user">
 			<PerfilDoHubContext.Provider value={valorDoPerfil}>
-				{mostrarTelas ? children : null}
+				{/* O quadro (fundo, navbar, corpo) é um só para todas as telas: do esqueleto ao dado, só o corpo troca */}
+				{montarTelas ? <QuadroDoHub coberto={!mostrarTelas}>{children}</QuadroDoHub> : null}
 				<AnimatePresence>{mostrarTelas ? null : <SplashDoHub key="splash" />}</AnimatePresence>
 			</PerfilDoHubContext.Provider>
 		</MotionConfig>
