@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig } from 'motion/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
+import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
 import '@/components/hub/catalogo.css'
@@ -72,6 +73,8 @@ const MINIMO_DA_SPLASH_MS = 450
 
 export default function DwHubProtegidoLayout({ children }: { children: React.ReactNode }) {
 	const router = useRouter()
+	// Os controles do Hub trocam de tela por este router (`navegar`), sem recarregar a página.
+	useNavegacaoDoHub()
 	const [estado, setEstado] = useState<EstadoGuard>('verificando')
 	// O perfil é lido uma vez aqui, depois da sessão: as telas pegam pelo contexto em vez de relerem.
 	const perfil = useLeituraDoPerfil(estado === 'liberado' ? '/equipe/me' : null)
