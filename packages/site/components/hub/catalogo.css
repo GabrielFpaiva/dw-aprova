@@ -3179,6 +3179,19 @@ button.dwhub-painel-acao:disabled {
 	color: var(--text-muted);
 }
 
+/* B09 · Histórico dos documentos (task 14): o nome do documento sobre a linha do tempo dele (A16) */
+.dwhub-historico-documento {
+	padding-bottom: var(--espaco-4);
+}
+
+.dwhub-historico-documento h3 {
+	margin: 0;
+	padding: var(--espaco-5) var(--espaco-10) var(--espaco-2);
+	color: var(--text-primary);
+	font-size: var(--texto-3);
+	font-weight: 700;
+}
+
 /* A16.2 · Aviso e A16.7 · Aviso: o C07 · Aviso ($warn) no formato da nota */
 .dwhub-nota[data-tom="warn"] {
 	background: var(--warn-soft);

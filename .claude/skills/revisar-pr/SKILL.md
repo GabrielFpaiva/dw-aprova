@@ -169,6 +169,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   quando o corte for inevitável, compare com a `contagem` e avise quantos ficaram de fora.
   *Pendências visíveis (A6, 29/09).*
 
+- **Agrupar por tipo o que tem mais de uma vaga.** O contracheque da renda formal tem duas vagas (e o
+  onboarding pede quatro): chave, agrupamento ou contador por `tipo` junta documentos diferentes numa
+  linha só, e o estado de um vaza para o outro (a correção de um fazia do anexo do outro um
+  "Reanexado"). A B09 já separa as linhas pela chave (`chaveDaLinha`); toda leitura nova por documento
+  agrupa por documento ou por vaga, com o pareamento de `devolucoesEmAberto` (`vagasDoHistorico`), e
+  testa com dois contracheques. *#150, histórico dos documentos.*
+
 ### 3. Estado assíncrono na tela
 
 - **Resposta velha sobrescreve a nova.** Toda edição do campo invalida a busca em voo (ref/id da
@@ -364,6 +371,18 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
   (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
   fala com o Gabriel. *#131, C02.*
+
+- **Relógio do banco vs relógio da aplicação no pareamento.** `defaultNow()` (o `em` de
+  `evento_auditoria`, o `created_at` sem valor) é o relógio do Postgres, e na transação é a hora do
+  começo dela; `new Date()` é o da aplicação. Pareamento que compara instantes (devolvido antes do
+  reenvio, abandonado antes do anexo novo) lê os dois lados do mesmo relógio: o `save` do documento
+  grava `created_at`, `revisado_em` e `updated_at` com `new Date()` justamente para isso. Prove com
+  `setSystemTime` deslocando a aplicação. *#150, `vagasDoHistorico` com o `em` da trilha.*
+- **Papel de hoje classificando evento antigo.** O papel muda (`EditarPermissoes`), e o evento de
+  auditoria guarda o da época em `autor_papel` (e o `acesso_negado` também). Decisão sobre o passado
+  (esse acesso foi de corretor?) lê o papel do evento, nunca o `usuario.papel` do join; o de hoje é só
+  plano B para linha sem o gravado, e documentado. O nome é o contrário: o de hoje, com a cópia do
+  evento de reserva. *#150, `DrizzleTrilhaDosDocumentos`.*
 
 ### 8. Stories e régua de fidelidade
 

@@ -2,7 +2,7 @@
 
 import { Paperclip } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
 	dicaDoAnexar,
 	enviarAnexo,
@@ -23,6 +23,7 @@ import {
 } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
+import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
 import {
 	corpoDaRenda,
@@ -243,6 +244,23 @@ export function DocumentosConectada({
 	} | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
+	/** O "Ver histórico" (task 14): a leitura só vai à API com o histórico aberto. */
+	const [historicoAberto, setHistoricoAberto] = useState(false)
+	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[]; foraDoAlcance: number }>(
+		historicoAberto ? `/clientes/${clienteId}/documentos/historico` : null,
+	)
+	/**
+	 * Reaberto com o histórico já no cache, relê (review da #150): abrir um documento grava o "Aberto"
+	 * por um GET (`/documentos/:id/arquivo`), que não invalida o cache, e dentro da validade de 60 s a
+	 * linha do tempo voltava sem o acesso que o corretor acabou de fazer. Sem cache, não: a leitura já
+	 * vai à API ao abrir, e reler repetiria o GET. É o `recarregar` do Hub, que fura a deduplicação.
+	 */
+	const { recarregar: relerHistorico } = leituraDoHistorico
+	const historicoEmCache = useRef(false)
+	historicoEmCache.current = leituraDoHistorico.estado === 'pronta'
+	useEffect(() => {
+		if (historicoAberto && historicoEmCache.current) void relerHistorico()
+	}, [historicoAberto, relerHistorico])
 	const sumirAviso = useCallback(() => setAviso(null), [])
 	/** "Pedir acesso ao Dono": um pedido por clique, com o anel no link e o erro visível. */
 	const pedido = useAcao(mensagemDoPedidoDeAcesso)
@@ -504,6 +522,23 @@ export function DocumentosConectada({
 					negociacaoAtivaId,
 				)}
 				documentos={documentos}
+				historico={{
+					aberto: historicoAberto,
+					grupos:
+						leituraDoHistorico.estado === 'pronta'
+							? montarHistoricoDosDocumentos(
+									leituraDoHistorico.dados.eventos,
+									tipo => NOME[tipo as Tipo] ?? tipo,
+								)
+							: null,
+					foraDoAlcance:
+						leituraDoHistorico.estado === 'pronta' ? leituraDoHistorico.dados.foraDoAlcance : undefined,
+					erro:
+						leituraDoHistorico.estado === 'erro'
+							? 'Não foi possível carregar o histórico. Tente de novo.'
+							: undefined,
+					aoAlternar: () => setHistoricoAberto(aberto => !aberto),
+				}}
 				anexo={anexoAberto}
 				arquivo={arquivo?.name ?? null}
 				anexando={anexando}

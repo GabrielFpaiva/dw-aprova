@@ -4,6 +4,7 @@ import {
 	BaixarDocumento,
 	ConfirmarAnexo,
 	DevolverDocumento,
+	HistoricoDosDocumentos,
 	IniciarAnexo,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
@@ -95,6 +96,10 @@ export const rotasInternas: RouteRegistrar = rota => {
 	 * são deste módulo. Caminho de três segmentos, não colide com nenhuma rota acima.
 	 */
 	rota.get('/clientes/:id/documentos', ListarDocumentosDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	/** O "Ver histórico" da B09 (task 14): a linha do tempo dos documentos, no recorte da B09. */
+	rota.get('/clientes/:id/documentos/historico', HistoricoDosDocumentos, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
 
