@@ -2505,6 +2505,15 @@ a.dwhub-linha-acao:hover {
 	align-items: center;
 }
 
+/* A02 do Dono (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
+.dwhub-espera-vencida {
+	display: inline-flex;
+	gap: var(--espaco-2);
+	align-items: center;
+	color: var(--danger);
+	font-weight: 600;
+}
+
 /* Corpo do diálogo da B03: gap 18 e o texto corrido, sem o recuo do ícone da C07 */
 .dwhub-dialogo-corpo[data-respiro="18"] {
 	gap: var(--espaco-9);

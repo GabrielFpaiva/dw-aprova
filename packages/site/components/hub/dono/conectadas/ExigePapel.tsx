@@ -5,7 +5,7 @@ import { type ReactNode, useEffect } from 'react'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { AreasDoPapel } from '../../areasDoPapel'
 import { EstadoSemPerfil } from '../../EstadoDaTela'
-import { AREAS_DO_DONO } from '../../Navbar'
+import { AREAS_DO_MENU_DO_DONO } from '../navbar'
 
 /**
  * O guard de papel por rota que o layout `(protegido)` deixou para quando houvesse rota com
@@ -13,7 +13,7 @@ import { AREAS_DO_DONO } from '../../Navbar'
  * recusa do mesmo jeito; isto só evita pintar uma tela que vai responder 403.
  *
  * Para o Dono, põe o menu dele em `AreasDoPapel`: as telas do admin que ele abre desenham o menu do
- * admin, com Leads, Negociações e Financiamentos, que ele não abre.
+ * admin, com Negociações e Financiamentos, que ele não abre.
  */
 export function ExigePapel({
 	papeis,
@@ -41,7 +41,7 @@ export function ExigePapel({
 	if (carregando && !perfil) return <EstadoSemPerfil />
 	if (!permitido || !perfil) return null
 	return (
-		<AreasDoPapel.Provider value={perfil.papel === 'DONO' ? AREAS_DO_DONO : undefined}>
+		<AreasDoPapel.Provider value={perfil.papel === 'DONO' ? AREAS_DO_MENU_DO_DONO : undefined}>
 			{children(iniciais, perfil)}
 		</AreasDoPapel.Provider>
 	)

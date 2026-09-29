@@ -1,0 +1,129 @@
+'use client'
+
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { duracaoDesde } from '@/lib/hub/formatar'
+import {
+	caminhoDosLeadsDoDono,
+	detalhesDosIndicadores,
+	type EstadoNaFilaDoDono,
+	type FiltrosDosLeads,
+	type IndicadoresDosLeads,
+	lerFiltrosDosLeads,
+	rotaDosLeads,
+	subtituloDaFila,
+	vazioDaFila,
+} from '@/lib/hub/leadsDoDono'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
+import { LeadsParaRecuperar } from '../Leads'
+import { NAVBAR_DO_DONO } from '../navbar'
+
+/** O que `GET /hub/dono/leads` devolve (LeadsDoDonoOutputSchema, na API). */
+interface LeadsLidos {
+	indicadores: IndicadoresDosLeads
+	prazoDeContatoDias: number
+	contagem: Record<'TODOS' | EstadoNaFilaDoDono, number>
+	corretores: { id: string; nome: string }[]
+	leads: {
+		id: string
+		clienteId: string
+		cliente: string
+		cpf: string
+		corretor: string | null
+		motivoDoBloqueio: null
+		esperandoDesdeEm: string | Date
+		estado: EstadoNaFilaDoDono
+		vencendoOPrazo: boolean
+	}[]
+}
+
+/** A busca vai à URL (e à API) quando a digitação para, não a cada tecla. */
+const ESPERA_DA_BUSCA_MS = 300
+
+/**
+ * A02 do Dono ligada à API (task 53). Aba, corretor e busca moram na URL; a troca mantém a tela e
+ * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
+ */
+export function LeadsDoDonoConectada({ iniciais }: { iniciais: string }) {
+	const router = useRouter()
+	const filtros = lerFiltrosDosLeads(useSearchParams())
+	const [texto, setTexto] = useState(filtros.busca)
+	const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
+	useEffect(() => () => clearTimeout(espera.current), [])
+
+	const trocar = (mudanca: Partial<FiltrosDosLeads>) =>
+		// sem rolar para o topo: quem troca a aba está olhando a lista
+		router.replace(rotaDosLeads({ ...filtros, ...mudanca }), { scroll: false })
+
+	const buscar = (novo: string) => {
+		setTexto(novo)
+		clearTimeout(espera.current)
+		espera.current = setTimeout(() => {
+			espera.current = undefined
+			trocar({ busca: novo })
+		}, ESPERA_DA_BUSCA_MS)
+	}
+
+	// O "voltar" do navegador troca a busca da URL: o campo acompanha, se ninguém está digitando.
+	useEffect(() => {
+		if (espera.current === undefined) setTexto(filtros.busca)
+	}, [filtros.busca])
+
+	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoDono(filtros), { manterAoTrocar: true })
+	const navbar = { ...NAVBAR_DO_DONO, ativa: 'leads' as const, iniciais }
+
+	if (leitura.estado !== 'pronta')
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A02}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
+
+	const { indicadores, contagem, corretores, leads, prazoDeContatoDias } = leitura.dados
+	const detalhes = detalhesDosIndicadores(indicadores)
+	const escolhido = corretores.find(c => c.id === filtros.corretor)
+	const agora = new Date()
+
+	return (
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<LeadsParaRecuperar
+				iniciais={iniciais}
+				naFila={{ valor: indicadores.naFila, detalhe: detalhes.naFila }}
+				contatoPendente={{ valor: indicadores.contatoPendente, detalhe: detalhes.contatoPendente }}
+				recuperadosNoMes={{ valor: indicadores.recuperadosNoMes, detalhe: detalhes.recuperadosNoMes }}
+				contagem={contagem}
+				abaAtiva={filtros.estado ?? 'TODOS'}
+				aoTrocarAba={aba => trocar({ estado: aba === 'TODOS' ? null : aba })}
+				corretores={[
+					{ id: '', rotulo: 'Todos os corretores' },
+					...corretores.map(c => ({ id: c.id, rotulo: c.nome })),
+				]}
+				corretorEscolhido={
+					filtros.corretor ? (escolhido?.nome ?? 'Corretor escolhido') : 'Todos os corretores'
+				}
+				aoFiltrarCorretor={id => trocar({ corretor: id || null })}
+				busca={texto}
+				aoBuscar={buscar}
+				subtituloDaFila={subtituloDaFila(prazoDeContatoDias)}
+				vazio={vazioDaFila(filtros)}
+				leads={leads.map(l => ({
+					id: l.id,
+					nome: l.cliente,
+					href: `/dwhub/clientes/${l.clienteId}`,
+					cpf: l.cpf,
+					// O domínio não guarda o motivo do bloqueio; ver a lacuna na spec.
+					motivo: l.motivoDoBloqueio ?? '—',
+					corretor: l.corretor ?? '—',
+					espera: duracaoDesde(new Date(l.esperandoDesdeEm), agora),
+					estado: l.estado,
+					vencendoOPrazo: l.vencendoOPrazo,
+				}))}
+			/>
+		</EsmaeceAoRecarregar>
+	)
+}
