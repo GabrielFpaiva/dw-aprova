@@ -1,7 +1,7 @@
 'use client'
 
 import { Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	type CampoDaUnidade,
@@ -128,12 +128,11 @@ export function FormularioDeUnidadeConectada({
 	const unidades = useLeitura<{ unidades: UnidadeLida[] }>(
 		unidadeId ? `/empreendimentos-admin/${empreendimentoId}/unidades` : null,
 	)
-	// Congela o que foi lido: recarregar não apaga o que se está digitando.
+	// Congela o que foi lido: recarregar não apaga o que se está digitando. Semeado na renderização,
+	// e não num efeito, que piscava um quadro de esqueleto com a leitura já no cache (anexo B, A8).
 	const [lida, setLida] = useState<UnidadeLida | null>()
-	useEffect(() => {
-		if (unidadeId && unidades.estado === 'pronta' && lida === undefined)
-			setLida(unidades.dados.unidades.find(u => u.id === unidadeId) ?? null)
-	}, [unidadeId, unidades, lida])
+	if (unidadeId && unidades.estado === 'pronta' && lida === undefined)
+		setLida(unidades.dados.unidades.find(u => u.id === unidadeId) ?? null)
 
 	const pronto = empreendimento.estado === 'pronta' && (!unidadeId || lida)
 	if (!pronto || empreendimento.estado !== 'pronta') {
