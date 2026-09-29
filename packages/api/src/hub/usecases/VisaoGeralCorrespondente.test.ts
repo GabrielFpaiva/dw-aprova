@@ -16,6 +16,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
+import { ZodError } from 'zod'
 import { VisaoGeralCorrespondente } from './VisaoGeralCorrespondente'
 
 const correspondente = {
@@ -28,8 +29,8 @@ const AGORA = new Date('2026-09-22T15:00:00-03:00')
 
 describe('hub · C01 visão geral do correspondente', () => {
 	let bed: TestBed
-	const ler = (ctx: object = correspondente) =>
-		bed.resolve<VisaoGeralCorrespondente>(VisaoGeralCorrespondente).execute({}, ctx as never)
+	const ler = (ctx: object = correspondente, input = {}) =>
+		bed.resolve<VisaoGeralCorrespondente>(VisaoGeralCorrespondente).execute(input, ctx as never)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -123,6 +124,7 @@ describe('hub · C01 visão geral do correspondente', () => {
 			const tela = await ler()
 
 			expect(tela).toEqual({
+				empreendimentos: [],
 				indicadores: {
 					esperamVoce: { simular: 0, enviar: 0 },
 					emAnalise: { total: 0, maisAntigoDesdeEm: null },
@@ -132,6 +134,49 @@ describe('hub · C01 visão geral do correspondente', () => {
 				processos: [],
 			})
 			expect(await erroDe(ler(dono))).toMatchObject({ code: 'NAO_AUTORIZADO' })
+		},
+		LENTO,
+	)
+
+	/** Task 20: o seletor "Todos os empreendimentos" da C01 recorta a tela inteira no servidor. */
+	it(
+		'o empreendimento recorta indicadores e lista; as opções são os dos processos abertos dele',
+		async () => {
+			const vale = await criarProcessoCompleto({
+				cliente: 'No Vale',
+				empreendimento: 'Reserva do Vale',
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+				processo: { etapa: 'DOCUMENTOS_RECEBIDOS', atualizadoEm: diasAtras(1, AGORA) },
+			})
+			const serra = await criarProcessoCompleto({
+				cliente: 'Na Serra',
+				empreendimento: 'Alto da Serra',
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+				processo: { etapa: 'INCONFORME', atualizadoEm: diasAtras(5, AGORA) },
+			})
+			const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
+			await criarProcessoCompleto({
+				cliente: 'De outro',
+				empreendimento: 'Mar Azul',
+				correspondenteId: outro.id,
+				corretorId: CORRETOR_ID,
+			})
+
+			const tudo = await ler()
+			expect(tudo.empreendimentos).toEqual([
+				{ id: serra.u.empreendimentoId, nome: 'Alto da Serra' },
+				{ id: vale.u.empreendimentoId, nome: 'Reserva do Vale' },
+			])
+
+			const soSerra = await ler(correspondente, { empreendimentoId: serra.u.empreendimentoId })
+			expect(soSerra.total).toBe(1)
+			expect(soSerra.processos.map(p => p.cliente)).toEqual(['Na Serra'])
+			expect(soSerra.indicadores.esperamVoce.simular).toBe(0)
+			expect(soSerra.indicadores.pendencias.total).toBe(1)
+			expect(soSerra.empreendimentos).toHaveLength(2)
+			expect(await erroDe(ler(correspondente, { empreendimentoId: 'serra' }))).toBeInstanceOf(ZodError)
 		},
 		LENTO,
 	)

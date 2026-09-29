@@ -1013,8 +1013,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	}
 
 	// As telas do correspondente (C01–C07) moram em DrizzleLeiturasDoCorrespondente.ts.
-	visaoGeralDoCorrespondente(agora: Date, correspondenteId: string): Promise<VisaoGeralDoCorrespondenteLida> {
-		return doCorrespondente.visaoGeralDoCorrespondente(agora, correspondenteId)
+	visaoGeralDoCorrespondente(
+		agora: Date,
+		correspondenteId: string,
+		empreendimentoId?: string,
+	): Promise<VisaoGeralDoCorrespondenteLida> {
+		return doCorrespondente.visaoGeralDoCorrespondente(agora, correspondenteId, empreendimentoId)
 	}
 
 	processoDoCorrespondente(

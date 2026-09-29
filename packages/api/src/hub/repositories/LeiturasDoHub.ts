@@ -634,6 +634,8 @@ export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
+	/** As opções do seletor: os empreendimentos dos processos abertos dele, sem o recorte. */
+	empreendimentos: { id: string; nome: string }[]
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
 		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
@@ -949,6 +951,7 @@ export abstract class LeiturasDoHub {
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,
+		empreendimentoId?: string,
 	): Promise<VisaoGeralDoCorrespondenteLida>
 	/** null quando o processo não existe ou não é dele. */
 	abstract processoDoCorrespondente(
