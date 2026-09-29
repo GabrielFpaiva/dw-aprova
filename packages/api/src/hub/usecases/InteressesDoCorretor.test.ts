@@ -19,6 +19,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { ZodError } from 'zod'
 import { InteressesDoCorretor } from './InteressesDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -166,5 +167,46 @@ describe('hub · B05 interesses do corretor', () => {
 		const { interesses } = await ler()
 
 		expect(interesses.map(i => i.cliente)).toEqual(['Antigo', 'Meio', 'Recente'])
+	})
+
+	/** Task 20: o seletor "Todos os empreendimentos" da B05 recorta no servidor. */
+	describe('o filtro de empreendimento', () => {
+		it('recorta a lista e os novos, e as opções são os empreendimentos da fila dele', async () => {
+			await interesse('Do Vista', 'RECEBIDO')
+			const outro = await criarEmpreendimento({ nome: 'Alto da Serra' })
+			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Da Serra' })
+			await criarInteresse({
+				clienteId: cliente.id,
+				unidadeId: (await criarUnidade(outro.id, { bloco: 'A', numero: '101' })).id,
+				corretorId: CORRETOR_ID,
+				estado: 'CONTATO_REALIZADO',
+			})
+			// Empreendimento só com interesse de outro corretor não vira opção.
+			const alheio = await criarEmpreendimento({ nome: 'De Outro' })
+			const deOutro = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Alheio' })
+			await criarInteresse({
+				clienteId: deOutro.id,
+				unidadeId: (await criarUnidade(alheio.id, { bloco: 'B', numero: '1' })).id,
+				corretorId: OUTRO_CORRETOR,
+				estado: 'RECEBIDO',
+			})
+
+			const todos = await ler()
+			expect(todos.empreendimentos).toEqual([
+				{ id: outro.id, nome: 'Alto da Serra' },
+				{ id: empreendimentoId, nome: 'Vista Norte' },
+			])
+
+			const daSerra = await ler({ empreendimentoId: outro.id })
+			expect(daSerra.interesses.map(i => i.cliente)).toEqual(['Da Serra'])
+			expect(daSerra.novos).toBe(0)
+			// as opções não encolhem com o filtro: dá para trocar de um para o outro
+			expect(daSerra.empreendimentos).toHaveLength(2)
+		})
+
+		it('empreendimento que não é uuid é recusado', async () => {
+			const { error } = await tryCatchAsync(() => ler({ empreendimentoId: 'vista' }))
+			expect(error).toBeInstanceOf(ZodError)
+		})
 	})
 })

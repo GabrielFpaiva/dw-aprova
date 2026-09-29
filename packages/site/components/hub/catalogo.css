@@ -1360,16 +1360,9 @@
 /* Barra de filtros da auditoria (A12 · Filtros, VyoRs) */
 .dwhub-filtros {
 	display: flex;
+	flex-wrap: wrap;
 	gap: var(--espaco-2);
 	align-items: center;
-}
-
-.dwhub-filtros-periodo {
-	display: inline-flex;
-	gap: var(--espaco-1);
-	align-items: center;
-	color: var(--text-secondary);
-	font-size: var(--texto-3);
 }
 
 .dwhub-filtros-contagem {
@@ -4415,4 +4408,19 @@ html:has(.dwhub-fundo-escurecido) {
 		.dwhub-indicador-valor[data-trocou]
 	) {
 	animation: none;
+}
+
+/*
+ * O menu do Seletor (task 20): a lista dos filtros pode ser longa (corretores, empreendimentos) e
+ * rola dentro dela. O chip da A12 fica à esquerda da barra: o menu abre para a direita, senão sairia
+ * da tela.
+ */
+.dwhub-seletor-menu {
+	max-height: min(360px, 60vh);
+	overflow-y: auto;
+}
+
+.dwhub-seletor-raiz[data-variante="chip"] .dwhub-seletor-menu {
+	right: auto;
+	left: 0;
 }

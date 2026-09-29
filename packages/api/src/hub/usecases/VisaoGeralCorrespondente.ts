@@ -9,9 +9,13 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { correspondenteDe } from './recorte'
 
-export const VisaoGeralCorrespondenteInputSchema = z.object({})
+export const VisaoGeralCorrespondenteInputSchema = z.object({
+	/** O seletor "Todos os empreendimentos" (task 20). */
+	empreendimentoId: z.uuid().optional(),
+})
 
 export const VisaoGeralCorrespondenteOutputSchema = z.object({
+	empreendimentos: z.array(z.object({ id: z.string(), nome: z.string() })),
 	indicadores: z.object({
 		esperamVoce: z.object({ simular: z.number(), enviar: z.number() }),
 		emAnalise: z.object({ total: z.number(), maisAntigoDesdeEm: z.date().nullable() }),
@@ -51,7 +55,11 @@ export class VisaoGeralCorrespondente extends Handler<
 		super()
 	}
 
-	protected handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.visaoGeralDoCorrespondente(this.relogio.agora(), correspondenteDe(ctx))
+	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.visaoGeralDoCorrespondente(
+			this.relogio.agora(),
+			correspondenteDe(ctx),
+			input.empreendimentoId,
+		)
 	}
 }

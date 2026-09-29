@@ -23,6 +23,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { ZodError } from 'zod'
 import { VisaoGeralCorretor } from './VisaoGeralCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -31,7 +32,8 @@ const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO 
 describe('hub · B01 visão geral do corretor', () => {
 	let bed: TestBed
 	let unidadeId: string
-	const ler = (ctx = corretor) => bed.resolve<VisaoGeralCorretor>(VisaoGeralCorretor).execute({}, ctx)
+	const ler = (ctx = corretor, input = {}) =>
+		bed.resolve<VisaoGeralCorretor>(VisaoGeralCorretor).execute(input, ctx)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -56,7 +58,7 @@ describe('hub · B01 visão geral do corretor', () => {
 		}
 	})
 
-	it('conta os clientes da carteira, e os que entraram no mês', async () => {
+	it('conta os clientes da carteira, e os que entraram nos últimos 30 dias', async () => {
 		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana', createdAt: diasAtras(2) })
 		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia', createdAt: diasAtras(90) })
 		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
@@ -64,7 +66,20 @@ describe('hub · B01 visão geral do corretor', () => {
 		const { clientes } = await ler()
 
 		expect(clientes.total).toBe(2)
-		expect(clientes.novosNoMes).toBe(1)
+		expect(clientes.novosNoPeriodo).toBe(1)
+	})
+
+	/** Task 20: o seletor de período da B01 ("Últimos 30 dias") troca a janela dos novos. */
+	it('o período escolhido troca a janela dos que entraram, não o total', async () => {
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Ana', createdAt: diasAtras(2) })
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Cida', createdAt: diasAtras(20) })
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia', createdAt: diasAtras(80) })
+
+		expect((await ler(corretor, { dias: '7' })).clientes).toEqual({ total: 3, novosNoPeriodo: 1 })
+		expect((await ler(corretor, { dias: '30' })).clientes).toEqual({ total: 3, novosNoPeriodo: 2 })
+		expect((await ler(corretor, { dias: '90' })).clientes).toEqual({ total: 3, novosNoPeriodo: 3 })
+		const { error } = await tryCatchAsync(() => ler(corretor, { dias: '15' }))
+		expect(error).toBeInstanceOf(ZodError)
 	})
 
 	it('conta as negociações ativas e as que esperam a Caixa', async () => {

@@ -26,7 +26,7 @@ async function entrar(page: Page) {
 }
 
 const VISAO_GERAL_DO_CORRETOR = {
-	clientes: { total: 0, novosNoMes: 0 },
+	clientes: { total: 0, novosNoPeriodo: 0 },
 	negociacoes: { ativas: 0, aguardandoCaixa: 0 },
 	precisaDeVoce: { total: 0, vencendoHoje: 0 },
 	fila: [],

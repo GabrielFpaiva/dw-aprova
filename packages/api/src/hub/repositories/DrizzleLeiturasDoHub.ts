@@ -17,6 +17,7 @@ import {
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
 	type BuscaGlobalLida,
+	CATEGORIAS_DA_TRILHA,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
 	type DetalheDaNegociacaoLido,
@@ -29,8 +30,10 @@ import {
 	type EstadoDeUnidade,
 	type EstadoNaFilaDoCorretor,
 	type EstoqueLido,
+	type EtapaDoCliente,
 	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
+	type FiltroDaCarteira,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
 	type FiltroDosLeadsDoDono,
@@ -47,6 +50,7 @@ import {
 	type ProcessoDoCorrespondenteLido,
 	type RecorteDaAba,
 	type RecorteDaBusca,
+	type SituacaoDoEmpreendimento,
 	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
@@ -247,13 +251,18 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doDono.leadsDoDono(agora, filtro)
 	}
 
-	async carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida> {
+	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
 		const abas = Object.entries(ABAS_DA_CARTEIRA) as [AbaDaCarteira, readonly string[]][]
 		/**
 		 * O recorte do correspondente é a negociação que decide a etapa — a mesma de onde sai a
 		 * coluna "correspondente". Cliente cuja negociação dele foi cancelada não é mais dele.
 		 */
-		const recorte = correspondenteId ? sql`carteira.correspondente_id = ${correspondenteId}` : sql`true`
+		const doCorrespondente = correspondenteId
+			? sql`carteira.correspondente_id = ${correspondenteId}`
+			: sql`true`
+		const recorte = corretorId
+			? sql`${doCorrespondente} and carteira.corretor_id = ${corretorId}`
+			: doCorrespondente
 		const contagens = await db.execute<Record<string, number>>(sql`
 			${CARTEIRA}
 			select count(*)::int as "TODOS",
@@ -267,9 +276,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			from carteira
 			where ${recorte}
 		`)
-		const filtro = aba
-			? sql`where ${recorte} and carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})`
-			: sql`where ${recorte}`
+		const filtro = sql`where ${recorte}
+			${aba ? sql`and carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})` : sql``}
+			${doCorretor.filtroDaBusca(busca)}`
 		const linhas = await db.execute<LinhaCarteira>(sql`
 			${CARTEIRA}
 			${LINHA_DA_CARTEIRA}
@@ -277,8 +286,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			order by carteira.atualizado_em desc
 			limit 50
 		`)
+		// As opções do seletor saem do recorte do papel, não do filtro: dá para trocar de corretor.
+		const corretores = await db.execute<{ id: string; nome: string }>(sql`
+			${CARTEIRA}
+			select distinct u.id, u.nome
+			from carteira join usuario u on u.id = carteira.corretor_id
+			where ${doCorrespondente}
+			order by u.nome, u.id
+		`)
 		return {
 			contagem: contagens.rows[0] as CarteiraLida['contagem'],
+			corretores: corretores.rows,
 			clientes: linhas.rows.map(paraCliente),
 		}
 	}
@@ -600,6 +618,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		agora: Date,
 		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
+		busca?: string,
 	): Promise<FilaDeProcessosLida> {
 		const mes = mesCivil(agora)
 		// Só os processos do correspondente: contagens, indicadores e lista.
@@ -636,7 +655,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		const n = numeros as Record<string, number>
 
-		const filtro = aba ? sql`and p.etapa = ${ABAS_DE_FINANCIAMENTO[aba]}` : sql``
+		const texto = busca?.trim()
+		const filtro = sql`${aba ? sql`and p.etapa = ${ABAS_DE_FINANCIAMENTO[aba]}` : sql``}
+			${texto ? sql`and (c.nome ilike ${doCorretor.trecho(texto)} or p.protocolo ilike ${doCorretor.trecho(texto)})` : sql``}`
 		const linhas = await db.execute<{
 			id: string
 			cliente: string
@@ -693,7 +714,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async estoque(agora: Date, soPublicados = false): Promise<EstoqueLido> {
+	async estoque(
+		agora: Date,
+		soPublicados = false,
+		situacao?: SituacaoDoEmpreendimento,
+	): Promise<EstoqueLido> {
 		const mes = mesCivil(agora)
 		// O corretor só vê o que está à venda: o pré-lançamento some dos cartões e dos números.
 		const visivel = soPublicados ? sql`e.publicado` : sql`true`
@@ -741,7 +766,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				vendidasNoMes: vendidasNoMes?.total ?? 0,
 				vendidasNoTotal: soma('vendidas'),
 			},
-			empreendimentos,
+			// Os indicadores somam o estoque inteiro; a situação recorta só a tabela da A09.
+			empreendimentos: situacao
+				? empreendimentos.filter(e => e.publicado === (situacao === 'PUBLICADO'))
+				: empreendimentos,
 			bloqueadas: bloqueadas.map(b => ({
 				id: b.id,
 				unidade: b.unidade,
@@ -926,20 +954,25 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		}
 	}
 
-	async visaoGeralDoCorretor(agora: Date, corretorId: string) {
-		return doCorretor.visaoGeralDoCorretor(agora, corretorId)
+	async visaoGeralDoCorretor(agora: Date, corretorId: string, dias?: number) {
+		return doCorretor.visaoGeralDoCorretor(agora, corretorId, dias)
 	}
 
 	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {
 		return doCorretor.leadsDoCorretor(corretorId, estado)
 	}
 
-	async carteiraDoCorretor(corretorId: string, aba?: AbaDaCarteiraDoCorretor, busca?: string) {
-		return doCorretor.carteiraDoCorretor(corretorId, aba, busca)
+	async carteiraDoCorretor(
+		corretorId: string,
+		aba?: AbaDaCarteiraDoCorretor,
+		busca?: string,
+		etapa?: EtapaDoCliente,
+	) {
+		return doCorretor.carteiraDoCorretor(corretorId, aba, busca, etapa)
 	}
 
-	async interessesDoCorretor(corretorId: string, encerrados?: boolean) {
-		return doCorretor.interessesDoCorretor(corretorId, encerrados)
+	async interessesDoCorretor(corretorId: string, encerrados?: boolean, empreendimentoId?: string) {
+		return doCorretor.interessesDoCorretor(corretorId, encerrados, empreendimentoId)
 	}
 
 	// As abas de leitura do cliente e da negociação moram em DrizzleLeiturasDasAbas.ts.
@@ -972,10 +1005,37 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
+		const periodo = sql`e.em >= ${filtro.de} and e.em < ${filtro.ate}`
+		const texto = filtro.busca?.trim() ?? ''
+		const digitos = texto.replace(/\D/g, '')
+		/**
+		 * Cliente pelo nome ou pelos dígitos do CPF; unidade pelo "empreendimento · bloco · número",
+		 * no evento da própria unidade ou da negociação dela.
+		 */
+		const busca = texto
+			? sql`and (
+				exists (
+					select 1 from cliente bc where bc.id = e.cliente_id and (
+						bc.nome ilike ${doCorretor.trecho(texto)}
+						${digitos.length >= 3 ? sql`or bc.cpf like ${doCorretor.trecho(digitos)}` : sql``}
+					)
+				)
+				or exists (
+					select 1 from unidade bu join empreendimento be on be.id = bu.empreendimento_id
+					where (be.nome || ' · ' || bu.bloco || ' · ' || bu.numero) ilike ${doCorretor.trecho(texto)}
+						and (
+							(e.entidade = 'unidade' and bu.id = e.entidade_id)
+							or (e.entidade = 'negociacao' and bu.id = (select bn.unidade_id from negociacao bn where bn.id = e.entidade_id))
+						)
+				)
+			)`
+			: sql``
 		const onde = sql`
-			e.em >= ${filtro.de} and e.em < ${filtro.ate}
+			${periodo}
 			${filtro.autorId ? sql`and e.autor_id = ${filtro.autorId}` : sql``}
-			${filtro.papel ? sql`and e.autor_papel = ${filtro.papel}` : sql``}
+			${filtro.papeis?.length ? sql`and e.autor_papel in (${lista(filtro.papeis)})` : sql``}
+			${filtro.categoria ? sql`and e.entidade in (${lista(CATEGORIAS_DA_TRILHA[filtro.categoria])})` : sql``}
+			${busca}
 		`
 		const [total] = (
 			await db.execute<{ total: number }>(
@@ -1003,8 +1063,21 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				limit 50
 			`)
 		).rows
+		// O nome mais recente de cada pessoa: o evento guarda o nome da época.
+		const autores = (
+			await db.execute<{ id: string; nome: string }>(sql`
+				select id, nome from (
+					select distinct on (e.autor_id) e.autor_id as id, coalesce(e.autor_nome, 'Sem nome') as nome
+					from evento_auditoria e
+					where ${periodo} and e.autor_tipo = 'USUARIO' and e.autor_id is not null
+					order by e.autor_id, e.em desc
+				) pessoas
+				order by nome, id
+			`)
+		).rows
 		return {
 			total: total?.total ?? 0,
+			autores,
 			eventos: eventos.map(e => ({
 				id: e.id,
 				em: data(e.em) as Date,
@@ -1020,8 +1093,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	}
 
 	// As telas do correspondente (C01–C07) moram em DrizzleLeiturasDoCorrespondente.ts.
-	visaoGeralDoCorrespondente(agora: Date, correspondenteId: string): Promise<VisaoGeralDoCorrespondenteLida> {
-		return doCorrespondente.visaoGeralDoCorrespondente(agora, correspondenteId)
+	visaoGeralDoCorrespondente(
+		agora: Date,
+		correspondenteId: string,
+		empreendimentoId?: string,
+	): Promise<VisaoGeralDoCorrespondenteLida> {
+		return doCorrespondente.visaoGeralDoCorrespondente(agora, correspondenteId, empreendimentoId)
 	}
 
 	processoDoCorrespondente(

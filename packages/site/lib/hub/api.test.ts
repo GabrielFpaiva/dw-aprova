@@ -157,6 +157,12 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/dono/visao-geral')).toBe(true)
 	})
 
+	/** Task 20: o filtro vai no caminho; a visão geral filtrada continua viva. */
+	it('as visões gerais com o filtro de período ou de empreendimento', () => {
+		expect(releSozinha('/hub/corretor/visao-geral?dias=7')).toBe(true)
+		expect(releSozinha('/hub/correspondente/visao-geral?empreendimentoId=e1')).toBe(true)
+	})
+
 	it('a negociação, pelo corretor e pelo Dono', () => {
 		expect(releSozinha('/hub/corretor/negociacoes/n1')).toBe(true)
 		expect(releSozinha('/hub/admin/negociacoes/n1')).toBe(true)

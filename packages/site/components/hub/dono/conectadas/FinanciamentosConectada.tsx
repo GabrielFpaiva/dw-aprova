@@ -2,10 +2,11 @@
 
 import { Calculator } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -37,6 +38,15 @@ interface FilaLida {
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
+const ETAPAS: readonly AbaFinanciamentos[] = [
+	'DOCUMENTOS',
+	'SIMULACAO',
+	'ASSINATURA',
+	'ENVIADO',
+	'EM_ANALISE',
+	'INCONFORME',
+]
+
 /**
  * A07 ligada à API, na visão do correspondente: a API recorta nos processos dele (o "Ver todos" da
  * C01). É só dele desde a fase 2E; o Dono vê o processo dentro da negociação.
@@ -47,9 +57,15 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 		...NAVBAR_DO_CORRESPONDENTE,
 		acao: { rotulo: 'Nova simulação', icone: Calculator, aoClicar: novaSimulacao.abrir },
 	}
-	const [aba, setAba] = useState<AbaFinanciamentos>('TODOS')
+	/** A aba e a busca moram na URL (`?etapa=&busca=`, task 20) e vão à API: a fila chega com 50 linhas. */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'etapa', ETAPAS) ?? 'TODOS'
+	const busca = useBuscaNaUrl(consulta, trocar)
 	const leitura = useLeitura<FilaLida>(
-		aba === 'TODOS' ? '/hub/admin/financiamentos' : `/hub/admin/financiamentos?etapa=${aba}`,
+		caminhoComFiltros('/hub/admin/financiamentos', {
+			etapa: aba === 'TODOS' ? null : aba,
+			busca: busca.aplicada,
+		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
@@ -89,7 +105,9 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 				}}
 				contagem={contagem}
 				abaAtiva={aba}
-				aoTrocarAba={setAba}
+				aoTrocarAba={nova => trocar({ etapa: nova === 'TODOS' ? null : nova })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
 				processos={processos.map(p => ({
 					id: p.id,
 					cliente: p.cliente,

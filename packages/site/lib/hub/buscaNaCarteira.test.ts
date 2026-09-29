@@ -15,6 +15,13 @@ describe('hub · B04 a busca vai à API', () => {
 			'/hub/corretor/clientes?aba=NEGOCIACAO&busca=529.982',
 		)
 	})
+
+	it('a etapa do seletor (task 20) também vai à API', () => {
+		expect(caminhoDaCarteira('EM_NEGOCIACAO', '', 'FINANCIAMENTO')).toBe(
+			'/hub/corretor/clientes?aba=EM_NEGOCIACAO&etapa=FINANCIAMENTO',
+		)
+		expect(caminhoDaCarteira('TODOS', 'Ana', null)).toBe('/hub/corretor/clientes?busca=Ana')
+	})
 })
 
 describe('hub · B02 a busca local compara dígitos com dígitos', () => {

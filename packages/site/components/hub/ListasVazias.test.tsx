@@ -41,9 +41,7 @@ describe('hub · listas vazias dizem que não há nada', () => {
 
 	it('A12 · a auditoria', () => {
 		const args = AuditoriaStories.Padrao.args as Parameters<typeof Auditoria>[0]
-		expect(renderToStaticMarkup(<Auditoria {...args} eventos={[]} />)).toContain(
-			'Nenhum evento registrado ainda.',
-		)
+		expect(renderToStaticMarkup(<Auditoria {...args} eventos={[]} />)).toContain('Nenhum evento no período.')
 	})
 
 	it('C02 · a fila vazia do correspondente não oferece "Ver todos os 0"', () => {

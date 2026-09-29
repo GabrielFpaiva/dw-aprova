@@ -23,6 +23,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
+import { ZodError } from 'zod'
 import { FilaDeProcessos } from './FilaDeProcessos'
 
 /** Hub sem admin: o Dono não tem a fila; o processo aparece dentro da negociação (A06). */
@@ -197,5 +198,22 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 
 	it('o Dono não abre a fila', async () => {
 		expect(await erroDe(listar({}, dono))).toMatchObject({ code: 'NAO_AUTORIZADO' })
+	})
+
+	/** Task 20: a busca "Buscar cliente ou protocolo" da A07 volta, no servidor. */
+	it('a busca acha pelo nome do cliente ou pelo protocolo, e não mexe na contagem', async () => {
+		await processo('Thiago Souza', 'EM_ANALISE', 3, { protocolo: '2026-0841' })
+		await processo('Ana Lima', 'EM_ANALISE', 2, { protocolo: '2026-0850' })
+		await processo('Bruno Reis', 'SIMULACAO', 1)
+
+		const thiago = await listar({ busca: 'THIAGO' })
+		expect(thiago.processos.map(p => p.cliente)).toEqual(['Thiago Souza'])
+		expect(thiago.contagem.TODOS).toBe(3)
+		expect((await listar({ busca: '0850' })).processos.map(p => p.cliente)).toEqual(['Ana Lima'])
+		expect((await listar({ busca: 'r', etapa: 'SIMULACAO' })).processos.map(p => p.cliente)).toEqual([
+			'Bruno Reis',
+		])
+		expect((await listar({ busca: '_' })).processos).toHaveLength(0)
+		expect(await erroDe(listar({ busca: 'x'.repeat(101) }))).toBeInstanceOf(ZodError)
 	})
 })

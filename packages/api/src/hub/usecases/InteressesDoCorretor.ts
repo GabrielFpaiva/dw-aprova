@@ -9,10 +9,14 @@ import { z } from 'zod'
 export const InteressesDoCorretorInputSchema = z.object({
 	/** "Ver encerrados": troca a lista ativa pelos convertidos e não selecionados. */
 	encerrados: z.coerce.boolean().optional(),
+	/** O seletor "Todos os empreendimentos" (task 20). */
+	empreendimentoId: z.uuid().optional(),
 })
 
 export const InteressesDoCorretorOutputSchema = z.object({
 	novos: z.number(),
+	/** As opções do seletor: os empreendimentos da fila dele, sem o recorte do filtro. */
+	empreendimentos: z.array(z.object({ id: z.string(), nome: z.string() })),
 	interesses: z.array(
 		z.object({
 			id: z.string(),
@@ -57,6 +61,6 @@ export class InteressesDoCorretor extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.interessesDoCorretor(ctx.usuario!.id, input.encerrados)
+		return this.leituras.interessesDoCorretor(ctx.usuario!.id, input.encerrados, input.empreendimentoId)
 	}
 }

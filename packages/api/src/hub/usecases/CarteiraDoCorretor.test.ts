@@ -25,6 +25,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { ZodError } from 'zod'
 import { CarteiraDoCorretor } from './CarteiraDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -213,6 +214,32 @@ describe('hub · B04 carteira do corretor', () => {
 
 		expect(clientes.map(c => c.nome)).toEqual(['Sem nada'])
 		expect(contagem.TODOS).toBe(2)
+	})
+
+	/** Task 20: o seletor "Todas as etapas" da B04 recorta pela etapa, junto da aba e da busca. */
+	it('a etapa filtra a lista, com a aba e a busca, e não a contagem', async () => {
+		await comNegociacao('Thiago Negociando')
+		const soOlhando = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Olhando' })
+		await criarInteresse({
+			clienteId: soOlhando.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Outro Olhando' })
+
+		const escolheram = await ler({ etapa: 'UNIDADE_ESCOLHIDA' })
+		expect(escolheram.clientes.map(c => c.nome)).toEqual(['Thiago Olhando'])
+		expect(escolheram.contagem.TODOS).toBe(3)
+		expect((await ler({ etapa: 'UNIDADE_ESCOLHIDA', aba: 'EM_NEGOCIACAO' })).clientes).toHaveLength(0)
+		expect((await ler({ etapa: 'NEGOCIACAO_INICIADA', busca: 'thiago' })).clientes.map(c => c.nome)).toEqual([
+			'Thiago Negociando',
+		])
+	})
+
+	it('etapa fora da lista é recusada', async () => {
+		const { error } = await tryCatchAsync(() => ler({ etapa: 'QUALQUER' }))
+		expect(error).toBeInstanceOf(ZodError)
 	})
 
 	it('a etapa distingue o lead sem contato do cliente que só não tem negociação', async () => {

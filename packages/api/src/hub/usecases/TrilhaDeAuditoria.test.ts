@@ -5,15 +5,20 @@ import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import {
 	ADMIN_ID,
+	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarEmpreendimento,
 	criarEvento,
+	criarUnidade,
 	diasAtras,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
+import { ZodError } from 'zod'
 import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 
 /** Hub sem admin: o Dono vê, não opera (decisão 11). */
@@ -116,5 +121,83 @@ describe('hub · A12 auditoria', () => {
 
 		expect((await ler({ ...periodo, papel: 'ADMIN_GERAL' })).eventos).toHaveLength(1)
 		expect((await ler({ ...periodo, papel: 'ADMIN_IMOVEIS' })).eventos).toHaveLength(0)
+	})
+
+	/**
+	 * O seletor da A12 só oferece "Dono": a atividade de quem era administrador antes da fase 2 guarda
+	 * `ADMIN_GERAL`/`ADMIN_IMOVEIS`, e sumia do filtro (review da #153).
+	 */
+	it('papel DONO inclui os papéis de admin que os eventos antigos guardaram', async () => {
+		for (const autorPapel of ['DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS', 'CORRETOR'])
+			await criarEvento({
+				acao: autorPapel,
+				autorTipo: 'USUARIO',
+				autorId: ADMIN_ID,
+				autorPapel,
+				em: diasAtras(1, AGORA),
+			})
+
+		const acoes = (await ler({ papel: 'DONO' })).eventos.map(e => e.acao).sort()
+		expect(acoes).toEqual(['ADMIN_GERAL', 'ADMIN_IMOVEIS', 'DONO'])
+	})
+
+	/** Task 20: os cinco filtros da A12 voltam, todos no servidor. */
+	describe('os filtros da barra', () => {
+		it('o período escolhido troca a janela a partir de agora', async () => {
+			await criarEvento({ acao: 'a', em: diasAtras(0.5, AGORA) })
+			await criarEvento({ acao: 'b', em: diasAtras(20, AGORA) })
+			await criarEvento({ acao: 'c', em: diasAtras(60, AGORA) })
+
+			expect((await ler({ dias: '1' })).total).toBe(1)
+			expect((await ler({ dias: '30' })).total).toBe(2)
+			expect((await ler({ dias: '90' })).total).toBe(3)
+			expect(await erroDe(ler({ dias: '15' }))).toBeInstanceOf(ZodError)
+		})
+
+		it('a categoria junta as entidades de um assunto', async () => {
+			await criarEvento({ acao: 'aprovar_documento', entidade: 'documento', em: diasAtras(1, AGORA) })
+			await criarEvento({ acao: 'registrar_simulacao', entidade: 'simulacao', em: diasAtras(1, AGORA) })
+			await criarEvento({ acao: 'registrar_retorno', entidade: 'processo_caixa', em: diasAtras(1, AGORA) })
+
+			expect((await ler({ categoria: 'DOCUMENTOS' })).eventos.map(e => e.acao)).toEqual(['aprovar_documento'])
+			expect((await ler({ categoria: 'FINANCIAMENTO' })).total).toBe(2)
+			expect(await erroDe(ler({ categoria: 'TUDO' }))).toBeInstanceOf(ZodError)
+		})
+
+		it('a busca acha pelo cliente (nome ou CPF) ou pela unidade', async () => {
+			const ana = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725' })
+			const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+			const u = await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })
+			await criarEvento({ acao: 'aprovar_documento', clienteId: ana.id, em: diasAtras(1, AGORA) })
+			await criarEvento({
+				acao: 'bloquear_unidade',
+				entidade: 'unidade',
+				entidadeId: u.id,
+				em: diasAtras(1, AGORA),
+			})
+			await criarEvento({ acao: 'outra_coisa', em: diasAtras(1, AGORA) })
+
+			expect((await ler({ busca: 'ana paula' })).eventos.map(e => e.acao)).toEqual(['aprovar_documento'])
+			expect((await ler({ busca: '529.982' })).eventos.map(e => e.acao)).toEqual(['aprovar_documento'])
+			expect((await ler({ busca: 'T2 · 704' })).eventos.map(e => e.acao)).toEqual(['bloquear_unidade'])
+			expect((await ler({ busca: 'vale' })).eventos.map(e => e.acao)).toEqual(['bloquear_unidade'])
+			expect((await ler({ busca: '%' })).total).toBe(0)
+		})
+
+		it('as opções de pessoa são quem agiu no período, sem o recorte de pessoa', async () => {
+			const autor = (autorId: string, autorNome: string, dias: number) =>
+				criarEvento({ acao: 'x', autorTipo: 'USUARIO', autorId, autorNome, em: diasAtras(dias, AGORA) })
+			await autor(CORRETOR_ID, 'Marina Souza', 1)
+			await autor(CORRESPONDENTE_ID, 'Rodrigo Caldas', 2)
+			await autor(ADMIN_ID, 'Fora do período', 40)
+			await criarEvento({ acao: 'sistema', autorTipo: 'SISTEMA', em: diasAtras(1, AGORA) })
+
+			const tela = await ler({ autorId: CORRETOR_ID })
+			expect(tela.total).toBe(1)
+			expect(tela.autores).toEqual([
+				{ id: CORRETOR_ID, nome: 'Marina Souza' },
+				{ id: CORRESPONDENTE_ID, nome: 'Rodrigo Caldas' },
+			])
+		})
 	})
 })

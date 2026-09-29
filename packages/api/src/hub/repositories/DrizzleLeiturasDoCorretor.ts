@@ -3,7 +3,7 @@ import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
-import { mascararCpf, mesCivil } from '@hub/objects'
+import { mascararCpf } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
@@ -237,19 +237,20 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 export async function visaoGeralDoCorretor(
 	agora: Date,
 	corretorId: string,
+	dias = 30,
 ): Promise<VisaoGeralDoCorretorLida> {
-	const { inicio } = mesCivil(agora)
+	const inicio = new Date(agora.getTime() - dias * DIA_MS)
 	const [contagens] = (
 		await db.execute<{
 			clientes: number
-			novos_no_mes: number
+			novos_no_periodo: number
 			negociacoes_ativas: number
 			aguardando_caixa: number
 		}>(sql`
 			select
 				(select count(*) from cliente where corretor_id = ${corretorId}) as clientes,
 				(select count(*) from cliente
-					where corretor_id = ${corretorId} and created_at >= ${inicio.toISOString()}) as novos_no_mes,
+					where corretor_id = ${corretorId} and created_at >= ${inicio.toISOString()}) as novos_no_periodo,
 				(select count(*) from negociacao
 					where corretor_id = ${corretorId} and etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')) as negociacoes_ativas,
 				(select count(*) from negociacao n join processo_caixa p on p.negociacao_id = n.id
@@ -265,7 +266,10 @@ export async function visaoGeralDoCorretor(
 	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS)
 
 	return {
-		clientes: { total: Number(contagens?.clientes ?? 0), novosNoMes: Number(contagens?.novos_no_mes ?? 0) },
+		clientes: {
+			total: Number(contagens?.clientes ?? 0),
+			novosNoPeriodo: Number(contagens?.novos_no_periodo ?? 0),
+		},
 		negociacoes: {
 			ativas: Number(contagens?.negociacoes_ativas ?? 0),
 			aguardandoCaixa: Number(contagens?.aguardando_caixa ?? 0),
@@ -473,10 +477,13 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
  * comparava o CPF mascarado. Nome por trecho, sem diferença de maiúsculas; CPF pelos dígitos. `%` e
  * `_` são letras, não curingas do `ilike`.
  */
-function filtroDaBusca(busca: string | undefined): SQL {
+/** O texto como trecho do `ilike`/`like`: `%` e `_` digitados são letras, não curingas. */
+export const trecho = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
+
+export function filtroDaBusca(busca: string | undefined): SQL {
 	const texto = busca?.trim() ?? ''
 	if (!texto) return sql``
-	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
+	const literal = trecho
 	const digitos = texto.replace(/\D/g, '')
 	return sql`and (
 		carteira.nome ilike ${literal(texto)}
@@ -488,6 +495,7 @@ export async function carteiraDoCorretor(
 	corretorId: string,
 	aba?: AbaDaCarteiraDoCorretor,
 	busca?: string,
+	etapa?: EtapaDoCliente,
 ): Promise<CarteiraDoCorretorLida> {
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
@@ -529,6 +537,7 @@ export async function carteiraDoCorretor(
 		left join usuario correspondente on correspondente.id = carteira.correspondente_id
 		where true
 			${aba ? sql`and carteira.etapa = any(${etapasDa(aba)})` : sql``}
+			${etapa ? sql`and carteira.etapa = ${etapa}` : sql``}
 			${filtroDaBusca(busca)}
 		order by carteira.atualizado_em desc
 		limit 50
@@ -561,6 +570,7 @@ export async function carteiraDoCorretor(
 export async function interessesDoCorretor(
 	corretorId: string,
 	encerrados = false,
+	empreendimentoId?: string,
 ): Promise<InteressesDoCorretorLidos> {
 	const estados = encerrados
 		? arrayDeTexto(['CONVERTIDO', 'NAO_SELECIONADO'])
@@ -600,11 +610,22 @@ export async function interessesDoCorretor(
 				limit 1
 			) v on true
 		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
+			${empreendimentoId ? sql`and e.id = ${empreendimentoId}` : sql``}
 		order by i.updated_at asc
+	`)
+
+	const { rows: empreendimentos } = await db.execute<{ id: string; nome: string }>(sql`
+		select distinct e.id, e.nome
+		from interesse i
+			join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
+		order by e.nome
 	`)
 
 	return {
 		novos: Number(rows[0]?.novos ?? 0),
+		empreendimentos,
 		interesses: rows.map(linha => ({
 			id: linha.id,
 			clienteId: linha.cliente_id,

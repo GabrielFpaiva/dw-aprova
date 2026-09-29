@@ -12,7 +12,7 @@ function navegadorDeTeste() {
 	const idas: string[] = []
 	const navegador: Navegador = {
 		push: href => idas.push(`push ${href}`),
-		replace: href => idas.push(`replace ${href}`),
+		replace: (href, opcoes) => idas.push(`replace ${href}${opcoes?.scroll === false ? ' sem rolar' : ''}`),
 	}
 	return { navegador, idas }
 }
@@ -48,6 +48,17 @@ describe('hub · navegar sem recarregar a página', () => {
 		navegar('/dwhub/clientes/c1')
 		navegar('/dwhub/login', { substituir: true })
 		expect(idas).toEqual(['push /dwhub/clientes/c1', 'replace /dwhub/login'])
+	})
+
+	/**
+	 * Task 20: trocar um filtro ou digitar na busca troca só a consulta da URL, na mesma tela. A rolagem
+	 * não pode voltar ao topo a cada letra.
+	 */
+	it('a troca de filtro substitui sem rolar a página', () => {
+		const { navegador, idas } = navegadorDeTeste()
+		desfazer.push(registrarNavegador(navegador))
+		navegar('/dwhub/clientes?busca=Ana', { substituir: true, rolar: false })
+		expect(idas).toEqual(['replace /dwhub/clientes?busca=Ana sem rolar'])
 	})
 
 	it('sem router (story, fora do layout do Hub), cai no carregamento da página', () => {

@@ -2,7 +2,7 @@ import { assinarCapa } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { LeiturasDoHub } from '@hub/repositories'
+import { LeiturasDoHub, SITUACOES_DO_EMPREENDIMENTO } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { DocumentoStorage } from '@shared/storage'
@@ -11,7 +11,10 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const EstoquePorEmpreendimentoInputSchema = z.object({})
+export const EstoquePorEmpreendimentoInputSchema = z.object({
+	/** O seletor "Todas as situações" da A09 (task 20): publicado ou pré-lançamento. */
+	situacao: z.enum(SITUACOES_DO_EMPREENDIMENTO).optional(),
+})
 
 export const EstoquePorEmpreendimentoOutputSchema = z.object({
 	indicadores: z.object({
@@ -71,8 +74,12 @@ export class EstoquePorEmpreendimento extends Handler<
 	 * decisões da supertask de 29/09, item 3). Os usecases que escolhem unidade recusam o mesmo
 	 * (`UnidadeRepository.findAVenda`).
 	 */
-	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const lido = await this.leituras.estoque(this.relogio.agora(), ctx.usuario?.papel === Papel.CORRETOR)
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lido = await this.leituras.estoque(
+			this.relogio.agora(),
+			ctx.usuario?.papel === Papel.CORRETOR,
+			input.situacao,
+		)
 		const empreendimentos = await Promise.all(
 			lido.empreendimentos.map(async ({ galeria, ...e }) => ({
 				...e,

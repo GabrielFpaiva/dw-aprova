@@ -1,11 +1,13 @@
-import { CalendarPlus, Info } from 'lucide-react'
+import { Building2, CalendarPlus, Info } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { pendente } from '@/lib/hub/pendencias'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_DO_INTERESSE } from '../etapas'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
@@ -55,6 +57,11 @@ export interface InteressesProps {
 	subtitulo: string
 	/** Aberto, a lista mostra os encerrados e a ação vira "Ver ativos". */
 	encerrados: boolean
+	/** As opções do seletor "Todos os empreendimentos" (task 20): os da fila dele. */
+	empreendimentos?: readonly { id: string; rotulo: string }[]
+	/** O empreendimento escolhido; null é todos. */
+	empreendimentoId?: string | null
+	aoFiltrarEmpreendimento?: (id: string | null) => void
 	interesses: InteresseNaFila[]
 	/** Aberto, vira a B06 (agendar), a B11 (reagendar) ou a B13 (cancelar), por cima da lista. */
 	visita?: VisitaProps
@@ -66,6 +73,7 @@ export interface InteressesProps {
 
 /** B05 · Corretor — interesses (ywYcV). */
 export function Interesses(props: InteressesProps) {
+	const empreendimentos = comTodos('Todos os empreendimentos', props.empreendimentos ?? [])
 	return (
 		<TelaHub
 			navbar={{
@@ -79,7 +87,15 @@ export function Interesses(props: InteressesProps) {
 				},
 			}}
 		>
-			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo} />
+			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo}>
+				<Seletor
+					icone={Building2}
+					nome="Filtrar por empreendimento"
+					rotulo={rotuloDoFiltro(empreendimentos, props.empreendimentoId ?? null, 'Todos os empreendimentos')}
+					opcoes={empreendimentos}
+					aoEscolher={id => props.aoFiltrarEmpreendimento?.(id || null)}
+				/>
+			</Cabecalho>
 			<p className="dwhub-regra">
 				<Info size={19} />
 				<span>
@@ -98,7 +114,13 @@ export function Interesses(props: InteressesProps) {
 				<div className="dwhub-lista">
 					{props.interesses.length === 0 ? (
 						<p className="dwhub-vazio">
-							{props.encerrados ? 'Nenhum interesse encerrado.' : 'Nenhum interesse recebido agora.'}
+							{props.empreendimentoId
+								? props.encerrados
+									? 'Nenhum interesse encerrado neste empreendimento.'
+									: 'Nenhum interesse neste empreendimento agora.'
+								: props.encerrados
+									? 'Nenhum interesse encerrado.'
+									: 'Nenhum interesse recebido agora.'}
 						</p>
 					) : null}
 					{props.interesses.map(item => (

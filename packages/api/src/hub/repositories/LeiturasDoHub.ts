@@ -109,8 +109,17 @@ export interface ClienteNaCarteiraLido {
 	etapa: EtapaComercial
 }
 
+/** O recorte da A03: o do correspondente vem do papel; corretor e busca, dos filtros da tela. */
+export interface FiltroDaCarteira {
+	aba?: AbaDaCarteira
+	correspondenteId?: string
+	corretorId?: string
+	busca?: string
+}
+
 export interface CarteiraLida {
 	contagem: Record<'TODOS' | AbaDaCarteira, number>
+	corretores: { id: string; nome: string }[]
 	clientes: ClienteNaCarteiraLido[]
 }
 
@@ -278,6 +287,9 @@ export const ESTADOS_DE_UNIDADE = [
 ] as const
 export type EstadoDeUnidade = (typeof ESTADOS_DE_UNIDADE)[number]
 
+export const SITUACOES_DO_EMPREENDIMENTO = ['PUBLICADO', 'PRE_LANCAMENTO'] as const
+export type SituacaoDoEmpreendimento = (typeof SITUACOES_DO_EMPREENDIMENTO)[number]
+
 export interface EstoqueLido {
 	indicadores: {
 		unidades: number
@@ -357,6 +369,8 @@ export interface EquipeLida {
 
 export interface TrilhaLida {
 	total: number
+	/** As opções de "Todas as pessoas": quem agiu no período, sem o recorte de pessoa. */
+	autores: { id: string; nome: string }[]
 	eventos: {
 		id: string
 		em: Date
@@ -370,11 +384,31 @@ export interface TrilhaLida {
 	}[]
 }
 
+/**
+ * O "Todos os eventos" da A12 (task 20): cada categoria junta as entidades de um assunto. Entidade
+ * fora daqui (dispositivo, notificação) só aparece em "Todos os eventos" — a trilha não esconde.
+ */
+export const CATEGORIAS_DA_TRILHA = {
+	DOCUMENTOS: ['documento'],
+	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
+	NEGOCIACOES: ['negociacao', 'solicitacao'],
+	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa'],
+	INTERESSES_E_VISITAS: ['interesse', 'visita'],
+	IMOVEIS: ['empreendimento', 'unidade'],
+	EQUIPE: ['usuario', 'convite', 'regra_operacional'],
+	TITULAR: ['pedido_titular'],
+} as const satisfies Record<string, readonly string[]>
+export type CategoriaDaTrilha = keyof typeof CATEGORIAS_DA_TRILHA
+
 export interface FiltroDaTrilha {
 	de: Date
 	ate: Date
 	autorId?: string
-	papel?: string
+	/** O papel gravado no evento, em qualquer um destes (o Dono de hoje e os admins de antes). */
+	papeis?: readonly string[]
+	categoria?: CategoriaDaTrilha
+	/** Cliente (nome ou dígitos do CPF) ou unidade ("Reserva do Vale · T2 · 704"), por trecho. */
+	busca?: string
 }
 
 /**
@@ -418,7 +452,8 @@ export interface ItemDaFilaDoCorretor {
 }
 
 export interface VisaoGeralDoCorretorLida {
-	clientes: { total: number; novosNoMes: number }
+	/** `novosNoPeriodo`: os que entraram nos últimos `dias` do seletor da B01. */
+	clientes: { total: number; novosNoPeriodo: number }
 	negociacoes: { ativas: number; aguardandoCaixa: number }
 	/** `total` é a fila inteira; `fila` traz só as primeiras. */
 	precisaDeVoce: { total: number; vencendoHoje: number }
@@ -552,6 +587,8 @@ export interface InteresseDoCorretorLido {
 export interface InteressesDoCorretorLidos {
 	/** Quantos ainda esperam o primeiro contato — o "4 novos" do cabeçalho. */
 	novos: number
+	/** As opções do seletor de empreendimento: os da fila dele, sem o recorte do filtro. */
+	empreendimentos: { id: string; nome: string }[]
 	interesses: InteresseDoCorretorLido[]
 }
 
@@ -684,6 +721,8 @@ export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
+	/** As opções do seletor: os empreendimentos dos processos abertos dele, sem o recorte. */
+	empreendimentos: { id: string; nome: string }[]
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
 		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
@@ -993,7 +1032,7 @@ export abstract class LeiturasDoHub {
 	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
 	abstract leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
-	abstract carteira(aba?: AbaDaCarteira, correspondenteId?: string): Promise<CarteiraLida>
+	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
 	/** Com `corretorId`, só o cliente da carteira dele; fora dela é `null`, como se não existisse. */
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
@@ -1006,23 +1045,38 @@ export abstract class LeiturasDoHub {
 		agora: Date,
 		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
+		busca?: string,
 	): Promise<FilaDeProcessosLida>
 	/** `soPublicados`: o estoque do corretor (B10), sem o pré-lançamento. */
-	abstract estoque(agora: Date, soPublicados?: boolean): Promise<EstoqueLido>
+	/** `situacao`: o seletor da A09, que recorta só a lista de empreendimentos. */
+	abstract estoque(
+		agora: Date,
+		soPublicados?: boolean,
+		situacao?: SituacaoDoEmpreendimento,
+	): Promise<EstoqueLido>
 	/** null quando o empreendimento não existe. */
 	abstract unidades(empreendimentoId: string, estado?: EstadoDeUnidade): Promise<UnidadesLidas | null>
 	abstract equipe(agora: Date, aba?: AbaDaEquipe): Promise<EquipeLida>
 	abstract trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida>
-	abstract visaoGeralDoCorretor(agora: Date, corretorId: string): Promise<VisaoGeralDoCorretorLida>
+	abstract visaoGeralDoCorretor(
+		agora: Date,
+		corretorId: string,
+		dias?: number,
+	): Promise<VisaoGeralDoCorretorLida>
 	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
 	/** `busca`: trecho do nome ou dígitos do CPF, filtrados no servidor (anexo B, item 33). */
 	abstract carteiraDoCorretor(
 		corretorId: string,
 		aba?: AbaDaCarteiraDoCorretor,
 		busca?: string,
+		etapa?: EtapaDoCliente,
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
-	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
+	abstract interessesDoCorretor(
+		corretorId: string,
+		encerrados?: boolean,
+		empreendimentoId?: string,
+	): Promise<InteressesDoCorretorLidos>
 	/** null quando o cliente não existe ou, com `corretorId`, não é da carteira dele. */
 	abstract interessesDoCliente(
 		clienteId: string,
@@ -1039,6 +1093,7 @@ export abstract class LeiturasDoHub {
 	abstract visaoGeralDoCorrespondente(
 		agora: Date,
 		correspondenteId: string,
+		empreendimentoId?: string,
 	): Promise<VisaoGeralDoCorrespondenteLida>
 	/** null quando o processo não existe ou não é dele. */
 	abstract processoDoCorrespondente(

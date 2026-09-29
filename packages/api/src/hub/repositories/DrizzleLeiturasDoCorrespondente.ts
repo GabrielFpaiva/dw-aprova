@@ -165,10 +165,11 @@ const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
 export async function visaoGeralDoCorrespondente(
 	agora: Date,
 	correspondenteId: string,
+	empreendimentoId?: string,
 ): Promise<VisaoGeralDoCorrespondenteLida> {
 	const MEUS = sql`
 		with meus as (
-			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente,
+			select p.id, e.id as empreendimento_id, e.nome as empreendimento, coalesce(c.nome, 'Cliente sem nome') as cliente,
 				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 				p.protocolo, p.atualizado_em, p.etapa::text as etapa,
 				case p.etapa
@@ -186,6 +187,8 @@ export async function visaoGeralDoCorrespondente(
 			where p.encerrado_em is null and n.correspondente_id = ${correspondenteId}
 		)
 	`
+	/** O seletor "Todos os empreendimentos" (task 20): recorta indicadores, total e lista. */
+	const recorte = empreendimentoId ? sql`where empreendimento_id = ${empreendimentoId}` : sql``
 	const [n] = (
 		await db.execute<{
 			total: number
@@ -207,7 +210,7 @@ export async function visaoGeralDoCorrespondente(
 				count(*) filter (
 					where situacao = 'INCONFORME' and atualizado_em < ${new Date(agora.getTime() - PENDENCIA_PARADA_MS)}
 				)::int as paradas
-			from meus
+			from meus ${recorte}
 		`)
 	).rows
 
@@ -223,7 +226,7 @@ export async function visaoGeralDoCorrespondente(
 			situacao: SituacaoDoCorrespondente
 		}>(sql`
 			${MEUS}
-			select * from meus
+			select * from meus ${recorte}
 			order by
 				case situacao when 'SIMULAR' then 0 when 'ENVIAR' then 0 when 'INCONFORME' then 1 when 'EM_ANALISE' then 2 else 3 end,
 				atualizado_em asc, id
@@ -231,7 +234,16 @@ export async function visaoGeralDoCorrespondente(
 		`)
 	).rows
 
+	// As opções do seletor não encolhem com o filtro: dá para trocar de um empreendimento para outro.
+	const empreendimentos = (
+		await db.execute<{ id: string; nome: string }>(sql`
+			${MEUS}
+			select distinct empreendimento_id as id, empreendimento as nome from meus order by nome, id
+		`)
+	).rows
+
 	return {
+		empreendimentos,
 		indicadores: {
 			esperamVoce: { simular: n?.simular ?? 0, enviar: n?.enviar ?? 0 },
 			emAnalise: { total: n?.em_analise ?? 0, maisAntigoDesdeEm: data(n?.mais_antigo) },

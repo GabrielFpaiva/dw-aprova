@@ -3,10 +3,12 @@
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { chavesDaFila } from '@/lib/hub/filaDoCorretor'
+import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { diaRelativo, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
-import { VisaoGeralCorretor } from '../VisaoGeral'
+import { PERIODOS_DA_B01, VisaoGeralCorretor } from '../VisaoGeral'
 import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './navbar'
 import { useNovoLead } from './useNovoLead'
 
@@ -21,7 +23,8 @@ type TipoDaFila =
 
 /** O que `GET /hub/corretor/visao-geral` devolve (VisaoGeralCorretorOutputSchema, na API). */
 interface VisaoGeralLida {
-	clientes: { total: number; novosNoMes: number }
+	/** `novosNoPeriodo` falta só na API de antes do deploy. */
+	clientes: { total: number; novosNoPeriodo?: number }
 	negociacoes: { ativas: number; aguardandoCaixa: number }
 	precisaDeVoce: { total: number; vencendoHoje: number }
 	fila: {
@@ -60,9 +63,17 @@ function saudacao(nome: string, agora: Date): string {
 	return `${periodo}, ${nome.split(' ')[0]}`
 }
 
-/** B01 ligada à API. */
+/**
+ * B01 ligada à API. O período mora na URL (`?periodo=7`, task 20); sem ele, os 30 dias que a API
+ * assume, e o caminho da leitura fica sem parâmetro.
+ */
 export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
-	const leitura = useLeitura<VisaoGeralLida>('/hub/corretor/visao-geral')
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const periodo = lerFiltro(consulta, 'periodo', PERIODOS_DA_B01) ?? '30'
+	const leitura = useLeitura<VisaoGeralLida>(
+		caminhoComFiltros('/hub/corretor/visao-geral', { dias: periodo === '30' ? null : periodo }),
+		{ manterAoTrocar: true },
+	)
 	const novoLead = useNovoLead(leitura.recarregar)
 	const navbar = {
 		ativa: 'visao-geral' as const,
@@ -91,9 +102,11 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 				iniciais={iniciais}
 				aoNovoLead={novoLead.abrir}
 				saudacao={saudacao(nome, agora)}
+				periodo={periodo}
+				aoTrocarPeriodo={novo => trocar({ periodo: novo === '30' ? null : novo })}
 				clientes={{
 					valor: clientes.total,
-					detalhe: `${plural(clientes.novosNoMes, 'entrou', 'entraram')} este mês`,
+					detalhe: `${plural(clientes.novosNoPeriodo ?? 0, 'entrou', 'entraram')} nos últimos ${periodo} dias`,
 				}}
 				negociacoes={{
 					valor: negociacoes.ativas,

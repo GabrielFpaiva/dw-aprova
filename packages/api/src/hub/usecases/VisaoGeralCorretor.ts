@@ -8,7 +8,10 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const VisaoGeralCorretorInputSchema = z.object({})
+/** As janelas do seletor de período da B01; sem ela, os últimos 30 dias, como o pen abre. */
+export const PERIODOS_DA_VISAO_GERAL = ['7', '30', '90'] as const
+
+export const VisaoGeralCorretorInputSchema = z.object({ dias: z.enum(PERIODOS_DA_VISAO_GERAL).optional() })
 
 const ItemDaFilaSchema = z.object({
 	tipo: z.enum([
@@ -28,7 +31,7 @@ const ItemDaFilaSchema = z.object({
 })
 
 export const VisaoGeralCorretorOutputSchema = z.object({
-	clientes: z.object({ total: z.number(), novosNoMes: z.number() }),
+	clientes: z.object({ total: z.number(), novosNoPeriodo: z.number() }),
 	negociacoes: z.object({ ativas: z.number(), aguardandoCaixa: z.number() }),
 	precisaDeVoce: z.object({ total: z.number(), vencendoHoje: z.number() }),
 	fila: z.array(ItemDaFilaSchema),
@@ -58,7 +61,7 @@ export class VisaoGeralCorretor extends Handler<
 		super()
 	}
 
-	protected handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.visaoGeralDoCorretor(this.relogio.agora(), ctx.usuario!.id)
+	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		return this.leituras.visaoGeralDoCorretor(this.relogio.agora(), ctx.usuario!.id, Number(input.dias ?? 30))
 	}
 }

@@ -11,8 +11,10 @@ import {
 } from '@/lib/hub/cadastroDeLead'
 import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { useAvisar } from '../../AvisoDoHub'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -45,10 +47,20 @@ const rotuloDoContato = (estado: EstadoDoLead, proximo: EstadoDoLead | null) =>
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-/** B02 e B03 ligadas à API. */
+const ESTADOS: readonly EstadoDoLead[] = [
+	'NOVO',
+	'CONTATO_PENDENTE',
+	'CONTATO_REALIZADO',
+	'EM_AVALIACAO',
+	'RECUPERADO',
+	'SEM_POSSIBILIDADE',
+]
+
+/** B02 e B03 ligadas à API. O status (aba e seletor) e a busca moram na URL (task 20). */
 export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
-	const [aba, setAba] = useState<AbaDeLeads>('TODOS')
-	const [busca, setBusca] = useState('')
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba: AbaDeLeads = lerFiltro(consulta, 'estado', ESTADOS) ?? 'TODOS'
+	const busca = useBuscaNaUrl(consulta, trocar)
 	const [liberando, setLiberando] = useState<string | null>(null)
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
@@ -60,9 +72,10 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [aindaPendente, setAindaPendente] = useState<string | undefined>()
 	const avisar = useAvisar()
 
-	const leitura = useLeitura<LeadsLidos>(`/hub/corretor/leads${aba === 'TODOS' ? '' : `?estado=${aba}`}`, {
-		manterAoTrocar: true,
-	})
+	const leitura = useLeitura<LeadsLidos>(
+		caminhoComFiltros('/hub/corretor/leads', { estado: aba === 'TODOS' ? null : aba }),
+		{ manterAoTrocar: true },
+	)
 	const navbar = {
 		ativa: 'leads' as const,
 		iniciais,
@@ -72,10 +85,13 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
 	const agora = new Date()
-	/** A busca é local: a fila é da carteira de um corretor só, e cabe inteira na tela. */
+	/**
+	 * A busca é local: a fila é da carteira de um corretor só, vem inteira (sem limite de linhas) e
+	 * cabe na tela. O texto fica na URL como os filtros.
+	 */
 	const linhas: LeadDoCorretor[] =
 		dados?.leads
-			.filter(l => casaComABusca(l.cliente, l.cpf, busca))
+			.filter(l => casaComABusca(l.cliente, l.cpf, busca.texto))
 			.map(l => ({
 				id: l.id,
 				nome: l.cliente,
@@ -154,10 +170,10 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
 				contagem={dados.contagem}
 				abaAtiva={aba}
-				busca={busca}
+				busca={busca.texto}
 				leads={linhas}
-				aoTrocarAba={setAba}
-				aoBuscar={setBusca}
+				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
+				aoBuscar={busca.aoMudar}
 				aoLiberar={setLiberando}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}

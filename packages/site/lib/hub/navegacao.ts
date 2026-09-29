@@ -17,7 +17,7 @@ import { chamarApi } from './api'
  */
 export interface Navegador {
 	push(href: string): void
-	replace(href: string): void
+	replace(href: string, opcoes?: { scroll?: boolean }): void
 }
 
 let navegador: Navegador | null = null
@@ -30,9 +30,16 @@ export function registrarNavegador(novo: Navegador): () => void {
 	}
 }
 
-export function navegar(href: string, { substituir = false }: { substituir?: boolean } = {}): void {
+/**
+ * `rolar: false` mantém a rolagem: a troca de filtro (task 20) muda só a consulta da mesma tela, e
+ * voltar ao topo a cada letra digitada na busca tirava a lista de vista.
+ */
+export function navegar(
+	href: string,
+	{ substituir = false, rolar = true }: { substituir?: boolean; rolar?: boolean } = {},
+): void {
 	if (navegador) {
-		if (substituir) navegador.replace(href)
+		if (substituir) navegador.replace(href, rolar ? undefined : { scroll: false })
 		else navegador.push(href)
 		return
 	}

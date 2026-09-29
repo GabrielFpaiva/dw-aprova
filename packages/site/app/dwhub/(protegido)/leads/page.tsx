@@ -11,17 +11,17 @@ import { LeadsDoDonoConectada } from '@/components/hub/dono/conectadas/LeadsCone
  */
 export default function LeadsPage() {
 	return (
-		<ExigePapel papeis={['CORRETOR', 'DONO']} pagina="Leads">
-			{(iniciais, perfil) =>
-				perfil.papel === 'DONO' ? (
-					// os filtros do Dono moram na URL (`useSearchParams`)
-					<Suspense fallback={null}>
+		// status, busca e os filtros do Dono moram na URL (`useSearchParams`)
+		<Suspense fallback={null}>
+			<ExigePapel papeis={['CORRETOR', 'DONO']} pagina="Leads">
+				{(iniciais, perfil) =>
+					perfil.papel === 'DONO' ? (
 						<LeadsDoDonoConectada iniciais={iniciais} />
-					</Suspense>
-				) : (
-					<LeadsDoCorretorConectada iniciais={iniciais} nome={perfil.nome} />
-				)
-			}
-		</ExigePapel>
+					) : (
+						<LeadsDoCorretorConectada iniciais={iniciais} nome={perfil.nome} />
+					)
+				}
+			</ExigePapel>
+		</Suspense>
 	)
 }

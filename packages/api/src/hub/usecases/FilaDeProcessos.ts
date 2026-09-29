@@ -11,7 +11,11 @@ import { correspondenteDe } from './recorte'
 
 const ABAS = Object.keys(ABAS_DE_FINANCIAMENTO) as (keyof typeof ABAS_DE_FINANCIAMENTO)[]
 
-export const FilaDeProcessosInputSchema = z.object({ etapa: z.enum(ABAS).optional() })
+export const FilaDeProcessosInputSchema = z.object({
+	etapa: z.enum(ABAS).optional(),
+	/** "Buscar cliente ou protocolo" (task 20): recorta só a lista, como a aba. */
+	busca: z.string().trim().max(100).optional(),
+})
 
 export const FilaDeProcessosOutputSchema = z.object({
 	indicadores: z.object({
@@ -62,6 +66,11 @@ export class FilaDeProcessos extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.filaDeProcessos(this.relogio.agora(), correspondenteDe(ctx), input.etapa)
+		return this.leituras.filaDeProcessos(
+			this.relogio.agora(),
+			correspondenteDe(ctx),
+			input.etapa,
+			input.busca,
+		)
 	}
 }

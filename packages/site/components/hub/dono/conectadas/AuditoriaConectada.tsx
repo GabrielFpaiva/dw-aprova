@@ -3,15 +3,26 @@
 import { ScanSearch } from 'lucide-react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { hora } from '@/lib/hub/formatar'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
 import { pendente } from '@/lib/hub/pendencias'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { Auditoria } from '../Auditoria'
+import {
+	Auditoria,
+	CATEGORIAS_DA_A12,
+	type CategoriaDaA12,
+	PERFIS_DA_A12,
+	PERIODOS_DA_A12,
+	type PerfilDaA12,
+} from '../Auditoria'
 
 /** O que `GET /hub/admin/auditoria` devolve (TrilhaDeAuditoriaOutputSchema, na API). */
 interface TrilhaLida {
 	total: number
+	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
+	autores?: { id: string; nome: string }[]
 	eventos: {
 		id: string
 		em: Date
@@ -25,15 +36,31 @@ interface TrilhaLida {
 	}[]
 }
 
-/**
- * A leitura não manda `de`/`ate`, e a API corta nos últimos 7 dias (`TrilhaDeAuditoria`, `SEMANA_MS`).
- * Mudou lá? Muda aqui.
- */
-const PERIODO = 'Últimos 7 dias'
+const CATEGORIAS = Object.keys(CATEGORIAS_DA_A12) as CategoriaDaA12[]
+const PERFIS = Object.keys(PERFIS_DA_A12) as PerfilDaA12[]
 
-/** A12 ligada à API. Os filtros do pen ainda não têm estado: a leitura abre na última semana. */
+/**
+ * A12 ligada à API. Os cinco filtros da barra moram na URL (`?periodo=&categoria=&pessoa=&perfil=&busca=`,
+ * task 20) e vão todos à API: a lista chega com 50 eventos. Sem período, a última semana, que a API
+ * assume — e o caminho da leitura fica sem parâmetro.
+ */
 export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
-	const leitura = useLeitura<TrilhaLida>('/hub/admin/auditoria')
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const periodo = lerFiltro(consulta, 'periodo', PERIODOS_DA_A12) ?? '7'
+	const categoria = lerFiltro(consulta, 'categoria', CATEGORIAS)
+	const pessoa = lerId(consulta, 'pessoa')
+	const perfil = lerFiltro(consulta, 'perfil', PERFIS)
+	const busca = useBuscaNaUrl(consulta, trocar)
+	const leitura = useLeitura<TrilhaLida>(
+		caminhoComFiltros('/hub/admin/auditoria', {
+			dias: periodo === '7' ? null : periodo,
+			categoria,
+			autorId: pessoa,
+			papel: perfil,
+			busca: busca.aplicada,
+		}),
+		{ manterAoTrocar: true },
+	)
 	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Ver detalhe', icone: ScanSearch } }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -44,11 +71,28 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			/>
 		)
 
-	const { total, eventos } = leitura.dados
+	const { total, eventos, autores } = leitura.dados
 	return (
 		<Auditoria
 			iniciais={iniciais}
-			periodo={PERIODO}
+			filtros={{
+				periodo,
+				categoria,
+				pessoa,
+				pessoas: opcoesDaLeitura(autores),
+				perfil,
+				busca: busca.texto,
+			}}
+			aoFiltrar={mudanca =>
+				trocar({
+					periodo:
+						mudanca.periodo === undefined ? undefined : mudanca.periodo === '7' ? null : mudanca.periodo,
+					categoria: mudanca.categoria,
+					pessoa: mudanca.pessoa,
+					perfil: mudanca.perfil,
+				})
+			}
+			aoBuscar={busca.aoMudar}
 			contagem={`${total} ${total === 1 ? 'evento' : 'eventos'} no período`}
 			aoVerDetalhe={pendente('detalhe-do-evento-de-auditoria')}
 			eventos={eventos.map(e => ({

@@ -96,7 +96,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 
 - **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
   (tamanho máximo, formato). Senão o usuário manda o que já se sabe que vai falhar e recebe a
-  mensagem genérica. *#101, nome ≤ 120 e e-mail ≤ 160.*
+  mensagem genérica. *#101, nome ≤ 120 e e-mail ≤ 160.* Vale para a busca: o texto colado com mais
+  do que o `max(100)` do schema ia à API e a tela inteira caía no erro; quem manda corta
+  (`textoDaBusca`). *Task 20.*
   Formato também: uma regex "tem @ e ponto" aceita `a..b@x.com` e `a@x.c`, que o `z.email()` recusa.
   O site não tem Zod; a regra do Zod é copiada (`EMAIL_DA_API`) e um teste compara as duas lendo a
   regex do pacote instalado na API. *#151, e-mail do novo lead e da B14.*
@@ -258,6 +260,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   permissão"), o login começa com `window.location.replace`, nunca pelo router: o cache vai junto, e
   quem entra depois na mesma aba vê o perfil (`/equipe/me`) e as telas de quem saiu. *Navegação sem
   recarga, `sem-permissao/page.tsx`.*
+- **Campo que escreve na URL e não a segue.** A busca que guarda o texto num `useState` e o empurra
+  para a URL devolve o texto antigo quando outro limpa a URL (o "Clientes" da navbar na própria tela,
+  o Voltar): a busca não sai nunca. O campo segue a URL quando a mudança não é dele, e a escrita dele
+  que ainda está a caminho não conta como mudança de outro (`useBuscaNaUrl`). *Task 20.*
 - **Estado lido do endereço só na montagem.** Um link que muda só a query na mesma rota não remonta a
   tela: o `useState(() => searchParams…)` fica com o valor da chegada, e o controle não faz nada. Troque
   o estado direto (`aoClicar`) ou siga o endereço. *Navegação sem recarga, "Ver todos" da C02.*
@@ -309,6 +315,14 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   que dependia dele: a contagem "eventos no período" da A12 ficou sem dizer qual período quando o
   seletor saiu (o recorte padrão da API vira rótulo fixo, "Últimos 7 dias"), e a G04 e a C06
   prometiam "notificação no Hub" com o sino escondido. *#134.*
+- **Opção escolhida que sai da lista de opções.** Quando as opções vêm da leitura (quem agiu no
+  período, os empreendimentos da fila), trocar outro filtro tira a escolhida delas, e o rótulo caía no
+  "Todas as pessoas" com o filtro valendo. Diga que ela está escolhida sem resultado. E o link que
+  conta o recorte ("Ver todos os 2") não pode levar a uma tela sem ele (a fila inteira tinha 9).
+  *Task 20, A12 e C01.*
+- **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
+  diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
+  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
 - **Filtro novo que muda o sentido do estado vazio.** Quando uma leitura passa a esconder parte
   do que existe (só o publicado, só o da carteira), releia os textos de vazio e de 404 dela: "nenhum
   empreendimento no estoque, quem cadastra é o Dono" mandava cadastrar o que já estava cadastrado,

@@ -9,7 +9,13 @@ import { recorteDoCorrespondente } from './recorte'
 
 const ABAS = Object.keys(ABAS_DA_CARTEIRA) as (keyof typeof ABAS_DA_CARTEIRA)[]
 
-export const CarteiraDeClientesInputSchema = z.object({ aba: z.enum(ABAS).optional() })
+export const CarteiraDeClientesInputSchema = z.object({
+	aba: z.enum(ABAS).optional(),
+	/** O seletor "Todos os corretores" (task 20): recorta lista e contagem. */
+	corretorId: z.uuid().optional(),
+	/** Trecho do nome ou dígitos do CPF; recorta só a lista, como na B04. */
+	busca: z.string().trim().max(100).optional(),
+})
 
 export const CarteiraDeClientesOutputSchema = z.object({
 	contagem: z.object({
@@ -19,6 +25,8 @@ export const CarteiraDeClientesOutputSchema = z.object({
 		CONTRATO_ASSINADO: z.number(),
 		SEM_NEGOCIACAO: z.number(),
 	}),
+	/** As opções do seletor: os corretores dos clientes que quem lê enxerga, sem o recorte do filtro. */
+	corretores: z.array(z.object({ id: z.string(), nome: z.string() })),
 	clientes: z.array(
 		z.object({
 			id: z.string(),
@@ -54,6 +62,11 @@ export class CarteiraDeClientes extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.carteira(input.aba, recorteDoCorrespondente(ctx))
+		return this.leituras.carteira({
+			aba: input.aba,
+			correspondenteId: recorteDoCorrespondente(ctx),
+			corretorId: input.corretorId,
+			busca: input.busca,
+		})
 	}
 }

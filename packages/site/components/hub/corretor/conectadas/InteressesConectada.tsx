@@ -11,10 +11,12 @@ import {
 	mensagemDaVisita,
 	mensagemDoAtendimento,
 } from '@/lib/hub/filaDeInteresses'
+import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -33,6 +35,8 @@ interface VisitaLida {
 /** O que `GET /hub/corretor/interesses` devolve (InteressesDoCorretorOutputSchema, na API). */
 interface InteressesLidos {
 	novos: number
+	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
+	empreendimentos?: { id: string; nome: string }[]
 	interesses: {
 		id: string
 		clienteId: string
@@ -103,8 +107,14 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	/** "Atender" avança o interesse: um duplo clique avançava duas vezes (varredura de 28/09). */
 	const andamento = useAcao(mensagemDoAtendimento)
 
+	/** O seletor "Todos os empreendimentos" mora na URL (`?empreendimento=`, task 20) e vai à API. */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const empreendimentoId = lerId(consulta, 'empreendimento')
 	const leitura = useLeitura<InteressesLidos>(
-		`/hub/corretor/interesses${encerrados ? '?encerrados=true' : ''}`,
+		caminhoComFiltros('/hub/corretor/interesses', {
+			encerrados: encerrados ? 'true' : null,
+			empreendimentoId,
+		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
@@ -229,8 +239,16 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				iniciais={iniciais}
 				subtitulo={`${novos} ${novos === 1 ? 'novo' : 'novos'} · marcar interesse não bloqueia a unidade`}
 				encerrados={encerrados}
+				empreendimentos={opcoesDaLeitura(leitura.dados.empreendimentos)}
+				empreendimentoId={empreendimentoId}
+				aoFiltrarEmpreendimento={id => trocar({ empreendimento: id })}
 				interesses={linhas}
-				aoAlternarEncerrados={() => setEncerrados(v => !v)}
+				// as opções de empreendimento são as da lista aberta: a troca de lista limpa o filtro, senão
+				// ele seguia valendo com o rótulo "Todos os empreendimentos" (review da #153)
+				aoAlternarEncerrados={() => {
+					setEncerrados(v => !v)
+					trocar({ empreendimento: null })
+				}}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
 				visita={

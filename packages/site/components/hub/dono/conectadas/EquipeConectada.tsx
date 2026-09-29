@@ -12,9 +12,11 @@ import {
 	pedeDestino,
 } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
@@ -89,6 +91,13 @@ function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string 
 
 const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
 
+const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
+	'CORRETORES',
+	'CORRESPONDENTES',
+	'ADMINISTRADORES',
+	'DESATIVADOS',
+]
+
 /**
  * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir e permissões
  * pedem dados que o pen não desenha (papel novo, processos). Desativar corretor com carteira pede
@@ -97,9 +106,12 @@ const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
  * de quem não aceitou carrega o id do convite, que é o que o reenvio recebe.
  */
 export function EquipeConectada({ iniciais }: { iniciais: string }) {
-	const [aba, setAba] = useState<AbaEquipe>('TODOS')
+	/** A aba (e o perfil) e a busca moram na URL (`?aba=&busca=`, task 20). */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'aba', ABAS_DA_EQUIPE) ?? 'TODOS'
+	const busca = useBuscaNaUrl(consulta, trocar)
 	const leitura = useLeitura<EquipeLida>(
-		aba === 'TODOS' ? '/hub/admin/equipe' : `/hub/admin/equipe?aba=${aba}`,
+		caminhoComFiltros('/hub/admin/equipe', { aba: aba === 'TODOS' ? null : aba }),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
@@ -272,31 +284,36 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				}}
 				contagem={contagem}
 				abaAtiva={aba}
-				aoTrocarAba={setAba}
+				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
 				aoConvidar={abrirConvite}
-				pessoas={pessoas.map(p => ({
-					id: p.id,
-					nome: p.nome,
-					iniciais: p.nome
-						.split(/\s+/)
-						.filter(Boolean)
-						.map(parte => parte[0])
-						.slice(0, 2)
-						.join('')
-						.toUpperCase(),
-					email: p.email,
-					perfil: papelLegivel(p.papel),
-					carga: carga(p.papel, p.carga),
-					ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
-					situacao: SITUACAO[p.situacao],
-					acoes: p.acoes.map(acao => ({
-						id: acao,
-						rotulo: ROTULO_DA_ACAO[acao],
-						perigosa: acao === 'DESATIVAR',
-					})),
-				}))}
+				// a busca é local: a equipe vem inteira (sem limite de linhas) e é curta
+				pessoas={pessoas
+					.filter(p => casaComTexto([p.nome, p.email], busca.texto))
+					.map(p => ({
+						id: p.id,
+						nome: p.nome,
+						iniciais: p.nome
+							.split(/\s+/)
+							.filter(Boolean)
+							.map(parte => parte[0])
+							.slice(0, 2)
+							.join('')
+							.toUpperCase(),
+						email: p.email,
+						perfil: papelLegivel(p.papel),
+						carga: carga(p.papel, p.carga),
+						ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
+						situacao: SITUACAO[p.situacao],
+						acoes: p.acoes.map(acao => ({
+							id: acao,
+							rotulo: ROTULO_DA_ACAO[acao],
+							perigosa: acao === 'DESATIVAR',
+						})),
+					}))}
 				sobreposicao={
 					<AnimatePresence>
 						{desativando ? (

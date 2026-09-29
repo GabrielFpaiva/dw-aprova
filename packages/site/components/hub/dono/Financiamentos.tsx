@@ -1,6 +1,7 @@
 import { BadgeCheck, FolderOpen, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { Abas } from '../Abas'
+import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
@@ -58,6 +59,13 @@ export interface FinanciamentosProps {
 	 */
 	navbarDoPapel?: Partial<Pick<NavbarProps, 'areas' | 'perfilHref' | 'perfilRotulo' | 'acao'>>
 	aoTrocarAba?: (aba: AbaFinanciamentos) => void
+	/**
+	 * "Buscar cliente ou protocolo" (task 20), que vai à API. O seletor "Todos os correspondentes" do
+	 * pen não voltou: a fila é só do correspondente, recortada nos processos dele, e não há outro
+	 * correspondente para escolher.
+	 */
+	busca?: string
+	aoBuscar?: (texto: string) => void
 }
 
 /** A07 · Admin — financiamentos (s1u8HC). */
@@ -99,14 +107,23 @@ export function Financiamentos(props: FinanciamentosProps) {
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaFinanciamentos)}
 				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			></Abas>
+			>
+				<Busca
+					placeholder="Buscar cliente ou protocolo"
+					largura={250}
+					valor={props.busca}
+					aoMudar={texto => props.aoBuscar?.(texto)}
+				/>
+			</Abas>
 			<Painel titulo="Processos" subtitulo="Situação bancária de cada cliente">
 				<Tabela
 					respiro={12}
 					vazio={
-						props.abaAtiva === 'TODOS'
-							? 'Nenhum processo de financiamento aberto.'
-							: 'Nenhum processo nesta etapa.'
+						props.busca?.trim()
+							? 'Nenhum processo com esse cliente ou protocolo.'
+							: props.abaAtiva === 'TODOS'
+								? 'Nenhum processo de financiamento aberto.'
+								: 'Nenhum processo nesta etapa.'
 					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },

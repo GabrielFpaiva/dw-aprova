@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { VisaoGeral as VisaoGeralCorrespondente } from './correspondente/VisaoGeral'
+import * as VisaoGeralCorrespondenteStories from './correspondente/VisaoGeral.stories'
+import { ClientesDoCorretor } from './corretor/Clientes'
+import * as ClientesDoCorretorStories from './corretor/Clientes.stories'
+import { Interesses } from './corretor/Interesses'
+import * as InteressesStories from './corretor/Interesses.stories'
+import { LeadsDoCorretor } from './corretor/Leads'
+import * as LeadsStories from './corretor/Leads.stories'
+import { VisaoGeralCorretor } from './corretor/VisaoGeral'
+import * as VisaoGeralCorretorStories from './corretor/VisaoGeral.stories'
+import { Auditoria } from './dono/Auditoria'
+import * as AuditoriaStories from './dono/Auditoria.stories'
+import { Clientes } from './dono/Clientes'
+import * as ClientesStories from './dono/Clientes.a03.stories'
+import { Equipe } from './dono/Equipe'
+import * as EquipeStories from './dono/Equipe.a11.stories'
+import { Financiamentos } from './dono/Financiamentos'
+import * as FinanciamentosStories from './dono/Financiamentos.stories'
+import { Imoveis } from './dono/Imoveis'
+import * as ImoveisStories from './dono/Imoveis.stories'
+import { Unidades } from './dono/Unidades'
+import * as UnidadesStories from './dono/Unidades.stories'
+
+const args = <T,>(story: { args?: unknown }) => story.args as T
+
+/**
+ * Task 20: os seletores e as buscas que a #134 tirou da tela voltaram filtrando. Cada tela desenha o
+ * controle do pen com o rótulo do que está escolhido, e o vazio diz que foi o filtro que não achou
+ * nada — e não que a lista não tem nada (N3).
+ */
+describe('hub · filtros e buscas das listas', () => {
+	it('B01 · o período mostra a janela escolhida', () => {
+		const props = args<Parameters<typeof VisaoGeralCorretor>[0]>(VisaoGeralCorretorStories.Padrao)
+		expect(renderToStaticMarkup(<VisaoGeralCorretor {...props} periodo="7" />)).toContain('Últimos 7 dias')
+		expect(renderToStaticMarkup(<VisaoGeralCorretor {...props} />)).toContain('Últimos 30 dias')
+	})
+
+	it('B02 · o status do seletor é o da aba, e o vazio diz qual status', () => {
+		const props = args<Parameters<typeof LeadsDoCorretor>[0]>(LeadsStories.Padrao)
+		const html = renderToStaticMarkup(<LeadsDoCorretor {...props} abaAtiva="EM_AVALIACAO" leads={[]} />)
+		expect(html).toContain('aria-label="Filtrar por status: Em avaliação"')
+		expect(html).toContain('Nenhum lead em &quot;Em avaliação&quot;.')
+		expect(renderToStaticMarkup(<LeadsDoCorretor {...props} />)).toContain('Todos os status')
+	})
+
+	it('B04 · a etapa escolhida, e o vazio dela', () => {
+		const props = args<Parameters<typeof ClientesDoCorretor>[0]>(ClientesDoCorretorStories.Padrao)
+		const html = renderToStaticMarkup(<ClientesDoCorretor {...props} etapa="DOCUMENTOS" clientes={[]} />)
+		expect(html).toContain('aria-label="Filtrar por etapa: Documentos"')
+		expect(html).toContain('Nenhum cliente na etapa &quot;Documentos&quot;.')
+		expect(renderToStaticMarkup(<ClientesDoCorretor {...props} />)).toContain('Todas as etapas')
+	})
+
+	it('B05 · o empreendimento escolhido, e o vazio dele', () => {
+		const props = args<Parameters<typeof Interesses>[0]>(InteressesStories.Padrao)
+		const html = renderToStaticMarkup(
+			<Interesses
+				{...props}
+				empreendimentos={[{ id: 'e1', rotulo: 'Alto da Serra' }]}
+				empreendimentoId="e1"
+				interesses={[]}
+			/>,
+		)
+		expect(html).toContain('Alto da Serra')
+		expect(html).toContain('Nenhum interesse neste empreendimento agora.')
+	})
+
+	it('C01 · o empreendimento escolhido, e o vazio dele', () => {
+		const props = args<Parameters<typeof VisaoGeralCorrespondente>[0]>(
+			VisaoGeralCorrespondenteStories.FilaVazia,
+		)
+		const html = renderToStaticMarkup(
+			<VisaoGeralCorrespondente
+				{...props}
+				empreendimentos={[{ id: 'e1', rotulo: 'Alto da Serra' }]}
+				empreendimentoId="e1"
+			/>,
+		)
+		expect(html).toContain('aria-label="Filtrar por empreendimento: Alto da Serra"')
+		expect(html).toContain('Nenhum processo seu neste empreendimento agora.')
+	})
+
+	/** A A07 não tem o filtro de empreendimento: "Ver todos os 2" levava a uma fila de 9. */
+	it('C01 · com o empreendimento escolhido, o "Ver todos" não promete o número do recorte', () => {
+		const props = args<Parameters<typeof VisaoGeralCorrespondente>[0]>(VisaoGeralCorrespondenteStories.Padrao)
+		const html = renderToStaticMarkup(
+			<VisaoGeralCorrespondente
+				{...props}
+				empreendimentos={[{ id: 'e1', rotulo: 'Alto da Serra' }]}
+				empreendimentoId="e1"
+			/>,
+		)
+		expect(html).toContain('Ver a fila inteira')
+		expect(html).not.toContain(`Ver todos os ${props.total}`)
+	})
+
+	it('A03 · o corretor e a busca voltam, com os vazios de cada um', () => {
+		const props = args<Parameters<typeof Clientes>[0]>(ClientesStories.Padrao)
+		const doCorretor = renderToStaticMarkup(
+			<Clientes
+				{...props}
+				corretores={[{ id: 'c1', rotulo: 'Marina Souza' }]}
+				corretorId="c1"
+				clientes={[]}
+			/>,
+		)
+		expect(doCorretor).toContain('aria-label="Filtrar por corretor: Marina Souza"')
+		expect(doCorretor).toContain('Nenhum cliente na carteira deste corretor.')
+		const buscando = renderToStaticMarkup(<Clientes {...props} busca="Thiago" clientes={[]} />)
+		expect(buscando).toContain('placeholder="Buscar por nome ou CPF"')
+		expect(buscando).toContain('Nenhum cliente com esse nome ou CPF.')
+	})
+
+	it('A07 · a busca volta, com o vazio dela; o seletor de correspondente não (a fila é só dele)', () => {
+		const props = args<Parameters<typeof Financiamentos>[0]>(FinanciamentosStories.Padrao)
+		const html = renderToStaticMarkup(<Financiamentos {...props} busca="0841" processos={[]} />)
+		expect(html).toContain('placeholder="Buscar cliente ou protocolo"')
+		expect(html).toContain('Nenhum processo com esse cliente ou protocolo.')
+		expect(html).not.toContain('Todos os correspondentes')
+	})
+
+	it('A09 · a situação escolhida, e o vazio dela', () => {
+		const props = args<Parameters<typeof Imoveis>[0]>(ImoveisStories.Padrao)
+		const html = renderToStaticMarkup(<Imoveis {...props} situacao="PRE_LANCAMENTO" empreendimentos={[]} />)
+		expect(html).toContain('aria-label="Filtrar por situação: Pré-lançamento"')
+		expect(html).toContain('Nenhum empreendimento em &quot;Pré-lançamento&quot;.')
+	})
+
+	it('A10 · a busca volta, com o vazio dela', () => {
+		const props = args<Parameters<typeof Unidades>[0]>(UnidadesStories.Padrao)
+		const html = renderToStaticMarkup(<Unidades {...props} busca="T9" unidades={[]} />)
+		expect(html).toContain('placeholder="Buscar bloco ou número"')
+		expect(html).toContain('Nenhuma unidade com esse bloco ou número.')
+	})
+
+	it('A11 · o perfil do seletor é o da aba, e a busca volta com o vazio dela', () => {
+		const props = args<Parameters<typeof Equipe>[0]>(EquipeStories.Padrao)
+		const html = renderToStaticMarkup(
+			<Equipe {...props} abaAtiva="CORRESPONDENTES" busca="zé" pessoas={[]} />,
+		)
+		expect(html).toContain('aria-label="Filtrar por perfil: Correspondentes"')
+		expect(html).toContain('placeholder="Buscar pessoa"')
+		expect(html).toContain('Ninguém da equipe com esse nome ou e-mail.')
+	})
+
+	it('A12 · os cinco filtros da barra, e o vazio com filtro', () => {
+		const props = args<Parameters<typeof Auditoria>[0]>(AuditoriaStories.Padrao)
+		const html = renderToStaticMarkup(
+			<Auditoria
+				{...props}
+				eventos={[]}
+				filtros={{
+					periodo: '30',
+					categoria: 'DOCUMENTOS',
+					pessoa: 'p1',
+					pessoas: [{ id: 'p1', rotulo: 'Rodrigo Caldas' }],
+					perfil: 'CORRESPONDENTE',
+					busca: 'Ana Paula',
+				}}
+			/>,
+		)
+		for (const rotulo of ['Últimos 30 dias', 'Documentos', 'Rodrigo Caldas', 'Correspondente', 'Ana Paula'])
+			expect(html).toContain(rotulo)
+		expect(html).toContain('Nenhum evento com esses filtros no período.')
+	})
+
+	/**
+	 * As opções de pessoa são quem agiu no período: trocando o período, a pessoa escolhida pode sair
+	 * delas. O seletor dizia "Todas as pessoas" com o filtro valendo, e a lista vazia parecia um erro.
+	 */
+	it('A12 · pessoa escolhida sem evento no período não vira "Todas as pessoas"', () => {
+		const props = args<Parameters<typeof Auditoria>[0]>(AuditoriaStories.Padrao)
+		const html = renderToStaticMarkup(
+			<Auditoria {...props} eventos={[]} filtros={{ ...props.filtros, pessoa: 'p9', pessoas: [] }} />,
+		)
+		expect(html).toContain('aria-label="Filtrar por pessoa: Pessoa sem evento no período"')
+	})
+})
