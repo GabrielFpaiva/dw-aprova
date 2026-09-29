@@ -918,6 +918,7 @@ export abstract class LeiturasDoHub {
 		agora: Date,
 		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
+		busca?: string,
 	): Promise<FilaDeProcessosLida>
 	/** `soPublicados`: o estoque do corretor (B10), sem o pré-lançamento. */
 	abstract estoque(agora: Date, soPublicados?: boolean): Promise<EstoqueLido>

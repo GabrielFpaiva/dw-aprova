@@ -603,6 +603,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		agora: Date,
 		correspondenteId: string,
 		aba?: AbaDeFinanciamento,
+		busca?: string,
 	): Promise<FilaDeProcessosLida> {
 		const mes = mesCivil(agora)
 		// Só os processos do correspondente: contagens, indicadores e lista.
@@ -639,7 +640,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		const n = numeros as Record<string, number>
 
-		const filtro = aba ? sql`and p.etapa = ${ABAS_DE_FINANCIAMENTO[aba]}` : sql``
+		const texto = busca?.trim()
+		const filtro = sql`${aba ? sql`and p.etapa = ${ABAS_DE_FINANCIAMENTO[aba]}` : sql``}
+			${texto ? sql`and (c.nome ilike ${doCorretor.trecho(texto)} or p.protocolo ilike ${doCorretor.trecho(texto)})` : sql``}`
 		const linhas = await db.execute<{
 			id: string
 			cliente: string
