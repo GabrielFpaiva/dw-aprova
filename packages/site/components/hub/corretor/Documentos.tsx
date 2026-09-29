@@ -50,8 +50,8 @@ export interface DocumentoNaChecklist {
 	/** "Enviado no app · aprovado por Rodrigo Caldas em 14/08" */
 	detalhe: string
 	situacao: SituacaoNaChecklist
-	/** "Abrir", "Anexar" ou "Pedir ao admin". */
-	acao: string
+	/** "Abrir", "Anexar" ou "Pedir ao admin"; sem ela, a linha não tem ação (a do Dono, sem documento). */
+	acao?: string
 	/** Com ela, a ação da linha vem desabilitada com esta dica — hoje só "Pedir ao admin" sem negociação. */
 	dica?: string
 }
@@ -117,22 +117,27 @@ export interface DocumentosDoClienteProps {
 	 * cabeçalho, que a tela do cliente já tem.
 	 */
 	embutido?: boolean
+	/**
+	 * A aba Documentos do cliente na visão do Dono (D05): ele vê, não opera (decisão 11 do Hub sem
+	 * admin). Sai tudo o que escreve — anexar, pedir acesso, declarar renda — e o WhatsApp e a regra
+	 * de prazo, que são do corretor. Abrir o documento fica: é leitura.
+	 */
+	somenteLeitura?: boolean
 }
+
+const SUBTITULO_DO_DONO = 'O que o cliente mandou no app e o corretor anexou · quem anexa é o corretor'
 
 const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui'
 
 /** B09 · Corretor — documentos do cliente (UpAcZ). */
 export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
-	// Na aba do cliente, a moldura e o cabeçalho saem, mas o WhatsApp fica: é por ele que chegam os
-	// arquivos (review do Codex na #109).
+	// Na aba do cliente, a moldura e o cabeçalho saem. O WhatsApp também: ele mora no cabeçalho do
+	// cliente (B16), à mão em todas as abas.
 	if (props.embutido)
 		return (
 			<>
 				<div className="dwhub-barra-da-aba">
-					<span>{SUBTITULO}</span>
-					<div className="dwhub-barra-da-aba-acoes">
-						<BotaoWhatsApp telefone={props.telefone} />
-					</div>
+					<span>{props.somenteLeitura ? SUBTITULO_DO_DONO : SUBTITULO}</span>
 				</div>
 				<CorpoDosDocumentos {...props} />
 			</>
@@ -164,16 +169,21 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 	return (
 		<>
-			<p className="dwhub-regra">
-				<ClockFading size={19} />
-				<span>
-					Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
-					cancelada, o acesso vai até a data ao lado — depois disso, só o Dono autoriza.
-				</span>
-				<span className="dwhub-regra-prazo">{props.prazo}</span>
-			</p>
+			{props.somenteLeitura ? null : (
+				<p className="dwhub-regra">
+					<ClockFading size={19} />
+					<span>
+						Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
+						cancelada, o acesso vai até a data ao lado — depois disso, só o Dono autoriza.
+					</span>
+					<span className="dwhub-regra-prazo">{props.prazo}</span>
+				</p>
+			)}
 			{props.renda ? (
-				<Colunas larguraLateral={440} lateral={<PainelDaRenda {...props.renda} />}>
+				<Colunas
+					larguraLateral={440}
+					lateral={<PainelDaRenda {...props.renda} somenteLeitura={props.somenteLeitura} />}
+				>
 					<ListaDeDocumentos {...props} />
 				</Colunas>
 			) : (
@@ -201,6 +211,7 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 			<div className="dwhub-lista">
 				{props.documentos.map(doc => {
 					const s = SITUACAO[doc.situacao]
+					const acao = doc.acao
 					return (
 						<div
 							key={doc.chave}
@@ -215,16 +226,16 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 								<span>{doc.detalhe}</span>
 							</span>
 							<Selo tom={s.tom}>{s.rotulo}</Selo>
-							{doc.dica ? (
+							{!acao ? null : doc.dica ? (
 								<Botao variante="secundario" compacto desabilitado dica={doc.dica}>
-									{doc.acao}
+									{acao}
 								</Botao>
 							) : (
 								<LinkDeAcao
 									carregando={props.ocupada === doc.chave}
-									aoClicar={() => props.aoAgir?.(doc.chave, doc.acao)}
+									aoClicar={() => props.aoAgir?.(doc.chave, acao)}
 								>
-									{doc.acao}
+									{acao}
 								</LinkDeAcao>
 							)}
 						</div>
@@ -235,8 +246,23 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 	)
 }
 
-/** Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". */
-function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void }) {
+/**
+ * Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". Na visão do Dono, só o
+ * que foi declarado: quem declara é o corretor.
+ */
+function PainelDaRenda(props: { rotulo: string | null; aoDeclarar?: () => void; somenteLeitura?: boolean }) {
+	if (props.somenteLeitura)
+		return (
+			<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
+				<div className="dwhub-pendencia">
+					<p>
+						{props.rotulo
+							? 'Formal pede dois contracheques na primeira leva.'
+							: 'O corretor ainda não declarou a renda: sem ela, a documentação anexada não pode ser sinalizada.'}
+					</p>
+				</div>
+			</Painel>
+		)
 	return (
 		<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
 			<div className="dwhub-pendencia">

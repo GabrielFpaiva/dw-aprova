@@ -125,13 +125,14 @@ export const PENDENCIAS = {
 	'abas-do-cliente': {
 		titulo: 'Abas do cliente',
 		telas: ['D05', 'B16'],
-		falta: 'O conteúdo das abas Interesses, Documentos, Negociação, Financiamento, Visitas e Histórico.',
+		falta:
+			'Nada no site: as seis abas estão ligadas. No pen, o frame FZBr5 ainda desenha a aba em construção.',
 		task: '86e3dbq00',
 	},
 	'abas-da-negociacao': {
 		titulo: 'Abas da negociação',
 		telas: ['B08'],
-		falta: 'O conteúdo das abas Documentos, Financiamento, Visitas e Histórico, e as contagens.',
+		falta: 'As contagens das abas. No pen, o frame LigPx ainda desenha a aba Documentos em construção.',
 		task: null,
 	},
 } as const satisfies Record<string, Pendencia>

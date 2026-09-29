@@ -38,9 +38,8 @@ export interface UnidadeNoEstoque {
 	valor: string
 	estado: EstadoDaUnidade
 	/**
-	 * O que o cartão oferece. "Registrar interesse" está desligado: registrar interesse só existe
-	 * na porta do app, com o token do cliente (lacuna 3 da spec), então vem `null` e o cartão
-	 * mostra só "Ver detalhes".
+	 * O que o cartão oferece: "Ver detalhes" na consulta; com um cliente escolhido (`?cliente=`),
+	 * "Registrar interesse" ou "Abrir negociação" na unidade disponível, e `null` nas outras.
 	 */
 	acao: string | null
 }

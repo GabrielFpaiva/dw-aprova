@@ -6,7 +6,7 @@ import { Dialogo } from '../Dialogo'
 
 export interface DialogoDeRendaProps {
 	tipo: TipoRenda | ''
-	/** Em reais, como digitado: "2.500" ou "2.500,50". Opcional. */
+	/** Já mascarado ("R$ 2.500,50"): quem liga passa pelo `mascararDinheiro`. Opcional. */
 	valor: string
 	/** Troca de uma renda já declarada: muda só o título e o botão. */
 	trocando?: boolean
@@ -51,7 +51,7 @@ export function DialogoDeRenda(props: DialogoDeRendaProps) {
 				rotulo="Renda mensal (opcional)"
 				icone={Banknote}
 				inputMode="decimal"
-				placeholder="2.500,00"
+				placeholder="R$ 0,00"
 				value={props.valor}
 				onChange={e => props.aoMudarValor?.(e.target.value)}
 			/>

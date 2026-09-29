@@ -1,8 +1,9 @@
-import { Handshake, type LucideIcon, Plus, UserRoundCog } from 'lucide-react'
+import { Handshake, HousePlus, type LucideIcon, Plus, UserRoundCog } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
@@ -41,15 +42,28 @@ export interface ClienteProps {
 	abaAtiva: AbaCliente
 	jornada: PassoLinhaDoTempo[]
 	responsaveis: PessoaResponsavel[]
-	/** null quando o cliente não tem unidade em negociação: o painel some. */
-	unidade: { href: string; dados: { rotulo: string; valor: string }[] } | null
+	/**
+	 * null quando o cliente não tem unidade em vista: o painel some (ou fica só com o "Registrar
+	 * interesse"). `titulo` troca o "Unidade em negociação" do pen quando a unidade é só do interesse.
+	 */
+	unidade: { titulo?: string; href: string; dados: { rotulo: string; valor: string }[] } | null
 	/** A mesma tela vista pelo corretor (B16): navbar dele e sem as trocas de responsável. */
 	doCorretor?: boolean
+	/**
+	 * O número inteiro, para o WhatsApp no cabeçalho (só o corretor da carteira recebe da API). Fica no
+	 * cabeçalho, e não nas abas, para estar à mão em todas elas.
+	 */
+	telefoneParaContato?: string | null
 	/** A mesma tela vista pelo Dono (D05, m4HQL): só leitura, sem botão nem troca de responsável. */
 	doDono?: boolean
 	aoTrocarAba?: (aba: AbaCliente) => void
 	aoTrocarCorretor?: () => void
 	aoAbrirNegociacao?: () => void
+	/**
+	 * A entrada fixa para registrar interesse (task 17, B14), no painel da unidade do Resumo. Só do
+	 * corretor e sem negociação viva; sem ela, o botão não aparece.
+	 */
+	aoRegistrarInteresse?: () => void
 	/** O corpo de hoje é só da aba Resumo; nas outras, o aviso de "ainda não implementado". */
 	conteudoDaAba?: ReactNode
 	/**
@@ -70,6 +84,12 @@ export interface ClienteProps {
 /** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Dono (m4HQL). */
 export function Cliente(props: ClienteProps) {
 	const { cliente } = props
+	// Secundário: a ação principal da tela é a do card "Próximo passo" (PR #112).
+	const registrarInteresse = props.aoRegistrarInteresse ? (
+		<Botao variante="secundario" icone={HousePlus} aoClicar={props.aoRegistrarInteresse}>
+			Registrar interesse
+		</Botao>
+	) : null
 	return (
 		<TelaHub
 			navbar={{
@@ -92,6 +112,7 @@ export function Cliente(props: ClienteProps) {
 				dados={cliente.dados}
 				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
 			>
+				{props.doCorretor ? <BotaoWhatsApp telefone={props.telefoneParaContato ?? null} /> : null}
 				{props.doCorretor || props.doDono ? null : (
 					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
 						Trocar corretor
@@ -155,10 +176,22 @@ export function Cliente(props: ClienteProps) {
 							)}
 							{props.unidade ? (
 								<Painel
-									titulo="Unidade em negociação"
+									titulo={props.unidade.titulo ?? 'Unidade em negociação'}
 									acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
 								>
 									<ListaDados dados={props.unidade.dados} />
+									{registrarInteresse ? (
+										<div className="dwhub-pendencia" data-continua>
+											{registrarInteresse}
+										</div>
+									) : null}
+								</Painel>
+							) : registrarInteresse ? (
+								<Painel titulo="Unidade de interesse">
+									<div className="dwhub-pendencia">
+										<p>O cliente ainda não tem unidade em vista.</p>
+										{registrarInteresse}
+									</div>
 								</Painel>
 							) : null}
 						</>

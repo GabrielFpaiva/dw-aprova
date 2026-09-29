@@ -9,6 +9,7 @@ import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/
 import { pendente } from '@/lib/hub/pendencias'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
+import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
@@ -16,11 +17,15 @@ import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import type { AbaDaNegociacao } from '../Negociacao'
 import { NegociacaoDoCorretor } from '../Negociacao'
+import { DocumentosConectada } from './DocumentosConectada'
 import { NAVBAR_DO_CORRETOR } from './navbar'
 
 type Passo = { passo: string; estado: 'feito' | 'atual' | 'futuro'; em: Date | null; detalhe: string | null }
 
-/** O que `GET /hub/corretor/negociacoes/:id` devolve (NegociacaoDoCorretorOutputSchema, na API). */
+/**
+ * O que `GET /hub/corretor/negociacoes/:id` devolve (NegociacaoDoCorretorOutputSchema, na API). O
+ * `GET /hub/admin/negociacoes/:id` do Dono devolve o mesmo sem o telefone (DetalheDaNegociacaoOutputSchema).
+ */
 interface NegociacaoLida {
 	negociacao: {
 		id: string
@@ -33,8 +38,8 @@ interface NegociacaoLida {
 	}
 	/** A etapa crua: os botões dependem dela, e a `situacao` some sob um pedido antigo. */
 	etapa: EtapaDaNegociacao
-	/** Completo, para o WhatsApp. */
-	telefone: string | null
+	/** Completo, para o WhatsApp; não vem na leitura do Dono. */
+	telefone?: string | null
 	jornada: Passo[]
 	unidade: { empreendimento: string; bloco: string; numero: string }
 	financiamento: {
@@ -70,12 +75,26 @@ const TITULO: Record<string, string> = {
 
 type Aberto = 'trocar' | 'cancelar' | 'avisar' | null
 
-/** B08 ligada à API. */
+/** Na visão do Dono, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
+const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
+	trocar: 'oculto',
+	cancelar: 'oculto',
+	avisarDesistencia: false,
+	sinalizarDocumentacao: 'oculto',
+	aceitarSimulacao: false,
+	registrarContrato: false,
+}
+
+/**
+ * B08 ligada à API. Com `somenteLeitura`, as abas Negociação e Financiamento do cliente na visão do
+ * Dono (D05): lê pela A06 dele e só deixa abrir o PDF da simulação.
+ */
 export function NegociacaoDoCorretorConectada({
 	iniciais,
 	id,
 	embutido = false,
 	soFinanciamento = false,
+	somenteLeitura = false,
 	aoAnexarDocumentos,
 	aoMudar,
 }: {
@@ -85,13 +104,19 @@ export function NegociacaoDoCorretorConectada({
 	embutido?: boolean
 	/** Na aba Financiamento do cliente: só o bloco do financiamento. */
 	soFinanciamento?: boolean
+	/** O Dono, embutido no cliente: `GET /hub/admin/negociacoes/:id`, sem botão que escreve. */
+	somenteLeitura?: boolean
 	/** Dentro do cliente, "Anexar documentos" troca para a aba Documentos em vez de sair da tela. */
 	aoAnexarDocumentos?: () => void
 	/** Avisa a tela do cliente que a negociação mudou, para ela reler o próximo passo. */
 	aoMudar?: () => void
 }) {
 	const [aba, setAba] = useState<AbaDaNegociacao>('JORNADA')
-	const leitura = useLeitura<NegociacaoLida>(`/hub/corretor/negociacoes/${id}`)
+	const leitura = useLeitura<NegociacaoLida>(
+		somenteLeitura ? `/hub/admin/negociacoes/${id}` : `/hub/corretor/negociacoes/${id}`,
+	)
+	/** O "Anexar" da B08 abre a aba Documentos com o modal, como o próximo passo da B16. */
+	const [pedirAnexo, setPedirAnexo] = useState(false)
 	const [aberto, setAberto] = useState<Aberto>(null)
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
@@ -207,7 +232,15 @@ export function NegociacaoDoCorretorConectada({
 			<EstadoDaTela navbar={navbar} erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 		)
 
-	const { negociacao, jornada, financiamento, pendencia, telefone } = leitura.dados
+	const { negociacao, jornada, financiamento, pendencia } = leitura.dados
+	const telefone = somenteLeitura ? null : (leitura.dados.telefone ?? null)
+	/** Na página, troca para a aba Documentos com o modal aberto; dentro do cliente, quem manda é ele. */
+	const irAnexar =
+		aoAnexarDocumentos ??
+		(() => {
+			setAba('DOCUMENTOS')
+			setPedirAnexo(true)
+		})
 	const agora = new Date()
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 
@@ -315,19 +348,15 @@ export function NegociacaoDoCorretorConectada({
 					: null
 			}
 			semProcesso={textoSemProcesso(leitura.dados.etapa)}
-			acoes={acoesDaNegociacao(leitura.dados)}
+			somenteLeitura={somenteLeitura}
+			acoes={somenteLeitura ? SEM_ACOES : acoesDaNegociacao(leitura.dados)}
 			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
 			telefone={telefone}
 			aoTrocar={() => abrir('trocar')}
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
 			documentosQueFaltam={leitura.dados.documentacaoQueFalta.map(nomeDoQueFalta)}
-			aoAnexarDocumentos={
-				aoAnexarDocumentos ??
-				(() => {
-					window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`
-				})
-			}
+			aoAnexarDocumentos={irAnexar}
 			embutido={embutido}
 			soFinanciamento={soFinanciamento}
 			aoSinalizarDocumentacao={() => agirNoFinanciamento(`/negociacoes/${id}/documentacao-anexada`)}
@@ -366,9 +395,7 @@ export function NegociacaoDoCorretorConectada({
 			erro={erroDaTela}
 			dialogo={dialogo}
 			aoTrocarAba={setAba}
-			aoAnexar={() => {
-				window.location.href = `/dwhub/clientes/${negociacao.clienteId}/documentos`
-			}}
+			aoAnexar={irAnexar}
 			aoAtualizarEtapa={
 				leitura.dados.etapa === 'CONTRATO_ASSINADO' ? pendente('registrar-entrega-do-imovel') : undefined
 			}
@@ -379,7 +406,27 @@ export function NegociacaoDoCorretorConectada({
 						? 'A negociação já foi encerrada'
 						: undefined
 			}
-			conteudoDaAba={aba === 'JORNADA' ? undefined : <AvisoEmConstrucao id="abas-da-negociacao" />}
+			conteudoDaAba={
+				aba === 'VISITAS' ? (
+					<VisitasConectada de="negociacoes" id={id} />
+				) : aba === 'HISTORICO' ? (
+					<HistoricoConectada de="negociacoes" id={id} />
+				) : aba === 'DOCUMENTOS' ? (
+					<DocumentosConectada
+						embutido
+						iniciais={iniciais}
+						clienteId={negociacao.clienteId}
+						aoMudar={() => {
+							leitura.recarregar()
+							aoMudar?.()
+						}}
+						abrirAnexo={pedirAnexo}
+						aoAtenderAnexo={() => setPedirAnexo(false)}
+					/>
+				) : aba === 'JORNADA' ? undefined : (
+					<AvisoEmConstrucao id="abas-da-negociacao" />
+				)
+			}
 		/>
 	)
 }

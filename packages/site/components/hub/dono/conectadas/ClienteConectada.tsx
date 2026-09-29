@@ -5,7 +5,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { destinoDeAbrirNegociacao } from '@/lib/hub/negociacaoDoCliente'
+import { destinoDeAbrirNegociacao, destinoDeRegistrarInteresse } from '@/lib/hub/negociacaoDoCliente'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
@@ -15,6 +15,7 @@ import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapa
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_DONO } from '../navbar'
+import { HistoricoConectada, InteressesDoClienteConectada, VisitasConectada } from './AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from './documentos'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
@@ -25,6 +26,8 @@ interface DetalheLido {
 		nome: string
 		cpf: string
 		telefone: string | null
+		/** Inteiro, para o WhatsApp; só o corretor da carteira recebe. */
+		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
 	}
@@ -120,6 +123,8 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const destino = destinoDeAbrirNegociacao(cliente.etapa, id)
+	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
+	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
 	/** Abre a aba Documentos com o modal de anexo aberto. */
 	const anexarDocumentos = () => {
 		setAba('DOCUMENTOS')
@@ -223,6 +228,10 @@ export function ClienteConectada({
 		}
 	}
 	const conteudoDaAba = (): ReactNode => {
+		// As abas de leitura, para os dois papéis: a API recorta o corretor pela carteira.
+		if (aba === 'INTERESSES') return <InteressesDoClienteConectada clienteId={id} />
+		if (aba === 'VISITAS') return <VisitasConectada de="clientes" id={id} />
+		if (aba === 'HISTORICO') return <HistoricoConectada de="clientes" id={id} />
 		if (doCorretor && aba === 'DOCUMENTOS')
 			return (
 				<DocumentosConectada
@@ -247,6 +256,21 @@ export function ClienteConectada({
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
 			)
+		// O Dono vê as mesmas abas, só leitura (decisão 11 do Hub sem admin): a negociação pela A06 dele.
+		if (!doCorretor && aba === 'DOCUMENTOS')
+			return <DocumentosConectada embutido somenteLeitura iniciais={iniciais} clienteId={id} />
+		if (!doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))
+			return leitura.dados.negociacaoId ? (
+				<NegociacaoDoCorretorConectada
+					embutido
+					somenteLeitura
+					soFinanciamento={aba === 'FINANCIAMENTO'}
+					iniciais={iniciais}
+					id={leitura.dados.negociacaoId}
+				/>
+			) : (
+				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
+			)
 		return <AvisoEmConstrucao id="abas-do-cliente" />
 	}
 	const dados = [`CPF ${cliente.cpf}`, cliente.telefone, `cliente desde ${data(cliente.desdeEm)}`]
@@ -257,6 +281,7 @@ export function ClienteConectada({
 			iniciaisUsuario={iniciais}
 			doCorretor={doCorretor}
 			doDono={!doCorretor}
+			telefoneParaContato={cliente.telefoneParaContato}
 			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 			proximoPasso={passoDoCorretor()}
@@ -264,6 +289,13 @@ export function ClienteConectada({
 				doCorretor && destino
 					? () => {
 							window.location.href = destino
+						}
+					: undefined
+			}
+			aoRegistrarInteresse={
+				destinoDoInteresse
+					? () => {
+							window.location.href = destinoDoInteresse
 						}
 					: undefined
 			}
@@ -295,6 +327,8 @@ export function ClienteConectada({
 			unidade={
 				unidade
 					? {
+							// Sem negociação, a unidade que a API devolve é a do interesse mais recente, ainda livre.
+							...(leitura.dados.negociacaoId ? {} : { titulo: 'Unidade de interesse' }),
 							// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
 							href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
 							dados: [

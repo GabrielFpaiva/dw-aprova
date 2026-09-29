@@ -3,6 +3,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
 import * as doDono from './DrizzleLeiturasDoDono'
@@ -30,17 +31,23 @@ import {
 	type FilaDeProcessosLida,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
+	type HistoricoLido,
+	type InteresseDoClienteLido,
 	LeiturasDoHub,
+	type NegociacaoComFinanciamentoLida,
+	type NegociacaoDoCorretorLida,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	PASSOS_OPCIONAIS,
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
+	type RecorteDaAba,
 	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
 	type VisaoGeralDoDonoLida,
+	type VisitaLida,
 } from './LeiturasDoHub'
 
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -297,7 +304,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select count(*) from interesse where cliente_id = ${id})::int as interesses,
 					(select count(*) from documento where cliente_id = ${id})::int as documentos,
 					(select count(*) from visita where cliente_id = ${id})::int as visitas,
-					(select count(*) from evento_auditoria where cliente_id = ${id})::int as historico
+					(select count(*) from evento_auditoria ev where ev.cliente_id = ${id} ${corretorId ? dasAbas.historicoVisivelAoCorretor('ev') : sql``})::int as historico
 			`)
 		).rows
 
@@ -494,6 +501,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				nome: base.nome,
 				cpf: mascararCpf(base.cpf),
 				telefone: mascararTelefone(base.telefone),
+				telefoneCompleto: base.telefone,
 				desdeEm: new Date(base.created_at),
 				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
 			},
@@ -501,13 +509,36 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			jornada,
 			responsaveis,
 			unidade: uni ?? null,
-			// Só a que o corretor da carteira abre: a B08 autoriza pelo corretor da negociação, e a
-			// entregue antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109).
-			negociacaoId: neg && neg.corretor_id === base.corretor_id ? neg.id : null,
+			// Para o corretor, só a que ele abre: a B08 autoriza pelo corretor da negociação, e a entregue
+			// antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109). O Dono
+			// lê pela A06, que não recorta por carteira: para ele, qualquer uma conta.
+			negociacaoId: neg && (corretorId === undefined || neg.corretor_id === base.corretor_id) ? neg.id : null,
 		}
 	}
 
-	async detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null> {
+	/**
+	 * A06 do Dono: a negociação com o que o correspondente registrou, de qualquer carteira. É a mesma
+	 * leitura da B08 sem o telefone — o Dono vê, não opera (decisão 11) —, e as duas saem de
+	 * `negociacaoCompleta` para não divergirem.
+	 */
+	async detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null> {
+		const lida = await this.negociacaoCompleta(id)
+		if (!lida) return null
+		const { telefone: _telefone, ...semTelefone } = lida
+		return semTelefone
+	}
+
+	private async negociacaoCompleta(id: string): Promise<NegociacaoDoCorretorLida | null> {
+		const base = await this.cabecalhoDaNegociacao(id)
+		if (!base) return null
+		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
+		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
+		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
+		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta }
+	}
+
+	/** Cabeçalho, jornada e unidade: o que a A06 e a B08 mostram igual. */
+	private async cabecalhoDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null> {
 		const [linha] = (
 			await db.execute<LinhaNegociacao & { created_at: string | Date; corretor_id: string }>(sql`
 				${NEGOCIACOES}
@@ -882,6 +913,19 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.interessesDoCorretor(corretorId, encerrados)
 	}
 
+	// As abas de leitura do cliente e da negociação moram em DrizzleLeiturasDasAbas.ts.
+	interessesDoCliente(clienteId: string, corretorId?: string): Promise<InteresseDoClienteLido[] | null> {
+		return dasAbas.interessesDoCliente(clienteId, corretorId)
+	}
+
+	visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null> {
+		return dasAbas.visitas(recorte, corretorId)
+	}
+
+	historico(recorte: RecorteDaAba, corretorId?: string): Promise<HistoricoLido | null> {
+		return dasAbas.historico(recorte, corretorId)
+	}
+
 	async novaNegociacao(corretorId: string, clienteId: string) {
 		return doCorretor.novaNegociacao(corretorId, clienteId)
 	}
@@ -893,12 +937,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	 */
 	async negociacaoDoCorretor(corretorId: string, id: string) {
 		if (!(await doCorretor.negociacaoEhDele(corretorId, id))) return null
-		const base = await this.detalheDaNegociacao(id)
-		if (!base) return null
-		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
-		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
-		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
-		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta }
+		return this.negociacaoCompleta(id)
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

@@ -164,11 +164,21 @@ describe('hub · A04 cliente, jornada única', () => {
 	})
 
 	/** Review do Codex na #109: a B08 autoriza pelo corretor da negociação e daria 404 ao novo. */
-	it('negociação que ficou com o corretor antigo, depois da troca de carteira, não conta', async () => {
+	it('negociação que ficou com o corretor antigo, depois da troca de carteira, não conta para o novo', async () => {
 		const ana = await semearAna()
 		await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.clienteId, ana.id))
+		const novo = bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
 
-		expect((await ler(ana.id)).negociacaoId).toBeNull()
+		expect((await novo).negociacaoId).toBeNull()
+	})
+
+	/** O Dono lê a negociação pela A06, que não recorta por carteira: as abas dele mostram qualquer uma. */
+	it('para o Dono, a negociação que ficou com o corretor antigo conta', async () => {
+		const ana = await semearAna()
+		const [daAna] = await db.select().from(negociacao).where(eq(negociacao.clienteId, ana.id))
+		await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.clienteId, ana.id))
+
+		expect((await ler(ana.id)).negociacaoId).toBe(daAna?.id ?? 'sem negociação semeada')
 	})
 
 	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {
@@ -257,5 +267,15 @@ describe('hub · A04 cliente, jornada única', () => {
 			const c = await criarCliente({ nome: 'Ana Paula Santos' })
 			expect(await erroDe(lerComo(c.id, corretor))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
 		})
+	})
+
+	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
+	it('o corretor da carteira recebe o telefone completo para contato; o Dono, não', async () => {
+		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
+		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
+		expect(doCorretor.cliente.telefoneParaContato).toBe('83991234821')
+		expect(doCorretor.cliente.telefone).not.toBe('83991234821')
+
+		expect((await ler(ana.id)).cliente.telefoneParaContato).toBeNull()
 	})
 })

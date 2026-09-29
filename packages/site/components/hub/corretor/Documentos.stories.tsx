@@ -136,3 +136,22 @@ export const Anexado: StoryObj<typeof DocumentosDoCliente> = {
 		aviso: { texto: 'Comprovante de residência anexado. O correspondente foi avisado.', chave: 1 },
 	},
 }
+
+/**
+ * A aba Documentos do cliente na visão do Dono (D05): só leitura, decisão 11 do Hub sem admin. Sem
+ * frame no pen: é a B09 embutida sem o que escreve, e a linha sem documento fica sem ação.
+ */
+export const NaVisaoDoDono: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'D05 · Aba Documentos do cliente (Dono, só leitura)',
+	args: {
+		...Padrao.args,
+		embutido: true,
+		somenteLeitura: true,
+		renda: { rotulo: 'Formal · R$ 4.200,00' },
+		documentos: (Padrao.args?.documentos ?? []).map(d =>
+			d.situacao === 'APROVADO'
+				? { ...d, detalhe: d.detalhe.replace('por você', 'pelo corretor') }
+				: { ...d, acao: undefined },
+		),
+	},
+}

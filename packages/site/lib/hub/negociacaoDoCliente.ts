@@ -18,3 +18,19 @@ export function destinoDeAbrirNegociacao(etapa: EtapaCliente, clienteId: string)
 	if (ANTES_DA_ESCOLHA.has(etapa)) return `/dwhub/imoveis?cliente=${clienteId}&abrir=1`
 	return null
 }
+
+/**
+ * Para onde o "Registrar interesse" da B16 leva (task 17), ou `null` com negociação viva: aí a
+ * unidade já está bloqueada para o cliente e um interesse a mais não leva a lugar nenhum. A B10 abre
+ * em modo de escolha e o `POST /clientes/:id/interesses` registra pela carteira do corretor.
+ */
+export function destinoDeRegistrarInteresse(etapa: EtapaCliente, clienteId: string): string | null {
+	if (etapa === 'UNIDADE_ESCOLHIDA' || ANTES_DA_ESCOLHA.has(etapa))
+		return `/dwhub/imoveis?cliente=${clienteId}`
+	return null
+}
+
+/** Registrado o interesse na B10, a volta é ao cliente, onde ele aparece (jornada, unidade e aba). */
+export function destinoDepoisDoInteresse(clienteId: string): string {
+	return `/dwhub/clientes/${clienteId}`
+}

@@ -40,3 +40,60 @@ describe('hub · B08 aba Financiamento', () => {
 		expect(html).not.toContain('em construção')
 	})
 })
+
+/** Hub sem admin, decisão 11: as abas Negociação e Financiamento do cliente na visão do Dono (D05). */
+describe('hub · B08 embutida na visão do Dono', () => {
+	const SEM_ACOES: Props['acoes'] = {
+		trocar: 'oculto',
+		cancelar: 'oculto',
+		avisarDesistencia: false,
+		sinalizarDocumentacao: 'oculto',
+		aceitarSimulacao: false,
+		registrarContrato: false,
+	}
+	const doDono = (extra: Partial<Props>) =>
+		renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					embutido: true,
+					somenteLeitura: true,
+					telefone: '83999994821',
+					acoes: SEM_ACOES,
+					inconformidade: { subtitulo: 'Pedida há 2 dias', texto: 'certidão vencida' },
+					pendencia: { subtitulo: 'Criada há 1 dia', texto: 'Comprovante ilegível.' },
+					...extra,
+				})}
+			/>,
+		)
+
+	it('na aba Negociação, mostra a jornada e o financiamento, sem botão que escreve', () => {
+		const html = doDono({})
+		expect(html).toContain('Etapa comercial')
+		expect(html).toContain('R$ 735,61')
+		expect(html).toContain('certidão vencida')
+		expect(html).toContain('Comprovante ilegível.')
+		for (const texto of ['Trocar unidade', 'Cancelar negociação', 'Corrigido', 'Anexar', 'Cliente aceitou'])
+			expect({ texto, aparece: html.includes(texto) }).toEqual({ texto, aparece: false })
+		expect(html).not.toContain('wa.me')
+		expect(html).not.toContain('Você atualiza')
+	})
+
+	it('na aba Financiamento, o PDF da simulação continua: ver é leitura', () => {
+		const html = doDono({ soFinanciamento: true })
+		expect(html).toContain('Ver PDF')
+		expect(html).not.toContain('Etapa comercial')
+	})
+
+	it('sem processo, não oferece anexar nem sinalizar: diz o que falta', () => {
+		const html = doDono({
+			financiamento: null,
+			inconformidade: null,
+			pendencia: null,
+			semProcesso: 'O correspondente ainda não abriu o processo de financiamento.',
+			documentosQueFaltam: ['RG e CPF'],
+		})
+		expect(html).toContain('O correspondente ainda não abriu o processo')
+		expect(html).not.toContain('Anexar')
+		expect(html).not.toContain('Documentação anexada')
+	})
+})

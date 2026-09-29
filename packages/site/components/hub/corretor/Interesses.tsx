@@ -18,7 +18,7 @@ export type SituacaoDoInteresse =
 	| 'CONVERTIDO'
 	| 'NAO_SELECIONADO'
 
-const SITUACAO: Record<SituacaoDoInteresse, { rotulo: string; tom: TomSelo }> = {
+export const SITUACAO_DO_INTERESSE: Record<SituacaoDoInteresse, { rotulo: string; tom: TomSelo }> = {
 	AGUARDANDO_CONTATO: { rotulo: 'Aguardando contato', tom: 'warn' },
 	CONTATO_FEITO: { rotulo: 'Contato feito', tom: 'info' },
 	VISITA_MARCADA: { rotulo: 'Visita marcada', tom: 'info' },
@@ -109,7 +109,9 @@ export function Interesses(props: InteressesProps) {
 								<span>{item.unidade}</span>
 							</span>
 							<span className="dwhub-decisao-meta">{item.quando}</span>
-							<Selo tom={SITUACAO[item.situacao].tom}>{SITUACAO[item.situacao].rotulo}</Selo>
+							<Selo tom={SITUACAO_DO_INTERESSE[item.situacao].tom}>
+								{SITUACAO_DO_INTERESSE[item.situacao].rotulo}
+							</Selo>
 							<span className="dwhub-linha-interesse-acoes">
 								{item.acoes.map(acao => (
 									<Botao

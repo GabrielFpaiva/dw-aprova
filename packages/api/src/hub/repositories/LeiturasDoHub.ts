@@ -101,6 +101,8 @@ export interface DetalheDoClienteLido {
 		nome: string
 		cpf: string
 		telefone: string | null
+		/** O número inteiro, para o WhatsApp. Quem decide se sai é o usecase (só o corretor da carteira). */
+		telefoneCompleto: string | null
 		desdeEm: Date
 		etapa: EtapaComercial
 	}
@@ -494,6 +496,50 @@ export interface InteressesDoCorretorLidos {
 	interesses: InteresseDoCorretorLido[]
 }
 
+/**
+ * As abas de leitura do cliente (D05, B16) e da negociação (B08): interesses, visitas e histórico.
+ * O recorte diz de quem é a aba — o cliente inteiro ou uma negociação dele.
+ */
+export type RecorteDaAba = { clienteId: string } | { negociacaoId: string }
+
+export interface InteresseDoClienteLido {
+	id: string
+	/** "Reserva do Vale · T2 · 704" */
+	unidade: string
+	unidadeId: string
+	metragem: string
+	valor: string
+	estado: EstadoDoInteresse
+	desdeEm: Date
+	atualizadoEm: Date
+	/** Quem atendeu (copiado no nascimento); null quando o cliente ainda não tinha carteira. */
+	corretor: string | null
+}
+
+export const ESTADOS_DA_VISITA = ['AGENDADA', 'REALIZADA', 'NAO_COMPARECEU', 'CANCELADA'] as const
+
+export interface VisitaLida {
+	id: string
+	unidade: string
+	inicioEm: Date
+	fimEm: Date
+	local: string
+	estado: (typeof ESTADOS_DA_VISITA)[number]
+	/** O motivo do cancelamento ou do desfecho, quando houve. */
+	motivo: string | null
+	/** Quantas vezes foi remarcada (`visita_historico`). */
+	remarcacoes: number
+	corretor: string | null
+}
+
+export interface HistoricoLido {
+	/** Todos os eventos do recorte — a contagem da aba; a lista traz os mais recentes. */
+	total: number
+	eventos: (Omit<TrilhaLida['eventos'][number], 'cliente'> & {
+		autorTipo: 'USUARIO' | 'CLIENTE' | 'SISTEMA'
+	})[]
+}
+
 export interface OpcaoDeNegociacaoLida {
 	interesseId: string
 	unidadeId: string
@@ -551,10 +597,12 @@ export interface PendenciaDoCorretorLida {
 	texto: string
 }
 
-export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
+/**
+ * A06 com o que o correspondente registrou: o Dono lê assim (D06 e as abas Negociação e Financiamento
+ * da D05), só leitura. A B08 é esta mesma leitura recortada na carteira, mais o telefone.
+ */
+export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido {
 	etapa: EtapaDaNegociacaoLida
-	/** Completo, para o WhatsApp. */
-	telefone: string | null
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null
 	/**
@@ -562,6 +610,11 @@ export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
 	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
 	 */
 	documentacaoQueFalta: string[]
+}
+
+export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
@@ -829,8 +882,8 @@ export abstract class LeiturasDoHub {
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
-	/** null quando a negociação não existe. */
-	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
+	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Dono. */
+	abstract detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null>
 	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
 	abstract filaDeProcessos(
 		agora: Date,
@@ -850,6 +903,15 @@ export abstract class LeiturasDoHub {
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(corretorId: string, encerrados?: boolean): Promise<InteressesDoCorretorLidos>
+	/** null quando o cliente não existe ou, com `corretorId`, não é da carteira dele. */
+	abstract interessesDoCliente(
+		clienteId: string,
+		corretorId?: string,
+	): Promise<InteresseDoClienteLido[] | null>
+	/** null quando o cliente (ou a negociação) não existe ou, com `corretorId`, não é dele. */
+	abstract visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null>
+	/** Idem. Os eventos da auditoria do recorte, do mais recente ao mais antigo. */
+	abstract historico(recorte: RecorteDaAba, corretorId?: string): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(corretorId: string, clienteId: string): Promise<NovaNegociacaoLida | null>
 	/** null quando a negociação não existe ou não é dele. */
