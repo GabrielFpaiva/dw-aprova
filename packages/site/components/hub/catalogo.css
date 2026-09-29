@@ -591,8 +591,9 @@
 }
 
 .dwhub-selo[data-tom="warn"] {
+	--selo-ponto: var(--warn);
 	background: var(--warn-soft);
-	color: var(--warn);
+	color: var(--warn-dark);
 }
 
 .dwhub-selo[data-tom="danger"] {
