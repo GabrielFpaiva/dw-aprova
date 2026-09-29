@@ -1,6 +1,15 @@
 'use client'
 
-import { CircleCheck, FileSignature, Handshake, KeyRound, Paperclip, Send, Wallet, Wrench } from 'lucide-react'
+import {
+	CircleCheck,
+	FileSignature,
+	Handshake,
+	KeyRound,
+	Paperclip,
+	Send,
+	Wallet,
+	Wrench,
+} from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
