@@ -98,7 +98,10 @@ describe('LeadRepository', () => {
 		const lidoA = await leads.findByClienteId(a.id.value)
 		const lidoB = await leads.findByClienteId(b.id.value)
 
-		expect([lidoA?.origem, lidoA?.observacao]).toEqual([OrigemDoLead.PLANTAO_LOJA, 'veio no plantão de sábado'])
+		expect([lidoA?.origem, lidoA?.observacao]).toEqual([
+			OrigemDoLead.PLANTAO_LOJA,
+			'veio no plantão de sábado',
+		])
 		expect([lidoB?.origem, lidoB?.observacao]).toEqual([OrigemDoLead.SITE, 'pediu retorno'])
 	})
 

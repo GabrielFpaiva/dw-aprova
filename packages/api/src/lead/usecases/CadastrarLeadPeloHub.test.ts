@@ -227,7 +227,10 @@ describe('CadastrarLeadPeloHub', () => {
 		expect([doSegundo?.origem, doSegundo?.observacao]).toEqual([null, null])
 
 		const linha = (await leadsDoCorretor(CORRETOR_ID)).leads.find(l => l.id === leadId)
-		expect(linha).toMatchObject({ origem: OrigemDoLead.INDICACAO, observacao: 'Indicada pela Ana, quer 2 quartos' })
+		expect(linha).toMatchObject({
+			origem: OrigemDoLead.INDICACAO,
+			observacao: 'Indicada pela Ana, quer 2 quartos',
+		})
 	})
 
 	it('aparece na B02 de quem cadastrou, e só na dele', async () => {

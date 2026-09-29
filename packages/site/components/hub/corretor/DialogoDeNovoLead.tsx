@@ -2,14 +2,14 @@ import { IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
 import {
 	type CampoDeTextoDoLead,
 	type CampoDoLead,
-	ORIGENS_DO_LEAD,
 	OBSERVACAO_MAXIMA,
+	ORIGENS_DO_LEAD,
 	type ValoresDoLead,
 } from '@/lib/hub/cadastroDeLead'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Campo } from '../Campo'
-import { CampoDeEscolha } from '../CampoDeEscolha'
 import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
+import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Dialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
 
