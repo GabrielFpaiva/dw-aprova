@@ -90,7 +90,14 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					{ rotulo: 'Empreendimento', valor: u.empreendimento },
 					{ rotulo: 'Unidade', valor: `${u.bloco} · ${u.numero} · ${u.andar}º andar` },
 					{ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` },
-					{ rotulo: 'Bloqueada desde', valor: data(u.desdeEm) },
+					{
+						// encerrada, a unidade já não está bloqueada por esta negociação
+						rotulo:
+							n.situacao === 'CANCELADA' || n.situacao === 'ENTREGUE'
+								? 'Negociação desde'
+								: 'Bloqueada desde',
+						valor: data(u.desdeEm),
+					},
 				],
 			}}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
