@@ -4,7 +4,9 @@ import { Calculator } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerId } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
+import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
 import { VisaoGeral } from '../VisaoGeral'
@@ -13,6 +15,7 @@ import { useNovaSimulacao } from './useNovaSimulacao'
 
 /** O que `GET /hub/correspondente/visao-geral` devolve (VisaoGeralCorrespondenteOutputSchema, na API). */
 interface VisaoGeralLida {
+	empreendimentos: { id: string; nome: string }[]
 	total: number
 	indicadores: {
 		esperamVoce: { simular: number; enviar: number }
@@ -54,9 +57,14 @@ function destino(id: string, acao: AcaoNaFila): string {
 	return processo
 }
 
-/** C01 ligada à API. */
+/** C01 ligada à API. O empreendimento mora na URL (`?empreendimento=`, task 20) e vai à API. */
 export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
-	const leitura = useLeitura<VisaoGeralLida>('/hub/correspondente/visao-geral')
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const empreendimentoId = lerId(consulta, 'empreendimento')
+	const leitura = useLeitura<VisaoGeralLida>(
+		caminhoComFiltros('/hub/correspondente/visao-geral', { empreendimentoId }),
+		{ manterAoTrocar: true },
+	)
 	const novaSimulacao = useNovaSimulacao()
 	const navbar = {
 		ativa: 'visao-geral' as const,
@@ -84,6 +92,9 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
 				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				saudacao={saudacao(nome, agora)}
+				empreendimentos={leitura.dados.empreendimentos.map(e => ({ id: e.id, rotulo: e.nome }))}
+				empreendimentoId={empreendimentoId}
+				aoFiltrarEmpreendimento={id => trocar({ empreendimento: id })}
 				total={total}
 				esperamVoce={{
 					valor: i.esperamVoce.simular + i.esperamVoce.enviar,

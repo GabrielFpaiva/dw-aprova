@@ -1,9 +1,11 @@
-import { Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
 import Link from 'next/link'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
+import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
@@ -29,6 +31,11 @@ export interface VisaoGeralCorrespondenteProps {
 	iniciais: string
 	/** "Bom dia, Rodrigo" */
 	saudacao: string
+	/** As opções do seletor "Todos os empreendimentos" (task 20): os dos processos abertos dele. */
+	empreendimentos?: readonly { id: string; rotulo: string }[]
+	/** O empreendimento escolhido; null é todos. */
+	empreendimentoId?: string | null
+	aoFiltrarEmpreendimento?: (id: string | null) => void
 	total: number
 	esperamVoce: { valor: number; detalhe: string }
 	emAnalise: { valor: number; detalhe: string }
@@ -44,6 +51,7 @@ export interface VisaoGeralCorrespondenteProps {
 
 /** C01 · Correspondente — visão geral (P4p8F). */
 export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
+	const empreendimentos = comTodos('Todos os empreendimentos', props.empreendimentos ?? [])
 	return (
 		<TelaHub
 			navbar={{
@@ -62,7 +70,15 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 			<Cabecalho
 				titulo={props.saudacao}
 				subtitulo={`${props.total} ${props.total === 1 ? 'processo atribuído' : 'processos atribuídos'} · ${props.esperamVoce.valor} esperam ação sua`}
-			/>
+			>
+				<Seletor
+					icone={Building2}
+					nome="Filtrar por empreendimento"
+					rotulo={rotuloDoFiltro(empreendimentos, props.empreendimentoId ?? null, 'Todos os empreendimentos')}
+					opcoes={empreendimentos}
+					aoEscolher={id => props.aoFiltrarEmpreendimento?.(id || null)}
+				/>
+			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
 					rotulo="ESPERAM VOCÊ"
@@ -95,7 +111,11 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 			>
 				<Tabela
 					respiro={12}
-					vazio={'Nenhum processo esperando por você agora.'}
+					vazio={
+						props.empreendimentoId
+							? 'Nenhum processo seu neste empreendimento agora.'
+							: 'Nenhum processo esperando por você agora.'
+					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'UNIDADE', largura: 210 },
