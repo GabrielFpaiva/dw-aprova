@@ -410,6 +410,74 @@ describe('hub · C02 processo do correspondente', () => {
 		},
 		LENTO,
 	)
+	/**
+	 * Achado do percurso de 29/09: renda formal pede dois contracheques na mesma leva, e o
+	 * "mais recente de cada tipo" escondia um deles — a aba dizia 3 com a etapa dizendo 4 arquivos,
+	 * e o contracheque escondido ficava em revisão para sempre.
+	 */
+	it(
+		'os dois contracheques da renda formal aparecem, e a devolução não esconde o vivo',
+		async () => {
+			const { c, n, p } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const doc = (
+				tipo: 'RG_CPF' | 'COMPROVANTE_RESIDENCIA' | 'CONTRACHEQUE',
+				situacao: string,
+				dias: number,
+			) =>
+				criarDocumento({
+					clienteId: c.id,
+					negociacaoId: n.id,
+					tipo,
+					situacao: situacao as never,
+					enviadoEm: diasAtras(dias, AGORA),
+				})
+			const rg = await doc('RG_CPF', 'APROVADO', 5)
+			const residencia = await doc('COMPROVANTE_RESIDENCIA', 'AGUARDANDO_REVISAO', 5)
+			const primeiro = await doc('CONTRACHEQUE', 'AGUARDANDO_REVISAO', 4)
+			const segundo = await doc('CONTRACHEQUE', 'APROVADO', 3)
+			// Uma devolução mais recente que os dois vivos não ocupa a vaga de nenhum deles.
+			await doc('CONTRACHEQUE', 'DEVOLVIDO', 2)
+
+			const tela = await ler(p.id)
+
+			expect(tela.documentos.map(d => d.id)).toEqual([rg.id, residencia.id, segundo.id, primeiro.id])
+			expect(tela.contagem.documentos).toBe(4)
+		},
+		LENTO,
+	)
+
+	/**
+	 * O onboarding do app pede quatro contracheques ao cliente CLT (`DOCUMENTOS_EXIGIDOS`), mais que as
+	 * duas vagas da leva: nenhum documento vivo pode ficar fora da lista, ou ninguém o abre para revisar.
+	 */
+	it(
+		'todo documento vivo aparece, mesmo além das vagas do tipo',
+		async () => {
+			const { c, p } = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+			})
+			const vivos = []
+			for (const dias of [4, 3, 2, 1])
+				vivos.push(
+					await criarDocumento({
+						clienteId: c.id,
+						tipo: 'CONTRACHEQUE',
+						situacao: 'AGUARDANDO_REVISAO',
+						enviadoEm: diasAtras(dias, AGORA),
+					}),
+				)
+
+			const tela = await ler(p.id)
+
+			expect(tela.documentos.map(d => d.id)).toEqual(vivos.map(d => d.id).reverse())
+		},
+		LENTO,
+	)
+
 	it('duas simulações no mesmo instante: a vigente é a de maior id (decisão 12)', async () => {
 		const { p } = await processo('SIMULACAO')
 		const em = diasAtras(1, AGORA)

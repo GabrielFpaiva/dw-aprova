@@ -140,7 +140,9 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await renda.getByRole('button', { name: 'Declarar renda' }).click()
 		const dialogo = corretor.getByRole('dialog', { name: 'Declarar renda' })
 		await dialogo.getByLabel('Tipo de renda').selectOption('Formal')
-		await dialogo.getByLabel('Renda mensal (opcional)').fill('350000')
+		// a máscara digita reais: "3500" é R$ 3.500
+		await dialogo.getByLabel('Renda mensal (opcional)').fill('3500')
+		await expect(dialogo.getByLabel('Renda mensal (opcional)')).toHaveValue('R$ 3.500')
 		await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
 		await expect(renda).toContainText('Formal · R$ 3.500 por mês')
 
@@ -157,7 +159,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 				.setInputFiles({ ...pdf('documento.pdf'), name: `documento-${i + 1}.pdf` })
 			await modal.getByRole('button', { name: 'Anexar ao processo' }).click()
 			await expect(modal).toHaveCount(0)
-			await expect(corretor.getByRole('status').last()).toContainText(`${tipo} anexado.`)
+			// ainda não há correspondente na negociação: o aviso não promete que alguém foi avisado
+			await expect(corretor.getByRole('status').last()).toHaveText(`${tipo} anexado.`)
 		}
 
 		await expect(corretor.getByRole('tab', { name: 'Documentos 4' })).toBeVisible()
@@ -191,10 +194,14 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 	})
 
 	test('8 · abre cada documento no visualizador e aprova (C03)', async () => {
-		for (const tipo of ['RG e CPF', 'Comprovante de residência', 'Contracheque']) {
+		// a C02 lista os dois contracheques: cada volta abre o primeiro do tipo que ainda não foi aprovado
+		for (const [i, tipo] of PRIMEIRA_LEVA.entries()) {
 			await correspondente.getByRole('tab', { name: /^Documentos/ }).click()
-			const lista = correspondente.getByRole('region', { name: 'Documentos' })
-			await lista.getByRole('link', { name: tipo }).click()
+			const doTipo = correspondente
+				.getByRole('region', { name: 'Documentos' })
+				.getByRole('listitem')
+				.filter({ has: correspondente.getByRole('link', { name: tipo, exact: true }) })
+			await doTipo.filter({ hasNotText: 'Aprovado' }).first().getByRole('link').click()
 
 			await expect(correspondente.getByRole('heading', { level: 1, name: tipo })).toBeVisible()
 			// o visualizador baixa o arquivo pela API (que lê do storage) e mostra num blob
@@ -207,13 +214,15 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 				.click()
 
 			await expect(correspondente).toHaveURL(/aba=DOCUMENTOS/)
-			await expect(
-				correspondente
-					.getByRole('region', { name: 'Documentos' })
-					.getByRole('listitem')
-					.filter({ hasText: tipo }),
-			).toContainText('Aprovado')
+			const aprovadosDoTipo = PRIMEIRA_LEVA.slice(0, i + 1).filter(t => t === tipo).length
+			await expect(doTipo.filter({ hasText: 'Aprovado' })).toHaveCount(aprovadosDoTipo)
 		}
+		await expect(
+			correspondente
+				.getByRole('region', { name: 'Documentos' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Aprovado' }),
+		).toHaveCount(PRIMEIRA_LEVA.length)
 	})
 
 	test('9 · anexa o PDF da simulação, confere e salva (C04)', async () => {

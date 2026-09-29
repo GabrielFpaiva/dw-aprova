@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { corpoDaRenda, mascararDinheiro, rotuloDaRenda, textoDaPrimeiraLeva } from './rendaDeclarada'
+import {
+	corpoDaRenda,
+	mascararDinheiro,
+	rotuloDaRenda,
+	textoDaPrimeiraLeva,
+	valorDaRendaNoCampo,
+} from './rendaDeclarada'
 
 describe('hub · renda declarada (B09)', () => {
 	it('sem tipo não há o que enviar', () => {
@@ -34,22 +40,50 @@ describe('hub · renda declarada (B09)', () => {
 		expect(rotuloDaRenda({ tipo: 'INFORMAL', valorMensalCentavos: null })).toBe('Informal')
 	})
 
-	it('a máscara preenche pelos centavos, como app de banco', () => {
-		expect(mascararDinheiro('5')).toBe('R$ 0,05')
-		expect(mascararDinheiro('250050')).toBe('R$ 2.500,50')
-		expect(mascararDinheiro('123456789')).toBe('R$ 1.234.567,89')
+	/**
+	 * Achado do percurso de 29/09: a máscara preenchia pelos centavos, e quem digitou "3500" gravou
+	 * R$ 35. Ela digita reais; a vírgula abre os centavos.
+	 */
+	it('a máscara digita reais: "3500" é R$ 3.500, e é isso que vai para a API', () => {
+		expect(mascararDinheiro('5')).toBe('R$ 5')
+		expect(mascararDinheiro('3500')).toBe('R$ 3.500')
+		expect(corpoDaRenda('FORMAL', mascararDinheiro('3500'))).toEqual({
+			corpo: { tipo: 'FORMAL', valorMensalCentavos: 350_000 },
+		})
+		expect(mascararDinheiro('1234567')).toBe('R$ 1.234.567')
 	})
 
-	it('a máscara ignora o que não é dígito e reformata o que já estava mascarado', () => {
-		// Apagar o último caractere de "R$ 2.500,50" deixa "R$ 2.500,5": sobra um dígito a menos.
-		expect(mascararDinheiro('R$ 2.500,5')).toBe('R$ 250,05')
-		expect(mascararDinheiro('R$ 2.500,501')).toBe('R$ 25.005,01')
+	it('a vírgula abre os centavos, com até dois dígitos', () => {
+		expect(mascararDinheiro('2500,')).toBe('R$ 2.500,')
+		expect(mascararDinheiro('2500,5')).toBe('R$ 2.500,5')
+		expect(mascararDinheiro('R$ 2.500,501')).toBe('R$ 2.500,50')
+		expect(mascararDinheiro('0,5')).toBe('R$ 0,5')
+		expect(corpoDaRenda('FORMAL', mascararDinheiro('2500,5'))).toEqual({
+			corpo: { tipo: 'FORMAL', valorMensalCentavos: 250_050 },
+		})
+	})
+
+	it('a máscara reformata o que já estava mascarado: digitar e apagar mexem num dígito só', () => {
+		expect(mascararDinheiro('R$ 3.5000')).toBe('R$ 35.000')
+		expect(mascararDinheiro('R$ 3.50')).toBe('R$ 350')
+		expect(mascararDinheiro('R$ 2.500,50')).toBe('R$ 2.500,50')
+	})
+
+	it('colado com ponto decimal ("2500.50"), o ponto vira a vírgula', () => {
+		expect(mascararDinheiro('2500.50')).toBe('R$ 2.500,50')
+		expect(mascararDinheiro('2.500')).toBe('R$ 2.500')
 	})
 
 	it('sem dígito, ou só zeros, o campo fica vazio (o valor é opcional)', () => {
 		expect(mascararDinheiro('')).toBe('')
 		expect(mascararDinheiro('abc')).toBe('')
 		expect(mascararDinheiro('000')).toBe('')
+	})
+
+	it('a renda gravada volta ao campo já mascarada, e a máscara não a muda', () => {
+		expect(valorDaRendaNoCampo(250_050)).toBe('R$ 2.500,50')
+		expect(valorDaRendaNoCampo(350_000)).toBe('R$ 3.500')
+		expect(mascararDinheiro(valorDaRendaNoCampo(250_050))).toBe('R$ 2.500,50')
 	})
 
 	it('o valor mascarado vira centavos no envio', () =>

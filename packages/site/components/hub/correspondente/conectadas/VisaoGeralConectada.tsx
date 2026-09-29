@@ -100,6 +100,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 					situacao: p.situacao,
 					acao: p.acao,
 					href: destino(p.id, p.acao),
+					processoHref: `/dwhub/financiamentos/${p.id}`,
 				}))}
 			/>
 			{novaSimulacao.dialogo}

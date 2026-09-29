@@ -24,16 +24,39 @@ export function rotuloDaRenda(renda: RendaDeclarada): string {
 }
 
 /**
- * A máscara do valor mensal enquanto se digita: só dígitos, preenchendo pelos centavos, como em app
- * de banco ("250050" → "R$ 2.500,50"). Reformata o que já estava mascarado, então apagar um
- * caractere tira um dígito. Sem dígito, ou só zeros, fica vazio: o valor é opcional.
+ * A máscara do valor mensal enquanto se digita: reais, com o ponto de milhar posto pela máscara, e a
+ * vírgula abrindo até dois dígitos de centavos ("3500" → "R$ 3.500"; "3500,5" → "R$ 3.500,5"). Até
+ * 29/09 ela preenchia pelos centavos, como app de banco, e quem digitou "3500" gravou R$ 35.
+ *
+ * Reformata o que ela mesma escreveu (o ponto é milhar), então digitar ou apagar mexe num dígito só.
+ * Colado de fora, sem o "R$" dela e sem vírgula, o ponto seguido de um ou dois dígitos no fim é a
+ * vírgula de quem escreve em inglês ("2500.50"). Sem dígito, ou só zeros, fica vazio: o valor é
+ * opcional.
  */
 export function mascararDinheiro(texto: string): string {
-	const digitos = texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12)
-	if (!digitos) return ''
-	const centavos = digitos.padStart(3, '0')
-	const reais = centavos.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-	return `R$ ${reais},${centavos.slice(-2)}`
+	let limpo = texto.trim()
+	if (!limpo.startsWith('R$') && !limpo.includes(',')) limpo = limpo.replace(/\.(\d{1,2})$/, ',$1')
+	const virgula = limpo.indexOf(',')
+	const inteiro = (virgula < 0 ? limpo : limpo.slice(0, virgula)).replace(/\D/g, '').replace(/^0+/, '')
+	const centavos =
+		virgula < 0
+			? null
+			: limpo
+					.slice(virgula + 1)
+					.replace(/\D/g, '')
+					.slice(0, 2)
+	const reais = inteiro.slice(0, 10)
+	if (!reais && centavos === null) return ''
+	const milhar = (reais || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+	return centavos === null ? `R$ ${milhar}` : `R$ ${milhar},${centavos}`
+}
+
+/** A renda gravada, em centavos, como a máscara a escreveria: "R$ 2.500,50", ou "R$ 3.500" sem centavos. */
+export function valorDaRendaNoCampo(centavos: number): string {
+	const resto = centavos % 100
+	return mascararDinheiro(
+		resto ? `${Math.floor(centavos / 100)},${String(resto).padStart(2, '0')}` : String(centavos / 100),
+	)
 }
 
 /**

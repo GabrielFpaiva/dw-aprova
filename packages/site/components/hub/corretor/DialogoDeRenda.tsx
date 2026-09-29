@@ -51,7 +51,7 @@ export function DialogoDeRenda(props: DialogoDeRendaProps) {
 				rotulo="Renda mensal (opcional)"
 				icone={Banknote}
 				inputMode="decimal"
-				placeholder="R$ 0,00"
+				placeholder="R$ 3.500"
 				value={props.valor}
 				onChange={e => props.aoMudarValor?.(e.target.value)}
 			/>

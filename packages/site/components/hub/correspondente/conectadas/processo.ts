@@ -1,7 +1,7 @@
 'use client'
 
 import { useLeitura } from '@/lib/hub/api'
-import { dinheiro } from '@/lib/hub/formatar'
+import { diaMes, diasNaEtapa, dinheiro } from '@/lib/hub/formatar'
 import type { EtapaBancaria } from '../../etapas'
 import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
 import type { AcaoDoProcesso, TipoRetorno } from '../Processo'
@@ -69,4 +69,42 @@ export function useProcessoDoCorrespondente(id: string) {
 /** "Parcela R$ 1.847 · prazo 360 meses" — a linha de uma simulação na C02 e na C04. */
 export function resumoDaSimulacao(s: ProcessoLido['simulacoes'][number]): string {
 	return `Parcela ${dinheiro(s.parcelaEstimada)} · prazo ${s.prazoMeses} meses`
+}
+
+/**
+ * A linha de dados do cabeçalho da C02: a unidade e quem cuida do cliente, porque o contato com ele
+ * é sempre pelo corretor. Sem artigo nem pronome, para não fixar o gênero de quem atende.
+ */
+export function dadosDoProcesso(p: Pick<ProcessoLido['processo'], 'unidade' | 'corretor'>): string {
+	return `${p.unidade}  ·  quem cuida do cliente é ${p.corretor}`
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/**
+ * O complemento de cada etapa alcançada, sem a data — a data vem da trilha, na frente. O "sem
+ * resposta" só vale com o processo em análise: depois dela o banco já respondeu, e a conta crescia
+ * para sempre na linha da etapa feita.
+ */
+export function complementosDasEtapas(
+	l: Pick<ProcessoLido, 'processo' | 'complemento'>,
+	agora: Date,
+): Partial<Record<ProcessoLido['etapas'][number]['etapa'], string>> {
+	const { documentos, simulacao, envio, analise } = l.complemento
+	const semRetorno = analise.ultimoRetornoEm ?? analise.desdeEm
+	return {
+		DOCUMENTOS_RECEBIDOS: `${plural(documentos.quantidade, 'arquivo anexado', 'arquivos anexados')}${documentos.ultimoAnexadoPor ? ` por ${documentos.ultimoAnexadoPor}` : ''}`,
+		SIMULACAO: simulacao ? `parcela estimada de ${dinheiro(simulacao.parcelaEstimada)}` : undefined,
+		DOCUMENTACAO_ENVIADA: envio.protocolo ? `protocolo ${envio.protocolo}` : undefined,
+		EM_ANALISE: analise.desdeEm
+			? [
+					`desde ${diaMes(analise.desdeEm)}`,
+					l.processo.etapa === 'EM_ANALISE' && semRetorno
+						? `sem resposta ${diasNaEtapa(semRetorno, agora)}`
+						: null,
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: undefined,
+	}
 }

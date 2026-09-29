@@ -144,6 +144,12 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	 */
 	negociacaoAtivaId: z.string().nullable(),
 	/**
+	 * Se a negociação ativa já tem correspondente. O anexo só avisa alguém quando tem
+	 * (`documentoParaRevisar`, em `shared/notificacao/regras.ts`): antes disso a B09 não diz
+	 * "o correspondente foi avisado".
+	 */
+	correspondenteNaNegociacao: z.boolean(),
+	/**
 	 * O telefone completo, para o WhatsApp do cabeçalho da B09 (fase 1E). Só chega a quem passou no
 	 * gate do cliente (`findNoEscopo`), como o resto da tela.
 	 */
@@ -197,8 +203,8 @@ export class ListarDocumentosDoCliente extends Handler<
 			documentosDoCliente.flatMap(d => (d.revisadoPor ? [d.revisadoPor.value] : [])),
 			ctx.tx,
 		)
-		const negociacaoAtivaId =
-			(await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx))?.id.value ?? null
+		const negociacaoAtiva = await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx)
+		const negociacaoAtivaId = negociacaoAtiva?.id.value ?? null
 
 		/**
 		 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
@@ -284,6 +290,7 @@ export class ListarDocumentosDoCliente extends Handler<
 			renda: cliente.renda?.props() ?? null,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
 			negociacaoAtivaId,
+			correspondenteNaNegociacao: Boolean(negociacaoAtiva?.correspondenteId),
 			telefone: cliente.telefone,
 		}
 	}
