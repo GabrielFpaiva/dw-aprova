@@ -155,6 +155,14 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   novo (o antes e depois da unidade), a linha da A12 (`leituraDaAuditoria`) tem de acompanhar: dizia
   "carteira para Rodrigo" de quem não tem carteira, e o valor anterior só existia no banco. *Telas do
   Dono (itens 41 e 43).*
+- **Lista nova ao lado da antiga.** Mudar o menu de um papel numa cópia (`dono/navbar.ts`) deixa
+  quem lê a original (`AREAS_DO_DONO` do `Navbar.tsx`) com o menu velho: a B14 do Dono ficou sem
+  Leads. Procure todo uso da constante e mude a fonte. *#157.*
+- **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
+  versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
+  erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
+- **Fila nova fora de `LEITURAS_VIVAS`.** Tela que lista o que outro papel muda (a A02 do Dono, que o
+  corretor mexe) entra em `lib/hub/api.ts`, senão só relê com F5. *#157.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 - **Escolha que antecede uma ação com critério aproximado.** O diálogo que escolhe o item antes de

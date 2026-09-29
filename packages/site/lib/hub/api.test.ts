@@ -173,6 +173,9 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/admin/clientes?aba=EM_NEGOCIACAO')).toBe(true)
 		expect(releSozinha('/hub/admin/financiamentos')).toBe(true)
 		expect(releSozinha('/hub/admin/financiamentos?etapa=EM_ANALISE')).toBe(true)
+		// a A02 do Dono (task 53): o corretor registra contato e libera enquanto o Dono olha a fila
+		expect(releSozinha('/hub/dono/leads')).toBe(true)
+		expect(releSozinha('/hub/dono/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
 	})
 
 	/** A tela do cliente do corretor lê o detalhe do cliente: a etapa muda com a ação do correspondente. */

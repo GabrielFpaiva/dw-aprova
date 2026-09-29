@@ -5,7 +5,7 @@ import { type ReactNode, useEffect } from 'react'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { AreasDoPapel } from '../../areasDoPapel'
 import { EstadoSemPerfil } from '../../EstadoDaTela'
-import { AREAS_DO_MENU_DO_DONO } from '../navbar'
+import { AREAS_DO_DONO } from '../../Navbar'
 
 /**
  * O guard de papel por rota que o layout `(protegido)` deixou para quando houvesse rota com
@@ -41,7 +41,7 @@ export function ExigePapel({
 	if (carregando && !perfil) return <EstadoSemPerfil />
 	if (!permitido || !perfil) return null
 	return (
-		<AreasDoPapel.Provider value={perfil.papel === 'DONO' ? AREAS_DO_MENU_DO_DONO : undefined}>
+		<AreasDoPapel.Provider value={perfil.papel === 'DONO' ? AREAS_DO_DONO : undefined}>
 			{children(iniciais, perfil)}
 		</AreasDoPapel.Provider>
 	)

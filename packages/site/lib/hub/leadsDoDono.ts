@@ -26,7 +26,13 @@ interface ConsultaDaUrl {
 	get(chave: string): string | null
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/**
+ * A regra do `z.uuid()` da API (versão 1–8, variante 8–b, e o nulo e o máximo): um id fora dela iria
+ * à API, que recusa (400), e a tela ficaria no erro em vez de na fila sem filtro. `leadsDoDono.test.ts`
+ * compara com a regex do zod instalado na API.
+ */
+const UUID =
+	/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/
 /** O que a API aceita na busca (`busca: z.string().trim().max(100)`); mais que isso ela recusa. */
 const MAXIMO_DA_BUSCA = 100
 

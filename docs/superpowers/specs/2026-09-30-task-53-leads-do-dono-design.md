@@ -34,12 +34,12 @@
    a leitura do admin, e o teste da 2E segue valendo.
 3. **O Dono vê e não opera (decisão 11).** Nada de "Registrar contato" nem "Liberar"; a navbar desta
    tela sai sem o botão verde. O "Novo lead" do Dono (task 18, #151) fica na visão geral, onde nasceu
-   (pergunta 4). A linha leva à A04 do cliente
+   (pergunta 3). A linha leva à A04 do cliente
    (`/dwhub/clientes/:id`), que o Dono já abre (`ExigePapel papeis={['DONO', 'CORRETOR']}`).
-4. **O menu ganha "Leads" por config.** `NAVBAR_DO_DONO.areas` passa a ser a lista do Dono com
-   `leads` (`visao-geral · leads · clientes · equipe · imoveis`), e o `ExigePapel` usa essa mesma lista.
-   O `Navbar.tsx` não muda (a `AREAS_DO_DONO` dele fica para as stories que já a importam, e sai na
-   limpeza da fase 3; ver pergunta 3).
+4. **O menu ganha "Leads" numa lista só.** `AREAS_DO_DONO` (`Navbar.tsx`) passa a
+   `visao-geral · leads · clientes · equipe · imoveis`, e é ela que o `NAVBAR_DO_DONO`, o `ExigePapel` e
+   a B14 do Dono (`dono/NovoCliente.tsx`, `/dwhub/clientes/novo`, que o Dono abre) usam. A primeira
+   versão pôs a lista nova só em `dono/navbar.ts`, e a B14 do Dono ficou sem Leads (review da #157).
 5. **Os estados da fila são os da A02:** `NOVO`, `CONTATO_PENDENTE`, `CONTATO_REALIZADO`,
    `EM_AVALIACAO`, `RECUPERADO` (`ESTADOS_DA_FILA`). `SEM_POSSIBILIDADE` fica de fora: é o encerrado,
    e quem o reabre é o corretor, na B02. Quem já tem negociação viva sai da fila (a régua da A02 e da B02).
@@ -93,10 +93,7 @@
 1. O primeiro indicador: "LEADS NA FILA" (o que ele conta) ou "LEADS BLOQUEADOS" (o pen antigo)?
 2. O Dono deveria ver também o `SEM_POSSIBILIDADE` (numa aba "Encerrados"), para saber o que o corretor
    desistiu? Hoje fica de fora, como na A02.
-3. A `AREAS_DO_DONO` do `Navbar.tsx` fica desatualizada (sem Leads) até a limpeza: quem a usa hoje são
-   stories e o formulário `NovoCliente` do Dono, que nenhum papel abre. Tirar numa task de limpeza?
-
-4. O "Novo lead" do Dono (#151) mora na visão geral. Ele deveria aparecer também na navbar desta
+3. O "Novo lead" do Dono (#151) mora na visão geral. Ele deveria aparecer também na navbar desta
    fila, que é onde o lead recém-cadastrado vai estar?
 
 ## Pronto quando
