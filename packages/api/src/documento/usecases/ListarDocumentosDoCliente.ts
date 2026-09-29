@@ -5,14 +5,7 @@ import { escopoDe } from '@cliente/objects'
 import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import {
-	alcanca,
-	exigencias,
-	foraDasVagas,
-	type ItemDoChecklist,
-	type Leva,
-	montarChecklist,
-} from '@documento/objects'
+import { alcanca, checklistDoCliente, type ItemDoChecklist } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -132,7 +125,11 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 			exigidos: z.number(),
 		}),
 	),
-	/** Documentos vivos de tipo que a regra não pede a este cliente. Aparecem, não contam. */
+	/**
+	 * Documentos vivos que não ocupam vaga: tipo que a regra não pede a este cliente, excedente de um
+	 * tipo, de negociação anterior. Aparecem, não contam no "X de Y". Ao corretor, sem os de negociação
+	 * anterior cujo tipo tem vaga (`foraDasVagasVisiveis`); os outros papéis veem todos.
+	 */
 	outros: z.array(ItemSchema),
 	/** A renda declarada; nula enquanto ninguém declarou, e aí a primeira leva sai sem contracheque. */
 	renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().nullable() }).nullable(),
@@ -155,8 +152,6 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	 */
 	telefone: z.string().nullable(),
 })
-
-const LEVAS: readonly Leva[] = ['PRIMEIRA', 'SEGUNDA']
 
 /**
  * A B09 inteira: as duas levas com as vagas exigidas para a renda do cliente, o documento vivo de
@@ -258,17 +253,21 @@ export class ListarDocumentosDoCliente extends Handler<
 				)
 			).map(d => d.id.value),
 		)
-		const vagas = LEVAS.map(leva => {
-			const exigidas = exigencias(leva, renda)
-			return {
-				leva,
-				exigidas,
-				vagas: montarChecklist(exigidas, documentosDoCliente, negociacaoAtivaId, abertas),
-			}
+		/**
+		 * A mesma regra da contagem da aba Documentos (B16, B08): `checklistDoCliente`. O corretor não vê
+		 * os de negociação anterior que a vaga atual já pede; o Dono vê todos (task 54 — o filtro
+		 * morava no site, e a contagem da API não o conhecia).
+		 */
+		const checklist = checklistDoCliente({
+			renda,
+			documentos: documentosDoCliente,
+			negociacaoAtivaId,
+			abertas,
+			veTudo: usuario.papel !== Papel.CORRETOR,
 		})
 		const levas = await Promise.all(
-			vagas.map(async ({ leva, exigidas, vagas: daLeva }) => {
-				const itens = await comAcesso(daLeva)
+			checklist.levas.map(async ({ leva, exigidas, vagas }) => {
+				const itens = await comAcesso(vagas)
 				return {
 					leva,
 					itens,
@@ -281,12 +280,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		return {
 			cliente: { id: cliente.id.value, nome: cliente.nome ?? 'Cliente sem nome' },
 			levas,
-			outros: await comAcesso(
-				foraDasVagas(
-					vagas.flatMap(v => v.vagas),
-					documentosDoCliente,
-				),
-			),
+			outros: await comAcesso(checklist.outros),
 			renda: cliente.renda?.props() ?? null,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
 			negociacaoAtivaId,

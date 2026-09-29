@@ -1,5 +1,8 @@
+import type { TipoRenda } from '@cliente/enums'
+import { SITUACOES_VIVAS, type SituacaoDocumento, type TipoDocumento } from '@documento/enums'
+import { checklistDoCliente, documentosNaLista } from '@documento/objects'
 import { db } from '@shared/db/drizzle'
-import { SITUACOES_VIVAS_NO_INDICE } from '@shared/db/drizzle/schema'
+import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import { devolucoesEmAbertoDe } from './DrizzleLeiturasDoCorretor'
 import type {
@@ -29,6 +32,9 @@ export const historicoVisivelAoCorretor = (alias: string) =>
 	sql`and ${sql.raw(alias)}.entidade <> 'pedido_titular'`
 
 const data = (valor: Date | string) => new Date(valor)
+
+/** As etapas de negociação encerrada, como na `findAtivaDoCliente` que a B09 usa. */
+const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
 
 async function existe(consulta: SQL): Promise<boolean> {
 	return (await db.execute(consulta)).rows.length > 0
@@ -81,23 +87,50 @@ export async function interessesDoCliente(
 }
 
 /**
- * Quantos documentos a aba Documentos (a B09, `ListarDocumentosDoCliente`) mostra dos clientes que
- * `clientes` (uma subconsulta de ids) seleciona: os vivos (`SITUACOES_VIVAS`, pela lista do índice
- * único parcial) e as devoluções ainda sem reenvio, que o checklist põe na vaga como "Corrigir". A
- * devolução já reenviada não conta (o reenvio é outra linha, e vivo), nem o upload abandonado.
+ * Quantos documentos a aba Documentos (a B09, `ListarDocumentosDoCliente`) mostra deste cliente a
+ * quem lê: `documentosNaLista` sobre `checklistDoCliente`, a mesma regra que monta a lista — as vagas
+ * da renda do cliente ocupadas (vivos e devoluções sem reenvio) e os documentos de fora das vagas. O
+ * corretor (`veTudo` falso) não vê o de negociação anterior que a vaga atual já pede.
+ *
+ * Task 54: a conta era outra — todo vivo mais toda devolução aberta —, e divergia da lista quando a
+ * devolução não cabia em vaga (o contracheque do onboarding devolvido com as duas vagas cheias) e
+ * quando o corretor não via o documento da negociação anterior.
  */
-export async function documentosNaAba(clientes: SQL): Promise<number> {
-	const [vivos] = (
-		await db.execute<{ total: number }>(sql`
-			select count(*)::int as total from documento
-			where cliente_id in (${clientes})
-				and situacao in (${sql.join(
-					SITUACOES_VIVAS_NO_INDICE.map(situacao => sql`${situacao}`),
-					sql`, `,
-				)})
+export async function documentosNaAba(clienteId: string, veTudo: boolean): Promise<number> {
+	const [cliente] = (
+		await db.execute<{ renda: TipoRenda | null; negociacao_ativa_id: string | null }>(sql`
+			select c.renda_tipo::text as renda,
+				(select n.id from negociacao n
+					where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS}) limit 1) as negociacao_ativa_id
+			from cliente c where c.id = ${clienteId}
 		`)
 	).rows
-	return (vivos?.total ?? 0) + (await devolucoesEmAbertoDe(clientes)).length
+	if (!cliente) return 0
+	// a ordem de `DocumentoRepository.findDoCliente`: os mais recentes ocupam as vagas
+	const { rows } = await db.execute<{
+		id: string
+		tipo: TipoDocumento
+		negociacao_id: string | null
+		situacao: SituacaoDocumento
+	}>(sql`
+		select id, tipo::text as tipo, negociacao_id, situacao::text as situacao from documento
+		where cliente_id = ${clienteId}
+		order by created_at desc, id desc
+	`)
+	return documentosNaLista(
+		checklistDoCliente({
+			renda: cliente.renda,
+			documentos: rows.map(d => ({
+				id: { value: d.id },
+				tipo: d.tipo,
+				negociacaoId: d.negociacao_id ? { value: d.negociacao_id } : null,
+				estaVivo: SITUACOES_VIVAS.has(d.situacao),
+			})),
+			negociacaoAtivaId: cliente.negociacao_ativa_id,
+			abertas: new Set(await devolucoesEmAbertoDe(sql`select ${clienteId}::uuid`)),
+			veTudo,
+		}),
+	)
 }
 
 /** As visitas do recorte (alias `v`): o mesmo filtro da lista e da contagem da aba Visitas. */
@@ -109,18 +142,20 @@ function ondeDasVisitas(recorte: RecorteDaAba): SQL {
 
 /**
  * Os números das abas da B08 que o pen conta (P8i5D: "Documentos  7", "Visitas  2"; o Histórico vai
- * sem número), cada um com o filtro da lista da aba: os documentos do cliente (a aba Documentos é a
- * B09 embutida) e as visitas do interesse de origem.
+ * sem número), cada um com o filtro da lista da aba: os documentos do cliente como o corretor os vê
+ * (a aba Documentos é a B09 embutida, e a B08 é do corretor) e as visitas do interesse de origem.
  */
 export async function contagemDaNegociacao(negociacaoId: string): Promise<ContagemDaNegociacaoLida> {
-	const [visitas] = (
-		await db.execute<{ total: number }>(sql`
-			select count(*)::int as total from visita v where ${ondeDasVisitas({ negociacaoId })}
+	const [contagem] = (
+		await db.execute<{ cliente_id: string; visitas: number }>(sql`
+			select n.cliente_id,
+				(select count(*) from visita v where ${ondeDasVisitas({ negociacaoId })})::int as visitas
+			from negociacao n where n.id = ${negociacaoId}
 		`)
 	).rows
 	return {
-		documentos: await documentosNaAba(sql`select cliente_id from negociacao where id = ${negociacaoId}`),
-		visitas: visitas?.total ?? 0,
+		documentos: contagem ? await documentosNaAba(contagem.cliente_id, false) : 0,
+		visitas: contagem?.visitas ?? 0,
 	}
 }
 

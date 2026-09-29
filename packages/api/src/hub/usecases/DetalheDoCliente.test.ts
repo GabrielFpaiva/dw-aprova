@@ -244,8 +244,13 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect(tela.contagem.historico).toBe(3)
 	})
 
-	it('a contagem de documentos é a da aba: os vivos e a devolução ainda sem reenvio', async () => {
-		const ana = await criarCliente({ nome: 'Ana Paula Santos', corretorId: CORRETOR_ID })
+	it('a contagem de documentos é a da aba: os vivos e a devolução sem reenvio que a B09 põe na vaga', async () => {
+		// renda informal também: a segunda leva tem a vaga do extrato bancário
+		const ana = await criarCliente({
+			nome: 'Ana Paula Santos',
+			corretorId: CORRETOR_ID,
+			rendaTipo: 'FORMAL_E_INFORMAL',
+		})
 		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
 		const t2 = await criarUnidade(emp.id, { bloco: 'T2', numero: '704' })
 		const doT2 = await criarInteresse({ clienteId: ana.id, unidadeId: t2.id, estado: 'CONVERTIDO' })

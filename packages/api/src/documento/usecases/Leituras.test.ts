@@ -397,13 +397,15 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				await documentos.save(d)
 			}
 
-			const { levas, outros } = await listarDoCliente(corretor)
+			const { levas, outros } = await listarDoCliente(dono)
 
 			expect(
 				levas[0]?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento),
 			).toEqual([null, null])
 			expect(levas[0]?.aprovados).toBe(0)
 			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE, TipoDocumento.CONTRACHEQUE])
+			// O corretor não os vê: a vaga vazia já pede o anexo para esta negociação (anexo B, item 28).
+			expect((await listarDoCliente(corretor)).outros).toEqual([])
 		})
 
 		it('um terceiro contracheque do cliente não some: vai para outros', async () => {
@@ -488,12 +490,13 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			})
 			await negociacoes.save(negociacaoAntiga)
 
+			// Tipo sem vaga: com negociação aberta, o corretor só vê o de negociação anterior assim (task 54).
 			const documentoExpirado = Documento.criar({
 				clienteId: CLIENTE,
 				negociacaoId: negociacaoAntiga.id.value,
-				tipo: TipoDocumento.CERTIDAO_NASCIMENTO,
+				tipo: TipoDocumento.CARTEIRA_TRABALHO,
 				origem: OrigemDocumento.WHATSAPP,
-				nomeArquivo: 'certidao.pdf',
+				nomeArquivo: 'carteira.pdf',
 				contentType: 'application/pdf',
 				tamanhoBytes: 1_000,
 				anexadoPor: CORRETOR,
@@ -527,7 +530,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 			const itens = await todosOsItens(corretor)
 
-			expect(itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO && i.documento)?.acesso).toEqual({
+			expect(itens.find(i => i.tipo === TipoDocumento.CARTEIRA_TRABALHO && i.documento)?.acesso).toEqual({
 				alcanca: false,
 				porque: 'PRAZO_EXPIRADO',
 			})
@@ -541,7 +544,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			 * "30 dias" fixo; a negociação aberta não tem data.
 			 */
 			expect(
-				itens.find(i => i.tipo === TipoDocumento.CERTIDAO_NASCIMENTO && i.documento)?.acessoTerminaEm,
+				itens.find(i => i.tipo === TipoDocumento.CARTEIRA_TRABALHO && i.documento)?.acessoTerminaEm,
 			).toEqual(negociacaoAntiga.acessoCorretorAte)
 			expect(itens.find(i => i.tipo === TipoDocumento.IMPOSTO_RENDA)?.acessoTerminaEm).toBeNull()
 		})
