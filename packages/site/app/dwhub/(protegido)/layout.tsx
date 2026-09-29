@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig } from 'motion/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
+import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
@@ -172,7 +173,8 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	return (
 		<MotionConfig reducedMotion="user">
 			<PerfilDoHubContext.Provider value={valorDoPerfil}>
-				{mostrarTelas ? children : null}
+				{/* O quadro (fundo, navbar, corpo) é um só para todas as telas: do esqueleto ao dado, só o corpo troca */}
+				{mostrarTelas ? <QuadroDoHub>{children}</QuadroDoHub> : null}
 				<AnimatePresence>{mostrarTelas ? null : <SplashDoHub key="splash" />}</AnimatePresence>
 			</PerfilDoHubContext.Provider>
 		</MotionConfig>

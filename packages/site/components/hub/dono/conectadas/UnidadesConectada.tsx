@@ -12,6 +12,7 @@ import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type EstadoUnidade, Unidades } from '../Unidades'
 
 /** O que `GET /hub/admin/imoveis/:empreendimentoId` devolve (UnidadesDoEmpreendimentoOutputSchema). */
@@ -105,7 +106,7 @@ export function UnidadesConectada({
 	}
 
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Unidades
 				iniciais={iniciais}
 				ocupada={andamento.ocupada}
@@ -134,6 +135,6 @@ export function UnidadesConectada({
 				}))}
 			/>
 			<ErroFlutuante texto={andamento.erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

@@ -10,6 +10,7 @@ import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
 import { LeadsDoCorretor } from '../Leads'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -118,7 +119,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsDoCorretor
 				iniciais={iniciais}
 				subtitulo={`${plural(dados.contagem.TODOS, 'pessoa bloqueada', 'pessoas bloqueadas')} na simulação que ainda podem virar cliente`}
@@ -147,6 +148,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				}
 			/>
 			<ErroFlutuante texto={contato.erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

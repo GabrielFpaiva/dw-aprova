@@ -17,6 +17,7 @@ import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AcaoDaLinha, InteresseNaFila, SituacaoDoInteresse } from '../Interesses'
 import { Interesses } from '../Interesses'
 import type { ModoDaVisita } from '../Visita'
@@ -222,7 +223,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	}))
 
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Interesses
 				iniciais={iniciais}
 				subtitulo={`${novos} ${novos === 1 ? 'novo' : 'novos'} · marcar interesse não bloqueia a unidade`}
@@ -260,6 +261,6 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				}
 			/>
 			<ErroFlutuante texto={andamento.erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

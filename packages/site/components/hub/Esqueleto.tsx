@@ -11,13 +11,20 @@ import { type DesenhoDoEsqueleto, desenhoDoEsqueleto, type FormaDaTela } from '@
  * Sem `forma`, a forma genérica: só antes de saber quem está no Hub (`EstadoSemPerfil`), quando
  * ainda não há tela.
  */
-export function Esqueleto({ forma }: { forma?: FormaDaTela | DesenhoDoEsqueleto }) {
-	if (!forma) return <EsqueletoGenerico />
+export function Esqueleto({
+	forma,
+	semNavbar = false,
+}: {
+	forma?: FormaDaTela | DesenhoDoEsqueleto
+	/** Só a genérica: no quadro do layout, o lugar da navbar é do quadro. */
+	semNavbar?: boolean
+}) {
+	if (!forma) return <EsqueletoGenerico semNavbar={semNavbar} />
 	const d = desenhoDoEsqueleto(forma)
 	const principal = <Principal desenho={d} />
 	return (
 		<div className="dwhub-esqueleto" data-slot="esqueleto" data-forma={d.forma} aria-hidden="true">
-			<Topo topo={d.topo} seletor={d.forma === 'visao-geral'} />
+			<Topo topo={d.topo} seletor={d.forma === 'visao-geral' || d.topo === 'capa'} />
 			{d.indicadores > 0 ? (
 				<div className="dwhub-indicadores">
 					{OSSOS.slice(0, d.indicadores).map(osso => (
@@ -79,7 +86,6 @@ function Topo({ topo, seletor }: { topo: DesenhoDoEsqueleto['topo']; seletor: bo
 		)
 	return (
 		<>
-			{topo === 'capa' ? <span className="dwhub-osso dwhub-esqueleto-capa" /> : null}
 			<div className="dwhub-cabecalho">
 				<div className="dwhub-cabecalho-copy">
 					<Texto altura={40} largura="30%" osso={26} />
@@ -89,6 +95,8 @@ function Topo({ topo, seletor }: { topo: DesenhoDoEsqueleto['topo']; seletor: bo
 					<span className="dwhub-osso" style={{ width: 220, height: 44, borderRadius: 14 }} />
 				) : null}
 			</div>
+			{/* a B10: o seletor de empreendimento no cabeçalho e a capa de 180 embaixo dele */}
+			{topo === 'capa' ? <span className="dwhub-osso dwhub-esqueleto-capa" /> : null}
 		</>
 	)
 }
@@ -100,15 +108,15 @@ function Principal({ desenho: d }: { desenho: DesenhoDoEsqueleto }) {
 			return (
 				<div className="dwhub-painel dwhub-esqueleto-tabela">
 					<div className="dwhub-esqueleto-tabela-colunas">
-						{COLUNAS.map(largura => (
-							<span key={largura} className="dwhub-osso" style={{ flex: largura, height: 12 }} />
+						{COLUNAS.map(({ id, largura }) => (
+							<span key={id} className="dwhub-osso" style={{ flex: largura, height: 12 }} />
 						))}
 					</div>
 					{linhas.map(osso => (
 						<div key={osso} className="dwhub-esqueleto-tabela-linha">
 							<span className="dwhub-osso" style={{ width: 34, height: 34, borderRadius: 999 }} />
-							{COLUNAS.map(largura => (
-								<span key={largura} className="dwhub-osso" style={{ flex: largura, height: 14 }} />
+							{COLUNAS.map(({ id, largura }) => (
+								<span key={id} className="dwhub-osso" style={{ flex: largura, height: 14 }} />
 							))}
 							<span className="dwhub-osso" style={{ width: 96, height: 26, borderRadius: 999 }} />
 						</div>
@@ -165,7 +173,12 @@ function Principal({ desenho: d }: { desenho: DesenhoDoEsqueleto }) {
 }
 
 /** A proporção das colunas de texto numa linha de tabela (as outras duas são o avatar e o selo). */
-const COLUNAS = [3, 2, 2, 1.5]
+const COLUNAS = [
+	{ id: 'nome', largura: 3 },
+	{ id: 'doc', largura: 2 },
+	{ id: 'quem', largura: 2 },
+	{ id: 'quando', largura: 1.5 },
+]
 
 function TituloDoPainel() {
 	return (
@@ -211,10 +224,10 @@ function PainelDePares({ acoes }: { acoes: boolean }) {
  * Antes do perfil: a navbar ainda não existe (sem o papel, ela cairia no menu do administrador), mas
  * o lugar dela fica guardado — sem isto, o corpo pulava 64 px quando a navbar chegava.
  */
-function EsqueletoGenerico() {
+function EsqueletoGenerico({ semNavbar }: { semNavbar: boolean }) {
 	return (
 		<div className="dwhub-esqueleto" data-slot="esqueleto" data-forma="generica" aria-hidden="true">
-			<span className="dwhub-osso dwhub-esqueleto-navbar" />
+			{semNavbar ? null : <span className="dwhub-osso dwhub-esqueleto-navbar" />}
 			<div className="dwhub-esqueleto-cabecalho">
 				<span className="dwhub-osso" style={{ width: '32%', height: 30 }} />
 				<span className="dwhub-osso" style={{ width: '48%', height: 18 }} />

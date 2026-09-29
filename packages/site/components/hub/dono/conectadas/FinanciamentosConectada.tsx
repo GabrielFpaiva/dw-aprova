@@ -9,6 +9,7 @@ import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaBancaria } from '../../etapas'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaFinanciamentos, Financiamentos } from '../Financiamentos'
 
 /** O que `GET /hub/admin/financiamentos` devolve (FilaDeProcessosOutputSchema, na API). */
@@ -69,7 +70,7 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 	const { indicadores: i, contagem, processos } = leitura.dados
 	const agora = new Date()
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Financiamentos
 				iniciais={iniciais}
 				navbarDoPapel={navbarDoPapel}
@@ -100,6 +101,6 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 				}))}
 			/>
 			{novaSimulacao.dialogo}
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

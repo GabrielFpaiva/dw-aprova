@@ -11,6 +11,7 @@ import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaClientes, Clientes } from '../Clientes'
 import { NAVBAR_DO_DONO } from '../navbar'
 
@@ -89,7 +90,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 
 	const agora = new Date()
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Clientes
 				iniciais={iniciais}
 				escopo={correspondente ? 'clientes dos seus processos' : undefined}
@@ -110,6 +111,6 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				}))}
 			/>
 			{novaSimulacao.dialogo}
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }

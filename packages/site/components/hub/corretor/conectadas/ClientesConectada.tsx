@@ -9,6 +9,7 @@ import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
 import { ClientesDoCorretor } from '../Clientes'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -69,15 +70,17 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	}))
 
 	return (
-		<ClientesDoCorretor
-			iniciais={iniciais}
-			contagem={leitura.dados.contagem}
-			abaAtiva={aba}
-			busca={busca}
-			clientes={clientes}
-			aoTrocarAba={setAba}
-			aoBuscar={setBusca}
-			aoNovoCliente={aoNovoCliente}
-		/>
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<ClientesDoCorretor
+				iniciais={iniciais}
+				contagem={leitura.dados.contagem}
+				abaAtiva={aba}
+				busca={busca}
+				clientes={clientes}
+				aoTrocarAba={setAba}
+				aoBuscar={setBusca}
+				aoNovoCliente={aoNovoCliente}
+			/>
+		</EsmaeceAoRecarregar>
 	)
 }

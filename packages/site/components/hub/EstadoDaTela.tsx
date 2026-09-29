@@ -9,7 +9,7 @@ import { usePerfil } from '@/lib/hub/perfil'
 import { Botao } from './Botao'
 import { Esqueleto, EsqueletoDePainel } from './Esqueleto'
 import type { NavbarProps } from './Navbar'
-import { TelaHub } from './TelaHub'
+import { TelaHub, useNavbarNoQuadro, useNoQuadro } from './TelaHub'
 
 /**
  * Carregando ou erro de uma tela do Hub, dentro do mesmo quadro. Carregando segue o G03: a navbar
@@ -49,25 +49,28 @@ export function EstadoDaTela({
  * veria por um instante, ou de vez, no erro.
  */
 export function EstadoSemPerfil({ erro }: { erro?: boolean }) {
+	// No quadro do layout, a navbar sai e o quadro guarda o lugar dela.
+	const noQuadro = useNoQuadro()
+	useNavbarNoQuadro(null)
+	const corpo = erro ? (
+		<div className="dwhub-estado-erro" role="alert">
+			<p className="dwhub-estado">Não foi possível carregar o seu perfil.</p>
+			{/* Conta desativada ou sessão sem perfil: sem o Sair, a pessoa ficava presa aqui. */}
+			<div className="dwhub-acoes-linha">
+				<TentarDeNovoOPerfil />
+				<Sair />
+			</div>
+		</div>
+	) : (
+		<div role="status">
+			<span className="dwhub-sr">Carregando…</span>
+			<Esqueleto semNavbar={noQuadro} />
+		</div>
+	)
+	if (noQuadro) return corpo
 	return (
 		<div className="dwhub-tela">
-			<div className="dwhub-tela-corpo">
-				{erro ? (
-					<div className="dwhub-estado-erro" role="alert">
-						<p className="dwhub-estado">Não foi possível carregar o seu perfil.</p>
-						{/* Conta desativada ou sessão sem perfil: sem o Sair, a pessoa ficava presa aqui. */}
-						<div className="dwhub-acoes-linha">
-							<TentarDeNovoOPerfil />
-							<Sair />
-						</div>
-					</div>
-				) : (
-					<div role="status">
-						<span className="dwhub-sr">Carregando…</span>
-						<Esqueleto />
-					</div>
-				)}
-			</div>
+			<div className="dwhub-tela-corpo">{corpo}</div>
 		</div>
 	)
 }

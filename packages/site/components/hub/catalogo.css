@@ -3734,3 +3734,24 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 	border-radius: 24px;
 	opacity: 0.6;
 }
+
+/* O conteúdo do corpo (TelaHub): uma caixa só para o sinal de recarregando, sem mexer no gap do corpo */
+.dwhub-tela-conteudo {
+	display: contents;
+}
+
+/* A lista que relê com o dado anterior à vista esmaece até o novo chegar (anexo B, item 60). O
+   atraso é o da barra do topo: uma leitura instantânea não pisca. */
+.dwhub-tela-conteudo :is(.dwhub-tabela tbody, .dwhub-painel-corpo, .dwhub-lista, .dwhub-cartoes) {
+	transition: opacity 0.15s ease;
+}
+
+.dwhub-tela-conteudo[data-recarregando] :is(.dwhub-tabela tbody, .dwhub-painel-corpo, .dwhub-lista, .dwhub-cartoes) {
+	opacity: 0.5;
+	transition-delay: 0.15s;
+}
+
+/* A capa da B10 enquanto a imagem baixa: o lugar dela no tom do esqueleto, e não um branco (item 63) */
+.dwhub-capa-faixa {
+	background: var(--border-soft);
+}
