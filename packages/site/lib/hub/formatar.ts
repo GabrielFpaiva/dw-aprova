@@ -145,14 +145,23 @@ export function decimalDigitado(texto: string): string | null {
 	return Number(limpo).toFixed(2)
 }
 
+/** Nenhuma data que o Hub pede (pedido, envio, retorno, simulação) é anterior a esta. */
+export const PRIMEIRO_ANO_DIGITAVEL = 2000
+
 /**
  * "03/09/2026" como instante: meio-dia daquele dia em Fortaleza (UTC−3, sem horário de verão),
- * longe da virada do dia em qualquer fuso do país. null se a data não existe.
+ * longe da virada do dia em qualquer fuso do país. null se a data não existe ou é anterior a 2000 —
+ * `Date.UTC` leria "0026" como 1926, e o erro de digitação passaria como outra data.
  */
 export function dataDigitada(texto: string): Date | null {
 	const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto.trim())
 	if (!partes) return null
 	const [, dia, mes, ano] = partes.map(Number) as [number, number, number, number]
+	if (ano < PRIMEIRO_ANO_DIGITAVEL) return null
 	const instante = new Date(Date.UTC(ano, mes - 1, dia, 15))
-	return instante.getUTCDate() === dia && instante.getUTCMonth() === mes - 1 ? instante : null
+	return instante.getUTCFullYear() === ano &&
+		instante.getUTCDate() === dia &&
+		instante.getUTCMonth() === mes - 1
+		? instante
+		: null
 }

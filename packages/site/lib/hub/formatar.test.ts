@@ -84,6 +84,17 @@ describe('hub · formatar', () => {
 		expect(dataDigitada('2026-09-03')).toBeNull()
 	})
 
+	/**
+	 * Achado do percurso de 29/09: `Date.UTC` lê o ano 0–99 como 19xx, e "03/09/0026" virava 1926 sem
+	 * erro. Nenhuma data que o Hub pede (pedido, envio, retorno, simulação) é anterior a 2000.
+	 */
+	it('ano antes de 2000 é recusado, em vez de virar outro ano', () => {
+		expect(dataDigitada('03/09/0026')).toBeNull()
+		expect(dataDigitada('03/09/0099')).toBeNull()
+		expect(dataDigitada('03/09/1999')).toBeNull()
+		expect(dataDigitada('03/09/2000')?.toISOString()).toBe('2000-09-03T15:00:00.000Z')
+	})
+
 	it('data e hora como o pen escreve, e o tamanho do arquivo em KB ou MB', () => {
 		expect(dataHora(new Date('2026-08-20T17:32:00Z'))).toBe('20/08/2026 · 14:32')
 		expect(tamanhoDeArquivo(1_468_006)).toBe('1,4 MB')
