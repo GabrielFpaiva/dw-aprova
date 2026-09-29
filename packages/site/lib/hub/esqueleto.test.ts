@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { type DesenhoDoEsqueleto, desenhoDoEsqueleto, ESQUELETO_DA_TELA, type TelaComEsqueleto } from './esqueleto'
+import {
+	type DesenhoDoEsqueleto,
+	desenhoDoEsqueleto,
+	ESQUELETO_DA_TELA,
+	type TelaComEsqueleto,
+} from './esqueleto'
 
 /**
  * A forma do carregamento de cada tela (supertask de 29/09, A7): o esqueleto tem a forma da tela que
@@ -52,7 +57,9 @@ describe('hub · a forma do esqueleto de cada tela', () => {
 			G05: 420,
 		}
 		for (const [tela, largura] of Object.entries(lateral)) {
-			expect(ESQUELETO_DA_TELA[tela as TelaComEsqueleto].lateral).toBe(largura as DesenhoDoEsqueleto['lateral'])
+			expect(ESQUELETO_DA_TELA[tela as TelaComEsqueleto].lateral).toBe(
+				largura as DesenhoDoEsqueleto['lateral'],
+			)
 		}
 	})
 
