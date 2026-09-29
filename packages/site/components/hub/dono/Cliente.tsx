@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
@@ -45,6 +46,11 @@ export interface ClienteProps {
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] } | null
 	/** A mesma tela vista pelo corretor (B16): navbar dele e sem as trocas de responsável. */
 	doCorretor?: boolean
+	/**
+	 * O número inteiro, para o WhatsApp no cabeçalho (só o corretor da carteira recebe da API). Fica no
+	 * cabeçalho, e não nas abas, para estar à mão em todas elas.
+	 */
+	telefoneParaContato?: string | null
 	/** A mesma tela vista pelo Dono (D05, m4HQL): só leitura, sem botão nem troca de responsável. */
 	doDono?: boolean
 	aoTrocarAba?: (aba: AbaCliente) => void
@@ -90,6 +96,7 @@ export function Cliente(props: ClienteProps) {
 				dados={cliente.dados}
 				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
 			>
+				{props.doCorretor ? <BotaoWhatsApp telefone={props.telefoneParaContato ?? null} /> : null}
 				{props.doCorretor || props.doDono ? null : (
 					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
 						Trocar corretor

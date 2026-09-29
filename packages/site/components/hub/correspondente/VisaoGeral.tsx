@@ -99,8 +99,9 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 						{ rotulo: 'CLIENTE', destaque: true },
 						{ rotulo: 'UNIDADE', largura: 210 },
 						{ rotulo: 'PROTOCOLO', largura: 130 },
-						{ rotulo: 'PARADO HÁ', largura: 100, alinhar: 'right' },
-						{ rotulo: 'ETAPA', largura: 170 },
+						// 120: o título numa linha só. 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
+						{ rotulo: 'PARADO HÁ', largura: 120, alinhar: 'right' },
+						{ rotulo: 'ETAPA', largura: 220 },
 						{ rotulo: 'AÇÃO', largura: 150 },
 					]}
 					linhas={props.processos.map(p => ({

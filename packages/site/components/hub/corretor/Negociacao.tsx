@@ -107,7 +107,8 @@ const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
 export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	const botoes = (
 		<>
-			<BotaoWhatsApp telefone={props.telefone} />
+			{/* Na aba do cliente (B16), o WhatsApp mora no cabeçalho do cliente, não aqui. */}
+			{props.embutido ? null : <BotaoWhatsApp telefone={props.telefone} />}
 			{props.acoes.trocar === 'oculto' ? null : (
 				<Botao
 					variante="secundario"
