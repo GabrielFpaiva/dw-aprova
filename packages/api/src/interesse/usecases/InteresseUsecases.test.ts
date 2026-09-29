@@ -109,6 +109,28 @@ describe('interesse · usecases', () => {
 		expect(estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
 	})
 
+	/** Anexo B, item 21: duas abas abertas avançavam duas etapas com um clique em cada. */
+	it('com a etapa esperada, recusa o interesse que já mudou de etapa', async () => {
+		const { id } = await registrar()
+		await new AvancarInteresse(interesses).execute({ id, de: EstadoInteresse.RECEBIDO }, corretor)
+
+		const { error } = await tryCatchAsync(() =>
+			new AvancarInteresse(interesses).execute({ id, de: EstadoInteresse.RECEBIDO }, corretor),
+		)
+
+		expect((error as BaseError).code).toBe('INTERESSE_MUDOU_DE_ETAPA')
+		expect((await interesses.findById(id))?.estado).toBe(EstadoInteresse.CONTATO_REALIZADO)
+	})
+
+	it('depois do contato, avançar marca a unidade escolhida, e não a visita sem visita', async () => {
+		const { id } = await registrar()
+		await new AvancarInteresse(interesses).execute({ id }, corretor)
+
+		const { estado } = await new AvancarInteresse(interesses).execute({ id }, corretor)
+
+		expect(estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
+	})
+
 	it('o corretor não mexe no interesse de outra carteira', async () => {
 		const { id } = await registrar()
 

@@ -22,6 +22,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			INTERESSE_NAO_ENCONTRADO: 404,
 			TRANSICAO_DE_INTERESSE_INVALIDA: 409,
+			INTERESSE_MUDOU_DE_ETAPA: 409,
 		},
 	})
 	rota.post('/interesses/:id/encerrar', EncerrarInteresse, {

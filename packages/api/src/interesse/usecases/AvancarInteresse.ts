@@ -13,7 +13,14 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const AvancarInteresseInputSchema = z.object({ id: z.uuid() })
+export const AvancarInteresseInputSchema = z.object({
+	id: z.uuid(),
+	/**
+	 * A etapa que a tela mostrava. Com ela, o clique numa aba velha recusa em vez de avançar de
+	 * novo (anexo B, item 21). Opcional: sem ela, avança da etapa em que o interesse estiver.
+	 */
+	de: z.enum(EstadoInteresse).optional(),
+})
 export const AvancarInteresseOutputSchema = z.object({ estado: z.enum(EstadoInteresse) })
 
 /**
@@ -82,7 +89,14 @@ export class AvancarInteresse extends Handler<
 				transaction,
 			)
 
-			interesse.avancar()
+			if (input.de && interesse.estado !== input.de) {
+				throw new BaseError<ApplicationErrors>('INTERESSE_MUDOU_DE_ETAPA', {
+					esperado: input.de,
+					estado: interesse.estado,
+				})
+			}
+
+			interesse.atender()
 			await this.interesses.save(interesse, transaction)
 			await this.auditar(transaction, ctx, {
 				entidade: 'interesse',
