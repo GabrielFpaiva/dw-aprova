@@ -238,14 +238,16 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
  * reenvio (CORRECAO_EM_ABERTO) até a última. O correspondente que marca ele mesmo sai como autor, na
  * derivação. O tipo é `RETORNO_DA_CAIXA` ("Conformidade" na G04): é a volta da inconformidade, e um
  * tipo novo pediria migration de enum. Correspondente ausente ou inativo passa o aviso aos Donos.
+ * Só avisa com o processo INCONFORME: a correção antiga que a conformidade atropelou (antes da
+ * recusa, CORRECAO_EM_ABERTO) ainda pode ser marcada num processo CONFORME, e lá não há o que reenviar.
  */
 const correcaoFeita: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx
-		.select({ correspondenteId: negociacao.correspondenteId })
+		.select({ correspondenteId: negociacao.correspondenteId, etapa: processoCaixa.etapa })
 		.from(processoCaixa)
 		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
 		.where(eq(processoCaixa.id, evento.entidadeId))
-	if (!linha) return null
+	if (linha?.etapa !== 'INCONFORME') return null
 
 	const abertas = (
 		await tx

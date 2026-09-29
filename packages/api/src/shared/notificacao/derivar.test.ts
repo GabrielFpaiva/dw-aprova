@@ -405,6 +405,30 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linha?.descricao).toBe('Thiago Souza · ainda falta 1 correção com o corretor')
 		})
 
+		/**
+		 * Revisão da varredura do correspondente: antes da recusa (CORRECAO_EM_ABERTO), a conformidade
+		 * passava por cima da correção aberta, e essas linhas continuam abertas num processo CONFORME.
+		 * Marcá-las não deixa nada para reenviar: "pronto para reenviar à análise" mandaria o
+		 * correspondente a um processo encerrado.
+		 */
+		it('correção antiga de processo que não está inconforme não avisa', async () => {
+			const processo = await inconforme()
+			await db
+				.update(processoCaixa)
+				.set({ etapa: 'CONFORME', encerradoEm: new Date() })
+				.where(eq(processoCaixa.id, processo))
+			const retorno = await correcao(processo, true)
+			await gravar(
+				'resolver_pendencia',
+				'processo_caixa',
+				processo,
+				{ retornoId: retorno, etapa: 'CONFORME' },
+				corretor,
+			)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
 		it('o correspondente que marca a correção ele mesmo não é avisado', async () => {
 			const processo = await inconforme()
 			const retorno = await correcao(processo, true)

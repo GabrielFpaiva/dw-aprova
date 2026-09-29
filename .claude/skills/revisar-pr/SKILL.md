@@ -59,6 +59,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
+- **Recusa nova, dado velho.** Quando a PR passa a recusar uma combinação de estados (conformidade
+  com correção aberta → `CORRECAO_EM_ABERTO`), as linhas gravadas antes continuam nela. Toda
+  leitura e toda notificação que deduz "tem tarefa" da combinação filtra pelo estado, como a
+  leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
+  CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
+  correspondente, 29/09.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 
