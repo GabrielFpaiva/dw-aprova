@@ -107,6 +107,28 @@ async function registrarAcessoNegado(usecase: string, usuario: { id: string; pap
 }
 
 /**
+ * Registra no log do servidor (o do Render) o erro que virou 5xx.
+ *
+ * O `Router` devolve a resposta de erro por conta própria, então o `onError` do App nunca vê o
+ * que passa por aqui: sem este log, um 500 em produção não deixa rastro. 4xx não entra — é
+ * recusa esperada, não incidente.
+ *
+ * Leva o método, a rota **declarada** (`/negociacoes/:id`, não o id de verdade), o usecase, o
+ * código e a stack. Nunca o corpo nem a query, que carregam CPF, nome e renda; nem o `details`
+ * do `BaseError`, que é contexto interno sem garantia de não ter dado pessoal. A causa entra
+ * pela stack dela, que é onde fica o que quebrou por baixo (a do `SAIDA_INVALIDA` é o ZodError).
+ */
+function logarErroDoServidor(c: Context<HonoEnv>, usecase: string, status: number, error: unknown): void {
+	const codigo = error instanceof BaseError ? error.code : 'ERRO_INESPERADO'
+	const pilha = (e: unknown) => (e instanceof Error ? (e.stack ?? `${e.name}: ${e.message}`) : String(e))
+	const causa = error instanceof Error && error.cause !== undefined ? `\ncausa: ${pilha(error.cause)}` : ''
+
+	console.error(
+		`[api] ${status} ${c.req.method} ${c.req.routePath} (${usecase}) ${codigo}\n${pilha(error)}${causa}`,
+	)
+}
+
+/**
  * Expõe usecases como endpoints.
  *
  * Quem pode chamar está declarado no próprio Handler (`papeis` / `publico`), então o router
@@ -150,6 +172,7 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 				}
 
 				const { body, status } = toHttpResponse(error, { ...ERROS_DE_ACESSO, ...opcoes.erros })
+				if (status >= 500) logarErroDoServidor(c, usecase.name, status, error)
 				return c.json(body, status as 400)
 			}
 		}

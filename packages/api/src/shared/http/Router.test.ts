@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { MockRegistroDeAcessoNegado } from '@shared/auth/MockRegistroDeAcessoNegado'
 import { Papel } from '@shared/auth/Papel'
@@ -114,6 +114,7 @@ beforeAll(() => {
 		.post('/admin/:id', SoAdmin)
 		.post('/quebra', Quebra, { erros: { UNIDADE_INDISPONIVEL: 409 } })
 		.post('/explode', Explode)
+		.post('/explode/:id', Explode)
 		.get('/quem', QuemSouEu)
 		.post('/guardado/:id', Eco, { middlewares: [guarda] })
 		.get('/guardado/:id', Eco)
@@ -265,5 +266,67 @@ describe('createRouter', () => {
 
 		expect(status).toBe(200)
 		expect(body).toEqual({ id: '7', nome: 'Bruna', origem: null })
+	})
+})
+
+/**
+ * O `onError` do App nunca é alcançado pelo que passa no `Router`, porque ele devolve a resposta
+ * de erro por conta própria. Sem este log, um 500 em produção não deixa rastro no Render.
+ */
+describe('createRouter · log de erro do servidor', () => {
+	let logs: unknown[][]
+	let espiao: ReturnType<typeof spyOn>
+
+	beforeEach(() => {
+		logs = []
+		espiao = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+			logs.push(args)
+		})
+	})
+
+	afterEach(() => {
+		espiao.mockRestore()
+	})
+
+	const texto = () => logs.map(args => args.map(a => String(a)).join(' ')).join('\n')
+
+	it('loga o 500 com método, rota, código e stack', async () => {
+		await chamar('/explode', json({}))
+
+		expect(logs).toHaveLength(1)
+		expect(texto()).toContain('POST')
+		expect(texto()).toContain('/explode')
+		expect(texto()).toContain('ERRO_INESPERADO')
+		expect(texto()).toContain('conexão caiu')
+		expect(texto()).toMatch(/at .*Router\.test\.ts/)
+	})
+
+	it('loga a rota declarada, não o caminho com o id de verdade', async () => {
+		await chamar('/explode/3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731', json({}))
+
+		expect(texto()).toContain('/explode/:id')
+		expect(texto()).not.toContain('3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731')
+	})
+
+	it('não leva ao log nada do corpo da requisição', async () => {
+		await chamar('/explode', json({ cpf: '52998224725', nome: 'Maria da Silva' }))
+
+		expect(texto()).not.toContain('52998224725')
+		expect(texto()).not.toContain('Maria da Silva')
+	})
+
+	it('não loga 4xx: recusa esperada não é incidente', async () => {
+		await chamar('/eco/1', json({}))
+		await chamar('/admin/1', json({ nome: 'Ana' }))
+		await chamar('/quebra', json({}))
+
+		expect(logs).toHaveLength(0)
+	})
+
+	it('continua respondendo 400 ENTRADA_INVALIDA para a entrada inválida', async () => {
+		const { status, body } = await chamar('/eco/1', json({ nome: 1 }))
+
+		expect(status).toBe(400)
+		expect(body).toEqual({ error: 'ENTRADA_INVALIDA' })
 	})
 })
