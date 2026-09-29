@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Mail, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
@@ -51,7 +51,12 @@ import { papelLegivel } from './mapaPapeis'
  * tabela, não há como confirmar daqui — por isso o aviso fala da política em geral
  * ("tentativas ficam registradas"), nunca afirma que ESTA tentativa específica foi
  * registrada. `agora`/`pagina` são só o contexto da própria URL, não uma consulta à
- * auditoria.
+ * auditoria. E não diz que o Dono vê as tentativas: nenhuma tela lê `acesso_negado` hoje.
+ *
+ * ## Sem "Pedir acesso ao Dono"
+ *
+ * O botão era um `mailto:` para um endereço que ninguém confirmou existir (anexo B, item 51), e a
+ * API não tem pedido de acesso. O aviso diz para falar com o Dono, sem prometer um canal.
  */
 function SemPermissaoConteudo() {
 	const searchParams = useSearchParams()
@@ -134,7 +139,8 @@ function SemPermissaoConteudo() {
 					<div className="sp-aviso-texto">
 						<strong>Tentativas de acesso ficam registradas</strong>
 						<p>
-							Acessos negados a rotas protegidas do Hub são registrados e ficam visíveis ao Dono. {agora}
+							Os acessos que o Hub recusa ficam registrados com o seu usuário. Se o seu trabalho pede esta
+							área, fale com o Dono. {agora}
 							{pagina ? ` · página ${pagina}` : ''}.
 						</p>
 					</div>
@@ -145,25 +151,6 @@ function SemPermissaoConteudo() {
 						<ArrowLeft size={18} />
 						Voltar para a visão geral
 					</Link>
-					{/*
-					 * A spec não define um endpoint de "pedir acesso" — não existe rota para isso em
-					 * packages/api hoje. Um `mailto:` é o fallback mais honesto: abre o cliente de
-					 * e-mail do usuário com a administração já preenchida como destinatária, sem
-					 * fingir que existe uma ação de backend por trás do botão.
-					 */}
-					<a
-						href={`mailto:administracao@dwaprova.com.br?subject=${encodeURIComponent(
-							'Pedido de acesso — DW Hub',
-						)}&body=${encodeURIComponent(
-							`Olá! Meu perfil é ${papel ? papelLegivel(papel) : '(perfil não identificado)'} e preciso de acesso a ${
-								pagina ?? '(área não identificada)'
-							}.`,
-						)}`}
-						className="sp-botao-secundario"
-					>
-						<Mail size={18} />
-						Pedir acesso ao Dono
-					</a>
 				</div>
 			</div>
 		</AuthLayout>
