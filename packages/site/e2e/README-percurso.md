@@ -59,11 +59,3 @@ Não há Supabase nesta máquina (nem Auth nem Storage), e o percurso não usa `
   PDF sintético do simulador de `packages/api/tests/support/pdfDaSimulacao.ts` (os mesmos rótulos
   e posições do de verdade, valores inventados). Para regerar o segundo, de `packages/api`:
   `bun -e "import {gerarPdfDaSimulacao} from '@test/support/pdfDaSimulacao'; await Bun.write('../site/e2e/fixtures/simulacao.pdf', await gerarPdfDaSimulacao())"`.
-
-## Passos pendentes
-
-- **11** (envio ao banco num diálogo): `test.fixme` até o agente **A2** mesclar. Logo depois dele há
-  uma ponte, o envio pelos dois `window.prompt` de hoje, para os passos 12 a 14 rodarem; ela sai
-  quando o `fixme` cair.
-- **15** (entrega do imóvel): `test.fixme` até o agente **A3** mesclar; hoje o botão leva à tela
-  "Ainda não implementado".

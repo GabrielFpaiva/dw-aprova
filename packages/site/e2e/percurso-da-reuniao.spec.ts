@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type BrowserContext, type Dialog, expect, type Page, test } from '@playwright/test'
+import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 
 /**
  * O percurso da reunião de 29/09, de ponta a ponta (spec
@@ -15,10 +15,6 @@ import { type BrowserContext, type Dialog, expect, type Page, test } from '@play
  * Um teste por passo da tabela, em série: se um passo quebra, os seguintes não rodam, porque cada
  * um parte do estado que o anterior deixou. O corretor e o correspondente têm cada um o seu
  * navegador (contexto), abertos uma vez e usados até o fim, como duas pessoas na mesma reunião.
- *
- * Passos 11 e 15 ainda não estão na `main`: ficam em `test.fixme` com o agente dono (A2, A3). O 11
- * tem uma ponte logo depois — o envio pelos dois `window.prompt` de hoje — para o percurso seguir
- * até o 14; ela sai quando o A2 mesclar e o `fixme` do 11 cair.
  */
 
 /** As contas de `packages/api/scripts/percurso/contas.ts`, que a semente grava. */
@@ -280,7 +276,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await expect(financiamento.getByRole('button', { name: 'Cliente aceitou a simulação' })).toHaveCount(0)
 	})
 
-	test.fixme('11 · registra o envio ao banco num diálogo (C02) — agente A2', async () => {
+	test('11 · registra o envio ao banco num diálogo (C02)', async () => {
 		await correspondente.goto(processoUrl)
 		await correspondente
 			.getByRole('region', { name: 'O que fazer agora' })
@@ -290,36 +286,12 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await dialogo.getByLabel('Protocolo').fill(PROTOCOLO)
 		await expect(dialogo.getByLabel('Data do envio')).not.toHaveValue('')
 		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+		await expect(dialogo).toHaveCount(0)
 
 		await expect(correspondente.getByRole('status')).toContainText(
 			`Envio registrado com o protocolo ${PROTOCOLO}`,
 		)
 		await expect(correspondente.getByRole('heading', { level: 1 })).toContainText(PROTOCOLO)
-	})
-
-	/**
-	 * Ponte até o A2: o mesmo envio pelos dois `window.prompt` que a `main` ainda tem
-	 * (`ProcessoConectada.tsx`), para os passos 12 a 14 terem de onde partir. Sai junto com o
-	 * `fixme` do passo 11.
-	 */
-	test('11 (ponte até o A2) · registra o envio pelos window.prompt de hoje (C02)', async () => {
-		await correspondente.goto(processoUrl)
-		const respostas = [PROTOCOLO]
-		const perguntas: string[] = []
-		const responder = (dialogo: Dialog) => {
-			perguntas.push(dialogo.message())
-			// o segundo prompt (a data) já vem com hoje: aceitar o padrão
-			void dialogo.accept(respostas.shift() ?? dialogo.defaultValue())
-		}
-		correspondente.on('dialog', responder)
-		await correspondente
-			.getByRole('region', { name: 'O que fazer agora' })
-			.getByRole('button', { name: 'Registrar envio externo' })
-			.click()
-
-		await expect(correspondente.getByRole('heading', { level: 1 })).toContainText(PROTOCOLO)
-		correspondente.off('dialog', responder)
-		expect(perguntas).toEqual(['Protocolo que o banco deu ao envio', 'Data do envio (dd/mm/aaaa)'])
 		await expect(
 			correspondente
 				.getByRole('region', { name: 'Etapas' })
@@ -376,10 +348,13 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		).not.toContainText('—')
 	})
 
-	test.fixme('15 · corretor registra a entrega do imóvel (B08) — agente A3', async () => {
+	test('15 · corretor registra a entrega do imóvel (B08)', async () => {
 		await corretor.goto(negociacaoUrl)
 		await corretor.getByRole('navigation').getByRole('button', { name: 'Atualizar etapa' }).click()
-		await corretor.getByRole('dialog').getByRole('button', { name: 'Confirmar entrega' }).click()
+		const dialogo = corretor.getByRole('dialog', { name: 'Confirmar entrega do imóvel' })
+		await expect(dialogo).toContainText(`${CLIENTE.nome} · ${EMPREENDIMENTO} · ${UNIDADE}`)
+		await dialogo.getByRole('button', { name: 'Confirmar entrega' }).click()
+		await expect(dialogo).toHaveCount(0)
 
 		await expect(corretor.getByRole('banner')).toContainText('Imóvel entregue')
 		await expect(
