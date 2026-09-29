@@ -160,7 +160,7 @@ export function ClienteConectada({
 	const correspondente = responsaveis.find(r => r.papel === 'CORRESPONDENTE')?.nome
 	/**
 	 * O card e o botão do próximo passo (teste de 28/09), só do corretor: no lugar do "Quem cuida" e
-	 * do "Abrir negociação". Com negociação, espera a leitura dela; sem, o passo é abrir.
+	 * do "Iniciar negociação". Com negociação, espera a leitura dela; sem, o passo é abrir.
 	 */
 	const passoDoCorretor = (): ClienteProps['proximoPasso'] => {
 		if (!doCorretor) return undefined
@@ -179,14 +179,14 @@ export function ClienteConectada({
 		switch (passo.tipo) {
 			case 'ABRIR_NEGOCIACAO':
 				return com({
-					titulo: 'Abrir a negociação',
+					titulo: 'Iniciar a negociação',
 					detalhe: cliente.creditoPendente
 						? 'O crédito do cliente ainda não foi liberado. A negociação abre depois da liberação.'
 						: 'Escolha a unidade com o cliente para começar.',
 					...(destino
 						? {
 								botao: {
-									rotulo: 'Abrir negociação',
+									rotulo: 'Iniciar negociação',
 									icone: Handshake,
 									aoClicar: () => navegar(destino),
 								},

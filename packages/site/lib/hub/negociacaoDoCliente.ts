@@ -8,7 +8,7 @@ const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
 ])
 
 /**
- * Para onde o "Abrir negociação" da B16 leva, ou `null` quando já há negociação viva.
+ * Para onde o "Iniciar negociação" da B16 leva, ou `null` quando já há negociação viva.
  *
  * Com a unidade escolhida, a B07 confirma o interesse que já existe. Antes disso (teste de 28/09),
  * a B10 abre em modo de escolha: o corretor escolhe a unidade e a negociação abre num passo
@@ -53,7 +53,7 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
 }
 
 /**
- * O erro do "Abrir negociação" da B10 (`POST /negociacoes/direta`), na tela e não num `window.alert`
+ * O erro do "Iniciar negociação" da B10 (`POST /negociacoes/direta`), na tela e não num `window.alert`
  * (anexo B, item 22). O crédito pendente não manda mais "ver em Leads": o cliente não está lá.
  */
 export function mensagemDeAbrirNegociacao(erro: unknown): string {

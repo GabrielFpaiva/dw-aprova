@@ -142,6 +142,22 @@ function numeroDaLinha(fonte: string, indice: number): number {
 	return linha
 }
 
+/**
+ * O termo proibido e o certo. Além de "Caixa" e "administrador", os nomes que a varredura de textos
+ * (anexo B, itens 53 e o P2 do N4) unificou e que não podem voltar:
+ * - "Abrir negociação" era ver (D01) e criar (B16/B10): criar é "Iniciar negociação", abrir a que
+ *   existe é "Ver negociação".
+ * - "Convidar pessoa" e "Convidar usuário" eram o mesmo diálogo: fica "Convidar usuário", do pen.
+ * - "30 minutos" no link de recuperação de senha: o `otp_expiry` do Supabase é 3600 s, 1 hora.
+ */
+const TERMOS_PROIBIDOS: { regex: RegExp; certo: string }[] = [
+	{ regex: /Caixa/, certo: 'banco' },
+	{ regex: /admin\w*/i, certo: 'Dono' },
+	{ regex: /Abrir negociação/, certo: 'Iniciar negociação (criar) ou Ver negociação (abrir)' },
+	{ regex: /Convidar pessoa/, certo: 'Convidar usuário' },
+	{ regex: /30 minutos/, certo: '1 hora' },
+]
+
 interface Violacao {
 	arquivo: string
 	linha: number
@@ -158,34 +174,27 @@ function violacoesDoArquivo(caminho: string): Violacao[] {
 		if (ehEspecificadorDeImport(semComentario, indice)) continue
 		if (ehIdentificadorOuCaminho(texto)) continue
 		const semExpressao = semInterpolacoes(texto)
-		if (semExpressao.includes('Caixa')) {
+		const achado = TERMOS_PROIBIDOS.map(t => semExpressao.match(t.regex)?.[0]).find(Boolean)
+		if (achado)
 			violacoes.push({
 				arquivo: relativo,
 				linha: numeroDaLinha(semComentario, indice),
 				texto,
-				termo: 'Caixa',
+				termo: achado,
 			})
-			continue
-		}
-		const admin = semExpressao.match(/admin\w*/i)
-		if (admin) {
-			violacoes.push({
-				arquivo: relativo,
-				linha: numeroDaLinha(semComentario, indice),
-				texto,
-				termo: admin[0],
-			})
-		}
 	}
 	return violacoes
 }
 
-describe('hub · glossário (Caixa e administrador fora do texto visível)', () => {
-	it('nenhum arquivo de tela usa "Caixa" ou a família de "administrador"', () => {
+describe('hub · glossário (Caixa, administrador e os nomes unificados fora do texto visível)', () => {
+	it('nenhum arquivo de tela usa "Caixa", a família de "administrador" ou um nome já unificado', () => {
 		const arquivos = ALVOS.flatMap(({ dir, ext }) => listarArquivos(dir, ext))
 		const violacoes = arquivos.flatMap(violacoesDoArquivo)
 		const relatorio = violacoes
-			.map(v => `${v.arquivo}:${v.linha} — "${v.texto.trim()}" (contém "${v.termo}")`)
+			.map(v => {
+				const certo = TERMOS_PROIBIDOS.find(t => t.regex.test(v.termo))?.certo
+				return `${v.arquivo}:${v.linha} — "${v.texto.trim()}" (contém "${v.termo}"; use ${certo})`
+			})
 			.join('\n')
 		expect(violacoes, `\n${relatorio}`).toEqual([])
 	})

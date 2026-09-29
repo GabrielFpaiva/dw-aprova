@@ -8,11 +8,12 @@ import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
 
+/** A regra da fase 1D, como a API faz (anexo B, item 50); o pen ainda descreve a de antes. */
 const REGRAS = [
 	{
 		icone: Lock,
-		titulo: 'Só entra depois da negociação',
-		detalhe: 'O correspondente é atribuído quando a unidade é bloqueada',
+		titulo: 'Só entra com a documentação',
+		detalhe: 'O processo é atribuído quando o corretor sinaliza a documentação anexada',
 	},
 	{
 		icone: Scale,
@@ -21,7 +22,7 @@ const REGRAS = [
 	},
 	{
 		icone: Repeat,
-		titulo: 'Corretor ou Dono pode trocar',
+		titulo: 'Só o Dono redistribui',
 		detalhe: 'A troca fica registrada na auditoria',
 	},
 ]

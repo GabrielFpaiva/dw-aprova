@@ -20,6 +20,8 @@ export type ApplicationErrors =
 	| 'CORRECAO_SEM_CAMPOS'
 	/** O titular não tem e-mail, e a resposta não disse por onde foi entregue. */
 	| 'RESPOSTA_SEM_CANAL'
+	/** A resposta ainda tem o "[nome do banco]" da sugestão: sairia sem dizer com quem compartilhamos. */
+	| 'RESPOSTA_SEM_NOME_DO_BANCO'
 	/** O `.zip` passou de `MAXIMO_DA_COPIA_BYTES`. */
 	| 'COPIA_GRANDE_DEMAIS'
 	/** O link para copiar existe só para titular sem e-mail; com e-mail, o link vai pela resposta. */

@@ -36,7 +36,7 @@ export const B16SemUnidade: StoryObj<typeof Cliente> = {
 		proximoPasso: {
 			titulo: 'Abrir a negociação',
 			detalhe: 'Escolha a unidade com o cliente para começar.',
-			botao: { rotulo: 'Abrir negociação', icone: Handshake, aoClicar: () => {} },
+			botao: { rotulo: 'Iniciar negociação', icone: Handshake, aoClicar: () => {} },
 		},
 		aoRegistrarInteresse: () => {},
 	},

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from './leituraDaAuditoria'
 
 const evento = (
@@ -23,6 +25,30 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			titulo: 'acao que nao existe',
 			tipo: 'CORRESPONDENTE_ATRIBUIDO',
 		})
+	})
+
+	/**
+	 * Anexo B, item 54: ~30 ações apareciam na A12 com o nome cru ("iniciar pdf da simulacao"). O
+	 * catálogo das ações auditadas é o `DADOS_POR_ACAO` da API; toda chave dele tem título aqui.
+	 */
+	it('toda ação do catálogo de auditoria da API tem título próprio', () => {
+		const catalogo = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'api', 'src', 'shared', 'auditoria', 'acoes.ts'),
+			'utf-8',
+		)
+		const inicio = catalogo.indexOf('export const DADOS_POR_ACAO')
+		const acoes = [...catalogo.slice(inicio).matchAll(/^\t([a-z_]+): /gm)].map(m => m[1] as string)
+		expect(acoes.length).toBeGreaterThan(80)
+		const semTitulo = acoes.filter(acao => leituraDaAcao(acao).titulo === acao.replace(/_/g, ' '))
+		expect(semTitulo).toEqual([])
+	})
+
+	/**
+	 * P2 do N4: devolver documento tinha quatro nomes. O correspondente clica "Solicitar correção"
+	 * (C03), o e-mail diz "Correção de documento solicitada", e a trilha diz o mesmo.
+	 */
+	it('a devolução do documento se lê como a correção que o correspondente solicitou', () => {
+		expect(leituraDaAcao('devolver_documento').titulo).toBe('Correção de documento solicitada')
 	})
 
 	it('as ações do atendimento do cliente têm título próprio', () => {

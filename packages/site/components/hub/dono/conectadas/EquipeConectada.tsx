@@ -11,7 +11,7 @@ import {
 	pedeDestino,
 } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { duracaoDesde } from '@/lib/hub/formatar'
+import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
 import { papelLegivel } from '@/lib/papeis'
@@ -266,7 +266,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				convites={{
 					valor: i.convitesPendentes,
 					detalhe: i.conviteMaisAntigoEm
-						? `o mais antigo ${duracaoDesde(i.conviteMaisAntigoEm, agora)}`
+						? `o mais antigo ${esperaDesde(i.conviteMaisAntigoEm, agora)}`
 						: 'nenhum esperando',
 				}}
 				contagem={contagem}

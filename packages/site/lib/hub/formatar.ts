@@ -16,7 +16,10 @@ export function tempoDesde(instante: Date, agora = new Date()): string {
 	return `há ${Math.floor(passou / DIA)} d`
 }
 
-/** Só o número de "tempoDesde", para colunas onde o pen escreve "2 d". */
+/**
+ * Só o número de "tempoDesde", para colunas onde o pen escreve "2 d". Numa frase ("o mais antigo há
+ * 3 dias"), o pen escreve o dia por extenso: `esperaDesde`.
+ */
 export function duracaoDesde(instante: Date, agora = new Date()): string {
 	return tempoDesde(instante, agora).replace(/^há /, '')
 }
@@ -172,4 +175,10 @@ export function dataDigitada(texto: string): Date | null {
 		instante.getUTCMonth() === mes - 1
 		? instante
 		: null
+}
+
+/** "A", "A e B", "A, B e C": a lista numa frase, com o "e" só antes do último. */
+export function listaPorExtenso(itens: readonly string[]): string {
+	if (itens.length < 2) return itens[0] ?? ''
+	return `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`
 }

@@ -36,7 +36,7 @@ export type ProximoPasso =
 
 /**
  * O próximo passo do corretor com este cliente (teste de 28/09): a B16 mostra ele no cabeçalho,
- * no botão verde e no card do resumo, no lugar do "Abrir negociação" e do "Quem cuida".
+ * no botão verde e no card do resumo, no lugar do "Iniciar negociação" e do "Quem cuida".
  *
  * A ordem é a de urgência: a correção que o correspondente pediu trava o processo; depois o que
  * faz o processo nascer (documentos, sinalização); depois os marcos do corretor (aceite, contrato,

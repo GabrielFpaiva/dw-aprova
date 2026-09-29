@@ -1,3 +1,5 @@
+import { ETAPA_DO_INTERESSE } from '../../etapas'
+
 /** Os passos da jornada que a API devolve (PASSOS_DA_JORNADA) e o título que o pen dá a cada um. */
 export type PassoDaJornada =
 	| 'INTERESSE_RECEBIDO'
@@ -10,10 +12,10 @@ export type PassoDaJornada =
 	| 'IMOVEL_ENTREGUE'
 
 export const TITULO_DO_PASSO: Record<PassoDaJornada, string> = {
-	INTERESSE_RECEBIDO: 'Interesse recebido',
-	CONTATO_REALIZADO: 'Contato realizado',
-	VISITA_AGENDADA: 'Visita agendada',
-	UNIDADE_ESCOLHIDA: 'Cliente escolheu a unidade',
+	INTERESSE_RECEBIDO: ETAPA_DO_INTERESSE.RECEBIDO.rotulo,
+	CONTATO_REALIZADO: ETAPA_DO_INTERESSE.CONTATO_REALIZADO.rotulo,
+	VISITA_AGENDADA: ETAPA_DO_INTERESSE.VISITA_AGENDADA.rotulo,
+	UNIDADE_ESCOLHIDA: ETAPA_DO_INTERESSE.UNIDADE_ESCOLHIDA.rotulo,
 	NEGOCIACAO_INICIADA: 'Negociação iniciada',
 	FINANCIAMENTO: 'Financiamento em andamento',
 	CONTRATO_ASSINADO: 'Contrato assinado',

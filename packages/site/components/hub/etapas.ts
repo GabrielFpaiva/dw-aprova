@@ -1,5 +1,28 @@
 import type { TomSelo } from './Selo'
 
+/** O `EstadoInteresse` da API. */
+export type EstadoDoInteresse =
+	| 'RECEBIDO'
+	| 'CONTATO_REALIZADO'
+	| 'VISITA_AGENDADA'
+	| 'UNIDADE_ESCOLHIDA'
+	| 'CONVERTIDO'
+	| 'NAO_SELECIONADO'
+
+/**
+ * O nome de cada estado do interesse, o mesmo na fila da B10, nas abas Interesses, na jornada da
+ * D05/A06 e na carteira (anexo B, item 52: eram três nomes por estado). É o nome que o pen usa na
+ * maioria das telas. O tom é da fila: cada lista que reusa o nome decide o próprio tom.
+ */
+export const ETAPA_DO_INTERESSE: Record<EstadoDoInteresse, { rotulo: string; tom: TomSelo }> = {
+	RECEBIDO: { rotulo: 'Interesse recebido', tom: 'warn' },
+	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'info' },
+	VISITA_AGENDADA: { rotulo: 'Visita agendada', tom: 'info' },
+	UNIDADE_ESCOLHIDA: { rotulo: 'Cliente escolheu a unidade', tom: 'green' },
+	CONVERTIDO: { rotulo: 'Virou negociação', tom: 'green' },
+	NAO_SELECIONADO: { rotulo: 'Não selecionado', tom: 'neutro' },
+}
+
 /**
  * A etapa comercial mais recente de um cliente, como a carteira (A03) mostra. Não é um enum da
  * API: é a leitura combinada de `EstadoInteresse`, `EtapaNegociacao` e `EtapaProcesso`, do mais
@@ -18,9 +41,9 @@ export type EtapaCliente =
 
 export const ETAPA_CLIENTE: Record<EtapaCliente, { rotulo: string; tom: TomSelo }> = {
 	SEM_NEGOCIACAO: { rotulo: 'Sem negociação', tom: 'neutro' },
-	INTERESSE_RECEBIDO: { rotulo: 'Interesse recebido', tom: 'neutro' },
-	VISITA_AGENDADA: { rotulo: 'Visita agendada', tom: 'warn' },
-	UNIDADE_ESCOLHIDA: { rotulo: 'Escolheu a unidade', tom: 'info' },
+	INTERESSE_RECEBIDO: { rotulo: ETAPA_DO_INTERESSE.RECEBIDO.rotulo, tom: 'neutro' },
+	VISITA_AGENDADA: { rotulo: ETAPA_DO_INTERESSE.VISITA_AGENDADA.rotulo, tom: 'warn' },
+	UNIDADE_ESCOLHIDA: { rotulo: ETAPA_DO_INTERESSE.UNIDADE_ESCOLHIDA.rotulo, tom: 'info' },
 	NEGOCIACAO_INICIADA: { rotulo: 'Negociação iniciada', tom: 'info' },
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
 	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },

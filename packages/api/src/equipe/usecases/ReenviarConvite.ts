@@ -75,7 +75,7 @@ export class ReenviarConvite extends Handler<
 			 */
 			await this.emailProvider.enviar({
 				para: convite.email,
-				assunto: 'Seu convite para o DW Aprova',
+				assunto: 'Seu convite para o DW Hub',
 				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
 				sinal: AbortSignal.timeout(this.limiteDoEnvioMs),
 			})

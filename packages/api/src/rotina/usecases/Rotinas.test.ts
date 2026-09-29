@@ -255,7 +255,7 @@ describe('rotinas periódicas', () => {
 		const saida = await diaria.execute({}, sistema)
 
 		expect(saida.resumos).toBe(1)
-		const resumo = email.enviados.find(e => e.assunto === 'DW Aprova · Resumo do dia')
+		const resumo = email.enviados.find(e => e.assunto === 'DW Hub · Resumo do dia')
 		expect(resumo?.para).toBe('correspondente@dwimoveisjp.com.br')
 		expect(resumo?.html).toContain('Processo parado há 20 dias')
 	})

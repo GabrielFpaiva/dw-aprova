@@ -81,7 +81,7 @@ export function Equipe(props: EquipeProps) {
 		>
 			<Cabecalho
 				titulo="Equipe"
-				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra só quando o imóvel vai para negociação`}
+				subtitulo={`${props.contagem.TODOS} pessoas · correspondente entra quando o corretor sinaliza a documentação anexada`}
 			/>
 			<div className="dwhub-indicadores">
 				<Indicador
@@ -116,7 +116,7 @@ export function Equipe(props: EquipeProps) {
 				titulo="Pessoas"
 				subtitulo="Perfil, carga atual e situação do acesso"
 				// o mesmo diálogo do "Convidar usuário" da navbar (D03.3); era uma âncora `#convidar` solta
-				acao={{ rotulo: 'Convidar pessoa', aoClicar: props.aoConvidar }}
+				acao={{ rotulo: 'Convidar usuário', aoClicar: props.aoConvidar }}
 			>
 				<Tabela
 					respiro={10}

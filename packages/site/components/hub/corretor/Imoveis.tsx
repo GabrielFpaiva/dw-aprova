@@ -38,7 +38,7 @@ export interface UnidadeNoEstoque {
 	estado: EstadoDaUnidade
 	/**
 	 * O que o cartão oferece: "Ver detalhes" na consulta; com um cliente escolhido (`?cliente=`),
-	 * "Registrar interesse" ou "Abrir negociação" na unidade disponível, e `null` nas outras.
+	 * "Registrar interesse" ou "Iniciar negociação" na unidade disponível, e `null` nas outras.
 	 */
 	acao: string | null
 }
