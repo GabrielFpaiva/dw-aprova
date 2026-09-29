@@ -3,6 +3,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
@@ -15,6 +16,7 @@ import {
 	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
+	type BuscaGlobalLida,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
 	type DetalheDaNegociacaoLido,
@@ -42,6 +44,7 @@ import {
 	type PassoLido,
 	type ProcessoDoCorrespondenteLido,
 	type RecorteDaAba,
+	type RecorteDaBusca,
 	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
@@ -294,9 +297,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			}>(sql`
 				${CARTEIRA}
 				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
-					exists (
-						select 1 from jornada j
-						where j.cliente_id = carteira.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+					(
+						exists (
+							select 1 from jornada j
+							where j.cliente_id = carteira.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+						)
+						-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
+						or exists (select 1 from lead l where l.cliente_id = carteira.id and l.estado <> 'RECUPERADO')
 					) as credito_pendente
 				from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}
@@ -1036,5 +1043,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {
 		return doTitular.detalheDoPedidoDoTitular(agora, id)
+	}
+
+	buscaGlobal(termo: string, recorte: RecorteDaBusca, limite: number): Promise<BuscaGlobalLida> {
+		return daBusca.buscaGlobal(termo, recorte, limite)
 	}
 }

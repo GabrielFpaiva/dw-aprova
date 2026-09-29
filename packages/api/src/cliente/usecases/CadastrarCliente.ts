@@ -1,7 +1,7 @@
 import { Cliente } from '@cliente/entities'
 import { TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
-import { alcanca, escopoDe, MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
+import { erroDoCpfRepetido, MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
@@ -188,25 +188,9 @@ export class CadastrarCliente extends Handler<
 		})
 	}
 
-	/**
-	 * O CPF repetido, com o alcance de quem cadastra (fase 1C da spec
-	 * `2026-09-23-hub-sem-admin-design.md`, estado A14.1).
-	 *
-	 * A pergunta é de carteira: o único papel deste usecase é o corretor (`CARTEIRA`), e `alcanca`
-	 * responde exatamente isso, com o cliente já na mão. O `findNoEscopo` do repositório existe
-	 * para o correspondente, que alcança pela negociação e não cadastra.
-	 *
-	 * No alcance, o 409 leva o id em `publicDetails` e a tela abre o cliente. Fora dele (cliente de
-	 * outro corretor, ou ainda sem corretor), o 409 diz só que o CPF já é cliente. Isso quem cadastra
-	 * já sabia antes desta fase; o que não sai é id, nome, corretor ou etapa.
-	 */
+	/** O CPF repetido, com o alcance de quem cadastra: a regra é a do `erroDoCpfRepetido`. */
 	private cpfJaCadastrado(existente: Cliente, ctx: ExecutionContext): BaseError<ApplicationErrors> {
-		if (alcanca(escopoDe(ctx.usuario as AuthenticatedUser), existente.corretorId?.value ?? null)) {
-			return new BaseError<ApplicationErrors>('CLIENTE_JA_CADASTRADO', undefined, {
-				clienteId: existente.id.value,
-			})
-		}
-		return new BaseError<ApplicationErrors>('CLIENTE_FORA_DA_CARTEIRA')
+		return erroDoCpfRepetido(existente, ctx.usuario as AuthenticatedUser)
 	}
 
 	/**

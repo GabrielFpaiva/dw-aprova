@@ -85,8 +85,8 @@ for (const [codigo, largura] of [
 	})
 }
 
-/** Telas em que o teste exige ao menos um diálogo: o B05 reagendando e os diálogos da B08. */
-const DIALOGO_OBRIGATORIO = new Set(['B05', 'B08'])
+/** Telas em que o teste exige ao menos um diálogo: o novo lead da B01, o B05 reagendando e os da B08. */
+const DIALOGO_OBRIGATORIO = new Set(['B01', 'B05', 'B08'])
 
 for (const codigo of TELAS_COM_DIALOGO) {
 	test(`${codigo}: o diálogo a 390×667 mostra o rodapé com os botões`, async ({ page }) => {
@@ -250,3 +250,32 @@ test('a página atrás do diálogo não rola', async ({ page }) => {
 	await page.waitForTimeout(300)
 	expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
+
+/**
+ * G01 · A busca global (task 22) mora na gaveta abaixo de 900 px: a lista desce no fluxo, sob o
+ * campo, e nem ela nem uma linha comprida empurram a página para o lado.
+ */
+for (const largura of LARGURAS) {
+	test(`G01 a ${largura} px: a busca e a lista ficam dentro da gaveta`, async ({ page }) => {
+		await page.setViewportSize({ width: largura, height: 800 })
+		const stories = await storiesDe(page, ['G01'])
+		expect(stories.length).toBeGreaterThan(0)
+		const falhas: string[] = []
+		for (const story of stories) {
+			await abrir(page, story.id)
+			const navbar = page.getByRole('navigation', { name: 'Hub' })
+			await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+			const campo = navbar.getByRole('combobox', { name: 'Buscar por nome ou CPF' })
+			await expect(campo).toBeInViewport()
+			const caixa = await campo.boundingBox()
+			if (!caixa || caixa.x < 0 || caixa.x + caixa.width > largura) falhas.push(`${story.id}: campo cortado`)
+			for (const opcao of await navbar.getByRole('option').all()) {
+				const b = await opcao.boundingBox()
+				if (!b || b.x < 0 || b.x + b.width > largura) falhas.push(`${story.id}: opção cortada`)
+			}
+			const rolagem = await page.evaluate(() => document.documentElement.scrollWidth)
+			if (rolagem > largura) falhas.push(`${story.id}: scrollWidth ${rolagem} > ${largura}`)
+		}
+		expect(falhas).toEqual([])
+	})
+}

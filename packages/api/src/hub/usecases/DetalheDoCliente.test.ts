@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { jornada as jornadaTable, negociacao } from '@shared/db/drizzle/schema'
+import { jornada as jornadaTable, lead as leadTable, negociacao } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -313,6 +313,29 @@ describe('hub · A04 cliente, jornada única', () => {
 			] as const) {
 				const c = await criarCliente({ nome: estado, corretorId: CORRETOR_ID })
 				await db.insert(jornadaTable).values({ id: randomUUID(), clienteId: c.id, estado })
+				expect((await lerComo(c.id, corretor)).cliente.creditoPendente).toBe(pendente)
+			}
+		})
+
+		/**
+		 * Task 18: o lead do Hub não tem jornada, e o `exigirCreditoLiberado` o segura até a liberação.
+		 * A B16 diz o mesmo, em vez de oferecer "Iniciar negociação" que a API recusaria.
+		 */
+		it('lead vivo, mesmo sem jornada, é crédito pendente; recuperado, não', async () => {
+			for (const [estado, pendente] of [
+				['NOVO', true],
+				['SEM_POSSIBILIDADE', true],
+				['RECUPERADO', false],
+			] as const) {
+				const c = await criarCliente({ nome: `Lead ${estado}`, corretorId: CORRETOR_ID, origem: 'HUB' })
+				await db.insert(leadTable).values({
+					id: randomUUID(),
+					clienteId: c.id,
+					estado,
+					...(estado === 'RECUPERADO'
+						? { motivoLiberacao: 'ok', liberadoPor: CORRETOR_ID, liberadoEm: new Date() }
+						: {}),
+				})
 				expect((await lerComo(c.id, corretor)).cliente.creditoPendente).toBe(pendente)
 			}
 		})

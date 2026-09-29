@@ -27,7 +27,7 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('são 7, e 6 sem task (em 30/09 saiu o histórico de documentos da B09, task 14; também em 30/09 saíram as abas da negociação, com as contagens da B08; em 29/09 saíram a entrega do imóvel, a nova simulação pela lista e o iniciar negociação pelo estoque, que ganharam diálogo, e, escondidas até existirem, a busca global, a das listas, os filtros das listas, a central de notificações, o "Novo lead" da B01, a "Nova ação" sem definição e a aba Histórico da C02)', () => {
+	it('são 7, e 6 sem task (em 30/09 saiu o histórico de documentos da B09, task 14; também em 30/09 saíram as abas da negociação, com as contagens da B08; em 29/09 saíram a entrega do imóvel, a nova simulação pela lista e o iniciar negociação pelo estoque, que ganharam diálogo, e, escondidas até existirem, a busca global, a das listas, os filtros das listas, a central de notificações, o "Novo lead" da B01 (que voltou em 30/09 com o cadastro de lead, task 18, sem virar pendência de novo), a "Nova ação" sem definição e a aba Histórico da C02)', () => {
 		const lista = Object.values(PENDENCIAS)
 		expect(lista).toHaveLength(7)
 		expect(lista.filter(p => p.task === null)).toHaveLength(6)

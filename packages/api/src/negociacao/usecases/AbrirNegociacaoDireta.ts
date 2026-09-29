@@ -8,6 +8,8 @@ import { InteresseRepository } from '@interesse/repositories'
 import { RegistrarInteresseDoCorretor } from '@interesse/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
 import { exigirCreditoLiberado } from '@negociacao/objects'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
@@ -59,6 +61,7 @@ export class AbrirNegociacaoDireta extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly interesses: InteresseRepository,
 		private readonly jornadas: JornadaRepository,
+		private readonly leads: LeadRepository,
 		private readonly visitas: VisitaRepository,
 		private readonly registrarInteresse: RegistrarInteresseDoCorretor,
 		private readonly iniciarNegociacao: IniciarNegociacao,
@@ -78,7 +81,7 @@ export class AbrirNegociacaoDireta extends Handler<
 			}
 
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
-			await exigirCreditoLiberado(this.jornadas, input.clienteId, tx)
+			await exigirCreditoLiberado(this.clientes, this.jornadas, this.leads, input.clienteId, tx)
 
 			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
 				i => i.unidadeId.value === input.unidadeId,
