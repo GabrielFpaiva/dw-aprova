@@ -164,6 +164,10 @@ describe('saída do correspondente × escolha em andamento · Postgres', () => {
 		await bed.reset()
 		await semearEquipeCompleta()
 		// Ativo, mas fora do rodízio: a escolha só tem o CORRESPONDENTE_ID, e a saída pode mandar para este.
+		// `usuario.id` referencia `auth.users` (FK), então a conta nasce lá primeiro, como o terceiro acima.
+		await db.execute(
+			sql`insert into auth.users (id, email) values (${OUTRO_CORRESPONDENTE}, ${`c-${OUTRO_CORRESPONDENTE}@dw.com`}) on conflict do nothing`,
+		)
 		await db.execute(
 			sql`insert into usuario (id, nome, email, papel, ativo, disponivel) values (${OUTRO_CORRESPONDENTE}, 'Outro correspondente', ${`c-${OUTRO_CORRESPONDENTE}@dw.com`}, 'CORRESPONDENTE', true, false)`,
 		)
