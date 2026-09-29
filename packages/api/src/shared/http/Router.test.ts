@@ -87,6 +87,23 @@ class Explode extends Handler<typeof NadaInput, typeof NadaOutput> {
 	}
 }
 
+/**
+ * A saída não bate com o próprio schema: bug do servidor, descoberto depois de o `handle` rodar
+ * (e, num usecase de escrita, depois do commit). Não pode virar 400 ENTRADA_INVALIDA.
+ */
+@injectable()
+class SaidaTorta extends Handler<typeof NadaInput, typeof NadaOutput> {
+	readonly name = 'saida_torta'
+	readonly auditoria = 'somente-leitura'
+	readonly inputSchema = NadaInput
+	readonly outputSchema = NadaOutput
+	override readonly publico = true
+
+	protected async handle(): Promise<this['output']> {
+		return { ok: 'sim' } as unknown as this['output']
+	}
+}
+
 let app: Hono<HonoEnv>
 let usuarioAtual: AuthenticatedUser | undefined
 let clienteAtual: string | undefined
@@ -115,6 +132,7 @@ beforeAll(() => {
 		.post('/quebra', Quebra, { erros: { UNIDADE_INDISPONIVEL: 409 } })
 		.post('/explode', Explode)
 		.post('/explode/:id', Explode)
+		.post('/saida-torta', SaidaTorta)
 		.get('/quem', QuemSouEu)
 		.post('/guardado/:id', Eco, { middlewares: [guarda] })
 		.get('/guardado/:id', Eco)
@@ -123,6 +141,7 @@ beforeAll(() => {
 	container.register(SoAdmin, { useClass: SoAdmin })
 	container.register(Quebra, { useClass: Quebra })
 	container.register(Explode, { useClass: Explode })
+	container.register(SaidaTorta, { useClass: SaidaTorta })
 	container.register(QuemSouEu, { useClass: QuemSouEu })
 	// biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
 	container.registerSingleton(RegistroDeAcessoNegado as any, MockRegistroDeAcessoNegado)
@@ -321,6 +340,16 @@ describe('createRouter · log de erro do servidor', () => {
 		await chamar('/quebra', json({}))
 
 		expect(logs).toHaveLength(0)
+	})
+
+	it('responde 500, e não 400 ENTRADA_INVALIDA, quando a saída não bate com o schema', async () => {
+		const { status, body } = await chamar('/saida-torta', json({}))
+
+		expect(status).toBe(500)
+		expect(body).toEqual({ error: 'ERRO_INESPERADO' })
+		expect(logs).toHaveLength(1)
+		expect(texto()).toContain('SAIDA_INVALIDA')
+		expect(texto()).toContain('saida_torta')
 	})
 
 	it('continua respondendo 400 ENTRADA_INVALIDA para a entrada inválida', async () => {
