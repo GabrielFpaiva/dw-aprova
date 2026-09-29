@@ -47,6 +47,8 @@ const COM_2FA = process.env.NEXT_PUBLIC_EXIGIR_2FA === 'true'
 
 export default defineConfig({
 	testDir: './e2e',
+	// as stories no celular têm config própria (`playwright.celular.config.ts`), sem o `next dev`
+	testIgnore: 'storybook/**',
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,

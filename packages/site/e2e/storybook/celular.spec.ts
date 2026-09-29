@@ -1,0 +1,130 @@
+import { expect, type Page, test } from '@playwright/test'
+
+/**
+ * Celular e telas estreitas (supertask de 29/09, frente N2; anexo B, itens 10 a 14).
+ *
+ * Roda sobre o Storybook estático (`playwright.celular.config.ts`): cada tela do percurso da
+ * reunião, em todas as stories que ela tem, a 390 px (celular) e a 768 px (tablet em pé).
+ * As stories são lidas do `index.json` do build, então uma story nova de uma dessas telas entra
+ * no teste sem mexer aqui.
+ */
+
+/** As telas do percurso da reunião (seção 1 da spec), pelo código do título da story. */
+const TELAS = ['B01', 'B04', 'B16', 'B08', 'B09', 'B07', 'B10', 'B14', 'C01', 'C02', 'C03', 'C04', 'C05']
+
+/** Diálogos do percurso, mais o B05 (reagendar), que o anexo B cita a 390×667. */
+const TELAS_COM_DIALOGO = [...TELAS, 'B05']
+
+const LARGURAS = [390, 768]
+
+interface Entrada {
+	id: string
+	title: string
+	type: string
+}
+
+async function storiesDe(page: Page, codigos: string[]): Promise<Entrada[]> {
+	const resposta = await page.request.get('/index.json')
+	const { entries } = (await resposta.json()) as { entries: Record<string, Entrada> }
+	return Object.values(entries).filter(
+		e => e.type === 'story' && codigos.some(codigo => e.title.split('/').at(-1)?.startsWith(`${codigo} `)),
+	)
+}
+
+async function abrir(page: Page, id: string) {
+	await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`, { waitUntil: 'networkidle' })
+	await page.evaluate(() => document.fonts.ready)
+	await expect(page.locator('#storybook-root > *').first()).toBeAttached()
+}
+
+for (const codigo of TELAS) {
+	for (const largura of LARGURAS) {
+		test(`${codigo} a ${largura} px não rola de lado e nenhuma coluna some`, async ({ page }) => {
+			await page.setViewportSize({ width: largura, height: 800 })
+			const stories = await storiesDe(page, [codigo])
+			expect(stories.length, `nenhuma story com o código ${codigo}`).toBeGreaterThan(0)
+
+			const falhas: string[] = []
+			for (const story of stories) {
+				await abrir(page, story.id)
+				const medida = await page.evaluate(() => ({
+					rolagem: document.documentElement.scrollWidth,
+					janela: window.innerWidth,
+					// a coluna principal de um detalhe ia a 0 px (item 10)
+					colunasEstreitas: [...document.querySelectorAll('.dwhub-coluna')].filter(
+						coluna => coluna.getBoundingClientRect().width < 200,
+					).length,
+				}))
+				if (medida.rolagem > medida.janela)
+					falhas.push(`${story.id}: scrollWidth ${medida.rolagem} > ${medida.janela}`)
+				if (medida.colunasEstreitas > 0)
+					falhas.push(`${story.id}: ${medida.colunasEstreitas} coluna(s) com menos de 200 px`)
+			}
+			expect(falhas).toEqual([])
+		})
+	}
+}
+
+/** Telas em que o teste exige ao menos um diálogo: o B05 reagendando e os diálogos da B08. */
+const DIALOGO_OBRIGATORIO = new Set(['B05', 'B08'])
+
+for (const codigo of TELAS_COM_DIALOGO) {
+	test(`${codigo}: o diálogo a 390×667 mostra o rodapé com os botões`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 667 })
+		const falhas: string[] = []
+		let dialogos = 0
+		for (const story of await storiesDe(page, [codigo])) {
+			await abrir(page, story.id)
+			const rodape = page.locator('[role="dialog"] .dwhub-dialogo-rodape')
+			if ((await rodape.count()) === 0) continue
+			dialogos++
+			const caixa = await rodape.boundingBox()
+			if (!caixa || caixa.y < 0 || caixa.y + caixa.height > 667)
+				falhas.push(`${story.id}: rodapé fora da janela (${JSON.stringify(caixa)})`)
+			for (const botao of await rodape.locator('button').all()) {
+				const b = await botao.boundingBox()
+				if (!b || b.x < 0 || b.x + b.width > 390) falhas.push(`${story.id}: botão do rodapé cortado`)
+			}
+		}
+		if (DIALOGO_OBRIGATORIO.has(codigo)) expect(dialogos).toBeGreaterThan(0)
+		expect(falhas).toEqual([])
+	})
+}
+
+test('a 390 px a navbar abre em gaveta com o menu, o sino, a ação e o Sair', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [b01] = await storiesDe(page, ['B01'])
+	await abrir(page, (b01 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeHidden()
+	await expect(navbar.getByRole('button', { name: 'Notificações' })).toBeHidden()
+
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await expect(navbar.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')
+	for (const alvo of [
+		navbar.getByRole('link', { name: 'Leads' }),
+		navbar.getByRole('button', { name: 'Notificações' }),
+		navbar.getByRole('button', { name: 'Novo lead' }),
+	]) {
+		await expect(alvo).toBeInViewport()
+	}
+
+	await navbar.getByRole('button', { name: 'Perfil' }).click()
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeInViewport()
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+	await page.keyboard.press('Escape')
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+})
+
+test('acima de 900 px a navbar é a do pen, sem o botão da gaveta', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	const [b01] = await storiesDe(page, ['B01'])
+	await abrir(page, (b01 as Entrada).id)
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeHidden()
+	await expect(navbar.getByRole('link', { name: 'Leads' })).toBeVisible()
+	await expect(navbar).toHaveCSS('height', '68px')
+})
