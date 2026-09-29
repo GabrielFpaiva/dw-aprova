@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { ImoveisDoCorretor } from './Imoveis'
+import { ImoveisDoCorretor, ImoveisSemEmpreendimento } from './Imoveis'
 
 const meta: Meta<typeof ImoveisDoCorretor> = {
 	title: 'Hub/Corretor/B10 Imóveis',
@@ -68,4 +68,9 @@ export const Padrao: StoryObj<typeof ImoveisDoCorretor> = {
 			},
 		],
 	},
+}
+
+/** Estoque sem empreendimento: a tela diz isso em vez de ficar no esqueleto. */
+export const SemEmpreendimento: StoryObj<typeof ImoveisDoCorretor> = {
+	render: () => <ImoveisSemEmpreendimento iniciais="MS" />,
 }

@@ -8,7 +8,7 @@ import { destinoDepoisDoInteresse, mensagemDeAbrirNegociacao } from '@/lib/hub/n
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
-import { ImoveisDoCorretor } from '../Imoveis'
+import { ImoveisDoCorretor, ImoveisSemEmpreendimento } from '../Imoveis'
 import { NAVBAR_DO_CORRETOR } from './navbar'
 
 /** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
@@ -91,6 +91,9 @@ export function ImoveisConectada({
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Building2 },
 	}
+	// Sem empreendimento, não há unidades a ler: a leitura delas nunca sai do carregando (item 25).
+	if (estoque.estado === 'pronta' && estoque.dados.empreendimentos.length === 0)
+		return <ImoveisSemEmpreendimento iniciais={iniciais} />
 	if (estoque.estado !== 'pronta' || unidades.estado !== 'pronta')
 		return (
 			<EstadoDaTela
