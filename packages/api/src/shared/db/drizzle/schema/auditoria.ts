@@ -42,6 +42,8 @@ export const eventoAuditoria = pgTable(
 	table => [
 		index('evento_auditoria_cliente_idx').on(table.clienteId, table.em),
 		index('evento_auditoria_em_idx').on(table.em),
+		/** A trilha de uma entidade (C02, C06, rotina de parados, task 19): sem ele, cada leitura varre a tabela. */
+		index('evento_auditoria_entidade_idx').on(table.entidade, table.entidadeId, table.em),
 		/**
 		 * Um sinal por parada: as rotinas periódicas auditam `sinalizar_*` com `dados.desde` (o último
 		 * movimento), e rodar duas vezes no mesmo dia não pode avisar duas vezes. A consulta da rotina

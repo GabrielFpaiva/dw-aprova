@@ -62,8 +62,8 @@ const VAGAS_POR_TIPO = (() => {
  * a contar do zero. Um vaivém (inconforme, reenviado, inconforme de novo) conta da volta. Sem
  * trilha na etapa, é null e quem chama põe a reserva.
  *
- * A trilha é lida uma vez só, evento a evento, e as duas coisas saem dela: `evento_auditoria` não
- * tem índice por entidade, e cada leitura a mais varre a tabela (review da #131).
+ * A trilha é lida uma vez só, evento a evento, e as duas coisas saem dela: uma ida ao banco em vez
+ * de duas (review da #131). A leitura vai pelo `evento_auditoria_entidade_idx` (task 32).
  */
 export async function etapasDoProcesso(
 	id: string,

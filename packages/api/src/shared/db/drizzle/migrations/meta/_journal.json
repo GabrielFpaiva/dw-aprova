@@ -309,6 +309,13 @@
       "when": 1790637880743,
       "tag": "0043_simulacao_sem_proponentes",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1790709671328,
+      "tag": "0044_indice_da_trilha_por_entidade",
+      "breakpoints": true
     }
   ]
 }
