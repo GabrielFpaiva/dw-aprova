@@ -56,7 +56,7 @@ export interface ProcessoProps {
 		titulo: string
 		iniciais: string
 		situacao: { rotulo: string; tom: TomSelo }
-		/** Unidade, corretora e o aviso de que o contato com o cliente é sempre por ela. */
+		/** Unidade e quem cuida do cliente: o contato com ele é sempre pelo corretor. */
 		dados: string
 	}
 	acoes: AcaoDoProcesso[]

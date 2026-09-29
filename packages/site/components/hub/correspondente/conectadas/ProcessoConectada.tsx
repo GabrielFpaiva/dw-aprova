@@ -22,7 +22,12 @@ import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
-import { type ProcessoLido, resumoDaSimulacao, useProcessoDoCorrespondente } from './processo'
+import {
+	dadosDoProcesso,
+	type ProcessoLido,
+	resumoDaSimulacao,
+	useProcessoDoCorrespondente,
+} from './processo'
 
 const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
@@ -174,7 +179,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						rotulo: `${etapa.rotulo} há ${plural(dias(l.processo.naEtapaDesdeEm, agora), 'dia', 'dias')}`,
 						tom: etapa.tom,
 					},
-					dados: `${l.processo.unidade}  ·  corretora ${l.processo.corretor}  ·  contato com o cliente é sempre por ela`,
+					dados: dadosDoProcesso(l.processo),
 				}}
 				acoes={l.acoes}
 				contagem={l.contagem}

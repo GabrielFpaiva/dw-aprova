@@ -70,3 +70,11 @@ export function useProcessoDoCorrespondente(id: string) {
 export function resumoDaSimulacao(s: ProcessoLido['simulacoes'][number]): string {
 	return `Parcela ${dinheiro(s.parcelaEstimada)} · prazo ${s.prazoMeses} meses`
 }
+
+/**
+ * A linha de dados do cabeçalho da C02: a unidade e quem cuida do cliente, porque o contato com ele
+ * é sempre pelo corretor. Sem artigo nem pronome, para não fixar o gênero de quem atende.
+ */
+export function dadosDoProcesso(p: Pick<ProcessoLido['processo'], 'unidade' | 'corretor'>): string {
+	return `${p.unidade}  ·  quem cuida do cliente é ${p.corretor}`
+}

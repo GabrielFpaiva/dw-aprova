@@ -13,7 +13,7 @@ export const Padrao: StoryObj<typeof RegistrarRetorno> = {
 	args: {
 		iniciais: 'RC',
 		subtitulo: 'Ana Paula Santos · processo 2026-0841 · em análise desde 23/08',
-		corretora: 'Marina Souza',
+		corretor: 'Marina Souza',
 		protocolo: '2026-0841',
 		tipo: 'INCONFORMIDADE',
 		data: '03/09/2026',
