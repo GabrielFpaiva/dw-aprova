@@ -194,8 +194,10 @@ describe('hub · filtros na URL', () => {
 	 * mudar.
 	 */
 	describe('criarTrocaDeFiltros', () => {
+		const nova = criarTrocaDeFiltros
+
 		it('com a busca ainda a caminho, o filtro novo a mantém', () => {
-			const trocar = criarTrocaDeFiltros()
+			const trocar = nova()
 			const antes = consulta('aba=A')
 			expect(trocar('/r', antes, { busca: 'Ana' })).toBe('/r?aba=A&busca=Ana')
 			// o router ainda não mudou a URL
@@ -203,19 +205,42 @@ describe('hub · filtros na URL', () => {
 		})
 
 		it('quando a URL chega, é dela que a próxima troca parte', () => {
-			const trocar = criarTrocaDeFiltros()
+			const trocar = nova()
 			trocar('/r', consulta('aba=A'), { busca: 'Ana' })
+			trocar.observar(consulta('aba=A&busca=Ana'))
 			expect(trocar('/r', consulta('aba=A&busca=Ana'), { aba: null })).toBe('/r?busca=Ana')
 		})
 
 		it('a URL mudada por outro (a navbar, o Voltar) descarta o que ia a caminho', () => {
-			const trocar = criarTrocaDeFiltros()
+			const trocar = nova()
 			trocar('/r', consulta('aba=A'), { busca: 'Ana' })
+			trocar.observar(consulta(''))
 			expect(trocar('/r', consulta(''), { etapa: 'Y' })).toBe('/r?etapa=Y')
 		})
 
+		/**
+		 * Revisar-pr da #165: a escrita chegou e a navbar levou a URL de volta ao que era antes dela. Só
+		 * comparar com a URL de partida tomava isso por "ainda a caminho", e a busca voltava.
+		 */
+		it('a escrita que chegou e foi desfeita pela navbar não volta na próxima troca', () => {
+			const trocar = nova()
+			trocar('/r', consulta(''), { busca: 'Ana' })
+			trocar.observar(consulta('busca=Ana'))
+			trocar.observar(consulta(''))
+			expect(trocar('/r', consulta(''), { aba: 'EM_NEGOCIACAO' })).toBe('/r?aba=EM_NEGOCIACAO')
+		})
+
+		/** Revisar-pr da #165: com duas escritas em voo, a chegada da primeira não perde a segunda. */
+		it('a chegada da primeira de duas escritas mantém a segunda', () => {
+			const trocar = nova()
+			trocar('/r', consulta(''), { busca: 'Ana' })
+			trocar('/r', consulta(''), { aba: 'X' })
+			trocar.observar(consulta('busca=Ana'))
+			expect(trocar('/r', consulta('busca=Ana'), { etapa: 'Y' })).toBe('/r?busca=Ana&aba=X&etapa=Y')
+		})
+
 		it('troca que não muda nada não navega', () => {
-			expect(criarTrocaDeFiltros()('/r', consulta('aba=A'), { aba: 'A' })).toBeNull()
+			expect(nova()('/r', consulta('aba=A'), { aba: 'A' })).toBeNull()
 		})
 	})
 })
