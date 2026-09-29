@@ -1,4 +1,5 @@
 import { db } from '@shared/db/drizzle'
+import { SITUACOES_VIVAS_NO_INDICE } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import type {
 	ContagemDaNegociacaoLida,
@@ -78,6 +79,19 @@ export async function interessesDoCliente(
 	}))
 }
 
+/**
+ * Quantos documentos a aba Documentos (a B09) mostra do cliente: os vivos. O devolvido não conta (o
+ * reenvio é outra linha, com `tentativa` + 1), nem o upload abandonado. A mesma condição da vaga do
+ * tipo (`SITUACOES_VIVAS`), pela lista que o índice único parcial usa.
+ */
+export const documentosVivosDoCliente = (clienteId: SQL | string) =>
+	sql`(select count(*) from documento
+		where cliente_id = ${clienteId}
+			and situacao in (${sql.join(
+				SITUACOES_VIVAS_NO_INDICE.map(situacao => sql`${situacao}`),
+				sql`, `,
+			)}))::int`
+
 /** As visitas do recorte (alias `v`): o mesmo filtro da lista e da contagem da aba Visitas. */
 function ondeDasVisitas(recorte: RecorteDaAba): SQL {
 	return 'clienteId' in recorte
@@ -87,15 +101,14 @@ function ondeDasVisitas(recorte: RecorteDaAba): SQL {
 
 /**
  * Os números das abas da B08 que o pen conta (P8i5D: "Documentos  7", "Visitas  2"; o Histórico vai
- * sem número), cada um com o filtro da lista da aba: os documentos do cliente (a aba Documentos é a
- * B09 embutida) e as visitas do interesse de origem.
+ * sem número), cada um com o filtro da lista da aba: os documentos vivos do cliente (a aba Documentos
+ * é a B09 embutida) e as visitas do interesse de origem.
  */
 export async function contagemDaNegociacao(negociacaoId: string): Promise<ContagemDaNegociacaoLida> {
 	const [contagem] = (
 		await db.execute<ContagemDaNegociacaoLida>(sql`
 			select
-				(select count(*) from documento
-					where cliente_id = (select cliente_id from negociacao where id = ${negociacaoId}))::int as documentos,
+				${documentosVivosDoCliente(sql`(select cliente_id from negociacao where id = ${negociacaoId})`)} as documentos,
 				(select count(*) from visita v where ${ondeDasVisitas({ negociacaoId })})::int as visitas
 		`)
 	).rows

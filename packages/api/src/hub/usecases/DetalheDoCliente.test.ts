@@ -10,6 +10,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarDocumento,
 	criarEmpreendimento,
 	criarEvento,
 	criarInteresse,
@@ -241,6 +242,20 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 		expect(tela.contagem).toMatchObject({ interesses: 1, visitas: 1, documentos: 0 })
 		expect(tela.contagem.historico).toBe(3)
+	})
+
+	it('a contagem de documentos é a dos vivos: o devolvido e o abandonado não aparecem na aba', async () => {
+		const ana = await criarCliente({ nome: 'Ana Paula Santos', corretorId: CORRETOR_ID })
+		await criarDocumento({ clienteId: ana.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
+		await criarDocumento({ clienteId: ana.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'DEVOLVIDO' })
+		await criarDocumento({
+			clienteId: ana.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'AGUARDANDO_REVISAO',
+		})
+		await criarDocumento({ clienteId: ana.id, tipo: 'EXTRATO_BANCARIO', situacao: 'ABANDONADO' })
+
+		expect((await ler(ana.id)).contagem.documentos).toBe(2)
 	})
 
 	it('cliente que não existe é 404 com nome, não tela vazia', async () => {

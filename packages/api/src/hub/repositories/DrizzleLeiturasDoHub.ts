@@ -308,7 +308,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			await db.execute<DetalheDoClienteLido['contagem']>(sql`
 				select
 					(select count(*) from interesse where cliente_id = ${id})::int as interesses,
-					(select count(*) from documento where cliente_id = ${id})::int as documentos,
+					${dasAbas.documentosVivosDoCliente(id)} as documentos,
 					(select count(*) from visita where cliente_id = ${id})::int as visitas,
 					(select count(*) from evento_auditoria ev where ev.cliente_id = ${id} ${corretorId ? dasAbas.historicoVisivelAoCorretor('ev') : sql``})::int as historico
 			`)
