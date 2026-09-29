@@ -111,7 +111,9 @@
 
 /* o bloco de ações precisa poder apertar para que a busca dentro dele aperte */
 .dwhub-navbar > .dwhub-navbar-acoes,
-.dwhub-navbar-acoes > .dwhub-busca {
+.dwhub-navbar-acoes > .dwhub-busca,
+.dwhub-navbar-acoes > .dwhub-busca-global,
+.dwhub-busca-global > .dwhub-busca {
 	flex-shrink: 1;
 	min-width: 0;
 }
@@ -194,6 +196,175 @@
 
 .dwhub-busca input::placeholder {
 	color: var(--text-muted);
+}
+
+/*
+ * G01 · Busca global (a instância g7l2Vp da C · Busca, 280 px, no b001Qn). O pen desenha os
+ * resultados como página (ysrnR); aqui eles abrem numa lista sob o campo, com os grupos e as linhas
+ * daquela página: cabeçalho do grupo, ícone de 36 px, nome, detalhe e selo.
+ */
+.dwhub-busca-global {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.dwhub-busca-global > .dwhub-busca {
+	width: 280px;
+}
+
+.dwhub-busca-global-limpar {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	background: var(--bg);
+	border: 0;
+	border-radius: 50%;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+.dwhub-busca-global-painel {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-2);
+	width: 480px;
+	max-width: calc(100vw - 48px);
+	max-height: min(560px, calc(100vh - 140px));
+	overflow-y: auto;
+	padding: var(--espaco-2);
+	background: var(--surface);
+	outline: 1px solid var(--border-soft);
+	outline-offset: -1px;
+	border-radius: var(--radius-card);
+	box-shadow: 0 6px 24px -4px #12284c26;
+}
+
+.dwhub-busca-global-painel[hidden],
+.dwhub-busca-global-painel [hidden] {
+	display: none;
+}
+
+.dwhub-busca-global-aviso {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-1);
+	align-items: flex-start;
+	padding: var(--espaco-8);
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-busca-global-aviso[data-tom="erro"] {
+	color: var(--danger);
+}
+
+.dwhub-busca-global-dica {
+	color: var(--text-muted);
+}
+
+.dwhub-busca-global-grupo {
+	display: flex;
+	flex-direction: column;
+}
+
+.dwhub-busca-global-grupo + .dwhub-busca-global-grupo {
+	padding-top: var(--espaco-2);
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-busca-global-cabecalho {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: baseline;
+	justify-content: space-between;
+	padding: var(--espaco-5) var(--espaco-8);
+}
+
+.dwhub-busca-global-titulo {
+	color: var(--text-primary);
+	font-size: var(--texto-4);
+	font-weight: 700;
+}
+
+.dwhub-busca-global-contagem {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-busca-global-opcao {
+	display: flex;
+	gap: var(--espaco-6);
+	align-items: center;
+	padding: var(--espaco-5) var(--espaco-8);
+	border-radius: var(--radius-ctrl);
+	cursor: pointer;
+}
+
+.dwhub-busca-global-opcao[aria-selected="true"] {
+	background: var(--bg);
+	outline: 2px solid var(--navy);
+	outline-offset: -2px;
+}
+
+.dwhub-busca-global-icone {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	background: var(--info-soft);
+	border-radius: 12px;
+	color: var(--info);
+}
+
+.dwhub-busca-global-opcao[data-tipo="negociacao"] .dwhub-busca-global-icone {
+	background: var(--warn-soft);
+	color: var(--warn-dark);
+}
+
+.dwhub-busca-global-opcao[data-tipo="processo"] .dwhub-busca-global-icone {
+	background: var(--green-soft);
+	color: var(--green-dark);
+}
+
+.dwhub-busca-global-texto {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.dwhub-busca-global-nome,
+.dwhub-busca-global-detalhe {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dwhub-busca-global-nome {
+	color: var(--text-primary);
+	font-size: var(--texto-4);
+	font-weight: 700;
+}
+
+.dwhub-busca-global-detalhe {
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
+.dwhub-busca-global-opcao > .dwhub-selo {
+	flex-shrink: 0;
 }
 
 /* Notificações (frame solto da navbar) */
@@ -3882,6 +4053,24 @@ html:has(.dwhub-fundo-escurecido) {
 		flex-basis: 100%;
 		flex-wrap: wrap;
 		padding-bottom: var(--espaco-2);
+	}
+
+	/* Na gaveta, a busca global ocupa a linha inteira e a lista desce no fluxo, sob o campo. */
+	.dwhub-navbar-acoes > .dwhub-busca-global {
+		flex-basis: 100%;
+	}
+
+	.dwhub-busca-global > .dwhub-busca {
+		width: 100%;
+	}
+
+	.dwhub-busca-global-painel {
+		position: static;
+		width: auto;
+		max-width: none;
+		max-height: 60vh;
+		margin-top: var(--espaco-2);
+		box-shadow: none;
 	}
 
 	/* Colunas de um detalhe empilham (item 10): a principal primeiro, a lateral embaixo. */

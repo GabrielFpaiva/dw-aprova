@@ -41,6 +41,7 @@ describe('rotas de leitura do Hub', () => {
 			`/hub/correspondente/processos/${randomUUID()}`,
 			`/hub/correspondente/documentos/${randomUUID()}`,
 			'/hub/correspondente/disponibilidade',
+			'/hub/busca?q=ana',
 		]
 
 		for (const caminho of rotas) {
