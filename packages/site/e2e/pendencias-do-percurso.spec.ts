@@ -35,13 +35,18 @@ async function entrar(page: Page, perfil: { id: string; nome: string; papel: str
 	await page.route('**/equipe/me', route => json(route, perfil))
 }
 
+/**
+ * A primeira visita a uma rota a compila no `next dev`, e com a máquina ocupada isso passa dos 5 s
+ * padrão do `expect`: a troca de tela espera mais.
+ */
+const COMPILACAO = 30_000
+
 async function fazerLogin(page: Page) {
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('pessoa@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
-	// o primeiro acesso compila a rota no `next dev`: mais folga que os 5 s padrão
-	await expect(page).toHaveURL(/\/dwhub$/, { timeout: 30_000 })
+	await expect(page).toHaveURL(/\/dwhub$/, { timeout: COMPILACAO })
 }
 
 /** Marca o documento: se a navegação recarregar a página, a marca some. */
@@ -159,7 +164,7 @@ test.describe('C01 · Nova simulação pela lista', () => {
 		await processo.selectOption('p-carlos')
 		await marcarDocumento(page)
 		await abrir.click()
-		await expect(page).toHaveURL(/\/dwhub\/financiamentos\/p-carlos\/simulacao$/)
+		await expect(page).toHaveURL(/\/dwhub\/financiamentos\/p-carlos\/simulacao$/, { timeout: COMPILACAO })
 		expect(await documentoMarcado(page)).toBe(true)
 	})
 
@@ -246,7 +251,7 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 		)
 
 		await page.getByRole('navigation', { name: 'Hub' }).getByRole('link', { name: 'Imóveis' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
+		await expect(page).toHaveURL(/\/dwhub\/imoveis$/, { timeout: COMPILACAO })
 		await expect(page.getByText('T2 · 411')).toBeVisible()
 
 		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
@@ -261,7 +266,7 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 		await marcarDocumento(page)
 		await dialogo.getByRole('button', { name: 'Continuar' }).click()
 
-		await expect(page).toHaveURL(/\/dwhub\/negociacoes\/nova\?cliente=c-thiago$/)
+		await expect(page).toHaveURL(/\/dwhub\/negociacoes\/nova\?cliente=c-thiago$/, { timeout: COMPILACAO })
 		await expect(page.getByText('Reserva do Vale · T2 · 411')).toBeVisible()
 		expect(await documentoMarcado(page)).toBe(true)
 	})
