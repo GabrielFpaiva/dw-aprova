@@ -51,12 +51,6 @@ export const PENDENCIAS = {
 		falta: 'O histórico de envios e revisões dos documentos do cliente.',
 		task: null,
 	},
-	'historico-do-processo': {
-		titulo: 'Histórico do processo',
-		telas: ['C02'],
-		falta: 'A aba "Histórico" do processo de financiamento.',
-		task: null,
-	},
 	'redistribuir-carteira-pela-linha': {
 		titulo: 'Redistribuir carteira',
 		telas: ['D03'],
