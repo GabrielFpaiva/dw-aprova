@@ -551,10 +551,12 @@ export interface PendenciaDoCorretorLida {
 	texto: string
 }
 
-export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
+/**
+ * A06 com o que o correspondente registrou: o Dono lê assim (D06 e as abas Negociação e Financiamento
+ * da D05), só leitura. A B08 é esta mesma leitura recortada na carteira, mais o telefone.
+ */
+export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido {
 	etapa: EtapaDaNegociacaoLida
-	/** Completo, para o WhatsApp. */
-	telefone: string | null
 	financiamento: FinanciamentoDaNegociacaoLido | null
 	pendencia: PendenciaDoCorretorLida | null
 	/**
@@ -562,6 +564,11 @@ export interface NegociacaoDoCorretorLida extends DetalheDaNegociacaoLido {
 	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
 	 */
 	documentacaoQueFalta: string[]
+}
+
+export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
+	/** Completo, para o WhatsApp. */
+	telefone: string | null
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
@@ -829,8 +836,8 @@ export abstract class LeiturasDoHub {
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
-	/** null quando a negociação não existe. */
-	abstract detalheDaNegociacao(id: string): Promise<DetalheDaNegociacaoLido | null>
+	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Dono. */
+	abstract detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null>
 	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
 	abstract filaDeProcessos(
 		agora: Date,

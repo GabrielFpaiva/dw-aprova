@@ -1,0 +1,139 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { INSTANCE_REGISTRY } from '@hub/registry'
+import { Papel } from '@shared/auth/Papel'
+import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID,
+	CORRETOR_ID,
+	criarCliente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarNegociacao,
+	criarProcesso,
+	criarRetorno,
+	criarSimulacao,
+	criarUnidade,
+	OUTRO_CORRETOR,
+	semearEquipeCompleta,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { DetalheDaNegociacao } from './DetalheDaNegociacao'
+
+/** Hub sem admin: o Dono vê, não opera (decisão 11). */
+const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+const correspondente = {
+	usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
+}
+
+/**
+ * A06 (D06) e as abas Negociação e Financiamento do cliente na visão do Dono (D05): a mesma leitura
+ * do corretor na B08, de qualquer carteira, sem o telefone e sem nada que opere.
+ */
+describe('hub · A06 negociação na visão do Dono', () => {
+	let bed: TestBed
+	let empreendimentoId: string
+	let proximo = 0
+	const ler = (id: string, ctx: typeof dono | typeof corretor | typeof correspondente = dono) =>
+		bed.resolve<DetalheDaNegociacao>(DetalheDaNegociacao).execute({ id }, ctx)
+
+	/** De outro corretor de propósito: o Dono lê qualquer carteira. */
+	const negociacao = async (corretorId = OUTRO_CORRETOR) => {
+		const cliente = await criarCliente({ corretorId, nome: 'Ana Paula Santos', telefone: '83999994821' })
+		const n = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: (await criarUnidade(empreendimentoId, { bloco: 'T2', numero: String(700 + proximo++) })).id,
+			corretorId,
+			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+		return { cliente, negociacao: n }
+	}
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		empreendimentoId = (await criarEmpreendimento({ nome: 'Reserva do Vale' })).id
+		proximo = 0
+	})
+	afterAll(() => bed.destroy())
+
+	it('só o Dono lê', async () => {
+		const { negociacao: n } = await negociacao(CORRETOR_ID)
+		for (const ctx of [corretor, correspondente])
+			expect((await erroDe(ler(n.id, ctx))).code).toBe('NAO_AUTORIZADO')
+	})
+
+	it('negociação que não existe responde não encontrada', async () => {
+		expect((await erroDe(ler(randomUUID()))).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
+	})
+
+	it('traz a etapa crua e o bloco do financiamento, com a simulação vigente', async () => {
+		const { negociacao: n } = await negociacao()
+		const processo = await criarProcesso({
+			negociacaoId: n.id,
+			etapa: 'SIMULACAO',
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		const simulacao = await criarSimulacao({ processoId: processo.id, registradaPor: CORRESPONDENTE_ID })
+
+		const lida = await ler(n.id)
+
+		expect(lida.etapa).toBe('FINANCIAMENTO_EM_ANDAMENTO')
+		expect(lida.financiamento).toMatchObject({
+			processoId: processo.id,
+			etapa: 'SIMULACAO',
+			simulacao: { id: simulacao.id },
+		})
+		expect(lida.financiamento?.correspondente).not.toBeNull()
+	})
+
+	it('sem processo, o financiamento é null e diz o que falta para a documentação', async () => {
+		const { negociacao: n } = await negociacao()
+
+		const lida = await ler(n.id)
+
+		expect(lida.financiamento).toBeNull()
+		expect(lida.documentacaoQueFalta).toEqual(['RENDA', 'RG_CPF', 'COMPROVANTE_RESIDENCIA'])
+	})
+
+	it('traz a inconformidade e a pendência com o corretor, para o Dono acompanhar', async () => {
+		const { cliente, negociacao: n } = await negociacao()
+		const processo = await criarProcesso({
+			negociacaoId: n.id,
+			etapa: 'INCONFORME',
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		await criarRetorno({
+			processoId: processo.id,
+			registradoPor: CORRESPONDENTE_ID,
+			descricao: 'certidão vencida',
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: n.id,
+			tipo: 'COMPROVANTE_RESIDENCIA',
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'Comprovante ilegível.',
+		})
+
+		const lida = await ler(n.id)
+
+		expect(lida.financiamento?.inconformidade?.texto).toBe('certidão vencida')
+		expect(lida.pendencia?.texto).toBe('Comprovante ilegível.')
+	})
+
+	/** O telefone completo é da carteira do corretor, para o WhatsApp; o Dono não opera. */
+	it('não traz o telefone do cliente', async () => {
+		const { negociacao: n } = await negociacao()
+
+		expect(await ler(n.id)).not.toHaveProperty('telefone')
+	})
+})
