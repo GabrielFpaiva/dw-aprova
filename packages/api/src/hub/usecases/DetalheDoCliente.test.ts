@@ -268,4 +268,14 @@ describe('hub · A04 cliente, jornada única', () => {
 			expect(await erroDe(lerComo(c.id, corretor))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
 		})
 	})
+
+	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
+	it('o corretor da carteira recebe o telefone completo para contato; o Dono, não', async () => {
+		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
+		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
+		expect(doCorretor.cliente.telefoneParaContato).toBe('83991234821')
+		expect(doCorretor.cliente.telefone).not.toBe('83991234821')
+
+		expect((await ler(ana.id)).cliente.telefoneParaContato).toBeNull()
+	})
 })

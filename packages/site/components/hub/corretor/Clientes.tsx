@@ -111,7 +111,8 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 						{ rotulo: 'UNIDADE', largura: 220 },
 						{ rotulo: 'CORRESPONDENTE', largura: 160 },
 						{ rotulo: 'ATUALIZADO', largura: 110, alinhar: 'right' },
-						{ rotulo: 'ETAPA', largura: 190 },
+						// 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
+						{ rotulo: 'ETAPA', largura: 220 },
 						{ rotulo: 'CONTATO', largura: 110 },
 					]}
 					linhas={props.clientes.map(cliente => ({

@@ -496,6 +496,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				nome: base.nome,
 				cpf: mascararCpf(base.cpf),
 				telefone: mascararTelefone(base.telefone),
+				telefoneCompleto: base.telefone,
 				desdeEm: new Date(base.created_at),
 				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
 			},

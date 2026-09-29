@@ -24,6 +24,19 @@ export function rotuloDaRenda(renda: RendaDeclarada): string {
 }
 
 /**
+ * A máscara do valor mensal enquanto se digita: só dígitos, preenchendo pelos centavos, como em app
+ * de banco ("250050" → "R$ 2.500,50"). Reformata o que já estava mascarado, então apagar um
+ * caractere tira um dígito. Sem dígito, ou só zeros, fica vazio: o valor é opcional.
+ */
+export function mascararDinheiro(texto: string): string {
+	const digitos = texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12)
+	if (!digitos) return ''
+	const centavos = digitos.padStart(3, '0')
+	const reais = centavos.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+	return `R$ ${reais},${centavos.slice(-2)}`
+}
+
+/**
  * O corpo de `PUT /clientes/:id/renda`. O valor é opcional (o tipo sozinho decide a checklist); quando
  * vem, os reais digitados viram centavos inteiros, que é o que a API guarda.
  */

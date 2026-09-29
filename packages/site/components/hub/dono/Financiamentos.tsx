@@ -125,8 +125,9 @@ export function Financiamentos(props: FinanciamentosProps) {
 						{ rotulo: 'UNIDADE', largura: 210 },
 						{ rotulo: 'CORRESPONDENTE', largura: 150 },
 						{ rotulo: 'PROTOCOLO', largura: 130 },
-						{ rotulo: 'PARADO HÁ', largura: 100, alinhar: 'right' },
-						{ rotulo: 'ETAPA BANCÁRIA', largura: 180 },
+						// 120: o título numa linha só. 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
+						{ rotulo: 'PARADO HÁ', largura: 120, alinhar: 'right' },
+						{ rotulo: 'ETAPA BANCÁRIA', largura: 220 },
 					]}
 					linhas={props.processos.map(p => ({
 						id: p.id,

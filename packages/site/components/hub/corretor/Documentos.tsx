@@ -126,18 +126,13 @@ const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsA
 
 /** B09 · Corretor — documentos do cliente (UpAcZ). */
 export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
-	// Na aba do cliente, a moldura e o cabeçalho saem, mas o WhatsApp fica: é por ele que chegam os
-	// arquivos (review do Codex na #109).
+	// Na aba do cliente, a moldura e o cabeçalho saem. O WhatsApp também: ele mora no cabeçalho do
+	// cliente (B16), à mão em todas as abas.
 	if (props.embutido)
 		return (
 			<>
 				<div className="dwhub-barra-da-aba">
 					<span>{props.somenteLeitura ? SUBTITULO_DO_DONO : SUBTITULO}</span>
-					{props.somenteLeitura ? null : (
-						<div className="dwhub-barra-da-aba-acoes">
-							<BotaoWhatsApp telefone={props.telefone} />
-						</div>
-					)}
 				</div>
 				<CorpoDosDocumentos {...props} />
 			</>
