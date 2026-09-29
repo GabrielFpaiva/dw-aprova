@@ -253,4 +253,72 @@ test.describe('C02 · Registrar envio ao banco', () => {
 		).toBeVisible()
 		expect(api.posts).toHaveLength(1)
 	})
+	test('protocolo de 200 caracteres colado com espaços nas pontas vai inteiro', async ({ page }) => {
+		// review da #129: o `maxLength` nativo cortava antes do trim
+		const api = await entrarNaC02(page)
+		const longo = `${'7'.repeat(199)}8`
+		await page.getByRole('button', { name: 'Registrar envio externo' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
+		await dialogo.getByLabel('Protocolo').fill(`   ${longo}  `)
+		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+
+		await expect(dialogo).toBeHidden()
+		expect(api.posts[0]?.protocolo).toBe(longo)
+	})
+
+	test('mexer num campo não apaga o erro do outro', async ({ page }) => {
+		// review da #129: toda edição limpava o erro, mesmo o do outro campo
+		const api = await entrarNaC02(page)
+		await page.getByRole('button', { name: 'Registrar envio externo' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
+		await dialogo.getByLabel('Data do envio').fill('01/01/2099')
+		await dialogo.getByLabel('Protocolo').fill('2026-0841')
+		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+		const erroDaData = dialogo.getByText('A data do envio não pode ser depois de hoje.')
+		await expect(erroDaData).toBeVisible()
+
+		await dialogo.getByLabel('Protocolo').fill('2026-0842')
+		await expect(erroDaData).toBeVisible()
+		await dialogo.getByLabel('Data do envio').fill('25/09/2026')
+		await expect(erroDaData).toHaveCount(0)
+		expect(api.posts).toHaveLength(0)
+	})
+
+	test('enquanto salva, os campos não aceitam edição', async ({ page }) => {
+		// review da #129: o erro da API aparecia ao lado de um valor que não foi o enviado
+		const api = await entrarNaC02(page)
+		api.atrasoMs = 800
+		api.recusarCom = 'PROTOCOLO_JA_USADO'
+		await page.getByRole('button', { name: 'Registrar envio externo' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
+		await dialogo.getByLabel('Protocolo').fill('2026-0841')
+		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+
+		await expect(dialogo.getByLabel('Protocolo')).not.toBeEditable()
+		await expect(dialogo.getByLabel('Data do envio')).not.toBeEditable()
+		await expect(dialogo.getByText(/Esse protocolo já está registrado/)).toBeVisible()
+		await expect(dialogo.getByLabel('Protocolo')).toBeEditable()
+		await expect(dialogo.getByLabel('Protocolo')).toHaveValue('2026-0841')
+	})
+
+	for (const [codigo, mensagem] of [
+		['NEGOCIACAO_ENCERRADA', 'A negociação deste processo foi encerrada'],
+		['PROCESSO_NAO_ENCONTRADO', 'Este processo não está mais com você'],
+	]) {
+		test(`${codigo}: o diálogo fecha mesmo com a ação ainda na leitura, e o erro fica na tela`, async ({
+			page,
+		}) => {
+			// review da #129: a ação continua nas `acoes` e o diálogo ficava com um botão que só repetia a falha
+			const api = await entrarNaC02(page)
+			api.recusarCom = codigo
+			await page.getByRole('button', { name: 'Registrar envio externo' }).click()
+			const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
+			await dialogo.getByLabel('Protocolo').fill('2026-0841')
+			await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+
+			await expect(dialogo).toBeHidden()
+			await expect(page.getByRole('alert').filter({ hasText: mensagem })).toBeVisible()
+			expect(api.posts).toHaveLength(1)
+		})
+	}
 })

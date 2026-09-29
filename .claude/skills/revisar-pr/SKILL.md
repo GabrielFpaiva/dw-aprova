@@ -63,6 +63,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   menos (ou mais) do que a validação aceita, a pessoa obedece ao texto e grava o dado errado. "Hoje
   ou um dia antes" num campo que aceita qualquer dia passado leva a registrar hoje um envio de
   três dias atrás. *Diálogo de envio da C02.*
+- **Limite nativo que conta antes da normalização.** `maxLength` no `<input>` corta o valor bruto,
+  antes do `trim` que a validação e a API fazem: 200 caracteres colados com espaços nas pontas
+  perdiam o fim, calados. Se o limite é do valor normalizado, quem conta é a validação. *#129,
+  protocolo do envio na C02.*
 - **Redutor que deduz pelo índice.** "Todo passo antes do último alcançado está feito" é falso
   quando um passo pode ser pulado. Use o `alcancou` de cada passo. *#97, jornada do cliente.*
 
@@ -75,7 +79,7 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ordem da rede. Se a ordem importa (a primeira imagem é a capa), aplique tudo de uma vez, na
   ordem da escolha. *#105, galeria.*
 - **Erro limpo no campo errado.** Mexer no campo A tira o erro de A; só tira o de B se o erro de B
-  for causado por A (duplicata). *#105, bloco × número.*
+  for causado por A (duplicata). *#105, bloco × número; #129, protocolo × data do envio.*
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
@@ -84,7 +88,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
   falha de novo. Condicione o diálogo à ação ainda estar na leitura (`acoes.includes(...)`): se ela
   sumiu, feche e deixe o erro sobre a tela relida. *Diálogo de envio da C02, envio já registrado em
-  outra aba.*
+  outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
+  (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
+  diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+- **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
+  enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
+  enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
 
 - **Ação que chama a API sem retorno e sem trava.** Todo clique que espera a API usa `useAcao`
   (ou uma ref): o controle gira (`Botao carregando`, `LinkDeAcao`), o segundo clique não passa e a

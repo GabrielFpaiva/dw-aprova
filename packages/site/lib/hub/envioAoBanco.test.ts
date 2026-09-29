@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	corpoDoEnvio,
+	editarEnvio,
+	encerraOEnvio,
 	hojeDigitado,
 	mascararData,
 	mensagemDoErroDoProcesso,
@@ -118,5 +120,53 @@ describe('mensagemDoErroDoProcesso', () => {
 		]
 		for (const codigo of codigos)
 			expect(mensagemDoErroDoProcesso(new ErroDaApi(409, codigo), GENERICA)).not.toMatch(/caixa/i)
+	})
+})
+
+describe('editarEnvio', () => {
+	const comErroNa = (campo: 'protocolo' | 'data') => ({
+		protocolo: '',
+		data: '01/01/2099',
+		erroNoCampo: { campo, texto: 'o erro' },
+	})
+
+	it('mexer no campo do erro limpa o erro', () => {
+		expect(editarEnvio(comErroNa('protocolo'), 'protocolo', '2026-0841').erroNoCampo).toBeUndefined()
+		expect(editarEnvio(comErroNa('data'), 'data', '25/09/2026').erroNoCampo).toBeUndefined()
+	})
+
+	/** Review da #129: toda edição limpava o erro, mesmo o do outro campo, que continuava errado. */
+	it('mexer no outro campo mantém o erro onde ele está', () => {
+		expect(editarEnvio(comErroNa('data'), 'protocolo', '2026-0841')).toEqual({
+			protocolo: '2026-0841',
+			data: '01/01/2099',
+			erroNoCampo: { campo: 'data', texto: 'o erro' },
+		})
+		expect(editarEnvio(comErroNa('protocolo'), 'data', '25/09/2026').erroNoCampo).toEqual({
+			campo: 'protocolo',
+			texto: 'o erro',
+		})
+	})
+})
+
+describe('encerraOEnvio', () => {
+	/**
+	 * Review da #129: nesses dois a ação continua na leitura (ou o SWR guarda a antiga), e o diálogo
+	 * ficava aberto com um botão que só repetia a falha.
+	 */
+	it('negociação encerrada e processo que não é mais seu fecham o diálogo', () => {
+		expect(encerraOEnvio(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(true)
+		expect(encerraOEnvio(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(true)
+	})
+
+	it('o que se corrige no diálogo, ou tenta de novo, não fecha', () => {
+		for (const codigo of [
+			'PROTOCOLO_JA_USADO',
+			'TRANSICAO_DE_PROCESSO_INVALIDA',
+			'ENTRADA_INVALIDA',
+			'ERRO_INESPERADO',
+		])
+			expect(encerraOEnvio(new ErroDaApi(409, codigo))).toBe(false)
+		expect(encerraOEnvio(new TypeError('Failed to fetch'))).toBe(false)
 	})
 })

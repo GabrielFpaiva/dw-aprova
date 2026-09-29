@@ -4,14 +4,22 @@ import { Landmark } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
-import { corpoDoEnvio, hojeDigitado, mascararData, mensagemDoErroDoProcesso } from '@/lib/hub/envioAoBanco'
+import {
+	corpoDoEnvio,
+	type EnvioDigitado,
+	editarEnvio,
+	encerraOEnvio,
+	hojeDigitado,
+	mascararData,
+	mensagemDoErroDoProcesso,
+} from '@/lib/hub/envioAoBanco'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
-import { DialogoDeEnvio, type DialogoDeEnvioProps } from '../DialogoDeEnvio'
+import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import { type ProcessoLido, resumoDaSimulacao, useProcessoDoCorrespondente } from './processo'
@@ -33,14 +41,12 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /** O que o erro diz quando não tem texto próprio (`mensagemDoErroDoProcesso`). */
 const NAO_REGISTROU = 'Não foi possível registrar. Tente de novo.'
 const mensagemDaAcao = (e: unknown) => mensagemDoErroDoProcesso(e, NAO_REGISTROU)
-/** Os erros que dizem que a tela está velha: ela relê (no envio, o diálogo fica aberto só se a ação continuar na tela). */
+/** Os erros que dizem que a tela está velha: ela relê (no envio, o diálogo fica aberto só se a ação continuar na tela e o erro não for terminal, `encerraOEnvio`). */
 const TELA_VELHA = new Set([
 	'TRANSICAO_DE_PROCESSO_INVALIDA',
 	'NEGOCIACAO_ENCERRADA',
 	'PROCESSO_NAO_ENCONTRADO',
 ])
-
-type EnvioAberto = Pick<DialogoDeEnvioProps, 'protocolo' | 'data' | 'erroNoCampo'>
 
 /** O complemento de cada etapa alcançada, sem a data — a data vem da trilha, na frente. */
 function complementos(
@@ -80,7 +86,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const [aba, setAba] = useState<AbaDoProcesso>(() => (pedida && ABAS.includes(pedida) ? pedida : 'ETAPAS'))
 	/** Avançar, reenviar e o envio mexem na etapa: um duplo clique avançava duas (varredura de 28/09). */
 	const andamento = useAcao(mensagemDaAcao)
-	const [envio, setEnvio] = useState<EnvioAberto | null>(null)
+	const [envio, setEnvio] = useState<EnvioDigitado | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
 	const base = `/dwhub/financiamentos/${id}`
@@ -117,16 +123,27 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		await leitura.recarregar()
 	}
 
-	/** Valida no diálogo; a API só é chamada com protocolo e data que ela aceita. Salvo, relê e fecha. */
+	/**
+	 * Valida no diálogo; a API só é chamada com protocolo e data que ela aceita. Salvo, relê e fecha.
+	 * Recusado por um erro que nenhuma nova tentativa resolve (`encerraOEnvio`), fecha também, e o erro
+	 * fica sobre a tela.
+	 */
 	async function registrarEnvio() {
 		if (!envio || andamento.ocupada) return
 		const pedido = corpoDoEnvio(envio.protocolo, envio.data)
 		if ('erro' in pedido)
 			return setEnvio({ ...envio, erroNoCampo: { campo: pedido.campo, texto: pedido.erro } })
+		let encerrou = false
 		const registrou = await andamento.executar('REGISTRAR_ENVIO', () =>
-			escreverEReler(`/processos-caixa/${id}/envio`, 'POST', pedido.corpo),
+			escreverEReler(`/processos-caixa/${id}/envio`, 'POST', pedido.corpo).catch(e => {
+				encerrou = encerraOEnvio(e)
+				throw e
+			}),
 		)
-		if (!registrou) return
+		if (!registrou) {
+			if (encerrou) setEnvio(null)
+			return
+		}
 		setEnvio(null)
 		setAviso({ texto: `Envio registrado com o protocolo ${pedido.corpo.protocolo}.`, chave: Date.now() })
 	}
@@ -141,7 +158,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
-		setEnvio({ ...envio, [campo]: valor, erroNoCampo: undefined })
+		setEnvio(editarEnvio(envio, campo, valor))
 	}
 
 	return (

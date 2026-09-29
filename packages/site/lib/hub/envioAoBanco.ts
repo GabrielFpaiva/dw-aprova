@@ -8,6 +8,22 @@ export type PedidoDeEnvio =
 	| { corpo: { protocolo: string; enviadoEm: string } }
 	| { erro: string; campo: 'protocolo' | 'data' }
 
+/** O que o diálogo de envio tem digitado, com o erro da validação no campo que ele aponta. */
+export interface EnvioDigitado {
+	protocolo: string
+	data: string
+	erroNoCampo?: { campo: 'protocolo' | 'data'; texto: string }
+}
+
+/**
+ * Uma edição no diálogo de envio. O erro da validação só some quando se mexe no campo dele: o do
+ * outro campo continua valendo (review da #129).
+ */
+export function editarEnvio(envio: EnvioDigitado, campo: 'protocolo' | 'data', valor: string): EnvioDigitado {
+	const erroNoCampo = envio.erroNoCampo?.campo === campo ? undefined : envio.erroNoCampo
+	return { ...envio, [campo]: valor, erroNoCampo }
+}
+
 /** "29/09/2026": o dia civil de Fortaleza, o padrão do campo da data. */
 export function hojeDigitado(agora = new Date()): string {
 	return data(agora)
@@ -53,6 +69,17 @@ const MENSAGEM: Record<string, string> = {
 	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
 	ENTRADA_INVALIDA: 'Confira o protocolo e a data do envio e tente de novo.',
+}
+
+/**
+ * Os erros do envio que nenhuma nova tentativa resolve: a negociação acabou ou o processo não é mais
+ * de quem está na tela. A releitura não tira a ação (encerrada) ou nem troca a leitura (o SWR guarda a
+ * anterior quando ela falha), então o diálogo fecha por eles, e não pelas `acoes` (review da #129).
+ */
+const ENCERRA_O_ENVIO = new Set(['NEGOCIACAO_ENCERRADA', 'PROCESSO_NAO_ENCONTRADO'])
+
+export function encerraOEnvio(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && !!erro.codigo && ENCERRA_O_ENVIO.has(erro.codigo)
 }
 
 /** O texto de um erro de ação da C02; o que não tem texto próprio fica com a `generica` de quem chamou. */
