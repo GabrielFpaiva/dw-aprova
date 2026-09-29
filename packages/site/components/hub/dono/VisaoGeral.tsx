@@ -1,4 +1,5 @@
 import { BriefcaseBusiness, KeyRound, Landmark, type LucideIcon, Mail, ShieldUser, UserX } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Botao } from '../Botao'
@@ -183,7 +184,7 @@ export function VisaoGeralDono(props: VisaoGeralDonoProps) {
 					{props.erro}
 				</p>
 			) : null}
-			{props.sobreposicao}
+			<AnimatePresence>{props.sobreposicao}</AnimatePresence>
 		</TelaHub>
 	)
 }

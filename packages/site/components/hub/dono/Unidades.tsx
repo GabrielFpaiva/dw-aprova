@@ -1,4 +1,5 @@
 import { Building2, Eye, EyeOff, Pencil, Plus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -194,7 +195,7 @@ export function Unidades(props: UnidadesProps) {
 					}))}
 				/>
 			</Painel>
-			{props.sobreposicao}
+			<AnimatePresence>{props.sobreposicao}</AnimatePresence>
 		</TelaHub>
 	)
 }

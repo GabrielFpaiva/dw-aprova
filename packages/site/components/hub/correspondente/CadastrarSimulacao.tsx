@@ -34,6 +34,7 @@ import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
+import { EntraAoTrocar } from '../EntraAoTrocar'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
@@ -164,7 +165,9 @@ export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
 					</>
 				}
 			>
-				{props.aba === 'ANEXO' ? <Anexo {...props} /> : <Dados {...props} />}
+				<EntraAoTrocar chave={props.aba}>
+					{props.aba === 'ANEXO' ? <Anexo {...props} /> : <Dados {...props} />}
+				</EntraAoTrocar>
 			</Colunas>
 		</TelaHub>
 	)

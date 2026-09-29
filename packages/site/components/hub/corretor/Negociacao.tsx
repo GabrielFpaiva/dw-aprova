@@ -10,6 +10,7 @@ import {
 	Stamp,
 	TriangleAlert,
 } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
 import { listaPorExtenso } from '@/lib/hub/formatar'
@@ -18,6 +19,7 @@ import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
+import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
@@ -303,7 +305,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	)
 	const avisos = (
 		<>
-			{props.dialogo}
+			<AnimatePresence>{props.dialogo}</AnimatePresence>
 			{props.aviso}
 			{props.erro ? (
 				<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
@@ -364,13 +366,15 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaNegociacao)}
 				abas={ABAS}
 			/>
-			{props.abaAtiva === 'JORNADA' ? (
-				jornada
-			) : props.abaAtiva === 'FINANCIAMENTO' ? (
-				<div className="dwhub-coluna">{financiamento}</div>
-			) : (
-				props.conteudoDaAba
-			)}
+			<EntraAoTrocar chave={props.abaAtiva}>
+				{props.abaAtiva === 'JORNADA' ? (
+					jornada
+				) : props.abaAtiva === 'FINANCIAMENTO' ? (
+					<div className="dwhub-coluna">{financiamento}</div>
+				) : (
+					props.conteudoDaAba
+				)}
+			</EntraAoTrocar>
 			{avisos}
 		</TelaHub>
 	)

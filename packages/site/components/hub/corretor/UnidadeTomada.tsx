@@ -1,6 +1,7 @@
 import { Building2, Lock, MessageSquareText } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
+import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
 import { Selo } from '../Selo'
 
 export interface AlternativaDeUnidade {
@@ -30,8 +31,8 @@ export interface UnidadeTomadaProps {
  */
 export function UnidadeTomada(props: UnidadeTomadaProps) {
 	return (
-		<div className="dwhub-fundo-escurecido" data-topo="152">
-			<div
+		<FundoDoDialogo topo="152">
+			<CartaoDoDialogo
 				className="dwhub-dialogo"
 				data-largo
 				role="alertdialog"
@@ -90,7 +91,7 @@ export function UnidadeTomada(props: UnidadeTomadaProps) {
 						Avisar o cliente
 					</Botao>
 				</footer>
-			</div>
-		</div>
+			</CartaoDoDialogo>
+		</FundoDoDialogo>
 	)
 }

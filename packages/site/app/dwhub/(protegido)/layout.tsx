@@ -3,6 +3,7 @@
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { AvisoDoHub } from '@/components/hub/AvisoDoHub'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
 import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
@@ -179,8 +180,11 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	return (
 		<MotionConfig reducedMotion="user">
 			<PerfilDoHubContext.Provider value={valorDoPerfil}>
-				{/* O quadro (fundo, navbar, corpo) é um só para todas as telas: do esqueleto ao dado, só o corpo troca */}
-				{montarTelas ? <QuadroDoHub coberto={!mostrarTelas}>{children}</QuadroDoHub> : null}
+				{/* O quadro (fundo, navbar, corpo) é um só para todas as telas: do esqueleto ao dado, só o corpo troca.
+				    O aviso verde mora aqui em cima, e atravessa a troca de tela (a C03 aprova e volta à C02). */}
+				<AvisoDoHub>
+					{montarTelas ? <QuadroDoHub coberto={!mostrarTelas}>{children}</QuadroDoHub> : null}
+				</AvisoDoHub>
 				<AnimatePresence>{mostrarTelas ? null : <SplashDoHub key="splash" />}</AnimatePresence>
 			</PerfilDoHubContext.Provider>
 		</MotionConfig>

@@ -33,3 +33,12 @@ describe('hub · Abas pelo teclado', () => {
 		expect(html).toMatch(/aria-selected="true"[^>]*tabindex="0"|tabindex="0"[^>]*aria-selected="true"/)
 	})
 })
+
+/** Anexo B, P2 da frente A8: o sublinhado é um só, na aba ativa, e desliza pelo `layoutId`. */
+describe('hub · o sublinhado das Abas', () => {
+	it('só a aba ativa tem o sublinhado', () => {
+		const html = renderToStaticMarkup(<Abas abas={IDS.map(id => ({ id, rotulo: id }))} ativa="documentos" />)
+		expect(html.match(/dwhub-aba-sublinhado/g)?.length).toBe(1)
+		expect(html).toMatch(/data-aba="documentos"[^>]*>documentos<span class="dwhub-aba-sublinhado"/)
+	})
+})

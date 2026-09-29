@@ -3,9 +3,11 @@
 import { Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
+import { avisoDaDecisao } from '@/lib/hub/avisosDeSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
+import { useAvisar } from '../../AvisoDoHub'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { useArquivo } from '../../Visualizador'
@@ -66,6 +68,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	const [download, setDownload] = useState<{ finalidade: Finalidade; descricao: string } | null>(null)
 
 	const arquivo = useArquivo(id)
+	const avisar = useAvisar()
 
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -103,6 +106,8 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 				corpo: acao === 'aprovar' ? {} : { motivo: motivo.trim() },
 			})
 			await voltar()
+			// o aviso vai junto para a C02, com o documento já na situação nova
+			avisar(avisoDaDecisao(acao, tipo))
 		} catch {
 			setErro('Não foi possível registrar a decisão: o documento pode já ter sido revisado. Recarregue.')
 			setOcupado(false)

@@ -1,6 +1,7 @@
 'use client'
 
 import { UserPlus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
@@ -297,9 +298,10 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 					})),
 				}))}
 				sobreposicao={
-					<>
+					<AnimatePresence>
 						{desativando ? (
 							<DesativarCorretor
+								key="desativar"
 								nome={desativando.nome}
 								doCorrespondente={desativando.papel === 'CORRESPONDENTE'}
 								subtitulo={subtituloDeQuemSai(desativando)}
@@ -314,6 +316,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						) : null}
 						{confirmando ? (
 							<ConfirmarDesativacao
+								key="confirmar"
 								nome={confirmando.nome}
 								subtitulo={`${papelLegivel(confirmando.papel)} · ${confirmando.email}`}
 								enviando={enviando}
@@ -324,6 +327,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						) : null}
 						{convite ? (
 							<ConvidarUsuario
+								key="convidar"
 								valores={convite}
 								enviando={enviando}
 								erro={erroDoDialogo}
@@ -334,6 +338,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						) : null}
 						{reenviando ? (
 							<ReenviarConvite
+								key="reenviar"
 								nome={reenviando.nome}
 								email={reenviando.email}
 								enviando={enviando}
@@ -343,11 +348,11 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 							/>
 						) : null}
 						{(erro ?? andamento.erro) ? (
-							<p className="dwhub-erro dwhub-erro-flutuante" role="alert">
+							<p key="erro" className="dwhub-erro dwhub-erro-flutuante" role="alert">
 								{erro ?? andamento.erro}
 							</p>
 						) : null}
-					</>
+					</AnimatePresence>
 				}
 			/>
 		</EsmaeceAoRecarregar>

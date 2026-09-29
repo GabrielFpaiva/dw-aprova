@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -22,6 +23,7 @@ import {
 	destinoDeRegistrarInteresse,
 } from '@/lib/hub/negociacaoDoCliente'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
+import { useAvisar } from '../../AvisoDoHub'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
@@ -111,6 +113,7 @@ export function ClienteConectada({
 	const [agindo, setAgindo] = useState(false)
 	const agindoAgora = useRef(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
+	const avisar = useAvisar()
 	const recarregar = async () => {
 		await Promise.all([leitura.recarregar(), negociacao.recarregar()])
 	}
@@ -125,6 +128,8 @@ export function ClienteConectada({
 			await chamarApi(caminho, { metodo, corpo: {} })
 			// o botão gira até o passo novo estar na tela
 			await recarregar()
+			const aviso = avisoDaAcaoDoFinanciamento(caminho)
+			if (aviso) avisar(aviso)
 		} catch (e) {
 			setErroDoPasso(mensagemDoErro(e))
 			if (e instanceof ErroDaApi && e.status === 409) await recarregar()

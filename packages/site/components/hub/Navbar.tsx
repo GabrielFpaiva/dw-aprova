@@ -1,9 +1,10 @@
 'use client'
 
 import { Building2, type LucideIcon, Menu, X } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotionConfig } from 'motion/react'
 import Link from 'next/link'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
@@ -89,6 +90,10 @@ export function Navbar({
 	const doPapel = useContext(AreasDoPapel)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	const [gavetaAberta, setGavetaAberta] = useState(false)
+	// Com o movimento reduzido, o fundo do item ativo pula para a área nova, sem `layoutId`: o
+	// `reducedMotion="user"` não alcança o `layoutId` que passa de uma navbar para a outra (ela
+	// renasce a cada tela), e o fundo deslizava assim mesmo.
+	const reduzido = useReducedMotionConfig()
 	const idDaGaveta = useId()
 
 	const barra = useRef<HTMLElement>(null)
@@ -149,8 +154,8 @@ export function Navbar({
 							// O fundo do item ativo desliza de uma área para a outra ao trocar de tela.
 							<motion.span
 								className="dwhub-item-menu-fundo"
-								layoutId="dwhub-item-menu-ativo"
-								transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+								layoutId={reduzido ? undefined : 'dwhub-item-menu-ativo'}
+								transition={TRANSICAO_DO_SUBLINHADO}
 							/>
 						) : null}
 						<span className="dwhub-item-menu-rotulo">{item.rotulo}</span>

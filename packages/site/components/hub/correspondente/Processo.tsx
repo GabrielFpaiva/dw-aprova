@@ -13,6 +13,7 @@ import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
+import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
@@ -203,7 +204,11 @@ export function Processo(props: ProcessoProps) {
 					</>
 				}
 			>
-				<ConteudoDaAba {...props} />
+				{/* só o conteúdo da aba entra de novo: a lateral é a mesma em toda aba, e o "Ver todos" dela,
+				    que troca de aba, não pode perder o foco numa remontagem */}
+				<EntraAoTrocar chave={props.abaAtiva}>
+					<ConteudoDaAba {...props} />
+				</EntraAoTrocar>
 			</Colunas>
 		</TelaHub>
 	)

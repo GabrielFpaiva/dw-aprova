@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { Plus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Botao, type VarianteBotao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
@@ -102,7 +103,7 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 			>
 				{props.children}
 			</Colunas>
-			{props.dialogo}
+			<AnimatePresence>{props.dialogo}</AnimatePresence>
 		</TelaHub>
 	)
 }
