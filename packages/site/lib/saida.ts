@@ -124,13 +124,14 @@ export function prepararSaida(de: string, para: string): void {
 	const copia = original.cloneNode(true) as HTMLElement
 	copia.className = 'rota-copia'
 	delete copia.dataset.entrada
-	congelarVideos(original, copia)
 	// O `cloneNode` não leva a rolagem (a faixa de empreendimentos voltaria ao começo), e ela só
-	// se escreve com a cópia no documento. O par é feito agora, antes de a barra sair da cópia.
+	// se escreve com a cópia no documento. O par é pela ordem dos nós, então sai antes de qualquer
+	// mudança na árvore da cópia: o vídeo virar quadro leva junto os `<source>`, e a barra sai dela.
 	const rolados = [...original.querySelectorAll('*')].flatMap((el, i) =>
 		el.scrollLeft || el.scrollTop ? [{ i, x: el.scrollLeft, y: el.scrollTop }] : [],
 	)
 	const nos = [...copia.querySelectorAll('*')]
+	congelarVideos(original, copia)
 	Object.assign(copia.style, {
 		top: `${-window.scrollY}px`,
 		width: `${original.offsetWidth}px`,

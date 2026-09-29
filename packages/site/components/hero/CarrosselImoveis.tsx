@@ -137,9 +137,10 @@ export function CarrosselImoveis() {
 				}}
 				// Só o foco de teclado pausa. O toque também dá foco a uma região com `tabIndex`, e
 				// com ele a faixa parava no primeiro toque até a pessoa tocar fora dela; o toque já
-				// tem a própria pausa (`toqueAte`), que acaba sozinha.
+				// tem a própria pausa (`toqueAte`), que acaba sozinha. O foco pode estar na faixa ou
+				// num card (que é link): o `focus` sobe do card, e é o `target` que o recebeu.
 				onFocus={e => {
-					foco.current = e.currentTarget.matches(':focus-visible')
+					foco.current = (e.target as Element).matches(':focus-visible')
 				}}
 				onBlur={() => {
 					foco.current = false

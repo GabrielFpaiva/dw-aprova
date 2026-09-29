@@ -69,6 +69,17 @@ test.describe('carrossel de empreendimentos', () => {
 		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
 	})
 
+	// o card é link: o Tab entra nele, e um card com foco não pode sair andando da tela
+	test('para com o foco de teclado num card', async ({ page }) => {
+		await page.goto('/')
+		const faixa = janela(page)
+		await faixa.focus()
+		await page.keyboard.press('Tab')
+		await expect(faixa.getByRole('link').first()).toBeFocused()
+		await page.waitForTimeout(100)
+		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
+	})
+
 	// Numa tela de 120 Hz o passo de um quadro (32 px/s ÷ 120) fica abaixo de meio pixel: na emenda
 	// o laço escrevia ~0,3, o navegador arredondava para 0, a rolagem saltava para o fim do período,
 	// e o laço lia esse salto como "alguém rolou" e recomeçava do fim — para sempre. O relógio dos
@@ -345,6 +356,43 @@ test.describe('troca de página pela barra', () => {
 		await expect(page).toHaveURL(/\/duvidas$/)
 		await expect(page.locator('.rota-saindo')).toHaveCount(0)
 		await expect(page.locator('.troca-rota')).toHaveCount(1)
+	})
+
+	// a cópia é um `cloneNode`: sem cuidado, as animações dela recomeçam (a frase da home some e
+	// volta) e a rolagem não vem junto (a faixa de empreendimentos pula para o começo)
+	test('a cópia da página que sai fica como estava: frase à vista e faixa no mesmo ponto', async ({
+		page,
+	}) => {
+		await page.waitForTimeout(1500)
+		const copia = (await page.evaluate(() => {
+			return new Promise<{ antes: number; depois: number; opacidade: number }>(resolve => {
+				const faixa = document.querySelector('.troca-rota .carrossel-janela') as HTMLElement
+				let antes = 0
+				addEventListener(
+					'click',
+					() => {
+						antes = faixa.scrollLeft
+						const passo = () => {
+							const noClone = document.querySelector<HTMLElement>('.rota-saindo .carrossel-janela')
+							const frase = document.querySelector<HTMLElement>('.rota-saindo .dobra h1')
+							if (noClone && frase)
+								resolve({
+									antes,
+									depois: noClone.scrollLeft,
+									opacidade: Number(getComputedStyle(frase).opacity),
+								})
+							else requestAnimationFrame(passo)
+						}
+						passo()
+					},
+					{ capture: true, once: true },
+				)
+				document.querySelector<HTMLAnchorElement>('nav[aria-label="Seções"] a[href="/duvidas"]')?.click()
+			})
+		})) as { antes: number; depois: number; opacidade: number }
+		expect(copia.antes).toBeGreaterThan(10)
+		expect(Math.abs(copia.depois - copia.antes)).toBeLessThanOrEqual(1)
+		expect(copia.opacidade).toBe(1)
 	})
 
 	test('voltar do navegador só esmaece', async ({ page }) => {
