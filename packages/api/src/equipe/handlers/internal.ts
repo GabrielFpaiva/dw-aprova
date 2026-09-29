@@ -61,6 +61,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			NAO_PODE_DESATIVAR_A_SI_MESMO: 422,
 			PAPEL_SEM_USO: 409,
 			CARTEIRA_SEM_DESTINO: 422,
+			PROCESSOS_SEM_DESTINO: 422,
 			DESTINO_INVALIDO: 422,
 			ORIGEM_INVALIDA: 422,
 		},

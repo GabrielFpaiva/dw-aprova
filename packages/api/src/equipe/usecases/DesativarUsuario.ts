@@ -1,7 +1,12 @@
 import type { Usuario } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
+import {
+	CarteiraDoCorretor,
+	ProcessosDoCorrespondente,
+	RedistribuicaoRepository,
+	UsuarioRepository,
+} from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { BooleanoSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -17,8 +22,9 @@ export const DesativarUsuarioInputSchema = z.object({
 	/** Um endpoint só para os dois sentidos: a tela A11 tem um interruptor, não dois botões. */
 	ativo: BooleanoSchema,
 	/**
-	 * Para quem vai a carteira do corretor que sai (fase 2B). Obrigatório quando ele ainda atende
-	 * alguém: nenhuma carteira fica presa a uma conta inativa.
+	 * Para quem vai a carteira do corretor que sai (fase 2B), ou os processos abertos do
+	 * correspondente que sai (anexo B, item 43). Obrigatório quando ele ainda atende alguém: nenhuma
+	 * carteira e nenhum processo ficam presos a uma conta inativa.
 	 */
 	destinoId: z.uuid().optional(),
 })
@@ -66,6 +72,8 @@ export class DesativarUsuario extends Handler<
 	constructor(
 		private readonly usuarioRepository: UsuarioRepository,
 		private readonly carteira: CarteiraDoCorretor,
+		private readonly processos: ProcessosDoCorrespondente,
+		private readonly redistribuicoes: RedistribuicaoRepository,
 	) {
 		super()
 	}
@@ -98,12 +106,14 @@ export class DesativarUsuario extends Handler<
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
-			let levouACarteiraPara: { destinoId: string; destinoNome: string } | null = null
+			let levouPara: { destinoId: string; destinoNome: string; processoIds?: string[] } | null = null
 			if (input.ativo) {
 				alvo.reativar()
 			} else {
 				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
-				levouACarteiraPara = await this.levarACarteira(alvo, input.destinoId, transaction)
+				levouPara =
+					(await this.levarACarteira(alvo, input.destinoId, transaction)) ??
+					(await this.levarOsProcessos(alvo, input.destinoId, ctx, transaction))
 				alvo.desativar()
 			}
 
@@ -113,7 +123,7 @@ export class DesativarUsuario extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { ativo: alvo.ativo, ...levouACarteiraPara },
+				dados: { ativo: alvo.ativo, ...levouPara },
 			})
 
 			return { id: alvo.id.value, ativo: alvo.ativo }
@@ -140,5 +150,42 @@ export class DesativarUsuario extends Handler<
 			transaction,
 		)
 		return { destinoId, destinoNome }
+	}
+
+	/**
+	 * O correspondente com processo aberto só sai passando todos a outro correspondente ativo, na
+	 * mesma transação, como a `RedistribuirProcessos` faz: o mesmo `transferir` e o mesmo rastro em
+	 * `redistribuicao`, que é o que a carga lê. Sem isso os processos ficavam presos a uma conta
+	 * inativa, fora de toda fila (anexo B, item 43). O destino já está travado (a `ordem` acima).
+	 */
+	private async levarOsProcessos(
+		alvo: Usuario,
+		destinoId: string | undefined,
+		ctx: ExecutionContext,
+		transaction: Transaction,
+	): Promise<{ destinoId: string; destinoNome: string; processoIds: string[] } | null> {
+		if (alvo.papel !== Papel.CORRESPONDENTE) return null
+		const processoIds = await this.processos.listarAbertosDe(alvo.id.value, transaction)
+		if (processoIds.length === 0) return null
+		if (!destinoId) throw new BaseError<ApplicationErrors>('PROCESSOS_SEM_DESTINO')
+		const destino = await this.usuarioRepository.findById(destinoId, transaction)
+		if (!destino) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
+		if (destino.papel !== Papel.CORRESPONDENTE || !destino.ativo || destino.id.value === alvo.id.value) {
+			throw new BaseError<ApplicationErrors>('DESTINO_INVALIDO', {
+				papel: destino.papel,
+				ativo: destino.ativo,
+			})
+		}
+		const movimentos = await this.processos.transferir(processoIds, destinoId, transaction)
+		await this.redistribuicoes.registrar(
+			movimentos.map(m => ({
+				processoId: m.processoId,
+				origemId: m.origemId,
+				destinoId,
+				movidoPor: ctx.usuario!.id,
+			})),
+			transaction,
+		)
+		return { destinoId, destinoNome: destino.nome, processoIds: movimentos.map(m => m.processoId) }
 	}
 }

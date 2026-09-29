@@ -30,4 +30,6 @@ export type ApplicationErrors =
 	| 'DESTINO_INVALIDO'
 	| 'ORIGEM_INVALIDA'
 	| 'CARTEIRA_SEM_DESTINO'
+	/** O correspondente com processo aberto só sai passando os processos a outro (anexo B, item 43). */
+	| 'PROCESSOS_SEM_DESTINO'
 	| 'CARTEIRA_NAO_VAZIA'

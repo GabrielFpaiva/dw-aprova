@@ -30,6 +30,13 @@ export class MockProcessosDoCorrespondente extends ProcessosDoCorrespondente {
 		return carga
 	}
 
+	async listarAbertosDe(correspondenteId: string): Promise<string[]> {
+		return [...this.processos.entries()]
+			.filter(([, p]) => p.aberto && p.correspondenteId === correspondenteId)
+			.map(([id]) => id)
+			.sort()
+	}
+
 	/**
 	 * Valida o lote inteiro antes de mover qualquer coisa. É o mock imitando a transação do
 	 * banco: se ele movesse enquanto valida, o teste do lote com um id inválido passaria com
