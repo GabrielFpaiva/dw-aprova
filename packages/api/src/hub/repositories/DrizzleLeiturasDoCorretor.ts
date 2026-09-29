@@ -596,11 +596,13 @@ export async function novaNegociacao(
 		metragem: string
 		valor: string
 		estado: string
+		estado_interesse: string
 		em_negociacao: boolean
 	}>(sql`
 		select i.id as interesse_id, u.id as unidade_id,
 			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 			u.andar, u.quartos, u.metragem, u.valor, u.estado::text as estado,
+			i.estado::text as estado_interesse,
 			exists (
 				select 1 from negociacao n
 				where n.unidade_id = u.id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
@@ -617,11 +619,18 @@ export async function novaNegociacao(
 		clienteId,
 		cliente: dono.nome ?? 'Cliente sem nome',
 		opcoes: rows.map(linha => {
+			/**
+			 * A unidade fala primeiro (é o que o corretor não resolve); depois o interesse: o
+			 * `IniciarNegociacao` só aceita `UNIDADE_ESCOLHIDA`, e marcar outro como escolhível
+			 * dava 409 no "Confirmar bloqueio" (anexo B, item 2).
+			 */
 			const motivo = linha.em_negociacao
 				? 'Em negociação com outro cliente'
-				: linha.estado === 'DISPONIVEL'
-					? null
-					: (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+				: linha.estado !== 'DISPONIVEL'
+					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
+					: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
+						? 'Cliente ainda não escolheu'
+						: null
 			return {
 				interesseId: linha.interesse_id,
 				unidadeId: linha.unidade_id,

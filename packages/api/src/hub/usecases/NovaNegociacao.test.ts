@@ -111,6 +111,27 @@ describe('hub · B07 nova negociação', () => {
 		expect(opcoes[0]?.motivo).toBe('Em negociação com outro cliente')
 	})
 
+	it('interesse em que o cliente ainda não escolheu a unidade sai indisponível, com o motivo', async () => {
+		// Anexo B, item 2: a B07 pré-marcava um interesse em RECEBIDO e o "Confirmar bloqueio" dava 409.
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		for (const estado of ['RECEBIDO', 'CONTATO_REALIZADO', 'VISITA_AGENDADA'] as const) {
+			await criarInteresse({
+				clienteId: cliente.id,
+				unidadeId: (await unidade()).id,
+				corretorId: CORRETOR_ID,
+				estado,
+			})
+		}
+
+		const { opcoes } = await ler(cliente.id)
+
+		expect(opcoes).toHaveLength(3)
+		for (const opcao of opcoes) {
+			expect(opcao.disponivel).toBe(false)
+			expect(opcao.motivo).toBe('Cliente ainda não escolheu')
+		}
+	})
+
 	it('interesse encerrado não é opção', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
 		await criarInteresse({
