@@ -3,6 +3,7 @@
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { type CapaNaTela, capaQueFica } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
@@ -13,6 +14,7 @@ import {
 } from '@/lib/hub/negociacaoDoCliente'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeImoveis, EstadoDaUnidade, UnidadeNoEstoque } from '../Imoveis'
 import { ImoveisDoCorretor, ImoveisSemEmpreendimento } from '../Imoveis'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -70,6 +72,7 @@ export function ImoveisConectada({
 		setRegistrandoEstado(unidadeId)
 	}
 	const [busca, setBusca] = useState('')
+	const capaNaTela = useRef<CapaNaTela | null>(null)
 	const [escolhido, setEscolhido] = useState<string | null>(null)
 	const iniciarNegociacao = useNegociacaoPeloEstoque()
 	/** O erro da última ação, na tela: antes era um `window.alert` (anexo B, item 22). */
@@ -178,8 +181,20 @@ export function ImoveisConectada({
 	}
 
 	const { contagem } = unidades.dados
+	// A capa é a do empreendimento das unidades na tela, e não a do escolhido: na troca, a lista
+	// anterior fica até a nova chegar, e a capa nova sobre ela dizia que eram as unidades dele
+	// (anexo B, item 63). E a mesma capa reassinada não baixa de novo.
+	const doEmpreendimento = unidades.dados.empreendimento.id
+	capaNaTela.current = capaQueFica(
+		capaNaTela.current,
+		{
+			empreendimentoId: doEmpreendimento,
+			url: estoque.dados.empreendimentos.find(e => e.id === doEmpreendimento)?.capa ?? null,
+		},
+		Date.now(),
+	)
 	return (
-		<>
+		<EsmaeceAoRecarregar recarregando={unidades.recarregando}>
 			<ImoveisDoCorretor
 				iniciais={iniciais}
 				aoIniciarNegociacao={iniciarNegociacao.abrir}
@@ -196,7 +211,7 @@ export function ImoveisConectada({
 					rotulo: `${e.nome} · ${e.disponiveis} ${e.disponiveis === 1 ? 'disponível' : 'disponíveis'}`,
 				}))}
 				aoTrocarEmpreendimento={setEscolhido}
-				capa={estoque.dados.empreendimentos.find(e => e.id === empreendimentoId)?.capa ?? null}
+				capa={capaNaTela.current.url}
 				abaAtiva={aba}
 				contagem={{
 					DISPONIVEL: contagem.DISPONIVEL,
@@ -218,6 +233,6 @@ export function ImoveisConectada({
 			/>
 			{iniciarNegociacao.dialogo}
 			<ErroFlutuante texto={erro} />
-		</>
+		</EsmaeceAoRecarregar>
 	)
 }
