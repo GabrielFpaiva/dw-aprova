@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { mensagemDoErro } from './errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDaEntrega } from './errosDaNegociacao'
 
 describe('hub · texto do erro das ações da negociação', () => {
 	it('os textos fixados pelas fases 1A–1D', () => {
@@ -60,8 +60,26 @@ describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
 		)
 	})
 	it('a unidade fora de reserva não deixa entregar, e o Dono precisa saber', () => {
-		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).toBe(
+		expect(mensagemDoErroDaEntrega(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).toBe(
 			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
 		)
+	})
+	/** O "Escolha outra" do mapa comum pede um seletor que o diálogo da entrega não tem (revisar-pr, seção 4). */
+	it('a unidade que sumiu ou mudou por baixo não manda escolher outra', () => {
+		expect(mensagemDoErroDaEntrega(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).toBe(
+			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
+		)
+	})
+	it('o resto é o mapa comum', () => {
+		expect(mensagemDoErroDaEntrega(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(
+			'A negociação mudou de etapa. Atualize a página.',
+		)
+	})
+	/**
+	 * O mapa é de todas as ações: o cancelamento do Dono e as decisões de pedido também respondem
+	 * `TRANSICAO_DE_UNIDADE_INVALIDA`, e não podem falar de entrega (nem mandar o Dono avisar o Dono).
+	 */
+	it('fora da entrega, o erro da unidade não fala de entrega', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).not.toContain('entrega')
 	})
 })

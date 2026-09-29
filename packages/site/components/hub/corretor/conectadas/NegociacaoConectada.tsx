@@ -4,7 +4,7 @@ import { CircleArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { diaMes, dinheiro, iniciais as iniciaisDe, tempoDesde } from '@/lib/hub/formatar'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -143,7 +143,7 @@ export function NegociacaoDoCorretorConectada({
 	const enviandoFinanciamento = emCurso !== null
 	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
 	/** A entrega (task 12): a trava de duplo clique e o erro, que fica no diálogo. */
-	const entrega = useAcao(mensagemDoErro)
+	const entrega = useAcao(mensagemDoErroDaEntrega)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
 	const contratoAssinado = leitura.estado === 'pronta' && leitura.dados.etapa === 'CONTRATO_ASSINADO'
