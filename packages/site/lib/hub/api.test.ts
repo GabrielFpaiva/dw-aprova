@@ -3,6 +3,7 @@ import {
 	codigoDoErro,
 	detalhesDoErro,
 	deveRelerSozinha,
+	encerraASessao,
 	estadoDoCache,
 	INTERVALO_DA_RELEITURA_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
@@ -272,5 +273,16 @@ describe('hub · quando a leitura viva relê', () => {
 		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_VOLTAR_MS - 1 })).toBe(
 			false,
 		)
+	})
+})
+
+describe('hub · a resposta que encerra a sessão', () => {
+	/** A API só responde 401 com `NAO_AUTENTICADO`: o token não vale mais (anexo B, item 44). */
+	it('401 encerra: a pessoa vai ao login, em vez de ficar no "tente de novo"', () => {
+		expect(encerraASessao(401)).toBe(true)
+	})
+
+	it('403, 404 e 5xx não: a sessão continua valendo', () => {
+		for (const status of [200, 400, 403, 404, 409, 500, 502]) expect(encerraASessao(status)).toBe(false)
 	})
 })

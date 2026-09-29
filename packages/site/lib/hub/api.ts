@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
+import { sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 
 /**
@@ -62,15 +63,45 @@ export function detalhesDoErro(corpo: unknown): Readonly<Record<string, unknown>
 	return detalhes
 }
 
+/**
+ * A resposta que diz que a sessão não vale mais. A API só responde 401 com `NAO_AUTENTICADO` (token
+ * vencido, revogado ou de conta desativada); 403 é papel sem permissão, e a sessão continua.
+ */
+export function encerraASessao(status: number): boolean {
+	return status === 401
+}
+
+let saindoPorSessaoPerdida = false
+
+/**
+ * A sessão caiu com a pessoa no Hub: sai e vai ao login (anexo B, item 44). Sem isto, cada leitura
+ * mostrava "Não foi possível carregar" com um "Tentar de novo" que dava 401 outra vez, sem fim.
+ * É o mesmo "Sair" do menu (`lib/auth/sair.ts`), que recarrega de propósito: o cache das leituras de
+ * quem saiu não fica para quem entra. Várias leituras falham juntas; sai uma vez só.
+ */
+function sairPorSessaoPerdida(): void {
+	if (saindoPorSessaoPerdida) return
+	saindoPorSessaoPerdida = true
+	void sair()
+}
+
+async function tokenDaSessao(): Promise<string> {
+	const { data } = await obterClienteAuth().auth.getSession()
+	const token = data.session?.access_token
+	if (!token) {
+		sairPorSessaoPerdida()
+		throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	}
+	return token
+}
+
 export async function chamarApi<T>(
 	caminho: string,
 	init: { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'; corpo?: unknown } = {},
 ): Promise<T> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-	const { data } = await obterClienteAuth().auth.getSession()
-	const token = data.session?.access_token
-	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	const token = await tokenDaSessao()
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		method: init.metodo ?? 'GET',
@@ -80,6 +111,7 @@ export async function chamarApi<T>(
 		},
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 	})
+	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	const texto = await resposta.text()
 	const corpo = texto ? JSON.parse(texto, reviverDatas) : null
 	if (!resposta.ok) throw new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
@@ -124,14 +156,13 @@ export function abrirArquivo(caminho: string): Promise<Blob> {
 async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> {
 	const base = process.env.NEXT_PUBLIC_API_URL
 	if (!base) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-	const { data } = await obterClienteAuth().auth.getSession()
-	const token = data.session?.access_token
-	if (!token) throw new ErroDaApi(401, 'NAO_AUTENTICADO')
+	const token = await tokenDaSessao()
 
 	const resposta = await fetch(`${base}${caminho}`, {
 		...init,
 		headers: { ...init.headers, Authorization: `Bearer ${token}` },
 	})
+	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	if (!resposta.ok) {
 		throw new ErroDaApi(resposta.status, codigoDoErro(await resposta.json().catch(() => null)))
 	}
