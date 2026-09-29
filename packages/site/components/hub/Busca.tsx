@@ -11,10 +11,12 @@ export interface BuscaProps {
 	 * stories, que desenham a tela sem estado.
 	 */
 	aoMudar?: (valor: string) => void
+	/** O campo já abre com o foco: a busca dentro do chip "Cliente ou unidade" da A12 (task 20). */
+	autoFoco?: boolean
 }
 
 /** C · Busca (GJprx). */
-export function Busca({ placeholder, largura = 340, valor, aoMudar }: BuscaProps) {
+export function Busca({ placeholder, largura = 340, valor, aoMudar, autoFoco }: BuscaProps) {
 	return (
 		<label className="dwhub-busca" data-slot="busca" style={{ width: largura }}>
 			<Search size={18} />
@@ -23,6 +25,8 @@ export function Busca({ placeholder, largura = 340, valor, aoMudar }: BuscaProps
 				placeholder={placeholder}
 				aria-label={placeholder}
 				value={valor}
+				// biome-ignore lint/a11y/noAutofocus: só no chip da A12, que a pessoa acabou de abrir para digitar
+				autoFocus={autoFoco}
 				onChange={evento => aoMudar?.(evento.target.value)}
 			/>
 		</label>

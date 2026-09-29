@@ -3,6 +3,7 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { indiceAoAbrir, teclaNoMenu } from '@/lib/hub/teclasDoSeletor'
+import { Busca } from './Busca'
 
 export interface OpcaoDoSeletor {
 	id: string
@@ -144,6 +145,75 @@ export function Seletor({
 							{o.rotulo}
 						</button>
 					))}
+				</div>
+			) : null}
+		</div>
+	)
+}
+
+export interface SeletorDeBuscaProps {
+	icone: LucideIcon
+	/** O rótulo do gatilho sem texto, que é também o placeholder do campo: "Cliente ou unidade". */
+	rotulo: string
+	/** O texto da busca; com ele, o gatilho mostra o texto no lugar do rótulo. */
+	valor: string
+	aoMudar: (valor: string) => void
+	variante?: 'padrao' | 'chip'
+}
+
+/**
+ * O chip "Cliente ou unidade" da A12 (TUDRW): o pen desenha um gatilho com lupa e seta, como os
+ * outros filtros da barra, e o que ele abre é um campo de busca em vez de uma lista (task 20). Esc ou
+ * Enter fecham e devolvem o foco ao gatilho; o texto continua valendo.
+ */
+export function SeletorDeBusca({ icone: Icone, rotulo, valor, aoMudar, variante = 'padrao' }: SeletorDeBuscaProps) {
+	const chip = variante === 'chip'
+	const [aberto, setAberto] = useState(false)
+	const raiz = useRef<HTMLDivElement>(null)
+	const gatilho = useRef<HTMLButtonElement>(null)
+	const idDoCampo = useId()
+
+	useEffect(() => {
+		if (!aberto) return
+		const fechar = (e: MouseEvent) => {
+			if (!raiz.current?.contains(e.target as Node)) setAberto(false)
+		}
+		document.addEventListener('mousedown', fechar)
+		return () => document.removeEventListener('mousedown', fechar)
+	}, [aberto])
+
+	const aoTeclar = (evento: KeyboardEvent<HTMLDivElement>) => {
+		if (!aberto) return
+		// no campo `search`, o Esc do navegador apagaria o texto: aqui ele só fecha
+		if (evento.key === 'Escape' || evento.key === 'Enter') {
+			evento.preventDefault()
+			setAberto(false)
+			gatilho.current?.focus()
+		} else if (evento.key === 'Tab') setAberto(false)
+	}
+
+	const texto = valor.trim()
+	return (
+		<div ref={raiz} className="dwhub-seletor-raiz" data-variante={variante} onKeyDown={aoTeclar}>
+			<button
+				ref={gatilho}
+				type="button"
+				className="dwhub-seletor"
+				data-slot="seletor"
+				data-variante={variante}
+				data-preenchido={texto ? '' : undefined}
+				aria-label={texto ? `${rotulo}: ${texto}` : rotulo}
+				aria-expanded={aberto}
+				aria-controls={aberto ? idDoCampo : undefined}
+				onClick={() => setAberto(a => !a)}
+			>
+				<Icone className="dwhub-seletor-icone" size={chip ? 16 : 17} />
+				{texto || rotulo}
+				<ChevronDown className="dwhub-seletor-seta" size={chip ? 15 : 16} />
+			</button>
+			{aberto ? (
+				<div id={idDoCampo} className="dwhub-perfil-menu dwhub-seletor-menu">
+					<Busca placeholder={rotulo} largura={300} valor={valor} aoMudar={aoMudar} autoFoco />
 				</div>
 			) : null}
 		</div>
