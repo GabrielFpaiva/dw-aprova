@@ -3755,3 +3755,8 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 .dwhub-capa-faixa {
 	background: var(--border-soft);
 }
+
+/* O quadro montado debaixo da splash no F5 (item 57): lê a API, mas não aparece nem age até ela sair */
+.dwhub-tela[data-coberto] {
+	visibility: hidden;
+}

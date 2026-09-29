@@ -2,7 +2,15 @@
 
 import { motion } from 'motion/react'
 import { usePathname } from 'next/navigation'
-import { createContext, type ReactNode, useContext, useLayoutEffect, useState } from 'react'
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import { BarraDeAtividade } from './BarraDeAtividade'
 import { Navbar, type NavbarProps } from './Navbar'
 import './catalogo.css'
@@ -33,12 +41,21 @@ const QuadroContext = createContext<((navbar: NavbarProps | null) => void) | nul
  * troca de rota: o menu do avatar aberto não fica aberto na tela seguinte.
  */
 export function QuadroDoHub({ children, coberto = false }: { children: ReactNode; coberto?: boolean }) {
-	const [navbar, setNavbar] = useState<NavbarProps | null>(null)
 	const rota = usePathname()
+	const rotaAgora = useRef(rota)
+	rotaAgora.current = rota
+	const [registro, setRegistro] = useState<RegistroDaNavbar | null>(null)
+	// o setter anota a rota de quem entregou; a tela entrega no layout effect, com a rota nova já lida
+	const registrar = useCallback(
+		(navbar: NavbarProps | null) => setRegistro({ navbar, rota: rotaAgora.current }),
+		[],
+	)
+	const navbar = navbarDoQuadro(registro, rota)
 	return (
-		<QuadroContext.Provider value={setNavbar}>
-			{/* coberto pela splash, a tela já monta e lê, mas não recebe foco nem clique */}
-			<div className="dwhub-tela" inert={coberto || undefined}>
+		<QuadroContext.Provider value={registrar}>
+			{/* coberto pela splash, a tela já monta e lê, mas fica invisível e inerte: não recebe foco,
+			    clique nem texto (quem digitasse sob a splash perderia o que digitou) */}
+			<div className="dwhub-tela" inert={coberto || undefined} data-coberto={coberto || undefined}>
 				<BarraDeAtividade />
 				{navbar ? (
 					<Navbar key={`navbar ${rota}`} {...navbar} />
@@ -52,6 +69,24 @@ export function QuadroDoHub({ children, coberto = false }: { children: ReactNode
 			</div>
 		</QuadroContext.Provider>
 	)
+}
+
+interface RegistroDaNavbar {
+	navbar: NavbarProps | null
+	/** A rota da tela que a entregou. */
+	rota: string
+}
+
+/**
+ * A navbar que o quadro desenha. Na troca de rota, até a tela nova entregar a dela (o `loading.tsx`
+ * da rota, o `ExigePapel` a caminho), fica a da tela anterior, sem remontar o lugar, mas com a ação
+ * desligada: o botão verde dela faria a ação de uma tela que já saiu.
+ */
+export function navbarDoQuadro(registro: RegistroDaNavbar | null, rota: string): NavbarProps | null {
+	if (!registro?.navbar) return null
+	const { navbar } = registro
+	if (registro.rota === rota || !navbar.acao) return navbar
+	return { ...navbar, acao: { rotulo: navbar.acao.rotulo, icone: navbar.acao.icone, desabilitado: true } }
 }
 
 /** Se há um `QuadroDoHub` acima: dentro dele, a tela não desenha o próprio quadro. */
