@@ -39,7 +39,7 @@ export const CORRETORES: Corretor[] = [
 		frase: 'Mais de 15 anos transformando oportunidades em conquistas.',
 		historia:
 			'Com mais de 15 anos no mercado imobiliário de João Pessoa, Diego especializou-se em investimentos, alto padrão, flats e viabilidade imobiliária. Sua expertise garante segurança e as melhores oportunidades para cada cliente. Na DW, continua atuando neste segmento enquanto expande sua atuação para novos mercados.',
-		fotoRetrato: '/colaboradores/diego-sitonio.jpeg',
+		fotoRetrato: '/corretores/diego-sitonio.jpeg',
 		fotoAlt: 'Diego Sitonio, corretor da DW Imóveis JP',
 		focoRetrato: '50% 35%',
 		whatsapp: 'https://wa.me/5583900000000',
@@ -54,7 +54,7 @@ export const CORRETORES: Corretor[] = [
 		frase: 'Encontrando possibilidades onde outros veem desafios.',
 		historia:
 			'William traz mais de 14 anos de experiência em mercado de alto padrão, investimentos, flats e viabilidade imobiliária. É construtor especializado no programa Minha Casa Minha Vida, com experiência em projetos de 12 a 20 unidades habitacionais. Seu olhar aguçado identifica oportunidades que agregam valor real. Na DW, une seu conhecimento à visão de expansão estratégica, especialmente na Zona Sul.',
-		fotoRetrato: '/colaboradores/william-honorio.jpeg',
+		fotoRetrato: '/corretores/william-honorio.jpeg',
 		fotoAlt: 'William Honorio, corretor da DW Imóveis JP',
 		focoRetrato: '50% 35%',
 		whatsapp: 'https://wa.me/5583900000000',
