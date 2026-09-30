@@ -1,8 +1,8 @@
 'use client'
 
 import { AnimatePresence } from 'motion/react'
-import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { useRef, useState } from 'react'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
 	caminhoDoDesempenho,
 	type DesempenhoLido,
@@ -40,6 +40,8 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 	const [aberto, setAberto] = useState<{ id: string; texto: string } | null>(null)
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** Dois cliques no mesmo tick passam pelo estado: a ref barra o segundo PUT (revisar-pr, seção 3). */
+	const emVoo = useRef(false)
 
 	if (leitura.estado !== 'pronta')
 		return (
@@ -56,7 +58,8 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 	const podeDefinirMeta = mesAberto(mes, agora) && !leitura.recarregando
 
 	async function salvar(quantidade: number | null) {
-		if (!aberto) return
+		if (!aberto || emVoo.current) return
+		emVoo.current = true
 		setSalvando(true)
 		setErro(undefined)
 		try {
@@ -65,7 +68,14 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 			setAberto(null)
 		} catch (e) {
 			setErro(mensagemDoErroDaMeta(e))
+			// outro Gerente mexeu na meta: relê, e o diálogo passa a comparar com o que ficou gravado
+			if (
+				e instanceof ErroDaApi &&
+				(e.codigo === 'META_ALTERADA_POR_OUTRO' || e.codigo === 'META_SEM_MUDANCA')
+			)
+				await leitura.recarregar()
 		} finally {
+			emVoo.current = false
 			setSalvando(false)
 		}
 	}
