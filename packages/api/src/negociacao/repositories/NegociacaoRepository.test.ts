@@ -99,6 +99,77 @@ describe('NegociacaoRepository', () => {
 		expect((await repository.findAtivaDaUnidade(UNIDADE_A))?.id.value).toBe(outra.id.value)
 	})
 
+	describe('a venda (task 70)', () => {
+		const ASSINADO_EM = new Date('2026-09-22T15:00:00.000Z')
+		const assinada = async (comissaoPercentual: string | null, unidadeId = UNIDADE_A) => {
+			const negociacao = await nova(unidadeId)
+			negociacao.avancar(30)
+			negociacao.assinarContrato({ vgv: '289000.5', comissaoPercentual, em: ASSINADO_EM })
+			return negociacao
+		}
+
+		it('grava e lê a venda como o Mock, em texto com duas casas', async () => {
+			const mock = new MockNegociacaoRepository()
+			for (const [percentual, unidadeId] of [
+				['5', UNIDADE_A],
+				[null, UNIDADE_B],
+			] as const) {
+				const negociacao = await assinada(percentual, unidadeId)
+				await repository.save(negociacao)
+				await mock.save(negociacao)
+
+				const doBanco = (await repository.findById(negociacao.id.value))?.venda
+				expect(doBanco).toEqual({
+					vgv: '289000.50',
+					contratoAssinadoEm: ASSINADO_EM,
+					comissaoPercentual: percentual === null ? null : '5.00',
+					comissao: percentual === null ? null : '14450.03',
+				})
+				expect((await mock.findById(negociacao.id.value))?.venda).toEqual(
+					doBanco as NonNullable<typeof doBanco>,
+				)
+				await db.delete(negociacaoTable).where(eq(negociacaoTable.id, negociacao.id.value))
+			}
+		})
+
+		it('a venda sobrevive à entrega', async () => {
+			const negociacao = await assinada('5')
+			await repository.save(negociacao)
+			negociacao.avancar(30)
+			await repository.save(negociacao)
+
+			expect((await repository.findById(negociacao.id.value))?.venda?.vgv).toBe('289000.50')
+		})
+
+		it('o banco recusa a venda pela metade, fora do contrato e com percentual fora de 0–100', async () => {
+			const negociacao = await nova(UNIDADE_A)
+			await repository.save(negociacao)
+			const id = negociacao.id.value
+			for (const valores of [
+				{ vgv: '100.00' },
+				{ contratoAssinadoEm: ASSINADO_EM, vgv: '100.00', comissaoPercentual: '5.00' },
+				{ contratoAssinadoEm: ASSINADO_EM, vgv: '100.00', comissao: '5.00' },
+				{ etapa: 'CONTRATO_ASSINADO' as const, contratoAssinadoEm: ASSINADO_EM, vgv: '0' },
+				{
+					etapa: 'CONTRATO_ASSINADO' as const,
+					contratoAssinadoEm: ASSINADO_EM,
+					vgv: '100.00',
+					comissaoPercentual: '100.01',
+					comissao: '100.01',
+				},
+				{ contratoAssinadoEm: ASSINADO_EM, vgv: '100.00' },
+			]) {
+				const falhou = await db
+					.update(negociacaoTable)
+					.set(valores)
+					.where(eq(negociacaoTable.id, id))
+					.then(() => false)
+					.catch(() => true)
+				expect(falhou).toBe(true)
+			}
+		})
+	})
+
 	it('a troca de unidade sobrevive à regravação', async () => {
 		const negociacao = await nova(UNIDADE_A)
 		await repository.save(negociacao)

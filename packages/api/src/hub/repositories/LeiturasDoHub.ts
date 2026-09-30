@@ -813,8 +813,17 @@ export const ACOES_DA_NEGOCIACAO_DO_GERENTE = [
 export type AcaoDaNegociacaoDoGerente = (typeof ACOES_DA_NEGOCIACAO_DO_GERENTE)[number]
 
 /** A A06 do Gerente: a leitura sem o telefone, mais a ação que é dele. */
+/** A venda congelada no contrato (task 70); dinheiro e percentual em texto com duas casas. */
+export interface VendaLida {
+	vgv: string
+	contratoAssinadoEm: Date
+	comissaoPercentual: string | null
+	comissao: string | null
+}
+
 export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida {
 	acoes: AcaoDaNegociacaoDoGerente[]
+	venda: VendaLida | null
 }
 export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
 

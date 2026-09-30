@@ -6,7 +6,7 @@ import type { ApplicationErrors } from '@negociacao/errors'
 import { escopoDeNegociacoes, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { prazosVigentes } from '@regra/repositories'
+import { comissaoPercentualVigente, prazosVigentes } from '@regra/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -54,6 +54,13 @@ export async function carregarNegociacaoNoAlcance(
 	}
 
 	return negociacao
+}
+
+/** A venda que este passo congelou, para a auditoria; nos outros passos, nada. */
+function vendaNoEvento(negociacao: Negociacao, de: EtapaNegociacao) {
+	const venda = negociacao.venda
+	if (!venda || de === negociacao.etapa || negociacao.etapa !== EtapaNegociacao.CONTRATO_ASSINADO) return {}
+	return { vgv: venda.vgv, comissaoPercentual: venda.comissaoPercentual, comissao: venda.comissao }
 }
 
 /** Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. */
@@ -132,20 +139,43 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 				})
 			}
 			const de = negociacao.etapa
-			/** O prazo de acesso da `G05` que vale agora; só pesa se este passo encerrar. */
-			const { acessoAposFimDias } = await prazosVigentes(transaction)
-			negociacao.avancar(acessoAposFimDias)
-			if (destino && negociacao.etapa !== destino) throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
-			await this.negociacoes.save(negociacao, transaction)
-
-			const movimento = MOVIMENTO_DE_UNIDADE[negociacao.etapa]
-			if (movimento) {
-				const unidade = await this.unidades.findById(negociacao.unidadeId.value, transaction)
+			const carregarUnidade = async (travar = false) => {
+				const id = negociacao.unidadeId.value
+				const unidade = travar
+					? await this.unidades.findByIdTravada(id, transaction)
+					: await this.unidades.findById(id, transaction)
 				if (!unidade) {
 					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
 						unidadeId: negociacao.unidadeId.value,
 					})
 				}
+				return unidade
+			}
+
+			if (destino === EtapaNegociacao.CONTRATO_ASSINADO) {
+				/**
+				 * A venda congela aqui (task 70): o VGV é o valor da unidade agora, e a comissão, o
+				 * percentual da `G05` agora, lido na mesma transação. A unidade sai travada, depois da
+				 * negociação (a ordem do cancelamento; o `EditarUnidade` não trava negociação): uma
+				 * edição de preço em voo termina antes, e o VGV é o valor que ela gravou.
+				 */
+				const unidade = await carregarUnidade(true)
+				negociacao.assinarContrato({
+					vgv: unidade.valor,
+					comissaoPercentual: await comissaoPercentualVigente(transaction),
+					em: new Date(),
+				})
+			} else {
+				/** O prazo de acesso da `G05` que vale agora; só pesa se este passo encerrar. */
+				const { acessoAposFimDias } = await prazosVigentes(transaction)
+				negociacao.avancar(acessoAposFimDias)
+			}
+			if (destino && negociacao.etapa !== destino) throw new BaseError('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+			await this.negociacoes.save(negociacao, transaction)
+
+			const movimento = MOVIMENTO_DE_UNIDADE[negociacao.etapa]
+			if (movimento) {
+				const unidade = await carregarUnidade()
 
 				await moverUnidade(
 					this.unidades,
@@ -162,7 +192,7 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: { de, para: negociacao.etapa },
+				dados: { de, para: negociacao.etapa, ...vendaNoEvento(negociacao, de) },
 			})
 
 			return { etapa: negociacao.etapa }

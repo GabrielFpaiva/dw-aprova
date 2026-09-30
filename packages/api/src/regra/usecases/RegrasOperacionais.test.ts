@@ -64,6 +64,7 @@ describe('regra · G05 regras operacionais', () => {
 			expect(lida.atualizadaPor).toBeNull()
 			expect(lida.fixos).toEqual({ prazoExigenciaDias: 5 })
 			expect(lida.limiteDeArquivoMb).toBe(10)
+			expect(lida.comissaoPercentual).toBeNull()
 			expect(lida.tetoDeArquivoMb).toBe(TETO_DE_ARQUIVO_MB)
 			expect(lida.distribuicao).toEqual({
 				correspondenteAutomatico: true,
@@ -147,6 +148,63 @@ describe('regra · G05 regras operacionais', () => {
 			expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)
 			expect(recusados.map(r => (r.reason as BaseError).code)).toEqual(['REGRAS_ALTERADAS_POR_OUTRO'])
 			expect(await eventosDe('editar_regras_operacionais')).toHaveLength(1)
+		})
+
+		describe('percentual da comissão (task 70)', () => {
+			it('o Salvar grava o percentual com duas casas e audita antes/depois', async () => {
+				const salvo = await editar({ ...PADRAO, comissaoPercentual: '5.5', atualizadaEm: null })
+
+				expect(salvo.comissaoPercentual).toBe('5.50')
+				const [linha] = await db.select().from(regraOperacional)
+				expect(linha?.comissaoPercentual).toBe('5.50')
+				const [evento] = await eventosDe('editar_regras_operacionais')
+				expect(evento?.dados).toEqual({
+					antes: { comissaoPercentual: null },
+					depois: { comissaoPercentual: '5.50' },
+				})
+				expect((await ver()).comissaoPercentual).toBe('5.50')
+			})
+
+			/** A G05 de antes da task 70 não manda o campo: salvar um prazo não pode apagar o percentual. */
+			it('sem o campo, o percentual fica como está', async () => {
+				const primeiro = await editar({ ...PADRAO, comissaoPercentual: '5.00', atualizadaEm: null })
+				const segundo = await editar({
+					...PADRAO,
+					processoParadoDias: 12,
+					atualizadaEm: primeiro.atualizadaEm,
+				})
+
+				expect(segundo.comissaoPercentual).toBe('5.00')
+				const eventos = await eventosDe('editar_regras_operacionais')
+				expect(eventos.at(-1)?.dados).toEqual({
+					antes: { processoParadoDias: 10 },
+					depois: { processoParadoDias: 12 },
+				})
+			})
+
+			it('null apaga o percentual', async () => {
+				const primeiro = await editar({ ...PADRAO, comissaoPercentual: '5.00', atualizadaEm: null })
+				const segundo = await editar({
+					...PADRAO,
+					comissaoPercentual: null,
+					atualizadaEm: primeiro.atualizadaEm,
+				})
+				expect(segundo.comissaoPercentual).toBeNull()
+			})
+
+			it('fora de 0,01 a 100, ou com vírgula: REGRA_FORA_DO_INTERVALO dizendo o campo, e nada grava', async () => {
+				for (const comissaoPercentual of ['0', '100.5', '5,5']) {
+					const { error } = await tryCatchAsync(() =>
+						editar({ ...PADRAO, comissaoPercentual, atualizadaEm: null }),
+					)
+					expect((error as BaseError).code).toBe('REGRA_FORA_DO_INTERVALO')
+					expect((error as BaseError).details).toEqual({
+						campo: 'comissaoPercentual',
+						valor: comissaoPercentual,
+					})
+				}
+				expect(await db.select().from(regraOperacional)).toHaveLength(0)
+			})
 		})
 
 		it('fora de 1 a 365: REGRA_FORA_DO_INTERVALO', async () => {

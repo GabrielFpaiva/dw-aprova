@@ -13,6 +13,13 @@ const INTERESSE = '2e5d9c83-4f6a-4b7c-8d19-3a6b2c4d5e70'
 const PRAZO = 30
 const DIA_MS = 24 * 60 * 60 * 1000
 
+const ASSINADO_EM = new Date('2026-09-22T15:00:00.000Z')
+const VGV = '289000.00'
+
+/** A assinatura, com o valor da unidade e o percentual vigente naquele instante. */
+const assinar = (negociacao: Negociacao, comissaoPercentual: string | null = '5.00', vgv = VGV) =>
+	negociacao.assinarContrato({ vgv, comissaoPercentual, em: ASSINADO_EM })
+
 const nova = (correspondenteId: string | null = CORRESPONDENTE) =>
 	Negociacao.criar({
 		clienteId: CLIENTE,
@@ -41,7 +48,7 @@ describe('Negociacao', () => {
 
 		negociacao.avancar(PRAZO)
 		expect(negociacao.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
-		negociacao.avancar(PRAZO)
+		assinar(negociacao)
 		expect(negociacao.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
 		negociacao.avancar(PRAZO)
 		expect(negociacao.etapa).toBe(EtapaNegociacao.IMOVEL_ENTREGUE)
@@ -50,7 +57,7 @@ describe('Negociacao', () => {
 	it('a entrega encerra a negociação e carimba a data', () => {
 		const negociacao = nova()
 		negociacao.avancar(PRAZO)
-		negociacao.avancar(PRAZO)
+		assinar(negociacao)
 		negociacao.avancar(PRAZO)
 
 		expect(negociacao.estaAtiva).toBe(false)
@@ -60,7 +67,7 @@ describe('Negociacao', () => {
 	it('não avança depois de entregue', () => {
 		const negociacao = nova()
 		negociacao.avancar(PRAZO)
-		negociacao.avancar(PRAZO)
+		assinar(negociacao)
 		negociacao.avancar(PRAZO)
 
 		const { error } = tryCatch(() => negociacao.avancar(PRAZO))
@@ -175,6 +182,139 @@ describe('Negociacao', () => {
 		expect((error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
 	})
 
+	describe('venda: VGV e comissão congelados no contrato (task 70)', () => {
+		const emFinanciamento = () => {
+			const negociacao = nova()
+			negociacao.avancar(PRAZO)
+			return negociacao
+		}
+
+		it('nasce sem venda', () => {
+			expect(nova().venda).toBeNull()
+			expect(emFinanciamento().venda).toBeNull()
+		})
+
+		it('o contrato não sai do avançar comum: precisa do VGV', () => {
+			const negociacao = emFinanciamento()
+
+			const { error } = tryCatch(() => negociacao.avancar(PRAZO))
+
+			expect((error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+			expect(negociacao.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+		})
+
+		it('assinar leva ao contrato e grava o VGV, a data e a comissão calculada', () => {
+			const negociacao = emFinanciamento()
+
+			assinar(negociacao, '5', '289000')
+
+			expect(negociacao.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
+			expect(negociacao.estaAtiva).toBe(true)
+			expect(negociacao.venda).toEqual({
+				vgv: '289000.00',
+				contratoAssinadoEm: ASSINADO_EM,
+				comissaoPercentual: '5.00',
+				comissao: '14450.00',
+			})
+		})
+
+		it('sem percentual definido na G05, a venda fica sem comissão', () => {
+			const negociacao = emFinanciamento()
+
+			assinar(negociacao, null)
+
+			expect(negociacao.venda).toEqual({
+				vgv: VGV,
+				contratoAssinadoEm: ASSINADO_EM,
+				comissaoPercentual: null,
+				comissao: null,
+			})
+		})
+
+		it('só assina a partir do financiamento', () => {
+			const iniciada = tryCatch(() => assinar(nova()))
+			expect((iniciada.error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+
+			const negociacao = emFinanciamento()
+			assinar(negociacao)
+			const deNovo = tryCatch(() => assinar(negociacao, '9.00'))
+			expect((deNovo.error as BaseError).code).toBe('TRANSICAO_DE_NEGOCIACAO_INVALIDA')
+			expect(negociacao.venda?.comissaoPercentual).toBe('5.00')
+		})
+
+		it('recusa VGV e percentual fora do formato, sem mudar nada', () => {
+			for (const [vgv, percentual] of [
+				['0', '5.00'],
+				['12345678901', '5.00'],
+				['289.000,00', '5.00'],
+				[VGV, '0'],
+				[VGV, '100.01'],
+				[VGV, '5,5'],
+			] as const) {
+				const negociacao = emFinanciamento()
+				const { error } = tryCatch(() => assinar(negociacao, percentual, vgv))
+				expect((error as BaseError).code).toBe('VENDA_INVALIDA')
+				expect(negociacao.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+				expect(negociacao.venda).toBeNull()
+			}
+		})
+
+		it('a entrega e o cancelamento guardam a venda', () => {
+			const entregue = emFinanciamento()
+			assinar(entregue)
+			entregue.avancar(PRAZO)
+			expect(entregue.venda?.vgv).toBe(VGV)
+
+			const cancelada = emFinanciamento()
+			assinar(cancelada)
+			cancelada.cancelar('cliente desistiu depois do contrato', PRAZO)
+			expect(cancelada.venda?.comissao).toBe('14450.00')
+		})
+
+		describe('restore', () => {
+			const base = {
+				id: '11111111-1111-4111-8111-111111111111',
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				etapa: EtapaNegociacao.CONTRATO_ASSINADO,
+				encerradaEm: null,
+				acessoCorretorAte: null,
+				motivoEncerramento: null,
+			}
+			const venda = {
+				vgv: VGV,
+				contratoAssinadoEm: ASSINADO_EM,
+				comissaoPercentual: '5.00',
+				comissao: '14450.00',
+			}
+
+			it('aceita o contrato de antes da task 70, sem venda, e a venda completa', () => {
+				expect(Negociacao.restore(base).venda).toBeNull()
+				expect(Negociacao.restore({ ...base, venda: null }).venda).toBeNull()
+				expect(Negociacao.restore({ ...base, venda }).venda).toEqual(venda)
+				expect(
+					Negociacao.restore({ ...base, venda: { ...venda, comissaoPercentual: null, comissao: null } }).venda
+						?.comissao,
+				).toBeNull()
+			})
+
+			it('recusa venda antes do contrato, comissão que não bate e comissão sem percentual', () => {
+				for (const props of [
+					{ ...base, etapa: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO, venda },
+					{ ...base, venda: { ...venda, comissao: '14450.01' } },
+					{ ...base, venda: { ...venda, comissaoPercentual: null } },
+					{ ...base, venda: { ...venda, vgv: '0.00' } },
+				]) {
+					const { error } = tryCatch(() => Negociacao.restore(props))
+					expect((error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
+				}
+			})
+		})
+	})
+
 	describe('acesso do corretor depois do fim', () => {
 		it('nasce sem data de acesso: enquanto a negociação vive, o acesso vale', () => {
 			expect(nova().acessoCorretorAte).toBeNull()
@@ -189,7 +329,7 @@ describe('Negociacao', () => {
 		it('a entrega grava o fim do acesso com o prazo vigente naquele instante', () => {
 			const negociacao = nova()
 			negociacao.avancar(15)
-			negociacao.avancar(15)
+			assinar(negociacao)
 			negociacao.avancar(15)
 
 			const encerrada = negociacao.encerradaEm as Date

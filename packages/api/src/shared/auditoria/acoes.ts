@@ -118,7 +118,17 @@ export const DADOS_POR_ACAO = {
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
 	iniciar_negociacao: z.object({ unidadeId: z.string() }),
-	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	/**
+	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
+	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
+	 */
+	avancar_etapa: z.object({
+		de: z.string(),
+		para: z.string(),
+		vgv: z.string().optional(),
+		comissaoPercentual: z.string().nullable().optional(),
+		comissao: z.string().nullable().optional(),
+	}),
 	/**
 	 * A etapa personalizada da linha do tempo (task 67): o id da anotação e o tamanho do texto. O texto
 	 * não entra — é livre e pode falar do cliente; fica só em `anotacao_da_negociacao`.
@@ -285,10 +295,11 @@ export const DADOS_POR_ACAO = {
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),
 	}),
-	// regras operacionais (G05) — só os prazos que mudaram, antes e depois
+	// regras operacionais (G05) — só os valores que mudaram, antes e depois. Prazos e limite são
+	// números; o percentual da comissão (task 70) é texto decimal, nulo quando não definido.
 	editar_regras_operacionais: z.object({
-		antes: z.record(z.string(), z.number()),
-		depois: z.record(z.string(), z.number()),
+		antes: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+		depois: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
 	}),
 	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
 	// do pedido, e o complemento da recusa também

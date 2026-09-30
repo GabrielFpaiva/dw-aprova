@@ -197,6 +197,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   protocolo do envio na C02.* Vale também para máscara: `maxLength={10}` num campo de data mascarado
   corta o colado antes da máscara (" 29/09/2026 " virava "29/09/20"); quem limita é a máscara. *#129,
   data do envio na C02.*
+- **Input que filtra caracteres: "." vira separador decimal ou some?** O `onChange` que tira tudo
+  menos dígitos e vírgula (`replace(/[^\d,]/g, '')`) apaga o ponto de quem digita "2.5", e a
+  validação lê "25": 2,5% virou 25% sem erro nenhum. Confira o que o filtro faz com cada separador
+  antes de a validação ver o texto, e teste o campo com "2.5". *#188, comissão da G05.*
 - **Ano de 4 dígitos que o `Date` remapeia.** `Date.UTC`/`new Date(ano, …)` tratam 0–99 como
   1900–1999: "29/09/0026" passava como 1926, e a checagem de dia e mês não pega (bate). Data digitada
   confere o ano de volta ou tem faixa (o envio ao banco recusa antes de 2000). *#129, data do envio
@@ -352,6 +356,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o passo anterior *desta* tela é do Hub: aberta direto, ida a outra tela e Voltar do navegador, e o
   que há antes dela é o que havia antes da página. Compare com a primeira tela da página. *Navegação
   sem recarga, Voltar da G06.*
+
+- **Releitura depois do 409 que só troca a base.** Recarregar o que o outro gravou e manter o que
+  esta pessoa digitou vale para os campos que ela mudou; os que ela não mudou passam a ser os
+  gravados. Mantido o texto velho num campo intocado, ele parece mudado contra a leitura nova, e o
+  Salvar seguinte devolve o valor velho por cima do outro. *#188, comissão na G05
+  (`formularioDepoisDoConflito`).*
 
 - **Laço de quadros que compara a posição que escreveu com a que lê.** O navegador arredonda o
   `scrollLeft`; numa tela de 120 Hz um passo de 32 px/s fica abaixo de meio pixel, e o que o laço
@@ -536,6 +546,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   (esse acesso foi de corretor?) lê o papel do evento, nunca o `usuario.papel` do join; o de hoje é só
   plano B para linha sem o gravado, e documentado. O nome é o contrário: o de hoje, com a cópia do
   evento de reserva. *#150, `DrizzleTrilhaDosDocumentos`.*
+- **Dado restrito que entra num evento lido por outro papel.** O `dados` do evento vai inteiro para
+  todo histórico que o recorta (`DrizzleLeiturasDasAbas.historico`, que o corretor lê na B08 e na
+  B16). Campo novo num evento que só um papel pode ver (a comissão do contrato, só do Gerente) sai
+  do histórico dos outros papéis no servidor, e o site diz a linha sem ele. Procure todo leitor de
+  `evento_auditoria.dados` e os papéis de cada um. *#188, `historicoPara`.*
 
 ### 8. Stories e régua de fidelidade
 
@@ -605,6 +620,18 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   recebe a 0051. Confira que o `when` é estritamente crescente na ordem do `_journal.json`, e que
   dois snapshots não têm o mesmo `prevId` depois do merge (é colisão do `drizzle-kit generate`: o
   próximo `generate` parte do snapshot errado). *#181, `0051_dados_do_corretor_no_convite`.*
+- **CHECK novo com backfill: o backfill tem de respeitar o CHECK para todo dado legal de hoje.** A
+  migration que cria o `CHECK` e depois preenche a coluna nova a partir de dado antigo aborta em
+  produção quando algum dado que o sistema aceitava viola o `CHECK`: a 0057 punha o valor da unidade
+  como VGV sob `vgv > 0`, e a unidade de valor 0 (que o cadastro aceitava) derrubaria a migration
+  inteira. O `WHERE` do backfill filtra pelo mesmo predicado do `CHECK`, com teste de migration para o
+  caso, e a linha em `docs/migrations-pendentes.md` traz a consulta que conta esses dados antes de
+  aplicar. *#188, `0057_vgv_e_comissao`.*
+- **Backfill que roda antes do deploy e a API de antes segue escrevendo.** A migration que vai à mão
+  antes da API nova preenche a coluna dos dados de hoje, mas a API de antes continua criando linhas
+  sem ela até o Render trocar: essas ficam sem valor para sempre. O backfill tem de ser reexecutável
+  (só onde a coluna é nula) e o procedimento diz para rodá-lo de novo depois do deploy, com a
+  consulta que confere. *#188, `0057_vgv_e_comissao`.*
 - **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
   um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
   `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe

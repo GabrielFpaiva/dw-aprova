@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { Unidade } from '@estoque/entities'
 import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
@@ -185,6 +187,45 @@ describe('financiamento · HTTP e permissões', () => {
 				})
 			).status,
 		).toBe(422)
+	})
+	/** Review da #188: a unidade de R$ 0 (o cadastro aceitava) não vira 500 na assinatura. */
+	it('contrato numa unidade de valor 0: 422 VENDA_INVALIDA, e a negociação não avança', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		usuario = correspondente.usuario
+		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-0', enviadoEm: '2026-09-18T12:00:00Z' })
+		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(200)
+		const conforme = {
+			tipo: 'CONFORMIDADE',
+			descricao: 'Em conformidade',
+			recebidoEm: '2026-09-18T12:00:00Z',
+		}
+		expect((await chamar(`/processos-caixa/${id}/retornos`, conforme)).status).toBe(201)
+		const u = (await env.us.findById(env.n.unidadeId.value))!
+		await env.us.updateMetadata(
+			Unidade.restore({
+				id: u.id.value,
+				empreendimentoId: u.empreendimentoId.value,
+				bloco: u.bloco,
+				numero: u.numero,
+				andar: u.andar,
+				planta: u.planta,
+				quartos: u.quartos,
+				metragem: u.metragem,
+				valor: '0.00',
+				estado: u.estado,
+				motivoBloqueio: u.motivoBloqueio,
+			}),
+		)
+
+		usuario = corretor.usuario
+		expect(await chamar(`/processos-caixa/${id}/contrato-assinado`, {})).toEqual({
+			status: 422,
+			body: { error: 'VENDA_INVALIDA' },
+		})
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 	})
 	it('401/403/404/409/422 mapeiam falhas do fluxo', async () => {
 		usuario = undefined
