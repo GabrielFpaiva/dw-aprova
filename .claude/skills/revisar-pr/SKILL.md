@@ -11,6 +11,26 @@ de clique do mesmo dia somou mais seis, e quase todos foram
 corrigidos. Quando ele não está disponível, esta é a lista para fazer o mesmo trabalho à mão. Cada
 item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão no código.
 
+## Quando rodar: 10 minutos de Codex, depois esta skill
+
+Modelo de trabalho combinado pelo Pablo em 30/09, com o Codex e o Strix sem cota:
+
+1. **Depois de cada push numa PR, vigie a PR** atrás de review do Codex: reviews, comentários de
+   linha e da conversa, pela API do GitHub (`/pulls/N/reviews`, `/pulls/N/comments`,
+   `/issues/N/comments`). Anote a hora do push.
+2. **Se o Codex revisar em até 10 minutos, trate os achados dele.** Esta skill fica como complemento.
+3. **Se em 10 minutos ele não revisou**, ou respondeu "You have reached your Codex usage limits",
+   rode esta skill no diff da PR e corrija o que procede, como em "Como rodar" abaixo. Publique a
+   revisão como comentário na PR, com cada achado ligado ao commit que o corrigiu ou com a
+   justificativa de ficar.
+4. **Nunca escreva "@codex" em comentário.** Os comentários saem pela conta de quem pediu, e a
+   menção dispara uma review que gasta a cota do P.O. Quem chama o Codex é o P.O.
+5. Uma segunda leitura com o `/code-review` (bugs de correção) complementa esta lista. Cada achado
+   dela é só candidato até ser reproduzido.
+
+Por que existe: em 30/09 as PRs #193, #194 e #197 receberam só o aviso de cota do Codex. O lote não
+podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
+
 ## Como rodar
 
 1. Pegue o diff: `git diff origin/main...HEAD` (ou o da PR). Leia cada arquivo inteiro onde o diff
