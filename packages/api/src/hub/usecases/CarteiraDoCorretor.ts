@@ -1,5 +1,10 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { ABAS_DA_CARTEIRA_DO_CORRETOR, ETAPAS_DO_CLIENTE, LeiturasDoHub } from '@hub/repositories'
+import {
+	ABAS_DA_CARTEIRA_DO_CORRETOR,
+	CREDITOS_NA_CARTEIRA,
+	ETAPAS_DO_CLIENTE,
+	LeiturasDoHub,
+} from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -37,6 +42,8 @@ export const CarteiraDoCorretorOutputSchema = z.object({
 			telefone: z.string().nullable(),
 			/** A negociação que decide a etapa (B08); null sem ela ou se é de outro corretor. */
 			negociacaoId: z.string().nullable(),
+			/** Task 72: "esperando a análise de crédito" ou "crédito não aprovado", só no financiamento. */
+			credito: z.enum(CREDITOS_NA_CARTEIRA).nullable(),
 		}),
 	),
 })

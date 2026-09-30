@@ -156,6 +156,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   passa a sair de outro usecase, pela trava que eles compartilham), confira o `erros` de **toda**
   rota que chega a ele: o código fora do mapa vira 500 `ERRO_INESPERADO`. `/negociacoes/direta`
   mapeava `CREDITO_NAO_LIBERADO`, e `/negociacoes`, que usa a mesma trava, não. *#151.*
+- **A régua compartilhada que um leitor não usa.** Quando a ordem de "qual registro conta" vira constante
+  (`ORDEM_DO_PROCESSO_QUE_CONTA`, com o desempate pelo id), procure **todo** leitor da mesma regra, não só
+  os dois do achado: o `order by ... limit 1` escrito à mão no terceiro volta a escolher como o Postgres
+  quiser no empate, e o painel discorda da situação na mesma tela. `grep` pela ordem antiga nos
+  leitores da mesma regra (o "mais recente" de outra pergunta não precisa dela). *Segundo
+  review da #192, `financiamentoEPendencia` da B08.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
@@ -307,6 +313,23 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
   (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
   diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+  **A lista filtrada não é a fila.** "Sumiu da lista relida" só quer dizer "saiu da fila" quando a lista
+  é a fila inteira. Com filtro (aba, corretor, busca, triagem), o registro sai da lista sem sair da fila,
+  e o diálogo fechava com "saiu da fila ou já foi enviado", as duas coisas falsas. Guarde a linha ao
+  abrir; ela segura o diálogo quando o registro só saiu do recorte, e quem decide é a recusa da API.
+  Feche pela leitura só quando o registro está nela e já não pode, ou quando ela é a fila inteira. *#192,
+  "Enviar lead" da A02 com `?triagem=NAO_TRIADO` (`linhaDoEnvioAberto`).* E "fila inteira" é sem filtro
+  **e** sem o corte de linhas da API: a lista de 50 numa fila de 73 também não é a fila (`linhas ===
+  contagem`). *Segundo review da #192, `aListaEAFila`.*
+- **Diálogo aberto sobre uma linha guardada precisa que a ação leve o estado esperado.** A linha guardada
+  envelhece: o registro que saiu do recorte pode ter mudado justamente no que o diálogo mostra (o
+  responsável), e a ação parte de uma premissa falsa — a API aceita (redistribui calada) ou recusa com
+  um código que o diálogo não trata (`JA_E_O_RESPONSAVEL` com o diálogo aberto e contradito). A ação
+  leva o que a tela mostrou (`responsavelEsperadoId`, opcional para o site de antes, com "ausente" ≠
+  `null`), a API confere depois das travas e recusa com um código de linha velha (`RESPONSAVEL_MUDOU`),
+  e o diálogo fecha e relê. A linha guardada também se renova a cada leitura em que o registro aparece
+  (`envioComLinhaAtual`): é a última vista, não a da abertura. *Segundo review da #192, "Enviar lead"
+  da A02 com `?atribuicao=SEM_CORRETOR`.*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
@@ -448,7 +471,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Task 20, A12 e C01.*
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
-  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.* E o eco do que
+  a API aplicou (`recorte`) vale pelo valor, não pela presença: mostre o filtro da URL como escolhido
+  só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.*
 - **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
   situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
   que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API

@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { FILTROS_DE_TRIAGEM } from '@hub/repositories'
+import { TriagemDoLead } from '@lead/enums'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { envioDeLead, regraOperacional, usuario } from '@shared/db/drizzle/schema'
@@ -310,6 +312,151 @@ describe('hub · A02 leads do Gerente', () => {
 			vencendoOPrazo: 1,
 			recuperadosNoMes: 1,
 			recuperadosSobreContatados: 67,
+		})
+	})
+
+	/**
+	 * Task 72: a fila se recorta pela triagem (task 62) e pela atribuição (task 63). Os dois são recortes da
+	 * fila, como o corretor: a lista, a contagem das abas e os indicadores da fila seguem o filtro — o número
+	 * da aba é o que a lista da aba mostra.
+	 */
+	describe('filtros da triagem e da atribuição (task 72)', () => {
+		const MIN = 60 * 1000
+		const triado = (triagem: string) => ({
+			extra: { triagem, triadaPor: ADMIN_ID, triadaEm: AGORA },
+		})
+		const enviar = (leadId: string, { enviadaHaMin = 1, recusada = false } = {}) => {
+			const enviadaEm = new Date(AGORA.getTime() - enviadaHaMin * MIN)
+			return db.insert(envioDeLead).values({
+				id: randomUUID(),
+				leadId,
+				corretorId: OUTRO_CORRETOR,
+				enviadoPor: ADMIN_ID,
+				enviadaEm,
+				expiraEm: new Date(enviadaEm.getTime() + 5 * MIN),
+				recusadaEm: recusada ? AGORA : null,
+			})
+		}
+
+		it('pela triagem gravada: a lista, a contagem das abas e os indicadores da fila', async () => {
+			await lead('Sujo novo', 'NOVO', 3, triado('NOME_SUJO'))
+			await lead('Sujo pendente', 'CONTATO_PENDENTE', 4, triado('NOME_SUJO'))
+			await lead('Limpo', 'NOVO', 2, triado('NOME_LIMPO'))
+			await lead('Sem triagem', 'NOVO', 1)
+
+			const tela = await ler({ triagem: 'NOME_SUJO' })
+
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Sujo pendente', 'Sujo novo'])
+			expect(tela.contagem).toEqual({
+				TODOS: 2,
+				NOVO: 1,
+				CONTATO_PENDENTE: 1,
+				CONTATO_REALIZADO: 0,
+				EM_AVALIACAO: 0,
+				RECUPERADO: 0,
+			})
+			expect(tela.indicadores).toMatchObject({ naFila: 2, contatoPendente: 1, vencendoOPrazo: 1 })
+		})
+
+		it('"não triado" é quem ainda não tem triagem, delegada ou não; "delegada" é a delegação viva', async () => {
+			await lead('Triado', 'NOVO', 4, triado('NOME_LIMPO'))
+			await lead('Não triado', 'NOVO', 3)
+			await lead('Delegado sem triagem', 'NOVO', 2, {
+				extra: { triagemDelegadaA: CORRESPONDENTE_ID, triagemDelegadaEm: AGORA },
+			})
+			await lead('Delegado já triado', 'NOVO', 1, {
+				extra: {
+					triagem: 'NOME_LIMPAVEL',
+					triadaPor: ADMIN_ID,
+					triadaEm: AGORA,
+					triagemDelegadaA: CORRESPONDENTE_ID,
+					triagemDelegadaEm: AGORA,
+				},
+			})
+
+			const naoTriados = await ler({ triagem: 'NAO_TRIADO' })
+			expect(naoTriados.leads.map(l => l.cliente)).toEqual(['Não triado', 'Delegado sem triagem'])
+			expect(naoTriados.contagem.TODOS).toBe(2)
+
+			const delegados = await ler({ triagem: 'DELEGADA' })
+			expect(delegados.leads.map(l => l.cliente)).toEqual(['Delegado sem triagem', 'Delegado já triado'])
+			expect(delegados.contagem.TODOS).toBe(2)
+		})
+
+		it('"sem corretor" é quem espera o Gerente enviar; "aguardando aceite", o envio no prazo', async () => {
+			await lead('Com corretor', 'NOVO', 5)
+			await lead('Sem corretor', 'NOVO', 4, { corretorId: null })
+			const aguardando = await lead('Aguardando', 'NOVO', 3, { corretorId: null })
+			await enviar(aguardando.id)
+			// expirado e recusado voltaram ao Gerente: estão sem corretor, para enviar de novo
+			const expirado = await lead('Expirado', 'NOVO', 2, { corretorId: null })
+			await enviar(expirado.id, { enviadaHaMin: 5 })
+			const recusado = await lead('Recusado', 'NOVO', 1, { corretorId: null })
+			await enviar(recusado.id, { recusada: true })
+			await criarLeadDaCaptura({ nome: 'Captura sem corretor' })
+
+			const semCorretor = await ler({ atribuicao: 'SEM_CORRETOR' })
+			expect(semCorretor.leads.map(l => l.cliente).sort()).toEqual(
+				['Captura sem corretor', 'Expirado', 'Recusado', 'Sem corretor'].sort(),
+			)
+			expect(semCorretor.contagem.TODOS).toBe(4)
+
+			const aguardandoAceite = await ler({ atribuicao: 'AGUARDANDO_ACEITE' })
+			expect(aguardandoAceite.leads.map(l => l.cliente)).toEqual(['Aguardando'])
+			expect(aguardandoAceite.contagem).toMatchObject({ TODOS: 1, NOVO: 1 })
+			expect(aguardandoAceite.indicadores.naFila).toBe(1)
+		})
+
+		it('o redistribuir aguardando aceite (lead com corretor) também é "aguardando aceite"', async () => {
+			const comCorretor = await lead('Redistribuindo', 'NOVO', 2)
+			await enviar(comCorretor.id)
+
+			expect((await ler({ atribuicao: 'AGUARDANDO_ACEITE' })).leads.map(l => l.cliente)).toEqual([
+				'Redistribuindo',
+			])
+			expect((await ler({ atribuicao: 'SEM_CORRETOR' })).leads).toEqual([])
+		})
+
+		it('os filtros somam com o corretor, a aba e a busca', async () => {
+			await lead('Ana Suja', 'NOVO', 2, triado('NOME_SUJO'))
+			await lead('Bia Suja', 'CONTATO_PENDENTE', 2, triado('NOME_SUJO'))
+			await lead('Ana do outro', 'NOVO', 2, { corretorId: OUTRO_CORRETOR, ...triado('NOME_SUJO') })
+			await lead('Ana Limpa', 'NOVO', 2, triado('NOME_LIMPO'))
+
+			const tela = await ler({ triagem: 'NOME_SUJO', corretor: CORRETOR_ID, estado: 'NOVO', busca: 'ana' })
+
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Ana Suja'])
+			// a aba e a busca só recortam a lista; a contagem segue corretor e triagem
+			expect(tela.contagem).toMatchObject({ TODOS: 2, NOVO: 1, CONTATO_PENDENTE: 1 })
+		})
+
+		/**
+		 * O site e a API sobem em momentos diferentes (lista do review, "site velho × API nova"): um valor de
+		 * filtro que esta API não conhece — o de uma versão futura do site — é ignorado, e a fila vem inteira,
+		 * em vez de um 400 que derruba a A02.
+		 */
+		it('o filtro oferece todo resultado da triagem, mais "não triado" e "delegada"', () => {
+			expect([...FILTROS_DE_TRIAGEM].sort() as string[]).toEqual(
+				[...Object.values(TriagemDoLead), 'NAO_TRIADO', 'DELEGADA'].sort(),
+			)
+		})
+
+		it('um valor de filtro desconhecido é ignorado, e não recusado', async () => {
+			await lead('Qualquer', 'NOVO', 1)
+
+			const tela = await ler({ triagem: 'TRIAGEM_DO_FUTURO', atribuicao: 'OUTRA_COISA' })
+
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Qualquer'])
+			expect(tela.contagem.TODOS).toBe(1)
+			expect(tela.recorte).toEqual({ triagem: null, atribuicao: null })
+		})
+
+		it('a leitura diz o recorte que aplicou: é por ele que o site sabe que a API filtra', async () => {
+			expect((await ler({ triagem: 'DELEGADA', atribuicao: 'SEM_CORRETOR' })).recorte).toEqual({
+				triagem: 'DELEGADA',
+				atribuicao: 'SEM_CORRETOR',
+			})
+			expect((await ler()).recorte).toEqual({ triagem: null, atribuicao: null })
 		})
 	})
 
