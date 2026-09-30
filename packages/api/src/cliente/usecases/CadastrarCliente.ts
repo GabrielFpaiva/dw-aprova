@@ -1,5 +1,5 @@
 import { Cliente } from '@cliente/entities'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
 import { erroDoCpfRepetido, MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -48,6 +48,12 @@ export const CadastrarClienteInputSchema = z.object({
 			valorMensalCentavos: z.number().int().positive().max(MAIOR_RENDA_EM_CENTAVOS).optional(),
 		})
 		.optional(),
+	/**
+	 * O estado civil declarado (task 57), no lugar da certidão, que virou opcional. A A14 manda e
+	 * exige; opcional aqui para o site de antes da task 57 seguir cadastrando. Fica no cliente e não
+	 * vai para a auditoria, como a renda.
+	 */
+	estadoCivil: z.enum(EstadoCivil).optional(),
 })
 
 const rendaDo = (renda: { tipo: TipoRenda; valorMensalCentavos?: number }) =>
@@ -64,7 +70,8 @@ export const CadastrarClienteOutputSchema = z.object({
 })
 
 /**
- * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone e e-mail.
+ * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail e,
+ * desde a task 57, o estado civil.
  * O corretor responsável não é um campo do pedido (spec hub-sem-admin): quando o corretor cadastra,
  * é ele; quando o Dono cadastra (revisão de 28/09), é o `EscolherCorretor`, o de menos clientes em
  * atendimento — a mesma distribuição do cliente do app. Sem corretor ativo, o Dono é recusado.
@@ -141,6 +148,7 @@ export class CadastrarCliente extends Handler<
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 			if (input.renda) novo.declararRenda(rendaDo(input.renda))
+			if (input.estadoCivil) novo.declararEstadoCivil(input.estadoCivil)
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
 			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)
@@ -174,6 +182,7 @@ export class CadastrarCliente extends Handler<
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 			if (input.renda) novo.declararRenda(rendaDo(input.renda))
+			if (input.estadoCivil) novo.declararEstadoCivil(input.estadoCivil)
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
 			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)

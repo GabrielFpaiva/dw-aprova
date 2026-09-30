@@ -1,3 +1,4 @@
+import type { EstadoCivil } from '@cliente/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -157,6 +158,8 @@ export interface DetalheDoClienteLido {
 		telefone: string | null
 		/** O número inteiro, para o WhatsApp. Quem decide se sai é o usecase (só o corretor da carteira). */
 		telefoneCompleto: string | null
+		/** `EstadoCivil` de `@cliente/enums`, declarado no cadastro (task 57); nulo sem declaração. */
+		estadoCivil: EstadoCivil | null
 		desdeEm: Date
 		etapa: EtapaComercial
 		/**

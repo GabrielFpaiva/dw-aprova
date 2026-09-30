@@ -1,3 +1,4 @@
+import { EstadoCivil } from '@cliente/enums'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ETAPAS_COMERCIAIS, LeiturasDoHub, PASSOS_DA_JORNADA } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -17,6 +18,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 		telefone: z.string().nullable(),
 		/** O número inteiro, para o WhatsApp da B16. Só o corretor da carteira recebe; o Dono, null. */
 		telefoneParaContato: z.string().nullable(),
+		/** Declarado no cadastro (task 57); nulo para quem não declarou. */
+		estadoCivil: z.enum(EstadoCivil).nullable(),
 		desdeEm: z.date(),
 		etapa: z.enum(ETAPAS_COMERCIAIS),
 		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre (anexo B, item 22). */

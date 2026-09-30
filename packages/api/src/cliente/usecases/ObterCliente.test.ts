@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
+import { EstadoCivil } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { Interesse } from '@interesse/entities'
@@ -63,6 +64,17 @@ describe('ObterCliente', () => {
 		const cliente = await obterCliente.execute({ id: clienteId }, como(Papel.CORRETOR))
 
 		expect(cliente.cpf).toBe(CPF_A)
+	})
+
+	it('devolve o estado civil declarado, e nulo para quem não declarou (task 57)', async () => {
+		expect((await obterCliente.execute({ id: clienteId }, como(Papel.CORRETOR))).estadoCivil).toBeNull()
+
+		const cliente = await repository.findById(clienteId)
+		cliente?.declararEstadoCivil(EstadoCivil.DIVORCIADO)
+		await repository.save(cliente as Cliente)
+		expect((await obterCliente.execute({ id: clienteId }, como(Papel.CORRETOR))).estadoCivil).toBe(
+			EstadoCivil.DIVORCIADO,
+		)
 	})
 
 	it('o Dono alcança qualquer um', async () => {

@@ -21,6 +21,8 @@ export interface DadosDoTitular {
 		/** A renda declarada (spec 2026-09-28): tipo e valor em centavos, os dois nulos se não declarou. */
 		renda: string | null
 		rendaValorCentavos: number | null
+		/** O estado civil declarado no cadastro (task 57), nulo se não declarou. */
+		estadoCivil: string | null
 	}
 	jornada: { estado: string; documentosEnviados: number; desde: Date }[]
 	lead: {

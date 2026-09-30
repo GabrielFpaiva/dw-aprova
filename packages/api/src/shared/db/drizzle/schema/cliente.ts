@@ -21,6 +21,15 @@ export const origemCliente = pgEnum('origem_cliente', ['APP', 'HUB'])
 /** `TipoRenda` de `@cliente/enums` (spec 2026-09-28-documentos-em-duas-levas). */
 export const tipoRenda = pgEnum('tipo_renda', ['FORMAL', 'INFORMAL', 'FORMAL_E_INFORMAL'])
 
+/** `EstadoCivil` de `@cliente/enums` (task 57): declarado no cadastro, no lugar da certidão. */
+export const estadoCivil = pgEnum('estado_civil', [
+	'SOLTEIRO',
+	'CASADO',
+	'UNIAO_ESTAVEL',
+	'DIVORCIADO',
+	'VIUVO',
+])
+
 export const cliente = pgTable(
 	'cliente',
 	{
@@ -44,6 +53,8 @@ export const cliente = pgTable(
 		 */
 		rendaTipo: tipoRenda('renda_tipo'),
 		rendaValorCentavos: integer('renda_valor_centavos'),
+		/** Nulo para quem não declarou: todo cliente de antes da task 57 e o do app, que não pergunta. */
+		estadoCivil: estadoCivil('estado_civil'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

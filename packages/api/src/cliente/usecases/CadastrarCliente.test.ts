@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
@@ -103,6 +103,31 @@ describe('CadastrarCliente', () => {
 	it('sem a renda, o cliente nasce sem ela', async () => {
 		const { clienteId } = await usecase.execute(pedido(), corretor)
 		expect((await clientes.findById(clienteId))?.renda).toBeNull()
+	})
+
+	it('com o estado civil no pedido, o cliente nasce com ele (task 57)', async () => {
+		const { clienteId } = await usecase.execute(pedido({ estadoCivil: EstadoCivil.CASADO }), corretor)
+		expect((await clientes.findById(clienteId))?.estadoCivil).toBe(EstadoCivil.CASADO)
+	})
+
+	it('sem o estado civil (site de antes da task 57), o cliente nasce sem ele', async () => {
+		const { clienteId } = await usecase.execute(pedido(), corretor)
+		expect((await clientes.findById(clienteId))?.estadoCivil).toBeNull()
+	})
+
+	it('estado civil fora da lista é recusado na entrada, sem cadastrar', async () => {
+		const { error } = await tryCatchAsync(() =>
+			usecase.execute(pedido({ estadoCivil: 'NAMORANDO' as EstadoCivil }), corretor),
+		)
+		expect(error).toBeDefined()
+		expect(await db.select().from(cliente)).toHaveLength(0)
+	})
+
+	/** Como a renda, o estado civil é dado pessoal e fica no cliente, não na trilha. */
+	it('a auditoria não leva o estado civil', async () => {
+		await usecase.execute(pedido({ estadoCivil: EstadoCivil.SOLTEIRO }), corretor)
+		const [evento] = await eventosDe('cadastrar_cliente')
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, consentimento: true })
 	})
 
 	it('valor de renda zero é recusado na entrada, sem cadastrar', async () => {
@@ -413,6 +438,11 @@ describe('CadastrarCliente sem bureau configurado', () => {
 	afterAll(async () => {
 		await bed.reset()
 		await bed.destroy()
+	})
+
+	it('sem bureau, o estado civil do pedido também é gravado', async () => {
+		const { clienteId } = await usecase.execute(pedido({ estadoCivil: EstadoCivil.VIUVO }), corretor)
+		expect((await clientes.findById(clienteId))?.estadoCivil).toBe(EstadoCivil.VIUVO)
 	})
 
 	it('sem bureau, a renda do pedido também é gravada', async () => {

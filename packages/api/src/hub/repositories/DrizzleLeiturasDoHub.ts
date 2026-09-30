@@ -1,3 +1,4 @@
+import type { EstadoCivil } from '@cliente/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
@@ -318,9 +319,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				unidade_id: string | null
 				corretor_id: string | null
 				credito_pendente: boolean
+				estado_civil: string | null
 			}>(sql`
 				${CARTEIRA}
 				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
+					(select c.estado_civil::text from cliente c where c.id = carteira.id) as estado_civil,
 					(
 						exists (
 							select 1 from jornada j
@@ -543,6 +546,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				cpf: mascararCpf(base.cpf),
 				telefone: mascararTelefone(base.telefone),
 				telefoneCompleto: base.telefone,
+				estadoCivil: base.estado_civil as EstadoCivil | null,
 				desdeEm: new Date(base.created_at),
 				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
 				creditoPendente: base.credito_pendente,

@@ -1,3 +1,4 @@
+import { EstadoCivil } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
 import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -14,13 +15,18 @@ export const ObterClienteInputSchema = z.object({
 	id: z.uuid(),
 })
 
+/** O resumo da lista e, só no detalhe, o estado civil declarado (task 57); nulo para quem não declarou. */
+export const ObterClienteOutputSchema = ClienteResumoSchema.extend({
+	estadoCivil: z.enum(EstadoCivil).nullable(),
+})
+
 @injectable()
-export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof ClienteResumoSchema> {
+export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof ObterClienteOutputSchema> {
 	readonly name = 'obter_cliente'
 	readonly auditoria = 'somente-leitura'
 	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ObterClienteInputSchema
-	readonly outputSchema = ClienteResumoSchema
+	readonly outputSchema = ObterClienteOutputSchema
 
 	constructor(private readonly clienteRepository: ClienteRepository) {
 		super()
@@ -48,6 +54,7 @@ export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof
 			email: cliente.email,
 			telefone: cliente.telefone,
 			corretorId: cliente.corretorId?.value ?? null,
+			estadoCivil: cliente.estadoCivil,
 		}
 	}
 }
