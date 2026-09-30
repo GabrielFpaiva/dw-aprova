@@ -22,6 +22,14 @@ import { Desempenho } from '../Desempenho'
 import { DialogoDeMeta } from '../DialogoDeMeta'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 
+/** As recusas que dizem que a tela está velha. */
+const RELER_NA_RECUSA = new Set([
+	'META_ALTERADA_POR_OUTRO',
+	'META_SEM_MUDANCA',
+	'CORRETOR_INATIVO',
+	'CORRETOR_NAO_ENCONTRADO',
+])
+
 const vendas = (n: number) => `${n} ${n === 1 ? 'venda' : 'vendas'}`
 const semPercentual = (n: number) => (n > 0 ? ` · ${n} sem percentual` : '')
 
@@ -68,12 +76,9 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 			setAberto(null)
 		} catch (e) {
 			setErro(mensagemDoErroDaMeta(e))
-			// outro Gerente mexeu na meta: relê, e o diálogo passa a comparar com o que ficou gravado
-			if (
-				e instanceof ErroDaApi &&
-				(e.codigo === 'META_ALTERADA_POR_OUTRO' || e.codigo === 'META_SEM_MUDANCA')
-			)
-				await leitura.recarregar()
+			// outro Gerente mexeu na meta, ou o corretor saiu: relê, e o diálogo passa a comparar com o
+			// que ficou gravado (o que saiu da equipe some da lista, e o diálogo com ele)
+			if (e instanceof ErroDaApi && RELER_NA_RECUSA.has(e.codigo ?? '')) await leitura.recarregar()
 		} finally {
 			emVoo.current = false
 			setSalvando(false)
@@ -100,7 +105,9 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 				aoDefinirMeta={id => {
 					const c = corretores.find(x => x.id === id)
 					setErro(undefined)
-					setAberto({ id, texto: c?.meta === null || c?.meta === undefined ? '' : String(c.meta) })
+					// o desativado só perde a meta: o diálogo abre vazio, no "Tirar a meta"
+					const semTexto = !c?.ativo || c.meta === null
+					setAberto({ id, texto: semTexto ? '' : String(c.meta) })
 				}}
 				corretores={corretores.map(c => {
 					const progresso = progressoDaMeta(c.vendas, c.meta)
@@ -110,6 +117,7 @@ export function DesempenhoConectada({ iniciais }: { iniciais: string }) {
 						ativo: c.ativo,
 						progresso: progresso.texto,
 						metaBatida: progresso.batida,
+						temMeta: c.meta !== null,
 						vgv: dinheiro(c.vgv),
 						comissao: `${dinheiro(c.comissao)}${semPercentual(c.vendasSemComissao)}`,
 					}

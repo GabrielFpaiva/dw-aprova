@@ -14,6 +14,8 @@ const API = 'http://localhost:3101'
 const GERENTE = { id: 'gerente-e2e', nome: 'Gabriel Paiva', papel: 'GERENTE' }
 const MARINA = '00000000-0000-4000-8000-000000000731'
 const DIEGO = '00000000-0000-4000-8000-000000000732'
+/** Saiu depois de ganhar meta no mês: aparece por ela, e só perde a meta. */
+const PAULO = '00000000-0000-4000-8000-000000000733'
 /** A primeira visita a uma rota a compila no `next dev`: a troca de tela espera mais. */
 const COMPILACAO = 30_000
 
@@ -28,6 +30,8 @@ const responder = (route: Route, status: number, corpo: unknown) =>
 
 interface Estado {
 	metas: Record<string, number>
+	/** Desativado em outra aba depois de a tela ler: o `PUT` recusa, a leitura seguinte já sabe. */
+	diegoSaiu?: boolean
 	leituras: string[]
 	puts: { caminho: string; corpo: unknown }[]
 }
@@ -48,7 +52,7 @@ function leitura(e: Estado, mes: string) {
 		{
 			id: DIEGO,
 			nome: 'Diego Barros',
-			ativo: true,
+			ativo: !e.diegoSaiu,
 			meta: meta(DIEGO),
 			vendas: 0,
 			vgv: '0.00',
@@ -56,6 +60,17 @@ function leitura(e: Estado, mes: string) {
 			vendasSemComissao: 0,
 		},
 	]
+	if (meta(PAULO) !== null)
+		corretores.push({
+			id: PAULO,
+			nome: 'Paulo Nunes',
+			ativo: false,
+			meta: meta(PAULO),
+			vendas: 0,
+			vgv: '0.00',
+			comissao: '0.00',
+			vendasSemComissao: 0,
+		})
 	return {
 		mes,
 		totais: {
@@ -69,8 +84,8 @@ function leitura(e: Estado, mes: string) {
 	}
 }
 
-async function entrar(page: Page) {
-	const estado: Estado = { metas: {}, leituras: [], puts: [] }
+async function entrar(page: Page, metas: Record<string, number> = {}) {
+	const estado: Estado = { metas, leituras: [], puts: [] }
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
@@ -86,6 +101,8 @@ async function entrar(page: Page) {
 		if (meta && req.method() === 'PUT') {
 			const corpo = req.postDataJSON() as { quantidade: number | null }
 			estado.puts.push({ caminho: url.pathname, corpo })
+			if (estado.diegoSaiu && meta[1] === DIEGO && corpo.quantidade !== null)
+				return responder(route, 409, { error: 'CORRETOR_INATIVO' })
 			const chave = `${meta[1]}/${meta[2]}`
 			if (corpo.quantidade === null) delete estado.metas[chave]
 			else estado.metas[chave] = corpo.quantidade
@@ -143,6 +160,44 @@ test.describe('Metas e desempenho (task 73)', () => {
 		await page.getByRole('dialog').getByRole('button', { name: 'Tirar a meta' }).click()
 		await expect(page.getByText('3 · sem meta')).toBeVisible()
 		expect(estado.puts.at(-1)?.corpo).toEqual({ quantidade: null })
+	})
+
+	/** Review da #193: a meta de quem saiu somava na da equipe sem nenhuma ação na tela. */
+	test('o desativado com meta no mês só pode perdê-la', async ({ page }) => {
+		const estado = await entrar(page, { [`${PAULO}/${mesAtual()}`]: 3 })
+		await page.goto('/dwhub/desempenho')
+		await expect(page.getByText('meta da equipe: 3 vendas')).toBeVisible({ timeout: COMPILACAO })
+
+		const linha = page.getByRole('row').filter({ hasText: 'Paulo Nunes' })
+		await expect(linha.getByText('Desativado')).toBeVisible()
+		await expect(linha.getByRole('button', { name: 'Definir meta' })).toHaveCount(0)
+		await linha.getByRole('button', { name: 'Tirar a meta' }).click()
+		await page.getByRole('dialog').getByRole('button', { name: 'Tirar a meta' }).click()
+
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+		expect(estado.puts.at(-1)).toEqual({
+			caminho: `/metas/${PAULO}/${mesAtual()}`,
+			corpo: { quantidade: null },
+		})
+		await expect(page.getByText('Paulo Nunes')).toHaveCount(0)
+		await expect(page.getByText('nenhuma meta definida')).toBeVisible()
+	})
+
+	/** Review da #193: a recusa que diz que a tela está velha relê a lista, e a linha mostra o porquê. */
+	test('o corretor que saiu com o diálogo aberto: a recusa relê e a linha diz "Desativado"', async ({
+		page,
+	}) => {
+		const estado = await entrar(page)
+		await page.goto('/dwhub/desempenho')
+		const linha = page.getByRole('row').filter({ hasText: 'Diego Barros' })
+		await linha.getByRole('button', { name: 'Definir meta' }).click({ timeout: COMPILACAO })
+		estado.diegoSaiu = true
+		const dialogo = page.getByRole('dialog')
+		await dialogo.getByLabel('Vendas no mês').fill('2')
+		await dialogo.getByRole('button', { name: 'Salvar meta' }).click()
+
+		await expect(dialogo.getByText('Este corretor foi desativado e não recebe meta nova.')).toBeVisible()
+		await expect(linha.getByText('Desativado')).toBeVisible()
 	})
 
 	test('o mês que já acabou se lê, mas não oferece "Definir meta"', async ({ page }) => {
