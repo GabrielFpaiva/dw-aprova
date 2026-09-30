@@ -91,9 +91,10 @@ export class MockLeadRepository extends LeadRepository {
 		return this.nascidos.get(id) ?? null
 	}
 
-	/** O um-por-telefone da captura, como o índice parcial do Drizzle. */
+	/** O um-por-telefone da captura, como o índice parcial do Drizzle: só entre os leads sem cliente. */
 	async gravarContato(lead: Lead): Promise<void> {
 		for (const outro of this.registros.values()) {
+			if (lead.clienteId) break
 			if (outro.id.value !== lead.id.value && !outro.clienteId && outro.telefone === lead.telefone) {
 				throw new BaseError<ApplicationErrors>('TELEFONE_DE_OUTRO_LEAD', { id: lead.id.value })
 			}

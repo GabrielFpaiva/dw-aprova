@@ -61,6 +61,7 @@ import {
 	caminhoDoVinculo,
 	corpoDoVinculo,
 	erroDoCpfDoVinculo,
+	linhaDoVinculoAberto,
 	mensagemDoVinculo,
 	podeVincularAgora,
 	vinculoComLinhaVelha,
@@ -144,9 +145,13 @@ interface EnvioAberto {
 	erro?: string
 }
 
-/** O "Vincular ao cliente" aberto (task 75): o lead, a escolha e o CPF digitado. */
+/**
+ * O "Vincular ao cliente" aberto (task 75): o lead, a escolha e o CPF digitado. A linha guardada segura o
+ * diálogo quando o lead sai só da lista filtrada, e não da fila (review da #194, a regra do envio na #192).
+ */
 interface VinculoAberto {
 	leadId: string
+	linha: LeadLido
 	escolha: EscolhaDoVinculo
 	cpf: string
 	erroDoCpf?: string
@@ -246,14 +251,27 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const [vinculando, setVinculando] = useState(false)
 	const vinculoEmAndamento = useRef(false)
 	/**
-	 * Como o envio: o diálogo só vale com a linha ainda vinculável. Relida a lista, o lead que saiu dela, ganhou
-	 * cliente ou envio fecha o diálogo com o aviso, em vez de oferecer um "Vincular" que dá 409.
+	 * Como o envio: o diálogo só vale com a linha ainda vinculável. Relida a lista, o lead que saiu da fila,
+	 * ganhou cliente ou envio fecha o diálogo com o aviso, em vez de oferecer um "Vincular" que dá 409. O que
+	 * só saiu da lista filtrada fica, com a última linha vista (review da #194, `linhaDoVinculoAberto`).
 	 */
 	const doVinculo =
 		vinculo && leitura.estado === 'pronta'
-			? leitura.dados.leads.find(l => l.id === vinculo.leadId)
-			: undefined
-	const vinculoVale = !!doVinculo && podeVincularAgora(doVinculo, agora)
+			? linhaDoVinculoAberto(
+					vinculo,
+					leitura.dados.leads,
+					aListaEAFila(filtros, leitura.dados.recorte, {
+						linhas: leitura.dados.leads.length,
+						naFila: leitura.dados.contagem.TODOS,
+					}),
+					agora,
+				)
+			: null
+	// a linha guardada é a última vista, como a do envio
+	useEffect(() => {
+		if (lidos) setVinculo(atual => (atual ? envioComLinhaAtual(atual, lidos) : atual))
+	}, [lidos])
+	const vinculoVale = !!doVinculo
 	const vinculoFechaSozinho = !!vinculo && leitura.estado === 'pronta' && !vinculoVale && !vinculando
 	useEffect(() => {
 		if (!vinculoFechaSozinho) return
@@ -365,7 +383,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		retomar.limparErro()
 		setErroNaTela(undefined)
 		const lead = porId(leadId)
-		setVinculo({ leadId, escolha: lead?.mesmoWhatsApp ? 'sugestao' : 'cpf', cpf: '' })
+		if (!lead) return
+		setVinculo({ leadId, linha: lead, escolha: lead.mesmoWhatsApp ? 'sugestao' : 'cpf', cpf: '' })
 	}
 
 	/**

@@ -42,8 +42,9 @@ export abstract class LeadRepository {
 	abstract salvarTriagem(lead: Lead, tx?: Transaction): Promise<void>
 	/**
 	 * O lead da captura ganhou cliente (task 75): grava o `cliente_id` e zera o `responsavel_id` na mesma
-	 * escrita (o CHECK `lead_responsavel_so_na_captura` não aceita os dois). Não toca em `updated_at`: o
-	 * vínculo não é contato, e a espera da fila segue contando.
+	 * escrita (o CHECK `lead_responsavel_so_na_captura` não aceita os dois), e o corretor de origem que o
+	 * vínculo deixou (`Lead.vincularAoCliente`). Não toca em `updated_at`: o vínculo não é contato, e a espera
+	 * da fila segue contando.
 	 */
 	abstract vincular(lead: Lead, tx?: Transaction): Promise<void>
 	/**

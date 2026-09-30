@@ -221,7 +221,12 @@ export class DrizzleLeadRepository extends LeadRepository {
 	async vincular(entity: Lead, tx?: Transaction): Promise<void> {
 		await (tx ?? db)
 			.update(leadTable)
-			.set({ clienteId: entity.clienteId?.value ?? null, responsavelId: null })
+			.set({
+				clienteId: entity.clienteId?.value ?? null,
+				responsavelId: null,
+				// o cliente que já tem corretor não recebe o corretor do link como o de origem (review da #194)
+				corretorOrigemId: entity.corretorOrigemId?.value ?? null,
+			})
 			.where(eq(leadTable.id, entity.id.value))
 	}
 

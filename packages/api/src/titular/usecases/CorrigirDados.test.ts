@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { Lead } from '@lead/entities'
 import { MockLeadRepository } from '@lead/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -32,6 +33,7 @@ describe('titular · CorrigirDados', () => {
 	let pedidos: MockPedidoDoTitularRepository
 	let clientes: MockClienteRepository
 	let negociacoes: MockNegociacaoRepository
+	let leads: MockLeadRepository
 	let cliente: Cliente
 
 	beforeEach(async () => {
@@ -40,6 +42,7 @@ describe('titular · CorrigirDados', () => {
 		pedidos = new MockPedidoDoTitularRepository()
 		clientes = new MockClienteRepository()
 		negociacoes = new MockNegociacaoRepository()
+		leads = new MockLeadRepository(clientes)
 		cliente = Cliente.restore({
 			id: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731',
 			cpf: '52998224725',
@@ -79,10 +82,7 @@ describe('titular · CorrigirDados', () => {
 	}
 
 	const corrigir = (id: string, dados: Record<string, string>) =>
-		new CorrigirDados(pedidos, clientes, negociacoes, new MockLeadRepository(clientes)).execute(
-			{ id, ...dados },
-			admin,
-		)
+		new CorrigirDados(pedidos, clientes, negociacoes, leads).execute({ id, ...dados }, admin)
 
 	it('corrige o cadastro e registra só os nomes dos campos', async () => {
 		const id = await pedidoEmAnalise()
@@ -149,5 +149,67 @@ describe('titular · CorrigirDados', () => {
 		const { error } = await tryCatchAsync(() => corrigir(id, { nome: 'Outra Pessoa' }))
 		expect(codigo(error)).toBe('CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO')
 		expect((await clientes.findById(cliente.id.value))?.nome).toBe('Ana Paula')
+	})
+
+	/**
+	 * Review da #194: o cliente vinculado a um lead da página de captura (task 75) tem, no lead, o nome e o
+	 * WhatsApp que deixou lá, e a cópia dos dados os mostra. A correção os alcança; o aviso "atualize no banco"
+	 * sai só pelo que mudou no cadastro, que é o que pode ter ido à Caixa.
+	 */
+	describe('o cliente vinculado a um lead da captura', () => {
+		const vinculado = async () => {
+			const lead = Lead.capturar({ nome: 'Ana da Captura', telefone: '83999990000' })
+			lead.vincularAoCliente(cliente.id.value)
+			await leads.save(lead)
+		}
+		const copia = async () => {
+			const lead = await leads.findByClienteId(cliente.id.value)
+			return { nome: lead?.nome, telefone: lead?.telefone }
+		}
+
+		it('a correção do nome e do telefone alcança a cópia deixada na captura', async () => {
+			await vinculado()
+			const id = await pedidoEmAnalise()
+
+			expect(await corrigir(id, { nome: 'Ana Paula Santos', telefone: '83988887777' })).toEqual({
+				campos: ['nome', 'telefone'],
+				avisados: [],
+			})
+			expect((await clientes.findById(cliente.id.value))?.nome).toBe('Ana Paula Santos')
+			expect(await copia()).toEqual({ nome: 'Ana Paula Santos', telefone: '83988887777' })
+		})
+
+		it('só a cópia muda: corrige, e ninguém é avisado para atualizar no banco', async () => {
+			await negociar(CORRESPONDENTE_ID)
+			await vinculado()
+			const id = await pedidoEmAnalise()
+
+			expect(await corrigir(id, { nome: 'Ana Paula' })).toEqual({ campos: ['nome'], avisados: [] })
+			expect((await copia())?.nome).toBe('Ana Paula')
+			expect(await db.select().from(notificacao)).toEqual([])
+			expect((await pedidos.eventos(id)).map(e => e.tipo)).not.toContain(TipoEventoPedido.AVISO_ENVIADO)
+		})
+
+		it('o cadastro e a cópia mudando: o aviso diz só o que mudou no cadastro', async () => {
+			await negociar(CORRESPONDENTE_ID)
+			await vinculado()
+			const id = await pedidoEmAnalise()
+
+			expect(await corrigir(id, { nome: 'Ana Paula', email: 'ana.paula@dw.com' })).toEqual({
+				campos: ['nome', 'email'],
+				avisados: [Papel.CORRESPONDENTE, Papel.CORRETOR],
+			})
+			const avisos = await db.select().from(notificacao)
+			expect(avisos).toHaveLength(2)
+			for (const aviso of avisos) expect(aviso.descricao).toContain(': e-mail corrigidos a pedido')
+		})
+
+		it('o lead que não veio da captura não ganha cópia', async () => {
+			await leads.save(Lead.create({ clienteId: cliente.id.value }))
+			const id = await pedidoEmAnalise()
+
+			await corrigir(id, { nome: 'Ana Paula Santos' })
+			expect(await copia()).toEqual({ nome: null, telefone: null })
+		})
 	})
 })

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setSy
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { DONO_DO_FOLLOW_UP } from '@followup/repositories'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { PRAZO_DO_ACEITE_MS } from '@lead/entities'
 import { INSTANCE_REGISTRY } from '@lead/registry'
@@ -263,8 +264,8 @@ describe('VincularLeadAoCliente (task 75)', () => {
 	})
 
 	describe('CPF de cliente com lead: a fusão', () => {
-		it('fica o lead do cliente, com a origem e o contato da captura; o da captura deixa de existir', async () => {
-			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+		it('fica o lead do cliente sem corretor, com a origem e o contato da captura; o da captura deixa de existir', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: null })
 			const capturado = await criarLeadDaCaptura({
 				nome: 'Maria da Captura',
 				telefone: '83998765432',
@@ -303,6 +304,27 @@ describe('VincularLeadAoCliente (task 75)', () => {
 				entidadeId: doCliente.id,
 				clienteId: existente.id,
 				dados: { leadDaCapturaId: capturado.id, fundido: true, clienteNovo: false },
+			})
+		})
+
+		/**
+		 * Review da #194: "sem possibilidade" é decisão sobre aquele momento. A pessoa que volta pela página de
+		 * contato abriu um atendimento novo; com o encerramento mantido, o lead saía da fila e ninguém a chamava.
+		 */
+		it('o lead do cliente encerrado sem possibilidade volta ao atendimento com a captura', async () => {
+			const existente = await criarCliente({ cpf: cpfValido() })
+			const doCliente = await criarLead({
+				clienteId: existente.id,
+				estado: 'SEM_POSSIBILIDADE',
+				updatedAt: new Date(AGORA.getTime() - 30 * 86_400_000),
+			})
+			const capturado = await criarLeadDaCaptura({ updatedAt: new Date(AGORA.getTime() - 3_600_000) })
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(await linhaDoLead(doCliente.id)).toMatchObject({
+				estado: 'NOVO',
+				updatedAt: new Date(AGORA.getTime() - 3_600_000),
 			})
 		})
 
@@ -348,6 +370,76 @@ describe('VincularLeadAoCliente (task 75)', () => {
 				triagem: 'NOME_SUJO',
 				triagemDescricao: 'protesto',
 			})
+		})
+	})
+
+	/**
+	 * Decisão do Pablo (30/09), review da #194: o cliente que já tem corretor segue com ele. O follow-up volta ao
+	 * corretor de origem do lead (`DONO_DO_FOLLOW_UP`), e o vínculo não pode trocá-lo pelo corretor do link da
+	 * captura.
+	 */
+	describe('cliente que já tem corretor: o follow-up não troca de dono', () => {
+		const donoDoFollowUp = async (clienteId: string) =>
+			(
+				await db.execute<{ dono: string | null }>(
+					sql`select ${DONO_DO_FOLLOW_UP} as dono from (select ${clienteId}::uuid as cliente_id) f`,
+				)
+			).rows[0]?.dono ?? null
+
+		it('na fusão, a origem do lead do cliente fica inteira, mesmo com a captura mais antiga', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const doCliente = await criarLead({
+				clienteId: existente.id,
+				origem: 'INDICACAO',
+				corretorOrigemId: null,
+			})
+			const capturado = await criarLeadDaCaptura({
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				corretorOrigemId: OUTRO_CORRETOR,
+				createdAt: new Date(AGORA.getTime() - 3 * 86_400_000),
+			})
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+
+			const saida = await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(saida.fundido).toBe(true)
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+			expect(await linhaDoLead(doCliente.id)).toMatchObject({
+				origem: 'INDICACAO',
+				campanha: null,
+				corretorOrigemId: null,
+			})
+		})
+
+		it('no cliente sem lead, o corretor do link da captura não vira o de origem; o resto da chegada fica', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const capturado = await criarLeadDaCaptura({
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				corretorOrigemId: OUTRO_CORRETOR,
+			})
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+			expect(await linhaDoLead(capturado.id)).toMatchObject({
+				clienteId: existente.id,
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				corretorOrigemId: null,
+			})
+		})
+
+		it('o cliente sem corretor recebe o de origem da captura (quem o trouxe)', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: null })
+			const capturado = await criarLeadDaCaptura({ corretorOrigemId: OUTRO_CORRETOR })
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect((await linhaDoLead(capturado.id))?.corretorOrigemId).toBe(OUTRO_CORRETOR)
+			expect(await donoDoFollowUp(existente.id)).toBe(OUTRO_CORRETOR)
 		})
 	})
 

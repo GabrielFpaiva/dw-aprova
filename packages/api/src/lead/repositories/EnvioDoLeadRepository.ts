@@ -15,14 +15,14 @@ export abstract class EnvioDoLeadRepository {
 		return this.findById(id, tx)
 	}
 	/**
-	 * O envio mais recente do lead, ou `null`. É o que diz se há envio vivo: quem envia lê com a linha do
-	 * lead travada, e dois envios do mesmo lead se enfileiram ali (`EnviarLead`).
-	 */
-	/**
 	 * Os envios de um lead passam a outro: a fusão do lead da captura no lead do cliente (task 75). A ordem
 	 * de nascimento vai junto, então "o último envio" do lead que ficou é o mais novo dos dois. Devolve
 	 * quantos passaram.
 	 */
 	abstract passarAoLead(deLeadId: string, paraLeadId: string, tx?: Transaction): Promise<number>
+	/**
+	 * O envio mais recente do lead, ou `null`. É o que diz se há envio vivo: quem envia lê com a linha do
+	 * lead travada, e dois envios do mesmo lead se enfileiram ali (`EnviarLead`).
+	 */
 	abstract ultimoDoLead(leadId: string, tx?: Transaction): Promise<EnvioDoLead | null>
 }

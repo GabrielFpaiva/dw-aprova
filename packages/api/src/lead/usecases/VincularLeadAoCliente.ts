@@ -56,7 +56,8 @@ export const VincularLeadAoClienteOutputSchema = z.object({
  *   cliente;
  * - **cliente sem lead**: o lead da captura passa a ser o dele;
  * - **cliente com lead**: os dois se fundem (`Lead.fundir`) — fica o do cliente (`lead.cliente_id` é único),
- *   com a origem do mais antigo, o estado mais adiantado e a triagem mais recente; os envios ao corretor e os
+ *   com a origem do mais antigo (a do lead do cliente, se ele já tem corretor), o estado mais adiantado e a
+ *   triagem mais recente; os envios ao corretor e os
  *   pedidos do titular passam a ele, e o da captura é apagado.
  *
  * **O responsável** (decisão 4): com cliente, mora no `cliente.corretor_id`. O da captura
@@ -161,8 +162,13 @@ export class VincularLeadAoCliente extends Handler<
 			let ficou: Lead
 			let envios = 0
 			if (doCliente) {
-				const capturaMaisAntiga = await this.maisAntigo(daCaptura, doCliente, tx)
-				const fusao = Lead.fundir(doCliente, daCaptura, { capturaMaisAntiga })
+				/**
+				 * A origem do mais antigo, salvo com o cliente que já tem corretor: ele segue com esse corretor, e o
+				 * follow-up (que volta ao corretor de origem) também — decisão do Pablo, 30/09 (review da #194).
+				 */
+				const origemDaCaptura =
+					corretorDoClienteId === null && (await this.maisAntigo(daCaptura, doCliente, tx))
+				const fusao = Lead.fundir(doCliente, daCaptura, { origemDaCaptura })
 				envios = await this.envios.passarAoLead(daCaptura.id.value, doCliente.id.value, tx)
 				await this.leads.fundir(
 					fusao.lead,
@@ -172,7 +178,7 @@ export class VincularLeadAoCliente extends Handler<
 				)
 				ficou = fusao.lead
 			} else {
-				daCaptura.vincularAoCliente(cliente.id.value)
+				daCaptura.vincularAoCliente(cliente.id.value, { corretorDoClienteId })
 				await this.leads.vincular(daCaptura, tx)
 				ficou = daCaptura
 			}
@@ -228,7 +234,7 @@ export class VincularLeadAoCliente extends Handler<
 		return { cliente: gravado, novo: gravado.id.value === criado.id.value }
 	}
 
-	/** O mais antigo dos dois leads: a origem dele fica (decisão 4, "gravada uma vez"). */
+	/** O mais antigo dos dois leads: a origem dele fica (decisão 4, "gravada uma vez") no cliente sem corretor. */
 	private async maisAntigo(daCaptura: Lead, doCliente: Lead, tx: Transaction): Promise<boolean> {
 		const captura = await this.leads.criadoEm(daCaptura.id.value, tx)
 		const cliente = await this.leads.criadoEm(doCliente.id.value, tx)

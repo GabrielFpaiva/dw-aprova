@@ -5,6 +5,7 @@ import {
 	caminhoDoVinculo,
 	corpoDoVinculo,
 	erroDoCpfDoVinculo,
+	linhaDoVinculoAberto,
 	mensagemDoVinculo,
 	podeVincularAgora,
 	vinculoComLinhaVelha,
@@ -33,6 +34,42 @@ describe('hub · vínculo do lead da captura ao cliente (task 75)', () => {
 		expect(podeVincularAgora(aguardando, AGORA)).toBe(false)
 		// o prazo passou no relógio da tela: volta, como o "Enviar"
 		expect(podeVincularAgora(aguardando, new Date(AGORA.getTime() + 60_000))).toBe(true)
+	})
+
+	/**
+	 * Review da #194, a regra do envio na #192: a lista filtrada não é a fila. O lead triado por outro Gerente
+	 * sai de `?triagem=NAO_TRIADO` e continua vinculável; o diálogo fechava dizendo que ele "saiu da fila,
+	 * ganhou cliente ou foi enviado", as três coisas falsas.
+	 */
+	it('o lead que só saiu da lista filtrada segura o diálogo com a última linha vista', () => {
+		const aguardando = {
+			situacao: 'AGUARDANDO' as const,
+			corretor: 'Rafael',
+			expiraEm: new Date(AGORA.getTime() + 60_000),
+		}
+		const linha: {
+			id: string
+			clienteId: string | null
+			podeVincular: boolean
+			envio: typeof aguardando | null
+		} = {
+			id: 'l1',
+			clienteId: null,
+			podeVincular: true,
+			envio: null,
+		}
+		const aberto = { leadId: 'l1', linha }
+
+		expect(linhaDoVinculoAberto(aberto, [], false, AGORA)).toBe(linha)
+		// a lista é a fila inteira: sumiu dela, saiu da fila
+		expect(linhaDoVinculoAberto(aberto, [], true, AGORA)).toBeNull()
+		// ainda listado, vale a linha relida: com cliente ou com envio aguardando, fecha
+		expect(linhaDoVinculoAberto(aberto, [{ ...linha, clienteId: 'c1' }], false, AGORA)).toBeNull()
+		expect(
+			linhaDoVinculoAberto(aberto, [{ ...linha, podeVincular: false, envio: aguardando }], false, AGORA),
+		).toBeNull()
+		const relida = { ...linha, podeVincular: true }
+		expect(linhaDoVinculoAberto(aberto, [relida], false, AGORA)).toBe(relida)
 	})
 
 	it('o corpo leva o cliente da sugestão ou o CPF só com os dígitos', () => {
