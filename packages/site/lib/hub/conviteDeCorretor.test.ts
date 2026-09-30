@@ -109,18 +109,39 @@ describe('hub · convite de corretor · CRECI igual ao da API', () => {
 		join(import.meta.dir, '..', '..', '..', 'api', 'src', 'equipe', 'objects', 'DadosDoCorretor.ts'),
 		'utf8',
 	)
-	const schema = (fonte.match(/export const CreciSchema = ([\s\S]+?)\n\n/) as RegExpMatchArray)[1] as string
-	const transformacao = (schema.match(/\.transform\(valor => (.+)\)\n/) as RegExpMatchArray)[1] as string
+	/** O primeiro grupo de `padrao` em `texto`; sem ele, o erro diz o que o teste não achou na fonte. */
+	const extrair = (texto: string, padrao: RegExp, oQue: string): string => {
+		const achado = texto.match(padrao)?.[1]
+		if (achado === undefined) throw new Error(`DadosDoCorretor.ts da API: não achei ${oQue} (${padrao})`)
+		return achado
+	}
+	const schema = extrair(fonte, /export const CreciSchema = ([\s\S]+?)\n\n/, 'o `CreciSchema`')
+	const transformacao = extrair(schema, /\.transform\(valor => (.+)\)\n/, 'o `.transform` do `CreciSchema`')
 	const normalizarDaApi = new Function('valor', `return ${transformacao}`) as (valor: string) => string
-	const minimo = Number((schema.match(/\.min\((\d+)\)/) as RegExpMatchArray)[1])
-	const maximo = Number((fonte.match(/export const MAXIMO_DO_CRECI = (\d+)/) as RegExpMatchArray)[1])
+	const minimo = Number(extrair(schema, /\.min\((\d+)\)/, 'o `.min` do `CreciSchema`'))
+	const maximo = Number(extrair(fonte, /export const MAXIMO_DO_CRECI = (\d+)/, 'o `MAXIMO_DO_CRECI`'))
 	const regras = [...schema.matchAll(/\.regex\(\/(.+?)\/\)/g)].map(m => new RegExp(m[1] as string))
 	const aApiAceita = (valor: string) => {
 		const creci = normalizarDaApi(valor)
 		return creci.length >= minimo && creci.length <= maximo && regras.every(r => r.test(creci))
 	}
 
-	it('a fonte da API tem o que o teste lê', () => {
+	it('a fonte da API tem o que o teste lê, e nada além', () => {
+		// Um `.refine`, um `.length` ou outra checagem nova no schema não entra em `aApiAceita`: a
+		// cadeia de chamadas tem que ser exatamente esta, e quem a mudar atualiza a cópia no site.
+		expect([...schema.matchAll(/\.(\w+)\(/g)].map(m => m[1])).toEqual([
+			'string',
+			'transform',
+			'trim',
+			'replace',
+			'toUpperCase',
+			'pipe',
+			'string',
+			'min',
+			'max',
+			'regex',
+			'regex',
+		])
 		expect(schema).toContain('.max(MAXIMO_DO_CRECI)')
 		expect(regras).toHaveLength(2)
 		expect(MAXIMO_DO_CRECI).toBe(maximo)
@@ -128,6 +149,9 @@ describe('hub · convite de corretor · CRECI igual ao da API', () => {
 
 	it('as duas regras concordam', () => {
 		for (const creci of [
+			'1',
+			'12',
+			'1A',
 			'12345-F',
 			'CRECI-PB 12345-F',
 			' creci-pb   12345-f ',
