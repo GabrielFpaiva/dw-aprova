@@ -1,4 +1,5 @@
 import type { EstadoCivil } from '@cliente/enums'
+import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -1106,6 +1107,8 @@ export interface LeadsDoGerenteLidos {
 	contagem: Record<'TODOS' | EstadoNaFila, number>
 	/** As opções do filtro: os corretores ativos e os inativos que ainda têm lead na fila. */
 	corretores: { id: string; nome: string }[]
+	/** Para quem delegar a triagem (task 62): os correspondentes ativos. */
+	correspondentes: { id: string; nome: string }[]
 	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Até 50. */
 	leads: {
 		id: string
@@ -1125,12 +1128,33 @@ export interface LeadsDoGerenteLidos {
 		vencendoOPrazo: boolean
 		/** De onde o lead veio (`OrigemDoLead`), do "Novo lead" do Hub; o lead do app não tem. */
 		origem: string | null
+		/** O WhatsApp, só dígitos (task 62): o do cliente, ou o que a pessoa deixou na captura. */
+		telefone: string | null
+		/** A triagem (task 62): nula enquanto ninguém triou. */
+		triagem: TriagemDoLead | null
+		triagemDescricao: string | null
+		/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
+		triagemDelegadaA: { id: string; nome: string } | null
 	}[]
+}
+
+/** Um lead delegado ao correspondente para triar (task 62), no painel da C01. */
+export interface TriagemDelegadaLida {
+	id: string
+	nome: string
+	/** Só dígitos; nulo no lead da captura. */
+	cpf: string | null
+	telefone: string | null
+	origem: OrigemDoLead | null
+	delegadaEm: Date
+	triagem: TriagemDoLead | null
 }
 
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
 	abstract leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos>
+	/** Os leads delegados a este correspondente para triar (task 62), na régua da fila do Gerente. */
+	abstract triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
 	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */

@@ -1,13 +1,13 @@
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, TriagensDelegadas, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_CONVIDAVEIS, PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { garantirQueNaoEOUltimoGerente } from './DesativarUsuario'
+import { devolverTriagens, garantirQueNaoEOUltimoGerente } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
@@ -40,6 +40,7 @@ export class EditarPermissoes extends Handler<
 	constructor(
 		private readonly usuarioRepository: UsuarioRepository,
 		private readonly carteira: CarteiraDoCorretor,
+		private readonly triagens: TriagensDelegadas,
 	) {
 		super()
 	}
@@ -70,6 +71,9 @@ export class EditarPermissoes extends Handler<
 			}
 
 			const de = alvo.papel
+			// quem deixa de ser correspondente devolve ao Gerente a triagem delegada (task 62)
+			const triagensDevolvidas =
+				input.papel === Papel.CORRESPONDENTE ? [] : await devolverTriagens(this.triagens, alvo, transaction)
 			alvo.trocarPapel(input.papel)
 			await this.usuarioRepository.save(alvo, transaction)
 
@@ -77,7 +81,7 @@ export class EditarPermissoes extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { de, para: alvo.papel },
+				dados: { de, para: alvo.papel, ...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}) },
 			})
 
 			return { id: alvo.id.value, papel: alvo.papel as PapelInterno }
