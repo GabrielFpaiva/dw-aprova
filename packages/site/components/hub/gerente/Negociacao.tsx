@@ -17,6 +17,11 @@ export interface NegociacaoProps {
 	negociacao: { titulo: string; iniciais: string; dados: string; situacao: SituacaoNegociacao }
 	etapas: PassoLinhaDoTempo[]
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] }
+	/**
+	 * A venda congelada no contrato (task 70): VGV, data e comissão, já formatados. Ausente antes do
+	 * contrato (e com a API de antes): o painel não aparece. O pen ainda não o desenha.
+	 */
+	venda?: { rotulo: string; valor: string }[]
 	/** O Gerente só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
 	podeCancelar?: boolean
 	aoCancelar?: () => void
@@ -58,12 +63,19 @@ export function Negociacao(props: NegociacaoProps) {
 			<Colunas
 				larguraLateral={420}
 				lateral={
-					<Painel
-						titulo={tituloDaUnidade(negociacao.situacao)}
-						acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
-					>
-						<ListaDados dados={props.unidade.dados} />
-					</Painel>
+					<>
+						<Painel
+							titulo={tituloDaUnidade(negociacao.situacao)}
+							acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+						>
+							<ListaDados dados={props.unidade.dados} />
+						</Painel>
+						{props.venda ? (
+							<Painel titulo="Venda" subtitulo="Gravada na assinatura do contrato">
+								<ListaDados dados={props.venda} />
+							</Painel>
+						) : null}
+					</>
 				}
 			>
 				<Painel titulo="Etapa comercial" subtitulo="Fluxo do interesse até a entrega do imóvel">

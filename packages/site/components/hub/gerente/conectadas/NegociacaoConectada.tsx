@@ -5,7 +5,7 @@ import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { CancelarNegociacao } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
@@ -42,6 +42,31 @@ interface DetalheLido {
 	}
 	/** As etapas personalizadas (task 67); a API de antes não manda o campo. O Gerente lê, não escreve. */
 	anotacoes?: AnotacaoLida[]
+	/**
+	 * A venda congelada no contrato (task 70): dinheiro e percentual em texto ("175000.00", "5.00").
+	 * Nula antes do contrato; a API de antes não manda o campo.
+	 */
+	venda?: {
+		vgv: string
+		contratoAssinadoEm: Date
+		comissaoPercentual: string | null
+		comissao: string | null
+	} | null
+}
+
+/** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
+export function dadosDaVenda(venda: NonNullable<DetalheLido['venda']>): { rotulo: string; valor: string }[] {
+	return [
+		{ rotulo: 'VGV', valor: dinheiro(venda.vgv) },
+		{ rotulo: 'Contrato assinado em', valor: data(venda.contratoAssinadoEm) },
+		{
+			rotulo: 'Comissão',
+			valor:
+				venda.comissao !== null && venda.comissaoPercentual !== null
+					? `${dinheiro(venda.comissao)} · ${percentual(venda.comissaoPercentual)} do VGV`
+					: 'Sem percentual definido na assinatura',
+		},
+	]
 }
 
 /**
@@ -117,6 +142,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					},
 				],
 			}}
+			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
 				setMotivo('')
