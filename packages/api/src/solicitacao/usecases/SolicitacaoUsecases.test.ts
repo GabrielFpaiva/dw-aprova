@@ -16,6 +16,7 @@ import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import { MockConcessoesDeAcesso, MockSolicitacaoRepository } from '@solicitacao/repositories'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { aprovarCredito } from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import {
 	AbrirSolicitacao,
@@ -335,6 +336,7 @@ describe('solicitacao · usecases', () => {
 		it('processo cancelado libera a troca de novo', async () => {
 			await avancarNegociacao(1)
 			const processo = ProcessoCaixa.criar({ negociacaoId, abertoPor: CORRETOR })
+			aprovarCredito(processo, CORRETOR)
 			for (const etapa of [
 				'SIMULACAO',
 				'AGUARDANDO_ASSINATURA',

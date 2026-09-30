@@ -351,6 +351,13 @@
       "when": 1790741100921,
       "tag": "0049_anotacao_da_negociacao",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1790746550000,
+      "tag": "0052_analise_de_credito",
+      "breakpoints": true
     }
   ]
 }

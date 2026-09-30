@@ -6,7 +6,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { AnotacaoLidaSchema } from './DetalheDaNegociacao'
+import { AnotacaoLidaSchema, CreditoLidoSchema } from './DetalheDaNegociacao'
 import { correspondenteDe } from './recorte'
 
 const SITUACAO_DE_DOCUMENTO = z.enum(['AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO'])
@@ -36,6 +36,8 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 		simulacao: z.object({ parcelaEstimada: z.string() }).nullable(),
 		envio: z.object({ protocolo: z.string().nullable(), enviadoEm: z.date().nullable() }),
 		analise: z.object({ desdeEm: z.date().nullable(), ultimoRetornoEm: z.date().nullable() }),
+		/** A análise de crédito registrada (task 65). */
+		credito: CreditoLidoSchema.nullable(),
 	}),
 	acoes: z.array(z.enum(ACOES_DO_PROCESSO)),
 	limiteDeArquivoMb: z.number(),

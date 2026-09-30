@@ -22,7 +22,12 @@ import { erroDe } from '@test/support/erro'
 import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
 import { Simulacao } from '../entities'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
-import { AbrirProcessoCaixa, BaixarPdfDaSimulacao, RegistrarSimulacao } from './index'
+import {
+	AbrirProcessoCaixa,
+	BaixarPdfDaSimulacao,
+	RegistrarAnaliseDeCredito,
+	RegistrarSimulacao,
+} from './index'
 
 const id = () => crypto.randomUUID()
 const CLIENTE = id()
@@ -86,6 +91,10 @@ describe('os dois downloads, lado a lado', () => {
 			ns,
 			new AvancarEtapa(ns, new MockUnidadeRepository()),
 		).execute({ negociacaoId: n.id.value }, correspondente)
+		await new RegistrarAnaliseDeCredito(ps, ns).execute(
+			{ id: processoId, resultado: 'APROVADO_30' },
+			correspondente,
+		)
 		simulacaoId = (
 			await new RegistrarSimulacao(ps, ns, ss, storage).execute(
 				{ ...valores, id: processoId, pdf: subirPdf(storage, processoId) },

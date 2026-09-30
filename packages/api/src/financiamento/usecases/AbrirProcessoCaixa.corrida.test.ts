@@ -17,6 +17,7 @@ import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
 	RegistrarAceiteDaSimulacao,
+	RegistrarAnaliseDeCredito,
 	RegistrarContratoAssinado,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
@@ -45,6 +46,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			)
 	const analisar = async () => {
 		const { id } = await abrir()
+		await env.bed
+			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
+			.execute({ id, resultado: 'APROVADO_30' }, correspondente)
 		await env.bed
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
@@ -179,6 +183,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		const { id } = await abrir()
 		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
+		await env.bed
+			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
+			.execute({ id, resultado: 'APROVADO_30' }, correspondente)
 		const ps = processos()
 		const original = ps.salvar.bind(ps)
 		ps.salvar = async () => {
@@ -200,7 +207,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(await env.bed.resolve<SimulacaoRepository>(SimulacaoRepository).listarDoProcesso(id)).toHaveLength(
 			0,
 		)
-		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.ANALISE_CREDITO)
 	})
 	it('duas resoluções da mesma correção não sobrescrevem autor e data', async () => {
 		const id = await analisar()

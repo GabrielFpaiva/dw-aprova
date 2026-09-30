@@ -138,12 +138,28 @@ export async function criarSolicitacao(
 	return linha as typeof solicitacao.$inferSelect
 }
 
+/**
+ * Um processo na etapa pedida. As etapas da análise de crédito (task 65) pedem o resultado
+ * (`processo_caixa_credito_etapa_check`): sem ele no `dados`, vai aprovado em `ANALISE_CREDITO` e
+ * recusado em `CREDITO_NAO_APROVADO`, registrado por quem abriu. As outras etapas seguem sem crédito,
+ * como o processo aberto antes da task.
+ */
 export async function criarProcesso(
 	dados: Partial<typeof processoCaixa.$inferInsert> & { negociacaoId: string; abertoPor: string },
 ) {
+	const resultado: 'APROVADO_30' | 'RECUSADO' | null =
+		dados.etapa === 'ANALISE_CREDITO'
+			? 'APROVADO_30'
+			: dados.etapa === 'CREDITO_NAO_APROVADO'
+				? 'RECUSADO'
+				: null
+	const credito: Partial<typeof processoCaixa.$inferInsert> =
+		resultado && !dados.creditoResultado
+			? { creditoResultado: resultado, creditoEm: new Date(), creditoPor: dados.abertoPor }
+			: {}
 	const [linha] = await db
 		.insert(processoCaixa)
-		.values({ id: randomUUID(), etapa: 'DOCUMENTOS_RECEBIDOS', ...dados })
+		.values({ id: randomUUID(), etapa: 'DOCUMENTOS_RECEBIDOS', ...credito, ...dados })
 		.returning()
 	return linha as typeof processoCaixa.$inferSelect
 }

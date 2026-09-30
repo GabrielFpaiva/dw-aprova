@@ -146,6 +146,11 @@ export const DADOS_POR_ACAO = {
 	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
+	/**
+	 * A análise de crédito (task 65): a etapa a que o processo foi e o resultado. A condição do
+	 * condicionado fica no processo, não aqui: texto livre pode falar do cliente.
+	 */
+	registrar_analise_de_credito: z.object({ etapa: z.string(), resultado: z.string() }),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */

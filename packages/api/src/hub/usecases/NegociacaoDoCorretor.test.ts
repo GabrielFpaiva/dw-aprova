@@ -214,8 +214,8 @@ describe('hub · B08 negociação do corretor', () => {
 	 * aceite do cliente, com a negociação ativa.
 	 */
 	describe('a ação "Cadastrar simulação" (task 66)', () => {
-		it('com o processo em documentos recebidos ou em simulação', async () => {
-			for (const etapa of ['DOCUMENTOS_RECEBIDOS', 'SIMULACAO'] as const) {
+		it('com o crédito aprovado ou o processo em simulação', async () => {
+			for (const etapa of ['ANALISE_CREDITO', 'SIMULACAO'] as const) {
 				const { negociacao } = await negociacaoDele()
 				await criarProcesso({ negociacaoId: negociacao.id, etapa, abertoPor: CORRESPONDENTE_ID })
 				expect((await ler(negociacao.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
@@ -225,7 +225,9 @@ describe('hub · B08 negociação do corretor', () => {
 		it('não depois do aceite, nem sem processo', async () => {
 			const { negociacao: semProcesso } = await negociacaoDele()
 			expect((await ler(semProcesso.id)).acoes).toEqual([])
+			// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
 			for (const etapa of [
+				'DOCUMENTOS_RECEBIDOS',
 				'AGUARDANDO_ASSINATURA',
 				'DOCUMENTACAO_ENVIADA',
 				'EM_ANALISE',
@@ -243,6 +245,32 @@ describe('hub · B08 negociação do corretor', () => {
 				abertoPor: CORRESPONDENTE_ID,
 			})
 			expect((await ler(conforme.id)).acoes).toEqual([])
+		})
+
+		/**
+		 * Task 65: o crédito não aprovado encerra o processo, mas segue no painel para o corretor ler o
+		 * resultado e a condição; não oferece simulação.
+		 */
+		it('o crédito não aprovado fica no painel, com a condição, e sem simulação', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'CREDITO_NAO_APROVADO',
+				encerradoEm: new Date(),
+				creditoResultado: 'CONDICIONADO',
+				creditoCondicao: 'Entrada mínima de R$ 20 mil',
+				creditoEm: new Date(),
+				creditoPor: CORRESPONDENTE_ID,
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			const lida = await ler(negociacao.id)
+			expect(lida.acoes).toEqual([])
+			expect(lida.negociacao.situacao).toBe('CREDITO_NAO_APROVADO')
+			expect(lida.financiamento).toMatchObject({
+				etapa: 'CREDITO_NAO_APROVADO',
+				credito: { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil' },
+			})
+			expect(lida.financiamento?.credito?.por).toEqual(expect.any(String))
 		})
 
 		/** O `RegistrarSimulacao` recusa com `NEGOCIACAO_ENCERRADA`: a leitura não oferece o que vai falhar. */

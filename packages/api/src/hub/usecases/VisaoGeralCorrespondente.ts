@@ -17,7 +17,7 @@ export const VisaoGeralCorrespondenteInputSchema = z.object({
 export const VisaoGeralCorrespondenteOutputSchema = z.object({
 	empreendimentos: z.array(z.object({ id: z.string(), nome: z.string() })),
 	indicadores: z.object({
-		esperamVoce: z.object({ simular: z.number(), enviar: z.number() }),
+		esperamVoce: z.object({ analisar: z.number(), simular: z.number(), enviar: z.number() }),
 		emAnalise: z.object({ total: z.number(), maisAntigoDesdeEm: z.date().nullable() }),
 		pendencias: z.object({ total: z.number(), paradasHaMaisDe3Dias: z.number() }),
 	}),

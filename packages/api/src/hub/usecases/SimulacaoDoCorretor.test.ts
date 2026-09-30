@@ -86,7 +86,11 @@ describe('hub · C04 simulação pelo corretor', () => {
 		const { p: aceito } = await processo('AGUARDANDO_ASSINATURA')
 		expect((await ler(aceito.id)).acoes).toEqual([])
 
-		const { n, p } = await processo('DOCUMENTOS_RECEBIDOS')
+		// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
+		const { p: semCredito } = await processo('DOCUMENTOS_RECEBIDOS')
+		expect((await ler(semCredito.id)).acoes).toEqual([])
+
+		const { n, p } = await processo('ANALISE_CREDITO')
 		expect((await ler(p.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
 		await db.update(negociacaoTabela).set({ etapa: 'CANCELADA' }).where(eq(negociacaoTabela.id, n.id))
 		expect((await ler(p.id)).acoes).toEqual([])

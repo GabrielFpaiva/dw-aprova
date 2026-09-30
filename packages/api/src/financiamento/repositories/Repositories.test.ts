@@ -1,10 +1,18 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { db } from '@shared/db/drizzle'
 import { CLIENTE_ID, CORRETOR_ID, PAGINA_INTEIRA } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { correspondente, pdfDoProcesso, prepararFinanciamento, valores } from '@test/support/financiamento'
+import {
+	aprovarCredito,
+	correspondente,
+	pdfDoProcesso,
+	prepararFinanciamento,
+	valores,
+} from '@test/support/financiamento'
+import { sql } from 'drizzle-orm'
 import { ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
-import { EtapaProcesso as E, TipoRetorno } from '../enums'
+import { EtapaProcesso as E, ResultadoAnaliseCredito as R, TipoRetorno } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from './index'
 
 for (const mode of ['mock', 'integration'] as const)
@@ -25,6 +33,7 @@ for (const mode of ['mock', 'integration'] as const)
 		afterEach(async () => env.bed.destroy())
 		/** A fila do corretor só olha processo parado em `PENDENCIA`; leva `p` até lá. */
 		const emPendencia = async () => {
+			aprovarCredito(p)
 			for (const etapa of [
 				E.SIMULACAO,
 				E.AGUARDANDO_ASSINATURA,
@@ -46,6 +55,7 @@ for (const mode of ['mock', 'integration'] as const)
 			})
 		it('restaura, isola mutações, atualiza e filtra a fila', async () => {
 			const lido = await ps.findById(p.id.value)
+			aprovarCredito(lido!)
 			lido!.avancar(E.SIMULACAO)
 			expect((await ps.findById(p.id.value))?.etapa).toBe(E.DOCUMENTOS_RECEBIDOS)
 			await ps.salvar(lido!)
@@ -56,6 +66,63 @@ for (const mode of ['mock', 'integration'] as const)
 			expect(await ps.listar({ correspondenteId: correspondente.usuario.id }, PAGINA_INTEIRA)).toHaveLength(1)
 			expect(await ps.listar({}, { limite: 1, offset: 1 })).toHaveLength(0)
 		})
+		/** Task 65: o resultado da análise de crédito volta do banco como foi gravado. */
+		it('a análise de crédito ida e volta: aprovado, e o condicionado encerrado com a condição', async () => {
+			aprovarCredito(p)
+			await ps.salvar(p)
+			const lido = await ps.findById(p.id.value)
+			expect(lido?.etapa).toBe(E.ANALISE_CREDITO)
+			expect(lido?.credito).toMatchObject({
+				resultado: R.APROVADO_30,
+				condicao: null,
+				por: correspondente.usuario.id,
+			})
+			expect(lido?.credito?.em.getTime()).toBe(p.credito?.em.getTime())
+
+			// Um segundo processo da mesma negociação: o vivo e o encerrado convivem.
+			const condicionado = ProcessoCaixa.restore({
+				...p.toProps(),
+				id: crypto.randomUUID(),
+				etapa: E.DOCUMENTOS_RECEBIDOS,
+				credito: null,
+			})
+			condicionado.registrarAnaliseDeCredito(
+				R.CONDICIONADO,
+				'Entrada mínima de R$ 20 mil',
+				correspondente.usuario.id,
+			)
+			await ps.salvar(condicionado)
+			const encerrado = await ps.findById(condicionado.id.value)
+			expect(encerrado?.etapa).toBe(E.CREDITO_NAO_APROVADO)
+			expect(encerrado?.estaVivo).toBe(false)
+			expect(encerrado?.credito).toMatchObject({
+				resultado: R.CONDICIONADO,
+				condicao: 'Entrada mínima de R$ 20 mil',
+			})
+		})
+		if (mode === 'integration')
+			/** O banco cobra o mesmo que `creditoCabeNaEtapa`, para quem escrever por fora da entidade. */
+			it('os CHECKs do crédito: etapa e resultado andam juntos, e a condição só no condicionado', async () => {
+				const tentar = (set: ReturnType<typeof sql>) =>
+					erroDe(db.execute(sql`update processo_caixa set ${set} where id = ${p.id.value}`))
+				const por = correspondente.usuario.id
+				for (const set of [
+					sql`etapa = 'ANALISE_CREDITO'`,
+					sql`credito_resultado = 'APROVADO_30', credito_em = now(), credito_por = ${por}`,
+					sql`etapa = 'ANALISE_CREDITO', credito_resultado = 'RECUSADO', credito_em = now(), credito_por = ${por}`,
+					sql`etapa = 'ANALISE_CREDITO', credito_resultado = 'APROVADO_30', credito_em = now()`,
+					sql`etapa = 'ANALISE_CREDITO', credito_resultado = 'APROVADO_30', credito_em = now(), credito_por = ${por}, credito_condicao = 'sobra'`,
+					sql`etapa = 'CREDITO_NAO_APROVADO', encerrado_em = now(), credito_resultado = 'CONDICIONADO', credito_em = now(), credito_por = ${por}`,
+					sql`etapa = 'CREDITO_NAO_APROVADO', encerrado_em = now(), credito_resultado = 'CONDICIONADO', credito_em = now(), credito_por = ${por}, credito_condicao = ' x '`,
+					sql`etapa = 'CREDITO_NAO_APROVADO', encerrado_em = now(), credito_resultado = 'APROVADO_25', credito_em = now(), credito_por = ${por}`,
+					sql`etapa = 'CREDITO_NAO_APROVADO', credito_resultado = 'RECUSADO', credito_em = now(), credito_por = ${por}`,
+				])
+					expect((await tentar(set)).message).toContain('Failed query')
+				await db.execute(
+					sql`update processo_caixa set etapa = 'CREDITO_NAO_APROVADO', encerrado_em = now(), credito_resultado = 'CONDICIONADO', credito_em = now(), credito_por = ${por}, credito_condicao = 'Entrada de R$ 20 mil' where id = ${p.id.value}`,
+				)
+				expect((await ps.findById(p.id.value))?.etapa).toBe(E.CREDITO_NAO_APROVADO)
+			})
 		it('a redistribuição da negociação muda a fila sem alterar o processo', async () => {
 			env.n.atribuirCorrespondente(CORRETOR_ID)
 			await env.ns.save(env.n)
@@ -65,6 +132,7 @@ for (const mode of ['mock', 'integration'] as const)
 		it('unicidade do vivo e protocolo, encerramento e nova tentativa', async () => {
 			const novo = ProcessoCaixa.criar({ negociacaoId: env.n.id.value, abertoPor: correspondente.usuario.id })
 			expect((await erroDe(ps.salvar(novo))).message).toContain('PROCESSO_JA_ABERTO')
+			aprovarCredito(p)
 			p.registrarSimulacao()
 			p.registrarAceite()
 			p.registrarEnvio('protocolo-unico', new Date())
@@ -74,6 +142,7 @@ for (const mode of ['mock', 'integration'] as const)
 			expect(await ps.findVivoDaNegociacao(env.n.id.value)).toBeNull()
 			expect((await ps.findAtivoDoCliente(CLIENTE_ID))?.etapa).toBe(E.CONFORME)
 			await ps.salvar(novo)
+			aprovarCredito(novo)
 			novo.registrarSimulacao()
 			novo.registrarAceite()
 			novo.registrarEnvio('protocolo-unico', new Date())

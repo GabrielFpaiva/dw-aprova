@@ -1,6 +1,8 @@
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
+import type { ProcessoCaixa } from '@financiamento/entities'
+import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
 import { Interesse } from '@interesse/entities'
 import { DrizzleInteresseRepository } from '@interesse/repositories'
@@ -70,6 +72,14 @@ export const valores = {
 		maisDeUmComprador: true,
 		loteAlienado: false,
 	},
+}
+
+/**
+ * A análise de crédito aprovada (task 65), direto na entidade: a simulação espera por ela. Quem testa
+ * o fluxo pelos usecases chama o `RegistrarAnaliseDeCredito`.
+ */
+export function aprovarCredito(p: ProcessoCaixa, por: string = OUTRO_CORRETOR): void {
+	p.registrarAnaliseDeCredito(ResultadoAnaliseCredito.APROVADO_30, null, por)
 }
 
 /** O PDF de uma simulação do processo, na chave que `IniciarPdfDaSimulacao` daria. */

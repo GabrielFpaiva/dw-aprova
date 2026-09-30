@@ -46,6 +46,7 @@ export function tituloDoRetorno(tipoRetorno: string): string {
 /** A etapa do processo como a `G02` escreve: "em análise desde 23/08". */
 const ETAPA_DO_PROCESSO: Record<string, string> = {
 	DOCUMENTOS_RECEBIDOS: 'com documentos recebidos',
+	ANALISE_CREDITO: 'com o crédito aprovado',
 	SIMULACAO: 'em simulação',
 	AGUARDANDO_ASSINATURA: 'aguardando assinatura',
 	DOCUMENTACAO_ENVIADA: 'com documentação enviada',
