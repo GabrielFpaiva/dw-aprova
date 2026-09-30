@@ -717,10 +717,19 @@ export type ContagemDaNegociacaoLida = {
 	visitas: number
 }
 
+/**
+ * O que a B08 oferece ao corretor além dos botões que ela deduz da etapa crua. Hoje só a simulação
+ * (task 66): sai da mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`), e a tela
+ * só mostra o botão quando a API diz que ele cabe.
+ */
+export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = ['CADASTRAR_SIMULACAO'] as const
+export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
+
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	contagem: ContagemDaNegociacaoLida
+	acoes: AcaoDaNegociacaoDoCorretor[]
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
@@ -809,6 +818,24 @@ export interface ProcessoDoCorrespondenteLido {
 		resolvidoEm: Date | null
 	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+}
+
+/**
+ * C04 aberta pelo corretor (task 66): o recorte da C02 que a C04 usa, e a negociação, para o corretor
+ * voltar à B08 dele depois de salvar.
+ */
+export interface SimulacaoDoCorretorLida {
+	processo: {
+		id: string
+		negociacaoId: string
+		cliente: string
+		protocolo: string | null
+		unidade: string
+	}
+	acoes: AcaoDaNegociacaoDoCorretor[]
+	/** O limite de arquivo da G05, em MB: "PDF · até N MB". */
+	limiteDeArquivoMb: number
+	simulacoes: SimulacaoLida[]
 }
 
 export interface DocumentoEmRevisaoLido {
@@ -1100,6 +1127,8 @@ export abstract class LeiturasDoHub {
 		correspondenteId: string,
 		empreendimentoId?: string,
 	): Promise<VisaoGeralDoCorrespondenteLida>
+	/** null quando o processo não existe ou a negociação dele não é da carteira dele. */
+	abstract simulacaoDoCorretor(id: string, corretorId: string): Promise<SimulacaoDoCorretorLida | null>
 	/** null quando o processo não existe ou não é dele. */
 	abstract processoDoCorrespondente(
 		id: string,

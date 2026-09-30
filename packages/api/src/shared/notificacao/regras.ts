@@ -398,7 +398,8 @@ const processoAtribuido: Regra = async (evento, autor, tx) => {
  * A simulação ficou pronta (spec da simulação por PDF, decisão 10): o corretor mostra ao cliente.
  * Toda simulação registrada avisa — inclusive uma nova no mesmo processo. O aviso abre a
  * negociação (a B08, onde estão "Ver PDF" e "Baixar PDF"); o processo (a C02) é do correspondente.
- * Corretor inativo passa o aviso aos Donos, como o retorno da Caixa.
+ * Corretor inativo passa o aviso aos Donos, como o retorno da Caixa. Registrada pelo próprio corretor
+ * (task 66), ninguém é avisado: a derivação tira o autor.
  */
 const simulacaoPronta: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx

@@ -3,15 +3,18 @@ import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
+import { etapaAceitaSimulacao } from '@financiamento/entities'
 import { mascararCpf } from '@hub/objects'
-import { prazosVigentes } from '@regra/repositories'
+import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
+import { simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
+	type AcaoDaNegociacaoDoCorretor,
 	type CarteiraDoCorretorLida,
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
@@ -23,6 +26,7 @@ import {
 	type LeadsDoCorretorLidos,
 	type NovaNegociacaoLida,
 	type PendenciaDoCorretorLida,
+	type SimulacaoDoCorretorLida,
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
 
@@ -756,6 +760,66 @@ const MOTIVO_DA_UNIDADE: Record<string, string> = {
 	RESERVADA: 'Reservada',
 	VENDIDA: 'Vendida',
 	BLOQUEADA: 'Bloqueada',
+}
+
+/**
+ * O que a B08 e a C04 do corretor oferecem (task 66, decisão 8 da reunião de 29/09): "Cadastrar
+ * simulação" pela regra que o `RegistrarSimulacao` cobra — o processo antes do aceite
+ * (`etapaAceitaSimulacao`, a mesma do `ProcessoCaixa`) e a negociação ativa (`carregarProcesso` recusa
+ * a encerrada com `NEGOCIACAO_ENCERRADA`). A leitura não oferece o que a escrita vai recusar.
+ */
+export function acoesDoCorretor(
+	etapaDaNegociacao: string,
+	etapaDoProcesso: string | null,
+): AcaoDaNegociacaoDoCorretor[] {
+	const ativa = !(ETAPAS_ENCERRADAS as readonly string[]).includes(etapaDaNegociacao)
+	return ativa && etapaDoProcesso !== null && etapaAceitaSimulacao(etapaDoProcesso)
+		? ['CADASTRAR_SIMULACAO']
+		: []
+}
+
+/**
+ * C04 pelo corretor (task 66): o processo de uma negociação da carteira dele — o mesmo recorte de
+ * `negociacaoEhDele` e do `carregarProcesso` que as escritas usam. De outra carteira, null.
+ */
+export async function simulacaoDoCorretor(
+	id: string,
+	corretorId: string,
+): Promise<SimulacaoDoCorretorLida | null> {
+	const [p] = (
+		await db.execute<{
+			id: string
+			negociacao_id: string
+			negociacao_etapa: string
+			cliente: string
+			protocolo: string | null
+			etapa: string
+			unidade: string
+		}>(sql`
+			select p.id, n.id as negociacao_id, n.etapa::text as negociacao_etapa,
+				coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo, p.etapa::text as etapa,
+				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade
+			from processo_caixa p
+			join negociacao n on n.id = p.negociacao_id
+			join cliente c on c.id = n.cliente_id
+			join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = u.empreendimento_id
+			where p.id = ${id} and n.corretor_id = ${corretorId}
+		`)
+	).rows
+	if (!p) return null
+	return {
+		processo: {
+			id: p.id,
+			negociacaoId: p.negociacao_id,
+			cliente: p.cliente,
+			protocolo: p.protocolo,
+			unidade: p.unidade,
+		},
+		acoes: acoesDoCorretor(p.negociacao_etapa, p.etapa),
+		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
+		simulacoes: await simulacoesDoProcesso(p.id),
+	}
 }
 
 /** O recorte da B08: negociação fora da carteira responde o mesmo que negociação que não existe. */

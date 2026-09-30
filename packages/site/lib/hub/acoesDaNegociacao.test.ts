@@ -101,3 +101,25 @@ describe('hub · painel do financiamento sem processo vivo (fase 1E-b)', () => {
 			expect(textoSemProcesso(etapa)).toBe('O correspondente ainda não abriu o processo de financiamento.')
 	})
 })
+
+/**
+ * Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele. O botão sai do que a API diz
+ * (`acoes`), que usa a regra do `RegistrarSimulacao`: a tela não tem uma segunda regra.
+ */
+describe('hub · "Cadastrar simulação" na B08 (task 66)', () => {
+	it('só quando a leitura da API oferece', () => {
+		expect(
+			acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' }, acoes: ['CADASTRAR_SIMULACAO'] })
+				.cadastrarSimulacao,
+		).toBe(true)
+		expect(
+			acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' }, acoes: [] }).cadastrarSimulacao,
+		).toBe(false)
+	})
+	/** O site sobe antes da API: sem o campo, a API de antes não aceita o corretor, e o botão não aparece. */
+	it('a leitura sem `acoes` (API de antes) não mostra o botão, mesmo com o processo em simulação', () => {
+		expect(acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' } }).cadastrarSimulacao).toBe(
+			false,
+		)
+	})
+})
