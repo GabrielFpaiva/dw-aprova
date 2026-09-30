@@ -6,6 +6,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { AnotacaoLidaSchema } from './DetalheDaNegociacao'
 import { correspondenteDe } from './recorte'
 
 const SITUACAO_DE_DOCUMENTO = z.enum(['AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO'])
@@ -66,6 +67,11 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 	documentos: z.array(
 		z.object({ id: z.string(), tipo: z.string(), situacao: SITUACAO_DE_DOCUMENTO, enviadoEm: z.date() }),
 	),
+	/** A negociação do processo: o "Adicionar etapa" escreve nela (task 67). */
+	negociacaoId: z.string(),
+	/** A negociação ativa; encerrada, a C02 não oferece anotar. */
+	podeAnotar: z.boolean(),
+	anotacoes: z.array(AnotacaoLidaSchema),
 })
 
 /**

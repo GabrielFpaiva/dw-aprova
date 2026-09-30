@@ -330,6 +330,13 @@
       "when": 1790734569000,
       "tag": "0046_estado_civil_do_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1790740100921,
+      "tag": "0047_anotacao_da_negociacao",
+      "breakpoints": true
     }
   ]
 }

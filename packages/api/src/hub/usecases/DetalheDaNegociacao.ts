@@ -18,6 +18,15 @@ const NegociacaoLidaSchema = z.object({
 	situacao: z.enum(SITUACOES_DA_NEGOCIACAO),
 })
 
+/** Uma etapa personalizada da linha do tempo (task 67); a C02 lê a mesma forma. */
+export const AnotacaoLidaSchema = z.object({
+	id: z.string(),
+	texto: z.string(),
+	em: z.date(),
+	autor: z.string(),
+	papel: z.string(),
+})
+
 export const DetalheDaNegociacaoInputSchema = z.object({ id: z.uuid() })
 
 export const DetalheDaNegociacaoOutputSchema = z.object({
@@ -72,6 +81,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			texto: z.string(),
 		})
 		.nullable(),
+	/** As anotações da linha do tempo (task 67), da mais antiga para a mais nova. */
+	anotacoes: z.array(AnotacaoLidaSchema),
 })
 
 /**

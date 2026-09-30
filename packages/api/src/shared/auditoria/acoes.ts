@@ -66,6 +66,11 @@ export const DADOS_POR_ACAO = {
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
 	iniciar_negociacao: z.object({ unidadeId: z.string() }),
 	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	/**
+	 * A etapa personalizada da linha do tempo (task 67): o id da anotação e o tamanho do texto. O texto
+	 * não entra — é livre e pode falar do cliente; fica só em `anotacao_da_negociacao`.
+	 */
+	anotar_etapa: z.object({ anotacaoId: z.string(), caracteres: z.number() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
 	cancelar_negociacao: z.object({

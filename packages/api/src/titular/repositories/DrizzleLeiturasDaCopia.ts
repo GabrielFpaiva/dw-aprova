@@ -19,7 +19,7 @@ type Leitor = Pick<typeof db, 'execute'>
  * As seções da cópia, uma consulta cada, todas presas ao `cliente_id` — o teste semeia um segundo
  * titular para provar que nada dele aparece. Ordem cronológica dentro de cada seção.
  *
- * Todas numa transação só de leitura, em `repeatable read`: as quinze consultas veem o mesmo
+ * Todas numa transação só de leitura, em `repeatable read`: as consultas veem o mesmo
  * instante do banco, e a cópia não mistura uma negociação de antes com um documento de depois.
  */
 @injectable()
@@ -48,6 +48,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			visitas,
 			remarcacoes,
 			negociacoes,
+			anotacoes,
 			processos,
 			simulacoes,
 			retornos,
@@ -74,11 +75,15 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select h.visita_id, h.inicio_anterior, h.inicio_novo, h.motivo
 				from visita_historico h join visita v on v.id = h.visita_id
 				where v.cliente_id = ${clienteId} order by h.remarcado_em`),
-			linhas(sql`select ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
+			linhas(sql`select n.id, ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
 					n.created_at, n.encerrada_em, n.motivo_encerramento
 				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
 				left join usuario uc on uc.id = n.corretor_id left join usuario us on us.id = n.correspondente_id
 				where n.cliente_id = ${clienteId} order by n.created_at`),
+			linhas(sql`select a.negociacao_id, a.texto, ua.nome as autor, a.em
+				from anotacao_da_negociacao a join negociacao n on n.id = a.negociacao_id
+				join usuario ua on ua.id = a.autor_id
+				where n.cliente_id = ${clienteId} order by a.em, a.id`),
 			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em
 				from processo_caixa p join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by p.criado_em`),
@@ -168,6 +173,9 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(n.created_at),
 				encerradaEm: dataOuNulo(n.encerrada_em),
 				motivoEncerramento: texto(n.motivo_encerramento),
+				anotacoes: anotacoes
+					.filter(a => a.negociacao_id === n.id)
+					.map(a => ({ texto: String(a.texto), autor: String(a.autor), em: data(a.em) })),
 			})),
 			financiamento: processos.map(p => ({
 				etapa: String(p.etapa),

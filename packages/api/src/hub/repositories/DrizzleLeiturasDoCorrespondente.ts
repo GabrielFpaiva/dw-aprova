@@ -5,6 +5,7 @@ import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import {
 	type AcaoDoProcesso,
 	type DisponibilidadeLida,
@@ -450,6 +451,9 @@ export async function processoDoCorrespondente(
 		simulacoes,
 		retornos,
 		documentos,
+		negociacaoId: p.negociacao_id,
+		podeAnotar: p.negociacao_ativa,
+		anotacoes: await anotacoesDaNegociacao(p.negociacao_id),
 	}
 }
 

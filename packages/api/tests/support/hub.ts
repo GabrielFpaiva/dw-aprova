@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
+	anotacaoDaNegociacao,
 	cliente,
 	convite,
 	documento,
@@ -349,4 +350,15 @@ export async function criarPedidoTitular(
 		})
 		.returning()
 	return linha as typeof pedidoTitular.$inferSelect
+}
+
+/** Uma etapa personalizada (task 67) direto na tabela, com a hora que o teste pedir. */
+export async function criarAnotacao(
+	dados: Partial<typeof anotacaoDaNegociacao.$inferInsert> & { negociacaoId: string; autorId: string },
+) {
+	const [linha] = await db
+		.insert(anotacaoDaNegociacao)
+		.values({ id: randomUUID(), texto: 'Anotação de teste', autorPapel: 'CORRETOR', ...dados })
+		.returning()
+	return linha as typeof anotacaoDaNegociacao.$inferSelect
 }

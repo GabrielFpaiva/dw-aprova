@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
+import * as anotacao from '@anotacao/usecases'
 import * as cliente from '@cliente/usecases'
 import * as conducao from '@conducao/usecases'
 import * as credito from '@credito/usecases'
@@ -23,6 +24,7 @@ import type { z } from 'zod'
 import { DADOS_POR_ACAO } from './acoes'
 
 const MODULOS = [
+	anotacao,
 	cliente,
 	conducao,
 	credito,

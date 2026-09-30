@@ -700,6 +700,18 @@ export interface PendenciaDoCorretorLida {
 }
 
 /**
+ * Uma "etapa personalizada" (task 67, decisão 9): a anotação que corretor ou correspondente escreveu
+ * na linha do tempo da negociação. `papel` é o de quem escreveu, naquele dia.
+ */
+export interface AnotacaoLida {
+	id: string
+	texto: string
+	em: Date
+	autor: string
+	papel: string
+}
+
+/**
  * A06 com o que o correspondente registrou: o Dono lê assim (D06 e as abas Negociação e Financiamento
  * da D05), só leitura. A B08 é esta mesma leitura recortada na carteira, mais o telefone.
  */
@@ -712,6 +724,8 @@ export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido 
 	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
 	 */
 	documentacaoQueFalta: string[]
+	/** As anotações da linha do tempo, da mais antiga para a mais nova; a tela as intercala nas etapas. */
+	anotacoes: AnotacaoLida[]
 }
 
 /** Os números das abas Documentos e Visitas da B08; cada um conta o que a lista da aba mostra. */
@@ -812,6 +826,11 @@ export interface ProcessoDoCorrespondenteLido {
 		resolvidoEm: Date | null
 	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+	/** A negociação do processo: as anotações são dela, e o "Adicionar etapa" escreve nela. */
+	negociacaoId: string
+	/** A negociação ainda ativa: encerrada, não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
+	podeAnotar: boolean
+	anotacoes: AnotacaoLida[]
 }
 
 export interface DocumentoEmRevisaoLido {
