@@ -1,4 +1,4 @@
-import { erroDoCpf, somenteDigitos } from './cadastroDeCliente'
+import { erroDoCpf, mascararTelefone, somenteDigitos } from './cadastroDeCliente'
 
 /** O que o convite de corretor pede além de nome, e-mail e perfil (task 64). */
 export interface DadosDoCorretorDigitados {
@@ -17,7 +17,10 @@ export function normalizarCreci(valor: string): string {
 
 const SEM_NUMERO = 'Informe o número do CRECI.'
 
-/** A regra do `CreciSchema`, na mesma ordem: a tela não manda o que a API recusa. */
+/**
+ * A regra do `CreciSchema`, na mesma ordem: a tela não manda o que a API recusa. O teste lê a fonte da
+ * API e compara as duas ("CRECI igual ao da API"): mudou de um lado, quebra.
+ */
 function erroDoCreci(valor: string): string | undefined {
 	const creci = normalizarCreci(valor)
 	if (creci.length > MAXIMO_DO_CRECI) return `Use até ${MAXIMO_DO_CRECI} caracteres no CRECI.`
@@ -29,6 +32,29 @@ function erroDoCreci(valor: string): string | undefined {
 /** O `TelefoneSchema` da API: DDD e número, 10 ou 11 dígitos (a máscara não deixa passar de 11). */
 function whatsappCompleto(valor: string): boolean {
 	return somenteDigitos(valor).length >= 10
+}
+
+/** `novo` é `anterior` com um dígito a mais, em qualquer posição: uma tecla, e não uma colagem. */
+function umaTecla(anterior: string, novo: string): boolean {
+	if (novo.length !== anterior.length + 1) return false
+	for (let i = 0; i < novo.length; i++) if (novo.slice(0, i) + novo.slice(i + 1) === anterior) return true
+	return false
+}
+
+/**
+ * A máscara do WhatsApp do convite: a da B14 (`mascararTelefone`), mais o país. O número copiado do
+ * aplicativo vem como "+55 83 99912-4477", e a máscara de 11 dígitos guardaria "(55) 8 3999-1244".
+ * Com 12 ou 13 dígitos começando por 55, o 55 é o país e sai. A exceção é a tecla a mais no campo
+ * cheio com DDD 55 (RS), que também soma 12 dígitos começando por 55: essa fica de fora, como na B14.
+ *
+ * Só aqui, e não na `mascararTelefone`: ela recebe só o valor novo, e sem o anterior não separa a
+ * colagem da tecla. A B14 e o "Novo lead" seguem como estão.
+ */
+export function mascararWhatsapp(valor: string, anterior: string): string {
+	const digitos = somenteDigitos(valor)
+	const comPais = (digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')
+	if (comPais && !umaTecla(somenteDigitos(anterior), digitos)) return mascararTelefone(digitos.slice(2))
+	return mascararTelefone(valor)
 }
 
 /**

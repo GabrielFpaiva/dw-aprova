@@ -1,6 +1,6 @@
 import { BadgeCheck, IdCard, Mail, MessageCircle, Send, User, UserPlus, Users } from 'lucide-react'
-import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
-import { errosDoCorretor } from '@/lib/hub/conviteDeCorretor'
+import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
+import { errosDoCorretor, mascararWhatsapp } from '@/lib/hub/conviteDeCorretor'
 import { conviteCompleto } from '@/lib/hub/gerente'
 import { PAPEL_LEGIVEL } from '@/lib/papeis'
 import { Campo } from '../Campo'
@@ -109,7 +109,7 @@ export function ConvidarUsuario(props: ConvidarUsuarioProps) {
 						placeholder="(83) 9 9912-4477"
 						ajuda="Com DDD."
 						value={v.whatsapp}
-						onChange={e => props.aoMudar?.('whatsapp', mascararTelefone(e.target.value))}
+						onChange={e => props.aoMudar?.('whatsapp', mascararWhatsapp(e.target.value, v.whatsapp))}
 					/>
 					<Campo
 						rotulo="CPF"

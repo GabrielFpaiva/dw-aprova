@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
 	corpoDoConvite,
 	dadosDoCorretorCompletos,
 	errosDoCorretor,
+	MAXIMO_DO_CRECI,
+	mascararWhatsapp,
 	normalizarCreci,
 } from './conviteDeCorretor'
 
@@ -64,5 +68,83 @@ describe('hub · convite de corretor (D03, task 64)', () => {
 			email: 'ana@dwimoveisjp.com.br',
 			papel: 'CORRESPONDENTE',
 		})
+	})
+})
+
+describe('hub · WhatsApp colado com o +55 (review da #182)', () => {
+	it('tira o 55 do país de quem cola o número do WhatsApp', () => {
+		expect(mascararWhatsapp('+55 83 99912-4477', '')).toBe('(83) 9 9912-4477')
+		expect(mascararWhatsapp('5583999124477', '')).toBe('(83) 9 9912-4477')
+		expect(mascararWhatsapp('+55 (83) 3222-1234', '')).toBe('(83) 3222-1234')
+	})
+
+	/** O DDD 55 existe (RS): com 10 ou 11 dígitos, o 55 é DDD, e não país. */
+	it('não tira o DDD 55', () => {
+		expect(mascararWhatsapp('55999124477', '')).toBe('(55) 9 9912-4477')
+		expect(mascararWhatsapp('5532221234', '')).toBe('(55) 3222-1234')
+	})
+
+	/**
+	 * Um dígito a mais no campo cheio com DDD 55 também soma 12 dígitos começando por 55. Isso é
+	 * tecla, e não colagem: o campo fica como estava, como a máscara da B14 faz.
+	 */
+	it('o dígito a mais no campo cheio com DDD 55 não vira troca de DDD', () => {
+		expect(mascararWhatsapp('(55) 9 9912-44778', '(55) 9 9912-4477')).toBe('(55) 9 9912-4477')
+		expect(mascararWhatsapp('(55) 9 89912-4477', '(55) 9 9912-4477')).toBe('(55) 9 8991-2447')
+	})
+
+	it('digitado aos poucos, segue a máscara de sempre', () => {
+		expect(mascararWhatsapp('(83) 9991-24477', '(83) 9991-2447')).toBe('(83) 9 9912-4477')
+		expect(mascararWhatsapp('55', '5')).toBe('(55')
+	})
+})
+
+/**
+ * A cópia da regra do `CreciSchema` não pode divergir da API: lê a fonte dela
+ * (`equipe/objects/DadosDoCorretor.ts`) e compara as duas nos mesmos CRECIs, como o teste do
+ * `EMAIL_DA_API` faz com o Zod. Mudou o schema de um lado, este teste quebra.
+ */
+describe('hub · convite de corretor · CRECI igual ao da API', () => {
+	const fonte = readFileSync(
+		join(import.meta.dir, '..', '..', '..', 'api', 'src', 'equipe', 'objects', 'DadosDoCorretor.ts'),
+		'utf8',
+	)
+	const schema = (fonte.match(/export const CreciSchema = ([\s\S]+?)\n\n/) as RegExpMatchArray)[1] as string
+	const transformacao = (schema.match(/\.transform\(valor => (.+)\)\n/) as RegExpMatchArray)[1] as string
+	const normalizarDaApi = new Function('valor', `return ${transformacao}`) as (valor: string) => string
+	const minimo = Number((schema.match(/\.min\((\d+)\)/) as RegExpMatchArray)[1])
+	const maximo = Number((fonte.match(/export const MAXIMO_DO_CRECI = (\d+)/) as RegExpMatchArray)[1])
+	const regras = [...schema.matchAll(/\.regex\(\/(.+?)\/\)/g)].map(m => new RegExp(m[1] as string))
+	const aApiAceita = (valor: string) => {
+		const creci = normalizarDaApi(valor)
+		return creci.length >= minimo && creci.length <= maximo && regras.every(r => r.test(creci))
+	}
+
+	it('a fonte da API tem o que o teste lê', () => {
+		expect(schema).toContain('.max(MAXIMO_DO_CRECI)')
+		expect(regras).toHaveLength(2)
+		expect(MAXIMO_DO_CRECI).toBe(maximo)
+	})
+
+	it('as duas regras concordam', () => {
+		for (const creci of [
+			'12345-F',
+			'CRECI-PB 12345-F',
+			' creci-pb   12345-f ',
+			'CRECI/PB 12.345-J',
+			'12\t34',
+			'CRECI-PB',
+			'',
+			'   ',
+			'12345#F',
+			'12_345',
+			'crécí 123',
+			'1'.repeat(MAXIMO_DO_CRECI),
+			`  ${'1'.repeat(MAXIMO_DO_CRECI)}  `,
+			'1'.repeat(MAXIMO_DO_CRECI + 1),
+		]) {
+			expect([creci, normalizarCreci(creci)]).toEqual([creci, normalizarDaApi(creci)])
+			expect([creci, dadosDoCorretorCompletos({ ...CORRETOR, creci })]).toEqual([creci, aApiAceita(creci)])
+		}
 	})
 })
