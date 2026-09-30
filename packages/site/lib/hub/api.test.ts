@@ -133,6 +133,7 @@ describe('hub · o que uma chamada faz com o cache', () => {
 		expect(invalidaOCache('POST')).toBe(true)
 		expect(invalidaOCache('PATCH')).toBe(true)
 		expect(invalidaOCache('PUT')).toBe(true)
+		expect(invalidaOCache('DELETE')).toBe(true)
 	})
 
 	/**
@@ -156,6 +157,7 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/correspondente/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/gerente/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/dono/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/correspondente/triagens')).toBe(true)
 	})
 
 	/** Task 20: o filtro vai no caminho; a visão geral filtrada continua viva. */

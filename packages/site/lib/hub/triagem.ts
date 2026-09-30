@@ -1,0 +1,76 @@
+import { ErroDaApi } from './api'
+
+/**
+ * A triagem do lead (task 62, decisão 5 da supertask de 29/09): o que o Gerente, ou o correspondente a
+ * quem ele a delegou, apurou do nome da pessoa. A lista é a do `TriagemDoLead` da API, na mesma ordem
+ * (`triagem.test.ts` compara); `OUTRO` exige a descrição.
+ */
+export const TRIAGENS = [
+	{ valor: 'NOME_LIMPO', rotulo: 'Nome limpo', tom: 'green' },
+	{ valor: 'NOME_SUJO', rotulo: 'Nome sujo', tom: 'danger' },
+	{ valor: 'NOME_LIMPAVEL', rotulo: 'Nome limpável', tom: 'warn' },
+	{ valor: 'CARTA_COM_OUTRO_CORRESPONDENTE', rotulo: 'Carta com outro correspondente', tom: 'warn' },
+	{ valor: 'OUTRO', rotulo: 'Outro', tom: 'neutro' },
+] as const
+
+export type TriagemDoLead = (typeof TRIAGENS)[number]['valor']
+export type TomDaTriagem = (typeof TRIAGENS)[number]['tom']
+
+/** O `max(500)` da descrição na API (e da coluna). */
+export const DESCRICAO_MAXIMA = 500
+
+/**
+ * O rótulo da triagem gravada. Um valor que o site ainda não conhece (a API subiu com um novo antes da
+ * Vercel) sai lido, em vez de quebrar a tela.
+ */
+export function rotuloDaTriagem(triagem: string | null | undefined): string | null {
+	if (!triagem) return null
+	return TRIAGENS.find(t => t.valor === triagem)?.rotulo ?? triagem.toLowerCase().replace(/_/g, ' ')
+}
+
+/** O tom do selo; o desconhecido fica neutro. */
+export function tomDaTriagem(triagem: string): TomDaTriagem {
+	return TRIAGENS.find(t => t.valor === triagem)?.tom ?? 'neutro'
+}
+
+/** O "Salvar triagem" só habilita com a escolha, e com a descrição no `OUTRO`, dentro do limite da API. */
+export function triagemCompleta(v: { triagem: string; descricao: string }): boolean {
+	if (!v.triagem) return false
+	if (v.descricao.length > DESCRICAO_MAXIMA) return false
+	return v.triagem !== 'OUTRO' || v.descricao.trim() !== ''
+}
+
+/** `PUT /leads/:id/triagem`. */
+export const caminhoDaTriagem = (leadId: string) => `/leads/${leadId}/triagem`
+/** `PUT` (delegar) e `DELETE` (retomar) de `/leads/:id/triagem/delegacao`. */
+export const caminhoDaDelegacao = (leadId: string) => `/leads/${leadId}/triagem/delegacao`
+
+const GENERICA = 'Não foi possível concluir. Tente de novo.'
+
+/**
+ * O que a A02 e a C01 dizem quando a API recusa. As duas últimas são da tela velha (outra aba triou, o
+ * Gerente retomou): a tela relê a lista e diz o que houve sobre ela.
+ */
+export function mensagemDoErroDaTriagem(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'DESCRICAO_OBRIGATORIA':
+			return 'Descreva a triagem quando escolher "Outro".'
+		case 'CORRESPONDENTE_INVALIDO':
+			return 'Este correspondente não está mais ativo. Escolha outro.'
+		case 'TRIAGEM_NAO_DELEGADA':
+			return 'A triagem já não estava delegada. A lista foi atualizada.'
+		case 'LEAD_NAO_ENCONTRADO':
+			return 'Este lead não está mais disponível para triar. A lista foi atualizada.'
+		default:
+			return GENERICA
+	}
+}
+
+/** A recusa que diz que a linha estava velha: a tela relê a lista. */
+export function linhaVelha(erro: unknown): boolean {
+	return (
+		erro instanceof ErroDaApi &&
+		(erro.codigo === 'TRIAGEM_NAO_DELEGADA' || erro.codigo === 'LEAD_NAO_ENCONTRADO')
+	)
+}

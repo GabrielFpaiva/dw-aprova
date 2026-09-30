@@ -126,7 +126,7 @@ export function lerCorpo(texto: string, ok: boolean): unknown {
 export async function chamarApi<T>(
 	caminho: string,
 	init: {
-		metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'
+		metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 		corpo?: unknown
 		/** Cancela a leitura em voo: a busca da navbar (G01) cancela a anterior a cada tecla. */
 		sinal?: AbortSignal
@@ -170,7 +170,7 @@ export async function chamarApi<T>(
  * e na visão geral), e mapear cada ação às leituras que ela afeta seria frágil. Então toda escrita
  * invalida o cache inteiro: as telas abertas releem por trás, as outras releem ao abrir.
  */
-export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | undefined): boolean {
+export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' | undefined): boolean {
 	return metodo !== undefined && metodo !== 'GET'
 }
 
@@ -261,6 +261,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/corretor\/processos\/[^/?]+\/simulacao$/,
 	/^\/clientes\/[^/?]+\/documentos$/,
 	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
+	// a triagem que o Gerente delega ao correspondente (task 62) aparece na C01 dele sem F5
+	/^\/hub\/correspondente\/triagens$/,
 ]
 
 export function releSozinha(chave: string | null): boolean {

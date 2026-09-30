@@ -1,11 +1,16 @@
 'use client'
 
 import { useLeitura } from '@/lib/hub/api'
+import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
+import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
+import { rotuloDaTriagem } from '@/lib/hub/triagem'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
 import { VisaoGeral } from '../VisaoGeral'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -28,6 +33,19 @@ interface VisaoGeralLida {
 		paradoDesdeEm: Date
 		situacao: SituacaoNaFila
 		acao: AcaoNaFila
+	}[]
+}
+
+/** O que `GET /hub/correspondente/triagens` devolve (TriagensDoCorrespondenteOutputSchema, task 62). */
+interface TriagensLidas {
+	leads: {
+		id: string
+		nome: string
+		cpf: string | null
+		telefone: string | null
+		origem: string | null
+		delegadaEm: Date
+		triagem: string | null
 	}[]
 }
 
@@ -63,6 +81,12 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 		caminhoComFiltros('/hub/correspondente/visao-geral', { empreendimentoId }),
 		{ manterAoTrocar: true },
 	)
+	/**
+	 * Task 62: os leads que o Gerente delegou para triar, numa leitura à parte. A falha dela (a API de
+	 * antes da 0054 não tem a rota) não derruba a C01: o painel só não aparece.
+	 */
+	const triagens = useLeitura<TriagensLidas>('/hub/correspondente/triagens')
+	const triar = useDialogoDeTriagem(triagens.recarregar)
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
@@ -80,6 +104,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 	const { total, indicadores: i, processos } = leitura.dados
 	const agora = new Date()
 	const maisAntigo = i.emAnalise.maisAntigoDesdeEm
+	const paraTriar = triagens.estado === 'pronta' ? triagens.dados.leads : []
 	return (
 		<>
 			<VisaoGeral
@@ -116,7 +141,22 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 					href: destino(p.id, p.acao),
 					processoHref: `/dwhub/financiamentos/${p.id}`,
 				}))}
+				triagens={paraTriar.map(t => ({
+					id: t.id,
+					nome: t.nome,
+					cpf: t.cpf ? mascararCpf(t.cpf) : '—',
+					whatsapp: t.telefone,
+					origem: rotuloDaOrigem(t.origem) ?? '—',
+					delegadoHa: duracaoDesde(t.delegadaEm, agora),
+					triagemAnterior: rotuloDaTriagem(t.triagem),
+				}))}
+				aoTriar={id => {
+					const lead = paraTriar.find(t => t.id === id)
+					if (lead) triar.abrir(id, lead.cpf ? `${lead.nome} · CPF ${mascararCpf(lead.cpf)}` : lead.nome)
+				}}
 			/>
+			{triar.dialogo}
+			<ErroFlutuante texto={triar.erroNaTela} />
 		</>
 	)
 }

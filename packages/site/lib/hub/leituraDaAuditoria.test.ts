@@ -266,4 +266,35 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	it('o nome do documento que é só sigla fica em maiúsculas', () => {
 		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
 	})
+
+	/** Task 62: a triagem e a delegação, com o rótulo das telas; a devolução na saída do correspondente. */
+	it('a triagem se lê pelo rótulo, e a delegação diz para quem', () => {
+		expect(leituraDaAcao('triar_lead').titulo).toBe('Lead triado')
+		expect(
+			alvoDoEvento(evento('triar_lead', { triagem: 'NOME_LIMPAVEL', delegada: false }, 'Ana', 'lead')),
+		).toBe('Ana · Nome limpável')
+		expect(alvoDoEvento(evento('triar_lead', { triagem: 'NOME_SUJO', delegada: true }, null, 'lead'))).toBe(
+			'Nome sujo · pelo correspondente',
+		)
+		expect(
+			alvoDoEvento(
+				evento('delegar_triagem', { correspondenteId: 'x', correspondenteNome: 'Rodrigo' }, null, 'lead'),
+			),
+		).toBe('para Rodrigo')
+		expect(
+			alvoDoEvento(
+				evento('desativar_usuario', { ativo: false, triagensDevolvidas: ['a', 'b'] }, null, 'usuario'),
+			),
+		).toBe('2 triagens voltaram ao Gerente')
+		expect(
+			alvoDoEvento(
+				evento(
+					'editar_permissoes',
+					{ de: 'CORRESPONDENTE', para: 'CORRETOR', triagensDevolvidas: ['a'] },
+					null,
+					'usuario',
+				),
+			),
+		).toBe('Correspondente → Corretor · 1 triagem voltou ao Gerente')
+	})
 })
