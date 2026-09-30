@@ -25,15 +25,22 @@ export interface AnotacaoLida {
 export const normalizarAnotacao = (texto: string): string => texto.replace(/\s+/g, ' ').trim()
 
 /**
+ * Quantos caracteres, em pontos de código, como a API conta (o zod e o `char_length` do banco). O
+ * `length` conta unidades UTF-16: "👍" daria 2, a tela ligaria o botão e a API recusaria (review da #179).
+ */
+export const caracteresDaAnotacao = (texto: string): number => [...texto].length
+
+/**
  * Confere o texto antes de chamar a API, contando depois de normalizar — o `maxLength` nativo
  * contaria os espaços das pontas, que a API apara, e cortaria o fim calado.
  */
 export function conferirAnotacao(digitado: string): { texto: string } | { erro: string } {
 	const texto = normalizarAnotacao(digitado)
-	if (texto.length < TEXTO_DA_ANOTACAO.minimo)
+	const tamanho = caracteresDaAnotacao(texto)
+	if (tamanho < TEXTO_DA_ANOTACAO.minimo)
 		return { erro: `Escreva a etapa (pelo menos ${TEXTO_DA_ANOTACAO.minimo} caracteres).` }
-	if (texto.length > TEXTO_DA_ANOTACAO.maximo)
-		return { erro: `Use até ${TEXTO_DA_ANOTACAO.maximo} caracteres (tem ${texto.length}).` }
+	if (tamanho > TEXTO_DA_ANOTACAO.maximo)
+		return { erro: `Use até ${TEXTO_DA_ANOTACAO.maximo} caracteres (tem ${tamanho}).` }
 	return { texto }
 }
 

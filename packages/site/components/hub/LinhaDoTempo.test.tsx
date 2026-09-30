@@ -38,6 +38,12 @@ describe('hub · diálogo "Adicionar etapa" (task 67)', () => {
 		expect(html).toMatch(/<button[^>]*disabled[^>]*title="Escreva a etapa para continuar"/)
 	})
 
+	it('o contador conta um emoji como um caractere, e com um só o primário continua desligado', () => {
+		const html = dialogo('👍')
+		expect(html).toContain('1 de 140 caracteres')
+		expect(html).toMatch(/<button[^>]*disabled[^>]*title="Escreva a etapa para continuar"/)
+	})
+
 	it('acima do limite, o campo diz quanto passou; sem maxLength nativo', () => {
 		const html = dialogo('a'.repeat(141))
 		expect(html).toContain('Use até 140 caracteres (tem 141).')

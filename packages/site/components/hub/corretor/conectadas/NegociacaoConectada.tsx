@@ -406,7 +406,10 @@ export function NegociacaoDoCorretorConectada({
 				aoMudarTexto={adicionarEtapa.mudarTexto}
 				aoCancelar={adicionarEtapa.fechar}
 				aoSalvar={async texto => {
-					if (await adicionarEtapa.salvar(texto)) setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
+					if (!(await adicionarEtapa.salvar(texto))) return
+					setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
+					// como as outras escritas da B08: a B16 relê o cliente (o Histórico conta o evento)
+					aoMudar?.()
 				}}
 			/>
 		) : aberto === 'entrega' ? (

@@ -38,6 +38,42 @@ const PASSOS = [
 	'IMOVEL_ENTREGUE',
 ]
 
+/**
+ * O que `GET /hub/admin/clientes/:id` devolve ao corretor da carteira (B16). O Histórico conta os
+ * eventos do cliente, e o `anotar_etapa` é um deles: a contagem sobe com cada anotação.
+ */
+function leituraDaB16(e: Estado) {
+	return {
+		cliente: {
+			id: CLIENTE,
+			nome: 'Ana Paula Santos',
+			cpf: '123.456.789-09',
+			telefone: '(83) 99999-4821',
+			telefoneParaContato: '83999994821',
+			desdeEm: '2026-08-12T12:00:00.000Z',
+			etapa: 'FINANCIAMENTO',
+		},
+		contagem: { interesses: 1, documentos: 4, visitas: 1, historico: 12 + e.anotacoes.length },
+		jornada: [],
+		responsaveis: [
+			{ papel: 'CORRETOR', nome: 'Marcos Silva' },
+			{ papel: 'CORRESPONDENTE', nome: 'Bruno Sales' },
+		],
+		unidade: {
+			empreendimentoId: 'e1',
+			empreendimento: 'Reserva do Vale',
+			bloco: 'T2',
+			numero: '704',
+			andar: 7,
+			quartos: 2,
+			metragem: '58.00',
+			valor: '342000.00',
+			estado: 'RESERVADA',
+		},
+		negociacaoId: NEGOCIACAO,
+	}
+}
+
 type Anotacao = { id: string; texto: string; em: string; autor: string; papel: string }
 
 interface Estado {
@@ -143,6 +179,7 @@ async function montarApi(
 		if (caminho === '/equipe/me') return responder(route, 200, quem)
 		if (caminho === `/hub/corretor/negociacoes/${NEGOCIACAO}`)
 			return responder(route, 200, leituraDaB08(estado))
+		if (caminho === `/hub/admin/clientes/${CLIENTE}`) return responder(route, 200, leituraDaB16(estado))
 		if (caminho === `/hub/correspondente/processos/${PROCESSO}`)
 			return responder(route, 200, leituraDaC02(estado))
 		if (caminho === `/negociacoes/${NEGOCIACAO}/anotacoes` && req.method() === 'POST') {
@@ -261,6 +298,29 @@ test.describe('Etapas personalizadas na linha do tempo (task 67)', () => {
 
 		await expect(linhas(page)).toHaveCount(PASSOS.length)
 		await expect(page.getByRole('button', { name: 'Adicionar etapa' })).toHaveCount(0)
+	})
+
+	/**
+	 * Review independente da #179: como as outras escritas da B08, a anotação avisa a B16 (`aoMudar`),
+	 * que relê o cliente e espera a releitura. Este teste não reprova sem o `aoMudar`: a escrita que dá
+	 * certo já relê as leituras montadas (`chamarApi`, anexo B, item 18). Fica como guarda do resultado.
+	 */
+	test('B16: adicionar etapa na aba Negociação relê o cliente, e o Histórico conta o evento', async ({
+		page,
+	}) => {
+		const api = await entrar(page, CORRETOR)
+		await page.goto(`/dwhub/clientes/${CLIENTE}`)
+		const historico = page.getByRole('tab', { name: /Histórico/ })
+		await expect(historico).toContainText('12')
+
+		await page.getByRole('tab', { name: /Negociação/ }).click()
+		await page.getByRole('button', { name: 'Adicionar etapa' }).click()
+		await dialogo(page).getByLabel('Etapa').fill('Cliente viaja até o dia 10')
+		await dialogo(page).getByRole('button', { name: 'Adicionar à linha do tempo' }).click()
+
+		await expect(dialogo(page)).toHaveCount(0)
+		expect(api.posts).toHaveLength(1)
+		await expect(historico).toContainText('13')
 	})
 
 	test('C02: o correspondente adiciona uma etapa na aba Etapas', async ({ page }) => {

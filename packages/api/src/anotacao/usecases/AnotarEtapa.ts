@@ -1,4 +1,10 @@
-import { Anotacao, PAPEIS_QUE_ANOTAM, TEXTO_DA_ANOTACAO } from '@anotacao/entities'
+import {
+	Anotacao,
+	caracteres,
+	normalizarTexto,
+	PAPEIS_QUE_ANOTAM,
+	TEXTO_DA_ANOTACAO,
+} from '@anotacao/entities'
 import type { ApplicationErrors } from '@anotacao/errors'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { AnotacaoRepository } from '@anotacao/repositories'
@@ -14,8 +20,15 @@ import { z } from 'zod'
 
 export const AnotarEtapaInputSchema = z.object({
 	id: z.uuid(),
-	/** O mesmo limite da entidade, do `CHECK` e do diálogo do Hub. */
-	texto: z.string().trim().min(TEXTO_DA_ANOTACAO.minimo).max(TEXTO_DA_ANOTACAO.maximo),
+	/**
+	 * O mesmo limite da entidade, do `CHECK` e do diálogo do Hub, contado depois da mesma normalização
+	 * (`normalizarTexto`): contado no texto cru, o que passa de 140 só por espaços no meio voltava
+	 * ENTRADA_INVALIDA, e o diálogo o aceitava (review do Codex na #179).
+	 */
+	texto: z
+		.string()
+		.transform(normalizarTexto)
+		.pipe(z.string().min(TEXTO_DA_ANOTACAO.minimo).max(TEXTO_DA_ANOTACAO.maximo)),
 })
 
 export const AnotarEtapaOutputSchema = z.object({ id: z.string(), em: z.date() })
@@ -76,7 +89,7 @@ export class AnotarEtapa extends Handler<typeof AnotarEtapaInputSchema, typeof A
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: { anotacaoId: anotacao.id.value, caracteres: anotacao.texto.length },
+				dados: { anotacaoId: anotacao.id.value, caracteres: caracteres(anotacao.texto) },
 			})
 
 			return { id: anotacao.id.value, em: anotacao.em }

@@ -45,6 +45,13 @@ describe('anotação da linha do tempo (task 67)', () => {
 		expect(conferirAnotacao('a'.repeat(141))).toEqual({ erro: 'Use até 140 caracteres (tem 141).' })
 	})
 
+	/** Review independente da #179: a API (zod e `char_length`) conta pontos de código; um emoji é um. */
+	it('conta pontos de código, como a API: um emoji é um caractere', () => {
+		expect(conferirAnotacao('👍')).toEqual({ erro: 'Escreva a etapa (pelo menos 2 caracteres).' })
+		expect(conferirAnotacao('👍'.repeat(140))).toEqual({ texto: '👍'.repeat(140) })
+		expect(conferirAnotacao('👍'.repeat(141))).toEqual({ erro: 'Use até 140 caracteres (tem 141).' })
+	})
+
 	it('em branco ou com um caractere não envia', () => {
 		expect(conferirAnotacao('   ')).toEqual({ erro: 'Escreva a etapa (pelo menos 2 caracteres).' })
 		expect(conferirAnotacao(' a ')).toEqual({ erro: 'Escreva a etapa (pelo menos 2 caracteres).' })

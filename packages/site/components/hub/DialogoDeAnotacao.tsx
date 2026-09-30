@@ -1,7 +1,12 @@
 'use client'
 
 import { PenLine } from 'lucide-react'
-import { conferirAnotacao, normalizarAnotacao, TEXTO_DA_ANOTACAO } from '@/lib/hub/anotacao'
+import {
+	caracteresDaAnotacao,
+	conferirAnotacao,
+	normalizarAnotacao,
+	TEXTO_DA_ANOTACAO,
+} from '@/lib/hub/anotacao'
 import { AreaDeTexto } from './AreaDeTexto'
 import { Dialogo } from './Dialogo'
 
@@ -28,7 +33,7 @@ export interface DialogoDeAnotacaoProps {
  */
 export function DialogoDeAnotacao(props: DialogoDeAnotacaoProps) {
 	const conferido = conferirAnotacao(props.texto)
-	const tamanho = normalizarAnotacao(props.texto).length
+	const tamanho = caracteresDaAnotacao(normalizarAnotacao(props.texto))
 	const longo = tamanho > TEXTO_DA_ANOTACAO.maximo
 	const curto = tamanho < TEXTO_DA_ANOTACAO.minimo
 	return (

@@ -101,6 +101,26 @@ describe('AnotarEtapa · a etapa personalizada na linha do tempo', () => {
 		expect((await anotacoes.daNegociacao(c.negociacaoId))[0]?.texto).toBe(TEXTO)
 	})
 
+	/**
+	 * Review do Codex na #179: o schema contava o texto cru, e o que passa de 140 só por espaços no meio
+	 * (que a entidade e o diálogo juntam) voltava ENTRADA_INVALIDA. O limite vale depois de normalizar.
+	 */
+	it('conta depois de juntar os espaços do meio, como a entidade e o diálogo', async () => {
+		await anotar(comoCorretor, `a${' '.repeat(150)}b`)
+
+		expect((await anotacoes.daNegociacao(c.negociacaoId))[0]?.texto).toBe('a b')
+		expect(await erroDe(anotar(comoCorretor, `a${' '.repeat(150)}`))).toBeInstanceOf(ZodError)
+	})
+
+	/** Review independente da #179: o zod, a entidade e o `CHECK` contam um emoji como um caractere. */
+	it('140 emojis passam, e o evento conta 140 caracteres; 141 e um só não passam', async () => {
+		await anotar(comoCorretor, '👍'.repeat(140))
+
+		expect((await eventosDe('anotar_etapa'))[0]?.dados).toMatchObject({ caracteres: 140 })
+		expect(await erroDe(anotar(comoCorretor, '👍'.repeat(141)))).toBeInstanceOf(ZodError)
+		expect(await erroDe(anotar(comoCorretor, '👍'))).toBeInstanceOf(ZodError)
+	})
+
 	it('texto em branco, de um caractere ou acima de 140 é recusado na entrada', async () => {
 		expect(await erroDe(anotar(comoCorretor, '   '))).toBeInstanceOf(ZodError)
 		expect(await erroDe(anotar(comoCorretor, ' a '))).toBeInstanceOf(ZodError)

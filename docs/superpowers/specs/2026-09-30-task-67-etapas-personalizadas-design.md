@@ -29,7 +29,9 @@ escrevem. Não trocam nem pulam etapa oficial." Migration `0047_anotacao_da_nego
    escrito errado se corrige com outra anotação, como numa ata.
 3. **A regra do texto** (`TEXTO_DA_ANOTACAO = { minimo: 2, maximo: 140 }`, na entidade): pontas
    aparadas e toda sequência de espaço ou quebra de linha vira um espaço (é uma linha da linha do
-   tempo). O mesmo limite no `CHECK`, no schema zod do usecase e no diálogo do Hub, que tem um teste
+   tempo). O tamanho conta depois de normalizar e em pontos de código (`[...texto].length`), como o
+   zod e o `char_length`/`varchar` do banco: um emoji é um caractere, nos quatro lugares (review da
+   #179). O mesmo limite no `CHECK`, no schema zod do usecase e no diálogo do Hub, que tem um teste
    lendo o arquivo da entidade.
 4. **`POST /negociacoes/:id/anotacoes` (`AnotarEtapa`)**, papéis `CORRETOR` e `CORRESPONDENTE`,
    `{ texto }` → 201 `{ id, em }`. O alcance é o de `carregarNegociacaoNoAlcance`: o corretor na
@@ -71,6 +73,9 @@ anotada" (`leituraDaAuditoria.ts`).
    primeira etapa cuja data — ou a da próxima etapa datada, para a etapa sem data — é posterior a ela.
    Na prática, depois da última etapa alcançada antes dela e antes das que não chegaram; uma etapa
    pulada, sem data, entre duas datadas, não puxa a anotação para trás.
+   **Dois relógios, aceito.** O `em` da anotação é o `new Date()` da API; as datas das etapas vêm de
+   `evento_auditoria.em`, o relógio do banco. A ordem entre uma anotação e uma etapa só pode inverter
+   quando as duas caem a milissegundos uma da outra; é só visual, e fica assim.
 3. **"Adicionar etapa"** na ação do painel da linha do tempo: "Etapa comercial" da B08 (e da B16, que
    a embute) e "Etapas" da C02. Abre o `DialogoDeAnotacao` (casca `Dialogo`, campo `AreaDeTexto`), que
    conta os caracteres depois de normalizar, recusa acima de 140 com "Use até 140 caracteres (tem N)"
@@ -92,7 +97,9 @@ anotada" (`leituraDaAuditoria.ts`).
   da task").
 - **API antes do site**: os campos novos da leitura são ignorados pela tela de antes.
 - **Migration**: a API nova lê `anotacao_da_negociacao` nas três leituras; sem a tabela, a B08, a A06
-  e a C02 caem. Vai no lote da `integracao/supertask-gerente` (`docs/migrations-pendentes.md`).
+  e a C02 respondem 500. Por isso a tabela vai para produção **antes** de a API do lote entrar no ar.
+  É tabela nova, que a API de antes não toca: aplicá-la antes do merge na `main` é seguro. Está no lote
+  da `integracao/supertask-gerente` (`docs/migrations-pendentes.md`).
 
 ## Fora
 

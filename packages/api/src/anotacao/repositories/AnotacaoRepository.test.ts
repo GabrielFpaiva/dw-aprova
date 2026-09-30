@@ -127,6 +127,13 @@ describe('AnotacaoRepository', () => {
 			expect((await inserir({})).error).toBeNull()
 		})
 
+		/** O `char_length` conta pontos de código, como a entidade e o zod (review da #179). */
+		it('aceita 140 emojis e recusa 141', async () => {
+			expect((await inserir({ texto: '👍'.repeat(140) })).error).toBeNull()
+			// 141 cai antes, no `varchar(140)`, que também conta pontos de código
+			expect((await inserir({ texto: '👍'.repeat(141) })).error).not.toBeNull()
+		})
+
 		it('recusa texto curto demais ou com espaço nas pontas', async () => {
 			expect(constraintViolada((await inserir({ texto: 'a' })).error)).toBe('anotacao_da_negociacao_texto')
 			expect(constraintViolada((await inserir({ texto: ' com espaço' })).error)).toBe(

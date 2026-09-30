@@ -50,6 +50,16 @@ describe('Anotacao', () => {
 		expect(nova(`  ${'a'.repeat(TEXTO_DA_ANOTACAO.maximo)}  `).texto).toHaveLength(TEXTO_DA_ANOTACAO.maximo)
 	})
 
+	/**
+	 * Review independente da #179: o zod e o `char_length` do Postgres contam pontos de código, e o
+	 * `length` do JS conta unidades UTF-16 (um emoji vale 2). A entidade conta como os outros dois.
+	 */
+	it('conta pontos de código, como o zod e o CHECK: um emoji é um caractere', () => {
+		expect(nova('👍'.repeat(TEXTO_DA_ANOTACAO.maximo)).texto).toBe('👍'.repeat(TEXTO_DA_ANOTACAO.maximo))
+		expect(erro(() => nova('👍'))).toBe('ANOTACAO_INVALIDA')
+		expect(erro(() => nova('👍'.repeat(TEXTO_DA_ANOTACAO.maximo + 1)))).toBe('ANOTACAO_INVALIDA')
+	})
+
 	it('recusa o texto curto demais, em branco ou longo demais', () => {
 		expect(erro(() => nova('a'))).toBe('ANOTACAO_INVALIDA')
 		expect(erro(() => nova('   \n  '))).toBe('ANOTACAO_INVALIDA')

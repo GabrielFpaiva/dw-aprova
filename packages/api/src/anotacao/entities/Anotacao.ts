@@ -34,8 +34,14 @@ export interface NovaAnotacao {
 /** Uma linha: pontas aparadas e toda sequência de espaço ou quebra de linha vira um espaço. */
 export const normalizarTexto = (texto: string): string => texto.replace(/\s+/g, ' ').trim()
 
+/**
+ * Quantos caracteres o texto tem, em pontos de código: é como o zod (`min`/`max`) e o `char_length`
+ * do `CHECK` contam. O `length` do JS conta unidades UTF-16, e um emoji valeria 2 (review da #179).
+ */
+export const caracteres = (texto: string): number => [...texto].length
+
 const tamanhoValido = (texto: string) =>
-	texto.length >= TEXTO_DA_ANOTACAO.minimo && texto.length <= TEXTO_DA_ANOTACAO.maximo
+	caracteres(texto) >= TEXTO_DA_ANOTACAO.minimo && caracteres(texto) <= TEXTO_DA_ANOTACAO.maximo
 
 const anota = (papel: string): papel is PapelQueAnota =>
 	(PAPEIS_QUE_ANOTAM as readonly string[]).includes(papel)
@@ -66,7 +72,7 @@ export class Anotacao extends AggregateRoot {
 		if (!tamanhoValido(texto)) {
 			throw new BaseError<DomainErrors>('ANOTACAO_INVALIDA', {
 				motivo: `o texto tem de ${TEXTO_DA_ANOTACAO.minimo} a ${TEXTO_DA_ANOTACAO.maximo} caracteres`,
-				tamanho: texto.length,
+				tamanho: caracteres(texto),
 			})
 		}
 		if (!anota(props.autorPapel)) {
