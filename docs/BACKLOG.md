@@ -183,6 +183,8 @@ O que a **36** leva ao pen:
   e Visitas na linha de abas (task 13);
 - o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
   a 24 fecha.
+- o campo "Estado civil" na B14 (A14 do corretor e do Dono), obrigatório, e o estado civil no cabeçalho
+  do cliente (task 57).
 
 ## Backlog — reunião de 29/09 (noite)
 
@@ -198,7 +200,7 @@ para o `Backlog` do ClickUp com prioridade `normal`.
 |---|---|---|---|
 | 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só | — |
 | 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade | — |
-| 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado | — (migration; mexe na trava da 2ª leva da 03) |
+| 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
 | 58 | B · Serasa | API · O Serasa sai do fluxo | — (desfaz a análise automática da #158) |
 | 59 | C · Gerente | API + Hub · Dono vira Gerente | — (entra com a fila de PRs vazia; migration) |
 | 60 | D · lead como porta de entrada | API · Lead para todo cliente, com origem, na fila do Gerente | 58, 59 |
