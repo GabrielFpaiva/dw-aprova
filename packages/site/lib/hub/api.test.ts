@@ -168,6 +168,12 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/correspondente/visao-geral?empreendimentoId=e1')).toBe(true)
 	})
 
+	/** Task 19: o corretor devolve um documento enquanto o correspondente olha o histórico do processo. */
+	it('o histórico do processo da C02, como o processo', () => {
+		expect(releSozinha('/hub/correspondente/processos/p1')).toBe(true)
+		expect(releSozinha('/hub/correspondente/processos/p1/historico')).toBe(true)
+	})
+
 	it('a negociação, pelo corretor e pelo Gerente', () => {
 		expect(releSozinha('/hub/corretor/negociacoes/n1')).toBe(true)
 		expect(releSozinha('/hub/admin/negociacoes/n1')).toBe(true)

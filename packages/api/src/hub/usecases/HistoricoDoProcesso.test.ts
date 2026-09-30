@@ -137,6 +137,29 @@ describe('hub · C02 histórico do processo', () => {
 		LENTO,
 	)
 
+	/** Review da #198: a anotação que o correspondente escreve na C02 (task 67) é evento da negociação. */
+	it(
+		'a anotação de etapa da negociação entra; as outras ações da negociação, não',
+		async () => {
+			const { c, n, p } = await processo()
+			await evento(c.id, 'negociacao', n.id, 'anotar_etapa', 2)
+			await evento(c.id, 'negociacao', n.id, 'avancar_etapa', 1)
+			await evento(c.id, 'negociacao', n.id, 'transferir_carteira', 1)
+			// a anotação de outra negociação do cliente não é deste processo
+			const outra = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+				cliente: 'Outro Cliente',
+			})
+			await evento(outra.c.id, 'negociacao', outra.n.id, 'anotar_etapa', 1)
+
+			const { eventos } = await ler(p.id)
+
+			expect(eventos.map(e => e.acao)).toEqual(['anotar_etapa'])
+		},
+		LENTO,
+	)
+
 	it(
 		'processo de outro correspondente é 404, e o sem correspondente também',
 		async () => {

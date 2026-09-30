@@ -232,7 +232,8 @@ export async function historico(recorte: RecorteDaAba, corretorId?: string): Pro
  * O histórico do processo na C02 (task 19): os eventos do processo, das simulações e dos retornos dele e dos
  * documentos da negociação dele. O mesmo princípio do recorte da negociação, mais apertado: o correspondente
  * trabalha o processo, e não o cliente — o cadastro, os interesses e visitas, as outras negociações, o
- * financeiro e os pedidos do titular ficam de fora. Só o correspondente com a negociação atribuída lê
+ * financeiro e os pedidos do titular ficam de fora, e da negociação só entra a anotação de etapa (task 67,
+ * `anotar_etapa`): o correspondente a escreve na própria C02 e a espera na aba. Só o correspondente com a negociação atribuída lê
  * (`negociacao.correspondente_id`, como a C02): o que não é dele volta `null`, igual a não existir. Depois
  * de uma redistribuição o novo lê a trilha inteira, a do anterior também: é o mesmo processo.
  */
@@ -248,11 +249,14 @@ export async function historicoDoProcesso(
 	const processo = rows[0]
 	if (!processo) return null
 	return eventosDoHistorico(sql`e.cliente_id = ${processo.cliente_id}
-		and e.entidade_id in (
-			select ${processoId}::uuid
-			union all select id from simulacao where processo_id = ${processoId}
-			union all select id from retorno_caixa where processo_id = ${processoId}
-			union all select id from documento where negociacao_id = ${processo.negociacao_id}
+		and (
+			e.entidade_id in (
+				select ${processoId}::uuid
+				union all select id from simulacao where processo_id = ${processoId}
+				union all select id from retorno_caixa where processo_id = ${processoId}
+				union all select id from documento where negociacao_id = ${processo.negociacao_id}
+			)
+			or (e.entidade = 'negociacao' and e.entidade_id = ${processo.negociacao_id} and e.acao = 'anotar_etapa')
 		)`)
 }
 
