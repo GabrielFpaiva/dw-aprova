@@ -43,6 +43,7 @@ const VAZIO: ValoresDoCadastro = {
 	cpf: '',
 	telefone: '',
 	email: '',
+	estadoCivil: '',
 	consentimento: false,
 }
 
