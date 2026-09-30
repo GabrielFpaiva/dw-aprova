@@ -94,6 +94,12 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const registro = useRegistrarFinanceiro(leitura.recarregar)
+	const { limparAviso } = registro
+	/** O aviso verde é um só na tela (um `role="status"`): o do registro ou o do cancelamento. */
+	const semAvisoNenhum = useCallback(() => {
+		limparAviso()
+		semAviso()
+	}, [limparAviso, semAviso])
 	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -235,14 +241,17 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			]}
 			avisos={
 				<>
-					<AvisoFlutuante texto={registro.aviso} aoSumir={registro.limparAviso} />
-					<ErroFlutuante texto={registro.erroForaDoDialogo} />
-					{/* o que a tela diz depois do cancelamento (task 71) */}
+					{/*
+					 * Um `AvisoFlutuante` só, para o registro do financeiro e para o que a tela diz depois do
+					 * cancelamento (task 71): cada um monta a região `role="status"` mesmo vazio, e dois deixariam
+					 * a tela com dois "status". Um aviso por vez já vale (`aoCancelar`, `aoClicar`).
+					 */}
 					<AvisoFlutuante
-						texto={depois?.tom === 'ok' ? depois.texto : null}
-						chave={depois?.chave}
-						aoSumir={semAviso}
+						texto={registro.aviso ?? (depois?.tom === 'ok' ? depois.texto : null)}
+						chave={registro.aviso ? undefined : depois?.chave}
+						aoSumir={semAvisoNenhum}
 					/>
+					<ErroFlutuante texto={registro.erroForaDoDialogo} />
 					<ErroFlutuante texto={depois?.tom === 'falha' ? depois.texto : null} />
 				</>
 			}

@@ -527,6 +527,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `role="status"` nela (o anúncio de uma busca) faz o `getByRole('status')` de cada tela achar dois
   e o aviso da tela ("Documento anexado.") ficar ambíguo. O anúncio da navbar é `aria-live`, sem
   o papel. *Task 22, `BuscaGlobal`.*
+  O mesmo vale para dois `AvisoFlutuante` na mesma tela: cada um monta a região `role="status"`
+  mesmo vazio. O merge da #191 juntou ao do registro do financeiro (#190) o do cancelamento na A06,
+  e o `getByRole('status')` do aviso do follow-up achou dois. Um aviso por vez é um
+  `AvisoFlutuante` só, com o texto de quem avisou. *#191, `gerente/NegociacaoConectada`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
 - **Navbar do esqueleto diferente da tela pronta.** A tela conectada monta uma navbar própria para
@@ -624,6 +628,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **Lista mudada que um e2e fixa.** O CI não roda o e2e: o Financeiro entrou no menu do avatar do
+  Gerente com o unitário atualizado, e o `sair.spec.ts`, que fixa os itens na ordem, ficou vermelho
+  na integração. Quem muda um menu, uma navbar ou um texto procura o texto antigo em `e2e/` e roda
+  os specs que o citam. *#190, `menuDoPerfil`.*
 - **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
   migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
   gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca

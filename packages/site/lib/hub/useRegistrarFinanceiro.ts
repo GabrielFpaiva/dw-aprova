@@ -60,6 +60,9 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 		[acao.limparErro],
 	)
 
+	// estável: é o `aoSumir` do `AvisoFlutuante`, e uma função nova a cada render reiniciaria o tempo dele
+	const limparAviso = useCallback(() => setAviso(null), [])
+
 	const fechar = useCallback(() => {
 		acao.limparErro()
 		setAberto(null)
@@ -119,7 +122,7 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 		erroForaDoDialogo: aberto ? undefined : (acao.erro ?? registradaPorOutro),
 		/** O aviso verde do último registro. */
 		aviso,
-		limparAviso: () => setAviso(null),
+		limparAviso,
 		abrir,
 		fechar,
 		saiuDaTela,

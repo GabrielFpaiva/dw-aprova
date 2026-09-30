@@ -166,8 +166,11 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 		await expect(itemSair(page)).toBeVisible()
 	})
 
-	/** D02: o que não é tarefa do dia fica no menu do avatar do Gerente, na ordem do pen. */
-	test('o Gerente tem auditoria, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
+	/**
+	 * D02: o que não é tarefa do dia fica no menu do avatar do Gerente, na ordem do pen, mais o
+	 * Financeiro (task 69, `menuDoPerfil.ts`), que o pen ainda não desenha.
+	 */
+	test('o Gerente tem auditoria, financeiro, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
 		page,
 	}) => {
 		await entrarNoHub(page, PERFIL_GERENTE)
@@ -176,6 +179,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 
 		await expect(page.locator('.dwhub-perfil-menu a')).toHaveText([
 			'Auditoria',
+			'Financeiro',
 			'Configurações',
 			'Pedidos do titular',
 			'Alertas por e-mail',
