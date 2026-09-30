@@ -1,6 +1,6 @@
 {
   "id": "33988986-ebb3-4fd8-b4c4-99680ea0774f",
-  "prevId": "6e53e075-5fe2-4655-aea1-a9a4d4862723",
+  "prevId": "3a652158-144a-4c51-ae74-58cbd6682622",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2739,6 +2739,195 @@
       },
       "isRLSEnabled": true
     },
+    "public.follow_up": {
+      "name": "follow_up",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "cliente_id": {
+          "name": "cliente_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "negociacao_id": {
+          "name": "negociacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "processo_id": {
+          "name": "processo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "motivo_follow_up",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "estado_follow_up",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proximo_contato_em": {
+          "name": "proximo_contato_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contatos": {
+          "name": "contatos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ultimo_contato_em": {
+          "name": "ultimo_contato_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avisado_para": {
+          "name": "avisado_para",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "encerramento": {
+          "name": "encerramento",
+          "type": "encerramento_follow_up",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "encerrado_em": {
+          "name": "encerrado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "follow_up_ativo_do_cliente": {
+          "name": "follow_up_ativo_do_cliente",
+          "columns": [
+            {
+              "expression": "cliente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"follow_up\".\"estado\" = 'ATIVO'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "follow_up_proximo_idx": {
+          "name": "follow_up_proximo_idx",
+          "columns": [
+            {
+              "expression": "proximo_contato_em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"follow_up\".\"estado\" = 'ATIVO'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "follow_up_cliente_id_cliente_id_fk": {
+          "name": "follow_up_cliente_id_cliente_id_fk",
+          "tableFrom": "follow_up",
+          "tableTo": "cliente",
+          "columnsFrom": [
+            "cliente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "follow_up_negociacao_id_negociacao_id_fk": {
+          "name": "follow_up_negociacao_id_negociacao_id_fk",
+          "tableFrom": "follow_up",
+          "tableTo": "negociacao",
+          "columnsFrom": [
+            "negociacao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "follow_up_processo_id_processo_caixa_id_fk": {
+          "name": "follow_up_processo_id_processo_caixa_id_fk",
+          "tableFrom": "follow_up",
+          "tableTo": "processo_caixa",
+          "columnsFrom": [
+            "processo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "follow_up_encerramento_check": {
+          "name": "follow_up_encerramento_check",
+          "value": "(\"follow_up\".\"estado\" = 'ENCERRADO') = (\"follow_up\".\"encerrado_em\" is not null)\n\t\t\t\tand (\"follow_up\".\"estado\" = 'ENCERRADO') = (\"follow_up\".\"encerramento\" is not null)"
+        },
+        "follow_up_processo_check": {
+          "name": "follow_up_processo_check",
+          "value": "(\"follow_up\".\"motivo\" in ('CREDITO_RECUSADO', 'CREDITO_CONDICIONADO')) = (\"follow_up\".\"processo_id\" is not null)"
+        },
+        "follow_up_contatos_check": {
+          "name": "follow_up_contatos_check",
+          "value": "\"follow_up\".\"contatos\" >= 0 and (\"follow_up\".\"contatos\" = 0) = (\"follow_up\".\"ultimo_contato_em\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.interesse": {
       "name": "interesse",
       "schema": "",
@@ -3308,114 +3497,6 @@
         "lead_origem_valida": {
           "name": "lead_origem_valida",
           "value": "\"lead\".\"origem\" is null or \"lead\".\"origem\" in ('INDICACAO', 'PLANTAO_LOJA', 'INSTAGRAM', 'FACEBOOK', 'WHATSAPP', 'SITE', 'OUTRO')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.meta_de_venda": {
-      "name": "meta_de_venda",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "corretor_id": {
-          "name": "corretor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mes": {
-          "name": "mes",
-          "type": "char(7)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantidade": {
-          "name": "quantidade",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "definida_por": {
-          "name": "definida_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "definida_em": {
-          "name": "definida_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "meta_de_venda_corretor_mes_unq": {
-          "name": "meta_de_venda_corretor_mes_unq",
-          "columns": [
-            {
-              "expression": "corretor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "mes",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "meta_de_venda_corretor_id_usuario_id_fk": {
-          "name": "meta_de_venda_corretor_id_usuario_id_fk",
-          "tableFrom": "meta_de_venda",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "corretor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "meta_de_venda_definida_por_usuario_id_fk": {
-          "name": "meta_de_venda_definida_por_usuario_id_fk",
-          "tableFrom": "meta_de_venda",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "definida_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "meta_de_venda_mes": {
-          "name": "meta_de_venda_mes",
-          "value": "\"meta_de_venda\".\"mes\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        },
-        "meta_de_venda_quantidade": {
-          "name": "meta_de_venda_quantidade",
-          "value": "\"meta_de_venda\".\"quantidade\" between 1 and 999"
         }
       },
       "isRLSEnabled": true
@@ -4382,7 +4463,13 @@
           "name": "cliente_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "lead_id": {
+          "name": "lead_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "tipo": {
           "name": "tipo",
@@ -4551,6 +4638,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "pedido_titular_lead_idx": {
+          "name": "pedido_titular_lead_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -4560,6 +4662,19 @@
           "tableTo": "cliente",
           "columnsFrom": [
             "cliente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pedido_titular_lead_id_lead_id_fk": {
+          "name": "pedido_titular_lead_id_lead_id_fk",
+          "tableFrom": "pedido_titular",
+          "tableTo": "lead",
+          "columnsFrom": [
+            "lead_id"
           ],
           "columnsTo": [
             "id"
@@ -4585,6 +4700,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "pedido_titular_um_titular": {
+          "name": "pedido_titular_um_titular",
+          "value": "(\"pedido_titular\".\"cliente_id\" is null) <> (\"pedido_titular\".\"lead_id\" is null)"
+        },
         "pedido_titular_pausa_coerente": {
           "name": "pedido_titular_pausa_coerente",
           "value": "(\"pedido_titular\".\"estado\" = 'AGUARDANDO_TITULAR') = (\"pedido_titular\".\"pausado_em\" is not null and \"pedido_titular\".\"estado_antes_da_pausa\" is not null)"
@@ -5178,6 +5297,114 @@
         }
       },
       "isRLSEnabled": true
+    },
+    "public.meta_de_venda": {
+      "name": "meta_de_venda",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "corretor_id": {
+          "name": "corretor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mes": {
+          "name": "mes",
+          "type": "char(7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantidade": {
+          "name": "quantidade",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definida_por": {
+          "name": "definida_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definida_em": {
+          "name": "definida_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "meta_de_venda_corretor_mes_unq": {
+          "name": "meta_de_venda_corretor_mes_unq",
+          "columns": [
+            {
+              "expression": "corretor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "mes",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "meta_de_venda_corretor_id_usuario_id_fk": {
+          "name": "meta_de_venda_corretor_id_usuario_id_fk",
+          "tableFrom": "meta_de_venda",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "corretor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meta_de_venda_definida_por_usuario_id_fk": {
+          "name": "meta_de_venda_definida_por_usuario_id_fk",
+          "tableFrom": "meta_de_venda",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "definida_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "meta_de_venda_mes": {
+          "name": "meta_de_venda_mes",
+          "value": "\"meta_de_venda\".\"mes\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        },
+        "meta_de_venda_quantidade": {
+          "name": "meta_de_venda_quantidade",
+          "value": "\"meta_de_venda\".\"quantidade\" between 1 and 999"
+        }
+      },
+      "isRLSEnabled": true
     }
   },
   "enums": {
@@ -5345,6 +5572,31 @@
         "INCONFORMIDADE"
       ]
     },
+    "public.encerramento_follow_up": {
+      "name": "encerramento_follow_up",
+      "schema": "public",
+      "values": [
+        "SEM_INTERESSE",
+        "RETOMOU"
+      ]
+    },
+    "public.estado_follow_up": {
+      "name": "estado_follow_up",
+      "schema": "public",
+      "values": [
+        "ATIVO",
+        "ENCERRADO"
+      ]
+    },
+    "public.motivo_follow_up": {
+      "name": "motivo_follow_up",
+      "schema": "public",
+      "values": [
+        "CREDITO_RECUSADO",
+        "CREDITO_CONDICIONADO",
+        "DESISTENCIA_PELA_PARCELA"
+      ]
+    },
     "public.estado_interesse": {
       "name": "estado_interesse",
       "schema": "public",
@@ -5404,7 +5656,8 @@
         "CONSULTA_DE_CREDITO",
         "PROCESSO_ATRIBUIDO",
         "SIMULACAO_PRONTA",
-        "LEAD_ENVIADO"
+        "LEAD_ENVIADO",
+        "FOLLOW_UP"
       ]
     },
     "public.estado_solicitacao": {

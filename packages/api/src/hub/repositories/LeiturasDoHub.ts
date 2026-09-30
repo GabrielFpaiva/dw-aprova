@@ -1,8 +1,8 @@
 import type { EstadoCivil } from '@cliente/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
-import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
-import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
+import type { OrigemDoLead } from '@lead/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -96,6 +96,15 @@ export const ABAS_DA_CARTEIRA = {
 } as const satisfies Record<string, readonly EtapaComercial[]>
 export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
 
+/**
+ * A etiqueta do crédito na carteira (task 72, a partir da 65), só na etapa "Financiamento": o processo que
+ * espera a análise de crédito (documentos recebidos) e o crédito não aprovado (o processo encerrou, a
+ * negociação não). Um campo à parte, e não uma etapa nova: o site de antes lê a etapa por um mapa sem
+ * fallback, e uma etapa que ele não conhece derrubaria a A03 e a B04.
+ */
+export const CREDITOS_NA_CARTEIRA = ['AGUARDANDO_ANALISE', 'NAO_APROVADO'] as const
+export type CreditoNaCarteira = (typeof CREDITOS_NA_CARTEIRA)[number]
+
 export interface ClienteNaCarteiraLido {
 	id: string
 	nome: string
@@ -107,14 +116,18 @@ export interface ClienteNaCarteiraLido {
 	processoId: string | null
 	atualizadoEm: Date
 	etapa: EtapaComercial
+	/** A etiqueta do crédito (task 72); nula fora do financiamento e sem nada a dizer do crédito. */
+	credito: CreditoNaCarteira | null
 }
 
-/** O recorte da A03: o do correspondente vem do papel; corretor e busca, dos filtros da tela. */
+/** O recorte da A03: o do correspondente vem do papel; corretor, crédito e busca, dos filtros da tela. */
 export interface FiltroDaCarteira {
 	aba?: AbaDaCarteira
 	correspondenteId?: string
 	corretorId?: string
 	busca?: string
+	/** Task 72: a fila de quem espera a análise de crédito, ou do crédito não aprovado. */
+	credito?: CreditoNaCarteira
 }
 
 export interface CarteiraLida {
@@ -460,6 +473,8 @@ export interface ItemDaFilaDoCorretor {
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
 		| 'CLIENTE_NOVO'
+		/** O follow-up mensal que venceu (task 71). */
+		| 'FOLLOW_UP'
 	clienteId: string
 	cliente: string
 	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */
@@ -574,6 +589,8 @@ export interface ClienteDoCorretorLido {
 	telefone: string | null
 	/** A negociação que decide a etapa, para o selo abrir a B08; null sem ela ou se é de outro corretor. */
 	negociacaoId: string | null
+	/** A etiqueta do crédito (task 72), a mesma da A03; nula fora da etapa "Financiamento". */
+	credito: CreditoNaCarteira | null
 }
 
 export interface CarteiraDoCorretorLida {
@@ -987,7 +1004,7 @@ export type AbaDePedidos = (typeof ABAS_DE_PEDIDOS)[number]
 export interface FiltroDePedidos {
 	aba?: AbaDePedidos
 	tipo?: TipoPedido
-	/** Nome (contém) ou CPF (os dígitos, exatos). */
+	/** Nome (contém), CPF (os dígitos, exatos) ou telefone (8 dígitos ou mais, contidos; task 75). */
 	busca?: string
 }
 
@@ -1018,10 +1035,18 @@ export interface FilaDePedidosLida {
 	pedidos: PedidoNaFilaLido[]
 }
 
+/**
+ * Um titular achado pela busca do "Registrar pedido" (A15.1): o cliente, ou o lead da página de captura sem
+ * cliente (task 75), que não tem CPF — o WhatsApp é o que o identifica.
+ */
 export interface TitularLido {
-	clienteId: string
+	clienteId: string | null
+	leadId: string | null
 	nome: string | null
-	cpf: string
+	/** Mascarado; nulo no lead da captura. */
+	cpf: string | null
+	/** Só no lead da captura: o WhatsApp que ele deixou, que é como quem atende o reconhece. */
+	telefone: string | null
 	ehLead: boolean
 }
 
@@ -1065,9 +1090,12 @@ export interface DetalheDoPedidoLido {
 		encerradoEm: Date | null
 	}
 	titular: {
-		clienteId: string
+		/** Um dos dois: o cliente, ou o lead da página de captura sem cliente (task 75). */
+		clienteId: string | null
+		leadId: string | null
 		nome: string | null
-		cpf: string
+		/** Mascarado; nulo no lead da captura. */
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
@@ -1125,10 +1153,35 @@ export interface VisaoGeralDoGerenteLida {
 }
 
 /** O recorte da fila de leads do Gerente (task 53): o corretor recorta tudo; estado e busca, só a lista. */
+/**
+ * O filtro da triagem na A02 (task 72): o resultado gravado (`TriagemDoLead`), o lead que ninguém triou
+ * ainda (`NAO_TRIADO`, delegado ou não) e a delegação viva a um correspondente (`DELEGADA`, triado ou não).
+ */
+export const FILTROS_DE_TRIAGEM = [
+	TriagemDoLead.NOME_LIMPO,
+	TriagemDoLead.NOME_SUJO,
+	TriagemDoLead.NOME_LIMPAVEL,
+	TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE,
+	TriagemDoLead.OUTRO,
+	'NAO_TRIADO',
+	'DELEGADA',
+] as const satisfies readonly (TriagemDoLead | 'NAO_TRIADO' | 'DELEGADA')[]
+export type FiltroDeTriagem = (typeof FILTROS_DE_TRIAGEM)[number]
+
+/**
+ * O filtro da atribuição na A02 (task 72, a partir da 63): `SEM_CORRETOR` é o lead que espera o Gerente
+ * enviar (sem responsável e sem envio aguardando — o recusado e o expirado voltaram para ele);
+ * `AGUARDANDO_ACEITE`, o que tem envio no prazo, seja o primeiro envio ou um "Redistribuir".
+ */
+export const FILTROS_DE_ATRIBUICAO = ['SEM_CORRETOR', 'AGUARDANDO_ACEITE'] as const
+export type FiltroDeAtribuicao = (typeof FILTROS_DE_ATRIBUICAO)[number]
+
 export interface FiltroDosLeadsDoGerente {
 	estado?: EstadoNaFila
 	corretorId?: string
 	busca?: string
+	triagem?: FiltroDeTriagem
+	atribuicao?: FiltroDeAtribuicao
 }
 
 /**
@@ -1189,6 +1242,16 @@ export interface LeadsDoGerenteLidos {
 		envio: EnvioNaFilaDoGerente | null
 		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
 		podeEnviar: boolean
+		/**
+		 * O lead da captura sem envio aguardando: o "Vincular ao cliente" da A02 (task 75), a mesma régua do
+		 * `VincularLeadAoCliente`. Falso no lead que já tem cliente.
+		 */
+		podeVincular: boolean
+		/**
+		 * Só no lead da captura: o cliente com o mesmo WhatsApp, como sugestão (task 75). O Gerente confirma que é
+		 * a mesma pessoa; o número igual pode ser de outra da família.
+		 */
+		mesmoWhatsApp: { clienteId: string; nome: string } | null
 		/** O WhatsApp, só dígitos (task 62): o do cliente, ou o que a pessoa deixou na captura. */
 		telefone: string | null
 		/** A triagem (task 62): nula enquanto ninguém triou. */
@@ -1353,7 +1416,8 @@ export abstract class LeiturasDoHub {
 	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
-	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
+	/** `comLeads`: o site que já sabe mostrar o lead da captura (task 75) o pede; o de antes não. */
+	abstract titularesParaPedido(busca: string, comLeads?: boolean): Promise<TitularLido[]>
 	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
 	/** Sem `etapa`, os em aberto (task 69). */
 	abstract filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida>

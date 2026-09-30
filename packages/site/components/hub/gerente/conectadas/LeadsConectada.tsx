@@ -5,14 +5,16 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { comecarAtividade } from '@/lib/hub/atividade'
-import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
+import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import {
 	avisoDoEnvio,
 	type CorretorParaEnviar,
 	corretoresQueCasam,
 	type EnvioNaLinha,
+	envioComLinhaAtual,
 	envioComLinhaVelha,
+	linhaDoEnvioAberto,
 	mensagemDoEnvio,
 	podeEnviarAgora,
 	rotuloDoEnvio,
@@ -20,16 +22,23 @@ import {
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
+	ATRIBUICOES_DA_FILA,
+	type AtribuicaoNaFila,
+	aListaEAFila,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	type EstadoNaFilaDoGerente,
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
+	recorteNaTela,
 	rotaDosLeads,
 	subtituloDaFila,
+	TRIAGENS_DA_FILA,
+	type TriagemNaFila,
 	textoDoCampoDeBusca,
 	vazioDaFila,
 } from '@/lib/hub/leadsDoGerente'
@@ -42,11 +51,21 @@ import {
 } from '@/lib/hub/triagem'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
+import {
+	avisoDoVinculo,
+	caminhoDoVinculo,
+	corpoDoVinculo,
+	erroDoCpfDoVinculo,
+	mensagemDoVinculo,
+	podeVincularAgora,
+	vinculoComLinhaVelha,
+} from '@/lib/hub/vinculoDoLead'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeEscolha } from '../../DialogoDeEscolha'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
+import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
 import { LeadsParaRecuperar } from '../Leads'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 
@@ -84,18 +103,42 @@ interface LeadsLidos {
 		triagem?: string | null
 		triagemDescricao?: string | null
 		triagemDelegadaA?: { id: string; nome: string } | null
+		/** Task 75; a API de antes não manda: sem ele, a linha fica sem "Vincular" (a rota não existe). */
+		podeVincular?: boolean
+		/** Task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão. */
+		mesmoWhatsApp?: { clienteId: string; nome: string } | null
 	}[]
 	/** Os corretores ativos para o "Enviar lead" (task 63); a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
 	/** O relógio da leitura (review da #189): o prazo do envio conta dele; a API de antes não manda. */
 	agora?: string | Date
+	/**
+	 * Os recortes da task 72 que a API aplicou. A API de antes não manda e ignora os parâmetros: sem o
+	 * campo, a tela não oferece os filtros, em vez de mostrar um filtro que não filtra.
+	 */
+	recorte?: { triagem: string | null; atribuicao: string | null }
 }
 
-/** O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. */
+type LeadLido = LeadsLidos['leads'][number]
+
+/**
+ * O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. A linha do lead guardada ao abrir segura
+ * o diálogo quando o lead sai só da lista filtrada, e não da fila (review da #192).
+ */
 interface EnvioAberto {
 	leadId: string
+	linha: LeadLido
 	busca: string
 	escolhido: string | null
+	erro?: string
+}
+
+/** O "Vincular ao cliente" aberto (task 75): o lead, a escolha e o CPF digitado. */
+interface VinculoAberto {
+	leadId: string
+	escolha: EscolhaDoVinculo
+	cpf: string
+	erroDoCpf?: string
 	erro?: string
 }
 
@@ -103,7 +146,7 @@ interface EnvioAberto {
 const ESPERA_DA_BUSCA_MS = 300
 
 /**
- * A02 do Gerente ligada à API (task 53). Aba, corretor e busca moram na URL; a troca mantém a tela e
+ * A02 do Gerente ligada à API (task 53). Aba, corretor, busca, triagem e atribuição (task 72) moram na URL; a troca mantém a tela e
  * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
  */
 export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
@@ -155,20 +198,57 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	/**
 	 * O diálogo só vale com o lead ainda na fila e sem envio aguardando: relida a lista (por outro Gerente,
 	 * pelo intervalo), um lead que saiu dela ou ganhou envio fecha o diálogo com o aviso, em vez de oferecer
-	 * um "Enviar" que dá 409 — e em vez de o diálogo voltar sozinho quando o lead voltar a poder.
+	 * um "Enviar" que dá 409 — e em vez de o diálogo voltar sozinho quando o lead voltar a poder. A lista
+	 * filtrada não é a fila (review da #192): o lead que só saiu dela fica no diálogo (`linhaDoEnvioAberto`).
 	 */
 	const doEnvio =
-		envio && leitura.estado === 'pronta' ? leitura.dados.leads.find(l => l.id === envio.leadId) : undefined
-	const envioVale =
-		!!doEnvio &&
-		doEnvio.podeEnviar !== undefined &&
-		podeEnviarAgora({ podeEnviar: doEnvio.podeEnviar, envio: doEnvio.envio ?? null }, agora)
+		envio && leitura.estado === 'pronta'
+			? linhaDoEnvioAberto(
+					envio,
+					leitura.dados.leads,
+					aListaEAFila(filtros, leitura.dados.recorte, {
+						linhas: leitura.dados.leads.length,
+						naFila: leitura.dados.contagem.TODOS,
+					}),
+					agora,
+				)
+			: null
+	/**
+	 * A linha guardada é a última vista (segundo review da #192): cada releitura com o lead ainda listado a
+	 * troca pela relida. Sem isto, o lead que ganhou corretor e depois saiu da lista filtrada deixava o
+	 * diálogo dizendo "sem corretor".
+	 */
+	const lidos = leitura.estado === 'pronta' ? leitura.dados.leads : undefined
+	useEffect(() => {
+		if (lidos) setEnvio(atual => (atual ? envioComLinhaAtual(atual, lidos) : atual))
+	}, [lidos])
+	const envioVale = !!doEnvio
 	const fechaSozinho = !!envio && leitura.estado === 'pronta' && !envioVale && !enviando
 	useEffect(() => {
 		if (!fechaSozinho) return
 		setEnvio(null)
 		setErroNaTela('Este lead mudou: saiu da fila ou já foi enviado a um corretor.')
 	}, [fechaSozinho])
+
+	// Task 75: vincular o lead da captura ao cliente do CPF.
+	const [vinculo, setVinculo] = useState<VinculoAberto | null>(null)
+	const [vinculando, setVinculando] = useState(false)
+	const vinculoEmAndamento = useRef(false)
+	/**
+	 * Como o envio: o diálogo só vale com a linha ainda vinculável. Relida a lista, o lead que saiu dela, ganhou
+	 * cliente ou envio fecha o diálogo com o aviso, em vez de oferecer um "Vincular" que dá 409.
+	 */
+	const doVinculo =
+		vinculo && leitura.estado === 'pronta'
+			? leitura.dados.leads.find(l => l.id === vinculo.leadId)
+			: undefined
+	const vinculoVale = !!doVinculo && podeVincularAgora(doVinculo, agora)
+	const vinculoFechaSozinho = !!vinculo && leitura.estado === 'pronta' && !vinculoVale && !vinculando
+	useEffect(() => {
+		if (!vinculoFechaSozinho) return
+		setVinculo(null)
+		setErroNaTela('Este lead mudou: saiu da fila, ganhou cliente ou foi enviado a um corretor.')
+	}, [vinculoFechaSozinho])
 
 	// Task 62: triar, delegar e retomar.
 	const triar = useDialogoDeTriagem(leitura.recarregar)
@@ -245,6 +325,11 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const paraEnviar = leitura.dados.paraEnviar ?? []
 	/** A API de antes da 0054 não traz a triagem: sem ela, a coluna não oferece as ações. */
 	const temTriagem = correspondentes !== undefined
+	/**
+	 * A API de antes da task 72 não filtra pela triagem nem pela atribuição (ver `recorte`): sem ele, `null`.
+	 * O filtro da URL só aparece escolhido se a leitura diz que o aplicou (review da #192).
+	 */
+	const aplicado = recorteNaTela(filtros, leitura.dados.recorte)
 	const porId = (id: string) => leads.find(l => l.id === id)
 	/**
 	 * A lista velha à vista enquanto a do recorte novo lê (`manterAoTrocar`): as ações dela esperam. A
@@ -254,18 +339,74 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const detalhes = detalhesDosIndicadores(indicadores)
 	const escolhido = corretores.find(c => c.id === filtros.corretor)
 	const abrirEnvio = (leadId: string) => {
+		const linha = porId(leadId)
+		if (!linha) return
 		// o aviso vermelho é um só para a lista: o de uma triagem ou "Retomar" anterior esconderia o do envio
 		triar.limparErroNaTela()
 		retomar.limparErro()
 		setErroNaTela(undefined)
-		setEnvio({ leadId, busca: '', escolhido: null })
+		setEnvio({ leadId, linha, busca: '', escolhido: null })
 	}
 	const fecharEnvio = () => setEnvio(null)
 
+	const abrirVinculo = (leadId: string) => {
+		triar.limparErroNaTela()
+		retomar.limparErro()
+		setErroNaTela(undefined)
+		const lead = porId(leadId)
+		setVinculo({ leadId, escolha: lead?.mesmoWhatsApp ? 'sugestao' : 'cpf', cpf: '' })
+	}
+
+	/**
+	 * Vinculou: relê a A02 e só então fecha, com o aviso. Recusa de linha velha relê, fecha e deixa o erro sobre
+	 * a lista; o resto (o cliente de outro corretor, o CPF recusado) relê e fica no diálogo.
+	 */
+	const confirmarVinculo = async () => {
+		if (!vinculo || !doVinculo || vinculoEmAndamento.current) return
+		const pelaSugestao = vinculo.escolha === 'sugestao' && doVinculo.mesmoWhatsApp
+		if (!pelaSugestao) {
+			const erroDoCpf = erroDoCpfDoVinculo(vinculo.cpf)
+			if (erroDoCpf) {
+				setVinculo(atual => (atual ? { ...atual, erroDoCpf } : atual))
+				return
+			}
+		}
+		const corpo = corpoDoVinculo(
+			pelaSugestao && doVinculo.mesmoWhatsApp
+				? { clienteId: doVinculo.mesmoWhatsApp.clienteId }
+				: { cpf: vinculo.cpf },
+		)
+		vinculoEmAndamento.current = true
+		setVinculando(true)
+		const terminar = comecarAtividade()
+		try {
+			const resultado = await chamarApi<{ clienteNovo: boolean; fundido: boolean }>(
+				caminhoDoVinculo(vinculo.leadId),
+				{ metodo: 'POST', corpo },
+			)
+			await leitura.recarregar()
+			setVinculo(null)
+			setAviso({ texto: avisoDoVinculo(resultado), chave: Date.now() })
+		} catch (falha) {
+			const texto = mensagemDoVinculo(falha)
+			await leitura.recarregar()
+			if (vinculoComLinhaVelha(falha)) {
+				setVinculo(null)
+				setErroNaTela(texto)
+			} else {
+				setVinculo(atual => (atual ? { ...atual, erro: texto } : atual))
+			}
+		} finally {
+			terminar()
+			vinculoEmAndamento.current = false
+			setVinculando(false)
+		}
+	}
+
 	/**
 	 * Enviou: relê a A02 e só então fecha, com o aviso (fechado antes, a linha velha ficava com "Enviar" por
-	 * uma ida à API). Recusa de linha velha relê, fecha e deixa o erro sobre a lista; o resto (corretor
-	 * inativo, já responsável) relê e fica no diálogo, para escolher outro.
+	 * uma ida à API). Recusa de linha velha (o responsável que mudou e o já responsável entre elas) relê, fecha
+	 * e deixa o erro sobre a lista; o resto (corretor inativo) relê e fica no diálogo, para escolher outro.
 	 */
 	const confirmarEnvio = async () => {
 		if (!envio?.escolhido || !doEnvio || emAndamento.current) return
@@ -276,7 +417,14 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		try {
 			await chamarApi(`/leads/${envio.leadId}/envios`, {
 				metodo: 'POST',
-				corpo: { corretorId: envio.escolhido },
+				/**
+				 * O responsável que o diálogo mostra (`null`: "sem corretor"): a API recusa o envio se ele mudou
+				 * (segundo review da #192). A linha da API de antes da task 63 não o traz: aí não vai.
+				 */
+				corpo: {
+					corretorId: envio.escolhido,
+					...(doEnvio.corretorId !== undefined && { responsavelEsperadoId: doEnvio.corretorId }),
+				},
 			})
 			await leitura.recarregar()
 			setEnvio(null)
@@ -318,7 +466,27 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				busca={texto}
 				aoBuscar={buscar}
 				subtituloDaFila={subtituloDaFila(prazoDeContatoDias)}
-				vazio={vazioDaFila(filtros)}
+				vazio={vazioDaFila({
+					...filtros,
+					triagem: aplicado?.triagem ?? null,
+					atribuicao: aplicado?.atribuicao ?? null,
+				})}
+				filtros={
+					aplicado
+						? {
+								triagem: {
+									rotulo: rotuloDoFiltro(TRIAGENS_DA_FILA, aplicado.triagem, 'Todas as triagens'),
+									opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
+								},
+								atribuicao: {
+									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, aplicado.atribuicao, 'Toda atribuição'),
+									opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
+								},
+								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),
+								aoFiltrarAtribuicao: id => trocar({ atribuicao: (id || null) as AtribuicaoNaFila | null }),
+							}
+						: undefined
+				}
 				leads={leads.map(l => ({
 					id: l.id,
 					nome: l.cliente,
@@ -337,6 +505,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 						podeEnviarAgora({ podeEnviar: l.podeEnviar, envio: l.envio ?? null }, agora)
 							? rotuloDoEnvio(l.corretorId ?? null)
 							: null,
+					acaoDeVinculo: podeVincularAgora(l, agora),
 					whatsapp: l.telefone ?? null,
 					triagem: l.triagem
 						? {
@@ -352,6 +521,35 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					if (!trocando) abrirEnvio(id)
 				}}
 				enviando={enviando && envio ? envio.leadId : null}
+				aoVincular={id => {
+					if (!trocando) abrirVinculo(id)
+				}}
+				vinculando={vinculando && vinculo ? vinculo.leadId : null}
+				vinculo={
+					vinculo && doVinculo && vinculoVale
+						? {
+								subtitulo: doVinculo.telefone
+									? `${doVinculo.cliente} · WhatsApp ${mascararTelefone(doVinculo.telefone)}`
+									: doVinculo.cliente,
+								sugestao: doVinculo.mesmoWhatsApp ? { nome: doVinculo.mesmoWhatsApp.nome } : null,
+								escolha: vinculo.escolha,
+								cpf: vinculo.cpf,
+								erroDoCpf: vinculo.erroDoCpf,
+								vinculando,
+								erro: vinculo.erro,
+								aoEscolher: escolha =>
+									setVinculo(atual => (atual ? { ...atual, escolha, erro: undefined } : atual)),
+								aoDigitarCpf: cpf =>
+									setVinculo(atual =>
+										atual
+											? { ...atual, cpf: mascararCpf(cpf), erroDoCpf: undefined, erro: undefined }
+											: atual,
+									),
+								aoCancelar: () => setVinculo(null),
+								aoConfirmar: confirmarVinculo,
+							}
+						: undefined
+				}
 				envio={
 					envio && doEnvio && envioVale
 						? {

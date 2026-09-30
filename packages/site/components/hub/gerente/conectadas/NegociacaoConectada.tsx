@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
+import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
@@ -88,7 +89,17 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	/** A marca "desistiu pela parcela" (task 71) e o que a tela diz depois do cancelamento. */
+	const [pelaParcela, setPelaParcela] = useState(false)
+	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
+	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const registro = useRegistrarFinanceiro(leitura.recarregar)
+	const { limparAviso } = registro
+	/** O aviso verde é um só na tela (um `role="status"`): o do registro ou o do cancelamento. */
+	const semAvisoNenhum = useCallback(() => {
+		limparAviso()
+		semAviso()
+	}, [limparAviso, semAviso])
 	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -111,10 +122,18 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
-			await chamarApi(`/negociacoes/${id}/cancelamento`, { metodo: 'POST', corpo: { motivo: motivo.trim() } })
+			const resposta = await chamarApi<unknown>(`/negociacoes/${id}/cancelamento`, {
+				metodo: 'POST',
+				// o campo só vai marcado: a API de antes descarta, e o `avisoDoCancelamento` conta
+				corpo: pelaParcela
+					? { motivo: motivo.trim(), desistenciaPelaParcela: true }
+					: { motivo: motivo.trim() },
+			})
 			// fecha com a negociação já relida, cancelada
 			await leitura.recarregar()
 			setCancelando(false)
+			const aviso = avisoDoCancelamento(pelaParcela, resposta)
+			setDepois(aviso ? { ...aviso, chave: Date.now() } : null)
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErro(e))
 		} finally {
@@ -161,8 +180,12 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
+				// um aviso por vez no mesmo lugar (review do merge da #191): o do financeiro sai com o cancelamento
 				registro.fechar()
+				registro.limparAviso()
 				setMotivo('')
+				setPelaParcela(false)
+				setDepois(null)
 				setErroDoDialogo(undefined)
 				setCancelando(true)
 			}}
@@ -175,6 +198,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 										rotulo: ACAO_DO_PASSO[passo],
 										aoClicar: () => {
 											setCancelando(false)
+											// um aviso por vez no mesmo lugar: o do cancelamento sai com o registro
+											setDepois(null)
 											registro.abrir({ negociacaoId: id, passo, subtitulo })
 										},
 									}
@@ -191,6 +216,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						motivo={motivo}
 						enviando={enviando}
 						erro={erroDoDialogo}
+						pelaParcela={pelaParcela}
+						aoMarcarPelaParcela={setPelaParcela}
 						aoMudarMotivo={setMotivo}
 						aoVoltar={() => setCancelando(false)}
 						aoConfirmar={cancelar}
@@ -214,8 +241,18 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			]}
 			avisos={
 				<>
-					<AvisoFlutuante texto={registro.aviso} aoSumir={registro.limparAviso} />
+					{/*
+					 * Um `AvisoFlutuante` só, para o registro do financeiro e para o que a tela diz depois do
+					 * cancelamento (task 71): cada um monta a região `role="status"` mesmo vazio, e dois deixariam
+					 * a tela com dois "status". Um aviso por vez já vale (`aoCancelar`, `aoClicar`).
+					 */}
+					<AvisoFlutuante
+						texto={registro.aviso ?? (depois?.tom === 'ok' ? depois.texto : null)}
+						chave={registro.aviso ? undefined : depois?.chave}
+						aoSumir={semAvisoNenhum}
+					/>
 					<ErroFlutuante texto={registro.erroForaDoDialogo} />
+					<ErroFlutuante texto={depois?.tom === 'falha' ? depois.texto : null} />
 				</>
 			}
 		/>

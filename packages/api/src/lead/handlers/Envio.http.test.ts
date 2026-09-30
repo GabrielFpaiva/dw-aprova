@@ -123,6 +123,47 @@ describe('lead · envio ao corretor (rotas)', () => {
 		})
 	})
 
+	/**
+	 * Review da #192: o responsável esperado é opcional (o site de antes não o manda) e distingue "ausente" de
+	 * `null` ("sem corretor"). Presente e diferente do de agora, é 409 `RESPONSAVEL_MUDOU`, sem gravar.
+	 */
+	it('o responsável esperado: ausente não confere, null é "sem corretor", diferente é 409', async () => {
+		const ausente = await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+		expect((await post(gerente, `/leads/${ausente.id}/envios`, { corretorId: CORRETOR_ID })).status).toBe(201)
+
+		const doOutro = await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+		expect(
+			await post(gerente, `/leads/${doOutro.id}/envios`, {
+				corretorId: CORRETOR_ID,
+				responsavelEsperadoId: null,
+			}),
+		).toEqual({ status: 409, body: { error: 'RESPONSAVEL_MUDOU' } })
+		expect(
+			await post(gerente, `/leads/${doOutro.id}/envios`, {
+				corretorId: CORRETOR_ID,
+				responsavelEsperadoId: CORRETOR_ID,
+			}),
+		).toEqual({ status: 409, body: { error: 'RESPONSAVEL_MUDOU' } })
+		expect(
+			(
+				await post(gerente, `/leads/${doOutro.id}/envios`, {
+					corretorId: CORRETOR_ID,
+					responsavelEsperadoId: OUTRO_CORRETOR,
+				})
+			).status,
+		).toBe(201)
+
+		const semCorretor = await criarLeadDaCaptura()
+		expect(
+			(
+				await post(gerente, `/leads/${semCorretor.id}/envios`, {
+					corretorId: CORRETOR_ID,
+					responsavelEsperadoId: null,
+				})
+			).status,
+		).toBe(201)
+	})
+
 	it('papéis: só o Gerente envia; só o corretor aceita e recusa', async () => {
 		const lead = await criarLeadDaCaptura()
 		for (const quem of [corretor, correspondente]) {

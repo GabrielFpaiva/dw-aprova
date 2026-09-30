@@ -1,4 +1,4 @@
-import { AlarmClock, PhoneCall, UserRoundCheck, Users, UsersRound } from 'lucide-react'
+import { AlarmClock, ClipboardCheck, PhoneCall, Send, UserRoundCheck, Users, UsersRound } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
@@ -14,6 +14,7 @@ import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
+import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
@@ -58,6 +59,8 @@ export interface LeadNaFilaDoGerente {
 	envio?: string | null
 	/** "Enviar" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. */
 	acaoDeEnvio?: string | null
+	/** O lead da captura que pode ser vinculado ao cliente do CPF (task 75): o "Vincular" na coluna AÇÕES. */
+	acaoDeVinculo?: boolean
 	/** "2 d" */
 	espera: string
 	estado: EstadoNaFilaDoGerente
@@ -74,6 +77,18 @@ export interface LeadNaFilaDoGerente {
 	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null } | null
 	/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 	delegadaA?: string | null
+}
+
+/**
+ * Os filtros da triagem e da atribuição (task 72), junto do de corretor. As opções já vêm com a de "todas"
+ * no topo, de id vazio. Sem eles (a API de antes, que os ignoraria), o cabeçalho fica como era.
+ */
+export interface FiltrosDaFila {
+	triagem: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	atribuicao: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	/** Recebem o id; vazio tira o filtro. */
+	aoFiltrarTriagem?: (id: string) => void
+	aoFiltrarAtribuicao?: (id: string) => void
 }
 
 /** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
@@ -112,8 +127,16 @@ export interface LeadsParaRecuperarProps {
 	enviando?: string | null
 	/** Aberto, o "Enviar lead" por cima da fila. */
 	envio?: DialogoDeEnvioProps
+	/** Recebe o id do lead da captura: abre o "Vincular ao cliente" (task 75). */
+	aoVincular?: (id: string) => void
+	/** O lead com o "Vincular ao cliente" aberto: o link dele fica em andamento. */
+	vinculando?: string | null
+	/** Aberto, o "Vincular ao cliente" por cima da fila. */
+	vinculo?: DialogoDeVinculoProps
 	/** Triar, delegar e retomar (task 62); sem elas, a coluna só mostra a triagem. */
 	triagem?: AcoesDaTriagem
+	/** Task 72: filtrar pela triagem e pela atribuição. */
+	filtros?: FiltrosDaFila
 }
 
 /**
@@ -125,19 +148,35 @@ export interface LeadsParaRecuperarProps {
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
-	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio)
+	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
 			<Cabecalho
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
 			>
-				<Seletor
-					icone={Users}
-					rotulo={props.corretorEscolhido}
-					opcoes={props.corretores}
-					aoEscolher={props.aoFiltrarCorretor}
-				/>
+				{props.filtros ? (
+					// task 72: fora do pen; a tela sem os filtros (a story da task 53) fica como era
+					<div className="dwhub-filtros" data-slot="filtros-da-fila">
+						<Seletor
+							icone={ClipboardCheck}
+							nome="Filtrar por triagem"
+							rotulo={props.filtros.triagem.rotulo}
+							opcoes={props.filtros.triagem.opcoes}
+							aoEscolher={props.filtros.aoFiltrarTriagem}
+						/>
+						<Seletor
+							icone={Send}
+							nome="Filtrar por atribuição"
+							rotulo={props.filtros.atribuicao.rotulo}
+							opcoes={props.filtros.atribuicao.opcoes}
+							aoEscolher={props.filtros.aoFiltrarAtribuicao}
+						/>
+						<SeletorDeCorretor {...props} />
+					</div>
+				) : (
+					<SeletorDeCorretor {...props} />
+				)}
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
@@ -178,7 +217,12 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					aoMudar={props.aoBuscar}
 				/>
 			</Abas>
-			<Painel titulo="Fila de leads" subtitulo={props.subtituloDaFila}>
+			{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
+			<Painel
+				titulo="Fila de leads"
+				subtitulo={props.subtituloDaFila}
+				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
+			>
 				<Tabela
 					vazio={props.vazio}
 					colunas={[
@@ -234,17 +278,24 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							),
 							...(comAcoes
 								? [
-										lead.acaoDeEnvio ? (
-											<LinkDeAcao
-												key="acoes"
-												carregando={props.enviando === lead.id}
-												aoClicar={() => props.aoEnviar?.(lead.id)}
-											>
-												{lead.acaoDeEnvio}
-											</LinkDeAcao>
-										) : (
-											<span key="acoes" />
-										),
+										<span key="acoes" className="dwhub-tabela-acoes">
+											{lead.acaoDeEnvio ? (
+												<LinkDeAcao
+													carregando={props.enviando === lead.id}
+													aoClicar={() => props.aoEnviar?.(lead.id)}
+												>
+													{lead.acaoDeEnvio}
+												</LinkDeAcao>
+											) : null}
+											{lead.acaoDeVinculo ? (
+												<LinkDeAcao
+													carregando={props.vinculando === lead.id}
+													aoClicar={() => props.aoVincular?.(lead.id)}
+												>
+													Vincular
+												</LinkDeAcao>
+											) : null}
+										</span>,
 									]
 								: []),
 						],
@@ -252,7 +303,19 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				/>
 			</Painel>
 			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
+			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>
 		</TelaHub>
+	)
+}
+
+function SeletorDeCorretor(props: LeadsParaRecuperarProps) {
+	return (
+		<Seletor
+			icone={Users}
+			rotulo={props.corretorEscolhido}
+			opcoes={props.corretores}
+			aoEscolher={props.aoFiltrarCorretor}
+		/>
 	)
 }
 

@@ -101,3 +101,15 @@ export function listarCampos(campos: readonly string[]): string {
 	if (rotulos.length <= 1) return rotulos.join('')
 	return `${rotulos.slice(0, -1).join(', ')} e ${rotulos.at(-1)}`
 }
+
+/** O motivo do follow-up mensal (task 71), como a `G02` e a lista o escrevem. */
+const MOTIVO_DO_FOLLOW_UP: Record<string, string> = {
+	CREDITO_RECUSADO: 'crédito recusado',
+	CREDITO_CONDICIONADO: 'crédito condicionado',
+	DESISTENCIA_PELA_PARCELA: 'desistiu pela parcela',
+}
+
+/** Motivo que ainda não tem rótulo aparece por extenso, em minúsculas, em vez de sumir da frase. */
+export function motivoDoFollowUp(motivo: string): string {
+	return MOTIVO_DO_FOLLOW_UP[motivo] ?? motivo.toLowerCase().replaceAll('_', ' ')
+}

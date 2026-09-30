@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
@@ -61,7 +62,7 @@ describe('financiamento · o PDF da simulação', () => {
 			)
 		).id
 		// A simulação espera a análise de crédito aprovada (task 65).
-		await new RegistrarAnaliseDeCredito(ps, ns).execute(
+		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
 			{ id: processoId, resultado: 'APROVADO_30' },
 			correspondente,
 		)
@@ -221,7 +222,7 @@ describe('financiamento · o PDF da simulação', () => {
 				ns,
 				new AvancarEtapa(ns, new MockUnidadeRepository()),
 			).execute({ negociacaoId: b.id.value }, correspondente)
-			await new RegistrarAnaliseDeCredito(ps, ns).execute(
+			await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
 				{ id: processoDeB, resultado: 'APROVADO_30' },
 				correspondente,
 			)

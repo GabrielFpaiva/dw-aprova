@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { EtapaFinanceiro } from '@financeiro/enums'
 import { MockFinanceiroRepository } from '@financeiro/repositories'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -69,7 +70,10 @@ describe('financiamento · usecases', () => {
 		)
 	/** A simulação espera a análise de crédito aprovada (task 65). */
 	const simular = async (id: string) => {
-		await new RegistrarAnaliseDeCredito(ps, ns).execute({ id, resultado: 'APROVADO_30' }, dono)
+		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
+			{ id, resultado: 'APROVADO_30' },
+			dono,
+		)
 		return new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id, ...numeros, pdf: subirPdf(storage, id) },
 			dono,

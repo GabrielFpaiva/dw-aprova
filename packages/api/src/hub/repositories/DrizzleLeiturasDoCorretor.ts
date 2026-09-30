@@ -4,12 +4,21 @@ import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
 import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
+import { MotivoDoFollowUp } from '@followup/enums'
+import { diaNoNegocio } from '@followup/objects'
+import { DONO_DO_FOLLOW_UP, RETOMADO } from '@followup/repositories'
 import { mascararCpf } from '@hub/objects'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
-import { rotuloDocumento } from '@shared/notificacao/textos'
+import { motivoDoFollowUp, rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
+import {
+	CREDITO_DA_LINHA,
+	CREDITO_DO_PROCESSO,
+	CTE_DO_PROCESSO_QUE_CONTA,
+	ORDEM_DO_PROCESSO_QUE_CONTA,
+} from './creditoNaCarteira'
 import { creditoDoProcesso, simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
 import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
@@ -18,6 +27,7 @@ import {
 	type AcaoDaNegociacaoDoCorretor,
 	type AcaoDaNegociacaoDoGerente,
 	type CarteiraDoCorretorLida,
+	type CreditoNaCarteira,
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
 	type EtapaDaNegociacaoLida,
@@ -162,6 +172,21 @@ const LEAD_QUE_A_B02_RESOLVE = sql`(
 	or (l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO') and ${JORNADA_BLOQUEADA_DO_LEAD})
 )`
 
+/** O motivo do follow-up de alias `f`, como a lista e o aviso o escrevem (`motivoDoFollowUp`). */
+const MOTIVO_DO_FOLLOW_UP = sql.raw(
+	`case f.motivo::text ${Object.values(MotivoDoFollowUp)
+		.map(motivo => `when '${motivo}' then '${motivoDoFollowUp(motivo).replaceAll("'", "''")}'`)
+		.join(' ')} else 'follow-up' end`,
+)
+
+/**
+ * O follow-up vivo do cliente de alias `c` (task 71): ativo e não retomado. É ele que diz quando voltar
+ * a falar com o cliente, então o cliente não é "cliente novo" enquanto espera.
+ */
+const FOLLOW_UP_VIVO_DO_CLIENTE = sql`exists (
+	select 1 from follow_up f where f.cliente_id = c.id and f.estado = 'ATIVO' and not ${RETOMADO}
+)`
+
 /**
  * A fila do dia: tudo que espera uma ação do corretor, numa lista só.
  *
@@ -170,6 +195,7 @@ const LEAD_QUE_A_B02_RESOLVE = sql`(
  */
 async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoCorretor[]> {
 	const limiteDaVisita = new Date(agora.getTime() + JANELA_DA_VISITA_MS)
+	const hoje = diaNoNegocio(agora)
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
 	)
@@ -251,6 +277,18 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			and not exists (select 1 from visita v where v.interesse_id = i.id and v.estado = 'AGENDADA')
 
 		union all
+		-- O follow-up mensal que venceu (task 71), do corretor pela regra da decisão 4 — o de origem, que
+		-- pode não ter o cliente na carteira. Leva à lista de follow-ups, onde se registra o contato. Desde
+		-- o dia do contato, meia-noite em Fortaleza.
+		select 'FOLLOW_UP', c.id, c.nome,
+			'Follow-up · ' || ${MOTIVO_DO_FOLLOW_UP} || ' · fale com o cliente',
+			f.proximo_contato_em::timestamp at time zone 'America/Fortaleza',
+			'/dwhub/follow-ups'
+		from follow_up f join cliente c on c.id = f.cliente_id
+		where f.estado = 'ATIVO' and f.proximo_contato_em <= ${hoje}::date and not ${RETOMADO}
+			and ${DONO_DO_FOLLOW_UP} = ${corretorId}::uuid
+
+		union all
 		-- Cliente da carteira que ainda não tem nada em andamento: o próximo passo é do corretor
 		-- (registrar o interesse ou abrir a negociação). Teste de 28/09. Desde a task 60 todo cliente do
 		-- app e do Hub nasce com lead, e é por aqui que ele aparece, em qualquer estado do lead (review e
@@ -269,6 +307,8 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 				select 1 from negociacao n where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
 			)
 			and not exists (select 1 from lead l where l.cliente_id = c.id and ${LEAD_QUE_A_B02_RESOLVE})
+			-- o cliente em follow-up espera a data dele (o item de cima), e não o contato de cliente novo
+			and not ${FOLLOW_UP_VIVO_DO_CLIENTE}
 
 		order by desde_em asc
 	`)
@@ -488,10 +528,13 @@ export async function leadsDoCorretor(
  * podem discordar.
  */
 const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
-	with neg as (
+	with ${CTE_DO_PROCESSO_QUE_CONTA},
+	neg as (
 		select distinct on (n.cliente_id)
 			n.id, n.cliente_id, n.corretor_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
 			p.etapa as processo_etapa,
+			-- task 72: a etiqueta do crédito, pelo processo que conta (a mesma régua da A03)
+			${CREDITO_DO_PROCESSO} as credito_do_processo,
 			exists (
 				select 1 from solicitacao s
 				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
@@ -514,6 +557,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 		from negociacao n
 		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
 		left join processo_caixa p on p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
+		left join processo_que_conta pqc on pqc.negociacao_id = n.id
 		where n.etapa <> 'CANCELADA'
 		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
@@ -535,6 +579,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
 			neg.correspondente_id,
 			case when neg.corretor_id = ${corretorId} then neg.id end as negociacao_id,
+			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
@@ -612,10 +657,11 @@ export async function carteiraDoCorretor(
 		atualizado_em: string
 		etapa: EtapaDoCliente
 		negociacao_id: string | null
+		credito: CreditoNaCarteira | null
 	}>(sql`
 		${carteiraDe(corretorId, abertas)}
 		select carteira.id, carteira.nome, carteira.cpf, carteira.telefone, carteira.etapa, carteira.atualizado_em,
-			carteira.negociacao_id,
+			carteira.negociacao_id, ${CREDITO_DA_LINHA} as credito,
 			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 			correspondente.nome as correspondente
 		from carteira
@@ -642,6 +688,7 @@ export async function carteiraDoCorretor(
 			etapa: linha.etapa,
 			telefone: linha.telefone,
 			negociacaoId: linha.negociacao_id,
+			credito: linha.credito,
 		})),
 	}
 }
@@ -983,7 +1030,9 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		-- (task 65): o corretor lê ali o resultado e a condição. Só a negociação cancelada os tira.
 		where p.negociacao_id = ${negociacaoId}
 			and (p.encerrado_em is null or (p.etapa in ('CONFORME', 'CREDITO_NAO_APROVADO') and n.etapa <> 'CANCELADA'))
-		order by p.criado_em desc
+		-- a ordem da situação da A05 e da carteira: no empate do instante, o painel e a situação contam o
+		-- mesmo processo (segundo review da #192)
+		order by ${ORDEM_DO_PROCESSO_QUE_CONTA}
 		limit 1
 	`)
 	const p = processos[0]

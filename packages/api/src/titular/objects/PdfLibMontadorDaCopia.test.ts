@@ -17,6 +17,7 @@ const SECOES = [
 	'Negociações',
 	'Consultas de crédito',
 	'Financiamento',
+	'Follow-up mensal',
 	'Documentos',
 	'Quem acessou os documentos',
 	'Registro de ações',
@@ -46,6 +47,7 @@ function vazio(): DadosDoTitular {
 		visitas: [],
 		negociacoes: [],
 		financiamento: [],
+		followUps: [],
 		consultasDeCredito: [],
 		documentos: [],
 		acessosAosDocumentos: [],
@@ -80,6 +82,8 @@ function cheio(): DadosDoTitular {
 				link: null,
 				triagem: 'NOME_LIMPAVEL',
 				triagemDescricao: 'pendência pequena',
+				nome: null,
+				telefone: null,
 			},
 		],
 		interesses: [
@@ -141,6 +145,38 @@ function cheio(): DadosDoTitular {
 						resolvidoPor: 'Rodrigo',
 					},
 				],
+			},
+		],
+		followUps: [
+			{
+				motivo: 'CREDITO_CONDICIONADO',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-10',
+				contatos: 0,
+				desde: DIA,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: false,
+			},
+			{
+				motivo: 'MOTIVO_NOVO',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-09-01',
+				contatos: 2,
+				desde: DIA,
+				encerradoEm: DIA,
+				encerramento: 'SEM_INTERESSE',
+				retomado: false,
+			},
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-15',
+				contatos: 0,
+				desde: DIA,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: true,
 			},
 		],
 		documentos: [
@@ -215,6 +251,33 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(texto).toContain('CPF: 52998224725')
 	})
 
+	it('o lead da página de contato (task 75): sem CPF, com o nome e o WhatsApp que deixou', async () => {
+		const dados = vazio()
+		dados.cadastro = { ...dados.cadastro, cpf: null, email: null, telefone: '83998765432', origem: 'CAPTURA' }
+		dados.lead = [
+			{
+				estado: 'NOVO',
+				motivoLiberacao: null,
+				liberadoEm: null,
+				desde: DIA,
+				origem: 'INSTAGRAM',
+				observacao: null,
+				campanha: 'lancamento',
+				anuncio: null,
+				link: null,
+				triagem: null,
+				triagemDescricao: null,
+				nome: 'Ana Souza',
+				telefone: '83998765432',
+			},
+		]
+		const texto = await textoDoPdf(await montador.pdf(dados, DIA))
+		expect(texto.some(t => t.startsWith('CPF'))).toBe(false)
+		expect(texto).toContain('Como chegou: Pela página de contato do site (nome e WhatsApp, sem CPF)')
+		expect(texto).toContain('WhatsApp deixado na página de contato: 83998765432')
+		expect(texto).toContain('Campanha: lancamento')
+	})
+
 	it('o documento que não entrou no zip aparece no PDF, com o motivo e sem o conteúdo', async () => {
 		const faltou = { tipo: 'FGTS', nomeArquivo: 'fgts.pdf', motivo: 'o arquivo não foi encontrado.' }
 		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA, [faltou]))
@@ -259,6 +322,15 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(corrido).toContain('Renda mensal declarada: R$ 4.800,00')
 		// O estado civil declarado (task 57), com o rótulo da A14.
 		expect(corrido).toContain('Estado civil: União estável')
+		// O follow-up mensal (task 71): o motivo por extenso (o desconhecido, legível), o próximo contato
+		// como dia civil e o encerramento.
+		expect(corrido).toContain('Por crédito condicionado')
+		expect(corrido).toContain('Próximo contato: 10/10/2026')
+		expect(corrido).toContain('Por motivo novo')
+		expect(corrido).toContain('sem interesse')
+		// O ativo retomado (o titular voltou a negociar) acabou, sem próximo contato (review da #191).
+		expect(corrido).toContain('Encerrado: voltou a negociar')
+		expect(corrido).not.toContain('Próximo contato: 15/10/2026')
 		// O FGTS é documento do cliente, não valor da simulação (Gabriel, 23/09).
 		expect(corrido).not.toContain('FGTS de')
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)

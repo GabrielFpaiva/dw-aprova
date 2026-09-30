@@ -41,6 +41,7 @@ const DADOS: DadosDoTitular = {
 	visitas: [],
 	negociacoes: [],
 	financiamento: [],
+	followUps: [],
 	consultasDeCredito: [],
 	documentos: [
 		{

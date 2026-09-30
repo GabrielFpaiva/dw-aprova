@@ -402,6 +402,20 @@
       "breakpoints": true
     },
     {
+      "idx": 58,
+      "version": "7",
+      "when": 1790747100000,
+      "tag": "0058_follow_up_mensal",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1790747300000,
+      "tag": "0060_pedido_do_lead_da_captura",
+      "breakpoints": true
+    },
+    {
       "idx": 61,
       "version": "7",
       "when": 1790747400000,

@@ -11,6 +11,7 @@ import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { rotuloDoMes } from './desempenho'
 import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
+import { diaDoContato, motivoDoFollowUp } from './followUp'
 import { dinheiro, percentual } from './formatar'
 import { rotuloDaTriagem } from './triagem'
 
@@ -73,8 +74,12 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
+	vincular_lead: { titulo: 'Lead da captura vinculado ao cliente', tipo: 'LEAD_LIBERADO' },
 	delegar_triagem: { titulo: 'Triagem delegada ao correspondente', tipo: 'LEAD_LIBERADO' },
 	retomar_triagem: { titulo: 'Triagem retomada pelo Gerente', tipo: 'LEAD_LIBERADO' },
+	// o follow-up mensal (task 71)
+	registrar_contato_do_follow_up: { titulo: 'Contato do follow-up registrado', tipo: 'LEAD_LIBERADO' },
+	avisar_follow_up_do_dia: { titulo: 'Follow-up do dia avisado', tipo: 'LEAD_LIBERADO' },
 	consultar_credito: { titulo: 'Crédito consultado', tipo: 'LEAD_LIBERADO' },
 	aplicar_resultado_de_credito: { titulo: 'Resultado do crédito aplicado', tipo: 'LEAD_LIBERADO' },
 	registrar_interesse: { titulo: 'Interesse registrado pelo cliente', tipo: 'NEGOCIACAO_INICIADA' },
@@ -264,6 +269,38 @@ function daTriagem(acao: string, dados: Record<string, unknown>): string | undef
 	return undefined
 }
 
+/** O vínculo do lead da captura ao cliente (task 75): o cliente nasceu, ou o lead se fundiu no que ele tinha. */
+function doVinculo(dados: Record<string, unknown>): string | undefined {
+	if (dados.fundido === true) return 'unido ao lead que o cliente já tinha'
+	if (dados.clienteNovo === true) return 'cliente cadastrado pelo CPF'
+	return undefined
+}
+
+/** O desfecho do contato do follow-up (`DesfechoDoContato`, na API; task 71). */
+const DESFECHO_DO_CONTATO: Record<string, string> = {
+	SEM_INTERESSE: 'encerrado · sem interesse',
+	RETOMOU: 'encerrado · o cliente vai retomar',
+}
+
+/**
+ * O follow-up mensal (task 71): o que o contato deixou (o próximo, ou o fim), o dia avisado pela rotina,
+ * e o follow-up que a análise de crédito e o cancelamento pela parcela agendaram.
+ */
+function doFollowUp(acao: string, dados: Record<string, unknown>): string | undefined {
+	if (acao === 'registrar_contato_do_follow_up') {
+		if (typeof dados.proximoContatoEm === 'string')
+			return `próximo contato em ${diaDoContato(dados.proximoContatoEm)}`
+		if (typeof dados.desfecho === 'string')
+			return DESFECHO_DO_CONTATO[dados.desfecho] ?? legivel(dados.desfecho)
+		return undefined
+	}
+	if (acao === 'avisar_follow_up_do_dia' && typeof dados.proximoContatoEm === 'string')
+		return `${dados.atrasado === true ? 'atrasado desde' : 'contato de'} ${diaDoContato(dados.proximoContatoEm)}`
+	if (typeof dados.followUpId === 'string')
+		return dados.followUpNovo === false ? 'o follow-up que já havia continua' : 'follow-up em 30 dias'
+	return undefined
+}
+
 /** O correspondente que saiu ou mudou de papel devolveu ao Gerente a triagem delegada (task 62). */
 function triagensDevolvidas(dados: Record<string, unknown>): string | undefined {
 	if (!Array.isArray(dados.triagensDevolvidas) || dados.triagensDevolvidas.length === 0) return undefined
@@ -369,6 +406,8 @@ const FINALIDADE: Record<string, string> = {
 function motivoDoEvento(entidade: string, motivo: string): string {
 	if (entidade === 'pedido_titular' && Object.hasOwn(MOTIVO_DE_RECUSA, motivo))
 		return MOTIVO_DE_RECUSA[motivo as keyof typeof MOTIVO_DE_RECUSA]
+	// no follow-up (task 71), o motivo é o `MotivoDoFollowUp`, não texto de quem agiu
+	if (entidade === 'follow_up') return inicialMinuscula(motivoDoFollowUp(motivo).rotulo)
 	return motivo
 }
 
@@ -384,6 +423,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	documento: 'documento',
 	empreendimento: 'empreendimento',
 	financeiro: 'financeiro',
+	follow_up: 'follow-up',
 	interesse: 'interesse',
 	jornada: 'jornada no app',
 	lead: 'lead',
@@ -421,6 +461,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: undefined,
 		evento.cliente,
 		daTriagem(evento.acao, evento.dados),
+		evento.acao === 'vincular_lead' ? doVinculo(evento.dados) : undefined,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		evento.acao === 'definir_meta' ? mudancaDaMeta(evento.dados) : undefined,
 		// só a inicial desce: a sigla fica ("RG, CPF", "FGTS"), desde o rótulo da task 56
@@ -441,6 +482,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
 		triagensDevolvidas(evento.dados),
+		doFollowUp(evento.acao, evento.dados),
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
 }

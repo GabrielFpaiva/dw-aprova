@@ -96,6 +96,25 @@ export const DADOS_POR_ACAO = {
 	 * ela estava delegada. A descrição não entra: é texto livre sobre a pessoa, e fica só no lead.
 	 */
 	triar_lead: z.object({ triagem: z.string(), delegada: z.boolean() }),
+	/**
+	 * O vínculo do lead da captura ao cliente do CPF (task 75), pelo Gerente. O evento fica no lead que ficou
+	 * (o da captura; na fusão, o do cliente) e no `cliente_id`. `leadDaCapturaId` é o lead da captura, que
+	 * na fusão (`fundido`) deixa de existir: é por ele que a trilha de antes do vínculo se acha. `clienteNovo`:
+	 * o CPF não tinha cliente, e o cliente nasceu aqui. `responsavelId`: o responsável da captura, que passou
+	 * a ser o do cliente (nulo sem ele); `corretorDoClienteId`: o do cliente antes do vínculo. Sem CPF, nome
+	 * nem telefone.
+	 */
+	vincular_lead: z.object({
+		leadDaCapturaId: z.string(),
+		clienteNovo: z.boolean(),
+		fundido: z.boolean(),
+		responsavelId: z.string().nullable(),
+		corretorDoClienteId: z.string().nullable(),
+		/** Os pedidos do titular do lead da captura, que passaram ao cliente. */
+		pedidosDoTitular: z.number(),
+		/** Os envios ao corretor do lead da captura que passaram ao lead do cliente, na fusão. */
+		envios: z.number(),
+	}),
 	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
 	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),
 	/** O Gerente pegou a triagem de volta; `correspondenteId`, de quem ela saiu. */
@@ -141,6 +160,9 @@ export const DADOS_POR_ACAO = {
 		para: z.string(),
 		motivo: z.string(),
 		processoId: z.string().nullable(),
+		/** A desistência pela parcela agendou o follow-up (task 71), ou apontou para o vivo (`followUpNovo`). */
+		followUpId: z.string().optional(),
+		followUpNovo: z.boolean().optional(),
 	}),
 	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
 	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
@@ -216,7 +238,16 @@ export const DADOS_POR_ACAO = {
 	 * A análise de crédito (task 65): a etapa a que o processo foi e o resultado. A condição do
 	 * condicionado fica no processo, não aqui: texto livre pode falar do cliente.
 	 */
-	registrar_analise_de_credito: z.object({ etapa: z.string(), resultado: z.string() }),
+	registrar_analise_de_credito: z.object({
+		etapa: z.string(),
+		resultado: z.string(),
+		/**
+		 * O follow-up mensal que o recusado e o condicionado agendam (task 71); `followUpNovo` falso quando
+		 * o cliente já tinha um vivo, que continua.
+		 */
+		followUpId: z.string().optional(),
+		followUpNovo: z.boolean().optional(),
+	}),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
@@ -236,6 +267,19 @@ export const DADOS_POR_ACAO = {
 	registrar_nota_emitida: z.object({ etapa: z.string(), valor: z.string() }),
 	registrar_pagamento: z.object({ etapa: z.string(), valor: z.string(), forma: z.string() }),
 	encerrar_financeiro: z.object({ etapa: z.string() }),
+	// follow-up mensal (task 71) — o que o corretor registrou e o que ficou agendado; o aviso da rotina diz
+	// a quem foi (`corretorId` nulo: aos Gerentes)
+	avisar_follow_up_do_dia: z.object({
+		proximoContatoEm: z.string(),
+		motivo: z.string(),
+		corretorId: z.string().nullable(),
+		atrasado: z.boolean(),
+	}),
+	registrar_contato_do_follow_up: z.object({
+		desfecho: z.string(),
+		proximoContatoEm: z.string().nullable(),
+		contatos: z.number(),
+	}),
 	// estoque — nenhuma tem cliente
 	criar_empreendimento: z.object({ nome: z.string() }),
 	editar_empreendimento: z.object({ nome: z.string() }),
@@ -313,7 +357,8 @@ export const DADOS_POR_ACAO = {
 	}),
 	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
 	// do pedido, e o complemento da recusa também
-	registrar_pedido_titular: z.object({ tipo: z.string(), canal: z.string() }),
+	/** `leadId`: o titular é o lead da página de captura, sem cliente (task 75); o evento fica sem `cliente_id`. */
+	registrar_pedido_titular: z.object({ tipo: z.string(), canal: z.string(), leadId: z.string().optional() }),
 	confirmar_identidade_do_titular: z.object({ meio: z.string() }),
 	iniciar_analise_do_pedido: z.object({}),
 	pausar_pedido_titular: z.object({}),

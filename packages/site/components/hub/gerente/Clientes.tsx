@@ -1,5 +1,11 @@
-import { Users } from 'lucide-react'
+import { BadgeDollarSign, Users } from 'lucide-react'
 import Link from 'next/link'
+import {
+	CREDITOS_NA_CARTEIRA,
+	type CreditoNaCarteira,
+	seloNaCarteira,
+	vazioDoCredito,
+} from '@/lib/hub/creditoNaCarteira'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
@@ -36,6 +42,11 @@ export interface ClienteNaCarteira {
 	/** "há 2 h" */
 	atualizado: string
 	etapa: EtapaCliente
+	/**
+	 * Task 72: a etiqueta do crédito (`CreditoNaCarteira`), que troca o selo "Financiamento" por
+	 * "Aguardando análise" ou "Crédito não aprovado". Ausente, o selo da etapa, como no pen.
+	 */
+	credito?: string | null
 }
 
 export interface ClientesProps {
@@ -59,11 +70,18 @@ export interface ClientesProps {
 	aoTrocarAba?: (aba: AbaClientes) => void
 	aoFiltrarCorretor?: (id: string | null) => void
 	aoBuscar?: (texto: string) => void
+	/**
+	 * Task 72: o filtro do crédito — a fila de quem espera a análise de crédito do Gerente. Fora do pen, só
+	 * com a API que o aplica: sem ele, o cabeçalho é o do pen.
+	 */
+	filtroDeCredito?: {
+		escolhido: CreditoNaCarteira | null
+		aoFiltrar?: (credito: CreditoNaCarteira | null) => void
+	}
 }
 
 /** A03 · Admin — clientes (pfG6f). */
 export function Clientes(props: ClientesProps) {
-	const corretores = comTodos('Todos os corretores', props.corretores ?? [])
 	return (
 		<TelaHub
 			navbar={{
@@ -76,18 +94,20 @@ export function Clientes(props: ClientesProps) {
 				titulo="Clientes"
 				subtitulo={`${props.contagem.TODOS} clientes · ${props.escopo ?? 'carteira de todos os corretores'}`}
 			>
-				<Seletor
-					icone={Users}
-					nome="Filtrar por corretor"
-					rotulo={rotuloDoFiltro(
-						corretores,
-						props.corretorId ?? null,
-						'Todos os corretores',
-						'Corretor sem cliente',
-					)}
-					opcoes={corretores}
-					aoEscolher={id => props.aoFiltrarCorretor?.(id || null)}
-				/>
+				{props.filtroDeCredito ? (
+					<div className="dwhub-filtros" data-slot="filtro-do-credito">
+						<Seletor
+							icone={BadgeDollarSign}
+							nome="Filtrar pelo crédito"
+							rotulo={rotuloDoFiltro(CREDITOS, props.filtroDeCredito.escolhido, 'Todo crédito')}
+							opcoes={CREDITOS}
+							aoEscolher={id => props.filtroDeCredito?.aoFiltrar?.((id || null) as CreditoNaCarteira | null)}
+						/>
+						<SeletorDeCorretor {...props} />
+					</div>
+				) : (
+					<SeletorDeCorretor {...props} />
+				)}
 			</Cabecalho>
 			<Abas
 				ativa={props.abaAtiva}
@@ -107,13 +127,15 @@ export function Clientes(props: ClientesProps) {
 					vazio={
 						props.busca?.trim()
 							? 'Nenhum cliente com esse nome ou CPF.'
-							: props.corretorId
-								? props.abaAtiva === 'TODOS'
-									? 'Nenhum cliente na carteira deste corretor.'
-									: 'Nenhum cliente deste corretor nesta etapa.'
-								: props.abaAtiva === 'TODOS'
-									? 'Nenhum cliente na carteira ainda.'
-									: 'Nenhum cliente nesta etapa.'
+							: props.filtroDeCredito?.escolhido
+								? vazioDoCredito(props.filtroDeCredito.escolhido)
+								: props.corretorId
+									? props.abaAtiva === 'TODOS'
+										? 'Nenhum cliente na carteira deste corretor.'
+										: 'Nenhum cliente deste corretor nesta etapa.'
+									: props.abaAtiva === 'TODOS'
+										? 'Nenhum cliente na carteira ainda.'
+										: 'Nenhum cliente nesta etapa.'
 					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
@@ -141,13 +163,41 @@ export function Clientes(props: ClientesProps) {
 							cliente.corretor,
 							cliente.correspondente ?? '—',
 							cliente.atualizado,
-							<Selo key="etapa" tom={ETAPA_CLIENTE[cliente.etapa].tom}>
-								{ETAPA_CLIENTE[cliente.etapa].rotulo}
-							</Selo>,
+							<SeloDaEtapa key="etapa" cliente={cliente} />,
 						],
 					}))}
 				/>
 			</Painel>
 		</TelaHub>
 	)
+}
+
+/** As opções do filtro do crédito, com a de "todo" no topo. */
+const CREDITOS = comTodos(
+	'Todo crédito',
+	CREDITOS_NA_CARTEIRA.map(c => ({ id: c.id, rotulo: c.rotulo })),
+)
+
+function SeletorDeCorretor(props: ClientesProps) {
+	const corretores = comTodos('Todos os corretores', props.corretores ?? [])
+	return (
+		<Seletor
+			icone={Users}
+			nome="Filtrar por corretor"
+			rotulo={rotuloDoFiltro(
+				corretores,
+				props.corretorId ?? null,
+				'Todos os corretores',
+				'Corretor sem cliente',
+			)}
+			opcoes={corretores}
+			aoEscolher={id => props.aoFiltrarCorretor?.(id || null)}
+		/>
+	)
+}
+
+/** O selo da etapa, ou o do crédito (task 72) quando a linha tem um. */
+function SeloDaEtapa({ cliente }: { cliente: ClienteNaCarteira }) {
+	const selo = seloNaCarteira(ETAPA_CLIENTE[cliente.etapa], cliente.credito)
+	return <Selo tom={selo.tom}>{selo.rotulo}</Selo>
 }

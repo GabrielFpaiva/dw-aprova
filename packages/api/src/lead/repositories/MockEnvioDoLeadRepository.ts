@@ -1,4 +1,4 @@
-import type { EnvioDoLead } from '@lead/entities'
+import { EnvioDoLead } from '@lead/entities'
 import { injectable } from 'tsyringe-neo'
 import { EnvioDoLeadRepository } from './EnvioDoLeadRepository'
 
@@ -16,6 +16,28 @@ export class MockEnvioDoLeadRepository extends EnvioDoLeadRepository {
 
 	async findById(id: string): Promise<EnvioDoLead | null> {
 		return this.registros.get(id) ?? null
+	}
+
+	async passarAoLead(deLeadId: string, paraLeadId: string): Promise<number> {
+		let passaram = 0
+		for (const [id, envio] of this.registros) {
+			if (envio.leadId.value !== deLeadId) continue
+			this.registros.set(
+				id,
+				EnvioDoLead.restore({
+					id,
+					leadId: paraLeadId,
+					corretorId: envio.corretorId.value,
+					enviadoPor: envio.enviadoPor.value,
+					enviadaEm: envio.enviadaEm,
+					expiraEm: envio.expiraEm,
+					aceitaEm: envio.aceitaEm,
+					recusadaEm: envio.recusadaEm,
+				}),
+			)
+			passaram += 1
+		}
+		return passaram
 	}
 
 	/** O último pela ordem de inserção, que é a ordem dos envios. */

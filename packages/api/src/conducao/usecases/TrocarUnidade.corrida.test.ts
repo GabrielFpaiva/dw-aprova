@@ -6,6 +6,7 @@ import { EstadoUnidade } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
@@ -50,6 +51,7 @@ describe('TrocarUnidade · corrida no Postgres', () => {
 				INTERESSE_REGISTRY,
 				ESTOQUE_REGISTRY,
 				FINANCIAMENTO_REGISTRY,
+				FOLLOWUP_REGISTRY,
 			],
 			tables: TABELAS,
 		})

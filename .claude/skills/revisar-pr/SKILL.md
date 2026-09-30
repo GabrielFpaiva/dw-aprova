@@ -99,6 +99,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
   `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
   e `EditarPermissoes`.*
+- **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
+  cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
+  depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,
+  trava o cliente `FOR UPDATE` e então espera o índice único da negociação viva e a unidade. O
+  cancelamento pela parcela segurava essas duas e só no fim, pelo FK do `INSERT` do follow-up, pedia
+  KEY SHARE no cliente: deadlock. Ao inventariar travas de uma linha, procure por `travar(`,
+  `.for(` e `ForUpdate` também nos helpers compostos, não só nos usecases; e quem vai gravar FK para
+  uma linha que outros travam primeiro toma a trava dela (`FOR KEY SHARE`) no começo. Prove com
+  corrida: um lado num portão depois das próprias travas, o outro numa transação de fora que trava
+  a mãe e esbarra no que o primeiro segura. *#191, `CancelarNegociacao` × `exigirCreditoLiberado`.*
 - **Escrita que a lista não mostra mais.** Toda lista tem uma régua (a fila do Gerente: não encerrado,
   sem negociação viva); a escrita que vem de uma linha dela (delegar a triagem) confere a mesma régua
   com a linha travada, ou a tela velha grava num registro que já saiu da lista — e o que ela grava
@@ -128,6 +138,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outro já travou (o interesse), é deadlock. Quem reescreve o pai sem mudar a chave trava com
   `FOR NO KEY UPDATE`, que ainda serializa com o `FOR UPDATE` dos outros caminhos. *#189, `AceitarLead` ×
   `AgendarVisita`.*
+- **`UPDATE` em lote nos filhos de outro agregado, com o pai já travado.** Mover as linhas que apontam para
+  um registro (os pedidos do titular do lead, os envios) é travar cada uma delas: se outro caminho trava o
+  filho e depois o pai (a correção do contato trava o pedido e depois o lead), quem trava o pai e depois faz o
+  `UPDATE ... where lead_id` fecha o círculo. Trave os filhos antes do pai (`select ... for update`), na ordem
+  do outro caminho, e prove com a transação de fora segurando o filho. *Task 75, `VincularLeadAoCliente` ×
+  `CorrigirDados` (`travarDoLead`).*
 - **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*
@@ -146,6 +162,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   passa a sair de outro usecase, pela trava que eles compartilham), confira o `erros` de **toda**
   rota que chega a ele: o código fora do mapa vira 500 `ERRO_INESPERADO`. `/negociacoes/direta`
   mapeava `CREDITO_NAO_LIBERADO`, e `/negociacoes`, que usa a mesma trava, não. *#151.*
+- **A régua compartilhada que um leitor não usa.** Quando a ordem de "qual registro conta" vira constante
+  (`ORDEM_DO_PROCESSO_QUE_CONTA`, com o desempate pelo id), procure **todo** leitor da mesma regra, não só
+  os dois do achado: o `order by ... limit 1` escrito à mão no terceiro volta a escolher como o Postgres
+  quiser no empate, e o painel discorda da situação na mesma tela. `grep` pela ordem antiga nos
+  leitores da mesma regra (o "mais recente" de outra pergunta não precisa dela). *Segundo
+  review da #192, `financiamentoEPendencia` da B08.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
@@ -297,6 +319,23 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
   (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
   diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+  **A lista filtrada não é a fila.** "Sumiu da lista relida" só quer dizer "saiu da fila" quando a lista
+  é a fila inteira. Com filtro (aba, corretor, busca, triagem), o registro sai da lista sem sair da fila,
+  e o diálogo fechava com "saiu da fila ou já foi enviado", as duas coisas falsas. Guarde a linha ao
+  abrir; ela segura o diálogo quando o registro só saiu do recorte, e quem decide é a recusa da API.
+  Feche pela leitura só quando o registro está nela e já não pode, ou quando ela é a fila inteira. *#192,
+  "Enviar lead" da A02 com `?triagem=NAO_TRIADO` (`linhaDoEnvioAberto`).* E "fila inteira" é sem filtro
+  **e** sem o corte de linhas da API: a lista de 50 numa fila de 73 também não é a fila (`linhas ===
+  contagem`). *Segundo review da #192, `aListaEAFila`.*
+- **Diálogo aberto sobre uma linha guardada precisa que a ação leve o estado esperado.** A linha guardada
+  envelhece: o registro que saiu do recorte pode ter mudado justamente no que o diálogo mostra (o
+  responsável), e a ação parte de uma premissa falsa — a API aceita (redistribui calada) ou recusa com
+  um código que o diálogo não trata (`JA_E_O_RESPONSAVEL` com o diálogo aberto e contradito). A ação
+  leva o que a tela mostrou (`responsavelEsperadoId`, opcional para o site de antes, com "ausente" ≠
+  `null`), a API confere depois das travas e recusa com um código de linha velha (`RESPONSAVEL_MUDOU`),
+  e o diálogo fecha e relê. A linha guardada também se renova a cada leitura em que o registro aparece
+  (`envioComLinhaAtual`): é a última vista, não a da abertura. *Segundo review da #192, "Enviar lead"
+  da A02 com `?atribuicao=SEM_CORRETOR`.*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
@@ -438,7 +477,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Task 20, A12 e C01.*
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
-  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.* E o eco do que
+  a API aplicou (`recorte`) vale pelo valor, não pela presença: mostre o filtro da URL como escolhido
+  só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.*
 - **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
   situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
   que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
@@ -517,6 +558,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   `role="status"` nela (o anúncio de uma busca) faz o `getByRole('status')` de cada tela achar dois
   e o aviso da tela ("Documento anexado.") ficar ambíguo. O anúncio da navbar é `aria-live`, sem
   o papel. *Task 22, `BuscaGlobal`.*
+  O mesmo vale para dois `AvisoFlutuante` na mesma tela: cada um monta a região `role="status"`
+  mesmo vazio. O merge da #191 juntou ao do registro do financeiro (#190) o do cancelamento na A06,
+  e o `getByRole('status')` do aviso do follow-up achou dois. Um aviso por vez é um
+  `AvisoFlutuante` só, com o texto de quem avisou. *#191, `gerente/NegociacaoConectada`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
 - **Navbar do esqueleto diferente da tela pronta.** A tela conectada monta uma navbar própria para
@@ -614,6 +659,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **Lista mudada que um e2e fixa.** O CI não roda o e2e: o Financeiro entrou no menu do avatar do
+  Gerente com o unitário atualizado, e o `sair.spec.ts`, que fixa os itens na ordem, ficou vermelho
+  na integração. Quem muda um menu, uma navbar ou um texto procura o texto antigo em `e2e/` e roda
+  os specs que o citam. *#190, `menuDoPerfil`.*
 - **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
   migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
   gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca

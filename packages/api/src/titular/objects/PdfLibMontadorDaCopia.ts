@@ -1,4 +1,10 @@
-import { etapaDoProcesso, juntar, rotuloDocumento, tituloDoRetorno } from '@shared/notificacao/textos'
+import {
+	etapaDoProcesso,
+	juntar,
+	motivoDoFollowUp,
+	rotuloDocumento,
+	tituloDoRetorno,
+} from '@shared/notificacao/textos'
 import { BaseError } from '@shared/types/BaseError'
 import { MAXIMO_DA_COPIA_BYTES } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
@@ -43,6 +49,13 @@ function porExtenso(valor: string): string {
 	return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/** Por onde a pessoa chegou ao cadastro (`cliente.origem`); `CAPTURA` é o lead da página de contato (task 75). */
+const COMO_CHEGOU: Record<string, string> = {
+	APP: 'Pelo app',
+	HUB: 'Cadastrado pela equipe no Hub',
+	CAPTURA: 'Pela página de contato do site (nome e WhatsApp, sem CPF)',
+}
+
 /** De onde o lead veio (`OrigemDoLead`), como o "Novo lead" do Hub mostra. */
 const ORIGEM_DO_LEAD: Record<string, string> = {
 	INDICACAO: 'Indicação',
@@ -61,6 +74,18 @@ const TRIAGEM_DO_LEAD: Record<string, string> = {
 	NOME_LIMPAVEL: 'Nome limpável',
 	CARTA_COM_OUTRO_CORRESPONDENTE: 'Carta com outro correspondente',
 	OUTRO: 'Outro',
+}
+
+/** Como o follow-up mensal acabou (`EncerramentoDoFollowUp`, task 71). */
+const ENCERRAMENTO_DO_FOLLOW_UP: Record<string, string> = {
+	SEM_INTERESSE: 'sem interesse',
+	RETOMOU: 'voltou a negociar',
+}
+
+/** `aaaa-mm-dd` (dia civil, sem hora) como `dd/mm/aaaa`. */
+function diaCivil(dia: string): string {
+	const [ano, mes, d] = dia.split('-')
+	return ano && mes && d ? `${d}/${mes}/${ano}` : dia
 }
 
 /** O estado civil declarado (`EstadoCivil`), com os rótulos da A14. */
@@ -126,7 +151,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('E-mail', c.email),
 					par('Telefone', c.telefone),
 					par('Endereço', c.endereco),
-					par('Como chegou', porExtenso(c.origem)),
+					par('Como chegou', COMO_CHEGOU[c.origem] ?? porExtenso(c.origem)),
 					par('Renda declarada', c.renda && porExtenso(c.renda)),
 					par(
 						'Renda mensal declarada',
@@ -162,6 +187,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Link de chegada', l.link),
 					par('Triagem', l.triagem && (TRIAGEM_DO_LEAD[l.triagem] ?? porExtenso(l.triagem))),
 					par('Sobre a triagem', l.triagemDescricao),
+					par('Nome deixado na página de contato', l.nome),
+					par('WhatsApp deixado na página de contato', l.telefone),
 				]),
 			),
 		},
@@ -247,6 +274,29 @@ function secoes(d: DadosDoTitular): Secao[] {
 								`resolvida em ${quando(r.resolvidoEm)} por ${r.resolvidoPor ?? 'alguém da equipe'}`,
 						),
 					),
+				]),
+			),
+		},
+		{
+			titulo: 'Follow-up mensal',
+			itens: d.followUps.map(f =>
+				limpo([
+					`Por ${motivoDoFollowUp(f.motivo)}`,
+					par('Desde', quando(f.desde)),
+					par('Contatos registrados', f.contatos),
+					// o ativo retomado acabou: o titular voltou a negociar (review da #191)
+					f.estado === 'ATIVO' && f.retomado
+						? par('Encerrado', ENCERRAMENTO_DO_FOLLOW_UP.RETOMOU ?? null)
+						: f.estado === 'ATIVO'
+							? par('Próximo contato', diaCivil(f.proximoContatoEm))
+							: par(
+									'Encerrado em',
+									juntar(
+										quando(f.encerradoEm),
+										f.encerramento &&
+											(ENCERRAMENTO_DO_FOLLOW_UP[f.encerramento] ?? porExtenso(f.encerramento)),
+									),
+								),
 				]),
 			),
 		},

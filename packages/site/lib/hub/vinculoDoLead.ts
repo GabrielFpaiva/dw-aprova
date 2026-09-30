@@ -1,0 +1,75 @@
+import { ErroDaApi } from './api'
+import { erroDoCpf, somenteDigitos } from './cadastroDeCliente'
+import { type EnvioNaLinha, podeEnviarAgora } from './envioDoLead'
+import { mensagemDaAcao } from './falhas'
+
+/**
+ * O "Vincular ao cliente" da A02 (task 75): o Gerente liga o lead da página de captura, que chegou sem CPF,
+ * ao cliente do CPF — ou ao cliente com o mesmo WhatsApp que a leitura sugere.
+ */
+
+/** O caminho da escrita (`VincularLeadAoCliente`, na API). */
+export const caminhoDoVinculo = (leadId: string) => `/leads/${leadId}/vinculo`
+
+/**
+ * A ação na linha: só no lead da captura com o `podeVincular` da API (sem ele, a API de antes, que não tem
+ * a rota) e sem envio aguardando — pela API, ou porque o prazo já passou no relógio da tela, como o "Enviar".
+ */
+export function podeVincularAgora(
+	linha: { clienteId: string | null; podeVincular?: boolean; envio?: EnvioNaLinha | null },
+	agora: Date,
+): boolean {
+	if (linha.clienteId !== null || linha.podeVincular === undefined) return false
+	return podeEnviarAgora({ podeEnviar: linha.podeVincular, envio: linha.envio ?? null }, agora)
+}
+
+/** O corpo: o cliente da sugestão, ou o CPF digitado (só os dígitos, como a API grava). */
+export function corpoDoVinculo(escolha: { clienteId: string } | { cpf: string }) {
+	return 'clienteId' in escolha ? { clienteId: escolha.clienteId } : { cpf: somenteDigitos(escolha.cpf) }
+}
+
+/** O CPF com a mesma régua do cadastro (e da API): 11 dígitos que conferem. */
+export const erroDoCpfDoVinculo = (cpf: string) => erroDoCpf(cpf)?.mensagem
+
+/**
+ * As recusas de linha velha: o lead mudou desde a leitura (já vinculado, saiu da fila, ganhou envio, mudou de
+ * responsável). A tela relê, fecha o diálogo e diz sobre a lista.
+ */
+const LINHA_VELHA: ReadonlySet<string> = new Set([
+	'LEAD_JA_VINCULADO',
+	'LEAD_FORA_DA_FILA',
+	'LEAD_NAO_ENCONTRADO',
+	'ENVIO_EM_ANDAMENTO',
+	'RESPONSAVEL_MUDOU',
+])
+
+export const vinculoComLinhaVelha = (erro: unknown): boolean =>
+	erro instanceof ErroDaApi && !!erro.codigo && LINHA_VELHA.has(erro.codigo)
+
+const DO_VINCULO: Record<string, string> = {
+	LEAD_JA_VINCULADO: 'Este lead já foi vinculado a um cliente.',
+	LEAD_FORA_DA_FILA: 'Este lead saiu da fila: foi encerrado.',
+	LEAD_NAO_ENCONTRADO: 'Este lead não está mais na fila.',
+	ENVIO_EM_ANDAMENTO:
+		'Este lead (ou o do cliente) foi enviado a um corretor, que ainda tem tempo para aceitar. Vincule depois da resposta.',
+	RESPONSAVEL_MUDOU: 'O corretor responsável por este lead mudou. Confira a fila e vincule de novo.',
+	CLIENTE_DE_OUTRO_CORRETOR:
+		'Este cliente já é atendido por outro corretor. Envie o lead ao corretor do cliente antes de vincular.',
+	CLIENTE_NAO_ENCONTRADO: 'Este cliente não está mais no cadastro. Informe o CPF.',
+	ENTRADA_INVALIDA: 'Confira o CPF.',
+}
+
+export const mensagemDoVinculo = (erro: unknown) =>
+	mensagemDaAcao(erro, e =>
+		e instanceof ErroDaApi && e.codigo
+			? (DO_VINCULO[e.codigo] ?? 'Não foi possível vincular agora. Tente de novo.')
+			: 'Não foi possível vincular agora. Tente de novo.',
+	)
+
+/** O aviso verde, pelo que a API fez. */
+export function avisoDoVinculo(resultado: { clienteNovo: boolean; fundido: boolean }): string {
+	if (resultado.clienteNovo)
+		return 'Lead vinculado. O cliente foi cadastrado com o nome e o WhatsApp da captura.'
+	if (resultado.fundido) return 'Lead vinculado. Ele foi unido ao lead que o cliente já tinha.'
+	return 'Lead vinculado ao cliente.'
+}

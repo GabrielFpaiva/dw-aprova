@@ -31,6 +31,14 @@ const TRANSICOES: Record<EstadoLead, EstadoLead[]> = {
 	[EstadoLead.SEM_POSSIBILIDADE]: [EstadoLead.CONTATO_PENDENTE],
 }
 
+/** A ordem do atendimento, para a fusão (task 75) saber qual dos dois leads andou mais. */
+const ORDEM_DO_ATENDIMENTO = [
+	EstadoLead.NOVO,
+	EstadoLead.CONTATO_PENDENTE,
+	EstadoLead.CONTATO_REALIZADO,
+	EstadoLead.EM_AVALIACAO,
+] as const
+
 export interface LeadProps extends DadosDaOrigemComercial {
 	id: string
 	/** Nulo no lead da captura, que nasce antes do CPF (task 60). */
@@ -78,7 +86,7 @@ interface Delegacao {
 export class Lead extends AggregateRoot {
 	private constructor(
 		id: Id,
-		readonly clienteId: Id | null,
+		private cliente: Id | null,
 		private estadoAtual: EstadoLead,
 		private motivo: string | null,
 		private autor: Id | null,
@@ -89,8 +97,8 @@ export class Lead extends AggregateRoot {
 		 */
 		readonly origemComercial: OrigemComercial,
 		readonly observacao: string | null,
-		readonly nome: string | null,
-		readonly telefone: string | null,
+		private nomeDaCaptura: string | null,
+		private telefoneDaCaptura: string | null,
 		private responsavel: Id | null = null,
 		private triagemGravada: TriagemGravada | null = null,
 		private delegacao: Delegacao | null = null,
@@ -171,6 +179,21 @@ export class Lead extends AggregateRoot {
 		)
 	}
 
+	/** Nulo no lead da captura até o vínculo com o cliente (task 75). */
+	get clienteId(): Id | null {
+		return this.cliente
+	}
+
+	/** O nome que a pessoa deixou na página de captura (task 60); nulo nos outros leads. */
+	get nome(): string | null {
+		return this.nomeDaCaptura
+	}
+
+	/** O WhatsApp que a pessoa deixou na página de captura (task 60). */
+	get telefone(): string | null {
+		return this.telefoneDaCaptura
+	}
+
 	get origem(): OrigemDoLead | null {
 		return this.origemComercial.origem
 	}
@@ -205,12 +228,98 @@ export class Lead extends AggregateRoot {
 	 * responsável acabariam discordando (o CHECK `lead_responsavel_so_na_captura` diz o mesmo).
 	 */
 	receberResponsavel(corretorId: string): void {
-		if (this.clienteId) throw new BaseError<DomainErrors>('RESPONSAVEL_E_DO_CLIENTE')
+		if (this.cliente) throw new BaseError<DomainErrors>('RESPONSAVEL_E_DO_CLIENTE')
 		this.responsavel = new Id(corretorId)
 	}
 
 	get estado(): EstadoLead {
 		return this.estadoAtual
+	}
+
+	/**
+	 * O lead da captura ganha o cliente do CPF que o Gerente informou (task 75), quando o cliente ainda não
+	 * tem lead. O responsável próprio sai: com cliente, o responsável mora no `cliente.corretor_id` (decisão 4 e
+	 * CHECK `lead_responsavel_so_na_captura`), e quem vincula o leva para lá antes. Origem e contato ficam.
+	 */
+	vincularAoCliente(clienteId: string): void {
+		if (this.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
+		this.cliente = new Id(clienteId)
+		this.responsavel = null
+	}
+
+	/**
+	 * A correção a pedido do titular (LGPD, task 75) do contato que a pessoa deixou na captura. Só no lead sem
+	 * cliente: o de quem tem cliente se corrige no cadastro dele. Devolve o que mudou de fato, como
+	 * `Cliente.corrigirDados`: um campo reenviado igual não é correção.
+	 */
+	corrigirContato(dados: { nome?: string; telefone?: string }): ('nome' | 'telefone')[] {
+		if (this.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
+		const mudaram: ('nome' | 'telefone')[] = []
+		const nome = textoOuNulo(dados.nome)
+		const telefone = textoOuNulo(dados.telefone)
+		if (nome && nome !== this.nomeDaCaptura) {
+			this.nomeDaCaptura = nome
+			mudaram.push('nome')
+		}
+		if (telefone && telefone !== this.telefoneDaCaptura) {
+			this.telefoneDaCaptura = telefone
+			mudaram.push('telefone')
+		}
+		return mudaram
+	}
+
+	/**
+	 * Funde o lead da captura no lead do cliente que já tinha um (task 75): o CPF que o Gerente informou já é
+	 * de um cliente com lead, e `lead.cliente_id` é único (um lead por pessoa). Fica o lead do cliente (o id, o
+	 * cliente, a observação); do da captura vêm:
+	 *
+	 * - **a origem inteira do mais antigo** (`capturaMaisAntiga`): "gravada uma vez" (decisão 4) é a do primeiro
+	 *   contato, e misturar campos dos dois (a campanha de um, o corretor de origem do outro) contaria uma
+	 *   chegada que não houve;
+	 * - o **contato** da captura, se o lead do cliente não tem (é o que a pessoa deixou, e a cópia do titular o
+	 *   mostra);
+	 * - o **estado** mais adiantado do atendimento (`NOVO` → `CONTATO_PENDENTE` → `CONTATO_REALIZADO` →
+	 *   `EM_AVALIACAO`): o corretor que falou com a pessoa pela captura não volta ao começo. O recuperado e o
+	 *   sem possibilidade do lead do cliente ficam (têm rastro e decisão próprios); `estadoDaCaptura` diz ao
+	 *   repositório de quem é a espera (`updated_at`);
+	 * - a **triagem** mais recente e, sem delegação viva no lead do cliente, a da captura.
+	 *
+	 * O responsável da captura não entra: com cliente, ele mora no cliente, e quem funde o leva para lá antes.
+	 */
+	static fundir(
+		doCliente: Lead,
+		daCaptura: Lead,
+		{ capturaMaisAntiga }: { capturaMaisAntiga: boolean },
+	): { lead: Lead; estadoDaCaptura: boolean } {
+		if (!doCliente.cliente || daCaptura.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
+
+		const atendimento = ORDEM_DO_ATENDIMENTO as readonly EstadoLead[]
+		const estadoDaCaptura =
+			atendimento.includes(doCliente.estadoAtual) &&
+			atendimento.indexOf(daCaptura.estadoAtual) > atendimento.indexOf(doCliente.estadoAtual)
+		const doEstado = estadoDaCaptura ? daCaptura : doCliente
+		const daOrigem = capturaMaisAntiga ? daCaptura : doCliente
+		const triagens = [doCliente.triagemGravada, daCaptura.triagemGravada].filter(
+			(t): t is TriagemGravada => t !== null,
+		)
+		const triagem = triagens.sort((a, b) => b.em.getTime() - a.em.getTime())[0] ?? null
+
+		const lead = new Lead(
+			doCliente.id,
+			doCliente.cliente,
+			doEstado.estadoAtual,
+			doEstado.motivo,
+			doEstado.autor,
+			doEstado.quando,
+			daOrigem.origemComercial,
+			doCliente.observacao ?? daCaptura.observacao,
+			doCliente.nomeDaCaptura ?? daCaptura.nomeDaCaptura,
+			doCliente.telefoneDaCaptura ?? daCaptura.telefoneDaCaptura,
+			null,
+			triagem,
+			doCliente.delegacao ?? daCaptura.delegacao,
+		)
+		return { lead, estadoDaCaptura }
 	}
 
 	get motivoLiberacao(): string | null {

@@ -4,13 +4,15 @@ import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
-import { LEAD_NA_FILA_DO_GERENTE, situacaoDoEnvio } from './envioDoLead'
+import { envioAguardando, LEAD_NA_FILA_DO_GERENTE, situacaoDoEnvio } from './envioDoLead'
 import {
 	type DesempenhoDoCorretorLido,
 	type DesempenhoDosCorretoresLido,
 	ESTADOS_DA_FILA,
 	type EstadoNaFila,
 	type FilaDePedidosLida,
+	type FiltroDeAtribuicao,
+	type FiltroDeTriagem,
 	type FiltroDosLeadsDoGerente,
 	type LeadsDoGerenteLidos,
 	type TriagemDelegadaLida,
@@ -42,6 +44,30 @@ function filtroDaBusca(busca: string | undefined): SQL {
 }
 
 /**
+ * O recorte pela triagem (task 72): o resultado gravado, "não triado" (sem triagem, delegado ou não) ou
+ * "delegada" (a delegação viva, triado ou não — a segunda opinião da task 62). Colunas do próprio lead.
+ */
+function filtroDaTriagem(triagem: FiltroDeTriagem | undefined): SQL {
+	if (!triagem) return sql``
+	if (triagem === 'NAO_TRIADO') return sql`and l.triagem is null`
+	if (triagem === 'DELEGADA') return sql`and l.triagem_delegada_a is not null`
+	return sql`and l.triagem = ${triagem}`
+}
+
+/**
+ * O recorte pela atribuição (task 72): "aguardando aceite" é o lead com envio no prazo — o `EnviarLead` só
+ * deixa um vivo por lead, e o índice `(lead_id, ordem)` do envio serve o `exists`; "sem corretor" é quem
+ * espera o Gerente enviar: sem responsável e sem envio no prazo (o recusado e o expirado voltaram a ele).
+ * O prazo é contado pelo `agora` da leitura, o mesmo relógio da coluna do envio na linha.
+ */
+function filtroDaAtribuicao(atribuicao: FiltroDeAtribuicao | undefined, responsavel: SQL, agora: Date): SQL {
+	if (!atribuicao) return sql``
+	const aguardando = sql`exists (select 1 from envio_de_lead e where e.lead_id = l.id and ${envioAguardando(agora)})`
+	if (atribuicao === 'AGUARDANDO_ACEITE') return sql`and ${aguardando}`
+	return sql`and ${responsavel} is null and not ${aguardando}`
+}
+
+/**
  * A régua da fila do Gerente (A02): a de `envioDoLead` (task 63), que a lista de triagens do
  * correspondente (task 62) e os envios da B02 também usam. Uma só, para as três nunca divergirem.
  */
@@ -55,8 +81,10 @@ const NA_FILA_DO_GERENTE = LEAD_NA_FILA_DO_GERENTE
  * sem CPF e sem corretor. O cliente sem corretor (o do app sem link, o que o Gerente cadastrou) também
  * vem sem corretor: é o que espera a atribuição (task 63).
  *
- * O corretor escolhido recorta tudo (lista, contagem, indicadores); a aba e a busca, só a lista, para as
- * abas continuarem dizendo quanto há em cada estado. "Vencendo o prazo" é o `CONTATO_PENDENTE` parado
+ * O corretor escolhido recorta tudo (lista, contagem, indicadores), e a triagem e a atribuição também
+ * (task 72): são recortes da fila, e o número da aba conta o que a lista da aba mostra. A aba e a busca
+ * recortam só a lista, para as abas continuarem dizendo quanto há em cada estado. Os recuperados medem
+ * trabalho feito, fora da fila, e seguem só o corretor. "Vencendo o prazo" é o `CONTATO_PENDENTE` parado
  * há mais que o prazo da G05, lido agora: a mudança do Gerente na regra vale na próxima leitura.
  */
 export async function leadsDoGerente(
@@ -71,7 +99,9 @@ export async function leadsDoGerente(
 	/** O responsável: o do cliente, ou o do lead da captura que aceitaram (task 63). */
 	const responsavel = sql`coalesce(c.corretor_id, l.responsavel_id)`
 	const doCorretor = filtro.corretorId ? sql`and ${responsavel} = ${filtro.corretorId}` : sql``
-	const naFila = sql`${NA_FILA_DO_GERENTE} ${doCorretor}`
+	// task 72: triagem e atribuição recortam a fila como o corretor — lista, abas e indicadores da fila
+	const naFila = sql`${NA_FILA_DO_GERENTE} ${doCorretor} ${filtroDaTriagem(filtro.triagem)}
+		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
 
 	const { rows } = await db.execute<{
@@ -95,6 +125,8 @@ export async function leadsDoGerente(
 		triagem_descricao: string | null
 		delegada_a_id: string | null
 		delegada_a: string | null
+		sugestao_id: string | null
+		sugestao_nome: string | null
 	}>(sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
@@ -102,7 +134,8 @@ export async function leadsDoGerente(
 			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim,
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
-			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a
+			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
+			sugestao.id as sugestao_id, sugestao.nome as sugestao_nome
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
@@ -118,6 +151,13 @@ export async function leadsDoGerente(
 				order by e.ordem desc
 				limit 1
 			) envio on true
+			-- task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão para o vínculo
+			left join lateral (
+				select sc.id, sc.nome from cliente sc
+				where l.cliente_id is null and sc.telefone = l.telefone
+				order by sc.created_at, sc.id
+				limit 1
+			) sugestao on true
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
 			${filtroDaBusca(filtro.busca)}
@@ -222,6 +262,10 @@ export async function leadsDoGerente(
 						}
 					: null,
 			podeEnviar: l.envio_situacao !== 'AGUARDANDO',
+			podeVincular: l.cliente_id === null && l.envio_situacao !== 'AGUARDANDO',
+			mesmoWhatsApp: l.sugestao_id
+				? { clienteId: l.sugestao_id, nome: l.sugestao_nome ?? 'Cliente sem nome' }
+				: null,
 			telefone: l.telefone,
 			triagem: l.triagem,
 			triagemDescricao: l.triagem_descricao,

@@ -52,6 +52,15 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 		return row ? toEntity(row) : null
 	}
 
+	async passarAoLead(deLeadId: string, paraLeadId: string, tx?: Transaction): Promise<number> {
+		const linhas = await (tx ?? db)
+			.update(envioDeLead)
+			.set({ leadId: paraLeadId })
+			.where(eq(envioDeLead.leadId, deLeadId))
+			.returning({ id: envioDeLead.id })
+		return linhas.length
+	}
+
 	/**
 	 * O último é o que nasceu por último (`ordem`, identidade do banco): no mesmo milissegundo o uuid de
 	 * desempate era aleatório, e o recusado mais velho podia passar por último (review do Codex na #189).

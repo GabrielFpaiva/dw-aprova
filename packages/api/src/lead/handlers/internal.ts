@@ -11,6 +11,7 @@ import {
 	RegistrarContato,
 	RetomarTriagem,
 	TriarLead,
+	VincularLeadAoCliente,
 } from '@lead/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
@@ -69,6 +70,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			LEAD_FORA_DA_FILA: 409,
 			JA_E_O_RESPONSAVEL: 409,
 			ENVIO_EM_ANDAMENTO: 409,
+			RESPONSAVEL_MUDOU: 409,
 		},
 	})
 	const RESPOSTA_AO_ENVIO = { ENVIO_NAO_ENCONTRADO: 404, ENVIO_EXPIRADO: 409, ENVIO_JA_RESPONDIDO: 409 }
@@ -87,6 +89,22 @@ export const rotasInternas: RouteRegistrar = rota => {
 	})
 	rota.put('/leads/:id/triagem/delegacao', DelegarTriagem, {
 		erros: { ...NAO_ENCONTRADO, CORRESPONDENTE_INVALIDO: 422, LEAD_FORA_DA_FILA: 409 },
+	})
+	/**
+	 * O vínculo do lead da captura ao cliente do CPF (task 75), pelo Gerente. As recusas por estado são 409 e a
+	 * A02 as trata como linha velha (relê): o lead já vinculado, fora da fila, com envio aguardando, o
+	 * responsável que mudou; `CLIENTE_DE_OUTRO_CORRETOR` fica no diálogo, com o que fazer.
+	 */
+	rota.post('/leads/:id/vinculo', VincularLeadAoCliente, {
+		erros: {
+			...NAO_ENCONTRADO,
+			CLIENTE_NAO_ENCONTRADO: 404,
+			LEAD_JA_VINCULADO: 409,
+			LEAD_FORA_DA_FILA: 409,
+			ENVIO_EM_ANDAMENTO: 409,
+			RESPONSAVEL_MUDOU: 409,
+			CLIENTE_DE_OUTRO_CORRETOR: 409,
+		},
 	})
 	rota.delete('/leads/:id/triagem/delegacao', RetomarTriagem, {
 		erros: { ...NAO_ENCONTRADO, TRIAGEM_NAO_DELEGADA: 409 },

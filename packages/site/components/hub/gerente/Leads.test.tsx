@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
-const { Padrao } = await import('./Leads.stories')
+const { Padrao, FiltradoPorTriagem } = await import('./Leads.stories')
 const { LeadsParaRecuperar } = await import('./Leads')
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
@@ -26,6 +26,22 @@ describe('hub · A02 leads do Gerente', () => {
 	it('a linha leva à A04 do cliente e mostra o corretor da carteira', () => {
 		expect(html).toContain('href="/dwhub/clientes/1"')
 		expect(html).toContain('Camila Rocha')
+	})
+
+	/**
+	 * Task 72: os filtros da triagem e da atribuição, fora do pen, só com `filtros` (a API que os aplica):
+	 * sem eles o cabeçalho é o da task 53, com o seletor de corretor sozinho.
+	 */
+	it('os filtros da triagem e da atribuição ficam junto do corretor, e sem eles o cabeçalho é o de antes', () => {
+		expect(html).not.toContain('data-slot="filtros-da-fila"')
+		expect(html).not.toContain('Filtrar por triagem')
+		const comFiltros = renderToStaticMarkup(
+			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
+		)
+		expect(comFiltros).toContain('data-slot="filtros-da-fila"')
+		expect(comFiltros).toContain('Não triado')
+		expect(comFiltros).toContain('Toda atribuição')
+		expect(comFiltros).toContain('Todos os corretores')
 	})
 
 	it('o menu do Gerente tem Leads, em destaque nesta tela', () => {
@@ -144,5 +160,53 @@ describe('hub · A02 · envio ao corretor', () => {
 		expect(escolhido).toContain('data-escolhida="true"')
 		const vazio = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [] }} />)
 		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
+	})
+})
+
+/** Task 75: o "Vincular" do lead da captura ao cliente do CPF. */
+describe('hub · A02 · vínculo do lead da captura ao cliente', () => {
+	const primeiro = props.leads[0]!
+
+	it('a ação aparece só na linha que a tem, ao lado do envio', () => {
+		const comVinculo = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[
+					{ ...primeiro, id: 'a', href: null, acaoDeEnvio: 'Enviar', acaoDeVinculo: true },
+					{ ...primeiro, id: 'b', acaoDeEnvio: 'Enviar', acaoDeVinculo: false },
+				]}
+			/>,
+		)
+		expect(comVinculo).toContain('AÇÕES')
+		expect(comVinculo.match(/>Vincular</g)).toHaveLength(1)
+		expect(comVinculo.match(/>Enviar</g)).toHaveLength(2)
+	})
+
+	it('o diálogo oferece o cliente com o mesmo WhatsApp e, na outra escolha, o CPF', () => {
+		const dialogo = {
+			subtitulo: 'Maria da Captura · WhatsApp (83) 9 9876-5432',
+			sugestao: { nome: 'Maria Cliente' },
+			escolha: 'sugestao' as const,
+			cpf: '',
+		}
+		const pelaSugestao = renderToStaticMarkup(<LeadsParaRecuperar {...props} vinculo={dialogo} />)
+		expect(pelaSugestao).toContain('role="dialog"')
+		expect(pelaSugestao).toContain('Maria Cliente, cliente com o mesmo WhatsApp')
+		expect(pelaSugestao).not.toContain('placeholder="000.000.000-00"')
+
+		const peloCpf = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				vinculo={{ ...dialogo, escolha: 'cpf', cpf: '529.982', erroDoCpf: 'CPF incompleto.' }}
+			/>,
+		)
+		expect(peloCpf).toContain('value="529.982"')
+		expect(peloCpf).toContain('CPF incompleto.')
+
+		const semSugestao = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} vinculo={{ ...dialogo, sugestao: null, escolha: 'cpf' }} />,
+		)
+		expect(semSugestao).not.toContain('mesmo WhatsApp')
+		expect(semSugestao).toContain('placeholder="000.000.000-00"')
 	})
 })
