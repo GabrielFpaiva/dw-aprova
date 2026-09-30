@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
 	ATRIBUICOES_DA_FILA,
 	aListaEAFila,
+	atribuicoesDaFila,
 	CREDITOS_DA_FILA,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
@@ -336,6 +337,16 @@ describe('hub · leads do Gerente', () => {
 			expect(
 				recorteNaTela({ ...nada, origem: 'INSTAGRAM' }, { triagem: null, atribuicao: null }),
 			).toMatchObject({ origem: null, credito: null, comOrigemECredito: false })
+		})
+
+		/**
+		 * Review da #197: com a API de antes da 76, o aceito, o expirado e o recusado iam à API, ela os descartava
+		 * calada e o seletor voltava para "Toda atribuição" sem filtrar. O seletor só os oferece com a API que os
+		 * aplica (o mesmo sinal da origem e do crédito).
+		 */
+		it('o estado completo do envio só entra no seletor com a API que o aplica', () => {
+			expect(atribuicoesDaFila(false).map(o => o.id)).toEqual(['SEM_CORRETOR', 'AGUARDANDO_ACEITE'])
+			expect(atribuicoesDaFila(true)).toEqual(ATRIBUICOES_DA_FILA)
 		})
 
 		it('a lista filtrada pela origem ou pelo crédito não é a fila', () => {

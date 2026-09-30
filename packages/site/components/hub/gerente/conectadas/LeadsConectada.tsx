@@ -29,6 +29,7 @@ import {
 	ATRIBUICOES_DA_FILA,
 	type AtribuicaoNaFila,
 	aListaEAFila,
+	atribuicoesDaFila,
 	CREDITOS_DA_FILA,
 	type CreditoNaFila,
 	caminhoDosLeadsDoGerente,
@@ -512,7 +513,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 								},
 								atribuicao: {
 									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, aplicado.atribuicao, 'Toda atribuição'),
-									opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
+									// o estado completo do envio só com a API da 76 (review da #197)
+									opcoes: comTodos('Toda atribuição', atribuicoesDaFila(aplicado.comOrigemECredito)),
 								},
 								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),
 								aoFiltrarAtribuicao: id => trocar({ atribuicao: (id || null) as AtribuicaoNaFila | null }),

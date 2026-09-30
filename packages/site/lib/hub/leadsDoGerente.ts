@@ -44,6 +44,20 @@ export const ATRIBUICOES_DA_FILA = [
 ] as const
 export type AtribuicaoNaFila = (typeof ATRIBUICOES_DA_FILA)[number]['id']
 
+/** As da task 72, que a API de antes da 76 entende. */
+const ATRIBUICOES_DA_72: ReadonlySet<string> = new Set(['SEM_CORRETOR', 'AGUARDANDO_ACEITE'])
+
+/**
+ * As opções do seletor de atribuição (review da #197): o aceito, o expirado e o recusado só com a API da task
+ * 76, que diz que os aplica pelo mesmo sinal da origem e do crédito (`comOrigemECredito`). A API de antes os
+ * descartaria calada, e o filtro escolhido voltaria para "Toda atribuição" sem filtrar nada.
+ */
+export function atribuicoesDaFila(
+	comEstadoDoEnvio: boolean,
+): readonly (typeof ATRIBUICOES_DA_FILA)[number][] {
+	return comEstadoDoEnvio ? ATRIBUICOES_DA_FILA : ATRIBUICOES_DA_FILA.filter(o => ATRIBUICOES_DA_72.has(o.id))
+}
+
 /** O filtro da origem (task 76): as do "Novo lead", na ordem do enum, e o lead sem origem. */
 export const ORIGENS_DA_FILA = [
 	...ORIGENS_DO_LEAD.map(o => ({ id: o.valor, rotulo: o.rotulo })),

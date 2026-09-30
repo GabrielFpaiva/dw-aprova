@@ -159,4 +159,11 @@ test('com a API da 72, a A02 não oferece a origem nem o crédito, mas segue com
 	await expect(page.getByRole('button', { name: 'Filtrar por crédito' })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toBeVisible()
 	await expect(page.getByRole('button', { name: 'Filtrar por atribuição' })).toBeVisible()
+
+	// review da #197: o estado completo do envio também é da 76; a API da 72 o descartaria calada
+	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
+	await expect(page.getByRole('option', { name: 'Aguardando aceite' })).toBeVisible()
+	await expect(page.getByRole('option', { name: 'Envio expirado' })).toHaveCount(0)
+	await expect(page.getByRole('option', { name: 'Envio aceito' })).toHaveCount(0)
+	await expect(page.getByRole('option', { name: 'Envio recusado' })).toHaveCount(0)
 })
