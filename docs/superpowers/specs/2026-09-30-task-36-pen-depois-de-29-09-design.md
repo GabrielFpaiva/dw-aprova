@@ -222,6 +222,13 @@ Dono nos 11 nós que a régua mede (`GdHgq`, `zJlsH`, `Vnnm7`, `Hznv4`, `xjBPH`,
 `enabled: false` do `VbuHa`. Os sem alvo (`bMO7v`, `bQnOe`, `NqphL`, `bYhNi`) vão junto. Reexportados
 os alvos, sai a entrada da task 53 do `ITEM_TILE_ALLOWLIST` (`scripts/fidelity/allowlists.ts`).
 
+### 12. CRECI, WhatsApp e CPF no convite de corretor (task 64, #181/#182)
+
+- **D03.3 (`bMO7v`) / D03.4 (`bQnOe`)**: desenhar CRECI, WhatsApp e CPF no convite de corretor. O
+  código mostra os três quando o perfil é Corretor, com a máscara da B14 (no WhatsApp,
+  `mascararWhatsapp`, que também tira o +55 colado; `components/hub/gerente/ConviteDaEquipe.tsx`;
+  spec `2026-09-30-task-64-convite-com-creci-design.md`).
+
 ### Depois de editar
 
 - `bun fidelity:pen export <id…>` de cada frame mudado (com o app Pen aberto no `.pen`), para os

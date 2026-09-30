@@ -6,7 +6,15 @@ import { UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { PAGINA_INTEIRA, semearContaDeAcesso, TABELAS, TestBed, type TestMode } from '@test/support'
+import {
+	DADOS_DE_CORRETOR,
+	dadosDeCorretor,
+	PAGINA_INTEIRA,
+	semearContaDeAcesso,
+	TABELAS,
+	TestBed,
+	type TestMode,
+} from '@test/support'
 
 const criar = async (papel: Papel, sufixo: string): Promise<Usuario> => {
 	const id = randomUUID()
@@ -45,6 +53,22 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(lido?.email).toBe(corretor.email)
 			expect(lido?.papel).toBe(Papel.CORRETOR)
 			expect(lido?.codigoCorretor?.value).toBe(corretor.codigoCorretor?.value)
+		})
+
+		it('guarda e devolve o CRECI, o WhatsApp e o CPF do corretor', async () => {
+			const id = randomUUID()
+			await semearContaDeAcesso(id)
+			const corretor = Usuario.create({
+				id,
+				nome: 'Pessoa z',
+				email: 'z@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: dadosDeCorretor(),
+			})
+			await usuarios.insert(corretor)
+
+			expect((await usuarios.findById(id))?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
+			expect((await usuarios.findMany(PAGINA_INTEIRA))[0]?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
 		})
 
 		it('devolve null para quem não existe', async () => {

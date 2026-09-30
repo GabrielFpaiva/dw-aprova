@@ -151,7 +151,8 @@ export function NovoClienteConectada({
 			setErro(
 				codigo === 'ENTRADA_INVALIDA'
 					? 'A API recusou algum campo. Confira os dados e tente de novo.'
-					: codigo === 'SEM_CORRETOR_ATIVO'
+					: // só da API de antes da task 60, quando o cliente do Gerente ia a um corretor ativo
+						codigo === 'SEM_CORRETOR_ATIVO'
 						? 'Não há corretor ativo para receber o cliente. Ative um corretor na Equipe e tente de novo.'
 						: 'Não deu para criar o cliente agora. Nada foi salvo — tente de novo.',
 			)

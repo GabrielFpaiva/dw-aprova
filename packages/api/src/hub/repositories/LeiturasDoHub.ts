@@ -1107,11 +1107,13 @@ export interface LeadsDoGerenteLidos {
 	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Até 50. */
 	leads: {
 		id: string
-		clienteId: string
+		/** Nulo no lead da captura (task 60), que chega antes do CPF. */
+		clienteId: string | null
+		/** O nome do cliente, ou o que a pessoa deixou na captura. */
 		cliente: string
-		/** Já mascarado: "•••.318.•••-••". */
-		cpf: string
-		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem. */
+		/** Já mascarado: "•••.318.•••-••". Nulo no lead da captura. */
+		cpf: string | null
+		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem, ou não há cliente. */
 		corretor: string | null
 		/** Sem fonte no domínio — a mesma lacuna da A02 e da B02. */
 		motivoDoBloqueio: null

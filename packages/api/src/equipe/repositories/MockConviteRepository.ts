@@ -13,6 +13,7 @@ const copiar = (convite: Convite): Convite =>
 		expiraEm: convite.expiraEm,
 		aceitoEm: convite.aceitoEm,
 		criadoPor: convite.criadoPor.value,
+		dadosDoCorretor: convite.dadosDoCorretor,
 	})
 
 @injectable()

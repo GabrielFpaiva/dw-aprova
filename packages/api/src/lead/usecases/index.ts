@@ -1,5 +1,6 @@
 export * from './AbrirLead'
 export * from './CadastrarLeadPeloHub'
+export * from './CapturarLead'
 export * from './EncerrarSemPossibilidade'
 export * from './LiberarContinuacao'
 export * from './ListarLeads'

@@ -51,7 +51,9 @@ async function titularCompleto(marca: string) {
 	await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
 	// o que o "Novo lead" guarda (task 18) também é dado do titular
 	await db.execute(
-		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`} where cliente_id = ${cliente.id}`,
+		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`},
+			campanha = ${`campanha-${marca}`}, anuncio = 'video-01', link = ${`https://dw.com/?c=${marca}`}
+			where cliente_id = ${cliente.id}`,
 	)
 	const unidade = await criarUnidade((await criarEmpreendimento({ nome: `Residencial ${marca}` })).id)
 	const interesse = await criarInteresse({
@@ -195,7 +197,14 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			endereco: 'Rua ana, 1',
 		})
 		expect(dados?.lead).toHaveLength(1)
-		expect(dados?.lead[0]).toMatchObject({ origem: 'INDICACAO', observacao: 'indicada por ana' })
+		expect(dados?.lead[0]).toMatchObject({
+			origem: 'INDICACAO',
+			observacao: 'indicada por ana',
+			// a origem comercial da task 60 também é dado do titular
+			campanha: 'campanha-ana',
+			anuncio: 'video-01',
+			link: 'https://dw.com/?c=ana',
+		})
 		expect(dados?.interesses[0]?.observacao).toBe('interesse de ana')
 		expect(dados?.visitas[0]?.local).toBe('stand ana')
 		expect(dados?.negociacoes[0]).toMatchObject({

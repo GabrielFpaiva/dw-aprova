@@ -64,7 +64,8 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			// A renda saiu da jornada (spec 2026-09-28-documentos-em-duas-levas): vai no cadastro.
 			linhas(sql`select estado, documentos_enviados, created_at from jornada
 				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao from lead
+			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao,
+				campanha, anuncio, link from lead
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
 				from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
@@ -147,6 +148,9 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(l.created_at),
 				origem: texto(l.origem),
 				observacao: texto(l.observacao),
+				campanha: texto(l.campanha),
+				anuncio: texto(l.anuncio),
+				link: texto(l.link),
 			})),
 			interesses: interesses.map(i => ({
 				imovel: String(i.imovel),

@@ -9,10 +9,10 @@ import { UnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
+import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
-import { Lead } from '@lead/entities'
+import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
-import { LeadRepository } from '@lead/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { AvancarEtapa } from '@negociacao/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -83,7 +83,7 @@ describe('negociacao · HTTP', () => {
 
 /**
  * Review do Codex na #151: `CREDITO_NAO_LIBERADO` não estava no mapa do `POST /negociacoes`, e a B07
- * velha (ou quem chama direto) com o crédito pendente ou o lead vivo recebia 500. Router e usecase
+ * velha (ou quem chama direto) com o crédito pendente recebia 500. Router e usecase
  * reais, repositórios Mock.
  */
 describe('negociacao · POST /negociacoes com o crédito não liberado', () => {
@@ -127,8 +127,10 @@ describe('negociacao · POST /negociacoes com o crédito não liberado', () => {
 		interesse.avancar()
 		await resolver<InteresseRepository>(InteresseRepository).save(interesse)
 		interesseId = interesse.id.value
-		// o lead vivo do cliente do Hub (task 18)
-		await resolver<LeadRepository>(LeadRepository).save(Lead.create({ clienteId: cliente.id.value }))
+		// a jornada bloqueada pelo bureau (de antes da task 58); o lead vivo não trava mais (task 60)
+		const jornada = Jornada.create({ clienteId: cliente.id.value })
+		jornada.serasaBloqueou()
+		await resolver<JornadaRepository>(JornadaRepository).save(jornada)
 
 		app = new Hono<HonoEnv>()
 		app.use('*', async (c, next) => {
