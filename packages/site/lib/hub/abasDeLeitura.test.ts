@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { eventoNaAba, interesseNaAba, visitaNaAba } from './abasDeLeitura'
+import { caminhoDoHistorico, eventoNaAba, interesseNaAba, visitaNaAba } from './abasDeLeitura'
 
 const em = (dia: string, hora = '10:00') => new Date(`2026-08-${dia}T${hora}:00-03:00`)
 
@@ -74,5 +74,14 @@ describe('hub · abas Interesses, Visitas e Histórico: o que a API manda vira a
 			alvo: 'unidade escolhida',
 			autor: { nome: 'Cliente', perfil: 'pelo app' },
 		})
+	})
+})
+
+/** Task 19: o histórico do processo vem da rota do correspondente; o do cliente e o da negociação, da de sempre. */
+describe('hub · a rota de cada histórico', () => {
+	it('cliente e negociação seguem a rota da carteira; o processo, a do correspondente', () => {
+		expect(caminhoDoHistorico('clientes', 'c1')).toBe('/hub/admin/clientes/c1/historico')
+		expect(caminhoDoHistorico('negociacoes', 'n1')).toBe('/hub/admin/negociacoes/n1/historico')
+		expect(caminhoDoHistorico('processos', 'p1')).toBe('/hub/correspondente/processos/p1/historico')
 	})
 })

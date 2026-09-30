@@ -74,6 +74,10 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
 	})
+	// Task 19: a aba Histórico da C02, do correspondente com o processo atribuído.
+	rota.get('/hub/correspondente/processos/:id/historico', leituras.HistoricoDoProcesso, {
+		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
+	})
 	rota.get('/hub/correspondente/documentos/:id', leituras.DocumentoEmRevisao, {
 		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
 	})

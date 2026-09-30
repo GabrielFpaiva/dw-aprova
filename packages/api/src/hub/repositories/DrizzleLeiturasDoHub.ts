@@ -1083,6 +1083,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return dasAbas.historico(recorte, corretorId)
 	}
 
+	historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null> {
+		return dasAbas.historicoDoProcesso(processoId, correspondenteId)
+	}
+
 	async novaNegociacao(corretorId: string, clienteId: string) {
 		return doCorretor.novaNegociacao(corretorId, clienteId)
 	}

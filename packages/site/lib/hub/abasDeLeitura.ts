@@ -96,3 +96,18 @@ export function eventoNaAba(lido: EventoLido): EventoAuditado {
 		autor: autorDoEvento(lido),
 	}
 }
+
+/** De quem é o histórico que a aba mostra: o cliente, a negociação (B08) ou o processo (C02, task 19). */
+export const ALVO_DO_HISTORICO = {
+	clientes: { subtitulo: 'Tudo o que foi feito com este cliente, do mais recente' },
+	negociacoes: { subtitulo: 'Tudo o que foi feito nesta negociação, do mais recente' },
+	processos: { subtitulo: 'Tudo o que foi feito neste processo, do mais recente' },
+} as const
+export type AlvoDoHistorico = keyof typeof ALVO_DO_HISTORICO
+
+/**
+ * A rota da API do histórico do alvo. O processo é lido pelo correspondente com o processo atribuído (task
+ * 19); o cliente e a negociação, pela rota da carteira (corretor) e do Gerente.
+ */
+export const caminhoDoHistorico = (de: AlvoDoHistorico, id: string) =>
+	de === 'processos' ? `/hub/correspondente/processos/${id}/historico` : `/hub/admin/${de}/${id}/historico`

@@ -1419,6 +1419,11 @@ export abstract class LeiturasDoHub {
 	abstract visitas(recorte: RecorteDaAba, corretorId?: string): Promise<VisitaLida[] | null>
 	/** Idem. Os eventos da auditoria do recorte, do mais recente ao mais antigo. */
 	abstract historico(recorte: RecorteDaAba, corretorId?: string): Promise<HistoricoLido | null>
+	/**
+	 * Os eventos do processo, das simulações e dos retornos dele e dos documentos da negociação dele (task 19,
+	 * C02). `null` quando o processo não existe ou a negociação não é deste correspondente.
+	 */
+	abstract historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(corretorId: string, clienteId: string): Promise<NovaNegociacaoLida | null>
 	/** null quando a negociação não existe ou não é dele. */

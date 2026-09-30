@@ -41,6 +41,7 @@ describe('rotas de leitura do Hub', () => {
 			'/hub/admin/auditoria',
 			'/hub/correspondente/visao-geral',
 			`/hub/correspondente/processos/${randomUUID()}`,
+			`/hub/correspondente/processos/${randomUUID()}/historico`,
 			`/hub/corretor/processos/${randomUUID()}/simulacao`,
 			`/hub/correspondente/documentos/${randomUUID()}`,
 			'/hub/correspondente/disponibilidade',
