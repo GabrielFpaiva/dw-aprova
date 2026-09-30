@@ -42,6 +42,8 @@ export interface LeadProps extends DadosDaOrigemComercial {
 	observacao?: string | null
 	nome?: string | null
 	telefone?: string | null
+	/** O responsável do lead da captura (task 63); nulo no lead com cliente, cujo responsável é o do cliente. */
+	responsavelId?: string | null
 	triagem?: TriagemDoLead | null
 	triagemDescricao?: string | null
 	triadaPor?: string | null
@@ -89,6 +91,7 @@ export class Lead extends AggregateRoot {
 		readonly observacao: string | null,
 		readonly nome: string | null,
 		readonly telefone: string | null,
+		private responsavel: Id | null = null,
 		private triagemGravada: TriagemGravada | null = null,
 		private delegacao: Delegacao | null = null,
 	) {
@@ -153,6 +156,7 @@ export class Lead extends AggregateRoot {
 			textoOuNulo(props.observacao),
 			textoOuNulo(props.nome),
 			textoOuNulo(props.telefone),
+			props.responsavelId ? new Id(props.responsavelId) : null,
 			props.triagem && props.triadaPor && props.triadaEm
 				? {
 						resultado: props.triagem,
@@ -185,6 +189,24 @@ export class Lead extends AggregateRoot {
 
 	get corretorOrigemId(): Id | null {
 		return this.origemComercial.corretorOrigemId
+	}
+
+	/**
+	 * O corretor que aceitou o lead da captura (task 63). O lead com cliente não tem responsável próprio: o
+	 * dele é o `cliente.corretor_id` (decisão 4 da supertask de 29/09).
+	 */
+	get responsavelId(): Id | null {
+		return this.responsavel
+	}
+
+	/**
+	 * O aceite do envio dá responsável ao lead da captura, que não tem cliente onde gravá-lo. Com cliente, o
+	 * responsável muda no cliente (`CarteiraDoCorretor.transferirCliente`), e não aqui: duas cópias do
+	 * responsável acabariam discordando (o CHECK `lead_responsavel_so_na_captura` diz o mesmo).
+	 */
+	receberResponsavel(corretorId: string): void {
+		if (this.clienteId) throw new BaseError<DomainErrors>('RESPONSAVEL_E_DO_CLIENTE')
+		this.responsavel = new Id(corretorId)
 	}
 
 	get estado(): EstadoLead {

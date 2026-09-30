@@ -153,7 +153,7 @@ describe('CadastrarLeadPeloHub', () => {
 		it('na B02, o lead novo não fica com crédito pendente nem com o que liberar', async () => {
 			await usecase.execute(pedido(), corretor)
 
-			const [naFila] = (await leadsDoCorretor(CORRETOR_ID)).leads
+			const [naFila] = (await leadsDoCorretor(new Date(), CORRETOR_ID)).leads
 			expect(naFila).toMatchObject({ estado: 'NOVO', motivoDoBloqueio: null, podeLiberar: false })
 		})
 	})
@@ -189,7 +189,7 @@ describe('CadastrarLeadPeloHub', () => {
 		])
 		expect([doSegundo?.origem, doSegundo?.observacao]).toEqual([null, null])
 
-		const linha = (await leadsDoCorretor(CORRETOR_ID)).leads.find(l => l.id === leadId)
+		const linha = (await leadsDoCorretor(new Date(), CORRETOR_ID)).leads.find(l => l.id === leadId)
 		expect(linha).toMatchObject({
 			origem: OrigemDoLead.INDICACAO,
 			observacao: 'Indicada pela Ana, quer 2 quartos',
@@ -199,11 +199,11 @@ describe('CadastrarLeadPeloHub', () => {
 	it('aparece na B02 de quem cadastrou, e só na dele', async () => {
 		const { leadId } = await usecase.execute(pedido(), corretor)
 
-		const meus = await leadsDoCorretor(CORRETOR_ID)
+		const meus = await leadsDoCorretor(new Date(), CORRETOR_ID)
 		expect(meus.leads.map(l => l.id)).toEqual([leadId])
 		expect(meus.leads[0]).toMatchObject({ cliente: 'Marcos Vieira', estado: 'NOVO', podeLiberar: false })
 		expect(meus.contagem.NOVO).toBe(1)
-		expect((await leadsDoCorretor(OUTRO_CORRETOR)).leads).toHaveLength(0)
+		expect((await leadsDoCorretor(new Date(), OUTRO_CORRETOR)).leads).toHaveLength(0)
 	})
 
 	/**
@@ -308,8 +308,8 @@ describe('CadastrarLeadPeloHub', () => {
 			const aberto = await leads.findByClienteId(clienteId)
 			expect(aberto?.id.value).toBe(leadId)
 			expect(aberto?.corretorOrigemId).toBeNull()
-			expect((await leadsDoCorretor(CORRETOR_ID)).leads).toHaveLength(0)
-			expect((await leadsDoCorretor(OUTRO_CORRETOR)).leads).toHaveLength(0)
+			expect((await leadsDoCorretor(new Date(), CORRETOR_ID)).leads).toHaveLength(0)
+			expect((await leadsDoCorretor(new Date(), OUTRO_CORRETOR)).leads).toHaveLength(0)
 		})
 
 		it('sem corretor ativo, cadastra do mesmo jeito', async () => {

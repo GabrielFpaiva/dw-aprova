@@ -1,0 +1,257 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * Task 63 · O Gerente envia o lead a um corretor, que tem 5 minutos para aceitar. A A02 oferece
+ * "Enviar"/"Redistribuir" e mostra o envio aguardando; a B02 do corretor mostra os envios com "Aceitar" e
+ * "Recusar", e tira da tela o que expira.
+ *
+ * `packages/api` não roda aqui: a API é falsa (`page.route`).
+ */
+
+const API = 'http://localhost:3101'
+const MARCIA = '11111111-1111-4111-8111-111111111111'
+const RAFAEL = '22222222-2222-4222-8222-222222222222'
+const CLIENTE = '33333333-3333-4333-8333-333333333333'
+
+function json(route: Route, corpo: unknown, status = 200) {
+	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
+}
+
+const daquiA = (ms: number) => new Date(Date.now() + ms).toISOString()
+
+const LEAD = {
+	id: 'l1',
+	clienteId: CLIENTE,
+	cliente: 'Ana Paula Moreira',
+	cpf: '•••.318.•••-••',
+	corretor: null,
+	corretorId: null,
+	motivoDoBloqueio: null,
+	esperandoDesdeEm: daquiA(-2 * 60 * 60 * 1000),
+	estado: 'NOVO',
+	vencendoOPrazo: false,
+	origem: null,
+	envio: null,
+	podeEnviar: true,
+}
+
+const fila = (lead: object) => ({
+	indicadores: {
+		naFila: 1,
+		novosNaSemana: 1,
+		contatoPendente: 0,
+		vencendoOPrazo: 0,
+		recuperadosNoMes: 0,
+		recuperadosSobreContatados: 0,
+	},
+	prazoDeContatoDias: 2,
+	contagem: { TODOS: 1, NOVO: 1, CONTATO_PENDENTE: 0, CONTATO_REALIZADO: 0, EM_AVALIACAO: 0, RECUPERADO: 0 },
+	corretores: [
+		{ id: MARCIA, nome: 'Márcia Souza' },
+		{ id: RAFAEL, nome: 'Rafael Lima' },
+	],
+	leads: [lead],
+	paraEnviar: [
+		{ id: MARCIA, nome: 'Márcia Souza', email: 'marcia@dwimoveisjp.com.br' },
+		{ id: RAFAEL, nome: 'Rafael Lima', email: 'rafael@dwimoveisjp.com.br' },
+	],
+})
+
+async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR') {
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.route(`${API}/equipe/me`, route => json(route, { id: 'e2e', nome: 'Gabriel Paiva', papel }))
+	await page.route(/\/hub\/(dono|corretor)\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('gabriel@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+}
+
+const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
+
+test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "Enviar"', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	let enviado = false
+	const pedidos: unknown[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
+		json(
+			route,
+			fila(
+				enviado
+					? {
+							...LEAD,
+							envio: { situacao: 'AGUARDANDO', corretor: 'Márcia Souza', expiraEm: daquiA(5 * 60_000) },
+							podeEnviar: false,
+						}
+					: LEAD,
+			),
+		),
+	)
+	await page.route(`${API}/leads/l1/envios`, async route => {
+		pedidos.push(route.request().postDataJSON())
+		// a releitura depois do envio já traz o envio aguardando
+		enviado = true
+		await json(route, { envioId: 'e1', expiraEm: daquiA(5 * 60_000) }, 201)
+	})
+
+	await page.goto('/dwhub/leads')
+	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
+
+	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
+	await expect(dialogo).toBeVisible()
+	await expect(dialogo.getByRole('button', { name: 'Enviar lead' })).toBeDisabled()
+	await dialogo.getByLabel('Buscar corretor').fill('marcia')
+	await expect(dialogo.getByRole('radio')).toHaveCount(1)
+	await dialogo.getByText('Márcia Souza · marcia@dwimoveisjp.com.br').click()
+	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	expect(pedidos).toEqual([{ corretorId: MARCIA }])
+	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado a Márcia Souza' })).toBeVisible()
+	await expect(linhas(page).first()).toContainText('Aguardando Márcia Souza · até')
+	await expect(linhas(page).first().getByRole('button', { name: 'Enviar' })).toHaveCount(0)
+})
+
+test('o envio que outro Gerente já fez fecha o diálogo, relê a fila e deixa o erro', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	let leituras = 0
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		leituras++
+		return json(route, fila(LEAD))
+	})
+	await page.route(`${API}/leads/l1/envios`, route => json(route, { error: 'ENVIO_EM_ANDAMENTO' }, 409))
+
+	await page.goto('/dwhub/leads')
+	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
+	await dialogo.getByText('Rafael Lima · rafael@dwimoveisjp.com.br').click()
+	const antes = leituras
+	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(
+		page.getByText('Este lead já foi enviado a um corretor, que ainda tem tempo para aceitar.'),
+	).toBeVisible()
+	expect(leituras).toBeGreaterThan(antes)
+})
+
+test('o lead com responsável é redistribuído, e o responsável não está entre as opções', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
+		json(route, fila({ ...LEAD, corretor: 'Rafael Lima', corretorId: RAFAEL })),
+	)
+
+	await page.goto('/dwhub/leads')
+	await linhas(page).first().getByRole('button', { name: 'Redistribuir' }).click()
+
+	const dialogo = page.getByRole('dialog', { name: 'Redistribuir lead' })
+	await expect(dialogo).toContainText('Ana Paula Moreira · hoje com Rafael Lima')
+	await expect(dialogo.getByRole('radio')).toHaveCount(1)
+	await expect(dialogo.getByText('Rafael Lima · rafael@dwimoveisjp.com.br')).toHaveCount(0)
+})
+
+const B02_VAZIA = {
+	contagem: {
+		TODOS: 0,
+		NOVO: 0,
+		CONTATO_PENDENTE: 0,
+		CONTATO_REALIZADO: 0,
+		EM_AVALIACAO: 0,
+		RECUPERADO: 0,
+		SEM_POSSIBILIDADE: 0,
+	},
+	leads: [],
+	enviados: [],
+}
+
+const enviadoA = (expiraEm: string) => ({
+	envioId: 'e1',
+	leadId: 'l1',
+	cliente: 'Carla da Captura',
+	origem: 'INSTAGRAM',
+	enviadoPor: 'Gabriel Paiva',
+	expiraEm,
+})
+
+test('o corretor aceita o envio: o lead entra na fila dele', async ({ page }) => {
+	await entrar(page, 'CORRETOR')
+	let aceito = false
+	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route =>
+		json(
+			route,
+			aceito
+				? {
+						...B02_VAZIA,
+						contagem: { ...B02_VAZIA.contagem, TODOS: 1, NOVO: 1 },
+						leads: [
+							{
+								id: 'l1',
+								clienteId: null,
+								cliente: 'Carla da Captura',
+								cpf: null,
+								telefone: '83999998888',
+								motivoDoBloqueio: null,
+								esperandoDesdeEm: daquiA(-60_000),
+								estado: 'NOVO',
+								podeLiberar: false,
+								proximoContato: 'CONTATO_PENDENTE',
+								origem: 'INSTAGRAM',
+								observacao: null,
+							},
+						],
+					}
+				: { ...B02_VAZIA, enviados: [enviadoA(daquiA(4 * 60_000))] },
+		),
+	)
+	await page.route(`${API}/leads/envios/e1/aceite`, route => {
+		aceito = true
+		return json(route, { leadId: 'l1', clienteId: null })
+	})
+
+	await page.goto('/dwhub/leads')
+	const painel = page.getByRole('region', { name: 'Enviados pelo Gerente' })
+	await expect(painel).toContainText('Carla da Captura')
+	await expect(painel).toContainText('Enviado por Gabriel Paiva')
+	await expect(painel).toContainText(/expira em [45] min/)
+	await painel.getByRole('button', { name: 'Aceitar' }).click()
+
+	await expect(page.getByRole('status').filter({ hasText: 'Lead aceito' })).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toHaveCount(0)
+	await expect(linhas(page).first()).toContainText('WhatsApp (83) 9 9999-8888')
+})
+
+test('o envio sai da B02 quando o prazo passa, sem esperar a API', async ({ page }) => {
+	await entrar(page, 'CORRETOR')
+	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route =>
+		json(route, { ...B02_VAZIA, enviados: [enviadoA(daquiA(2_500))] }),
+	)
+
+	await page.goto('/dwhub/leads')
+	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toHaveCount(0, { timeout: 6_000 })
+})
+
+test('o aceite que chega depois do prazo relê a B02 e diz que o lead voltou ao Gerente', async ({ page }) => {
+	await entrar(page, 'CORRETOR')
+	let expirou = false
+	await page.route(/\/hub\/corretor\/leads(\?.*)?$/, route =>
+		json(route, expirou ? B02_VAZIA : { ...B02_VAZIA, enviados: [enviadoA(daquiA(4 * 60_000))] }),
+	)
+	await page.route(`${API}/leads/envios/e1/aceite`, route => {
+		expirou = true
+		return json(route, { error: 'ENVIO_EXPIRADO' }, 409)
+	})
+
+	await page.goto('/dwhub/leads')
+	await page
+		.getByRole('region', { name: 'Enviados pelo Gerente' })
+		.getByRole('button', { name: 'Aceitar' })
+		.click()
+
+	await expect(
+		page.getByText('O prazo de 5 minutos deste envio acabou, e o lead voltou ao Gerente.'),
+	).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Enviados pelo Gerente' })).toHaveCount(0)
+})

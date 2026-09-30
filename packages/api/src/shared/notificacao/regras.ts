@@ -7,6 +7,7 @@ import {
 	ETAPAS_ENCERRADAS,
 	empreendimento,
 	interesse,
+	lead,
 	negociacao,
 	processoCaixa,
 	retornoCaixa,
@@ -20,6 +21,7 @@ import {
 	CLIENTE_SEM_NOME,
 	diaEMes,
 	etapaDoProcesso,
+	hora,
 	juntar,
 	listarCampos,
 	rotuloDocumento,
@@ -657,6 +659,24 @@ const resultadoDeCredito: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * O Gerente enviou um lead ao corretor (task 63): ele tem 5 minutos para aceitar, e o aviso diz até que
+ * horas. Vai só ao corretor do envio, que o `EnviarLead` conferiu ativo com a linha travada; não cai nos
+ * Gerentes (quem enviou foi um deles). O nome é o do cliente ou, no lead da captura, o que a pessoa deixou.
+ */
+const leadEnviado: Regra = async (evento, _autor, tx) => {
+	const { corretorId, expiraEm } = evento.dados as { corretorId: string; expiraEm: string }
+	const [linha] = await tx.select({ nome: lead.nome }).from(lead).where(eq(lead.id, evento.entidadeId))
+	if (!linha) return null
+	const nome = evento.clienteId ? await nomeDoCliente(evento.clienteId, tx) : (linha.nome ?? CLIENTE_SEM_NOME)
+	return {
+		tipo: 'LEAD_ENVIADO',
+		titulo: 'Lead enviado a você · aceite em 5 minutos',
+		descricao: `${nome} · aceite em até 5 minutos, até ${hora(new Date(expiraEm))}`,
+		destinatarios: [corretorId],
+	}
+}
+
+/**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
@@ -677,4 +697,5 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
 	aplicar_resultado_de_credito: resultadoDeCredito,
+	enviar_lead: leadEnviado,
 }

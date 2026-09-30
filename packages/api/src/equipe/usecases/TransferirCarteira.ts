@@ -22,6 +22,8 @@ export const TransferirCarteiraOutputSchema = z.object({
 		negociacoes: z.number(),
 		interesses: z.number(),
 		visitas: z.number(),
+		/** O lead da captura de que o corretor era responsável (task 63). */
+		leads: z.number(),
 	}),
 })
 

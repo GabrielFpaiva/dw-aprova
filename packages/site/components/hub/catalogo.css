@@ -2538,6 +2538,18 @@ a.dwhub-linha-acao:hover {
 	gap: var(--espaco-2);
 }
 
+/* Task 63 (fora do pen): a segunda linha da célula — o envio abaixo do responsável na A02, o WhatsApp do lead da captura na B02. */
+.dwhub-celula-em-duas-linhas {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espaco-1);
+}
+
+.dwhub-celula-em-duas-linhas [data-slot="segunda-linha"] {
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+}
+
 .dwhub-tabela-acoes {
 	display: flex;
 	gap: var(--espaco-6);

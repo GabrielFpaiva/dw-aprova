@@ -4,6 +4,12 @@ export type DomainErrors =
 	| 'LIBERACAO_EXIGE_MOTIVO'
 	/** O lead da captura sem nome ou sem telefone (task 60): sem CPF, o contato é tudo o que ele tem. */
 	| 'CONTATO_OBRIGATORIO'
+	/** O envio ao corretor passou dos 5 minutos sem resposta (task 63): o lead voltou ao Gerente. */
+	| 'ENVIO_EXPIRADO'
+	/** Responsável próprio é só do lead da captura; o do lead com cliente mora no cliente (task 63). */
+	| 'RESPONSAVEL_E_DO_CLIENTE'
+	/** O envio já foi aceito ou recusado. */
+	| 'ENVIO_JA_RESPONDIDO'
 	/** A triagem `OUTRO` sem descrição (task 62): "outro" sozinho não diz nada a quem lê a fila. */
 	| 'DESCRICAO_OBRIGATORIA'
 	/** Retomar a triagem que não está delegada (task 62): a tela estava velha; ela relê a fila. */
@@ -21,10 +27,19 @@ export type ApplicationErrors =
 	| 'NADA_A_LIBERAR'
 	/** O cliente já tem negociação viva: lead para ele travaria a venda em andamento. */
 	| 'CLIENTE_EM_NEGOCIACAO'
-	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
-	| 'CORRESPONDENTE_INVALIDO'
+	/** Task 63: o envio não existe, ou é de outro corretor (não se conta que existe). */
+	| 'ENVIO_NAO_ENCONTRADO'
+	/** O destino do envio não é corretor ativo. */
+	| 'CORRETOR_INVALIDO'
 	/**
-	 * Delegar, ou triar pela C01, o lead que saiu da fila do Gerente (encerrado, ou com negociação viva):
-	 * a tela estava velha, e a delegação ficaria onde nenhuma lista a mostra (review da #187).
+	 * O lead saiu da fila do Gerente: encerrado sem possibilidade ou com negociação viva (a régua da A02).
+	 * Não há o que enviar nem o que aceitar (task 63), nem o que delegar ou triar pela C01: a tela estava
+	 * velha, e a delegação ficaria onde nenhuma lista a mostra (task 62, review da #187).
 	 */
 	| 'LEAD_FORA_DA_FILA'
+	/** O corretor escolhido já é o responsável: o envio não mudaria nada. */
+	| 'JA_E_O_RESPONSAVEL'
+	/** Há um envio do lead ainda dentro dos 5 minutos: um envio vivo por lead (decisão 6). */
+	| 'ENVIO_EM_ANDAMENTO'
+	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
+	| 'CORRESPONDENTE_INVALIDO'

@@ -90,3 +90,59 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html.match(/wa\.me\/5583999990000/g)).toHaveLength(1)
 	})
 })
+
+/** Task 63: o Gerente envia o lead a um corretor, com aceite em 5 minutos. */
+describe('hub · A02 · envio ao corretor', () => {
+	const primeiro = props.leads[0]!
+
+	it('sem ação em nenhuma linha, a tabela fica como no pen, sem a coluna AÇÕES', () => {
+		expect(html).not.toContain('AÇÕES')
+	})
+
+	it('com a ação, a coluna aparece; a linha com envio aguardando fica sem ela e diz o prazo', () => {
+		const comEnvio = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[
+					{ ...primeiro, id: 'a', corretor: '—', acaoDeEnvio: 'Enviar' },
+					{
+						...primeiro,
+						id: 'b',
+						corretor: '—',
+						envio: 'Aguardando Rafael Lima · até 14:32',
+						acaoDeEnvio: null,
+					},
+				]}
+			/>,
+		)
+		expect(comEnvio).toContain('AÇÕES')
+		expect(comEnvio.match(/>Enviar</g)).toHaveLength(1)
+		expect(comEnvio).toContain('data-slot="segunda-linha">Aguardando Rafael Lima · até 14:32')
+	})
+
+	it('o diálogo busca e escolhe o corretor; sem escolha, o primário fica desligado', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			opcoes: [
+				{ id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' },
+				{ id: 'c2', nome: 'Márcia Souza', email: 'marcia@dw.com.br' },
+			],
+			escolhido: null,
+			semOpcoes: 'Não há outro corretor ativo na equipe.',
+		}
+		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
+		expect(aberto).toContain('role="dialog"')
+		expect(aberto).toContain('Rafael Lima · rafael@dw.com.br')
+		expect(aberto).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*Enviar lead/)
+		expect(aberto).toContain('5 minutos para aceitar')
+
+		const escolhido = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'c2' }} />,
+		)
+		expect(escolhido).toContain('data-escolhida="true"')
+		const vazio = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [] }} />)
+		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
+	})
+})

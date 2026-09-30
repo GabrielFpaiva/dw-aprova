@@ -2,6 +2,7 @@ import type { EstadoCivil } from '@cliente/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
 import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -69,13 +70,8 @@ export interface BuscaGlobalLida {
  *
  * Não há Mock: a leitura é a consulta SQL, e um mock provaria o mock.
  */
-export const ESTADOS_DA_FILA = [
-	'NOVO',
-	'CONTATO_PENDENTE',
-	'CONTATO_REALIZADO',
-	'EM_AVALIACAO',
-	'RECUPERADO',
-] as const
+/** A régua da fila do Gerente mora no lead: o envio da task 63 confere a mesma lista. */
+export const ESTADOS_DA_FILA = ESTADOS_NA_FILA_DO_GERENTE
 export type EstadoNaFila = (typeof ESTADOS_DA_FILA)[number]
 
 export const ETAPAS_COMERCIAIS = [
@@ -488,10 +484,16 @@ export type EstadoNaFilaDoCorretor = (typeof ESTADOS_DA_FILA_DO_CORRETOR)[number
 
 export interface LeadDoCorretorLido {
 	id: string
-	clienteId: string
+	/** Nulo no lead da captura de que ele é responsável (task 63). */
+	clienteId: string | null
 	cliente: string
-	/** Já mascarado: "•••.318.•••-••". */
+	/**
+	 * Já mascarado: "•••.318.•••-••". Vazio no lead da captura: o site de antes da task 63 faz `cpf.replace`
+	 * na busca, e o `null` o quebrava (review da #189).
+	 */
 	cpf: string
+	/** O WhatsApp que a pessoa deixou na captura; o lead com cliente tem o contato no cliente. */
+	telefone: string | null
 	/**
 	 * Sempre null desde a task 58: o único motivo era o do bureau ("Crédito reprovado na consulta"), que
 	 * saiu do fluxo. Fica pelo contrato com o site.
@@ -517,6 +519,8 @@ export interface LeadsDoCorretorLidos {
 	/** A contagem das abas, sempre da fila inteira — a aba escolhida não a encolhe. */
 	contagem: Record<'TODOS' | EstadoNaFilaDoCorretor, number>
 	leads: LeadDoCorretorLido[]
+	/** Os envios do Gerente esperando o aceite dele (task 63), o que vence primeiro no topo. */
+	enviados: EnvioParaOCorretor[]
 }
 
 /**
@@ -1152,8 +1156,13 @@ export interface LeadsDoGerenteLidos {
 		cliente: string
 		/** Já mascarado: "•••.318.•••-••". Nulo no lead da captura. */
 		cpf: string | null
-		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem, ou não há cliente. */
+		/**
+		 * O responsável: o corretor dono da carteira (`cliente.corretor_id`) ou, no lead da captura, o que
+		 * aceitou o envio (`lead.responsavel_id`, task 63); null sem nenhum dos dois.
+		 */
 		corretor: string | null
+		/** O id do responsável: a escolha do "Enviar" (task 63) não o oferece, que o envio recusaria. */
+		corretorId: string | null
 		/** Sem fonte no domínio — a mesma lacuna da A02 e da B02. */
 		motivoDoBloqueio: null
 		/** Desde a última mudança de estado, como na B02. */
@@ -1162,6 +1171,15 @@ export interface LeadsDoGerenteLidos {
 		vencendoOPrazo: boolean
 		/** De onde o lead veio (`OrigemDoLead`), do "Novo lead" do Hub; o lead do app não tem. */
 		origem: string | null
+		/**
+		 * O último envio ao corretor (task 63), quando não foi aceito: aguardando (com o prazo), recusado ou
+		 * expirado, pelo relógio da leitura. O aceito não vem: o corretor dele já é o `corretor` da linha. O
+		 * recusado e o expirado saem 24 h depois do fim, ou antes se quem o recebeu é o responsável de hoje
+		 * (review da #189, `ENVIO_RESPONDIDO_NA_LINHA_MS`).
+		 */
+		envio: EnvioNaFilaDoGerente | null
+		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
+		podeEnviar: boolean
 		/** O WhatsApp, só dígitos (task 62): o do cliente, ou o que a pessoa deixou na captura. */
 		telefone: string | null
 		/** A triagem (task 62): nula enquanto ninguém triou. */
@@ -1170,6 +1188,29 @@ export interface LeadsDoGerenteLidos {
 		/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 		triagemDelegadaA: { id: string; nome: string } | null
 	}[]
+	/** Os corretores ativos, para o "Enviar lead" (task 63): a tela busca por nome ou e-mail neles. */
+	paraEnviar: { id: string; nome: string; email: string }[]
+}
+
+export const SITUACOES_DO_ENVIO_NA_FILA = ['AGUARDANDO', 'RECUSADO', 'EXPIRADO'] as const
+
+export interface EnvioNaFilaDoGerente {
+	situacao: (typeof SITUACOES_DO_ENVIO_NA_FILA)[number]
+	/** O nome do corretor para quem foi. */
+	corretor: string
+	expiraEm: Date
+}
+
+/** Um envio aguardando o aceite do corretor (B02, task 63). */
+export interface EnvioParaOCorretor {
+	envioId: string
+	leadId: string
+	/** O nome do cliente, ou o que a pessoa deixou na captura. */
+	cliente: string
+	origem: string | null
+	/** O Gerente que enviou. */
+	enviadoPor: string
+	expiraEm: Date
 }
 
 /** Um lead delegado ao correspondente para triar (task 62), no painel da C01. */
@@ -1221,7 +1262,12 @@ export abstract class LeiturasDoHub {
 		corretorId: string,
 		dias?: number,
 	): Promise<VisaoGeralDoCorretorLida>
-	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
+	/** `agora`: o relógio dos envios aguardando (task 63). */
+	abstract leadsDoCorretor(
+		agora: Date,
+		corretorId: string,
+		estado?: EstadoNaFilaDoCorretor,
+	): Promise<LeadsDoCorretorLidos>
 	/** `busca`: trecho do nome ou dígitos do CPF, filtrados no servidor (anexo B, item 33). */
 	abstract carteiraDoCorretor(
 		corretorId: string,

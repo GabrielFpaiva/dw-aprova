@@ -115,6 +115,22 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
   tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
   saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+- **Checar alcance antes da trava e usar o valor depois.** O que foi lido antes de esperar a trava pode
+  ter mudado — reler depois de travar. O `IniciarNegociacao` conferia o interesse do corretor antigo sem
+  trava, esperava o cliente travado pelo aceite do envio, e abria a negociação em nome de quem já não era
+  o responsável. O mesmo vale para o `FOR UPDATE OF lead` com join no cliente: a linha travada volta
+  relida, a do join não — uma consulta nova depois da trava. E o relógio: a hora lida antes das travas
+  gasta o prazo de quem esperou (o envio nascia com parte dos 5 minutos gastos, o aceite passava depois
+  do prazo). *#189, `IniciarNegociacao`, `AbrirNegociacaoDireta`, `DrizzleLeadRepository.findById`,
+  `EnviarLead`, `AceitarLead`.*
+- **Trava forte num pai que outro caminho referencia por FK.** `FOR UPDATE` no cliente conflita com o
+  `KEY SHARE` que a FK de um filho novo (a visita) pede; se quem trava o pai depois escreve no irmão que o
+  outro já travou (o interesse), é deadlock. Quem reescreve o pai sem mudar a chave trava com
+  `FOR NO KEY UPDATE`, que ainda serializa com o `FOR UPDATE` dos outros caminhos. *#189, `AceitarLead` ×
+  `AgendarVisita`.*
+- **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
+  registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
+  é do banco (identidade). *#189, `envio_de_lead.ordem`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -352,6 +368,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
   dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
   (A9), carrossel da home.*
+- **Prazo contado no relógio do aparelho: usar o `agora` do servidor como base.** O aparelho adiantado 5
+  minutos nunca via o envio de 5 minutos; atrasado, o "Aguardando" ficava depois do fim. A leitura traz o
+  `agora` dela, e a tela conta o tempo que passou desde a chegada pelo relógio monotônico
+  (`performance.now()`), não pelo `Date` do aparelho. *#189, `agoraPeloServidor` na A02 e na B02.*
 
 - **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o

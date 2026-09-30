@@ -58,6 +58,12 @@ export const lead = pgTable(
 		nome: varchar('nome', { length: 120 }),
 		telefone: varchar('telefone', { length: 20 }),
 		/**
+		 * O responsável pelo lead da captura (task 63): o corretor que aceitou o envio. Só existe enquanto o
+		 * lead não tem cliente (`CHECK lead_responsavel_so_na_captura`); com cliente, o responsável é o
+		 * `cliente.corretor_id` (decisão 4), e quem vincular os dois move este para lá.
+		 */
+		responsavelId: uuid('responsavel_id').references(() => usuario.id),
+		/**
 		 * A triagem do lead (task 62, decisão 5 da supertask de 29/09): o que o Gerente, ou o correspondente
 		 * a quem ele a delegou, apurou do nome da pessoa. Não é análise de crédito. A lista é o enum
 		 * `TriagemDoLead`, repetida no CHECK; `OUTRO` exige a descrição. Quem triou e quando ficam na linha
@@ -88,6 +94,10 @@ export const lead = pgTable(
 		check(
 			'lead_tem_contato',
 			sql`${table.clienteId} is not null or (${table.nome} is not null and ${table.telefone} is not null)`,
+		),
+		check(
+			'lead_responsavel_so_na_captura',
+			sql`${table.responsavelId} is null or ${table.clienteId} is null`,
 		),
 		check(
 			'lead_triagem_valida',

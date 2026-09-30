@@ -72,7 +72,7 @@ export class IniciarNegociacao extends Handler<
 			 * que o `encerrarConcorrentes` encerra: deadlock. O interesse é travado e conferido de novo
 			 * depois que a negociação é desta transação (review da #133).
 			 */
-			const lido = await carregarNoAlcance(this.interesses, input.interesseId, usuario, transaction, {
+			const visto = await carregarNoAlcance(this.interesses, input.interesseId, usuario, transaction, {
 				travar: false,
 			})
 
@@ -80,13 +80,22 @@ export class IniciarNegociacao extends Handler<
 			 * Iniciar antes de o cliente escolher tiraria a unidade do estoque por um interesse
 			 * que ninguém confirmou — e a fila do corretor esvaziaria sozinha.
 			 */
-			if (lido.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
+			if (visto.estado !== EstadoInteresse.UNIDADE_ESCOLHIDA) {
 				throw new BaseError<ApplicationErrors>('INTERESSE_NAO_ESTA_PRONTO', {
-					estado: lido.estado,
+					estado: visto.estado,
 				})
 			}
 
-			await exigirCreditoLiberado(this.clientes, this.jornadas, lido.clienteId.value, transaction)
+			await exigirCreditoLiberado(this.clientes, this.jornadas, visto.clienteId.value, transaction)
+
+			/**
+			 * O alcance de novo, com o cliente travado: a leitura de cima é de antes de esperar a trava, e o
+			 * aceite de um envio (task 63) que confirmou nesse meio passou o interesse a outro corretor. Seguir
+			 * com o valor de antes abria a negociação em nome de quem já não é o responsável (review da #189).
+			 */
+			const lido = await carregarNoAlcance(this.interesses, input.interesseId, usuario, transaction, {
+				travar: false,
+			})
 
 			const unidade = await this.unidades.findAVenda(lido.unidadeId.value, transaction)
 			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {

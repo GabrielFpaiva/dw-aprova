@@ -91,6 +91,25 @@ describe('LiberarContinuacao', () => {
 		expect(estado).toBe(EstadoLead.RECUPERADO)
 	})
 
+	/** Task 63: o lead da captura aceito entra na carteira do responsável, mas não tem jornada a destravar. */
+	it('o lead da captura do responsável não tem o que liberar; o de outro nem existe para ele', async () => {
+		const meu = Lead.capturar({ nome: 'Ana', telefone: '83999998888' })
+		await leads.capturar(meu)
+		meu.receberResponsavel(CORRETOR_ID)
+		await leads.gravarResponsavel(meu)
+		const semResponsavel = Lead.capturar({ nome: 'Bia', telefone: '83988887777' })
+		await leads.capturar(semResponsavel)
+
+		const codigo = async (id: string) =>
+			(
+				(await tryCatchAsync(() => liberar.execute({ id, motivo: MOTIVO }, como(Papel.CORRETOR))))
+					.error as BaseError
+			).code
+		expect(await codigo(meu.id.value)).toBe('NADA_A_LIBERAR')
+		expect(await codigo(semResponsavel.id.value)).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(meu.id.value))?.estado).toBe(EstadoLead.NOVO)
+	})
+
 	it('destrava a jornada, que é o ponto da liberação', async () => {
 		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
 

@@ -76,3 +76,43 @@ describe('hub · B02 meus leads · o nome leva ao cliente', () => {
 		expect(html).not.toContain('/dwhub/clientes/')
 	})
 })
+
+/** Task 63: os envios do Gerente, com aceite em 5 minutos, e o lead da captura na fila. */
+describe('hub · B02 · envios do Gerente', () => {
+	const base = Padrao.args as PropsDaB02
+
+	it('sem envio, o painel não aparece e a tela fica como no pen', () => {
+		expect(renderToStaticMarkup(<Leads {...base} />)).not.toContain('Enviados pelo Gerente')
+	})
+
+	it('com envio, o painel mostra quem enviou, o prazo e as duas respostas', () => {
+		const html = renderToStaticMarkup(
+			<Leads
+				{...base}
+				enviados={[
+					{
+						id: 'e1',
+						nome: 'Carla',
+						origem: 'Instagram',
+						enviadoPor: 'Enviado por Marina',
+						prazo: 'expira em 4 min',
+					},
+				]}
+			/>,
+		)
+		expect(html).toContain('Enviados pelo Gerente')
+		expect(html).toContain('Enviado por Marina')
+		expect(html).toContain('expira em 4 min')
+		expect(html).toContain('>Aceitar<')
+		expect(html).toContain('>Recusar<')
+	})
+
+	it('o lead da captura sai sem link e com o WhatsApp abaixo do nome', () => {
+		const primeiro = base.leads[0]!
+		const html = renderToStaticMarkup(
+			<Leads {...base} leads={[{ ...primeiro, href: null, whatsapp: '(83) 9 9999-8888', cpf: '—' }]} />,
+		)
+		expect(html).toContain('WhatsApp (83) 9 9999-8888')
+		expect(html).not.toContain('dwhub-celula-link')
+	})
+})
