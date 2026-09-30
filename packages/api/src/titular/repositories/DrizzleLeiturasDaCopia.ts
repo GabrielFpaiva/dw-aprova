@@ -65,7 +65,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select estado, documentos_enviados, created_at from jornada
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao,
-				campanha, anuncio, link from lead
+				campanha, anuncio, link, triagem, triagem_descricao from lead
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
 				from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
@@ -151,6 +151,8 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				campanha: texto(l.campanha),
 				anuncio: texto(l.anuncio),
 				link: texto(l.link),
+				triagem: texto(l.triagem),
+				triagemDescricao: texto(l.triagem_descricao),
 			})),
 			interesses: interesses.map(i => ({
 				imovel: String(i.imovel),

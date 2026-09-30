@@ -76,6 +76,8 @@ function cheio(): DadosDoTitular {
 				campanha: null,
 				anuncio: null,
 				link: null,
+				triagem: 'NOME_LIMPAVEL',
+				triagemDescricao: 'pendência pequena',
 			},
 		],
 		interesses: [

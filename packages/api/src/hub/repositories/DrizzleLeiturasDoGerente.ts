@@ -1,4 +1,5 @@
 import { mascararCpf, mesCivil } from '@hub/objects'
+import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
@@ -9,6 +10,7 @@ import {
 	type FilaDePedidosLida,
 	type FiltroDosLeadsDoGerente,
 	type LeadsDoGerenteLidos,
+	type TriagemDelegadaLida,
 	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
 
@@ -43,6 +45,15 @@ function filtroDaBusca(busca: string | undefined): SQL {
 	)`
 }
 
+/** Quem já tem negociação viva não está mais "para recuperar" (a régua da B02). `l` é o lead. */
+const SEM_NEGOCIACAO_VIVA = sql`not exists (
+	select 1 from negociacao n
+	where n.cliente_id = l.cliente_id and n.etapa not in ${umaLista(ETAPAS_ENCERRADAS)}
+)`
+
+/** A régua da fila do Gerente (A02), que a lista de triagens do correspondente (task 62) repete. */
+const NA_FILA_DO_GERENTE = sql`l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${SEM_NEGOCIACAO_VIVA}`
+
 /**
  * A02 · Leads para recuperar, do Gerente (task 53). A régua da fila é a da B02 — quem já tem negociação
  * viva não está mais "para recuperar" — sem o recorte da carteira: o Gerente vê todos os corretores.
@@ -65,11 +76,7 @@ export async function leadsDoGerente(
 	const mes = mesCivil(agora)
 
 	const doCorretor = filtro.corretorId ? sql`and c.corretor_id = ${filtro.corretorId}` : sql``
-	const semNegociacaoViva = sql`not exists (
-		select 1 from negociacao n
-		where n.cliente_id = l.cliente_id and n.etapa not in ${umaLista(ETAPAS_ENCERRADAS)}
-	)`
-	const naFila = sql`l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${semNegociacaoViva} ${doCorretor}`
+	const naFila = sql`${NA_FILA_DO_GERENTE} ${doCorretor}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
 
 	const { rows } = await db.execute<{
@@ -82,13 +89,22 @@ export async function leadsDoGerente(
 		estado: EstadoNaFila
 		vencendo: boolean
 		origem: string | null
+		telefone: string | null
+		triagem: TriagemDoLead | null
+		triagem_descricao: string | null
+		delegada_a_id: string | null
+		delegada_a: string | null
 	}>(sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, l.origem,
-			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo
+			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
+			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
+			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
+			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
 			left join usuario u on u.id = c.corretor_id
+			left join usuario d on d.id = l.triagem_delegada_a
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
 			${filtroDaBusca(filtro.busca)}
@@ -127,8 +143,15 @@ export async function leadsDoGerente(
 		where u.papel = 'CORRETOR'
 			and (u.ativo or exists (
 				select 1 from lead l join cliente c on c.id = l.cliente_id
-				where c.corretor_id = u.id and l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${semNegociacaoViva}
+				where c.corretor_id = u.id and ${NA_FILA_DO_GERENTE}
 			))
+		order by u.nome, u.id
+	`)
+
+	/** Para quem o Gerente pode delegar a triagem (task 62): o correspondente ativo, como o `DelegarTriagem` exige. */
+	const { rows: correspondentes } = await db.execute<{ id: string; nome: string }>(sql`
+		select u.id, u.nome from usuario u
+		where u.papel = 'CORRESPONDENTE' and u.ativo
 		order by u.nome, u.id
 	`)
 
@@ -149,6 +172,7 @@ export async function leadsDoGerente(
 			...(Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, numero(e)])) as Record<EstadoNaFila, number>),
 		},
 		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
+		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
 		leads: rows.map(l => ({
 			id: l.id,
 			clienteId: l.cliente_id,
@@ -160,6 +184,12 @@ export async function leadsDoGerente(
 			estado: l.estado,
 			vencendoOPrazo: Boolean(l.vencendo),
 			origem: l.origem,
+			telefone: l.telefone,
+			triagem: l.triagem,
+			triagemDescricao: l.triagem_descricao,
+			triagemDelegadaA: l.delegada_a_id
+				? { id: l.delegada_a_id, nome: l.delegada_a ?? 'Correspondente' }
+				: null,
 		})),
 	}
 }
@@ -216,4 +246,37 @@ export async function visaoGeralDoGerente(
 		desistencias: desistencias.map(d => ({ ...d, avisadaEm: new Date(d.avisadaEm) })),
 		pedidosDoTitular: pedidos.filter(p => p.diasRestantes !== null && p.diasRestantes <= URGENTE_EM_DIAS),
 	}
+}
+
+/**
+ * Os leads cuja triagem o Gerente delegou a este correspondente (task 62), a delegação mais antiga
+ * primeiro. Na régua da A02: o lead que saiu da fila do Gerente sai daqui também. O CPF vai inteiro, só
+ * para o delegado: é com ele que o correspondente olha o nome.
+ */
+export async function triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
+	const { rows } = await db.execute<{
+		id: string
+		nome: string | null
+		cpf: string | null
+		telefone: string | null
+		origem: OrigemDoLead | null
+		delegada_em: string
+		triagem: TriagemDoLead | null
+	}>(sql`
+		select l.id, coalesce(c.nome, l.nome) as nome, c.cpf, coalesce(c.telefone, l.telefone) as telefone,
+			l.origem, l.triagem_delegada_em as delegada_em, l.triagem
+		from lead l left join cliente c on c.id = l.cliente_id
+		where l.triagem_delegada_a = ${correspondenteId} and ${NA_FILA_DO_GERENTE}
+		order by l.triagem_delegada_em asc, l.id asc
+		limit ${LINHAS_DA_FILA}
+	`)
+	return rows.map(l => ({
+		id: l.id,
+		nome: l.nome ?? 'Cliente sem nome',
+		cpf: l.cpf,
+		telefone: l.telefone,
+		origem: l.origem,
+		delegadaEm: new Date(l.delegada_em),
+		triagem: l.triagem,
+	}))
 }

@@ -1,0 +1,71 @@
+import { TriagemDoLead } from '@lead/enums'
+import type { ApplicationErrors } from '@lead/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const TriarLeadInputSchema = z.object({
+	id: z.uuid(),
+	triagem: z.enum(TriagemDoLead),
+	/** Obrigatória no `OUTRO` (a entidade confere); nas outras, uma nota opcional. O limite é o da coluna. */
+	descricao: z.string().max(500).nullish(),
+})
+
+export const TriagemGravadaSchema = z.object({
+	triagem: z.enum(TriagemDoLead),
+	triagemDescricao: z.string().nullable(),
+	triadaEm: z.date(),
+})
+
+/**
+ * A triagem do lead (task 62, decisão 5 da supertask de 29/09). O Gerente tria qualquer lead; o
+ * correspondente, só o que o Gerente delegou a ele — os outros respondem "não encontrado", como a
+ * carteira alheia responde ao corretor. Triar encerra a delegação.
+ *
+ * Grava pelo `salvarTriagem`, que não toca em `updated_at`: triar não é contato, e a espera da fila
+ * (A02, B02, fila do dia) segue contando.
+ */
+@injectable()
+export class TriarLead extends Handler<typeof TriarLeadInputSchema, typeof TriagemGravadaSchema> {
+	readonly name = 'triar_lead'
+	readonly auditoria = 'registra'
+	override readonly papeis = [Papel.GERENTE, Papel.CORRESPONDENTE] as const
+	readonly inputSchema = TriarLeadInputSchema
+	readonly outputSchema = TriagemGravadaSchema
+
+	constructor(private readonly leadRepository: LeadRepository) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const usuario = ctx.usuario!
+		return this.withTransaction(ctx, async transaction => {
+			/** Travado (`FOR UPDATE`): um "Retomar" do Gerente ao mesmo tempo espera, ou é esperado. */
+			const lead = await this.leadRepository.findById(input.id, { tipo: 'TODOS' }, transaction)
+			const delegadaAQuemTria = lead?.triagemDelegadaA?.value === usuario.id
+			if (!lead || (usuario.papel === Papel.CORRESPONDENTE && !delegadaAQuemTria)) {
+				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			}
+
+			lead.triar({ triagem: input.triagem, descricao: input.descricao, usuarioId: usuario.id })
+			await this.leadRepository.salvarTriagem(lead, transaction)
+			await this.auditar(transaction, ctx, {
+				entidade: 'lead',
+				entidadeId: lead.id.value,
+				clienteId: lead.clienteId?.value ?? null,
+				dados: { triagem: input.triagem, delegada: delegadaAQuemTria },
+			})
+
+			return {
+				triagem: input.triagem,
+				triagemDescricao: lead.triagemDescricao,
+				triadaEm: lead.triadaEm as Date,
+			}
+		})
+	}
+}

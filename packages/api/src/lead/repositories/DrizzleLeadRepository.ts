@@ -1,6 +1,6 @@
 import type { EscopoDeClientes } from '@cliente/objects'
 import { Lead } from '@lead/entities'
-import type { EstadoLead, OrigemDoLead } from '@lead/enums'
+import type { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
@@ -27,6 +27,12 @@ const toEntity = (row: Row): Lead =>
 		corretorOrigemId: row.corretorOrigemId,
 		nome: row.nome,
 		telefone: row.telefone,
+		triagem: row.triagem as TriagemDoLead | null,
+		triagemDescricao: row.triagemDescricao,
+		triadaPor: row.triadaPor,
+		triadaEm: row.triadaEm,
+		triagemDelegadaA: row.triagemDelegadaA,
+		triagemDelegadaEm: row.triagemDelegadaEm,
 	})
 
 /**
@@ -44,6 +50,16 @@ const nascimento = (entity: Lead) => ({
 	corretorOrigemId: entity.corretorOrigemId?.value ?? null,
 	nome: entity.nome,
 	telefone: entity.telefone,
+})
+
+/** A triagem e a delegação (task 62): mudam, ao contrário da origem, mas não são o estado do lead. */
+const triagemDe = (entity: Lead) => ({
+	triagem: entity.triagem,
+	triagemDescricao: entity.triagemDescricao,
+	triadaPor: entity.triadaPor?.value ?? null,
+	triadaEm: entity.triadaEm,
+	triagemDelegadaA: entity.triagemDelegadaA?.value ?? null,
+	triagemDelegadaEm: entity.triagemDelegadaEm,
 })
 
 @injectable()
@@ -153,6 +169,7 @@ export class DrizzleLeadRepository extends LeadRepository {
 			motivoLiberacao: entity.motivoLiberacao,
 			liberadoPor: entity.liberadoPor?.value ?? null,
 			liberadoEm: entity.liberadoEm,
+			...triagemDe(entity),
 			updatedAt: new Date(),
 		}
 
@@ -161,6 +178,11 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.insert(leadTable)
 			.values({ ...nascimento(entity), ...valores })
 			.onConflictDoUpdate({ target: leadTable.id, set: valores })
+	}
+
+	async salvarTriagem(entity: Lead, tx?: Transaction): Promise<void> {
+		const conn = tx ?? db
+		await conn.update(leadTable).set(triagemDe(entity)).where(eq(leadTable.id, entity.id.value))
 	}
 
 	/**
