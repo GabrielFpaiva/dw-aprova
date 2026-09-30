@@ -50,8 +50,9 @@ travado). Três casos, pelo CPF:
   antes (ver "Decisões").
 - **Na fusão**, do lead da captura vêm: a origem **inteira do mais antigo** dos dois (campanha, anúncio, link,
   canal e corretor de origem juntos — "gravada uma vez" é a do primeiro contato, e misturar campos contaria
-  uma chegada que não houve), **salvo com o cliente que já tem corretor**, em que fica a do lead do cliente
-  (decisão 8); o nome e o WhatsApp deixados na captura, se o do cliente não tem; o estado **mais adiantado**
+  uma chegada que não houve), **salvo com o cliente que já tem corretor**, em que fica a origem que aponta
+  para ele (a da captura só se a do lead do cliente não aponta), senão a do lead do cliente, sem o corretor
+  de origem que não é o do cliente (decisão 8, review da #197); o nome e o WhatsApp deixados na captura, se o do cliente não tem; o estado **mais adiantado**
   do atendimento (`NOVO` → `CONTATO_PENDENTE` → `CONTATO_REALIZADO` → `EM_AVALIACAO`; o `RECUPERADO` do lead do
   cliente fica, com o rastro; o `SEM_POSSIBILIDADE` cede ao estado da captura — decisão 9), e com ele a espera
   (`updated_at`); a triagem mais recente; a delegação viva, se o do cliente não tem. Os envios ao corretor
@@ -192,7 +193,12 @@ ser esse item, que leva à B02, onde o corretor registra o contato. É o que a 6
    cliente sem lead o corretor do link não vira o de origem (o canal, a campanha, o anúncio e o link da
    captura ficam: são o único registro de como a pessoa chegou; o follow-up desse cliente já ia ao
    `cliente.corretor_id` e segue indo). O cliente sem corretor recebe o responsável da captura e a origem dela,
-   como antes.
+   como antes. **Review da #197:** a fusão passou a seguir a mesma regra do vínculo sem fusão. Mantendo a
+   origem do lead do cliente inteira, o cliente transferido de Y para Z (A11) com o lead ainda dizendo Y
+   mandava o follow-up a Y mesmo com a captura do link de Z, e a captura mais antiga que já era de Z perdia a
+   campanha, o anúncio e o link. Agora fica a origem que aponta para o corretor do cliente (a da captura só se
+   a do lead do cliente não aponta); nenhuma apontando, a do lead do cliente, sem o corretor de origem — o
+   follow-up cai no `cliente.corretor_id`.
 9. **O "sem possibilidade" do lead do cliente cede à captura na fusão** (review interna da #194): é decisão
    sobre aquele momento (a transição volta a `CONTATO_PENDENTE`), e a pessoa que volta pela página de contato
    abriu um atendimento novo. Mantido o encerramento, o lead fundido saía da fila do Gerente e da B01, e
