@@ -1,7 +1,7 @@
 import type { TipoRenda } from '@cliente/enums'
 import type { Documento } from '@documento/entities'
 import type { TipoDocumento } from '@documento/enums'
-import { type Exigencia, exigencias, type Leva, levaDo } from './Exigencias'
+import { ehOpcional, type Exigencia, exigencias, type Leva } from './Exigencias'
 
 /**
  * O que o checklist lê de um documento. A entidade serve, e a leitura do Hub monta o mesmo formato
@@ -68,9 +68,10 @@ const contaNaLeva = (documento: DocumentoDoChecklist, negociacaoId: string | nul
  * um tipo pedido e o de negociação anterior. Não somem: o arquivo está no storage e alguém o anexou.
  * Um item por documento, na ordem em que chegam.
  *
- * Também a **devolução em aberto de um tipo que nenhuma leva pede** (`levaDo` nulo: FGTS, certidões
- * e carteira de trabalho, desde a task 57): é a única linha que diz ao corretor o que corrigir, e a
- * tarefa da fila do dia leva a ela (review do Codex na #174). A de um tipo das levas, não: quem a
+ * Também a **devolução em aberto de um opcional** (`ehOpcional`: FGTS, certidões e carteira de
+ * trabalho, desde a task 57): é a única linha que diz ao corretor o que corrigir, e a tarefa da fila
+ * do dia leva a ela (review do Codex na #174). IR e comprovante de renda genérico, não: o anexo os
+ * recusa, e a linha "Corrigir" não teria como ser corrigida (revisão independente da #174). A de um tipo das levas, não: quem a
  * mostra é a vaga; a que não coube nela (as vagas já cheias) e a que a renda não pede (o extrato sem
  * renda declarada, task 54) ficam de fora, como antes.
  */
@@ -80,7 +81,7 @@ export function foraDasVagas<D extends DocumentoDoChecklist>(
 	abertas: ReadonlySet<string> = new Set(),
 ): ItemDoChecklist<D>[] {
 	const ocupados = new Set(vagas.flatMap(v => (v.documento ? [v.documento.id.value] : [])))
-	const aparece = (d: D) => d.estaVivo || (abertas.has(d.id.value) && levaDo(d.tipo) === null)
+	const aparece = (d: D) => d.estaVivo || (abertas.has(d.id.value) && ehOpcional(d.tipo))
 	return documentos
 		.filter(d => aparece(d) && !ocupados.has(d.id.value))
 		.map(d => ({ tipo: d.tipo, documento: d }))

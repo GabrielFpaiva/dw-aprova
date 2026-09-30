@@ -201,6 +201,17 @@ describe('foraDasVagas', () => {
 		])
 	})
 
+	/**
+	 * Revisão independente da #174: IR e comprovante de renda genérico também não têm leva, mas o anexo
+	 * os recusa (`aceitaAnexo`). A linha "Corrigir" deles não teria como ser corrigida.
+	 */
+	it('a devolução em aberto de um tipo que o anexo recusa (IR) não aparece', () => {
+		const ir = doc(TipoDocumento.IMPOSTO_RENDA)
+		ir.confirmarEnvio()
+		ir.devolver(CORRETOR, 'ilegível')
+		expect(foraDasVagas([], [ir], new Set([ir.id.value]))).toEqual([])
+	})
+
 	it('a devolução em aberto de um tipo das levas não sobra para fora: a vaga é quem a mostra', () => {
 		const [c2, c1] = [doc(TipoDocumento.CONTRACHEQUE), doc(TipoDocumento.CONTRACHEQUE)]
 		c1.confirmarEnvio()
