@@ -1,6 +1,6 @@
 import type { AcaoAuditada } from '@shared/auditoria/acoes'
 import type { EventoPendente } from '@shared/auditoria/gravar'
-import { GERENTE_NO_BANCO, type PapelInterno, papelVigente } from '@shared/auth/Papel'
+import { GERENTE_NO_BANCO, Papel, type PapelInterno, papelVigente } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
@@ -198,13 +198,17 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 }
 
 /**
- * A conformidade avisa o corretor da negociação. "Não está em conformidade" só vira tarefa dele
+ * A conformidade avisa o corretor da negociação e, quando abriu o financeiro, quem o registra. "Não está em conformidade" só vira tarefa dele
  * ("pendência do correspondente") quando o correspondente passa a correção a ele
  * (`abrePendencia`); a que o correspondente resolve sozinho não avisa ninguém. Corretor inativo
  * passa o aviso aos Gerentes.
  */
 const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
-	const { tipoRetorno, abrePendencia } = evento.dados as { tipoRetorno: string; abrePendencia: boolean }
+	const { tipoRetorno, abrePendencia, financeiroId } = evento.dados as {
+		tipoRetorno: string
+		abrePendencia: boolean
+		financeiroId?: string
+	}
 	if (tipoRetorno === 'INCONFORMIDADE' && !abrePendencia) return null
 	const [linha] = await tx
 		.select({ corretorId: negociacao.corretorId, unidadeId: negociacao.unidadeId })
@@ -223,12 +227,39 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 			destinatarios,
 		}
 	}
-	return {
+	const descricao = juntar(nome, await unidadeDescrita(linha.unidadeId, tx))
+	const doCorretor: Aviso = {
 		tipo: 'RETORNO_DA_CAIXA',
 		titulo: tituloDoRetorno(tipoRetorno),
-		descricao: juntar(nome, await unidadeDescrita(linha.unidadeId, tx)),
+		descricao,
 		destinatarios,
 	}
+	if (!financeiroId) return doCorretor
+	/**
+	 * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
+	 * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
+	 * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
+	 * e-mail leva à fila (`caminhoNoHub`).
+	 */
+	return [
+		doCorretor,
+		{
+			tipo: 'RETORNO_DA_CAIXA',
+			titulo: 'Venda pronta para o financeiro',
+			descricao,
+			destinatarios: await financeirosOuGerentes(tx),
+			alvo: { entidade: 'financeiro', entidadeId: financeiroId },
+		},
+	]
+}
+
+/** Quem registra o financeiro: o papel financeiro, ativo; sem nenhum, os Gerentes. */
+async function financeirosOuGerentes(tx: Transaction): Promise<string[]> {
+	const linhas = await tx
+		.select({ id: usuario.id })
+		.from(usuario)
+		.where(and(eq(usuario.papel, Papel.FINANCEIRO), eq(usuario.ativo, true)))
+	return linhas.length > 0 ? linhas.map(linha => linha.id) : gerentesAtivos(tx)
 }
 
 /**

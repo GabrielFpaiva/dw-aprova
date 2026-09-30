@@ -24,6 +24,7 @@ import {
 	CLIENTE_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarCorrespondente,
 	NEGOCIACAO_ID,
 	OUTRO_CORRETOR,
 	semearCliente,
@@ -353,6 +354,69 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linha?.tipo).toBe('RETORNO_DA_CAIXA')
 			expect(linha?.titulo).toBe('Em conformidade')
 			expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
+		})
+
+		/**
+		 * Task 69: a conformidade que abre o financeiro (task 68, `financeiroId` no evento) avisa quem o
+		 * registra: quem tem o papel financeiro; sem nenhum ativo, os Gerentes, que também registram. O
+		 * corretor segue com o aviso dele. O alvo é o financeiro, e o e-mail leva à fila.
+		 */
+		it('em conformidade com financeiro aberto avisa também quem registra o financeiro', async () => {
+			const financeiro = await criarCorrespondente({ papel: 'FINANCEIRO', nome: 'Fernanda' })
+			await criarCorrespondente({ papel: 'FINANCEIRO', ativo: false })
+			const processo = await semearProcesso()
+			const financeiroId = randomUUID()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME', financeiroId },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			const doFinanceiro = linhas.find(l => l.destinatarioId === financeiro.id)
+			expect(linhas.map(l => l.destinatarioId).sort()).toEqual([CORRETOR_ID, financeiro.id].sort())
+			expect(doFinanceiro).toMatchObject({
+				tipo: 'RETORNO_DA_CAIXA',
+				titulo: 'Venda pronta para o financeiro',
+				descricao: 'Thiago Souza · Parque das Flores · A · 101',
+				entidade: 'financeiro',
+				entidadeId: financeiroId,
+			})
+		})
+
+		it('sem financeiro ativo, o aviso do financeiro vai aos Gerentes', async () => {
+			const processo = await semearProcesso()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME', financeiroId: randomUUID() },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.titulo]).sort()).toEqual(
+				[
+					[CORRETOR_ID, 'Em conformidade'],
+					[ADMIN_ID, 'Venda pronta para o financeiro'],
+				].sort(),
+			)
+		})
+
+		it('a conformidade que não abriu financeiro (a negociação já tinha) não avisa de novo', async () => {
+			await criarCorrespondente({ papel: 'FINANCEIRO' })
+			const processo = await semearProcesso()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME' },
+				correspondente,
+			)
+
+			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([CORRETOR_ID])
 		})
 	})
 

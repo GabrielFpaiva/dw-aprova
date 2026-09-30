@@ -35,6 +35,10 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub(alvo('processo_caixa'), Papel.CORRESPONDENTE)).toBe(`/dwhub/financiamentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRESPONDENTE)).toBe(`/dwhub/documentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
+		// Task 69: a venda pronta para o financeiro leva à fila de quem registra.
+		expect(caminhoNoHub(alvo('financeiro'), Papel.FINANCEIRO)).toBe('/dwhub/financeiro')
+		expect(caminhoNoHub(alvo('financeiro'), Papel.GERENTE)).toBe('/dwhub/financeiro')
+		expect(caminhoNoHub(alvo('financeiro'), Papel.CORRETOR)).toBe('/dwhub')
 	})
 
 	it('vai ao início do Hub quando a tela da entidade não é do papel, ou não existe', () => {
@@ -119,6 +123,7 @@ describe('o link do e-mail bate com as rotas do site', () => {
 		'interesse',
 		'solicitacao',
 		'jornada',
+		'financeiro',
 		'entidade_nova',
 	]
 
