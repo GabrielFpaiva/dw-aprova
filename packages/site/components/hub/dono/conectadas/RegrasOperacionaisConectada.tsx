@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { mensagemDaFalhaAoSalvarRegras } from '@/lib/hub/falhaAoSalvarRegras'
 import { dataHora } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type CampoDoPrazo, RegrasOperacionais, type RegrasOperacionaisProps } from '../RegrasOperacionais'
@@ -136,7 +137,7 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 				const quando = atuais.atualizadaEm ? ` em ${dataHora(atuais.atualizadaEm)}` : ''
 				setRetorno({ tom: 'danger', texto: `${quem} alterou as regras${quando}. Confira e salve de novo.` })
 			} else {
-				setRetorno({ tom: 'danger', texto: 'Não deu para salvar agora. Nada foi alterado — tente de novo.' })
+				setRetorno({ tom: 'danger', texto: mensagemDaFalhaAoSalvarRegras(e) })
 			}
 		} finally {
 			setSalvando(false)

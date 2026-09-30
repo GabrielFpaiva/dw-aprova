@@ -7,3 +7,5 @@ export type StorageErrors =
 	 * barra o upload. Configuração errada do ambiente — o Salvar falha e a regra volta junto.
 	 */
 	| 'BUCKET_DE_DOCUMENTOS_NAO_ENCONTRADO'
+	/** O mesmo, para o bucket público das fotos do empreendimento (migration 0047, task 74). */
+	| 'BUCKET_DE_FOTOS_NAO_ENCONTRADO'

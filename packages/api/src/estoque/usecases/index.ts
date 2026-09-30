@@ -1,7 +1,13 @@
 import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
 import type { ApplicationErrors, DomainErrors } from '@estoque/errors'
-import { assinarGaleria, chavesDaGaleria, galeriaKey } from '@estoque/objects'
+import {
+	chavesDaGaleria,
+	galeriaKey,
+	PREFIXO_DA_FOTO,
+	urlsDaGaleria,
+	urlsPublicasDaGaleria,
+} from '@estoque/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -10,7 +16,7 @@ import type { AuthErrors } from '@shared/auth/AuthErrors'
 import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { DocumentoStorage } from '@shared/storage'
+import { DocumentoStorage, FotoStorage } from '@shared/storage'
 import { BYTES_POR_MB, TETO_DE_ARQUIVO_BYTES } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -91,13 +97,13 @@ const view = (u: Unidade) => ({
 	estado: u.estado,
 	motivoBloqueio: u.motivoBloqueio,
 })
-const viewEmpreendimento = async (e: Empreendimento, storage: DocumentoStorage) => ({
+const viewEmpreendimento = async (e: Empreendimento, documentos: DocumentoStorage, fotos: FotoStorage) => ({
 	id: e.id.value,
 	nome: e.nome,
 	endereco: e.endereco,
 	descricao: e.descricao,
 	caracteristicas: e.caracteristicas,
-	galeria: await assinarGaleria(e.galeria, storage),
+	galeria: await urlsDaGaleria(e.galeria, { documentos, fotos }),
 	galeriaChaves: chavesDaGaleria(e.galeria),
 	publicado: e.publicado,
 })
@@ -225,8 +231,8 @@ export class OcultarEmpreendimento extends PublicarEmpreendimento {
 }
 
 /**
- * Os tipos que o bucket aceita (migration 0011) e que a `galeriaKey` também aceita. `webp` e
- * `avif` passam na chave, mas o bucket recusaria o envio: a porta de cima recusa antes.
+ * Os tipos que o bucket das fotos aceita (migration 0047) e que a `galeriaKey` também aceita. `webp`
+ * e `avif` passam na chave, mas o bucket recusaria o envio: a porta de cima recusa antes.
  */
 const EXTENSAO_DA_IMAGEM = { 'image/png': 'png', 'image/jpeg': 'jpg' } as const
 export const IniciarEnvioDaGaleriaInputSchema = z.object({
@@ -239,9 +245,10 @@ export const IniciarEnvioDaGaleriaOutputSchema = z.object({
 	expiresAt: z.date(),
 })
 /**
- * Primeiro passo de uma imagem nova da galeria: gera a chave e assina o envio direto ao storage.
- * Não grava nada — a chave só entra no empreendimento quando o formulário salva, e é o criar ou
- * editar que audita. Imagem enviada e nunca salva fica órfã no bucket, sem URL para ninguém.
+ * Primeiro passo de uma imagem nova da galeria: gera a chave e assina o envio direto ao bucket
+ * público das fotos (task 74). Não grava nada — a chave só entra no empreendimento quando o
+ * formulário salva, e é o criar ou editar que audita. Imagem enviada e nunca salva fica órfã no
+ * bucket; ninguém chega a ela, porque o nome é um uuid aleatório e o bucket nunca é listado.
  */
 @injectable()
 export class IniciarEnvioDaGaleria extends Handler<
@@ -254,7 +261,7 @@ export class IniciarEnvioDaGaleria extends Handler<
 	readonly outputSchema = IniciarEnvioDaGaleriaOutputSchema
 	override readonly papeis = dono
 	constructor(
-		private readonly storage: DocumentoStorage,
+		private readonly fotos: FotoStorage,
 		private readonly regras: RegrasOperacionais,
 	) {
 		super()
@@ -268,8 +275,8 @@ export class IniciarEnvioDaGaleria extends Handler<
 				{ limiteMb, tamanhoBytes: input.tamanhoBytes },
 				{ limiteMb: String(limiteMb) },
 			)
-		const chave = `galeria/${crypto.randomUUID()}.${EXTENSAO_DA_IMAGEM[input.contentType]}`
-		const { url, expiresAt } = await this.storage.signedUploadUrl(chave)
+		const chave = `${PREFIXO_DA_FOTO}${crypto.randomUUID()}.${EXTENSAO_DA_IMAGEM[input.contentType]}`
+		const { url, expiresAt } = await this.fotos.signedUploadUrl(chave)
 		return { chave, uploadUrl: url, expiresAt }
 	}
 }
@@ -301,6 +308,7 @@ export class ListarEmpreendimentos extends Handler<
 	readonly outputSchema = ListarEmpreendimentosOutputSchema
 	constructor(
 		private readonly storage: DocumentoStorage,
+		private readonly fotos: FotoStorage,
 		private readonly repo: EmpreendimentoRepository,
 	) {
 		super()
@@ -308,7 +316,9 @@ export class ListarEmpreendimentos extends Handler<
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		exigirContaOuApp(ctx)
 		const rows = await this.repo.list({ publicado: vistoPeloApp(ctx) ? true : undefined }, ctx.tx)
-		return { empreendimentos: await Promise.all(rows.map(e => viewEmpreendimento(e, this.storage))) }
+		return {
+			empreendimentos: await Promise.all(rows.map(e => viewEmpreendimento(e, this.storage, this.fotos))),
+		}
 	}
 }
 export const ObterEmpreendimentoInputSchema = z.object({ id: z.uuid() })
@@ -326,6 +336,7 @@ export class ObterEmpreendimento extends Handler<
 	readonly outputSchema = ObterEmpreendimentoOutputSchema
 	constructor(
 		private readonly storage: DocumentoStorage,
+		private readonly fotos: FotoStorage,
 		private readonly repo: EmpreendimentoRepository,
 	) {
 		super()
@@ -335,7 +346,74 @@ export class ObterEmpreendimento extends Handler<
 		const e = await this.repo.findById(input.id, ctx.tx)
 		if (!e || (vistoPeloApp(ctx) && !e.publicado))
 			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-		return { empreendimento: await viewEmpreendimento(e, this.storage) }
+		return { empreendimento: await viewEmpreendimento(e, this.storage, this.fotos) }
+	}
+}
+
+const faixa = z.object({ de: z.number(), ate: z.number() }).nullable()
+export const VitrineDeEmpreendimentosInputSchema = z.object({})
+export const VitrineDeEmpreendimentosOutputSchema = z.object({
+	empreendimentos: z.array(
+		z.object({
+			id: z.uuid(),
+			nome: z.string(),
+			bairro: z.string(),
+			cidade: z.string(),
+			uf: z.string(),
+			/** URLs públicas, na ordem da galeria; a primeira é a capa. Foto antiga (privada) fica de fora. */
+			fotos: z.array(z.string()),
+			/** Das unidades disponíveis; `null` sem unidade disponível. Nunca o valor: a landing mostra parcela. */
+			quartos: faixa,
+			metragem: faixa,
+		}),
+	),
+})
+/**
+ * A vitrine da landing (task 74): o catálogo publicado, lido sem conta e sem token — a landing não
+ * tem nenhum dos dois. Diferente do `ListarEmpreendimentos`, o filtro não depende de quem chama: é
+ * sempre só o publicado, até para a equipe. E só a foto do bucket público, cuja URL não expira nem
+ * custa ida ao storage; a antiga, do bucket privado, só volta à vitrine reenviada pelo Hub.
+ */
+@injectable()
+export class VitrineDeEmpreendimentos extends Handler<
+	typeof VitrineDeEmpreendimentosInputSchema,
+	typeof VitrineDeEmpreendimentosOutputSchema
+> {
+	readonly name = 'vitrine_de_empreendimentos'
+	readonly auditoria = 'somente-leitura'
+	override readonly publico = true
+	readonly inputSchema = VitrineDeEmpreendimentosInputSchema
+	readonly outputSchema = VitrineDeEmpreendimentosOutputSchema
+	constructor(
+		private readonly fotos: FotoStorage,
+		private readonly empreendimentos: EmpreendimentoRepository,
+		private readonly unidades: UnidadeRepository,
+	) {
+		super()
+	}
+	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const publicados = await this.empreendimentos.list({ publicado: true }, ctx.tx)
+		// Uma leitura de unidades para a vitrine inteira: a rota é anônima e sem limite, e uma consulta
+		// por empreendimento, em paralelo, tomava o pool do Postgres (review da #178).
+		const faixas = await this.unidades.faixasDasDisponiveis(
+			publicados.map(e => e.id.value),
+			ctx.tx,
+		)
+		return {
+			empreendimentos: publicados.map(e => {
+				const faixa = faixas.get(e.id.value)
+				return {
+					id: e.id.value,
+					nome: e.nome,
+					bairro: e.endereco.bairro,
+					cidade: e.endereco.cidade,
+					uf: e.endereco.uf,
+					fotos: urlsPublicasDaGaleria(e.galeria, this.fotos),
+					quartos: faixa?.quartos ?? null,
+					metragem: faixa?.metragem ?? null,
+				}
+			}),
+		}
 	}
 }
 

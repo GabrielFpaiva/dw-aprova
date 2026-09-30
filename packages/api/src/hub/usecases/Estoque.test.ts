@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
-import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
+import { DocumentoStorage, FotoStorage, MockDocumentoStorage, MockFotoStorage } from '@shared/storage'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -30,6 +30,7 @@ const AGORA = new Date('2026-09-21T15:00:00-03:00')
 describe('hub · A09/A10 estoque', () => {
 	let bed: TestBed
 	const storage = new MockDocumentoStorage()
+	const fotos = new MockFotoStorage()
 	const estoque = (ctx = dono, input: object = {}) =>
 		bed.resolve<EstoquePorEmpreendimento>(EstoquePorEmpreendimento).execute(input, ctx)
 	const unidades = (input: object) =>
@@ -43,6 +44,7 @@ describe('hub · A09/A10 estoque', () => {
 		bed.container.register(DocumentoStorage as unknown as InjectionToken<DocumentoStorage>, {
 			useValue: storage,
 		})
+		bed.container.register(FotoStorage as unknown as InjectionToken<FotoStorage>, { useValue: fotos })
 	})
 	beforeEach(async () => {
 		await bed.reset()
@@ -160,6 +162,19 @@ describe('hub · A09/A10 estoque', () => {
 		const capa = (nome: string) => empreendimentos.find(e => e.nome === nome)?.capa
 		expect(capa('Reserva do Vale')).toContain('/galeria/capa.png')
 		expect(capa('Alto da Serra')).toBeNull()
+	})
+
+	/** Task 74: a foto do bucket público é capa pela URL pública, sem assinar e sem ir ao storage. */
+	it('A09/B10: capa do bucket público sai pela URL pública, antes da antiga assinada', async () => {
+		storage.enviados.clear()
+		storage.enviados.set('galeria/capa.png', { bytes: new Uint8Array(), contentType: 'image/png' })
+		await criarEmpreendimento({ nome: 'Reserva do Vale', galeria: ['fotos/nova.png', 'galeria/capa.png'] })
+
+		const { empreendimentos } = await estoque(corretor)
+
+		expect(empreendimentos.find(e => e.nome === 'Reserva do Vale')?.capa).toBe(
+			fotos.urlPublica('fotos/nova.png'),
+		)
 	})
 
 	it('A09: indicadores e as unidades bloqueadas com motivo e desde quando', async () => {

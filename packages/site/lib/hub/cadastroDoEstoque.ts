@@ -106,7 +106,7 @@ export function corpoDoEmpreendimento(v: ValoresDoEmpreendimento, galeria: Image
 		},
 		descricao: v.descricao.trim(),
 		caracteristicas: caracteristicasDigitadas(v.caracteristicas),
-		// Chave, nunca URL: a URL assinada expira em 1 h e a API recusa o que não é `galeria/…`.
+		// Chave, nunca URL: a URL da foto antiga expira em 1 h, e a API só aceita `fotos/…` e `galeria/…`.
 		galeria: galeria.map(imagem => imagem.chave),
 	}
 }

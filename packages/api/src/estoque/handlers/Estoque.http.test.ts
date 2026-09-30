@@ -172,6 +172,26 @@ describe('estoque · leitura pelo app (HTTP)', () => {
 		}
 	})
 
+	/** Task 74: a landing lê sem token nenhum, e a vitrine devolve só o publicado para qualquer um. */
+	it('vitrine: anônima responde 200 só com o publicado; a equipe também só vê o publicado ali', async () => {
+		for (const token of [undefined, 'hub-dono', 'app-cliente']) {
+			const vitrine = await ler('/vitrine/empreendimentos', token)
+			expect(vitrine.status).toBe(200)
+			expect(vitrine.body.empreendimentos.map(e => e.nome)).toEqual(['Publicado'])
+			expect(JSON.stringify(vitrine.body)).not.toContain('diretoria')
+		}
+	})
+
+	/** Review da #178: rota anônima e sem limite; um cache curto segura a repetição na borda. */
+	it('vitrine: resposta com cache público curto; o catálogo do app não', async () => {
+		const vitrine = await app.request('/vitrine/empreendimentos')
+		expect(vitrine.headers.get('cache-control')).toBe('public, max-age=60')
+		const catalogo = await app.request('/empreendimentos', {
+			headers: { authorization: 'Bearer app-cliente' },
+		})
+		expect(catalogo.headers.get('cache-control')).toBeNull()
+	})
+
 	it('o Dono segue vendo tudo, com o motivo do bloqueio', async () => {
 		const lista = await ler('/empreendimentos-admin', 'hub-dono')
 		expect(lista.body.empreendimentos.map(e => e.nome).sort()).toEqual(['Oculto', 'Publicado'])
