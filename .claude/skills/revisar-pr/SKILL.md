@@ -206,6 +206,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   'ENVIANDO'`) deixa passar o estado novo (`ABANDONADO`), e o `outputSchema` do usecase, que só
   conhece três situações, derruba a tela inteira com `SAIDA_INVALIDA`. Filtre pela lista positiva
   que o schema aceita. *Task 54, lista da C02 com um contracheque abandonado numa vaga livre.*
+- **Decisão aplicada num caminho e esquecida no irmão.** A regra "o cliente que já tem corretor segue com
+  ele no follow-up" entrou no vínculo sem fusão (`vincularAoCliente` tira o corretor de origem que não é o
+  do cliente) e não na fusão, que mantinha a origem do lead do cliente inteira: o cliente transferido de Y
+  para Z, com o lead ainda dizendo Y, mandava o follow-up a Y mesmo com a captura do link de Z. Quando uma
+  decisão vale para "o cliente", procure todo caminho que chega ao mesmo estado e ponha a regra num helper
+  que os dois chamam (`semOutroCorretorDeOrigem`). *#197, `Lead.fundir` × `vincularAoCliente`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
@@ -479,7 +485,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
   lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.* E o eco do que
   a API aplicou (`recorte`) vale pelo valor, não pela presença: mostre o filtro da URL como escolhido
-  só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.*
+  só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.* E opção
+  nova num seletor que já existia é filtro novo: o "aceito", "expirado" e "recusado" da atribuição iam à API
+  de antes, que os descartava, e o seletor voltava a "Toda atribuição" sem filtrar. A opção entra pelo mesmo
+  sinal de suporte do filtro novo (`atribuicoesDaFila(comOrigemECredito)`). *#197.*
 - **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
   situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
   que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
@@ -662,7 +671,8 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Lista mudada que um e2e fixa.** O CI não roda o e2e: o Financeiro entrou no menu do avatar do
   Gerente com o unitário atualizado, e o `sair.spec.ts`, que fixa os itens na ordem, ficou vermelho
   na integração. Quem muda um menu, uma navbar ou um texto procura o texto antigo em `e2e/` e roda
-  os specs que o citam. *#190, `menuDoPerfil`.*
+  os specs que o citam. *#190, `menuDoPerfil`.* Aconteceu de novo na #197: o "Metas e desempenho" da 73
+  no menu (`sair.spec.ts`) e o selo do envio da 76 no lugar do "Aguardando … · até" (`envio-do-lead.spec.ts`).
 - **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
   migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
   gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca
@@ -681,6 +691,12 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   sem ela até o Render trocar: essas ficam sem valor para sempre. O backfill tem de ser reexecutável
   (só onde a coluna é nula) e o procedimento diz para rodá-lo de novo depois do deploy, com a
   consulta que confere. *#188, `0057_vgv_e_comissao`.*
+- **Idempotência pelo nome num banco com vários schemas.** `IF NOT EXISTS (SELECT 1 FROM pg_constraint
+  WHERE conname = …)` e `pg_type WHERE typname = …` acham a constraint ou o tipo de **outro** schema do
+  mesmo database: no banco de teste (um schema por worktree) a 0058 falhava ("type motivo_follow_up does not
+  exist") e as FKs e os `CHECK`s da 0050–0061 não nasciam no schema novo, e o teste do `CHECK` da venda
+  passava a falhar. Em produção (um schema só) não muda nada, mas a conferência é pela tabela (`conrelid =
+  '"tabela"'::regclass`) ou pelo schema (`typnamespace`). *#197, 0062 (as de antes já estavam na `main`).*
 - **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
   um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
   `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe
