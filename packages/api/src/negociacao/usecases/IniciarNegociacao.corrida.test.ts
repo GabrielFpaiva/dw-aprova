@@ -137,34 +137,18 @@ describe('IniciarNegociacao · corrida', () => {
 	})
 
 	/**
-	 * Review do Codex na #151: o lead vivo trava a negociação (`exigirCreditoLiberado`), mas abrir o lead
-	 * e iniciar a negociação do mesmo cliente do Hub (sem jornada) eram leituras simples dos dois lados.
-	 * Cada um via "sem lead" / "sem negociação", e o cliente acabava negociando com lead vivo. Os dois
-	 * caminhos travam a linha do cliente e conferem o outro depois da trava.
+	 * Review do Codex na #151: abrir o lead e iniciar a negociação do mesmo cliente do Hub (sem jornada)
+	 * eram leituras simples dos dois lados. Os dois caminhos travam a linha do cliente e conferem o outro
+	 * depois da trava. Desde a task 60 o lead vivo não trava mais a negociação (é a porta de entrada de
+	 * todo cliente); fica o outro lado: cliente que já negocia não ganha lead.
 	 *
-	 * Deterministas: um lado roda numa transação aberta de fora, que só confirma depois de o outro
+	 * Determinista: um lado roda numa transação aberta de fora, que só confirma depois de o outro
 	 * começar; sem a trava, o outro não espera e passa.
 	 */
 	describe('lead × negociação do mesmo cliente do Hub', () => {
 		const esperar = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 		const doHub = async () =>
 			(await criarCliente({ corretorId: CORRETOR_ID, origem: 'HUB', cpf: '11144477735' })).id
-
-		it('o lead aberto primeiro segura a negociação que começa no meio', async () => {
-			const clienteId = await doHub()
-			const interesseId = await pronto(clienteId)
-
-			let inicio: ReturnType<typeof tryCatchAsync<unknown>> | undefined
-			await db.transaction(async tx => {
-				await abrirLead.execute({ clienteId }, { ...corretor, tx })
-				inicio = tryCatchAsync(() => usecase.execute({ interesseId }, corretor))
-				await esperar(300)
-			})
-			const { error } = await (inicio as NonNullable<typeof inicio>)
-
-			expect((error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-			expect(await db.select().from(negociacaoTable)).toHaveLength(0)
-		})
 
 		it('a negociação iniciada primeiro recusa o lead que se abre no meio', async () => {
 			const clienteId = await doHub()

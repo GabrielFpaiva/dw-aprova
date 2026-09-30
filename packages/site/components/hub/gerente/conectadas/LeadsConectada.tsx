@@ -31,9 +31,10 @@ interface LeadsLidos {
 	corretores: { id: string; nome: string }[]
 	leads: {
 		id: string
-		clienteId: string
+		/** Nulo no lead da página de captura (task 60), que chega antes do CPF. */
+		clienteId: string | null
 		cliente: string
-		cpf: string
+		cpf: string | null
 		corretor: string | null
 		motivoDoBloqueio: null
 		esperandoDesdeEm: string | Date
@@ -125,8 +126,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				leads={leads.map(l => ({
 					id: l.id,
 					nome: l.cliente,
-					href: `/dwhub/clientes/${l.clienteId}`,
-					cpf: l.cpf,
+					href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
+					cpf: l.cpf ?? '—',
 					// O domínio não guarda o motivo do bloqueio; ver a lacuna na spec.
 					motivo: l.motivoDoBloqueio ?? '—',
 					corretor: l.corretor ?? '—',

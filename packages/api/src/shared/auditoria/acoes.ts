@@ -13,13 +13,28 @@ import { z } from 'zod'
  */
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
-	/** `corretorId` quando esta identificação deu corretor ao cliente (fase 2C). */
-	identificar_cliente: z.object({ novo: z.boolean(), corretorId: z.string().optional() }),
+	/**
+	 * `corretorId` quando esta identificação deu corretor ao cliente (o do link; até a task 60, também o
+	 * sorteado). `leadId`: o lead que o cliente novo ganhou (task 60).
+	 */
+	identificar_cliente: z.object({
+		novo: z.boolean(),
+		corretorId: z.string().optional(),
+		leadId: z.string().optional(),
+	}),
 	/**
 	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,
 	 * que o cadastro não faz mais (o Serasa saiu do fluxo).
 	 */
-	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean().optional() }),
+	/**
+	 * `corretorId` nulo quando o Gerente cadastra (task 60: o cliente espera a atribuição); `leadId` desde
+	 * a task 60, que abre o lead no cadastro.
+	 */
+	cadastrar_cliente: z.object({
+		corretorId: z.string().nullable(),
+		leadId: z.string().optional(),
+		consentimento: z.boolean().optional(),
+	}),
 	/** A renda declarada antes e depois; `de` nulo é a primeira declaração. */
 	declarar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
@@ -33,15 +48,25 @@ export const DADOS_POR_ACAO = {
 	liberar_jornada_sem_consulta: z.object({ de: z.string(), para: z.string() }),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
+	/**
+	 * A página de captura (task 60): `novo` falso quando o WhatsApp já estava na fila sem cliente (o lead é
+	 * o mesmo). A origem e o corretor de origem são os do lead gravado. Sem nome, telefone nem link.
+	 */
+	capturar_lead: z.object({
+		novo: z.boolean(),
+		origem: z.string().nullable(),
+		corretorOrigemId: z.string().optional(),
+	}),
 	/** O "Novo lead" da B01: o cliente do Hub nasce junto, e o evento fica no `cliente_id` dele. */
 	/**
-	 * `corretorId`: quem recebeu o lead, o próprio corretor ou o escolhido quando o Gerente cadastra.
+	 * `corretorId`: quem recebeu o lead, o próprio corretor; quando o Gerente cadastra, o escolhido até a
+	 * task 60 e nulo desde ela (o lead espera a atribuição).
 	 * `consentimento` só nos eventos de antes da task 58: a autorização da consulta de crédito, que o
 	 * "Novo lead" não pede mais.
 	 */
 	cadastrar_lead_pelo_hub: z.object({
 		estado: z.string(),
-		corretorId: z.string(),
+		corretorId: z.string().nullable(),
 		consentimento: z.boolean().optional(),
 	}),
 	registrar_contato: z.object({ estado: z.string() }),
@@ -146,6 +171,11 @@ export const DADOS_POR_ACAO = {
 	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
+	/**
+	 * A análise de crédito (task 65): a etapa a que o processo foi e o resultado. A condição do
+	 * condicionado fica no processo, não aqui: texto livre pode falar do cliente.
+	 */
+	registrar_analise_de_credito: z.object({ etapa: z.string(), resultado: z.string() }),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */

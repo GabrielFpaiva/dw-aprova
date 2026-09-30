@@ -11,6 +11,7 @@ import {
 	Wrench,
 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
+import { detalheDoCreditoNaoAprovado } from '@/lib/hub/analiseDeCredito'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
@@ -47,7 +48,7 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
-		/** O lead espera a liberação (ou a jornada foi bloqueada antes da task 58): a negociação não abre. */
+		/** A jornada foi bloqueada pelo bureau (antes da task 58): a negociação não abre até o corretor liberar. */
 		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
@@ -288,6 +289,14 @@ export function ClienteConectada({
 					detalhe: 'A negociação terminou com a entrega do imóvel.',
 					botao: { rotulo: 'Ver negociação', icone: Handshake, aoClicar: () => setAba('NEGOCIACAO') },
 				})
+			case 'CREDITO_NAO_APROVADO': {
+				// o resultado da análise (task 65), com a condição; a saída é pela negociação (review da #185)
+				return com({
+					titulo: 'Crédito não aprovado',
+					detalhe: detalheDoCreditoNaoAprovado(passo.resultado, passo.condicao),
+					botao: { rotulo: 'Ver negociação', icone: Handshake, aoClicar: () => setAba('NEGOCIACAO') },
+				})
+			}
 			case 'ACOMPANHAR':
 				return com({
 					titulo: 'Com o correspondente',
@@ -342,6 +351,8 @@ export function ClienteConectada({
 					soFinanciamento={aba === 'FINANCIAMENTO'}
 					iniciais={iniciais}
 					id={leitura.dados.negociacaoId}
+					// a análise de crédito (task 65) é a escrita do Gerente aqui: o cliente relê a etapa
+					aoMudar={recarregar}
 				/>
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>

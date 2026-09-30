@@ -38,8 +38,11 @@ const ABAS: EstadoNaFilaDoGerente[] = [
 export interface LeadNaFilaDoGerente {
 	id: string
 	nome: string
-	/** A A04 do cliente, que o Gerente abre só para ver. */
-	href: string
+	/**
+	 * A A04 do cliente, que o Gerente abre só para ver. Nulo no lead da página de captura (task 60), que
+	 * chega antes do CPF e ainda não tem cliente: o nome sai sem link.
+	 */
+	href: string | null
 	/** Já mascarado: "•••.318.•••-••" */
 	cpf: string
 	/** "Restrição no CPF"; travessão enquanto o domínio não guarda o motivo. */
@@ -149,22 +152,18 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					]}
 					linhas={props.leads.map(lead => ({
 						id: lead.id,
-						href: lead.href,
+						href: lead.href ?? undefined,
 						celulas: [
 							// a origem só aparece quando existe: sem ela, a linha fica como no pen
 							lead.origem ? (
 								<span key="nome" className="dwhub-lead-com-origem">
-									<Link className="dwhub-celula-link" href={lead.href}>
-										{lead.nome}
-									</Link>
+									<NomeDoLead lead={lead} />
 									<span data-slot="origem-do-lead">
 										<Selo tom="neutro">{lead.origem}</Selo>
 									</span>
 								</span>
 							) : (
-								<Link key="nome" className="dwhub-celula-link" href={lead.href}>
-									{lead.nome}
-								</Link>
+								<NomeDoLead key="nome" lead={lead} />
 							),
 							lead.cpf,
 							lead.motivo,
@@ -191,5 +190,16 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				/>
 			</Painel>
 		</TelaHub>
+	)
+}
+
+/** O nome com o link da A04; sem cliente (o lead da captura), só o nome. */
+function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
+	return lead.href ? (
+		<Link className="dwhub-celula-link" href={lead.href}>
+			{lead.nome}
+		</Link>
+	) : (
+		<span>{lead.nome}</span>
 	)
 }

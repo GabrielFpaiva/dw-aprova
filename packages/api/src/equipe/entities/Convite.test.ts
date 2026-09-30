@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'bun:test'
+import { DadosDoCorretor } from '@equipe/objects'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { Convite, hashDeToken } from './Convite'
 
 const ADMIN = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+
+const DADOS = new DadosDoCorretor({ creci: '12345-F', whatsapp: '83999124477', cpf: '52998224725' })
 
 const novo = (validadeEmHoras?: number) =>
 	Convite.create({
@@ -13,6 +16,7 @@ const novo = (validadeEmHoras?: number) =>
 		papel: Papel.CORRETOR,
 		criadoPor: ADMIN,
 		validadeEmHoras,
+		dadosDoCorretor: DADOS,
 	})
 
 describe('Convite', () => {
@@ -112,6 +116,68 @@ describe('Convite', () => {
 
 		expect((error as BaseError).code).toBe('CONVITE_JA_UTILIZADO')
 		expect(convite.tokenHash).toBe(hash)
+	})
+
+	it('o convite de corretor guarda CRECI, WhatsApp e CPF para o aceite', () => {
+		const { convite } = novo()
+
+		expect(convite.dadosDoCorretor?.value).toEqual({
+			creci: '12345-F',
+			whatsapp: '83999124477',
+			cpf: '52998224725',
+		})
+	})
+
+	it('recusa convite de corretor sem CRECI, WhatsApp e CPF', async () => {
+		const { error } = await tryCatchAsync(async () =>
+			Convite.create({
+				nome: 'Fulano',
+				email: 'fulano@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				criadoPor: ADMIN,
+			}),
+		)
+
+		expect((error as BaseError).code).toBe('DADOS_DO_CORRETOR_OBRIGATORIOS')
+	})
+
+	it('nos outros papéis os dados de corretor não se guardam', () => {
+		for (const papel of [Papel.CORRESPONDENTE, Papel.GERENTE]) {
+			const { convite } = Convite.create({
+				nome: 'Fulano',
+				email: 'fulano@dwimoveisjp.com.br',
+				papel,
+				criadoPor: ADMIN,
+				dadosDoCorretor: DADOS,
+			})
+
+			expect(convite.dadosDoCorretor).toBeNull()
+		}
+	})
+
+	it('reemitir mantém os dados do corretor', () => {
+		const { convite } = novo()
+
+		convite.reemitir()
+
+		expect(convite.dadosDoCorretor?.equals(DADOS)).toBe(true)
+	})
+
+	/** O convite de corretor de antes da 0051 não tem os dados, e segue podendo ser reenviado e aceito. */
+	it('restore aceita o convite de corretor de antes, sem os dados', () => {
+		const convite = Convite.restore({
+			id: ADMIN,
+			nome: 'Fulano',
+			email: 'fulano@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+			tokenHash: 'a'.repeat(64),
+			expiraEm: new Date(Date.now() + 60_000),
+			aceitoEm: null,
+			criadoPor: ADMIN,
+		})
+
+		expect(convite.dadosDoCorretor).toBeNull()
+		convite.aceitar()
 	})
 
 	it('restore revalida o que veio do banco', async () => {

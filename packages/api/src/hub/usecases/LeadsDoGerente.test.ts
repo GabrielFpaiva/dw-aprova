@@ -14,6 +14,7 @@ import {
 	criarCliente,
 	criarEmpreendimento,
 	criarLead,
+	criarLeadDaCaptura,
 	criarNegociacao,
 	criarUnidade,
 	diasAtras,
@@ -104,6 +105,36 @@ describe('hub · A02 leads do Gerente', () => {
 			['Com origem', 'INSTAGRAM'],
 			['Sem origem', null],
 		])
+	})
+
+	/**
+	 * Task 60: o lead da página de captura chega antes do CPF, sem cliente. Entra na fila com o nome que a
+	 * pessoa deixou, sem CPF, sem cliente para abrir e sem corretor, até a atribuição (task 63).
+	 */
+	it('o lead da captura entra na fila com o nome dele, sem CPF, sem cliente e sem corretor', async () => {
+		await lead('Com cliente', 'NOVO', 2)
+		await criarLeadDaCaptura({
+			nome: 'Carla da Captura',
+			origem: 'INSTAGRAM',
+			createdAt: diasAtras(1, AGORA),
+			updatedAt: diasAtras(1, AGORA),
+		})
+
+		const { leads, contagem } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.clienteId === null, l.cpf === null, l.corretor, l.origem])).toEqual([
+			['Com cliente', false, false, 'Corretor de Teste', null],
+			['Carla da Captura', true, true, null, 'INSTAGRAM'],
+		])
+		expect(contagem.TODOS).toBe(2)
+	})
+
+	it('a busca pelo nome acha o lead da captura; o filtro por corretor o deixa de fora', async () => {
+		await lead('Ana do Hub', 'NOVO', 2)
+		await criarLeadDaCaptura({ nome: 'Ana da Captura' })
+
+		expect((await ler({ busca: 'ana da' })).leads.map(l => l.cliente)).toEqual(['Ana da Captura'])
+		expect((await ler({ corretor: CORRETOR_ID })).leads.map(l => l.cliente)).toEqual(['Ana do Hub'])
 	})
 
 	it('o encerrado e quem já tem negociação viva não estão na fila', async () => {

@@ -5,7 +5,15 @@ import { ConviteRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed, type TestMode } from '@test/support'
+import {
+	CORRETOR_ID,
+	DADOS_DE_CORRETOR,
+	dadosDeCorretor,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+	type TestMode,
+} from '@test/support'
 
 const convidar = (email: string, validadeEmHoras?: number) =>
 	Convite.create({
@@ -14,6 +22,7 @@ const convidar = (email: string, validadeEmHoras?: number) =>
 		papel: Papel.CORRETOR,
 		criadoPor: CORRETOR_ID,
 		validadeEmHoras,
+		dadosDoCorretor: dadosDeCorretor(),
 	})
 
 for (const modo of ['mock', 'integration'] as TestMode[]) {
@@ -45,6 +54,27 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(lido?.id.value).toBe(convite.id.value)
 			expect(lido?.papel).toBe(Papel.CORRETOR)
 			expect(lido?.nome).toBe('Fulano')
+		})
+
+		it('guarda e devolve o CRECI, o WhatsApp e o CPF do convite de corretor', async () => {
+			const { convite, token } = convidar('fulano@dwimoveisjp.com.br')
+			await convites.insert(convite)
+
+			const lido = await convites.findByTokenHash(hashDeToken(token))
+
+			expect(lido?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
+		})
+
+		it('devolve sem os dados o convite que não os tem', async () => {
+			const { convite, token } = Convite.create({
+				nome: 'Fulana',
+				email: 'fulana@dwimoveisjp.com.br',
+				papel: Papel.CORRESPONDENTE,
+				criadoPor: CORRETOR_ID,
+			})
+			await convites.insert(convite)
+
+			expect((await convites.findByTokenHash(hashDeToken(token)))?.dadosDoCorretor).toBeNull()
 		})
 
 		it('não acha por token errado', async () => {

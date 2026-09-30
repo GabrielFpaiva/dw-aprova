@@ -49,10 +49,9 @@ describe('AbrirNegociacaoDireta', () => {
 			clientes,
 			interesses,
 			jornadas,
-			leads,
 			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads, clientes),
+			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes),
 		)
 
 	beforeEach(async () => {
@@ -147,14 +146,13 @@ describe('AbrirNegociacaoDireta', () => {
 		expect((await negociacoes.findById(id))?.etapa).toBe(EtapaNegociacao.INICIADA)
 	})
 
-	/** O lead do Hub (task 18) não tem jornada: é o lead vivo que segura a negociação até a liberação. */
-	it('cliente com lead vivo é recusado antes de registrar o interesse', async () => {
+	/** Task 60: o lead é a porta de entrada de todo cliente, e o lead vivo não segura mais a negociação. */
+	it('cliente com lead vivo abre normalmente', async () => {
 		await leads.save(Lead.create({ clienteId }))
 
-		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
+		const { id } = await usecase().execute({ clienteId, unidadeId }, corretor)
 
-		expect((error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
+		expect((await negociacoes.findById(id))?.etapa).toBe(EtapaNegociacao.INICIADA)
 	})
 
 	it('crédito liberado abre normalmente', async () => {

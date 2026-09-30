@@ -3,6 +3,7 @@ import { DrizzleLeadRepository, LeadRepository, MockLeadRepository } from './rep
 import {
 	AbrirLead,
 	CadastrarLeadPeloHub,
+	CapturarLead,
 	EncerrarSemPossibilidade,
 	LiberarContinuacao,
 	ListarLeads,
@@ -12,6 +13,7 @@ import {
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirLead, instance: AbrirLead },
 	{ token: CadastrarLeadPeloHub, instance: CadastrarLeadPeloHub },
+	{ token: CapturarLead, instance: CapturarLead },
 	{ token: EncerrarSemPossibilidade, instance: EncerrarSemPossibilidade },
 	{ token: LiberarContinuacao, instance: LiberarContinuacao },
 	{ token: ListarLeads, instance: ListarLeads },

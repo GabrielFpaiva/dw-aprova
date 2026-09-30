@@ -1,8 +1,6 @@
 import type { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada } from '@jornada/enums'
 import type { JornadaRepository } from '@jornada/repositories'
-import { EstadoLead } from '@lead/enums'
-import type { LeadRepository } from '@lead/repositories'
 import type { ApplicationErrors } from '@negociacao/errors'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -20,22 +18,22 @@ const CREDITO_PENDENTE: ReadonlySet<EstadoJornada> = new Set([EstadoJornada.BLOQ
  * de interesses) e para o `AbrirNegociacaoDireta` (B16), que o compõe. Antes só o segundo a tinha
  * (review do Codex na #97; anexo B da supertask de 29/09, item 19).
  *
- * **Lead vivo também trava** (task 18). O "Novo lead" da B01 cria o cliente do Hub sem jornada e
- * sem consulta, com o lead aberto: pela jornada ele passaria, e negociaria sem liberação. Enquanto o
- * lead não é `RECUPERADO`, a negociação espera o `LiberarContinuacao`, com motivo. A task 58 tirou o
- * Serasa do fluxo, não esta trava: o lead é o acompanhamento comercial, e a liberação é a decisão do
- * corretor (o nome da função e o código `CREDITO_NAO_LIBERADO` ficam pelo contrato com o site).
+ * **O lead não trava mais** (task 60). Da task 18 à 60 o lead vivo esperava a liberação com motivo
+ * (`LiberarContinuacao`): era o acompanhamento de um bloqueio, e o "Novo lead" da B01 criava cliente
+ * sem jornada que passaria pela trava da jornada. Desde a task 60 o lead é a porta de entrada de todo
+ * cliente (decisão 4 da supertask de 29/09): travar o lead vivo travaria toda negociação. O cliente
+ * bloqueado pelo bureau continua preso pela jornada, e o lead dele segue sendo a saída. O nome da função
+ * e o código `CREDITO_NAO_LIBERADO` ficam pelo contrato com o site.
  *
  * **A linha do cliente fica travada** até o commit (review do Codex na #151). Abrir o lead e iniciar
  * a negociação do mesmo cliente eram leituras simples dos dois lados: cada um via "sem lead" / "sem
- * negociação", e o cliente acabava negociando com lead vivo. O `AbrirLead` trava a mesma linha e
- * confere a negociação ativa; quem chega segundo espera e vê o que o primeiro gravou. A ordem é a
+ * negociação". O `AbrirLead` trava a mesma linha e confere a negociação ativa (cliente que já negocia
+ * não ganha lead); quem chega segundo espera e vê o que o primeiro gravou. A ordem é a
  * das outras travas do cliente (a transferência de carteira também começa por ele).
  */
 export async function exigirCreditoLiberado(
 	clientes: ClienteRepository,
 	jornadas: JornadaRepository,
-	leads: LeadRepository,
 	clienteId: string,
 	tx: Transaction,
 ): Promise<void> {
@@ -43,9 +41,5 @@ export async function exigirCreditoLiberado(
 	const jornada = await jornadas.findByClienteId(clienteId, tx)
 	if (jornada && CREDITO_PENDENTE.has(jornada.estado)) {
 		throw new BaseError<ApplicationErrors>('CREDITO_NAO_LIBERADO', { estado: jornada.estado })
-	}
-	const lead = await leads.findByClienteId(clienteId, tx)
-	if (lead && lead.estado !== EstadoLead.RECUPERADO) {
-		throw new BaseError<ApplicationErrors>('CREDITO_NAO_LIBERADO', { lead: lead.estado })
 	}
 }

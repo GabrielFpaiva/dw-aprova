@@ -107,7 +107,8 @@ async function entrarComoCorrespondente(page: Page) {
 					unidade: 'Reserva do Vale · T2 · 411',
 					protocolo: null,
 					paradoDesdeEm: '2026-09-27T12:00:00.000Z',
-					etapa: 'DOCUMENTOS_RECEBIDOS',
+					// o crédito aprovado espera a simulação (task 65); os documentos recebidos esperam a análise
+					etapa: 'ANALISE_CREDITO',
 					situacao: 'SIMULAR',
 					acao: 'CADASTRAR_SIMULACAO',
 				},
@@ -153,23 +154,20 @@ test.describe('A07 · Nova simulação pela lista', () => {
 	test('escolhe o processo e abre a C04 dele, sem recarregar a página', async ({ page }) => {
 		await entrarComoCorrespondente(page)
 		await abrirFinanciamentos(page)
-		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=DOCUMENTOS$`), route =>
-			json(
-				route,
-				fila([processoNaFila('p-ana', 'Ana Paula Santos', 'DOCUMENTOS_RECEBIDOS')], { DOCUMENTOS: 1 }),
-			),
-		)
+		// Desde a task 65 o diálogo lê só a aba "Simulação", que junta o crédito aprovado e a simulação: os
+		// documentos recebidos esperam a análise de crédito, e não aceitam simulação.
 		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
 			json(
 				route,
 				fila(
 					[
+						processoNaFila('p-ana', 'Ana Paula Santos', 'ANALISE_CREDITO'),
 						processoNaFila('p-carlos', 'Carlos Henrique Lima', 'SIMULACAO'),
 						// troca de unidade pendente: a fila mostra, mas o processo está em simulação, e a C02
 						// e a API aceitam a simulação
 						processoNaFila('p-bia', 'Beatriz Nunes', 'AGUARDANDO_TROCA'),
 					],
-					{ SIMULACAO: 2 },
+					{ SIMULACAO: 3 },
 				),
 			),
 		)
@@ -198,7 +196,7 @@ test.describe('A07 · Nova simulação pela lista', () => {
 	test('sem processo que aceite simulação, o diálogo diz e não deixa seguir', async ({ page }) => {
 		await entrarComoCorrespondente(page)
 		await abrirFinanciamentos(page)
-		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=(DOCUMENTOS|SIMULACAO)$`), route =>
+		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
 			json(route, fila([])),
 		)
 		await page.getByRole('button', { name: 'Nova simulação' }).click()
@@ -213,13 +211,10 @@ test.describe('A07 · Nova simulação pela lista', () => {
 		await entrarComoCorrespondente(page)
 		await abrirFinanciamentos(page)
 		const cinquenta = Array.from({ length: 50 }, (_, i) =>
-			processoNaFila(`p-${i}`, `Cliente ${String(i).padStart(2, '0')}`, 'DOCUMENTOS_RECEBIDOS'),
-		)
-		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=DOCUMENTOS$`), route =>
-			json(route, fila(cinquenta, { DOCUMENTOS: 53 })),
+			processoNaFila(`p-${i}`, `Cliente ${String(i).padStart(2, '0')}`, 'ANALISE_CREDITO'),
 		)
 		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
-			json(route, fila([], { SIMULACAO: 0 })),
+			json(route, fila(cinquenta, { SIMULACAO: 53 })),
 		)
 		await page.getByRole('button', { name: 'Nova simulação' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Nova simulação' })

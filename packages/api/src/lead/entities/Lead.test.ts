@@ -26,7 +26,7 @@ describe('Lead', () => {
 		})
 
 		it('guarda o cliente', () => {
-			expect(novoLead().clienteId.value).toBe(CLIENTE_ID)
+			expect(novoLead().clienteId?.value).toBe(CLIENTE_ID)
 		})
 
 		it('nasce sem rastro de liberação', () => {
@@ -197,6 +197,105 @@ describe('Lead', () => {
 			expect(lead.estado).toBe(EstadoLead.RECUPERADO)
 			expect(lead.motivoLiberacao).toBe('Motivo gravado')
 			expect(lead.liberadoEm).toEqual(liberadoEm)
+		})
+	})
+	/**
+	 * Task 60: o lead é a porta de entrada de todo cliente, e grava de onde ele veio uma vez só (decisão 4
+	 * da supertask de 29/09). A `origem` é o canal; campanha, anúncio e link vêm da URL com UTM; o
+	 * corretor de origem é o do link ou quem cadastrou.
+	 */
+	describe('origem comercial', () => {
+		it('o lead do cadastro guarda o corretor de origem, sem campanha, anúncio nem link', () => {
+			const lead = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRETOR_ID })
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+			expect(lead.campanha).toBeNull()
+			expect(lead.anuncio).toBeNull()
+			expect(lead.link).toBeNull()
+			expect(lead.nome).toBeNull()
+			expect(lead.telefone).toBeNull()
+		})
+
+		it('sem corretor de origem, fica nulo', () => {
+			expect(novoLead().corretorOrigemId).toBeNull()
+		})
+
+		it('sobrevive às transições: nenhuma mexe na origem', () => {
+			const lead = Lead.capturar({
+				nome: 'Ana Souza',
+				telefone: '83999998888',
+				origem: OrigemDoLead.INSTAGRAM,
+				campanha: 'lancamento-jardins',
+				anuncio: 'video-01',
+				link: 'https://dwimoveisjp.com.br/quero?utm_source=instagram',
+				corretorOrigemId: CORRETOR_ID,
+			})
+			lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
+			lead.encerrarSemPossibilidade()
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(lead.campanha).toBe('lancamento-jardins')
+			expect(lead.anuncio).toBe('video-01')
+			expect(lead.link).toBe('https://dwimoveisjp.com.br/quero?utm_source=instagram')
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+		})
+	})
+
+	/** A página de captura (task 61) pede nome e WhatsApp: o lead nasce antes do CPF, sem cliente. */
+	describe('capturar', () => {
+		it('nasce em NOVO, sem cliente, com o contato sem os espaços das pontas', () => {
+			const lead = Lead.capturar({ nome: '  Ana Souza ', telefone: '83999998888' })
+			expect(lead.estado).toBe(EstadoLead.NOVO)
+			expect(lead.clienteId).toBeNull()
+			expect(lead.nome).toBe('Ana Souza')
+			expect(lead.telefone).toBe('83999998888')
+		})
+
+		it('campanha, anúncio e link em branco viram nulos', () => {
+			const lead = Lead.capturar({
+				nome: 'Ana Souza',
+				telefone: '83999998888',
+				campanha: '  ',
+				anuncio: '',
+				link: ' ',
+			})
+			expect(lead.campanha).toBeNull()
+			expect(lead.anuncio).toBeNull()
+			expect(lead.link).toBeNull()
+			expect(lead.origem).toBeNull()
+			expect(lead.corretorOrigemId).toBeNull()
+		})
+
+		it('recusa sem nome ou sem telefone: sem CPF, o contato é tudo o que o lead tem', () => {
+			const codigo = (fn: () => unknown) => {
+				try {
+					fn()
+				} catch (error) {
+					return (error as BaseError).code
+				}
+				return null
+			}
+			expect(codigo(() => Lead.capturar({ nome: '   ', telefone: '83999998888' }))).toBe(
+				'CONTATO_OBRIGATORIO',
+			)
+			expect(codigo(() => Lead.capturar({ nome: 'Ana Souza', telefone: '' }))).toBe('CONTATO_OBRIGATORIO')
+		})
+
+		it('volta do banco sem cliente', () => {
+			const lead = Lead.restore({
+				id: '5c0d7e1a-2b3f-4a6c-9d8e-7f1a2b3c4d5e',
+				clienteId: null,
+				estado: EstadoLead.NOVO,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				nome: 'Ana Souza',
+				telefone: '83999998888',
+				campanha: 'lancamento-jardins',
+				corretorOrigemId: CORRETOR_ID,
+			})
+			expect(lead.clienteId).toBeNull()
+			expect(lead.nome).toBe('Ana Souza')
+			expect(lead.campanha).toBe('lancamento-jardins')
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
 		})
 	})
 })

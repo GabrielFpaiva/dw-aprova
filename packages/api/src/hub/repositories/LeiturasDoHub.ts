@@ -198,6 +198,8 @@ export const SITUACOES_DA_NEGOCIACAO = [
 	'FINANCIAMENTO',
 	'INCONFORME',
 	'CONFORME',
+	/** A análise de crédito recusou ou condicionou (task 65). */
+	'CREDITO_NAO_APROVADO',
 	'TROCA_SOLICITADA',
 	'CANCELAMENTO_SOLICITADO',
 	'CONTRATO_ASSINADO',
@@ -232,9 +234,13 @@ export interface DetalheDaNegociacaoLido {
 	}
 }
 
-/** A linha do processo; a última é a conformidade (em conformidade ou não). */
+/**
+ * A linha do processo; a última é a conformidade (em conformidade ou não). A análise de crédito
+ * (task 65) vem entre os documentos e a simulação; o crédito não aprovado para nela.
+ */
 export const ETAPAS_DO_PROCESSO = [
 	'DOCUMENTOS_RECEBIDOS',
+	'ANALISE_CREDITO',
 	'SIMULACAO',
 	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
@@ -242,15 +248,20 @@ export const ETAPAS_DO_PROCESSO = [
 	'CONFORME',
 ] as const
 
-/** As abas da fila de financiamentos e a etapa do processo que cada uma junta. */
+/**
+ * As abas da fila de financiamentos e as etapas do processo que cada uma junta. "Simulação" junta o
+ * crédito aprovado, que espera a simulação, e a simulação que espera o aceite: são as duas etapas que
+ * aceitam simulação nova (`etapaAceitaSimulacao`), e o "Nova simulação" da navbar lê esta aba. Os
+ * documentos recebidos esperam a análise de crédito (task 65).
+ */
 export const ABAS_DE_FINANCIAMENTO = {
-	DOCUMENTOS: 'DOCUMENTOS_RECEBIDOS',
-	SIMULACAO: 'SIMULACAO',
-	ASSINATURA: 'AGUARDANDO_ASSINATURA',
-	ENVIADO: 'DOCUMENTACAO_ENVIADA',
-	EM_ANALISE: 'EM_ANALISE',
-	INCONFORME: 'INCONFORME',
-} as const
+	DOCUMENTOS: ['DOCUMENTOS_RECEBIDOS'],
+	SIMULACAO: ['ANALISE_CREDITO', 'SIMULACAO'],
+	ASSINATURA: ['AGUARDANDO_ASSINATURA'],
+	ENVIADO: ['DOCUMENTACAO_ENVIADA'],
+	EM_ANALISE: ['EM_ANALISE'],
+	INCONFORME: ['INCONFORME'],
+} as const satisfies Record<string, readonly EtapaDoProcessoAtual[]>
 export type AbaDeFinanciamento = keyof typeof ABAS_DE_FINANCIAMENTO
 
 export interface FilaDeProcessosLida {
@@ -423,6 +434,8 @@ export interface FiltroDaTrilha {
  * recortada por `negociacao.correspondente_id`: o que não é dele não existe (null → 404).
  */
 export const SITUACOES_DO_CORRESPONDENTE = [
+	/** Documentos recebidos: a análise de crédito espera o correspondente ou o Gerente (task 65). */
+	'ANALISAR_CREDITO',
 	'SIMULAR',
 	'AGUARDANDO_ASSINATURA',
 	'ENVIAR',
@@ -683,10 +696,26 @@ export interface FinanciamentoDaNegociacaoLido {
 	 * marca como corrigido por `PATCH /processos-caixa/:id/retornos/:retornoId/resolucao`.
 	 */
 	inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
+	/**
+	 * A análise de crédito registrada (task 65); null antes dela e no processo aberto antes da task.
+	 * A condição só no condicionado.
+	 */
+	credito: CreditoLido | null
 }
 
-/** A etapa do processo como ela é, inclusive a inconforme. */
-export type EtapaDoProcessoAtual = (typeof ETAPAS_DO_PROCESSO)[number] | 'INCONFORME'
+/** A análise de crédito como as telas a leem: o resultado, a condição, quando e o nome de quem. */
+export interface CreditoLido {
+	resultado: 'APROVADO_30' | 'APROVADO_25' | 'RECUSADO' | 'CONDICIONADO'
+	condicao: string | null
+	em: Date
+	por: string
+}
+
+/**
+ * A etapa do processo como ela é, inclusive a inconforme e o crédito não aprovado — que encerra o
+ * processo, mas segue no painel da B08 para o corretor ler o resultado (task 65).
+ */
+export type EtapaDoProcessoAtual = (typeof ETAPAS_DO_PROCESSO)[number] | 'INCONFORME' | 'CREDITO_NAO_APROVADO'
 
 /** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */
 export interface PendenciaDoCorretorLida {
@@ -738,6 +767,18 @@ export type ContagemDaNegociacaoLida = {
  * só mostra o botão quando a API diz que ele cabe.
  */
 export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = ['CADASTRAR_SIMULACAO'] as const
+
+/**
+ * O que a A06 do Gerente (e a D05, que embute a B08 em leitura) oferece: a análise de crédito, que é
+ * dele e do correspondente (task 65, decisão 7). O resto da A06 segue só leitura.
+ */
+export const ACOES_DA_NEGOCIACAO_DO_GERENTE = ['REGISTRAR_ANALISE_DE_CREDITO'] as const
+export type AcaoDaNegociacaoDoGerente = (typeof ACOES_DA_NEGOCIACAO_DO_GERENTE)[number]
+
+/** A A06 do Gerente: a leitura sem o telefone, mais a ação que é dele. */
+export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida {
+	acoes: AcaoDaNegociacaoDoGerente[]
+}
 export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
 
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
@@ -751,7 +792,8 @@ export interface VisaoGeralDoCorrespondenteLida {
 	/** As opções do seletor: os empreendimentos dos processos abertos dele, sem o recorte. */
 	empreendimentos: { id: string; nome: string }[]
 	indicadores: {
-		esperamVoce: { simular: number; enviar: number }
+		/** `analisar`: documentos recebidos, esperando a análise de crédito (task 65). */
+		esperamVoce: { analisar: number; simular: number; enviar: number }
 		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
 		pendencias: { total: number; paradasHaMaisDe3Dias: number }
 	}
@@ -770,6 +812,8 @@ export interface VisaoGeralDoCorrespondenteLida {
 }
 
 export const ACOES_DO_PROCESSO = [
+	/** A análise de crédito, com os documentos recebidos (task 65). */
+	'REGISTRAR_ANALISE_DE_CREDITO',
 	'REGISTRAR_CONFORMIDADE',
 	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
 	'REGISTRAR_INCONFORMIDADE',
@@ -819,6 +863,8 @@ export interface ProcessoDoCorrespondenteLido {
 		simulacao: { parcelaEstimada: string } | null
 		envio: { protocolo: string | null; enviadoEm: Date | null }
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
+		/** A análise de crédito registrada (task 65); null antes dela e no processo de antes da task. */
+		credito: CreditoLido | null
 	}
 	acoes: AcaoDoProcesso[]
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
@@ -1063,11 +1109,13 @@ export interface LeadsDoGerenteLidos {
 	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Até 50. */
 	leads: {
 		id: string
-		clienteId: string
+		/** Nulo no lead da captura (task 60), que chega antes do CPF. */
+		clienteId: string | null
+		/** O nome do cliente, ou o que a pessoa deixou na captura. */
 		cliente: string
-		/** Já mascarado: "•••.318.•••-••". */
-		cpf: string
-		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem. */
+		/** Já mascarado: "•••.318.•••-••". Nulo no lead da captura. */
+		cpf: string | null
+		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem, ou não há cliente. */
 		corretor: string | null
 		/** Sem fonte no domínio — a mesma lacuna da A02 e da B02. */
 		motivoDoBloqueio: null
@@ -1091,7 +1139,7 @@ export abstract class LeiturasDoHub {
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
 	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Gerente. */
-	abstract detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null>
+	abstract detalheDaNegociacao(id: string): Promise<NegociacaoDoGerenteLida | null>
 	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
 	abstract filaDeProcessos(
 		agora: Date,

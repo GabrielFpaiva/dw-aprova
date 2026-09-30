@@ -37,9 +37,15 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
 	RETORNO_DA_CAIXA: { titulo: 'Conformidade', detalhe: 'Em conformidade ou não está em conformidade' },
 	CLIENTE_SEM_CONTATO: { titulo: 'Cliente sem contato', detalhe: 'Passou do prazo desde o último registro' },
+	/**
+	 * O tipo do aviso da análise de crédito (task 65): o corretor recebe o resultado, e o correspondente,
+	 * o crédito aprovado que ele simula a seguir. O título é o do pen. Quem desligou o aviso da consulta
+	 * ao bureau deixa de receber também o resultado da análise: é o mesmo tipo.
+	 */
 	CONSULTA_DE_CREDITO: {
 		titulo: 'Consulta de crédito',
-		detalhe: 'Resultado da consulta de um cliente seu, quando sai depois do cadastro',
+		detalhe:
+			'Resultado da análise de crédito de um cliente seu; o correspondente recebe o aprovado para simular',
 	},
 	DESISTENCIA_AVISADA: {
 		titulo: 'Desistência avisada',

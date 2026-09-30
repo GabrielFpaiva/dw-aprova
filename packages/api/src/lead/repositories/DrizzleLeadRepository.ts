@@ -5,7 +5,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -21,7 +21,30 @@ const toEntity = (row: Row): Lead =>
 		liberadoEm: row.liberadoEm,
 		origem: row.origem as OrigemDoLead | null,
 		observacao: row.observacao,
+		campanha: row.campanha,
+		anuncio: row.anuncio,
+		link: row.link,
+		corretorOrigemId: row.corretorOrigemId,
+		nome: row.nome,
+		telefone: row.telefone,
 	})
+
+/**
+ * O que nasce com o lead e não muda (task 60): entra no insert e nunca no `set` do `save`. Ninguém muda a
+ * origem, e o contato da captura é o que a pessoa deixou; o cliente, quando vier, tem o dele.
+ */
+const nascimento = (entity: Lead) => ({
+	id: entity.id.value,
+	clienteId: entity.clienteId?.value ?? null,
+	origem: entity.origem,
+	observacao: entity.observacao,
+	campanha: entity.campanha,
+	anuncio: entity.anuncio,
+	link: entity.link,
+	corretorOrigemId: entity.corretorOrigemId?.value ?? null,
+	nome: entity.nome,
+	telefone: entity.telefone,
+})
 
 @injectable()
 export class DrizzleLeadRepository extends LeadRepository {
@@ -133,16 +156,10 @@ export class DrizzleLeadRepository extends LeadRepository {
 			updatedAt: new Date(),
 		}
 
-		/** Origem e observação nascem no cadastro e não mudam: entram só no insert, não no `set`. */
+		/** Origem, observação e contato nascem com o lead e não mudam: entram só no insert, não no `set`. */
 		await conn
 			.insert(leadTable)
-			.values({
-				id: entity.id.value,
-				clienteId: entity.clienteId.value,
-				origem: entity.origem,
-				observacao: entity.observacao,
-				...valores,
-			})
+			.values({ ...nascimento(entity), ...valores })
 			.onConflictDoUpdate({ target: leadTable.id, set: valores })
 	}
 
@@ -156,24 +173,45 @@ export class DrizzleLeadRepository extends LeadRepository {
 		const [row] = await conn
 			.insert(leadTable)
 			.values({
-				id: entity.id.value,
-				clienteId: entity.clienteId.value,
+				...nascimento(entity),
 				estado: entity.estado,
 				motivoLiberacao: entity.motivoLiberacao,
 				liberadoPor: entity.liberadoPor?.value ?? null,
 				liberadoEm: entity.liberadoEm,
-				origem: entity.origem,
-				observacao: entity.observacao,
 			})
 			.onConflictDoNothing({ target: leadTable.clienteId })
 			.returning()
 
 		if (row) return toEntity(row)
 
-		const existente = await this.findByClienteId(entity.clienteId.value, tx)
+		const clienteId = entity.clienteId?.value
+		const existente = clienteId ? await this.findByClienteId(clienteId, tx) : null
 		if (!existente) {
-			throw new Error(`lead do cliente ${entity.clienteId.value} não foi inserido nem encontrado`)
+			throw new Error(`lead do cliente ${clienteId ?? '(sem cliente)'} não foi inserido nem encontrado`)
 		}
 		return existente
+	}
+
+	/**
+	 * O índice parcial `lead_captura_telefone_unq` arbitra: o mesmo telefone sem cliente entra uma vez, e
+	 * o segundo envio (o formulário mandado de novo, a corrida de dois cliques) acha o que ficou. A
+	 * releitura acontece depois de a outra transação terminar, como no `insertOrFind`.
+	 */
+	async capturar(entity: Lead, tx?: Transaction): Promise<Lead> {
+		const conn = tx ?? db
+		const [row] = await conn
+			.insert(leadTable)
+			.values({ ...nascimento(entity), estado: entity.estado })
+			.onConflictDoNothing({ target: leadTable.telefone, where: isNull(leadTable.clienteId) })
+			.returning()
+		if (row) return toEntity(row)
+
+		const [existente] = await conn
+			.select()
+			.from(leadTable)
+			.where(and(eq(leadTable.telefone, entity.telefone ?? ''), isNull(leadTable.clienteId)))
+			.limit(1)
+		if (!existente) throw new Error('lead da captura não foi inserido nem encontrado')
+		return toEntity(existente)
 	}
 }

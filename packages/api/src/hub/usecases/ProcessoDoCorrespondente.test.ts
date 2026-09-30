@@ -7,6 +7,7 @@ import { Papel } from '@shared/auth/Papel'
 import { db, pool } from '@shared/db/drizzle'
 import { negociacao as negociacaoTabela } from '@shared/db/drizzle/schema'
 import {
+	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarAnotacao,
@@ -152,8 +153,11 @@ describe('hub · C02 processo do correspondente', () => {
 				corretor: 'Corretor de Teste',
 			})
 			expect(tela.contagem).toEqual({ documentos: 2, simulacoes: 2, retornos: 2 })
+			// Processo de antes da task 65: passou dos documentos à simulação sem análise de crédito, e a
+			// etapa fica como não alcançada, sem data.
 			expect(tela.etapas.map(e => [e.etapa, e.estado, e.em])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito', diasAtras(15, AGORA)],
+				['ANALISE_CREDITO', 'futuro', null],
 				['SIMULACAO', 'feito', diasAtras(13, AGORA)],
 				['AGUARDANDO_ASSINATURA', 'feito', null],
 				['DOCUMENTACAO_ENVIADA', 'feito', diasAtras(11, AGORA)],
@@ -166,6 +170,7 @@ describe('hub · C02 processo do correspondente', () => {
 				simulacao: { parcelaEstimada: '1847.00' },
 				envio: { protocolo: '2026-0841', enviadoEm: diasAtras(11, AGORA) },
 				analise: { desdeEm: diasAtras(10, AGORA), ultimoRetornoEm: diasAtras(3, AGORA) },
+				credito: null,
 			})
 			expect(tela.simulacoes.map(s => [s.parcelaEstimada, s.vigente])).toEqual([
 				['1847.00', true],
@@ -204,7 +209,10 @@ describe('hub · C02 processo do correspondente', () => {
 			const acoes = async (etapa: string, extra: Record<string, unknown> = {}) =>
 				(await ler((await processo(etapa, extra)).p.id)).acoes
 
-			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual(['CADASTRAR_SIMULACAO'])
+			// Nos documentos recebidos, a análise de crédito; aprovada, a simulação (task 65).
+			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual(['REGISTRAR_ANALISE_DE_CREDITO'])
+			expect(await acoes('ANALISE_CREDITO')).toEqual(['CADASTRAR_SIMULACAO'])
+			expect(await acoes('CREDITO_NAO_APROVADO', { encerradoEm: diasAtras(1, AGORA) })).toEqual([])
 			// Em simulação quem age é o corretor (o aceite do cliente).
 			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
 			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual(['REGISTRAR_ENVIO'])
@@ -332,6 +340,7 @@ describe('hub · C02 processo do correspondente', () => {
 			// Desistiu cedo: a trilha só tem a abertura, e a linha para em Documentos.
 			expect(await linha('P-7', [])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'atual'],
+				['ANALISE_CREDITO', 'futuro'],
 				['SIMULACAO', 'futuro'],
 				['AGUARDANDO_ASSINATURA', 'futuro'],
 				['DOCUMENTACAO_ENVIADA', 'futuro'],
@@ -341,6 +350,7 @@ describe('hub · C02 processo do correspondente', () => {
 			// Desistiu tarde: a trilha chegou à análise, e é lá que a linha para.
 			expect(await linha('P-8', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE'])).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito'],
+				['ANALISE_CREDITO', 'futuro'],
 				['SIMULACAO', 'feito'],
 				['AGUARDANDO_ASSINATURA', 'feito'],
 				['DOCUMENTACAO_ENVIADA', 'feito'],
@@ -353,12 +363,64 @@ describe('hub · C02 processo do correspondente', () => {
 				await linha('P-10', ['SIMULACAO', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME', 'EM_ANALISE']),
 			).toEqual([
 				['DOCUMENTOS_RECEBIDOS', 'feito'],
+				['ANALISE_CREDITO', 'futuro'],
 				['SIMULACAO', 'feito'],
 				['AGUARDANDO_ASSINATURA', 'feito'],
 				['DOCUMENTACAO_ENVIADA', 'feito'],
 				['EM_ANALISE', 'atual'],
 				['CONFORME', 'futuro'],
 			])
+		},
+		LENTO,
+	)
+
+	/** Task 65: a análise de crédito é etapa da linha, com a data e o resultado no complemento. */
+	it(
+		'a análise de crédito na linha: aprovada é feita com a data; não aprovada para a linha nela',
+		async () => {
+			const { p: aprovado } = await processo('SIMULACAO', {
+				criadoEm: diasAtras(10, AGORA),
+				creditoResultado: 'APROVADO_30',
+				creditoEm: diasAtras(8, AGORA),
+				creditoPor: ADMIN_ID,
+			})
+			const lido = await ler(aprovado.id)
+			expect(lido.etapas.slice(0, 3).map(e => [e.etapa, e.estado, e.em])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito', diasAtras(10, AGORA)],
+				['ANALISE_CREDITO', 'feito', diasAtras(8, AGORA)],
+				['SIMULACAO', 'atual', null],
+			])
+			expect(lido.complemento.credito).toEqual({
+				resultado: 'APROVADO_30',
+				condicao: null,
+				em: diasAtras(8, AGORA),
+				por: 'Admin Geral de Teste',
+			})
+
+			const { p: condicionado } = await processo('CREDITO_NAO_APROVADO', {
+				criadoEm: diasAtras(5, AGORA),
+				encerradoEm: diasAtras(2, AGORA),
+				creditoResultado: 'CONDICIONADO',
+				creditoCondicao: 'Entrada mínima de R$ 20 mil',
+				creditoEm: diasAtras(2, AGORA),
+				creditoPor: CORRESPONDENTE_ID,
+			})
+			const encerrado = await ler(condicionado.id)
+			expect(encerrado.etapas.map(e => [e.etapa, e.estado, e.em])).toEqual([
+				['DOCUMENTOS_RECEBIDOS', 'feito', diasAtras(5, AGORA)],
+				['ANALISE_CREDITO', 'atual', diasAtras(2, AGORA)],
+				['SIMULACAO', 'futuro', null],
+				['AGUARDANDO_ASSINATURA', 'futuro', null],
+				['DOCUMENTACAO_ENVIADA', 'futuro', null],
+				['EM_ANALISE', 'futuro', null],
+				['CONFORME', 'futuro', null],
+			])
+			expect(encerrado.complemento.credito).toMatchObject({
+				resultado: 'CONDICIONADO',
+				condicao: 'Entrada mínima de R$ 20 mil',
+				por: 'Correspondente de Teste',
+			})
+			expect(encerrado.acoes).toEqual([])
 		},
 		LENTO,
 	)

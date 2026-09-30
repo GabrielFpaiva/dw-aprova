@@ -411,9 +411,8 @@ describe('casos-limite que o wireframe expôs', () => {
 
 		it('toda etapa viva do processo tem aba no financiamento', () => {
 			const vivas = Object.values(EtapaProcesso).filter(etapa => !ETAPAS_ENCERRADAS_PROCESSO.has(etapa))
-			expect([...Object.values(ABAS_DE_FINANCIAMENTO)].sort()).toEqual(
-				vivas.map(String).sort() as (typeof ABAS_DE_FINANCIAMENTO)[keyof typeof ABAS_DE_FINANCIAMENTO][],
-			)
+			// Cada etapa viva em uma aba só (a "Simulação" junta o crédito aprovado e a simulação, task 65).
+			expect(Object.values(ABAS_DE_FINANCIAMENTO).flat().map(String).sort()).toEqual(vivas.map(String).sort())
 		})
 
 		it('a fila de leads: com um lead em cada estado, a soma das abas é o total', async () => {

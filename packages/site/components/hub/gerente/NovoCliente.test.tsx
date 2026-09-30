@@ -21,15 +21,16 @@ const base: Props = {
 const tela = (extra: Partial<Props>) => renderToStaticMarkup(<NovoCliente {...base} {...extra} />)
 
 /**
- * Anexo B, item 9: o Gerente cadastrava lendo os textos do corretor. O cliente que ele cadastra vai para
- * o corretor com menos clientes (`CadastrarCliente`), e o `AbrirLead` não é dele.
+ * Anexo B, item 9: o Gerente cadastrava lendo os textos do corretor. O cliente que ele cadastra entra na
+ * fila de leads, sem corretor (`CadastrarCliente`, task 60), e o `AbrirLead` não é dele.
  */
 describe('hub · novo cliente pelo Gerente', () => {
 	it('o formulário não promete a carteira do Gerente nem o lead', () => {
 		const html = tela({ doGerente: true })
 		expect(html).not.toContain('sua carteira')
 		expect(html).not.toContain('Oferece abrir um lead')
-		expect(html).toContain('Vai para um corretor')
+		expect(html).toContain('Entra na fila de leads')
+		expect(html).not.toContain('menos clientes')
 	})
 
 	/** Review da #157: a B14 do Gerente desenhava o menu dele sem a aba Leads da task 53. */
@@ -40,7 +41,7 @@ describe('hub · novo cliente pelo Gerente', () => {
 	it('criado, a nota diz para onde o cliente foi', () => {
 		const html = tela({ doGerente: true, estado: { tipo: 'criado', credito: 'LIBERADO' } })
 		expect(html).not.toContain('sua carteira')
-		expect(html).toContain('carteira do corretor com menos clientes')
+		expect(html).toContain('na fila de leads, esperando um corretor')
 	})
 
 	it('bloqueado, o lead abre na fila do corretor, não na do Gerente', () => {

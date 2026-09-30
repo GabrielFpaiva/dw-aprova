@@ -36,4 +36,10 @@ export abstract class LeadRepository {
 	 * `cliente_id` é unique —, e `AbrirLead` compara os ids para saber qual dos dois foi.
 	 */
 	abstract insertOrFind(lead: Lead, tx?: Transaction): Promise<Lead>
+	/**
+	 * Grava o lead da captura (sem cliente) e devolve o que ficou na tabela: o recebido, ou o que já
+	 * estava na fila com o mesmo telefone e ainda sem cliente (task 60). A origem do primeiro vale: é
+	 * gravada uma vez só.
+	 */
+	abstract capturar(lead: Lead, tx?: Transaction): Promise<Lead>
 }

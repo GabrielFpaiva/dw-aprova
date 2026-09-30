@@ -14,7 +14,7 @@ export interface DialogoDeNovoLeadProps {
 	/** O CPF é de um cliente da carteira: o diálogo oferece abrir o cliente em vez de repetir o cadastro. */
 	aoAbrirExistente?: () => void
 	enviando?: boolean
-	/** O Gerente cadastra para o corretor com menos clientes: só o subtítulo muda. */
+	/** O Gerente cadastra para a fila de leads dele, sem corretor (task 60): só o subtítulo muda. */
 	doGerente?: boolean
 	/** "Abrir o cliente" clicado, com a tela do cliente a caminho: o diálogo não fecha nem envia mais. */
 	indo?: boolean
@@ -50,7 +50,7 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			titulo="Novo lead"
 			subtitulo={
 				props.doGerente
-					? 'A pessoa vai para o corretor com menos clientes e aparece na fila de leads dele'
+					? 'A pessoa entra na fila de leads, sem corretor, até você atribuir'
 					: 'A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato'
 			}
 			erro={props.erro}

@@ -151,7 +151,7 @@ describe('carteira e saída do corretor · Postgres', () => {
  * mas só vê os que já estão gravados. A escolha do correspondente da sinalização lia a fila sem
  * trava: uma saída que terminasse entre a escolha e a gravação deixava o processo novo com a conta
  * inativa, fora de toda fila — o que o item 43 prometia acabar. Agora a escolha trava o escolhido
- * para leitura, como a `EscolherCorretor`: a saída espera, e depois leva o processo novo junto.
+ * para leitura, como a `CorretorDoLink`: a saída espera, e depois leva o processo novo junto.
  */
 describe('saída do correspondente × escolha em andamento · Postgres', () => {
 	let bed: TestBed

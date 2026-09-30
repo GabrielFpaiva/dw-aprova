@@ -180,6 +180,20 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
   CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
   correspondente, 29/09.*
+- **Uma trava que some muda o que pode coexistir.** O avesso da recusa nova: ao remover um bloqueio
+  (o lead vivo segurava a negociação), procure toda leitura que contava com a exclusão mútua — filas,
+  contadores, botões. Com todo cliente nascendo com lead `NOVO` e negociando assim mesmo, o "Lead sem
+  contato" da fila do dia do corretor (que só olhava o estado do lead) nunca saía, contava no
+  "vencendo hoje" e levava à B02, onde a linha estava escondida pela negociação; e o "Liberar" da B02
+  seguia oferecido a quem não tinha o que liberar, e dava 409 com "Avise o Gerente". Filtre como a
+  lista de destino filtra, e ofereça a ação só onde o usecase tem o que fazer. *#183, fila do dia e
+  `podeLiberar`.*
+- **Item que uma fila deixa para outra que não age sobre ele.** "Fica de fora daqui, a outra tela
+  acompanha" só vale se a outra oferece ação para aquele caso. Ao tirar o "Liberar" do lead sem
+  jornada, o `EM_AVALIACAO` sem jornada ficou na B02 sem ação nenhuma (nem "Registrar", nem link) e
+  seguia excluído do "Cliente novo" da fila do dia: o corretor só o achava na carteira. Ao mexer no que
+  uma tela oferece, releia quem a usa como destino, e teste o caso que cai entre as duas. *Re-review da
+  #183, `LEAD_QUE_A_B02_RESOLVE`.*
 - **Caixa trocada num rótulo que tem sigla.** `toLowerCase()` no rótulo inteiro dá "rg e cpf", e
   baixar só a inicial dá "fGTS". Rótulo que começa por sigla fica como está; teste com um rótulo que
   é só sigla. *#173, `leituraDaAuditoria`.*
@@ -334,6 +348,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
+- **Etapa terminal nova precisa de saída.** Ao criar um estado que encerra um processo sem encerrar a
+  negociação, confira que a tela oferece recomeçar: o "nulo" que liberava a ação nunca volta, porque
+  a leitura segue trazendo o encerrado para mostrar o resultado (a B08 só sinalizava a documentação
+  com `financiamento === null`, e o processo não aprovado ficava nela para sempre). E confira que o
+  "próximo passo" não cai no caso genérico: o card da B16 dizia que o correspondente estava cuidando
+  de um processo encerrado. *#185, crédito não aprovado.*
 - **Tipo que sai da regra deixa a devolução órfã.** Quando um tipo deixa de ter vaga, a devolução em
   aberto dele perde a linha da B09, mas a fila do dia continua mandando corrigir (`findDevolvidosEmAberto`).
   Siga todo leitor do estado que a vaga mostrava. *#174, FGTS e certidões opcionais (`foraDasVagas`).*
@@ -368,6 +388,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
   lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+- **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
+  situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
+  que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
+  à frente, `SITUACAO_NA_FILA[p.situacao].tom` é `undefined.tom` e a C01 cai inteira. Leia por uma
+  função com selo neutro (`situacaoNaFila`, `etapaBancaria`, `situacaoDaNegociacao`) e teste um valor
+  desconhecido; na API, um teste que percorre o enum inteiro. *#185, `CREDITO_NAO_APROVADO` e
+  `CANCELADO` crus no PDF da cópia.*
 - **Campo novo no pedido com o site à frente da API.** O contrário do item acima: o site manda um
   campo que a API de antes não conhece, o Zod dela descarta calado, e o cadastro sai "salvo" com o
   campo nulo. Campo novo que a tela exige vai numa PR do site depois da API no ar (ou com checagem de
@@ -531,6 +558,12 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
+  migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
+  gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca
+  recebe a 0051. Confira que o `when` é estritamente crescente na ordem do `_journal.json`, e que
+  dois snapshots não têm o mesmo `prevId` depois do merge (é colisão do `drizzle-kit generate`: o
+  próximo `generate` parte do snapshot errado). *#181, `0051_dados_do_corretor_no_convite`.*
 - **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
   um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
   `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe

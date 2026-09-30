@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
-import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
+import { rotuloNoCabecalho, type SituacaoNegociacao, situacaoDaNegociacao } from '../etapas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
@@ -40,7 +40,7 @@ export function tituloDaUnidade(situacao: SituacaoNegociacao): string {
  */
 export function Negociacao(props: NegociacaoProps) {
 	const { negociacao } = props
-	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
+	const situacao = rotuloNoCabecalho(negociacao.situacao, situacaoDaNegociacao(negociacao.situacao))
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: props.iniciaisUsuario }}>
 			<CabecalhoEntidade

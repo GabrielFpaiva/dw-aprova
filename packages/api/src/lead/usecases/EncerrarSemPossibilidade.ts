@@ -47,7 +47,7 @@ export class EncerrarSemPossibilidade extends Handler<
 			await this.auditar(transaction, ctx, {
 				entidade: 'lead',
 				entidadeId: lead.id.value,
-				clienteId: lead.clienteId.value,
+				clienteId: lead.clienteId?.value ?? null,
 				dados: { estado: lead.estado },
 			})
 

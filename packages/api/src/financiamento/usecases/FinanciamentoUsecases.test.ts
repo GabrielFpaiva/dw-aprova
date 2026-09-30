@@ -25,6 +25,7 @@ import {
 	ObterMeuFinanciamento,
 	ObterProcesso,
 	RegistrarAceiteDaSimulacao,
+	RegistrarAnaliseDeCredito,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
@@ -66,8 +67,14 @@ describe('financiamento · usecases', () => {
 			{ negociacaoId: n.id.value },
 			dono,
 		)
-	const simular = (id: string) =>
-		new RegistrarSimulacao(ps, ns, ss, storage).execute({ id, ...numeros, pdf: subirPdf(storage, id) }, dono)
+	/** A simulação espera a análise de crédito aprovada (task 65). */
+	const simular = async (id: string) => {
+		await new RegistrarAnaliseDeCredito(ps, ns).execute({ id, resultado: 'APROVADO_30' }, dono)
+		return new RegistrarSimulacao(ps, ns, ss, storage).execute(
+			{ id, ...numeros, pdf: subirPdf(storage, id) },
+			dono,
+		)
+	}
 	const analisar = async () => {
 		const { id } = await abrir()
 		await simular(id)
@@ -87,6 +94,7 @@ describe('financiamento · usecases', () => {
 
 		for (const acao of [
 			'abrir_processo_caixa',
+			'registrar_analise_de_credito',
 			'registrar_simulacao',
 			'registrar_aceite_da_simulacao',
 			'registrar_envio_a_caixa',
@@ -226,7 +234,16 @@ describe('financiamento · usecases', () => {
 		expect(
 			(await new ObterMeuFinanciamento(ps, ss).execute({}, { clienteId: n.clienteId.value })).situacao,
 		).toBe(SituacaoNoApp.CONFORME)
-		expect((await erroDe(simular(id))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect(
+			(
+				await erroDe(
+					new RegistrarSimulacao(ps, ns, ss, storage).execute(
+						{ id, ...numeros, pdf: subirPdf(storage, id) },
+						dono,
+					),
+				)
+			).message,
+		).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 	})
 	it('não anexa retorno de transição inválida', async () => {
 		const { id } = await abrir()

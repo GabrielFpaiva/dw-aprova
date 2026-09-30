@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
-import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
+import { liberacaoComLinhaVelha, mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
@@ -52,6 +52,32 @@ const ESTADOS: readonly EstadoDoLead[] = [
 	'SEM_POSSIBILIDADE',
 ]
 
+/**
+ * Confirmar a B03. Liberou: relê a fila e só então fecha (fechado antes, o lead liberado ficava na lista
+ * por um instante). Recusa de linha velha (`NADA_A_LIBERAR` e as outras de `liberacaoComLinhaVelha`):
+ * relê, fecha e deixa o erro sobre a lista relida — o diálogo aberto dizia "Atualize a página" com o
+ * Liberar ainda habilitado (re-review da #183). O resto se corrige no diálogo e fica nele.
+ */
+export async function confirmarLiberacao(passos: {
+	liberar: () => Promise<unknown>
+	reler: () => Promise<unknown>
+	fechar: () => void
+	errarNoDialogo: (texto: string) => void
+	errarNaTela: (texto: string) => void
+}): Promise<void> {
+	try {
+		await passos.liberar()
+	} catch (falha) {
+		const texto = mensagemDaLiberacao(falha)
+		if (!liberacaoComLinhaVelha(falha)) return passos.errarNoDialogo(texto)
+		await passos.reler()
+		passos.fechar()
+		return passos.errarNaTela(texto)
+	}
+	await passos.reler()
+	passos.fechar()
+}
+
 /** B02 e B03 ligadas à API. O status (aba e seletor) e a busca moram na URL (task 20). */
 export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
 	const { consulta, trocar } = useFiltrosNaUrl()
@@ -61,6 +87,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** A recusa que fechou a B03 (`confirmarLiberacao`), sobre a lista relida até a próxima ação. */
+	const [erroDaLiberacao, setErroDaLiberacao] = useState<string | undefined>()
 	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
 	const contato = useAcao(mensagemDoContato)
 
@@ -95,6 +123,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				podeLiberar: l.podeLiberar,
 				contato: rotuloDoContato(l.estado, l.proximoContato),
 				origem: rotuloDaOrigem(l.origem),
+				// o lead em atendimento sem jornada não tem outra ação na linha (re-review da #183)
+				href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
 			})) ?? []
 
 	if (!dados)
@@ -119,21 +149,30 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		setEnviando(true)
 		setErro(undefined)
 		try {
-			await chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } })
-			// fecha com a lista já relida: fechado antes, o lead liberado ficava na lista por um instante
-			await leitura.recarregar()
-			fechar()
-		} catch (falha) {
-			setErro(mensagemDaLiberacao(falha))
+			await confirmarLiberacao({
+				liberar: () => chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } }),
+				reler: leitura.recarregar,
+				fechar,
+				errarNoDialogo: setErro,
+				errarNaTela: setErroDaLiberacao,
+			})
 		} finally {
 			setEnviando(false)
 		}
+	}
+
+	const abrirLiberacao = (id: string) => {
+		// O erro de um "Registrar" anterior esconderia o da liberação (os dois dividem o ErroFlutuante).
+		contato.limparErro()
+		setErroDaLiberacao(undefined)
+		setLiberando(id)
 	}
 
 	const registrarContato = async (id: string) => {
 		const lead = dados.leads.find(l => l.id === id)
 		const proximo = lead?.proximoContato
 		if (!proximo) return
+		setErroDaLiberacao(undefined)
 		await contato.executar(id, async () => {
 			await chamarApi(`/leads/${id}/contato`, { metodo: 'PATCH', corpo: { estado: proximo } })
 			await leitura.recarregar()
@@ -151,14 +190,16 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				leads={linhas}
 				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
 				aoBuscar={busca.aoMudar}
-				aoLiberar={setLiberando}
+				aoLiberar={abrirLiberacao}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}
 				liberacao={
 					escolhido && {
 						lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
 						explicacao:
-							'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
+							// O "Liberar" só aparece com a jornada parada no app (bloqueada pelo bureau antes da task 58, ou
+							// no CPF): é o que ele destrava (review da #183).
+							'A jornada deste cliente está parada no app. Liberar permite que ele siga o cadastro. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
 						motivo,
 						registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
 						origem: rotuloDaOrigem(escolhido.origem),
@@ -171,7 +212,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 					}
 				}
 			/>
-			<ErroFlutuante texto={contato.erro} />
+			<ErroFlutuante texto={contato.erro ?? erroDaLiberacao} />
 		</EsmaeceAoRecarregar>
 	)
 }
