@@ -1,3 +1,4 @@
+import { FinanceiroOutput } from '@financeiro/usecases/schemas'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ACOES_DO_PROCESSO, ETAPAS_DO_PROCESSO, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -74,6 +75,8 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 	/** A negociação ativa; encerrada, a C02 não oferece anotar. */
 	podeAnotar: z.boolean(),
 	anotacoes: z.array(AnotacaoLidaSchema),
+	/** O financeiro que este processo abriu na conformidade (task 68); o correspondente só lê. */
+	financeiro: FinanceiroOutput.nullable(),
 })
 
 /**

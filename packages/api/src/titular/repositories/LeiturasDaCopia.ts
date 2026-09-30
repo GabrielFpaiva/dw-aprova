@@ -37,6 +37,9 @@ export interface DadosDoTitular {
 		campanha: string | null
 		anuncio: string | null
 		link: string | null
+		/** A triagem da task 62 (`TriagemDoLead`) e a descrição: o que se apurou do nome da pessoa. */
+		triagem: string | null
+		triagemDescricao: string | null
 	}[]
 	interesses: {
 		imovel: string

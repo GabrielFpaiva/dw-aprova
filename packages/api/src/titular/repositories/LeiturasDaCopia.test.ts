@@ -52,7 +52,8 @@ async function titularCompleto(marca: string) {
 	// o que o "Novo lead" guarda (task 18) também é dado do titular
 	await db.execute(
 		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`},
-			campanha = ${`campanha-${marca}`}, anuncio = 'video-01', link = ${`https://dw.com/?c=${marca}`}
+			campanha = ${`campanha-${marca}`}, anuncio = 'video-01', link = ${`https://dw.com/?c=${marca}`},
+			triagem = 'OUTRO', triagem_descricao = ${`triagem de ${marca}`}, triada_por = ${CORRETOR_ID}, triada_em = now()
 			where cliente_id = ${cliente.id}`,
 	)
 	const unidade = await criarUnidade((await criarEmpreendimento({ nome: `Residencial ${marca}` })).id)
@@ -204,6 +205,9 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			campanha: 'campanha-ana',
 			anuncio: 'video-01',
 			link: 'https://dw.com/?c=ana',
+			// a triagem da task 62 (o que se apurou do nome) é dado do titular
+			triagem: 'OUTRO',
+			triagemDescricao: 'triagem de ana',
 		})
 		expect(dados?.interesses[0]?.observacao).toBe('interesse de ana')
 		expect(dados?.visitas[0]?.local).toBe('stand ana')

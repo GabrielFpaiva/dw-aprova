@@ -4,23 +4,11 @@ import { Lead } from '@lead/entities'
 import { OrigemDoLead } from '@lead/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
-import { TelefoneSchema } from '@shared/objects'
+import { TelefoneComDdiSchema } from '@shared/objects'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-
-/**
- * O WhatsApp copiado do perfil vem com o DDI: "+55 83 99876-5432" (review da #183). Só aqui, na captura,
- * o 55 sai — e só na frente de 12 ou 13 dígitos, que é o número brasileiro com DDI. 55 também é DDD (Rio
- * Grande do Sul): com 10 ou 11 dígitos, o 55 da frente é o DDD e o número fica como veio.
- */
-const semDdi = (valor: string) => {
-	const digitos = valor.replace(/\D/g, '')
-	return (digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')
-		? digitos.slice(2)
-		: digitos
-}
 
 /** Texto opcional da UTM: o que vier em branco é ausência, e não um valor. */
 const textoDaUtm = z.string().trim().max(120).optional()
@@ -28,8 +16,11 @@ const textoDaUtm = z.string().trim().max(120).optional()
 export const CapturarLeadInputSchema = z.object({
 	/** Os limites do `cliente.nome`: o lead vira cliente quando o CPF chegar. */
 	nome: z.string().trim().min(2).max(120),
-	/** O WhatsApp, só dígitos com DDD (sem o DDI): é por ele que a DW chama. */
-	telefone: z.string().transform(semDdi).pipe(TelefoneSchema),
+	/**
+	 * O WhatsApp, só dígitos com DDD: é por ele que a DW chama. O DDI 55 colado do perfil sai
+	 * (`TelefoneComDdiSchema`, review da #183).
+	 */
+	telefone: TelefoneComDdiSchema,
 	/** O canal, que a página deduz do `utm_source` (task 61). */
 	origem: z.enum(OrigemDoLead).optional(),
 	/** `utm_campaign`. */

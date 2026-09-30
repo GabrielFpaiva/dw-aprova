@@ -7,13 +7,15 @@ import { DesativarUsuario, EditarPermissoes } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { negociacao } from '@shared/db/drizzle/schema'
+import { lead, negociacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	criarCliente,
 	criarEmpreendimento,
+	criarLeadDaCaptura,
 	criarNegociacao,
+	criarProcessoCompleto,
 	criarUnidade,
 	eventosDe,
 	semearContaDeAcesso,
@@ -81,6 +83,58 @@ describe('administração da equipe', () => {
 		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.GERENTE))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
+	})
+
+	/**
+	 * Task 62: a triagem delegada a um correspondente volta ao Gerente quando ele sai ou deixa de ser
+	 * correspondente. Sem isso o lead ficava na lista de quem não entra mais nela, e a delegação a uma
+	 * conta inativa não aparecia em lugar nenhum além da A02.
+	 */
+	describe('correspondente com triagem delegada', () => {
+		const delegadaA = async (id: string) =>
+			(await db.select().from(lead).where(eq(lead.id, id)))[0]?.triagemDelegadaA ?? null
+
+		it('desativado, as triagens voltam ao Gerente, e o evento diz quais', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const sai = await criar(Papel.CORRESPONDENTE, 'sai')
+			const fica = await criar(Papel.CORRESPONDENTE, 'fica')
+			const dele = await criarLeadDaCaptura({ triagemDelegadaA: sai.id.value, triagemDelegadaEm: new Date() })
+			const doOutro = await criarLeadDaCaptura({
+				triagemDelegadaA: fica.id.value,
+				triagemDelegadaEm: new Date(),
+			})
+
+			await desativar.execute({ id: sai.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
+
+			expect(await delegadaA(dele.id)).toBeNull()
+			expect(await delegadaA(doOutro.id)).toBe(fica.id.value)
+			expect((await eventosDe('desativar_usuario'))[0]?.dados).toMatchObject({
+				triagensDevolvidas: [dele.id],
+			})
+		})
+
+		it('trocado de papel, também', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const muda = await criar(Papel.CORRESPONDENTE, 'muda')
+			const dele = await criarLeadDaCaptura({
+				triagemDelegadaA: muda.id.value,
+				triagemDelegadaEm: new Date(),
+			})
+
+			await editar.execute({ id: muda.id.value, papel: Papel.CORRETOR }, como(admin.id.value, Papel.GERENTE))
+
+			expect(await delegadaA(dele.id)).toBeNull()
+			expect((await eventosDe('editar_permissoes'))[0]?.dados).toMatchObject({
+				triagensDevolvidas: [dele.id],
+			})
+		})
+
+		it('sem triagem delegada, o evento fica como era', async () => {
+			const admin = await criar(Papel.GERENTE, 'admin')
+			const sai = await criar(Papel.CORRESPONDENTE, 'sai')
+			await desativar.execute({ id: sai.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
+			expect((await eventosDe('desativar_usuario'))[0]?.dados).toEqual({ ativo: false })
+		})
 	})
 
 	/**
@@ -268,23 +322,56 @@ describe('administração da equipe', () => {
 		expect((await usuarios.findById(corretor.id.value))?.codigoCorretor?.value).toBe(codigo)
 	})
 
-	/** Decisão 10 da supertask de 29/09: o `FINANCEIRO` não aparece no convite ainda, nem na troca. */
-	it('não troca ninguém para financeiro, mas tira quem já é financeiro de lá', async () => {
+	/** Task 69: o `FINANCEIRO` entra na troca de papel, com as mesmas travas dos outros papéis. */
+	it('troca para financeiro e de volta, com evento', async () => {
 		const admin = await criar(Papel.GERENTE, 'admin')
-		const corretor = await criar(Papel.CORRETOR, 'corretor')
-		const financeiro = await criar(Papel.FINANCEIRO, 'financeiro')
-
-		const { error } = await tryCatchAsync(() =>
-			editar.execute({ id: corretor.id.value, papel: Papel.FINANCEIRO }, como(admin.id.value, Papel.GERENTE)),
-		)
-		expect(error).toBeDefined()
-		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+		const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
 
 		await editar.execute(
-			{ id: financeiro.id.value, papel: Papel.CORRESPONDENTE },
+			{ id: correspondente.id.value, papel: Papel.FINANCEIRO },
 			como(admin.id.value, Papel.GERENTE),
 		)
-		expect((await usuarios.findById(financeiro.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
+		expect((await usuarios.findById(correspondente.id.value))?.papel).toBe(Papel.FINANCEIRO)
+		expect((await eventosDe('editar_permissoes'))[0]?.dados).toEqual({
+			de: Papel.CORRESPONDENTE,
+			para: Papel.FINANCEIRO,
+		})
+
+		await editar.execute(
+			{ id: correspondente.id.value, papel: Papel.CORRESPONDENTE },
+			como(admin.id.value, Papel.GERENTE),
+		)
+		expect((await usuarios.findById(correspondente.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
+	})
+
+	it('o último Gerente não vira financeiro', async () => {
+		const unico = await criar(Papel.GERENTE, 'unico')
+
+		const { error } = await tryCatchAsync(() =>
+			editar.execute({ id: unico.id.value, papel: Papel.FINANCEIRO }, como(unico.id.value, Papel.GERENTE)),
+		)
+
+		expect((error as BaseError).code).toBe('ULTIMO_GERENTE')
+	})
+
+	/**
+	 * O correspondente que troca de papel deixava os processos abertos presos a quem não os alcança mais
+	 * (o `FINANCEIRO` não tem negociação nenhuma): como a carteira do corretor, os processos passam antes
+	 * (Desativar com destino, ou a redistribuição).
+	 */
+	it('correspondente com processo aberto não troca de papel', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
+		const corretor = await criar(Papel.CORRETOR, 'corretor')
+		await criarProcessoCompleto({ correspondenteId: correspondente.id.value, corretorId: corretor.id.value })
+
+		for (const papel of [Papel.FINANCEIRO, Papel.CORRETOR, Papel.GERENTE] as const) {
+			const { error } = await tryCatchAsync(() =>
+				editar.execute({ id: correspondente.id.value, papel }, como(admin.id.value, Papel.GERENTE)),
+			)
+			expect((error as BaseError).code).toBe('PROCESSOS_NAO_VAZIOS')
+		}
+		expect((await usuarios.findById(correspondente.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
 	})
 
 	it('o financeiro não administra pessoas', async () => {

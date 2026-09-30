@@ -24,6 +24,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
+import { ZodError } from 'zod'
 import {
 	EncerrarFinanceiro,
 	ObterFinanceiro,
@@ -168,6 +169,22 @@ describe('financeiro · usecases', () => {
 		)
 		expect(invalida.code).toBe('FINANCEIRO_INVALIDO')
 		expect((await obter()).etapa).toBe(EtapaFinanceiro.PREFEITURA_PAGOU)
+	})
+
+	/** O `varchar(60)` conta caracteres: 60 emojis gravam, e o `max` do input não os conta em dobro. */
+	it('número da nota com 60 emojis grava; com 61, volta inválido', async () => {
+		await prefeitura()
+		const longa = await erroDe(
+			usecase(RegistrarNotaEmitida).execute({ id: negociacaoId, ...nota, numero: '🧾'.repeat(61) }, gerente),
+		)
+		expect(longa).toBeInstanceOf(ZodError)
+		expect((await obter()).etapa).toBe(EtapaFinanceiro.PREFEITURA_PAGOU)
+
+		const registrado = await usecase(RegistrarNotaEmitida).execute(
+			{ id: negociacaoId, ...nota, numero: '🧾'.repeat(60) },
+			gerente,
+		)
+		expect(registrado.nota?.numero).toBe('🧾'.repeat(60))
 	})
 
 	it('negociação cancelada depois da conformidade: ainda se lê, mas não anda mais', async () => {

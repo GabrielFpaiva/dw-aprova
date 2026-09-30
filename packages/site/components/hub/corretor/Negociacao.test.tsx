@@ -185,3 +185,41 @@ describe('hub · B08 contagem das abas', () => {
 		expect(html.replace(/<[^>]+>/g, '|')).not.toMatch(/Documentos {2}\d/)
 	})
 })
+
+/** Task 69: o painel "Financeiro" depois da conformidade; o corretor lê, o Gerente (D05) registra. */
+describe('hub · B08 painel do financeiro', () => {
+	const financeiro = {
+		lido: {
+			id: 'f1',
+			negociacaoId: 'n1',
+			etapa: 'AGUARDANDO_PREFEITURA',
+			prefeituraPagouEm: null,
+			nota: null,
+			pagamento: null,
+			abertoEm: new Date('2026-09-18T15:00:00Z'),
+			atualizadoEm: new Date('2026-09-18T15:00:00Z'),
+			encerradoEm: null,
+		},
+		acao: { rotulo: 'Registrar pagamento da prefeitura', aoClicar: () => {} },
+	}
+
+	it('sem financeiro (antes da conformidade, ou a API de antes), não há painel', () => {
+		expect(renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)).not.toContain(
+			'aria-label="Financeiro"',
+		)
+	})
+
+	it('o corretor lê a etapa, e não registra mesmo que a ação venha', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({ financeiro })} />)
+		expect(html).toContain('aria-label="Financeiro"')
+		expect(html).toContain('Aguardando a prefeitura')
+		expect(html).not.toContain('Registrar pagamento da prefeitura')
+	})
+
+	it('o Gerente, na D05 em leitura, registra a próxima etapa', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...comSimulacao({ financeiro, somenteLeitura: true })} />,
+		)
+		expect(html).toContain('Registrar pagamento da prefeitura')
+	})
+})

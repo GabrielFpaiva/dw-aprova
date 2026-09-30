@@ -93,6 +93,17 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   fila sem trava e grava depois. Uma saída que termina no meio deixa o trabalho novo com a conta
   inativa. Quem escolhe trava o escolhido para leitura (`findByIdCompartilhado`) e reconfere, como a
   `EscolherCorretor`. *Telas do Dono, `EscolherCorrespondente` × `DesativarUsuario` (item 43).*
+- **FK conta como trava.** Gravar uma coluna que referencia `usuario` toma `FOR KEY SHARE` na linha
+  dele; um usecase que trava o usuário antes e o lead depois inverte a ordem de quem trava o lead e
+  grava o FK. A triagem travava o lead e gravava `triada_por`; a saída do correspondente travava o
+  usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
+  `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
+  e `EditarPermissoes`.*
+- **Escrita que a lista não mostra mais.** Toda lista tem uma régua (a fila do Gerente: não encerrado,
+  sem negociação viva); a escrita que vem de uma linha dela (delegar a triagem) confere a mesma régua
+  com a linha travada, ou a tela velha grava num registro que já saiu da lista — e o que ela grava
+  (a delegação) fica onde ninguém o vê. Recuse com 409 que a tela trata como linha velha (relê e
+  fecha). *#187, `DelegarTriagem` e `TriarLead` × `NA_FILA_DO_GERENTE` (`exigirNaFilaDoGerente`).*
 - **Leitura que vira `publico`.** O `Handler` deixa de barrar e a decisão passa ao `handle`: confira
   (a) a mesma classe em outra rota (`/empreendimentos-admin` usa o mesmo usecase), (b) quem obtém a
   credencial nova (o token de cliente sai do `IdentificarCliente` para qualquer CPF válido: é quase
@@ -104,6 +115,22 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
   tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
   saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+- **Checar alcance antes da trava e usar o valor depois.** O que foi lido antes de esperar a trava pode
+  ter mudado — reler depois de travar. O `IniciarNegociacao` conferia o interesse do corretor antigo sem
+  trava, esperava o cliente travado pelo aceite do envio, e abria a negociação em nome de quem já não era
+  o responsável. O mesmo vale para o `FOR UPDATE OF lead` com join no cliente: a linha travada volta
+  relida, a do join não — uma consulta nova depois da trava. E o relógio: a hora lida antes das travas
+  gasta o prazo de quem esperou (o envio nascia com parte dos 5 minutos gastos, o aceite passava depois
+  do prazo). *#189, `IniciarNegociacao`, `AbrirNegociacaoDireta`, `DrizzleLeadRepository.findById`,
+  `EnviarLead`, `AceitarLead`.*
+- **Trava forte num pai que outro caminho referencia por FK.** `FOR UPDATE` no cliente conflita com o
+  `KEY SHARE` que a FK de um filho novo (a visita) pede; se quem trava o pai depois escreve no irmão que o
+  outro já travou (o interesse), é deadlock. Quem reescreve o pai sem mudar a chave trava com
+  `FOR NO KEY UPDATE`, que ainda serializa com o `FOR UPDATE` dos outros caminhos. *#189, `AceitarLead` ×
+  `AgendarVisita`.*
+- **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
+  registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
+  é do banco (identidade). *#189, `envio_de_lead.ordem`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -218,6 +245,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   só o módulo dele, ver empreendimento oculto e unidade indisponível. Procure todo uso da lista e
   decida por uso. E toda leitura que junta "o que nasceu da negociação" à mão (o recorte do
   `historico` em `DrizzleLeiturasDasAbas`) ganha a entidade nova. *#184, estoque e histórico da B08.*
+  E o papel que passa a se **dar** (convite, troca de papel) herda as travas de saída de quem troca:
+  a troca do corretor já exigia a carteira vazia, mas o correspondente com processo aberto trocava de
+  papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
+  nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
+  `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -346,6 +378,15 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
   dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
   (A9), carrossel da home.*
+- **Prazo contado no relógio do aparelho: usar o `agora` do servidor como base.** O aparelho adiantado 5
+  minutos nunca via o envio de 5 minutos; atrasado, o "Aguardando" ficava depois do fim. A leitura traz o
+  `agora` dela, e a tela conta o tempo que passou desde a chegada pelo relógio monotônico
+  (`performance.now()`), não pelo `Date` do aparelho. *#189, `agoraPeloServidor` na A02 e na B02.*
+
+- **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
+  a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
+  `useLeitura` não repete no erro e a leitura viva só relê com dado na tela. Faça a falha virar o
+  vazio (`vazioNaFalha`), e a releitura segue até a rota responder. *#187, triagens da C01.*
 
 ### 4. Instrução que o usuário não consegue seguir
 

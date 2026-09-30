@@ -36,13 +36,13 @@ describe('hub · A02 leads do Gerente', () => {
 
 	/** A origem do "Novo lead" junto do nome, como na B02; o lead sem origem fica como no pen. */
 	it('a origem aparece junto do nome, e sem ela a linha fica como no pen', () => {
-		expect(html).not.toContain('data-slot="origem-do-lead"')
+		const semOrigem = props.leads.filter(l => !l.origem)
+		expect(renderToStaticMarkup(<LeadsParaRecuperar {...props} leads={semOrigem} />)).not.toContain(
+			'data-slot="origem-do-lead"',
+		)
 		const primeiro = props.leads[0]!
 		const comOrigem = renderToStaticMarkup(
-			<LeadsParaRecuperar
-				{...props}
-				leads={[{ ...primeiro, origem: 'Instagram' }, ...props.leads.slice(1)]}
-			/>,
+			<LeadsParaRecuperar {...props} leads={[{ ...primeiro, origem: 'Instagram' }, ...semOrigem.slice(1)]} />,
 		)
 		expect(comOrigem).toContain('data-slot="origem-do-lead"')
 		expect(comOrigem).toContain('Instagram')
@@ -61,5 +61,88 @@ describe('hub · A02 leads do Gerente', () => {
 		)
 		expect(semCliente).toContain('Carla da Captura')
 		expect(semCliente).not.toContain('href="/dwhub/clientes/')
+	})
+
+	/**
+	 * Task 62: a coluna do motivo (sem fonte desde a task 58) virou a da triagem. O selo do resultado, com
+	 * quem a triagem está, e as ações: "Retomar" só com a delegação viva, "Delegar" sem ela.
+	 */
+	it('a coluna TRIAGEM mostra o resultado, a delegação e as ações', () => {
+		expect(html).not.toContain('MOTIVO DO BLOQUEIO')
+		expect(html).toContain('TRIAGEM')
+		expect(html).toContain('data-tom="warn">Nome limpável')
+		expect(html).toContain('title="Dívida pequena no cartão, quer quitar"')
+		expect(html).toContain('com Rodrigo Caldas')
+		expect(html.match(/>Retomar</g)).toHaveLength(1)
+		expect(html.match(/>Delegar</g)).toHaveLength(props.leads.length - 1)
+		expect(html.match(/>Triar</g)).toHaveLength(props.leads.length)
+		expect(html).toContain('Não triado')
+	})
+
+	it('sem as ações (a API de antes da triagem), a coluna só mostra, sem link', () => {
+		const semAcoes = renderToStaticMarkup(<LeadsParaRecuperar {...props} triagem={undefined} />)
+		expect(semAcoes).not.toContain('>Triar<')
+		expect(semAcoes).not.toContain('>Delegar<')
+	})
+
+	it('o lead da captura mostra o WhatsApp junto do nome; o do cliente, não', () => {
+		expect(html).toContain('Patrícia da Captura')
+		expect(html.match(/wa\.me\/5583999990000/g)).toHaveLength(1)
+	})
+})
+
+/** Task 63: o Gerente envia o lead a um corretor, com aceite em 5 minutos. */
+describe('hub · A02 · envio ao corretor', () => {
+	const primeiro = props.leads[0]!
+
+	it('sem ação em nenhuma linha, a tabela fica como no pen, sem a coluna AÇÕES', () => {
+		expect(html).not.toContain('AÇÕES')
+	})
+
+	it('com a ação, a coluna aparece; a linha com envio aguardando fica sem ela e diz o prazo', () => {
+		const comEnvio = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[
+					{ ...primeiro, id: 'a', corretor: '—', acaoDeEnvio: 'Enviar' },
+					{
+						...primeiro,
+						id: 'b',
+						corretor: '—',
+						envio: 'Aguardando Rafael Lima · até 14:32',
+						acaoDeEnvio: null,
+					},
+				]}
+			/>,
+		)
+		expect(comEnvio).toContain('AÇÕES')
+		expect(comEnvio.match(/>Enviar</g)).toHaveLength(1)
+		expect(comEnvio).toContain('data-slot="segunda-linha">Aguardando Rafael Lima · até 14:32')
+	})
+
+	it('o diálogo busca e escolhe o corretor; sem escolha, o primário fica desligado', () => {
+		const dialogo = {
+			titulo: 'Enviar lead',
+			subtitulo: 'Ana · sem corretor',
+			busca: '',
+			opcoes: [
+				{ id: 'c1', nome: 'Rafael Lima', email: 'rafael@dw.com.br' },
+				{ id: 'c2', nome: 'Márcia Souza', email: 'marcia@dw.com.br' },
+			],
+			escolhido: null,
+			semOpcoes: 'Não há outro corretor ativo na equipe.',
+		}
+		const aberto = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={dialogo} />)
+		expect(aberto).toContain('role="dialog"')
+		expect(aberto).toContain('Rafael Lima · rafael@dw.com.br')
+		expect(aberto).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*Enviar lead/)
+		expect(aberto).toContain('5 minutos para aceitar')
+
+		const escolhido = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} envio={{ ...dialogo, escolhido: 'c2' }} />,
+		)
+		expect(escolhido).toContain('data-escolhida="true"')
+		const vazio = renderToStaticMarkup(<LeadsParaRecuperar {...props} envio={{ ...dialogo, opcoes: [] }} />)
+		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
 	})
 })

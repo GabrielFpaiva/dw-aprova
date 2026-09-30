@@ -8,6 +8,7 @@ import {
 	Send,
 	TriangleAlert,
 } from 'lucide-react'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { navegar } from '@/lib/hub/navegacao'
 import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/retornoDoProcesso'
 import { Abas } from '../Abas'
@@ -19,6 +20,7 @@ import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
@@ -83,6 +85,8 @@ export interface ProcessoProps {
 	aoAdicionarEtapa?: () => void
 	/** "Registrar análise de crédito" (task 65): abre o diálogo. Só aparece quando a API oferece a ação. */
 	aoRegistrarCredito?: () => void
+	/** O pós-conformidade que este processo abriu (task 69): o correspondente lê, na lateral. */
+	financeiro?: FinanceiroLido | null
 }
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
@@ -215,6 +219,7 @@ export function Processo(props: ProcessoProps) {
 						>
 							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
 						</Painel>
+						{props.financeiro ? <PainelDoFinanceiro financeiro={props.financeiro} /> : null}
 					</>
 				}
 			>

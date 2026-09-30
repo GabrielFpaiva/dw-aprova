@@ -1,12 +1,13 @@
 import type { AcaoAuditada } from '@shared/auditoria/acoes'
 import type { EventoPendente } from '@shared/auditoria/gravar'
-import { GERENTE_NO_BANCO, type PapelInterno, papelVigente } from '@shared/auth/Papel'
+import { GERENTE_NO_BANCO, Papel, type PapelInterno, papelVigente } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
 	ETAPAS_ENCERRADAS,
 	empreendimento,
 	interesse,
+	lead,
 	negociacao,
 	processoCaixa,
 	retornoCaixa,
@@ -20,6 +21,7 @@ import {
 	CLIENTE_SEM_NOME,
 	diaEMes,
 	etapaDoProcesso,
+	hora,
 	juntar,
 	listarCampos,
 	rotuloDocumento,
@@ -198,13 +200,17 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 }
 
 /**
- * A conformidade avisa o corretor da negociação. "Não está em conformidade" só vira tarefa dele
+ * A conformidade avisa o corretor da negociação e, quando abriu o financeiro, quem o registra. "Não está em conformidade" só vira tarefa dele
  * ("pendência do correspondente") quando o correspondente passa a correção a ele
  * (`abrePendencia`); a que o correspondente resolve sozinho não avisa ninguém. Corretor inativo
  * passa o aviso aos Gerentes.
  */
 const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
-	const { tipoRetorno, abrePendencia } = evento.dados as { tipoRetorno: string; abrePendencia: boolean }
+	const { tipoRetorno, abrePendencia, financeiroId } = evento.dados as {
+		tipoRetorno: string
+		abrePendencia: boolean
+		financeiroId?: string
+	}
 	if (tipoRetorno === 'INCONFORMIDADE' && !abrePendencia) return null
 	const [linha] = await tx
 		.select({ corretorId: negociacao.corretorId, unidadeId: negociacao.unidadeId })
@@ -223,12 +229,40 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 			destinatarios,
 		}
 	}
-	return {
+	const descricao = juntar(nome, await unidadeDescrita(linha.unidadeId, tx))
+	const doCorretor: Aviso = {
 		tipo: 'RETORNO_DA_CAIXA',
 		titulo: tituloDoRetorno(tipoRetorno),
-		descricao: juntar(nome, await unidadeDescrita(linha.unidadeId, tx)),
+		descricao,
 		destinatarios,
 	}
+	if (!financeiroId) return doCorretor
+	/**
+	 * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
+	 * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
+	 * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
+	 * e-mail leva à fila (`caminhoNoHub`). Vem antes do aviso do corretor: com o corretor inativo e sem
+	 * financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
+	 */
+	return [
+		{
+			tipo: 'RETORNO_DA_CAIXA',
+			titulo: 'Venda pronta para o financeiro',
+			descricao,
+			destinatarios: await financeirosOuGerentes(tx),
+			alvo: { entidade: 'financeiro', entidadeId: financeiroId },
+		},
+		doCorretor,
+	]
+}
+
+/** Quem registra o financeiro: o papel financeiro, ativo; sem nenhum, os Gerentes. */
+async function financeirosOuGerentes(tx: Transaction): Promise<string[]> {
+	const linhas = await tx
+		.select({ id: usuario.id })
+		.from(usuario)
+		.where(and(eq(usuario.papel, Papel.FINANCEIRO), eq(usuario.ativo, true)))
+	return linhas.length > 0 ? linhas.map(linha => linha.id) : gerentesAtivos(tx)
 }
 
 /**
@@ -625,6 +659,24 @@ const resultadoDeCredito: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * O Gerente enviou um lead ao corretor (task 63): ele tem 5 minutos para aceitar, e o aviso diz até que
+ * horas. Vai só ao corretor do envio, que o `EnviarLead` conferiu ativo com a linha travada; não cai nos
+ * Gerentes (quem enviou foi um deles). O nome é o do cliente ou, no lead da captura, o que a pessoa deixou.
+ */
+const leadEnviado: Regra = async (evento, _autor, tx) => {
+	const { corretorId, expiraEm } = evento.dados as { corretorId: string; expiraEm: string }
+	const [linha] = await tx.select({ nome: lead.nome }).from(lead).where(eq(lead.id, evento.entidadeId))
+	if (!linha) return null
+	const nome = evento.clienteId ? await nomeDoCliente(evento.clienteId, tx) : (linha.nome ?? CLIENTE_SEM_NOME)
+	return {
+		tipo: 'LEAD_ENVIADO',
+		titulo: 'Lead enviado a você · aceite em 5 minutos',
+		descricao: `${nome} · aceite em até 5 minutos, até ${hora(new Date(expiraEm))}`,
+		destinatarios: [corretorId],
+	}
+}
+
+/**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
@@ -645,4 +697,5 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
 	aplicar_resultado_de_credito: resultadoDeCredito,
+	enviar_lead: leadEnviado,
 }

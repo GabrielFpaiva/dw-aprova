@@ -9,7 +9,9 @@ import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documento
 import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
+import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { dinheiro, percentual } from './formatar'
+import { rotuloDaTriagem } from './triagem'
 
 /** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
 const inicialMinuscula = (texto: string) =>
@@ -64,6 +66,14 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
+	// o envio do lead ao corretor, com aceite em 5 minutos (task 63)
+	enviar_lead: { titulo: 'Lead enviado a um corretor', tipo: 'LEAD_LIBERADO' },
+	aceitar_lead: { titulo: 'Lead aceito pelo corretor', tipo: 'LEAD_LIBERADO' },
+	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
+	// a triagem do lead (task 62)
+	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
+	delegar_triagem: { titulo: 'Triagem delegada ao correspondente', tipo: 'LEAD_LIBERADO' },
+	retomar_triagem: { titulo: 'Triagem retomada pelo Gerente', tipo: 'LEAD_LIBERADO' },
 	consultar_credito: { titulo: 'Crédito consultado', tipo: 'LEAD_LIBERADO' },
 	aplicar_resultado_de_credito: { titulo: 'Resultado do crédito aplicado', tipo: 'LEAD_LIBERADO' },
 	registrar_interesse: { titulo: 'Interesse registrado pelo cliente', tipo: 'NEGOCIACAO_INICIADA' },
@@ -209,7 +219,10 @@ function vendaDoContrato(dados: Record<string, unknown>): string | undefined {
 function carteiraMovida(dados: Record<string, unknown>): string | undefined {
 	if (typeof dados.origemNome !== 'string' || typeof dados.destinoNome !== 'string') return undefined
 	const clientes = typeof dados.clientes === 'number' ? dados.clientes : 0
-	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
+	// o lead da captura de que a origem era responsável (task 63); o evento de antes não tem
+	const leads = typeof dados.leads === 'number' ? dados.leads : 0
+	const daCaptura = leads > 0 ? ` · ${leads} ${leads === 1 ? 'lead da captura' : 'leads da captura'}` : ''
+	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}${daCaptura}`
 }
 
 /**
@@ -221,6 +234,24 @@ function saidaComDestino(dados: Record<string, unknown>): string | undefined {
 	if (!Array.isArray(dados.processoIds)) return `carteira para ${dados.destinoNome}`
 	const n = dados.processoIds.length
 	return `${n} ${n === 1 ? 'processo' : 'processos'} para ${dados.destinoNome}`
+}
+
+/** A triagem (task 62): o resultado, quem triou quando foi delegada, e para quem foi delegada. */
+function daTriagem(acao: string, dados: Record<string, unknown>): string | undefined {
+	if (acao === 'triar_lead' && typeof dados.triagem === 'string') {
+		const rotulo = rotuloDaTriagem(dados.triagem) as string
+		return dados.delegada === true ? `${rotulo} · pelo correspondente` : rotulo
+	}
+	if (acao === 'delegar_triagem' && typeof dados.correspondenteNome === 'string')
+		return `para ${dados.correspondenteNome}`
+	return undefined
+}
+
+/** O correspondente que saiu ou mudou de papel devolveu ao Gerente a triagem delegada (task 62). */
+function triagensDevolvidas(dados: Record<string, unknown>): string | undefined {
+	if (!Array.isArray(dados.triagensDevolvidas) || dados.triagensDevolvidas.length === 0) return undefined
+	const n = dados.triagensDevolvidas.length
+	return `${n} ${n === 1 ? 'triagem voltou' : 'triagens voltaram'} ao Gerente`
 }
 
 /** O que a edição de unidade mudou, pelo nome do campo na A10 (anexo B, item 41). */
@@ -291,18 +322,12 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
-	if (entidade === 'financeiro') return ETAPA_DO_FINANCEIRO[valor] ?? legivel(valor)
+	if (entidade === 'financeiro')
+		return Object.hasOwn(ETAPA_DO_FINANCEIRO, valor)
+			? ETAPA_DO_FINANCEIRO[valor as EtapaDoFinanceiro].rotulo
+			: legivel(valor)
 	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
-}
-
-/** As etapas do financeiro (`EtapaFinanceiro`, na API; task 68), como a tela as nomeia. */
-const ETAPA_DO_FINANCEIRO: Record<string, string> = {
-	AGUARDANDO_PREFEITURA: 'Aguardando a prefeitura',
-	PREFEITURA_PAGOU: 'Prefeitura pagou',
-	NOTA_EMITIDA: 'Nota emitida',
-	PAGAMENTO_EFETUADO: 'Pagamento efetuado',
-	ENCERRADO: 'Encerrado',
 }
 
 /** A forma do pagamento (`FormaDePagamento`, na API), no fim da linha: "por transferência". */
@@ -373,10 +398,12 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
+		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,
 		evento.cliente,
+		daTriagem(evento.acao, evento.dados),
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		// só a inicial desce: a sigla fica ("RG, CPF", "FGTS"), desde o rótulo da task 56
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? inicialMinuscula(NOME_DO_DOCUMENTO[dados.tipo]) : undefined,
@@ -395,6 +422,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			? (FORMA_DE_PAGAMENTO[dados.forma as string] ?? legivel(dados.forma as string))
 			: undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
+		triagensDevolvidas(evento.dados),
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
 }

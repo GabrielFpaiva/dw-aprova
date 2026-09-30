@@ -1,4 +1,5 @@
 import type { EstadoCivil } from '@cliente/enums'
+import type { EtapaFinanceiro } from '@financeiro/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
@@ -9,6 +10,7 @@ import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
+import * as doFinanceiro from './DrizzleLeiturasDoFinanceiro'
 import * as doGerente from './DrizzleLeiturasDoGerente'
 import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
@@ -35,6 +37,7 @@ import {
 	type EtapaDoCliente,
 	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
+	type FilaDoFinanceiroLida,
 	type FiltroDaCarteira,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
@@ -54,6 +57,7 @@ import {
 	type RecorteDaBusca,
 	type SituacaoDoEmpreendimento,
 	type TitularLido,
+	type TriagemDelegadaLida,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VendaLida,
@@ -282,6 +286,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
 		return doGerente.leadsDoGerente(agora, filtro)
+	}
+
+	triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
+		return doGerente.triagensDoCorrespondente(correspondenteId)
 	}
 
 	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
@@ -613,7 +621,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const { telefone: _telefone, ...semTelefone } = lida
 		return {
 			...semTelefone,
-			acoes: doCorretor.acoesDoGerente(lida.etapa, lida.financiamento?.etapa ?? null),
+			acoes: doCorretor.acoesDoGerente(
+				lida.etapa,
+				lida.financiamento?.etapa ?? null,
+				lida.financeiro?.etapa ?? null,
+			),
 			venda: await vendaDaNegociacao(id),
 		}
 	}
@@ -627,7 +639,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
 		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
 		const anotacoes = await anotacoesDaNegociacao(id)
-		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta, anotacoes }
+		const financeiro = await doFinanceiro.financeiroDaNegociacao(id)
+		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta, anotacoes, financeiro }
 	}
 
 	/** Cabeçalho, jornada e unidade: o que a A06 e a B08 mostram igual. */
@@ -1012,8 +1025,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.visaoGeralDoCorretor(agora, corretorId, dias)
 	}
 
-	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {
-		return doCorretor.leadsDoCorretor(corretorId, estado)
+	async leadsDoCorretor(agora: Date, corretorId: string, estado?: EstadoNaFilaDoCorretor) {
+		return doCorretor.leadsDoCorretor(agora, corretorId, estado)
 	}
 
 	async carteiraDoCorretor(
@@ -1060,6 +1073,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			contagem: await dasAbas.contagemDaNegociacao(id),
 			acoes: doCorretor.acoesDoCorretor(lida.etapa, lida.financiamento?.etapa ?? null),
 		}
+	}
+
+	filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida> {
+		return doFinanceiro.filaDoFinanceiro(etapa)
 	}
 
 	simulacaoDoCorretor(id: string, corretorId: string) {

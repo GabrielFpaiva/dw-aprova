@@ -21,6 +21,14 @@ export abstract class ClienteRepository {
 	async travar(_id: string, _tx: Transaction): Promise<void> {}
 
 	/**
+	 * A trava de quem vai reescrever o cliente sem mexer na chave (`FOR NO KEY UPDATE`): serializa com o
+	 * `travar` e com o `findByIdForUpdate` (#151), mas não com o `KEY SHARE` que a FK de um filho novo pede
+	 * — a visita que o corretor antigo agenda ao mesmo tempo entra, em vez de fechar um ciclo com o aceite
+	 * do envio, que trava o cliente e depois reescreve os interesses dele (review da #189).
+	 */
+	async travarSemChave(_id: string, _tx: Transaction): Promise<void> {}
+
+	/**
 	 * Trava a linha em modo compartilhado até o commit: quem cria filho copiando o corretor do
 	 * cliente espera uma atribuição em andamento (`atribuirCorretorSeVazio`), e a atribuição espera
 	 * o filho gravado, e então o leva junto (review da #84).

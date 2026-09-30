@@ -38,6 +38,7 @@ export const TABELAS = [
 	'redistribuicao',
 	'acesso_negado',
 	'convite',
+	'envio_de_lead',
 	'lead',
 	'jornada',
 	'consulta_serasa',

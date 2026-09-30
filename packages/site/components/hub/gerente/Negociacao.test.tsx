@@ -60,3 +60,33 @@ describe('hub · A06 o painel da venda', () => {
 		})
 	})
 })
+
+/** Task 69: o financeiro na lateral da A06, com a próxima etapa quando a API a oferece. */
+describe('hub · A06 painel do financeiro', () => {
+	const lido = {
+		id: 'f1',
+		negociacaoId: 'n1',
+		etapa: 'NOTA_EMITIDA',
+		prefeituraPagouEm: '2026-09-20',
+		nota: { numero: 'NFS-e 457', emitidaEm: '2026-09-22', valor: '4500.00' },
+		pagamento: null,
+		abertoEm: new Date('2026-09-18T15:00:00Z'),
+		atualizadoEm: new Date('2026-09-22T15:00:00Z'),
+		encerradoEm: null,
+	}
+	const base = Padrao.args as Props
+
+	it('mostra a nota, e o registro do pagamento só com a ação', () => {
+		const semAcao = renderToStaticMarkup(<Negociacao {...base} financeiro={{ lido }} />)
+		expect(semAcao).toContain('NFS-e 457 · 22/09/2026 · R$ 4.500')
+		expect(semAcao).not.toContain('Registrar pagamento')
+
+		const comAcao = renderToStaticMarkup(
+			<Negociacao
+				{...base}
+				financeiro={{ lido, acao: { rotulo: 'Registrar pagamento', aoClicar: () => {} } }}
+			/>,
+		)
+		expect(comAcao).toContain('Registrar pagamento')
+	})
+})

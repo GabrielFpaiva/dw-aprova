@@ -149,6 +149,35 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(desativar({ destinoId: 'd', destinoNome: 'Bruno' })).toBe('carteira para Bruno')
 	})
 
+	/** Task 63: o envio do lead ao corretor e a carteira que leva o lead da captura. */
+	it('o envio do lead diz para quem; a transferência conta o lead da captura só quando houve', () => {
+		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado a um corretor')
+		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito pelo corretor')
+		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado pelo corretor')
+		expect(
+			alvoDoEvento(
+				evento(
+					'enviar_lead',
+					{ envioId: 'e1', corretorId: 'c1', corretorNome: 'Rafael', expiraEm: 'x' },
+					null,
+					'lead',
+				),
+			),
+		).toBe('para Rafael')
+		const transferir = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'transferir_carteira',
+					{ origemNome: 'Ana', destinoNome: 'Bruno', clientes: 2, ...dados },
+					null,
+					'usuario',
+				),
+			)
+		expect(transferir({})).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 0 })).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 1 })).toBe('Ana → Bruno · 2 clientes · 1 lead da captura')
+	})
+
 	it('a edição de unidade tem título e mostra o estado e o antes e depois do que mudou', () => {
 		expect(leituraDaAcao('editar_unidade').titulo).toBe('Unidade editada')
 		expect(
@@ -329,5 +358,36 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	/** Review do Codex na #173: "FGTS" virava "fGTS". Sigla inteira fica como está. */
 	it('o nome do documento que é só sigla fica em maiúsculas', () => {
 		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
+	})
+
+	/** Task 62: a triagem e a delegação, com o rótulo das telas; a devolução na saída do correspondente. */
+	it('a triagem se lê pelo rótulo, e a delegação diz para quem', () => {
+		expect(leituraDaAcao('triar_lead').titulo).toBe('Lead triado')
+		expect(
+			alvoDoEvento(evento('triar_lead', { triagem: 'NOME_LIMPAVEL', delegada: false }, 'Ana', 'lead')),
+		).toBe('Ana · Nome limpável')
+		expect(alvoDoEvento(evento('triar_lead', { triagem: 'NOME_SUJO', delegada: true }, null, 'lead'))).toBe(
+			'Nome sujo · pelo correspondente',
+		)
+		expect(
+			alvoDoEvento(
+				evento('delegar_triagem', { correspondenteId: 'x', correspondenteNome: 'Rodrigo' }, null, 'lead'),
+			),
+		).toBe('para Rodrigo')
+		expect(
+			alvoDoEvento(
+				evento('desativar_usuario', { ativo: false, triagensDevolvidas: ['a', 'b'] }, null, 'usuario'),
+			),
+		).toBe('2 triagens voltaram ao Gerente')
+		expect(
+			alvoDoEvento(
+				evento(
+					'editar_permissoes',
+					{ de: 'CORRESPONDENTE', para: 'CORRETOR', triagensDevolvidas: ['a'] },
+					null,
+					'usuario',
+				),
+			),
+		).toBe('Correspondente → Corretor · 1 triagem voltou ao Gerente')
 	})
 })

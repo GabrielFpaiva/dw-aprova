@@ -5,6 +5,7 @@ import {
 	CarteiraDoCorretor,
 	ProcessosDoCorrespondente,
 	RedistribuicaoRepository,
+	TriagensDelegadas,
 	UsuarioRepository,
 } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
@@ -58,6 +59,20 @@ export async function garantirQueNaoEOUltimoGerente(
 	}
 }
 
+/**
+ * A triagem de lead delegada ao correspondente que sai ou deixa de sê-lo volta ao Gerente (task 62), sem
+ * pedir destino: o Gerente a delega de novo na A02, se quiser. Mora aqui pelo mesmo motivo de
+ * `garantirQueNaoEOUltimoGerente`: `EditarPermissoes` produz o mesmo estado.
+ */
+export async function devolverTriagens(
+	triagens: TriagensDelegadas,
+	alvo: Usuario,
+	transaction: Transaction,
+): Promise<string[]> {
+	if (alvo.papel !== Papel.CORRESPONDENTE) return []
+	return triagens.devolverAoGerente(alvo.id.value, transaction)
+}
+
 @injectable()
 export class DesativarUsuario extends Handler<
 	typeof DesativarUsuarioInputSchema,
@@ -74,6 +89,7 @@ export class DesativarUsuario extends Handler<
 		private readonly carteira: CarteiraDoCorretor,
 		private readonly processos: ProcessosDoCorrespondente,
 		private readonly redistribuicoes: RedistribuicaoRepository,
+		private readonly triagens: TriagensDelegadas,
 	) {
 		super()
 	}
@@ -107,6 +123,7 @@ export class DesativarUsuario extends Handler<
 			}
 
 			let levouPara: { destinoId: string; destinoNome: string; processoIds?: string[] } | null = null
+			let triagensDevolvidas: string[] = []
 			if (input.ativo) {
 				alvo.reativar()
 			} else {
@@ -114,6 +131,7 @@ export class DesativarUsuario extends Handler<
 				levouPara =
 					(await this.levarACarteira(alvo, input.destinoId, transaction)) ??
 					(await this.levarOsProcessos(alvo, input.destinoId, ctx, transaction))
+				triagensDevolvidas = await devolverTriagens(this.triagens, alvo, transaction)
 				alvo.desativar()
 			}
 
@@ -123,7 +141,11 @@ export class DesativarUsuario extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { ativo: alvo.ativo, ...levouPara },
+				dados: {
+					ativo: alvo.ativo,
+					...levouPara,
+					...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}),
+				},
 			})
 
 			return { id: alvo.id.value, ativo: alvo.ativo }

@@ -3,14 +3,17 @@ import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { Lead } from '@lead/entities'
-import { EstadoLead, OrigemDoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
 import {
+	ADMIN_ID,
+	CORRESPONDENTE_ID as CORRESPONDENTE_SEMEADO,
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
 	PAGINA_INTEIRA,
 	semearCorretores,
+	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
@@ -181,6 +184,49 @@ describe('LeadRepository', () => {
 			expect((await leads.findById(lead.id.value, { tipo: 'TODOS' }))?.id.value).toBe(lead.id.value)
 		})
 
+		it('com responsável (task 63), entra na carteira dele e só na dele', async () => {
+			const lead = capturado()
+			await leads.capturar(lead)
+			lead.receberResponsavel(CORRETOR_ID)
+			await leads.gravarResponsavel(lead)
+
+			const carteira = { tipo: 'CARTEIRA', corretorId: CORRETOR_ID } as const
+			expect((await leads.findById(lead.id.value, carteira))?.responsavelId?.value).toBe(CORRETOR_ID)
+			expect((await leads.findMany(carteira, PAGINA_INTEIRA)).map(l => l.id.value)).toEqual([lead.id.value])
+			const alheia = { tipo: 'CARTEIRA', corretorId: OUTRO_CORRETOR } as const
+			expect(await leads.findById(lead.id.value, alheia)).toBeNull()
+			expect(await leads.findMany(alheia, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		it('gravar o responsável não mexe no "esperando desde" (updated_at) nem no estado', async () => {
+			const lead = capturado()
+			await leads.capturar(lead)
+			const antes = (
+				await db.execute<{ updated_at: string }>(sql`select updated_at from lead where id = ${lead.id.value}`)
+			).rows[0]?.updated_at
+			lead.receberResponsavel(CORRETOR_ID)
+			await leads.gravarResponsavel(lead)
+
+			const depois = (
+				await db.execute<{ updated_at: string; responsavel_id: string }>(
+					sql`select updated_at, responsavel_id from lead where id = ${lead.id.value}`,
+				)
+			).rows[0]
+			expect(depois?.responsavel_id).toBe(CORRETOR_ID)
+			expect(String(depois?.updated_at)).toBe(String(antes))
+		})
+
+		it('o banco recusa responsável no lead que tem cliente', async () => {
+			const cliente = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+
+			const erro = await erroDe(
+				db.execute(sql`update lead set responsavel_id = ${CORRETOR_ID} where id = ${lead.id.value}`),
+			)
+			expect(JSON.stringify(erro.cause ?? erro.message)).toContain('lead_responsavel_so_na_captura')
+		})
+
 		it('o banco recusa lead sem cliente e sem contato', async () => {
 			const lead = capturado()
 			await leads.capturar(lead)
@@ -200,6 +246,73 @@ describe('LeadRepository', () => {
 
 		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
 		expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
+	})
+
+	describe('triagem (task 62)', () => {
+		beforeEach(async () => {
+			await testBed.reset()
+			await semearEquipeCompleta()
+		})
+
+		it('grava e relê a triagem e a delegação', async () => {
+			const cliente = await clienteSalvo(CPF_A)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+
+			lead.delegarTriagem(CORRESPONDENTE_SEMEADO)
+			await leads.save(lead)
+			const delegado = await leads.findByIdNoEscopo(lead.id.value)
+			expect(delegado?.triagemDelegadaA?.value).toBe(CORRESPONDENTE_SEMEADO)
+			expect(delegado?.triagemDelegadaEm).toBeInstanceOf(Date)
+
+			lead.triar({ triagem: TriagemDoLead.OUTRO, descricao: 'mora em outra cidade', usuarioId: ADMIN_ID })
+			await leads.save(lead)
+			const triado = await leads.findByIdNoEscopo(lead.id.value)
+			expect(triado?.triagem).toBe(TriagemDoLead.OUTRO)
+			expect(triado?.triagemDescricao).toBe('mora em outra cidade')
+			expect(triado?.triadaPor?.value).toBe(ADMIN_ID)
+			expect(triado?.triadaEm).toBeInstanceOf(Date)
+			expect(triado?.triagemDelegadaA).toBeNull()
+		})
+
+		it('salvarTriagem grava só a triagem, sem mexer na espera da fila (updated_at)', async () => {
+			const cliente = await clienteSalvo(CPF_A)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+			await db.execute(sql`update lead set updated_at = '2026-09-01T12:00:00Z' where id = ${lead.id.value}`)
+
+			lead.delegarTriagem(CORRESPONDENTE_SEMEADO)
+			await leads.salvarTriagem(lead)
+			lead.triar({ triagem: TriagemDoLead.NOME_SUJO, usuarioId: CORRESPONDENTE_SEMEADO })
+			await leads.salvarTriagem(lead)
+
+			const { rows } = await db.execute<{ updated_at: string; triagem: string }>(
+				sql`select updated_at, triagem from lead where id = ${lead.id.value}`,
+			)
+			expect(new Date(rows[0]!.updated_at).toISOString()).toBe('2026-09-01T12:00:00.000Z')
+			expect(rows[0]!.triagem).toBe('NOME_SUJO')
+		})
+
+		it('o banco recusa OUTRO sem descrição e triagem fora da lista', async () => {
+			const cliente = await clienteSalvo(CPF_A)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+
+			const semDescricao = await erroDe(
+				db.execute(
+					sql`update lead set triagem = 'OUTRO', triada_por = ${ADMIN_ID}, triada_em = now() where id = ${lead.id.value}`,
+				),
+			)
+			expect(JSON.stringify(semDescricao.cause ?? semDescricao.message)).toContain(
+				'lead_triagem_outro_exige_descricao',
+			)
+			const foraDaLista = await erroDe(
+				db.execute(
+					sql`update lead set triagem = 'TALVEZ', triada_por = ${ADMIN_ID}, triada_em = now() where id = ${lead.id.value}`,
+				),
+			)
+			expect(JSON.stringify(foraDaLista.cause ?? foraDaLista.message)).toContain('lead_triagem_valida')
+		})
 	})
 
 	describe('insertOrFind', () => {

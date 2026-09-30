@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EstadoLead, OrigemDoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { BaseError } from '@shared/types/BaseError'
 import { Lead } from './Lead'
 
@@ -297,5 +297,157 @@ describe('Lead', () => {
 			expect(lead.campanha).toBe('lancamento-jardins')
 			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
 		})
+	})
+
+	describe('responsável da captura (task 63)', () => {
+		it('o lead da captura nasce sem responsável e o recebe no aceite', () => {
+			const lead = Lead.capturar({ nome: 'Ana', telefone: '83999998888' })
+			expect(lead.responsavelId).toBeNull()
+			lead.receberResponsavel(CORRETOR_ID)
+			expect(lead.responsavelId?.value).toBe(CORRETOR_ID)
+		})
+
+		it('o lead com cliente não tem responsável próprio: o dele é o do cliente', () => {
+			expect(() => novoLead().receberResponsavel(CORRETOR_ID)).toThrow(
+				expect.objectContaining({ code: 'RESPONSAVEL_E_DO_CLIENTE' }),
+			)
+		})
+
+		it('restaura o responsável gravado', () => {
+			const lead = Lead.restore({
+				id: '7e6d5c4b-3a29-4817-9f6e-5d4c3b2a1908',
+				clienteId: null,
+				estado: EstadoLead.NOVO,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				nome: 'Ana',
+				telefone: '83999998888',
+				responsavelId: CORRETOR_ID,
+			})
+			expect(lead.responsavelId?.value).toBe(CORRETOR_ID)
+		})
+	})
+})
+
+describe('Lead · triagem (task 62)', () => {
+	const GERENTE_ID = '1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+	const CORRESPONDENTE_ID = '7e6d5c4b-3a2f-4e1d-9c0b-a1b2c3d4e5f6'
+
+	it('nasce sem triagem e sem delegação', () => {
+		const lead = novoLead()
+		expect(lead.triagem).toBeNull()
+		expect(lead.triagemDescricao).toBeNull()
+		expect(lead.triadaPor).toBeNull()
+		expect(lead.triadaEm).toBeNull()
+		expect(lead.triagemDelegadaA).toBeNull()
+		expect(lead.triagemDelegadaEm).toBeNull()
+	})
+
+	it('grava o resultado, quem triou e quando', () => {
+		const lead = novoLead()
+		const antes = Date.now()
+		lead.triar({
+			triagem: TriagemDoLead.NOME_LIMPAVEL,
+			descricao: '  dívida pequena  ',
+			usuarioId: GERENTE_ID,
+		})
+		expect(lead.triagem).toBe(TriagemDoLead.NOME_LIMPAVEL)
+		expect(lead.triagemDescricao).toBe('dívida pequena')
+		expect(lead.triadaPor?.value).toBe(GERENTE_ID)
+		expect(lead.triadaEm?.getTime()).toBeGreaterThanOrEqual(antes)
+	})
+
+	it('OUTRO exige a descrição', () => {
+		const lead = novoLead()
+		let codigo: string | undefined
+		try {
+			lead.triar({ triagem: TriagemDoLead.OUTRO, descricao: '   ', usuarioId: GERENTE_ID })
+		} catch (erro) {
+			codigo = (erro as BaseError).code
+		}
+		expect(codigo).toBe('DESCRICAO_OBRIGATORIA')
+		expect(lead.triagem).toBeNull()
+	})
+
+	it('triar de novo sobrescreve, e a descrição em branco vira nula', () => {
+		const lead = novoLead()
+		lead.triar({ triagem: TriagemDoLead.OUTRO, descricao: 'mora fora', usuarioId: GERENTE_ID })
+		lead.triar({ triagem: TriagemDoLead.NOME_LIMPO, descricao: '', usuarioId: CORRESPONDENTE_ID })
+		expect(lead.triagem).toBe(TriagemDoLead.NOME_LIMPO)
+		expect(lead.triagemDescricao).toBeNull()
+		expect(lead.triadaPor?.value).toBe(CORRESPONDENTE_ID)
+	})
+
+	it('não muda o estado do lead', () => {
+		const lead = em(EstadoLead.CONTATO_PENDENTE)
+		lead.triar({ triagem: TriagemDoLead.NOME_SUJO, usuarioId: GERENTE_ID })
+		expect(lead.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+	})
+
+	it('delega a triagem a um correspondente', () => {
+		const lead = novoLead()
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
+		expect(lead.triagemDelegadaEm).toBeInstanceOf(Date)
+	})
+
+	it('delegar de novo troca o correspondente', () => {
+		const lead = novoLead()
+		const outro = '0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f'
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		lead.delegarTriagem(outro)
+		expect(lead.triagemDelegadaA?.value).toBe(outro)
+	})
+
+	it('triar encerra a delegação', () => {
+		const lead = novoLead()
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		lead.triar({ triagem: TriagemDoLead.NOME_LIMPO, usuarioId: CORRESPONDENTE_ID })
+		expect(lead.triagemDelegadaA).toBeNull()
+		expect(lead.triagemDelegadaEm).toBeNull()
+	})
+
+	it('retomar encerra a delegação', () => {
+		const lead = novoLead()
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		lead.retomarTriagem()
+		expect(lead.triagemDelegadaA).toBeNull()
+		expect(lead.triagemDelegadaEm).toBeNull()
+	})
+
+	it('retomar sem delegação é recusado: não há o que retomar', () => {
+		const lead = novoLead()
+		let codigo: string | undefined
+		try {
+			lead.retomarTriagem()
+		} catch (erro) {
+			codigo = (erro as BaseError).code
+		}
+		expect(codigo).toBe('TRIAGEM_NAO_DELEGADA')
+	})
+
+	it('volta do banco com a triagem e a delegação', () => {
+		const em = new Date('2026-09-30T12:00:00Z')
+		const lead = Lead.restore({
+			id: '5c0d7e1a-2b3f-4a6c-9d8e-7f1a2b3c4d5e',
+			clienteId: CLIENTE_ID,
+			estado: EstadoLead.NOVO,
+			motivoLiberacao: null,
+			liberadoPor: null,
+			liberadoEm: null,
+			triagem: TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE,
+			triagemDescricao: 'carta da Caixa com outra imobiliária',
+			triadaPor: GERENTE_ID,
+			triadaEm: em,
+			triagemDelegadaA: CORRESPONDENTE_ID,
+			triagemDelegadaEm: em,
+		})
+		expect(lead.triagem).toBe(TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE)
+		expect(lead.triagemDescricao).toBe('carta da Caixa com outra imobiliária')
+		expect(lead.triadaPor?.value).toBe(GERENTE_ID)
+		expect(lead.triadaEm).toEqual(em)
+		expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
+		expect(lead.triagemDelegadaEm).toEqual(em)
 	})
 })

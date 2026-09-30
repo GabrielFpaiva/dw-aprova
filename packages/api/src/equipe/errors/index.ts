@@ -38,3 +38,5 @@ export type ApplicationErrors =
 	/** O convite foi gravado, mas o e-mail não saiu: a tela manda reenviar pela linha dele. */
 	| 'EMAIL_DO_CONVITE_FALHOU'
 	| 'CARTEIRA_NAO_VAZIA'
+	/** O correspondente com processo aberto só troca de papel depois de passá-los adiante (task 69). */
+	| 'PROCESSOS_NAO_VAZIOS'
