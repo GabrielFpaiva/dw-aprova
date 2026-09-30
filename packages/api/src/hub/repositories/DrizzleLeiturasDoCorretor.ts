@@ -1,5 +1,4 @@
 import { TipoRenda } from '@cliente/enums'
-import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
@@ -300,22 +299,12 @@ const PROXIMO_CONTATO: Record<EstadoNaFilaDoCorretor, EstadoNaFilaDoCorretor | n
 }
 
 /**
- * Liberar e "Tentar de novo" (task 18). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a
- * fila antes. Com a consulta sem resposta (`CPF_INFORMADO`), a liberação espera: o `LiberarContinuacao`
- * só aceita quando a consulta esgotou o teto, e aí o "Tentar de novo" é que não serve (o bureau não é
- * chamado de novo).
+ * Liberar (task 18). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a fila antes. Desde a
+ * task 58 (o Serasa saiu do fluxo) a jornada não pesa: a parada em `CPF_INFORMADO` não espera mais
+ * consulta, e a liberação (`LiberarContinuacao`) a aceita.
  */
-function acoesDoLead(
-	estado: EstadoNaFilaDoCorretor,
-	jornada: string | null,
-	esgotada: boolean,
-): { podeLiberar: boolean; creditoPendente: boolean } {
-	const vivo = estado !== 'SEM_POSSIBILIDADE' && estado !== 'RECUPERADO'
-	const pendente = jornada === 'CPF_INFORMADO'
-	return {
-		podeLiberar: vivo && (!pendente || esgotada),
-		creditoPendente: vivo && pendente && !esgotada,
-	}
+function podeLiberar(estado: EstadoNaFilaDoCorretor): boolean {
+	return estado !== 'SEM_POSSIBILIDADE' && estado !== 'RECUPERADO'
 }
 
 /**
@@ -347,18 +336,10 @@ export async function leadsDoCorretor(
 		estado: EstadoNaFilaDoCorretor
 		origem: string | null
 		observacao: string | null
-		jornada: string | null
-		consulta_esgotada: boolean
 	}>(sql`
 		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado,
-			l.origem, l.observacao,
-			j.estado as jornada,
-			exists (
-				select 1 from consulta_serasa s
-				where s.cpf = c.cpf and s.resultado = 'FALHOU' and s.tentativas >= ${TETO_DE_TENTATIVAS}
-			) as consulta_esgotada
+			l.origem, l.observacao
 		from lead l join cliente c on c.id = l.cliente_id
-		left join jornada j on j.cliente_id = l.cliente_id
 		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
 		order by l.updated_at asc
 	`)
@@ -387,12 +368,13 @@ export async function leadsDoCorretor(
 			clienteId: linha.cliente_id,
 			cliente: linha.cliente ?? 'Cliente sem nome',
 			cpf: mascararCpf(linha.cpf ?? ''),
-			motivoDoBloqueio: linha.jornada === 'BLOQUEADO_CORRETOR' ? 'Crédito reprovado na consulta' : null,
+			// o "Crédito reprovado na consulta" saiu com o Serasa (task 58); o campo fica pelo contrato
+			motivoDoBloqueio: null,
 			esperandoDesdeEm: data(linha.esperando_desde_em) as Date,
 			estado: linha.estado,
 			origem: linha.origem,
 			observacao: linha.observacao,
-			...acoesDoLead(linha.estado, linha.jornada, linha.consulta_esgotada),
+			podeLiberar: podeLiberar(linha.estado),
 			proximoContato: PROXIMO_CONTATO[linha.estado],
 		})),
 	}
@@ -671,9 +653,10 @@ export async function novaNegociacao(
 ): Promise<NovaNegociacaoLida | null> {
 	const { rows: donos } = await db.execute<{ nome: string | null; credito_pendente: boolean }>(sql`
 		select c.nome, (
+			-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais
 			exists (
 				select 1 from jornada j
-				where j.cliente_id = c.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+				where j.cliente_id = c.id and j.estado = 'BLOQUEADO_CORRETOR'
 			)
 			-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
 			or exists (select 1 from lead l where l.cliente_id = c.id and l.estado <> 'RECUPERADO')
@@ -721,9 +704,9 @@ export async function novaNegociacao(
 			 * interesse: o `IniciarNegociacao` só aceita `UNIDADE_ESCOLHIDA`, e marcar outro como
 			 * escolhível dava 409 no "Confirmar bloqueio" (anexo B, item 2).
 			 *
-			 * Crédito pendente é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra
+			 * Lead não liberado é a trava do `exigirCreditoLiberado`, que o `IniciarNegociacao` cobra
 			 * (item 19). Vem depois da unidade (review da #133): a liberação não destrava a unidade
-			 * vendida ou em outra negociação, e o "Crédito não liberado" escondia o bloqueio de vez.
+			 * vendida ou em outra negociação, e o motivo da liberação escondia o bloqueio de vez.
 			 *
 			 * Fora de venda é o empreendimento que o Dono não publicou, ou tirou de venda depois do
 			 * interesse: o `IniciarNegociacao` recusa (decisões da supertask de 29/09, item 3).
@@ -735,7 +718,7 @@ export async function novaNegociacao(
 					: !linha.publicado
 						? 'Fora de venda'
 						: dono.credito_pendente
-							? 'Crédito não liberado'
+							? 'Lead não liberado'
 							: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
 								? 'Cliente ainda não escolheu'
 								: null

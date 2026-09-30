@@ -7,7 +7,7 @@ export type ApplicationErrors =
 	| 'CLIENTE_JA_NEGOCIA'
 	| 'INTERESSE_NAO_ENCONTRADO'
 	| 'INTERESSE_NAO_ESTA_PRONTO'
-	/** A jornada do cliente ainda espera o bureau, ou foi bloqueada: ver `exigirCreditoLiberado`. */
+	/** O lead do cliente ainda não foi liberado, ou a jornada foi bloqueada: ver `exigirCreditoLiberado`. */
 	| 'CREDITO_NAO_LIBERADO'
 	/**
 	 * Depois de `CONTRATO_ASSINADO`, o contrato é de um imóvel específico — trocar vira

@@ -17,7 +17,10 @@ const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
 export function destinoDeAbrirNegociacao(
 	etapa: EtapaCliente,
 	clienteId: string,
-	/** O crédito espera o bureau ou foi bloqueado: a API recusaria (anexo B, item 22). */
+	/**
+	 * O `creditoPendente` da API: o lead espera a liberação (ou a jornada foi bloqueada antes da task
+	 * 58), e a API recusaria (anexo B, item 22).
+	 */
 	creditoPendente = false,
 ): string | null {
 	if (creditoPendente) return null
@@ -46,15 +49,16 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
 	UNIDADE_INDISPONIVEL: 'Essa unidade acabou de sair do estoque. Escolha outra.',
 	UNIDADE_JA_EM_NEGOCIACAO: 'Essa unidade acabou de sair do estoque. Escolha outra.',
 	CLIENTE_JA_NEGOCIA: 'Este cliente já tem uma negociação aberta. Continue por ela, na página do cliente.',
+	// o código é de quando o Serasa decidia; desde a task 58 é o lead vivo, que está em Meus leads
 	CREDITO_NAO_LIBERADO:
-		'O crédito deste cliente ainda não foi liberado. A negociação abre depois da liberação.',
+		'O lead deste cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.',
 	VISITA_AGENDADA_EM_ABERTO:
 		'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.',
 }
 
 /**
  * O erro do "Iniciar negociação" da B10 (`POST /negociacoes/direta`), na tela e não num `window.alert`
- * (anexo B, item 22). O crédito pendente não manda mais "ver em Leads": o cliente não está lá.
+ * (anexo B, item 22). O `CREDITO_NAO_LIBERADO` é o lead vivo (task 58), e manda a Meus leads.
  */
 export function mensagemDeAbrirNegociacao(erro: unknown): string {
 	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DE_ABRIR[erro.codigo] : undefined

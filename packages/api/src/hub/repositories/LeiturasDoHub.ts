@@ -160,8 +160,9 @@ export interface DetalheDoClienteLido {
 		desdeEm: Date
 		etapa: EtapaComercial
 		/**
-		 * A jornada espera o bureau ou foi bloqueada: a negociação não abre (`exigirCreditoLiberado`), e
-		 * a B16 não a oferece (anexo B, item 22).
+		 * A negociação não abre (`exigirCreditoLiberado`), e a B16 não a oferece (anexo B, item 22): o lead
+		 * vivo espera a liberação, ou a jornada foi bloqueada pelo bureau antes da task 58. O nome é de
+		 * quando o Serasa decidia; fica pelo contrato com o site.
 		 */
 		creditoPendente: boolean
 	}
@@ -471,8 +472,8 @@ export interface LeadDoCorretorLido {
 	/** Já mascarado: "•••.318.•••-••". */
 	cpf: string
 	/**
-	 * O motivo que o domínio sabe: a jornada bloqueada pela consulta de crédito ("Crédito reprovado na
-	 * consulta"). Nada do bureau vai para a tela (hub-sem-admin). Sem bloqueio, null.
+	 * Sempre null desde a task 58: o único motivo era o do bureau ("Crédito reprovado na consulta"), que
+	 * saiu do fluxo. Fica pelo contrato com o site.
 	 */
 	motivoDoBloqueio: string | null
 	/** Desde quando o lead espera este corretor. */
@@ -489,11 +490,6 @@ export interface LeadDoCorretorLido {
 	 * desenha "Registrar" nessa linha; ver a lacuna na spec.
 	 */
 	proximoContato: EstadoNaFilaDoCorretor | null
-	/**
-	 * A consulta de crédito ficou sem resposta (a jornada segue em `CPF_INFORMADO`) e o lead está vivo:
-	 * a B02 mostra "Consulta pendente" com o "Tentar de novo" (task 18).
-	 */
-	creditoPendente: boolean
 }
 
 export interface LeadsDoCorretorLidos {
