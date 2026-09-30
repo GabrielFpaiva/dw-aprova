@@ -550,6 +550,16 @@
 	color: var(--green-dark);
 }
 
+/* Task 56: verde cheio com texto branco. $green-dark e não $green, que dá 3,45:1 com o branco; o
+   hover escurece pelo filtro comum e o foco usa o anel comum, e o texto fica branco nos dois. */
+.dwhub-botao[data-variante="verde"] {
+	padding: 0 var(--espaco-9);
+	border-radius: 12px;
+	font-size: var(--texto-3);
+	background: var(--green-dark);
+	color: var(--surface);
+}
+
 /* Filtro/seletor (A01 · Filtro, XfLGW) */
 .dwhub-seletor {
 	display: inline-flex;
