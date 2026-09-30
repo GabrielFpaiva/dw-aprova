@@ -5,6 +5,13 @@ import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import {
+	CREDITO_DA_LINHA,
+	CREDITO_DO_PROCESSO,
+	CTE_DO_PROCESSO_QUE_CONTA,
+	ORDEM_DO_PROCESSO_QUE_CONTA,
+	PROCESSO_QUE_CONTA,
+} from './creditoNaCarteira'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
@@ -24,6 +31,7 @@ import {
 	CATEGORIAS_DA_TRILHA,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
+	type CreditoNaCarteira,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoPedidoLido,
@@ -77,13 +85,17 @@ const SEMANA_MS = 7 * DIA_MS
  * interesse. É compartilhada pela carteira (A03) e pelo detalhe do cliente (A04).
  */
 const CARTEIRA = sql`
-	with neg as (
+	with ${CTE_DO_PROCESSO_QUE_CONTA},
+	neg as (
 		select distinct on (n.cliente_id)
 			n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
-			p.id as processo_id, p.etapa as processo_etapa
+			p.id as processo_id, p.etapa as processo_etapa,
+			-- task 72: a etiqueta do crédito, pelo processo que conta (o recusado conta até um novo)
+			${CREDITO_DO_PROCESSO} as credito_do_processo
 		from negociacao n
 		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
 		left join processo_caixa p on p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
+		left join processo_que_conta pqc on pqc.negociacao_id = n.id
 		where n.etapa <> 'CANCELADA'
 		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
@@ -104,6 +116,7 @@ const CARTEIRA = sql`
 			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
 			neg.correspondente_id,
 			neg.processo_id,
+			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
@@ -125,6 +138,7 @@ const CARTEIRA = sql`
 const LINHA_DA_CARTEIRA = sql`
 	select
 		carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em, carteira.processo_id,
+		${CREDITO_DA_LINHA} as credito,
 		case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 		corretor.nome as corretor,
 		correspondente.nome as correspondente
@@ -145,6 +159,7 @@ type LinhaCarteira = {
 	corretor: string | null
 	correspondente: string | null
 	processo_id: string | null
+	credito: CreditoNaCarteira | null
 }
 
 const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
@@ -157,6 +172,7 @@ const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
 	processoId: l.processo_id,
 	atualizadoEm: new Date(l.atualizado_em),
 	etapa: l.etapa,
+	credito: l.credito,
 })
 
 /**
@@ -172,8 +188,8 @@ const NEGOCIACOES = sql`
 			-- O crédito não aprovado (task 65) encerra o processo e segue sendo a situação da negociação
 			-- até um processo novo, como a conformidade até o contrato.
 			(select p.etapa from processo_caixa p
-				where p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa in ('CONFORME', 'CREDITO_NAO_APROVADO'))
-				order by p.criado_em desc limit 1) as processo_etapa
+				where p.negociacao_id = n.id and ${PROCESSO_QUE_CONTA}
+				order by ${ORDEM_DO_PROCESSO_QUE_CONTA} limit 1) as processo_etapa
 		from negociacao n
 	)
 `
@@ -292,7 +308,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doGerente.triagensDoCorrespondente(correspondenteId)
 	}
 
-	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
+	async carteira({
+		aba,
+		correspondenteId,
+		corretorId,
+		busca,
+		credito,
+	}: FiltroDaCarteira): Promise<CarteiraLida> {
 		const abas = Object.entries(ABAS_DA_CARTEIRA) as [AbaDaCarteira, readonly string[]][]
 		/**
 		 * O recorte do correspondente é a negociação que decide a etapa — a mesma de onde sai a
@@ -301,9 +323,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const doCorrespondente = correspondenteId
 			? sql`carteira.correspondente_id = ${correspondenteId}`
 			: sql`true`
-		const recorte = corretorId
-			? sql`${doCorrespondente} and carteira.corretor_id = ${corretorId}`
-			: doCorrespondente
+		const doCorretorEscolhido = corretorId ? sql`and carteira.corretor_id = ${corretorId}` : sql``
+		// task 72: o crédito recorta como o corretor — a lista e a contagem das abas
+		const doCredito = credito ? sql`and ${CREDITO_DA_LINHA} = ${credito}` : sql``
+		const recorte = sql`${doCorrespondente} ${doCorretorEscolhido} ${doCredito}`
 		const contagens = await db.execute<Record<string, number>>(sql`
 			${CARTEIRA}
 			select count(*)::int as "TODOS",

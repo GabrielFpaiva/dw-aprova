@@ -242,6 +242,90 @@ describe('envio do lead ao corretor (task 63)', () => {
 			).toBe('JA_E_O_RESPONSAVEL')
 		})
 
+		/**
+		 * Review da #192: o diálogo "Enviar lead" aberto sobre uma linha que saiu da lista filtrada fica com o
+		 * responsável de quando abriu. O envio leva o responsável que a tela mostra, e a API recusa o que mudou.
+		 */
+		describe('com o responsável esperado', () => {
+			it('envia quando o responsável é o que a tela mostra: sem corretor (null) ou o corretor', async () => {
+				const semCorretor = await leadSemCorretor()
+				await enviar.execute(
+					{ id: semCorretor.leadId, corretorId: CORRETOR_ID, responsavelEsperadoId: null },
+					como(gerente),
+				)
+
+				const doOutro = await leadSemCorretor({ corretorId: OUTRO_CORRETOR })
+				await enviar.execute(
+					{ id: doOutro.leadId, corretorId: CORRETOR_ID, responsavelEsperadoId: OUTRO_CORRETOR },
+					como(gerente),
+				)
+
+				const capturado = await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+				await enviar.execute(
+					{ id: capturado.id, corretorId: CORRETOR_ID, responsavelEsperadoId: OUTRO_CORRETOR },
+					como(gerente),
+				)
+				expect(await envios.ultimoDoLead(capturado.id)).not.toBeNull()
+			})
+
+			it('recusa com RESPONSAVEL_MUDOU quando o responsável não é o esperado, sem gravar', async () => {
+				const ganhouCorretor = await leadSemCorretor({ corretorId: OUTRO_CORRETOR })
+				expect(
+					await codigoDe(
+						enviar.execute(
+							{ id: ganhouCorretor.leadId, corretorId: CORRETOR_ID, responsavelEsperadoId: null },
+							como(gerente),
+						),
+					),
+				).toBe('RESPONSAVEL_MUDOU')
+
+				const perdeuCorretor = await leadSemCorretor()
+				expect(
+					await codigoDe(
+						enviar.execute(
+							{ id: perdeuCorretor.leadId, corretorId: CORRETOR_ID, responsavelEsperadoId: OUTRO_CORRETOR },
+							como(gerente),
+						),
+					),
+				).toBe('RESPONSAVEL_MUDOU')
+
+				expect(await envios.ultimoDoLead(ganhouCorretor.leadId)).toBeNull()
+				expect(await envios.ultimoDoLead(perdeuCorretor.leadId)).toBeNull()
+			})
+
+			it('o envio ao novo responsável é RESPONSAVEL_MUDOU, e não JA_E_O_RESPONSAVEL', async () => {
+				const { leadId } = await leadSemCorretor({ corretorId: CORRETOR_ID })
+				expect(
+					await codigoDe(
+						enviar.execute(
+							{ id: leadId, corretorId: CORRETOR_ID, responsavelEsperadoId: null },
+							como(gerente),
+						),
+					),
+				).toBe('RESPONSAVEL_MUDOU')
+			})
+
+			it('o responsável que mudou enquanto o envio esperava a trava do lead é recusado', async () => {
+				const { leadId, clienteId } = await leadSemCorretor()
+
+				let saida: Promise<string | null> = Promise.resolve(null)
+				await db.transaction(async tx => {
+					await tx.execute(sql`select id from lead where id = ${leadId} for update`)
+					saida = codigoDe(
+						enviar.execute(
+							{ id: leadId, corretorId: CORRETOR_ID, responsavelEsperadoId: null },
+							como(gerente),
+						),
+					)
+					expect(await alguemEsperandoTrava()).toBe(true)
+					await tx.execute(sql`update cliente set corretor_id = ${OUTRO_CORRETOR} where id = ${clienteId}`)
+				})
+
+				expect(await saida).toBe('RESPONSAVEL_MUDOU')
+				expect(await envios.ultimoDoLead(leadId)).toBeNull()
+			})
+		})
+
 		it('redistribui: o lead de um corretor vai a outro', async () => {
 			const { leadId } = await leadSemCorretor({ corretorId: OUTRO_CORRETOR })
 			const { envioId } = await enviar.execute({ id: leadId, corretorId: CORRETOR_ID }, como(gerente))

@@ -27,6 +27,8 @@ interface CarteiraLida {
 		etapa: EtapaDoCliente
 		telefone: string | null
 		negociacaoId: string | null
+		/** Task 72; a API de antes não manda. */
+		credito?: string | null
 	}[]
 }
 
@@ -72,6 +74,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		atualizado: tempoDesde(c.atualizadoEm, agora),
 		etapa: c.etapa,
 		negociacaoHref: c.negociacaoId ? `/dwhub/negociacoes/${c.negociacaoId}` : undefined,
+		credito: c.credito ?? null,
 		telefone: c.telefone,
 	}))
 
