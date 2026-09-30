@@ -14,7 +14,7 @@ describe('hub · perfil', () => {
 
 /**
  * Task 59: a Vercel e o Render sobem em momentos diferentes. Com o site novo e a API de antes da
- * 0047, `GET /equipe/me` ainda diz `DONO`: o site lê o Gerente nele, senão o Gerente cai no "sem
+ * 0048, `GET /equipe/me` ainda diz `DONO`: o site lê o Gerente nele, senão o Gerente cai no "sem
  * permissão" até a API subir.
  */
 describe('perfil com o papel de hoje', () => {

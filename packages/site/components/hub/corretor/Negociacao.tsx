@@ -4,6 +4,7 @@ import {
 	Download,
 	Eye,
 	FileCheck,
+	FilePlus,
 	KeyRound,
 	Paperclip,
 	Repeat,
@@ -58,10 +59,17 @@ export interface NegociacaoDoCorretorProps {
 		 * (XHcq3); dentro do cliente (B16), sem navbar, vira botão na barra da aba.
 		 */
 		registrarEntrega?: boolean
+		/**
+		 * A C04 pelo corretor (task 66, decisão 8 de 29/09): o processo admite simulação nova. Vem da API
+		 * (`acoes` da leitura), e não da etapa: é a regra do `RegistrarSimulacao`.
+		 */
+		cadastrarSimulacao?: boolean
 	}
 	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
 	inconformidade?: { subtitulo: string; texto: string } | null
 	aoAceitarSimulacao?: () => void
+	/** Abre a C04 do processo, na navbar do corretor. */
+	aoCadastrarSimulacao?: () => void
 	aoMarcarCorrigido?: () => void
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
@@ -197,6 +205,19 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									aoClicar={props.pdfDaSimulacao.aoBaixar}
 								>
 									Baixar PDF
+								</Botao>
+							</div>
+						) : null}
+						{props.acoes.cadastrarSimulacao && !props.somenteLeitura ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao
+									// com o aceite na tela, o primário é o aceite: simular de novo é o desvio
+									variante={props.acoes.aceitarSimulacao ? 'secundario' : 'primario'}
+									icone={FilePlus}
+									desabilitado={props.enviandoFinanciamento}
+									aoClicar={props.aoCadastrarSimulacao}
+								>
+									Cadastrar simulação
 								</Botao>
 							</div>
 						) : null}

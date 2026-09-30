@@ -13,7 +13,7 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
 }
 
 /**
- * O nome antigo do Gerente (`DONO`, até a migration 0047 da task 59), que a trilha de auditoria
+ * O nome antigo do Gerente (`DONO`, até a migration 0048 da task 59), que a trilha de auditoria
  * guarda como o papel da época. Sai com o nome de hoje, mas fora de `PAPEL_LEGIVEL`: o convite
  * lista os papéis dali, e não pode oferecer um que a API não aceita mais.
  */

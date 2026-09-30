@@ -105,7 +105,7 @@ Onde mexer: `components/hub/correspondente/{VisaoGeral,Processo,Disponibilidade}
 
 | # | Task | Itens | Migration |
 |---|---|---|---|
-| 58 | API · O Serasa sai do fluxo | 1 | sim (tirar o job do `pg_cron`) |
+| 58 | API · O Serasa sai do fluxo | 1 | não (revisado pela task 58: o job sai à mão, a rota responde sem efeito) |
 
 Desfaz: a análise automática do `CadastrarLeadPeloHub` e o `TentarCreditoDoLead` (#158); o bloqueio
 por crédito na jornada do app (`CPF_INFORMADO` → `PODE_CONTINUAR` direto); o lead que nasce do

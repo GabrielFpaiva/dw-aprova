@@ -163,8 +163,9 @@ export interface DetalheDoClienteLido {
 		desdeEm: Date
 		etapa: EtapaComercial
 		/**
-		 * A jornada espera o bureau ou foi bloqueada: a negociação não abre (`exigirCreditoLiberado`), e
-		 * a B16 não a oferece (anexo B, item 22).
+		 * A negociação não abre (`exigirCreditoLiberado`), e a B16 não a oferece (anexo B, item 22): o lead
+		 * vivo espera a liberação, ou a jornada foi bloqueada pelo bureau antes da task 58. O nome é de
+		 * quando o Serasa decidia; fica pelo contrato com o site.
 		 */
 		creditoPendente: boolean
 	}
@@ -474,8 +475,8 @@ export interface LeadDoCorretorLido {
 	/** Já mascarado: "•••.318.•••-••". */
 	cpf: string
 	/**
-	 * O motivo que o domínio sabe: a jornada bloqueada pela consulta de crédito ("Crédito reprovado na
-	 * consulta"). Nada do bureau vai para a tela (hub-sem-admin). Sem bloqueio, null.
+	 * Sempre null desde a task 58: o único motivo era o do bureau ("Crédito reprovado na consulta"), que
+	 * saiu do fluxo. Fica pelo contrato com o site.
 	 */
 	motivoDoBloqueio: string | null
 	/** Desde quando o lead espera este corretor. */
@@ -492,11 +493,6 @@ export interface LeadDoCorretorLido {
 	 * desenha "Registrar" nessa linha; ver a lacuna na spec.
 	 */
 	proximoContato: EstadoNaFilaDoCorretor | null
-	/**
-	 * A consulta de crédito ficou sem resposta (a jornada segue em `CPF_INFORMADO`) e o lead está vivo:
-	 * a B02 mostra "Consulta pendente" com o "Tentar de novo" (task 18).
-	 */
-	creditoPendente: boolean
 }
 
 export interface LeadsDoCorretorLidos {
@@ -720,10 +716,19 @@ export type ContagemDaNegociacaoLida = {
 	visitas: number
 }
 
+/**
+ * O que a B08 oferece ao corretor além dos botões que ela deduz da etapa crua. Hoje só a simulação
+ * (task 66): sai da mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`), e a tela
+ * só mostra o botão quando a API diz que ele cabe.
+ */
+export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = ['CADASTRAR_SIMULACAO'] as const
+export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
+
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	contagem: ContagemDaNegociacaoLida
+	acoes: AcaoDaNegociacaoDoCorretor[]
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
@@ -812,6 +817,24 @@ export interface ProcessoDoCorrespondenteLido {
 		resolvidoEm: Date | null
 	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+}
+
+/**
+ * C04 aberta pelo corretor (task 66): o recorte da C02 que a C04 usa, e a negociação, para o corretor
+ * voltar à B08 dele depois de salvar.
+ */
+export interface SimulacaoDoCorretorLida {
+	processo: {
+		id: string
+		negociacaoId: string
+		cliente: string
+		protocolo: string | null
+		unidade: string
+	}
+	acoes: AcaoDaNegociacaoDoCorretor[]
+	/** O limite de arquivo da G05, em MB: "PDF · até N MB". */
+	limiteDeArquivoMb: number
+	simulacoes: SimulacaoLida[]
 }
 
 export interface DocumentoEmRevisaoLido {
@@ -1103,6 +1126,8 @@ export abstract class LeiturasDoHub {
 		correspondenteId: string,
 		empreendimentoId?: string,
 	): Promise<VisaoGeralDoCorrespondenteLida>
+	/** null quando o processo não existe ou a negociação dele não é da carteira dele. */
+	abstract simulacaoDoCorretor(id: string, corretorId: string): Promise<SimulacaoDoCorretorLida | null>
 	/** null quando o processo não existe ou não é dele. */
 	abstract processoDoCorrespondente(
 		id: string,

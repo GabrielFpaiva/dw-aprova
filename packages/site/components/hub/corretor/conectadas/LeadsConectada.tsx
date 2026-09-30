@@ -2,21 +2,15 @@
 
 import { PhoneCall } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
-import {
-	avisoDaNovaTentativa,
-	CONSULTA_AINDA_PENDENTE,
-	mensagemDaNovaTentativa,
-	rotuloDaOrigem,
-} from '@/lib/hub/cadastroDeLead'
+import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
-import { useAvisar } from '../../AvisoDoHub'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -37,8 +31,6 @@ interface LeadsLidos {
 		estado: EstadoDoLead
 		podeLiberar: boolean
 		proximoContato: EstadoDoLead | null
-		/** A análise de crédito do cadastro sem resposta (task 18). */
-		creditoPendente: boolean
 		/** O que o "Novo lead" guardou (`OrigemDoLead` e o texto livre); o lead do app não tem. */
 		origem: string | null
 		observacao: string | null
@@ -71,10 +63,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [erro, setErro] = useState<string | undefined>()
 	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
 	const contato = useAcao(mensagemDoContato)
-	/** O "Tentar de novo" da consulta de crédito: um clique, uma consulta, com o anel no link. */
-	const novaTentativa = useAcao(mensagemDaNovaTentativa)
-	const [aindaPendente, setAindaPendente] = useState<string | undefined>()
-	const avisar = useAvisar()
 
 	const leitura = useLeitura<LeadsLidos>(
 		caminhoComFiltros('/hub/corretor/leads', { estado: aba === 'TODOS' ? null : aba }),
@@ -100,13 +88,12 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				id: l.id,
 				nome: l.cliente,
 				cpf: l.cpf,
-				// O motivo que o domínio sabe é o da consulta de crédito (task 18); sem ele, travessão.
-				motivo: l.motivoDoBloqueio ?? (l.creditoPendente ? 'Consulta de crédito pendente' : '—'),
+				// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
+				motivo: l.motivoDoBloqueio ?? '—',
 				espera: duracaoDesde(l.esperandoDesdeEm, agora),
 				estado: l.estado,
 				podeLiberar: l.podeLiberar,
 				contato: rotuloDoContato(l.estado, l.proximoContato),
-				creditoPendente: l.creditoPendente,
 				origem: rotuloDaOrigem(l.origem),
 			})) ?? []
 
@@ -153,27 +140,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		})
 	}
 
-	const tentarDeNovo = async (id: string) => {
-		setAindaPendente(undefined)
-		let credito: 'LIBERADO' | 'BLOQUEADO' | 'PENDENTE' = 'PENDENTE'
-		const ok = await novaTentativa.executar(id, async () => {
-			try {
-				;({ credito } = await chamarApi<{ credito: typeof credito }>(`/leads/${id}/credito`, {
-					metodo: 'POST',
-				}))
-			} catch (e) {
-				// bureau desligado: a leitura troca o "Tentar de novo" pelo Liberar, que a mensagem manda usar
-				if (e instanceof ErroDaApi && e.codigo === 'BUREAU_NAO_CONFIGURADO') await leitura.recarregar()
-				throw e
-			}
-			await leitura.recarregar()
-		})
-		if (!ok) return
-		const aviso = avisoDaNovaTentativa(credito)
-		if (aviso) avisar(aviso)
-		else setAindaPendente(CONSULTA_AINDA_PENDENTE)
-	}
-
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsDoCorretor
@@ -188,8 +154,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				aoLiberar={setLiberando}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}
-				aoTentarDeNovo={tentarDeNovo}
-				tentandoDeNovo={novaTentativa.ocupada}
 				liberacao={
 					escolhido && {
 						lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
@@ -207,7 +171,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 					}
 				}
 			/>
-			<ErroFlutuante texto={contato.erro ?? novaTentativa.erro ?? aindaPendente} />
+			<ErroFlutuante texto={contato.erro} />
 		</EsmaeceAoRecarregar>
 	)
 }

@@ -31,7 +31,7 @@ export function esperaDaNovaTentativa(tentativas: number): number | null {
 export const PerfilDoHubContext = createContext<PerfilDoHub | null>(null)
 
 /**
- * O perfil com o papel de hoje. Task 59: a API de antes da 0047 ainda diz `DONO` — a Vercel pode subir
+ * O perfil com o papel de hoje. Task 59: a API de antes da 0048 ainda diz `DONO` — a Vercel pode subir
  * o site antes de o Render subir a API, e o Gerente não pode cair no "sem permissão" nessa janela.
  * Sai na PR seguinte, com os apelidos `/hub/dono/*` da API.
  */

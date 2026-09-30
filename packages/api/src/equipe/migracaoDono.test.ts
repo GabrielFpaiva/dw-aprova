@@ -29,7 +29,7 @@ const CRIA_BANCO = 60_000
 
 /**
  * O corpo da 0036, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). A
- * semente de hoje já nasce `GERENTE` (0047): cada caso que espera `DONO` parte de um `ADMIN_GERAL`.
+ * semente de hoje já nasce `GERENTE` (0048): cada caso que espera `DONO` parte de um `ADMIN_GERAL`.
  */
 const MIGRATION = readFileSync(join(import.meta.dir, '../shared/db/drizzle/migrations/0036_dono.sql'), 'utf8')
 const migrar = () => db.execute(sql.raw(MIGRATION.replaceAll('--> statement-breakpoint', '')))

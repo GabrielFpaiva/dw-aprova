@@ -14,7 +14,6 @@ const base: Props = {
 		cpf: '312.884.705-19',
 		telefone: '(83) 9 9912-4477',
 		email: 'ana.paula.santos@gmail.com',
-		consentimento: true,
 	},
 	estado: { tipo: 'formulario' },
 }
@@ -54,5 +53,14 @@ describe('hub · novo cliente pelo Gerente', () => {
 		expect(tela({})).toContain('Entra na sua carteira')
 		expect(tela({ estado: { tipo: 'criado', credito: 'LIBERADO' } })).toContain('já na sua carteira')
 		expect(tela({ estado: { tipo: 'criado', credito: 'BLOQUEADO' } })).toContain('na sua fila')
+	})
+
+	/** Task 58: o Serasa saiu do fluxo. O formulário e a espera não falam mais de consulta nem de consentimento. */
+	it('sem a caixa da consulta do CPF, e o "criando" não consulta o crédito', () => {
+		for (const html of [tela({}), tela({ estado: { tipo: 'criando' } })]) {
+			expect(html).not.toContain('consulta')
+			expect(html).not.toContain('consentimento')
+			expect(html).not.toContain('crédito')
+		}
 	})
 })

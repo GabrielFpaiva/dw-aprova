@@ -51,6 +51,24 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(leituraDaAcao('devolver_documento').titulo).toBe('Correção de documento solicitada')
 	})
 
+	/**
+	 * Review da #177: o passo de crédito do app (task 58) se dizia "Jornada liberada no app" em todo
+	 * evento. O título diz a liberação só quando a jornada saiu de `CPF_INFORMADO` para outro estado.
+	 */
+	it('a jornada liberada no app só se lê assim quando saiu de CPF_INFORMADO', () => {
+		const acao = 'liberar_jornada_sem_consulta'
+		expect(leituraDaAcao(acao, { de: 'CPF_INFORMADO', para: 'PODE_CONTINUAR' }).titulo).toBe(
+			'Jornada liberada no app',
+		)
+		for (const dados of [
+			{ de: 'BLOQUEADO_CORRETOR', para: 'BLOQUEADO_CORRETOR' },
+			{ de: 'PODE_CONTINUAR', para: 'PODE_CONTINUAR' },
+			{ de: 'CPF_INFORMADO', para: 'CPF_INFORMADO' },
+			{},
+		])
+			expect(leituraDaAcao(acao, dados).titulo).toBe('Passo do app depois do CPF')
+	})
+
 	it('as ações do atendimento do cliente têm título próprio', () => {
 		for (const acao of [
 			'registrar_interesse',
@@ -214,7 +232,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			expect(
 				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'GERENTE' }, null, 'usuario')),
 			).toBe('Corretor → Gerente')
-			// Task 59: o evento de antes da 0047 guardou `DONO`.
+			// Task 59: o evento de antes da 0048 guardou `DONO`.
 			expect(
 				alvoDoEvento(evento('editar_permissoes', { de: 'DONO', para: 'CORRETOR' }, null, 'usuario')),
 			).toBe('Gerente → Corretor')
@@ -229,7 +247,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			nome: 'Ana Corretora',
 			perfil: 'Corretor',
 		})
-		// Task 59: a trilha guarda o papel da época, e o `DONO` de antes da 0047 é o Gerente de hoje.
+		// Task 59: a trilha guarda o papel da época, e o `DONO` de antes da 0048 é o Gerente de hoje.
 		expect(autorDoEvento({ autor: 'Ana Lima', papel: 'DONO', autorTipo: 'USUARIO' })).toEqual({
 			nome: 'Ana Lima',
 			perfil: 'Gerente',

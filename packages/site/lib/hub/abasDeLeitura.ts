@@ -91,7 +91,7 @@ export function eventoNaAba(lido: EventoLido): EventoAuditado {
 		id: lido.id,
 		dia: diaMes(lido.em),
 		hora: hora(lido.em),
-		...leituraDaAcao(lido.acao),
+		...leituraDaAcao(lido.acao, lido.dados),
 		alvo: alvoDoEvento(lido),
 		autor: autorDoEvento(lido),
 	}

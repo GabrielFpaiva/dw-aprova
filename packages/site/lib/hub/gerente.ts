@@ -103,7 +103,7 @@ export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 
 		case 'DESTINO_INVALIDO':
 			return `${destino ?? `O ${quem} escolhido`} não é mais ${quem} ativo. Escolha outro ${quem}.`
 		case 'ULTIMO_GERENTE':
-		// O código da API de antes da 0047 (task 59), na janela em que o site sobe antes da API.
+		// O código da API de antes da 0048 (task 59), na janela em que o site sobe antes da API.
 		case 'ULTIMO_DONO':
 			return 'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.'
 		case 'NAO_PODE_DESATIVAR_A_SI_MESMO':

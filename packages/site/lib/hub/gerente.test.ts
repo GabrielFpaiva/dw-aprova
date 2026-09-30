@@ -130,7 +130,7 @@ describe('hub · texto do erro das ações da equipe (A11)', () => {
 		expect(mensagemDoErroDaEquipe(new ErroDaApi(409, 'ULTIMO_GERENTE'))).toBe(
 			'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.',
 		)
-		// Task 59: a API de antes da 0047 diz `ULTIMO_DONO` na janela do deploy.
+		// Task 59: a API de antes da 0048 diz `ULTIMO_DONO` na janela do deploy.
 		expect(mensagemDoErroDaEquipe(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(
 			'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.',
 		)

@@ -62,6 +62,10 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/corretor/negociacoes/:id', leituras.NegociacaoDoCorretor, {
 		erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 },
 	})
+	// C04 pelo corretor (task 66): o processo de uma negociação da carteira dele.
+	rota.get('/hub/corretor/processos/:id/simulacao', leituras.SimulacaoDoCorretor, {
+		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
+	})
 	rota.get('/hub/correspondente/visao-geral', leituras.VisaoGeralCorrespondente)
 	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },

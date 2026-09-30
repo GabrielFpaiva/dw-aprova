@@ -179,10 +179,10 @@ describe('verifyToken', () => {
 	})
 
 	/**
-	 * Task 59: a sessão aberta antes da 0047 ainda diz `DONO` no `app_metadata` até renovar. Recusar
+	 * Task 59: a sessão aberta antes da 0048 ainda diz `DONO` no `app_metadata` até renovar. Recusar
 	 * trancaria o Gerente fora do Hub no dia do deploy.
 	 */
-	it('aceita o DONO de um token de antes da 0047 como Gerente', async () => {
+	it('aceita o DONO de um token de antes da 0048 como Gerente', async () => {
 		const token = await assinar({ sub: ID, email: 'gerente@dw.com', app_metadata: { papel: 'DONO' } })
 		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
 	})

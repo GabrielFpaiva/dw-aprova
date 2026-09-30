@@ -56,7 +56,7 @@ function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
 		import('@/lib/hub/perfil'),
 	])
 		.then(([{ chamarApi }, { itensDoMenuDePerfil }, { comPapelVigente }]) =>
-			// `comPapelVigente`: a API de antes da 0047 ainda diz `DONO` (task 59).
+			// `comPapelVigente`: a API de antes da 0048 ainda diz `DONO` (task 59).
 			chamarApi<Parameters<typeof comPapelVigente>[0]>('/equipe/me').then(perfil =>
 				itensDoMenuDePerfil(comPapelVigente(perfil).papel),
 			),

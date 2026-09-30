@@ -8,7 +8,7 @@ import { buscarPerfilNoBanco } from './buscarPerfilNoBanco'
 import { Papel } from './Papel'
 
 /**
- * Task 59: a 0047 vai ao banco à mão, depois do deploy da API. Nessa janela a linha ainda diz
+ * Task 59: a 0048 vai ao banco à mão, depois do deploy da API. Nessa janela a linha ainda diz
  * `DONO`, e a API nova precisa ler o Gerente nela — senão o Gerente fica fora do Hub até a migration.
  */
 describe('buscarPerfilNoBanco', () => {
@@ -26,7 +26,7 @@ describe('buscarPerfilNoBanco', () => {
 		expect(await buscarPerfilNoBanco(ADMIN_ID)).toEqual({ papel: Papel.GERENTE, ativo: true })
 	})
 
-	it('a linha que ainda diz DONO (antes da 0047) é o Gerente', async () => {
+	it('a linha que ainda diz DONO (antes da 0048) é o Gerente', async () => {
 		await db.execute(sql`update usuario set papel = 'DONO' where id = ${ADMIN_ID}`)
 		expect(await buscarPerfilNoBanco(ADMIN_ID)).toEqual({ papel: Papel.GERENTE, ativo: true })
 	})

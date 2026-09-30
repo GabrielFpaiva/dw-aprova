@@ -12,9 +12,9 @@ import { Client } from 'pg'
 /** Ver `migracaoDono.test.ts`: `CREATE DATABASE` e `DROP DATABASE` passam dos 5 s com a bateria rodando. */
 const CRIA_BANCO = 60_000
 
-/** O corpo da 0047, rodado de novo por cima do banco de teste (que já a aplicou sem nenhum `DONO`). */
+/** O corpo da 0048, rodado de novo por cima do banco de teste (que já a aplicou sem nenhum `DONO`). */
 const MIGRATION = readFileSync(
-	join(import.meta.dir, '../shared/db/drizzle/migrations/0047_dono_vira_gerente.sql'),
+	join(import.meta.dir, '../shared/db/drizzle/migrations/0048_dono_vira_gerente.sql'),
 	'utf8',
 ).replaceAll('--> statement-breakpoint', '')
 const migrar = () => db.execute(sql.raw(MIGRATION))
@@ -32,7 +32,7 @@ const papelDoConvite = async (email: string) =>
 	(await db.execute<{ papel: string }>(sql`select papel from convite where email = ${email}`)).rows[0]?.papel
 
 /**
- * Um banco descartável no mesmo servidor local, com só as tabelas que a 0047 toca. `comAuth` cria um
+ * Um banco descartável no mesmo servidor local, com só as tabelas que a 0048 toca. `comAuth` cria um
  * `auth.users` mínimo: o banco da bateria não tem o schema `auth` do Supabase (o `supabase start` não
  * roda aqui), então é assim que o ramo do Auth é exercitado. `DROP DATABASE` roda sempre no `finally`.
  */
@@ -62,7 +62,7 @@ async function numBancoDescartavel(comAuth: boolean, corpo: (c: Client) => Promi
 	}
 }
 
-describe('migration 0047 · DONO vira GERENTE', () => {
+describe('migration 0048 · DONO vira GERENTE', () => {
 	let bed: TestBed
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })

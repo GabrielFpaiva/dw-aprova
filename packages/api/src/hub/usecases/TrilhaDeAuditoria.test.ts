@@ -143,10 +143,10 @@ describe('hub · A12 auditoria', () => {
 	})
 
 	/**
-	 * Task 59: a 0047 não toca `evento_auditoria`, e o site de antes do deploy ainda pede `papel=DONO`
+	 * Task 59: a 0048 não toca `evento_auditoria`, e o site de antes do deploy ainda pede `papel=DONO`
 	 * na janela em que a Vercel e o Render sobem em momentos diferentes. Vale o mesmo que `GERENTE`.
 	 */
-	it('papel DONO, do site de antes da 0047, é o filtro do Gerente', async () => {
+	it('papel DONO, do site de antes da 0048, é o filtro do Gerente', async () => {
 		for (const autorPapel of ['GERENTE', 'DONO', 'CORRETOR'])
 			await criarEvento({
 				acao: autorPapel,

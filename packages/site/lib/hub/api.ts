@@ -257,6 +257,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/(corretor|admin)\/negociacoes\/[^/?]+$/,
 	/^\/hub\/admin\/clientes\/[^/?]+$/,
 	/^\/hub\/correspondente\/processos\/[^/?]+$/,
+	// a C04 do corretor (task 66): o correspondente pode simular no mesmo processo enquanto ele confere
+	/^\/hub\/corretor\/processos\/[^/?]+\/simulacao$/,
 	/^\/clientes\/[^/?]+\/documentos$/,
 	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
 ]

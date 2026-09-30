@@ -422,17 +422,16 @@ async function garantirCliente(): Promise<string> {
 	}
 
 	const cadastrarCliente = container.resolve(CadastrarCliente)
-	const { clienteId, resultado } = await cadastrarCliente.execute(
+	const { clienteId } = await cadastrarCliente.execute(
 		{
 			nome: 'Cliente Demo Correspondente',
 			cpf: CPF_DEMO,
 			telefone: '(83) 99876-5432',
 			email: 'cliente.demo@dwaprova.dev',
-			consentimento: true,
 		},
 		ctxCorretor,
 	)
-	console.log(`cliente cadastrado: ${clienteId} (cpf ${CPF_DEMO}, crédito ${resultado})`)
+	console.log(`cliente cadastrado: ${clienteId} (cpf ${CPF_DEMO})`)
 	return clienteId
 }
 

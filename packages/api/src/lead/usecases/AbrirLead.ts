@@ -1,8 +1,6 @@
 import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConsultaSerasaRepository } from '@credito/repositories'
 import { EstadoJornada } from '@jornada/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
@@ -16,7 +14,6 @@ import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -31,12 +28,10 @@ export const AbrirLeadOutputSchema = z.object({
 /**
  * Abre o acompanhamento comercial de quem foi bloqueado na simulação.
  *
- * É o caminho manual, do Hub. O bloqueio do bureau não passa por aqui: desemboca no
- * `AplicarResultadoDeCredito`, que abre o lead na mesma transação que trava a jornada (os papéis
- * deste usecase barrariam o app e a rotina). Aqui fica o cliente do Hub sem jornada — o cadastrado
- * antes da consulta existir e o cadastrado enquanto o bureau não está configurado — e o cliente do
- * Hub cuja consulta esgotou o teto de tentativas sem resposta, com a jornada parada em
- * `CPF_INFORMADO`.
+ * É o caminho manual, do Hub. O bloqueio do bureau, antes da task 58, não passava por aqui: o
+ * `AplicarResultadoDeCredito` abria o lead na mesma transação que travava a jornada. Aqui fica o
+ * cliente do Hub sem jornada (o cadastro manual e o "Novo lead") e o cliente do Hub com a jornada
+ * parada em `CPF_INFORMADO`, esperando uma consulta que, sem o Serasa no fluxo (task 58), não vem.
  */
 @injectable()
 export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof AbrirLeadOutputSchema> {
@@ -50,7 +45,6 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 		private readonly leadRepository: LeadRepository,
 		private readonly clienteRepository: ClienteRepository,
 		private readonly jornadaRepository: JornadaRepository,
-		private readonly consultas: ConsultaSerasaRepository,
 		private readonly negociacoes: NegociacaoRepository,
 	) {
 		super()
@@ -83,15 +77,12 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 			 * sozinho no app não é lead. Cliente do cadastro manual (A14, `origem = HUB`): não tem
 			 * jornada, e o lead é o acompanhamento dele no funil comercial (A14.3 · "Abrir um lead",
 			 * decisão de 22/09). Se o cliente do Hub já começou a jornada, vale a regra do app — menos
-			 * quando ela está em `CPF_INFORMADO` e a consulta desistiu (`consultaEsgotada`).
+			 * quando ela ficou em `CPF_INFORMADO`, sem consulta que a tire de lá (task 58).
 			 */
 			const jornada = await this.jornadaRepository.findByClienteId(input.clienteId, transaction)
-			const manualSemJornada = !jornada && cliente.origem === 'HUB'
-			if (
-				!manualSemJornada &&
-				jornada?.estado !== EstadoJornada.BLOQUEADO_CORRETOR &&
-				!(await this.consultaEsgotada(cliente.origem, jornada?.estado, cliente.cpf.value, transaction))
-			) {
+			const doHubSemCredito =
+				cliente.origem === 'HUB' && (!jornada || jornada.estado === EstadoJornada.CPF_INFORMADO)
+			if (!doHubSemCredito && jornada?.estado !== EstadoJornada.BLOQUEADO_CORRETOR) {
 				throw new BaseError<ApplicationErrors>('JORNADA_NAO_BLOQUEADA')
 			}
 
@@ -120,22 +111,5 @@ export class AbrirLead extends Handler<typeof AbrirLeadInputSchema, typeof Abrir
 
 			return { leadId: lead.id.value }
 		})
-	}
-
-	/**
-	 * O cliente do Hub parado em `CPF_INFORMADO` porque o bureau não respondeu nem depois do teto de
-	 * tentativas: a rotina desistiu dele, e sem isto ficaria sem lead e sem jornada que ande.
-	 * Abaixo do teto a reconsulta ainda pode responder, e o bloqueio, se vier, abre o lead sozinho
-	 * (`AplicarResultadoDeCredito`).
-	 */
-	private async consultaEsgotada(
-		origem: string,
-		estado: EstadoJornada | undefined,
-		cpf: string,
-		transaction: Transaction,
-	): Promise<boolean> {
-		if (origem !== 'HUB' || estado !== EstadoJornada.CPF_INFORMADO) return false
-		const pendente = await this.consultas.findPendente(cpf, transaction)
-		return pendente?.esgotou() ?? false
 	}
 }

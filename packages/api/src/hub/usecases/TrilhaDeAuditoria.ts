@@ -12,7 +12,7 @@ const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
 
 /**
- * "Gerente" no filtro de perfil da A12 inclui os nomes antigos do papel: `DONO` (até a 0047, task 59)
+ * "Gerente" no filtro de perfil da A12 inclui os nomes antigos do papel: `DONO` (até a 0048, task 59)
  * e quem era administrador antes da fase 2 (0036). Nenhuma das duas migrations toca
  * `evento_auditoria`, que guarda o papel da época (review da #153). `DONO` pedido pelo nome é o
  * mesmo filtro: é o que o site de antes do deploy da task 59 manda. Os papéis de admin pedidos um a
@@ -43,8 +43,8 @@ export const TrilhaDeAuditoriaInputSchema = z.object({
 	busca: z.string().trim().max(100).optional(),
 	autorId: z.uuid().optional(),
 	/**
-	 * Os papéis de hoje, o `DONO` de antes da 0047 e os de admin de antes da fase 2: as migrations
-	 * 0036 e 0047 não tocam `evento_auditoria`, que guarda o papel da época.
+	 * Os papéis de hoje, o `DONO` de antes da 0048 e os de admin de antes da fase 2: as migrations
+	 * 0036 e 0048 não tocam `evento_auditoria`, que guarda o papel da época.
 	 */
 	papel: z.enum([...PAPEIS_INTERNOS, 'DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS']).optional(),
 })

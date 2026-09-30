@@ -1,5 +1,5 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { LeiturasDoHub } from '@hub/repositories'
+import { ACOES_DA_NEGOCIACAO_DO_CORRETOR, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -15,6 +15,11 @@ export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.
 	telefone: z.string().nullable(),
 	/** Os números das abas Documentos e Visitas, com o filtro da lista de cada uma. */
 	contagem: z.object({ documentos: z.number(), visitas: z.number() }),
+	/**
+	 * "Cadastrar simulação" quando o processo a admite (task 66): a tela só mostra o que está aqui, e
+	 * a API de antes (sem o campo) não mostra nada.
+	 */
+	acoes: z.array(z.enum(ACOES_DA_NEGOCIACAO_DO_CORRETOR)),
 })
 
 /**

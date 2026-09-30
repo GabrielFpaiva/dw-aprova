@@ -4,7 +4,7 @@ export enum Papel {
 	CORRESPONDENTE = 'CORRESPONDENTE',
 	/**
 	 * Cuida da casa e vê todos os clientes (spec hub-sem-admin, decisões 10 e 11). Era `DONO` até a
-	 * task 59 (migration 0047); ver `papelVigente`.
+	 * task 59 (migration 0048); ver `papelVigente`.
 	 */
 	GERENTE = 'GERENTE',
 }
@@ -28,7 +28,7 @@ export function isPapel(valor: unknown): valor is Papel {
 }
 
 /**
- * Os nomes antigos do Gerente: `ADMIN_GERAL` (até a 0036) e `DONO` (até a 0047, task 59). Um token
+ * Os nomes antigos do Gerente: `ADMIN_GERAL` (até a 0036) e `DONO` (até a 0048, task 59). Um token
  * emitido antes da migration guarda o nome antigo até a sessão renovar, e a linha de `usuario` o
  * guarda entre o deploy da API e a migration, que vai à mão depois. `ADMIN_IMOVEIS` não entra: a
  * 0036 não deixou nenhum ativo.

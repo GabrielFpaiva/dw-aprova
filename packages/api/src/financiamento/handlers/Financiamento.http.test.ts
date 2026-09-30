@@ -261,10 +261,49 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })).status).toBe(404)
 	})
 
+	/** Task 66: as três rotas da C04 pelo corretor da negociação; o de outra carteira não acha o processo. */
+	it('o corretor da negociação faz a C04 inteira; o de outra carteira recebe 404, o Gerente 403', async () => {
+		const id = await abrir()
+		usuario = corretor.usuario
+		const inicio = await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: 1000,
+		})
+		expect(inicio.status).toBe(201)
+		const { chave } = inicio.body as { chave: string }
+		expect(await chamar(`/processos-caixa/${id}/simulacoes/pdf/leitura`, { chave })).toEqual({
+			status: 409,
+			body: { error: 'PDF_NAO_ENVIADO' },
+		})
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+
+		usuario = { ...corretor.usuario, id: crypto.randomUUID() }
+		for (const [caminho, corpo] of [
+			[`/processos-caixa/${id}/simulacoes/pdf`, { contentType: 'application/pdf', tamanhoBytes: 1000 }],
+			[`/processos-caixa/${id}/simulacoes/pdf/leitura`, { chave }],
+			[`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id)],
+		] as const)
+			expect(await chamar(caminho, corpo)).toEqual({
+				status: 404,
+				body: { error: 'PROCESSO_NAO_ENCONTRADO' },
+			})
+
+		usuario = gerente.usuario
+		expect(
+			(
+				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
+					contentType: 'application/pdf',
+					tamanhoBytes: 1,
+				})
+			).status,
+		).toBe(403)
+	})
+
 	it('todos os usecases internos exigem os papéis literais da spec', async () => {
 		const permitidos: Record<string, readonly Papel[]> = {
 			AbrirProcessoCaixa: [Papel.CORRETOR, Papel.CORRESPONDENTE],
-			RegistrarSimulacao: [Papel.CORRESPONDENTE],
+			/** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, com as mesmas regras. */
+			RegistrarSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
 			RegistrarEnvioACaixa: [Papel.CORRESPONDENTE],
 			AvancarEtapaBancaria: [Papel.CORRESPONDENTE],
 			RegistrarRetorno: [Papel.CORRESPONDENTE],
@@ -275,8 +314,8 @@ describe('financiamento · HTTP e permissões', () => {
 			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Gerente lê tudo. */
 			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 			ListarPendencias: [Papel.CORRETOR],
-			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE],
-			LerPdfDaSimulacao: [Papel.CORRESPONDENTE],
+			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
+			LerPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
 			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {

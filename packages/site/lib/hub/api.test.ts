@@ -173,6 +173,12 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/correspondente/processos/p1')).toBe(true)
 	})
 
+	/** Task 66: a C04 do corretor lê o processo por outra rota; o correspondente pode simular ao mesmo tempo. */
+	it('a C04 do corretor', () => {
+		expect(releSozinha('/hub/corretor/processos/p1/simulacao')).toBe(true)
+		expect(releSozinha('/hub/corretor/processos/p1')).toBe(false)
+	})
+
 	it('as listas de trabalho, em qualquer aba', () => {
 		expect(releSozinha('/hub/corretor/clientes')).toBe(true)
 		expect(releSozinha('/hub/corretor/clientes?aba=FINANCIAMENTO')).toBe(true)

@@ -7,6 +7,10 @@ import type { ProcessoCaixaRepository } from '../repositories'
 /**
  * O processo e o cliente dele, pela negociação que a checagem de alcance já carrega: a
  * auditoria precisa do cliente, e o processo não o guarda.
+ *
+ * O corretor alcança pela negociação, como em `carregarNegociacaoNoAlcance`: a carteira é o corretor
+ * dela, e a `TransferirCarteira` leva as negociações ativas junto com os clientes. Toda escrita pede a
+ * negociação ativa (`escrita`), então a simulação do corretor (task 66) só age na carteira de hoje.
  */
 export async function carregarProcessoDoCliente(
 	processos: ProcessoCaixaRepository,

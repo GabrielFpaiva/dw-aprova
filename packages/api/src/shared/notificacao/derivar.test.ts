@@ -470,6 +470,18 @@ describe('notificação · derivada do evento de auditoria', () => {
 			})
 		})
 
+		/** Task 66: o corretor simula na carteira dele, e não é avisado do que ele mesmo fez. */
+		it('registrada pelo próprio corretor, não avisa ninguém', async () => {
+			await gravar(
+				'registrar_simulacao',
+				'processo_caixa',
+				await semearProcesso(),
+				{ etapa: 'SIMULACAO', comPdf: true },
+				corretor,
+			)
+			expect(await notificacoes()).toEqual([])
+		})
+
 		it('toda simulação registrada avisa de novo', async () => {
 			const processo = await semearProcesso()
 			await registrar(processo)

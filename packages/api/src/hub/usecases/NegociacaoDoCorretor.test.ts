@@ -176,6 +176,55 @@ describe('hub · B08 negociação do corretor', () => {
 		})
 	})
 
+	/**
+	 * Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele. A B08 oferece "Cadastrar
+	 * simulação" pela mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`): antes do
+	 * aceite do cliente, com a negociação ativa.
+	 */
+	describe('a ação "Cadastrar simulação" (task 66)', () => {
+		it('com o processo em documentos recebidos ou em simulação', async () => {
+			for (const etapa of ['DOCUMENTOS_RECEBIDOS', 'SIMULACAO'] as const) {
+				const { negociacao } = await negociacaoDele()
+				await criarProcesso({ negociacaoId: negociacao.id, etapa, abertoPor: CORRESPONDENTE_ID })
+				expect((await ler(negociacao.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
+			}
+		})
+
+		it('não depois do aceite, nem sem processo', async () => {
+			const { negociacao: semProcesso } = await negociacaoDele()
+			expect((await ler(semProcesso.id)).acoes).toEqual([])
+			for (const etapa of [
+				'AGUARDANDO_ASSINATURA',
+				'DOCUMENTACAO_ENVIADA',
+				'EM_ANALISE',
+				'INCONFORME',
+			] as const) {
+				const { negociacao } = await negociacaoDele()
+				await criarProcesso({ negociacaoId: negociacao.id, etapa, abertoPor: CORRESPONDENTE_ID })
+				expect((await ler(negociacao.id)).acoes).toEqual([])
+			}
+			const { negociacao: conforme } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: conforme.id,
+				etapa: 'CONFORME',
+				encerradoEm: new Date(),
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			expect((await ler(conforme.id)).acoes).toEqual([])
+		})
+
+		/** O `RegistrarSimulacao` recusa com `NEGOCIACAO_ENCERRADA`: a leitura não oferece o que vai falhar. */
+		it('não com a negociação encerrada, mesmo que o processo tenha ficado para trás', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({ negociacaoId: negociacao.id, etapa: 'SIMULACAO', abertoPor: CORRESPONDENTE_ID })
+			await db
+				.update(negociacaoTabela)
+				.set({ etapa: 'IMOVEL_ENTREGUE' })
+				.where(eq(negociacaoTabela.id, negociacao.id))
+			expect((await ler(negociacao.id)).acoes).toEqual([])
+		})
+	})
+
 	it('sem processo aberto, o bloco do financiamento é null', async () => {
 		const { negociacao } = await negociacaoDele()
 

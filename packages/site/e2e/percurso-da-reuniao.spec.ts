@@ -92,7 +92,6 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await corretor.getByRole('textbox', { name: 'CPF', exact: true }).fill(CLIENTE.cpf)
 		await corretor.getByRole('textbox', { name: 'Telefone' }).fill(CLIENTE.telefone)
 		await corretor.getByRole('textbox', { name: 'E-mail' }).fill(CLIENTE.email)
-		await corretor.getByText('Confirmo que a pessoa autorizou a consulta do CPF').click()
 		await corretor.getByRole('button', { name: 'Criar cliente' }).click()
 
 		await expect(corretor.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()

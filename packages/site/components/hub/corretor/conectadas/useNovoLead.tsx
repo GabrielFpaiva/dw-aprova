@@ -6,9 +6,7 @@ import { chamarApi } from '@/lib/hub/api'
 import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import {
 	avisoDoLeadCadastrado,
-	type CampoDeTextoDoLead,
 	type CampoDoLead,
-	type CreditoDoLead,
 	corpoDoLead,
 	cpfRepetidoNoLead,
 	mensagemDoCadastroDeLead,
@@ -25,7 +23,6 @@ const LEAD_VAZIO: ValoresDoLead = {
 	cpf: '',
 	telefone: '',
 	email: '',
-	consentimento: false,
 	origem: '',
 	observacao: '',
 }
@@ -33,7 +30,7 @@ const LEAD_VAZIO: ValoresDoLead = {
 /**
  * O "Novo lead" da B01 e da visão geral do Gerente (task 18): o diálogo, o `POST /leads/cadastro` e o que vem depois. No sucesso,
  * a visão geral relê (o lead novo entra na fila do dia) antes de o diálogo fechar, e o aviso verde diz
- * o que a análise de crédito deu (a API a faz logo depois de gravar, na mesma resposta). O CPF repetido vira erro do campo; da carteira, com "Abrir o cliente".
+ * onde o lead está. O CPF repetido vira erro do campo; da carteira, com "Abrir o cliente".
  */
 export function useNovoLead(
 	recarregar: () => Promise<unknown>,
@@ -58,7 +55,7 @@ export function useNovoLead(
 		setAberto(true)
 	}
 
-	const mudar = (campo: CampoDeTextoDoLead, valor: string) => {
+	const mudar = (campo: CampoDoLead, valor: string) => {
 		const mascarado =
 			campo === 'cpf' ? mascararCpf(valor) : campo === 'telefone' ? mascararTelefone(valor) : valor
 		setValores(v => ({ ...v, [campo]: mascarado }))
@@ -67,24 +64,15 @@ export function useNovoLead(
 		if (campo === 'cpf') setExistenteId(undefined)
 	}
 
-	const consentir = (marcado: boolean) => {
-		setValores(v => ({ ...v, consentimento: marcado }))
-		if (marcado) setErros(({ consentimento: _confirmado, ...restantes }) => restantes)
-	}
-
 	const cadastrar = async () => {
 		const invalidos = validarLead(valores)
 		setErros(invalidos)
 		setExistenteId(undefined)
 		if (Object.keys(invalidos).length) return
 		let repetido: ReturnType<typeof cpfRepetidoNoLead> = null
-		let credito: CreditoDoLead = null
 		const ok = await acao.executar('cadastrar-lead', async () => {
 			try {
-				;({ credito } = await chamarApi<{ credito: CreditoDoLead }>('/leads/cadastro', {
-					metodo: 'POST',
-					corpo: corpoDoLead(valores),
-				}))
+				await chamarApi('/leads/cadastro', { metodo: 'POST', corpo: corpoDoLead(valores) })
 			} catch (e) {
 				repetido = cpfRepetidoNoLead(e, doGerente)
 				if (repetido) return
@@ -99,7 +87,7 @@ export function useNovoLead(
 			setExistenteId(clienteId)
 			return
 		}
-		avisar(avisoDoLeadCadastrado(valores.nome, doGerente, credito))
+		avisar(avisoDoLeadCadastrado(valores.nome, doGerente))
 		setAberto(false)
 	}
 
@@ -122,7 +110,6 @@ export function useNovoLead(
 							: undefined
 					}
 					aoMudar={mudar}
-					aoConsentir={consentir}
 					aoCancelar={() => setAberto(false)}
 					aoCadastrar={cadastrar}
 				/>

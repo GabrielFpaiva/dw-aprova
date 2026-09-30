@@ -573,6 +573,8 @@
 		align-items: center;
 		gap: 0.35rem;
 		flex: none;
+		/* à direita também no card da vitrine, que não tem parcela ao lado (task 74) */
+		margin-left: auto;
 		padding: 0.45rem 0.8rem;
 		border-radius: 999px;
 		background: var(--color-green-soft);

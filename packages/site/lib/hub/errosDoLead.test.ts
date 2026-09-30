@@ -24,6 +24,13 @@ describe('hub · o texto do erro ao liberar um lead (B03)', () => {
 		}
 	})
 
+	/** Review da #177: o texto era do tempo do Serasa ("a consulta deste CPF ainda não terminou"). */
+	it('a jornada que não está bloqueada diz que o cliente segue no app, sem falar de consulta', () => {
+		const texto = mensagemDaLiberacao(erro(409, 'JORNADA_NAO_BLOQUEADA'))
+		expect(texto).toBe('Este cliente já seguiu no app e não precisa de lead. Atualize a página.')
+		expect(texto).not.toContain('consulta')
+	})
+
 	it('o motivo vazio pede o motivo', () => {
 		expect(mensagemDaLiberacao(erro(422, 'MOTIVO_OBRIGATORIO'))).toContain('motivo')
 	})

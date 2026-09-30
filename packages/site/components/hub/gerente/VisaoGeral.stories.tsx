@@ -159,7 +159,6 @@ export const NovoLead: StoryObj<typeof VisaoGeralGerente> = {
 					cpf: '529.982.247-25',
 					telefone: '(83) 9 9876-5432',
 					email: '',
-					consentimento: true,
 					origem: '',
 					observacao: '',
 				}}

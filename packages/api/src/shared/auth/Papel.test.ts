@@ -6,7 +6,7 @@ describe('papel vigente', () => {
 		for (const papel of Object.values(Papel)) expect(papelVigente(papel)).toBe(papel)
 	})
 
-	/** Task 59: `DONO` (antes da 0047) e `ADMIN_GERAL` (antes da 0036) são o Gerente de hoje. */
+	/** Task 59: `DONO` (antes da 0048) e `ADMIN_GERAL` (antes da 0036) são o Gerente de hoje. */
 	it('DONO e ADMIN_GERAL viram GERENTE', () => {
 		expect(papelVigente('DONO')).toBe(Papel.GERENTE)
 		expect(papelVigente('ADMIN_GERAL')).toBe(Papel.GERENTE)

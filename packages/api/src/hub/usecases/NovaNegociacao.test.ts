@@ -154,9 +154,15 @@ describe('hub · B07 nova negociação', () => {
 		expect(opcoes).toEqual([expect.objectContaining({ disponivel: false, motivo: 'Fora de venda' })])
 	})
 
-	/** Anexo B, item 19: a B07 deixava confirmar, e a API passou a recusar com CREDITO_NAO_LIBERADO. */
-	it('com o crédito ainda sem resposta do bureau, ou bloqueado, nenhuma unidade é escolhível', async () => {
-		for (const estado of ['CPF_INFORMADO', 'BLOQUEADO_CORRETOR'] as const) {
+	/**
+	 * Anexo B, item 19: a B07 deixava confirmar, e a API passou a recusar com CREDITO_NAO_LIBERADO. Desde
+	 * a task 58 só a jornada bloqueada pelo bureau (antes disso) trava; a parada em `CPF_INFORMADO`, não.
+	 */
+	it('com a jornada bloqueada, nenhuma unidade é escolhível; parada em CPF_INFORMADO, sim', async () => {
+		for (const [estado, motivo] of [
+			['BLOQUEADO_CORRETOR', 'Lead não liberado'],
+			['CPF_INFORMADO', null],
+		] as const) {
 			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Cliente ${estado}` })
 			await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado })
 			await criarInteresse({
@@ -168,12 +174,12 @@ describe('hub · B07 nova negociação', () => {
 
 			const { opcoes } = await ler(cliente.id)
 
-			expect(opcoes[0]?.disponivel).toBe(false)
-			expect(opcoes[0]?.motivo).toBe('Crédito não liberado')
+			expect(opcoes[0]?.disponivel).toBe(motivo === null)
+			expect(opcoes[0]?.motivo).toBe(motivo)
 		}
 	})
 
-	/** Task 18: o lead vivo do Hub, sem jornada, espera a liberação como o bloqueado do bureau. */
+	/** Task 18: o lead vivo do Hub, sem jornada, espera a liberação (a task 58 não mudou isto). */
 	it('com lead vivo, nenhuma unidade é escolhível', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Lead do Hub', origem: 'HUB' })
 		await db.insert(lead).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CONTATO_REALIZADO' })
@@ -186,17 +192,17 @@ describe('hub · B07 nova negociação', () => {
 
 		const { opcoes } = await ler(cliente.id)
 
-		expect(opcoes[0]?.motivo).toBe('Crédito não liberado')
+		expect(opcoes[0]?.motivo).toBe('Lead não liberado')
 	})
 
 	/**
-	 * Review da #133: o bloqueio permanente da unidade fala antes do crédito. Com o crédito pendente,
-	 * a unidade vendida ou em negociação de outro cliente saía como "Crédito não liberado", e o
+	 * Review da #133: o bloqueio permanente da unidade fala antes do crédito. Com o lead não liberado,
+	 * a unidade vendida ou em negociação de outro cliente saía com o motivo da liberação, e o
 	 * corretor esperaria uma liberação que não a destravaria.
 	 */
-	it('com o crédito pendente, a unidade vendida ou em outra negociação diz o motivo dela', async () => {
+	it('com o lead não liberado, a unidade vendida ou em outra negociação diz o motivo dela', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
-		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CPF_INFORMADO' })
+		await db.insert(lead).values({ id: randomUUID(), clienteId: cliente.id, estado: 'NOVO' })
 		const vendida = await unidade({ estado: 'VENDIDA' })
 		const disputada = await unidade()
 		for (const u of [vendida, disputada])

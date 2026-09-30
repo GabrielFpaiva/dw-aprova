@@ -12,6 +12,7 @@ import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
@@ -53,6 +54,7 @@ describe('lead · POST /leads/cadastro', () => {
 			JORNADA_REGISTRY,
 			LEAD_REGISTRY,
 			CREDITO_REGISTRY,
+			NEGOCIACAO_REGISTRY,
 			BUREAU_NAO_CONFIGURADO_REGISTRY,
 		])
 			registerAll(container, registry.mock)
@@ -127,8 +129,15 @@ describe('lead · POST /leads/cadastro', () => {
 		})
 	})
 
-	it('sem a autorização da consulta: 400', async () => {
-		expect((await cadastrar(corretor, { cpf: '39053344705', consentimento: undefined })).status).toBe(400)
+	/** Task 58: o "Novo lead" não pede mais a autorização da consulta; o site de antes ainda a manda. */
+	it('com ou sem o consentimento: 201, e o credito sempre null', async () => {
+		const sem = await cadastrar(corretor, { cpf: '98765432100', consentimento: undefined })
+		const com = await cadastrar(corretor, { cpf: '24681357928' })
+
+		for (const resposta of [sem, com]) {
+			expect(resposta.status).toBe(201)
+			expect((resposta.body as { credito: unknown }).credito).toBeNull()
+		}
 	})
 
 	it('telefone sem DDD: 400', async () => {
@@ -170,52 +179,62 @@ describe('lead · POST /leads/cadastro', () => {
 		expect((await cadastrar(correspondente, { cpf: '39053344705' })).status).toBe(403)
 	})
 
-	/** O "Tentar de novo" da B02 (task 18), com o Router real: os códigos que a tela lê. */
-	describe('POST /leads/:id/credito', () => {
-		const tentar = async (id: string) => {
-			usuarioAtual = corretor
-			const resposta = await app.request(`/leads/${id}/credito`, { method: 'POST' })
-			return { status: resposta.status, body: await resposta.json() }
-		}
+	/**
+	 * Review da #177: o `AbrirLead` recusa o cliente cuja jornada não está bloqueada (o do app que já
+	 * seguiu, desde a task 58). O código tem de sair como 409 com o nome, que a tela lê, e não 500.
+	 */
+	it('POST /leads de cliente do app que já seguiu: 409 JORNADA_NAO_BLOQUEADA', async () => {
+		const doApp = Cliente.create({ cpf: '12345678909', corretorId: CORRETOR_ID })
+		await clientes.save(doApp)
+		const jornada = Jornada.create({ clienteId: doApp.id.value })
+		jornada.liberadaSemConsulta()
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		await (container.resolve(JornadaRepository as any) as JornadaRepository).save(jornada)
 
-		it('lead que não existe: 404', async () => {
-			expect(await tentar(crypto.randomUUID())).toEqual({
-				status: 404,
-				body: { error: 'LEAD_NAO_ENCONTRADO' },
-			})
+		usuarioAtual = corretor
+		const resposta = await app.request('/leads', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ clienteId: doApp.id.value }),
 		})
 
-		/**
-		 * Review da #158: o bureau desligado depois do cadastro deixa a consulta pendente para sempre. A
-		 * liberação manual, com motivo, é aceita sem esperar a consulta.
-		 */
-		it('sem bureau configurado, a liberação da consulta pendente é aceita', async () => {
-			const { body } = await cadastrar(corretor, { cpf: '15350946056' })
-			const { clienteId, leadId } = body as { clienteId: string; leadId: string }
-			const jornada = Jornada.create({ clienteId })
-			// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
-			await (container.resolve(JornadaRepository as any) as JornadaRepository).save(jornada)
+		expect({ status: resposta.status, body: await resposta.json() }).toEqual({
+			status: 409,
+			body: { error: 'JORNADA_NAO_BLOQUEADA' },
+		})
+	})
 
-			usuarioAtual = corretor
-			const resposta = await app.request(`/leads/${leadId}/liberacao`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ motivo: 'Bureau desligado' }),
-			})
+	/** O "Tentar de novo" da B02 saiu com a task 58: a rota não existe mais. */
+	it('POST /leads/:id/credito: 404', async () => {
+		const { body } = await cadastrar(corretor, { cpf: '71428793860' })
+		usuarioAtual = corretor
+		const resposta = await app.request(`/leads/${(body as { leadId: string }).leadId}/credito`, {
+			method: 'POST',
+		})
+		expect(resposta.status).toBe(404)
+	})
 
-			expect({ status: resposta.status, body: await resposta.json() }).toEqual({
-				status: 200,
-				body: { estado: 'RECUPERADO' },
-			})
+	/**
+	 * A liberação do lead cuja jornada ficou em `CPF_INFORMADO` (review da #158; task 58): nenhuma
+	 * consulta vai responder, e a liberação manual, com motivo, é aceita sem esperar.
+	 */
+	it('a liberação do lead com a jornada em CPF_INFORMADO é aceita', async () => {
+		const { body } = await cadastrar(corretor, { cpf: '15350946056' })
+		const { clienteId, leadId } = body as { clienteId: string; leadId: string }
+		const jornada = Jornada.create({ clienteId })
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		await (container.resolve(JornadaRepository as any) as JornadaRepository).save(jornada)
+
+		usuarioAtual = corretor
+		const resposta = await app.request(`/leads/${leadId}/liberacao`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ motivo: 'Sem consulta de crédito' }),
 		})
 
-		it('sem bureau configurado: 409 com o código, para a tela oferecer a liberação manual', async () => {
-			const { body } = await cadastrar(corretor, { cpf: '71428793860' })
-
-			expect(await tentar((body as { leadId: string }).leadId)).toEqual({
-				status: 409,
-				body: { error: 'BUREAU_NAO_CONFIGURADO' },
-			})
+		expect({ status: resposta.status, body: await resposta.json() }).toEqual({
+			status: 200,
+			body: { estado: 'RECUPERADO' },
 		})
 	})
 })

@@ -7,7 +7,6 @@ import {
 	LiberarContinuacao,
 	ListarLeads,
 	RegistrarContato,
-	TentarCreditoDoLead,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
@@ -17,7 +16,6 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: LiberarContinuacao, instance: LiberarContinuacao },
 	{ token: ListarLeads, instance: ListarLeads },
 	{ token: RegistrarContato, instance: RegistrarContato },
-	{ token: TentarCreditoDoLead, instance: TentarCreditoDoLead },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

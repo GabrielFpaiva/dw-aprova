@@ -13,7 +13,7 @@ import type { BuscarPerfilDeAcesso } from './PerfilDeAcesso'
  *
  * `papel` é `varchar` no banco, então o valor lido pode não ser um papel conhecido — o que
  * significa migration aplicada pela metade ou escrita por fora. Nesse caso o acesso é
- * negado, e não elevado a um padrão qualquer. O nome antigo do Gerente (`DONO`, antes da 0047) é
+ * negado, e não elevado a um padrão qualquer. O nome antigo do Gerente (`DONO`, antes da 0048) é
  * lido como `GERENTE`: a migration vai à mão depois do deploy, e nessa janela a linha ainda diz `DONO`.
  */
 export const buscarPerfilNoBanco: BuscarPerfilDeAcesso = async id => {

@@ -1,7 +1,7 @@
 # Task 59 · API + Hub · Dono vira Gerente
 
 Da supertask da reunião de 29/09 (noite), frente C, decisão 1
-(`2026-09-29-supertask-reuniao-gerente-design.md`). Migration de dados `0047`, API e Hub. Só o nome
+(`2026-09-29-supertask-reuniao-gerente-design.md`). Migration de dados `0048`, API e Hub. Só o nome
 muda: o Gerente faz exatamente o que o Dono faz hoje (os poderes de operação vêm nas tasks 60 em diante).
 
 ## Como é hoje
@@ -35,7 +35,7 @@ muda: o Gerente faz exatamente o que o Dono faz hoje (os poderes de operação v
 4. **O texto.** Todo "Dono" que é o papel vira "Gerente" (telas, e-mail, notificação, mensagens de
    erro). "dono" minúsculo que quer dizer quem responde por algo ("dono da carteira", "sem dono", "dono
    da tabela") fica. O `glossario.test.ts` passa a proibir `\bDonos?\b` no texto visível.
-5. **O papel antigo na trilha.** A `0047` não toca `evento_auditoria` nem `acesso_negado`. O `DONO`
+5. **O papel antigo na trilha.** A `0048` não toca `evento_auditoria` nem `acesso_negado`. O `DONO`
    gravado neles **sai como "Gerente"** (não "Dono (antes)"): é a mesma pessoa no mesmo cargo, e o
    glossário proíbe "Dono". `papelLegivel` traduz o nome antigo sem pô-lo em `PAPEL_LEGIVEL`, que é a
    lista de opções do convite. O filtro "Gerente" da A12 inclui `DONO` (além de `ADMIN_GERAL` e
@@ -43,32 +43,44 @@ muda: o Gerente faz exatamente o que o Dono faz hoje (os poderes de operação v
 
 ## Transição de tokens e rotas
 
-A Vercel e o Render sobem em momentos diferentes, e a migration vai à mão
-(`docs/migrations-pendentes.md`). O que cobre cada combinação:
+A Vercel e o Render sobem em momentos diferentes (a Vercel costuma chegar antes), e a migration vai à
+mão com o lote (`docs/migrations-pendentes.md`). O que cobre cada combinação:
 
-- **Token com `DONO`.** A sessão aberta antes da 0047 diz `DONO` no `app_metadata` até renovar.
+- **Token com `DONO`.** A sessão aberta antes da 0048 diz `DONO` no `app_metadata` até renovar.
   `papelVigente` (`Papel.ts`) lê `DONO` e `ADMIN_GERAL` como `GERENTE`; o `verifyToken` usa ele, e não
   mais `isPapel`. Sem isso, o Gerente ficaria trancado fora do Hub depois do deploy.
-- **Linha de `usuario` com `DONO`.** `buscarPerfilNoBanco` usa o mesmo `papelVigente`: a API nova
-  entra com o banco de antes da 0047. As consultas que filtram `papel = 'GERENTE'` (aviso aos
-  Gerentes, contagem da A11) não acham o `DONO` até a migration — por isso ela vai junto do deploy.
-- **API de antes com o banco novo.** Ela não conhece `GERENTE`: da 0047 até o Render subir, o
+- **API nova com o banco de antes** (linha `DONO`). Toda leitura da linha passa por `papelVigente`:
+  `buscarPerfilNoBanco`, o `toEntity` de `DrizzleUsuarioRepository` e de `DrizzleConviteRepository`
+  (então `GET /equipe/me`, a A11, a trava do último Gerente e o aceite do convite leem `GERENTE`), e
+  os destinatários do aviso da correção. Toda consulta que filtra pelo papel do Gerente usa
+  `GERENTE_NO_BANCO` (`['GERENTE', 'DONO']`): a trava do último Gerente, os avisos aos Gerentes e a
+  lista da A11 (`PAPEIS_INTERNOS_NO_BANCO`). A contagem, a aba e os convites da A11 leem `DONO` como
+  `GERENTE` no SQL. Salvar um `Usuario` lido assim já grava `GERENTE`. (Review da #180: a primeira
+  versão só tratava o `buscarPerfilNoBanco`, e o resto via `DONO` — a raiz do Hub dava
+  `SAIDA_INVALIDA` e o único Gerente conseguia se rebaixar.)
+- **API de antes com o banco novo.** Ela não conhece `GERENTE`: da 0048 até o Render subir, o
   Gerente fica fora do Hub (corretor e correspondente seguem). Aceito: o lote aplica as migrations e
-  mescla a integração na mesma sentada, e o `drizzle-kit migrate` não deixa a 0047 para depois das
+  mescla a integração na mesma sentada, e o `drizzle-kit migrate` não deixa a 0048 para depois das
   seguintes.
-- **Site novo com a API de antes.** `GET /equipe/me` ainda diz `DONO`: `comPapelVigente`
-  (`lib/hub/perfil.ts`) o lê como `GERENTE` no layout e no menu do avatar; `ULTIMO_DONO` tem a mesma
-  mensagem de `ULTIMO_GERENTE`.
+- **Site novo com a API de antes.** Neste deploy o site pede as leituras do Gerente pelo caminho
+  antigo (`CAMINHOS_DO_GERENTE` → `/hub/dono/*`, que a API nova serve como apelido) e manda o filtro
+  "Gerente" da A12 como `papel=DONO` (`papelDoFiltroNaApi`; a API nova o lê como o filtro do Gerente).
+  `GET /equipe/me` ainda diz `DONO`: `comPapelVigente` (`lib/hub/perfil.ts`) o lê como `GERENTE` no
+  layout e no menu do avatar; `ULTIMO_DONO` tem a mesma mensagem de `ULTIMO_GERENTE`. **Sem apelido:**
+  convidar como Gerente e trocar o papel de alguém para Gerente mandam `GERENTE`, que a API de antes
+  recusa com 400 — ficam indisponíveis por minutos, do publish da Vercel até o Render subir.
 - **Site de antes com a API nova.** `GET /hub/dono/visao-geral` e `GET /hub/dono/leads` seguem como
-  apelido das rotas novas, e o filtro da A12 aceita `papel=DONO`, por **um deploy**. O site de antes
-  não conhece `GERENTE` em `/equipe/me`, então a janela ainda incomoda o Gerente; os apelidos evitam
-  o 404 em quem já estava com a tela aberta.
-- **Saem na PR seguinte:** os apelidos `/hub/dono/*`, o `DONO` do filtro da A12, `comPapelVigente` e
-  o `ULTIMO_DONO` do site. `papelVigente` fica enquanto houver token que possa dizer `DONO` (a sessão
+  apelido das rotas novas, e o filtro da A12 aceita `papel=DONO`. O site de antes não conhece
+  `GERENTE` em `/equipe/me`, então a janela ainda incomoda o Gerente; os apelidos evitam o 404 em quem
+  já estava com a tela aberta.
+- **Saem na PR seguinte, juntos:** os apelidos `/hub/dono/*` da API e, no site,
+  `CAMINHOS_DO_GERENTE` passa a `/hub/gerente/*` e `papelDoFiltroNaApi` sai; `GERENTE_NO_BANCO`,
+  `PAPEIS_INTERNOS_NO_BANCO`, o `papelVigente` nos repositórios, `comPapelVigente` e o `ULTIMO_DONO`
+  do site. `papelVigente` no `verifyToken` fica enquanto houver token que possa dizer `DONO` (a sessão
   do Supabase renova em 1 h; pode sair junto). O `DONO` de `papelLegivel` e do filtro "Gerente" da A12
   fica: é história gravada.
 
-## Migration 0047 (`0047_dono_vira_gerente.sql`)
+## Migration 0048 (`0048_dono_vira_gerente.sql`)
 
 ```sql
 UPDATE usuario SET papel = 'GERENTE' WHERE papel = 'DONO';
@@ -91,7 +103,8 @@ $$;
   Auth sem linha em `usuario`. Guardado com `to_regclass`, como a 0037: roda num Postgres puro.
 - Convite aceito também troca (a 0036 só trocava o pendente): ninguém lê o papel dele, e assim não
   sobra `DONO` solto. Sem trava: `DONO` e `GERENTE` são o mesmo papel, nada fica pela metade.
-- Idempotente. Contagem em `drizzle.__drizzle_migrations` depois: 48.
+- Idempotente. Contagem em `drizzle.__drizzle_migrations` depois: 49 (a 0047 é o bucket das fotos,
+  task 74).
 
 ## Fora
 
@@ -105,7 +118,9 @@ $$;
 ## Pronto quando
 
 - `Papel.test.ts`, `verifyToken.test.ts` e `buscarPerfilNoBanco.test.ts` cobrem `DONO` (token e
-  banco) lido como `GERENTE`;
+  banco) lido como `GERENTE`; `gerenteGravadoComoDono.test.ts`, `Equipe.test.ts`, `derivar.test.ts` e
+  `email.test.ts` cobrem a linha `DONO` em `GET /equipe/me`, na A11, na trava do último Gerente, no
+  convite e nos avisos;
 - `migracaoGerente.test.ts` cobre `usuario`, `convite`, a trilha intocada, a reexecução e o Auth (num
   banco descartável com e sem `auth.users`);
 - `TrilhaDeAuditoria.test.ts` cobre o filtro "Gerente" com o `DONO` antigo e o `papel=DONO` do site
