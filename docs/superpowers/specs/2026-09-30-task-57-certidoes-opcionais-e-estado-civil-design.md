@@ -24,6 +24,10 @@
   e não contam. A segunda leva pede só o `EXTRATO_BANCARIO` de `INFORMAL` e `FORMAL_E_INFORMAL`; para
   `FORMAL` e para renda não declarada ela é **vazia**, e `segundaLevaCompleta` é verdadeira sem
   documento nenhum.
+- **Devolução do opcional.** O FGTS ou a certidão devolvidos, sem vaga desde esta task, ficam na B09
+  entre os de fora das vagas enquanto a devolução estiver em aberto (`foraDasVagas` com `abertas`, só
+  para os tipos que nenhuma leva pede). Sem isso a linha sumia, e a tarefa "documento devolvido" da
+  fila do dia levava a uma B09 sem o que corrigir (review do Codex na #174).
 - **Anexo.** `aceitaAnexo(tipo)` (`Exigencias.ts`) junta o que as levas pedem e os opcionais
   (carteira de trabalho, FGTS, certidões). `IniciarAnexo` usa ela: quem já tinha o FGTS em mãos
   continua anexando. `IMPOSTO_RENDA` e `COMPROVANTE_RENDA` seguem recusados.
@@ -51,6 +55,12 @@
   Solteiro(a), Casado(a), União estável, Divorciado(a), Viúvo(a)), obrigatório como os outros campos,
   e manda `estadoCivil` no `POST /clientes`. O cabeçalho do cliente mostra o estado civil depois do
   telefone, só para quem declarou (`dadosDoCabecalhoDoCliente`).
+
+  **O site vai numa PR separada, depois da API no ar** (review do Codex na #174). Vercel e Render sobem
+  independentes: com o site novo e a API de antes, o Zod da API antiga descarta o `estadoCivil`, o
+  cadastro sai com sucesso e o campo obrigatório fica `NULL` sem aviso, sem endpoint para corrigir
+  depois. A ordem: 0046 aplicada → #174 (API) mesclada e no ar → PR do site (branch
+  `feat/estado-civil-na-a14`) mesclada.
 
 ## Efeito na task 03
 

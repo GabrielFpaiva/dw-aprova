@@ -13,11 +13,9 @@ import {
 import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
-import { dadosDoCabecalhoDoCliente } from '@/lib/hub/cabecalhoDoCliente'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import type { EstadoCivil } from '@/lib/hub/estadoCivil'
-import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import {
 	caminhoDoCliente,
@@ -47,8 +45,6 @@ interface DetalheLido {
 		telefone: string | null
 		/** Inteiro, para o WhatsApp; só o corretor da carteira recebe. */
 		telefoneParaContato: string | null
-		/** `EstadoCivil` declarado no cadastro (task 57); nulo para quem não declarou. */
-		estadoCivil: EstadoCivil | null
 		desdeEm: Date
 		etapa: EtapaCliente
 		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre. */
@@ -351,7 +347,9 @@ export function ClienteConectada({
 			)
 		return <AvisoEmConstrucao id="abas-do-cliente" />
 	}
-	const dados = dadosDoCabecalhoDoCliente(cliente)
+	const dados = [`CPF ${cliente.cpf}`, cliente.telefone, `cliente desde ${data(cliente.desdeEm)}`]
+		.filter(Boolean)
+		.join('  ·  ')
 	return (
 		<Cliente
 			iniciaisUsuario={iniciais}
