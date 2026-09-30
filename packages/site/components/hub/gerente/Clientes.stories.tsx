@@ -22,6 +22,26 @@ export const Carteira: StoryObj<typeof Clientes> = {
 	},
 }
 
+/**
+ * Task 72: a carteira do Gerente com o filtro do crédito e as etiquetas — a primeira linha espera a análise
+ * de crédito, a segunda teve o crédito recusado. Fora do pen (vai para a task 36): a `Carteira`, sem
+ * `filtroDeCredito` nem `credito`, fica como o yr68K.
+ */
+export const CarteiraComCredito: StoryObj<typeof Clientes> = {
+	render: args => <Clientes {...args} />,
+	args: {
+		...(Carteira.args as ClientesProps),
+		filtroDeCredito: { escolhido: null },
+		clientes: (Carteira.args as ClientesProps).clientes.map((c, i) =>
+			i === 0
+				? { ...c, credito: 'AGUARDANDO_ANALISE' }
+				: i === 1
+					? { ...c, etapa: 'FINANCIAMENTO', credito: 'NAO_APROVADO' }
+					: c,
+		),
+	},
+}
+
 /** D05: a A04 do Gerente — sem trocar corretor, sem abrir negociação, sem trocar responsável. */
 export const Detalhe: StoryObj<typeof Cliente> = {
 	parameters: { fidelity: { pen: 'm4HQL', kind: 'screens' } },

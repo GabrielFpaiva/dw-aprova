@@ -1,4 +1,4 @@
-import { AlarmClock, PhoneCall, UserRoundCheck, Users, UsersRound } from 'lucide-react'
+import { AlarmClock, ClipboardCheck, PhoneCall, Send, UserRoundCheck, Users, UsersRound } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
@@ -79,6 +79,18 @@ export interface LeadNaFilaDoGerente {
 	delegadaA?: string | null
 }
 
+/**
+ * Os filtros da triagem e da atribuição (task 72), junto do de corretor. As opções já vêm com a de "todas"
+ * no topo, de id vazio. Sem eles (a API de antes, que os ignoraria), o cabeçalho fica como era.
+ */
+export interface FiltrosDaFila {
+	triagem: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	atribuicao: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	/** Recebem o id; vazio tira o filtro. */
+	aoFiltrarTriagem?: (id: string) => void
+	aoFiltrarAtribuicao?: (id: string) => void
+}
+
 /** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
 export interface AcoesDaTriagem {
 	aoTriar: (id: string) => void
@@ -123,6 +135,8 @@ export interface LeadsParaRecuperarProps {
 	vinculo?: DialogoDeVinculoProps
 	/** Triar, delegar e retomar (task 62); sem elas, a coluna só mostra a triagem. */
 	triagem?: AcoesDaTriagem
+	/** Task 72: filtrar pela triagem e pela atribuição. */
+	filtros?: FiltrosDaFila
 }
 
 /**
@@ -141,12 +155,28 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"
 			>
-				<Seletor
-					icone={Users}
-					rotulo={props.corretorEscolhido}
-					opcoes={props.corretores}
-					aoEscolher={props.aoFiltrarCorretor}
-				/>
+				{props.filtros ? (
+					// task 72: fora do pen; a tela sem os filtros (a story da task 53) fica como era
+					<div className="dwhub-filtros" data-slot="filtros-da-fila">
+						<Seletor
+							icone={ClipboardCheck}
+							nome="Filtrar por triagem"
+							rotulo={props.filtros.triagem.rotulo}
+							opcoes={props.filtros.triagem.opcoes}
+							aoEscolher={props.filtros.aoFiltrarTriagem}
+						/>
+						<Seletor
+							icone={Send}
+							nome="Filtrar por atribuição"
+							rotulo={props.filtros.atribuicao.rotulo}
+							opcoes={props.filtros.atribuicao.opcoes}
+							aoEscolher={props.filtros.aoFiltrarAtribuicao}
+						/>
+						<SeletorDeCorretor {...props} />
+					</div>
+				) : (
+					<SeletorDeCorretor {...props} />
+				)}
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
@@ -275,6 +305,17 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
 			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>
 		</TelaHub>
+	)
+}
+
+function SeletorDeCorretor(props: LeadsParaRecuperarProps) {
+	return (
+		<Seletor
+			icone={Users}
+			rotulo={props.corretorEscolhido}
+			opcoes={props.corretores}
+			aoEscolher={props.aoFiltrarCorretor}
+		/>
 	)
 }
 

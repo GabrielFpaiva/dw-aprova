@@ -342,6 +342,8 @@ export async function criarProcessoCompleto(dados: {
 	/** O nome do empreendimento novo da unidade; cada chamada cria o seu. */
 	empreendimento?: string
 	processo?: Partial<typeof processoCaixa.$inferInsert>
+	/** Mais campos da negociação; `createdAt` é do banco (agora), e um teste de relógio fixo o recua. */
+	negociacao?: Partial<typeof negociacao.$inferInsert>
 }) {
 	const emp = await criarEmpreendimento({ nome: dados.empreendimento ?? 'Reserva do Vale' })
 	const c = await criarCliente({
@@ -355,6 +357,7 @@ export async function criarProcessoCompleto(dados: {
 		corretorId: dados.corretorId,
 		correspondenteId: dados.correspondenteId,
 		etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		...dados.negociacao,
 	})
 	const p = await criarProcesso({
 		negociacaoId: n.id,

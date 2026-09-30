@@ -1,8 +1,8 @@
 import type { EstadoCivil } from '@cliente/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
-import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
-import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
+import type { OrigemDoLead } from '@lead/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -96,6 +96,15 @@ export const ABAS_DA_CARTEIRA = {
 } as const satisfies Record<string, readonly EtapaComercial[]>
 export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
 
+/**
+ * A etiqueta do crédito na carteira (task 72, a partir da 65), só na etapa "Financiamento": o processo que
+ * espera a análise de crédito (documentos recebidos) e o crédito não aprovado (o processo encerrou, a
+ * negociação não). Um campo à parte, e não uma etapa nova: o site de antes lê a etapa por um mapa sem
+ * fallback, e uma etapa que ele não conhece derrubaria a A03 e a B04.
+ */
+export const CREDITOS_NA_CARTEIRA = ['AGUARDANDO_ANALISE', 'NAO_APROVADO'] as const
+export type CreditoNaCarteira = (typeof CREDITOS_NA_CARTEIRA)[number]
+
 export interface ClienteNaCarteiraLido {
 	id: string
 	nome: string
@@ -107,14 +116,18 @@ export interface ClienteNaCarteiraLido {
 	processoId: string | null
 	atualizadoEm: Date
 	etapa: EtapaComercial
+	/** A etiqueta do crédito (task 72); nula fora do financiamento e sem nada a dizer do crédito. */
+	credito: CreditoNaCarteira | null
 }
 
-/** O recorte da A03: o do correspondente vem do papel; corretor e busca, dos filtros da tela. */
+/** O recorte da A03: o do correspondente vem do papel; corretor, crédito e busca, dos filtros da tela. */
 export interface FiltroDaCarteira {
 	aba?: AbaDaCarteira
 	correspondenteId?: string
 	corretorId?: string
 	busca?: string
+	/** Task 72: a fila de quem espera a análise de crédito, ou do crédito não aprovado. */
+	credito?: CreditoNaCarteira
 }
 
 export interface CarteiraLida {
@@ -576,6 +589,8 @@ export interface ClienteDoCorretorLido {
 	telefone: string | null
 	/** A negociação que decide a etapa, para o selo abrir a B08; null sem ela ou se é de outro corretor. */
 	negociacaoId: string | null
+	/** A etiqueta do crédito (task 72), a mesma da A03; nula fora da etapa "Financiamento". */
+	credito: CreditoNaCarteira | null
 }
 
 export interface CarteiraDoCorretorLida {
@@ -1138,10 +1153,35 @@ export interface VisaoGeralDoGerenteLida {
 }
 
 /** O recorte da fila de leads do Gerente (task 53): o corretor recorta tudo; estado e busca, só a lista. */
+/**
+ * O filtro da triagem na A02 (task 72): o resultado gravado (`TriagemDoLead`), o lead que ninguém triou
+ * ainda (`NAO_TRIADO`, delegado ou não) e a delegação viva a um correspondente (`DELEGADA`, triado ou não).
+ */
+export const FILTROS_DE_TRIAGEM = [
+	TriagemDoLead.NOME_LIMPO,
+	TriagemDoLead.NOME_SUJO,
+	TriagemDoLead.NOME_LIMPAVEL,
+	TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE,
+	TriagemDoLead.OUTRO,
+	'NAO_TRIADO',
+	'DELEGADA',
+] as const satisfies readonly (TriagemDoLead | 'NAO_TRIADO' | 'DELEGADA')[]
+export type FiltroDeTriagem = (typeof FILTROS_DE_TRIAGEM)[number]
+
+/**
+ * O filtro da atribuição na A02 (task 72, a partir da 63): `SEM_CORRETOR` é o lead que espera o Gerente
+ * enviar (sem responsável e sem envio aguardando — o recusado e o expirado voltaram para ele);
+ * `AGUARDANDO_ACEITE`, o que tem envio no prazo, seja o primeiro envio ou um "Redistribuir".
+ */
+export const FILTROS_DE_ATRIBUICAO = ['SEM_CORRETOR', 'AGUARDANDO_ACEITE'] as const
+export type FiltroDeAtribuicao = (typeof FILTROS_DE_ATRIBUICAO)[number]
+
 export interface FiltroDosLeadsDoGerente {
 	estado?: EstadoNaFila
 	corretorId?: string
 	busca?: string
+	triagem?: FiltroDeTriagem
+	atribuicao?: FiltroDeAtribuicao
 }
 
 /**

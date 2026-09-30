@@ -43,6 +43,7 @@ const VAZIO: ValoresDoCadastro = {
 	cpf: '',
 	telefone: '',
 	email: '',
+	estadoCivil: '',
 }
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */

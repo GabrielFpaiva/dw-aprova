@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { comTodos } from '@/lib/hub/filtrosNaUrl'
+import { ATRIBUICOES_DA_FILA, TRIAGENS_DA_FILA } from '@/lib/hub/leadsDoGerente'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { LeadsParaRecuperar, type LeadsParaRecuperarProps } from './Leads'
 import { NAVBAR_DO_GERENTE } from './navbar'
@@ -144,6 +146,29 @@ export const FiltradoPorCorretor: StoryObj<typeof LeadsParaRecuperar> = {
 			RECUPERADO: 0,
 		},
 		leads: padrao.leads.filter(l => l.corretor === 'Camila Rocha'),
+	},
+}
+
+/**
+ * Task 72: os filtros da triagem e da atribuição junto do de corretor, aqui em "Não triado". Fora do pen
+ * (e da task 36): as outras histórias, sem `filtros`, ficam com o cabeçalho da task 53.
+ */
+export const FiltradoPorTriagem: StoryObj<typeof LeadsParaRecuperar> = {
+	args: {
+		...Padrao.args,
+		filtros: {
+			triagem: {
+				rotulo: 'Não triado',
+				opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
+			},
+			atribuicao: {
+				rotulo: 'Toda atribuição',
+				opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
+			},
+			aoFiltrarTriagem: semEfeito,
+			aoFiltrarAtribuicao: semEfeito,
+		},
+		leads: padrao.leads.filter(l => !l.triagem),
 	},
 }
 

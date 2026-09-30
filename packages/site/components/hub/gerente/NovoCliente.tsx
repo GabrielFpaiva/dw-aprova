@@ -12,14 +12,17 @@ import {
 	TriangleAlert,
 	User,
 	UserPlus,
+	Users,
 	UserX,
 } from 'lucide-react'
 import type { ValoresDoCadastro } from '@/lib/hub/cadastroDeCliente'
+import { ESTADOS_CIVIS } from '@/lib/hub/estadoCivil'
 import { useFocoNoPrimeiroInvalido } from '@/lib/hub/focoNoInvalido'
 import { ofereceAbrirLead } from '@/lib/hub/leadDoCadastro'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
+import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
 import { AREAS_DO_CORRETOR, AREAS_DO_GERENTE } from '../Navbar'
 import { Nota } from '../Nota'
@@ -28,13 +31,21 @@ import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 
 /** Os campos do cadastro manual, na ordem do pen, com os nomes do `POST /clientes`. */
-export type CampoDoCliente = 'nome' | 'cpf' | 'telefone' | 'email'
+/**
+ * Os campos do cadastro manual, na ordem do pen. O estado civil (task 57) veio depois do pen, e fica
+ * por último.
+ */
+export type CampoDoCliente = 'nome' | 'cpf' | 'telefone' | 'email' | 'estadoCivil'
+
+/** Os campos de texto; o estado civil é um select (`CampoDeEscolha`). */
+type CampoDeTexto = Exclude<CampoDoCliente, 'estadoCivil'>
 
 export const ROTULO_DO_CAMPO: Record<CampoDoCliente, string> = {
 	nome: 'Nome completo',
 	cpf: 'CPF',
 	telefone: 'Telefone',
 	email: 'E-mail',
+	estadoCivil: 'Estado civil',
 }
 
 /**
@@ -160,14 +171,14 @@ export function Passos({ passos }: { passos: Passo[] }) {
 	)
 }
 
-const ICONE_DO_CAMPO: Record<CampoDoCliente, LucideIcon> = {
+const ICONE_DO_CAMPO: Record<CampoDeTexto, LucideIcon> = {
 	nome: User,
 	cpf: IdCard,
 	telefone: Phone,
 	email: Mail,
 }
 
-const AJUDA: Partial<Record<CampoDoCliente, string>> = {
+const AJUDA: Partial<Record<CampoDeTexto, string>> = {
 	cpf: 'Conferido contra a base antes de salvar.',
 }
 
@@ -191,7 +202,7 @@ export function NovoCliente(props: NovoClienteProps) {
 		return erros[campo]?.mensagem
 	}
 
-	const campo = (nome: CampoDoCliente) => (
+	const campo = (nome: CampoDeTexto) => (
 		<Campo
 			key={nome}
 			rotulo={ROTULO_DO_CAMPO[nome]}
@@ -504,6 +515,19 @@ export function NovoCliente(props: NovoClienteProps) {
 						<div className="dwhub-formulario-linha">
 							{campo('telefone')}
 							{campo('email')}
+						</div>
+						<div className="dwhub-formulario-linha">
+							{/* Task 57: no lugar da certidão de estado civil, que virou opcional. */}
+							<CampoDeEscolha
+								rotulo={ROTULO_DO_CAMPO.estadoCivil}
+								icone={Users}
+								vazio="Escolha o estado civil"
+								opcoes={ESTADOS_CIVIS}
+								erro={erroDoCampo('estadoCivil')}
+								value={props.valores.estadoCivil}
+								disabled={criando || criado}
+								onChange={e => props.aoMudar?.('estadoCivil', e.target.value)}
+							/>
 						</div>
 						{nota}
 					</form>

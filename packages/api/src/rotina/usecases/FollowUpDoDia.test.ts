@@ -45,6 +45,13 @@ const RELOGIO_FIXO: InstanceRegistry = {
 }
 const sistema = { sistema: true as const }
 
+/**
+ * O `created_at` da negociação e o `criado_em` do processo são do relógio real quando o teste não os
+ * passa: sem recuar, nascem depois do follow-up do teste e o retomam.
+ */
+const ANTES_DO_FOLLOW_UP = { createdAt: new Date('2026-09-01T12:00:00.000Z') }
+const PROCESSO_ANTES = { criadoEm: new Date('2026-09-01T12:00:00.000Z') }
+
 /** Nasce em 30/09: vence em 30/10. */
 const CRIADO = new Date('2026-09-30T15:00:00.000Z')
 
@@ -81,6 +88,7 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 			correspondenteId: CORRESPONDENTE_ID,
 			corretorId: CORRETOR_ID,
 			cliente: 'Jéssica Oliveira',
+			negociacao: ANTES_DO_FOLLOW_UP,
 			processo: {
 				etapa: 'CREDITO_NAO_APROVADO',
 				criadoEm: new Date('2026-09-01T12:00:00.000Z'),
@@ -128,7 +136,12 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 
 		await bed.reset()
 		await semearEquipeCompleta()
-		cenario = await criarProcessoCompleto({ correspondenteId: CORRESPONDENTE_ID, corretorId: CORRETOR_ID })
+		cenario = await criarProcessoCompleto({
+			correspondenteId: CORRESPONDENTE_ID,
+			corretorId: CORRETOR_ID,
+			negociacao: ANTES_DO_FOLLOW_UP,
+			processo: PROCESSO_ANTES,
+		})
 		await agendar()
 		expect((await diaria()).clientesSemContato).toBe(0)
 	})
@@ -195,7 +208,12 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 
 		await bed.reset()
 		await semearEquipeCompleta()
-		cenario = await criarProcessoCompleto({ correspondenteId: CORRESPONDENTE_ID, corretorId: CORRETOR_ID })
+		cenario = await criarProcessoCompleto({
+			correspondenteId: CORRESPONDENTE_ID,
+			corretorId: CORRETOR_ID,
+			negociacao: ANTES_DO_FOLLOW_UP,
+			processo: PROCESSO_ANTES,
+		})
 		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
 		await agendar()
 		await diaria()
@@ -217,7 +235,12 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 		await bed.reset()
 		email.enviados.length = 0
 		await semearEquipeCompleta()
-		cenario = await criarProcessoCompleto({ correspondenteId: CORRESPONDENTE_ID, corretorId: CORRETOR_ID })
+		cenario = await criarProcessoCompleto({
+			correspondenteId: CORRESPONDENTE_ID,
+			corretorId: CORRETOR_ID,
+			negociacao: ANTES_DO_FOLLOW_UP,
+			processo: PROCESSO_ANTES,
+		})
 		await db.insert(preferenciaNotificacao).values({ usuarioId: CORRETOR_ID, tiposSemEmail: ['FOLLOW_UP'] })
 		await agendar()
 		await diaria()

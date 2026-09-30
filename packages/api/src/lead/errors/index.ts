@@ -54,12 +54,13 @@ export type ApplicationErrors =
 	 */
 	| 'CLIENTE_DE_OUTRO_CORRETOR'
 	/**
-	 * O responsável do lead da captura mudou enquanto o vínculo (task 75) esperava a trava (um aceite, a saída
-	 * do corretor), ou já não é corretor ativo. A A02 estava velha: relê e o Gerente tenta de novo.
-	 */
-	| 'RESPONSAVEL_MUDOU'
-	/**
 	 * A correção a pedido do titular (task 75) daria ao lead da captura o WhatsApp de outro lead da captura
 	 * (`lead_captura_telefone_unq`): os dois seriam a mesma pessoa, que o Gerente vincula.
 	 */
 	| 'TELEFONE_DE_OUTRO_LEAD'
+	/**
+	 * O responsável do lead não é o que a tela mostrava: mudou enquanto o diálogo estava aberto (um aceite, uma
+	 * redistribuição, a saída do corretor). O envio (review da #192) e o vínculo (task 75) recusam sem gravar;
+	 * a A02 estava velha, relê, e o Gerente decide de novo.
+	 */
+	| 'RESPONSAVEL_MUDOU'

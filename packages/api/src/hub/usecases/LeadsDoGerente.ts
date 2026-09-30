@@ -1,7 +1,13 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { ESTADOS_DA_FILA, LeiturasDoHub, SITUACOES_DO_ENVIO_NA_FILA } from '@hub/repositories'
+import {
+	ESTADOS_DA_FILA,
+	FILTROS_DE_ATRIBUICAO,
+	FILTROS_DE_TRIAGEM,
+	LeiturasDoHub,
+	SITUACOES_DO_ENVIO_NA_FILA,
+} from '@hub/repositories'
 import { TriagemDoLead } from '@lead/enums'
 import { Papel } from '@shared/auth/Papel'
 import { Handler } from '@shared/types/Handler'
@@ -14,6 +20,13 @@ export const LeadsDoGerenteInputSchema = z.object({
 	corretor: z.uuid().optional(),
 	/** Trecho do nome ou dígitos do CPF. */
 	busca: z.string().trim().max(100).optional(),
+	/**
+	 * Task 72: o resultado da triagem, `NAO_TRIADO` ou `DELEGADA`; e `SEM_CORRETOR` ou `AGUARDANDO_ACEITE`.
+	 * Um valor que esta API não conhece (o de um site mais novo, que sobe antes) é ignorado, e não um 400
+	 * que derruba a A02: a fila vem sem aquele recorte.
+	 */
+	triagem: z.enum(FILTROS_DE_TRIAGEM).optional().catch(undefined),
+	atribuicao: z.enum(FILTROS_DE_ATRIBUICAO).optional().catch(undefined),
 })
 
 const contagem = z.object({
@@ -74,6 +87,15 @@ export const LeadsDoGerenteOutputSchema = z.object({
 	paraEnviar: z.array(z.object({ id: z.string(), nome: z.string(), email: z.string() })),
 	/** O relógio desta leitura (review da #189): a tela conta o prazo do envio a partir dele, não do aparelho. */
 	agora: z.date(),
+	/**
+	 * Os recortes da task 72 que esta leitura aplicou (o desconhecido, ignorado, vem nulo). É por ele que o
+	 * site sabe que a API já filtra: sem o campo (a API de antes), a tela não oferece os filtros, que ela
+	 * ignoraria calada — a lista sairia inteira com o filtro à vista.
+	 */
+	recorte: z.object({
+		triagem: z.enum(FILTROS_DE_TRIAGEM).nullable(),
+		atribuicao: z.enum(FILTROS_DE_ATRIBUICAO).nullable(),
+	}),
 })
 
 /**
@@ -106,7 +128,13 @@ export class LeadsDoGerente extends Handler<
 			estado: input.estado,
 			corretorId: input.corretor,
 			busca: input.busca,
+			triagem: input.triagem,
+			atribuicao: input.atribuicao,
 		})
-		return { ...lidos, agora }
+		return {
+			...lidos,
+			agora,
+			recorte: { triagem: input.triagem ?? null, atribuicao: input.atribuicao ?? null },
+		}
 	}
 }

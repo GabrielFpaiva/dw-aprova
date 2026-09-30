@@ -4,8 +4,11 @@ import {
 	agoraPeloServidor,
 	avisoDoEnvio,
 	corretoresQueCasam,
+	type EnvioNaLinha,
 	enviadosNoPrazo,
+	envioComLinhaAtual,
 	envioComLinhaVelha,
+	linhaDoEnvioAberto,
 	mensagemDaResposta,
 	mensagemDoEnvio,
 	podeEnviarAgora,
@@ -77,6 +80,13 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 		it('a linha velha relê e fecha: outro envio, fora da fila, lead que sumiu', () => {
 			for (const codigo of ['ENVIO_EM_ANDAMENTO', 'LEAD_FORA_DA_FILA', 'LEAD_NAO_ENCONTRADO'])
 				expect(envioComLinhaVelha(erro(codigo))).toBe(true)
+			/**
+			 * Segundo review da #192: o responsável que mudou com o diálogo aberto. Escolher outro corretor não
+			 * resolve — o título e o subtítulo mentem —, e o novo responsável dava `JA_E_O_RESPONSAVEL` com o
+			 * diálogo aberto e contradito. Os dois fecham e relêem.
+			 */
+			for (const codigo of ['RESPONSAVEL_MUDOU', 'JA_E_O_RESPONSAVEL'])
+				expect(envioComLinhaVelha(erro(codigo))).toBe(true)
 			expect(envioComLinhaVelha(erro('CORRETOR_INVALIDO'))).toBe(false)
 			expect(envioComLinhaVelha(new Error('rede'))).toBe(false)
 		})
@@ -86,6 +96,9 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 				'Este lead já foi enviado a um corretor, que ainda tem tempo para aceitar.',
 			)
 			expect(mensagemDoEnvio(erro('JA_E_O_RESPONSAVEL'))).toBe('Este corretor já é o responsável pelo lead.')
+			expect(mensagemDoEnvio(erro('RESPONSAVEL_MUDOU'))).toBe(
+				'Este lead mudou de corretor enquanto o diálogo estava aberto.',
+			)
 			expect(mensagemDoEnvio(erro('CORRETOR_INVALIDO'))).toBe(
 				'Este corretor não está mais ativo. Escolha outro.',
 			)
@@ -164,6 +177,57 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			}
 			expect(podeEnviarAgora(linha, agoraPeloServidor(doServidor, 1_000 + MIN, atrasado))).toBe(false)
 			expect(podeEnviarAgora(linha, agoraPeloServidor(doServidor, 1_000 + 2 * MIN, atrasado))).toBe(true)
+		})
+	})
+
+	/**
+	 * Review da #192: o "Enviar lead" aberto se valia do lead na lista relida. Com a lista filtrada (a
+	 * triagem da task 72, a aba, o corretor, a busca), o lead some dela sem sair da fila — triado por
+	 * outro Gerente — e o diálogo fechava dizendo que ele saiu da fila ou foi enviado, as duas coisas falsas.
+	 */
+	describe('A02: o "Enviar lead" aberto numa releitura', () => {
+		const aguardando = { situacao: 'AGUARDANDO' as const, corretor: 'Rafael Lima', expiraEm: depois(60_000) }
+		interface Linha {
+			id: string
+			cliente: string
+			podeEnviar?: boolean
+			envio?: EnvioNaLinha | null
+		}
+		const guardada: Linha = { id: 'l1', podeEnviar: true, envio: null, cliente: 'Ana' }
+		const aberto = { leadId: 'l1', linha: guardada }
+
+		it('o lead ainda na lista vale pela linha relida: fecha se ela não pode mais', () => {
+			const relida = { ...guardada, cliente: 'Ana Paula' }
+			expect(linhaDoEnvioAberto(aberto, [relida], true, AGORA)).toBe(relida)
+			expect(linhaDoEnvioAberto(aberto, [relida], false, AGORA)).toBe(relida)
+			const enviada = { ...guardada, podeEnviar: false, envio: aguardando }
+			expect(linhaDoEnvioAberto(aberto, [enviada], false, AGORA)).toBeNull()
+			// o prazo que passou na tela devolve o "Enviar"
+			expect(linhaDoEnvioAberto(aberto, [enviada], false, depois(60_000))).toBe(enviada)
+			// a API de antes da task 63 não diz se pode
+			expect(linhaDoEnvioAberto(aberto, [{ id: 'l1', cliente: 'Ana' }], true, AGORA)).toBeNull()
+		})
+
+		it('o lead que sumiu da fila inteira fecha o diálogo', () => {
+			expect(linhaDoEnvioAberto(aberto, [], true, AGORA)).toBeNull()
+		})
+
+		it('o lead que só saiu da lista filtrada fica no diálogo, pela linha guardada: a API decide no envio', () => {
+			expect(linhaDoEnvioAberto(aberto, [{ ...guardada, id: 'l2' }], false, AGORA)).toBe(guardada)
+		})
+
+		/**
+		 * Segundo review da #192: a linha guardada era a de quando o diálogo abriu. O lead listado que ganhou
+		 * corretor e depois saiu da lista deixava o diálogo com "sem corretor". A linha guardada é a última vista.
+		 */
+		it('cada releitura com o lead listado troca a linha guardada pela relida; sem ele, fica a última vista', () => {
+			const comCorretor = { ...guardada, cliente: 'Ana · com B' }
+			const depoisDaLeitura = envioComLinhaAtual(aberto, [comCorretor])
+			expect(depoisDaLeitura.linha).toBe(comCorretor)
+			expect(envioComLinhaAtual(depoisDaLeitura, [])).toBe(depoisDaLeitura)
+			expect(linhaDoEnvioAberto(envioComLinhaAtual(depoisDaLeitura, []), [], false, AGORA)).toBe(comCorretor)
+			// a mesma linha não troca o objeto: a tela não re-renderiza à toa
+			expect(envioComLinhaAtual(depoisDaLeitura, [comCorretor])).toBe(depoisDaLeitura)
 		})
 	})
 })
