@@ -251,12 +251,12 @@ test.describe('B01 · Novo lead', () => {
 		expect(api.posts).toHaveLength(2)
 	})
 
-	/** Decisão de 30/09: o Gerente também cadastra, e o lead vai para o corretor com menos clientes (B14). */
+	/** Decisão de 30/09: o Gerente também cadastra; desde a task 60 o lead fica na fila dele, sem corretor. */
 	test('o Gerente cadastra da visão geral dele, e o aviso diz para onde o lead foi', async ({ page }) => {
 		const api = await entrarNaB01(page, 'GERENTE')
 		await page.getByRole('button', { name: 'Novo lead' }).click()
 		const dialogo = await preencher(page, MARCOS)
-		await expect(dialogo.getByText('A pessoa vai para o corretor com menos clientes')).toBeVisible()
+		await expect(dialogo.getByText('A pessoa entra na fila de leads, sem corretor')).toBeVisible()
 		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
 
 		await expect(dialogo).toBeHidden()
@@ -264,7 +264,7 @@ test.describe('B01 · Novo lead', () => {
 			{ nome: 'Marcos Vieira', cpf: '52998224725', telefone: '83998765432', consentimento: true },
 		])
 		await expect(
-			page.getByText('Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.'),
+			page.getByText('Lead de Marcos Vieira cadastrado e já na fila de leads, esperando um corretor.'),
 		).toBeVisible()
 	})
 
@@ -371,5 +371,81 @@ test.describe('B02 · sem a análise de crédito', () => {
 		await expect(page.getByText('Consulta de crédito', { exact: false })).toHaveCount(0)
 		await expect(page.getByRole('button', { name: 'Liberar' })).toBeVisible()
 		expect(chamadas.filter(c => c.endsWith('/credito'))).toEqual([])
+	})
+})
+
+/**
+ * Re-review da #183. O lead em atendimento sem jornada não tem "Liberar" nem "Registrar": o nome leva ao
+ * cliente. E a recusa de linha velha (`NADA_A_LIBERAR`) relê a B02 e fecha a B03, em vez de mandar
+ * "atualizar a página" com o diálogo aberto e o Liberar habilitado.
+ */
+test.describe('B02 · o nome leva ao cliente, e a recusa relê a fila', () => {
+	test('liberar sem o que liberar fecha o diálogo, relê e o botão some', async ({ page }) => {
+		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+		let leituras = 0
+		const lead = {
+			id: 'l-1',
+			clienteId: 'c-1',
+			cliente: 'Letícia Prado',
+			cpf: '•••.533.•••-••',
+			motivoDoBloqueio: null,
+			esperandoDesdeEm: new Date().toISOString(),
+			estado: 'EM_AVALIACAO',
+			proximoContato: null,
+			origem: null,
+			observacao: null,
+		}
+		await page.route(`${API}/**`, async route => {
+			const req = route.request()
+			if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+			const caminho = new URL(req.url()).pathname
+			if (caminho === '/equipe/me')
+				return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel: 'CORRETOR' })
+			if (caminho === '/hub/corretor/visao-geral')
+				return responder(route, 200, {
+					clientes: { total: 0, novosNoMes: 0 },
+					negociacoes: { ativas: 0, aguardandoCaixa: 0 },
+					precisaDeVoce: { total: 0, vencendoHoje: 0 },
+					fila: [],
+				})
+			if (caminho === '/hub/corretor/leads') {
+				leituras++
+				// a primeira leitura é a de antes (o Liberar ainda à vista); a releitura já é a da API nova
+				return responder(route, 200, {
+					contagem: {
+						TODOS: 1,
+						NOVO: 0,
+						CONTATO_PENDENTE: 0,
+						CONTATO_REALIZADO: 0,
+						EM_AVALIACAO: 1,
+						SEM_POSSIBILIDADE: 0,
+					},
+					leads: [{ ...lead, podeLiberar: leituras === 1 }],
+				})
+			}
+			if (caminho === '/leads/l-1/liberacao')
+				return responder(route, 409, { error: 'NADA_A_LIBERAR', message: 'NADA_A_LIBERAR' })
+			return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
+		})
+		await page.goto('/dwhub/login')
+		await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+		await expect(page).toHaveURL(/\/dwhub$/)
+		await page.goto('/dwhub/leads')
+
+		await expect(page.getByRole('link', { name: 'Letícia Prado' })).toHaveAttribute(
+			'href',
+			'/dwhub/clientes/c-1',
+		)
+		await page.getByRole('button', { name: 'Liberar', exact: true }).click()
+		const dialogo = page.getByRole('dialog')
+		await dialogo.getByLabel('Motivo da liberação (obrigatório)').fill('Cliente pediu para seguir')
+		await dialogo.getByRole('button', { name: 'Liberar continuação' }).click()
+
+		await expect(dialogo).toBeHidden()
+		await expect(page.getByText('Este cliente não tem bloqueio a liberar.')).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Liberar', exact: true })).toHaveCount(0)
+		expect(leituras).toBeGreaterThanOrEqual(2)
 	})
 })

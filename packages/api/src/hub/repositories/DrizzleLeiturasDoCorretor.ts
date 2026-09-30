@@ -120,6 +120,45 @@ const EXIGENCIAS_POR_RENDA = sql.join(
 const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as AbaDaCarteiraDoCorretor[]
 const etapasDa = (aba: AbaDaCarteiraDoCorretor) => arrayDeTexto(ABAS_DA_CARTEIRA_DO_CORRETOR[aba])
 
+/** Negociação viva do cliente do lead de alias `l`: a mesma régua da B02 e da A02. */
+const NEGOCIACAO_VIVA_DO_LEAD = sql`exists (
+	select 1 from negociacao n
+	where n.cliente_id = l.cliente_id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
+)`
+
+/**
+ * O lead de alias `l` veio da página de captura: só ela grava o contato (`telefone`, `nome`) e o `link`
+ * no lead (task 60). O do app e o do Hub têm o contato no cliente.
+ */
+const DA_CAPTURA = sql`(l.telefone is not null or l.link is not null)`
+
+/** A jornada do cliente do lead de alias `l` está bloqueada pelo bureau (antes da task 58): a B02 a libera. */
+const JORNADA_BLOQUEADA_DO_LEAD = sql`exists (
+	select 1 from jornada j where j.cliente_id = l.cliente_id and j.estado = 'BLOQUEADO_CORRETOR'
+)`
+
+/**
+ * O lead sem contato que vira item da fila do dia e leva à B02: o da captura e o da jornada bloqueada
+ * pelo bureau (antes da task 58), que a B02 libera. Nunca o de quem já negocia (review da #183): desde a
+ * task 60 o lead vivo não segura a negociação, e os dois coexistem.
+ */
+const LEAD_SEM_CONTATO_DA_FILA = sql`(
+	l.estado in ('NOVO', 'CONTATO_PENDENTE')
+	and not ${NEGOCIACAO_VIVA_DO_LEAD}
+	and (${DA_CAPTURA} or ${JORNADA_BLOQUEADA_DO_LEAD})
+)`
+
+/**
+ * O lead de alias `l` que a B02 resolve e que por isso não é "cliente novo" na fila do dia: o que já é
+ * item de lead sem contato, e o em atendimento com a jornada bloqueada, que a B02 libera. O em
+ * atendimento sem jornada (o do app e o do Hub, desde a task 60) não tem "Liberar" na B02, e o
+ * `EM_AVALIACAO` nem "Registrar": é o cliente novo, que leva ao cliente (re-review da #183).
+ */
+const LEAD_QUE_A_B02_RESOLVE = sql`(
+	${LEAD_SEM_CONTATO_DA_FILA}
+	or (l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO') and ${JORNADA_BLOQUEADA_DO_LEAD})
+)`
+
 /**
  * A fila do dia: tudo que espera uma ação do corretor, numa lista só.
  *
@@ -143,11 +182,15 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			select u.id, e.nome || ' · ' || u.bloco || ' · ' || u.numero as texto
 			from unidade u join empreendimento e on e.id = u.empreendimento_id
 		)
+		-- O lead sem contato que a fila de leads (B02) resolve: o da captura e o da jornada bloqueada. O de
+		-- entrada do app e do Hub é o cliente novo, abaixo (review da #183).
 		select 'LEAD_SEM_CONTATO' as tipo, c.id as cliente_id, c.nome as cliente,
-			'Lead sem contato desde a captura' as detalhe, l.created_at as desde_em,
+			case when ${DA_CAPTURA} then 'Lead sem contato desde a captura'
+				else 'Lead sem contato · bloqueado na simulação' end as detalhe,
+			l.created_at as desde_em,
 			'/dwhub/leads' as href
 		from lead l join cliente c on c.id = l.cliente_id
-		where c.corretor_id = ${corretorId} and l.estado in ('NOVO', 'CONTATO_PENDENTE')
+		where c.corretor_id = ${corretorId} and ${LEAD_SEM_CONTATO_DA_FILA}
 
 		union all
 		select 'INTERESSE_NOVO', c.id, c.nome,
@@ -206,7 +249,10 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 
 		union all
 		-- Cliente da carteira que ainda não tem nada em andamento: o próximo passo é do corretor
-		-- (registrar o interesse ou abrir a negociação). Teste de 28/09.
+		-- (registrar o interesse ou abrir a negociação). Teste de 28/09. Desde a task 60 todo cliente do
+		-- app e do Hub nasce com lead, e é por aqui que ele aparece, em qualquer estado do lead (review e
+		-- re-review da #183); fica de fora só o lead que a B02 resolve — o item acima e o em atendimento
+		-- com a jornada bloqueada. Um lead por cliente (lead.cliente_id é unique): nunca duas linhas.
 		select 'CLIENTE_NOVO', c.id, c.nome,
 			'Cliente novo · registre o interesse ou abra a negociação', c.created_at,
 			'/dwhub/clientes/' || c.id
@@ -219,10 +265,7 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			and not exists (
 				select 1 from negociacao n where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
 			)
-			and not exists (
-				select 1 from lead l where l.cliente_id = c.id
-					and l.estado in ('NOVO', 'CONTATO_PENDENTE', 'CONTATO_REALIZADO', 'EM_AVALIACAO')
-			)
+			and not exists (select 1 from lead l where l.cliente_id = c.id and ${LEAD_QUE_A_B02_RESOLVE})
 
 		order by desde_em asc
 	`)
@@ -298,13 +341,23 @@ const PROXIMO_CONTATO: Record<EstadoNaFilaDoCorretor, EstadoNaFilaDoCorretor | n
 	SEM_POSSIBILIDADE: 'CONTATO_PENDENTE',
 }
 
+/** As jornadas que o `LiberarContinuacao` destrava: a bloqueada pelo bureau e a parada no CPF (task 58). */
+const JORNADA_A_LIBERAR: ReadonlySet<string> = new Set(['BLOQUEADO_CORRETOR', 'CPF_INFORMADO'])
+
 /**
- * Liberar (task 18). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a fila antes. Desde a
- * task 58 (o Serasa saiu do fluxo) a jornada não pesa: a parada em `CPF_INFORMADO` não espera mais
- * consulta, e a liberação (`LiberarContinuacao`) a aceita.
+ * Liberar (task 18) só aparece onde há o que liberar: a jornada bloqueada pelo bureau (antes da task 58)
+ * ou parada em `CPF_INFORMADO`, que o `LiberarContinuacao` destrava. Desde a task 60 todo cliente nasce
+ * com lead e o lead vivo não segura a negociação: sem jornada (o app não a cria mais, o Hub nunca criou)
+ * liberar não destrava nada, e a rota responde `NADA_A_LIBERAR` (review da #183). `RECUPERADO` já
+ * continuou; `SEM_POSSIBILIDADE` volta para a fila antes.
  */
-function podeLiberar(estado: EstadoNaFilaDoCorretor): boolean {
-	return estado !== 'SEM_POSSIBILIDADE' && estado !== 'RECUPERADO'
+function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): boolean {
+	return (
+		estado !== 'SEM_POSSIBILIDADE' &&
+		estado !== 'RECUPERADO' &&
+		jornada !== null &&
+		JORNADA_A_LIBERAR.has(jornada)
+	)
 }
 
 /**
@@ -321,10 +374,7 @@ export async function leadsDoCorretor(
 	const naFila = sql`
 		c.corretor_id = ${corretorId}
 		and l.estado = any(${sql.raw(`array[${ESTADOS_DA_FILA_DO_CORRETOR.map(e => `'${e}'`).join(',')}]`)})
-		and not exists (
-			select 1 from negociacao n
-			where n.cliente_id = l.cliente_id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
-		)
+		and not ${NEGOCIACAO_VIVA_DO_LEAD}
 	`
 
 	const { rows } = await db.execute<{
@@ -336,10 +386,13 @@ export async function leadsDoCorretor(
 		estado: EstadoNaFilaDoCorretor
 		origem: string | null
 		observacao: string | null
+		jornada: string | null
 	}>(sql`
 		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado,
-			l.origem, l.observacao
-		from lead l join cliente c on c.id = l.cliente_id
+			l.origem, l.observacao, j.estado as jornada
+		from lead l
+			join cliente c on c.id = l.cliente_id
+			left join jornada j on j.cliente_id = l.cliente_id
 		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
 		order by l.updated_at asc
 	`)
@@ -374,7 +427,7 @@ export async function leadsDoCorretor(
 			estado: linha.estado,
 			origem: linha.origem,
 			observacao: linha.observacao,
-			podeLiberar: podeLiberar(linha.estado),
+			podeLiberar: podeLiberar(linha.estado, linha.jornada),
 			proximoContato: PROXIMO_CONTATO[linha.estado],
 		})),
 	}
@@ -653,13 +706,12 @@ export async function novaNegociacao(
 ): Promise<NovaNegociacaoLida | null> {
 	const { rows: donos } = await db.execute<{ nome: string | null; credito_pendente: boolean }>(sql`
 		select c.nome, (
-			-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais
+			-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o lead
+			-- vivo também não, desde a task 60 (exigirCreditoLiberado)
 			exists (
 				select 1 from jornada j
 				where j.cliente_id = c.id and j.estado = 'BLOQUEADO_CORRETOR'
 			)
-			-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
-			or exists (select 1 from lead l where l.cliente_id = c.id and l.estado <> 'RECUPERADO')
 		) as credito_pendente
 		from cliente c where c.id = ${clienteId} and c.corretor_id = ${corretorId}
 	`)

@@ -353,6 +353,13 @@
       "breakpoints": true
     },
     {
+      "idx": 50,
+      "version": "7",
+      "when": 1790746469367,
+      "tag": "0050_lead_porta_de_entrada",
+      "breakpoints": true
+    },
+    {
       "idx": 51,
       "version": "7",
       "when": 1790746500000,

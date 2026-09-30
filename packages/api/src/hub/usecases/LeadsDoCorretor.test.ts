@@ -24,6 +24,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { sql } from 'drizzle-orm'
 import { LeadsDoCorretor } from './LeadsDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
@@ -38,6 +39,14 @@ describe('hub · B02 leads do corretor', () => {
 	const lead = async (nome: string, estado: Parameters<typeof criarLead>[0]['estado'], dias = 0) => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome })
 		return criarLead({ clienteId: cliente.id, estado, updatedAt: diasAtras(dias) })
+	}
+
+	/** A jornada bloqueada pelo bureau (antes da task 58) do cliente de nome `nome`: o que o "Liberar" destrava. */
+	const bloquear = async (nome: string) => {
+		await db.execute(sql`
+			insert into jornada (id, cliente_id, estado)
+			select ${randomUUID()}, id, 'BLOQUEADO_CORRETOR' from cliente where nome = ${nome}
+		`)
 	}
 
 	beforeAll(async () => {
@@ -105,6 +114,7 @@ describe('hub · B02 leads do corretor', () => {
 	it('o lead sem possibilidade não pode ser liberado: só reaberto', async () => {
 		await lead('Encerrado', 'SEM_POSSIBILIDADE')
 		await lead('Pendente', 'CONTATO_PENDENTE')
+		for (const nome of ['Encerrado', 'Pendente']) await bloquear(nome)
 
 		const { leads } = await ler()
 		const encerrado = leads.find(l => l.cliente === 'Encerrado')
@@ -118,8 +128,12 @@ describe('hub · B02 leads do corretor', () => {
 
 	/**
 	 * Task 58: o Serasa saiu do fluxo, e a fila não fala mais de consulta de crédito. O lead cuja jornada
-	 * ficou em `CPF_INFORMADO` ou `BLOQUEADO_CORRETOR` antes disso se libera na mão, como o sem jornada,
-	 * e nenhuma linha diz "consulta pendente" nem "reprovado na consulta".
+	 * ficou em `CPF_INFORMADO` ou `BLOQUEADO_CORRETOR` antes disso se libera na mão, e nenhuma linha diz
+	 * "consulta pendente" nem "reprovado na consulta".
+	 *
+	 * Review da #183: o "Liberar" só aparece onde há o que liberar. Desde a task 60 todo cliente nasce com
+	 * lead e o lead vivo não segura a negociação: sem jornada (o app não cria mais jornada, o Hub nunca
+	 * criou) ou com a jornada já adiante, liberar não destrava nada, e o do app dava 409.
 	 */
 	describe('sem a análise de crédito na fila', () => {
 		const comJornada = async (nome: string, estado: string, cpf: string, tentativas?: number) => {
@@ -140,24 +154,40 @@ describe('hub · B02 leads do corretor', () => {
 			}
 		}
 
-		it('bloqueado, consulta sem resposta (no teto ou não) e sem jornada: todos se liberam, sem motivo do bureau', async () => {
+		it('bloqueado e consulta sem resposta (no teto ou não) se liberam, sem motivo do bureau', async () => {
 			await comJornada('Reprovado', 'BLOQUEADO_CORRETOR', '52998224725')
 			await comJornada('Pendente', 'CPF_INFORMADO', '39053344705', 1)
 			await comJornada('Esgotado', 'CPF_INFORMADO', '15350946056', TETO_DE_TENTATIVAS)
-			await lead('Sem jornada', 'NOVO')
 
 			const { leads } = await ler()
 
-			expect(leads).toHaveLength(4)
+			expect(leads).toHaveLength(3)
 			for (const linha of leads) {
 				expect(linha).toMatchObject({ motivoDoBloqueio: null, podeLiberar: true })
 				expect(linha).not.toHaveProperty('creditoPendente')
 			}
 		})
+
+		it('sem jornada (do app ou do Hub) e com a jornada já adiante, não há o que liberar', async () => {
+			const doApp = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do app', origem: 'APP' })
+			await criarLead({ clienteId: doApp.id, estado: 'NOVO', corretorOrigemId: CORRETOR_ID })
+			const doHub = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do Hub', origem: 'HUB' })
+			await criarLead({ clienteId: doHub.id, estado: 'CONTATO_PENDENTE' })
+			await comJornada('Já seguiu', 'PODE_CONTINUAR', '11144477735')
+
+			const { leads } = await ler()
+
+			expect(leads.map(l => [l.cliente, l.podeLiberar]).sort()).toEqual([
+				['Do Hub', false],
+				['Do app', false],
+				['Já seguiu', false],
+			])
+		})
 	})
 
 	it('em avaliação não tem para onde registrar: só liberar ou encerrar', async () => {
 		await lead('Avaliação', 'EM_AVALIACAO')
+		await bloquear('Avaliação')
 
 		const { leads } = await ler()
 

@@ -326,13 +326,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
 					(select c.estado_civil::text from cliente c where c.id = carteira.id) as estado_civil,
 					(
-						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais
+						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o
+						-- lead vivo também não, desde a task 60 (exigirCreditoLiberado)
 						exists (
 							select 1 from jornada j
 							where j.cliente_id = carteira.id and j.estado = 'BLOQUEADO_CORRETOR'
 						)
-						-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
-						or exists (select 1 from lead l where l.cliente_id = carteira.id and l.estado <> 'RECUPERADO')
 					) as credito_pendente
 				from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}

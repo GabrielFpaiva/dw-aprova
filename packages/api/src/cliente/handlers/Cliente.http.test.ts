@@ -122,15 +122,14 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 		})
 	})
 
-	/** Revisão de 28/09: o Gerente cadastra, e o cliente vai para um corretor ativo. */
-	it('o Gerente cadastra: 201, e o cliente nasce na carteira de um corretor', async () => {
+	/** Revisão de 28/09: o Gerente cadastra. Desde a task 60 o cliente espera a atribuição, sem corretor. */
+	it('o Gerente cadastra: 201, com o lead, e o cliente sem corretor', async () => {
 		const resposta = await cadastrar(gerente, { cpf: '39053344705' })
 
 		expect(resposta.status).toBe(201)
-		const clienteId = (resposta.body as { clienteId: string }).clienteId
-		expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain(
-			(await clientes.findById(clienteId))?.corretorId?.value ?? '',
-		)
+		const { clienteId, leadId } = resposta.body as { clienteId: string; leadId: string }
+		expect(leadId).toBeString()
+		expect((await clientes.findById(clienteId))?.corretorId).toBeNull()
 	})
 
 	/**

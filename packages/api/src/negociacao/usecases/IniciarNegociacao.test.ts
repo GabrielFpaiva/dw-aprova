@@ -55,7 +55,7 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads, clientes)
+	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
@@ -248,22 +248,15 @@ describe('IniciarNegociacao', () => {
 	})
 
 	/**
-	 * O "Novo lead" da B01 (task 18) cria cliente do Hub sem jornada nem consulta: sem esta trava, o lead
-	 * negociaria sem liberação. Lead vivo espera a liberação, com motivo (a task 58 tirou o Serasa, não
-	 * esta trava); recuperado, segue.
+	 * Task 60: o lead é a porta de entrada de todo cliente, e não trava mais a negociação. Até ali (task 18)
+	 * o lead vivo esperava a liberação com motivo; com um lead para cada cliente, isso travaria todos.
 	 */
-	it('cliente com lead vivo é recusado até a liberação, mesmo sem jornada', async () => {
+	it('cliente com lead vivo inicia normalmente, mesmo sem jornada', async () => {
 		const interesseId = await cenario()
-		const lead = Lead.create({ clienteId })
-		await leads.save(lead)
+		await leads.save(Lead.create({ clienteId }))
 
-		const vivo = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
-		expect((vivo.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
-
-		lead.liberar({ motivo: 'Conversamos, segue', usuarioId: CORRETOR })
-		await leads.save(lead)
 		const { id } = await usecase().execute({ interesseId }, corretor)
+
 		expect(id).toBeString()
 	})
 

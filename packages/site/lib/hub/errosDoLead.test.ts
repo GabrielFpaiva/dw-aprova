@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
+import { liberacaoComLinhaVelha, mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
 
 const erro = (status: number, codigo: string | null) => new ErroDaApi(status, codigo)
 
 describe('hub · o texto do erro ao liberar um lead (B03)', () => {
-	it('lead sem jornada mantém o aviso ao Gerente', () => {
+	/**
+	 * Review da #183: desde a task 60 todo cliente nasce com lead, e o do app não tem jornada. A API nova
+	 * responde `NADA_A_LIBERAR`, e o texto não manda avisar o Gerente: não há nada errado com o dado.
+	 */
+	it('lead sem o que liberar diz isso, sem mandar avisar o Gerente', () => {
+		const texto = mensagemDaLiberacao(erro(409, 'NADA_A_LIBERAR'))
+		// a tela relê a fila e fecha a B03 nesta recusa (re-review da #183): o texto não manda atualizar
+		expect(texto).toBe('Este cliente não tem bloqueio a liberar.')
+		expect(texto).not.toContain('Gerente')
+	})
+
+	it('lead sem jornada, da API de antes, mantém o aviso ao Gerente', () => {
 		expect(mensagemDaLiberacao(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(
 			'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
 		)
@@ -16,6 +27,7 @@ describe('hub · o texto do erro ao liberar um lead (B03)', () => {
 			[422, 'MOTIVO_OBRIGATORIO'],
 			[409, 'TRANSICAO_INVALIDA'],
 			[409, 'JORNADA_NAO_BLOQUEADA'],
+			[409, 'NADA_A_LIBERAR'],
 			[404, 'LEAD_NAO_ENCONTRADO'],
 		] as const) {
 			expect(mensagemDaLiberacao(erro(status, codigo))).not.toBe(
@@ -27,8 +39,25 @@ describe('hub · o texto do erro ao liberar um lead (B03)', () => {
 	/** Review da #177: o texto era do tempo do Serasa ("a consulta deste CPF ainda não terminou"). */
 	it('a jornada que não está bloqueada diz que o cliente segue no app, sem falar de consulta', () => {
 		const texto = mensagemDaLiberacao(erro(409, 'JORNADA_NAO_BLOQUEADA'))
-		expect(texto).toBe('Este cliente já seguiu no app e não precisa de lead. Atualize a página.')
+		expect(texto).toBe('Este cliente já seguiu no app e não precisa de lead.')
 		expect(texto).not.toContain('consulta')
+	})
+
+	it('só a recusa de linha velha relê e fecha o diálogo, e nenhuma delas manda atualizar a página', () => {
+		const velhas = [
+			[409, 'NADA_A_LIBERAR'],
+			[409, 'JORNADA_NAO_BLOQUEADA'],
+			[409, 'TRANSICAO_INVALIDA'],
+			[404, 'LEAD_NAO_ENCONTRADO'],
+		] as const
+		for (const [status, codigo] of velhas) {
+			expect(liberacaoComLinhaVelha(erro(status, codigo))).toBe(true)
+			expect(mensagemDaLiberacao(erro(status, codigo))).not.toContain('Atualize')
+		}
+		expect(liberacaoComLinhaVelha(erro(422, 'MOTIVO_OBRIGATORIO'))).toBe(false)
+		expect(liberacaoComLinhaVelha(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(false)
+		expect(liberacaoComLinhaVelha(erro(500, null))).toBe(false)
+		expect(liberacaoComLinhaVelha(new TypeError('Failed to fetch'))).toBe(false)
 	})
 
 	it('o motivo vazio pede o motivo', () => {
