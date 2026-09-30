@@ -19,6 +19,7 @@ quando precisar.
 |---|---|---|---|---|
 | `0045_origem_e_observacao_do_lead` | 18 / #169 (já na `main`) | `lead.origem`, `lead.observacao` | 46 | ⚠️ **conferir já**: a #169 está no ar; se a contagem em produção der 45, as telas de leads estão quebradas e a 0045 vai agora, fora do lote |
 | `0046_estado_civil_do_cliente` | 57 / #174 (mesclada na integração) | tipo `estado_civil` e `cliente.estado_civil` anulável | 47 | pendente (fim do lote) |
+| `0047_anotacao_da_negociacao` | 67 / (PR a abrir) | tabela `anotacao_da_negociacao` (etapas personalizadas), com FK para `negociacao` e `usuario`, índice `(negociacao_id, em)` e dois `CHECK`s. A API nova lê a tabela na B08, na A06 e na C02: sem ela, as três caem | 48 | pendente (fim do lote); o número pode mudar no merge |
 
 Fora do drizzle, também no fim:
 
