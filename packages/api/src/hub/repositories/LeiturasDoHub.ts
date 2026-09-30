@@ -1,8 +1,8 @@
 import type { EstadoCivil } from '@cliente/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
-import type { OrigemDoLead } from '@lead/enums'
-import { ESTADOS_NA_FILA_DO_GERENTE, TriagemDoLead } from '@lead/enums'
+import { ResultadoAnaliseCredito } from '@financiamento/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -1171,10 +1171,30 @@ export type FiltroDeTriagem = (typeof FILTROS_DE_TRIAGEM)[number]
 /**
  * O filtro da atribuição na A02 (task 72, a partir da 63): `SEM_CORRETOR` é o lead que espera o Gerente
  * enviar (sem responsável e sem envio aguardando — o recusado e o expirado voltaram para ele);
- * `AGUARDANDO_ACEITE`, o que tem envio no prazo, seja o primeiro envio ou um "Redistribuir".
+ * `AGUARDANDO_ACEITE`, o que tem envio no prazo, seja o primeiro envio ou um "Redistribuir". Com a task 76,
+ * os outros estados do último envio: `ACEITO`, `EXPIRADO` e `RECUSADO` — os dois últimos com a janela de
+ * 24 h que a linha da A02 já usa (`envioNaLinha`, em `envioDoLead.ts`).
  */
-export const FILTROS_DE_ATRIBUICAO = ['SEM_CORRETOR', 'AGUARDANDO_ACEITE'] as const
+export const FILTROS_DE_ATRIBUICAO = [
+	'SEM_CORRETOR',
+	'AGUARDANDO_ACEITE',
+	'ACEITO',
+	'EXPIRADO',
+	'RECUSADO',
+] as const
 export type FiltroDeAtribuicao = (typeof FILTROS_DE_ATRIBUICAO)[number]
+
+/** O filtro da origem do lead na A02 (task 76): cada origem do "Novo lead" e o lead sem origem. */
+export const FILTROS_DE_ORIGEM = [...Object.values(OrigemDoLead), 'SEM_ORIGEM'] as const
+export type FiltroDeOrigem = (typeof FILTROS_DE_ORIGEM)[number]
+
+/**
+ * O filtro do crédito na A02 (task 76): o resultado da última análise de crédito do cliente do lead (task
+ * 65). O lead em recuperação não tem negociação viva, então a etiqueta da carteira (`AGUARDANDO_ANALISE`,
+ * `NAO_APROVADO`) não se aplica: o que ele carrega é o resultado que a análise deixou.
+ */
+export const FILTROS_DE_CREDITO_DO_LEAD = Object.values(ResultadoAnaliseCredito)
+export type FiltroDeCreditoDoLead = ResultadoAnaliseCredito
 
 export interface FiltroDosLeadsDoGerente {
 	estado?: EstadoNaFila
@@ -1182,6 +1202,9 @@ export interface FiltroDosLeadsDoGerente {
 	busca?: string
 	triagem?: FiltroDeTriagem
 	atribuicao?: FiltroDeAtribuicao
+	/** Task 76. */
+	origem?: FiltroDeOrigem
+	credito?: FiltroDeCreditoDoLead
 }
 
 /**
@@ -1237,7 +1260,7 @@ export interface LeadsDoGerenteLidos {
 		 * O último envio ao corretor (task 63), quando não foi aceito: aguardando (com o prazo), recusado ou
 		 * expirado, pelo relógio da leitura. O aceito não vem: o corretor dele já é o `corretor` da linha. O
 		 * recusado e o expirado saem 24 h depois do fim, ou antes se quem o recebeu é o responsável de hoje
-		 * (review da #189, `ENVIO_RESPONDIDO_NA_LINHA_MS`).
+		 * (review da #189, `ENVIO_NA_LINHA`).
 		 */
 		envio: EnvioNaFilaDoGerente | null
 		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */

@@ -1,10 +1,11 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
-import { FILTROS_DE_TRIAGEM } from '@hub/repositories'
-import { TriagemDoLead } from '@lead/enums'
+import { FILTROS_DE_CREDITO_DO_LEAD, FILTROS_DE_ORIGEM, FILTROS_DE_TRIAGEM } from '@hub/repositories'
+import { OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { envioDeLead, regraOperacional, usuario } from '@shared/db/drizzle/schema'
@@ -20,6 +21,7 @@ import {
 	criarLead,
 	criarLeadDaCaptura,
 	criarNegociacao,
+	criarProcessoCompleto,
 	criarUnidade,
 	diasAtras,
 	OUTRO_CORRETOR,
@@ -477,15 +479,17 @@ describe('hub · A02 leads do Gerente', () => {
 
 			expect(tela.leads.map(l => l.cliente)).toEqual(['Qualquer'])
 			expect(tela.contagem.TODOS).toBe(1)
-			expect(tela.recorte).toEqual({ triagem: null, atribuicao: null })
+			expect(tela.recorte).toEqual({ triagem: null, atribuicao: null, origem: null, credito: null })
 		})
 
 		it('a leitura diz o recorte que aplicou: é por ele que o site sabe que a API filtra', async () => {
 			expect((await ler({ triagem: 'DELEGADA', atribuicao: 'SEM_CORRETOR' })).recorte).toEqual({
 				triagem: 'DELEGADA',
 				atribuicao: 'SEM_CORRETOR',
+				origem: null,
+				credito: null,
 			})
-			expect((await ler()).recorte).toEqual({ triagem: null, atribuicao: null })
+			expect((await ler()).recorte).toEqual({ triagem: null, atribuicao: null, origem: null, credito: null })
 		})
 	})
 
@@ -614,6 +618,194 @@ describe('hub · A02 leads do Gerente', () => {
 			expect((await ler()).paraEnviar).toEqual([
 				{ id: CORRETOR_ID, nome: 'Corretor de Teste', email: 'corretor@dwimoveisjp.com.br' },
 			])
+		})
+	})
+	/**
+	 * Task 76 (sobra da 72): o estado completo do envio, a origem e o resultado da análise de crédito
+	 * como recorte da fila, e a regra de "o envio que a linha mostra" num lugar só (SQL).
+	 */
+	describe('filtros do envio, da origem e do crédito (task 76)', () => {
+		const MIN = 60 * 1000
+		const HORA = 60 * MIN
+		const envio = (
+			leadId: string,
+			dados: {
+				corretorId?: string
+				enviadaHa?: number
+				aceita?: boolean
+				recusada?: boolean
+			} = {},
+		) => {
+			const enviadaEm = new Date(AGORA.getTime() - (dados.enviadaHa ?? MIN))
+			return db.insert(envioDeLead).values({
+				id: randomUUID(),
+				leadId,
+				corretorId: dados.corretorId ?? OUTRO_CORRETOR,
+				enviadoPor: ADMIN_ID,
+				enviadaEm,
+				expiraEm: new Date(enviadaEm.getTime() + 5 * MIN),
+				aceitaEm: dados.aceita ? AGORA : null,
+				recusadaEm: dados.recusada ? new Date(enviadaEm.getTime() + MIN) : null,
+			})
+		}
+
+		it('"aceito", "expirado" e "recusado" são o estado do último envio; o respondido segue a janela de 24 h da linha', async () => {
+			const aceito = await lead('Aceito', 'NOVO', 6)
+			await envio(aceito.id, { corretorId: CORRETOR_ID, aceita: true })
+			const expirado = await lead('Expirado', 'NOVO', 5, { corretorId: null })
+			await envio(expirado.id, { enviadaHa: 10 * MIN })
+			const recusado = await lead('Recusado', 'NOVO', 4, { corretorId: null })
+			await envio(recusado.id, { recusada: true })
+			const expiradoOntem = await lead('Expirado ontem', 'NOVO', 3, { corretorId: null })
+			await envio(expiradoOntem.id, { enviadaHa: 25 * HORA })
+			const recusadoOntem = await lead('Recusado ontem', 'NOVO', 2, { corretorId: null })
+			await envio(recusadoOntem.id, { enviadaHa: 25 * HORA, recusada: true })
+			const hojeComQuemRecusou = await lead('Hoje com quem recusou', 'NOVO', 1, {
+				corretorId: OUTRO_CORRETOR,
+			})
+			await envio(hojeComQuemRecusou.id, { corretorId: OUTRO_CORRETOR, recusada: true })
+			await lead('Sem envio', 'NOVO', 1, { corretorId: null })
+
+			const nomes = async (atribuicao: string) => (await ler({ atribuicao })).leads.map(l => l.cliente)
+
+			expect(await nomes('ACEITO')).toEqual(['Aceito'])
+			expect(await nomes('EXPIRADO')).toEqual(['Expirado'])
+			// o recusado por quem hoje é o responsável não é mais aviso: a linha o esconde, o filtro também
+			expect(await nomes('RECUSADO')).toEqual(['Recusado'])
+		})
+
+		it('o filtro e a linha concordam: a leitura filtrada traz o envio que a linha mostra', async () => {
+			const expirado = await lead('Expirado', 'NOVO', 2, { corretorId: null })
+			await envio(expirado.id, { enviadaHa: 10 * MIN })
+
+			const { leads } = await ler({ atribuicao: 'EXPIRADO' })
+
+			expect(leads.map(l => [l.cliente, l.envio?.situacao])).toEqual([['Expirado', 'EXPIRADO']])
+		})
+
+		it('o último envio é o que vale: o expirado seguido de um aguardando não é "expirado"', async () => {
+			const l = await lead('Reenviado', 'NOVO', 2, { corretorId: null })
+			await envio(l.id, { enviadaHa: 20 * MIN })
+			await envio(l.id, { enviadaHa: MIN })
+
+			expect((await ler({ atribuicao: 'EXPIRADO' })).leads).toEqual([])
+			expect((await ler({ atribuicao: 'AGUARDANDO_ACEITE' })).leads.map(x => x.cliente)).toEqual([
+				'Reenviado',
+			])
+		})
+
+		it('a contagem das abas e os indicadores seguem o filtro do envio, como a lista', async () => {
+			const a = await lead('Expirado novo', 'NOVO', 2, { corretorId: null })
+			await envio(a.id, { enviadaHa: 10 * MIN })
+			const b = await lead('Expirado pendente', 'CONTATO_PENDENTE', 3, { corretorId: null })
+			await envio(b.id, { enviadaHa: 10 * MIN })
+			await lead('Sem envio', 'NOVO', 1, { corretorId: null })
+
+			const tela = await ler({ atribuicao: 'EXPIRADO', estado: 'NOVO' })
+
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Expirado novo'])
+			expect(tela.contagem).toMatchObject({ TODOS: 2, NOVO: 1, CONTATO_PENDENTE: 1 })
+			expect(tela.indicadores.naFila).toBe(2)
+		})
+
+		it('pela origem: cada origem do enum, e "sem origem"', async () => {
+			await lead('Do Instagram', 'NOVO', 3, { extra: { origem: 'INSTAGRAM' } })
+			await lead('Da indicação', 'NOVO', 2, { extra: { origem: 'INDICACAO' } })
+			await lead('Sem origem', 'NOVO', 1)
+			await criarLeadDaCaptura({ nome: 'Da captura', origem: 'WHATSAPP' })
+
+			const nomes = async (origem: string) => (await ler({ origem })).leads.map(l => l.cliente)
+
+			expect(await nomes('INSTAGRAM')).toEqual(['Do Instagram'])
+			expect(await nomes('WHATSAPP')).toEqual(['Da captura'])
+			expect(await nomes('SEM_ORIGEM')).toEqual(['Sem origem'])
+			const tela = await ler({ origem: 'INDICACAO' })
+			expect(tela.contagem.TODOS).toBe(1)
+			expect(tela.indicadores.naFila).toBe(1)
+		})
+
+		it('o filtro da origem oferece todo valor do enum, mais "sem origem"', () => {
+			expect([...FILTROS_DE_ORIGEM].sort() as string[]).toEqual(
+				[...Object.values(OrigemDoLead), 'SEM_ORIGEM'].sort(),
+			)
+		})
+
+		/** O lead em recuperação que já teve a análise de crédito: a negociação acabou (cancelada), o resultado ficou. */
+		const comAnalise = async (nome: string, processo: object) => {
+			const cenario = await criarProcessoCompleto({
+				correspondenteId: CORRESPONDENTE_ID,
+				corretorId: CORRETOR_ID,
+				cliente: nome,
+				negociacao: { etapa: 'CANCELADA', encerradaEm: diasAtras(2, AGORA) },
+				processo,
+			})
+			return criarLead({
+				clienteId: cenario.c.id,
+				estado: 'NOVO',
+				createdAt: diasAtras(3, AGORA),
+				updatedAt: diasAtras(3, AGORA),
+			})
+		}
+		const analise = (creditoResultado: string, extra: object = {}) => ({
+			creditoResultado,
+			creditoEm: diasAtras(10, AGORA),
+			creditoPor: CORRESPONDENTE_ID,
+			encerradoEm: diasAtras(10, AGORA),
+			...extra,
+		})
+
+		it('pelo resultado da análise de crédito: o da última análise do cliente', async () => {
+			await comAnalise('Recusado', analise('RECUSADO', { etapa: 'CREDITO_NAO_APROVADO' }))
+			await comAnalise(
+				'Condicionado',
+				analise('CONDICIONADO', { etapa: 'CREDITO_NAO_APROVADO', creditoCondicao: 'Entrada de 20%' }),
+			)
+			await comAnalise('Aprovado 30', analise('APROVADO_30', { etapa: 'ANALISE_CREDITO', encerradoEm: null }))
+			await lead('Sem análise', 'NOVO', 1)
+			await criarLeadDaCaptura({ nome: 'Captura sem análise' })
+
+			const nomes = async (credito: string) => (await ler({ credito })).leads.map(l => l.cliente)
+
+			expect(await nomes('RECUSADO')).toEqual(['Recusado'])
+			expect(await nomes('CONDICIONADO')).toEqual(['Condicionado'])
+			expect(await nomes('APROVADO_30')).toEqual(['Aprovado 30'])
+			expect(await nomes('APROVADO_25')).toEqual([])
+		})
+
+		it('o filtro do crédito oferece todo resultado da análise', () => {
+			expect([...FILTROS_DE_CREDITO_DO_LEAD].sort() as string[]).toEqual(
+				Object.values(ResultadoAnaliseCredito).sort(),
+			)
+		})
+
+		it('os filtros novos somam com os de antes, com o corretor e com a busca', async () => {
+			const a = await lead('Ana Instagram', 'NOVO', 2, { corretorId: null, extra: { origem: 'INSTAGRAM' } })
+			await envio(a.id, { enviadaHa: 10 * MIN })
+			const b = await lead('Bia Instagram', 'NOVO', 2, { corretorId: null, extra: { origem: 'INSTAGRAM' } })
+			await envio(b.id, { enviadaHa: 10 * MIN })
+			const c = await lead('Ana Facebook', 'NOVO', 2, { corretorId: null, extra: { origem: 'FACEBOOK' } })
+			await envio(c.id, { enviadaHa: 10 * MIN })
+
+			const tela = await ler({ origem: 'INSTAGRAM', atribuicao: 'EXPIRADO', busca: 'ana' })
+
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Ana Instagram'])
+			expect(tela.contagem.TODOS).toBe(2)
+		})
+
+		it('valor desconhecido é ignorado, e a leitura diz o recorte aplicado', async () => {
+			await lead('Qualquer', 'NOVO', 1)
+
+			const ignorado = await ler({ origem: 'ORIGEM_DO_FUTURO', credito: 'CREDITO_DO_FUTURO' })
+			expect(ignorado.leads.map(l => l.cliente)).toEqual(['Qualquer'])
+			expect(ignorado.recorte).toEqual({ triagem: null, atribuicao: null, origem: null, credito: null })
+
+			const aplicado = await ler({ origem: 'INSTAGRAM', credito: 'RECUSADO', atribuicao: 'ACEITO' })
+			expect(aplicado.recorte).toEqual({
+				triagem: null,
+				atribuicao: 'ACEITO',
+				origem: OrigemDoLead.INSTAGRAM,
+				credito: ResultadoAnaliseCredito.RECUSADO,
+			})
 		})
 	})
 })

@@ -225,6 +225,7 @@ marcada como absorvida pela 63.
 | 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) · [spec](superpowers/specs/2026-09-30-task-73-metas-e-desempenho-design.md) | 70 (migration 0061). Fica para depois: congelar o corretor da venda na assinatura (a transferência de carteira leva as vendas em contrato), a meta na B01 do corretor |
 | 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | — (migration 0047: bucket público `empreendimentos`) |
 | 75 | D · lead como porta de entrada | API + Hub · Vincular o lead da captura ao cliente (sem card no ClickUp ainda) · [spec](superpowers/specs/2026-09-30-task-75-vincular-lead-ao-cliente-design.md) | 60, 62, 63 (migration 0060; é o pré-requisito LGPD da 61: o lead da captura nos fluxos do titular) |
+| 76 | H · acompanhamento | [Hub · Filtros e selos que faltaram na fila do Gerente](https://app.clickup.com/t/86e3gxvhx) | 72 (sem migration; sem a régua de fidelidade: o selo do envio vivo e os filtros novos ficam fora do pen até a task 36). O filtro de crédito lê o resultado da última análise (`credito_resultado`), não a etiqueta da carteira: o lead em recuperação não tem negociação viva |
 
 ## Backlog — app do cliente
 

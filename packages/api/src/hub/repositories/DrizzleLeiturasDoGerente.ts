@@ -4,7 +4,7 @@ import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
-import { envioAguardando, LEAD_NA_FILA_DO_GERENTE, situacaoDoEnvio } from './envioDoLead'
+import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
 import {
 	type DesempenhoDoCorretorLido,
 	type DesempenhoDosCorretoresLido,
@@ -12,6 +12,8 @@ import {
 	type EstadoNaFila,
 	type FilaDePedidosLida,
 	type FiltroDeAtribuicao,
+	type FiltroDeCreditoDoLead,
+	type FiltroDeOrigem,
 	type FiltroDeTriagem,
 	type FiltroDosLeadsDoGerente,
 	type LeadsDoGerenteLidos,
@@ -64,7 +66,35 @@ function filtroDaAtribuicao(atribuicao: FiltroDeAtribuicao | undefined, responsa
 	if (!atribuicao) return sql``
 	const aguardando = sql`exists (select 1 from envio_de_lead e where e.lead_id = l.id and ${envioAguardando(agora)})`
 	if (atribuicao === 'AGUARDANDO_ACEITE') return sql`and ${aguardando}`
+	if (atribuicao === 'ACEITO') return sql`and envio.situacao = 'ACEITO'`
+	// task 76: o estado do último envio, e o respondido só enquanto a linha o mostra (`ENVIO_NA_LINHA`)
+	if (atribuicao === 'EXPIRADO' || atribuicao === 'RECUSADO') {
+		return sql`and envio.situacao = ${atribuicao} and ${ENVIO_NA_LINHA(agora, responsavel)}`
+	}
 	return sql`and ${responsavel} is null and not ${aguardando}`
+}
+
+/** O recorte pela origem do lead (task 76): uma das origens do "Novo lead", ou o lead sem origem. */
+function filtroDaOrigem(origem: FiltroDeOrigem | undefined): SQL {
+	if (!origem) return sql``
+	if (origem === 'SEM_ORIGEM') return sql`and l.origem is null`
+	return sql`and l.origem = ${origem}`
+}
+
+/**
+ * O recorte pelo crédito (task 76): o resultado da última análise de crédito do cliente do lead — a mais
+ * recente por `credito_em` entre os processos de qualquer negociação dele. O lead da captura, sem cliente, e
+ * o cliente sem análise não entram em nenhum resultado.
+ */
+function filtroDoCredito(credito: FiltroDeCreditoDoLead | undefined): SQL {
+	if (!credito) return sql``
+	return sql`and (
+		select p.credito_resultado::text
+		from processo_caixa p join negociacao n on n.id = p.negociacao_id
+		where n.cliente_id = l.cliente_id and p.credito_resultado is not null
+		order by p.credito_em desc, p.id desc
+		limit 1
+	) = ${credito}`
 }
 
 /**
@@ -101,7 +131,8 @@ export async function leadsDoGerente(
 	const doCorretor = filtro.corretorId ? sql`and ${responsavel} = ${filtro.corretorId}` : sql``
 	// task 72: triagem e atribuição recortam a fila como o corretor — lista, abas e indicadores da fila
 	const naFila = sql`${NA_FILA_DO_GERENTE} ${doCorretor} ${filtroDaTriagem(filtro.triagem)}
-		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)}`
+		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)} ${filtroDaOrigem(filtro.origem)}
+		${filtroDoCredito(filtro.credito)}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
 
 	const { rows } = await db.execute<{
@@ -119,7 +150,7 @@ export async function leadsDoGerente(
 		envio_corretor: string | null
 		envio_expira_em: string | null
 		envio_corretor_id: string | null
-		envio_fim: string | null
+		envio_na_linha: boolean
 		telefone: string | null
 		triagem: TriagemDoLead | null
 		triagem_descricao: string | null
@@ -131,7 +162,7 @@ export async function leadsDoGerente(
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
-			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim,
+			${ENVIO_NA_LINHA(agora, responsavel)} as envio_na_linha,
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
 			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
@@ -142,15 +173,7 @@ export async function leadsDoGerente(
 			left join usuario u on u.id = ${responsavel}
 			left join usuario d on d.id = l.triagem_delegada_a
 			-- o último envio ao corretor (task 63), com a situação pelo relógio desta leitura
-			left join lateral (
-				select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
-					coalesce(e.recusada_em, e.expira_em) as fim
-				from envio_de_lead e join usuario ue on ue.id = e.corretor_id
-				where e.lead_id = l.id
-				-- a ordem de nascimento, e não a hora com o uuid de desempate (review do Codex na #189)
-				order by e.ordem desc
-				limit 1
-			) envio on true
+			${ULTIMO_ENVIO_DO_LEAD(agora)}
 			-- task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão para o vínculo
 			left join lateral (
 				select sc.id, sc.nome from cliente sc
@@ -186,6 +209,7 @@ export async function leadsDoGerente(
 				count(*) filter (where l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
 					${doCorretor})::int as "contatados"
 			from lead l left join cliente c on c.id = l.cliente_id
+				${ULTIMO_ENVIO_DO_LEAD(agora)}
 		`)
 	).rows
 	const numero = (chave: string) => Number(n?.[chave] ?? 0)
@@ -246,15 +270,11 @@ export async function leadsDoGerente(
 			vencendoOPrazo: Boolean(l.vencendo),
 			origem: l.origem,
 			envio:
+				l.envio_na_linha &&
 				l.envio_situacao &&
 				l.envio_situacao !== 'ACEITO' &&
 				l.envio_corretor &&
-				l.envio_expira_em &&
-				envioNaLinha(
-					{ situacao: l.envio_situacao, corretorId: l.envio_corretor_id, fim: l.envio_fim },
-					l.corretor_id,
-					agora,
-				)
+				l.envio_expira_em
 					? {
 							situacao: l.envio_situacao,
 							corretor: l.envio_corretor,
@@ -275,27 +295,6 @@ export async function leadsDoGerente(
 		})),
 		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
 	}
-}
-
-/** Quanto tempo o envio respondido (recusado ou expirado) fica na linha da A02 depois do fim. */
-export const ENVIO_RESPONDIDO_NA_LINHA_MS = 24 * 60 * 60 * 1000
-
-/**
- * O último envio fica na linha da A02 enquanto ainda diz algo sobre o lead de hoje (review da #189; antes, o
- * "Rafael recusou" ficava para sempre). O aceito nunca (o responsável já diz). O aguardando sempre. O recusado
- * e o expirado, por 24 h depois do fim (a recusa, ou o prazo) e só se quem o recebeu não é o responsável de
- * hoje — a carteira pode ter chegado a ele por outro caminho (a transferência da A11). A mudança de
- * responsável não tem data gravada; as 24 h são o teto de um aviso que o Gerente já teve tempo de ver.
- */
-function envioNaLinha(
-	envio: { situacao: string; corretorId: string | null; fim: string | null },
-	responsavelId: string | null,
-	agora: Date,
-): boolean {
-	if (envio.situacao === 'AGUARDANDO') return true
-	if (envio.situacao === 'ACEITO' || !envio.fim) return false
-	if (envio.corretorId && envio.corretorId === responsavelId) return false
-	return agora.getTime() - new Date(envio.fim).getTime() < ENVIO_RESPONDIDO_NA_LINHA_MS
 }
 
 /**

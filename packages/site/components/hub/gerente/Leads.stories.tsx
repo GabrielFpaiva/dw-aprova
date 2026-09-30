@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { comTodos } from '@/lib/hub/filtrosNaUrl'
-import { ATRIBUICOES_DA_FILA, TRIAGENS_DA_FILA } from '@/lib/hub/leadsDoGerente'
+import {
+	ATRIBUICOES_DA_FILA,
+	CREDITOS_DA_FILA,
+	ORIGENS_DA_FILA,
+	TRIAGENS_DA_FILA,
+} from '@/lib/hub/leadsDoGerente'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { LeadsParaRecuperar, type LeadsParaRecuperarProps } from './Leads'
 import { NAVBAR_DO_GERENTE } from './navbar'
@@ -169,6 +174,35 @@ export const FiltradoPorTriagem: StoryObj<typeof LeadsParaRecuperar> = {
 			aoFiltrarAtribuicao: semEfeito,
 		},
 		leads: padrao.leads.filter(l => !l.triagem),
+	},
+}
+
+/**
+ * Task 76: os filtros de origem e de crédito junto dos de antes, o estado completo do envio no seletor de
+ * atribuição e o envio vivo como selo na coluna do corretor. Fora do pen, sem régua de fidelidade.
+ */
+export const FiltradoPorEnvioOrigemECredito: StoryObj<typeof LeadsParaRecuperar> = {
+	args: {
+		...Padrao.args,
+		filtros: {
+			triagem: { rotulo: 'Todas as triagens', opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA) },
+			atribuicao: { rotulo: 'Envio expirado', opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA) },
+			origem: { rotulo: 'Instagram', opcoes: comTodos('Toda origem', ORIGENS_DA_FILA) },
+			credito: { rotulo: 'Todo crédito', opcoes: comTodos('Todo crédito', CREDITOS_DA_FILA) },
+			aoFiltrarTriagem: semEfeito,
+			aoFiltrarAtribuicao: semEfeito,
+			aoFiltrarOrigem: semEfeito,
+			aoFiltrarCredito: semEfeito,
+		},
+		leads: padrao.leads.slice(0, 3).map((l, i) =>
+			i === 0
+				? {
+						...l,
+						corretor: '—',
+						envioSelo: { rotulo: 'Aguardando Rafael Lima · 4 min', tom: 'warn' as const },
+					}
+				: l,
+		),
 	},
 }
 

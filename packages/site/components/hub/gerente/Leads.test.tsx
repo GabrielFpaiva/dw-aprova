@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
-const { Padrao, FiltradoPorTriagem } = await import('./Leads.stories')
+const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito } = await import('./Leads.stories')
 const { LeadsParaRecuperar } = await import('./Leads')
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
@@ -42,6 +42,26 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comFiltros).toContain('Não triado')
 		expect(comFiltros).toContain('Toda atribuição')
 		expect(comFiltros).toContain('Todos os corretores')
+	})
+
+	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira selo de aviso. */
+	it('os filtros de origem e de crédito aparecem só com os dados, e o envio vivo é um selo', () => {
+		expect(html).not.toContain('Filtrar por origem')
+		expect(html).not.toContain('Filtrar por crédito')
+		const comTudo = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...(FiltradoPorEnvioOrigemECredito.args as ComponentProps<typeof LeadsParaRecuperar>)}
+			/>,
+		)
+		expect(comTudo).toContain('Filtrar por origem')
+		expect(comTudo).toContain('Filtrar por crédito')
+		expect(comTudo).toContain('Envio expirado')
+		expect(comTudo).toContain('data-tom="warn">Aguardando Rafael Lima · 4 min')
+		// com o filtro da 72 só, o cabeçalho é o de antes (sem os dois novos)
+		const daSetentaEDois = renderToStaticMarkup(
+			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
+		)
+		expect(daSetentaEDois).not.toContain('Filtrar por origem')
 	})
 
 	it('o menu do Gerente tem Leads, em destaque nesta tela', () => {

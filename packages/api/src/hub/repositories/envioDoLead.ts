@@ -37,3 +37,36 @@ end)`
 /** O envio de alias `e` espera o aceite: sem resposta e antes do prazo. */
 export const envioAguardando = (agora: Date): SQL =>
 	sql`(e.aceita_em is null and e.recusada_em is null and e.expira_em > ${agora.toISOString()}::timestamptz)`
+
+/** Quanto tempo o envio respondido (recusado ou expirado) fica na linha da A02 depois do fim. */
+export const ENVIO_RESPONDIDO_NA_LINHA_HORAS = 24
+
+/**
+ * O último envio do lead `l` (task 63), com a situação pelo relógio desta leitura: o `left join lateral`
+ * `envio` que a fila do Gerente (A02) usa na lista e na contagem — a ordem de nascimento (`ordem`), e não a
+ * hora com o uuid de desempate (review do Codex na #189). `fim` é o da resposta: a recusa ou o prazo.
+ */
+export const ULTIMO_ENVIO_DO_LEAD = (agora: Date): SQL => sql`left join lateral (
+	select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
+		coalesce(e.recusada_em, e.expira_em) as fim
+	from envio_de_lead e join usuario ue on ue.id = e.corretor_id
+	where e.lead_id = l.id
+	order by e.ordem desc
+	limit 1
+) envio on true`
+
+/**
+ * O último envio (alias `envio`, `ULTIMO_ENVIO_DO_LEAD`) fica na linha da A02 enquanto ainda diz algo sobre
+ * o lead de hoje (review da #189; antes, o "Rafael recusou" ficava para sempre). O aceito nunca (o
+ * responsável já diz). O aguardando sempre. O recusado e o expirado, por 24 h depois do fim (a recusa, ou o
+ * prazo) e só se quem o recebeu não é o responsável de hoje (`responsavel`) — a carteira pode ter chegado a
+ * ele por outro caminho (a transferência da A11). A mudança de responsável não tem data gravada; as 24 h são
+ * o teto de um aviso que o Gerente já teve tempo de ver. A linha e os filtros "expirado" e "recusado" (task
+ * 76) leem daqui: uma regra só, em SQL.
+ */
+export const ENVIO_NA_LINHA = (agora: Date, responsavel: SQL): SQL => sql`(case
+	when envio.situacao = 'AGUARDANDO' then true
+	when envio.situacao is null or envio.situacao = 'ACEITO' or envio.fim is null then false
+	when envio.corretor_id = ${responsavel} then false
+	else ${agora.toISOString()}::timestamptz - envio.fim < make_interval(hours => ${ENVIO_RESPONDIDO_NA_LINHA_HORAS})
+end)`

@@ -1,3 +1,4 @@
+import { ORIGENS_DO_LEAD } from './cadastroDeLead'
 import { CAMINHOS_DO_GERENTE } from './gerente'
 import { TRIAGENS } from './triagem'
 /**
@@ -30,13 +31,37 @@ export type TriagemNaFila = (typeof TRIAGENS_DA_FILA)[number]['id']
 
 /**
  * O filtro da atribuição (task 72): "sem corretor" é quem espera o Gerente enviar (sem responsável e sem
- * envio no prazo — o recusado e o expirado voltaram para ele); "aguardando aceite", o envio no prazo.
+ * envio no prazo — o recusado e o expirado voltaram para ele); "aguardando aceite", o envio no prazo. Com a
+ * task 76, o estado completo do último envio: aceito, expirado e recusado (os dois últimos enquanto a linha
+ * os mostra, 24 h). A lista e a ordem do `FILTROS_DE_ATRIBUICAO` da API (`leadsDoGerente.test.ts` compara).
  */
 export const ATRIBUICOES_DA_FILA = [
 	{ id: 'SEM_CORRETOR', rotulo: 'Sem corretor' },
 	{ id: 'AGUARDANDO_ACEITE', rotulo: 'Aguardando aceite' },
+	{ id: 'ACEITO', rotulo: 'Envio aceito' },
+	{ id: 'EXPIRADO', rotulo: 'Envio expirado' },
+	{ id: 'RECUSADO', rotulo: 'Envio recusado' },
 ] as const
 export type AtribuicaoNaFila = (typeof ATRIBUICOES_DA_FILA)[number]['id']
+
+/** O filtro da origem (task 76): as do "Novo lead", na ordem do enum, e o lead sem origem. */
+export const ORIGENS_DA_FILA = [
+	...ORIGENS_DO_LEAD.map(o => ({ id: o.valor, rotulo: o.rotulo })),
+	{ id: 'SEM_ORIGEM', rotulo: 'Sem origem' },
+] as const
+export type OrigemNaFila = (typeof ORIGENS_DA_FILA)[number]['id']
+
+/**
+ * O filtro do crédito (task 76): o resultado da última análise de crédito do cliente do lead (task 65).
+ * A lista e a ordem do `ResultadoAnaliseCredito` da API.
+ */
+export const CREDITOS_DA_FILA = [
+	{ id: 'APROVADO_30', rotulo: 'Aprovado (30%)' },
+	{ id: 'APROVADO_25', rotulo: 'Aprovado (25%)' },
+	{ id: 'RECUSADO', rotulo: 'Recusado' },
+	{ id: 'CONDICIONADO', rotulo: 'Condicionado' },
+] as const
+export type CreditoNaFila = (typeof CREDITOS_DA_FILA)[number]['id']
 
 export interface FiltrosDosLeads {
 	estado: EstadoNaFilaDoGerente | null
@@ -46,6 +71,9 @@ export interface FiltrosDosLeads {
 	/** Task 72; ausente é todas. */
 	triagem?: TriagemNaFila | null
 	atribuicao?: AtribuicaoNaFila | null
+	/** Task 76; ausentes são todas. */
+	origem?: OrigemNaFila | null
+	credito?: CreditoNaFila | null
 }
 
 const umaDas = <T extends string>(opcoes: readonly { id: T }[], valor: string | null): T | null =>
@@ -81,6 +109,8 @@ export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
 		busca: consulta.get('busca')?.trim() ?? '',
 		triagem: umaDas(TRIAGENS_DA_FILA, consulta.get('triagem')),
 		atribuicao: umaDas(ATRIBUICOES_DA_FILA, consulta.get('atribuicao')),
+		origem: umaDas(ORIGENS_DA_FILA, consulta.get('origem')),
+		credito: umaDas(CREDITOS_DA_FILA, consulta.get('credito')),
 	}
 }
 
@@ -92,6 +122,8 @@ function comFiltros(base: string, filtros: FiltrosDosLeads): string {
 	if (busca) consulta.set('busca', busca)
 	if (filtros.triagem) consulta.set('triagem', filtros.triagem)
 	if (filtros.atribuicao) consulta.set('atribuicao', filtros.atribuicao)
+	if (filtros.origem) consulta.set('origem', filtros.origem)
+	if (filtros.credito) consulta.set('credito', filtros.credito)
 	const texto = consulta.toString()
 	return texto ? `${base}?${texto}` : base
 }
@@ -137,6 +169,9 @@ export const subtituloDaFila = (prazoDias: number) =>
 export interface RecorteDosLeads {
 	triagem: string | null
 	atribuicao: string | null
+	/** Task 76; a API da 72 não manda: sem os dois campos, a tela não oferece a origem nem o crédito. */
+	origem?: string | null
+	credito?: string | null
 }
 
 /**
@@ -147,13 +182,25 @@ export interface RecorteDosLeads {
 export function recorteNaTela(
 	filtros: FiltrosDosLeads,
 	recorte: RecorteDosLeads | undefined,
-): { triagem: TriagemNaFila | null; atribuicao: AtribuicaoNaFila | null } | null {
+): {
+	triagem: TriagemNaFila | null
+	atribuicao: AtribuicaoNaFila | null
+	origem: OrigemNaFila | null
+	credito: CreditoNaFila | null
+	/** A API aplica a origem e o crédito (task 76): é ela que diz, com os dois campos no `recorte`. */
+	comOrigemECredito: boolean
+} | null {
 	if (!recorte) return null
 	const triagem = filtros.triagem ?? null
 	const atribuicao = filtros.atribuicao ?? null
+	const origem = filtros.origem ?? null
+	const credito = filtros.credito ?? null
 	return {
 		triagem: triagem !== null && recorte.triagem === triagem ? triagem : null,
 		atribuicao: atribuicao !== null && recorte.atribuicao === atribuicao ? atribuicao : null,
+		origem: origem !== null && recorte.origem === origem ? origem : null,
+		credito: credito !== null && recorte.credito === credito ? credito : null,
+		comOrigemECredito: recorte.origem !== undefined && recorte.credito !== undefined,
 	}
 }
 
@@ -174,6 +221,8 @@ export function aListaEAFila(
 		!filtros.busca.trim() &&
 		!recorte?.triagem &&
 		!recorte?.atribuicao &&
+		!recorte?.origem &&
+		!recorte?.credito &&
 		lida.linhas === lida.naFila
 	)
 }
@@ -184,7 +233,8 @@ export function aListaEAFila(
  */
 export function vazioDaFila(filtros: FiltrosDosLeads): string {
 	if (filtros.busca.trim()) return 'Nenhum lead com esse nome ou CPF.'
-	if (filtros.triagem || filtros.atribuicao) return 'Nenhum lead com esses filtros.'
+	if (filtros.triagem || filtros.atribuicao || filtros.origem || filtros.credito)
+		return 'Nenhum lead com esses filtros.'
 	if (filtros.corretor)
 		return filtros.estado ? 'Nenhum lead deste corretor nesta situação.' : 'Nenhum lead deste corretor.'
 	return filtros.estado ? 'Nenhum lead nesta situação.' : 'Nenhum lead na fila.'
