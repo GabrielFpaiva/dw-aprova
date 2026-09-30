@@ -26,8 +26,11 @@ export const DADOS_POR_ACAO = {
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
 	iniciar_jornada: z.object({}),
-	/** O passo de crédito do app sem o bureau (task 58): a jornada saiu de `de` para `para`. */
-	avaliar_credito_da_jornada: z.object({ de: z.string(), para: z.string() }),
+	/**
+	 * O passo de crédito do app sem o bureau (task 58): a jornada saiu de `de` (`CPF_INFORMADO`) para
+	 * `para`. Só a passagem grava; a chamada repetida do app, não (review da #177).
+	 */
+	liberar_jornada_sem_consulta: z.object({ de: z.string(), para: z.string() }),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
 	/** O "Novo lead" da B01: o cliente do Hub nasce junto, e o evento fica no `cliente_id` dele. */

@@ -15,7 +15,7 @@ import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { consultaSerasa } from '@shared/db/drizzle/schema'
+import { consultaSerasa, jornada as jornadaTable } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -27,6 +27,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { LiberarContinuacao } from './LiberarContinuacao'
 
 const CPF_A = '52998224725'
@@ -244,6 +245,31 @@ describe('LiberarContinuacao', () => {
 				expect(evento?.dados).toEqual({ motivo: MOTIVO, semConsulta: true })
 			})
 		}
+
+		/**
+		 * Review da #177: o app (`POST /jornada/credito`) passou a gravar a mesma jornada, travando-a. A
+		 * liberação lia sem trava e gravava por cima com o que tinha lido. Com a trava, quem chega
+		 * segundo vê a jornada já liberada pelo app, e a auditoria diz isso, não "sem consulta".
+		 */
+		it('o app liberando ao mesmo tempo: a liberação espera e vê a jornada já liberada', async () => {
+			const alvo = await semResposta(1)
+
+			let liberacao: Promise<unknown> | undefined
+			await db.transaction(async tx => {
+				// o app em andamento: a linha da jornada travada, e o estado novo ainda não confirmado
+				await tx.select().from(jornadaTable).where(eq(jornadaTable.clienteId, alvo.clienteId)).for('update')
+				liberacao = liberar.execute({ id: alvo.leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+				await new Promise(resolve => setTimeout(resolve, 300))
+				await tx
+					.update(jornadaTable)
+					.set({ estado: EstadoJornada.PODE_CONTINUAR })
+					.where(eq(jornadaTable.clienteId, alvo.clienteId))
+			})
+			await liberacao
+
+			const [evento] = await eventosDe('liberar_continuacao')
+			expect(evento?.dados).toEqual({ motivo: MOTIVO, semConsulta: false, jornadaJaLiberada: true })
+		})
 
 		it('a jornada que o app já liberou: só o lead muda, e a auditoria diz que a jornada já estava', async () => {
 			const alvo = await semResposta(1)

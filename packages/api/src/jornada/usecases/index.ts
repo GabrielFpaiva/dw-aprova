@@ -1,4 +1,5 @@
 export * from './AplicarResultadoDeCredito'
 export * from './AvaliarCreditoDaJornada'
 export * from './IniciarJornada'
+export * from './LiberarJornadaSemConsulta'
 export * from './ObterJornada'

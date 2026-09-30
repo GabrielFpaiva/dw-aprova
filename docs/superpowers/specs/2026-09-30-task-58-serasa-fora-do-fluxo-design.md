@@ -54,9 +54,13 @@ As travas e as leituras que espelham o crédito:
    códigos `CONSULTA_NAO_PENDENTE`/`BUREAU_NAO_CONFIGURADO` do lead e o link e a mensagem do site.
 4. **Passo de crédito do app (Claude).** O `POST /jornada/credito` fica, com o mesmo contrato, e tira a
    jornada de `CPF_INFORMADO` direto para `PODE_CONTINUAR` (`liberadaSemConsulta()`), sem ir ao bureau,
-   mesmo configurado. Passa a `registra`: toda chamada grava `avaliar_credito_da_jornada` com `de` e
-   `para` (a repetida tem `de = para`, como o `IdentificarCliente`). A jornada `BLOQUEADO_CORRETOR` de
-   antes não se libera por aqui: continua saindo pelo lead (`LiberarContinuacao`), com motivo e autor.
+   mesmo configurado. A passagem e o evento dela (`liberar_jornada_sem_consulta`, com `de` e `para`)
+   são de um usecase à parte, `LiberarJornadaSemConsulta`, que trava a jornada; o `AvaliarCreditoDaJornada`
+   fica `somente-leitura`. A chamada repetida não grava nada: a rota é pública com o token do app, e o
+   evento é append-only (review da #177). A trilha só diz "Jornada liberada no app" quando `de` é
+   `CPF_INFORMADO` e `para` é outro. A jornada `BLOQUEADO_CORRETOR` de antes não se libera por aqui:
+   continua saindo pelo lead (`LiberarContinuacao`), com motivo e autor. O `LiberarContinuacao` passa
+   a travar a jornada (lead → jornada; o app trava só a jornada), porque o app virou outro escritor dela.
    Escolhido no lugar de a jornada nascer em `PODE_CONTINUAR` porque não muda `IniciarJornada` nem a
    máquina, e o app que já chama a rota segue igual. Os métodos `serasaLiberou`/`serasaBloqueou` ficam.
 5. **Cadastro manual.** Sempre o caminho "sem bureau": cliente `HUB` sem jornada, sem consulta e sem
@@ -75,7 +79,8 @@ As travas e as leituras que espelham o crédito:
    corretor, não do bureau. O código `CREDITO_NAO_LIBERADO` e o campo `creditoPendente` da B16 ficam
    com o nome, pelo contrato com o site; os textos passam a falar do lead: "Lead não liberado" na B07 e
    "O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads." na
-   B16 e nas recusas da B10 e da B07.
+   B16 e nas recusas da B10 e da B07. O `JORNADA_NAO_BLOQUEADA` do "Abrir lead" (cliente do app que já
+   seguiu) diz "Este cliente já seguiu no app e não precisa de lead." (review da #177).
 
 ### Dados que já existem em produção
 

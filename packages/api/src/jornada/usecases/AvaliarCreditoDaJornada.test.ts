@@ -14,6 +14,7 @@ import { db } from '@shared/db/drizzle'
 import { consultaSerasa, lead } from '@shared/db/drizzle/schema'
 import { BUREAU_MOCK_REGISTRY, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { AvaliarCreditoDaJornada } from './AvaliarCreditoDaJornada'
+import { LiberarJornadaSemConsulta } from './LiberarJornadaSemConsulta'
 
 /**
  * O passo de crédito do app sem o Serasa (task 58, decisão 2 da supertask de 29/09): a jornada sai
@@ -73,27 +74,46 @@ describe('AvaliarCreditoDaJornada', () => {
 
 	it('a passagem fica na auditoria, em nome do cliente', async () => {
 		await usecase.execute({}, doApp())
-		const [evento] = await eventosDe('avaliar_credito_da_jornada')
+		const [evento] = await eventosDe('liberar_jornada_sem_consulta')
 		expect(evento?.autorTipo).toBe('CLIENTE')
 		expect(evento?.dados).toEqual({ de: EstadoJornada.CPF_INFORMADO, para: EstadoJornada.PODE_CONTINUAR })
 	})
 
-	it('chamada repetida só devolve onde a jornada está; o evento dela não muda nada', async () => {
+	/**
+	 * Review da #177: a rota é pública com o token do app, e o evento é append-only. Chamada que não
+	 * muda nada não grava evento, senão cada toque repetido enchia a auditoria.
+	 */
+	it('chamada repetida só devolve onde a jornada está, sem evento novo', async () => {
 		await usecase.execute({}, doApp())
 		const segunda = await usecase.execute({}, doApp())
 
 		expect(segunda.estado).toBe(EstadoJornada.PODE_CONTINUAR)
-		const [, repetida] = await eventosDe('avaliar_credito_da_jornada')
-		expect(repetida?.dados).toEqual({ de: EstadoJornada.PODE_CONTINUAR, para: EstadoJornada.PODE_CONTINUAR })
+		expect(await eventosDe('liberar_jornada_sem_consulta')).toHaveLength(1)
 	})
 
-	it('a jornada bloqueada antes da task 58 não se libera por aqui: é o corretor, pelo lead', async () => {
+	it('dois toques ao mesmo tempo: um passa, o outro vê a jornada liberada; um evento só', async () => {
+		const saidas = await Promise.all([usecase.execute({}, doApp()), usecase.execute({}, doApp())])
+
+		expect(saidas.map(s => s.estado)).toEqual([EstadoJornada.PODE_CONTINUAR, EstadoJornada.PODE_CONTINUAR])
+		expect(await eventosDe('liberar_jornada_sem_consulta')).toHaveLength(1)
+	})
+
+	it('a jornada bloqueada pelo bureau (antes da task 58) não se libera por aqui, nem grava evento', async () => {
 		const jornada = await jornadas.findByClienteId(clienteId)
 		jornada!.serasaBloqueou()
 		await jornadas.save(jornada!)
 
 		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
+		expect(await eventosDe('liberar_jornada_sem_consulta')).toHaveLength(0)
+	})
+
+	it('a passagem, chamada fora de CPF_INFORMADO, recusa sem gravar nada', async () => {
+		const liberar = bed.resolve<LiberarJornadaSemConsulta>(LiberarJornadaSemConsulta)
+		await liberar.execute({ clienteId }, doApp())
+
+		expect((await liberar.execute({ clienteId }, doApp()).catch(e => e)).code).toBe('TRANSICAO_INVALIDA')
+		expect(await eventosDe('liberar_jornada_sem_consulta')).toHaveLength(1)
 	})
 
 	it('sem token de cliente é NAO_AUTENTICADO; sem jornada, JORNADA_NAO_ENCONTRADA', async () => {

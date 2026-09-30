@@ -70,7 +70,12 @@ export class LiberarContinuacao extends Handler<
 			/** `autorizar` já garantiu a sessão; o id do autor vem dela, nunca da entrada. */
 			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })
 
-			const jornada = await this.jornadaRepository.findByClienteId(lead.clienteId.value, transaction)
+			/**
+			 * Travada: o app (`AvaliarCreditoDaJornada`, pelo `LiberarJornadaSemConsulta`) grava a mesma
+			 * jornada, e quem chega segundo tem de ver o que o primeiro gravou (review da #177). A ordem
+			 * é lead → jornada; o app trava só a jornada, e ninguém trava jornada → lead desde a task 58.
+			 */
+			const jornada = await this.jornadaRepository.findByClienteIdForUpdate(lead.clienteId.value, transaction)
 			let semConsulta = false
 			let jornadaJaLiberada = false
 			if (jornada?.estado === EstadoJornada.CPF_INFORMADO) {

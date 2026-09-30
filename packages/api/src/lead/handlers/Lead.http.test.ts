@@ -12,6 +12,7 @@ import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
@@ -53,6 +54,7 @@ describe('lead · POST /leads/cadastro', () => {
 			JORNADA_REGISTRY,
 			LEAD_REGISTRY,
 			CREDITO_REGISTRY,
+			NEGOCIACAO_REGISTRY,
 			BUREAU_NAO_CONFIGURADO_REGISTRY,
 		])
 			registerAll(container, registry.mock)
@@ -175,6 +177,31 @@ describe('lead · POST /leads/cadastro', () => {
 	it('o correspondente: 403', async () => {
 		const correspondente: AuthenticatedUser = { id: 'c', email: 'c@dw.com', papel: Papel.CORRESPONDENTE }
 		expect((await cadastrar(correspondente, { cpf: '39053344705' })).status).toBe(403)
+	})
+
+	/**
+	 * Review da #177: o `AbrirLead` recusa o cliente cuja jornada não está bloqueada (o do app que já
+	 * seguiu, desde a task 58). O código tem de sair como 409 com o nome, que a tela lê, e não 500.
+	 */
+	it('POST /leads de cliente do app que já seguiu: 409 JORNADA_NAO_BLOQUEADA', async () => {
+		const doApp = Cliente.create({ cpf: '12345678909', corretorId: CORRETOR_ID })
+		await clientes.save(doApp)
+		const jornada = Jornada.create({ clienteId: doApp.id.value })
+		jornada.liberadaSemConsulta()
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		await (container.resolve(JornadaRepository as any) as JornadaRepository).save(jornada)
+
+		usuarioAtual = corretor
+		const resposta = await app.request('/leads', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ clienteId: doApp.id.value }),
+		})
+
+		expect({ status: resposta.status, body: await resposta.json() }).toEqual({
+			status: 409,
+			body: { error: 'JORNADA_NAO_BLOQUEADA' },
+		})
 	})
 
 	/** O "Tentar de novo" da B02 saiu com a task 58: a rota não existe mais. */

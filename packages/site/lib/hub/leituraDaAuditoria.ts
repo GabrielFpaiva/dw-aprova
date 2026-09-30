@@ -49,8 +49,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
-	// o passo do app depois do CPF, sem consulta de crédito desde a task 58
-	avaliar_credito_da_jornada: { titulo: 'Jornada liberada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
+	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	abrir_lead: { titulo: 'Lead aberto', tipo: 'LEAD_LIBERADO' },
 	cadastrar_lead_pelo_hub: { titulo: 'Lead cadastrado', tipo: 'LEAD_LIBERADO' },
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
@@ -133,8 +133,18 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	expirar_copia_do_titular: { titulo: 'Cópia dos dados apagada no prazo', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }
 
-export function leituraDaAcao(acao: string): { titulo: string; tipo: TipoEventoAuditoria } {
-	return LEITURA_DA_ACAO[acao] ?? { titulo: acao.replace(/_/g, ' '), tipo: 'CORRESPONDENTE_ATRIBUIDO' }
+export function leituraDaAcao(
+	acao: string,
+	dados: Record<string, unknown> = {},
+): { titulo: string; tipo: TipoEventoAuditoria } {
+	const leitura = LEITURA_DA_ACAO[acao] ?? {
+		titulo: acao.replace(/_/g, ' '),
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	}
+	// só a saída de CPF_INFORMADO é a liberação; o resto é o passo sem mudança (review da #177)
+	if (acao === 'liberar_jornada_sem_consulta' && dados.de === 'CPF_INFORMADO' && dados.para !== dados.de)
+		return { ...leitura, titulo: 'Jornada liberada no app' }
+	return leitura
 }
 
 /** Os prazos da G05, como a tela os nomeia, para a linha de `editar_regras_operacionais`. */
