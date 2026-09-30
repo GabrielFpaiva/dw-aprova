@@ -193,32 +193,32 @@ As 19 anotações da reunião, com as decisões do Gabriel da mesma noite: [spec
 A ordem das frentes (A → H) é a de entrega; cada task abre a própria spec antes do código. Todas vão
 para o `Backlog` do ClickUp com prioridade `normal`.
 
-> **Pendente no ClickUp:** as tasks 55–74 ainda não existem lá (29/09: a cota diária do MCP acabou e o
-> token da API direta está inválido). Criar com estes nomes, no `Backlog` `901716835789`, e trocar o
-> número desta tabela pelo link. A 51 muda de descrição para "absorvida pela 63".
+No ClickUp, as 55–74 são subtasks da [supertask da reunião](https://app.clickup.com/t/86e3gk3t9), no
+`Backlog`, cada uma com como é hoje (arquivo:linha), o que muda e o critério de pronto. A 51 está
+marcada como absorvida pela 63.
 
 | # | Frente | Tarefa | Depende de |
 |---|---|---|---|
-| 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | — |
-| 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade | — |
-| 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado | — (migration; mexe na trava da 2ª leva da 03) |
-| 58 | B · Serasa | API · O Serasa sai do fluxo | — (desfaz a análise automática da #158) |
-| 59 | C · Gerente | API + Hub · Dono vira Gerente | — (entra com a fila de PRs vazia; migration) |
-| 60 | D · lead como porta de entrada | API · Lead para todo cliente, com origem, na fila do Gerente | 58, 59 |
-| 61 | D · lead como porta de entrada | Landing · Página de captura com UTM que leva ao WhatsApp | 60 |
-| 62 | D · lead como porta de entrada | Hub · Triagem do lead e delegação ao correspondente | 60 |
-| 63 | E · atribuição | API + Hub · Atribuir lead ao corretor com aceite em 5 min | 60 (absorve a 51) |
-| 64 | E · atribuição | Hub · Convite de corretor com CRECI, WhatsApp e CPF | — |
-| 65 | F · jornada | API + Hub · Análise de crédito como etapa do processo | 59 |
-| 66 | F · jornada | Hub · Simulação pelo corretor | — |
-| 67 | F · jornada | API + Hub · Etapas personalizadas na linha do tempo | — |
-| 68 | G · financeiro | API · Módulo financeiro e papel `FINANCEIRO` | 59 |
-| 69 | G · financeiro | API + Hub · Etapas depois da conformidade | 68 |
-| 70 | G · financeiro | API + Hub · VGV e comissão | 68 |
-| 71 | H · acompanhamento | API + Hub · Follow-up mensal | 60, 65 |
-| 72 | H · acompanhamento | Hub · Filtros e etiquetas da fila do Gerente | 62, 63, 65 |
-| 73 | H · acompanhamento | API + Hub · Metas e desempenho dos corretores | 70 |
-| 74 | H · acompanhamento | API + Hub · Fotos do empreendimento no Storage | — |
+| 55 | A · ajustes rápidos | [Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só](https://app.clickup.com/t/86e3gk3vf) · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | — |
+| 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) | — |
+| 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) | — (migration; mexe na trava da 2ª leva da 03) |
+| 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) | — (desfaz a análise automática da #158) |
+| 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) | — (entra com a fila de PRs vazia; migration) |
+| 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) | 58, 59 |
+| 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) | 60 |
+| 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) | 60 |
+| 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) | 60 (absorve a 51) |
+| 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) | — |
+| 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) | 59 |
+| 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) | — |
+| 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) | — |
+| 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) | 59 |
+| 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) | 68 |
+| 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) | 68 |
+| 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) | 60, 65 |
+| 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) | 62, 63, 65 |
+| 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) | 70 |
+| 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) | — |
 
 ## Backlog — app do cliente
 
