@@ -1,11 +1,10 @@
-import type { Cliente } from '@cliente/entities'
 import type { ClienteRepository } from '@cliente/repositories'
 import { db } from '@shared/db/drizzle'
 import type { CopiaStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import type { CopiaDoPedido } from '@titular/entities'
+import type { CopiaDoPedido, PedidoDoTitular } from '@titular/entities'
 import { type CanalResposta, EnvioResposta, EstadoPedido } from '@titular/enums'
 import type { ApplicationErrors } from '@titular/errors'
 import { codigoDoErro, type Resposta, type RespostaAoTitular } from '@titular/objects'
@@ -19,15 +18,32 @@ export const RespostaEnviadaSchema = z.object({
 })
 
 /**
+ * O e-mail do titular do pedido, ou `null`. O cliente pode ter; o lead da página de captura (task 75)
+ * nunca tem — deixou só nome e WhatsApp —, e a resposta a ele sai pelo canal que quem atende informa.
+ */
+export async function emailDoTitular(
+	clientes: ClienteRepository,
+	pedido: PedidoDoTitular,
+	tx: Transaction,
+): Promise<string | null> {
+	if (!pedido.clienteId) return null
+	const cliente = await clientes.findById(pedido.clienteId.value, tx)
+	if (!cliente)
+		throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
+	return cliente.email
+}
+
+/**
  * Por onde a resposta sai: e-mail quando o titular tem (`canal` nulo), senão o canal que o
  * administrador informou. Sem e-mail e sem canal, a resposta não teria como ter chegado a ele.
  */
 export function entregaPara(
-	cliente: Cliente,
+	email: string | null,
 	canal: CanalResposta | undefined,
+	pedidoId: string,
 ): { canal: CanalResposta | null } {
-	if (cliente.email) return { canal: null }
-	if (!canal) throw new BaseError<ApplicationErrors>('RESPOSTA_SEM_CANAL', { clienteId: cliente.id.value })
+	if (email) return { canal: null }
+	if (!canal) throw new BaseError<ApplicationErrors>('RESPOSTA_SEM_CANAL', { id: pedidoId })
 	return { canal }
 }
 
@@ -44,13 +60,12 @@ export const envioDaResposta = (pedidoId: string) => `titular/${pedidoId}/respos
  */
 export async function emailAtual(
 	clientes: ClienteRepository,
-	clienteId: string,
+	pedido: PedidoDoTitular,
 	tx: Transaction,
 ): Promise<string> {
-	const cliente = await clientes.findById(clienteId, tx)
-	if (!cliente) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: clienteId })
-	if (!cliente.email) throw new BaseError<ApplicationErrors>('TITULAR_SEM_EMAIL', { id: clienteId })
-	return cliente.email
+	const email = await emailDoTitular(clientes, pedido, tx)
+	if (!email) throw new BaseError<ApplicationErrors>('TITULAR_SEM_EMAIL', { id: pedido.id.value })
+	return email
 }
 
 /**

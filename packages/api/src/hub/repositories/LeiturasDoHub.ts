@@ -978,7 +978,7 @@ export type AbaDePedidos = (typeof ABAS_DE_PEDIDOS)[number]
 export interface FiltroDePedidos {
 	aba?: AbaDePedidos
 	tipo?: TipoPedido
-	/** Nome (contém) ou CPF (os dígitos, exatos). */
+	/** Nome (contém), CPF (os dígitos, exatos) ou telefone (8 dígitos ou mais, contidos; task 75). */
 	busca?: string
 }
 
@@ -1009,10 +1009,18 @@ export interface FilaDePedidosLida {
 	pedidos: PedidoNaFilaLido[]
 }
 
+/**
+ * Um titular achado pela busca do "Registrar pedido" (A15.1): o cliente, ou o lead da página de captura sem
+ * cliente (task 75), que não tem CPF — o WhatsApp é o que o identifica.
+ */
 export interface TitularLido {
-	clienteId: string
+	clienteId: string | null
+	leadId: string | null
 	nome: string | null
-	cpf: string
+	/** Mascarado; nulo no lead da captura. */
+	cpf: string | null
+	/** Só no lead da captura: o WhatsApp que ele deixou, que é como quem atende o reconhece. */
+	telefone: string | null
 	ehLead: boolean
 }
 
@@ -1056,9 +1064,12 @@ export interface DetalheDoPedidoLido {
 		encerradoEm: Date | null
 	}
 	titular: {
-		clienteId: string
+		/** Um dos dois: o cliente, ou o lead da página de captura sem cliente (task 75). */
+		clienteId: string | null
+		leadId: string | null
 		nome: string | null
-		cpf: string
+		/** Mascarado; nulo no lead da captura. */
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
@@ -1180,6 +1191,16 @@ export interface LeadsDoGerenteLidos {
 		envio: EnvioNaFilaDoGerente | null
 		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
 		podeEnviar: boolean
+		/**
+		 * O lead da captura sem envio aguardando: o "Vincular ao cliente" da A02 (task 75), a mesma régua do
+		 * `VincularLeadAoCliente`. Falso no lead que já tem cliente.
+		 */
+		podeVincular: boolean
+		/**
+		 * Só no lead da captura: o cliente com o mesmo WhatsApp, como sugestão (task 75). O Gerente confirma que é
+		 * a mesma pessoa; o número igual pode ser de outra da família.
+		 */
+		mesmoWhatsApp: { clienteId: string; nome: string } | null
 		/** O WhatsApp, só dígitos (task 62): o do cliente, ou o que a pessoa deixou na captura. */
 		telefone: string | null
 		/** A triagem (task 62): nula enquanto ninguém triou. */
@@ -1310,7 +1331,8 @@ export abstract class LeiturasDoHub {
 	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
-	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
+	/** `comLeads`: o site que já sabe mostrar o lead da captura (task 75) o pede; o de antes não. */
+	abstract titularesParaPedido(busca: string, comLeads?: boolean): Promise<TitularLido[]>
 	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
 	/** Sem `etapa`, os em aberto (task 69). */
 	abstract filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida>

@@ -36,8 +36,8 @@ export interface PedidoDoTitularProps {
 	pedido: { rotulo: string; valor: string; tom?: 'danger' | 'apagado' }[]
 	/** Onde o titular está no negócio — negociação, processo, contrato, corretor, correspondente. */
 	situacaoDoTitular: { rotulo: string; valor: string; tom?: 'apagado' }[]
-	/** O "Abrir cliente": a A04 do titular. */
-	hrefDoCliente: string
+	/** O "Abrir cliente": a A04 do titular. Nulo no lead da página de contato (task 75), que não tem cliente. */
+	hrefDoCliente: string | null
 	historico: ItemDoHistorico[]
 	aoComentar?: () => void
 	/** Abre o A15.1: nunca falta, o botão da navbar sempre age (spec 2026-09-25, decisão 3). */
@@ -86,7 +86,7 @@ export function PedidoDoTitular(props: PedidoDoTitularProps) {
 						<Painel
 							titulo="Situação do titular"
 							subtitulo="Onde o titular está no negócio"
-							acao={{ rotulo: 'Abrir cliente', href: props.hrefDoCliente }}
+							acao={props.hrefDoCliente ? { rotulo: 'Abrir cliente', href: props.hrefDoCliente } : undefined}
 						>
 							<ListaDados dados={props.situacaoDoTitular} respiro={8} />
 						</Painel>

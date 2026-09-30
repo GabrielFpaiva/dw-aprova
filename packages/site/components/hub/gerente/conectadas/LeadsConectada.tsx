@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { comecarAtividade } from '@/lib/hub/atividade'
-import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
+import { mascararCpf, mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import {
 	avisoDoEnvio,
@@ -42,11 +42,21 @@ import {
 } from '@/lib/hub/triagem'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
+import {
+	avisoDoVinculo,
+	caminhoDoVinculo,
+	corpoDoVinculo,
+	erroDoCpfDoVinculo,
+	mensagemDoVinculo,
+	podeVincularAgora,
+	vinculoComLinhaVelha,
+} from '@/lib/hub/vinculoDoLead'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeEscolha } from '../../DialogoDeEscolha'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
+import type { EscolhaDoVinculo } from '../DialogoDeVinculo'
 import { LeadsParaRecuperar } from '../Leads'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 
@@ -84,6 +94,10 @@ interface LeadsLidos {
 		triagem?: string | null
 		triagemDescricao?: string | null
 		triagemDelegadaA?: { id: string; nome: string } | null
+		/** Task 75; a API de antes não manda: sem ele, a linha fica sem "Vincular" (a rota não existe). */
+		podeVincular?: boolean
+		/** Task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão. */
+		mesmoWhatsApp?: { clienteId: string; nome: string } | null
 	}[]
 	/** Os corretores ativos para o "Enviar lead" (task 63); a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
@@ -96,6 +110,15 @@ interface EnvioAberto {
 	leadId: string
 	busca: string
 	escolhido: string | null
+	erro?: string
+}
+
+/** O "Vincular ao cliente" aberto (task 75): o lead, a escolha e o CPF digitado. */
+interface VinculoAberto {
+	leadId: string
+	escolha: EscolhaDoVinculo
+	cpf: string
+	erroDoCpf?: string
 	erro?: string
 }
 
@@ -169,6 +192,26 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		setEnvio(null)
 		setErroNaTela('Este lead mudou: saiu da fila ou já foi enviado a um corretor.')
 	}, [fechaSozinho])
+
+	// Task 75: vincular o lead da captura ao cliente do CPF.
+	const [vinculo, setVinculo] = useState<VinculoAberto | null>(null)
+	const [vinculando, setVinculando] = useState(false)
+	const vinculoEmAndamento = useRef(false)
+	/**
+	 * Como o envio: o diálogo só vale com a linha ainda vinculável. Relida a lista, o lead que saiu dela, ganhou
+	 * cliente ou envio fecha o diálogo com o aviso, em vez de oferecer um "Vincular" que dá 409.
+	 */
+	const doVinculo =
+		vinculo && leitura.estado === 'pronta'
+			? leitura.dados.leads.find(l => l.id === vinculo.leadId)
+			: undefined
+	const vinculoVale = !!doVinculo && podeVincularAgora(doVinculo, agora)
+	const vinculoFechaSozinho = !!vinculo && leitura.estado === 'pronta' && !vinculoVale && !vinculando
+	useEffect(() => {
+		if (!vinculoFechaSozinho) return
+		setVinculo(null)
+		setErroNaTela('Este lead mudou: saiu da fila, ganhou cliente ou foi enviado a um corretor.')
+	}, [vinculoFechaSozinho])
 
 	// Task 62: triar, delegar e retomar.
 	const triar = useDialogoDeTriagem(leitura.recarregar)
@@ -262,6 +305,60 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	}
 	const fecharEnvio = () => setEnvio(null)
 
+	const abrirVinculo = (leadId: string) => {
+		triar.limparErroNaTela()
+		retomar.limparErro()
+		setErroNaTela(undefined)
+		const lead = porId(leadId)
+		setVinculo({ leadId, escolha: lead?.mesmoWhatsApp ? 'sugestao' : 'cpf', cpf: '' })
+	}
+
+	/**
+	 * Vinculou: relê a A02 e só então fecha, com o aviso. Recusa de linha velha relê, fecha e deixa o erro sobre
+	 * a lista; o resto (o cliente de outro corretor, o CPF recusado) relê e fica no diálogo.
+	 */
+	const confirmarVinculo = async () => {
+		if (!vinculo || !doVinculo || vinculoEmAndamento.current) return
+		const pelaSugestao = vinculo.escolha === 'sugestao' && doVinculo.mesmoWhatsApp
+		if (!pelaSugestao) {
+			const erroDoCpf = erroDoCpfDoVinculo(vinculo.cpf)
+			if (erroDoCpf) {
+				setVinculo(atual => (atual ? { ...atual, erroDoCpf } : atual))
+				return
+			}
+		}
+		const corpo = corpoDoVinculo(
+			pelaSugestao && doVinculo.mesmoWhatsApp
+				? { clienteId: doVinculo.mesmoWhatsApp.clienteId }
+				: { cpf: vinculo.cpf },
+		)
+		vinculoEmAndamento.current = true
+		setVinculando(true)
+		const terminar = comecarAtividade()
+		try {
+			const resultado = await chamarApi<{ clienteNovo: boolean; fundido: boolean }>(
+				caminhoDoVinculo(vinculo.leadId),
+				{ metodo: 'POST', corpo },
+			)
+			await leitura.recarregar()
+			setVinculo(null)
+			setAviso({ texto: avisoDoVinculo(resultado), chave: Date.now() })
+		} catch (falha) {
+			const texto = mensagemDoVinculo(falha)
+			await leitura.recarregar()
+			if (vinculoComLinhaVelha(falha)) {
+				setVinculo(null)
+				setErroNaTela(texto)
+			} else {
+				setVinculo(atual => (atual ? { ...atual, erro: texto } : atual))
+			}
+		} finally {
+			terminar()
+			vinculoEmAndamento.current = false
+			setVinculando(false)
+		}
+	}
+
 	/**
 	 * Enviou: relê a A02 e só então fecha, com o aviso (fechado antes, a linha velha ficava com "Enviar" por
 	 * uma ida à API). Recusa de linha velha relê, fecha e deixa o erro sobre a lista; o resto (corretor
@@ -337,6 +434,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 						podeEnviarAgora({ podeEnviar: l.podeEnviar, envio: l.envio ?? null }, agora)
 							? rotuloDoEnvio(l.corretorId ?? null)
 							: null,
+					acaoDeVinculo: podeVincularAgora(l, agora),
 					whatsapp: l.telefone ?? null,
 					triagem: l.triagem
 						? {
@@ -352,6 +450,35 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					if (!trocando) abrirEnvio(id)
 				}}
 				enviando={enviando && envio ? envio.leadId : null}
+				aoVincular={id => {
+					if (!trocando) abrirVinculo(id)
+				}}
+				vinculando={vinculando && vinculo ? vinculo.leadId : null}
+				vinculo={
+					vinculo && doVinculo && vinculoVale
+						? {
+								subtitulo: doVinculo.telefone
+									? `${doVinculo.cliente} · WhatsApp ${mascararTelefone(doVinculo.telefone)}`
+									: doVinculo.cliente,
+								sugestao: doVinculo.mesmoWhatsApp ? { nome: doVinculo.mesmoWhatsApp.nome } : null,
+								escolha: vinculo.escolha,
+								cpf: vinculo.cpf,
+								erroDoCpf: vinculo.erroDoCpf,
+								vinculando,
+								erro: vinculo.erro,
+								aoEscolher: escolha =>
+									setVinculo(atual => (atual ? { ...atual, escolha, erro: undefined } : atual)),
+								aoDigitarCpf: cpf =>
+									setVinculo(atual =>
+										atual
+											? { ...atual, cpf: mascararCpf(cpf), erroDoCpf: undefined, erro: undefined }
+											: atual,
+									),
+								aoCancelar: () => setVinculo(null),
+								aoConfirmar: confirmarVinculo,
+							}
+						: undefined
+				}
 				envio={
 					envio && doEnvio && envioVale
 						? {

@@ -38,7 +38,12 @@ const DA_COPIA = {
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/titular/pedidos', RegistrarPedido, {
 		status: 201,
-		erros: { CLIENTE_NAO_ENCONTRADO: 404, RECEBIDO_EM_NO_FUTURO: 422, TEXTO_OBRIGATORIO: 422 },
+		erros: {
+			CLIENTE_NAO_ENCONTRADO: 404,
+			LEAD_NAO_ENCONTRADO: 404,
+			RECEBIDO_EM_NO_FUTURO: 422,
+			TEXTO_OBRIGATORIO: 422,
+		},
 	})
 	rota.post('/titular/pedidos/:id/identidade', ConfirmarIdentidade, { erros: DO_PEDIDO })
 	rota.post('/titular/pedidos/:id/analise', IniciarAnalise, { erros: DO_PEDIDO })
@@ -49,8 +54,12 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			...DO_PEDIDO,
 			CLIENTE_NAO_ENCONTRADO: 404,
+			LEAD_NAO_ENCONTRADO: 404,
 			CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO: 409,
 			CORRECAO_SEM_CAMPOS: 422,
+			/** O lead da captura (task 75): só nome e WhatsApp, e o WhatsApp de outro lead é outra pessoa a vincular. */
+			CAMPO_FORA_DO_LEAD: 422,
+			TELEFONE_DE_OUTRO_LEAD: 409,
 		},
 	})
 	rota.post('/titular/pedidos/:id/resposta', ResponderPedido, {

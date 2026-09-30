@@ -80,6 +80,8 @@ function cheio(): DadosDoTitular {
 				link: null,
 				triagem: 'NOME_LIMPAVEL',
 				triagemDescricao: 'pendência pequena',
+				nome: null,
+				telefone: null,
 			},
 		],
 		interesses: [
@@ -213,6 +215,33 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		// Todas menos o cadastro, que sempre existe.
 		expect(texto.filter(t => t === NADA_REGISTRADO)).toHaveLength(SECOES.length - 1)
 		expect(texto).toContain('CPF: 52998224725')
+	})
+
+	it('o lead da página de contato (task 75): sem CPF, com o nome e o WhatsApp que deixou', async () => {
+		const dados = vazio()
+		dados.cadastro = { ...dados.cadastro, cpf: null, email: null, telefone: '83998765432', origem: 'CAPTURA' }
+		dados.lead = [
+			{
+				estado: 'NOVO',
+				motivoLiberacao: null,
+				liberadoEm: null,
+				desde: DIA,
+				origem: 'INSTAGRAM',
+				observacao: null,
+				campanha: 'lancamento',
+				anuncio: null,
+				link: null,
+				triagem: null,
+				triagemDescricao: null,
+				nome: 'Ana Souza',
+				telefone: '83998765432',
+			},
+		]
+		const texto = await textoDoPdf(await montador.pdf(dados, DIA))
+		expect(texto.some(t => t.startsWith('CPF'))).toBe(false)
+		expect(texto).toContain('Como chegou: Pela página de contato do site (nome e WhatsApp, sem CPF)')
+		expect(texto).toContain('WhatsApp deixado na página de contato: 83998765432')
+		expect(texto).toContain('Campanha: lancamento')
 	})
 
 	it('o documento que não entrou no zip aparece no PDF, com o motivo e sem o conteúdo', async () => {

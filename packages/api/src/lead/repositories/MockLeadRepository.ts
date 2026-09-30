@@ -2,7 +2,9 @@ import { alcanca, type EscopoDeClientes } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { Lead } from '@lead/entities'
+import type { ApplicationErrors } from '@lead/errors'
 import type { Pagina } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -14,6 +16,8 @@ import { LeadRepository } from './LeadRepository'
 @injectable()
 export class MockLeadRepository extends LeadRepository {
 	private readonly registros = new Map<string, Lead>()
+	/** Quando cada lead entrou no mock: a fusão (task 75) guarda a origem do mais antigo. */
+	private readonly nascidos = new Map<string, Date>()
 
 	constructor(private readonly clienteRepository: ClienteRepository) {
 		super()
@@ -70,6 +74,30 @@ export class MockLeadRepository extends LeadRepository {
 	}
 
 	async save(lead: Lead): Promise<void> {
+		if (!this.nascidos.has(lead.id.value)) this.nascidos.set(lead.id.value, new Date())
+		this.registros.set(lead.id.value, lead)
+	}
+
+	async vincular(lead: Lead): Promise<void> {
+		this.registros.set(lead.id.value, lead)
+	}
+
+	async fundir(mantido: Lead, descartadoId: string): Promise<void> {
+		this.registros.set(mantido.id.value, mantido)
+		this.registros.delete(descartadoId)
+	}
+
+	async criadoEm(id: string): Promise<Date | null> {
+		return this.nascidos.get(id) ?? null
+	}
+
+	/** O um-por-telefone da captura, como o índice parcial do Drizzle. */
+	async gravarContato(lead: Lead): Promise<void> {
+		for (const outro of this.registros.values()) {
+			if (outro.id.value !== lead.id.value && !outro.clienteId && outro.telefone === lead.telefone) {
+				throw new BaseError<ApplicationErrors>('TELEFONE_DE_OUTRO_LEAD', { id: lead.id.value })
+			}
+		}
 		this.registros.set(lead.id.value, lead)
 	}
 

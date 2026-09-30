@@ -408,7 +408,8 @@ export async function criarFinanceiro(dados: {
 }
 
 export async function criarPedidoTitular(
-	dados: Partial<typeof pedidoTitular.$inferInsert> & { clienteId: string; registradoPor: string },
+	/** O titular: o cliente, ou o lead da captura (`leadId` com `clienteId: null`, task 75). */
+	dados: Partial<typeof pedidoTitular.$inferInsert> & { clienteId: string | null; registradoPor: string },
 ) {
 	const recebidoEm = dados.recebidoEm ?? new Date()
 	const [linha] = await db

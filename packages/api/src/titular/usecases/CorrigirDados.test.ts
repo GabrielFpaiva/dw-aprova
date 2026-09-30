@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockLeadRepository } from '@lead/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -78,7 +79,10 @@ describe('titular · CorrigirDados', () => {
 	}
 
 	const corrigir = (id: string, dados: Record<string, string>) =>
-		new CorrigirDados(pedidos, clientes, negociacoes).execute({ id, ...dados }, admin)
+		new CorrigirDados(pedidos, clientes, negociacoes, new MockLeadRepository(clientes)).execute(
+			{ id, ...dados },
+			admin,
+		)
 
 	it('corrige o cadastro e registra só os nomes dos campos', async () => {
 		const id = await pedidoEmAnalise()

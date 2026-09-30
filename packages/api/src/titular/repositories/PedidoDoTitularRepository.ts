@@ -27,6 +27,19 @@ export abstract class PedidoDoTitularRepository {
 	 */
 	abstract save(pedido: PedidoDoTitular, tx?: Transaction): Promise<void>
 
+	/**
+	 * Trava (`FOR UPDATE`) os pedidos do lead da captura, antes de quem vincula o lead ao cliente (task 75)
+	 * travar o lead: a correção do contato do lead trava o pedido e depois o lead, e o vínculo tem de pegar os
+	 * dois na mesma ordem. O mock não tem trava.
+	 */
+	async travarDoLead(_leadId: string, _tx: Transaction): Promise<void> {}
+
+	/**
+	 * Os pedidos do lead da captura passam ao cliente a que ele foi vinculado (task 75), na transação do
+	 * vínculo. Devolve os ids que passaram. O titular muda só por aqui: o `save` não regrava o titular.
+	 */
+	abstract passarDoLeadAoCliente(leadId: string, clienteId: string, tx?: Transaction): Promise<string[]>
+
 	/** O histórico do pedido, na ordem em que aconteceu. */
 	abstract eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]>
 }

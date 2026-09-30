@@ -393,6 +393,13 @@
       "when": 1790746800000,
       "tag": "0055_envio_de_lead",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1790747300000,
+      "tag": "0060_pedido_do_lead_da_captura",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { CopiaDoPedido } from '@titular/entities'
 import { EnvioResposta, EstadoPedido } from '@titular/enums'
-import type { ApplicationErrors, DomainErrors } from '@titular/errors'
+import type { DomainErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { MontadorDaCopia, RespostaAoTitular, TEXTO_DO_REENVIO_DO_LINK } from '@titular/objects'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
@@ -80,19 +80,11 @@ export class ReenviarLinkDaCopia extends Handler<
 					estado: pedido.estado,
 				})
 			}
-			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
-			if (!cliente) {
-				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
-			}
-			if (!cliente.email) throw new BaseError<ApplicationErrors>('TITULAR_SEM_EMAIL', { id: input.id })
+			await emailAtual(this.clientes, pedido, tx)
 			// Vencida, ou vence antes das 72 h do link: gera de novo, para o link sair inteiro.
 			const renovar = !pedido.copiaViva(agora) || pedido.copiaPrecisaRenovar(agora)
 			if (renovar) pedido.exigirQuePodeGerarCopia(agora)
-			return {
-				id: pedido.id.value,
-				clienteId: pedido.clienteId.value,
-				renovar,
-			}
+			return { id: pedido.id.value, titular: pedido.titular, renovar }
 		})
 
 		const gerada = alvo.renovar ? await montarESubirCopia(this.oficina, alvo, agora) : null
@@ -104,7 +96,7 @@ export class ReenviarLinkDaCopia extends Handler<
 			;({ viva, para, substituida } = await this.withTransaction(ctx, async tx => {
 				const pedido = await carregarPedido(this.pedidos, input.id, tx)
 				// Relido aqui, depois da geração: o e-mail pode ter sido corrigido enquanto ela rodava.
-				const para = await emailAtual(this.clientes, pedido.clienteId.value, tx)
+				const para = await emailAtual(this.clientes, pedido, tx)
 				const substituida = gerada ? pedido.registrarCopia(gerada, usuario.id, agora) : null
 				if (gerada) await this.pedidos.save(pedido, tx)
 				return { viva: pedido.exigirCopiaViva(agora), para, substituida }
@@ -128,7 +120,7 @@ export class ReenviarLinkDaCopia extends Handler<
 			await this.auditar(tx, ctx, {
 				entidade: 'pedido_titular',
 				entidadeId: pedido.id.value,
-				clienteId: pedido.clienteId.value,
+				clienteId: pedido.clienteId?.value ?? null,
 				dados: { regerada: gerada !== null, envio },
 			})
 		})

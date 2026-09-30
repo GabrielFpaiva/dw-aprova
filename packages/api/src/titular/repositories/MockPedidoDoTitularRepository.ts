@@ -21,6 +21,16 @@ export class MockPedidoDoTitularRepository extends PedidoDoTitularRepository {
 		pedido.marcarEventosGravados()
 	}
 
+	async passarDoLeadAoCliente(leadId: string, clienteId: string): Promise<string[]> {
+		const passaram: string[] = []
+		for (const pedido of this.registros.values()) {
+			if (pedido.leadId?.value !== leadId) continue
+			pedido.passarAoCliente(clienteId)
+			passaram.push(pedido.id.value)
+		}
+		return passaram
+	}
+
 	async eventos(pedidoId: string): Promise<EventoGravado[]> {
 		return this.historico
 			.filter(evento => evento.pedidoId === pedidoId)

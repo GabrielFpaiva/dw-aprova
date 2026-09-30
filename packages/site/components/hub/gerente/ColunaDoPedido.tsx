@@ -49,6 +49,11 @@ export function CorrecaoDeDados(props: {
 	valores: DadosCorrigiveis
 	/** "Rodrigo Caldas, o correspondente, será avisado: …"; nulo quando não há processo ativo. */
 	aviso: string | null
+	/**
+	 * O titular é o lead da página de contato (task 75): só tem o nome e o WhatsApp que deixou, e são os dois
+	 * campos que se corrigem.
+	 */
+	soContato?: boolean
 	salvando?: boolean
 	erro?: string
 	aoMudar?: (campo: keyof DadosCorrigiveis, valor: string) => void
@@ -58,22 +63,38 @@ export function CorrecaoDeDados(props: {
 	const mudar = (campo: keyof DadosCorrigiveis) => (e: { target: { value: string } }) =>
 		props.aoMudar?.(campo, e.target.value)
 	return (
-		<Painel titulo="Dados do titular" subtitulo="Corrija só o que o titular pediu · o CPF não se corrige">
+		<Painel
+			titulo="Dados do titular"
+			subtitulo={
+				props.soContato
+					? 'Lead da página de contato: só o nome e o WhatsApp que ele deixou'
+					: 'Corrija só o que o titular pediu · o CPF não se corrige'
+			}
+		>
 			<form className="dwhub-formulario" noValidate onSubmit={e => e.preventDefault()}>
-				<div className="dwhub-formulario-linha">
-					<Campo rotulo="Nome completo" icone={User} value={v.nome} onChange={mudar('nome')} />
-					<Campo rotulo="E-mail" icone={Mail} value={v.email} onChange={mudar('email')} />
-				</div>
-				<div className="dwhub-formulario-linha">
-					<Campo rotulo="Telefone" icone={Phone} value={v.telefone} onChange={mudar('telefone')} />
-					<Campo
-						rotulo="Endereço"
-						icone={MapPin}
-						ajuda="Novo no cadastro: só a correção preenche."
-						value={v.endereco}
-						onChange={mudar('endereco')}
-					/>
-				</div>
+				{props.soContato ? (
+					<div className="dwhub-formulario-linha">
+						<Campo rotulo="Nome completo" icone={User} value={v.nome} onChange={mudar('nome')} />
+						<Campo rotulo="WhatsApp" icone={Phone} value={v.telefone} onChange={mudar('telefone')} />
+					</div>
+				) : (
+					<>
+						<div className="dwhub-formulario-linha">
+							<Campo rotulo="Nome completo" icone={User} value={v.nome} onChange={mudar('nome')} />
+							<Campo rotulo="E-mail" icone={Mail} value={v.email} onChange={mudar('email')} />
+						</div>
+						<div className="dwhub-formulario-linha">
+							<Campo rotulo="Telefone" icone={Phone} value={v.telefone} onChange={mudar('telefone')} />
+							<Campo
+								rotulo="Endereço"
+								icone={MapPin}
+								ajuda="Novo no cadastro: só a correção preenche."
+								value={v.endereco}
+								onChange={mudar('endereco')}
+							/>
+						</div>
+					</>
+				)}
 				{props.aviso ? (
 					<Nota icone={BellRing}>{props.aviso}</Nota>
 				) : (

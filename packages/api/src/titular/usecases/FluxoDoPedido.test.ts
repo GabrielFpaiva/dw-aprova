@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockLeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -44,7 +45,7 @@ describe('titular · fluxo do pedido', () => {
 	})
 
 	const registrar = (ctx: object = admin, recebidoEm?: Date) =>
-		new RegistrarPedido(pedidos, clientes).execute(
+		new RegistrarPedido(pedidos, clientes, new MockLeadRepository(clientes)).execute(
 			{ clienteId, tipo: TipoPedido.CORRECAO, canal: CanalPedido.WHATSAPP, descricao: DESCRICAO, recebidoEm },
 			ctx,
 		)
@@ -67,7 +68,7 @@ describe('titular · fluxo do pedido', () => {
 
 	it('recusa titular que não existe', async () => {
 		const { error } = await tryCatchAsync(() =>
-			new RegistrarPedido(pedidos, clientes).execute(
+			new RegistrarPedido(pedidos, clientes, new MockLeadRepository(clientes)).execute(
 				{
 					clienteId: '0b7e3f52-6a1d-4c89-9e24-7f3a8d5c1b60',
 					tipo: TipoPedido.COPIA,

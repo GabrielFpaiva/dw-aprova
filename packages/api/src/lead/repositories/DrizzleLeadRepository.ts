@@ -1,11 +1,13 @@
 import type { EscopoDeClientes } from '@cliente/objects'
 import { Lead } from '@lead/entities'
 import type { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
+import type { ApplicationErrors } from '@lead/errors'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, isNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -216,6 +218,68 @@ export class DrizzleLeadRepository extends LeadRepository {
 		await conn.update(leadTable).set(triagemDe(entity)).where(eq(leadTable.id, entity.id.value))
 	}
 
+	async vincular(entity: Lead, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(leadTable)
+			.set({ clienteId: entity.clienteId?.value ?? null, responsavelId: null })
+			.where(eq(leadTable.id, entity.id.value))
+	}
+
+	async fundir(
+		mantido: Lead,
+		descartadoId: string,
+		{ esperaDoDescartado }: { esperaDoDescartado: boolean },
+		tx?: Transaction,
+	): Promise<void> {
+		const conn = tx ?? db
+		const { id: _, clienteId: __, ...origemEContato } = nascimento(mantido)
+		await conn
+			.update(leadTable)
+			.set({
+				...origemEContato,
+				estado: mantido.estado,
+				motivoLiberacao: mantido.motivoLiberacao,
+				liberadoPor: mantido.liberadoPor?.value ?? null,
+				liberadoEm: mantido.liberadoEm,
+				responsavelId: null,
+				...triagemDe(mantido),
+				...(esperaDoDescartado
+					? { updatedAt: sql`(select d.updated_at from lead d where d.id = ${descartadoId})` }
+					: {}),
+			})
+			.where(eq(leadTable.id, mantido.id.value))
+		await conn.delete(leadTable).where(eq(leadTable.id, descartadoId))
+	}
+
+	async criadoEm(id: string, tx?: Transaction): Promise<Date | null> {
+		const [row] = await (tx ?? db)
+			.select({ createdAt: leadTable.createdAt })
+			.from(leadTable)
+			.where(eq(leadTable.id, id))
+		return row?.createdAt ?? null
+	}
+
+	/**
+	 * O índice parcial arbitra o WhatsApp repetido; o erro dele vira `TELEFONE_DE_OUTRO_LEAD` dentro de um
+	 * savepoint, para a transação de quem chama não ficar abortada (a correção é recusada inteira).
+	 */
+	async gravarContato(entity: Lead, tx?: Transaction): Promise<void> {
+		const gravar = (conn: Transaction) =>
+			conn
+				.update(leadTable)
+				.set({ nome: entity.nome, telefone: entity.telefone })
+				.where(eq(leadTable.id, entity.id.value))
+		try {
+			if (tx) await tx.transaction(gravar)
+			else await db.transaction(gravar)
+		} catch (erro) {
+			if (violouUnicidade(erro)) {
+				throw new BaseError<ApplicationErrors>('TELEFONE_DE_OUTRO_LEAD', { id: entity.id.value })
+			}
+			throw erro
+		}
+	}
+
 	/**
 	 * `ON CONFLICT (cliente_id) DO NOTHING` em vez de deixar estourar a violação de
 	 * unicidade: quem perde a corrida não devolve linha, e a releitura — que espera a outra
@@ -267,4 +331,10 @@ export class DrizzleLeadRepository extends LeadRepository {
 		if (!existente) throw new Error('lead da captura não foi inserido nem encontrado')
 		return toEntity(existente)
 	}
+}
+
+/** O `23505` do Postgres, que o Drizzle embrulha no `cause`. */
+function violouUnicidade(erro: unknown): boolean {
+	const codigo = (e: unknown) => (e as { code?: string } | null)?.code
+	return codigo(erro) === '23505' || codigo((erro as { cause?: unknown } | null)?.cause) === '23505'
 }

@@ -14,6 +14,7 @@ import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
+import { DialogoDeVinculo, type DialogoDeVinculoProps } from './DialogoDeVinculo'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
@@ -58,6 +59,8 @@ export interface LeadNaFilaDoGerente {
 	envio?: string | null
 	/** "Enviar" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. */
 	acaoDeEnvio?: string | null
+	/** O lead da captura que pode ser vinculado ao cliente do CPF (task 75): o "Vincular" na coluna AÇÕES. */
+	acaoDeVinculo?: boolean
 	/** "2 d" */
 	espera: string
 	estado: EstadoNaFilaDoGerente
@@ -112,6 +115,12 @@ export interface LeadsParaRecuperarProps {
 	enviando?: string | null
 	/** Aberto, o "Enviar lead" por cima da fila. */
 	envio?: DialogoDeEnvioProps
+	/** Recebe o id do lead da captura: abre o "Vincular ao cliente" (task 75). */
+	aoVincular?: (id: string) => void
+	/** O lead com o "Vincular ao cliente" aberto: o link dele fica em andamento. */
+	vinculando?: string | null
+	/** Aberto, o "Vincular ao cliente" por cima da fila. */
+	vinculo?: DialogoDeVinculoProps
 	/** Triar, delegar e retomar (task 62); sem elas, a coluna só mostra a triagem. */
 	triagem?: AcoesDaTriagem
 }
@@ -125,7 +134,7 @@ export interface LeadsParaRecuperarProps {
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
-	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio)
+	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
 			<Cabecalho
@@ -234,17 +243,24 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							),
 							...(comAcoes
 								? [
-										lead.acaoDeEnvio ? (
-											<LinkDeAcao
-												key="acoes"
-												carregando={props.enviando === lead.id}
-												aoClicar={() => props.aoEnviar?.(lead.id)}
-											>
-												{lead.acaoDeEnvio}
-											</LinkDeAcao>
-										) : (
-											<span key="acoes" />
-										),
+										<span key="acoes" className="dwhub-tabela-acoes">
+											{lead.acaoDeEnvio ? (
+												<LinkDeAcao
+													carregando={props.enviando === lead.id}
+													aoClicar={() => props.aoEnviar?.(lead.id)}
+												>
+													{lead.acaoDeEnvio}
+												</LinkDeAcao>
+											) : null}
+											{lead.acaoDeVinculo ? (
+												<LinkDeAcao
+													carregando={props.vinculando === lead.id}
+													aoClicar={() => props.aoVincular?.(lead.id)}
+												>
+													Vincular
+												</LinkDeAcao>
+											) : null}
+										</span>,
 									]
 								: []),
 						],
@@ -252,6 +268,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				/>
 			</Painel>
 			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
+			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>
 		</TelaHub>
 	)
 }

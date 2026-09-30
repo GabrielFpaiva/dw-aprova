@@ -451,3 +451,176 @@ describe('Lead · triagem (task 62)', () => {
 		expect(lead.triagemDelegadaEm).toEqual(em)
 	})
 })
+
+describe('Lead · vínculo da captura ao cliente (task 75)', () => {
+	const OUTRO_CLIENTE = '5d8e2a17-3c4b-4e69-9f10-2b7c6a1d8e35'
+	const CORRESPONDENTE_ID = '1c7f3e92-4a6b-4d18-8c25-9e0b2f7a6d41'
+	const capturado = (dados: { responsavelId?: string } = {}) => {
+		const lead = Lead.capturar({
+			nome: 'Maria da Captura',
+			telefone: '83998765432',
+			origem: OrigemDoLead.INSTAGRAM,
+			campanha: 'lancamento',
+			anuncio: 'video-1',
+			link: 'https://dw.com.br/contato?utm_source=instagram',
+			corretorOrigemId: CORRETOR_ID,
+		})
+		if (dados.responsavelId) lead.receberResponsavel(dados.responsavelId)
+		return lead
+	}
+	const codigo = (fn: () => unknown) => {
+		try {
+			fn()
+		} catch (erro) {
+			return (erro as BaseError<string>).code
+		}
+		return null
+	}
+
+	describe('vincularAoCliente', () => {
+		it('o lead da captura ganha o cliente e perde o responsável próprio, que passa ao cliente', () => {
+			const lead = capturado({ responsavelId: CORRETOR_ID })
+
+			lead.vincularAoCliente(CLIENTE_ID)
+
+			expect(lead.clienteId?.value).toBe(CLIENTE_ID)
+			expect(lead.responsavelId).toBeNull()
+			expect(lead.nome).toBe('Maria da Captura')
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+		})
+
+		it('lead que já tem cliente não se vincula de novo', () => {
+			expect(codigo(() => novoLead().vincularAoCliente(OUTRO_CLIENTE))).toBe('LEAD_JA_VINCULADO')
+		})
+	})
+
+	describe('fundir', () => {
+		it('fica o lead do cliente, com a origem do mais antigo inteira e o contato da captura', () => {
+			const doCliente = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRESPONDENTE_ID })
+			const daCaptura = capturado()
+
+			const { lead } = Lead.fundir(doCliente, daCaptura, { capturaMaisAntiga: true })
+
+			expect(lead.id.value).toBe(doCliente.id.value)
+			expect(lead.clienteId?.value).toBe(CLIENTE_ID)
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(lead.campanha).toBe('lancamento')
+			expect(lead.anuncio).toBe('video-1')
+			expect(lead.link).toBe('https://dw.com.br/contato?utm_source=instagram')
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+			expect(lead.nome).toBe('Maria da Captura')
+			expect(lead.telefone).toBe('83998765432')
+			expect(lead.responsavelId).toBeNull()
+		})
+
+		it('com o lead do cliente mais antigo, a origem dele fica inteira, sem misturar campos', () => {
+			const doCliente = Lead.create({
+				clienteId: CLIENTE_ID,
+				corretorOrigemId: CORRESPONDENTE_ID,
+				observacao: 'veio pelo plantão',
+			})
+
+			const { lead } = Lead.fundir(doCliente, capturado(), { capturaMaisAntiga: false })
+
+			expect(lead.corretorOrigemId?.value).toBe(CORRESPONDENTE_ID)
+			expect(lead.origem).toBeNull()
+			expect(lead.campanha).toBeNull()
+			expect(lead.link).toBeNull()
+			expect(lead.observacao).toBe('veio pelo plantão')
+		})
+
+		it('o estado é o mais adiantado do atendimento; o encerrado ou recuperado do cliente fica', () => {
+			const daCaptura = capturado()
+			daCaptura.registrarContato(EstadoLead.CONTATO_PENDENTE)
+			daCaptura.registrarContato(EstadoLead.CONTATO_REALIZADO)
+
+			const adiantado = Lead.fundir(em(EstadoLead.NOVO), daCaptura, { capturaMaisAntiga: true })
+			expect(adiantado.lead.estado).toBe(EstadoLead.CONTATO_REALIZADO)
+			expect(adiantado.estadoDaCaptura).toBe(true)
+
+			const atras = Lead.fundir(em(EstadoLead.EM_AVALIACAO), daCaptura, { capturaMaisAntiga: true })
+			expect(atras.lead.estado).toBe(EstadoLead.EM_AVALIACAO)
+			expect(atras.estadoDaCaptura).toBe(false)
+
+			const recuperado = novoLead()
+			recuperado.liberar({ motivo: 'nome limpo', usuarioId: CORRETOR_ID })
+			const fundido = Lead.fundir(recuperado, daCaptura, { capturaMaisAntiga: true })
+			expect(fundido.lead.estado).toBe(EstadoLead.RECUPERADO)
+			expect(fundido.lead.motivoLiberacao).toBe('nome limpo')
+			expect(fundido.estadoDaCaptura).toBe(false)
+		})
+
+		it('a triagem mais recente vale, e a delegação viva do cliente fica na frente da da captura', () => {
+			const doCliente = novoLead()
+			doCliente.triar({ triagem: TriagemDoLead.NOME_LIMPO, usuarioId: CORRETOR_ID })
+			const daCaptura = capturado()
+			daCaptura.delegarTriagem(CORRESPONDENTE_ID)
+			const depois = new Date((doCliente.triadaEm as Date).getTime() + 1000)
+			const restaurada = Lead.restore({
+				...propsDe(daCaptura),
+				triagem: TriagemDoLead.NOME_SUJO,
+				triagemDescricao: 'protesto',
+				triadaPor: CORRETOR_ID,
+				triadaEm: depois,
+			})
+
+			const { lead } = Lead.fundir(doCliente, restaurada, { capturaMaisAntiga: true })
+
+			expect(lead.triagem).toBe(TriagemDoLead.NOME_SUJO)
+			expect(lead.triagemDescricao).toBe('protesto')
+			expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
+
+			const semTriagemNova = Lead.fundir(doCliente, capturado(), { capturaMaisAntiga: true })
+			expect(semTriagemNova.lead.triagem).toBe(TriagemDoLead.NOME_LIMPO)
+		})
+
+		it('só funde o lead da captura (sem cliente) no lead de um cliente', () => {
+			expect(codigo(() => Lead.fundir(novoLead(), novoLead(), { capturaMaisAntiga: true }))).toBe(
+				'LEAD_JA_VINCULADO',
+			)
+			expect(codigo(() => Lead.fundir(capturado(), capturado(), { capturaMaisAntiga: true }))).toBe(
+				'LEAD_JA_VINCULADO',
+			)
+		})
+	})
+
+	describe('corrigirContato (pedido do titular)', () => {
+		it('corrige o nome e o WhatsApp da captura e diz o que mudou de fato', () => {
+			const lead = capturado()
+			expect(lead.corrigirContato({ nome: 'Maria da Silva', telefone: '83998765432' })).toEqual(['nome'])
+			expect(lead.nome).toBe('Maria da Silva')
+			expect(lead.corrigirContato({ telefone: '83912345678' })).toEqual(['telefone'])
+			expect(lead.telefone).toBe('83912345678')
+		})
+
+		it('o lead com cliente se corrige no cadastro do cliente, não aqui', () => {
+			expect(codigo(() => novoLead().corrigirContato({ nome: 'Outro' }))).toBe('LEAD_JA_VINCULADO')
+		})
+	})
+})
+
+function propsDe(lead: Lead) {
+	return {
+		id: lead.id.value,
+		clienteId: lead.clienteId?.value ?? null,
+		estado: lead.estado,
+		motivoLiberacao: lead.motivoLiberacao,
+		liberadoPor: lead.liberadoPor?.value ?? null,
+		liberadoEm: lead.liberadoEm,
+		origem: lead.origem,
+		campanha: lead.campanha,
+		anuncio: lead.anuncio,
+		link: lead.link,
+		corretorOrigemId: lead.corretorOrigemId?.value ?? null,
+		observacao: lead.observacao,
+		nome: lead.nome,
+		telefone: lead.telefone,
+		responsavelId: lead.responsavelId?.value ?? null,
+		triagem: lead.triagem,
+		triagemDescricao: lead.triagemDescricao,
+		triadaPor: lead.triadaPor?.value ?? null,
+		triadaEm: lead.triadaEm,
+		triagemDelegadaA: lead.triagemDelegadaA?.value ?? null,
+		triagemDelegadaEm: lead.triagemDelegadaEm,
+	}
+}

@@ -175,6 +175,35 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(correspondentes).toEqual([{ id: CORRESPONDENTE_ID, nome: 'Correspondente de Teste' }])
 	})
 
+	/**
+	 * Task 75: o lead da captura pode ser vinculado ao cliente do CPF pelo Gerente (`podeVincular`, sem envio
+	 * aguardando: o `VincularLeadAoCliente` recusaria), e a linha sugere o cliente com o mesmo WhatsApp.
+	 */
+	it('o lead da captura oferece o vínculo e sugere o cliente com o mesmo WhatsApp', async () => {
+		const mesmo = await criarCliente({ nome: 'Carla Cliente', telefone: '83998765432' })
+		await criarLeadDaCaptura({
+			nome: 'Carla da Captura',
+			telefone: '83998765432',
+			createdAt: diasAtras(1, AGORA),
+			updatedAt: diasAtras(1, AGORA),
+		})
+		await criarLeadDaCaptura({
+			nome: 'Sem par',
+			telefone: '83911112222',
+			createdAt: diasAtras(0.5, AGORA),
+			updatedAt: diasAtras(0.5, AGORA),
+		})
+		await lead('Com cliente', 'NOVO', 2)
+
+		const { leads } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.podeVincular, l.mesmoWhatsApp])).toEqual([
+			['Com cliente', false, null],
+			['Carla da Captura', true, { clienteId: mesmo.id, nome: 'Carla Cliente' }],
+			['Sem par', true, null],
+		])
+	})
+
 	it('a busca pelo nome acha o lead da captura; o filtro por corretor o deixa de fora', async () => {
 		await lead('Ana do Hub', 'NOVO', 2)
 		await criarLeadDaCaptura({ nome: 'Ana da Captura' })

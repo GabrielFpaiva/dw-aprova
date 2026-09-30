@@ -19,7 +19,13 @@ import { LeiturasDaCopia, PedidoDoTitularRepository } from '@titular/repositorie
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
-import { entregaPara, entregarResposta, envioDaResposta, RespostaEnviadaSchema } from './entregarResposta'
+import {
+	emailDoTitular,
+	entregaPara,
+	entregarResposta,
+	envioDaResposta,
+	RespostaEnviadaSchema,
+} from './entregarResposta'
 import { descartarCopia, montarESubirCopia, type OficinaDaCopia } from './montarCopia'
 
 /**
@@ -81,9 +87,7 @@ export class ResponderPedido extends Handler<
 		// A cópia perto de expirar é gerada de novo antes, fora de transação, como no "Gerar cópia".
 		const renovar = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
-			return copiaPertoDeExpirar(pedido, agora)
-				? { id: pedido.id.value, clienteId: pedido.clienteId.value }
-				: null
+			return copiaPertoDeExpirar(pedido, agora) ? { id: pedido.id.value, titular: pedido.titular } : null
 		})
 		const nova = renovar ? await montarESubirCopia(this.oficina, renovar, agora) : null
 
@@ -95,22 +99,19 @@ export class ResponderPedido extends Handler<
 		try {
 			resultado = await this.withTransaction(ctx, async tx => {
 				const pedido = await carregarPedido(this.pedidos, input.id, tx)
-				const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
-				if (!cliente) {
-					throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
-				}
+				const email = await emailDoTitular(this.clientes, pedido, tx)
 
 				const substituida =
 					nova && copiaPertoDeExpirar(pedido, agora) ? pedido.registrarCopia(nova, usuario.id, agora) : null
-				pedido.responder(input.texto, entregaPara(cliente, input.canal), usuario.id, agora)
+				pedido.responder(input.texto, entregaPara(email, input.canal, pedido.id.value), usuario.id, agora)
 				await this.pedidos.save(pedido, tx)
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
-					clienteId: cliente.id.value,
+					clienteId: pedido.clienteId?.value ?? null,
 					dados: { tipo: pedido.tipo, email: pedido.respostaEmail as string },
 				})
-				return { pedido, para: cliente.email, substituida }
+				return { pedido, para: email, substituida }
 			})
 		} catch (erro) {
 			if (nova) await descartarCopia(this.copias, [nova.chavePdf, nova.chaveZip])

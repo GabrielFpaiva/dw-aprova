@@ -409,7 +409,8 @@ describe('titular · a cópia chega ao titular', () => {
 			}
 		})()
 
-	const clienteDo = async (id: string) => ((await pedidos.findById(id)) as PedidoDoTitular).clienteId.value
+	const clienteDo = async (id: string) =>
+		((await pedidos.findById(id)) as PedidoDoTitular).clienteId?.value as string
 
 	it('reenviar a resposta falha de um pedido de cópia vencida gera a cópia de novo e manda os links', async () => {
 		const id = await pedidoDeCopia(true)

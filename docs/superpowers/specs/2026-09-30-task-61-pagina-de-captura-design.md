@@ -50,9 +50,11 @@ mudaram.
 - **Desligada por padrão: `CAPTURA_LIGADA=true` liga** (variável do servidor, lida no build; sem ela a
   rota é 404). Assim a PR pode entrar na `main` sem pôr a página no ar. Os pré-requisitos para ligar em
   produção:
-  1. **LGPD:** o lead da captura ao alcance dos pedidos do titular (busca da A15.1, cópia, exclusão), pelo
-     vínculo lead↔cliente da 62/63 ou por uma busca pelo telefone (spec da 60, "Fica de fora"). É a trava
-     da linha da 61 no `BACKLOG.md`.
+  1. **LGPD: cumprido pela task 75** (`2026-09-30-task-75-vincular-lead-ao-cliente-design.md`). O lead da
+     captura está ao alcance dos pedidos do titular: a busca da A15.1 o acha pelo nome e pelo WhatsApp, o
+     `PedidoDoTitular` aponta para ele, a cópia o inclui, a correção e a resposta funcionam, e a eliminação
+     segue o caminho do cliente; o vínculo ao cliente do CPF leva os pedidos junto. Os itens abaixo
+     continuam pendentes, e a flag segue desligada até eles.
   2. **O número do WhatsApp:** o único do código é o de demonstração, `WHATSAPP = 'https://wa.me/5583900000000'`
      (`lib/conteudo.ts`, "DEMO", pendência 8 de `docs/pendencias-dw-landing.md`). A página usa esse mesmo
      constante (não inventa outro): trocar lá troca a barra, os cards e a captura juntos. **TODO:** o número
@@ -87,7 +89,7 @@ mudaram.
 
 - Desenho no `.pen`: não há frame de captura em `design/`; a página segue a gramática das rotas da landing,
   sem régua de fidelidade.
-- O vínculo lead↔cliente e o alcance LGPD (62/63), o número real e a política (pendências 8 e 9).
+- O número real e a política (pendências 8 e 9). O vínculo lead↔cliente e o alcance LGPD vieram com a 75.
 - A porta `leadgen` da Meta (decisão 3: "pode virar uma segunda porta depois").
 - Evento de conversão (Pixel da Meta, Analytics personalizada): nenhum rastreador de anúncio no site hoje.
 - Depois do 201 (revisão da #186, P3): levar o foco ao link "Abrir o WhatsApp" ao montar o aviso, e trocar

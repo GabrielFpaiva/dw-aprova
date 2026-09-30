@@ -14,6 +14,11 @@ export type DomainErrors =
 	| 'DESCRICAO_OBRIGATORIA'
 	/** Retomar a triagem que não está delegada (task 62): a tela estava velha; ela relê a fila. */
 	| 'TRIAGEM_NAO_DELEGADA'
+	/**
+	 * O lead já tem cliente (task 75): não se vincula de novo, não se funde como lead da captura, e o contato
+	 * dele se corrige no cadastro do cliente. A A02 estava velha: relê.
+	 */
+	| 'LEAD_JA_VINCULADO'
 
 export type ApplicationErrors =
 	| 'LEAD_NAO_ENCONTRADO'
@@ -43,3 +48,18 @@ export type ApplicationErrors =
 	| 'ENVIO_EM_ANDAMENTO'
 	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
 	| 'CORRESPONDENTE_INVALIDO'
+	/**
+	 * O vínculo do lead da captura (task 75) a um cliente que já tem corretor, com o lead de outro: o Gerente
+	 * escolhe antes (envia o lead ao corretor do cliente). Nada é gravado.
+	 */
+	| 'CLIENTE_DE_OUTRO_CORRETOR'
+	/**
+	 * O responsável do lead da captura mudou enquanto o vínculo (task 75) esperava a trava (um aceite, a saída
+	 * do corretor), ou já não é corretor ativo. A A02 estava velha: relê e o Gerente tenta de novo.
+	 */
+	| 'RESPONSAVEL_MUDOU'
+	/**
+	 * A correção a pedido do titular (task 75) daria ao lead da captura o WhatsApp de outro lead da captura
+	 * (`lead_captura_telefone_unq`): os dois seriam a mesma pessoa, que o Gerente vincula.
+	 */
+	| 'TELEFONE_DE_OUTRO_LEAD'
