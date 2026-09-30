@@ -67,6 +67,12 @@ const ETAPAS_ENCERRADAS_SQL = ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(
  * supertask de 29/09). Mudar o preço da unidade ou o percentual depois não mexe aqui. Sem percentual
  * definido, a venda fica sem comissão. O contrato de antes da 0057 sem evento de auditoria fica sem
  * venda; a conta da comissão mora só na entidade (`comissaoDe`), e quem soma lê o gravado.
+ *
+ * **O vendedor (task 73, migration 0062).** `vendedor_id` é o corretor da negociação no instante da
+ * assinatura, gravado junto com a venda, e nunca muda: a transferência de carteira e a saída do
+ * corretor mexem em `corretor_id` (o dono da negociação viva), não em quem vendeu (decisão do Pablo
+ * de 30/09). O painel de desempenho conta a venda por ele. Só existe com contrato (`CHECK`); o nulo
+ * com contrato é o que a API de antes assinou com a 0062 já aplicada, até o backfill rodar de novo.
  */
 export const negociacao = pgTable(
 	'negociacao',
@@ -93,6 +99,7 @@ export const negociacao = pgTable(
 		vgv: numeric('vgv', { precision: 12, scale: 2 }),
 		comissaoPercentual: numeric('comissao_percentual', { precision: 5, scale: 2 }),
 		comissao: numeric('comissao', { precision: 12, scale: 2 }),
+		vendedorId: uuid('vendedor_id').references(() => usuario.id),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
@@ -119,6 +126,11 @@ export const negociacao = pgTable(
 		check(
 			'negociacao_venda_positiva',
 			sql`${table.vgv} > 0 and ${table.comissaoPercentual} > 0 and ${table.comissaoPercentual} <= 100 and ${table.comissao} >= 0`,
+		),
+		/** O vendedor nasce com o contrato (task 73); o contrato de antes o ganha no backfill da 0062. */
+		check(
+			'negociacao_vendedor_so_com_contrato',
+			sql`${table.vendedorId} is null or ${table.contratoAssinadoEm} is not null`,
 		),
 		check(
 			'negociacao_venda_depois_do_contrato',

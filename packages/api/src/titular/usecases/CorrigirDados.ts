@@ -21,6 +21,9 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
 
+/** A ordem em que os campos se escrevem (no histórico do pedido e no aviso). */
+const CAMPOS = ['nome', 'email', 'telefone', 'endereco'] as const
+
 /** A mesma normalização do cadastro manual (`CadastrarCliente`): e-mail minúsculo, telefone só dígitos. */
 export const CorrigirDadosInputSchema = z.object({
 	id: z.uuid(),
@@ -49,6 +52,12 @@ export const CorrigirDadosOutputSchema = z.object({
  * que se corrigem (e-mail e endereço são `CAMPO_FORA_DO_LEAD`), no próprio lead. Ninguém a avisar: sem
  * cliente, não há negociação. Travas: o pedido e depois o lead — o vínculo do lead ao cliente trava os
  * pedidos do lead antes do lead, na mesma ordem.
+ *
+ * O cliente vinculado a um lead da captura (review da #194) tem no lead o nome e o WhatsApp que deixou lá, e a
+ * cópia dos dados os mostra: a correção do nome e do telefone alcança essa cópia (`corrigirCopiaDoContato`).
+ * O aviso sai só pelo que mudou no cadastro (`noCadastro` no evento), que é o que pode ter ido à Caixa: a
+ * cópia no lead nunca vai, e avisar por ela mandaria atualizar no banco o que não mudou. Travas: o pedido, o
+ * cliente e depois o lead dele — a ordem do vínculo e do aceite (cliente → lead).
  */
 @injectable()
 export class CorrigirDados extends Handler<
@@ -82,11 +91,20 @@ export class CorrigirDados extends Handler<
 			const cliente = await this.clientes.findByIdForUpdate(clienteId, tx)
 			if (!cliente) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: clienteId })
 
-			const campos = cliente.corrigirDados(dados)
+			const noCadastro = cliente.corrigirDados(dados)
+			const leadDoCliente =
+				dados.nome !== undefined || dados.telefone !== undefined
+					? await this.leads.findByClienteIdForUpdate(clienteId, tx)
+					: null
+			const naCopia = leadDoCliente
+				? leadDoCliente.corrigirCopiaDoContato({ nome: dados.nome, telefone: dados.telefone })
+				: []
+			const campos = CAMPOS.filter(c => noCadastro.includes(c) || (naCopia as string[]).includes(c))
 			if (campos.length === 0) throw new BaseError<ApplicationErrors>('CORRECAO_SEM_CAMPOS', { id })
 			pedido.registrarCorrecao(campos, usuario.id)
 
-			const negociacao = await this.negociacoes.findAtivaDoCliente(cliente.id.value, tx)
+			const negociacao =
+				noCadastro.length > 0 ? await this.negociacoes.findAtivaDoCliente(cliente.id.value, tx) : null
 			const avisados = negociacao
 				? await avisadosDaCorrecao(
 						{
@@ -100,12 +118,17 @@ export class CorrigirDados extends Handler<
 			pedido.registrarAviso(avisados, usuario.id)
 
 			await this.clientes.save(cliente, tx)
+			if (leadDoCliente && naCopia.length > 0) await this.leads.gravarContato(leadDoCliente, tx)
 			await this.pedidos.save(pedido, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'pedido_titular',
 				entidadeId: pedido.id.value,
 				clienteId: cliente.id.value,
-				dados: { campos, avisados: avisados.map(a => a.id) },
+				dados: {
+					campos,
+					avisados: avisados.map(a => a.id),
+					...(noCadastro.length === campos.length ? {} : { noCadastro }),
+				},
 			})
 
 			return { campos, avisados: avisados.map(a => a.papel) }

@@ -4,7 +4,7 @@ import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
-import { envioAguardando, LEAD_NA_FILA_DO_GERENTE, situacaoDoEnvio } from './envioDoLead'
+import { ENVIO_NA_LINHA, envioAguardando, LEAD_NA_FILA_DO_GERENTE, ULTIMO_ENVIO_DO_LEAD } from './envioDoLead'
 import {
 	type DesempenhoDoCorretorLido,
 	type DesempenhoDosCorretoresLido,
@@ -12,6 +12,8 @@ import {
 	type EstadoNaFila,
 	type FilaDePedidosLida,
 	type FiltroDeAtribuicao,
+	type FiltroDeCreditoDoLead,
+	type FiltroDeOrigem,
 	type FiltroDeTriagem,
 	type FiltroDosLeadsDoGerente,
 	type LeadsDoGerenteLidos,
@@ -64,8 +66,39 @@ function filtroDaAtribuicao(atribuicao: FiltroDeAtribuicao | undefined, responsa
 	if (!atribuicao) return sql``
 	const aguardando = sql`exists (select 1 from envio_de_lead e where e.lead_id = l.id and ${envioAguardando(agora)})`
 	if (atribuicao === 'AGUARDANDO_ACEITE') return sql`and ${aguardando}`
+	if (atribuicao === 'ACEITO') return sql`and envio.situacao = 'ACEITO'`
+	// task 76: o estado do último envio, e o respondido só enquanto a linha o mostra (`ENVIO_NA_LINHA`)
+	if (atribuicao === 'EXPIRADO' || atribuicao === 'RECUSADO') {
+		return sql`and envio.situacao = ${atribuicao} and ${ENVIO_NA_LINHA(agora, responsavel)}`
+	}
 	return sql`and ${responsavel} is null and not ${aguardando}`
 }
+
+/** O recorte pela origem do lead (task 76): uma das origens do "Novo lead", ou o lead sem origem. */
+function filtroDaOrigem(origem: FiltroDeOrigem | undefined): SQL {
+	if (!origem) return sql``
+	if (origem === 'SEM_ORIGEM') return sql`and l.origem is null`
+	return sql`and l.origem = ${origem}`
+}
+
+/**
+ * O recorte pelo crédito (task 76): o resultado da última análise de crédito do cliente do lead — a mais
+ * recente por `credito_em` entre os processos de qualquer negociação dele. O lead da captura, sem cliente, e
+ * o cliente sem análise não entram em nenhum resultado.
+ */
+function filtroDoCredito(credito: FiltroDeCreditoDoLead | undefined): SQL {
+	if (!credito) return sql``
+	return sql`and (
+		select p.credito_resultado::text
+		from processo_caixa p join negociacao n on n.id = p.negociacao_id
+		where n.cliente_id = l.cliente_id and p.credito_resultado is not null
+		order by p.credito_em desc, p.id desc
+		limit 1
+	) = ${credito}`
+}
+
+/** Os filtros da atribuição que leem o último envio (alias `envio`, `ULTIMO_ENVIO_DO_LEAD`). */
+const FILTROS_DO_ULTIMO_ENVIO: ReadonlySet<FiltroDeAtribuicao> = new Set(['ACEITO', 'EXPIRADO', 'RECUSADO'])
 
 /**
  * A régua da fila do Gerente (A02): a de `envioDoLead` (task 63), que a lista de triagens do
@@ -101,8 +134,13 @@ export async function leadsDoGerente(
 	const doCorretor = filtro.corretorId ? sql`and ${responsavel} = ${filtro.corretorId}` : sql``
 	// task 72: triagem e atribuição recortam a fila como o corretor — lista, abas e indicadores da fila
 	const naFila = sql`${NA_FILA_DO_GERENTE} ${doCorretor} ${filtroDaTriagem(filtro.triagem)}
-		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)}`
+		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)} ${filtroDaOrigem(filtro.origem)}
+		${filtroDoCredito(filtro.credito)}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
+	/** O último envio só entra na contagem quando o filtro da atribuição o lê (task 76, review da #197). */
+	const ultimoEnvio = FILTROS_DO_ULTIMO_ENVIO.has(filtro.atribuicao as FiltroDeAtribuicao)
+		? ULTIMO_ENVIO_DO_LEAD(agora)
+		: sql``
 
 	const { rows } = await db.execute<{
 		id: string
@@ -118,8 +156,7 @@ export async function leadsDoGerente(
 		envio_situacao: 'AGUARDANDO' | 'ACEITO' | 'RECUSADO' | 'EXPIRADO' | null
 		envio_corretor: string | null
 		envio_expira_em: string | null
-		envio_corretor_id: string | null
-		envio_fim: string | null
+		envio_na_linha: boolean
 		telefone: string | null
 		triagem: TriagemDoLead | null
 		triagem_descricao: string | null
@@ -131,7 +168,7 @@ export async function leadsDoGerente(
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
-			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim,
+			${ENVIO_NA_LINHA(agora, responsavel)} as envio_na_linha,
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
 			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
@@ -142,15 +179,7 @@ export async function leadsDoGerente(
 			left join usuario u on u.id = ${responsavel}
 			left join usuario d on d.id = l.triagem_delegada_a
 			-- o último envio ao corretor (task 63), com a situação pelo relógio desta leitura
-			left join lateral (
-				select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
-					coalesce(e.recusada_em, e.expira_em) as fim
-				from envio_de_lead e join usuario ue on ue.id = e.corretor_id
-				where e.lead_id = l.id
-				-- a ordem de nascimento, e não a hora com o uuid de desempate (review do Codex na #189)
-				order by e.ordem desc
-				limit 1
-			) envio on true
+			${ULTIMO_ENVIO_DO_LEAD(agora)}
 			-- task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão para o vínculo
 			left join lateral (
 				select sc.id, sc.nome from cliente sc
@@ -165,27 +194,37 @@ export async function leadsDoGerente(
 		limit ${LINHAS_DA_FILA}
 	`)
 
-	/** A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. */
+	/**
+	 * A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. A régua
+	 * da fila (`naFila`, com as subconsultas da negociação viva e do crédito) é calculada uma vez por lead, na
+	 * CTE materializada, e não de novo em cada `filter` (review da #197).
+	 */
 	const [n] = (
 		await db.execute<Record<string, number>>(sql`
+			with linhas as materialized (
+				select l.estado, l.created_at, l.liberado_em, ${vencendo} as vencendo,
+					(${naFila}) as na_fila, (true ${doCorretor}) as do_corretor
+				from lead l left join cliente c on c.id = l.cliente_id
+					${ultimoEnvio}
+			)
 			select
-				count(*) filter (where ${naFila})::int as "naFila",
-				count(*) filter (where ${naFila} and l.created_at >= ${semana}::timestamptz)::int as "novosNaSemana",
-				count(*) filter (where ${naFila} and l.estado = 'CONTATO_PENDENTE')::int as "contatoPendente",
-				count(*) filter (where ${naFila} and ${vencendo})::int as "vencendoOPrazo",
+				count(*) filter (where na_fila)::int as "naFila",
+				count(*) filter (where na_fila and created_at >= ${semana}::timestamptz)::int as "novosNaSemana",
+				count(*) filter (where na_fila and estado = 'CONTATO_PENDENTE')::int as "contatoPendente",
+				count(*) filter (where na_fila and vencendo)::int as "vencendoOPrazo",
 				${sql.join(
 					ESTADOS_DA_FILA.map(
-						e => sql`count(*) filter (where ${naFila} and l.estado = ${e})::int as ${sql.identifier(e)}`,
+						e => sql`count(*) filter (where na_fila and estado = ${e})::int as ${sql.identifier(e)}`,
 					),
 					sql`, `,
 				)},
 				-- Os de recuperação medem trabalho feito, e não saem quando o recuperado vira negociação.
-				count(*) filter (where l.estado = 'RECUPERADO' and l.liberado_em >= ${mes.inicio.toISOString()}::timestamptz
-					and l.liberado_em < ${mes.fim.toISOString()}::timestamptz ${doCorretor})::int as "recuperadosNoMes",
-				count(*) filter (where l.estado = 'RECUPERADO' ${doCorretor})::int as "recuperados",
-				count(*) filter (where l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
-					${doCorretor})::int as "contatados"
-			from lead l left join cliente c on c.id = l.cliente_id
+				count(*) filter (where estado = 'RECUPERADO' and liberado_em >= ${mes.inicio.toISOString()}::timestamptz
+					and liberado_em < ${mes.fim.toISOString()}::timestamptz and do_corretor)::int as "recuperadosNoMes",
+				count(*) filter (where estado = 'RECUPERADO' and do_corretor)::int as "recuperados",
+				count(*) filter (where estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
+					and do_corretor)::int as "contatados"
+			from linhas
 		`)
 	).rows
 	const numero = (chave: string) => Number(n?.[chave] ?? 0)
@@ -246,15 +285,11 @@ export async function leadsDoGerente(
 			vencendoOPrazo: Boolean(l.vencendo),
 			origem: l.origem,
 			envio:
+				l.envio_na_linha &&
 				l.envio_situacao &&
 				l.envio_situacao !== 'ACEITO' &&
 				l.envio_corretor &&
-				l.envio_expira_em &&
-				envioNaLinha(
-					{ situacao: l.envio_situacao, corretorId: l.envio_corretor_id, fim: l.envio_fim },
-					l.corretor_id,
-					agora,
-				)
+				l.envio_expira_em
 					? {
 							situacao: l.envio_situacao,
 							corretor: l.envio_corretor,
@@ -275,27 +310,6 @@ export async function leadsDoGerente(
 		})),
 		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
 	}
-}
-
-/** Quanto tempo o envio respondido (recusado ou expirado) fica na linha da A02 depois do fim. */
-export const ENVIO_RESPONDIDO_NA_LINHA_MS = 24 * 60 * 60 * 1000
-
-/**
- * O último envio fica na linha da A02 enquanto ainda diz algo sobre o lead de hoje (review da #189; antes, o
- * "Rafael recusou" ficava para sempre). O aceito nunca (o responsável já diz). O aguardando sempre. O recusado
- * e o expirado, por 24 h depois do fim (a recusa, ou o prazo) e só se quem o recebeu não é o responsável de
- * hoje — a carteira pode ter chegado a ele por outro caminho (a transferência da A11). A mudança de
- * responsável não tem data gravada; as 24 h são o teto de um aviso que o Gerente já teve tempo de ver.
- */
-function envioNaLinha(
-	envio: { situacao: string; corretorId: string | null; fim: string | null },
-	responsavelId: string | null,
-	agora: Date,
-): boolean {
-	if (envio.situacao === 'AGUARDANDO') return true
-	if (envio.situacao === 'ACEITO' || !envio.fim) return false
-	if (envio.corretorId && envio.corretorId === responsavelId) return false
-	return agora.getTime() - new Date(envio.fim).getTime() < ENVIO_RESPONDIDO_NA_LINHA_MS
 }
 
 /**
@@ -387,10 +401,12 @@ export async function triagensDoCorrespondente(correspondenteId: string): Promis
 
 /**
  * O painel de metas e desempenho (task 73, decisão 12 da supertask de 29/09). "Venda" é a negociação
- * com `contrato_assinado_em` no mês civil de Fortaleza (o índice da task 70), pelo `corretor_id` da
- * negociação; o VGV e a comissão são as somas do que o contrato gravou, sem refazer conta. A
- * cancelada depois do contrato guarda a venda (task 70), mas não é venda: fica de fora. A entregue
- * conta.
+ * com `contrato_assinado_em` no mês civil de Fortaleza (o índice da task 70), contada para o
+ * `vendedor_id`: o corretor da negociação na assinatura, que a transferência de carteira e a saída
+ * não mudam (decisão do Pablo de 30/09; o `corretor_id` é o dono de hoje). O VGV e a comissão são as
+ * somas do que o contrato gravou, sem refazer conta. A cancelada depois do contrato guarda a venda
+ * (task 70), mas não é venda: fica de fora. A entregue conta. O contrato ainda sem vendedor (o que a
+ * API de antes assinou até o backfill da 0062 rodar de novo) não conta para ninguém, nem no total.
  *
  * Aparece todo corretor ativo, e quem mais tiver venda ou meta no mês: o desativado continua no mês
  * em que vendeu, e a venda de quem trocou de papel não some do total.
@@ -409,22 +425,23 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 		vendas_sem_comissao: number
 	}>(sql`
 		with vendas as (
-			select n.corretor_id, count(*)::int as vendas, sum(n.vgv) as vgv, sum(n.comissao) as comissao,
+			select n.vendedor_id, count(*)::int as vendas, sum(n.vgv) as vgv, sum(n.comissao) as comissao,
 				count(*) filter (where n.comissao is null)::int as vendas_sem_comissao
 			from negociacao n
 			where n.contrato_assinado_em >= ${inicio.toISOString()}::timestamptz
 				and n.contrato_assinado_em < ${fim.toISOString()}::timestamptz
 				and n.etapa <> 'CANCELADA'
-			group by n.corretor_id
+				and n.vendedor_id is not null
+			group by n.vendedor_id
 		)
 		select u.id, u.nome, u.ativo, m.quantidade as meta, coalesce(v.vendas, 0) as vendas,
 			coalesce(v.vgv, 0)::numeric(14, 2)::text as vgv,
 			coalesce(v.comissao, 0)::numeric(14, 2)::text as comissao,
 			coalesce(v.vendas_sem_comissao, 0) as vendas_sem_comissao
 		from usuario u
-			left join vendas v on v.corretor_id = u.id
+			left join vendas v on v.vendedor_id = u.id
 			left join meta_de_venda m on m.corretor_id = u.id and m.mes = ${mes.texto}
-		where (u.papel = 'CORRETOR' and u.ativo) or v.corretor_id is not null or m.corretor_id is not null
+		where (u.papel = 'CORRETOR' and u.ativo) or v.vendedor_id is not null or m.corretor_id is not null
 		order by coalesce(v.vendas, 0) desc, u.nome, u.id
 	`)
 	const corretores: DesempenhoDoCorretorLido[] = rows.map(r => ({
@@ -447,6 +464,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 			where n.contrato_assinado_em >= ${inicio.toISOString()}::timestamptz
 				and n.contrato_assinado_em < ${fim.toISOString()}::timestamptz
 				and n.etapa <> 'CANCELADA'
+				and n.vendedor_id is not null
 		`)
 	).rows
 	const soma = (campo: 'vendas' | 'vendasSemComissao') => corretores.reduce((t, c) => t + c[campo], 0)

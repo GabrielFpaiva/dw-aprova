@@ -118,9 +118,15 @@ export async function criarNegociacao(
 	const acessoCorretorAte =
 		dados.acessoCorretorAte ??
 		(dados.encerradaEm ? new Date(new Date(dados.encerradaEm).getTime() + 30 * 24 * 60 * 60 * 1000) : null)
+	/**
+	 * O contrato nasce com o vendedor, o corretor da negociação (task 73), como a assinatura da API
+	 * grava. Quem precisa do contrato sem vendedor (o backfill da 0062) passa `vendedorId: null`.
+	 */
+	const vendedorId =
+		'vendedorId' in dados ? dados.vendedorId : dados.contratoAssinadoEm ? dados.corretorId : null
 	const [linha] = await db
 		.insert(negociacao)
-		.values({ id: randomUUID(), ...dados, acessoCorretorAte, interesseId })
+		.values({ id: randomUUID(), ...dados, acessoCorretorAte, interesseId, vendedorId })
 		.returning()
 	return linha as typeof negociacao.$inferSelect
 }

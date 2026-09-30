@@ -152,7 +152,8 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
   69 está mudando; quem mesclar por último acrescenta. A validação de valor do `Financeiro` pode passar
   a usar `dinheiroNormalizado`.
 - **73 · Metas e desempenho.** "Venda do mês" é `negociacao.contrato_assinado_em` no mês (índice
-  pronto), pelo `corretor_id` da negociação; "VGV do mês" é `sum(vgv)` das mesmas linhas; a comissão, se
+  pronto), pelo `corretor_id` da negociação (a 73 passou a contar pelo `vendedor_id` da migration 0062, o corretor gravado
+  na assinatura: a venda de quem sai fica com ele, decisão do Pablo de 30/09); "VGV do mês" é `sum(vgv)` das mesmas linhas; a comissão, se
   o painel quiser, `sum(comissao)` (a gravada). Decidir lá se a cancelada depois do contrato conta (ela
   guarda a venda) — **(Claude)** sugestão: não conta, com o filtro `etapa <> 'CANCELADA'`. O mês é o
   civil de João Pessoa (-03:00), como o `mesCivil` do hub.
@@ -186,6 +187,15 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
 7. **(Claude)** O valor do cabeçalho das negociações vira o VGV depois do contrato.
 8. **(Claude)** Unidade nova ou editada exige valor > 0 (API e A10); o `CHECK` no banco espera a
    conferência dos dados de produção.
+9. **LGPD — confirmado pelo Pablo em 30/09.** A cópia dos dados do titular não inclui a venda: nem o
+   VGV, nem a data do contrato, nem a comissão, nem quem vendeu (`vendedor_id`, da task 73, migration
+   0062). A venda é dado comercial da DW, não do titular. A leitura da cópia
+   (`DrizzleLeiturasDaCopia`) escolhe as colunas da negociação uma a uma e não devolve
+   `evento_auditoria.dados` (só usa o `leadDaCapturaId` do `vincular_lead` para achar os eventos do
+   lead fundido); `LeiturasDaCopia.test.ts` ("a venda da negociação … não entra na cópia") prova as
+   chaves da seção de negociações e que nenhum dos valores aparece. O registro de ações continua
+   trazendo o evento do contrato (a ação, quem fez e quando), como traz todo ato sobre os dados do
+   titular: é a trilha do tratamento, não a venda.
 
 ## Pronto quando
 

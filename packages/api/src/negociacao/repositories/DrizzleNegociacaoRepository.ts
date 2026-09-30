@@ -30,6 +30,7 @@ const toEntity = (row: Row): Negociacao =>
 						contratoAssinadoEm: row.contratoAssinadoEm,
 						comissaoPercentual: row.comissaoPercentual,
 						comissao: row.comissao,
+						vendedorId: row.vendedorId,
 					}
 				: null,
 	})
@@ -140,6 +141,7 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 			vgv: entity.venda?.vgv ?? null,
 			comissaoPercentual: entity.venda?.comissaoPercentual ?? null,
 			comissao: entity.venda?.comissao ?? null,
+			vendedorId: entity.venda?.vendedorId ?? null,
 			updatedAt: new Date(),
 		}
 

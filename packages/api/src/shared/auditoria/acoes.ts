@@ -364,10 +364,15 @@ export const DADOS_POR_ACAO = {
 	pausar_pedido_titular: z.object({}),
 	retomar_pedido_titular: z.object({}),
 	comentar_pedido_titular: z.object({}),
-	/** Os nomes dos campos, nunca os valores. `avisados`: os ids que a regra avisa (`AVISO_LGPD`). */
+	/**
+	 * Os nomes dos campos, nunca os valores. `avisados`: os ids que a regra avisa (`AVISO_LGPD`).
+	 * `noCadastro` (review da #194): só quando a correção também trocou a cópia do contato deixada na captura
+	 * (no lead do cliente vinculado) — os campos que mudaram no cadastro, que são os do aviso.
+	 */
 	corrigir_dados_do_titular: z.object({
 		campos: z.array(z.string()),
 		avisados: z.array(z.string()),
+		noCadastro: z.array(z.string()).optional(),
 	}),
 	responder_pedido_titular: z.object({ tipo: z.string(), email: z.string() }),
 	recusar_pedido_titular: z.object({ tipo: z.string(), motivo: z.string(), email: z.string() }),

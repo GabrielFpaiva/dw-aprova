@@ -14,6 +14,7 @@ import {
 	podeEnviarAgora,
 	prazoRestante,
 	rotuloDoEnvio,
+	seloDoEnvio,
 	situacaoNaTela,
 	textoDoEnvio,
 } from './envioDoLead'
@@ -31,6 +32,25 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(situacaoNaTela(aguardando, depois(59_999))).toBe('AGUARDANDO')
 			expect(situacaoNaTela(aguardando, depois(60_000))).toBe('EXPIRADO')
 			expect(textoDoEnvio(aguardando, depois(60_000))).toBe('Rafael Lima não respondeu a tempo')
+		})
+
+		/** Task 76: o envio vivo vira selo, com o tempo que falta; o respondido segue como texto. */
+		it('o envio vivo é um selo de aviso com quem espera e o que falta do prazo', () => {
+			expect(seloDoEnvio(aguardando, AGORA)).toEqual({
+				rotulo: 'Aguardando Rafael Lima · 1 min',
+				tom: 'warn',
+			})
+			const curto = { ...aguardando, expiraEm: depois(35_000) }
+			expect(seloDoEnvio(curto, AGORA)?.rotulo).toBe('Aguardando Rafael Lima · 35 s')
+			const longo = { ...aguardando, expiraEm: depois(4 * 60_000 + 10_000) }
+			expect(seloDoEnvio(longo, AGORA)?.rotulo).toBe('Aguardando Rafael Lima · 5 min')
+		})
+
+		it('sem selo quando o prazo passou na tela, no recusado, no expirado e sem envio', () => {
+			expect(seloDoEnvio(aguardando, depois(60_000))).toBeNull()
+			expect(seloDoEnvio({ ...aguardando, situacao: 'RECUSADO' }, AGORA)).toBeNull()
+			expect(seloDoEnvio({ ...aguardando, situacao: 'EXPIRADO' }, AGORA)).toBeNull()
+			expect(seloDoEnvio(null, AGORA)).toBeNull()
 		})
 
 		it('recusado diz quem recusou; sem envio, nada', () => {

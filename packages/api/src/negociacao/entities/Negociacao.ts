@@ -41,6 +41,13 @@ export interface Venda {
 	comissaoPercentual: string | null
 	/** VGV × percentual, ao centavo (`comissaoDe`); nulo junto com o percentual. */
 	comissao: string | null
+	/**
+	 * Quem vendeu: o corretor da negociação no instante da assinatura (task 73, decisão do Pablo de
+	 * 30/09). Nunca muda depois: a transferência de carteira e a saída do corretor mudam o
+	 * `corretorId`, e a venda continua de quem a fez. Nulo só no contrato que a API de antes assinou
+	 * enquanto a 0062 já estava aplicada, até o backfill dela rodar de novo (docs/migrations-pendentes.md).
+	 */
+	vendedorId: string | null
 }
 
 /** O que a assinatura informa: o preço da unidade e o percentual vigente, sem normalizar. */
@@ -239,7 +246,8 @@ export class Negociacao extends AggregateRoot {
 	/**
 	 * `FINANCIAMENTO_EM_ANDAMENTO → CONTRATO_ASSINADO`, congelando a venda (task 70): o VGV é o preço
 	 * da unidade agora, e a comissão, VGV × o percentual da `G05` agora. Sem percentual definido, a
-	 * venda fica sem comissão. Valida tudo antes de mudar qualquer coisa.
+	 * venda fica sem comissão. O vendedor é o corretor da negociação agora (task 73), quem quer que
+	 * registre o contrato. Valida tudo antes de mudar qualquer coisa.
 	 */
 	assinarContrato(assinatura: Assinatura): void {
 		if (this.etapaAtual !== EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
@@ -267,6 +275,7 @@ export class Negociacao extends AggregateRoot {
 			contratoAssinadoEm: assinatura.em,
 			comissaoPercentual: percentual,
 			comissao: percentual === null ? null : comissaoDe(vgv, percentual),
+			vendedorId: this.corretorId.value,
 		}
 	}
 

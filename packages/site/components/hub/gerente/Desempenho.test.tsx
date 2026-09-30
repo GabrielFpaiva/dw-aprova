@@ -25,11 +25,22 @@ describe('hub · metas e desempenho', () => {
 		expect(html.match(/Definir meta/g)).toHaveLength(3)
 	})
 
+	/**
+	 * Review da #193: o desativado com meta num mês aberto (desativado depois de o Gerente definir a
+	 * de outubro) segue somando na meta da equipe. A API deixa tirar; a tela oferece só isso.
+	 */
+	it('o desativado com meta oferece "Tirar a meta", e só ele', () => {
+		expect(html.match(/Tirar a meta/g)).toHaveLength(1)
+		expect(html).toMatch(/Paulo Nunes(?:(?!<\/tr>)[\s\S])*Tirar a meta/)
+		expect(html).not.toMatch(/Rafael Lima(?:(?!<\/tr>)[\s\S])*Tirar a meta/)
+	})
+
 	it('o mês que acabou não oferece "Definir meta"', () => {
 		const encerrado = renderToStaticMarkup(
 			<Desempenho {...(MesEncerrado.args as ComponentProps<typeof Desempenho>)} />,
 		)
 		expect(encerrado).not.toContain('Definir meta')
+		expect(encerrado).not.toContain('Tirar a meta')
 	})
 
 	describe('diálogo da meta', () => {

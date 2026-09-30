@@ -18,6 +18,7 @@ import {
 	mensagemDoEnvio,
 	podeEnviarAgora,
 	rotuloDoEnvio,
+	seloDoEnvio,
 	textoDoEnvio,
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -28,12 +29,17 @@ import {
 	ATRIBUICOES_DA_FILA,
 	type AtribuicaoNaFila,
 	aListaEAFila,
+	atribuicoesDaFila,
+	CREDITOS_DA_FILA,
+	type CreditoNaFila,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	type EstadoNaFilaDoGerente,
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
+	ORIGENS_DA_FILA,
+	type OrigemNaFila,
 	recorteNaTela,
 	rotaDosLeads,
 	subtituloDaFila,
@@ -56,6 +62,7 @@ import {
 	caminhoDoVinculo,
 	corpoDoVinculo,
 	erroDoCpfDoVinculo,
+	linhaDoVinculoAberto,
 	mensagemDoVinculo,
 	podeVincularAgora,
 	vinculoComLinhaVelha,
@@ -116,7 +123,13 @@ interface LeadsLidos {
 	 * Os recortes da task 72 que a API aplicou. A API de antes não manda e ignora os parâmetros: sem o
 	 * campo, a tela não oferece os filtros, em vez de mostrar um filtro que não filtra.
 	 */
-	recorte?: { triagem: string | null; atribuicao: string | null }
+	recorte?: {
+		triagem: string | null
+		atribuicao: string | null
+		/** Task 76; a API da 72 não manda. */
+		origem?: string | null
+		credito?: string | null
+	}
 }
 
 type LeadLido = LeadsLidos['leads'][number]
@@ -133,9 +146,13 @@ interface EnvioAberto {
 	erro?: string
 }
 
-/** O "Vincular ao cliente" aberto (task 75): o lead, a escolha e o CPF digitado. */
+/**
+ * O "Vincular ao cliente" aberto (task 75): o lead, a escolha e o CPF digitado. A linha guardada segura o
+ * diálogo quando o lead sai só da lista filtrada, e não da fila (review da #194, a regra do envio na #192).
+ */
 interface VinculoAberto {
 	leadId: string
+	linha: LeadLido
 	escolha: EscolhaDoVinculo
 	cpf: string
 	erroDoCpf?: string
@@ -235,14 +252,27 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const [vinculando, setVinculando] = useState(false)
 	const vinculoEmAndamento = useRef(false)
 	/**
-	 * Como o envio: o diálogo só vale com a linha ainda vinculável. Relida a lista, o lead que saiu dela, ganhou
-	 * cliente ou envio fecha o diálogo com o aviso, em vez de oferecer um "Vincular" que dá 409.
+	 * Como o envio: o diálogo só vale com a linha ainda vinculável. Relida a lista, o lead que saiu da fila,
+	 * ganhou cliente ou envio fecha o diálogo com o aviso, em vez de oferecer um "Vincular" que dá 409. O que
+	 * só saiu da lista filtrada fica, com a última linha vista (review da #194, `linhaDoVinculoAberto`).
 	 */
 	const doVinculo =
 		vinculo && leitura.estado === 'pronta'
-			? leitura.dados.leads.find(l => l.id === vinculo.leadId)
-			: undefined
-	const vinculoVale = !!doVinculo && podeVincularAgora(doVinculo, agora)
+			? linhaDoVinculoAberto(
+					vinculo,
+					leitura.dados.leads,
+					aListaEAFila(filtros, leitura.dados.recorte, {
+						linhas: leitura.dados.leads.length,
+						naFila: leitura.dados.contagem.TODOS,
+					}),
+					agora,
+				)
+			: null
+	// a linha guardada é a última vista, como a do envio
+	useEffect(() => {
+		if (lidos) setVinculo(atual => (atual ? envioComLinhaAtual(atual, lidos) : atual))
+	}, [lidos])
+	const vinculoVale = !!doVinculo
 	const vinculoFechaSozinho = !!vinculo && leitura.estado === 'pronta' && !vinculoVale && !vinculando
 	useEffect(() => {
 		if (!vinculoFechaSozinho) return
@@ -354,7 +384,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		retomar.limparErro()
 		setErroNaTela(undefined)
 		const lead = porId(leadId)
-		setVinculo({ leadId, escolha: lead?.mesmoWhatsApp ? 'sugestao' : 'cpf', cpf: '' })
+		if (!lead) return
+		setVinculo({ leadId, linha: lead, escolha: lead.mesmoWhatsApp ? 'sugestao' : 'cpf', cpf: '' })
 	}
 
 	/**
@@ -470,6 +501,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					...filtros,
 					triagem: aplicado?.triagem ?? null,
 					atribuicao: aplicado?.atribuicao ?? null,
+					origem: aplicado?.origem ?? null,
+					credito: aplicado?.credito ?? null,
 				})}
 				filtros={
 					aplicado
@@ -480,10 +513,28 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 								},
 								atribuicao: {
 									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, aplicado.atribuicao, 'Toda atribuição'),
-									opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
+									// o estado completo do envio só com a API da 76 (review da #197)
+									opcoes: comTodos('Toda atribuição', atribuicoesDaFila(aplicado.comOrigemECredito)),
 								},
 								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),
 								aoFiltrarAtribuicao: id => trocar({ atribuicao: (id || null) as AtribuicaoNaFila | null }),
+								// task 76: só com a API que os aplica (o `recorte` traz os dois campos)
+								...(aplicado.comOrigemECredito
+									? {
+											origem: {
+												rotulo: rotuloDoFiltro(ORIGENS_DA_FILA, aplicado.origem, 'Toda origem'),
+												opcoes: comTodos('Toda origem', ORIGENS_DA_FILA),
+											},
+											credito: {
+												rotulo: rotuloDoFiltro(CREDITOS_DA_FILA, aplicado.credito, 'Todo crédito'),
+												opcoes: comTodos('Todo crédito', CREDITOS_DA_FILA),
+											},
+											aoFiltrarOrigem: (id: string) =>
+												trocar({ origem: (id || null) as OrigemNaFila | null }),
+											aoFiltrarCredito: (id: string) =>
+												trocar({ credito: (id || null) as CreditoNaFila | null }),
+										}
+									: {}),
 							}
 						: undefined
 				}
@@ -497,7 +548,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					estado: l.estado,
 					vencendoOPrazo: l.vencendoOPrazo,
 					origem: rotuloDaOrigem(l.origem),
-					envio: textoDoEnvio(l.envio ?? null, agora),
+					envioSelo: seloDoEnvio(l.envio ?? null, agora),
+					envio: seloDoEnvio(l.envio ?? null, agora) ? null : textoDoEnvio(l.envio ?? null, agora),
 					// a API de antes não diz se pode: sem o campo, sem a ação
 					acaoDeEnvio:
 						l.podeEnviar !== undefined &&

@@ -4,9 +4,12 @@ import { join } from 'node:path'
 import {
 	ATRIBUICOES_DA_FILA,
 	aListaEAFila,
+	atribuicoesDaFila,
+	CREDITOS_DA_FILA,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	lerFiltrosDosLeads,
+	ORIGENS_DA_FILA,
 	recorteNaTela,
 	rotaDosLeads,
 	subtituloDaFila,
@@ -30,6 +33,8 @@ describe('hub · leads do Gerente', () => {
 				busca: 'Ana',
 				triagem: null,
 				atribuicao: null,
+				origem: null,
+				credito: null,
 			})
 		})
 
@@ -40,6 +45,8 @@ describe('hub · leads do Gerente', () => {
 				busca: '',
 				triagem: null,
 				atribuicao: null,
+				origem: null,
+				credito: null,
 			})
 		})
 
@@ -131,6 +138,14 @@ describe('hub · leads do Gerente', () => {
 			}
 			expect(TRIAGENS_DA_FILA.map(o => o.id as string)).toEqual(lista('FILTROS_DE_TRIAGEM') as string[])
 			expect(ATRIBUICOES_DA_FILA.map(o => o.id as string)).toEqual(lista('FILTROS_DE_ATRIBUICAO') as string[])
+			// task 76: o estado completo do envio, na ordem da API
+			expect(ATRIBUICOES_DA_FILA.map(o => o.rotulo)).toEqual([
+				'Sem corretor',
+				'Aguardando aceite',
+				'Envio aceito',
+				'Envio expirado',
+				'Envio recusado',
+			])
 			expect(TRIAGENS_DA_FILA.map(o => o.rotulo)).toEqual([
 				'Nome limpo',
 				'Nome sujo',
@@ -209,11 +224,11 @@ describe('hub · leads do Gerente', () => {
 					{ ...nada, triagem: 'NAO_TRIADO', atribuicao: 'SEM_CORRETOR' },
 					{ triagem: 'NAO_TRIADO', atribuicao: null },
 				),
-			).toEqual({ triagem: 'NAO_TRIADO', atribuicao: null })
+			).toMatchObject({ triagem: 'NAO_TRIADO', atribuicao: null })
 			expect(
 				recorteNaTela({ ...nada, triagem: 'NAO_TRIADO' }, { triagem: 'NOME_SUJO', atribuicao: null }),
-			).toEqual({ triagem: null, atribuicao: null })
-			expect(recorteNaTela(nada, { triagem: null, atribuicao: null })).toEqual({
+			).toMatchObject({ triagem: null, atribuicao: null })
+			expect(recorteNaTela(nada, { triagem: null, atribuicao: null })).toMatchObject({
 				triagem: null,
 				atribuicao: null,
 			})
@@ -245,6 +260,106 @@ describe('hub · leads do Gerente', () => {
 			expect(aListaEAFila(nada, inteiro, { linhas: 50, naFila: 73 })).toBe(false)
 			expect(aListaEAFila(nada, inteiro, { linhas: 50, naFila: 50 })).toBe(true)
 			expect(aListaEAFila(nada, inteiro, { linhas: 0, naFila: 0 })).toBe(true)
+		})
+	})
+
+	/** Task 76: origem e crédito, a partir da leitura que os aplica. */
+	describe('origem e crédito do lead (task 76)', () => {
+		const nada = { estado: null, corretor: null, busca: '' }
+
+		it('lê a origem e o crédito da URL, e ignora o que a API não conhece', () => {
+			expect(lerFiltrosDosLeads(consulta('origem=INSTAGRAM&credito=RECUSADO'))).toMatchObject({
+				origem: 'INSTAGRAM',
+				credito: 'RECUSADO',
+			})
+			expect(lerFiltrosDosLeads(consulta('origem=TELEGRAM&credito=TALVEZ'))).toMatchObject({
+				origem: null,
+				credito: null,
+			})
+		})
+
+		it('vão à API e à rota da tela, depois dos filtros de antes', () => {
+			const filtros = {
+				...nada,
+				atribuicao: 'EXPIRADO',
+				origem: 'SEM_ORIGEM',
+				credito: 'APROVADO_30',
+			} as const
+			expect(caminhoDosLeadsDoGerente(filtros)).toBe(
+				'/hub/dono/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30',
+			)
+			expect(rotaDosLeads(filtros)).toBe(
+				'/dwhub/leads?atribuicao=EXPIRADO&origem=SEM_ORIGEM&credito=APROVADO_30',
+			)
+		})
+
+		/** As opções são as do `FILTROS_DE_ORIGEM` e `FILTROS_DE_CREDITO_DO_LEAD` da API, na mesma ordem. */
+		it('as opções são as que a API aceita', () => {
+			const fonte = readFileSync(
+				join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+				'utf-8',
+			)
+			const enums = readFileSync(
+				join(import.meta.dir, '..', '..', '..', 'api', 'src', 'financiamento', 'enums', 'index.ts'),
+				'utf-8',
+			)
+			const resultados = [
+				...(
+					(enums.match(/export enum ResultadoAnaliseCredito \{([^}]+)\}/) as RegExpMatchArray)[1] as string
+				).matchAll(/^\s*([A-Z_0-9]+) =/gm),
+			].map(m => m[1])
+			expect(CREDITOS_DA_FILA.map(o => o.id as string)).toEqual(resultados as string[])
+			expect(fonte).toContain(
+				"export const FILTROS_DE_ORIGEM = [...Object.values(OrigemDoLead), 'SEM_ORIGEM']",
+			)
+			expect(ORIGENS_DA_FILA.map(o => o.id as string)).toEqual([
+				'INDICACAO',
+				'PLANTAO_LOJA',
+				'INSTAGRAM',
+				'FACEBOOK',
+				'WHATSAPP',
+				'SITE',
+				'OUTRO',
+				'SEM_ORIGEM',
+			])
+		})
+
+		it('a tela mostra os dois escolhidos só se a leitura os aplicou; sem o campo, não os oferece', () => {
+			const aplicado = { triagem: null, atribuicao: null, origem: 'INSTAGRAM', credito: null }
+			expect(recorteNaTela({ ...nada, origem: 'INSTAGRAM', credito: 'RECUSADO' }, aplicado)).toEqual({
+				triagem: null,
+				atribuicao: null,
+				origem: 'INSTAGRAM',
+				credito: null,
+				comOrigemECredito: true,
+			})
+			// a API da task 72 manda o recorte sem origem nem crédito: a lista vem sem eles, e a tela não os oferece
+			expect(
+				recorteNaTela({ ...nada, origem: 'INSTAGRAM' }, { triagem: null, atribuicao: null }),
+			).toMatchObject({ origem: null, credito: null, comOrigemECredito: false })
+		})
+
+		/**
+		 * Review da #197: com a API de antes da 76, o aceito, o expirado e o recusado iam à API, ela os descartava
+		 * calada e o seletor voltava para "Toda atribuição" sem filtrar. O seletor só os oferece com a API que os
+		 * aplica (o mesmo sinal da origem e do crédito).
+		 */
+		it('o estado completo do envio só entra no seletor com a API que o aplica', () => {
+			expect(atribuicoesDaFila(false).map(o => o.id)).toEqual(['SEM_CORRETOR', 'AGUARDANDO_ACEITE'])
+			expect(atribuicoesDaFila(true)).toEqual(ATRIBUICOES_DA_FILA)
+		})
+
+		it('a lista filtrada pela origem ou pelo crédito não é a fila', () => {
+			const toda = { linhas: 3, naFila: 3 }
+			const inteiro = { triagem: null, atribuicao: null, origem: null, credito: null }
+			expect(aListaEAFila(nada, inteiro, toda)).toBe(true)
+			expect(aListaEAFila(nada, { ...inteiro, origem: 'SITE' }, toda)).toBe(false)
+			expect(aListaEAFila(nada, { ...inteiro, credito: 'RECUSADO' }, toda)).toBe(false)
+		})
+
+		it('a frase do vazio diz que são os filtros', () => {
+			expect(vazioDaFila({ ...nada, origem: 'SITE' })).toBe('Nenhum lead com esses filtros.')
+			expect(vazioDaFila({ ...nada, credito: 'RECUSADO' })).toBe('Nenhum lead com esses filtros.')
 		})
 	})
 })

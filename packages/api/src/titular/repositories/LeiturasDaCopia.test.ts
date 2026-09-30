@@ -32,6 +32,7 @@ import {
 	criarSimulacao,
 	criarUnidade,
 	criarVisita,
+	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
 	truncar,
@@ -281,6 +282,43 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(texto).not.toContain('BLOQUEADO')
 		expect(texto).not.toContain('token-ana')
 		expect(texto).not.toContain('interno ana')
+	})
+
+	/**
+	 * Decisão de LGPD do Pablo (30/09, specs das tasks 70 e 73): a venda é dado comercial da DW, não
+	 * do titular. O VGV, a data do contrato, a comissão e quem vendeu não entram na cópia.
+	 */
+	it('a venda da negociação (VGV, contrato, comissão e vendedor) não entra na cópia', async () => {
+		const cliente = await criarCliente({ nome: 'Titular com contrato', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Venda' })).id)
+		await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+			etapa: 'CONTRATO_ASSINADO',
+			contratoAssinadoEm: new Date('2026-09-10T12:00:00.000Z'),
+			vgv: '287654.32',
+			comissaoPercentual: '5.00',
+			comissao: '14382.72',
+			vendedorId: OUTRO_CORRETOR,
+		})
+
+		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
+
+		expect(Object.keys(dados?.negociacoes[0] ?? {}).sort()).toEqual([
+			'anotacoes',
+			'correspondente',
+			'corretor',
+			'desde',
+			'encerradaEm',
+			'etapa',
+			'imovel',
+			'motivoEncerramento',
+		])
+		const texto = JSON.stringify(dados)
+		for (const vazado of ['287654', '14382', 'Outro Corretor', OUTRO_CORRETOR, '2026-09-10']) {
+			expect(texto).not.toContain(vazado)
+		}
 	})
 
 	it('seção vazia é lista vazia, e cliente que não existe é null', async () => {

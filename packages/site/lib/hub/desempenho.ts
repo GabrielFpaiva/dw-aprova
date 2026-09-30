@@ -103,8 +103,8 @@ export function progressoDaMeta(vendas: number, meta: number | null): { texto: s
 const MENSAGEM: Record<string, string> = {
 	META_DE_MES_ENCERRADO: 'Este mês já acabou, e a meta dele não muda mais.',
 	CORRETOR_INATIVO: 'Este corretor foi desativado e não recebe meta nova.',
-	CORRETOR_NAO_ENCONTRADO: 'Este corretor não está mais na equipe. Atualize a página.',
-	META_ALTERADA_POR_OUTRO: 'Outra pessoa mudou esta meta agora. Atualize a página e confira.',
+	CORRETOR_NAO_ENCONTRADO: 'Este corretor não está mais na equipe de corretores.',
+	META_ALTERADA_POR_OUTRO: 'Outra pessoa mudou esta meta agora. Confira o valor atual antes de salvar.',
 	META_SEM_MUDANCA: 'A meta já está com esse valor.',
 	META_INVALIDA: `A meta vai de ${QUANTIDADE_DA_META.minimo} a ${QUANTIDADE_DA_META.maximo} vendas.`,
 	ENTRADA_INVALIDA: `A meta vai de ${QUANTIDADE_DA_META.minimo} a ${QUANTIDADE_DA_META.maximo} vendas.`,

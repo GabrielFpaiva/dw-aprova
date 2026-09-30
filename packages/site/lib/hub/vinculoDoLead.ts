@@ -23,6 +23,21 @@ export function podeVincularAgora(
 	return podeEnviarAgora({ podeEnviar: linha.podeVincular, envio: linha.envio ?? null }, agora)
 }
 
+/**
+ * A linha do "Vincular ao cliente" aberto, depois de uma releitura da A02; `null` fecha o diálogo. É a regra do
+ * envio (`linhaDoEnvioAberto`, review da #192), trazida pelo review da #194: o lead ainda listado vale pela
+ * linha relida (fecha se ela não pode mais vincular); o que sumiu da fila inteira (`aListaEAFila`) fecha; mas
+ * a lista filtrada não é a fila — o lead triado por outro Gerente sai de `?triagem=NAO_TRIADO` e continua
+ * vinculável. Aí o diálogo fica com a última linha vista, e quem decide é a API, no vínculo.
+ */
+export function linhaDoVinculoAberto<
+	L extends { id: string; clienteId: string | null; podeVincular?: boolean; envio?: EnvioNaLinha | null },
+>(aberto: { leadId: string; linha: L }, lista: readonly L[], aListaEAFila: boolean, agora: Date): L | null {
+	const listada = lista.find(l => l.id === aberto.leadId)
+	if (!listada) return aListaEAFila ? null : aberto.linha
+	return podeVincularAgora(listada, agora) ? listada : null
+}
+
 /** O corpo: o cliente da sugestão, ou o CPF digitado (só os dígitos, como a API grava). */
 export function corpoDoVinculo(escolha: { clienteId: string } | { cpf: string }) {
 	return 'clienteId' in escolha ? { clienteId: escolha.clienteId } : { cpf: somenteDigitos(escolha.cpf) }

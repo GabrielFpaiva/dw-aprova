@@ -1,4 +1,14 @@
-import { AlarmClock, ClipboardCheck, PhoneCall, Send, UserRoundCheck, Users, UsersRound } from 'lucide-react'
+import {
+	AlarmClock,
+	ClipboardCheck,
+	Landmark,
+	Megaphone,
+	PhoneCall,
+	Send,
+	UserRoundCheck,
+	Users,
+	UsersRound,
+} from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
@@ -57,6 +67,11 @@ export interface LeadNaFilaDoGerente {
 	 * "Rafael recusou". Sem envio pendente de resposta, nada.
 	 */
 	envio?: string | null
+	/**
+	 * O envio vivo como selo (task 76), "Aguardando Rafael · 4 min": no lugar do texto enquanto espera o
+	 * aceite. Fora do pen, sem a régua de fidelidade. O recusado e o expirado seguem em `envio`.
+	 */
+	envioSelo?: { rotulo: string; tom: TomSelo } | null
 	/** "Enviar" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. */
 	acaoDeEnvio?: string | null
 	/** O lead da captura que pode ser vinculado ao cliente do CPF (task 75): o "Vincular" na coluna AÇÕES. */
@@ -89,6 +104,11 @@ export interface FiltrosDaFila {
 	/** Recebem o id; vazio tira o filtro. */
 	aoFiltrarTriagem?: (id: string) => void
 	aoFiltrarAtribuicao?: (id: string) => void
+	/** Task 76: a origem do lead e o resultado da análise de crédito; a API da 72 não os aplica. */
+	origem?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	credito?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	aoFiltrarOrigem?: (id: string) => void
+	aoFiltrarCredito?: (id: string) => void
 }
 
 /** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
@@ -172,6 +192,24 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							opcoes={props.filtros.atribuicao.opcoes}
 							aoEscolher={props.filtros.aoFiltrarAtribuicao}
 						/>
+						{props.filtros.origem ? (
+							<Seletor
+								icone={Megaphone}
+								nome="Filtrar por origem"
+								rotulo={props.filtros.origem.rotulo}
+								opcoes={props.filtros.origem.opcoes}
+								aoEscolher={props.filtros.aoFiltrarOrigem}
+							/>
+						) : null}
+						{props.filtros.credito ? (
+							<Seletor
+								icone={Landmark}
+								nome="Filtrar por crédito"
+								rotulo={props.filtros.credito.rotulo}
+								opcoes={props.filtros.credito.opcoes}
+								aoEscolher={props.filtros.aoFiltrarCredito}
+							/>
+						) : null}
 						<SeletorDeCorretor {...props} />
 					</div>
 				) : (
@@ -251,10 +289,16 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							),
 							lead.cpf,
 							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
-							lead.envio ? (
+							lead.envioSelo || lead.envio ? (
 								<span key="corretor" className="dwhub-celula-em-duas-linhas">
 									<span>{lead.corretor}</span>
-									<span data-slot="segunda-linha">{lead.envio}</span>
+									<span data-slot="segunda-linha">
+										{lead.envioSelo ? (
+											<Selo tom={lead.envioSelo.tom}>{lead.envioSelo.rotulo}</Selo>
+										) : (
+											lead.envio
+										)}
+									</span>
 								</span>
 							) : (
 								lead.corretor

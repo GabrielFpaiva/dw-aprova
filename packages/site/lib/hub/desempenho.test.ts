@@ -80,7 +80,7 @@ describe('hub · desempenho e metas (task 73)', () => {
 			'Este corretor foi desativado e não recebe meta nova.',
 		)
 		expect(mensagemDoErroDaMeta(new ErroDaApi(409, 'META_ALTERADA_POR_OUTRO'))).toBe(
-			'Outra pessoa mudou esta meta agora. Atualize a página e confira.',
+			'Outra pessoa mudou esta meta agora. Confira o valor atual antes de salvar.',
 		)
 	})
 })

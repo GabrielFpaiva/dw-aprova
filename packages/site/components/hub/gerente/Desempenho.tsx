@@ -19,6 +19,11 @@ export interface CorretorNoDesempenho {
 	/** "3 de 4 · 75%" ou "2 · sem meta". */
 	progresso: string
 	metaBatida: boolean
+	/**
+	 * Tem meta neste mês. O desativado com meta (a de um mês aberto, definida antes da saída) não
+	 * recebe meta nova, mas pode perdê-la: senão ela segue na meta da equipe sem saída na tela.
+	 */
+	temMeta: boolean
 	/** "R$ 535.000,50" */
 	vgv: string
 	/** "R$ 17.525,03", com "· 1 sem percentual" quando alguma venda não teve comissão. */
@@ -114,12 +119,12 @@ export function Desempenho(props: DesempenhoProps) {
 							),
 							c.vgv,
 							c.comissao,
-							props.podeDefinirMeta && c.ativo ? (
-								<LinkDeAcao key="meta" aoClicar={() => props.aoDefinirMeta?.(c.id)}>
-									Definir meta
-								</LinkDeAcao>
-							) : (
+							!props.podeDefinirMeta || (!c.ativo && !c.temMeta) ? (
 								'—'
+							) : (
+								<LinkDeAcao key="meta" aoClicar={() => props.aoDefinirMeta?.(c.id)}>
+									{c.ativo ? 'Definir meta' : 'Tirar a meta'}
+								</LinkDeAcao>
 							),
 						],
 					}))}

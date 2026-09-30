@@ -628,8 +628,11 @@ export async function avisadosDaCorrecao(
  * ninguém é avisado.
  */
 const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
-	const { campos, avisados } = evento.dados as { campos: string[]; avisados: string[] }
-	if (avisados.length === 0) return null
+	const dados = evento.dados as { campos: string[]; avisados: string[]; noCadastro?: string[] }
+	const { avisados } = dados
+	/** A cópia do contato no lead (review da #194) não vai à Caixa: o aviso diz só o que mudou no cadastro. */
+	const campos = dados.noCadastro ?? dados.campos
+	if (avisados.length === 0 || campos.length === 0) return null
 	return {
 		tipo: 'AVISO_LGPD',
 		titulo: 'Dados do cliente corrigidos',

@@ -492,6 +492,28 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 		it('lead que já tem cliente não se vincula de novo', () => {
 			expect(codigo(() => novoLead().vincularAoCliente(OUTRO_CLIENTE))).toBe('LEAD_JA_VINCULADO')
 		})
+
+		/**
+		 * Review da #194 (decisão do Pablo, 30/09): o cliente que já tem corretor continua com ele no follow-up,
+		 * que volta ao corretor de origem do lead. O corretor do link da captura não passa a ser o de origem de
+		 * quem já é de outro corretor; o resto da chegada (canal, campanha, link) fica.
+		 */
+		it('cliente que já tem outro corretor: o corretor do link não vira o de origem, o resto da chegada fica', () => {
+			const deOutro = capturado()
+			deOutro.vincularAoCliente(CLIENTE_ID, { corretorDoClienteId: CORRESPONDENTE_ID })
+			expect(deOutro.corretorOrigemId).toBeNull()
+			expect(deOutro.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(deOutro.campanha).toBe('lancamento')
+			expect(deOutro.link).toBe('https://dw.com.br/contato?utm_source=instagram')
+
+			const doMesmo = capturado()
+			doMesmo.vincularAoCliente(CLIENTE_ID, { corretorDoClienteId: CORRETOR_ID })
+			expect(doMesmo.corretorOrigemId?.value).toBe(CORRETOR_ID)
+
+			const semCorretor = capturado()
+			semCorretor.vincularAoCliente(CLIENTE_ID, { corretorDoClienteId: null })
+			expect(semCorretor.corretorOrigemId?.value).toBe(CORRETOR_ID)
+		})
 	})
 
 	describe('fundir', () => {
@@ -499,7 +521,7 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 			const doCliente = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRESPONDENTE_ID })
 			const daCaptura = capturado()
 
-			const { lead } = Lead.fundir(doCliente, daCaptura, { capturaMaisAntiga: true })
+			const { lead } = Lead.fundir(doCliente, daCaptura, { origemDaCaptura: true })
 
 			expect(lead.id.value).toBe(doCliente.id.value)
 			expect(lead.clienteId?.value).toBe(CLIENTE_ID)
@@ -520,7 +542,7 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 				observacao: 'veio pelo plantão',
 			})
 
-			const { lead } = Lead.fundir(doCliente, capturado(), { capturaMaisAntiga: false })
+			const { lead } = Lead.fundir(doCliente, capturado(), { origemDaCaptura: false })
 
 			expect(lead.corretorOrigemId?.value).toBe(CORRESPONDENTE_ID)
 			expect(lead.origem).toBeNull()
@@ -529,25 +551,85 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 			expect(lead.observacao).toBe('veio pelo plantão')
 		})
 
+		/**
+		 * Review da #197: com o cliente que já tem corretor (Z), a fusão segue a regra do `vincularAoCliente`. A
+		 * origem que aponta para Z fica (é a chegada real, e o follow-up vai a ele); nenhuma apontando, fica a do
+		 * lead do cliente, sem o corretor de origem que não é Z — o follow-up cai no `cliente.corretor_id`.
+		 */
+		it('cliente com corretor: fica a origem que aponta para ele, e o corretor de origem que não é ele sai', () => {
+			const transferido = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRESPONDENTE_ID })
+			const pelaCaptura = Lead.fundir(transferido, capturado(), {
+				origemDaCaptura: false,
+				corretorDoClienteId: CORRETOR_ID,
+			}).lead
+			expect(pelaCaptura.corretorOrigemId?.value).toBe(CORRETOR_ID)
+			expect(pelaCaptura.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(pelaCaptura.campanha).toBe('lancamento')
+
+			const doMesmo = Lead.create({
+				clienteId: CLIENTE_ID,
+				origem: OrigemDoLead.INDICACAO,
+				corretorOrigemId: CORRETOR_ID,
+			})
+			const peloCliente = Lead.fundir(doMesmo, capturado(), {
+				origemDaCaptura: true,
+				corretorDoClienteId: CORRETOR_ID,
+			}).lead
+			expect(peloCliente.origem).toBe(OrigemDoLead.INDICACAO)
+			expect(peloCliente.corretorOrigemId?.value).toBe(CORRETOR_ID)
+
+			const nenhuma = Lead.fundir(
+				Lead.create({
+					clienteId: CLIENTE_ID,
+					origem: OrigemDoLead.INDICACAO,
+					corretorOrigemId: CORRESPONDENTE_ID,
+				}),
+				capturado(),
+				{ origemDaCaptura: false, corretorDoClienteId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a' },
+			).lead
+			expect(nenhuma.origem).toBe(OrigemDoLead.INDICACAO)
+			expect(nenhuma.corretorOrigemId).toBeNull()
+		})
+
 		it('o estado é o mais adiantado do atendimento; o encerrado ou recuperado do cliente fica', () => {
 			const daCaptura = capturado()
 			daCaptura.registrarContato(EstadoLead.CONTATO_PENDENTE)
 			daCaptura.registrarContato(EstadoLead.CONTATO_REALIZADO)
 
-			const adiantado = Lead.fundir(em(EstadoLead.NOVO), daCaptura, { capturaMaisAntiga: true })
+			const adiantado = Lead.fundir(em(EstadoLead.NOVO), daCaptura, { origemDaCaptura: true })
 			expect(adiantado.lead.estado).toBe(EstadoLead.CONTATO_REALIZADO)
 			expect(adiantado.estadoDaCaptura).toBe(true)
 
-			const atras = Lead.fundir(em(EstadoLead.EM_AVALIACAO), daCaptura, { capturaMaisAntiga: true })
+			const atras = Lead.fundir(em(EstadoLead.EM_AVALIACAO), daCaptura, { origemDaCaptura: true })
 			expect(atras.lead.estado).toBe(EstadoLead.EM_AVALIACAO)
 			expect(atras.estadoDaCaptura).toBe(false)
 
 			const recuperado = novoLead()
 			recuperado.liberar({ motivo: 'nome limpo', usuarioId: CORRETOR_ID })
-			const fundido = Lead.fundir(recuperado, daCaptura, { capturaMaisAntiga: true })
+			const fundido = Lead.fundir(recuperado, daCaptura, { origemDaCaptura: true })
 			expect(fundido.lead.estado).toBe(EstadoLead.RECUPERADO)
 			expect(fundido.lead.motivoLiberacao).toBe('nome limpo')
 			expect(fundido.estadoDaCaptura).toBe(false)
+		})
+
+		/**
+		 * Review da #194: "sem possibilidade" é decisão sobre aquele momento (a transição volta a
+		 * `CONTATO_PENDENTE`). A pessoa que volta pela página de contato abriu um atendimento novo: mantido o
+		 * encerramento, o lead fundido saía da fila do Gerente e da B01 e ninguém a chamava.
+		 */
+		it('o sem possibilidade do cliente cede ao atendimento da captura: a pessoa voltou', () => {
+			const encerrado = novoLead()
+			encerrado.encerrarSemPossibilidade()
+
+			const novo = Lead.fundir(encerrado, capturado(), { origemDaCaptura: false })
+			expect(novo.lead.estado).toBe(EstadoLead.NOVO)
+			expect(novo.estadoDaCaptura).toBe(true)
+
+			const daCaptura = capturado()
+			daCaptura.registrarContato(EstadoLead.CONTATO_PENDENTE)
+			expect(Lead.fundir(encerrado, daCaptura, { origemDaCaptura: false }).lead.estado).toBe(
+				EstadoLead.CONTATO_PENDENTE,
+			)
 		})
 
 		it('a triagem mais recente vale, e a delegação viva do cliente fica na frente da da captura', () => {
@@ -564,21 +646,21 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 				triadaEm: depois,
 			})
 
-			const { lead } = Lead.fundir(doCliente, restaurada, { capturaMaisAntiga: true })
+			const { lead } = Lead.fundir(doCliente, restaurada, { origemDaCaptura: true })
 
 			expect(lead.triagem).toBe(TriagemDoLead.NOME_SUJO)
 			expect(lead.triagemDescricao).toBe('protesto')
 			expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
 
-			const semTriagemNova = Lead.fundir(doCliente, capturado(), { capturaMaisAntiga: true })
+			const semTriagemNova = Lead.fundir(doCliente, capturado(), { origemDaCaptura: true })
 			expect(semTriagemNova.lead.triagem).toBe(TriagemDoLead.NOME_LIMPO)
 		})
 
 		it('só funde o lead da captura (sem cliente) no lead de um cliente', () => {
-			expect(codigo(() => Lead.fundir(novoLead(), novoLead(), { capturaMaisAntiga: true }))).toBe(
+			expect(codigo(() => Lead.fundir(novoLead(), novoLead(), { origemDaCaptura: true }))).toBe(
 				'LEAD_JA_VINCULADO',
 			)
-			expect(codigo(() => Lead.fundir(capturado(), capturado(), { capturaMaisAntiga: true }))).toBe(
+			expect(codigo(() => Lead.fundir(capturado(), capturado(), { origemDaCaptura: true }))).toBe(
 				'LEAD_JA_VINCULADO',
 			)
 		})
@@ -595,6 +677,31 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 
 		it('o lead com cliente se corrige no cadastro do cliente, não aqui', () => {
 			expect(codigo(() => novoLead().corrigirContato({ nome: 'Outro' }))).toBe('LEAD_JA_VINCULADO')
+		})
+	})
+
+	/**
+	 * Review da #194: o nome e o WhatsApp deixados na captura ficam no lead depois do vínculo, e a cópia dos
+	 * dados os mostra. A correção do cliente os alcança; o lead que não veio da captura não ganha cópia.
+	 */
+	describe('corrigirCopiaDoContato (correção do cliente vinculado)', () => {
+		it('troca a cópia que existe e diz o que mudou', () => {
+			const vinculado = capturado()
+			vinculado.vincularAoCliente(CLIENTE_ID)
+
+			expect(vinculado.corrigirCopiaDoContato({ nome: 'Maria da Silva', telefone: '83998765432' })).toEqual([
+				'nome',
+			])
+			expect(vinculado.nome).toBe('Maria da Silva')
+			expect(vinculado.corrigirCopiaDoContato({ telefone: '83912345678' })).toEqual(['telefone'])
+			expect(vinculado.telefone).toBe('83912345678')
+		})
+
+		it('o lead sem cópia (app, Hub) fica sem ela', () => {
+			const doHub = novoLead()
+			expect(doHub.corrigirCopiaDoContato({ nome: 'Ana', telefone: '83912345678' })).toEqual([])
+			expect(doHub.nome).toBeNull()
+			expect(doHub.telefone).toBeNull()
 		})
 	})
 })
