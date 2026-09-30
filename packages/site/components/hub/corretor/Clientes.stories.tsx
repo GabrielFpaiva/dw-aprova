@@ -109,6 +109,17 @@ export const ComSimulacaoPronta: StoryObj<typeof ClientesDoCorretor> = {
 	},
 }
 
+/**
+ * Task 72: a etiqueta do crédito na primeira linha (o crédito não aprovado), no lugar de "Financiamento".
+ * Fora do pen (vai para a task 36): a `Padrao`, sem `credito`, fica como o nHnV7.
+ */
+export const ComCreditoNaoAprovado: StoryObj<typeof ClientesDoCorretor> = {
+	args: {
+		...Padrao.args,
+		clientes: (Padrao.args?.clientes ?? []).map((c, i) => (i === 0 ? { ...c, credito: 'NAO_APROVADO' } : c)),
+	},
+}
+
 /** A carteira sem cliente: a tabela diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
 export const Vazia: StoryObj<typeof ClientesDoCorretor> = {
 	args: {

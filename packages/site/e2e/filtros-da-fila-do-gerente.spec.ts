@@ -1,0 +1,190 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * Task 72 · Filtros e etiquetas da fila do Gerente: a A02 filtra pela triagem e pela atribuição, e a
+ * carteira (A03) ganha a etiqueta do crédito e o filtro de quem espera a análise. Os filtros moram na URL,
+ * vão à API e só aparecem quando a API diz que os aplica (`recorte`): a de antes os ignoraria calada.
+ *
+ * `packages/api` não roda aqui: a API é falsa (`page.route`).
+ */
+
+const API = 'http://localhost:3101'
+
+function json(route: Route, corpo: unknown, status = 200) {
+	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
+}
+
+const horasAtras = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString()
+
+async function entrarComoGerente(page: Page) {
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.route(`${API}/equipe/me`, route =>
+		json(route, { id: 'e2e', nome: 'Gabriel Paiva', papel: 'GERENTE' }),
+	)
+	await page.route(/\/hub\/(dono|gerente)\/visao-geral$/, route => route.fulfill({ status: 500, body: '' }))
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('gabriel@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/, { timeout: 30_000 })
+}
+
+const lead = (id: string, cliente: string, extra: object = {}) => ({
+	id,
+	clienteId: null,
+	cliente,
+	cpf: null,
+	corretor: null,
+	corretorId: null,
+	motivoDoBloqueio: null,
+	esperandoDesdeEm: horasAtras(5),
+	estado: 'NOVO',
+	vencendoOPrazo: false,
+	origem: null,
+	envio: null,
+	podeEnviar: true,
+	telefone: null,
+	triagem: null,
+	triagemDescricao: null,
+	triagemDelegadaA: null,
+	...extra,
+})
+
+const FILA = {
+	indicadores: {
+		naFila: 2,
+		novosNaSemana: 2,
+		contatoPendente: 0,
+		vencendoOPrazo: 0,
+		recuperadosNoMes: 0,
+		recuperadosSobreContatados: 0,
+	},
+	prazoDeContatoDias: 2,
+	contagem: { TODOS: 2, NOVO: 2, CONTATO_PENDENTE: 0, CONTATO_REALIZADO: 0, EM_AVALIACAO: 0, RECUPERADO: 0 },
+	corretores: [],
+	correspondentes: [],
+	paraEnviar: [],
+	leads: [lead('l1', 'Ana Não Triada'), lead('l2', 'Bruno Triado', { triagem: 'NOME_SUJO' })],
+	agora: new Date().toISOString(),
+}
+
+/** Responde a A02 e guarda cada caminho pedido; `comRecorte` é a API desta task. */
+async function fila(page: Page, comRecorte: boolean) {
+	const pedidos: string[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		const url = new URL(route.request().url())
+		pedidos.push(`${url.pathname}${url.search}`)
+		const triagem = url.searchParams.get('triagem')
+		const atribuicao = url.searchParams.get('atribuicao')
+		const leads = triagem === 'NAO_TRIADO' ? FILA.leads.filter(l => !l.triagem) : FILA.leads
+		return json(route, {
+			...FILA,
+			leads,
+			contagem: { ...FILA.contagem, TODOS: leads.length, NOVO: leads.length },
+			...(comRecorte ? { recorte: { triagem, atribuicao } } : {}),
+		})
+	})
+	return pedidos
+}
+
+const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
+
+test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarregar mantém', async ({
+	page,
+}) => {
+	await entrarComoGerente(page)
+	const pedidos = await fila(page, true)
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(2)
+
+	await page.getByRole('button', { name: 'Filtrar por triagem' }).click()
+	await page.getByRole('option', { name: 'Não triado' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO$/)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?triagem=NAO_TRIADO')
+	await expect(linhas(page)).toHaveCount(1)
+	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')
+
+	await page.getByRole('button', { name: 'Filtrar por atribuição' }).click()
+	await page.getByRole('option', { name: 'Aguardando aceite' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/leads\?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE$/)
+	await expect
+		.poll(() => pedidos.at(-1))
+		.toBe('/hub/dono/leads?triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE')
+
+	await page.reload()
+	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toContainText('Não triado')
+	await expect(page.getByRole('button', { name: 'Filtrar por atribuição' })).toContainText(
+		'Aguardando aceite',
+	)
+
+	// "Todas as triagens" tira o filtro da URL e da API
+	await page.getByRole('button', { name: 'Filtrar por triagem' }).click()
+	await page.getByRole('option', { name: 'Todas as triagens' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=AGUARDANDO_ACEITE$/)
+})
+
+/** Site antes da API: sem o `recorte` na leitura, a API ignora os filtros, e a tela não os oferece. */
+test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', async ({ page }) => {
+	await entrarComoGerente(page)
+	await fila(page, false)
+	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await expect(linhas(page)).toHaveCount(1)
+
+	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toBeVisible()
+})
+
+const cliente = (id: string, nome: string, credito: string | null) => ({
+	id,
+	nome,
+	cpf: '•••.318.•••-••',
+	unidade: 'Reserva do Vale · T2 · 704',
+	corretor: 'Camila Rocha',
+	correspondente: 'Rodrigo Caldas',
+	processoId: null,
+	atualizadoEm: horasAtras(2),
+	etapa: 'FINANCIAMENTO',
+	credito,
+})
+
+test('a carteira diz o crédito na etapa e filtra a fila de quem espera a análise', async ({ page }) => {
+	await entrarComoGerente(page)
+	const pedidos: string[] = []
+	const todos = [
+		cliente('33333333-3333-4333-8333-333333333333', 'Ana Esperando', 'AGUARDANDO_ANALISE'),
+		cliente('44444444-4444-4444-8444-444444444444', 'Bruno Recusado', 'NAO_APROVADO'),
+		cliente('55555555-5555-4555-8555-555555555555', 'Carla na Caixa', null),
+	]
+	await page.route(/\/hub\/admin\/clientes(\?.*)?$/, route => {
+		const url = new URL(route.request().url())
+		pedidos.push(`${url.pathname}${url.search}`)
+		const credito = url.searchParams.get('credito')
+		const clientes = credito ? todos.filter(c => c.credito === credito) : todos
+		return json(route, {
+			contagem: {
+				TODOS: clientes.length,
+				EM_NEGOCIACAO: 0,
+				FINANCIAMENTO: clientes.length,
+				CONTRATO_ASSINADO: 0,
+				SEM_NEGOCIACAO: 0,
+			},
+			corretores: [],
+			clientes,
+			recorte: { credito },
+		})
+	})
+	await page.goto('/dwhub/clientes')
+	await expect(linhas(page)).toHaveCount(3)
+
+	await expect(linhas(page).filter({ hasText: 'Ana Esperando' })).toContainText('Aguardando análise')
+	await expect(linhas(page).filter({ hasText: 'Bruno Recusado' })).toContainText('Crédito não aprovado')
+	await expect(linhas(page).filter({ hasText: 'Carla na Caixa' })).toContainText('Financiamento')
+
+	await page.getByRole('button', { name: 'Filtrar pelo crédito' }).click()
+	await page.getByRole('option', { name: 'Aguardando análise de crédito' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/clientes\?credito=AGUARDANDO_ANALISE$/)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/admin/clientes?credito=AGUARDANDO_ANALISE')
+	await expect(linhas(page)).toHaveCount(1)
+	await expect(page.getByRole('tab', { name: /Todos/ })).toContainText('1')
+})

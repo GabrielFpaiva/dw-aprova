@@ -3,6 +3,7 @@
 import { Calculator, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
+import { IDS_DOS_CREDITOS } from '@/lib/hub/creditoNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
@@ -32,7 +33,14 @@ interface CarteiraLida {
 		processoId: string | null
 		atualizadoEm: Date
 		etapa: EtapaCliente
+		/** Task 72; a API de antes não manda. */
+		credito?: string | null
 	}[]
+	/**
+	 * O recorte do crédito que a API aplicou (task 72). A API de antes não manda e ignora o parâmetro: sem
+	 * ele, a tela não oferece o filtro, que não filtraria.
+	 */
+	recorte?: { credito: string | null }
 }
 
 const ABAS: readonly AbaClientes[] = ['EM_NEGOCIACAO', 'FINANCIAMENTO', 'CONTRATO_ASSINADO', 'SEM_NEGOCIACAO']
@@ -78,16 +86,22 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 					aoClicar: () => navegar('/dwhub/clientes/novo'),
 				},
 			}
-	/** Aba, corretor e busca moram na URL (task 20) e vão à API: a lista chega com 50 linhas no máximo. */
+	/**
+	 * Aba, corretor, busca (task 20) e crédito (task 72) moram na URL e vão à API: a lista chega com 50
+	 * linhas no máximo.
+	 */
 	const { consulta, trocar } = useFiltrosNaUrl()
 	const aba = lerFiltro(consulta, 'aba', ABAS) ?? 'TODOS'
 	const corretorId = lerId(consulta, 'corretor')
 	const busca = useBuscaNaUrl(consulta, trocar)
+	// task 72: a fila de quem espera a análise de crédito (ou com o crédito não aprovado)
+	const credito = lerFiltro(consulta, 'credito', IDS_DOS_CREDITOS)
 	const leitura = useLeitura<CarteiraLida>(
 		caminhoComFiltros('/hub/admin/clientes', {
 			aba: aba === 'TODOS' ? null : aba,
 			corretorId,
 			busca: busca.aplicada,
+			credito,
 		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
@@ -117,6 +131,11 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				aoFiltrarCorretor={id => trocar({ corretor: id })}
 				busca={busca.texto}
 				aoBuscar={busca.aoMudar}
+				filtroDeCredito={
+					leitura.dados.recorte
+						? { escolhido: credito, aoFiltrar: novo => trocar({ credito: novo }) }
+						: undefined
+				}
 				clientes={leitura.dados.clientes.map(c => ({
 					id: c.id,
 					nome: c.nome,
@@ -127,6 +146,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 					correspondente: c.correspondente,
 					atualizado: tempoDesde(c.atualizadoEm, agora),
 					etapa: c.etapa,
+					credito: c.credito ?? null,
 				}))}
 			/>
 			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>

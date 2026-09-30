@@ -2,11 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+	ATRIBUICOES_DA_FILA,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	lerFiltrosDosLeads,
 	rotaDosLeads,
 	subtituloDaFila,
+	TRIAGENS_DA_FILA,
 	textoDoCampoDeBusca,
 	vazioDaFila,
 } from './leadsDoGerente'
@@ -24,6 +26,8 @@ describe('hub · leads do Gerente', () => {
 				estado: 'CONTATO_PENDENTE',
 				corretor: CORRETOR,
 				busca: 'Ana',
+				triagem: null,
+				atribuicao: null,
 			})
 		})
 
@@ -32,6 +36,8 @@ describe('hub · leads do Gerente', () => {
 				estado: null,
 				corretor: null,
 				busca: '',
+				triagem: null,
+				atribuicao: null,
 			})
 		})
 
@@ -79,6 +85,61 @@ describe('hub · leads do Gerente', () => {
 			expect(textoDoCampoDeBusca('Ana ', '')).toBe('')
 		})
 
+		/** Task 72: a triagem e a atribuição também moram na URL, e o valor que a tela não conhece fica de fora. */
+		it('lê a triagem e a atribuição; o valor desconhecido fica de fora', () => {
+			expect(lerFiltrosDosLeads(consulta('triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE'))).toMatchObject({
+				triagem: 'NAO_TRIADO',
+				atribuicao: 'AGUARDANDO_ACEITE',
+			})
+			expect(lerFiltrosDosLeads(consulta('triagem=NOME_SUJO&atribuicao=SEM_CORRETOR'))).toMatchObject({
+				triagem: 'NOME_SUJO',
+				atribuicao: 'SEM_CORRETOR',
+			})
+			expect(lerFiltrosDosLeads(consulta('triagem=NOME_BONITO&atribuicao=QUALQUER'))).toMatchObject({
+				triagem: null,
+				atribuicao: null,
+			})
+		})
+
+		it('a triagem e a atribuição vão à API e à rota da tela', () => {
+			const filtros = {
+				estado: null,
+				corretor: null,
+				busca: '',
+				triagem: 'DELEGADA',
+				atribuicao: 'SEM_CORRETOR',
+			} as const
+			expect(caminhoDosLeadsDoGerente(filtros)).toBe(
+				'/hub/dono/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR',
+			)
+			expect(rotaDosLeads(filtros)).toBe('/dwhub/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR')
+		})
+
+		/** As opções são as do `FILTROS_DE_TRIAGEM`/`FILTROS_DE_ATRIBUICAO` da API, na mesma ordem. */
+		it('as opções de triagem e de atribuição são as que a API aceita', () => {
+			const fonte = readFileSync(
+				join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+				'utf-8',
+			)
+			const lista = (nome: string) => {
+				const bloco = (
+					fonte.match(new RegExp(`export const ${nome} = \\[([^\\]]+)\\]`)) as RegExpMatchArray
+				)[1] as string
+				return [...bloco.matchAll(/(?:TriagemDoLead\.|')([A-Z_]+)/g)].map(m => m[1])
+			}
+			expect(TRIAGENS_DA_FILA.map(o => o.id as string)).toEqual(lista('FILTROS_DE_TRIAGEM') as string[])
+			expect(ATRIBUICOES_DA_FILA.map(o => o.id as string)).toEqual(lista('FILTROS_DE_ATRIBUICAO') as string[])
+			expect(TRIAGENS_DA_FILA.map(o => o.rotulo)).toEqual([
+				'Nome limpo',
+				'Nome sujo',
+				'Nome limpável',
+				'Carta com outro correspondente',
+				'Outro',
+				'Não triado',
+				'Delegada a um correspondente',
+			])
+		})
+
 		it('a rota da tela guarda os mesmos filtros', () => {
 			expect(rotaDosLeads({ estado: null, corretor: null, busca: '' })).toBe('/dwhub/leads')
 			expect(rotaDosLeads({ estado: 'RECUPERADO', corretor: null, busca: '' })).toBe(
@@ -122,6 +183,11 @@ describe('hub · leads do Gerente', () => {
 		)
 		expect(vazioDaFila({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana' })).toBe(
 			'Nenhum lead com esse nome ou CPF.',
+		)
+		// task 72: a triagem e a atribuição esvaziam a fila pelo recorte, com ou sem corretor e aba
+		expect(vazioDaFila({ ...nada, triagem: 'NAO_TRIADO' })).toBe('Nenhum lead com esses filtros.')
+		expect(vazioDaFila({ ...nada, estado: 'NOVO', corretor: CORRETOR, atribuicao: 'SEM_CORRETOR' })).toBe(
+			'Nenhum lead com esses filtros.',
 		)
 	})
 })

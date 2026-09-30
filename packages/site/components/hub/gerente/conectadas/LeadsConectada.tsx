@@ -20,8 +20,11 @@ import {
 } from '@/lib/hub/envioDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
+	ATRIBUICOES_DA_FILA,
+	type AtribuicaoNaFila,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	type EstadoNaFilaDoGerente,
@@ -30,6 +33,8 @@ import {
 	lerFiltrosDosLeads,
 	rotaDosLeads,
 	subtituloDaFila,
+	TRIAGENS_DA_FILA,
+	type TriagemNaFila,
 	textoDoCampoDeBusca,
 	vazioDaFila,
 } from '@/lib/hub/leadsDoGerente'
@@ -89,6 +94,11 @@ interface LeadsLidos {
 	paraEnviar?: CorretorParaEnviar[]
 	/** O relógio da leitura (review da #189): o prazo do envio conta dele; a API de antes não manda. */
 	agora?: string | Date
+	/**
+	 * Os recortes da task 72 que a API aplicou. A API de antes não manda e ignora os parâmetros: sem o
+	 * campo, a tela não oferece os filtros, em vez de mostrar um filtro que não filtra.
+	 */
+	recorte?: { triagem: string | null; atribuicao: string | null }
 }
 
 /** O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. */
@@ -103,7 +113,7 @@ interface EnvioAberto {
 const ESPERA_DA_BUSCA_MS = 300
 
 /**
- * A02 do Gerente ligada à API (task 53). Aba, corretor e busca moram na URL; a troca mantém a tela e
+ * A02 do Gerente ligada à API (task 53). Aba, corretor, busca, triagem e atribuição (task 72) moram na URL; a troca mantém a tela e
  * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
  */
 export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
@@ -245,6 +255,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const paraEnviar = leitura.dados.paraEnviar ?? []
 	/** A API de antes da 0054 não traz a triagem: sem ela, a coluna não oferece as ações. */
 	const temTriagem = correspondentes !== undefined
+	/** A API de antes da task 72 não filtra pela triagem nem pela atribuição (ver `recorte`). */
+	const filtraAFila = leitura.dados.recorte !== undefined
 	const porId = (id: string) => leads.find(l => l.id === id)
 	/**
 	 * A lista velha à vista enquanto a do recorte novo lê (`manterAoTrocar`): as ações dela esperam. A
@@ -318,7 +330,23 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				busca={texto}
 				aoBuscar={buscar}
 				subtituloDaFila={subtituloDaFila(prazoDeContatoDias)}
-				vazio={vazioDaFila(filtros)}
+				vazio={vazioDaFila(filtraAFila ? filtros : { ...filtros, triagem: null, atribuicao: null })}
+				filtros={
+					filtraAFila
+						? {
+								triagem: {
+									rotulo: rotuloDoFiltro(TRIAGENS_DA_FILA, filtros.triagem ?? null, 'Todas as triagens'),
+									opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
+								},
+								atribuicao: {
+									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, filtros.atribuicao ?? null, 'Toda atribuição'),
+									opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
+								},
+								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),
+								aoFiltrarAtribuicao: id => trocar({ atribuicao: (id || null) as AtribuicaoNaFila | null }),
+							}
+						: undefined
+				}
 				leads={leads.map(l => ({
 					id: l.id,
 					nome: l.cliente,

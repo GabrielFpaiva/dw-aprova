@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
-const { Padrao } = await import('./Leads.stories')
+const { Padrao, FiltradoPorTriagem } = await import('./Leads.stories')
 const { LeadsParaRecuperar } = await import('./Leads')
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
@@ -26,6 +26,22 @@ describe('hub · A02 leads do Gerente', () => {
 	it('a linha leva à A04 do cliente e mostra o corretor da carteira', () => {
 		expect(html).toContain('href="/dwhub/clientes/1"')
 		expect(html).toContain('Camila Rocha')
+	})
+
+	/**
+	 * Task 72: os filtros da triagem e da atribuição, fora do pen, só com `filtros` (a API que os aplica):
+	 * sem eles o cabeçalho é o da task 53, com o seletor de corretor sozinho.
+	 */
+	it('os filtros da triagem e da atribuição ficam junto do corretor, e sem eles o cabeçalho é o de antes', () => {
+		expect(html).not.toContain('data-slot="filtros-da-fila"')
+		expect(html).not.toContain('Filtrar por triagem')
+		const comFiltros = renderToStaticMarkup(
+			<LeadsParaRecuperar {...(FiltradoPorTriagem.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
+		)
+		expect(comFiltros).toContain('data-slot="filtros-da-fila"')
+		expect(comFiltros).toContain('Não triado')
+		expect(comFiltros).toContain('Toda atribuição')
+		expect(comFiltros).toContain('Todos os corretores')
 	})
 
 	it('o menu do Gerente tem Leads, em destaque nesta tela', () => {
