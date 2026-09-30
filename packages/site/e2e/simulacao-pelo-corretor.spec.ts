@@ -10,7 +10,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * quando a leitura da API oferece (`acoes`): a API de antes da task 66, sem o campo, não o mostra.
  *
  * `packages/api` não roda aqui: toda leitura é mockada em `page.route`, e um pega-tudo responde 500 ao
- * que o teste não previu. Que o corretor de outra carteira recebe 404 e o Dono 403 é da API
+ * que o teste não previu. Que o corretor de outra carteira recebe 404 e o Gerente 403 é da API
  * (`Financiamento.http.test.ts`, `SimulacaoDoCorretor.test.ts`).
  */
 

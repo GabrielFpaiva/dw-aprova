@@ -293,14 +293,14 @@ describe('financiamento · usecases', () => {
 			expect((await ns.findById(redistribuida))?.correspondenteId?.value).toBe(dono.usuario.id)
 		})
 
-		it('a entrada da sinalização é só do corretor, e o Dono não abre', async () => {
+		it('a entrada da sinalização é só do corretor, e o Gerente não abre', async () => {
 			const semDono = await semCorrespondente()
 			expect((await erroDe(naSinalizacao(semDono, dono.usuario.id, dono))).message).toContain(
 				'NAO_AUTORIZADO',
 			)
 
-			const donoDaCasa = { usuario: { id: id(), email: 'dono@dw.com', papel: Papel.DONO } }
-			expect((await erroDe(abrirComo(n.id.value, donoDaCasa))).message).toContain('NAO_AUTORIZADO')
+			const gerenteDaCasa = { usuario: { id: id(), email: 'gerente@dw.com', papel: Papel.GERENTE } }
+			expect((await erroDe(abrirComo(n.id.value, gerenteDaCasa))).message).toContain('NAO_AUTORIZADO')
 		})
 
 		it('o corretor de outra carteira não abre pela sinalização', async () => {

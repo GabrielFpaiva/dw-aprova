@@ -111,7 +111,7 @@ describe('cadastro de cliente · CPF já cadastrado (A14.1)', () => {
 	 */
 	it('fora da carteira (de outro corretor ou sem corretor): um texto que vale para os dois, sem dado nenhum', () => {
 		expect(cpfRepetido('CLIENTE_FORA_DA_CARTEIRA', {})).toEqual({ tipo: 'fora-da-carteira' })
-		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado fora da sua carteira. Fale com o Dono.')
+		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado fora da sua carteira. Fale com o Gerente.')
 	})
 
 	/** A API de antes da fase 1C, se o site subir primeiro: o 409 vem sem id. */

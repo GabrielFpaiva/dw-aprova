@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react'
 import { InteressesConectada } from '@/components/hub/corretor/conectadas/InteressesConectada'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
 
 /** A fila de interesses é do corretor: ninguém mais atende manifestação de interesse. */
 export default function InteressesPage() {

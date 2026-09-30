@@ -5,9 +5,9 @@ import { mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
 const erro = (status: number, codigo: string | null) => new ErroDaApi(status, codigo)
 
 describe('hub · o texto do erro ao liberar um lead (B03)', () => {
-	it('lead sem jornada mantém o aviso ao Dono', () => {
+	it('lead sem jornada mantém o aviso ao Gerente', () => {
 		expect(mensagemDaLiberacao(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(
-			'Este lead está sem jornada no app. Avise o Dono antes de liberar.',
+			'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
 		)
 	})
 

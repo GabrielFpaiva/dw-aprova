@@ -109,7 +109,7 @@ export class IniciarNegociacao extends Handler<
 			const negociacao = Negociacao.criar({
 				clienteId: lido.clienteId.value,
 				unidadeId: lido.unidadeId.value,
-				// Dono do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
+				// Gerente do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
 				corretorId: lido.corretorId?.value ?? usuario.id,
 				interesseId: lido.id.value,
 				correspondenteId: null,

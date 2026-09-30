@@ -30,7 +30,7 @@ import {
 } from './index'
 
 const admin = {
-	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'admin@dw.com', papel: Papel.DONO },
+	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'admin@dw.com', papel: Papel.GERENTE },
 }
 const cliente = {
 	usuario: { id: '22222222-2222-4222-8222-222222222222', email: 'cliente@dw.com', papel: Papel.CLIENTE },

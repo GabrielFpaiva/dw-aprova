@@ -131,7 +131,7 @@ describe('montarHistoricoDosDocumentos — a linha do tempo da B09', () => {
 		])
 	})
 
-	it('na visão do Dono, o nome do corretor no lugar de "você"', () => {
+	it('na visão do Gerente, o nome do corretor no lugar de "você"', () => {
 		const [rg] = montarHistoricoDosDocumentos([evento({ evento: 'ANEXADO', doLeitor: false })], nomeDoTipo)
 
 		expect(rg?.itens[0]?.rotulo).toBe('Anexado por Fernanda Melo')

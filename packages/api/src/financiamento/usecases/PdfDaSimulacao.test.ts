@@ -19,7 +19,7 @@ const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CO
 const outroCorrespondente = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRESPONDENTE } }
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: id(), email: 'x@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: id(), email: 'd@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: id(), email: 'd@dw.com', papel: Papel.GERENTE } }
 const PDF = new TextEncoder().encode('%PDF-1.7\n… o PDF do simulador …')
 
 /**
@@ -81,11 +81,11 @@ describe('financiamento · o PDF da simulação', () => {
 			expect(evento).toMatchObject({ entidade: 'processo_caixa', entidadeId: processoId, dados: {} })
 		})
 		/** Task 66 (decisão 8 da reunião de 29/09): o corretor simula na carteira dele. */
-		it('o correspondente e o corretor da negociação; outro de cada um não acha o processo, e o Dono não simula', async () => {
+		it('o correspondente e o corretor da negociação; outro de cada um não acha o processo, e o Gerente não simula', async () => {
 			expect((await iniciar(corretor)).chave).toStartWith(`simulacao/${processoId}/`)
 			expect((await erroDe(iniciar(outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
 			expect((await erroDe(iniciar(outroCorretor))).message).toContain('PROCESSO_NAO_ENCONTRADO')
-			expect((await erroDe(iniciar(dono))).message).toContain('NAO_AUTORIZADO')
+			expect((await erroDe(iniciar(gerente))).message).toContain('NAO_AUTORIZADO')
 		})
 		it('pelo corretor, o evento guarda o papel dele', async () => {
 			await iniciar(corretor)
@@ -172,7 +172,7 @@ describe('financiamento · o PDF da simulação', () => {
 			expect((await ler(chave, corretor)).campos).toEqual({ valorUnidade: valores.valorUnidade })
 			expect((await erroDe(ler(chave, outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
 			expect((await erroDe(ler(chave, outroCorretor))).message).toContain('PROCESSO_NAO_ENCONTRADO')
-			expect((await erroDe(ler(chave, dono))).message).toContain('NAO_AUTORIZADO')
+			expect((await erroDe(ler(chave, gerente))).message).toContain('NAO_AUTORIZADO')
 			expect(leitor.lidos).toHaveLength(1)
 		})
 	})

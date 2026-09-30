@@ -104,7 +104,7 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 
 	/**
 	 * Decisão 7 (decidida em 24/09): sem correspondente disponível, a sinalização recusa e ninguém é
-	 * avisado — nem administrador, nem Dono. Contra as regras reais, no Postgres: nenhuma linha em
+	 * avisado — nem administrador, nem Gerente. Contra as regras reais, no Postgres: nenhuma linha em
 	 * `notificacao`, de tipo nenhum.
 	 */
 	it('sem correspondente disponível: recusa, nada muda e ninguém é avisado', async () => {

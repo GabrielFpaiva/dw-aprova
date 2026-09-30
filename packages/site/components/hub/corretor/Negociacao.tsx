@@ -122,7 +122,7 @@ export interface NegociacaoDoCorretorProps {
 	/** Embutido na aba Financiamento do cliente: só o bloco do financiamento, sem a barra da unidade. */
 	soFinanciamento?: boolean
 	/**
-	 * As abas Negociação e Financiamento do cliente na visão do Dono (D05): ele vê, não opera (decisão
+	 * As abas Negociação e Financiamento do cliente na visão do Gerente (D05): ele vê, não opera (decisão
 	 * 11 do Hub sem admin). Saem os botões da barra e os das pendências; o PDF da simulação fica, que
 	 * abrir é leitura. Os do financiamento saem por `acoes`, que o `Conectada` manda desligadas.
 	 */
@@ -167,7 +167,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			)}
 			{props.acoes.avisarDesistencia ? (
 				<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
-					Avisar o Dono que o cliente quer desistir
+					Avisar o Gerente que o cliente quer desistir
 				</Botao>
 			) : null}
 			{/* Na página, a entrega é o "Atualizar etapa" da navbar; na aba do cliente não há navbar. */}

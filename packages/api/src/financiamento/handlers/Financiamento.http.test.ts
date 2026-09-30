@@ -11,7 +11,7 @@ import { erroDe } from '@test/support/erro'
 import {
 	correspondente,
 	corretor,
-	dono,
+	gerente,
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
@@ -152,7 +152,7 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
 		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
@@ -177,12 +177,12 @@ describe('financiamento · HTTP e permissões', () => {
 			processos: [],
 		})
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(404)
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(200)
 		expect((await chamar('/processos-caixa')).body).toMatchObject({ processos: [{ id }] })
 	})
-	/** Hub sem admin: pendências continuam só do corretor da carteira — o Dono não lê nem resolve (decisão 11). */
-	it('rota de pendências não é capturada por :id; o Dono não lê nem resolve', async () => {
+	/** Hub sem admin: pendências continuam só do corretor da carteira — o Gerente não lê nem resolve (decisão 11). */
+	it('rota de pendências não é capturada por :id; o Gerente não lê nem resolve', async () => {
 		const id = await abrir()
 		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		usuario = corretor.usuario
@@ -197,7 +197,7 @@ describe('financiamento · HTTP e permissões', () => {
 			recebidoEm: new Date(),
 		})
 		const retornoId = (r.body as { id: string }).id
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect((await chamar('/processos-caixa/pendencias')).status).toBe(403)
 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
 			403,
@@ -262,7 +262,7 @@ describe('financiamento · HTTP e permissões', () => {
 	})
 
 	/** Task 66: as três rotas da C04 pelo corretor da negociação; o de outra carteira não acha o processo. */
-	it('o corretor da negociação faz a C04 inteira; o de outra carteira recebe 404, o Dono 403', async () => {
+	it('o corretor da negociação faz a C04 inteira; o de outra carteira recebe 404, o Gerente 403', async () => {
 		const id = await abrir()
 		usuario = corretor.usuario
 		const inicio = await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
@@ -288,7 +288,7 @@ describe('financiamento · HTTP e permissões', () => {
 				body: { error: 'PROCESSO_NAO_ENCONTRADO' },
 			})
 
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
@@ -310,13 +310,13 @@ describe('financiamento · HTTP e permissões', () => {
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarContratoAssinado: [Papel.CORRETOR],
 			RegistrarAceiteDaSimulacao: [Papel.CORRETOR],
-			ListarProcessos: [Papel.CORRESPONDENTE, Papel.DONO],
-			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Dono lê tudo. */
-			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
+			ListarProcessos: [Papel.CORRESPONDENTE, Papel.GERENTE],
+			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Gerente lê tudo. */
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 			ListarPendencias: [Papel.CORRETOR],
 			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
 			LerPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
-			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
+			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			if (!('name' in entry.instance)) continue

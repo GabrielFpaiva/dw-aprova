@@ -25,7 +25,7 @@ const linha = (eventoAuditoriaId: string) => ({
 	id: randomUUID(),
 	destinatarioId: ADMIN_ID,
 	tipo: 'SOLICITACAO_ADMINISTRATIVA' as const,
-	titulo: 'Solicitação ao Dono',
+	titulo: 'Solicitação ao Gerente',
 	descricao: 'Corretor pediu cancelamento para Cliente sem nome',
 	entidade: 'solicitacao',
 	entidadeId: randomUUID(),

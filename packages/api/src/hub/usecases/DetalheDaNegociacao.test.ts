@@ -23,25 +23,25 @@ import {
 import { erroDe } from '@test/support/erro'
 import { DetalheDaNegociacao } from './DetalheDaNegociacao'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
 }
 
 /**
- * A06 (D06) e as abas Negociação e Financiamento do cliente na visão do Dono (D05): a mesma leitura
+ * A06 (D06) e as abas Negociação e Financiamento do cliente na visão do Gerente (D05): a mesma leitura
  * do corretor na B08, de qualquer carteira, sem o telefone e sem nada que opere.
  */
-describe('hub · A06 negociação na visão do Dono', () => {
+describe('hub · A06 negociação na visão do Gerente', () => {
 	let bed: TestBed
 	let empreendimentoId: string
 	let proximo = 0
-	const ler = (id: string, ctx: typeof dono | typeof corretor | typeof correspondente = dono) =>
+	const ler = (id: string, ctx: typeof gerente | typeof corretor | typeof correspondente = gerente) =>
 		bed.resolve<DetalheDaNegociacao>(DetalheDaNegociacao).execute({ id }, ctx)
 
-	/** De outro corretor de propósito: o Dono lê qualquer carteira. */
+	/** De outro corretor de propósito: o Gerente lê qualquer carteira. */
 	const negociacao = async (corretorId = OUTRO_CORRETOR) => {
 		const cliente = await criarCliente({ corretorId, nome: 'Ana Paula Santos', telefone: '83999994821' })
 		const n = await criarNegociacao({
@@ -65,7 +65,7 @@ describe('hub · A06 negociação na visão do Dono', () => {
 	})
 	afterAll(() => bed.destroy())
 
-	it('só o Dono lê', async () => {
+	it('só o Gerente lê', async () => {
 		const { negociacao: n } = await negociacao(CORRETOR_ID)
 		for (const ctx of [corretor, correspondente])
 			expect((await erroDe(ler(n.id, ctx))).code).toBe('NAO_AUTORIZADO')
@@ -104,7 +104,7 @@ describe('hub · A06 negociação na visão do Dono', () => {
 		expect(lida.documentacaoQueFalta).toEqual(['RENDA', 'RG_CPF', 'COMPROVANTE_RESIDENCIA'])
 	})
 
-	it('traz a inconformidade e a pendência com o corretor, para o Dono acompanhar', async () => {
+	it('traz a inconformidade e a pendência com o corretor, para o Gerente acompanhar', async () => {
 		const { cliente, negociacao: n } = await negociacao()
 		const processo = await criarProcesso({
 			negociacaoId: n.id,
@@ -130,7 +130,7 @@ describe('hub · A06 negociação na visão do Dono', () => {
 		expect(lida.pendencia?.texto).toBe('Comprovante de residência: Comprovante ilegível.')
 	})
 
-	/** O telefone completo é da carteira do corretor, para o WhatsApp; o Dono não opera. */
+	/** O telefone completo é da carteira do corretor, para o WhatsApp; o Gerente não opera. */
 	it('não traz o telefone do cliente', async () => {
 		const { negociacao: n } = await negociacao()
 

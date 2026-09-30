@@ -12,7 +12,7 @@ export interface LeituraParaAcoes {
 	/**
 	 * O que a API oferece além do que a etapa crua decide (`GET /hub/corretor/negociacoes/:id`). Hoje só
 	 * `CADASTRAR_SIMULACAO` (task 66), com a regra do `RegistrarSimulacao`. Ausente na API de antes da
-	 * task 66 e na leitura do Dono: nenhum botão a mais.
+	 * task 66 e na leitura do Gerente: nenhum botão a mais.
 	 */
 	acoes?: readonly string[]
 }

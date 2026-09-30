@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation'
 import { DocumentoConectada } from '@/components/hub/correspondente/conectadas/DocumentoConectada'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
 
 export default function DocumentoPage() {
 	const { id } = useParams<{ id: string }>()

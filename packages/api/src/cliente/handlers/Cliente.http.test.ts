@@ -23,8 +23,8 @@ const CPF = '52998224725'
 
 const corretor: AuthenticatedUser = { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR }
 const outroCorretor: AuthenticatedUser = { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR }
-/** Hub sem admin: o Dono vê todos os clientes e, desde 28/09, também cadastra. */
-const dono: AuthenticatedUser = { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO }
+/** Hub sem admin: o Gerente vê todos os clientes e, desde 28/09, também cadastra. */
+const gerente: AuthenticatedUser = { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE }
 
 /**
  * O contrato do 409 da A14 (fase 1C da spec `2026-09-23-hub-sem-admin-design.md`), com o Router e
@@ -114,17 +114,17 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 		})
 	})
 
-	/** O Dono vê todos os clientes: o CPF repetido de qualquer carteira leva o id. */
-	it('o Dono com CPF repetido: 409 com o id', async () => {
-		expect(await cadastrar(dono)).toEqual({
+	/** O Gerente vê todos os clientes: o CPF repetido de qualquer carteira leva o id. */
+	it('o Gerente com CPF repetido: 409 com o id', async () => {
+		expect(await cadastrar(gerente)).toEqual({
 			status: 409,
 			body: { error: 'CLIENTE_JA_CADASTRADO', clienteId: existenteId },
 		})
 	})
 
-	/** Revisão de 28/09: o Dono cadastra, e o cliente vai para um corretor ativo. */
-	it('o Dono cadastra: 201, e o cliente nasce na carteira de um corretor', async () => {
-		const resposta = await cadastrar(dono, { cpf: '39053344705' })
+	/** Revisão de 28/09: o Gerente cadastra, e o cliente vai para um corretor ativo. */
+	it('o Gerente cadastra: 201, e o cliente nasce na carteira de um corretor', async () => {
+		const resposta = await cadastrar(gerente, { cpf: '39053344705' })
 
 		expect(resposta.status).toBe(201)
 		const clienteId = (resposta.body as { clienteId: string }).clienteId

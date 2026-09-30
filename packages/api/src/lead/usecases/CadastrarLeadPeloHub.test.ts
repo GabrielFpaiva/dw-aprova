@@ -35,7 +35,7 @@ import { LiberarContinuacao } from './LiberarContinuacao'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
@@ -287,16 +287,16 @@ describe('CadastrarLeadPeloHub', () => {
 	})
 
 	/**
-	 * Decisão do Gabriel (30/09): o Dono também cadastra lead, como cadastra cliente na B14 desde 28/09.
+	 * Decisão do Gabriel (30/09): o Gerente também cadastra lead, como cadastra cliente na B14 desde 28/09.
 	 * O lead vai para o corretor do `EscolherCorretor` (o de menos clientes em atendimento), e sem
 	 * corretor ativo o cadastro é recusado: o cliente não nasce sem corretor.
 	 */
-	describe('o Dono cadastra', () => {
+	describe('o Gerente cadastra', () => {
 		it('o lead vai para o corretor com menos clientes em atendimento', async () => {
 			// o lead aberto conta como atendimento: o corretor de teste fica com um
 			await usecase.execute(pedido({ cpf: '390.533.447-05' }), corretor)
 
-			const { clienteId, leadId } = await usecase.execute(pedido(), dono)
+			const { clienteId, leadId } = await usecase.execute(pedido(), gerente)
 
 			const salvo = await clientes.findById(clienteId)
 			expect(salvo?.corretorId?.value).toBe(OUTRO_CORRETOR)
@@ -308,22 +308,22 @@ describe('CadastrarLeadPeloHub', () => {
 		it('sem corretor ativo, é recusado e nada é gravado', async () => {
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.papel, Papel.CORRETOR))
 
-			expect((await erroDe(usecase.execute(pedido(), dono))).code).toBe('SEM_CORRETOR_ATIVO')
+			expect((await erroDe(usecase.execute(pedido(), gerente))).code).toBe('SEM_CORRETOR_ATIVO')
 			expect(await db.select().from(cliente)).toHaveLength(0)
 			expect(await db.select().from(lead)).toHaveLength(0)
 		})
 
-		it('CPF já cadastrado em qualquer carteira leva o id: o Dono vê todos os clientes', async () => {
+		it('CPF já cadastrado em qualquer carteira leva o id: o Gerente vê todos os clientes', async () => {
 			const { clienteId } = await usecase.execute(pedido(), outroCorretor)
 
-			const erro = (await erroDe(usecase.execute(pedido(), dono))) as BaseError
+			const erro = (await erroDe(usecase.execute(pedido(), gerente))) as BaseError
 
 			expect(erro.code).toBe('CLIENTE_JA_CADASTRADO')
 			expect(erro.publicDetails).toEqual({ clienteId })
 		})
 
-		it('audita o Dono como autor e o corretor que recebeu o lead', async () => {
-			const { clienteId } = await usecase.execute(pedido(), dono)
+		it('audita o Gerente como autor e o corretor que recebeu o lead', async () => {
+			const { clienteId } = await usecase.execute(pedido(), gerente)
 			const corretorId = (await clientes.findById(clienteId))?.corretorId?.value
 
 			const [evento] = await eventosDe('cadastrar_lead_pelo_hub')

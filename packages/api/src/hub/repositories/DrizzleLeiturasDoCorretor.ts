@@ -708,7 +708,7 @@ export async function novaNegociacao(
 			 * (item 19). Vem depois da unidade (review da #133): a liberação não destrava a unidade
 			 * vendida ou em outra negociação, e o motivo da liberação escondia o bloqueio de vez.
 			 *
-			 * Fora de venda é o empreendimento que o Dono não publicou, ou tirou de venda depois do
+			 * Fora de venda é o empreendimento que o Gerente não publicou, ou tirou de venda depois do
 			 * interesse: o `IniciarNegociacao` recusa (decisões da supertask de 29/09, item 3).
 			 */
 			const motivo = linha.em_negociacao

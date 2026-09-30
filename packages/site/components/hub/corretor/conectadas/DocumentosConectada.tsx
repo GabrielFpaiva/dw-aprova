@@ -132,7 +132,7 @@ function situacaoDaLinha(item: ItemLido): SituacaoNaChecklist {
 }
 
 /**
- * A frase sob o nome do tipo, na forma do pen. Para o Dono (`somenteLeitura`), sem o "você" e sem o
+ * A frase sob o nome do tipo, na forma do pen. Para o Gerente (`somenteLeitura`), sem o "você" e sem o
  * que pede ação: quem anexa é o corretor.
  */
 function detalheDaLinha(item: ItemLido, somenteLeitura = false): string {
@@ -162,15 +162,15 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 	EM_REVISAO: 'Abrir',
 	CORRIGIR: 'Anexar',
 	PENDENTE: 'Anexar',
-	SEM_ACESSO: 'Pedir acesso ao Dono',
+	SEM_ACESSO: 'Pedir acesso ao Gerente',
 }
 
 /**
- * A linha na visão do Dono: a mesma situação, e a única ação é abrir o documento que existe e que o
- * envio concluiu (`GET /documentos/:id/arquivo` aceita o Dono). O que existe de outra negociação ele
+ * A linha na visão do Gerente: a mesma situação, e a única ação é abrir o documento que existe e que o
+ * envio concluiu (`GET /documentos/:id/arquivo` aceita o Gerente). O que existe de outra negociação ele
  * também abre: o acesso dele não depende da negociação.
  */
-function linhaDoDono(item: ItemLido, indice: number, ativa: string | null): DocumentoNaChecklist {
+function linhaDoGerente(item: ItemLido, indice: number, ativa: string | null): DocumentoNaChecklist {
 	const d = item.documento
 	const deOutra = ativa && d && naoValeParaAtiva(d, ativa)
 	return {
@@ -187,7 +187,7 @@ function linhaDoDono(item: ItemLido, indice: number, ativa: string | null): Docu
 	}
 }
 
-/** B09 ligada à API. Com `somenteLeitura`, a aba Documentos do cliente na visão do Dono (D05). */
+/** B09 ligada à API. Com `somenteLeitura`, a aba Documentos do cliente na visão do Gerente (D05). */
 export function DocumentosConectada({
 	iniciais,
 	clienteId,
@@ -203,7 +203,7 @@ export function DocumentosConectada({
 	clienteId: string
 	/** Dentro da aba Documentos do cliente (B16): sem moldura de página. */
 	embutido?: boolean
-	/** O Dono vê, não opera (decisão 11): só abrir o documento. */
+	/** O Gerente vê, não opera (decisão 11): só abrir o documento. */
 	somenteLeitura?: boolean
 	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
 	aoMudar?: () => void
@@ -256,7 +256,7 @@ export function DocumentosConectada({
 		if (historicoAberto && historicoEmCache.current) void relerHistorico()
 	}, [historicoAberto, relerHistorico])
 	const sumirAviso = useCallback(() => setAviso(null), [])
-	/** "Pedir acesso ao Dono": um pedido por clique, com o anel no link e o erro visível. */
+	/** "Pedir acesso ao Gerente": um pedido por clique, com o anel no link e o erro visível. */
 	const pedido = useAcao(mensagemDoPedidoDeAcesso)
 	const pronta = leitura.estado === 'pronta'
 
@@ -322,7 +322,7 @@ export function DocumentosConectada({
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
-		if (somenteLeitura) return linhaDoDono(item, indice, negociacaoAtivaId)
+		if (somenteLeitura) return linhaDoGerente(item, indice, negociacaoAtivaId)
 		/**
 		 * O documento da linha não vale para a negociação ativa — é de outra negociação, ou o envio
 		 * não terminou: a linha oferece anexar para esta (review do Codex na #103; o B08 manda para cá
@@ -344,7 +344,7 @@ export function DocumentosConectada({
 		const situacao = situacaoDaLinha(item)
 		const acao = ACAO[situacao]
 		/** "Pedir ao admin" sem negociação para ancorar o pedido: a linha desliga em vez de calar. */
-		const semAlvo = acao === 'Pedir acesso ao Dono' && !(item.documento?.negociacaoId ?? negociacaoId)
+		const semAlvo = acao === 'Pedir acesso ao Gerente' && !(item.documento?.negociacaoId ?? negociacaoId)
 		/** "Anexar" sem negociação ativa: o modal não teria onde pendurar o anexo. */
 		const semOndeAnexar = acao === 'Anexar' && !negociacaoAtivaId
 		return {
@@ -399,7 +399,7 @@ export function DocumentosConectada({
 			return
 		}
 		if (somenteLeitura) return
-		if (acao === 'Pedir acesso ao Dono') {
+		if (acao === 'Pedir acesso ao Gerente') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return
 			const pediu = await pedido.executar(chave, async () => {

@@ -32,7 +32,7 @@ import { eq } from 'drizzle-orm'
 import { AprovarDocumento } from './AprovarDocumento'
 import { DevolverDocumento } from './DevolverDocumento'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -113,14 +113,14 @@ describe('decisões concorrentes · Postgres', () => {
 			const id = solicitacao.id.value
 			const segunda = () =>
 				concorrente === 'aprovar'
-					? bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, dono)
+					? bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, gerente)
 					: concorrente === 'recusar'
 						? bed
 								.resolve<RecusarSolicitacao>(RecusarSolicitacao)
-								.execute({ id, motivo: 'sem necessidade' }, dono)
+								.execute({ id, motivo: 'sem necessidade' }, gerente)
 						: bed.resolve<CancelarSolicitacao>(CancelarSolicitacao).execute({ id }, corretor)
 			const resultados = await Promise.allSettled([
-				bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, dono),
+				bed.resolve<AprovarSolicitacao>(AprovarSolicitacao).execute({ id }, gerente),
 				segunda(),
 			])
 			expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1)

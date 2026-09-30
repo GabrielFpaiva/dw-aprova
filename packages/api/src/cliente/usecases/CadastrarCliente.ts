@@ -62,8 +62,8 @@ export const CadastrarClienteOutputSchema = z.object({
  * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail e,
  * desde a task 57, o estado civil.
  * O corretor responsável não é um campo do pedido (spec hub-sem-admin): quando o corretor cadastra,
- * é ele; quando o Dono cadastra (revisão de 28/09), é o `EscolherCorretor`, o de menos clientes em
- * atendimento — a mesma distribuição do cliente do app. Sem corretor ativo, o Dono é recusado.
+ * é ele; quando o Gerente cadastra (revisão de 28/09), é o `EscolherCorretor`, o de menos clientes em
+ * atendimento — a mesma distribuição do cliente do app. Sem corretor ativo, o Gerente é recusado.
  *
  * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, devolve o cliente que já
  * existe sem erro (resposta diferente diria de fora quem é cliente) e emite o token da jornada. Aqui
@@ -85,7 +85,7 @@ export class CadastrarCliente extends Handler<
 > {
 	readonly name = 'cadastrar_cliente'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = CadastrarClienteInputSchema
 	readonly outputSchema = CadastrarClienteOutputSchema
 
@@ -127,7 +127,7 @@ export class CadastrarCliente extends Handler<
 	}
 
 	/**
-	 * O corretor cadastra na própria carteira. O Dono não tem carteira: o cliente vai para quem o
+	 * O corretor cadastra na própria carteira. O Gerente não tem carteira: o cliente vai para quem o
 	 * `EscolherCorretor` sortear, dentro da transação do cadastro, que trava o escolhido contra uma
 	 * saída simultânea.
 	 */

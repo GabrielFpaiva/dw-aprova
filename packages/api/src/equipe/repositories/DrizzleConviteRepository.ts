@@ -1,5 +1,5 @@
 import { Convite } from '@equipe/entities'
-import type { Papel } from '@shared/auth'
+import { type Papel, papelVigente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { convite as conviteTable } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -14,7 +14,8 @@ const toEntity = (row: Row): Convite =>
 		id: row.id,
 		nome: row.nome,
 		email: row.email,
-		papel: row.papel as Papel,
+		// Task 59: o convite ainda `DONO` (antes da 0048) convida um Gerente.
+		papel: papelVigente(row.papel) ?? (row.papel as Papel),
 		tokenHash: row.tokenHash,
 		expiraEm: row.expiraEm,
 		aceitoEm: row.aceitoEm,

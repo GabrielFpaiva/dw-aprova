@@ -6,15 +6,15 @@
  *
  * Uso, a partir de `packages/api`:
  *   bun --env-file=../../.env scripts/seed-usuario-teste.ts
- *   bun --env-file=../../.env scripts/seed-usuario-teste.ts outro@teste.dev 'SenhaMock#12345' DONO
+ *   bun --env-file=../../.env scripts/seed-usuario-teste.ts outro@teste.dev 'SenhaMock#12345' GERENTE
  *
  * Aponta para o Supabase do `.env`. Se for o de produção, use um e-mail claramente de teste
  * e apague depois: `DELETE FROM auth.users WHERE email = '...'` (o perfil cai em cascata).
  */
 import pg from 'pg'
 
-const [email = 'teste.hub@dwaprova.dev', senha = 'SenhaMock#12345', papel = 'DONO'] = process.argv.slice(2)
-const PAPEIS = ['CORRETOR', 'CORRESPONDENTE', 'DONO']
+const [email = 'teste.hub@dwaprova.dev', senha = 'SenhaMock#12345', papel = 'GERENTE'] = process.argv.slice(2)
+const PAPEIS = ['CORRETOR', 'CORRESPONDENTE', 'GERENTE']
 
 if (!PAPEIS.includes(papel)) throw new Error(`Papel inválido: ${papel}. Use um de ${PAPEIS.join(', ')}`)
 if (senha.length < 12) throw new Error('A senha precisa ter no mínimo 12 caracteres')

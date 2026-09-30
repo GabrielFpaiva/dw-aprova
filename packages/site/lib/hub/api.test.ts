@@ -154,6 +154,7 @@ describe('hub · o que relê sozinho', () => {
 	it('as visões gerais (as filas de cada papel)', () => {
 		expect(releSozinha('/hub/corretor/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/correspondente/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/gerente/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/dono/visao-geral')).toBe(true)
 	})
 
@@ -163,7 +164,7 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/correspondente/visao-geral?empreendimentoId=e1')).toBe(true)
 	})
 
-	it('a negociação, pelo corretor e pelo Dono', () => {
+	it('a negociação, pelo corretor e pelo Gerente', () => {
 		expect(releSozinha('/hub/corretor/negociacoes/n1')).toBe(true)
 		expect(releSozinha('/hub/admin/negociacoes/n1')).toBe(true)
 	})
@@ -185,9 +186,10 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/admin/clientes?aba=EM_NEGOCIACAO')).toBe(true)
 		expect(releSozinha('/hub/admin/financiamentos')).toBe(true)
 		expect(releSozinha('/hub/admin/financiamentos?etapa=EM_ANALISE')).toBe(true)
-		// a A02 do Dono (task 53): o corretor registra contato e libera enquanto o Dono olha a fila
+		// a A02 do Gerente (task 53): o corretor registra contato e libera enquanto o Gerente olha a fila
+		expect(releSozinha('/hub/gerente/leads')).toBe(true)
 		expect(releSozinha('/hub/dono/leads')).toBe(true)
-		expect(releSozinha('/hub/dono/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
 	})
 
 	/** A tela do cliente do corretor lê o detalhe do cliente: a etapa muda com a ação do correspondente. */

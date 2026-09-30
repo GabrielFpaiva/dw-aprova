@@ -35,7 +35,7 @@ export const DADOS_POR_ACAO = {
 	abrir_lead: z.object({ estado: z.string() }),
 	/** O "Novo lead" da B01: o cliente do Hub nasce junto, e o evento fica no `cliente_id` dele. */
 	/**
-	 * `corretorId`: quem recebeu o lead, o próprio corretor ou o escolhido quando o Dono cadastra.
+	 * `corretorId`: quem recebeu o lead, o próprio corretor ou o escolhido quando o Gerente cadastra.
 	 * `consentimento` só nos eventos de antes da task 58: a autorização da consulta de crédito, que o
 	 * "Novo lead" não pede mais.
 	 */

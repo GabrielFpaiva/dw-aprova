@@ -48,7 +48,7 @@ export abstract class UnidadeRepository {
 	 * A unidade, só se o empreendimento dela está publicado; senão, `null`. É a porta de quem escolhe
 	 * unidade para um cliente (interesse, negociação, troca): `publicado` é o que o app mostra (#141,
 	 * item 42) e, desde 29/09, também o que está à venda para o corretor — pré-lançamento é o que o
-	 * Dono ainda não publicou (decisões da supertask, itens 3 e 10).
+	 * Gerente ainda não publicou (decisões da supertask, itens 3 e 10).
 	 */
 	abstract findAVenda(id: string, tx?: Transaction): Promise<Unidade | null>
 	abstract list(filtro: FiltroUnidade, tx?: Transaction): Promise<Unidade[]>

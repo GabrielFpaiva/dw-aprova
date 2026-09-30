@@ -66,7 +66,7 @@ describe('PUT /regras-operacionais com o bucket faltando', () => {
 			'*',
 			criarAutenticacao({
 				verificar: async token => {
-					if (token !== 'hub-dono') throw new BaseError('NAO_AUTENTICADO')
+					if (token !== 'hub-gerente') throw new BaseError('NAO_AUTENTICADO')
 					return { id: ADMIN_ID, email: 'admin@dw.com', papel: QUEM_CONFIGURA[0] }
 				},
 				buscarPerfil: async () => ({ papel: QUEM_CONFIGURA[0], ativo: true }),
@@ -88,7 +88,7 @@ describe('PUT /regras-operacionais com o bucket faltando', () => {
 			falha = codigo
 			const resposta = await app.request('/regras-operacionais', {
 				method: 'PUT',
-				headers: { authorization: 'Bearer hub-dono', 'content-type': 'application/json' },
+				headers: { authorization: 'Bearer hub-gerente', 'content-type': 'application/json' },
 				body: JSON.stringify({
 					leadSemContatoDias: 2,
 					processoParadoDias: 10,

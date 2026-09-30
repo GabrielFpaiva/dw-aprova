@@ -34,7 +34,7 @@ export class VisitasDoCliente extends Handler<
 > {
 	readonly name = 'hub_visitas_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = VisitasDoClienteInputSchema
 	readonly outputSchema = VisitasOutputSchema
 

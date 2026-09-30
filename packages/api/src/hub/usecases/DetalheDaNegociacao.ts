@@ -75,9 +75,9 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 })
 
 /**
- * A06 · Negociação, na visão do Dono (D06), e as abas Negociação e Financiamento do cliente (D05):
+ * A06 · Negociação, na visão do Gerente (D06), e as abas Negociação e Financiamento do cliente (D05):
  * só leitura, de qualquer carteira. Traz o que a B08 traz — o financiamento, a pendência com o
- * corretor, o que falta para a documentação — menos o telefone: o Dono vê, não opera (decisão 11).
+ * corretor, o que falta para a documentação — menos o telefone: o Gerente vê, não opera (decisão 11).
  */
 @injectable()
 export class DetalheDaNegociacao extends Handler<
@@ -86,7 +86,7 @@ export class DetalheDaNegociacao extends Handler<
 > {
 	readonly name = 'hub_detalhe_da_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = DetalheDaNegociacaoInputSchema
 	readonly outputSchema = DetalheDaNegociacaoOutputSchema
 

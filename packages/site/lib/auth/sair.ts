@@ -35,5 +35,5 @@ export const LOGIN_COM_SESSAO_ENCERRADA = '/dwhub/login?sessao=encerrada'
 /** O aviso que o login mostra ao chegar, pela query (`location.search`); `null` é nenhum. */
 export function avisoDoLogin(busca: string): string | null {
 	if (new URLSearchParams(busca).get('sessao') !== 'encerrada') return null
-	return 'A sua sessão terminou. Entre de novo. Se voltar a acontecer, o seu acesso pode ter sido desativado: fale com o Dono.'
+	return 'A sua sessão terminou. Entre de novo. Se voltar a acontecer, o seu acesso pode ter sido desativado: fale com o Gerente.'
 }

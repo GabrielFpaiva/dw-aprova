@@ -1,5 +1,3 @@
-import { NOME_DO_DOCUMENTO } from '@/components/hub/dono/conectadas/documentos'
-import { MOTIVO_DE_RECUSA } from '@/components/hub/dono/rotulosDoPedido'
 import {
 	ETAPA_BANCARIA,
 	type EtapaBancaria,
@@ -7,8 +5,10 @@ import {
 	SITUACAO_NEGOCIACAO,
 	type SituacaoNegociacao,
 } from '@/components/hub/etapas'
+import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documentos'
+import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
-import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
+import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { dinheiro } from './formatar'
 
 /** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
@@ -70,7 +70,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	avancar_etapa: { titulo: 'Etapa da negociação avançada', tipo: 'NEGOCIACAO_INICIADA' },
 	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
 	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
-	avisar_desistencia: { titulo: 'Aviso de desistência ao Dono', tipo: 'ACESSO_NEGADO' },
+	avisar_desistencia: { titulo: 'Aviso de desistência ao Gerente', tipo: 'ACESSO_NEGADO' },
 	sinalizar_documentacao_anexada: {
 		titulo: 'Documentação anexada pelo corretor',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
@@ -255,7 +255,7 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
-	if (entidade === 'usuario' && valor in PAPEL_LEGIVEL) return papelLegivel(valor)
+	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
 }
 

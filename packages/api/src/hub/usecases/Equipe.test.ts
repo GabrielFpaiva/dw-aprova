@@ -24,17 +24,17 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { EquipeComCarga } from './EquipeComCarga'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A11 equipe', () => {
 	let bed: TestBed
-	const ler = (input: object = {}) => bed.resolve<EquipeComCarga>(EquipeComCarga).execute(input, dono)
+	const ler = (input: object = {}) => bed.resolve<EquipeComCarga>(EquipeComCarga).execute(input, gerente)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -96,7 +96,7 @@ describe('hub · A11 equipe', () => {
 		expect(porNome['Corretor de Teste']?.ultimaAtividadeEm).toEqual(diasAtras(0.2, AGORA))
 		expect(porNome['Correspondente de Teste']).toMatchObject({ papel: 'CORRESPONDENTE', carga: 1 })
 		expect(porNome['Admin Geral de Teste']).toMatchObject({
-			papel: 'DONO',
+			papel: 'GERENTE',
 			carga: null,
 			ultimaAtividadeEm: null,
 		})
@@ -152,8 +152,27 @@ describe('hub · A11 equipe', () => {
 		expect((await ler({ aba: 'DESATIVADOS' })).pessoas.map(p => p.nome)).toEqual(['Outro Corretor'])
 	})
 
+	/** Task 59: a API nova pode subir antes da 0048, com a linha do Gerente ainda `DONO`. */
+	it('a linha que ainda diz DONO conta e aparece como Gerente, e o convite DONO também', async () => {
+		await db.execute(sql`update usuario set papel = 'DONO' where id = ${ADMIN_ID}`)
+		await db.execute(sql`
+			insert into convite (id, nome, email, papel, token_hash, expira_em, criado_por)
+			values (gen_random_uuid(), 'Nova', 'nova@dw.com', 'DONO', ${'d'.repeat(64)}, now() + interval '1 day', ${ADMIN_ID})`)
+
+		const tela = await ler({ aba: 'ADMINISTRADORES' })
+		expect(tela.contagem.ADMINISTRADORES).toBe(1)
+		expect(
+			tela.pessoas
+				.filter(p => p.papel === 'GERENTE')
+				.map(p => p.nome)
+				.sort(),
+		).toEqual(expect.arrayContaining(['Nova']))
+		expect(tela.pessoas.some(p => p.papel === 'DONO')).toBe(false)
+		expect(tela.pessoas.length).toBe(2)
+	})
+
 	it('a aba de administradores conta os donos ativos', async () => {
-		const tela = await bed.resolve<EquipeComCarga>(EquipeComCarga).execute({}, dono)
+		const tela = await bed.resolve<EquipeComCarga>(EquipeComCarga).execute({}, gerente)
 		expect(tela.contagem.ADMINISTRADORES).toBe(1)
 	})
 

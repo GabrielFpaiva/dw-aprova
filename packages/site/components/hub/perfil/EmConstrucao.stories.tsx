@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { pendenciasEmOrdem } from '@/lib/hub/pendencias'
-import { AREAS_DO_DONO } from '../Navbar'
+import { AREAS_DO_GERENTE } from '../Navbar'
 import { EmConstrucao, ListaDoQueFalta } from './EmConstrucao'
 
-const navbar = { iniciais: 'GF', areas: AREAS_DO_DONO }
+const navbar = { iniciais: 'GF', areas: AREAS_DO_GERENTE }
 
 /**
  * O item que o pen (DzIRS e E5xGb) cita, como dado fixo: a pendência saiu da lista quando o

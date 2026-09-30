@@ -24,7 +24,7 @@ export const ListarParaRevisaoOutputSchema = z.object({
 /**
  * A fila do correspondente: o que aguarda revisão nas negociações atribuídas a ele e, sem
  * negociação (onboarding), nos clientes com negociação ativa dele — fase 1B da spec
- * `2026-09-23-hub-sem-admin-design.md`. Desde a fase 2 a revisão é só do correspondente: o Dono vê
+ * `2026-09-23-hub-sem-admin-design.md`. Desde a fase 2 a revisão é só do correspondente: o Gerente vê
  * os documentos pelo cliente, não pela fila.
  */
 @injectable()

@@ -72,7 +72,7 @@ describe('verifyToken', () => {
 			sub: ID,
 			email: 'ana@dwaprova.com.br',
 			papel: Papel.CORRETOR,
-			app_metadata: { papel: Papel.DONO },
+			app_metadata: { papel: Papel.GERENTE },
 		})
 
 		expect((await verifyToken(token)).papel).toBe(Papel.CORRETOR)
@@ -167,19 +167,33 @@ describe('verifyToken', () => {
 	})
 
 	/** Hub sem admin, fase 2: token emitido antes da migration ainda diz ADMIN_GERAL. */
-	it('aceita o ADMIN_GERAL de um token antigo como Dono', async () => {
-		const token = await assinar({ sub: ID, email: 'dono@dw.com', app_metadata: { papel: 'ADMIN_GERAL' } })
-		expect((await verifyToken(token)).papel).toBe(Papel.DONO)
+	it('aceita o ADMIN_GERAL de um token antigo como Gerente', async () => {
+		const token = await assinar({ sub: ID, email: 'gerente@dw.com', app_metadata: { papel: 'ADMIN_GERAL' } })
+		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
 	})
 
-	it('recusa ADMIN_IMOVEIS, que não vira Dono', async () => {
+	it('recusa ADMIN_IMOVEIS, que não vira Gerente', async () => {
 		const token = await assinar({ sub: ID, email: 'x@dw.com', app_metadata: { papel: 'ADMIN_IMOVEIS' } })
 		const { error } = await tryCatchAsync(() => verifyToken(token))
 		expect(codigo(error)).toBe('NAO_AUTENTICADO')
 	})
 
-	it('aceita DONO', async () => {
-		const token = await assinar({ sub: ID, email: 'dono@dw.com', app_metadata: { papel: 'DONO' } })
-		expect((await verifyToken(token)).papel).toBe(Papel.DONO)
+	/**
+	 * Task 59: a sessão aberta antes da 0048 ainda diz `DONO` no `app_metadata` até renovar. Recusar
+	 * trancaria o Gerente fora do Hub no dia do deploy.
+	 */
+	it('aceita o DONO de um token de antes da 0048 como Gerente', async () => {
+		const token = await assinar({ sub: ID, email: 'gerente@dw.com', app_metadata: { papel: 'DONO' } })
+		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
+	})
+
+	it('aceita o DONO no topo do payload também', async () => {
+		const token = await assinar({ sub: ID, email: 'gerente@dw.com', papel: 'DONO' })
+		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
+	})
+
+	it('aceita GERENTE', async () => {
+		const token = await assinar({ sub: ID, email: 'gerente@dw.com', app_metadata: { papel: 'GERENTE' } })
+		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
 	})
 })

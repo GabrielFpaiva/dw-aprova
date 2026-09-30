@@ -67,7 +67,7 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 	const registravel = !props.salvando && retornoRegistravel(props.tipo, props.descricao)
 	const tipo = TIPOS.find(t => t.id === props.tipo) ?? (TIPOS[0] as (typeof TIPOS)[number])
 	const consequencias = [
-		{ icone: CircleArrowRight, titulo: tipo.etapa, detalhe: 'Visível ao corretor e ao Dono' },
+		{ icone: CircleArrowRight, titulo: tipo.etapa, detalhe: 'Visível ao corretor e ao Gerente' },
 		{
 			icone: UserRoundCheck,
 			titulo:

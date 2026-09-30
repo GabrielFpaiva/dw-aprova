@@ -53,7 +53,7 @@ export class CarteiraDeClientes extends Handler<
 > {
 	readonly name = 'hub_carteira_de_clientes'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = CarteiraDeClientesInputSchema
 	readonly outputSchema = CarteiraDeClientesOutputSchema
 

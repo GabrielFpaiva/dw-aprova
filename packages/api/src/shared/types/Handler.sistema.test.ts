@@ -77,7 +77,7 @@ class Comum extends Handler<typeof Input, typeof Output> {
 }
 
 const corretor: ExecutionContext = {
-	usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.DONO },
+	usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.GERENTE },
 }
 
 describe('Handler · contexto de sistema', () => {

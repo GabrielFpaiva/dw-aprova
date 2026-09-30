@@ -9,7 +9,7 @@ import type { Perfil } from './perfil'
 
 /**
  * G01 · Busca global da navbar. A API (`GET /hub/busca?q=`) já devolve só o recorte de quem busca: o
- * corretor, a carteira dele; o correspondente, os processos atribuídos a ele; o Dono, tudo. Aqui a
+ * corretor, a carteira dele; o correspondente, os processos atribuídos a ele; o Gerente, tudo. Aqui a
  * tela agrupa, escreve cada linha e decide o destino de cada papel.
  */
 
@@ -84,7 +84,7 @@ export interface GrupoDaBusca {
 const GRUPOS_DO_PAPEL: Record<Papel, GrupoDaBusca['id'][]> = {
 	CORRETOR: ['clientes', 'negociacoes'],
 	CORRESPONDENTE: ['processos'],
-	DONO: ['clientes', 'negociacoes', 'processos'],
+	GERENTE: ['clientes', 'negociacoes', 'processos'],
 }
 
 const SITUACAO_DA_ETAPA: Record<EtapaDaNegociacao, SituacaoNegociacao> = {
@@ -99,7 +99,7 @@ const juntar = (...partes: (string | null | undefined)[]) => partes.filter(Boole
 
 /**
  * Os grupos que a lista mostra, na ordem do pen (G01: Clientes antes do resto), sem os vazios. O
- * destino é o de cada papel: o processo abre a C02 para o correspondente, e para o Dono a negociação,
+ * destino é o de cada papel: o processo abre a C02 para o correspondente, e para o Gerente a negociação,
  * onde ele vê o financiamento (a C02 é só do correspondente, `financiamentos/[id]/page.tsx`).
  */
 export function gruposDaBusca(papel: Papel, resultado: BuscaGlobalLida): GrupoDaBusca[] {

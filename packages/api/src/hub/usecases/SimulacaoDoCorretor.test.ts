@@ -100,11 +100,11 @@ describe('hub · C04 simulação pelo corretor', () => {
 		}
 	})
 
-	it('só o corretor lê: o correspondente tem a C02, e o Dono não simula', async () => {
+	it('só o corretor lê: o correspondente tem a C02, e o Gerente não simula', async () => {
 		const { p } = await processo('SIMULACAO')
 		for (const usuario of [
 			{ id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
-			{ id: ADMIN_ID, email: 'd@dw.com', papel: Papel.DONO },
+			{ id: ADMIN_ID, email: 'd@dw.com', papel: Papel.GERENTE },
 		]) {
 			const { error } = await tryCatchAsync(() => ler(p.id, { usuario }))
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')

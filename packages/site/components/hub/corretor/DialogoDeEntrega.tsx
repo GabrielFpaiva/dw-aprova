@@ -43,7 +43,7 @@ export function DialogoDeEntrega(props: DialogoDeEntregaProps) {
 				vendida.
 			</p>
 			<Nota tom="info" icone={Info}>
-				A entrega não pode ser desfeita pelo Hub. Se registrou por engano, avise o Dono.
+				A entrega não pode ser desfeita pelo Hub. Se registrou por engano, avise o Gerente.
 			</Nota>
 		</Dialogo>
 	)

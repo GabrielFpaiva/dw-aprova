@@ -16,12 +16,12 @@ export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
 
 /**
  * G01 · Busca global da navbar. Quem busca decide o alcance: o corretor, a carteira dele (clientes
- * e negociações); o correspondente, os processos das negociações atribuídas a ele; o Dono, tudo.
+ * e negociações); o correspondente, os processos das negociações atribuídas a ele; o Gerente, tudo.
  */
 export type RecorteDaBusca =
 	| { papel: 'CORRETOR'; id: string }
 	| { papel: 'CORRESPONDENTE'; id: string }
-	| { papel: 'DONO' }
+	| { papel: 'GERENTE' }
 
 /** Um grupo da busca: até o limite, e se ficou gente de fora. */
 export interface GrupoDaBusca<T> {
@@ -60,7 +60,7 @@ export interface BuscaGlobalLida {
 }
 
 /**
- * As consultas das telas do Hub: do Dono, do corretor e do correspondente. Uma por tela, cada uma devolvendo a
+ * As consultas das telas do Hub: do Gerente, do corretor e do correspondente. Uma por tela, cada uma devolvendo a
  * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
  * docs/superpowers/specs/2026-09-21-hub-admin-leitura-design.md.
  *
@@ -408,7 +408,7 @@ export interface FiltroDaTrilha {
 	de: Date
 	ate: Date
 	autorId?: string
-	/** O papel gravado no evento, em qualquer um destes (o Dono de hoje e os admins de antes). */
+	/** O papel gravado no evento, em qualquer um destes (o Gerente de hoje e os admins de antes). */
 	papeis?: readonly string[]
 	categoria?: CategoriaDaTrilha
 	/** Cliente (nome ou dígitos do CPF) ou unidade ("Reserva do Vale · T2 · 704"), por trecho. */
@@ -696,7 +696,7 @@ export interface PendenciaDoCorretorLida {
 }
 
 /**
- * A06 com o que o correspondente registrou: o Dono lê assim (D06 e as abas Negociação e Financiamento
+ * A06 com o que o correspondente registrou: o Gerente lê assim (D06 e as abas Negociação e Financiamento
  * da D05), só leitura. A B08 é esta mesma leitura recortada na carteira, mais o telefone.
  */
 export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido {
@@ -983,10 +983,10 @@ export interface DetalheDoPedidoLido {
 }
 
 /**
- * A visão geral do Dono (spec do Hub sem admin, "Telas › Dono"; fase 2D). No lugar da A01: sem fila
- * de troca e cancelamento, que deixaram de ser pedido. O que pede o Dono hoje.
+ * A visão geral do Gerente (spec do Hub sem admin, "Telas › Gerente"; fase 2D). No lugar da A01: sem fila
+ * de troca e cancelamento, que deixaram de ser pedido. O que pede o Gerente hoje.
  */
-export interface VisaoGeralDoDonoLida {
+export interface VisaoGeralDoGerenteLida {
 	equipe: { corretoresAtivos: number; correspondentesAtivos: number; convitesPendentes: number }
 	/** Pedidos de acesso ao documento depois do prazo (decisão 12): a única solicitação que sobrou. */
 	liberacoes: {
@@ -1009,18 +1009,18 @@ export interface VisaoGeralDoDonoLida {
 	pedidosDoTitular: PedidoNaFilaLido[]
 }
 
-/** O recorte da fila de leads do Dono (task 53): o corretor recorta tudo; estado e busca, só a lista. */
-export interface FiltroDosLeadsDoDono {
+/** O recorte da fila de leads do Gerente (task 53): o corretor recorta tudo; estado e busca, só a lista. */
+export interface FiltroDosLeadsDoGerente {
 	estado?: EstadoNaFila
 	corretorId?: string
 	busca?: string
 }
 
 /**
- * A02 · Leads para recuperar, na visão do Dono (task 53): a fila da imobiliária inteira, só leitura.
+ * A02 · Leads para recuperar, na visão do Gerente (task 53): a fila da imobiliária inteira, só leitura.
  * Os estados são os da A02 — o encerrado (`SEM_POSSIBILIDADE`) é do corretor, que o reabre na B02.
  */
-export interface LeadsDoDonoLidos {
+export interface LeadsDoGerenteLidos {
 	indicadores: {
 		naFila: number
 		/** Criados nos últimos 7 dias, entre os da fila. */
@@ -1060,8 +1060,8 @@ export interface LeadsDoDonoLidos {
 }
 
 export abstract class LeiturasDoHub {
-	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
-	abstract leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos>
+	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
+	abstract leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
 	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
@@ -1069,7 +1069,7 @@ export abstract class LeiturasDoHub {
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
-	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Dono. */
+	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Gerente. */
 	abstract detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null>
 	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
 	abstract filaDeProcessos(

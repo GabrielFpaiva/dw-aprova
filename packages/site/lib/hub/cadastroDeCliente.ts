@@ -1,4 +1,4 @@
-import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/dono/NovoCliente'
+import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/gerente/NovoCliente'
 
 /** Os quatro campos. A caixa de autorização da consulta saiu com a task 58 (o Serasa saiu do fluxo). */
 export type ValoresDoCadastro = Record<CampoDoCliente, string>
@@ -137,7 +137,7 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
  * até lá, a tela usa o erro de campo da A14.2.
  */
 export const CPF_DE_OUTRA_CARTEIRA: ErroDoCampo = {
-	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
+	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.',
 	pendencia: 'CPF de outra carteira',
 }
 

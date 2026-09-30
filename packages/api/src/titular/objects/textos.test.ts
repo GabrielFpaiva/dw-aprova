@@ -3,7 +3,7 @@ import { faltaNomearOBanco, MARCADOR_DO_BANCO, RESPOSTA_COMPARTILHAMENTO } from 
 
 describe('titular · a resposta sugerida de "com quem compartilhamos"', () => {
 	/**
-	 * P2 do N4: a resposta sugerida (que aparece na A16 para o Dono editar) dizia "Caixa Econômica
+	 * P2 do N4: a resposta sugerida (que aparece na A16 para o Gerente editar) dizia "Caixa Econômica
 	 * Federal", e o processo pode ser de outro banco. Nada de "Caixa" no que a tela mostra.
 	 */
 	it('não afirma a Caixa', () => {
@@ -14,7 +14,7 @@ describe('titular · a resposta sugerida de "com quem compartilhamos"', () => {
 	 * Decisão 12 de 29/09: a LGPD (art. 18, VII) pede dizer com quem os dados foram compartilhados.
 	 * "O banco que analisa o crédito" não nomeia ninguém; a sugestão traz o lugar do nome, à vista.
 	 */
-	it('traz o lugar do nome do banco para o Dono preencher', () => {
+	it('traz o lugar do nome do banco para o Gerente preencher', () => {
 		expect(RESPOSTA_COMPARTILHAMENTO).toContain(MARCADOR_DO_BANCO)
 		expect(faltaNomearOBanco(RESPOSTA_COMPARTILHAMENTO)).toBe(true)
 	})

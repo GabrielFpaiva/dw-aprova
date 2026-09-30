@@ -25,8 +25,8 @@ const CORRESPONDENTE = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('IniciarNegociacao', () => {
 	let negociacoes: MockNegociacaoRepository
@@ -138,10 +138,10 @@ describe('IniciarNegociacao', () => {
 	})
 
 	/**
-	 * O interesse nasceu com o empreendimento publicado, e o Dono o ocultou depois: fora de venda,
+	 * O interesse nasceu com o empreendimento publicado, e o Gerente o ocultou depois: fora de venda,
 	 * a unidade não é bloqueada para ninguém (decisões da supertask de 29/09, item 3).
 	 */
-	it('recusa unidade de empreendimento que o Dono tirou de venda, e a unidade fica disponível', async () => {
+	it('recusa unidade de empreendimento que o Gerente tirou de venda, e a unidade fica disponível', async () => {
 		const interesseId = await cenario()
 		unidades.ocultarEmpreendimento(EMPREENDIMENTO)
 
@@ -200,11 +200,11 @@ describe('IniciarNegociacao', () => {
 		expect((await interesses.findById(deOutroCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não inicia negociação', async () => {
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não inicia negociação', async () => {
 		const interesseId = await cenario()
 
-		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, dono))
+		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})

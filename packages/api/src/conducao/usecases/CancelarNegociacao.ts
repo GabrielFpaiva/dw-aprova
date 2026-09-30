@@ -1,5 +1,5 @@
 import type { ApplicationErrors } from '@conducao/errors'
-import { PAPEL_DO_DONO } from '@conducao/papeis'
+import { PAPEL_DO_GERENTE } from '@conducao/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -32,18 +32,18 @@ export const CancelarNegociacaoOutputSchema = z.object({
 /**
  * Decisões 7 e 7a da spec `2026-09-23-hub-sem-admin-design.md`. O corretor cancela até o
  * financiamento. Depois do contrato assinado, desfazer contrato no banco não é gesto de corretor:
- * ele avisa (`AvisarDesistencia`) e quem cancela é o Dono. Nas etapas do corretor o Dono não
+ * ele avisa (`AvisarDesistencia`) e quem cancela é o Gerente. Nas etapas do corretor o Gerente não
  * cancela — é trabalho de quem está com o cliente. A entidade aceita cancelar em qualquer etapa
  * ativa; a restrição mora aqui.
  */
 const ETAPAS_EM_QUE_CANCELA = {
 	CORRETOR: new Set([EtapaNegociacao.INICIADA, EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO]),
-	DONO: new Set([EtapaNegociacao.CONTRATO_ASSINADO]),
+	GERENTE: new Set([EtapaNegociacao.CONTRATO_ASSINADO]),
 } as const satisfies Record<string, ReadonlySet<EtapaNegociacao>>
 
 function exigirEtapaEmQueCancela(papel: Papel, etapa: EtapaNegociacao): void {
 	const etapas: ReadonlySet<EtapaNegociacao> =
-		papel === Papel.CORRETOR ? ETAPAS_EM_QUE_CANCELA.CORRETOR : ETAPAS_EM_QUE_CANCELA.DONO
+		papel === Papel.CORRETOR ? ETAPAS_EM_QUE_CANCELA.CORRETOR : ETAPAS_EM_QUE_CANCELA.GERENTE
 	if (!etapas.has(etapa)) {
 		throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_CANCELAMENTO', { etapa, papel })
 	}
@@ -61,7 +61,7 @@ export class CancelarNegociacao extends Handler<
 > {
 	readonly name = 'cancelar_negociacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, PAPEL_DO_DONO] as const
+	override readonly papeis = [Papel.CORRETOR, PAPEL_DO_GERENTE] as const
 	readonly inputSchema = CancelarNegociacaoInputSchema
 	readonly outputSchema = CancelarNegociacaoOutputSchema
 

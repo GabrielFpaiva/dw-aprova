@@ -98,7 +98,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	})
 
 	/**
-	 * Review das telas do Dono: a saída do correspondente passou a levar os processos (item 43), e a
+	 * Review das telas do Gerente: a saída do correspondente passou a levar os processos (item 43), e a
 	 * A12 dizia "carteira para Rodrigo" — o correspondente não tem carteira. E a edição de unidade
 	 * passou a gravar o antes e depois (item 41), que a trilha não mostrava: o valor anterior de uma
 	 * unidade vendida só existia no banco.
@@ -230,8 +230,12 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 
 		it('o papel trocado sai legível, e o estado com acento', () => {
 			expect(
-				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'DONO' }, null, 'usuario')),
-			).toBe('Corretor → Dono')
+				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'GERENTE' }, null, 'usuario')),
+			).toBe('Corretor → Gerente')
+			// Task 59: o evento de antes da 0048 guardou `DONO`.
+			expect(
+				alvoDoEvento(evento('editar_permissoes', { de: 'DONO', para: 'CORRETOR' }, null, 'usuario')),
+			).toBe('Gerente → Corretor')
 			expect(
 				alvoDoEvento(evento('liberar_unidade', { de: 'BLOQUEADA', para: 'DISPONIVEL' }, null, 'unidade')),
 			).toBe('bloqueada → disponível')
@@ -242,6 +246,11 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(autorDoEvento({ autor: 'Ana Corretora', papel: 'CORRETOR', autorTipo: 'USUARIO' })).toEqual({
 			nome: 'Ana Corretora',
 			perfil: 'Corretor',
+		})
+		// Task 59: a trilha guarda o papel da época, e o `DONO` de antes da 0048 é o Gerente de hoje.
+		expect(autorDoEvento({ autor: 'Ana Lima', papel: 'DONO', autorTipo: 'USUARIO' })).toEqual({
+			nome: 'Ana Lima',
+			perfil: 'Gerente',
 		})
 		expect(autorDoEvento({ autor: null, papel: null, autorTipo: 'CLIENTE' })).toEqual({
 			nome: 'Cliente',

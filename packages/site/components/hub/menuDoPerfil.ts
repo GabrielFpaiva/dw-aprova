@@ -2,14 +2,14 @@ import { Bell, ScrollText, Settings, ShieldUser } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
-/** "Auditoria" (A12) no menu do avatar do Dono (D02): a trilha não é tarefa do dia, fica fora da navbar. */
+/** "Auditoria" (A12) no menu do avatar do Gerente (D02): a trilha não é tarefa do dia, fica fora da navbar. */
 export const AUDITORIA: ItemDoMenuDePerfil = {
 	rotulo: 'Auditoria',
 	href: '/dwhub/auditoria',
 	icone: ScrollText,
 }
 
-/** "Configurações" (G05, RbIGx): as regras operacionais da imobiliária, que só o Dono edita. */
+/** "Configurações" (G05, RbIGx): as regras operacionais da imobiliária, que só o Gerente edita. */
 export const CONFIGURACOES: ItemDoMenuDePerfil = {
 	rotulo: 'Configurações',
 	href: '/dwhub/regras',
@@ -30,8 +30,8 @@ export const ALERTAS_POR_EMAIL: ItemDoMenuDePerfil = {
 	icone: Bell,
 }
 
-/** O menu do avatar do Dono, na ordem da D02 (Vnnm7). Quem atende o titular é só ele. */
-export const ITENS_DO_DONO: ItemDoMenuDePerfil[] = [
+/** O menu do avatar do Gerente, na ordem da D02 (Vnnm7). Quem atende o titular é só ele. */
+export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	AUDITORIA,
 	CONFIGURACOES,
 	PEDIDOS_DO_TITULAR,
@@ -40,6 +40,6 @@ export const ITENS_DO_DONO: ItemDoMenuDePerfil[] = [
 
 /** Os destinos que cada papel ganha no menu do avatar. */
 export function itensDoMenuDePerfil(papel: Perfil['papel']): ItemDoMenuDePerfil[] {
-	if (papel === 'DONO') return ITENS_DO_DONO
+	if (papel === 'GERENTE') return ITENS_DO_GERENTE
 	return [ALERTAS_POR_EMAIL]
 }

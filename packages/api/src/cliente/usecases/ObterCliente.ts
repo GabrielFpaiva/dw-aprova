@@ -24,7 +24,7 @@ export const ObterClienteOutputSchema = ClienteResumoSchema.extend({
 export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof ObterClienteOutputSchema> {
 	readonly name = 'obter_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ObterClienteInputSchema
 	readonly outputSchema = ObterClienteOutputSchema
 

@@ -30,7 +30,7 @@ export const RegistrarInteresseOutputSchema = z.object({
  * Não bloqueia a unidade — é a regra que separa interesse de negociação. Exige, sim, que ela
  * esteja no estoque: interesse em imóvel já negociado vira fila que o corretor não tem como
  * atender. E que o empreendimento esteja publicado (`findAVenda`): é o que o app mostra, e pela API
- * dava para registrar interesse no que o Dono ocultou (decisões da supertask de 29/09, item 10).
+ * dava para registrar interesse no que o Gerente ocultou (decisões da supertask de 29/09, item 10).
  */
 @injectable()
 export class RegistrarInteresse extends Handler<

@@ -21,13 +21,14 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A12 auditoria', () => {
 	let bed: TestBed
-	const ler = (input: object = {}) => bed.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria).execute(input, dono)
+	const ler = (input: object = {}) =>
+		bed.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria).execute(input, gerente)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -97,7 +98,7 @@ describe('hub · A12 auditoria', () => {
 			acao: 'aprovar_documento',
 			autorTipo: 'USUARIO',
 			autorId: ADMIN_ID,
-			autorPapel: 'DONO',
+			autorPapel: 'GERENTE',
 			em: diasAtras(10, AGORA),
 		})
 
@@ -105,7 +106,7 @@ describe('hub · A12 auditoria', () => {
 
 		expect((await ler(periodo)).eventos).toHaveLength(2)
 		expect((await ler({ ...periodo, autorId: CORRETOR_ID })).eventos).toHaveLength(1)
-		expect((await ler({ ...periodo, papel: 'DONO' })).eventos).toHaveLength(1)
+		expect((await ler({ ...periodo, papel: 'GERENTE' })).eventos).toHaveLength(1)
 	})
 
 	/** A 0036 não toca `evento_auditoria`: o evento de antes da fase 2 guarda o papel da época. */
@@ -124,11 +125,29 @@ describe('hub · A12 auditoria', () => {
 	})
 
 	/**
-	 * O seletor da A12 só oferece "Dono": a atividade de quem era administrador antes da fase 2 guarda
+	 * O seletor da A12 só oferece "Gerente": a atividade de quem era administrador antes da fase 2 guarda
 	 * `ADMIN_GERAL`/`ADMIN_IMOVEIS`, e sumia do filtro (review da #153).
 	 */
-	it('papel DONO inclui os papéis de admin que os eventos antigos guardaram', async () => {
-		for (const autorPapel of ['DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS', 'CORRETOR'])
+	it('papel GERENTE inclui os papéis de admin que os eventos antigos guardaram', async () => {
+		for (const autorPapel of ['GERENTE', 'DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS', 'CORRETOR'])
+			await criarEvento({
+				acao: autorPapel,
+				autorTipo: 'USUARIO',
+				autorId: ADMIN_ID,
+				autorPapel,
+				em: diasAtras(1, AGORA),
+			})
+
+		const acoes = (await ler({ papel: 'GERENTE' })).eventos.map(e => e.acao).sort()
+		expect(acoes).toEqual(['ADMIN_GERAL', 'ADMIN_IMOVEIS', 'DONO', 'GERENTE'])
+	})
+
+	/**
+	 * Task 59: a 0048 não toca `evento_auditoria`, e o site de antes do deploy ainda pede `papel=DONO`
+	 * na janela em que a Vercel e o Render sobem em momentos diferentes. Vale o mesmo que `GERENTE`.
+	 */
+	it('papel DONO, do site de antes da 0048, é o filtro do Gerente', async () => {
+		for (const autorPapel of ['GERENTE', 'DONO', 'CORRETOR'])
 			await criarEvento({
 				acao: autorPapel,
 				autorTipo: 'USUARIO',
@@ -138,7 +157,7 @@ describe('hub · A12 auditoria', () => {
 			})
 
 		const acoes = (await ler({ papel: 'DONO' })).eventos.map(e => e.acao).sort()
-		expect(acoes).toEqual(['ADMIN_GERAL', 'ADMIN_IMOVEIS', 'DONO'])
+		expect(acoes).toEqual(['DONO', 'GERENTE'])
 	})
 
 	/** Task 20: os cinco filtros da A12 voltam, todos no servidor. */

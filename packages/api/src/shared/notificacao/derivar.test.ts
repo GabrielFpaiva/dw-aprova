@@ -42,7 +42,7 @@ const correspondente: ExecutionContext = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 const admin: ExecutionContext = {
-	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.DONO },
+	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.GERENTE },
 }
 
 /** Grava o evento como o `Handler` grava: na transação de uma ação, e devolve os ids pendentes. */
@@ -112,7 +112,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA']])
-			expect(linhas[0]?.titulo).toBe('Solicitação ao Dono')
+			expect(linhas[0]?.titulo).toBe('Solicitação ao Gerente')
 			expect(linhas[0]?.descricao).toBe('Corretor de Teste pediu cancelamento para Thiago Souza')
 			expect(linhas[0]?.clienteId).toBe(CLIENTE_ID)
 			expect(pendentes).toEqual([linhas[0]?.id as string])
@@ -127,6 +127,13 @@ describe('notificação · derivada do evento de auditoria', () => {
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, ADMIN_ID))
 			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
 			expect(await notificacoes()).toEqual([])
+		})
+
+		/** Task 59: a API nova pode subir antes da 0048, com a linha do Gerente ainda `DONO`. */
+		it('avisa o Gerente cuja linha ainda diz DONO', async () => {
+			await db.update(usuario).set({ papel: 'DONO' }).where(eq(usuario.id, ADMIN_ID))
+			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 	})
 
@@ -178,7 +185,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			})
 		})
 
-		it('o Dono cancelando depois do contrato assinado avisa o corretor, e leva à negociação', async () => {
+		it('o Gerente cancelando depois do contrato assinado avisa o corretor, e leva à negociação', async () => {
 			await gravar(
 				'cancelar_negociacao',
 				'negociacao',
@@ -219,7 +226,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(alvos.get(CORRETOR_ID)).toEqual(['negociacao', NEGOCIACAO_ID])
 		})
 
-		it('corretor inativo não recebe o aviso do Dono', async () => {
+		it('corretor inativo não recebe o aviso do Gerente', async () => {
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
 
 			await gravar(
@@ -826,7 +833,15 @@ describe('notificação · derivada do evento de auditoria', () => {
 		it('os dois inativos: os administradores gerais', async () => {
 			await inativar(CORRESPONDENTE_ID)
 			await inativar(CORRETOR_ID)
-			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.DONO }])
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.GERENTE }])
+		})
+
+		/** Task 59: a linha do Gerente ainda `DONO` (antes da 0048) é avisada, com o papel de hoje. */
+		it('os dois inativos e o Gerente ainda DONO: ele, como GERENTE', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			await db.update(usuario).set({ papel: 'DONO' }).where(eq(usuario.id, ADMIN_ID))
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.GERENTE }])
 		})
 
 		it('quem corrigiu não é avisado da própria ação, nem como administrador', async () => {

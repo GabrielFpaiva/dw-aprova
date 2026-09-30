@@ -28,7 +28,7 @@ export const DeclararRendaOutputSchema = z.object({
  * renda: a sinalização da primeira leva recusa enquanto ela faltar.
  *
  * Fora da carteira responde igual a não existir, como `ObterCliente`, para não confirmar a um
- * corretor estranho que aquele CPF é cliente de outro. O Dono lê a renda, não escreve.
+ * corretor estranho que aquele CPF é cliente de outro. O Gerente lê a renda, não escreve.
  */
 @injectable()
 export class DeclararRenda extends Handler<

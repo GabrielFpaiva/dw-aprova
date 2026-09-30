@@ -60,11 +60,11 @@ describe('administração da equipe', () => {
 		await testBed.destroy()
 	})
 
-	it('o Dono desativa alguém da equipe', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+	it('o Gerente desativa alguém da equipe', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
-		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
+		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
 		expect((await eventosDe('desativar_usuario'))[0]).toMatchObject({
@@ -74,11 +74,11 @@ describe('administração da equipe', () => {
 	})
 
 	it('e reativa', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
-		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
+		await desativar.execute({ id: corretor.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
 
-		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.DONO))
+		await desativar.execute({ id: corretor.id.value, ativo: true }, como(admin.id.value, Papel.GERENTE))
 
 		expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(true)
 	})
@@ -90,7 +90,7 @@ describe('administração da equipe', () => {
 	 */
 	describe('correspondente com processos abertos', () => {
 		const montar = async () => {
-			const admin = await criar(Papel.DONO, 'admin')
+			const admin = await criar(Papel.GERENTE, 'admin')
 			const corretor = await criar(Papel.CORRETOR, 'corretor')
 			const sai = await criar(Papel.CORRESPONDENTE, 'sai')
 			const fica = await criar(Papel.CORRESPONDENTE, 'fica')
@@ -120,7 +120,7 @@ describe('administração da equipe', () => {
 		it('sem destino, recusa e ele continua ativo', async () => {
 			const { admin, sai } = await montar()
 			const { error } = await tryCatchAsync(() =>
-				desativar.execute({ id: sai.id.value, ativo: false }, como(admin.id.value, Papel.DONO)),
+				desativar.execute({ id: sai.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE)),
 			)
 			expect((error as BaseError).code).toBe('PROCESSOS_SEM_DESTINO')
 			expect((await usuarios.findById(sai.id.value))?.ativo).toBe(true)
@@ -130,7 +130,7 @@ describe('administração da equipe', () => {
 			const { admin, sai, fica, aberta, encerrada } = await montar()
 			await desativar.execute(
 				{ id: sai.id.value, ativo: false, destinoId: fica.id.value },
-				como(admin.id.value, Papel.DONO),
+				como(admin.id.value, Papel.GERENTE),
 			)
 			expect((await usuarios.findById(sai.id.value))?.ativo).toBe(false)
 			expect(await correspondenteDe(aberta.id)).toBe(fica.id.value)
@@ -164,7 +164,7 @@ describe('administração da equipe', () => {
 			const { error } = await tryCatchAsync(() =>
 				desativar.execute(
 					{ id: sai.id.value, ativo: false, destinoId: corretor.id.value },
-					como(admin.id.value, Papel.DONO),
+					como(admin.id.value, Papel.GERENTE),
 				),
 			)
 			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
@@ -177,7 +177,7 @@ describe('administração da equipe', () => {
 			const { error } = await tryCatchAsync(() =>
 				desativar.execute(
 					{ id: sai.id.value, ativo: false, destinoId: sai.id.value },
-					como(admin.id.value, Papel.DONO),
+					como(admin.id.value, Papel.GERENTE),
 				),
 			)
 			expect((error as BaseError).code).toBe('DESTINO_INVALIDO')
@@ -185,17 +185,17 @@ describe('administração da equipe', () => {
 
 		it('sem processo aberto, sai direto', async () => {
 			const { admin, fica } = await montar()
-			await desativar.execute({ id: fica.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
+			await desativar.execute({ id: fica.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
 			expect((await usuarios.findById(fica.id.value))?.ativo).toBe(false)
 		})
 	})
 
-	it('ninguém se desativa: o Dono ficaria trancado do lado de fora', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
-		await criar(Papel.DONO, 'outro')
+	it('ninguém se desativa: o Gerente ficaria trancado do lado de fora', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		await criar(Papel.GERENTE, 'outro')
 
 		const { error } = await tryCatchAsync(() =>
-			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.DONO)),
+			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_PODE_DESATIVAR_A_SI_MESMO')
@@ -203,51 +203,51 @@ describe('administração da equipe', () => {
 	})
 
 	/**
-	 * Quando resta um Dono ativo, quem tenta desativá-lo é necessariamente ele
-	 * mesmo — qualquer outro Dono seria um segundo ativo. Por isso a resposta
-	 * aqui é `NAO_PODE_DESATIVAR_A_SI_MESMO`, e não `ULTIMO_DONO`: as duas regras
+	 * Quando resta um Gerente ativo, quem tenta desativá-lo é necessariamente ele
+	 * mesmo — qualquer outro Gerente seria um segundo ativo. Por isso a resposta
+	 * aqui é `NAO_PODE_DESATIVAR_A_SI_MESMO`, e não `ULTIMO_GERENTE`: as duas regras
 	 * protegem o mesmo estado, e a de si mesmo é verificada primeiro.
 	 */
-	it('o último Dono ativo não consegue sair, e a casa não fica sem Dono', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
-		const unico = await criar(Papel.DONO, 'unico')
-		await desativar.execute({ id: unico.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
+	it('o último Gerente ativo não consegue sair, e a casa não fica sem Gerente', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		const unico = await criar(Papel.GERENTE, 'unico')
+		await desativar.execute({ id: unico.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
 
 		const { error } = await tryCatchAsync(() =>
-			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.DONO)),
+			desativar.execute({ id: admin.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_PODE_DESATIVAR_A_SI_MESMO')
 		expect((await usuarios.findById(admin.id.value))?.ativo).toBe(true)
 	})
 
-	it('com dois Donos ativos, um deles pode ser desativado', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
-		const outro = await criar(Papel.DONO, 'outro')
+	it('com dois Gerentes ativos, um deles pode ser desativado', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		const outro = await criar(Papel.GERENTE, 'outro')
 
-		await desativar.execute({ id: outro.id.value, ativo: false }, como(admin.id.value, Papel.DONO))
+		await desativar.execute({ id: outro.id.value, ativo: false }, como(admin.id.value, Papel.GERENTE))
 
 		expect((await usuarios.findById(outro.id.value))?.ativo).toBe(false)
 	})
 
-	it('rebaixar o último Dono tem o mesmo efeito, e a mesma recusa', async () => {
-		const unico = await criar(Papel.DONO, 'unico')
+	it('rebaixar o último Gerente tem o mesmo efeito, e a mesma recusa', async () => {
+		const unico = await criar(Papel.GERENTE, 'unico')
 
 		const { error } = await tryCatchAsync(() =>
-			editar.execute({ id: unico.id.value, papel: Papel.CORRETOR }, como(unico.id.value, Papel.DONO)),
+			editar.execute({ id: unico.id.value, papel: Papel.CORRETOR }, como(unico.id.value, Papel.GERENTE)),
 		)
 
-		expect((error as BaseError).code).toBe('ULTIMO_DONO')
-		expect((await usuarios.findById(unico.id.value))?.papel).toBe(Papel.DONO)
+		expect((error as BaseError).code).toBe('ULTIMO_GERENTE')
+		expect((await usuarios.findById(unico.id.value))?.papel).toBe(Papel.GERENTE)
 	})
 
-	it('troca o papel de quem não é o último Dono', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+	it('troca o papel de quem não é o último Gerente', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
 		await editar.execute(
 			{ id: corretor.id.value, papel: Papel.CORRESPONDENTE },
-			como(admin.id.value, Papel.DONO),
+			como(admin.id.value, Papel.GERENTE),
 		)
 
 		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
@@ -259,27 +259,27 @@ describe('administração da equipe', () => {
 	})
 
 	it('trocar de papel não devolve nem retira o código do corretor', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 		const codigo = corretor.codigoCorretor?.value
 
-		await editar.execute({ id: corretor.id.value, papel: Papel.DONO }, como(admin.id.value, Papel.DONO))
+		await editar.execute({ id: corretor.id.value, papel: Papel.GERENTE }, como(admin.id.value, Papel.GERENTE))
 
 		expect((await usuarios.findById(corretor.id.value))?.codigoCorretor?.value).toBe(codigo)
 	})
 
 	it('recusa quem não existe', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 
 		const { error } = await tryCatchAsync(() =>
-			desativar.execute({ id: randomUUID(), ativo: false }, como(admin.id.value, Papel.DONO)),
+			desativar.execute({ id: randomUUID(), ativo: false }, como(admin.id.value, Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('USUARIO_NAO_ENCONTRADO')
 	})
 
-	it('só o Dono administra pessoas', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+	it('só o Gerente administra pessoas', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const alvo = await criar(Papel.CORRETOR, 'alvo')
 
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
@@ -300,12 +300,12 @@ describe('administração da equipe', () => {
 		const carteira = () => testBed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor)
 
 		it('desativar sem destino é recusado, e nada muda', async () => {
-			const dono = await criar(Papel.DONO, 'dono')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
 			const corretor = await criar(Papel.CORRETOR, 'corretor')
 			await criarCliente({ corretorId: corretor.id.value })
 
 			const { error } = await tryCatchAsync(() =>
-				desativar.execute({ id: corretor.id.value, ativo: false }, como(dono.id.value, Papel.DONO)),
+				desativar.execute({ id: corretor.id.value, ativo: false }, como(gerente.id.value, Papel.GERENTE)),
 			)
 
 			expect((error as BaseError).code).toBe('CARTEIRA_SEM_DESTINO')
@@ -314,7 +314,7 @@ describe('administração da equipe', () => {
 		})
 
 		it('com destino, a carteira muda inteira e a conta fica inativa, na mesma ação', async () => {
-			const dono = await criar(Papel.DONO, 'dono')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
 			const corretor = await criar(Papel.CORRETOR, 'corretor')
 			const destino = await criar(Papel.CORRETOR, 'destino')
 			await criarCliente({ corretorId: corretor.id.value })
@@ -322,7 +322,7 @@ describe('administração da equipe', () => {
 
 			await desativar.execute(
 				{ id: corretor.id.value, ativo: false, destinoId: destino.id.value },
-				como(dono.id.value, Papel.DONO),
+				como(gerente.id.value, Papel.GERENTE),
 			)
 
 			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
@@ -335,7 +335,7 @@ describe('administração da equipe', () => {
 		})
 
 		it('destino inválido recusa a desativação inteira', async () => {
-			const dono = await criar(Papel.DONO, 'dono')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
 			const corretor = await criar(Papel.CORRETOR, 'corretor')
 			const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
 			await criarCliente({ corretorId: corretor.id.value })
@@ -343,7 +343,7 @@ describe('administração da equipe', () => {
 			const { error } = await tryCatchAsync(() =>
 				desativar.execute(
 					{ id: corretor.id.value, ativo: false, destinoId: correspondente.id.value },
-					como(dono.id.value, Papel.DONO),
+					como(gerente.id.value, Papel.GERENTE),
 				),
 			)
 
@@ -352,24 +352,24 @@ describe('administração da equipe', () => {
 		})
 
 		it('corretor sem carteira desativa sem destino', async () => {
-			const dono = await criar(Papel.DONO, 'dono')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
 			const corretor = await criar(Papel.CORRETOR, 'corretor')
 
-			await desativar.execute({ id: corretor.id.value, ativo: false }, como(dono.id.value, Papel.DONO))
+			await desativar.execute({ id: corretor.id.value, ativo: false }, como(gerente.id.value, Papel.GERENTE))
 
 			expect((await usuarios.findById(corretor.id.value))?.ativo).toBe(false)
 		})
 
 		/** Trocar o papel deixaria a carteira com quem não é mais corretor e não alcança nada dela. */
 		it('rebaixar corretor com carteira é recusado: primeiro a transferência', async () => {
-			const dono = await criar(Papel.DONO, 'dono')
+			const gerente = await criar(Papel.GERENTE, 'gerente')
 			const corretor = await criar(Papel.CORRETOR, 'corretor')
 			await criarCliente({ corretorId: corretor.id.value })
 
 			const { error } = await tryCatchAsync(() =>
 				editar.execute(
 					{ id: corretor.id.value, papel: Papel.CORRESPONDENTE },
-					como(dono.id.value, Papel.DONO),
+					como(gerente.id.value, Papel.GERENTE),
 				),
 			)
 

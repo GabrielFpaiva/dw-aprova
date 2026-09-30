@@ -3,7 +3,7 @@
 import { useParams, useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import { CadastrarSimulacaoConectada } from '@/components/hub/correspondente/conectadas/CadastrarSimulacaoConectada'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
 
 /**
  * C04. O corretor também simula, na carteira dele (task 66, decisão 8 da reunião de 29/09). `?volta=`

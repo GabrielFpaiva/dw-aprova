@@ -18,11 +18,11 @@ import {
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
-import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
-import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
-import { type PassoDaJornada, TITULO_DO_PASSO } from '../../dono/conectadas/jornada'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
+import { HistoricoConectada, VisitasConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
+import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
+import { type PassoDaJornada, TITULO_DO_PASSO } from '../../gerente/conectadas/jornada'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
 import { DialogoDeEntrega } from '../DialogoDeEntrega'
 import type { AbaDaNegociacao } from '../Negociacao'
@@ -34,7 +34,7 @@ type Passo = { passo: string; estado: 'feito' | 'atual' | 'futuro'; em: Date | n
 
 /**
  * O que `GET /hub/corretor/negociacoes/:id` devolve (NegociacaoDoCorretorOutputSchema, na API). O
- * `GET /hub/admin/negociacoes/:id` do Dono devolve o mesmo sem o telefone (DetalheDaNegociacaoOutputSchema).
+ * `GET /hub/admin/negociacoes/:id` do Gerente devolve o mesmo sem o telefone (DetalheDaNegociacaoOutputSchema).
  */
 interface NegociacaoLida {
 	negociacao: {
@@ -48,7 +48,7 @@ interface NegociacaoLida {
 	}
 	/** A etapa crua: os botões dependem dela, e a `situacao` some sob um pedido antigo. */
 	etapa: EtapaDaNegociacao
-	/** Completo, para o WhatsApp; não vem na leitura do Dono. */
+	/** Completo, para o WhatsApp; não vem na leitura do Gerente. */
 	telefone?: string | null
 	jornada: Passo[]
 	unidade: { empreendimento: string; bloco: string; numero: string }
@@ -65,11 +65,11 @@ interface NegociacaoLida {
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 	documentacaoQueFalta: string[]
-	/** Os números das abas Documentos e Visitas; não vem na leitura do Dono, que não tem essas abas. */
+	/** Os números das abas Documentos e Visitas; não vem na leitura do Gerente, que não tem essas abas. */
 	contagem?: { documentos: number; visitas: number }
 	/**
 	 * O que a API oferece além da etapa crua: `CADASTRAR_SIMULACAO` leva à C04 (task 66). Não vem na
-	 * leitura do Dono, nem na API de antes da task 66.
+	 * leitura do Gerente, nem na API de antes da task 66.
 	 */
 	acoes?: string[]
 }
@@ -78,7 +78,7 @@ interface NegociacaoLida {
 const nomeDoQueFalta = (tipo: string) =>
 	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
-/** O título que o pen dá ao passo, o mesmo da jornada do Dono; um passo novo da API aparece cru. */
+/** O título que o pen dá ao passo, o mesmo da jornada do Gerente; um passo novo da API aparece cru. */
 export const tituloDoPasso = (passo: string): string => TITULO_DO_PASSO[passo as PassoDaJornada] ?? passo
 
 /** "Criada por Rodrigo Caldas há 1 dia"; sem o nome, "Criada pelo correspondente há 1 dia". */
@@ -98,7 +98,7 @@ type Aberto = 'trocar' | 'cancelar' | 'avisar' | 'entrega' | null
 /** O aviso verde depois de confirmar a entrega. */
 const ENTREGA_REGISTRADA = 'Entrega registrada. A negociação foi concluída.'
 
-/** Na visão do Dono, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
+/** Na visão do Gerente, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
 const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	trocar: 'oculto',
 	cancelar: 'oculto',
@@ -112,7 +112,7 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 
 /**
  * B08 ligada à API. Com `somenteLeitura`, as abas Negociação e Financiamento do cliente na visão do
- * Dono (D05): lê pela A06 dele e só deixa abrir o PDF da simulação.
+ * Gerente (D05): lê pela A06 dele e só deixa abrir o PDF da simulação.
  */
 export function NegociacaoDoCorretorConectada({
 	iniciais,
@@ -131,7 +131,7 @@ export function NegociacaoDoCorretorConectada({
 	embutido?: boolean
 	/** Na aba Financiamento do cliente: só o bloco do financiamento. */
 	soFinanciamento?: boolean
-	/** O Dono, embutido no cliente: `GET /hub/admin/negociacoes/:id`, sem botão que escreve. */
+	/** O Gerente, embutido no cliente: `GET /hub/admin/negociacoes/:id`, sem botão que escreve. */
 	somenteLeitura?: boolean
 	/** Dentro do cliente, "Anexar documentos" troca para a aba Documentos em vez de sair da tela. */
 	aoAnexarDocumentos?: () => void

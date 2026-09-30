@@ -17,7 +17,7 @@ export type EscopoDeClientes =
 
 export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 	switch (usuario.papel) {
-		case Papel.DONO:
+		case Papel.GERENTE:
 			return { tipo: 'TODOS' }
 		case Papel.CORRETOR:
 			return { tipo: 'CARTEIRA', corretorId: usuario.id }

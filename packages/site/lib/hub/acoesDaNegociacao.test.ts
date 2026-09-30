@@ -20,7 +20,7 @@ describe('hub · ações da B08 pela etapa (fase 1E, decisão 13)', () => {
 			}),
 		).toMatchObject({ trocar: 'oculto', cancelar: 'ligado', avisarDesistencia: false })
 	})
-	it('em CONTRATO_ASSINADO, só o aviso ao Dono', () => {
+	it('em CONTRATO_ASSINADO, só o aviso ao Gerente', () => {
 		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' })).toMatchObject({
 			trocar: 'oculto',
 			cancelar: 'oculto',

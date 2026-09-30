@@ -22,7 +22,7 @@ import { rotasExternas, rotasInternas } from './index'
  * lê o quê: anônimo e token inválido seguem 401, a equipe desativada não vira "app", e o token de
  * cliente vê só o publicado e, dele, só a unidade disponível — sem motivo de bloqueio.
  */
-const DONO = '11111111-1111-4111-8111-111111111111'
+const GERENTE = '11111111-1111-4111-8111-111111111111'
 const DESATIVADO = '44444444-4444-4444-8444-444444444444'
 const CLIENTE = '33333333-3333-4333-8333-333333333333'
 
@@ -88,7 +88,7 @@ describe('estoque · leitura pelo app (HTTP)', () => {
 		await unidades.save(bloqueadaDoOculto)
 
 		const tokens: Record<string, { id: string; ativo: boolean; papel: Papel }> = {
-			'hub-dono': { id: DONO, ativo: true, papel: Papel.DONO },
+			'hub-gerente': { id: GERENTE, ativo: true, papel: Papel.GERENTE },
 			'hub-desativado': { id: DESATIVADO, ativo: false, papel: Papel.CORRETOR },
 		}
 		app = new Hono<HonoEnv>()
@@ -174,7 +174,7 @@ describe('estoque · leitura pelo app (HTTP)', () => {
 
 	/** Task 74: a landing lê sem token nenhum, e a vitrine devolve só o publicado para qualquer um. */
 	it('vitrine: anônima responde 200 só com o publicado; a equipe também só vê o publicado ali', async () => {
-		for (const token of [undefined, 'hub-dono', 'app-cliente']) {
+		for (const token of [undefined, 'hub-gerente', 'app-cliente']) {
 			const vitrine = await ler('/vitrine/empreendimentos', token)
 			expect(vitrine.status).toBe(200)
 			expect(vitrine.body.empreendimentos.map(e => e.nome)).toEqual(['Publicado'])
@@ -192,10 +192,10 @@ describe('estoque · leitura pelo app (HTTP)', () => {
 		expect(catalogo.headers.get('cache-control')).toBeNull()
 	})
 
-	it('o Dono segue vendo tudo, com o motivo do bloqueio', async () => {
-		const lista = await ler('/empreendimentos-admin', 'hub-dono')
+	it('o Gerente segue vendo tudo, com o motivo do bloqueio', async () => {
+		const lista = await ler('/empreendimentos-admin', 'hub-gerente')
 		expect(lista.body.empreendimentos.map(e => e.nome).sort()).toEqual(['Oculto', 'Publicado'])
-		const unidades = await ler(`/empreendimentos-admin/${publicado.id.value}/unidades`, 'hub-dono')
+		const unidades = await ler(`/empreendimentos-admin/${publicado.id.value}/unidades`, 'hub-gerente')
 		expect(unidades.body.unidades).toHaveLength(3)
 		expect(JSON.stringify(unidades.body)).toContain('diretoria')
 	})

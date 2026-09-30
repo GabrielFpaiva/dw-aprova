@@ -27,7 +27,7 @@ export async function carregarProcessoDoCliente(
 		!n ||
 		!u ||
 		!(
-			u.papel === Papel.DONO ||
+			u.papel === Papel.GERENTE ||
 			(u.papel === Papel.CORRESPONDENTE && n.correspondenteId?.value === u.id) ||
 			(u.papel === Papel.CORRETOR && n.corretorId.value === u.id)
 		)

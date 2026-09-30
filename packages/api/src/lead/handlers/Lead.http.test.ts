@@ -34,7 +34,7 @@ const CPF = '52998224725'
 
 const corretor: AuthenticatedUser = { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR }
 const outroCorretor: AuthenticatedUser = { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR }
-const dono: AuthenticatedUser = { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO }
+const gerente: AuthenticatedUser = { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE }
 
 /**
  * O contrato do `POST /leads/cadastro` (o "Novo lead" da B01), com o Router e o usecase reais sobre os
@@ -144,15 +144,15 @@ describe('lead · POST /leads/cadastro', () => {
 		expect((await cadastrar(corretor, { cpf: '39053344705', telefone: '98765432' })).status).toBe(400)
 	})
 
-	/** Decisão de 30/09: o Dono cadastra, e o lead vai para um corretor ativo, como na B14. */
-	it('o Dono sem corretor ativo: 409 SEM_CORRETOR_ATIVO', async () => {
-		expect(await cadastrar(dono, { cpf: '15350946056' })).toEqual({
+	/** Decisão de 30/09: o Gerente cadastra, e o lead vai para um corretor ativo, como na B14. */
+	it('o Gerente sem corretor ativo: 409 SEM_CORRETOR_ATIVO', async () => {
+		expect(await cadastrar(gerente, { cpf: '15350946056' })).toEqual({
 			status: 409,
 			body: { error: 'SEM_CORRETOR_ATIVO' },
 		})
 	})
 
-	it('o Dono: 201, e o lead nasce na carteira de um corretor ativo', async () => {
+	it('o Gerente: 201, e o lead nasce na carteira de um corretor ativo', async () => {
 		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
 		const usuarios = container.resolve(UsuarioRepository as any) as UsuarioRepository
 		await usuarios.save(
@@ -167,7 +167,7 @@ describe('lead · POST /leads/cadastro', () => {
 			}),
 		)
 
-		const resposta = await cadastrar(dono, { cpf: '11144477735' })
+		const resposta = await cadastrar(gerente, { cpf: '11144477735' })
 
 		expect(resposta.status).toBe(201)
 		const { clienteId } = resposta.body as { clienteId: string }

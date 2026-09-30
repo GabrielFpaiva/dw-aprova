@@ -17,7 +17,7 @@ describe('Usuario', () => {
 	it('emite código só para o corretor', () => {
 		expect(novo(Papel.CORRETOR).codigoCorretor).not.toBeNull()
 		expect(novo(Papel.CORRESPONDENTE).codigoCorretor).toBeNull()
-		expect(novo(Papel.DONO).codigoCorretor).toBeNull()
+		expect(novo(Papel.GERENTE).codigoCorretor).toBeNull()
 	})
 
 	it('o código sobrevive a desativar: desativar não libera o código para outra pessoa', () => {
@@ -34,9 +34,9 @@ describe('Usuario', () => {
 		const corretor = novo(Papel.CORRETOR)
 		const emitido = corretor.codigoCorretor?.value
 
-		corretor.trocarPapel(Papel.DONO)
+		corretor.trocarPapel(Papel.GERENTE)
 
-		expect(corretor.papel).toBe(Papel.DONO)
+		expect(corretor.papel).toBe(Papel.GERENTE)
 		expect(corretor.codigoCorretor?.value).toBe(emitido)
 	})
 

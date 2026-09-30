@@ -11,7 +11,7 @@ import {
 	CONDUCAO,
 	comoCorrespondente,
 	comoCorretor,
-	comoDono,
+	comoGerente,
 	comoOutroCorretor,
 	montarCenario,
 } from '@test/support/conducao'
@@ -97,20 +97,20 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 		expect((await c.unidades.findById(c.unidadeAtual))?.estado).toBe(EstadoUnidade.RESERVADA)
 	})
 
-	it('o Dono cancela em CONTRATO_ASSINADO, e a unidade reservada volta ao estoque', async () => {
+	it('o Gerente cancela em CONTRATO_ASSINADO, e a unidade reservada volta ao estoque', async () => {
 		await c.avancarAte(EtapaNegociacao.CONTRATO_ASSINADO)
 
-		const saida = await cancelar(comoDono)
+		const saida = await cancelar(comoGerente)
 
 		expect(saida.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect((await c.unidades.findById(c.unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 
-	it('o Dono não cancela nas etapas do corretor', async () => {
-		expect((await erroDe(cancelar(comoDono))).code).toBe('ETAPA_NAO_ADMITE_CANCELAMENTO')
+	it('o Gerente não cancela nas etapas do corretor', async () => {
+		expect((await erroDe(cancelar(comoGerente))).code).toBe('ETAPA_NAO_ADMITE_CANCELAMENTO')
 
 		await c.avancarAte(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
-		expect((await erroDe(cancelar(comoDono))).code).toBe('ETAPA_NAO_ADMITE_CANCELAMENTO')
+		expect((await erroDe(cancelar(comoGerente))).code).toBe('ETAPA_NAO_ADMITE_CANCELAMENTO')
 		expect((await c.negociacoes.findById(c.negociacaoId))?.etapa).toBe(
 			EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
 		)

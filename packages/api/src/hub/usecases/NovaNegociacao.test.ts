@@ -24,7 +24,7 @@ import {
 import { NovaNegociacao } from './NovaNegociacao'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B07 nova negociação', () => {
 	let bed: TestBed
@@ -60,7 +60,7 @@ describe('hub · B07 nova negociação', () => {
 	it('só o corretor lê', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler(cliente.id, ctx))
@@ -136,7 +136,7 @@ describe('hub · B07 nova negociação', () => {
 	})
 
 	/**
-	 * O Dono tirou de venda o empreendimento depois do interesse: o `IniciarNegociacao` recusa, e a
+	 * O Gerente tirou de venda o empreendimento depois do interesse: o `IniciarNegociacao` recusa, e a
 	 * B07 diz antes (decisões da supertask de 29/09, item 3).
 	 */
 	it('unidade de empreendimento fora de venda sai indisponível, com o motivo', async () => {

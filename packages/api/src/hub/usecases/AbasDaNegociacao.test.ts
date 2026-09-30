@@ -31,7 +31,7 @@ import { HistoricoDaNegociacao } from './HistoricoDaNegociacao'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
 import { VisitasDaNegociacao } from './VisitasDaNegociacao'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
@@ -39,7 +39,7 @@ const correspondente = {
 }
 const em = (dia: string, hora = '10:00') => new Date(`2026-08-${dia}T${hora}:00-03:00`)
 
-type Quem = typeof dono | typeof corretor | typeof correspondente
+type Quem = typeof gerente | typeof corretor | typeof correspondente
 
 describe('hub · B08 abas da negociação: visitas e histórico, recortados na negociação', () => {
 	let bed: TestBed
@@ -189,10 +189,10 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 	})
 
 	describe('quem lê', () => {
-		it('o Dono lê qualquer negociação', async () => {
+		it('o Gerente lê qualquer negociação', async () => {
 			const { n } = await semearAna()
-			expect((await visitas(n.id, dono)).visitas).toHaveLength(1)
-			expect((await historico(n.id, dono)).total).toBe(0)
+			expect((await visitas(n.id, gerente)).visitas).toHaveLength(1)
+			expect((await historico(n.id, gerente)).total).toBe(0)
 		})
 
 		it('negociação de outro corretor responde como se não existisse', async () => {

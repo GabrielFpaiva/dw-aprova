@@ -123,7 +123,7 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 			 *
 			 * Sem ninguém disponível, `SEM_CORRESPONDENTE_DISPONIVEL` sobe e a transação cai inteira:
 			 * processo sem correspondente não aparece em fila nenhuma. A rota responde 409, e ninguém é
-			 * avisado, nem administrador nem Dono: sem evento, nenhuma regra de notificação roda
+			 * avisado, nem administrador nem Gerente: sem evento, nenhuma regra de notificação roda
 			 * (decidido em 24/09). O corretor tenta de novo quando houver alguém.
 			 *
 			 * Leituras sem trava, antes do `INSERT` do processo: não mexem na ordem das travas.

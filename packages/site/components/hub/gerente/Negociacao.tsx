@@ -1,0 +1,76 @@
+import { CircleX } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import type { ReactNode } from 'react'
+import { Botao } from '../Botao'
+import { CabecalhoEntidade } from '../CabecalhoEntidade'
+import { Colunas } from '../Colunas'
+import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
+import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
+import { ListaDados } from '../ListaDados'
+import { Painel } from '../Painel'
+import { Selo } from '../Selo'
+import { TelaHub } from '../TelaHub'
+import { NAVBAR_DO_GERENTE } from './navbar'
+
+export interface NegociacaoProps {
+	iniciaisUsuario: string
+	negociacao: { titulo: string; iniciais: string; dados: string; situacao: SituacaoNegociacao }
+	etapas: PassoLinhaDoTempo[]
+	unidade: { href: string; dados: { rotulo: string; valor: string }[] }
+	/** O Gerente só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
+	podeCancelar?: boolean
+	aoCancelar?: () => void
+	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
+	sobreposicao?: ReactNode
+}
+
+/**
+ * O título do painel da unidade. "Unidade bloqueada" é o do pen, com a negociação em andamento;
+ * cancelada, a unidade voltou ao estoque, e entregue, foi vendida (anexo B, P2 do N6).
+ */
+export function tituloDaUnidade(situacao: SituacaoNegociacao): string {
+	if (situacao === 'CANCELADA') return 'Unidade devolvida ao estoque'
+	if (situacao === 'ENTREGUE') return 'Unidade vendida'
+	return 'Unidade bloqueada'
+}
+
+/**
+ * A06 · Negociação vista pelo Gerente (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
+ * API recusa a ele, e "Cancelar negociação" só aparece quando `podeCancelar` (decisão 7a).
+ */
+export function Negociacao(props: NegociacaoProps) {
+	const { negociacao } = props
+	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
+	return (
+		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: props.iniciaisUsuario }}>
+			<CabecalhoEntidade
+				iniciais={negociacao.iniciais}
+				nome={negociacao.titulo}
+				dados={negociacao.dados}
+				selo={<Selo tom={situacao.tom}>{situacao.rotulo}</Selo>}
+			>
+				{props.podeCancelar ? (
+					<Botao variante="secundario" icone={CircleX} aoClicar={props.aoCancelar}>
+						Cancelar negociação
+					</Botao>
+				) : null}
+			</CabecalhoEntidade>
+			<Colunas
+				larguraLateral={420}
+				lateral={
+					<Painel
+						titulo={tituloDaUnidade(negociacao.situacao)}
+						acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+					>
+						<ListaDados dados={props.unidade.dados} />
+					</Painel>
+				}
+			>
+				<Painel titulo="Etapa comercial" subtitulo="Fluxo do interesse até a entrega do imóvel">
+					<LinhaDoTempo passos={props.etapas} />
+				</Painel>
+			</Colunas>
+			<AnimatePresence>{props.sobreposicao}</AnimatePresence>
+		</TelaHub>
+	)
+}
